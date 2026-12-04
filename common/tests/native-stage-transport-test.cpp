@@ -1,10 +1,13 @@
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
+#include "../src/netplay/NativePeerTransport.hpp"
+#include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -13,7 +16,26 @@
 namespace {
 using Clock = std::chrono::steady_clock;
 using Bytes = std::vector<std::uint8_t>;
+using Json = nlohmann::json;
 using namespace std::chrono_literals;
+const char* tlsCertificate = nullptr;
+const char* tlsKey = nullptr;
+
+rtc::WebSocketServer::Configuration serverConfiguration() {
+    rtc::WebSocketServer::Configuration config;
+    config.port = 0;
+    config.bindAddress = "127.0.0.1";
+    if (tlsCertificate) {
+        config.enableTls = true;
+        config.certificatePemFile = tlsCertificate;
+        config.keyPemFile = tlsKey;
+    }
+    return config;
+}
+
+std::string serverUrl(std::uint16_t port) {
+    return std::string(tlsCertificate ? "wss://localhost:" : "ws://127.0.0.1:") + std::to_string(port);
+}
 
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
@@ -47,12 +69,167 @@ template<class Predicate> void wait(Predicate predicate, const char* message) {
     }
 }
 
+void verifyTlsRejection() {
+    auto collector = std::make_shared<Collector>();
+    rtc::WebSocketServer server(serverConfiguration());
+    server.onClient([collector](std::shared_ptr<rtc::WebSocket> socket) {
+        auto stream = std::make_shared<Stream>();
+        stream->socket = std::move(socket);
+        std::lock_guard lock(collector->mutex);
+        collector->streams.push_back(std::move(stream));
+    });
+    Netplay::NativeRoomSocket socket(serverUrl(server.port()));
+    wait([&] { return socket.IsOpen() || socket.IsClosed(); }, "TLS certificate rejection timed out");
+    require(socket.IsClosed() && !socket.IsOpen(), "untrusted TLS connection was accepted");
+    std::puts("TLS certificate rejected");
+}
+
+void verifyRouteActivity() {
+    auto collector = std::make_shared<Collector>();
+    rtc::WebSocketServer server(serverConfiguration());
+    server.onClient([weak = std::weak_ptr<Collector>(collector)](std::shared_ptr<rtc::WebSocket> socket) {
+        const auto owner = weak.lock();
+        if (!owner) return;
+        auto stream = std::make_shared<Stream>();
+        stream->socket = std::move(socket);
+        stream->socket->onMessage([weak = std::weak_ptr<Stream>(stream)](rtc::message_variant message) {
+            if (const auto stream = weak.lock()) {
+                std::lock_guard lock(stream->mutex);
+                stream->messages.push_back(std::move(message));
+            }
+        });
+        std::lock_guard lock(owner->mutex);
+        owner->streams.push_back(std::move(stream));
+    });
+    Netplay::NativePeerTransport reference("stage-route-test", 1, 2);
+    reference.AddPeer(0);
+    Netplay::NativeStagePeerTransport stage("stage-route-test");
+    const auto url = serverUrl(server.port());
+    require(stage.Connect(url.c_str(), 0, 2, false), "route fixture connect rejected");
+    bool announced = false;
+    const auto pump = [&] {
+        std::shared_ptr<Stream> stream;
+        { std::lock_guard lock(collector->mutex);
+          for (const auto& candidate : collector->streams)
+              if (candidate->socket->isOpen()) { stream = candidate; break; } }
+        if (stream) {
+            if (!announced) {
+                stream->socket->send(Json{{"type", "peers"}, {"route", "rtc"}, {"peers", Json::array({1})}}.dump());
+                announced = true;
+            }
+            std::vector<rtc::message_variant> messages;
+            { std::lock_guard lock(stream->mutex); messages.swap(stream->messages); }
+            for (const auto& message : messages) {
+                const auto* text = std::get_if<std::string>(&message);
+                if (!text) continue;
+                const auto signal = Json::parse(*text);
+                if (signal.value("type", "") != "signal") continue;
+                if (signal.contains("description")) {
+                    const auto& description = signal.at("description");
+                    reference.SetRemoteDescription(0, rtc::Description(description.at("sdp").get<std::string>(),
+                        description.at("type").get<std::string>()));
+                } else if (signal.contains("candidate")) {
+                    const auto& candidate = signal.at("candidate");
+                    reference.AddRemoteCandidate(0, rtc::Candidate(candidate.at("candidate").get<std::string>(),
+                        candidate.at("sdpMid").get<std::string>()));
+                }
+            }
+            std::uint8_t target;
+            rtc::variant<rtc::Description, rtc::Candidate> signal{rtc::Candidate{}};
+            while (reference.PollSignal(target, signal)) {
+                Json message{{"type", "signal"}, {"from", 1}};
+                if (const auto* description = std::get_if<rtc::Description>(&signal))
+                    message["description"] = {{"type", description->typeString()}, {"sdp", std::string(*description)}};
+                else {
+                    const auto& candidate = std::get<rtc::Candidate>(signal);
+                    message["candidate"] = {{"candidate", candidate.candidate()}, {"sdpMid", candidate.mid()}};
+                }
+                stream->socket->send(message.dump());
+            }
+        }
+        stage.Pump();
+        require(!stage.Failed(), stage.LastError().c_str());
+    };
+    const auto textMessage = [](const rtc::message_variant& message) {
+        const auto* text = std::get_if<std::string>(&message);
+        return text && text->rfind("etr1:", 0) == 0 ? Json::parse(text->substr(5)) : Json(nullptr);
+    };
+    wait([&] { pump(); return stage.IsOpen() && reference.IsOpen(); }, "route fixture RTC did not open");
+    wait([&] {
+        pump(); bool control = false;
+        while (const auto message = reference.PollMessage(control)) {
+            const auto hello = textMessage(*message);
+            if (hello.is_object() && hello.value("kind", "") == "hello") {
+                require(!hello.value("manualSwitch", true), "route state changed the stage confirmation policy");
+                return true;
+            }
+        }
+        return false;
+    }, "route fixture hello missing");
+    require(reference.SendText(0, true, "etr1:" + Json{{"kind", "hello"}, {"enabled", true},
+        {"switching", false}, {"pairedQuality", true}}.dump()), "route fixture hello rejected");
+
+    std::uint32_t acknowledged = 0;
+    for (unsigned phase = 0; phase != 4; ++phase) {
+        const bool active = phase % 2 != 0;
+        stage.SetAdaptiveRouteActive(active);
+        // The ordered echo drains preceding pause replies before a new phase.
+        const Bytes marker{0x42, 0x61, std::uint8_t(phase)};
+        require(reference.SendControl(marker.data(), marker.size()), "route control marker rejected");
+        bool echoed = false;
+        wait([&] {
+            pump(); Bytes packet;
+            if (!echoed && stage.Poll(&packet)) {
+                require(packet == marker, "route changed application control bytes");
+                require(stage.SendControl(packet.data(), packet.size()), "route echo rejected");
+                echoed = true;
+            }
+            bool control = false;
+            while (const auto message = reference.PollMessage(control)) {
+                const auto* bytes = std::get_if<rtc::binary>(&*message);
+                if (!bytes) continue;
+                require(control && bytes->size() == marker.size() + 8 && std::memcmp(bytes->data(), "ETR1", 4) == 0,
+                        "route control envelope changed");
+                const auto sequence = word(*bytes, 4);
+                require(reference.SendText(0, true, "etr1:" + Json{{"kind", "ack"}, {"sequence", sequence}}.dump()),
+                        "route echo ACK rejected");
+                if (sequence <= acknowledged) continue;
+                require(sequence == acknowledged + 1, "route control sequence skipped");
+                require(std::equal(marker.begin(), marker.end(), bytes->begin() + 8,
+                    [](auto a, auto b) { return a == std::to_integer<unsigned>(b); }), "route echo bytes changed");
+                acknowledged = sequence;
+                return true;
+            }
+            return false;
+        }, "route control barrier timed out");
+        const auto id = phase + 100u;
+        auto retry = Clock::time_point{};
+        wait([&] {
+            if (Clock::now() >= retry) {
+                require(reference.SendText(0, false, "etr1:" + Json{{"kind", "ping"}, {"id", id}}.dump()),
+                        "route fixture ping rejected");
+                retry = Clock::now() + 100ms;
+            }
+            pump(); bool control = false;
+            while (const auto message = reference.PollMessage(control)) {
+                const auto reply = textMessage(*message);
+                if (!reply.is_object()) continue;
+                if (active ? reply.value("kind", "") == "pong" && reply.value("id", 0u) == id
+                           : reply.value("kind", "") == "pause") {
+                    std::printf("route active=%u reply=%s\n", unsigned(active), active ? "pong" : "pause");
+                    return true;
+                }
+            }
+            return false;
+        }, "route activity did not reach the native peer");
+    }
+    stage.Close();
+    server.stop();
+}
+
 void verifyUnreadClose() {
     auto collector = std::make_shared<Collector>();
-    rtc::WebSocketServer::Configuration config;
-    config.port = 0;
-    config.bindAddress = "127.0.0.1";
-    rtc::WebSocketServer server(config);
+    rtc::WebSocketServer server(serverConfiguration());
     server.onClient([collector](std::shared_ptr<rtc::WebSocket> socket) {
         const auto reference = std::weak_ptr<rtc::WebSocket>(socket);
         socket->onOpen([reference] {
@@ -66,7 +243,7 @@ void verifyUnreadClose() {
         std::lock_guard lock(collector->mutex);
         collector->streams.push_back(std::move(stream));
     });
-    const auto url = "ws://127.0.0.1:" + std::to_string(server.port());
+    const auto url = serverUrl(server.port());
     auto socket = std::make_unique<Netplay::NativeRoomSocket>(url);
     // The current SDK polling queue holds 1024 messages. Leave it unread.
     wait([&] { return socket->AvailableAmount() >= 1024 * 64; }, "unread queue did not fill");
@@ -79,10 +256,7 @@ void verifyUnreadClose() {
 
 void verify(bool releasePresence, bool graceful = true) {
     auto collector = std::make_shared<Collector>();
-    rtc::WebSocketServer::Configuration config;
-    config.port = 0;
-    config.bindAddress = "127.0.0.1";
-    rtc::WebSocketServer server(config);
+    rtc::WebSocketServer server(serverConfiguration());
     server.onClient([weak = std::weak_ptr<Collector>(collector)](std::shared_ptr<rtc::WebSocket> socket) {
         const auto owner = weak.lock();
         if (!owner) return;
@@ -106,7 +280,7 @@ void verify(bool releasePresence, bool graceful = true) {
     });
 
     Netplay::NativeStagePeerTransport publisher("native-stage-test");
-    const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/?case=tail";
+    const auto url = serverUrl(server.port()) + "/?case=tail";
     require(publisher.Connect(url.c_str(), 0, 2, true), "publisher rejected connection");
     wait([&] { publisher.Pump(); return publisher.SpectatorState() == 1; }, "stage socket did not open");
     std::shared_ptr<Stream> stream;
@@ -139,6 +313,7 @@ void verify(bool releasePresence, bool graceful = true) {
     if (releasePresence) publisher.ReleaseRelayPresence();
     else publisher.Close();
     const auto closeMs = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
+    require(closeMs < 15000, "stage close exceeded the existing deadline");
 
     std::unique_lock lock(stream->mutex);
     require(stream->changed.wait_for(lock, 5s, [&] { return stream->closed; }), "stage socket did not close");
@@ -187,8 +362,17 @@ void verify(bool releasePresence, bool graceful = true) {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    try { verify(false); verify(true); verify(false, false); verifyUnreadClose(); }
+    try {
+        if (argc != 1) {
+            require(argc == 4 && (!std::strcmp(argv[1], "--tls") || !std::strcmp(argv[1], "--tls-reject")),
+                    "expected --tls or --tls-reject followed by certificate and key");
+            tlsCertificate = argv[2];
+            tlsKey = argv[3];
+            if (!std::strcmp(argv[1], "--tls-reject")) { verifyTlsRejection(); return 0; }
+        }
+        verify(false); verify(true); verify(false, false); verifyUnreadClose(); verifyRouteActivity();
+    }
     catch (const std::exception& error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
 }

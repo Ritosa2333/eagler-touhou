@@ -8,7 +8,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 
-const [driver,openssl]=process.argv.slice(2);
+const [driver,openssl,...emulator]=process.argv.slice(2);
 assert(driver&&openssl,'expected native driver and OpenSSL executable');
 const root=resolve('native-replay-upload');mkdirSync(root,{recursive:true});
 const key=join(root,'key.pem'),cert=join(root,'cert.pem');
@@ -54,6 +54,7 @@ const cases=[
  {name:'duplicate-publication',origin:http,duplicate:true,requests:1,receipts:['saved']},
  {name:'notify-disabled',origin:http,notify:false,requests:1,receipts:[]},
  {name:'upload-disabled',origin:http,enabled:false,requests:0,receipts:[]},
+ {name:'upload-handler-absent',origin:http,uploader:false,requests:0,receipts:[]},
  {name:'empty-file',origin:http,file:empty,requests:0,receipts:[]},
  {name:'maximum-file',origin:http,file:maximum,requests:1,receipts:['saved']},
  {name:'oversize-file',origin:http,file:oversize,requests:0,receipts:[]},
@@ -99,7 +100,7 @@ try{
   if(test.useProxy)env.https_proxy=`http://127.0.0.1:${proxyPort}`;
   if(test.forceAllProxy){env.all_proxy=`http://127.0.0.1:${proxyPort}`;env.NO_PROXY='';}
   if(test.trust)env.SSL_CERT_FILE=cert;
-  const child=spawn(driver,[config],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
+  const child=spawn(emulator[0]??driver,[...emulator.slice(1),...(emulator.length?[driver]:[]),config],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
   child.stdout.on('data',data=>stdout+=data);child.stderr.on('data',data=>stderr+=data);
   const timer=setTimeout(()=>child.kill(),20000);
   let code;try{[code]=await once(child,'exit');}finally{clearTimeout(timer);}
@@ -107,7 +108,7 @@ try{
   assert.equal(code,0,test.name+'\n'+stdout+stderr);
   const result=JSON.parse(stdout.trim().split('\n').at(-1));
   assert.equal(active.requests.length,test.requests,test.name+' HTTP request count');
-  if(!test.account)assert.deepEqual(result.receipts.sort(),test.receipts.sort(),test.name+' signaling receipts');
+  if(!test.account){assert.equal(result.enabled,test.enabled!==false&&test.uploader!==false,test.name+' upload capability');assert.deepEqual(result.receipts.sort(),test.receipts.sort(),test.name+' signaling receipts');}
   else assert.equal(JSON.stringify(result.account).includes('无法打开登录窗口'),!!test.rejected,test.name+' account outcome');
   const expected=readFileSync(cfg.file);
   for(const request of active.requests){

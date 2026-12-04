@@ -65,6 +65,8 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 运行期 `Close()` 将连接交给工作线程回收。宿主退出时调用 `Shutdown()` 等待该线程，再销毁 SDL；th09 的游戏关闭入口已按此顺序接入。
 
+录像上传由宿主在连接时接入。房间负责授权、去重和原连接的回执通道，宿主拥有任务字节并执行上传；th09 复用 `NativeHttp` 处理自己的地址与重试，任务可以在关房后完成。默认连接入口关闭上传能力。
+
 `NativeSpectatorSender` 共用原生观战的有界发送队列，供 Stage 传输与 th09 流接入。工作线程调用 WebSocket SDK，拒绝入队时保留调用方的数据，便于按原顺序重试。调用方负责协议打包和结算消费，并在关闭套接字前销毁发送器、等待线程退出。[接口与生命周期](include/eagler/netplay/NativeRoomTransport.hpp)
 
 大厅与观战通过 `NativeRoomSocket` 交换文本和二进制消息，SDK 套接字由其私有实现持有。析构先将轮询接收切换为丢弃回调，释放满队列中的接收线程，再强制关闭连接；`Close()` 用于请求正常关闭握手。房间内部信令复用同一关闭实现。`NativeLobby` 属于启用原生房间时的共用原生传输目标，公开 JSON 依赖随目标导出；销毁时先结束轮询线程，再释放目录与房间连接。

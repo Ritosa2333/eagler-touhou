@@ -140,6 +140,8 @@ void NativeStagePeerTransport::ReleaseRelayPresence(){
     if(socket_)socket_->Close();
 }
 
+void NativeStagePeerTransport::SetAdaptiveRouteActive(bool active){peer_.SetAdaptiveRouteActive(active);}
+
 void NativeStagePeerTransport::Pump(){
     if(!viewer_){
         peer_.Pump();

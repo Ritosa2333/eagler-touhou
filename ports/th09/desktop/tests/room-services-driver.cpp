@@ -1,4 +1,5 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
+#include "../Host.hpp"
 #include <eagler/netplay/NativeLobby.hpp>
 #include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
@@ -86,7 +87,8 @@ int main(int argc, char **argv)
         std::array<Netplay::NativeRoomTransport, 2> rooms;
         for (unsigned seat = 0; seat < rooms.size(); ++seat)
             rooms[seat].Connect("ws://127.0.0.1:" + std::to_string(server.port()) + "/?seat=" + std::to_string(seat),
-                "replay-upload-test", std::uint8_t(seat), 2);
+                "replay-upload-test", std::uint8_t(seat), 2, false, {},
+                config.value("uploader", true) ? th09::desktop::upload_match_replay : nullptr);
         const auto pump = [&] { for (auto &room : rooms) room.Pump(); };
         const auto start = Clock::now();
         while (!rooms[0].IsOpen() || !rooms[1].IsOpen()) {
