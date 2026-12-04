@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+      "base": "9d5a88eab4daacf62990474f045d2881f03c72ab",
       "history": [
         {
           "kind": "manual",
@@ -709,6 +709,18 @@
           "note": "接收编译器边界、SoftFloat 配置及构建输入，保留多人存档和模式选择。",
           "normalHistory": "45bd8236a78760fd39a8bf2a400127ee60a098f4",
           "multiplayerHistory": "434696d776776a7d8af48982528c93253464dd39"
+        },
+        {
+          "kind": "git-merge",
+          "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "source": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "targetHead": "ac549db516357fd11d254e9a71bc1bc933beb4f7",
+          "paths": [
+            "ports/th08-mp/CMakePresets.json"
+          ],
+          "note": "普通版与多人版引用同一套 CMake 构建预设。",
+          "normalHistory": "d5c036feca6244f9056e136750d754c994a4e9c8",
+          "multiplayerHistory": "50ef008b82e34dcd37a5317e304c389207dcfef6"
         }
       ],
       "origin": {
@@ -722,7 +734,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+      "base": "9d5a88eab4daacf62990474f045d2881f03c72ab",
       "history": [
         {
           "kind": "manual",
@@ -1076,6 +1088,18 @@
           "note": "接收标准内存操作、编译器边界和参考模块依赖，保留多人玩法、回滚、录像及设备生命周期。",
           "normalHistory": "82d35fb484691e19be61d4b4b6ed701e2f407b75",
           "multiplayerHistory": "e2e96ae0fc6102f8ffb9d6a8b735781e571275cf"
+        },
+        {
+          "kind": "git-merge",
+          "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "source": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "targetHead": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "paths": [
+            "ports/th10-mp/CMakePresets.json"
+          ],
+          "note": "普通版与多人版引用同一套 CMake 构建预设，CI 复用现有参考用例。",
+          "normalHistory": "7b904792b8af51b165d85a3c57a618938284f099",
+          "multiplayerHistory": "ec48700e64b5d36ebe417732fc244eee206031f1"
         }
       ],
       "origin": {
