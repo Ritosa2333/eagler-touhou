@@ -15,7 +15,7 @@
 
 namespace th16 {
 
-// 目录下的文件名（不含路径，不过滤）；目录不存在或打不开时为空。
+// 目录下的名字（文件与子目录，不含路径，不含 . 与 ..）；目录为空串、不存在或打不开时为空。
 std::vector<std::string> replay_directory_names(const std::string& directory);
 
 // NTFS 目录枚举的名字序：大小写不敏感的字典序。
