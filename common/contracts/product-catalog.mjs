@@ -123,7 +123,7 @@ export const PRODUCT_GAMES = Object.freeze({
         runtime:'./runtime/th02/th02.html', runtimeFileLayout:'directory', runtimeFileTree:true,
         runtimeAssets:Object.freeze(['th02.html','manifest.json','managed-shell.mjs','managed-data.mjs','native/soew-full.mjs','native/soew-full.wasm']), requiredShared:Object.freeze([]),
         dataProvider:'retail-memory', runtimeResourceTransport:'resources',
-        dataLayout:'sha256-f51fae05e90b8107529013ec71a376f2155de2cc815a097ee5466590e66bf954',
+        dataLayout:'sha256-710393a7ba6fb8fab2bdbcf039bd3d83149639899e62ac9953ab56870bc6b692',
         package:Object.freeze({dataFileId:'game-data',dataTarget:'/th02.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,onDemandOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/SoEW-native'}),

@@ -5,6 +5,7 @@
 // Pass --about to check the disclaimer on the About page.
 // Pass --focus-setting to exercise the saved Slow Movement option in Story.
 // Pass --touch to drive Story from the Launcher touch controls.
+// Pass --dialogue=ja|lang_zh-hans|lang_zh-hant for localized dialogue and paint cadence.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
@@ -17,9 +18,10 @@ url.searchParams.set('test','th02');
 const browser=await launch({executablePath:await findChromiumExecutable(),headless:true});
 try {
   const page=await browser.newPage();
+  const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1];
   const limitedTouch=process.argv.includes('--limited-touch');
   const touch=limitedTouch||process.argv.includes('--touch');
-  await page.setViewport({width:1360,height:900,hasTouch:touch});
+  await page.setViewport(dialogueLanguage?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
   if(touch)await enableTouch(page,{mode:limitedTouch?'touch':'touch-unlimited'});
   const errors=[];
   const clearStates=[];
@@ -28,14 +30,33 @@ try {
     const line=message.text();
     if(line.startsWith('extra_unlocked='))clearStates.push(line);
   });
-  await page.evaluateOnNewDocument(touch=>{
-    if(!touch&&window===window.top)localStorage.setItem('eagler-touhou-language-v1-th02','ja');
+  await page.evaluateOnNewDocument(({touch,dialogueLanguage})=>{
+    if(!touch&&window===window.top)localStorage.setItem('eagler-touhou-language-v1-th02',dialogueLanguage??'ja');
+    if(dialogueLanguage&&window!==window.top){
+      window.dialogueProbe={paints:0,pcmBlocks:0,japanese:[]};
+      const present=OffscreenCanvasRenderingContext2D.prototype.putImageData;
+      OffscreenCanvasRenderingContext2D.prototype.putImageData=function(data,...args){
+        if(data.width===640&&data.height===400)++dialogueProbe.paints;
+        return present.call(this,data,...args);
+      };
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(!this.loop&&this.buffer?.sampleRate===48000)++dialogueProbe.pcmBlocks;
+        return start.apply(this,args);
+      };
+      const decode=TextDecoder.prototype.decode;
+      TextDecoder.prototype.decode=function(...args){
+        const value=decode.apply(this,args);
+        if(this.encoding==='shift_jis'&&value.includes('靈夢：'))dialogueProbe.japanese.push(value.trim());
+        return value;
+      };
+    }
     localStorage.setItem('eagler-touhou-first-use-notice-seen-v1','1');
     window.runtimeEvents=[];
     addEventListener('message',event=>{
       if(event.origin===location.origin&&event.data?.protocol==='eagler-touhou/1'&&event.data.game==='th02')runtimeEvents.push(event.data);
     });
-  },touch);
+  },{touch,dialogueLanguage});
   async function openTh02() {
     await page.goto(url.href);
     await page.waitForFunction(()=>window.__eaglerBoot?.done===true,{timeout:45000});
@@ -63,12 +84,12 @@ try {
   const press=(key,delay=45)=>page.keyboard.press(key,{delay});
   const wait=ms=>new Promise(done=>setTimeout(done,ms));
   async function openStoryShots(frame) {
-    for(let i=0;i<5&&!/ショット選択|choose shot/u.test(await frame.title());i++) {
+    for(let i=0;i<5&&!/ショット選択|choose shot|选择机体|選擇機體/u.test(await frame.title());i++) {
       if(touch)await touchGame(page);
       else await press('Enter',130);
       await wait(400);
     }
-    await frame.waitForFunction(()=>/ショット選択|choose shot/u.test(document.title));
+    await frame.waitForFunction(()=>/ショット選択|choose shot|选择机体|選擇機體/u.test(document.title));
     await wait(700);
   }
   await openTh02();
@@ -83,7 +104,49 @@ try {
   const marisaClock=process.argv.includes('--marisa-clock');
   const bossGauge=marisaClock||process.argv.includes('--boss-gauge');
   const focusSetting=process.argv.includes('--focus-setting');
-  if(about){
+  if(dialogueLanguage){
+    await press('Escape');
+    await wait(1050);
+    await press('ArrowDown');
+    await press('Enter');
+    await wait(1050);
+    await press('Enter'); // Practice shot → stages. The fresh profile defaults to Stage 2.
+    await wait(250);
+    await press('ArrowUp');
+    await wait(150);
+    await press('Enter');
+    await wait(250);
+    for(let i=0;i<4;++i){await press('ArrowUp');await wait(100);}
+    await press('ArrowRight'); // Dialogue: Skip → Show.
+    for(let i=0;i<4;++i){await press('ArrowDown');await wait(100);}
+    await press('Enter');
+    await frame.waitForFunction(()=>/Seed|シード|种子|種子/u.test(document.title));
+    await wait(4700); // The initial slide and both text-reveal rows finish before the idle sample.
+    const probe=()=>frame.evaluate(()=>structuredClone(dialogueProbe));
+    const idle=await probe();
+    await wait(450);
+    const after=await probe();
+    assert.equal(after.paints,idle.paints,'Waiting dialogue does not repaint identical frames');
+    assert(after.pcmBlocks>idle.pcmBlocks,'Audio continues scheduling PCM while no frame is painted');
+    const textHash=()=>frame.evaluate(()=>{
+      const canvas=document.querySelector('canvas'), sx=canvas.width/640, sy=canvas.height/400;
+      const data=canvas.getContext('2d').getImageData(112*sx,336*sy,288*sx,32*sy).data;
+      let hash=0,white=0;
+      for(let i=0;i<data.length;i+=4){
+        const ink=data[i]===255&&data[i+1]===255&&data[i+2]===255;
+        hash=(Math.imul(hash,31)+Number(ink))|0;white+=Number(ink);
+      }
+      return {hash,white};
+    });
+    const first=await textHash();
+    assert(first.white>100,'Dialogue text is visible before confirmation');
+    assert.equal(idle.japanese.some(text=>text.includes('化け化け')),dialogueLanguage==='ja','Only Japanese reads the original dialogue');
+    await press('z',100);
+    await wait(500);
+    assert((await probe()).paints>idle.paints,'Confirmation paints the next dialogue');
+    assert.notEqual((await textHash()).hash,first.hash,'Confirmation advances the text');
+    console.log('PASS TH02 '+dialogueLanguage+' dialogue, static-frame suppression and confirmation');
+  } else if(about){
     await press('Escape');
     await wait(1050);
     await press('ArrowUp'); // Story → Quit → About.
@@ -276,7 +339,7 @@ try {
   }
   assert.deepEqual((await events()).filter(e=>e.event==='error'),[]);
   assert.deepEqual(errors,[]);
-  if(!touch)console.log(about?'PASS Eagler TH02 renders the disclaimer and credits on About':
+  if(!touch&&!dialogueLanguage)console.log(about?'PASS Eagler TH02 renders the disclaimer and credits on About':
     bossGauge?'PASS Eagler TH02 solo Practice shows the full-width cyan bar and clock':
     practiceSeed?'PASS Eagler TH02 fixed-seed practice launch':'PASS Eagler TH02 install, SoEW Native title, Stage 1, audio and return');
 } finally {

@@ -1,6 +1,8 @@
 export const DATA_SCHEMA = 'eagler-touhou/pc98-content/1';
 export const DATA_MAGIC = 'EPC98PK1';
-export const DATA_LAYOUT_SPEC = Object.freeze({schema: DATA_SCHEMA, magic: DATA_MAGIC, header: 'magic8+manifestBytesLE32+utf8JSON', files: 'native-path+offset+bytes+sha256;recordings=optional-ogg'});
+export const CHINESE_STORY_FILE = 'chinese-story-v1.pack';
+export const CHINESE_STORY_PATH = 'native/content/' + CHINESE_STORY_FILE;
+export const DATA_LAYOUT_SPEC = Object.freeze({schema: DATA_SCHEMA, magic: DATA_MAGIC, header: 'magic8+manifestBytesLE32+utf8JSON', files: 'native-path+offset+bytes+sha256;recordings=optional-ogg', story: CHINESE_STORY_PATH});
 const text = new TextDecoder('utf-8', {fatal: true});
 const digest = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(n => n.toString(16).padStart(2, '0')).join('');
 export function contentPath(path) {
@@ -24,6 +26,7 @@ export class ManagedContent {
       files.set(path, item); end += item.bytes;
     }
     if (base + end !== blob.size) throw Error('游戏资源包长度无效');
+    if (!files.has(CHINESE_STORY_PATH)) throw Error('TH02 DATA: missing ' + CHINESE_STORY_FILE);
     return new ManagedContent(blob.slice(base), [...files], game);
   }
   constructor(blob, entries) { this.blob = blob; this.files = new Map(entries); this.verified = new Map(); }

@@ -1,6 +1,6 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {contentPath} from '../web/managed-data.mjs';
+import {CHINESE_STORY_FILE,contentPath} from '../web/managed-data.mjs';
 
 export const nativeNotices=['LICENSE','LICENSE-MIT-ORIGINAL','NOTICE'];
 
@@ -19,6 +19,8 @@ export async function stageNativeSolo({build,output,port,runtime,addData,addMusi
   const content=resolve(build,'content');
   const names=JSON.parse(await readFile(resolve(content,'full-files.json'),'utf8'));
   const files=new Set(names.map(contentPath).filter(name=>name.toUpperCase()!=='HUUHI.DAT'));
+  // The story importer can run after stage-content generated full-files.json.
+  files.add(CHINESE_STORY_FILE);
   if(files.has('akyu.pack')) {
     const tracks=JSON.parse(await readFile(resolve(content,'akyu.pack')));
     for(const track of tracks) {

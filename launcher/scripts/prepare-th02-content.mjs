@@ -3,6 +3,7 @@ import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
+import {CHINESE_STORY_PATH} from '../../ports/th02/web/managed-data.mjs';
 const arg=name=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3);
 if(!arg('original')||!arg('output'))throw Error('Use --original=PREPARED_CONTENT_ROOT --output=DIR');
 const original=resolve(arg('original')),output=resolve(arg('output'));
@@ -21,7 +22,7 @@ for(const file of manifest.files){
   if(hash!==file.sha256)throw Error('Corrupt TH02 DATA asset: '+file.path);
   end+=file.bytes;
 }
-if(base+end!==bytes.length||!seen.has('native/content/full-files.json')||!seen.has('native/soew-glyphs.bin'))throw Error('Incomplete SoEW Native DATA');
+if(base+end!==bytes.length||!seen.has('native/content/full-files.json')||!seen.has('native/soew-glyphs.bin')||!seen.has(CHINESE_STORY_PATH))throw Error('Incomplete SoEW Native DATA: expected native files, fonts and Chinese story');
 await mkdir(output,{recursive:true});await copyFile(resolve(prepared,'th02.data'),resolve(output,'th02.data'));
 if(existsSync(resolve(prepared,'source.json')))await copyFile(resolve(prepared,'source.json'),resolve(output,'source.json'));
 if(existsSync(resolve(prepared,'music'))){

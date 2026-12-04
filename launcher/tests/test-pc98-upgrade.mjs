@@ -14,8 +14,10 @@ import {DATA_LAYOUT_SPEC as th04Layout} from '../../ports/th04/web/managed-data.
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const legacy = 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579';
+const th02BeforeChineseStory = 'sha256-f51fae05e90b8107529013ec71a376f2155de2cc815a097ee5466590e66bf954';
+const priorLayouts=[...['th01','th02','th03','th04'].map(game=>[game,legacy]),['th02',th02BeforeChineseStory]];
 
-for (const game of ['th01','th02','th03','th04']) test(`${game} legacy installations upgrade before pinning a runtime`, async () => {
+for (const [game,oldLayout] of priorLayouts) test(`${game} ${oldLayout===legacy?'legacy installations':'pre-Chinese-story DATA'} upgrade before pinning a runtime`, async () => {
   const project=resolve(import.meta.dirname,'..'),require=createRequire(resolve(project,'package.json'));
   const {IDBFactory,IDBKeyRange}=require('fake-indexeddb');
   globalThis.indexedDB=new IDBFactory(); globalThis.IDBKeyRange=IDBKeyRange;
@@ -36,11 +38,11 @@ for (const game of ['th01','th02','th03','th04']) test(`${game} legacy installat
       const newData=file(`${game}-new.data`,'new '+game,`/${game}.data`);
       const layout=PRODUCT_CONTENT[game].dataLayout;
       const descriptor=(revision,data,components={},files={})=>({schema:'eagler-touhou/package/1',game,revision,
-        runtimeRequirement:{protocol:'eagler-touhou/1',target:game,dataFile:'game-data',dataLayout:revision==='old'?legacy:layout},
+        runtimeRequirement:{protocol:'eagler-touhou/1',target:game,dataFile:'game-data',dataLayout:revision==='old'?oldLayout:layout},
         files:{'game-data':data,...files},base:{files:['game-data']},components});
       let old=descriptor('old',oldData);
       const next=descriptor('new',newData);
-      if(game!=='th01') {
+      if (game!=='th01'&&oldLayout===legacy) {
         const path=game==='th03'?'3-jp.hdi.gz':game==='th02'?'previous-generation.hdi.gz':'th04-solo-jp.hdi.gz';
         const id='pc98-block:'+hash('block-'+game);
         const manifest=file(`${game}-manifest.json`,'manifest '+game,'/pc98/disks.json');
@@ -71,14 +73,14 @@ for (const game of ['th01','th02','th03','th04']) test(`${game} legacy installat
       const acquisition=createPackageAcquisition({baseUrl:'https://example.test/',translate:key=>key,fetchImpl,
         metadata:{getSnapshot:()=>loaded?snapshot:{siteManifest:null,releaseCatalog:null},initialize:async()=>{loaded=true;},refreshInstalled:async()=>{}},
         dependencies:{repairInstalled:async current=>current.generation},testBuild:true});
-      for(const mode of ['offline','layout','descriptor','corrupt',...(['th02','th03'].includes(game)?['native-layout-with-disks']:[])]){
+      for(const mode of ['offline','layout','descriptor','corrupt',...(oldLayout===legacy&&['th02','th03'].includes(game)?['native-layout-with-disks']:[])]){
         requested.length=0; failure=mode;
         await assert.rejects(acquisition.acquire({productId:game,music:'none',language:'ja'}));
         assert.equal((await readCurrentPackageGeneration(game)).generation.id,initial.generation.id, `${game} ${mode}: keeps previous installation`);
         if(!['offline','corrupt'].includes(mode))assert.deepEqual(requested,[`${game}.package.json`],'reject metadata before requesting DATA');
       }
       requested.length=0; failure='';
-      const result=await acquisition.acquire({productId:game,music:'none',language:'ja'});
+      const result=await acquisition.acquire({productId:game,music:'none',language:oldLayout===th02BeforeChineseStory?'lang_zh-hans':'ja'});
       assert.equal(result.generation.descriptor.revision,'new',`${game} must update before runtime selection`);
       assert.notEqual(result.generation.id,initial.generation.id);
       assert.equal((await readCurrentPackageGeneration(game)).generation.id,result.generation.id);

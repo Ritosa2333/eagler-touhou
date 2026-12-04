@@ -410,12 +410,16 @@ void display_text(Frame &frame,std::wstring_view text,int x,int y,std::uint32_t 
     if(!chinese_display(lang)){jp_text(frame,text,x,y,color);return;}
     auto &font=chinese_font(lang);
     text=fit_display_text(text,std::min(max_width,frame.w-x),lang);
+#ifdef __EMSCRIPTEN__
+    if(!text.empty())font.paint(frame,text,x,y,color);
+#else
     while(!text.empty()){
         const auto scalar=text.substr(0,display_scalar_units(text));
         font.paint(frame,scalar,x,y,color);
         x+=display_scalar_width(scalar);
         text.remove_prefix(scalar.size());
     }
+#endif
 }
 void draw_practice_grip(Frame &frame,soew::PracticeBounds b,std::uint32_t color){
     for(int i=0;i<3;++i)
@@ -1456,6 +1460,25 @@ bool live_assist_controls(const App &app){
         !app.run_pause_menu&&!app.practice_result&&!app.practice_escape&&!app.practice_visible&&
         !app.practice_builder&&!app.practice_load&&!app.practice_audio_load&&!app.replay_menu.active();
 }
+#ifdef __EMSCRIPTEN__
+// The dialogue backdrop, portrait and HUD are frozen during text reveal and
+// its confirmation gate. Wipes, flashes and open overlays still paint normally.
+struct DialoguePaintState {
+    int stage,box_left;
+    unsigned box,first,second;
+    bool operator==(const DialoguePaintState &)const=default;
+};
+std::optional<DialoguePaintState> static_dialogue_paint(const App &app){
+    const auto &s=app.stage_scene;
+    if(!s||s->paused||s->mima_delay||app.stage_intro.active()||app.page_transition.active()||
+       app.run_pause_menu||app.practice_escape||app.practice_tools.open||app.practice_assist.open||
+       (app.replay_playback?app.menu.show_more_info:app.practice_assist.info)||app.lock_timer_frames||
+       app.replay_menu.active())return std::nullopt;
+    const auto &d=s->dialogue;
+    if(d.phase!=soew::StageDialogue::Phase::Text&&d.phase!=soew::StageDialogue::Phase::KeyDelay)return std::nullopt;
+    return DialoguePaintState{s->stage,d.box_left,d.current,d.reveal.bytes(0),d.reveal.bytes(1)};
+}
+#endif
 bool practice_tools_available(const App &app){
     if(app.local_coop||app.practice_builder||app.practice_load||app.practice_audio_load||app.replay_menu.active()||app.replay_seek)return false;
     if(app.page_transition.active()||app.about_visible)return false;
@@ -3902,6 +3925,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(!enabled||app->stage_scene->paused){app->z_input.clear();app->dialogue_hold.clear();app->mima_dialogue_tap.reset(z_held);}
                 }
                 unsigned iterations=0;
+#ifdef __EMSCRIPTEN__
+                const auto dialogue_before=static_dialogue_paint(*app);
+#endif
                 {
                 const HostPerf::Span span(steps?app->host_perf.get():nullptr,HostPerf::Metric::Simulation);
                 for(unsigned i=0;i<steps&&app->stage_scene;++i){
@@ -4018,6 +4044,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 if(app->host_perf)app->host_perf->simulation_steps(iterations);
                 if(steps||app->display_frames_active){
+#ifdef __EMSCRIPTEN__
+                    if(!dialogue_before||dialogue_before!=static_dialogue_paint(*app))
+#endif
                     InvalidateRect(hwnd,nullptr,FALSE);
                     // The benchmark posts synthetic timer messages. Commit its
                     // first playable frame now instead of letting queued test
@@ -4872,11 +4901,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE float soew_full_akyu_gain(){return soew::akyu_ou
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_confirmed_step(unsigned frame,double p1,double p2,double p3){
     auto &app=browser_app;
     try{
+        const auto dialogue_before=static_dialogue_paint(app);
         auto &run=*app.confirmed_coop;
         const auto step=run.step(*app.stage_scene,*app.replay_session,frame,{std::uint64_t(p1),std::uint64_t(p2),std::uint64_t(p3)});
         if(step.status==soew::ReplayStepStatus::Failed||!step.consumed_tick)
             throw std::runtime_error(step.error.empty()?"TH02 confirmed update did not advance":step.error);
-        InvalidateRect(browser_hwnd,nullptr,FALSE);
+        if(!dialogue_before||dialogue_before!=static_dialogue_paint(app))InvalidateRect(browser_hwnd,nullptr,FALSE);
         return run.finished?2:1;
     }catch(const std::exception &error){std::cerr<<"Confirmed co-op: "<<error.what()<<'\n';return 0;}
 }
@@ -5110,7 +5140,16 @@ int wmain(int argc, wchar_t **argv) {
         try { app.chinese_text=soew::ChineseDisplayPack::load(assets,[&](std::string_view text){verify_chinese_manifest(assets,text);}); }
         catch(const std::exception& error){std::cerr<<"Chinese display pack unavailable: "<<error.what()<<'\n';}
         try { app.chinese_story=soew::ChineseDisplayPack::load(assets,[](std::string_view){},soew::ChineseDisplayPack::Scope::Story); }
-        catch(const std::exception& error){std::cerr<<"Chinese story pack unavailable: "<<error.what()<<'\n';}
+        catch(const std::exception& error){
+#ifdef __EMSCRIPTEN__
+            if(app.browser_language>=0||app.quiet_browser_boot)throw;
+#endif
+            std::cerr<<"Chinese story pack unavailable: "<<error.what()<<'\n';
+        }
+#ifdef __EMSCRIPTEN__
+        if((app.browser_language>=0||app.quiet_browser_boot)&&!app.chinese_story)
+            throw std::runtime_error("TH02 DATA: missing chinese-story-v1.pack");
+#endif
         if(app.settings_enabled){
             app.settings.emplace(settings_dir/"soew-settings.json");
             const auto settings=app.settings->load();settings.apply(app.menu);app.practice_tools.options=settings.practice_advanced;

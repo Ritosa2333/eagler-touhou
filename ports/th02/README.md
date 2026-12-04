@@ -9,12 +9,15 @@
 按 [SoEW Native Web](native-solo/WEB.md) 构建 `soew-full` 并准备素材、字形和音源。在仓库根目录运行：
 
 ```powershell
+uv run ports/th02/native-solo/tools/import_wiki_story.py ports/th02/native-solo/build-web/content
 node ports/th02/scripts/build-eagler.mjs --native-build=ports/th02/native-solo/build-web
 npm --prefix launcher run build:ui-rewrite
 node ports/th02/scripts/dev.mjs
 ```
 
 用 `TH02_NATIVE_BUILD` 可指定另一 SoEW 构建目录。脚本启动 Launcher 和 Relay，测试入口为 [书库](http://127.0.0.1:18320/?test=th02) 和 [联机大厅](http://127.0.0.1:18320/lobby.html?test=th02)。Runtime 包含 SoEW WASM，DATA 提供原生素材、字形和游戏音源，幺乐团录音由 Launcher 按曲下载。
+
+Eagler DATA 内置简、繁中文剧情，单人、合作和观战在进入游戏前读取同一份 `chinese-story-v1.pack`。译文来源及许可见 [SoEW Native](native-solo/README.md#optional-inputs)。
 
 ## 源码许可与部署审核
 
@@ -40,6 +43,7 @@ node ports/th02/tests/launcher-native-browser.mjs
 node ports/th02/tests/launcher-native-room-browser.mjs
 node ports/th02/tests/launcher-native-browser.mjs --touch
 node ports/th02/tests/launcher-native-browser.mjs --limited-touch
+node ports/th02/tests/launcher-native-browser.mjs --dialogue=lang_zh-hans
 $env:TH02_TEST_TOUCH='1'; node ports/th02/tests/launcher-native-room-browser.mjs
 node --test ports/th02/tests/hosted-touch.test.mjs ports/th02/tests/native-coop-peers.test.mjs
 $env:TH02_TEST_SEATS='3'; $env:TH02_TEST_ROUTE='relay'
