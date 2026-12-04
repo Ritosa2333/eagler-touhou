@@ -117,9 +117,8 @@ export async function openManagedDatPackage(options={}){
   const descriptorBytes=ownedBytes(bundle.descriptor,null,1024*1024),descriptor=readDatOggDescriptor(descriptorBytes);
   const id='game-data',data=descriptor.files[id],files=new Map([[id,fileBytes(result,id,data,false)]]),reader=bundle.readFile;
   for(const [fileId,row] of Object.entries(descriptor.files)){
-   // Optional audio is delivered through the same resources command as every
-   // other title, after the shared first-two-track startup barrier.
-   if(fileId===id||descriptor.components.ogg?.files.includes(fileId))continue;
+   // The managed TH128 package owns its installed OGG tracks as well as DATA and language.
+   if(fileId===id)continue;
    current();const receipt=await lease.waitOwned(reader.call(bundle,fileId));current();
    files.set(fileId,fileBytes(receipt,fileId,row,true));
   }

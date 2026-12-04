@@ -3,12 +3,18 @@ import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
 import {NativeChargeHistory,validChargeSample} from './native-charge-history.mjs';
+import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 
-export function createRollbackMatch({seat,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onError=()=>{},now=()=>performance.now()}){
+const RECOVERY_STEPS=4,RECOVERY_MS=5;
+
+export function createRollbackMatch({seat,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
   const fire=[new FireControl(),new FireControl()], pause=createVersusPause(), outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
-  const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,winner:engine._th03_classic_match_winner?.()??-1});
+  const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
   const compare=frame=>{if(!proofs.has(frame)||!remoteProofs.has(frame))return;if(proofs.get(frame)!==remoteProofs.get(frame))throw Error(`双方游戏状态不同步（第 ${frame} 帧）`);proofs.delete(frame);remoteProofs.delete(frame);};
   const freeSlots=Array.from({length:16},(_,i)=>15-i);let captures=0,restores=0,correction=Infinity;
+  let replayThrough=0,scheduled=false,due=-1;
+  let highWater=-1;
+  const earlyShots=new Map();
   const remoteCharge=new NativeChargeHistory(NATIVE_INPUT_AHEAD-1),localCharge=new Map(),chargeBoundaries=new Set();
   let localShadow;
   const supportsCharge=typeof engine._th03_classic_charge_enable==='function';
@@ -25,11 +31,13 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   const release=s=>{freeSlots.push(s.slot);};
   const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;fire.forEach((item,i)=>item.state={...s.fire[i]});pause.restore(s.pause);};
   const sync=new NativeRollback({seat,send:text=>channel.send(text),capture:snapshot,restore,release,onError,maxPrediction:12,canConfirm:frame=>!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame)),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
+    // Scene transitions may consult the native music clock (e.g. WIN).
+    if(!speculative&&engine._th03_classic_scene()!==9)confirmedAudio?.flush();
     const recordedInputs=[...inputs];
     const chargeFrame=needsCharge(frame);
     if(speculative&&(pause.state.owner!==null||(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&128))))return false;
     const menu=pause.advance(inputs,engine._th03_classic_scene(),engine._th03_classic_surrender_allowed());
-    if(menu.paused){fire.forEach(f=>f.reset());outputs.set(frame,{paused:true,lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});lastProgress=now();return;}
+    if(menu.paused){fire.forEach(f=>f.reset());outputs.set(frame,{lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
     if(menu.resumed){fire.forEach(f=>f.reset());if(menu.result>1)engine._th03_classic_surrender(menu.seat,menu.result===3);inputs=[0,0];}
     inputs.forEach((value,seat)=>{const t=unpackTouch(value);engine._th03_classic_touch(seat,t.active,t.begin||false,t.unlimited,t.x,t.y);});
     const selecting=engine._th03_classic_scene()===3;
@@ -61,15 +69,65 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const ptr=engine._th03_classic_audio_commands(),count=engine._th03_classic_audio_command_count();
     let proof;
     if((frame+1)%120===0)proof=engine._th03_classic_scene()===9?engine._th03_semantic_state_hash()>>>0:0;
-    outputs.set(frame,{commands:engine.HEAPU8.slice(ptr,ptr+count*4),count,proof,lanes,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
+    const commands=engine.HEAPU8.slice(ptr,ptr+count*4);
+    if(onShot&&speculative&&frame>highWater&&frame>=replayThrough){
+      for(let at=0;at<commands.length;at+=4)if(ownsShot(commands,at,seat)&&onShot(frame))earlyShots.set(frame,1+(earlyShots.get(frame)??0));
+    }
+    highWater=Math.max(highWater,frame);
+    outputs.set(frame,{commands,proof,lanes,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
     lastProgress=now();
-  },confirm(frame){const output=outputs.get(frame);outputs.delete(frame);if(!output)throw Error('确认帧音频缺失');if(output.needsCharge)remoteCharge.confirm(frame);else remoteCharge.skip(frame);localCharge.delete(frame);chargeBoundaries.delete(frame);confirmedInput=output.lanes;let sound=new Int32Array(0);if(!output.paused){engine.HEAPU8.set(output.commands,engine._th03_classic_audio_commands());if(engine._th03_classic_audio_commit(output.count)!==0)throw Error('原生音频提交失败');const ptr=engine._th03_classic_audio(),count=engine._th03_classic_audio_frames();sound=engine.HEAP32.slice(ptr>>>2,(ptr>>>2)+count*2);}if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}onConfirmedInput(frame,output.inputs,{charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner});onFrame(frame,sound,output.commands);}});
+  },confirm(frame){
+    const output=outputs.get(frame);outputs.delete(frame);
+    if(!output)throw Error('确认帧音频缺失');
+    if(output.needsCharge)remoteCharge.confirm(frame);else remoteCharge.skip(frame);
+    localCharge.delete(frame);chargeBoundaries.delete(frame);confirmedInput=output.lanes;
+    const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
+    earlyShots.delete(frame);
+    if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}
+    onConfirmedInput(frame,output.inputs,{charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters});
+    if(confirmedAudio){if(commands)confirmedAudio.push(commands);}
+    else onFrame(frame,synthesizeConfirmedAudio(engine,commands),commands);
+  }});
   const originalRestore=sync.restore;
   sync.restore=(s,at)=>{originalRestore(s);remoteCharge.rewind(at);for(const frame of outputs.keys())if(frame>=at)outputs.delete(frame);};
   const canPredict=()=>engine._th03_classic_scene()===9&&!!engine._th03_classic_surrender_allowed()&&pause.state.owner===null&&!engine._th03_classic_paused();
-  function reconcile(){
-    if(correction!==Infinity){const frame=correction;correction=Infinity;sync.rewind(frame);}
+  function fail(error){running=false;sync.close();confirmedAudio?.stop();onError(error);}
+  function scheduleDrain(){
+    if(scheduled)return;
+    scheduled=true;
+    schedule(()=>{
+      scheduled=false;
+      if(running)try{drain();}catch(error){fail(error);}
+    });
+  }
+  function drain(fromTick=false){
+    const deadline=now()+RECOVERY_MS;let steps=0;
+    const spent=()=>steps>=RECOVERY_STEPS||(steps>0&&now()>=deadline);
+    if(correction!==Infinity){
+      const frame=correction;correction=Infinity;
+      replayThrough=Math.max(replayThrough,sync.beginRewind(frame));
+    }
     sync.flush();
+    while(sync.frame<replayThrough){
+      if(spent()){scheduleDrain();return;}
+      if(!sync.advance(true))return; // Await exact input at a lifecycle edge.
+      steps++;
+    }
+    replayThrough=0;
+    if(due===sync.frame){
+      if(spent()){scheduleDrain();return;}
+      due=-1;
+      sync.advance(canPredict());
+      steps++;
+    }
+    if(fromTick)return;
+    // Already sampled frames can wake immediately when the peer catches up.
+    // They share the same per-callback budget as historical replay.
+    while(sync.local.has(sync.frame)&&sync.remote.has(sync.frame)){
+      if(spent()){scheduleDrain();return;}
+      if(!sync.advance(false))return;
+      steps++;
+    }
   }
   function receive(messages){
     if(!running)return;
@@ -99,22 +157,22 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       if(!receivedInput)return;
       // Coalesce gameplay corrections until the next simulation tick. A
       // waiting frame or a lifecycle boundary still needs immediate recovery.
-      if(correction!==Infinity&&!boundary&&!sync.blocked&&sync.frame-sync.confirmed<sync.maxPrediction&&canPredict())return;
-      reconcile();
-      while(!sync.closed&&sync.local.has(sync.frame)&&sync.remote.has(sync.frame)&&sync.advance(false)){}
-    }catch(error){running=false;sync.close();onError(error);}
+      if(scheduled)return;
+      if(correction!==Infinity&&!replayThrough&&!boundary&&!sync.blocked&&sync.frame-sync.confirmed<sync.maxPrediction&&canPredict())return;
+      drain();
+    }catch(error){fail(error);}
   }
   channel.onmessage=event=>receive([event.data]);
   channel.oninputbatch=receive;
-  channel.onclose=()=>{if(running){running=false;onError(Error('另一位玩家已断开'));}};
-  return {tick(){if(!running)return;if(now()-lastProgress>10000){running=false;sync.close();onError(Error('另一位玩家连接超时'));return;}
-    const predicting=canPredict();
+  channel.onclose=()=>{if(running)fail(Error('另一位玩家已断开'));};
+  return {tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
+    const frontier=Math.max(sync.frame,replayThrough);
+    const predicting=replayThrough!==0||canPredict();
     // In battle, sample the current frontier only. Pre-sampling an extra
     // frame during a stall keeps one stale control frame ahead of fresh input.
-    if(predicting ? sync.nextLocal===sync.frame : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
+    if(predicting ? sync.nextLocal===frontier : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
     // Send the fresh frontier input first; historical steps use stored inputs.
-    const recovering=correction!==Infinity;
-    if(recovering)reconcile();
-    sync.advance(recovering?canPredict():predicting);
-  },stop(){running=false;sync.close();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
+    due=frontier;
+    if(!scheduled)drain(true);
+  },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
 }

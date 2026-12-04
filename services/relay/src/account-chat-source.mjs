@@ -1,4 +1,4 @@
-import {verifyTh09ReplayReceipt} from '../../../common/contracts/th09-replay-receipt.mjs';
+import {verifyReplayReceipt} from '../../../common/contracts/competition-replay-receipt.mjs';
 
 /** Account identity and chat storage belong to the private API. */
 export function createAccountChatSource({
@@ -90,9 +90,9 @@ export function createAccountChatSource({
       return message.messageId > (removed.get(message.authorId) || 0) ? roomMessage(message, input.room) : null;
     },
     report: (input) => call('reports', scopedInput(input)),
-    recordTh09Round: (input) => call('rounds', input.room ? scopedInput(input) : input, 'th09'),
-    recordTh09Replay: ({duelId, roundId, replay}) => call('replays', {duelId, roundId, replay}, 'th09'),
-    replayReceipt: receipt => verifyTh09ReplayReceipt(secret, receipt),
+    recordRound: (input) => call('rounds', input.room ? scopedInput(input) : input, input.game??'th09'),
+    recordReplay: ({duelId, roundId, replay,game='th09'}) => call('replays', {duelId, roundId, replay}, game),
+    replayReceipt: (receipt,game='th09') => verifyReplayReceipt(secret, receipt,Date.now(),game),
     close() {
       stop.abort();
     },

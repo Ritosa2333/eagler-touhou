@@ -51,6 +51,7 @@ export interface GameDataRoomImportHandle {
   resume(): Promise<void>;
 }
 export interface GameDataImportPorts {
+  openInstallation?(reason: string): void;
   pickFile(options: {accept: string}): Promise<ImportFile | null>;
   pickFiles?(options: {accept: string}): Promise<readonly ImportFile[]>;
   closePlayer(): Promise<boolean>;
@@ -124,6 +125,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
   function available() {return !disposed && !!attempt?.unlocked && !getContext().runtimeReady;}
   function openImport() {
     if (!available()) return;
+    if (ports.openInstallation) {attempt!.dialogDismissed=false;importOpen=true;presentationRevision++;ports.openInstallation(reason);publish();return;}
     attempt!.dialogDismissed = false; importOpen = true; presentationRevision++; publish();
   }
   function fallbackReason(value: string) {return t(getContext().importServer ? 'package.importServerOnly' : 'package.fallbackWaitOrImport', {reason: value});}

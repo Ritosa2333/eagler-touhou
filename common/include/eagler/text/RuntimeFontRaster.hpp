@@ -14,14 +14,18 @@ namespace eagler::text {
 class RuntimeFontRaster {
 public:
     struct Profile { float height; int weight; };
+    // Borrowed coverage remains valid until the next glyph request. Callers
+    // with title-specific layout and compositing can use the same font cache.
+    struct GlyphView { int width,height,stride,left,top; const std::uint8_t* alpha; };
 private:
-    struct Glyph { int advance=0,width=0,height=0; std::vector<std::uint8_t> alpha; };
+    struct Glyph { int advance=0,width=0,height=0,left=0; std::vector<std::uint8_t> alpha; };
     struct Face {
         Profile profile; TTF_Font* font=nullptr; TTF_Font* fallback=nullptr;bool fallbackTried=false;
         std::unordered_map<std::uint32_t,Glyph> glyphs; std::size_t bytes=0;
     };
     std::vector<Face> faces;
     std::vector<std::uint16_t> encoding;
+    std::string primaryPath="/msgothic.ttc",fallbackPath="/unifont.otf";
     bool initialized=false;
     static constexpr std::size_t maxGlyphs=256,maxBytes=1024*1024;
     static TTF_Font* open(const char* path,Profile profile) {
@@ -33,17 +37,18 @@ private:
     const Glyph* glyph(Face& face,std::uint32_t code) {
         const auto requested=code;
         const auto found=face.glyphs.find(code);if(found!=face.glyphs.end())return &found->second;
-        if(!face.font){face.font=open("/msgothic.ttc",face.profile);
-            if(!face.font)face.font=open("/fonts/msgothic.ttc",face.profile);
+        if(!face.font){face.font=open(primaryPath.c_str(),face.profile);
+            if(!face.font&&primaryPath=="/msgothic.ttc")face.font=open("/fonts/msgothic.ttc",face.profile);
             if(!face.font)return nullptr;}
         auto* font=face.font;
         if(!TTF_FontHasGlyph(font,code)){
-            if(!face.fallbackTried){face.fallback=open("/unifont.otf",face.profile);face.fallbackTried=true;}
+            if(!face.fallbackTried){face.fallback=open(fallbackPath.c_str(),face.profile);face.fallbackTried=true;}
             if(face.fallback&&TTF_FontHasGlyph(face.fallback,code))font=face.fallback;
             else code=0x30fb;
         }
         Glyph value;int left,right,bottom,top;
         if(!TTF_GetGlyphMetrics(font,code,&left,&right,&bottom,&top,&value.advance))return nullptr;
+        value.left=left<0?left:0;
         auto* surface=TTF_RenderGlyph_Blended(font,code,{255,255,255,255});if(!surface)return nullptr;
         auto* rgba=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32);SDL_DestroySurface(surface);if(!rgba)return nullptr;
         if(rgba->w<0||rgba->h<0||rgba->w>256||rgba->h>256){SDL_DestroySurface(rgba);return nullptr;}
@@ -81,16 +86,32 @@ public:
     RuntimeFontRaster& operator=(const RuntimeFontRaster&)=delete;
     ~RuntimeFontRaster(){for(auto& face:faces){if(face.font)TTF_CloseFont(face.font);if(face.fallback)TTF_CloseFont(face.fallback);}if(initialized)TTF_Quit();}
     bool initialize(const std::uint8_t* mapping,std::size_t size) {
-        if(initialized)return true;if(!mapping||size!=131072||faces.empty())return false;
-        if(!TTF_Init())return false;
-        faces[0].font=open("/msgothic.ttc",faces[0].profile);
-        if(!faces[0].font)faces[0].font=open("/fonts/msgothic.ttc",faces[0].profile);
-        if(!faces[0].font){TTF_Quit();return false;}
+        if(initialized)return !encoding.empty();if(!mapping||size!=131072||faces.empty())return false;
+        if(!initializeUnicode())return false;
         encoding.resize(65536);for(std::size_t i=0;i<encoding.size();++i)encoding[i]=std::uint16_t(mapping[i*2])|(std::uint16_t(mapping[i*2+1])<<8);
+        return true;
+    }
+    bool initializeUnicode(const char* primary="/msgothic.ttc",const char* fallback="/unifont.otf") {
+        if(initialized)return true;if(!primary||!fallback||faces.empty())return false;
+        primaryPath=primary;fallbackPath=fallback;
+        if(!TTF_Init())return false;
+        faces[0].font=open(primaryPath.c_str(),faces[0].profile);
+        if(!faces[0].font&&primaryPath=="/msgothic.ttc")faces[0].font=open("/fonts/msgothic.ttc",faces[0].profile);
+        if(!faces[0].font){TTF_Quit();return false;}
         initialized=true;return true;
     }
+    bool glyphView(std::uint16_t cp932,std::uint32_t profile,GlyphView& out) {
+        if(encoding.empty())return false;
+        if(cp932>=0xff00)cp932&=255;
+        return unicodeGlyphView(encoding[cp932],profile,out);
+    }
+    bool unicodeGlyphView(std::uint32_t unicode,std::uint32_t profile,GlyphView& out) {
+        if(!initialized||profile>=faces.size()||unicode>0x10ffff||(unicode>=0xd800&&unicode<=0xdfff))return false;
+        const auto* value=glyph(faces[profile],unicode);if(!value)return false;
+        out={value->width,value->height,value->width,value->left,0,value->alpha.data()};return true;
+    }
     template<class Image> bool draw(Image& image,int x,int y,std::uint32_t profile,std::uint32_t color,const std::string& text, bool utf8 = false) {
-        if(!initialized||profile>=faces.size()||image.pitch<image.width*2||image.pixels.size()<std::uint64_t(image.pitch)*image.height)return false;
+        if(!initialized||(!utf8&&encoding.empty())||profile>=faces.size()||image.pitch<image.width*2||image.pixels.size()<std::uint64_t(image.pitch)*image.height)return false;
         auto& face=faces[profile];const auto* cursor=reinterpret_cast<const std::uint8_t*>(text.data());const auto* end=cursor+text.size();
         while (cursor < end && *cursor) {
             std::uint32_t code;
@@ -113,7 +134,7 @@ public:
         }return true;
     }
     int measure(const std::string& text, std::uint32_t profile = 0) {
-        if(!initialized || profile >= faces.size()) return -1;
+        if(!initialized || encoding.empty() || profile >= faces.size()) return -1;
         auto& face = faces[profile];
         const auto* cursor = reinterpret_cast<const std::uint8_t*>(text.data());
         const auto* end = cursor + text.size();

@@ -18,6 +18,7 @@ import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, ty
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
 import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
+import {usesLazyResources} from './resource-preparation';
 import {startPreparedGameBackground} from './game-preparation-background';
 import {oggStartup, requiresCompleteOgg, runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
@@ -77,7 +78,7 @@ export interface PreparedGamePlan {
 }
 export interface PreparedGame extends PreparedGamePlan {
   runtimeSnapshot: RuntimeSnapshot;
-  /** Call only after this exact Runtime has launched. Does not delay launch.
+  /** Call after this exact Runtime presents its room title or launches.
    * Repeated calls share one task. A completed in-flight download may persist
    * after close, but can never attach to a replacement Runtime. */
   startBackground(): Promise<void>;
@@ -152,11 +153,11 @@ async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcq
   return plan;
 }
 async function th075RoomAssetPlan(input: GamePreparationInput): Promise<RuntimePlan | null> {
-  if (input.productId !== 'th075mp' || (input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload')) return null;
+  if (input.productId !== 'th075mp' || input.settings.gameVersion !== 'original' || (input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload')) return null;
   const host = input.acquisition.getMetadata().siteManifest, game = host?.games.th075;
-  if (!host || originalResourcesRequireImport(host, 'th075') || !game?.multiplayerRuntime || !game.th075MultiplayerAssets) return null;
+  if (!host || !game?.multiplayerRuntime) return null;
   const local = await input.acquisition.readCurrent('th075', {gameVersion: input.settings.gameVersion});
-  if (local.generation && local.installation?.source === 'local') return null;
+  if (!usesLazyResources(input.productId, host, local, input.acquisition.getResourceMode?.(input.productId))) return null;
   return {game: 'th075', runtimeVariant: 'multiplayer', entry: game.multiplayerRuntime,
     generation: null, th075SplitAssets: true, runtimeHost: host, publishedRuntime: !!host.shared.runtimeManifest,
     configure: {music: 'none'}};
@@ -184,8 +185,8 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
   if (!isMultiplayer && multiplayer) throw new Error('A single-player Runtime cannot use multiplayer launch options');
   return {limitPresentationTo60: !product.support.highRefreshRate || options.frameLimit60Enabled,
     ...(game === 'th02' ? {th02RapidFire: options.th02RapidFire} : {}),
-    ...(game === 'th03' ? {th03RapidFire: options.th03RapidFire} : {}),
-    ...(game === 'th03' && !isMultiplayer ? {th03FocusEnabled: options.th03FocusEnabled} : {}),
+    ...(game === 'th03' && isMultiplayer ? {th03RapidFire: options.th03RapidFire} : {}),
+    ...(game === 'th03' && isMultiplayer ? {th03PauseLocale: settings.context.uiLocale} : {}),
     touchEnabled: options.touchEnabled, touchMovementMode: options.touchMovementMode, touchSensitivity: options.touchSensitivity,
     touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled,
     ...(game !== 'th128' ? {alwaysHitbox: options.alwaysHitbox} : {}),
@@ -215,7 +216,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     thpracTouchControlsEnabled: settings.options.thpracTouchControlsEnabled, magnifierEnabled: settings.options.magnifierEnabled,
     touchControlOpacity: settings.options.touchControlOpacity, touchLayout: input.touchLayout ? structuredClone(input.touchLayout) : null});
   let music = effectiveMusic(input, generation, host, initial.th075SplitAssets);
-  const catalog = buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
+  const catalog = input.productId === 'th03mp' ? settings.context.languages : buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
     legacyLanguages: host?.games[settings.gameId]?.languages, offlineEntries: settings.context.languages,
     generation, translate: t, priority: languagePriority});
   const entry = selectLanguageEntry(catalog, language);
@@ -252,7 +253,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       music = settings.musicPreference;
   }
   const completeOgg = requiresCompleteOgg(settings.gameId, {
-    music, roomPreload: input.multiplayer?.kind === 'room-preload',
+    music, productId: input.productId,
     room: input.multiplayer?.kind === 'room',
     spectator: input.multiplayer?.kind === 'room' && input.multiplayer.options.netplaySpectator === true,
     replay: input.replayPath !== undefined || input.replayWorkspace === true,
@@ -376,7 +377,7 @@ export async function prepareGame(input: GamePreparationInput & {runtime: Runtim
   return {...result, runtimeSnapshot, startBackground() {
     if (background) return background;
     const snapshot = input.runtime.getSnapshot();
-    if (snapshot.epoch !== runtimeSnapshot.epoch || !snapshot.launched) return Promise.reject(new Error('Launch this prepared Runtime before starting background resources'));
+    if (snapshot.epoch !== runtimeSnapshot.epoch || !(snapshot.launched || snapshot.roomPreview)) return Promise.reject(new Error('Present this prepared Runtime before starting background resources'));
     const deferred = acquired?.kind === 'managed' && input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload' ? acquired.deferredUpdate : null;
     const deferredUpdate = deferred ? {...deferred, generation: result.plan.resourceGeneration ?? deferred.generation} : null;
     background = startPreparedGameBackground({input, prepared: result, epoch: runtimeSnapshot.epoch!, deferredUpdate});

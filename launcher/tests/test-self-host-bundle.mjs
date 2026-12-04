@@ -16,6 +16,7 @@ import {workspacePath} from '../lib/workspace-layout.mjs';
 test("self host bundle", async () => {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = new Map(SELF_HOST_BUNDLE_COPY_RULES.map(rule => [rule.target, rule.source]));
+assert.ok(targets.has('assets/contracts/th075-content.mjs'), 'the shared DATA codec must enter the publisher through compiled contracts');
 assert.equal(targets.size, SELF_HOST_BUNDLE_COPY_RULES.length, "self-host bundle targets must be unique");
 
 function assertCanonicalRelativePath(value, label) {
@@ -52,6 +53,8 @@ function moduleSpecifiers(source, path) {
 const preparationSources=new Map(Object.values(PRODUCT_CONTENT).flatMap(content=>Object.values(content.hostPreparation??{})
   .flatMap(preparation=>preparation?.buildSources??[])).map(source=>[
     relative(project,workspacePath(source.repository,source.source)).replaceAll('\\','/'),source.target]));
+preparationSources.set('../common/fonts/msgothic.ttc', 'shared/msgothic.ttc');
+preparationSources.set('../common/fonts/Umefont.LICENSE.html', 'shared/Umefont.LICENSE.html');
 for (const rule of SELF_HOST_BUNDLE_COPY_RULES) {
   if(preparationSources.has(rule.source))assert.equal(rule.target,preparationSources.get(rule.source),'workspace source must use its declared preparation target');
   else assertCanonicalRelativePath(rule.source, "unsafe self-host bundle source");
@@ -97,8 +100,8 @@ for (const required of [
 assert.ok(!SELF_HOST_BUNDLE_NODE_DEPENDENCIES.includes("typescript"), "self-host bundle must consume compiled Launcher output, not TypeScript");
 assert.deepEqual(
   [...targets.keys()].filter(target => target.startsWith("src/")),
-  ["src/app-shell-sw.js", "src/runtime-cache-sw.js", "src/runtime-program-sw.js", "src/site-mirror-sw.js"],
-  "self-host bundle may ship only the owned classic Service Worker build inputs from src/",
+  ["src/app-shell-sw.js", "src/launcher/th075-retail.mjs", "src/runtime-cache-sw.js", "src/runtime-program-sw.js", "src/site-mirror-sw.js"],
+  "self-host bundle ships only owned Service Worker inputs and the Host preparer's retail converter from src/",
 );
 assert.ok([...targets.keys()].every(target => !target.toLowerCase().endsWith(".mts")),
   "self-host bundle must not ship maintainer TypeScript source");

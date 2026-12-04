@@ -21,7 +21,7 @@ import {PlayerProfileCard} from './PlayerProfileCard';
 import {GameDataIcon} from './ProfileGameDataCard';
 import {ProfilePanelLoading} from './ProfileLoading';
 import type {Profile, ProfileReview} from './ProfilePreview';
-import {gameDataViews, gameDataViewLabels, normalizeProfileDisplay, type ProfileDisplay, type GameDataView} from '../../models/profile-display';
+import {gameDataViews, gameDataViewLabel, normalizeProfileDisplay, type ProfileDisplay, type GameDataView} from '../../models/profile-display';
 import {AppLink} from './AppLink';
 import {launcherSectionHref} from './launcher-sections';
 import {localeHome} from '../../../src/launcher/i18n.mts';
@@ -112,7 +112,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
   const baseline = useMemo(() => normalizeProfileDisplay(initialDisplay), [initialDisplay]);
   const [visible,setVisible] = useState(baseline.visible);
   const [gameDataDefault,setGameDataDefault] = useState(baseline.gameDataDefault ?? 'th09');
-  const enabled = {all: visible.career || visible.records, th09: visible.versus};
+  const enabled = {all: visible.career || visible.records, th03:visible.versus,th075:visible.versus,th09: visible.versus};
   const defaultView = enabled[gameDataDefault] ? gameDataDefault : gameDataViews.find(view => enabled[view]);
   const [busy,setBusy] = useState(false);
   const [processing,setProcessing] = useState<Partial<Record<ProfileImageKind,boolean>>>({});
@@ -267,7 +267,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
             <h3 id="settings-display-title">{t('profile.display')}</h3>
             <fieldset className="settings-game-data" aria-label={t('profile.gameData')}>
               {gameDataViews.map(view => {
-                const label = t(gameDataViewLabels[view]);
+                const label = gameDataViewLabel(view,t);
                 const isDefault = defaultView === view;
                 const visibilityLabel = t(enabled[view] ? 'profile.gameDataHide' : 'profile.gameDataShow');
                 return <div className="settings-game-data-row" key={view} data-hidden={!enabled[view] || undefined}>

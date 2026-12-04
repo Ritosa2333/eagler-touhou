@@ -565,12 +565,12 @@ test('runtime: managed code and DATA stay separately leased and bound to exact g
   assert.equal(f.released.length, 1); await assert.rejects(provide({game: plan.game, generation: plan.generation.id, epoch}), {name: 'AbortError'});
 });
 
-test('runtime: TH14 can request chunk-readable DATA while legacy shells still receive a buffer', async () => {
+for(const game of ['th14','th075'])test(`runtime: ${game} can request chunk-readable DATA while legacy shells still receive a buffer`, async () => {
   const original = new Blob([new Uint8Array([1, 2, 3])]);
   const f = fixture({readData: (generation, options) => owners.readManagedRuntimeData(generation, {
     ...options, readObject: async () => ({blob: original}),
   })});
-  const plan = managedPlan('th14');
+  const plan = managedPlan(game);
   await f.prepare(plan);
   const provide = f.host.__eaglerPrepareManagedRuntimeDataV1;
   const request = {game: plan.game, generation: plan.generation.id, epoch: f.service.getSnapshot().epoch};

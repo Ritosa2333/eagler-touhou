@@ -236,6 +236,9 @@ if (runtimeOption) {
   if (!games.length) throw new Error("Runtime update has no games");
   const runtimeRelease = await verifyRuntimeRelease(input, { requiredGames: games });
   if (runtimeRelease.schema !== RUNTIME_RELEASE_SCHEMA) throw new Error("Runtime updates require an immutable generation");
+  const {assertTh075ResourceParameters} = await import('../lib/th075-resource-parameters.mjs');
+  await assertTh075ResourceParameters({site: appRoot, runtime: input, previous: hostManifest.games.th075,
+    next: runtimeRelease.games.th075, resources: resourcesOption?.slice('--game-resources='.length)});
   if (resourcesOption) {
     const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
     const resources = resolve(resourcesOption.slice("--game-resources=".length));
@@ -246,6 +249,53 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
+      if (game === "th075" && Object.hasOwn(hostManifest.games, game) && Object.hasOwn(runtimeRelease.games, game)) {
+        const {validatePackageDescriptor} = await import('../package/package-descriptor.mjs');
+        const old = hostManifest.games[game];
+        const previous = old.th075MultiplayerAssets;
+        const next = entry.th075MultiplayerAssets;
+        const updatedFields = new Set(['package', 'gameData', 'languages', 'languageOptions', 'th075MultiplayerAssets']);
+        const retained = value => Object.fromEntries(Object.entries(value).filter(([key]) => !updatedFields.has(key)));
+        if (!previous || !next || !/^assets\/th075mp\/[a-f0-9]{64}\.json$/.test(next.path) ||
+            next.path !== `assets/th075mp/${next.sha256}.json` ||
+            !isDeepStrictEqual(retained(entry), retained(old)) || !externalInventoryOption ||
+            !/^th075-[a-f0-9]{16}\.package\.json$/.test(entry.package?.descriptor ?? '')) {
+          throw new Error("th075: resource update requires verified immutable metadata");
+        }
+        const oldBytes = await readFile(resolve(appRoot, previous.path));
+        const nextBytes = await readFile(resolve(resources, next.path));
+        const before = JSON.parse(oldBytes);
+        const after = JSON.parse(nextBytes);
+        const table = JSON.parse(await readFile(resolve(resources, 'data-index.json'), 'utf8'));
+        const records = new Map(table.files.map(file => [file.path, file]));
+        if (createHash("sha256").update(oldBytes).digest("hex") !== previous.sha256 ||
+            createHash("sha256").update(nextBytes).digest("hex") !== next.sha256 ||
+            after.gameplayIdentity !== before.gameplayIdentity || table.gameplayIdentity !== after.gameplayIdentity ||
+            !isDeepStrictEqual(after.files, before.files.filter(file => file.path !== '/fonts/original-glyphs.bin')) ||
+            table.files.some(file => file.path.startsWith('/fonts/')) ||
+            after.files.some(file => !file.path.endsWith('.ogg') && (file.path.startsWith('/fonts/') ||
+              file.bytes !== records.get(file.path)?.bytes || file.sha256 !== records.get(file.path)?.sha256))) {
+          throw new Error("th075: font-file resource index changes gameplay or includes a glyph bank");
+        }
+        const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+        const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+        const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+        if (descriptor.game !== game || descriptor.revision !== entry.package.revision ||
+            descriptor.runtimeRequirement?.dataLayout !== runtimeRelease.games[game].dataLayout ||
+            descriptor.files['shared:unifont.otf']?.target !== '/unifont.otf' ||
+            !descriptor.base.files.includes('shared:unifont.otf') ||
+            Object.values(descriptor.files).some(file => inventory['/' + file.source]?.bytes !== file.bytes ||
+              inventory['/' + file.source]?.sha256 !== file.sha256)) {
+          throw new Error('th075: Package resources disagree with the verified external inventory');
+        }
+        await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
+        await mkdir(dirname(resolve(appRoot, next.path)), {recursive: true});
+        await copyFile(resolve(resources, next.path), resolve(appRoot, next.path));
+        deployment.files.push({path: next.path, ...await fileIdentity(resolve(appRoot, next.path))});
+        hostManifest.games[game] = entry;
+        catalog.games[game] = entry.package;
+        continue;
+      }
       if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);

@@ -66,11 +66,15 @@ export class NativeRollback {
     // own send window even if this simulation is still waiting to catch up.
     return Number.isSafeInteger(frame)&&frame>=0&&frame<this.nextLocal+NATIVE_INPUT_AHEAD;
   }
-  rewind(frame) {
+  beginRewind(frame) {
     const snapshot=this.snapshots.get(frame);if(snapshot==null)throw Error('Rollback snapshot unavailable');
     const end=this.frame;this.restore(snapshot,frame);this.frame=frame;this.rollbacks++;
     for(const [key,saved] of this.snapshots)if(key>=frame){this.release(saved);this.snapshots.delete(key);}
     for(const key of [...this.used.keys()])if(key>=frame)this.used.delete(key);
+    return end;
+  }
+  rewind(frame) {
+    const end=this.beginRewind(frame);
     while(this.frame<end){if(!this.advance(true))break;}
   }
   flush() {

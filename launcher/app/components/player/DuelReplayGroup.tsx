@@ -1,8 +1,8 @@
+import {competitionApi,competitiveGames,competitionCharacterName,type RatedGame} from '../../models/competitive-games';
 import {useEffect, useState, type ReactNode} from 'react';
 import {z} from 'zod';
 import {useLocale} from '../../i18n';
-import {th09CharacterIds, th09CharacterName} from '../../models/th09-character-ratings';
-import {th09PublicUsername, type WatchTh09Replay} from '../../models/th09-replay-archive';
+import {publicUsername, type WatchMatchReplay} from '../../models/competition-replay-archive';
 import {accountRequest} from '../../services/account-client';
 import {useAccountSession} from '../../services/account-session';
 import {Button} from '../../ui/button';
@@ -10,28 +10,28 @@ import {AccountAvatar} from '../launcher/AccountAvatar';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import './duel-replay-group.css';
 
-const character = z.number().refine(id => th09CharacterIds.includes(id));
-const seatUsername = th09PublicUsername.nullable().catch(null);
+const character = (game:RatedGame)=>z.number().int().min(0).max(competitiveGames[game].characterCount-1);
+const seatUsername = publicUsername.nullable().catch(null);
 const seatProfile = z.object({
-  username: th09PublicUsername,
+  username: publicUsername,
   displayName: z.string().optional(),
   avatar: z.string().regex(/^[a-f0-9]{16}$/).optional().catch(undefined),
 }).nullable().catch(null);
-const duelReplayFiles = z.object({
+const duelReplayFiles = (game:RatedGame)=>z.object({
   playerUsernames: z.tuple([seatUsername, seatUsername]).optional().catch(undefined),
   playerProfiles: z.tuple([seatProfile, seatProfile]).optional().catch(undefined),
   files: z.array(z.object({
     roundId: z.string().regex(/^\d{1,16}:\d{1,16}$/),
     name: z.string().min(1).max(160).regex(/^[^<>:"/\\|?*\p{Cc}\p{Cf}]+$/u).optional(),
     frames: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullish(),
-    characters: z.tuple([character, character]),
+    characters: z.tuple([character(game), character(game)]),
   })),
 });
-type ReplayList = z.infer<typeof duelReplayFiles>;
+type ReplayList = z.infer<ReturnType<typeof duelReplayFiles>>;
 type ReplayFile = ReplayList['files'][number];
 
-export function DuelReplayGroup({username, duelId, count, watch, summary, className, currentRoundId, disabled, open}: {
-  username: string; duelId: string; count: number; watch?: WatchTh09Replay;
+export function DuelReplayGroup({game='th09',username, duelId, count, watch, summary, className, currentRoundId, disabled, open}: {
+  game?:RatedGame;username: string; duelId: string; count: number; watch?: WatchMatchReplay;
   summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean; open?: boolean;
 }) {
   const {t, locale} = useLocale();
@@ -40,12 +40,12 @@ export function DuelReplayGroup({username, duelId, count, watch, summary, classN
   const viewer = account.status === 'member' ? account.user.username.toLowerCase() : undefined;
   const [selfOpen, setSelfOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{viewer?: string; value: ReplayList}>();
-  const replays = !accountLoading && loaded?.viewer === viewer ? loaded?.value : undefined;
+  const [loaded, setLoaded] = useState<{game:RatedGame;viewer?: string; value: ReplayList}>();
+  const replays = !accountLoading && loaded?.game===game && loaded?.viewer === viewer ? loaded?.value : undefined;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(false);
-  const endpoint = `v1/th09/duels/${duelId}/replays`;
+  const endpoint = competitionApi(game).replay(duelId);
   const expanded = open ?? selfOpen;
   const inline = open !== undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retrying starts a fresh request for the same replay group.
@@ -54,7 +54,7 @@ export function DuelReplayGroup({username, duelId, count, watch, summary, classN
     const controller = new AbortController();
     setFailed(false);
     void accountRequest(endpoint, undefined, {signal: controller.signal}).then(data => {
-      if (!controller.signal.aborted) setLoaded({viewer, value: duelReplayFiles.parse(data)});
+      if (!controller.signal.aborted) setLoaded({viewer, game,value: duelReplayFiles(game).parse(data)});
     }).catch(() => {if (!controller.signal.aborted) setFailed(true);});
     return () => controller.abort();
   }, [endpoint, expanded, attempt, replays, accountLoading, viewer]);
@@ -62,7 +62,7 @@ export function DuelReplayGroup({username, duelId, count, watch, summary, classN
     if (!watch || busy || disabled) return;
     setBusy(true);
     setActionError(false);
-    void watch({username, duelId, roundId: file.roundId, name: file.name}, action)
+    void watch({game,username, duelId, roundId: file.roundId, name: file.name}, action)
       .catch(() => setActionError(true)).finally(() => setBusy(false));
   }
   function renderSide(file: ReplayFile, side: 0 | 1) {
@@ -71,7 +71,7 @@ export function DuelReplayGroup({username, duelId, count, watch, summary, classN
     const self = !!profile && profile.username.toLowerCase() === viewer;
     return <>
       <span className="th09-replay-side" data-seat={side} data-self={self || undefined}>
-        {th09CharacterName(file.characters[side], t)}
+        {competitionCharacterName(game,file.characters[side],t)}
       </span>
       {profile && <ParticipantAvatar className="th09-replay-avatar" data-seat={side} data-self={self || undefined}
           profile={profile} name={profile.displayName || profile.username} navigateOnClick>

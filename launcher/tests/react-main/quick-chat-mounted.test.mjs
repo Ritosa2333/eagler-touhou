@@ -63,6 +63,9 @@ before(async () => {
       context.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
         export class AccountRequestError extends Error {constructor(code,status){super(code);this.name='AccountRequestError';this.code=code;this.status=status;}}
         export function cancelAccountRequests() {}
+        export const publicProfileChanged='public-profile-changed';
+        export const cachedPublicProfile=()=>undefined;
+        export const subscribePublicProfile=()=>()=>{};
         export async function accountRequest(path,body,options){
           const request=globalThis.__roomAccountRequest;
           if(!request)throw Error('room account API fixture is missing');

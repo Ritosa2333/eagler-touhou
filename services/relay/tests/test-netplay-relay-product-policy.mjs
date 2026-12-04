@@ -139,13 +139,13 @@ async function verifyTh128Difficulty(port) {
       // Move away from both the default Normal and the rank this room will start with.
       const previous = difficulty === 2 ? 3 : 2;
       const previousOnGuest = nextJson(guest, r => r.room?.difficulty === previous, `${name}: previous setting`);
-      const previousOnHost = sendAndReceive(host, { type: "settings", playerCount: 2, difficulty: previous });
+      const previousOnHost = sendAndMatch(host, { type: "settings", playerCount: 2, difficulty: previous }, r => r.room?.difficulty === previous);
       const [previousGuest, previousHost] = await Promise.all([previousOnGuest, previousOnHost]);
       assert.equal(previousHost.room?.difficulty, previous);
 
       const guestSetting = nextJson(guest, r => r.type === "state" &&
         r.room.settingsVersion > previousGuest.room.settingsVersion, `${name}: guest setting`);
-      const hostSetting = sendAndReceive(host, { type: "settings", playerCount: 2, difficulty });
+      const hostSetting = sendAndMatch(host, { type: "settings", playerCount: 2, difficulty }, r => r.room?.difficulty === difficulty && r.room.settingsVersion > previousHost.room.settingsVersion);
       for (const state of await Promise.all([hostSetting, guestSetting])) {
         assert.equal(state.type, "state");
         assert.equal(state.room.difficulty, difficulty, `${name}: room setting`);

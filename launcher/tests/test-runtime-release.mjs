@@ -8,6 +8,16 @@ import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
 import {assertRuntimeProtocolSources} from '../lib/runtime-protocol-shell.mjs';
 
+test('every product rejects generated font pixel banks in Runtime publication',()=>{
+  for(const [game,product]of Object.entries(PRODUCT_GAMES)){
+    if(product.runtimeFileLayout!=='directory')continue;
+    const files=Object.fromEntries(product.runtimeAssets.map(name=>[name,{}]));
+    for(const name of ['fonts/original-glyphs.bin','fonts/font0.bin','fonts/font7.bin.gz']){
+      assert.throws(()=>runtimeFileNames(game,{...files,[name]:{}}),/glyph banks are forbidden/);
+    }
+  }
+});
+
 test('directory epoch helper stays inside the declared protocol sources', () => {
   const shell = `const navigation=runtimeEpochContract(game,query.get('runtimeEpoch'));
 parent.postMessage({protocol,game,...navigation.fields,event:'ready'},location.origin);
