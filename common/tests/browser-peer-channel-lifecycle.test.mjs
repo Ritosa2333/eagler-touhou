@@ -60,6 +60,65 @@ test('a delayed primary offer keeps its connection after TURN becomes active',as
   }finally{f.state.close();}
 });
 
+for(const phase of ['offer','local-description'])for(const rejected of [false,true])test('a retired ICE restart discards delayed '+phase+(rejected?' failure':' completion'),async()=>{
+  const f=fixture();
+  let finish,entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  const delayed=()=>new Promise((resolve,reject)=>{finish=rejected?reject:resolve;entered();});
+  const offer={type:'offer',sdp:'old-restart'};
+  try{
+    const signals=[];f.state.sendSignal=message=>signals.push(message);
+    f.peer.restartAttempts=0;
+    f.pc.createOffer=phase==='offer'?delayed:async()=>offer;
+    f.pc.setLocalDescription=phase==='local-description'?delayed:async description=>{f.pc.localDescription=description;};
+    const pending=f.state.restartPeerIce(1);
+    await waiting;
+    const replacement={connectionState:'connected',signalingState:'stable',
+      localDescription:{type:'offer',sdp:'current'},
+      async setLocalDescription(){throw Error('The retired restart reached the current connection');},close(){}};
+    f.peer.pc=replacement;f.peer.restartInFlight=false;
+    finish(rejected?Error('retired negotiation failed'):phase==='offer'?offer:undefined);
+    await pending;
+    assert.equal(signals.length,0);
+    assert.equal(replacement.localDescription.sdp,'current');
+    assert.equal(f.peer.restartWatchdog,undefined);
+  }finally{f.state.close();}
+});
+
+for(const phase of ['offer','local-description'])test('an active ICE restart preserves its '+phase+' error',async()=>{
+  const f=fixture();
+  const failure=Error('active negotiation failed');
+  try{
+    f.peer.restartAttempts=0;
+    f.pc.createOffer=async()=>{if(phase==='offer')throw failure;return {type:'offer',sdp:'restart'};};
+    f.pc.setLocalDescription=async()=>{throw failure;};
+    await assert.rejects(f.state.restartPeerIce(1),error=>error===failure);
+  }finally{f.state.close();}
+});
+
+test('a replaced peer cannot publish a delayed initial local description',async()=>{
+  let finishLocal,entered;
+  const waiting=new Promise(resolve=>{entered=resolve;});
+  class PeerConnection{
+    signalingState='stable';
+    createDataChannel(label){return {label,readyState:'connecting',bufferedAmount:0,close(){}};}
+    async createOffer(){return {type:'offer',sdp:'retired'};}
+    setLocalDescription(description){return new Promise(resolve=>{finishLocal=()=>{this.localDescription=description;resolve();};entered();});}
+    close(){this.signalingState='closed';}
+  }
+  const f=fixture(PeerConnection);
+  try{
+    f.state.peers.delete(1);
+    const signals=[];f.state.sendSignal=message=>signals.push(message);
+    const pending=f.state.ensurePeer(1);
+    await waiting;
+    f.state.peers.set(1,f.peer);
+    finishLocal();
+    await pending;
+    assert.equal(signals.length,0);
+  }finally{f.state.close();}
+});
+
 for(const kind of ['control','input'])for(const event of ['error','close','open','message']){
   test(`replaced ${kind} channel's delayed ${event} cannot mutate its replacement`,()=>{
     const f=fixture();try{

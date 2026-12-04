@@ -18,7 +18,7 @@ try{await wait(()=>port,'startup');let index=0;
  for(const [product,marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)){
   const id=product+'-'+(7600+index++),prefix=product+'_session_',base=`room=${id}&run=1&players=2`;
   const host=await open(`room=${id}&lobby=${prefix}host&member=${prefix}member_host`),guest=await open(`room=${id}&lobby=${prefix}guest&member=${prefix}member_guest`);
-  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:1});await wait(()=>room(host)?.seats?.[0]&&room(host)?.seats?.[1],'seats');
+  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:Math.min(1,multiplayerConfigForProduct(product).loadouts.length-1)});await wait(()=>room(host)?.seats?.[0]&&room(host)?.seats?.[1],'seats');
   send(host,{type:'set-ready',ready:true});send(guest,{type:'set-ready',ready:true});await wait(()=>room(host)?.seats.slice(0,2).every(s=>s?.ready),'ready');send(host,{type:'start',...(product==='th15mp'?{adonisMode:1}: {})});await wait(()=>host.json.some(m=>m.type==='start'),'start');
   const p0=await open(base+'&player=0&member='+prefix+'member_host'),p1=await open(base+'&player=1&member='+prefix+'member_guest');
   const s0=await open(base+'&player=0&signal=1&member='+prefix+'member_host'),s1=await open(base+'&player=1&signal=1&member='+prefix+'member_guest');

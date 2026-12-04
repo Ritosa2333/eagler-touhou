@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../../app/services/local-save-storage';
+import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
+import {parseWindowsClearRecords, readWindowsClearRecords} from '../../app/services/windows-clear-records';
 import {createReplayStorageReader} from '../../app/services/replay-storage';
 
 function seededDb(factory, name, entries, version = 21, storeName = 'FILE_DATA', keyRoot = name) {
@@ -269,4 +271,29 @@ test('ReplayStorageReader still shares the same safe IDBFS reader', async () => 
 test('committed save dates survive file collection',async()=>{
  const factory=new IDBFactory();await seededDb(factory,'/savesth06',[['score.dat',new Uint8Array([7])]]);
  const [file]=await readLocalSaveFiles('th06',['score.dat'],'ja',factory);assert.equal(file.lastModified,1);
+});
+
+for (const game of ['th16', 'th17']) test(`${game} native score records are read from the single-player save directory`, async () => {
+  const factory = new IDBFactory(), bytes = windowsScoreFile(game), name = 'score' + game + '.dat';
+  assert.equal(await readWindowsClearRecords(game, 'ja', factory), null);
+  await seededDb(factory, '/saves' + game + 'mp', [[name, bytes]]);
+  assert.equal(await readWindowsClearRecords(game, 'ja', factory), null);
+  const path = game === 'th16' ? 'chs/' + name : name;
+  await seededDb(factory, '/saves' + game, [[path, signedBytes(bytes)]]);
+  if (game === 'th16') assert.equal(await readWindowsClearRecords(game, 'ja', factory), null);
+  const data = await readWindowsClearRecords(game, 'lang_zh-hans', factory);
+  assert.equal(data.playCount, 3);
+  assert.equal(data.playtimeSeconds, 3600.25);
+  assert.equal(data.progress.length, game === 'th16' ? 20 : 45);
+  const shot = game === 'th16' ? null : 1;
+  const rows = data.progress.filter(item => item.character === 2 && item.shot === shot);
+  const cleared = rows.find(item => item.difficulty === (game === 'th16' ? 'normal' : 'lunatic'));
+  assert.deepEqual([cleared.clearCount, cleared.cleared, cleared.oneCreditClear, cleared.bestScore], [2, true, false, 421002]);
+  assert.equal(rows.find(item => item.difficulty === 'extra').oneCreditClear, true);
+  assert.equal(rows.find(item => item.difficulty === 'easy').playCount, null);
+  assert.equal(rows.find(item => item.difficulty === 'easy').bestScore, null);
+  assert.equal(rows.find(item => item.difficulty === 'hard').playCount, 0);
+  assert.throws(() => parseWindowsClearRecords(game === 'th16' ? 'th17' : 'th16', bytes));
+  assert.throws(() => parseWindowsClearRecords(game, bytes.subarray(0, -1)));
+  assert.throws(() => parseWindowsClearRecords(game, windowsScoreFile(game, {badChecksum: true})));
 });

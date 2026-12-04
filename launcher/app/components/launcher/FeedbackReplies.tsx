@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, MessageCircle, RefreshCw} from 'lucide-react';
 import {useLocation} from 'react-router';
 import {useLocale, type UiMessageKey} from '../../i18n';
@@ -8,7 +8,7 @@ import {observeMessageUpdates} from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
 import {PublicAccountAvatar} from './AccountAvatar';
-import {FeedbackMarkdown} from './FeedbackMarkdown';
+import {feedbackPreview, FeedbackMarkdown} from './FeedbackMarkdown';
 import {MessageComposer} from './MessageComposer';
 
 const statusLabels = {
@@ -87,6 +87,8 @@ function ReplyReminder({item, listHref}: {item: FeedbackReply; listHref: string}
   const [replying, setReplying] = useState(false);
   const [sent, setSent] = useState(false);
   const [read, setRead] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const preview = useMemo(() => feedbackPreview(item.content), [item.content]);
   const href = listHref + '&' + new URLSearchParams({post: item.postId, reply: item.id});
   const dates = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'});
   return <li className="feedback-reminder">
@@ -96,8 +98,13 @@ function ReplyReminder({item, listHref}: {item: FeedbackReply; listHref: string}
         <strong>{item.author ?? t('feedback.unknownAuthor')}</strong>
         {item.unread && !read && <span className="feedback-unread-dot"><span className="sr-only">{t('messages.unread', {count: 1})}</span></span>}
       </header>
-      <FeedbackMarkdown body={item.content}/>
-      {item.parentContent !== null && <p className="feedback-reply-quote">{item.parentContent}</p>}
+      <details className="feedback-reply-preview" onToggle={event => setExpanded(event.currentTarget.open)}>
+        <summary>{preview || t('feedback.replies')}</summary>
+        {expanded && <>
+          <FeedbackMarkdown body={item.content}/>
+          {item.parentContent !== null && <p className="feedback-reply-quote">{item.parentContent}</p>}
+        </>}
+      </details>
       <footer>
         <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
         {!item.merged && <Button variant="ghost" size="sm" aria-expanded={replying} onClick={() => {

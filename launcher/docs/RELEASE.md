@@ -10,6 +10,8 @@
 - 已有更新的 `main` 提交，使用该提交的自动发布。如果 `main` 的 CI 成功但需要补发，可以在发布工作流选择 **Run workflow**，由它重新确认当前提交及正式基线。
 - 游戏原包、可用作品范围、需要新配方的 Runtime 会在计划阶段要求维护者处理。先在下载节点准备资源和证明，再用下文流程验证并提交候选。
 
+已登记的本地导入单机测试作品首次上线时，可以在 **Run workflow** 填写 `import_game`、已审核的 `candidate_commit` 及线上 `base_release`。先核对完整打包工具的变更只服务于这项接入。流水线比较其他作品的资源声明与程序变更，在指定基线上构建作品程序、验证不可变运行包，并沿用测试站、正式站和镜像验收。主站条目使用已登记的 DATA 身份与本地语言选项。
+
 ## 先核对在线版本
 
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。

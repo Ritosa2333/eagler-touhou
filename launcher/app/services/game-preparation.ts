@@ -22,7 +22,7 @@ import {startPreparedGameBackground} from './game-preparation-background';
 import {runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128InstalledMusic, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from './th128-cloud-language';
-import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {selectTh128Edition, th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
 
 export type MultiplayerPreparation =
@@ -113,8 +113,11 @@ async function mountCloudLanguage(input: FilePreparationInput, plan: RuntimePlan
   if (plan.game !== 'th128') return;
   const packs = input.acquisition.getMetadata().siteManifest?.games.th128?.th128LanguagePacks;
   if (!packs) return;
+  const multiplayer = plan.runtimeVariant === 'multiplayer';
+  const mounted = th128MountedLanguage(plan.generation);
+  if (multiplayer ? !packs.multiplayer : mounted === input.settings.language) return;
   plan.th128CloudLanguage = await prepareTh128CloudLanguage({
-    packs, multiplayer: plan.runtimeVariant === 'multiplayer', language: input.settings.language,
+    packs, multiplayer, language: input.settings.language,
     baseUrl: input.baseUrl, fetchImpl: input.acquisition.getPackageFetch('th128'),
     signal: input.signal, translate: input.translate, onProgress: input.onProgress,
     onFallback: (input as GamePreparationInput).onWarning,
@@ -125,6 +128,14 @@ async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcq
   // Required base files belong to the DATA identity. Complete a legacy font
   // upgrade before the Runtime pins that descriptor; ready may only add optional files.
   plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
+  if (plan.game === 'th128' && plan.generation && !th128InstalledSoundtrack(plan.generation)) {
+    const loaded = await ensureOggStartup({generation:plan.generation, productId:input.productId, music:'ogg-full',
+      acquisition:input.acquisition, completeSet:true, signal:input.signal, translate:input.translate, onProgress:input.onProgress});
+    plan.generation = loaded.generation;
+  }
+  if (plan.game === 'th128' && plan.generation) {
+    plan.generation = selectTh128Edition(plan.generation, plan.runtimeVariant === 'multiplayer' ? 'lang_zh-hans' : input.settings.language);
+  }
   await mountCloudLanguage(input, plan);
   // A DATA-only import has no soundtrack declaration yet. Pin the declaration
   // before loading Runtime so the startup pair and later tracks share one identity.
@@ -301,6 +312,7 @@ export async function prepareRoomResourcePlan(input: GamePreparationInput): Prom
   const acquired = split ? null : await input.acquisition.acquire(request);
   const guard = () => checkPreparationAbort(input.signal);
   const plan = split ?? identityPlan(input, acquired!);
+  if (plan.game === 'th128') plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
   await mountCloudLanguage(input, plan);
   guard(); return finishPlan(input, plan, guard);
 }

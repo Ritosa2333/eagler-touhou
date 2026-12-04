@@ -80,19 +80,22 @@ const bootLoadingScript = `(${showBootstrapLoading.toString()})(${JSON.stringify
 /** Source-extracted original pre-module safety gate and preload presentation. */
 export function OriginalBootstrapHead() {
   const {pathname, search} = useLocation();
+  const base = useHref('/');
   const locale = useDocumentUiLocale();
   const lobby = /\/(?:lobby|lobby\.html)\/?$/.test(pathname);
   const account = /\/login\.html\/?$/.test(pathname);
   const profile = /^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname);
   const home = isLauncherHomePath(pathname);
-  const installs = launcherSection({pathname, search}) === 'installs';
+  const section = launcherSection({pathname, search});
+  const sectionTitle = section === 'installs' ? 'downloadTasks.pageTitle' : section === 'announcements' ? 'announcements.title'
+    : section === 'messages' ? 'messages.private' : section === 'replies' ? 'feedback.replies' : null;
   const mode = account ? new URLSearchParams(search).get('mode') : null;
   const page = account ? mode === 'register' ? 'account.register' : mode === 'reset' ? 'account.forgotPassword' : 'account.login'
-    : lobby ? 'lobby.title' : profile ? 'profile.pageTitle' : installs ? 'downloadTasks.pageTitle' : null;
+    : lobby ? 'lobby.title' : profile ? 'profile.pageTitle' : sectionTitle;
   const title = page ? sitePageTitle(translate(locale, page)) : translate(locale, 'site.documentTitle');
   const description = translate(locale, 'site.description');
   return <>
-    <script>{dispatch}</script>
+    <script>{dispatch.replace('"assets/launcher-background.webp"', JSON.stringify(base + 'assets/launcher-background.webp'))}</script>
     <style>{original.library.css + '\n' + original.lobby.css + '\n' + sharedLobbyPreloadCss +
       '\nhtml[data-original-entry="lobby"] #eaglerPreload,html:not([data-original-entry="lobby"]) #lobbyPreload{display:none}'}</style>
     <style>{loadingActivityCss + '\n' + loadingSceneCss + '\n' + loadingVignettesCss}</style>
@@ -125,8 +128,8 @@ export function OriginalBootstrapHead() {
       <meta name="apple-mobile-web-app-capable" content="yes"/>
       <meta name="apple-mobile-web-app-title" content="EAGLER TOUHOU"/>
       <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-      <link rel="manifest" href="site.webmanifest"/>
-      <link rel="apple-touch-icon" sizes="180x180" href="assets/pwa/apple-touch-icon.png"/>
+      <link rel="manifest" href={base + 'site.webmanifest'}/>
+      <link rel="apple-touch-icon" sizes="180x180" href={base + 'assets/pwa/apple-touch-icon.png'}/>
     </>}
     {!home && <link rel="preload" href={backgroundUrl} as="image" fetchPriority="high"/>}
     <link rel="preload" href={touhouFontUrl} as="font" type="font/woff2" crossOrigin="anonymous"/>

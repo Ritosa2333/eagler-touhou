@@ -16,20 +16,20 @@ test("publication host seed", async () => {
 const seed = createPublicationHostSeed("web-release-test");
 assert.equal(seed.profile, "web-release-test");
 assert.deepEqual(Object.keys(seed.games), Object.keys(PRODUCT_CONTENT));
-assert.ok(!normalizeProductSelection().includes("th14"));
+assert.ok(normalizeProductSelection().includes("th14"));
 assert.deepEqual(normalizeProductSelection("th14"), ["th14"]);
 const selected = createPublicationHostSeed("web-release-test", ["th14"]);
 assert.deepEqual(Object.keys(selected.games), ["th14"]);
 assert.equal(selected.games.th14.gameData.path, "th14.dat");
-assert.throws(() => createPublicationHostSeed("web-release-test", ["hsob"]), /content declaration is missing/);
+assert.throws(() => createPublicationHostSeed("web-release-test", ["unknown"]), /content declaration is missing/);
 const serialized = JSON.stringify(seed);
 for (const forbidden of ["../", "build-web", "artifacts/", "archive/", "dist/"]) {
   assert.ok(!serialized.includes(forbidden), `publication seed contains local path: ${forbidden}`);
 }
-for (const entry of Object.values(seed.games)) {
+for (const [game, entry] of Object.entries(seed.games)) {
   assert.equal(entry.runtime, undefined);
-  assert.equal(entry.gameData.bytes, undefined);
-  assert.equal(entry.gameData.sha256, undefined);
+  assert.equal(entry.gameData.bytes, PRODUCT_CONTENT[game].importIdentity?.bytes);
+  assert.equal(entry.gameData.sha256, PRODUCT_CONTENT[game].importIdentity?.sha256);
   for (const pack of Object.values(entry.music)) assert.equal(pack.base, undefined);
 }
 assert.throws(() => createPublicationHostSeed("web-development"), /non-development profile/);

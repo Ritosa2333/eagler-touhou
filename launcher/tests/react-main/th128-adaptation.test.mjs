@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {test} from 'vitest';
 import {createGameSettingsModel} from '../../app/models/game-settings.ts';
 import {createMetadataService} from '../../app/services/metadata.ts';
+import {createGameInstallation} from '../../app/services/game-installation.ts';
 import {liveRuntimeEntryAuthorized} from '../../app/services/runtime-entry-authority.ts';
 import {HOST_PROTOCOL, productEnabledForBuild, productRequiresImport} from '../../src/contracts/product-catalog.mts';
 import {RELEASE_CATALOG_SCHEMA} from '../../src/contracts/release-catalog.mts';
@@ -12,6 +13,7 @@ import {gamePreferenceStorageKey} from '../../src/launcher/game-preferences.mts'
 import {th128InstalledConfigure, th128InstalledMusic} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from '../../app/services/th128-cloud-language.ts';
 import {provideTh128ManagedPackage, th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {createImportOnlyGameEntry} from '../../lib/publication-host-seed.mjs';
 import {publishedLanguageSelection} from '../../package/package-launcher.mjs';
 
 // The DATA layout is a public format identifier. Bodies and installation
@@ -96,6 +98,51 @@ function hostFixture() {
     }},
   };
 }
+
+test('TH128 lists shared fonts for old installations and declares them in new manifests', async () => {
+  const fonts = ['/msgothic.ttc', '/unifont.otf'];
+  const host = hostFixture();
+  host.shared.resourceMode = 'external';
+  const legacy = validateSiteManifest(host);
+  const fresh = createImportOnlyGameEntry('th128', entry, {thprac: true});
+  assert.deepEqual(fresh.offlineCompatibility.requiredShared, fonts);
+  const {generation} = packageFixture();
+  const service = createGameInstallation({
+    baseUrl: hostOrigin,
+    translate: key => key,
+    acquisition: {
+      readCurrent: async () => ({generation}),
+      getMetadata: () => ({siteManifest: legacy}),
+      getPublication: async () => ({catalog: null}),
+      readSharedFont: async target => target === fonts[0] ? new Blob(['ttcf']) : null,
+    },
+  });
+  const plan = await service.plan('th128', 'original');
+  assert.deepEqual(plan.required.slice(1).map(({id, ready, downloadable}) => ({id, ready, downloadable})), [
+    {id: fonts[0], ready: true, downloadable: true},
+    {id: fonts[1], ready: false, downloadable: true},
+  ]);
+});
+
+test('the production Host publishes Fairy Wars only in the beta library', async () => {
+  const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
+  const multiplayer = 'runtime/th128/multiplayer/' + 'c'.repeat(64) + '/th128.html?hosted=1';
+  const game = createImportOnlyGameEntry('th128', runtime, {thprac: true}, multiplayer);
+  const host = validateSiteManifest({schema: SITE_MANIFEST_SCHEMA, protocol: HOST_PROTOCOL, profile: 'web-release',
+    shared: {resourceMode: 'external', testBuild: false, runtimeManifest: 'runtime-manifest.json', netplayRelay: 'wss://relay.example.org/play/'}, games: {th128: game}});
+  for (const testBuild of [false, true]) {
+    const service = createMetadataService({baseUrl: hostOrigin, storage: null, testBuild, mobile: false,
+      webAudioAvailable: true, webMidiAvailable: false, translate: (_locale, key) => key,
+      fetchImpl: async url => Response.json(new URL(url).pathname === '/site-manifest.json'
+        ? host : {schema: RELEASE_CATALOG_SCHEMA, games: {}})});
+    try {
+      await service.initialize();
+      assert.equal(service.getSnapshot().siteManifestError, null);
+      assert.deepEqual(service.getSnapshot().products, testBuild ? ['th128','th128mp'] : []);
+      assert.equal(service.getSnapshot().siteManifest.games.th128.runtime, runtime);
+    } finally {service.dispose();}
+  }
+});
 
 test('TH128 preview authorizes only the declared same-origin single-player entry', () => {
   const host = validateSiteManifest(hostFixture());
@@ -241,7 +288,7 @@ test('TH128 can choose full OGG before the local installation hint is ready', ()
   settings.hydrate(context);
   assert.equal(settings.getSnapshot().music, 'none');
   settings.setMusic('none');
-  settings.setMusic('ogg-full');
+  settings.setMusic('ogg-stream'); // Shared install dialog requests OGG playback.
   assert.equal(settings.getSnapshot().musicPreference, 'ogg-full');
   assert.equal(settings.getSnapshot().musicPreferenceExplicit, true);
   assert.equal(settings.getSnapshot().music, 'none');

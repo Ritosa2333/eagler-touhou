@@ -154,6 +154,7 @@ test('metadata: latest per-game read wins and dispose prevents stale read/networ
 test('metadata: host publication, test-only product and multiplayer-runtime filters retain main policy', async () => {
   const published = host({th06: hostGame('th06'), th07: hostGame('th07', {multiplayerRuntime: 'runtime/th07/mp.html'}),
     th075: hostGame('th075', {multiplayerRuntime: 'runtime/th075/mp.html'}),
+    th14: hostGame('th14', {gameData: {...hostGame('th14').gameData, path: 'th14.dat'}, multiplayerRuntime: 'runtime/th14/mp.html'}),
     th17: hostGame('th17', {
       gameData: {...hostGame('th17').gameData, path: 'th17.dat'}, multiplayerRuntime: 'runtime/th17/mp.html',
     }), th20: hostGame('th20')});
@@ -161,7 +162,7 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
   const normal = fixture(network(published));
   for (const product of testProducts) assert.equal(normal.getSnapshot().products.includes(product), false);
   await normal.initialize();
-  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th17', 'th07mp', 'th075mp', 'th17mp']);
+  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th14', 'th17', 'th07mp', 'th075mp', 'th14mp', 'th17mp']);
   normal.dispose();
   for (const extra of [{testBuild: true}, {baseUrl: 'https://launcher.invalid/deploy/?test'}]) {
     const service = fixture(network(published), extra); await service.initialize();
@@ -174,8 +175,8 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
 });
 
 test('published experimental games and multiplayer runtimes require the visibility preference', async () => {
-  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19', 'th20', 'hsob'];
-  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19'];
+  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
+  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19'];
   const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
   const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];

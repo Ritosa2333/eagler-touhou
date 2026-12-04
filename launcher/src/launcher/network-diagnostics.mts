@@ -4,7 +4,7 @@ export type NetworkDiagnosticKind = "ws" | "turn" | "nat" | "ipv6";
 
 export interface NetworkDiagnosticResult {
   kind: NetworkDiagnosticKind;
-  good: boolean;
+  good: boolean | null;
   value: string;
 }
 
@@ -24,7 +24,7 @@ export interface NetworkDiagnosticsSnapshot {
   readonly hidden: boolean;
   readonly running: boolean;
   readonly rows: Readonly<Record<NetworkDiagnosticKind, {
-    readonly state: "pending" | "good" | "bad";
+    readonly state: "pending" | "good" | "bad" | "warning";
     readonly value: string;
   }>>;
 }
@@ -46,7 +46,10 @@ export type NetworkDiagnosticMessageKey =
   | "networkCheck.failed"
   | "networkCheck.unavailable"
   | "networkCheck.ipv6Available"
-  | "networkCheck.ipv6Unavailable";
+  | "networkCheck.ipv6Unavailable"
+  | "networkCheck.directLimited"
+  | "networkCheck.udpAvailable"
+  | "networkCheck.undetermined";
 
 type CandidateSummary = {
   type: RTCIceCandidateType | "";
@@ -257,13 +260,6 @@ function ipv4Address(address: string): boolean {
   return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(address);
 }
 
-function privateIpv4(address: string): boolean {
-  const parts = address.split(".").map(Number);
-  return parts[0] === 10 || parts[0] === 127 || (parts[0] === 192 && parts[1] === 168) ||
-    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 169 && parts[1] === 254) ||
-    (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127);
-}
-
 function globalIpv6(address: string): boolean {
   const normalized = address.replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
   if (!normalized.includes(":") || normalized.endsWith(".local") || normalized === "::" || normalized === "::1") return false;
@@ -272,8 +268,9 @@ function globalIpv6(address: string): boolean {
   return true;
 }
 
-export function classifyNat(candidates: CandidateSummary[]): "NAT1" | "NAT3" | "NAT4" | null {
-  if (candidates.some(candidate => candidate.type === "host" && ipv4Address(candidate.address) && !privateIpv4(candidate.address))) return "NAT1";
+export function classifyIpv4Mapping(candidates: CandidateSummary[]): "multipleMappings" | "observedMapping" | null {
+  // Host candidates alone prove neither Internet reachability nor receipt of
+  // external UDP. This also avoids treating VPN/TUN interface addresses as public.
   const reflexive = candidates.filter(candidate => candidate.type === "srflx" && ipv4Address(candidate.address));
   const mappings = new Map<string, Set<string>>();
   for (const candidate of reflexive) {
@@ -283,10 +280,10 @@ export function classifyNat(candidates: CandidateSummary[]): "NAT1" | "NAT3" | "
     if (!mappings.has(source)) mappings.set(source, new Set());
     mappings.get(source)?.add(mapped);
   }
-  if ([...mappings.values()].some(mapped => mapped.size > 1)) return "NAT4";
-  // Without a server-reflexive candidate the browser has not supplied enough
-  // evidence to distinguish restrictive NAT from blocked/failed STUN.
-  return reflexive.length ? "NAT3" : null;
+  if ([...mappings.values()].some(mapped => mapped.size > 1)) return "multipleMappings";
+  // ICE agents may deduplicate server responses. One visible mapping does
+  // not prove endpoint independence, and no candidate tests inbound filtering.
+  return reflexive.length ? "observedMapping" : null;
 }
 
 function ipv6Available(candidates: CandidateSummary[]): boolean {
@@ -423,7 +420,7 @@ export function createNetworkDiagnosticsState(options: NetworkDiagnosticsStateOp
     publish({hidden: false, running: true, rows});
   };
   const settle = ({kind, good, value}: NetworkDiagnosticResult) => {
-    const state = good ? "good" : "bad";
+    const state = good === null ? "warning" : good ? "good" : "bad";
     if (snapshot.rows[kind].state === state && snapshot.rows[kind].value === value) return;
     publish({...snapshot, rows: Object.freeze({...snapshot.rows, [kind]: Object.freeze({state, value})})});
   };
@@ -435,31 +432,30 @@ export function createNetworkDiagnosticsState(options: NetworkDiagnosticsStateOp
     try {
       const relayUrl = options.getRelayUrl();
       const fallbackIceServers = options.getFallbackIceServers();
-      const candidatesPromise = gatherCandidates(fallbackIceServers);
+      // Handle rejection immediately, even while the signaling probe is pending.
+      // A blocked WebRTC API is an unknown result, not an IPv4 connection failure.
+      const candidatesPromise = gatherCandidates(fallbackIceServers).catch(() => []);
       let relay: RelayProbe | null = null;
       try {
         relay = await probeRelay(relayUrl, 6000, options.createRelaySocket);
-        settle({ kind: "ws", good: relay.latencyMs < 180, value: options.translate("networkCheck.wsLatency", { latency: relay.latencyMs }) });
+        settle({ kind: "ws", good: relay.latencyMs < 180 ? true : null, value: options.translate("networkCheck.wsLatency", { latency: relay.latencyMs }) });
       } catch {
         settle({ kind: "ws", good: false, value: options.translate("networkCheck.failed") });
       }
 
       const turnPromise = relay ? probeTurnLatency(relay.iceServers).then(latency => {
-        settle({ kind: "turn", good: latency < 180, value: options.translate("networkCheck.turnLatency", { latency }) });
+        settle({ kind: "turn", good: latency < 180 ? true : null, value: options.translate("networkCheck.turnLatency", { latency }) });
       }).catch(error => {
         settle({ kind: "turn", good: false, value: options.translate(String(error).includes("unavailable") ? "networkCheck.unavailable" : "networkCheck.failed") });
       }) : Promise.resolve(settle({ kind: "turn", good: false, value: options.translate("networkCheck.unavailable") }));
 
-      try {
-        const candidates = await candidatesPromise;
-        const nat = classifyNat(candidates);
-        settle({ kind: "nat", good: !!nat && nat !== "NAT4", value: nat || options.translate("networkCheck.failed") });
-        const ipv6 = ipv6Available(candidates);
-        settle({ kind: "ipv6", good: ipv6, value: options.translate(ipv6 ? "networkCheck.ipv6Available" : "networkCheck.ipv6Unavailable") });
-      } catch {
-        settle({ kind: "nat", good: false, value: options.translate("networkCheck.failed") });
-        settle({ kind: "ipv6", good: false, value: options.translate("networkCheck.ipv6Unavailable") });
-      }
+      const candidates = await candidatesPromise;
+      const mapping = classifyIpv4Mapping(candidates);
+      settle({ kind: "nat", good: mapping === "observedMapping" ? true : null,
+        value: options.translate(mapping === "observedMapping" ? "networkCheck.udpAvailable" :
+          mapping === "multipleMappings" ? "networkCheck.directLimited" : "networkCheck.undetermined") });
+      const ipv6 = ipv6Available(candidates);
+      settle({ kind: "ipv6", good: ipv6, value: options.translate(ipv6 ? "networkCheck.ipv6Available" : "networkCheck.ipv6Unavailable") });
       await turnPromise;
     } finally {
       running = false;
