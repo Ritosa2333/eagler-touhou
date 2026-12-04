@@ -121,6 +121,10 @@ if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NA
     add_library(eagler::native_udp_transport ALIAS eagler_common_native_udp_transport)
     target_include_directories(eagler_common_native_udp_transport SYSTEM PRIVATE "${eagler_enet_SOURCE_DIR}/include")
     target_link_libraries(eagler_common_native_udp_transport PUBLIC eagler::netplay_headers PRIVATE enet)
+    get_target_property(_eagler_enet_source enet SOURCE_DIR)
+    configure_file("${_eagler_enet_source}/LICENSE" "licenses/LICENSE-ENet.txt" COPYONLY)
+    set_property(TARGET eagler_common_native_udp_transport PROPERTY EAGLER_NATIVE_RUNTIME_FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/licenses/LICENSE-ENet.txt")
     if(WIN32)
         target_link_libraries(eagler_common_native_udp_transport PRIVATE ws2_32 winmm)
     endif()
@@ -173,7 +177,7 @@ if(EAGLER_COMMON_NATIVE_WEBRTC)
             src/netplay/NativeStagePeerTransport.cpp src/netplay/DesktopSwarmTurn.cpp)
         target_link_libraries(eagler_common_native_peer_transport
             PUBLIC nlohmann_json::nlohmann_json
-            PRIVATE eagler::native_room_services eagler::native_udp_transport SDL3::SDL3 eagler::native_http)
+            PRIVATE eagler::native_room_services eagler::native_udp_transport SDL3::SDL3)
     endif()
 endif()
 
