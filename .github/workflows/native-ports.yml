@@ -110,7 +110,7 @@ jobs:
       matrix:
         include:
           - { preset: linux-x64, compiler: g++, emulator: '' }
-          - { preset: linux-arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { preset: linux-arm64, compiler: g++-aarch64-linux-gnu, emulator: 'qemu-aarch64;-L;/usr/aarch64-linux-gnu' }
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
       EAGLER_CORE_EMULATOR: ${{ matrix.emulator }}
