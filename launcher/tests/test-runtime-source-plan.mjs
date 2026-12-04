@@ -9,6 +9,20 @@ import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
 import { planRuntimeSourceBuild, runtimeBuildInputKey } from "../lib/runtime-source-plan.mjs";
 
+test('candidate recipe inventory runs before installing compiler dependencies', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));
+  const script = resolve(root, 'launcher/scripts/build-runtime-candidate.mjs');
+  try {
+    for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts']) await mkdir(resolve(root,path), {recursive:true});
+    for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
+      await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
+    const plan = resolve(root, 'plan.json');
+    await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}]}));
+    assert.deepEqual(JSON.parse(execFileSync(process.execPath,[script,'--missing',plan],{encoding:'utf8'})),[]);
+    assert.ok(JSON.parse(execFileSync(process.execPath,[script,'--list'],{encoding:'utf8'})).includes('th20'));
+  } finally {await rm(root,{recursive:true,force:true});}
+});
+
 test('Runtime cache reuses frontend-only changes and invalidates native inputs and production base', async () => {
   const root = await mkdtemp(resolve(tmpdir(),'eagler-runtime-key-'));
   const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();

@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
-import {runtimeBuildInputKey} from '../lib/runtime-source-plan.mjs';
 
 const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20'];
 const reuseRecipes = new Map([['th12', 'crash-reporter']]);
@@ -21,6 +20,7 @@ if (process.argv.length === 4 && process.argv[2] === '--missing') {
   console.log(JSON.stringify(updates.filter(update => !canBuild(update)).map(({game}) => game)));
   process.exit(0);
 }
+const {runtimeBuildInputKey} = await import('../lib/runtime-source-plan.mjs');
 if (process.argv.length===6 && process.argv[2]==='--cache-key') {
   const [checkout,game,planFile]=process.argv.slice(3);
   console.log(runtimeBuildInputKey(resolve(checkout),game,JSON.parse(await readFile(planFile,'utf8'))));
