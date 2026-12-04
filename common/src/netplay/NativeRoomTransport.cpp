@@ -2,7 +2,6 @@
 #include "NativePeerTransport.hpp"
 #include "DesktopSwarmTurn.hpp"
 #include "NativeAdaptiveRoute.hpp"
-#include <eagler/netplay/NativeHttp.hpp>
 #include <eagler/netplay/NativeUdpTransport.hpp>
 #include <nlohmann/json.hpp>
 #include <rtc/websocket.hpp>
@@ -46,54 +45,6 @@ struct ReplayReceipts {
     std::mutex mutex;
     std::deque<std::string> pending;
 };
-
-long postReplay(const std::string &origin, const std::string &token, const std::vector<std::uint8_t> &file, std::string &receipt)
-{
-    NativeHttpRequest request;
-    request.url = origin;
-    request.fixedPath = "/api/v1/th09/replays";
-    request.body = {reinterpret_cast<const char *>(file.data()), file.size()};
-    request.headers = {"Content-Type: application/octet-stream", "Authorization: Bearer " + token};
-    const auto response = PostNativeHttp(request);
-    if (response.complete && response.status == 200) {
-        const auto result = Json::parse(response.body, nullptr, false);
-        if (result.is_object() && result.contains("receipt") && result["receipt"].is_string())
-            receipt = result["receipt"].get<std::string>();
-    }
-    return response.status;
-}
-
-void queueReplay(std::string origin, std::string token, std::int64_t expiresAt, std::vector<std::uint8_t> file,
-    std::shared_ptr<ReplayReceipts> receipts, bool notify)
-{
-    static std::atomic<unsigned> active{0};
-    if (active.fetch_add(1, std::memory_order_relaxed) >= 4) {
-        active.fetch_sub(1, std::memory_order_relaxed);
-        return;
-    }
-    try {
-        // This job owns its bytes and can finish after the room closes.
-        std::thread([origin = std::move(origin), token = std::move(token), expiresAt,
-            file = std::move(file), receipts = std::move(receipts), notify]() mutable {
-            try {
-                for (int delay = 250; unixMillis() < expiresAt; delay = (std::min)(delay * 2, 5000)) {
-                    std::string receipt;
-                    const auto status = postReplay(origin, token, file, receipt);
-                    if (notify && !receipt.empty() && receipt.size() <= 160) {
-                        std::lock_guard<std::mutex> lock(receipts->mutex);
-                        if (receipts->pending.size() < 16) receipts->pending.push_back(std::move(receipt));
-                    }
-                    if (status && status < 500 && status != 408 && status != 429) break;
-                    if (unixMillis() + delay >= expiresAt) break;
-                    std::this_thread::sleep_for(std::chrono::milliseconds(delay));
-                }
-            } catch (const std::exception &) {}
-            active.fetch_sub(1, std::memory_order_relaxed);
-        }).detach();
-    } catch (const std::exception &) {
-        active.fetch_sub(1, std::memory_order_relaxed);
-    }
-}
 
 rtc::WebSocket::Configuration signalConfiguration(const std::string &url)
 {
@@ -328,6 +279,7 @@ struct NativeRoomTransport::Impl
     std::function<void(std::unique_ptr<NativePeerTransport>, std::unique_ptr<NativeAdaptiveRoute>)> retireTransport;
     bool adaptiveActive = false;
     bool reportMatch = false;
+    MatchReplayUploader replayUploader = nullptr;
     bool replayUploadEnabled = false;
     std::optional<ReplayUpload> replayUpload;
     std::optional<std::uint32_t> replayCompleted;
@@ -357,11 +309,21 @@ struct NativeRoomTransport::Impl
 
     void uploadReplay()
     {
-        if (!replayUpload || replayUpload->token.empty() || replayUpload->file.empty()) return;
+        if (!replayUploader || !replayUpload || replayUpload->token.empty() || replayUpload->file.empty()) return;
         auto upload = std::move(*replayUpload);
         replayCompleted = upload.start;
         replayUpload.reset();
-        queueReplay(std::move(upload.origin), std::move(upload.token), upload.expiresAt, std::move(upload.file), replayReceipts, upload.notify);
+        try {
+            MatchReplayUpload job{std::move(upload.origin), std::move(upload.token), upload.expiresAt, std::move(upload.file), {}};
+            if (upload.notify) {
+                job.onReceipt = [receipts = replayReceipts](std::string receipt) {
+                    if (receipt.empty() || receipt.size() > 160) return;
+                    std::lock_guard<std::mutex> lock(receipts->mutex);
+                    if (receipts->pending.size() < 16) receipts->pending.push_back(std::move(receipt));
+                };
+            }
+            replayUploader(std::move(job));
+        } catch (const std::exception &) {}
     }
 
     void openSignal(bool reconnect = false)
@@ -499,7 +461,7 @@ struct NativeRoomTransport::Impl
             nextSignalAttempt = {};
             signalRetry = std::chrono::milliseconds(500);
             reportMatch = message.value("th09MatchReport", false);
-            replayUploadEnabled = message.value("th09ReplayUpload", false);
+            replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", false);
             replaceCapable = replaceCapable || message.value("rtcReplace", false);
             if (!transport) {
                 iceServers = message.value("iceServers", Json::array());
@@ -771,12 +733,20 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
 void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
                                   std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute)
 {
+    Connect(signalUrl, std::move(tag), localPlayer, playerCount, preferTurn, initialRoute, nullptr);
+}
+
+void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
+                                  std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute,
+                                  MatchReplayUploader uploader)
+{
     if (localPlayer >= playerCount || playerCount < 2
         || (signalUrl.rfind("ws://", 0) != 0 && signalUrl.rfind("wss://", 0) != 0))
         throw std::invalid_argument("Invalid native room configuration");
     Close();
     if (!worker_) worker_ = std::make_unique<ConnectionWorker>();
     auto next = std::make_unique<Impl>();
+    next->replayUploader = uploader;
     next->signalUrl = signalUrl;
     if (playerCount == 2 && !preferTurn)
         next->signalUrl += signalUrl.find('?') == std::string::npos

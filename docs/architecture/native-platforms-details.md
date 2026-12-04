@@ -92,7 +92,6 @@ th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。t
 | --- | --- | --- |
 | 核心与宿主的构建隔离不一致 | th08、th09、th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
 | 大厅与观战在构建上仍绑定 WebRTC | `EAGLER_COMMON_NATIVE_ROOM` 要求启用 WebRTC，相关实现并入同一传输目标 | 接入需要独立大厅或观战的宿主时，复用现有接口拆目标，依据真实调用方验收。[当前组装](../../common/CMakeLists.txt) |
-| 作品上传业务混入共用传输 | `NativeRoomTransport` 固定 th09 录像上传地址，并承担提交重试，实际调用方为 th09 | 作品上传由本作宿主接入既有 HTTP 服务，拆分时回归现有授权、重试与回执消息。[当前实现](../../common/src/netplay/NativeRoomTransport.cpp) |
 | 原生准备覆盖与安装布局尚未统一 | 已接入入口复用本机文件读取器，桌面辅助入口假定 `bin/program` | 其余宿主沿统一准备接入，再按目标系统处理依赖与应用布局；移动平台沿现有 `ReadNativeRuntime` 入口提供根目录和模块。 |
 | 桌面事件与图形路径尚未覆盖完整设备生命周期 | 已有失焦和退出接线，移动端前后台、低内存及 GPU 重建需实际设备 | 参考 th06、th07 的现有入口，逐项接入已有设备模块。 |
 | arm64 与其他工具链的整作覆盖不足 | Linux arm64 已构建 th08、th10 两版及 th09 的五个完整 SDL 程序，完整运行证据以 Windows/Linux x64 为主 | 继续包准备、录像、房间与设备验收，构建和设备通过分别登记。 |
@@ -174,6 +173,8 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/src/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/src/netplay/BrowserPeerTransport.cpp)
 
 TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](../../archive/native-platform-audit-20261130/README.md#原生-websocket-证书校验)
+
+th09 宿主接入录像上传实现，复用现有 HTTP 服务处理本作地址与重试。房间按原时序配对授权和文件，回执通道属于原连接。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[宿主实现](../../ports/th09/desktop/MatchReplayUpload.cpp) | [房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp)
 
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 

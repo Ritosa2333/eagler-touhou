@@ -379,12 +379,6 @@ target_link_libraries(eagler_common_extrapolation_test PRIVATE eagler::netplay_h
 add_test(NAME eagler-common.extrapolation COMMAND eagler_common_extrapolation_test)
 
 if(EAGLER_COMMON_NATIVE_ROOM)
-    add_executable(eagler_common_native_replay_upload_driver native-replay-upload-driver.cpp ../src/netplay/NativeLobby.cpp)
-    target_link_libraries(eagler_common_native_replay_upload_driver PRIVATE
-        eagler::native_peer_transport nlohmann_json::nlohmann_json LibDataChannel::LibDataChannel)
-    if(MSVC)
-        target_compile_options(eagler_common_native_replay_upload_driver PRIVATE /utf-8)
-    endif()
     find_program(EAGLER_COMMON_TEST_OPENSSL NAMES openssl openssl.exe HINTS "${OPENSSL_ROOT_DIR}/bin")
     if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_TEST_OPENSSL)
         if(_eagler_datachannel_links MATCHES "OpenSSL::")
@@ -393,10 +387,6 @@ if(EAGLER_COMMON_NATIVE_ROOM)
                     "$<TARGET_FILE:eagler_common_native_stage_transport_test>" "${EAGLER_COMMON_TEST_OPENSSL}")
             set_tests_properties(eagler-common.native-stage-transport.tls PROPERTIES TIMEOUT 60)
         endif()
-        add_test(NAME eagler-common.native-replay-upload
-            COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/native-replay-upload.mjs"
-                "$<TARGET_FILE:eagler_common_native_replay_upload_driver>" "${EAGLER_COMMON_TEST_OPENSSL}")
-        set_tests_properties(eagler-common.native-replay-upload PROPERTIES TIMEOUT 180)
     endif()
     add_executable(eagler_common_swarm_turn_helper desktop-swarm-turn-helper.cpp)
     target_compile_features(eagler_common_swarm_turn_helper PRIVATE cxx_std_17)

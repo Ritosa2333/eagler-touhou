@@ -6,6 +6,7 @@
 #if TH09_NATIVE_ROOM
 #include <string>
 #include <nlohmann/json_fwd.hpp>
+namespace Netplay { struct MatchReplayUpload; }
 #endif
 
 namespace th09::desktop {
@@ -23,6 +24,8 @@ const char* error();
 void shutdown();
 
 #if TH09_NATIVE_ROOM
+void upload_match_replay(Netplay::MatchReplayUpload upload) noexcept;
+
 struct RoomRuntime {
     std::string build, generation, runtimeGeneration;
 };
