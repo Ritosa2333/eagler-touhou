@@ -1,3 +1,4 @@
+import {competitionForProduct,normalizeMatch} from '../../../common/contracts/competition.mjs';
 import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from '../../src/launcher/pc98-initial-stock.mts';
 import {validTh128FreezeMotivationMultiplier} from '../../src/launcher/th128-freeze-motivation.mts';
 import {relayFailureDetail} from './network-failure';
@@ -37,7 +38,7 @@ import {
 } from '../../src/launcher/multiplayer-runtime-options.mts';
 import { recommendMultiplayerInputTiming } from '../../src/launcher/multiplayer-input-timing.mts';
 import {th09CharacterLoadout} from '../../src/launcher/th09-room-stats.mjs';
-import {ratingSettled} from '../models/competitive-games';
+import {ratingSettled,ratingGameForProduct} from '../models/competitive-games';
 import {
   parseMeasuredNetplayTiming,
   resolveAdonisPredictionReserve,
@@ -711,9 +712,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         }
         return;
       }
-      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating'].includes(String(message.type))) {
+      if(message.type==='competition-replay-upload'){
+        if(!Number.isSafeInteger(message.serial)||Number(message.serial)>state.startSerial||message.game!==competitionForProduct(product))return;
+        void ports.runtime?.()?.requestReplayUpload(message).then(receipt=>{
+          if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
+        }).catch(()=>{});return;
+      }
+      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
-        if (message.type === 'th09-rating' && typeof window !== 'undefined') window.dispatchEvent(new Event(ratingSettled('th09')));
+        if ((message.type === 'th09-rating'||message.type==='competition-rating') && typeof window !== 'undefined') {
+          const game=ratingGameForProduct(product);if(game)window.dispatchEvent(new Event(ratingSettled(game)));
+        }
         return;
       }
       if (message.type === 'room-product' && ports.routes.switchProduct && room &&
@@ -1853,7 +1862,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     setRollbackEnabled,
     timingRecommendation,
     acceptMeasuredTiming,
-    acceptTh09Match(value: unknown) {
+    acceptMatch(value: unknown) {
       if (
         !['th03mp', 'th075mp', 'th09mp', 'th19mp'].includes(product!) ||
         (state.seat !== 0 && state.seat !== 1) ||
@@ -1864,19 +1873,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         typeof value !== 'object'
       )
         return;
-      const match = value as Record<string, unknown>;
-      if ((product === 'th03mp' || product === 'th075mp') && state.seat !== 0) return;
-      if (product === 'th09mp' && state.seat === 1 && match.winner !== 0 && match.winner !== 1) return;
-      const characters = product === 'th09mp' && Array.isArray(match.characters) && match.characters.length === 2 &&
-        match.characters.every(id => !!th09CharacterLoadout(id)) ? match.characters : undefined;
-      send({
-        type: 'th09-match',
-        serial: state.startSerial,
-        start: match.start,
-        frames: match.frames,
-        ...(match.winner !== undefined ? { winner: match.winner } : {}),
-        ...(characters ? { characters } : {}),
-      });
+      const game=competitionForProduct(product),raw=value as Record<string,unknown>;
+      if(game){const match=normalizeMatch(game,raw);if(match)send({type:'competition-match',serial:state.startSerial,...match});return;}
+      // th19 keeps its existing live scoreboard and is not a rated competition.
+      if(state.seat===0)send({type:'th09-match',serial:state.startSerial,start:raw.start,frames:raw.frames,...(raw.winner!==undefined?{winner:raw.winner}:{})});
     },
     noteActivity,
     setRoomSettingsOpen(open: boolean) {

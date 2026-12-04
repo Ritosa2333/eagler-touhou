@@ -2869,5 +2869,14 @@
   "room_loadoutGuide_th17_wolf": "Boosts focused fire. Roaring with at least three wolf spirits strengthens it further.",
   "room_loadoutGuide_th17_otter": "Strengthens bombs. Roaring with at least three otter spirits creates orbiting bullet clearers.",
   "room_loadoutGuide_th17_eagle": "Boosts unfocused fire. Roaring with at least three eagle spirits strengthens it further.",
-  "room_loadoutGuide_heading": "Shot type guide"
+  "room_loadoutGuide_heading": "Shot type guide",
+  "multiplayer_character_th03_0": "Reimu Hakurei",
+  "multiplayer_character_th03_1": "Mima",
+  "multiplayer_character_th03_2": "Marisa Kirisame",
+  "multiplayer_character_th03_3": "Ellen",
+  "multiplayer_character_th03_4": "Kotohime",
+  "multiplayer_character_th03_5": "Kana Anaberal",
+  "multiplayer_character_th03_6": "Rikako Asakura",
+  "multiplayer_character_th03_7": "Chiyuri Kitashirakawa",
+  "multiplayer_character_th03_8": "Yumemi Okazaki"
 }

@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /** Preserve confirmed rounds across Relay restarts and retry delivery in order. */
-export function createTh09RoundOutbox({ file, send, onStored, retryMs = 1000 }) {
+export function createCompetitionOutbox({ file, send, onStored, retryMs = 1000 }) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
@@ -37,18 +37,18 @@ export function createTh09RoundOutbox({ file, send, onStored, retryMs = 1000 }) 
       while (!closed) {
         const next = head.get();
         if (!next) break;
-        const round = JSON.parse(next.payload);
+        const round = JSON.parse(next.payload);round.game??='th09';
         let result;
         try {
           result = await send(round);
         } catch (error) {
           if (closed) return;
           if (![400, 409, 413].includes(error?.status) && !(round.replay && error?.status === 404)) {
-            console.warn('th09 round delivery delayed:', error?.code || error?.name);
+            console.warn('competition round delivery delayed:', error?.code || error?.name);
             retry = true;
             break;
           }
-          console.error('th09 round rejected:', round.duelId, round.roundId, error.code || error.status);
+          console.error('competition round rejected:', round.duelId, round.roundId, error.code || error.status);
         }
         if (closed) return;
         remove.run(next.id);
@@ -56,7 +56,7 @@ export function createTh09RoundOutbox({ file, send, onStored, retryMs = 1000 }) 
         if (result) onStored?.(round, result);
       }
     } catch (error) {
-      console.error('th09 round outbox failed:', error?.code || error?.name);
+      console.error('competition round outbox failed:', error?.code || error?.name);
       retry = true;
     } finally {
       draining = false;
@@ -69,14 +69,15 @@ export function createTh09RoundOutbox({ file, send, onStored, retryMs = 1000 }) 
 
   schedule();
   return {
-    enqueue(round) {
+    enqueue(input) {
+      const round={...input,game:input.game??'th09'};
       if (closed || (!round.room && !round.players.some(Boolean)) || (round.players[0] && round.players[0] === round.players[1])) return;
       try {
         if (round.replay && replayBacklog.get().count >= 128) return;
-        insert.run(`${round.duelId}/${round.roundId}${round.replay ? '/replay' : ''}`, JSON.stringify(round));
+        insert.run(`${round.game==='th09'?'':round.game+'/'}${round.duelId}/${round.roundId}${round.replay ? '/replay' : ''}`, JSON.stringify(round));
         schedule();
       } catch (error) {
-        console.error('th09 round could not be queued:', round.duelId, round.roundId, error?.code || error?.name);
+        console.error('competition round could not be queued:', round.duelId, round.roundId, error?.code || error?.name);
       }
     },
     close() {

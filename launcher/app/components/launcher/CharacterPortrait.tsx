@@ -1,4 +1,7 @@
-import {type CSSProperties, useState} from 'react';
+import {CompetitionContext} from '../../models/competition-context';
+import {competitionCharacterName,type CompetitiveGame} from '../../models/competitive-games';
+import {useLocale} from '../../i18n';
+import {type CSSProperties, useState, useContext} from 'react';
 import {useHref} from 'react-router';
 import './th09-character-portrait.css';
 
@@ -10,15 +13,18 @@ const avatarCrops = [
   [131, 79, 136], [137, 76, 134], [134, 105, 132], [138, 107, 134],
 ];
 
-export function Th09CharacterPortrait({character}: {character: number}) {
+export function CharacterPortrait({character,game:explicit}: {character:number;game?:CompetitiveGame}) {
+  const context=useContext(CompetitionContext),game=explicit??context;
   const source = useHref(`/assets/th09-portraits/${character}.webp`);
   const [failed, setFailed] = useState<string>();
-  if (source === failed) return null;
+  if (game!=='th09'||source === failed) return null;
   return <img className="th09-character-portrait" src={source} alt="" width={256} height={256}
     loading="lazy" decoding="async" onError={() => setFailed(source)} />;
 }
 
-export function Th09CharacterAvatar({character}: {character: number}) {
+export function CharacterAvatar({character,game:explicit}: {character:number;game?:CompetitiveGame}) {
+  const context=useContext(CompetitionContext),game=explicit??context,{t}=useLocale();
+  if(game!=='th09'){const name=competitionCharacterName(game,character,t);return <span className="th09-character-avatar" title={name}>{name.slice(0,1)}</span>;}
   const [x, y, side] = avatarCrops[character];
   const crop = {
     '--th09-crop-size': `${256 / side * 100}%`,
@@ -26,6 +32,6 @@ export function Th09CharacterAvatar({character}: {character: number}) {
     '--th09-crop-top': `${50 - y / side * 100}%`,
   } as CSSProperties;
   return <span className="th09-character-avatar" style={crop} aria-hidden="true">
-    <Th09CharacterPortrait character={character} />
+    <CharacterPortrait game={game} character={character} />
   </span>;
 }

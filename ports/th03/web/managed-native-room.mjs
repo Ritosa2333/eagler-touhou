@@ -183,8 +183,9 @@ export const managedAPI={
   bootToSelection(engine,bgm);
   const input=globalThis.__eaglerPC98Input;
   input.menuPointer=menuPointer;
-  const recorder=roomRecorder=createRoomRecorder({focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
-  const rows=[];let replaySerial=0,reportedSerial=0,matchStart=0;const tape={get length(){return rows.length;},slice(a,b){return rows.slice(a,b);},row(i){return rows[i];}};
+  const sessionURL=new URL(options.netplayUrl),session=sessionURL.searchParams.get('room')+'/'+sessionURL.searchParams.get('run');
+  const recorder=roomRecorder=createRoomRecorder({onSaved:({bytes,match})=>{if(match)parent.__eaglerCaptureReplayV1?.({game:'th03',session,start:match.start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});},focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
+  const rows=[];let replaySerial=0,reportedSerial=0,matchStart=-1,matchCharacters,awaitingSelection=false;const tape={get length(){return rows.length;},slice(a,b){return rows.slice(a,b);},row(i){return rows[i];}};
   if(seat===0)publisher=createPc98SpectatorPublisher({game:'03',players:2,version:1,spectatorInputOnly:true,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,difficulty:options.netplayDifficulty??1,seed:options.netplaySeed??0},tape,()=>globalThis.__th03PeerTransport?.relay,report);
   const rollback=options.netplayAdonisMode===0,factory=rollback?createRollbackMatch:createNativeMatch;
   const onShot=rollback?prepareShot(engine):undefined;
@@ -192,10 +193,17 @@ export const managedAPI={
   match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,sample:()=>{const playing=engine._th03_classic_scene()===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=input.sample({play:playing});if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
    onConfirmedInput(frame,inputs,meta){
     recorder.append(inputs,meta?.charge);
-    const serial=engine._th03_classic_replay_serial();if(serial>replaySerial){replaySerial=serial;recorder.save(engine);}
+    if(meta?.scene===3)awaitingSelection=false;
+    if(matchStart<0&&!awaitingSelection&&meta?.scene===9){matchStart=frame;matchCharacters=meta.characters;}
+    const serial=engine._th03_classic_replay_serial(),completed=matchStart>=0&&meta?.serial>reportedSerial&&(meta.winner===0||meta.winner===1);
+    if(completed){const result={version:1,game:'th03',start:matchStart,frames:frame+1-matchStart,winner:meta.winner,characters:matchCharacters};
+      recorder.save(engine,result);replaySerial=serial;reportedSerial=meta.serial;matchStart=-1;awaitingSelection=true;
+      globalThis.__eaglerPC98Emit({event:'runtime-info',match:result});
+    }else {if(seat===0&&matchStart>=0&&(frame-matchStart)%3385===0)globalThis.__eaglerPC98Emit({event:'runtime-info',match:{version:1,game:'th03',start:matchStart,frames:frame+1-matchStart}});
+      if(serial>replaySerial){replaySerial=serial;recorder.save(engine);}}
     if(seat!==0)return;
     if(rows.length<216000&&frame!==rows.length)throw Error('确认历史无效');
-    if(rows.length<216000){rows.push({inputs,...(meta?.charge?{charge:meta.charge}:{}),scene:meta?.scene===3?2:meta?.scene===9?1:0,round:meta?.scene===9?meta.round:-1});publisher?.kick();if(meta?.serial>reportedSerial){reportedSerial=meta.serial;if(meta.winner===0||meta.winner===1)globalThis.__eaglerPC98Emit({event:'runtime-info',th03Match:{start:matchStart,frames:frame+1-matchStart,winner:meta.winner}});matchStart=frame+1;}}else{publisher?.stop();publisher=undefined;}
+    if(rows.length<216000){rows.push({inputs,...(meta?.charge?{charge:meta.charge}:{}),scene:meta?.scene===3?2:meta?.scene===9?1:0,round:meta?.scene===9?meta.round:-1});publisher?.kick();}else{publisher?.stop();publisher=undefined;}
    },
    onFrame(_frame,pcm,commands){bgm?.commands(commands);play(pcm);},onError:report}));
   starting=false;if(stopped)throw Error('连接已关闭');

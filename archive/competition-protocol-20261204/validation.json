@@ -1,0 +1,66 @@
+{
+  "scope": "th03、th075、th09 共用对局、评分、云录像协议；th19 不启用评分",
+  "api": {
+    "input": "临时 SQLite，三作对局与原生格式样本",
+    "competitionTests": 16,
+    "result": "通过",
+    "checks": [
+      "分作品评分与查询",
+      "跨作品上传凭证拒绝",
+      "重复上传幂等",
+      "下载字节一致",
+      "从迁移 0019 升级后原 th09 数据、评分状态和录像字节一致"
+    ]
+  },
+  "relay": {
+    "input": "真实 WebSocket 双玩家、模拟账号 HTTP 服务",
+    "result": "三作均通过",
+    "checks": [
+      "单方报告不结算",
+      "双方报告一致才入队",
+      "调用对应作品 API",
+      "上传凭证的房间批次与起始帧一致",
+      "签名回执通知双方",
+      "重复报告不重复入库"
+    ]
+  },
+  "host": {
+    "input": "跨 iframe realm 的 Uint8Array",
+    "result": "通过",
+    "checks": [
+      "按作品、批次和起始帧匹配",
+      "复制字节",
+      "已开始上传可在 Host 释放时完成"
+    ]
+  },
+  "nativeTh075": {
+    "input": "原版 v1.11 资源经现有共享导入准备",
+    "transport": [
+      "rtc",
+      "rtc",
+      "spectator"
+    ],
+    "frames": [
+      403,
+      403,
+      401
+    ],
+    "replayBytes": 908,
+    "replaySha256": "f3a9bb33b61184d1fef2ad228630a0dc98f0960d64c8081c56601d1d3b43257d",
+    "bothPlayersIdentical": true,
+    "result": "两位玩家与观战运行、确认帧一致、退出完成、原版录像下载、IDBFS 刷新恢复及云端格式校验通过"
+  },
+  "browser": {
+    "input": "生产构建，模拟三个作品的榜单响应",
+    "result": "th03、th075、th09 切换、角色名称及桌面和手机布局通过"
+  },
+  "mainSession": {
+    "replayTests": 25,
+    "chatAndProfileTests": 72,
+    "result": "通过"
+  },
+  "pending": [
+    "th03 的真实原生对局自动上传与云回放",
+    "正式环境的账号对局到个人页回放整体验收"
+  ]
+}

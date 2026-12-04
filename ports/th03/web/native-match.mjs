@@ -8,7 +8,7 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
   const fire = [new FireControl(),new FireControl()];
   const pause=createVersusPause();
   let running = true, frames = 0, lastProgress = now();
-  const metadata=()=>({scene:engine._th03_classic_scene?.()??0,round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,winner:engine._th03_classic_match_winner?.()??-1});
+  const metadata=()=>({scene:engine._th03_classic_scene?.()??0,round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
   const digest = () => {
     return engine._th03_classic_scene?.()===9?(engine._th03_semantic_state_hash?.()??0)>>>0:0;
   };

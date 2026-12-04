@@ -1,22 +1,23 @@
+import {competitionApi} from '../../models/competitive-games';
 import {ChevronRight, Folder} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {z} from 'zod';
 import {useLocale} from '../../i18n';
-import {th09Duel, type Th09ReplayEntry, type WatchTh09Replay} from '../../models/th09-replay-archive';
+import {competitionDuel, type ReplayEntry, type WatchMatchReplay} from '../../models/competition-replay-archive';
 import {accountRequest} from '../../services/account-client';
 import {Button} from '../../ui/controls';
 import {LoadingActivity} from '../../ui/loading-activity';
 import {DuelReplayGroup} from './DuelReplayGroup';
 
 const archivePage = z.object({
-  duels: z.array(th09Duel).max(30),
+  duels: z.array(competitionDuel).max(30),
   nextCursor: z.string().max(256).nullable(),
 });
-type ReplayDuel = z.infer<typeof th09Duel>;
+type ReplayDuel = z.infer<typeof competitionDuel>;
 
-export function Th09ReplayArchive({current, watch, assetUrl}: {current: Th09ReplayEntry; watch: WatchTh09Replay; assetUrl(path: string): string}) {
+export function CompetitionReplayArchive({current, watch, assetUrl}: {current: ReplayEntry; watch: WatchMatchReplay; assetUrl(path: string): string}) {
   const {t, locale} = useLocale();
-  const {username} = current;
+  const {username,game='th09'} = current;
   const [groups, setGroups] = useState<ReplayDuel[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [request, setRequest] = useState<{cursor: string | null}>({cursor: null});
@@ -28,7 +29,7 @@ export function Th09ReplayArchive({current, watch, assetUrl}: {current: Th09Repl
     setPending(true);
     setFailed(false);
     const query = request.cursor ? new URLSearchParams({cursor: request.cursor}) : undefined;
-    void accountRequest('v1/profiles/' + encodeURIComponent(username) + '/th09-replays', undefined, {signal: controller.signal, query}).then(data => {
+    void accountRequest(competitionApi(game).replays(username), undefined, {signal: controller.signal, query}).then(data => {
       if (controller.signal.aborted) return;
       const page = archivePage.parse(data);
       setGroups(previous => [...new Map([...previous, ...page.duels].map(duel => [duel.duelId, duel])).values()]);
@@ -36,8 +37,8 @@ export function Th09ReplayArchive({current, watch, assetUrl}: {current: Th09Repl
     }).catch(() => {if (!controller.signal.aborted) setFailed(true);})
       .finally(() => {if (!controller.signal.aborted) setPending(false);});
     return () => controller.abort();
-  }, [username, request]);
-  const access: WatchTh09Replay = async (entry, action) => {
+  }, [game,username, request]);
+  const access: WatchMatchReplay = async (entry, action) => {
     setBusy(true);
     try {await watch(entry, action);}
     finally {setBusy(false);}
@@ -46,7 +47,7 @@ export function Th09ReplayArchive({current, watch, assetUrl}: {current: Th09Repl
   return <aside className="replay-file-browser" data-profile-replays aria-label={t('replay.ui.files')}>
     <header><h2>{t('replay.ui.heading')} | @{username}</h2></header>
     <div className="replay-workspace-files" aria-busy={pending || busy}>
-      {groups.map(group => !!group.replayCount && <DuelReplayGroup key={group.duelId} className="replay-archive-set"
+      {groups.map(group => !!group.replayCount && <DuelReplayGroup game={game} key={group.duelId} className="replay-archive-set"
         username={username} duelId={group.duelId} count={group.replayCount} watch={access} disabled={busy}
         currentRoundId={current.duelId === group.duelId ? current.roundId : undefined}
         summary={<>

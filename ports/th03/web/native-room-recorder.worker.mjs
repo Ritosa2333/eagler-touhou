@@ -8,11 +8,11 @@ let writing=Promise.resolve();
 globalThis.onmessage=({data})=>{
   if(data.type==='append'){rows.push(...data.rows);return;}
   if(data.type!=='save')return;
-  const {id,frames,native,focus,difficulty,seed}=data;
+  const {id,frames,native,focus,difficulty,seed,match}=data;
   writing=writing.then(async()=>{
-    const bytes=await encodeReplay(rows.slice(0,frames),focus,native,{difficulty,seed});
+    const bytes=await encodeReplay(rows.slice(0,frames),focus,native,{difficulty,seed,...(match?{match}:{})});
     const path=`replay/native-${Date.now()}-${crypto.randomUUID()}.th03r`;
     await writeRoomReplay(path,bytes);
-    globalThis.postMessage({id,path,bytes},[bytes.buffer]);
+    globalThis.postMessage({id,path,bytes,match},[bytes.buffer]);
   }).catch(error=>globalThis.postMessage({id,error:String(error?.message||error)}));
 };

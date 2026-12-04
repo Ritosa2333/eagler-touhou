@@ -2,7 +2,7 @@ import {existsSync} from 'node:fs';
 import {copyFile,mkdir,readFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 
-const contracts=['product-catalog','netplay-timing','multiplayer-quick-chat','public-nickname','th075-content'];
+const contracts=['competition','product-catalog','netplay-timing','multiplayer-quick-chat','public-nickname','th075-content'];
 const shared=[...contracts,'th15-chapter-reward','th05-initial-stock','th19-versus-rules','pc98-initial-stock','room-name'];
 const root=project=>resolve(project,'../common/contracts');
 const directoryFor=(project,name)=>name==='th075-content'?resolve(project,'../common/formats'):root(project);

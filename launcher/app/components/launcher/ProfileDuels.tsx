@@ -1,16 +1,17 @@
+import {CompetitionContext} from '../../models/competition-context';
+import {COMPETITIONS} from '../../../../common/contracts/competition.mjs';
 import {RatingHistory} from '../ratings/RatingHistory';
 import {characterRating, ratingPoint, rankPoint} from '../../models/ratings';
 import {ArrowLeft, ChevronDown, UserRound} from 'lucide-react';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router';
 import {z} from 'zod';
-import {formatTh09WinRate, parseTh09AccountSummary, th09CharacterLoadout, type Th09AccountSummary} from '../../../src/launcher/th09-room-stats.mjs';
+import {formatTh09WinRate, parseTh09AccountSummary, type Th09AccountSummary} from '../../../src/launcher/th09-room-stats.mjs';
 import {useLocale} from '../../i18n';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {useCompactNavigation} from '../../navigation/navigation-motion';
-import {profileTh09Character, th09CharacterName} from '../../models/th09-character-ratings';
-import {th09Duel, type WatchTh09Replay} from '../../models/th09-replay-archive';
-import {competitionApi} from '../../models/competitive-games';
+import {competitionDuel, type WatchMatchReplay} from '../../models/competition-replay-archive';
+import {competitiveGames,competitionApi,competitionCharacterName,competitionCharacterFromSearch,type RatedGame} from '../../models/competitive-games';
 import {accountRequest} from '../../services/account-client';
 import {Button} from '../../ui/button';
 import {Disclosure, DisclosurePanel} from '../../ui/disclosure';
@@ -23,40 +24,39 @@ import {AppLink} from './AppLink';
 import {MainSelect} from './MainSelect';
 import {ProfilePanelLoading} from './ProfileLoading';
 import {PlayerAvatarCard} from './PlayerProfileCard';
-import {Th09CharacterPortrait} from './Th09CharacterPortrait';
+import {CharacterPortrait} from './CharacterPortrait';
 import './profile-th09-duels.css';
 
-const th09CharacterRating = characterRating('th09');
 const initialCharacterCount = 3;
 const initialDuelRows = 2;
 
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const duration = count.positive().nullish();
-const characterRecord = z.object({character: count.refine(id => !!th09CharacterLoadout(id)), games: count.positive(), wins: count})
+const characterRecord = (game:RatedGame)=>z.object({character: count.max(competitiveGames[game].characterCount-1), games: count.positive(), wins: count})
   .refine(value => value.wins <= value.games);
 type ChartSeries = 'whr' | 'rank';
-const page = z.object({summary: z.custom<Th09AccountSummary>(value => !!parseTh09AccountSummary(value)),
-  durationFrames: duration, characters: z.array(characterRecord).max(16).optional(),
-  characterRatings:z.array(th09CharacterRating).max(16).optional(),
+const page = (game:RatedGame)=>z.object({summary: z.custom<Th09AccountSummary>(value => !!parseTh09AccountSummary(value)),
+  durationFrames: duration, characters: z.array(characterRecord(game)).max(competitiveGames[game].characterCount).optional(),
+  characterRatings:z.array(characterRating(game)).max(competitiveGames[game].characterCount).optional(),
   characterRatingPreview:z.object({rating:z.number().int()}).optional(),
-  ratingHistory: z.array(ratingPoint).optional(), rankHistory: z.array(rankPoint).optional(), duels: z.array(th09Duel).max(30), nextCursor: z.string().max(256).nullable().optional()});
+  ratingHistory: z.array(ratingPoint).optional(), rankHistory: z.array(rankPoint).optional(), duels: z.array(competitionDuel).max(30), nextCursor: z.string().max(256).nullable().optional()});
 
-export type {WatchTh09Replay} from '../../models/th09-replay-archive';
+export type {WatchMatchReplay} from '../../models/competition-replay-archive';
 
-export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
-  username: string; owner: boolean; watchTh09Replay?: WatchTh09Replay;
+export function ProfileDuels({game='th09',username, owner, watchMatchReplay}: {
+  game?:RatedGame;username: string; owner: boolean; watchMatchReplay?: WatchMatchReplay;
 }) {
   const {t, locale} = useLocale();
   const location = useLocation(), navigate = useNavigate();
   const compact = useCompactNavigation();
-  const initialSelection = profileTh09Character(location.search);
-  const [data, setData] = useState<z.infer<typeof page>>();
+  const initialSelection = competitionCharacterFromSearch(game,location.search);
+  const [data, setData] = useState<z.infer<ReturnType<typeof page>>>();
   const [request, setRequest] = useState<{cursor: string | null}>({cursor: null});
   const [pending, setPending] = useState(true);
   const [failed, setFailed] = useState(false);
   const [charactersExpanded, setCharactersExpanded] = useState(false);
   const [series, setSeries] = useState<ChartSeries>('whr');
-  const [selectedCharacter, setSelectedCharacter] = useSurfaceLayerState<string | null>('profile-character-comparison', null, compact);
+  const [selectedCharacter, setSelectedCharacter] = useSurfaceLayerState<string | null>('profile-'+game+'-character-comparison', null, compact);
   function closeCharacter() {
     if (selectedCharacter !== null) {setSelectedCharacter(null); return;}
     if (initialSelection === null) return;
@@ -81,11 +81,11 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
     const controller = new AbortController();
     setPending(true);
     setFailed(false);
-    const path = competitionApi('th09').profile(username);
+    const path = competitionApi(game).profile(username);
     const query = request.cursor ? new URLSearchParams({cursor: request.cursor}) : undefined;
     void accountRequest(path, undefined, {signal: controller.signal, query, anonymous:!owner}).then(value => {
       if (controller.signal.aborted) return;
-      const next = page.parse(value);
+      const next = page(game).parse(value);
       setData(current => request.cursor && current ? {
         ...next,
         ratingHistory: next.ratingHistory ?? current.ratingHistory,
@@ -100,7 +100,7 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
       if (!controller.signal.aborted) setPending(false);
     });
     return () => controller.abort();
-  }, [username, request, owner]);
+  }, [game,username, request, owner]);
   const character = selectedCharacter === null ? initialSelection : Number(selectedCharacter);
   const activeRating = data?.characterRatings?.find(rating => rating.character === character);
   const selected = activeRating?.history?.length ? activeRating : undefined;
@@ -114,10 +114,10 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
   }
   useLayoutEffect(() => {
     const target = comparisonPage ? comparisonTitle.current
-      : comparisonTrigger.current === 'picker' ? section.current?.querySelector<HTMLButtonElement>('#profileTh09Character-trigger')
+      : comparisonTrigger.current === 'picker' ? section.current?.querySelector<HTMLButtonElement>('#profile'+game.replace('th','Th')+'Character-trigger')
       : comparisonTrigger.current;
     target?.focus({preventScroll:true});
-  }, [comparisonPage]);
+  }, [comparisonPage,game]);
   if (!available) return <>{pending ? <ProfilePanelLoading label={t('th09.accountRecord')}/> :
     <p className="profile-muted">{t('th09.noDuels')}</p>}</>;
   const numbers = new Intl.NumberFormat(locale);
@@ -132,9 +132,9 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
   const previewGroups = previewDuelGroups(duelGroups, duelColumns);
   const canExpandDuels = duels.length > previewGroups.reduce((count, [, games]) => count + games.length, 0);
 
-  const durationLabel = data?.durationFrames == null ? undefined : formatPlaytime(data.durationFrames / 60, locale);
+  const durationLabel = data?.durationFrames == null ? undefined : formatPlaytime(data.durationFrames * COMPETITIONS[game].frameMs/1000, locale);
 
-  return <div className="profile-th09" ref={section} aria-busy={pending} data-duel-columns={duelColumns}
+  return <CompetitionContext.Provider value={game}><div className="profile-th09" ref={section} aria-busy={pending} data-duel-columns={duelColumns}
     data-character-page={comparisonPage || undefined}>
     {comparisonPage ? <header className="profile-th09-comparison-page-heading">
       <Button className="rating-history-comparison-back" variant="ghost" size="icon-sm" aria-label={t('action.back')}
@@ -145,8 +145,8 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
     {data && <div className="profile-th09-overview-data">
       {showChart &&
         <RatingHistory ratingHistory={data.ratingHistory} rankHistory={data.rankHistory}
-          id="profile-th09-rating-history" previewRating={preview?.rating}
-          characterRating={selected && {...selected, name:th09CharacterName(selected.character,t), portrait:<Th09CharacterPortrait character={selected.character}/>}}
+          id={"profile-"+game+"-rating-history"} previewRating={preview?.rating}
+          characterRating={selected && {...selected, name:competitionCharacterName(game,selected.character,t), portrait:<CharacterPortrait game={game} character={selected.character}/>}}
           labels={{rank:t('th09.rank'), rankHistory:t('th09.rankHistory'), ratingHistory:t('th09.ratingHistory'), characterHistory:t('th09.characterRatingHistory')}}
           showRank={series === 'rank'} onCloseCharacter={closeCharacter} backInHeader={comparisonPage}
           onSeriesChange={setSeries} />}
@@ -169,18 +169,18 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
             expanded={characters.length > initialCharacterCount ? charactersExpanded : undefined}
             onToggle={() => setCharactersExpanded(expanded => !expanded)} />
           {!comparisonPage && characters.some(item => ratings.get(item.character)?.history?.length) &&
-            <MainSelect id="profileTh09Character" aria-label={t('th09.characterRecord')} value={selected ? String(selected.character) : 'all'} onChange={event => {
+            <MainSelect id={"profile"+game.replace("th","Th")+"Character"} aria-label={t('th09.characterRecord')} value={selected ? String(selected.character) : 'all'} onChange={event => {
               if (event.target.value === 'all') closeCharacter();
               else selectCharacter(event.target.value, 'picker');
             }}>
               <option value="all">{t('th09.allLoadouts')}</option>
               {characters.filter(item => ratings.get(item.character)?.history?.length).map(item =>
-                <option key={item.character} value={item.character}>{th09CharacterName(item.character,t)}</option>)}
+                <option key={item.character} value={item.character}>{competitionCharacterName(game,item.character,t)}</option>)}
             </MainSelect>}
         </div>
-        <ul id="profile-th09-character-list" className="profile-th09-characters">
+        <ul id={"profile-"+game+"-character-list"} className="profile-th09-characters">
           {visibleCharacters.map(item => {
-            const label = th09CharacterName(item.character,t);
+            const label = competitionCharacterName(game,item.character,t);
             const rating = ratings.get(item.character);
             const isSelected = selected?.character === item.character;
             const score = rating && numbers.format(rating.rating);
@@ -198,7 +198,7 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
                     <span>{t('th09.characterRating')} <strong>{score}</strong></span>)}
                 </div>
               </div>
-              <Th09CharacterPortrait character={item.character} />
+              <CharacterPortrait game={game} character={item.character} />
             </li>;
           })}
         </ul>
@@ -208,7 +208,7 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
           action={t(duelsExpanded ? 'announcements.less' : 'th09.moreDuels')}
           expanded={canExpandDuels ? duelsExpanded : undefined}
           onToggle={() => setDuelsExpanded(expanded => !expanded)} />
-        {duels.length ? <DuelHistory username={username} groups={duelsExpanded ? duelGroups : previewGroups} watchTh09Replay={watchTh09Replay}/> : <p className="profile-muted">{t('th09.noDuels')}</p>}
+        {duels.length ? <DuelHistory game={game} username={username} groups={duelsExpanded ? duelGroups : previewGroups} watchMatchReplay={watchMatchReplay}/> : <p className="profile-muted">{t('th09.noDuels')}</p>}
         {!failed && data.nextCursor && (!canExpandDuels || duelsExpanded) && <div className="profile-th09-actions">
           <Button variant="outline" size="sm" disabled={pending} onClick={() => {
             setDuelsExpanded(true);
@@ -222,12 +222,12 @@ export function ProfileTh09Duels({username, owner, watchTh09Replay}: {
       <Button variant="outline" size="sm" onClick={() => setRequest({...request})}>{t('action.retry')}</Button>
     </div>}
     </div>
-  </div>;
+  </div></CompetitionContext.Provider>;
 }
 
-type DuelGroup = [day: string, duels: z.infer<typeof th09Duel>[]];
+type DuelGroup = [day: string, duels: z.infer<typeof competitionDuel>[]];
 
-function groupDuels(duels: z.infer<typeof th09Duel>[]): DuelGroup[] {
+function groupDuels(duels: z.infer<typeof competitionDuel>[]): DuelGroup[] {
   const days = new Map<string, typeof duels>();
   for (const item of duels) {
     const date = new Date(item.playedAt).toDateString();
@@ -253,14 +253,14 @@ function previewDuelGroups(groups: DuelGroup[], columns: number): DuelGroup[] {
   return preview;
 }
 
-function DuelHistory({username, groups, watchTh09Replay}: {username: string; groups: DuelGroup[]; watchTh09Replay?: WatchTh09Replay}) {
+function DuelHistory({game,username, groups, watchMatchReplay}: {game:RatedGame;username: string; groups: DuelGroup[]; watchMatchReplay?: WatchMatchReplay}) {
   const {t, locale} = useLocale();
   const numbers = new Intl.NumberFormat(locale);
   const dates = new Intl.DateTimeFormat(locale, {dateStyle:'medium'});
   const recentDates = new Intl.DateTimeFormat(locale, {month:'long', day:'numeric'});
   const weekday = new Intl.DateTimeFormat(locale, {weekday:'short'});
   const currentYear = new Date().getFullYear();
-  return <div id="profile-th09-duel-list" className="profile-th09-days">
+  return <div id={"profile-"+game+"-duel-list"} className="profile-th09-days">
     {groups.map(([date, items]) => <div key={date}>
       <h4 className="profile-th09-day">
         <time dateTime={new Date(items[0].playedAt).toISOString()}>
@@ -297,12 +297,12 @@ function DuelHistory({username, groups, watchTh09Replay}: {username: string; gro
               {!!item.replayCount && <Button type="button" size="sm" variant="ghost" {...trigger}>
                 <span>{t('profile.matchReplays',{count:item.replayCount})}</span><ChevronDown aria-hidden="true"/>
               </Button>}
-              {item.durationFrames != null && <small>{formatPlaytime(item.durationFrames / 60, locale)}</small>}
+              {item.durationFrames != null && <small>{formatPlaytime(item.durationFrames * COMPETITIONS[game].frameMs/1000, locale)}</small>}
             </div>
             </div>
             {!!item.replayCount && <DisclosurePanel {...panel} className="profile-th09-replays">
-              <DuelReplayGroup className="profile-match-replays" username={username} duelId={item.duelId}
-                count={item.replayCount} watch={watchTh09Replay} open={open}/>
+              <DuelReplayGroup game={game} className="profile-match-replays" username={username} duelId={item.duelId}
+                count={item.replayCount} watch={watchMatchReplay} open={open}/>
             </DisclosurePanel>}
             </>}</Disclosure>
           </li>;

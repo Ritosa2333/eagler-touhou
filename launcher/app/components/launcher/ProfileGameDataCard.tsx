@@ -4,35 +4,35 @@ import {useLocation} from 'react-router';
 import {useLocale} from '../../i18n';
 import {useNavigationPageMotion} from '../../navigation/navigation-motion';
 import {hasProfileSaveSection, type GameDataView, type ProfileDisplay} from '../../models/profile-display';
-import {profileTh09Character} from '../../models/th09-character-ratings';
 import type {ProfileStatistics} from '../../services/cloud-saves';
 import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {ProfileAllGames} from './ProfileGameData';
 import {ProfilePanelLoading} from './ProfileLoading';
-import {ProfileTh09Duels, type WatchTh09Replay} from './ProfileTh09Duels';
+import {ProfileDuels, type WatchMatchReplay} from './ProfileDuels';
 import {bookGameArtwork} from './book-artwork';
-import {ratedGames} from '../../models/competitive-games';
+import {ratedGames,competitionFromSearch} from '../../models/competitive-games';
 import './profile-game-data-card.css';
 
 const profileViews = [...ratedGames, 'all'] as const;
-const profileViewLabels = {th09: 'profile.flowerView', all: 'profile.clear.allGames'} as const;
+import {gameDataViewLabel} from '../../models/profile-display';
 
 export function GameDataIcon({view}: {view:GameDataView}) {
   return view === 'all' ? <LayoutGrid aria-hidden="true"/> : <img src={bookGameArtwork(view)} alt="" width={24} height={24}/>;
 }
 
-export function ProfileGameDataCard({username, owner, display, statistics, statisticsError, watchTh09Replay}: {
-  username: string; owner: boolean; display: ProfileDisplay; statistics?: ProfileStatistics; statisticsError: boolean; watchTh09Replay?: WatchTh09Replay;
+export function ProfileGameDataCard({username, owner, display, statistics, statisticsError, watchMatchReplay}: {
+  username: string; owner: boolean; display: ProfileDisplay; statistics?: ProfileStatistics; statisticsError: boolean; watchMatchReplay?: WatchMatchReplay;
 }) {
   const {t} = useLocale();
   const {search,hash} = useLocation();
-  const requested = profileTh09Character(search) !== null ? 'th09'
+  const requested = ['game','character','loadout'].some(key=>new URLSearchParams(search).has(key)) ? competitionFromSearch(new URLSearchParams(search))
     : hash === '#profile-career' || hash === '#profile-records' ? 'all' : undefined;
+  const visited=useRef(new Set<GameDataView>());
   const [selection, setSelection] = useState<GameDataView>();
   const [minimumHeight, setMinimumHeight] = useState(0);
   const restoreScroll = useRef<{view:GameDataView;top:number} | undefined>(undefined);
-  const enabled = {all: display.visible.career || display.visible.records, th09: display.visible.versus};
+  const enabled = {all: display.visible.career || display.visible.records, th03:display.visible.versus,th075:display.visible.versus,th09: display.visible.versus};
   const views = profileViews.filter(view => enabled[view]);
   const preferred = selection ?? requested ?? display.gameDataDefault ?? 'th09';
   const view = views.includes(preferred) ? preferred : views[0];
@@ -52,13 +52,14 @@ export function ProfileGameDataCard({username, owner, display, statistics, stati
     setMinimumHeight(top > 0 && bounds
       ? Math.max(0, Math.ceil(Math.min(bounds.height, document.documentElement.clientHeight - bounds.top)))
       : 0);
+    visited.current.add(view);
     restoreScroll.current = {view:next as GameDataView, top};
     setSelection(next as GameDataView);
   };
   const choices = <ChoiceGroup type="single" value={view} className="profile-game-data-switch" aria-label={t('profile.gameData')}
       onValueChange={select}>
-      {views.map(item => <ChoiceItem key={item} value={item} aria-label={t(profileViewLabels[item])} title={t(profileViewLabels[item])}>
-        <GameDataIcon view={item}/>{t(profileViewLabels[item])}
+      {views.map(item => <ChoiceItem key={item} value={item} aria-label={gameDataViewLabel(item,t)} title={gameDataViewLabel(item,t)}>
+        <GameDataIcon view={item}/>{gameDataViewLabel(item,t)}
       </ChoiceItem>)}
     </ChoiceGroup>;
   return <section className="profile-public-section profile-game-data profile-game-data-card" id="profile-versus" data-game-data-view={view}
@@ -68,16 +69,16 @@ export function ProfileGameDataCard({username, owner, display, statistics, stati
       {views.length > 1 && choices}
     </header>
     <div ref={tabContent} className="profile-game-data-body" style={{minHeight:minimumHeight || undefined}}>
-      {enabled.th09 && (view === 'th09' || selection) && <Activity mode={view === 'th09' ? 'visible' : 'hidden'}>
-        <ProfileTh09Duels username={username} owner={owner} watchTh09Replay={watchTh09Replay}/>
-      </Activity>}
+      {ratedGames.map(game=>enabled[game]&&(view===game||visited.current.has(game))&&<Activity key={username+game} mode={view===game?'visible':'hidden'}>
+        <ProfileDuels game={game} username={username} owner={owner} watchMatchReplay={watchMatchReplay}/>
+      </Activity>)}
       {enabled.all && (view === 'all' || selection) && <Activity mode={view === 'all' ? 'visible' : 'hidden'}>
         {statistics
           ? <ProfileAllGames data={statistics} showCareer={display.visible.career && hasProfileSaveSection(statistics,'career')}
               showRecords={display.visible.records && hasProfileSaveSection(statistics,'records')}/>
           : statisticsError ? <p role="alert">{t('cloudSave.statisticsFailed')}{' '}
               <Button variant="ghost" onClick={()=>window.dispatchEvent(new Event('cloud-save-change'))}>{t('cloudSave.refresh')}</Button></p>
-            : <ProfilePanelLoading label={t(profileViewLabels.all)}/>}
+            : <ProfilePanelLoading label={t('profile.clear.allGames')}/>}
       </Activity>}
     </div>
   </section>;

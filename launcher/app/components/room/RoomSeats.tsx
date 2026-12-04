@@ -12,6 +12,7 @@ import {ParticipantAvatar} from './ParticipantAvatar';
 import {animateSurface, animateUiFrames, type SurfaceAnimation} from '../../ui/surface-motion';
 import type { RoomNetworkPresentation, RoomPanelKind, RoomViewContext } from './types';
 import type {Rating} from '../../services/ratings';
+import {ratingGameForProduct} from '../../models/competitive-games';
 import {RatingText} from './RatingText';
 export interface RoomSeatsProps {
   state: RoomOwnerSnapshot;
@@ -135,7 +136,8 @@ function RoomSeat({
                 : t('room.peerDownloading', { percent: resource.percent });
   const resourceStopped = resource?.status === 'failed' || resource?.status === 'cancelled';
   const duel = state.product === 'th09mp';
-  const ratingProfile = duel && accountsEnabled && !resourceStopped ? seat?.profile : undefined;
+  const ratingGame=ratingGameForProduct(state.product);
+  const ratingProfile = !!ratingGame && accountsEnabled && !resourceStopped ? seat?.profile : undefined;
   const caption = resourceStopped ? resourceLabel : [duel ? '' : seatLabel, controlLabel && `(${controlLabel})`].filter(Boolean).join(' ');
   const resourceReady = !resourceStopped && (resource?.status === 'ready' || seat?.ready === true);
   const canManage = index > 0 && ready && owner && room.phase === 'lobby' && !!seat;
@@ -230,7 +232,7 @@ function RoomSeat({
           {name}
           <span className="mp-seat-details">
             <span className="mp-seat-loadout" hidden={!caption && !ratingProfile} title={caption || undefined} role={resourceStopped ? 'status' : undefined}>
-              {ratingProfile ? <><RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.th09?.games}/>{caption && ` ${caption}`}</> : caption}
+              {ratingProfile ? <><RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.competitions?.[ratingGame!] ?.games??(ratingGame==='th09'?ratingProfile.th09?.games:undefined)}/>{caption && ` ${caption}`}</> : caption}
             </span>
             {!resourceStopped && <span className="sr-only" role="status">{status}</span>}
           </span>

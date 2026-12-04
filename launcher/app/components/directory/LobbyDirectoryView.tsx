@@ -9,9 +9,10 @@ import {microLayoutTiming} from '../../ui/micro-motion';
 import {LobbySurface, type LobbySurfaceProps} from '../launcher/LobbySurface';
 import {DirectoryRoomRows} from './DirectoryRoomRows';
 import {LobbyRoomTools} from './LobbyRoomTools';
-import {defaultDirectoryRoomFilters, filterDirectoryRooms, hasDirectoryRoomFilters, orderTh09OpenRooms} from './directory-room-filter';
+import {defaultDirectoryRoomFilters, filterDirectoryRooms, hasDirectoryRoomFilters, orderCompetitiveOpenRooms} from './directory-room-filter';
 import {DirectoryRoomFilters} from './DirectoryRoomFilters';
-import {useRatings} from '../../services/ratings';
+import {ratedGames,ratingGameForProduct} from '../../models/competitive-games';
+import {useRatingsByGame} from '../../services/ratings';
 import type {DirectoryFormMode, DirectoryRoom, LobbyDirectoryService} from '../../services/lobby-directory';
 
 type Derived = 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomUsersArtwork';
@@ -67,10 +68,10 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   }, [loading, selectedProduct, rooms, serverVisibleRooms, productFilters, viewingProduct]);
   const filtered = useMemo(() => filterDirectoryRooms(filteredRooms, roomFilter).sort((a, b) =>
     Number(favorites.includes(b.product)) - Number(favorites.includes(a.product))), [filteredRooms, roomFilter, favorites]);
-  const th09Rooms = useMemo(() => filtered.filter(room => room.product === 'th09mp'), [filtered]);
-  const th09Roster = useMemo(() => th09Rooms.flatMap(room => room.seats.map(seat => seat?.profile?.username)), [th09Rooms]);
-  const {players, mine, cards} = useRatings('th09', surface.interactive !== false && th09Rooms.length > 0, th09Roster);
-  const sortedRooms = useMemo(() => orderTh09OpenRooms(filtered, players, mine), [filtered, players, mine]);
+  const rosters=Object.fromEntries(ratedGames.map(game=>[game,filtered.filter(room=>ratingGameForProduct(room.product)===game).flatMap(room=>room.seats.map(seat=>seat?.profile?.username))]));
+  const activeGames=ratedGames.filter(game=>filtered.some(room=>ratingGameForProduct(room.product)===game));
+  const ratingsByGame=useRatingsByGame(activeGames,surface.interactive!==false,rosters);
+  const sortedRooms=useMemo(()=>orderCompetitiveOpenRooms(filtered,ratingsByGame),[filtered,ratingsByGame]);
   const state = {...snapshot, loading: loading && !snapshot.connectionInterrupted, visibleRooms: sortedRooms};
   const previousVisible = useRef<readonly DirectoryRoom[]>([]);
   const exitTimers = useRef(new Map<string, number>());
@@ -119,7 +120,7 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     action: state.connection === 'loading' || (state.connection === 'live' && !!state.mine) ? undefined : {label: state.connection === 'live' && filtering ? (t('directory.clearFilters')) : t(state.connection === 'live' ? 'lobby.create' : 'lobby.retry'), onClick: () => {if (state.connection !== 'live') service.retry(); else if (filtering) {beginFilterReorder(); setRoomFilter(defaultDirectoryRoomFilters); if (surface.onProductFiltersChange) surface.onProductFiltersChange([]); else surface.onSelect('');} else onOpenForm('create');}},
   };
   return <LobbySurface {...surface} assetUrl={assetUrl} selectedProduct={surface.viewingProduct || state.selectedProduct} connectionWarning={warning} membership={membership} notice={state.notice} roomTools={roomTools} roomFilters={roomFilters}
-    roomList={<DirectoryRoomRows snapshot={rows} service={service} ratings={players} myRating={mine} cards={cards} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
+    roomList={<DirectoryRoomRows snapshot={rows} service={service} ratingsByGame={ratingsByGame} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
     hasRooms={!!rows.visibleRooms.length} loading={state.loading} emptyState={rows.visibleRooms.length ? null : empty} roomCount={state.loading && !state.visibleRooms.length ? '' : t('lobby.roomCount', {count: state.visibleRooms.length})}
     viewingProduct={surface.viewingProduct} roomUsersArtwork={assetUrl('assets/room-users.svg')}/>;
 }

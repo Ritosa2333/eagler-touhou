@@ -29,7 +29,7 @@ try {
       body:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10"/></svg>'});
     if (!path.startsWith('/api/')) return request.continue();
     accountPaths.push(path);
-    const body = path === '/api/v1/th09/ratings/board' ? board : path === '/api/ready' ? {ready:true} : {user:null};
+    const body = /^\/api\/v1\/(th03|th075|th09)\/ratings\/board$/.test(path) ? board : path === '/api/ready' ? {ready:true} : {user:null};
     return request.respond({status:200, contentType:'application/json', body:JSON.stringify(body)});
   });
   const header = '.rating-table th[data-column="main-characters"]';
@@ -60,8 +60,8 @@ try {
   assert.deepEqual(await page.$$eval('[data-rating-category]', (groups, selector) => groups.map(group =>
     [group.dataset.ratingCategory, group.getAttribute('aria-label'), [...group.querySelectorAll(selector)].map(option =>
       [option.dataset.game, option.hasAttribute('data-disabled'), option.getAttribute('aria-checked')])]), gameOption),
-  [['versus','对战',[['th03',true,'false'], ['th09',false,'true'], ['th19',true,'false']]],
-    ['fighting','格斗',[['th075',true,'false']]]]);
+  [['versus','对战',[['th03',false,'false'], ['th09',false,'true'], ['th19',true,'false']]],
+    ['fighting','格斗',[['th075',false,'false']]]]);
   const checkHorizontalGames = async () => {
     const boxes = await page.$$eval(gameOption, options => options.map(option => {
       const {x, y} = option.getBoundingClientRect();
@@ -128,5 +128,13 @@ try {
   assert.equal(await page.$(header), null, 'character boards do not repeat the overall-board main character');
   assert.equal(await page.$(compact), null);
   assert.equal(accountPaths.some(path => path.startsWith('/api/v1/profiles/')), false, 'no per-player requests are needed');
-  console.log('PASS: TH09 rankings show public most-played characters on desktop and mobile');
+  await page.setViewport({width:1707,height:819});
+  for(const [game,name]of [['th03','博丽灵梦'],['th075','博丽灵梦']]){
+    await page.goto(new URL('ratings.html?lang=zh-CN&game='+game,base),{waitUntil:'domcontentloaded'});
+    await page.waitForSelector(main,{visible:true});
+    assert.ok((await page.$eval(rows,node=>node.textContent)).includes(name));
+    assert.ok(accountPaths.includes('/api/v1/'+game+'/ratings/board'));
+    assert.equal(await page.$('.rating-main-characters .th09-character-portrait'),null,'another game does not reuse th09 portraits');
+  }
+  console.log('PASS: th03, th075, th09 rankings, per-game character names, desktop and mobile');
 } finally {await browser.close();}

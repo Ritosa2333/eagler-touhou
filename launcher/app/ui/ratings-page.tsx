@@ -1,6 +1,7 @@
-import {characterRating} from '../models/ratings';
+import {CompetitionContext} from '../models/competition-context';
+import {characterRating,type CharacterRating} from '../models/ratings';
 import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowUp, ChevronDown, ListOrdered, LocateFixed, SlidersHorizontal } from 'lucide-react';
-import { Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {Link, useSearchParams} from 'react-router';
 import { z } from 'zod';
 import { AccountAvatar } from '../components/launcher/AccountAvatar';
@@ -8,13 +9,12 @@ import { PlayerAvatarCard } from '../components/launcher/PlayerProfileCard';
 import { BookThemeToggle } from '../components/launcher/BookThemeToggle';
 import { MainSelect, MainSelectPrefix } from '../components/launcher/MainSelect';
 import { RatingGamePicker } from '../components/launcher/RatingGamePicker';
-import { Th09CharacterAvatar } from '../components/launcher/Th09CharacterPortrait';
+import { CharacterAvatar } from '../components/launcher/CharacterPortrait';
 import { useLocale, type UiMessageKey } from '../i18n';
 import { sitePageTitle } from '../navigation/document-locale';
 import {accountsEnabled} from '../release-features';
 import {accountRequest} from '../services/account-client';
-import {competitionApi, ratingSettled} from '../models/competitive-games';
-import {th09CharacterIds, th09CharacterName} from '../models/th09-character-ratings';
+import {competitiveGames,competitionApi, ratingSettled, competitionCharacterIds,competitionCharacterName,competitionFromSearch,type RatedGame} from '../models/competitive-games';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { Badge } from './badge';
 import { Button } from './button';
@@ -25,11 +25,10 @@ import { FieldHelp } from './field-help';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { Skeleton } from './skeleton';
 
-const th09CharacterRating = characterRating('th09');
 const count = z.number().int().nonnegative();
 const timestamp = count.max(8.64e15);
 const status = z.enum(['active', 'provisional', 'inactive']);
-const boardSchema = z.object({
+const boardSchema = (game:RatedGame)=>z.object({
   as_of: timestamp,
   default_min_games: count.positive(),
   board: z.array(z.object({
@@ -47,13 +46,13 @@ const boardSchema = z.object({
       nickname: z.string().min(1),
       avatar: z.string().max(11_000).regex(/^(?:data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}|\/api\/v1\/profiles\/[A-Za-z0-9._]{3,12}\/avatar\/[a-f0-9]{16})$/).optional(),
     }).optional(),
-    top_characters: z.array(z.object({character:count.max(15),games:count.positive()})).max(3).optional(),
-    character_ratings: z.array(th09CharacterRating).max(16).optional(),
+    top_characters: z.array(z.object({character:count.max(competitiveGames[game].characterCount-1),games:count.positive()})).max(3).optional(),
+    character_ratings: z.array(characterRating(game)).max(competitiveGames[game].characterCount).optional(),
   })),
 });
-type Board = z.infer<typeof boardSchema>;
+type Board = z.infer<ReturnType<typeof boardSchema>>;
 type Filter = z.infer<typeof status> | 'all';
-type Entry = Board['board'][number] & { characterScore?: z.infer<typeof th09CharacterRating>; rank?: number };
+type Entry = Board['board'][number] & { characterScore?: CharacterRating; rank?: number };
 type RankedEntry = Entry & { position: number };
 const statusLabels = { active: 'th09.boardActive', provisional: 'th09.boardProvisional', inactive: 'th09.boardInactive' } as const;
 const filters = ['active', 'provisional', 'inactive', 'all'] as const;
@@ -112,7 +111,7 @@ function renderRatingCell(column: Column, row: RankedEntry) {
   return column.render ? column.render(row) : numbers.format(Number(column.value(row)));
 }
 
-export default function Th09RatingsPreview() {
+export default function RatingsPreview() {
   const {t, locale} = useLocale();
   return <div className="ui-review" lang={locale}>
     <a className="catalog-skip" href="#rating-main">{t('th09.boardSkip')}</a>
@@ -120,19 +119,21 @@ export default function Th09RatingsPreview() {
       <a href="./lobby.html"><ArrowLeft aria-hidden="true" />{t('lobby.title')}</a>
       <BookThemeToggle />
     </header>
-    <Th09RatingBoard />
+    <CompetitionRatings />
   </div>;
 }
 
-export function Th09RatingBoard() {
+export function CompetitionRatings() {
   const {t} = useLocale();
   const [search, setSearch] = useSearchParams();
   // A prerendered document always starts at the overall board.
   const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const game=hydrated?competitionFromSearch(search):'th09';
   const characterParam = hydrated ? search.get('character') : null;
   const selected = characterParam && /^\d+$/.test(characterParam) ? Number(characterParam) : -1;
-  const character = th09CharacterIds.includes(selected) ? selected : hydrated && search.get('view') === 'characters' ? 0 : undefined;
-  const [board, setBoard] = useState<Board | null>(null);
+  const character = competitionCharacterIds(game).includes(selected) ? selected : hydrated && search.get('view') === 'characters' ? 0 : undefined;
+  const [loaded, setBoard] = useState<{game:RatedGame;value:Board} | null>(null);
+  const board=loaded?.game===game?loaded.value:null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -145,13 +146,14 @@ export function Th09RatingBoard() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Manual retry starts a fresh request cycle.
   useEffect(() => {
     const controller = new AbortController();
+    setBoard(null);
     let pending = false;
     async function refresh() {
       if (!accountsEnabled || pending || document.hidden) return false;
       pending = true;
       try {
-        const next = boardSchema.parse(await accountRequest(competitionApi('th09').board, undefined, {signal: controller.signal, anonymous:true}));
-        if (!controller.signal.aborted) {setBoard(next);setFailed(false);}
+        const next = boardSchema(game).parse(await accountRequest(competitionApi(game).board, undefined, {signal: controller.signal, anonymous:true}));
+        if (!controller.signal.aborted) {setBoard({game,value:next});setFailed(false);}
         return true;
       } catch {
         if (!controller.signal.aborted) setFailed(true);
@@ -163,15 +165,15 @@ export function Th09RatingBoard() {
     else setFailed(true);
     const refreshVisible = () => {if (!document.hidden) void refresh();};
     document.addEventListener('visibilitychange', refreshVisible);
-    window.addEventListener(ratingSettled('th09'), refreshVisible);
+    window.addEventListener(ratingSettled(game), refreshVisible);
     const timer = accountsEnabled ? window.setInterval(refresh, 30_000) : undefined;
     return () => {
       if (timer !== undefined) window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshVisible);
-      window.removeEventListener(ratingSettled('th09'), refreshVisible);
+      window.removeEventListener(ratingSettled(game), refreshVisible);
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt,game]);
 
   function changeCharacter(value: number | undefined) {
     const next = new URLSearchParams(search);
@@ -191,17 +193,18 @@ export function Th09RatingBoard() {
     setAttempt(value => value + 1);
   }
   return <div className="rating-preview" id="rating-main">
-    <RatingBoard rows={rows} updatedAt={board?.as_of} defaultMinimum={board?.default_min_games ?? 1} character={character}
-      onCharacterChange={changeCharacter} failed={failed && !board} retry={retry} />
+    <CompetitionContext.Provider value={game}><RatingBoard key={game} onGameChange={value=>{const next=new URLSearchParams(search);next.set('game',value);next.delete('character');next.delete('view');setSearch(next);}} rows={rows} updatedAt={board?.as_of} defaultMinimum={board?.default_min_games ?? 1} character={character}
+      onCharacterChange={changeCharacter} failed={failed && !board} retry={retry} /></CompetitionContext.Provider>
   </div>;
 }
 
 const defaultSort = {key:'rating', direction:-1};
 
-function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterChange, failed, retry}: {
-  rows?: Entry[]; updatedAt?: number; defaultMinimum: number; character?: number; onCharacterChange(value: number | undefined): void;
+function RatingBoard({onGameChange,rows, updatedAt, defaultMinimum, character, onCharacterChange, failed, retry}: {
+  onGameChange(game:RatedGame):void;rows?: Entry[]; updatedAt?: number; defaultMinimum: number; character?: number; onCharacterChange(value: number | undefined): void;
   failed: boolean; retry(): void;
 }) {
+  const game=useContext(CompetitionContext);
   const {t, locale} = useLocale();
   const characterBoard = character !== undefined;
   const columns = useRatingColumns(characterBoard);
@@ -275,7 +278,7 @@ function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterCha
         </FieldHelp> : <FieldHelp id="rating-explanation" label={t('th09.boardHelp')}>
           {t('th09.boardHelpText')}
         </FieldHelp>}
-        <RatingGamePicker current="th09" />
+        <RatingGamePicker current={game} onChange={value=>{if(value!=='th19')onGameChange(value);}} />
       </div>
       <Button className="rating-distribution-trigger" variant="ghost" size="sm"
         aria-expanded={distributionOpen} aria-controls="rating-overview" disabled={!rows}
@@ -300,7 +303,7 @@ function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterCha
             <span>{label}</span>
           </span>}>
             <option value="overall">{t('th09.boardOverall')}</option>
-            {th09CharacterIds.map(id => <option key={id} value={String(id)}>{th09CharacterName(id, t)}</option>)}
+            {competitionCharacterIds(game).map(id => <option key={id} value={String(id)}>{competitionCharacterName(game,id,t)}</option>)}
           </MainSelect>
         </MainSelectPrefix>
       </div>
@@ -346,7 +349,7 @@ function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterCha
     </fieldset>
     {loading && <span className="sr-only" role="status">{t('th09.boardLoading')}</span>}
     {(!rows || visible.length > 0) ? <section className="rating-table-wrap" aria-label={boardTitle} aria-busy={loading}>
-      <table className="rating-table" aria-label={character === undefined ? boardTitle : t('th09.boardCharacter', {name: th09CharacterName(character, t)})}>
+      <table className="rating-table" aria-label={character === undefined ? boardTitle : t('th09.boardCharacter', {name: competitionCharacterName(game,character,t)})}>
         <thead><tr>{columns.map(item => <th key={item.key} scope="col" data-column={item.key}
           data-compact={item.compact || undefined} data-numeric={item.numeric || undefined}
           aria-sort={item.key === sort.key ? sort.direction === 1 ? 'ascending' : 'descending' : undefined}>
@@ -407,12 +410,13 @@ function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterCha
 
 function RatingBoardIcon({character}: {character?: number}) {
   return <span className="rating-board-icon" aria-hidden="true">
-    {character === undefined ? <ListOrdered /> : <Th09CharacterAvatar character={character} />}
+    {character === undefined ? <ListOrdered /> : <CharacterAvatar character={character} />}
   </span>;
 }
 
 function MostPlayedCharacters({row, compact = false}: {row: Entry; compact?: boolean}) {
   const {locale, t} = useLocale();
+  const game=useContext(CompetitionContext);
   // Match the profile card's privacy rule: hidden versus data omits character ratings.
   const characters = row.character_ratings?.length ? row.top_characters : undefined;
   if (!characters?.length) return compact ? null : <span className="rating-main-characters-empty">—</span>;
@@ -423,9 +427,9 @@ function MostPlayedCharacters({row, compact = false}: {row: Entry; compact?: boo
       const score = row.character_ratings?.find(item => item.character === character);
       const uses = numbers.format(games);
       const rating = score ? numbers.format(score.rating) : '—';
-      const label = `${th09CharacterName(character, t)} · ${t('th09.characterRating')}: ${rating} · ${t('th09.characterGames', {count: uses})}`;
+      const label = `${competitionCharacterName(game,character,t)} | ${t('th09.characterRating')}: ${rating} | ${t('th09.characterGames', {count: uses})}`;
       return <span key={character} data-character={character} title={label}>
-        <Th09CharacterAvatar character={character} />
+        <CharacterAvatar character={character} />
         {!compact && <span className="rating-character-metrics" aria-hidden="true">
           <strong className="rating-character-value">{rating}</strong>
           <small className="rating-character-uses">({uses})</small>

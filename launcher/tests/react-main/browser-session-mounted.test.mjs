@@ -96,7 +96,7 @@ before(async () => {
           : importer.endsWith('/BookGameStatistics.tsx') ? 'book-statistics-release-features' : undefined;
         return path ? {path, namespace:'session-edge'} : undefined;
       });
-      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|Th09ReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
+      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/cloud-save-sync$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-cloud-save-sync',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
@@ -1093,7 +1093,7 @@ test('actual BrowserLauncher: cold save export owns file-only preparation and re
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.rep'},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.trpy,.rep'},
 ];
 async function runningStorageImport({kind, game}) {
   const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
@@ -3368,7 +3368,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     const session = api.getTestSession(), frame = node('#gameFrame');
     let initialPlayback;
     await React.act(async () => {
-      initialPlayback = session.accessTh09MatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
+      initialPlayback = session.accessMatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
       void initialPlayback.catch(session.reportError);
     });
     await until(() => !!env.document.querySelector('.replay-archive-set summary'), 'archive opens for the profile being watched');
@@ -3384,7 +3384,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     await until(() => !!set.querySelector('li button'), 'only the expanded set loads its files');
     assert.equal(calls.at(-1), `v1/th09/duels/${second}/replays`);
     await React.act(async () => {set.querySelector('li button').click();});
-    await until(() => session.getSnapshot().th09Replay?.duelId === second, 'choosing the second set starts playback');
+    await until(() => session.getSnapshot().competitionReplay?.duelId === second, 'choosing the second set starts playback');
     assert.equal(node('#gameFrame'), frame);
     assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
     assert.equal(f.outbound.findLast(message => message.command === 'playback').path, `th09-${second}-1-50.rpyx`);
