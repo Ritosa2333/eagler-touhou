@@ -1,3 +1,4 @@
+#include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
@@ -13,12 +14,14 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
 namespace {
 using namespace th17;
 using Json=nlohmann::json;
+eagler::io::NativeRuntime runtime;
 bool quitting=false;
 SDL_Scancode command=SDL_SCANCODE_UNKNOWN;
 std::mutex picker_mutex;
@@ -61,7 +64,7 @@ bool parse(Options& options,int argc,char** argv){
     }
     if(paths::mapping.empty())paths::mapping=paths::asset("fonts/cp932.bin");
     if(paths::unifont.empty())paths::unifont=paths::asset("unifont.otf");
-    return !paths::assets.empty()&&!paths::saves.empty()&&(options.replay.empty()||!options.room.empty())&&(!options.uncapped||!options.replay.empty());
+    return !paths::assets.empty()&&!paths::saves.empty()&&(!options.uncapped||!options.replay.empty());
 }
 
 std::vector<unsigned char> read_file(const std::string& path,std::size_t limit){
@@ -76,6 +79,12 @@ std::vector<unsigned char> read_file(const std::string& path,std::size_t limit){
 
 bool enter(const std::string& path,const std::string& replay){
     try{
+        if(path.empty()){
+            if(replay.empty())return false;
+            const auto archive=read_file(replay,16*1024*1024);
+            if(archive.empty())return false;
+            return desktop::open_replay(archive.data(),archive.size(),runtime.build.data());
+        }
         const auto bytes=read_file(path,65536);
         const auto config=Json::parse(bytes,nullptr,false);
         if(!config.is_object())return false;
@@ -86,10 +95,16 @@ bool enter(const std::string& path,const std::string& replay){
             if(!setup[i].is_number_unsigned()||setup[i].get<std::uint64_t>()>UINT32_MAX)return false;
             words[i]=setup[i].get<unsigned>();
         }
+        for(std::size_t i=0;i<runtime.build.size();++i){
+            if(words[14+i]!=runtime.build[i]){
+                std::fputs("th17 room requires the prepared Runtime build\n",stderr);
+                return false;
+            }
+        }
         if(!replay.empty()){
             const auto archive=read_file(replay,16*1024*1024);
             if(archive.empty())return false;
-            return desktop::open_replay(archive.data(),archive.size(),words.data()+14);
+            return desktop::open_replay(archive.data(),archive.size(),runtime.build.data());
         }
         const auto relay=config.at("relay").get<std::string>();
         const auto viewer=config.value("spectator",std::string{});
@@ -161,6 +176,7 @@ int run(const Options& options){
     unsigned traced_state=0;
     bool ready_reported=false,ok=true,replay_started=false,replay_completed=false;
     std::string pending=options.room;
+    bool pending_replay=options.room.empty()&&!options.replay.empty();
     std::vector<Sample> samples;
     if(!options.frame_times.empty())samples.reserve(150000);
     Sample current;
@@ -185,7 +201,7 @@ int run(const Options& options){
                 if(!selected_room.empty())pending.swap(selected_room);
                 selected_room.clear();
             }
-            if(state.ready&&!pending.empty()){
+            if(state.ready&&(!pending.empty()||pending_replay)){
                 if(!enter(pending,options.replay)){
                     std::fprintf(stderr,"Room or replay rejected. %s\n",th17_error());
                     if(!options.replay.empty()||(!options.room.empty()&&pending==options.room)){ok=false;break;}
@@ -197,6 +213,7 @@ int run(const Options& options){
                     replay_started=!options.replay.empty();
                 }
                 pending.clear();
+                pending_replay=false;
                 state=room_frame();
             }
         }else if(command==SDL_SCANCODE_F9||(state.exiting&&!state.uploading)){
@@ -318,7 +335,15 @@ static int app_main(int argc,char** argv){
             "[--render-scale 1|2] [--room JSON [--replay FILE [--uncapped]]] [--frame-times CSV]\n",stderr);
         return 2;
     }
-    return run(options);
+    try{
+        runtime=eagler::io::ReadDesktopNativeRuntime("th17mp",EAGLER_NATIVE_TARGET);
+        if(runtime.OutputAliases(std::filesystem::u8path(options.frame_times)))
+            throw std::runtime_error("Frame-time output refers to a Runtime input");
+        return run(options);
+    }catch(const std::exception& error){
+        std::fprintf(stderr,"%s\n",error.what());
+        return 1;
+    }
 }
 
 int main(int argc,char** argv){

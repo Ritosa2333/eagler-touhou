@@ -664,6 +664,8 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
  if(app->room_preview){
   if(!app->title||app->run)return false;
   app->title->state.room_preview=true;app->title->frame.demo_idle=0;
+ }else if(room&&room->local_results&&app->title&&!app->run){
+  app->title->frame.demo_idle=0;
  }
  #endif
  bool keys[256]{};const auto* physical=SDL_GetKeyboardState(nullptr);const bool browser_keyboard=th17_browser_keyboard_owned();
