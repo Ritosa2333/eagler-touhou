@@ -159,7 +159,8 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       }
       raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${rubyFamily ? `"${rubyFamily}"` : family}`;
       raster.textBaseline = 'top';
-      let position = 0;
+      // Offset the small bold face so the centre LCD sample matches GDI's grid.
+      let position = rubyFamily ? 0.5 : 0;
       for (const {character, advance} of glyphs) {
         if (position >= sourceWidth) break;
         raster.fillText(character, position, 2);
@@ -169,10 +170,8 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
       texture.height = dialogueTextureHeight;
-      // Body uses the centre LCD channel. The local Mincho face with synthetic
-      // bold matches the native ruby more closely when read from the red channel.
-      const channel = rubyFamily ? 0 : transparent ? 3 : 1;
-      const threshold = rubyFamily ? 224 : transparent ? 25 : 239;
+      const channel = transparent ? 3 : 1;
+      const threshold = rubyFamily ? 231 : transparent ? 25 : 239;
       uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, channel, threshold);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);

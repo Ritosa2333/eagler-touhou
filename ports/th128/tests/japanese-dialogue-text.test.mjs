@@ -15,7 +15,7 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
         if (glyphs.at(-1)?.[0].includes('TH128OriginalMincho')) {
           data.fill(255);
           for (let y = 8; y <= 10; y++) {
-            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x)] = 224;
+            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 1] = 231;
           }
         } else if (glyphs.at(-1)?.[1] === '・') {
           for (let y = 8; y <= 10; y++) {
@@ -96,7 +96,7 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   assert.deepEqual(nibbleColumn(half, 9), [8,8,8,8,8,8,8,8,7,7,7,8,7,7,7,7,8,8,8,8]);
 
   paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18}, 'TH128OriginalMincho');
-  assert.deepEqual(glyphs.at(-1), ['700 15px "TH128OriginalMincho"', '・', 108, 2]);
+  assert.deepEqual(glyphs.at(-1), ['700 15px "TH128OriginalMincho"', '・', 108.5, 2]);
   assert.deepEqual(sourceOptions.at(-1), [{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 144, 44]);
   assert.deepEqual(uploads[3].data, ruby.data);
 
