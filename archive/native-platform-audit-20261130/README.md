@@ -220,7 +220,9 @@ libnice 的 Windows 运行包包含 31 个文件、约 48.1 MiB，原 libjuice �
 
 回归使用实际 libdatachannel WebSocket 服务端接收 32 个有序状态包、结束消息和 2,097,169 字节录像，逐项检查会话、顺序、分片偏移及还原字节。关闭与释放房间两条路径各应收到 99 条消息，修复前收到 34 条，修复后连续 30 轮全部完整收到，取消路径也正常退出。仅反转销毁顺序的对照程序再次出现 `0xc0000374` 堆损坏，底层原因与慢连接等待上界继续核对。[程序、源码和运行证据](native-spectator-lifecycle-validation.json)
 
-另用实际 `ws.pause()` 暂停接收端，形成持续至少 200 ms 的发送反压。取消和断线后的关闭分别约 0.31 ms、0.11 ms。恢复接收后完整消费 70 个有序状态包及 2,097,169 字节录像，关闭约 1.05 秒。持续暂停时，正常关闭在约 15 秒后返回。四项均以 0 退出，TLS 与组合故障继续验收。[方法、程序身份与结果](native-spectator-backpressure-validation.json)
+另用实际 `ws.pause()` 暂停接收端，形成持续至少 200 ms 的发送反压。取消和断线后的关闭分别约 0.31 ms、0.11 ms。恢复接收后完整消费 70 个有序状态包及 2,097,169 字节录像，关闭约 1.05 秒。持续暂停时，正常关闭在约 15 秒后返回。四项均以 0 退出。[方法、程序身份与结果](native-spectator-backpressure-validation.json)
+
+当前 Windows 完整补丁 SDK 另通过上述四种 TLS 情形，计时包含 Stage 析构与连接线程等待。取消、断线分别约 0.54、0.50 ms，恢复后还原 72 个有序状态包与同一份完整录像，关闭约 1.02 秒；持续暂停时约 15.01 秒返回。组合用例确认接收队列已有 65,536 字节未读数据、发送线程同时受阻，按既有顺序销毁发送线程和套接字，约 0.86 ms 返回，五个进程均正常退出。这些单次样本用于限定场景验收，跨平台 SDK 上界及实际房间继续核对。[TLS 方法与逐项数据](native-spectator-backpressure-validation.json) | [源码、SDK 身份和原始日志](native-network-sdk-boundary-evidence.zip)
 
 接收队列修复前的 x64 联机版通过 `--room` 实际入口完成本机双人 RTC 房间。两端自然结算到第 2,079 帧，迟加入的观战端消费到同一末帧，三端均以 0 退出。另一轮在实战第 120 帧之后让客人退出，房主返回标题，两端也以 0 退出。退出使用各进程独立控制台的 Ctrl+C，经 SDL 转为退出事件。结果菜单长时间停留后曾复现退出等待，修复及当前程序复验见下文 RTC 接收队列与销毁。[各轮程序身份与结果](native-room-validation.json)
 
@@ -683,6 +685,22 @@ Windows 改动前后与 Linux 的 2,052 条观战消息逐字节一致。32 条�
 
 Linux 当前完整游戏目标另以单任务编译并安装，944 项登记源码与本机字节一致，程序权限为 755。该程序的图形运行、完整启动器界面与跨主机网络按目标平台继续验收。本轮原生使用 dummy 音频，网页经过实际发布 C++ 程序的开发呈现入口。已有长帧定位与 ICE 后端能力条目继续按各自输入核对。[逐项结果与范围](native-compatibility-audit.json) | [源码边界、前后消息、实际房间与完整回放](native-network-sdk-boundary-evidence.zip)
 
+### 原生 WebSocket 证书校验
+
+固定 SDK 在 Windows 上会跳过 WebSocket 证书验证，本地自签名证书可在未受信任时建立连接。依赖补丁移除该分支，复用 `VerifiedTlsTransport`，共用宿主提供 Windows 系统根证书，证书不可用时明确失败。构建检查阻止误用旧 SDK。[上游固定版本](https://github.com/paullouisageneau/libdatachannel/blob/bdc5ff28e9d3b863144c94a677ecf5bf043aaf15/src/impl/websocket.cpp) | [接入说明](../../common/third_party/libdatachannel/README.md)
+
+Windows OpenSSL 后端的完整 SDK 与共用传输重新构建，通过原有普通 WebSocket 用例及 TLS 证书矩阵。受信任连接完整发送 32 条有序输入和 2,097,169 字节录像，未知根、错误根及主机名不匹配均被拒绝。同一拒绝用例在旧 SDK 上明确失败，服务端持有连接至判定，避免将提前断开误计为验证通过。全程未修改系统信任库。
+
+TLS 修改另在既有 Windows SDK 上完成 30 个进程、共 120 次发送与关闭检查，覆盖正常关闭、释放大厅、取消和未读满队列；证书拒绝结果采用修正后的完整构建。th08-mp、th09、th10-mp 新候选使用完整补丁集构建网络库，通过正式安装、准备及 15 项隐藏入口检查。th09 包与前版同为 17 个文件，除程序外逐字节相同。既有 Windows SDK 缺少的本地 TURN 能力随完整补丁接入，窗口、帧时及实际房间按候选继续验收。[源码、旧版对照、完整构建与结果](native-network-sdk-boundary-evidence.zip)
+
+后续 CI 的 21 个任务全部通过，新增 Windows 任务从固定上游源码构建并安装 SDK，分别执行普通 WebSocket 和证书矩阵。四种系统与架构组合另通过 60 项核心参考及 5 项文件身份检查。[工作流](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47353281357) | [任务身份与完整日志](native-ci-runner-evidence.zip)
+
+### 原生路径活跃状态
+
+Stage 将现有玩家会话状态转交给自适应路径。th08-mp、th10-mp 在网络 Pump 前更新活跃状态，等待输入时继续探测，观战、回放和结算时关闭。原有路径确认策略与应用消息格式沿用现有实现。
+
+真实 RTC 的旧版对照在预期活跃时回答暂停。修复后的普通与受信任 TLS 连接均通过四阶段状态切换，有序控制消息的封装、序号与载荷一致。两作的 Web Wasm 与加载器分别和同目录、同参数构建的基线逐字节一致。Windows 候选重新编译改动对象并链接，程序载荷更新，依赖、许可和文件集合与前版相同，十项隐藏入口检查通过。实际游戏房间、设备帧时及其他 Stage 宿主接线继续验收。[源码、对照与候选身份](native-network-sdk-boundary-evidence.zip) | [原生构建任务](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47370797070) | [CI 日志](native-ci-runner-evidence.zip)
+
 ### th10 脚本引用
 
 ECL 返回位置由所属程序中的资源偏移表示，操作数与返回槽继续使用四字节。加载记录同时保存文件长度，偏移解析检查所属资源边界；反向跳转使用有符号位移。普通版与多人版采用同一实现，多人状态哈希按解析后的子程序与指令位置处理返回槽。运行时对象中的指针使用本机宽度，文件指令头与操作数栈的固定宽度断言继续生效。原来占位的程序尾部由实际加载长度记录取代，资源环境也解除对 ANM 完整类型的依赖。
@@ -1042,15 +1060,27 @@ Windows、Linux x64 完整程序构建并安装，拆分前后均编译 124 份�
 
 Web 完整播完两份录像，并验证语言包和受控 120 Hz 呈现。37,971 条状态与绘制计数记录、12 个画面检查点均与旧版相同，其中 5,705 次额外呈现发生在逻辑游标未推进时。实际 Wasm 堆为 ArrayBuffer，Worker 和 SharedWorker 创建数均为 0。受控时钟用于行为对照，实际窗口帧时另测。
 
-三个新 Linux 程序通过真实 RmlUi 按钮完成建房、入座、准备和开局。两名玩家的确认状态相同，晚加入观战播放至 180 帧，退回大厅后玩家继续推进，随后对手断线并正常退出，三个退出码均为 0。该轮使用本机 RTC、offscreen、llvmpipe 和 dummy 音频。跨主机玩家、完整观战控制与自然结算、Windows 窗口帧时、完整 arm64 应用及实际设备继续验收。
+三个新 Linux 程序通过真实 RmlUi 按钮完成建房、入座、准备和开局。两名玩家的确认状态相同，晚加入观战播放至 180 帧，退回大厅后玩家继续推进，随后对手断线并正常退出，三个退出码均为 0。该轮使用本机 RTC、offscreen、llvmpipe 和 dummy 音频。跨主机玩家、完整观战控制与自然结算、Windows 窗口帧时、arm64 完整回放及实际设备继续验收。
+
+当前 Linux arm64 完整程序以既有 SDK 重建，安装收据为 reader 2。实际 `--runtime-info` 的制品和兼容身份与准备结果相同，归档程序的摘要及 AArch64 ELF64 结构已独立核对。两份演示的全程状态对照继续验收。[构建、包身份与输入清单](native-th09-core-boundary-evidence.zip)
 
 来源校验通过 13 个锚点。th09 标准 Git 子树导出与当前目录树相同，并保有导入和迁移时的原仓库提交祖先。
+
+### th09 字体读取与生命周期
+
+在 ACP 1252、932 的 Windows 进程中，RmlUi 默认读取器无法打开真实字体的 UTF-8 中文路径；同一输入交给 SDL 后可读。原生大厅改用 SDL 加载字节，并按 RmlUi 的借用契约持有至关闭后释放。[进程代码页](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests#activecodepage) | [RmlUi 字节借用](https://github.com/mikke89/RmlUi/blob/6.3/Include/RmlUi/Core/Core.h#L135)
+
+直接编译源码中的加载函数，在 Windows 的 ACP 1252、932、UTF-8 下完成 36 轮加载与关闭，Linux arm64 另完成 12 轮。ASCII、中文空格和表情路径的字宽均与同一字体的 ASCII 路径参考一致。缺失、空文件和损坏字体均被拒绝，原输入摘要与系统代码页未变。
+
+Windows 完整程序构建、安装及 5 项隐藏入口检查通过。arm64 复用已核对的只读对象和库，重编一份宿主对象并链接完整程序，实际包身份入口通过。检查全程未创建游戏窗口，窗口内字体呈现、完整回放、帧时与实际房间按候选另验。公开证据登记字体摘要，原始字体保存在本地验收制品中。[源码、程序身份及原始结果](native-th09-core-boundary-evidence.zip)
+
+该字体修改的后续 CI 共 20 个任务通过，包含 th09 Linux arm64 完整宿主构建、安装与帮助入口。四种系统与架构组合另通过 60 项核心参考检查及 5 项文件身份检查。[工作流](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47343187887) | [身份、任务与日志](native-ci-runner-evidence.zip)
 
 ### Linux arm64 完整宿主
 
 2026-12-04，使用 GCC 14.2、Debian 13 arm64 的 SDL 3.2.10、SDL3_ttf 3.2.2 与 GLES SDK，th08、th10 两版及 th09 沿原有 CMake 入口构建并安装完整程序。五个产物均核对为 AArch64 ELF64，SDL 宿主开启，初次完整构建的 4,022 份源码与交付清单相同。th08 使用已有 RtMidi 6.1 和 JACK 接入，工具运行库与目标 sysroot 分开准备。[初次快照](native-arm64-sdl-hosts-evidence.zip) | [完整构建与导出回归](native-host-exports-evidence.zip)
 
-QEMU 10.0.13 已执行线程与文件系统探针、th10 正式帮助入口，以及无效视频驱动和 dummy 初始化失败路径，退出码分别符合 0、1、1。真实录像已进入 arm64 llvmpipe，交换间隔为 0。输入采用既有 demo2 与 Extra，对照 x64 游标、分数及 RNG，demo2 沿已登记的 30 分差异验收。当前 demo2 进程仍在运行，尚未产出逐帧记录。完整回放、跨主机房间和实际设备帧时继续验收。
+QEMU 10.0.13 已执行线程与文件系统探针、th10 正式帮助入口，以及无效视频驱动和 dummy 初始化失败路径，退出码分别符合 0、1、1。真实录像已进入 arm64 llvmpipe，交换间隔为 0。输入采用既有 demo2 与 Extra，对照 x64 游标、分数及 RNG。后续候选已完整消费 demo2 的 7,032 帧，7,055 个选定状态点与 x64 参考一致，沿既有 30 分差异返回失败。Extra 完整回放、跨主机房间和实际设备帧时继续验收。[回放记录](native-arm64-replays-evidence.zip)
 
 ### 宿主导出与编译器边界
 
@@ -1124,15 +1154,17 @@ th08、th10 多人版使用 GCC 14.2 构建 arm64 完整程序，经 QEMU 通过
 
 ### 原生 CI runner 验收
 
-GitHub 原生工作流的 16 项任务全部通过。th08、th09、th10 的五个核心目标分别完成 Windows/Linux 的 x64、arm64 构建，共 20 个核心产物。Windows x64 使用 MSVC 19.44，arm64 使用 MSVC 19.52，Linux 使用 GCC 14.2。四种系统与架构组合均在目标 CPU 上执行 th10 两版的既有参考用例，共通过 52 项 Release/Debug 检查。
+GitHub 原生工作流的 20 项任务全部通过。th08、th09、th10、th15 的七个核心目标完成 Windows/Linux x64、arm64 构建，共 28 个产物。Windows x64、arm64 分别使用 MSVC 19.44、19.52，Linux 使用 GCC 14.2。th10、th15 两版在四种系统与架构组合的目标 CPU 上共通过 60 项 Release/Debug 参考检查。
 
-五个 Linux SDL 入口完成构建、安装与帮助检查，th10 两版另通过 15 项宿主参考检查；th08、th10 多人版的 arm64 准备入口及不同文件拒绝检查通过。文件身份检查在 Linux x64、arm64、Windows MSVC x64、arm64 及 MinGW x64 五种环境执行通过。完整 arm64 SDL 宿主沿 QEMU 运行，工作流沿用 th12、th17 的原有任务。设备帧时和实际房间分别验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47310007284) | [提交身份、任务结果与完整日志](native-ci-runner-evidence.zip)
+这四作的九个 Linux SDL 入口完成构建与安装，原有五个入口另通过帮助检查。th10、th15 两版通过 19 项宿主参考检查，th08、th10、th15 多人版通过准备入口与错误文件拒绝检查。文件身份检查覆盖 Linux x64、arm64、Windows MSVC x64、arm64 及 MinGW x64 五种环境。完整 arm64 SDL 宿主沿 QEMU 运行，th12、th17 沿用原有任务。设备帧时和实际房间分别验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47317568145) | [提交身份、任务结果与完整日志](native-ci-runner-evidence.zip)
 
 ### Windows 文件身份识别
 
 Windows GCC 16.2 的独立对照复现了扩展名不同的硬链接误判：同一文件改用 `.exe` 或 `.jsonl` 路径时，标准库比较结果不同，文件 ID 一致。共用文件身份接口封装 Windows 卷号与文件 ID 查询，供录像输出保护和运行包入口核验使用；其他平台沿用标准库。
 
 Windows th08 两版完成整包构建与链接，多人程序通过 21 项入口检查与 12 项诊断输出检查，包含录像、帧时、安装声明及程序硬链接，原输入哈希均未改变。共用组件同时验证不同扩展名的硬链接及相同字节的独立副本。Windows 检查使用预设的无效显示驱动，未创建游戏窗口。[独立复现、组件与入口证据](native-th08-trace-evidence.zip)
+
+th09 与 th10 普通版、多人版的三个 Windows x64 完整程序随后按当前共用接口重建、安装，2,901 个冻结源码文件与提交一致。28 项隐藏入口检查通过，覆盖包身份、中文路径、不同扩展名的硬链接、同字节独立副本及输出覆盖保护。原输入和运行包摘要均未改变。th09、th10 多人版另保留可独立准备的运行包，三份程序的实机回放、帧时与房间按设备继续验收。[程序身份、构建命令与实际入口结果](native-entry-preparation-evidence.zip)
 
 ### th08 回放状态对照
 
@@ -1155,3 +1187,7 @@ Linux x64 从实际入口完整播放 th09 的 7,996 帧原版 demo 和 th10 多
 ### th10 arm64 准备包回放
 
 th10 多人版从 Linux arm64 准备目录完整消费 2,499 帧录像，正常退出，交换间隔为 0。全部正游标严格覆盖 1 至 2,499，场景状态、逻辑游标及既有玩法诊断哈希与冻结的 x64 参考逐项相同。哈希沿用 108 个诊断字，包含队伍分数和玩家状态。程序与输入哈希前后相同。QEMU 结果用于行为验收，设备帧时另验。[原始数据、顺序复核与制品身份](native-arm64-replays-evidence.zip)
+
+### th08 arm64 准备包回放
+
+冻结的 Linux arm64 准备包完整消费 500 帧双人录像，正常退出，交换间隔为 0。501 个显示样本包含一次同游标重绘。合并连续同游标样本后，序号严格覆盖 1 至 500，关卡与游标均与冻结的 x64 参考一致。本项验证准备包入口与完整消费，跨 ABI 玩法哈希见[诊断包独立回归](#th08-回放状态对照)。[制品身份、原始样本与顺序复核](native-arm64-replays-evidence.zip)

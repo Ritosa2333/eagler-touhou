@@ -18,6 +18,8 @@ public:
     bool Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory);
     bool ConnectSpectator(const char* relay,const char* viewer,std::uint8_t count,bool stageHistory);
     void Pump();
+    // Report the live player session before pumping its route.
+    void SetAdaptiveRouteActive(bool active);
     void Close();
     void ReleaseRelayPresence();
 

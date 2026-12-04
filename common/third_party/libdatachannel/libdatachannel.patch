@@ -116,17 +116,18 @@
  }
 --- a/include/rtc/configuration.hpp
 +++ b/include/rtc/configuration.hpp
-@@ -8,6 +8,9 @@
+@@ -8,6 +8,10 @@
  
  #ifndef RTC_ICE_CONFIGURATION_H
  #define RTC_ICE_CONFIGURATION_H
 +
 +#define RTC_HAS_STUN_OBSERVATIONS 1
 +#define RTC_HAS_LOCAL_TURN_RELAY 1
++#define RTC_HAS_VERIFIED_WEBSOCKET_TLS 1
  
  #include "common.hpp"
  
-@@ -73,6 +76,8 @@
+@@ -73,6 +77,8 @@
  	CertificateType certificateType = CertificateType::Default;
  	TransportPolicy iceTransportPolicy = TransportPolicy::All;
  	bool enableIceTcp = false;
@@ -135,3 +136,18 @@
  	bool enableIceUdpMux = false; // libjuice only
  	bool disableAutoNegotiation = false;
  	bool disableAutoGathering = false;
+--- a/src/impl/websocket.cpp
++++ b/src/impl/websocket.cpp
+@@ -377,12 +377,6 @@
+ 
+ 		bool verify = mHostname.has_value() && !config.disableTlsVerification;
+ 
+-#ifdef _WIN32
+-		if (std::exchange(verify, false)) {
+-			PLOG_WARNING << "TLS certificate verification with root CA is not supported on Windows";
+-		}
+-#endif
+-
+ 		shared_ptr<TlsTransport> transport;
+ 		if (verify)
+ 			transport = std::make_shared<VerifiedTlsTransport>(lower, mHostname.value(),

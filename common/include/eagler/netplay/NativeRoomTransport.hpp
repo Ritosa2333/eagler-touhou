@@ -3,6 +3,8 @@
 #include "PeerTransport.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -65,6 +67,17 @@ struct RouteSwitchStatus {
     bool switching = false;
 };
 
+struct MatchReplayUpload {
+    std::string origin, token;
+    std::int64_t expiresAt = 0;
+    std::vector<std::uint8_t> file;
+    // The receipt channel belongs to the original room and outlives its close.
+    std::function<void(std::string)> onReceipt;
+};
+
+// Runs on the connection or game thread; the host takes ownership of the job.
+using MatchReplayUploader = void (*)(MatchReplayUpload) noexcept;
+
 class NativeRoomTransport final : public PeerTransport
 {
 public:
@@ -77,6 +90,9 @@ public:
                  std::uint8_t playerCount, bool preferTurn = false);
     void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
                  std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute);
+    void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
+                 std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute,
+                 MatchReplayUploader uploader);
     void ConnectUdp(bool host, std::string_view endpoint, std::string identity, std::uint32_t run);
     std::uint32_t UdpRun() const;
     void Close();

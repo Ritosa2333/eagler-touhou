@@ -2214,9 +2214,11 @@ int run_desktop() {
             const auto side = start.at("netplayPlayer").get<u8>();
             const auto count = start.at("netplayPlayerCount").get<u8>();
 #if TH09_RMLUI_OVERLAY
-            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count, false, Th09Overlay::InitialRouteChoice());
+            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count, false,
+                Th09Overlay::InitialRouteChoice(), th09::desktop::upload_match_replay);
 #else
-            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count, start.value("netplayPreferTurn", false));
+            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count,
+                start.value("netplayPreferTurn", false), {}, th09::desktop::upload_match_replay);
 #endif
             if (side == 0 && start.value("netplaySpectatorTimeline", false)) {
                 const auto url = start.at("netplayUrl").get<std::string>() + "&players=" + std::to_string(count);
