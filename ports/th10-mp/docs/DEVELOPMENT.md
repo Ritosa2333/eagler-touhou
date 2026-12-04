@@ -40,10 +40,15 @@ $sdk = 'C:/sdk/windows-x64'
 cmake -S ports/th10-mp -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH10_GLES_ROOT=$sdk/gles" "-DEAGLER_NATIVE_GLES_RUNTIME_DIR=$sdk/bin" -DTH10_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE
 cmake --build $build --parallel 4
 cmake --install $build --prefix $package --component NativeRuntime --config Release
-& "$package/bin/th10-mp.exe" --content ASSETS --save PROFILE --room ROOM.json --frame-times frames.csv
 ```
 
-由现有房间服务创建席位和局次。房间文件的 `relay` 为本局连接地址，`setup` 为 Launcher 生成的会话参数字数组，观战端同时提供 `spectator` 身份。F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停，左右键前后定位，End 返回直播。
+安装后按[原生运行包准备](../../../docs/adaptation/build.md#原生运行包准备)生成产品 `th10mp` 的运行目录，从准备结果的 `entry` 启动：
+
+```powershell
+& 'PACKAGES/GENERATION/windows-x64/bin/th10-mp.exe' --content ASSETS --save PROFILE --room ROOM.json --frame-times frames.csv
+```
+
+由现有房间服务创建席位和局次。房间 JSON 的 `runtimeGeneration` 使用准备结果，`setup` 由 Launcher 携带对应 `buildWords` 生成，`relay` 为本局连接地址，观战端同时提供 `spectator` 身份。入口先核对本机文件和房间身份，再加载资源。F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停，左右键前后定位，End 返回直播。
 
 使用 `--replay FILE` 打开多人录像，默认按 60 Hz 播放。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，定位时沿现有静音快进与补给任务推进。`--stage 1..7` 选择关卡，`--uncapped` 取消节拍等待。[共用入口约定与验证范围](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
 
