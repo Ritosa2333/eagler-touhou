@@ -134,6 +134,7 @@ test("release planning separates publication changes from game compilation", asy
     commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
+    await put("launcher/lib/th08-resource-parameters.mjs", "// validate only this game's resource candidate");
     assert.deepEqual(plan(commit()).updates, [], 'assembly and validation changes reuse published resources');
     await put("launcher/server/th08-thcrap-compiler.mjs", "// changed title-specific language output");
     assert.deepEqual(plan(commit()).updates.map(({game, resources}) => ({game, resources})),
