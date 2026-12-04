@@ -57,31 +57,42 @@ export function fitText(context, text, variant, size, width, minSize) {
   return Math.min(width, context.measureText(text).width);
 }
 
+const dialogueSourceWidth = 1024;
 const dialogueSourceHeight = 44;
 const dialogueTextureHeight = 20;
-const dialogueColumnWeights = [1, 7, 7, 1];
-const sourceRowUnits = dialogueTextureHeight / 2;
-const textureRowUnits = dialogueSourceHeight / 2;
-const coverageUnits = 16 * 2 * sourceRowUnits * textureRowUnits;
 
-// Twice the area under the triangle, in integer units. Each destination
-// texel averages the source area it covers.
-function integratedTriangle(x) {
-  const tail = Math.max(0, sourceRowUnits - Math.abs(x));
-  const area = tail * tail;
-  return x < 0 ? area : 2 * sourceRowUnits * sourceRowUnits - area;
-}
-
-const dialogueRowWeights = Array.from({length: dialogueTextureHeight}, (_, row) => {
-  const top = row * textureRowUnits - sourceRowUnits / 2;
-  const bottom = top + textureRowUnits;
-  const rows = [];
-  for (let y = Math.floor(top / sourceRowUnits); y <= Math.ceil(bottom / sourceRowUnits); y++) {
-    const sample = y * sourceRowUnits;
-    const weight = integratedTriangle(bottom - sample) - integratedTriangle(top - sample);
-    if (weight > 0) rows.push([Math.max(0, Math.min(dialogueSourceHeight - 1, y)), weight]);
-  }
-  return rows;
+// D3DX9_42 triangle-filter weights measured with isolated source pixels for
+// the original 1024×44 to 512×20 upload. Each entry includes the outer
+// horizontal tap (1/16). Preserve the Float32 coefficients and sum order:
+// both affect which nibble a half-coverage texel rounds to.
+const dialogueRowTaps = [
+  [0.0035511553, 0.024857953, 0.027130678, 0.00696023],
+  [0.0012784099, 0.021448864, 0.028267045, 0.011505682],
+  [0.0001420445, 0.016903408, 0.028409094, 0.016903408, 0.00014204586],
+  [0.011505679, 0.028267056, 0.021448854, 0.0012784128],
+  [0.0069602197, 0.027130675, 0.024857959, 0.0035511465],
+  [0.003551127, 0.024857955, 0.02713069, 0.006960228],
+  [0.001278409, 0.021448832, 0.028267045, 0.011505715],
+  [0.00014204464, 0.016903384, 0.028409148, 0.016903404, 0.00014204856],
+  [0.011505655, 0.028267011, 0.021448875, 0.0012784002],
+  [0.0069602006, 0.027130704, 0.024857882, 0.0035511525],
+  [0.0035511404, 0.0248579, 0.027130645, 0.0069602556],
+  [0.001278409, 0.021448871, 0.028267063, 0.011505655],
+  [0.00014204167, 0.016903313, 0.028409118, 0.016903361, 0.00014204708],
+  [0.011505655, 0.028267011, 0.021448875, 0.0012784002],
+  [0.0069602006, 0.027130704, 0.024857908, 0.0035511255],
+  [0.0035511404, 0.024857953, 0.02713059, 0.0069602556],
+  [0.0012783929, 0.021448918, 0.028266914, 0.011505774],
+  [0.00014204762, 0.016903402, 0.028409231, 0.016903397, 0.00014204167],
+  [0.011505633, 0.028267175, 0.021448884, 0.0012784253],
+  [0.0069602006, 0.027130626, 0.024858046, 0.0035511365],
+].map((weights, y) => {
+  const firstRow = Math.ceil(y * dialogueSourceHeight / dialogueTextureHeight - 1.5);
+  return weights.map((weight, i) => {
+    const row = (firstRow + i + dialogueSourceHeight) % dialogueSourceHeight;
+    const outer = Math.fround(weight), inner = Math.fround(7 * outer);
+    return [row, [outer, inner, inner, outer]];
+  });
 });
 
 function uploadDialogueCoverage(source, context, width, channel, threshold) {
@@ -98,16 +109,17 @@ function uploadDialogueCoverage(source, context, width, channel, threshold) {
     for (let x = 0; x < width; x++) {
       const left = 2 * x - 1;
       let coverage = 0;
-      for (const [row, weight] of dialogueRowWeights[y]) {
-        let horizontal = 0;
+      for (const [row, taps] of dialogueRowTaps[y]) {
         for (let column = 0; column < 4; column++) {
-          const sample = row * sourceWidth + Math.max(0, Math.min(sourceWidth - 1, left + column));
-          horizontal += mask[sample] * dialogueColumnWeights[column];
+          const sourceX = (left + column + dialogueSourceWidth) % dialogueSourceWidth;
+          // The original samples a full-width texture. The Web canvas omits
+          // the transparent space to the right of the line.
+          if (sourceX < sourceWidth && mask[row * sourceWidth + sourceX]) {
+            coverage = Math.fround(coverage + taps[column]);
+          }
         }
-        coverage += horizontal * weight;
       }
-      // Prefer the lower nibble at half coverage, as in most of the captured native texels.
-      const alpha = Math.floor((coverage * 15 + coverageUnits / 2 - 1) / coverageUnits);
+      const alpha = Math.round(coverage * 15);
       output.data[4 * (y * width + x) + 3] = alpha * 17;
     }
   }
@@ -134,7 +146,7 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
         return {character, advance};
       });
       const padding = ruby ? Math.max(0, 16 - glyphs.at(-1).advance) : 0;
-      const sourceWidth = Math.min(1024, padding + glyphs.reduce((width, {advance}) => width + advance, 0));
+      const sourceWidth = Math.min(dialogueSourceWidth, padding + glyphs.reduce((width, {advance}) => width + advance, 0));
       const source = makeCanvas();
       source.width = sourceWidth;
       source.height = dialogueSourceHeight;

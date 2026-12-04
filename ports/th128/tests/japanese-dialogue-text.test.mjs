@@ -27,6 +27,12 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
               data[4 * (y * canvas.width + x) + 1] = x < 19 ? 255 : 0;
             }
           }
+        } else if (glyphs.at(-1)?.[1] === '縁') {
+          for (let y = 0; y < canvas.height - 1; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+              data[4 * (y * canvas.width + x) + 1] = 255;
+            }
+          }
         } else {
           for (let index = 0; index < data.length; index += 4) {
             data[index + 1] = 239;
@@ -58,7 +64,10 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   assert.deepEqual(sourceOptions, [[{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 100, 44]]);
   assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[100,44],[50,20]]);
   assert.equal(uploads.length, 1);
-  assert.ok(uploads[0].data.every((value,index) => value === (index % 4 === 3 ? 255 : 0)));
+  assert.ok(uploads[0].data.every((value, index) => {
+    const x = Math.floor(index / 4) % uploads[0].width;
+    return value === (index % 4 === 3 ? (x === 0 || x === 49 ? 238 : 255) : 0);
+  }));
   assert.deepEqual(draws, [[surfaces[1],0,0,false],[surfaces[1],0,0,false]]);
   assert.equal(context.globalAlpha, 0.5);
 
@@ -81,10 +90,17 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
 
   paint(context, {...line, text: '半'});
   const half = uploads[2];
-  for (let y = 0; y < half.height; y++) assert.equal(half.data[4 * (y * half.width + 9) + 3], 7 * 17);
+  const nibbleColumn = (image, x) => Array.from({length: image.height}, (_, y) =>
+    image.data[4 * (y * image.width + x) + 3] / 17);
+  // D3DX9_42 output for a vertical half-texel edge.
+  assert.deepEqual(nibbleColumn(half, 9), [8,8,8,8,8,8,8,8,7,7,7,8,7,7,7,7,8,8,8,8]);
 
   paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18}, 'TH128OriginalMincho');
   assert.deepEqual(glyphs.at(-1), ['700 15px "TH128OriginalMincho"', '・', 108, 2]);
   assert.deepEqual(sourceOptions.at(-1), [{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 144, 44]);
   assert.deepEqual(uploads[3].data, ruby.data);
+
+  paint(context, {...line, text: '縁'});
+  // The original triangle sampler wraps source row 43 into destination row 0.
+  assert.deepEqual(nibbleColumn(uploads[4], 9), [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6]);
 });
