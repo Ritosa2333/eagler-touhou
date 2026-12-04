@@ -1,8 +1,8 @@
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {PRODUCT_CONTENT, originalResourcePath} from '../lib/content-definition.mjs';
 
-import {legacySlots, legacyPreloadGameData, isLegacyPreloadPackage} from './preload-layout.mjs';
-export {legacyPreloadGameData, isLegacyPreloadPackage} from './preload-layout.mjs';
+import {legacySlots, legacyPreloadGameData, isLegacyPreloadPackage} from '../lib/contracts/legacy-preload.mjs';
+export {legacyPreloadGameData, isLegacyPreloadPackage} from '../lib/contracts/legacy-preload.mjs';
 
 export async function readPreloadOriginalFiles(game, blob, overrides = new Map()) {
   const {readRetailArchive}=await import('../src/launcher/retail-archive.mjs');

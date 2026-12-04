@@ -1,5 +1,5 @@
 import {validateSiteManifest, type SiteManifest} from '../../src/contracts/site-manifest.mts';
-import {legacyPreloadGameData} from '../../compat/preload-layout.mjs';
+import {legacyPreloadGameData} from '../../src/contracts/legacy-preload.mts';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
 /** Original app.mts5948–5983 fallback. No fabricated Package generation, no
  * managed-DATA query and no authority for a retail-memory engine to fetch DATA. */

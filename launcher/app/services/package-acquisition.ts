@@ -12,7 +12,7 @@ import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
 import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
-import {legacyPreloadPath} from '../../compat/preload-layout.mjs';
+import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
   productRequiresImport, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';

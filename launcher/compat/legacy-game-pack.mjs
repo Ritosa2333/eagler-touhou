@@ -1,5 +1,5 @@
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
-import {legacyPreloadPath} from './preload-layout.mjs';
+import {legacyPreloadPath} from '../lib/contracts/legacy-preload.mjs';
 import { isSafeStoredZipName, parseStoredZip, readStoredZipEntry } from "../package/stored-zip.mjs";
 
 // Read compatibility only. Current packages are Package Descriptor / Package

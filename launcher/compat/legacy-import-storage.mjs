@@ -1,5 +1,5 @@
 import { PRODUCT_GAMES } from "../product-catalog.mjs";
-import {legacyPreloadPath} from './preload-layout.mjs';
+import {legacyPreloadPath} from '../lib/contracts/legacy-preload.mjs';
 import { adaptLegacyStoredImportToPackage } from "./legacy-package-adapter.mjs";
 
 export const LEGACY_GAME_DATA_CACHE_NAME = "eagler-touhou-game-data-v1";

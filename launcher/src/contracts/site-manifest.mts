@@ -1,5 +1,5 @@
 import { RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } from "./runtime-generations.mjs";
-import {legacyPreloadPath} from '../../compat/preload-layout.mjs';
+import {legacyPreloadPath} from './legacy-preload.mjs';
 import {
   HOST_PROTOCOL,
   isHostRuntimeFeatureId,

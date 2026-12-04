@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util';
 import {PRODUCT_CONTENT, originalResourcePath} from './content-definition.mjs';
-import {isLegacyPreloadPackage} from '../compat/preload-layout.mjs';
+import {isLegacyPreloadPackage} from './contracts/legacy-preload.mjs';
 import {canonicalPackagePayload, validatePackageDescriptor} from '../package/package-descriptor.mjs';
 import {createHash} from 'node:crypto';
 
