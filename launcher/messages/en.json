@@ -2769,6 +2769,7 @@
   "game_spellAllLoadouts": "All shot types and difficulties",
   "game_noSpellStats": "Spell card statistics are unavailable for this save",
   "installResources_music": "Music (thbgm.dat)",
+  "installResources_musicTh06": "Music (WAV files in the bgm folder)",
   "installResources_multiSelect": "Note: You can select multiple files when importing.",
   "room_loadoutGuide_th08_reimuYukari": "Reimu uses spread and homing shots unfocused. Focus swaps to Yukari’s forward shot and lock-on. You have more time to deathbomb.",
   "room_loadoutGuide_th08_marisaAlice": "Marisa sweeps the screen with explosive shots unfocused. Focus switches to Alice’s piercing lasers for enemies lined up ahead.",

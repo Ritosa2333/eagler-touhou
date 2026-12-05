@@ -281,5 +281,53 @@
     "typecheck": "passed",
     "linuxPublicationTests": 17,
     "linuxPublisherTests": 25
+  },
+  "publicVerification": {
+    "date": "2026-12-05",
+    "scope": "Real test-site UI in isolated Chromium contexts. Seeded legacy Package Store DATA and shared fonts, then used the normal Start game button. Music disabled. No gameplay or audio assertion.",
+    "launches": [
+      {
+        "game": "th06",
+        "release": {
+          "id": "sha256-cad0be158363e162a607b7a42596d8e8b372db27413f36d5e73d9150fad6cbce",
+          "revision": "236040d820ca141ec79e56048e1e5477d8f0b567"
+        },
+        "firstFrame": true,
+        "target": "/紅魔郷CM.DAT",
+        "objectReused": null,
+        "originalDownloads": [],
+        "events": [
+          {
+            "game": "th06",
+            "event": "ready"
+          },
+          {
+            "game": "th06",
+            "event": "first-frame"
+          }
+        ]
+      },
+      {
+        "game": "th07",
+        "release": {
+          "id": "sha256-cad0be158363e162a607b7a42596d8e8b372db27413f36d5e73d9150fad6cbce",
+          "revision": "236040d820ca141ec79e56048e1e5477d8f0b567"
+        },
+        "firstFrame": true,
+        "target": "/th07.dat",
+        "objectReused": true,
+        "originalDownloads": [],
+        "events": [
+          {
+            "game": "th07",
+            "event": "ready"
+          },
+          {
+            "game": "th07",
+            "event": "first-frame"
+          }
+        ]
+      }
+    ]
   }
 }

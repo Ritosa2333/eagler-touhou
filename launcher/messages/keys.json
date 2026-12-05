@@ -35,6 +35,7 @@
   "installResources.acquire": {"id": "installResources_acquire", "params": []},
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
+  "installResources.musicTh06": {"id": "installResources_musicTh06", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},
   "installResources.mode": {"id": "installResources_mode", "params": []},
   "installResources.lazy": {"id": "installResources_lazy", "params": []},

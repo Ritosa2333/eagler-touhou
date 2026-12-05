@@ -232,7 +232,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       <input ref={picker} type="file" multiple hidden accept={typeof navigator === 'undefined' ? undefined : gameDataFileAccept(navigator)}
         onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
       {!choosingMode && <footer>
-        <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{blocked ? t('installResources.missingRequired') : originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
+        <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{blocked ? t('installResources.missingRequired') : !plan?.dataReady && originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
         {acquisitionUrl ? <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>
           : <Button variant="quiet" disabled title={t('package.fallbackLinkUnavailable')}>{t('installResources.acquire')}</Button>}

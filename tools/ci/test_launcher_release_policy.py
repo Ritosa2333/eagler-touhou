@@ -1,6 +1,8 @@
 """Automatic publication must stop at the normal test site."""
 
 from pathlib import Path
+import shutil
+import subprocess
 import unittest
 
 import yaml
@@ -10,6 +12,46 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class LauncherReleasePolicy(unittest.TestCase):
+    def workflow(self):
+        return yaml.load((ROOT / ".github/workflows/launcher-deploy.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_every_bash_step_parses_before_a_cloud_build_is_started(self):
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("Bash is required for workflow syntax validation")
+        for name, job in self.workflow()["jobs"].items():
+            for step in job["steps"]:
+                if "run" in step and step.get("shell", "bash").startswith("bash"):
+                    with self.subTest(job=name, step=step.get("name", step.get("id"))):
+                        parsed = subprocess.run([bash, "-n"], input=step["run"], text=True, capture_output=True)
+                        self.assertEqual(parsed.returncode, 0, parsed.stderr)
+
+    def test_benchmarks_cannot_publish_and_deployment_is_not_cancelled_by_builds(self):
+        workflow = self.workflow()
+        self.assertIn("single", workflow["on"]["workflow_dispatch"]["inputs"]["benchmark"]["options"])
+        jobs = workflow["jobs"]
+        self.assertIn("inputs.benchmark == 'none'", jobs["frontend"]["if"])
+        self.assertIn("needs.frontend.result == 'success'", jobs["candidate"]["if"])
+        self.assertIn("needs.candidate.result == 'success'", jobs["test-site"]["if"])
+        self.assertNotIn("concurrency", workflow)
+        self.assertEqual(jobs["test-site"]["concurrency"]["cancel-in-progress"], "false")
+        self.assertEqual(jobs["runtime"]["concurrency"]["cancel-in-progress"], "true")
+        for step in jobs["runtime"]["steps"]:
+            if step.get("uses") == "actions/cache@v4":
+                self.assertIn("inputs.benchmark == 'none'", step["if"])
+        for step in jobs["test-site"]["steps"][1:]:
+            self.assertIn("steps.fresh.outputs.current == 'true'", step["if"])
+
+    def test_no_op_requires_the_verified_revision_and_actual_production_base(self):
+        plan = self.workflow()["jobs"]["plan"]
+        self.assertEqual(plan["environment"], {"name": "launcher-test", "deployment": "false"})
+        probe = next(step for step in plan["steps"] if step.get("id") == "current")
+        for required in ('.revision == $revision', '.mode == "combined-stage"', '.productionBase == .production.releaseId'):
+            self.assertIn(required, probe["run"])
+        for step in plan["steps"]:
+            if step.get("uses") in ("actions/checkout@v4", "actions/setup-node@v4") or step.get("id") == "plan":
+                self.assertIn("steps.current.outputs.unchanged != 'true'", step["if"])
+
     def test_automatic_release_has_no_production_operation_or_credentials(self):
         path = ROOT / ".github/workflows/launcher-deploy.yml"
         text = path.read_text(encoding="utf-8")

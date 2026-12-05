@@ -15,19 +15,49 @@ bool WorldState::JournalRangeDisjoint(const void* data,std::size_t size) const {
     return true;
 }
 #endif
-void WorldState::BeforeEnemy(EclVm& e){
+std::size_t WorldState::EnemyIndex(const EclVm* e) const {
     std::size_t slot=enemySaved.size();
     for(std::size_t i=0;i<enemyRanges.size();++i){
         const auto& range=enemyRanges[i];
-        if(range.prototype==&e){slot=i*EnemySlotsPerRange;break;}
+        if(range.prototype==e){slot=i*EnemySlotsPerRange;break;}
         if(!range.pool)continue;
         const auto base=reinterpret_cast<std::uintptr_t>(range.pool);
-        const auto address=reinterpret_cast<std::uintptr_t>(&e);
+        const auto address=reinterpret_cast<std::uintptr_t>(e);
         if(address>=base&&address-base<(EnemySlotsPerRange-1)*sizeof(EclVm)&&
             (address-base)%sizeof(EclVm)==0){
             slot=i*EnemySlotsPerRange+1+(address-base)/sizeof(EclVm);break;
         }
     }
+    return slot;
+}
+bool WorldState::HasEnemy(const EclVm* e) const {
+    const auto slot=EnemyIndex(e);
+    if(slot<enemySaved.size())return enemySaved[slot];
+    for(std::size_t i=0;i<enemyCount;++i)if(enemies[i].first==e)return true;
+    return false;
+}
+bool WorldState::HasEffect(const EffectActor* e) const {
+    const auto address=reinterpret_cast<std::uintptr_t>(e);
+    for(std::size_t i=0;i<effectRangeCount;++i){
+        const auto& range=effectRanges[i];const auto& pool=range.owner->actors;
+        const auto base=reinterpret_cast<std::uintptr_t>(pool.data());
+        if(address>=base&&address-base<pool.size()*sizeof(EffectActor)&&(address-base)%sizeof(EffectActor)==0)
+            return effectSaved[range.offset+(address-base)/sizeof(EffectActor)];
+    }
+    return false;
+}
+bool WorldState::HasAttack(const AttackActor* a) const {
+    if(!attackOwner)return false;
+    const auto address=reinterpret_cast<std::uintptr_t>(a),base=reinterpret_cast<std::uintptr_t>(attackOwner->actors.data());
+    if(address<base||address-base>=attackOwner->actors.size()*sizeof(AttackActor)||(address-base)%sizeof(AttackActor))return false;
+    return attackSaved[(address-base)/sizeof(AttackActor)];
+}
+bool WorldState::HasVisual(const BulletVisuals* owner,std::size_t at) const {
+    for(std::size_t i=0;i<bulletRangeCount;++i)if(bulletRanges[i].visuals==owner)return at<bulletRanges[i].visualSaved.size()&&bulletRanges[i].visualSaved[at];
+    return false;
+}
+void WorldState::BeforeEnemy(EclVm& e){
+    const auto slot=EnemyIndex(&e);
     if(slot<enemySaved.size()){
         if(enemySaved[slot])return;enemySaved.set(slot);
     }else for(std::size_t i=0;i<enemyCount;++i)if(enemies[i].first==&e)return;
@@ -103,6 +133,7 @@ void WorldState::Effects(EffectManager& x) {
     for(auto& list:x.draw_lists)Vector(list);
 }
 void WorldState::Attacks(AttackQueue& x) {
+    attackOwner=&x;
     NamedFields("x.counts,x.limits,x.invalid",x.counts,x.limits,x.invalid);
     for(std::size_t i=0;i<x.actors.size();++i){auto& a=x.actors[i];
         if(!sparse||hashEnabled||i==x.capacity||a.active||a.state||!a.animations.empty())BeforeAttack(x,i);
@@ -161,7 +192,7 @@ void WorldState::Recording(ReplayArchive& x) {
 }
 bool WorldState::Begin() {
     Unbind();hashParts.clear();digest={};if(journal.IsFrameOpen())journal.EndFrame();journal.DiscardBefore(1);undo.clear();ResetEnemyCapture();effectCount=attackCount=0;effectRangeCount=effectSlots=0;effectSaved.reset();attackSaved.reset();ownedBytes=visualFirstWriteBlocks=0;good=journal.BeginFrame(0);
-    bulletRangeCount=shotRangeCount=0;
+    bulletRangeCount=shotRangeCount=0;externalUndo=false;attackOwner=nullptr;
     return good;
 }
 bool WorldState::Save(GameSession& s) {
@@ -235,15 +266,32 @@ bool WorldState::Save(GameSession& s) {
     // Keep the record open for the platform-owned UI and texture fields.
     return Good();
 }
-bool WorldState::Restore() {
+bool WorldState::Restore(){return Restore(nullptr,0);}
+bool WorldState::RestoreAll(WorldState* const* states,std::size_t count){
+    if(count&&!states)return false;
+    bool coalesce=true;
+    for(std::size_t i=0;i<count;++i){
+        if(!states[i]||!states[i]->Good()||states[i]->journal.FrameCount()!=1)return false;
+        for(std::size_t j=0;j<i;++j)if(states[j]==states[i])return false;
+        coalesce=coalesce&&!states[i]->externalUndo;
+    }
+    // User callbacks may inspect intermediate owning state. Their original
+    // newest-to-oldest observations take precedence over copy elimination.
+    for(std::size_t i=0;i<count;++i)
+        if(!states[i]->Restore(coalesce?states+i+1:nullptr,coalesce?count-i-1:0))return false;
+    return true;
+}
+bool WorldState::Restore(const WorldState* const* older,std::size_t count) {
     Unbind();
     if(!Good()||(journal.IsFrameOpen()&&!journal.EndFrame())||!journal.UndoTo(0))return false;
     // VM ranges are disjoint from the journal and from each other. Restore all
     // POD before any owning/texture undo can observe it, as the journal did.
+    const auto covered=[&](auto owns){for(std::size_t i=0;i<count;++i)if(owns(*older[i]))return true;return false;};
     for(std::size_t i=0;i<bulletRangeCount;++i){
         auto& range=bulletRanges[i];
         for(std::size_t n=range.visualCount;n;--n){
             const auto at=range.visualOrder[n-1];
+            if(covered([&](const WorldState& state){return state.HasVisual(range.visuals,at);}))continue;
             const auto* page=range.visualPages[at/BulletRange::VMsPerPage].get();
             assert(page&&range.visualSaved[at]);
             std::memcpy(&range.visuals->instances[at/5][at%5],
@@ -253,9 +301,9 @@ bool WorldState::Restore() {
     }
     visualFirstWriteBlocks=0;
     for(auto& action:undo)action();
-    for(std::size_t i=0;i<enemyCount;++i){auto& e=enemies[i];good=e.second.Restore(*e.first)&&good;}
-    for(std::size_t i=0;i<effectCount;++i){auto& e=effects[i];good=e.second.Restore(*e.first)&&good;}
-    for(std::size_t i=0;i<attackCount;++i){auto& a=attacks[i];good=a.second.Restore(*a.first)&&good;}
+    for(std::size_t i=0;i<enemyCount;++i){auto& e=enemies[i];if(!covered([&](const WorldState& state){return state.HasEnemy(e.first);}))good=e.second.Restore(*e.first)&&good;}
+    for(std::size_t i=0;i<effectCount;++i){auto& e=effects[i];if(!covered([&](const WorldState& state){return state.HasEffect(e.first);}))good=e.second.Restore(*e.first)&&good;}
+    for(std::size_t i=0;i<attackCount;++i){auto& a=attacks[i];if(!covered([&](const WorldState& state){return state.HasAttack(a.first);}))good=a.second.Restore(*a.first)&&good;}
     return Good();
 }
 }
