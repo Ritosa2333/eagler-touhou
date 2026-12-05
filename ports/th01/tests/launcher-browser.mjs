@@ -67,7 +67,8 @@ try{
       assert.equal((await health()).opening,'hit-key');
     }
     await page.keyboard.press('KeyZ',{delay:100});
-    assert.equal((await health()).opening,null);
+    assert.equal((await health()).transition,'title-window');
+    await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition===null);
     assert.equal((await health()).menu,1,'HIT KEY opens the menu without activating START');
   }
   await page.keyboard.press('KeyZ',{delay:100});

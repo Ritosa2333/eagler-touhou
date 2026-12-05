@@ -104,10 +104,16 @@ try{
         await tap('KeyZ','z',90);
         assert.equal((await view()).opening,'hit-key');
       }
-      await tap('KeyZ','z',90);
+      await sendKey('KeyZ','z',90,true);
+      await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition==='title-window');
+      const windowOpening=await view();
+      assert.equal(windowOpening.identical,false,'the title window expands before revealing the native menu');
+      await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition===null);
       const afterOpening=await view();
       assert.equal(afterOpening.opening,null);
       assert.equal(afterOpening.menu,1,'HIT KEY opens the menu without activating START');
+      assert.equal(afterOpening.identical,true,'the animation settles on the original native menu pixels');
+      await sendKey('KeyZ','z',90,false);
       console.log('PASS TH01 original opening');
     }
     const idleStart=await view();

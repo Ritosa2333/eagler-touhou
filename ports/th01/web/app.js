@@ -4,7 +4,7 @@ import {onBgmVersion} from './bgm-version.js';
 import {populateStages,stageLabel,stageSelection,applyStage} from './stage-select.js';
 import {musicRoomTracks} from './music-room.js';
 import {loadOpening,Opening} from './opening.js';
-import {PC98_FRAME,FADE_LEVELS,fadeStep,fadePixels,loadMiss,gameOverPose,drawGameOver} from './scene-transition.js';
+import {PC98_FRAME,FADE_LEVELS,fadeStep,fadePixels,TITLE_WINDOW_TICKS,drawTitleWindow,loadMiss,gameOverPose,drawGameOver} from './scene-transition.js';
 import {createRecorder} from './replay/recorder.js';
 import {NativeLocalSimulation,nativeLocalOpening,localExportFacade} from './replay/native-local-core.js';
 const $=id=>document.getElementById(id);
@@ -129,7 +129,11 @@ canvas.addEventListener('pointerdown',event=>{if(opening){event.preventDefault()
 function openingInput(){
   if(!opening)return false;
   if(opening.press(performance.now())){
-    opening=null;release();updatePhase();present();
+    const title=opening.titleImage();
+    opening=null;
+    beginScene('title-window',title);
+    scene.menu=nativeImage();
+    present();
   }
   return true;
 }
@@ -254,6 +258,13 @@ function beginScene(kind,source,left){
 }
 function presentScene(now){
   const elapsed=now-scene.at;
+  const duration=(scene.kind==='title-window'?TITLE_WINDOW_TICKS:FADE_LEVELS)*PC98_FRAME;
+  if(scene.kind==='title-window'&&elapsed<duration){
+    drawTitleWindow(new Uint32Array(scene.source.data.buffer),new Uint32Array(scene.menu.data.buffer),
+      new Uint32Array(sceneImage.data.buffer),Math.floor(elapsed/PC98_FRAME));
+    context.putImageData(sceneImage,0,0);
+    return;
+  }
   if(scene.kind==='miss'){
     const pose=gameOverPose(Math.floor(elapsed/PC98_FRAME),scene.left);
     if(pose){
@@ -262,11 +273,11 @@ function presentScene(now){
       return;
     }
     scene={kind:'continue-in',at:now};
-  }else if(scene.kind==='start-out'&&elapsed>=FADE_LEVELS*PC98_FRAME){
+  }else if(scene.kind==='start-out'&&elapsed>=duration){
     core.th_menu_input(4);
     startNativeRun(false);
     scene={kind:'stage-in',at:now};
-  }else if(scene.kind!=='start-out'&&elapsed>=FADE_LEVELS*PC98_FRAME){
+  }else if(scene.kind!=='start-out'&&elapsed>=duration){
     scene=null;accumulator=0;release();updatePhase();needsDraw=true;
     context.putImageData(nativeImage(),0,0);
     return;

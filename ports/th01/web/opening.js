@@ -168,8 +168,8 @@ export class Opening {
     this.show(this.indexed,palette4(this.assets.logoPalette,tone),paint);
   }
   drawTitle(frame) {
-    const palette = palette4(this.assets.titlePalette,100,frame + 1);
-    this.show(this.assets.title,palette);
+    this.titleImage(frame + 1);
+    this.context.putImageData(this.image,0,0);
     const sweep = frame - TITLE_FADE - TITLE_WAIT;
     if (sweep >= 0 && sweep < TITLE_LINES) {
       this.context.fillStyle = '#fff';
@@ -182,5 +182,9 @@ export class Opening {
       this.context.textBaseline = 'top';
       this.context.fillText('ＨＩＴ　ＫＥＹ',304,306);
     }
+  }
+  titleImage(level=15) {
+    this.show(this.assets.title,palette4(this.assets.titlePalette,100,level),false);
+    return this.image;
   }
 }

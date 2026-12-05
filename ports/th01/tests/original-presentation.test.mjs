@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {Opening,openingAssets,logoPose,LOGO_FRAMES,PC98_FRAME} from '../web/opening.js';
 import {decodeGrp,importOpening,MISS_ASSET} from '../scripts/original-opening.mjs';
-import {drawGameOver,fadePixels,fadeStep,FADE_LEVELS,gameOverPose,gameOverTicks,unpackMiss} from '../web/scene-transition.js';
+import {drawGameOver,drawTitleWindow,fadePixels,fadeStep,FADE_LEVELS,gameOverPose,gameOverTicks,TITLE_WINDOW_TICKS,unpackMiss} from '../web/scene-transition.js';
 import {NativeSimulation} from '../web/netplay/runtime-core.js';
 import {captureNative,decodeNative,encodeNative,replicaBinary,restoreNative} from '../web/replay/native-state.js';
 
@@ -50,6 +50,10 @@ test('opening runs original logo patterns and waits for a fresh title input', ()
   assert.deepEqual(draws.slice(-3),['image','line','line']);
   opening.render(title + 220 * PC98_FRAME);
   assert.equal(draws.at(-1),'ＨＩＴ　ＫＥＹ');
+  asset[8+8272+3]=15;
+  decoded.title[306*WIDTH+304]=1;
+  assert.deepEqual([...opening.titleImage().data.subarray((306*WIDTH+304)*4,(306*WIDTH+304)*4+4)],[255,0,0,255],
+    'the handoff uses bare title pixels without the HIT KEY text');
   opening.render(title + 275 * PC98_FRAME);
   assert.equal(draws.at(-1),'image');
   assert.equal(opening.press(title + 276 * PC98_FRAME),true);
@@ -61,6 +65,27 @@ test('opening runs original logo patterns and waits for a fresh title input', ()
   assert.equal(skipped.press(1300),false);
   assert.equal(skipped.phase(1300),'hit-key');
   assert.equal(skipped.press(1310),true);
+});
+
+test('the title window opens vertically from the center before displaying native options', () => {
+  const background = new Uint32Array(WIDTH*HEIGHT).fill(0xff112233);
+  const nativeMenu = new Uint32Array(WIDTH*HEIGHT).fill(0xffffffff);
+  const result = new Uint32Array(WIDTH*HEIGHT);
+  const left = 196, center = 320;
+  for (const [y,color] of [[242,0xff0011bb],[382,0xff2233dd]]) {
+    nativeMenu.fill(color,y*WIDTH+left,y*WIDTH+444);
+  }
+  drawTitleWindow(background,nativeMenu,result,0);
+  assert.deepEqual(result,background);
+  for (const [tick,top,bottom] of [[2,304,319],[8,280,343],[TITLE_WINDOW_TICKS-1,244,379]]) {
+    drawTitleWindow(background,nativeMenu,result,tick);
+    assert.equal(result[top*WIDTH+center],0xff0011bb);
+    assert.equal(result[bottom*WIDTH+center],0xff2233dd);
+    assert.equal(result[(top-1)*WIDTH+center],background[(top-1)*WIDTH+center]);
+    assert.equal(result[(bottom+1)*WIDTH+center],background[(bottom+1)*WIDTH+center]);
+    assert.equal(result[top*WIDTH+left-1],background[top*WIDTH+left-1]);
+  }
+  assert.equal(result[312*WIDTH+center],0xff000000,'no menu label is copied between the caps');
 });
 
 test('binary handoff uses PC-98 palette steps through black', () => {

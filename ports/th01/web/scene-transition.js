@@ -17,6 +17,30 @@ export function fadeStep(elapsed) {
   return Math.min(15,Math.floor(Math.max(0,elapsed) / PC98_FRAME));
 }
 
+// Move the native title window's caps apart without stretching its pixel art
+// or exposing the menu labels before the window has opened.
+const TITLE_LEFT = 196, TITLE_RIGHT = 444, TITLE_TOP = 242, TITLE_BOTTOM = 383;
+const TITLE_CAP = 16, TITLE_SIDE = 20, TITLE_WINDOW_STEP = 8;
+export const TITLE_WINDOW_TICKS = Math.ceil((TITLE_BOTTOM - TITLE_TOP) / TITLE_WINDOW_STEP);
+export function drawTitleWindow(background, menu, target, tick) {
+  const height = tick * TITLE_WINDOW_STEP;
+  const top = (TITLE_TOP + TITLE_BOTTOM - height) >> 1, bottom = top + height;
+  const cap = Math.min(TITLE_CAP,height >> 1);
+  target.set(background);
+  for (let y = top; y < bottom; ++y) {
+    const at = y * WIDTH + TITLE_LEFT;
+    if (y - top < cap || bottom - y <= cap) {
+      const row = y - top < cap ? TITLE_TOP + y - top : TITLE_BOTTOM + y - bottom;
+      target.set(menu.subarray(row * WIDTH + TITLE_LEFT,row * WIDTH + TITLE_RIGHT),at);
+    } else {
+      target.set(menu.subarray(at,at + TITLE_SIDE),at);
+      target.fill(0xff000000,at + TITLE_SIDE,y * WIDTH + TITLE_RIGHT - TITLE_SIDE);
+      const right = y * WIDTH + TITLE_RIGHT;
+      target.set(menu.subarray(right - TITLE_SIDE,right),right - TITLE_SIDE);
+    }
+  }
+}
+
 export const gameOverTicks = Array.from({length:16},(_, frame) => 1 + Math.floor(frame / 6))
   .reduce((ends,duration) => [...ends,(ends.at(-1) ?? 0) + duration],[]);
 export function gameOverPose(tick,left) {
