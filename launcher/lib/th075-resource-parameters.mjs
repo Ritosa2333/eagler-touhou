@@ -5,7 +5,8 @@ import {basename, dirname, resolve} from 'node:path';
 import {Unzip, UnzipInflate} from 'fflate';
 import {PRODUCT_GAMES} from './contracts/product-catalog.mjs';
 import {validateResourceIndex,RESOURCE_LAYOUT,storyResource} from './contracts/th075-content.mjs';
-import {validatePackageDescriptor} from '../package/package-descriptor.mjs';
+import {validatePackageDescriptor,canonicalPackagePayload} from '../package/package-descriptor.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import {originalResourcesRequireImport} from './contracts/resource-mode.mjs';
 
 export function assertTh075RequiredFonts(descriptor) {
@@ -13,6 +14,88 @@ export function assertTh075RequiredFonts(descriptor) {
   if (!PRODUCT_GAMES.th075.requiredShared.every(target => targets.has(target))) {
     throw Error('th075: both required shared fonts must be in the base package');
   }
+}
+
+/** Verify a packaging-only migration against its approved original-content proof. */
+export async function assertTh075ResourceUpdate({site, resources, previous, entry, runtime}) {
+  const read = async path => JSON.parse(await readFile(path, 'utf8'));
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const same = isDeepStrictEqual;
+  const omit = (value, keys) => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+  const fields = ['package', 'gameData', 'languages', 'languageOptions', 'th075MultiplayerAssets'];
+  if (!same(omit(previous, fields), omit(entry, fields)) || entry.th075MultiplayerAssets ||
+      entry.gameData?.path !== 'th075.resources.json' || entry.gameData.layout !== RESOURCE_LAYOUT ||
+      runtime.dataLayout !== RESOURCE_LAYOUT || !/^th075-[a-f0-9]{16}\.package\.json$/.test(entry.package?.descriptor ?? '')) {
+    throw Error('th075: independent resource update requires matching immutable metadata');
+  }
+  const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+  const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+  const before = validatePackageDescriptor(await read(resolve(site, previous.package.descriptor)));
+  const revision = digest(canonicalPackagePayload(descriptor)).slice(0, 16);
+  if (descriptor.game !== 'th075' || descriptor.runtimeRequirement?.th075Resources !== 1 ||
+      descriptor.revision !== revision || entry.package.revision !== revision ||
+      entry.package.descriptor !== `th075-${revision}.package.json` ||
+      descriptor.runtimeRequirement.dataLayout !== RESOURCE_LAYOUT ||
+      !same(omit(before, ['revision', 'runtimeRequirement', 'files', 'components']),
+        omit(descriptor, ['revision', 'runtimeRequirement', 'files', 'components']))) {
+    throw Error('th075: independent Package identity or retained metadata differs');
+  }
+  assertTh075RequiredFonts(descriptor);
+  const oldResources = new Set(before.components.resources?.files ?? []);
+  for (const [id, file] of Object.entries(before.files)) {
+    if (id !== 'game-data' && !oldResources.has(id) && !same(file, descriptor.files[id])) {
+      throw Error('th075: existing music, language or font changed');
+    }
+  }
+  if (!same(omit(before.components, ['resources']), omit(descriptor.components, ['resources']))) {
+    throw Error('th075: unrelated components changed');
+  }
+  const added = Object.keys(descriptor.files).filter(id => !before.files[id] || oldResources.has(id));
+  if (!added.length || !same(new Set(added), new Set(descriptor.components.resources?.files ?? []))) {
+    throw Error('th075: independent resource component is incomplete');
+  }
+  for (const id of added) {
+    const file = descriptor.files[id], suffix = file.target.endsWith('.z') ? '.z' : '.bin';
+    if (!/^[a-f0-9]{64}$/.test(file.sha256) || file.source !== `games/th075/resources/${file.sha256}${suffix}`) {
+      throw Error('th075: resource source must be content addressed');
+    }
+  }
+  const inventory = await read(resolve(resources, 'resource-inventory.json'));
+  for (const file of Object.values(descriptor.files)) {
+    if (!same(inventory['/' + file.source], {bytes: file.bytes, sha256: file.sha256})) {
+      throw Error('th075: resource lacks verified external inventory');
+    }
+  }
+  const primary = descriptor.files['game-data'];
+  if (!/^[a-f0-9]{64}$/.test(primary.sha256) || primary.source !== `games/th075/resources/${primary.sha256}.json`) {
+    throw Error('th075: resource index must be content addressed');
+  }
+  const bytes = await readFile(resolve(resources, primary.source));
+  if (bytes.length > 1024 * 1024 || bytes.length !== primary.bytes || digest(bytes) !== primary.sha256 ||
+      primary.bytes !== entry.gameData.bytes || primary.sha256 !== entry.gameData.sha256) {
+    throw Error('th075: independent resource index digest mismatch');
+  }
+  const index = validateResourceIndex(JSON.parse(bytes));
+  const proof = await read(resolve(resources, 'previous-resources.json'));
+  if (!same(proof.data, {bytes: before.files['game-data'].bytes, sha256: before.files['game-data'].sha256})) {
+    throw Error('th075: original resource proof has a different baseline');
+  }
+  const originals = Object.fromEntries(index.files.map(file => [file.path,
+    {bytes: file.rawBytes ?? file.bytes, sha256: file.rawSha256 ?? file.sha256}]));
+  if (!same(originals, proof.resources)) throw Error('th075: independent resources changed original content');
+  let oldBytes, oldSha;
+  if (before.runtimeRequirement?.th075Resources === 1) {
+    oldBytes = await readFile(resolve(resources, 'previous-resource-index.json'));
+    oldSha = before.files['game-data'].sha256;
+  } else {
+    oldBytes = await readFile(resolve(site, previous.th075MultiplayerAssets.path));
+    oldSha = previous.th075MultiplayerAssets.sha256;
+  }
+  if (digest(oldBytes) !== oldSha || JSON.parse(oldBytes).gameplayIdentity !== index.gameplayIdentity ||
+      !same(previous.languages, entry.languages) || !same(previous.languageOptions, entry.languageOptions)) {
+    throw Error('th075: gameplay identity or language selection changed');
+  }
+  return descriptorBytes;
 }
 
 async function assertLanguage(path, pack, language) {
