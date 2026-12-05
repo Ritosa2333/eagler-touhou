@@ -4982,7 +4982,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+      "base": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
       "history": [
         {
           "kind": "manual",
@@ -5115,6 +5115,17 @@
             "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-spawn-fixture.cpp"
           ],
           "note": "普通版 c50b4dc55（减少辉针城初始化子动画时的 Wasm 栈占用）随 #304 头部合并主线进入本分支，多人版已由同一主线的 7227be792 接收：AnmInterpreter.cpp 与 AnmVm.hpp 两版逐字节相同；th14-anm-spawn-fixture.cpp 是普通版 Web 测试的夹具，留在普通版目录。"
+        },
+        {
+          "kind": "manual",
+          "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "source": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
+          "targetHead": "bb93b11b0e33ad08e3d071f96e9c7aac69090ca5",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmGeometry.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp"
+          ],
+          "note": "普通版 8e549b0ac（修正 MSVC 下的 assume_aligned 重载与 lambda 常量引用）与多人版 d17fccd46 同步修改，两处文件逐字节相同。目录历史从多人版投影合并普通版投影（c20369aed）并写回（bb93b11b0），多人版目录树不变；此前的 470f456ae、27003cb94 与 184b0be79 一并成为多人版历史的祖先。"
         }
       ]
     }
