@@ -1,0 +1,897 @@
+{
+ "commit": "e1858c2a6ed5ee396c7195cddb43bd27726204f8",
+ "workBudgetNs": 16666667,
+ "targetRateHz": 60,
+ "environment": "Debian 13 cloud VPS (AMD EPYC 9B14, 4 vCPU), Mesa llvmpipe software rasterization, SDL offscreen video and dummy audio, swap interval 0",
+ "ports": {
+  "th13": {
+   "inputs": {
+    "replay": "games/th13/raw/demo0.rpy",
+    "data": "games/th13/raw",
+    "font": "common/fonts/msgothic.ttc",
+    "replaySha256": "aac6ed40bff9c82b833f8043f6cefa4a8357252955eef8a7f1e908aa4e69380d",
+    "fontSha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781"
+   },
+   "hostX64Sha256": "f4b384c9ffad564c0ebda30b2ac3559e776102431757b22bd7a6fe68eb1571cc",
+   "hostARM64Sha256": "3bc4bfc3f57bce4bc00d35ff50ee573bf0478a7d8aa9cc366fd4c165abde23b2",
+   "runs": {
+    "x64-uncapped": {
+     "exitCode": 0,
+     "elapsedSeconds": 39,
+     "rows": 4048,
+     "cursors": 4048,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "161d19401c75d177545982402681afaa656e7cd6371aa43f8531bf0209c1dad5",
+     "csvSha256": "5bf6a630de413ed22d6b9ec891dc6decb51cec45e0e12489541ce73321add8d7",
+     "final": {
+      "stage": 3,
+      "cursor": 4047,
+      "score": 406412
+     },
+     "completion": [
+      "replay stage=3 consumed=4047 expected=4047"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 4048,
+      "activeGameplay": 4046,
+      "workMeanMs": 8.904,
+      "workP50Ms": 8.534,
+      "workP95Ms": 11.605,
+      "workP99Ms": 13.174,
+      "workMaxMs": 168.282,
+      "atOrAbove16_67Ms": 16,
+      "longestSlowRun": 1
+     }
+    },
+    "x64-paced": {
+     "exitCode": 0,
+     "elapsedSeconds": 69,
+     "rows": 4048,
+     "cursors": 4048,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "161d19401c75d177545982402681afaa656e7cd6371aa43f8531bf0209c1dad5",
+     "csvSha256": "79d1692ca27e94cc45a07b50cb9be88734a07364cbbfa1a53bdd843f99099c9b",
+     "final": {
+      "stage": 3,
+      "cursor": 4047,
+      "score": 406412
+     },
+     "completion": [
+      "replay stage=3 consumed=4047 expected=4047"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 4048,
+      "activeGameplay": 4046,
+      "workMeanMs": 8.763,
+      "workP50Ms": 8.462,
+      "workP95Ms": 11.453,
+      "workP99Ms": 12.772,
+      "workMaxMs": 90.733,
+      "atOrAbove16_67Ms": 18,
+      "longestSlowRun": 2
+     }
+    },
+    "x64-logic": {
+     "exitCode": 0,
+     "elapsedSeconds": 68,
+     "rows": 4048,
+     "cursors": 4048,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "161d19401c75d177545982402681afaa656e7cd6371aa43f8531bf0209c1dad5",
+     "csvSha256": "24c8e62e7d6061e664bc1c6707d52227081661b334065af4512569df0ee61590",
+     "final": {
+      "stage": 3,
+      "cursor": 4047,
+      "score": 406412
+     },
+     "completion": [
+      "replay stage=3 consumed=4047 expected=4047"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 4048,
+      "activeGameplay": 4046,
+      "workMeanMs": 0.575,
+      "workP50Ms": 0.561,
+      "workP95Ms": 0.769,
+      "workP99Ms": 0.878,
+      "workMaxMs": 9.411,
+      "atOrAbove16_67Ms": 0,
+      "longestSlowRun": 0
+     }
+    },
+    "arm64-nodraw": {
+     "exitCode": 0,
+     "elapsedSeconds": 938,
+     "rows": 4048,
+     "cursors": 4048,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "161d19401c75d177545982402681afaa656e7cd6371aa43f8531bf0209c1dad5",
+     "csvSha256": "503a0efdeaf33725d4a8856ee8689334e338b395cadd47b90cb35314bf224609",
+     "final": {
+      "stage": 3,
+      "cursor": 4047,
+      "score": 406412
+     },
+     "completion": [
+      "replay stage=3 consumed=4047 expected=4047"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 4048,
+      "activeGameplay": 4046,
+      "workMeanMs": 225.109,
+      "workP50Ms": 227.307,
+      "workP95Ms": 306.786,
+      "workP99Ms": 324.377,
+      "workMaxMs": 1652.609,
+      "atOrAbove16_67Ms": 4036,
+      "longestSlowRun": 4033
+     }
+    }
+   },
+   "comparedWithX64Uncapped": {
+    "x64-paced": {
+     "cursors": 4048,
+     "sharedCursors": 4048,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "x64-logic": {
+     "cursors": 4048,
+     "sharedCursors": 4048,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "arm64-nodraw": {
+     "cursors": 4048,
+     "sharedCursors": 4048,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    }
+   }
+  },
+  "th14": {
+   "inputs": {
+    "replay": "games/th14/raw/demo0.rpy",
+    "data": "prepared/th14",
+    "font": "common/fonts/msgothic.ttc",
+    "replaySha256": "cfc97213fc79f6992d31cc81aaf480c71abb5377a27d020d0f1ce0f9897dd394",
+    "fontSha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781"
+   },
+   "hostX64Sha256": "ee82eef9a5630d8b0f78e9b0cf6e1c982ff5d6f3f6ffb844e94ade0d40597043",
+   "hostARM64Sha256": "58abc1f5dcd7bf583efb627710b008439a6f2e9a3af1a0d8feb0080283dce031",
+   "runs": {
+    "x64-uncapped": {
+     "exitCode": 0,
+     "elapsedSeconds": 103,
+     "rows": 8030,
+     "cursors": 8030,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "b0ec007aa36f76b0f59c7d7befda269cb3e55eedf5f92cc709d4b48523ab3a68",
+     "csvSha256": "2d8cf417391be803fbdd6380da910ab606cfee19bf57fbdb4321da3cd827fb9b",
+     "final": {
+      "stage": 3,
+      "cursor": 7975,
+      "score": 17820300
+     },
+     "completion": [
+      "TH14_REPLAY_END stage=3 frame=7976 expected=7976 consumed=7975 score=17820300 steps=8030 complete=1"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 8030,
+      "activeGameplay": 7974,
+      "workMeanMs": 11.233,
+      "workP50Ms": 10.593,
+      "workP95Ms": 16.189,
+      "workP99Ms": 20.635,
+      "workMaxMs": 55.165,
+      "atOrAbove16_67Ms": 354,
+      "longestSlowRun": 74,
+      "updateDrawMeanMs": 10.284,
+      "updateDrawP99Ms": 19.596,
+      "presentMeanMs": 0.948,
+      "presentP99Ms": 1.577,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-paced": {
+     "exitCode": 0,
+     "elapsedSeconds": 148,
+     "rows": 8030,
+     "cursors": 8030,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "b0ec007aa36f76b0f59c7d7befda269cb3e55eedf5f92cc709d4b48523ab3a68",
+     "csvSha256": "481ba61e48aef109b7555639390f41521ec3953a8bff4067e7882280ef3855ce",
+     "final": {
+      "stage": 3,
+      "cursor": 7975,
+      "score": 17820300
+     },
+     "completion": [
+      "TH14_REPLAY_END stage=3 frame=7976 expected=7976 consumed=7975 score=17820300 steps=8030 complete=1"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 8030,
+      "activeGameplay": 7974,
+      "workMeanMs": 11.516,
+      "workP50Ms": 10.698,
+      "workP95Ms": 16.987,
+      "workP99Ms": 23.117,
+      "workMaxMs": 56.304,
+      "atOrAbove16_67Ms": 430,
+      "longestSlowRun": 76,
+      "updateDrawMeanMs": 10.497,
+      "updateDrawP99Ms": 21.839,
+      "presentMeanMs": 1.017,
+      "presentP99Ms": 1.972,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-logic": {
+     "exitCode": 0,
+     "elapsedSeconds": 143,
+     "rows": 8030,
+     "cursors": 8030,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "b0ec007aa36f76b0f59c7d7befda269cb3e55eedf5f92cc709d4b48523ab3a68",
+     "csvSha256": "dc321bc9abafd44eaf6f3ab334b8c82d5165ac9ee96d84ecfeccb4ea26328970",
+     "final": {
+      "stage": 3,
+      "cursor": 7975,
+      "score": 17820300
+     },
+     "completion": [
+      "TH14_REPLAY_END stage=3 frame=7976 expected=7976 consumed=7975 score=17820300 steps=8030 complete=1"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 8030,
+      "activeGameplay": 7974,
+      "workMeanMs": 0.816,
+      "workP50Ms": 0.806,
+      "workP95Ms": 1.033,
+      "workP99Ms": 1.201,
+      "workMaxMs": 2.22,
+      "atOrAbove16_67Ms": 0,
+      "longestSlowRun": 0,
+      "updateDrawMeanMs": 0.81,
+      "updateDrawP99Ms": 1.193,
+      "presentMeanMs": 0.006,
+      "presentP99Ms": 0.011,
+      "audioMeanMs": 0.0
+     }
+    },
+    "arm64-nodraw": {
+     "exitCode": 0,
+     "elapsedSeconds": 1346,
+     "rows": 8030,
+     "cursors": 8030,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "b0ec007aa36f76b0f59c7d7befda269cb3e55eedf5f92cc709d4b48523ab3a68",
+     "csvSha256": "d9a79e3357fce3776a2acca9bcb53841ca9c9340dda8619d86c8d767cca0b27b",
+     "final": {
+      "stage": 3,
+      "cursor": 7975,
+      "score": 17820300
+     },
+     "completion": [
+      "TH14_REPLAY_END stage=3 frame=7976 expected=7976 consumed=7975 score=17820300 steps=8030 complete=1"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 8030,
+      "activeGameplay": 7974,
+      "workMeanMs": 146.54,
+      "workP50Ms": 147.675,
+      "workP95Ms": 182.325,
+      "workP99Ms": 201.088,
+      "workMaxMs": 238.462,
+      "atOrAbove16_67Ms": 7974,
+      "longestSlowRun": 7974,
+      "updateDrawMeanMs": 146.456,
+      "updateDrawP99Ms": 201.003,
+      "presentMeanMs": 0.072,
+      "presentP99Ms": 0.091,
+      "audioMeanMs": 0.002
+     }
+    },
+    "arm64-raster": {
+     "exitCode": 124,
+     "elapsedSeconds": 601,
+     "rows": 317,
+     "cursors": 317,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "e38f79ebd20af9d24dd484d81672f3a40ee34e792df76910121fa809b9db57a6",
+     "csvSha256": "f18a59cb1718a0af9fdb36b5fd65bd85a6fd595c962549c7b7b3bee24d8b266d",
+     "final": {
+      "stage": 3,
+      "cursor": 274,
+      "score": 840
+     },
+     "completion": [],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 317,
+      "activeGameplay": 274,
+      "workMeanMs": 1311.545,
+      "workP50Ms": 1307.896,
+      "workP95Ms": 1385.572,
+      "workP99Ms": 1424.819,
+      "workMaxMs": 2326.895,
+      "atOrAbove16_67Ms": 274,
+      "longestSlowRun": 274,
+      "updateDrawMeanMs": 1179.929,
+      "updateDrawP99Ms": 1286.431,
+      "presentMeanMs": 131.603,
+      "presentP99Ms": 144.3,
+      "audioMeanMs": 0.003
+     },
+     "prefixOfX64Uncapped": false
+    }
+   },
+   "comparedWithX64Uncapped": {
+    "x64-paced": {
+     "cursors": 8030,
+     "sharedCursors": 7976,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "x64-logic": {
+     "cursors": 8030,
+     "sharedCursors": 7976,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "arm64-nodraw": {
+     "cursors": 8030,
+     "sharedCursors": 7976,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "arm64-raster": {
+     "cursors": 317,
+     "sharedCursors": 275,
+     "skippedCursors": 7701,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": false,
+     "finalIdentical": false
+    }
+   }
+  },
+  "th16": {
+   "inputs": {
+    "replay": ".cache/native/th16-recorded-x11.rpy",
+    "data": ".cache/native/th16-noaudio",
+    "dataNote": "th16-noaudio 只有 th16.dat（无乐曲）；music 与 music-paced 两种运行改用 games/th16/original",
+    "font": "common/fonts/msgothic.ttc",
+    "fontMap": "prepared/th17/fonts/cp932.bin",
+    "replaySha256": "7e22559c7e34f0cad11216b25fca8edd47dfa90753df9c2a4759046fa474113f",
+    "fontSha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
+    "fontMapSha256": "57f4b3b047547cf44daa2186cca164b326ce064b137895bf417966f1053d1dc6"
+   },
+   "hostX64Sha256": "c2586578227579dd271a87294a197c89eb642e7aa4712314796f3f98af1027ed",
+   "hostARM64Sha256": "3ca36a33b43f7864438a8dc326ab5fdb0aafd29a799a2874666e2988061df77b",
+   "runs": {
+    "x64-uncapped": {
+     "exitCode": 0,
+     "elapsedSeconds": 8,
+     "rows": 1274,
+     "cursors": 1274,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "34d24882d145e70438d1faa8b79eea9775e8e47d0f2ee9a17d97d19e07c4b359",
+     "csvSha256": "9ac7a0a720ee1e37992372d73475d1c621c96d643a6082e22dd4d00e4433c956",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1274,
+      "activeGameplay": 1273,
+      "workMeanMs": 5.75,
+      "workP50Ms": 4.918,
+      "workP95Ms": 8.841,
+      "workP99Ms": 10.914,
+      "workMaxMs": 229.382,
+      "atOrAbove16_67Ms": 6,
+      "longestSlowRun": 2,
+      "updateDrawMeanMs": 4.796,
+      "updateDrawP99Ms": 9.936,
+      "presentMeanMs": 0.954,
+      "presentP99Ms": 1.563,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-paced": {
+     "exitCode": 0,
+     "elapsedSeconds": 22,
+     "rows": 1264,
+     "cursors": 1264,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "29aeb16770920db1bfa60510160757c6d0896c3a2debe707bea79dc398f32018",
+     "csvSha256": "bd4faa2d59070e9c3ff146a9e7fffd58546defcdd5ecaa5db4b7a37536e18141",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1264,
+      "activeGameplay": 1263,
+      "workMeanMs": 5.718,
+      "workP50Ms": 4.77,
+      "workP95Ms": 9.141,
+      "workP99Ms": 11.558,
+      "workMaxMs": 250.06,
+      "atOrAbove16_67Ms": 7,
+      "longestSlowRun": 2,
+      "updateDrawMeanMs": 4.662,
+      "updateDrawP99Ms": 10.27,
+      "presentMeanMs": 1.056,
+      "presentP99Ms": 1.81,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-logic": {
+     "exitCode": 0,
+     "elapsedSeconds": 22,
+     "rows": 1268,
+     "cursors": 1268,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "61c5c7830a4c72ef97e099a73bcfc4099125e6c1bd9e6ba048b266064adad0c4",
+     "csvSha256": "cd9bd23228f064f98c77cbdd811ebc9ee9d7093f7ca51b493a6dfbf28d952cfe",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1268,
+      "activeGameplay": 1267,
+      "workMeanMs": 0.575,
+      "workP50Ms": 0.298,
+      "workP95Ms": 0.418,
+      "workP99Ms": 0.49,
+      "workMaxMs": 231.081,
+      "atOrAbove16_67Ms": 2,
+      "longestSlowRun": 2,
+      "updateDrawMeanMs": 0.557,
+      "updateDrawP99Ms": 0.479,
+      "presentMeanMs": 0.018,
+      "presentP99Ms": 0.015,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-music": {
+     "exitCode": 0,
+     "elapsedSeconds": 9,
+     "rows": 1274,
+     "cursors": 1274,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "34d24882d145e70438d1faa8b79eea9775e8e47d0f2ee9a17d97d19e07c4b359",
+     "csvSha256": "9266e5ad053976c6bd1b4591e2dcd0f8586c0eea7f7eb52987c4c00b38c6467c",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1274,
+      "activeGameplay": 1273,
+      "workMeanMs": 6.115,
+      "workP50Ms": 5.006,
+      "workP95Ms": 8.932,
+      "workP99Ms": 11.76,
+      "workMaxMs": 340.648,
+      "atOrAbove16_67Ms": 9,
+      "longestSlowRun": 2,
+      "updateDrawMeanMs": 5.121,
+      "updateDrawP99Ms": 10.621,
+      "presentMeanMs": 0.994,
+      "presentP99Ms": 1.834,
+      "audioMeanMs": 0.0
+     },
+     "dataDirectory": "games/th16/original (with thbgm.dat music)",
+     "audio": "TH16_AUDIO ready=1 stream=1 queued=0 mixed=350208 mix_fail=0 music=1/1/318464 cur=th16_02.wav q=1 err= device=350208/342/0"
+    },
+    "x64-music-paced": {
+     "exitCode": 0,
+     "elapsedSeconds": 22,
+     "rows": 1259,
+     "cursors": 1259,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "7b7f35cd0b7d76bd3baabc8d9c89574ab9d3a50dff27ac1fcac95870500c5705",
+     "csvSha256": "ff69c079ae0e97bb6ccb04e284b010c4076b73ccc4658fe5ce03ded476a91ec3",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1259,
+      "activeGameplay": 1258,
+      "workMeanMs": 5.725,
+      "workP50Ms": 4.659,
+      "workP95Ms": 9.03,
+      "workP99Ms": 11.48,
+      "workMaxMs": 344.616,
+      "atOrAbove16_67Ms": 8,
+      "longestSlowRun": 2,
+      "updateDrawMeanMs": 4.697,
+      "updateDrawP99Ms": 10.435,
+      "presentMeanMs": 1.027,
+      "presentP99Ms": 1.62,
+      "audioMeanMs": 0.0
+     },
+     "dataDirectory": "games/th16/original (with thbgm.dat music)",
+     "audio": "TH16_AUDIO ready=1 stream=1 queued=0 mixed=958464 mix_fail=0 music=1/1/930816 cur=th16_02.wav q=1 err= device=958464/936/0"
+    },
+    "arm64-uncapped": {
+     "exitCode": 0,
+     "elapsedSeconds": 2586,
+     "rows": 1274,
+     "cursors": 1274,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "34d24882d145e70438d1faa8b79eea9775e8e47d0f2ee9a17d97d19e07c4b359",
+     "csvSha256": "5844f635ae1b700f98e96f226e6c992dc368c195bd2f28f3067eace2fe65de4b",
+     "final": {
+      "stage": 1,
+      "cursor": 1273,
+      "score": 9364
+     },
+     "completion": [
+      "TH16_REPLAY_END stage=1 frame=1273 score=9364"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 1274,
+      "activeGameplay": 1273,
+      "workMeanMs": 2023.396,
+      "workP50Ms": 1827.918,
+      "workP95Ms": 3052.404,
+      "workP99Ms": 4612.418,
+      "workMaxMs": 12421.145,
+      "atOrAbove16_67Ms": 1273,
+      "longestSlowRun": 1273,
+      "updateDrawMeanMs": 1596.498,
+      "updateDrawP99Ms": 4121.185,
+      "presentMeanMs": 426.884,
+      "presentP99Ms": 633.617,
+      "audioMeanMs": 0.001
+     }
+    }
+   },
+   "comparedWithX64Uncapped": {
+    "x64-paced": {
+     "cursors": 1264,
+     "sharedCursors": 1261,
+     "skippedCursors": 13,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": false,
+     "finalIdentical": true
+    },
+    "x64-logic": {
+     "cursors": 1268,
+     "sharedCursors": 1268,
+     "skippedCursors": 6,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": false,
+     "finalIdentical": true
+    },
+    "x64-music": {
+     "cursors": 1274,
+     "sharedCursors": 1274,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "x64-music-paced": {
+     "cursors": 1259,
+     "sharedCursors": 1258,
+     "skippedCursors": 16,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": false,
+     "finalIdentical": true
+    },
+    "arm64-uncapped": {
+     "cursors": 1274,
+     "sharedCursors": 1274,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    }
+   }
+  },
+  "th17": {
+   "inputs": {
+    "replay": "games/th17/raw/demo1.rpy",
+    "data": "prepared/th17",
+    "font": "common/fonts/msgothic.ttc",
+    "fontMap": ".cache/fonts/cp932.bin",
+    "unifont": ".cache/fonts/unifont.otf",
+    "replaySha256": "d1aa7fa4d16388c1c3f98938aa8ba9915c621bab110a122828f5a93e4a5b927d",
+    "fontSha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
+    "fontMapSha256": "57f4b3b047547cf44daa2186cca164b326ce064b137895bf417966f1053d1dc6",
+    "unifontSha256": "ea39a0e614e7486490239c5759e1a0cd86fd49e335c4b08d2fd13e313147f022"
+   },
+   "hostX64Sha256": "2a34d228465df6f824ffa5c5570692e219aef2e821a69bdc89faa3ea26cdd746",
+   "hostARM64Sha256": "39e2433061b1a9ffe5d5c9405f19740f5ec112507f859e0941b103d031c0e485",
+   "runs": {
+    "x64-uncapped": {
+     "exitCode": 0,
+     "elapsedSeconds": 73,
+     "rows": 6407,
+     "cursors": 6407,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "1d7345be5da9f91d2f4a540cdb1698f419c187f52564ce674444c141be599568",
+     "csvSha256": "123d0da3bde2848949d8fcd39e3cd92762e31cb59f78930aa0e8ce96f552d079",
+     "final": {
+      "stage": 3,
+      "cursor": 6359,
+      "score": 3442820
+     },
+     "completion": [
+      "TH17_REPLAY_END stage=3 frame=6359 score=3442820"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 6407,
+      "activeGameplay": 5983,
+      "workMeanMs": 11.128,
+      "workP50Ms": 10.78,
+      "workP95Ms": 13.596,
+      "workP99Ms": 19.606,
+      "workMaxMs": 118.078,
+      "atOrAbove16_67Ms": 111,
+      "longestSlowRun": 63,
+      "updateDrawMeanMs": 8.864,
+      "updateDrawP99Ms": 16.95,
+      "presentMeanMs": 2.263,
+      "presentP99Ms": 3.371,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-paced": {
+     "exitCode": 0,
+     "elapsedSeconds": 109,
+     "rows": 6407,
+     "cursors": 6407,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "1d7345be5da9f91d2f4a540cdb1698f419c187f52564ce674444c141be599568",
+     "csvSha256": "6fec5189b335803aaf0b2699a5ec7b50e8bcf826c3acf8aea9614fa1b9806d61",
+     "final": {
+      "stage": 3,
+      "cursor": 6359,
+      "score": 3442820
+     },
+     "completion": [
+      "TH17_REPLAY_END stage=3 frame=6359 score=3442820"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 6407,
+      "activeGameplay": 5983,
+      "workMeanMs": 11.084,
+      "workP50Ms": 10.801,
+      "workP95Ms": 13.297,
+      "workP99Ms": 18.932,
+      "workMaxMs": 119.643,
+      "atOrAbove16_67Ms": 92,
+      "longestSlowRun": 63,
+      "updateDrawMeanMs": 8.717,
+      "updateDrawP99Ms": 16.712,
+      "presentMeanMs": 2.365,
+      "presentP99Ms": 3.238,
+      "audioMeanMs": 0.0
+     }
+    },
+    "x64-logic": {
+     "exitCode": 0,
+     "elapsedSeconds": 108,
+     "rows": 6407,
+     "cursors": 6407,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "1d7345be5da9f91d2f4a540cdb1698f419c187f52564ce674444c141be599568",
+     "csvSha256": "f23785bb5435669d9972a75b6bea658ce118d3ff7d7572ec9245d42e1f7135bc",
+     "final": {
+      "stage": 3,
+      "cursor": 6359,
+      "score": 3442820
+     },
+     "completion": [
+      "TH17_REPLAY_END stage=3 frame=6359 score=3442820"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 6407,
+      "activeGameplay": 5983,
+      "workMeanMs": 0.425,
+      "workP50Ms": 0.417,
+      "workP95Ms": 0.56,
+      "workP99Ms": 0.665,
+      "workMaxMs": 2.512,
+      "atOrAbove16_67Ms": 0,
+      "longestSlowRun": 0,
+      "updateDrawMeanMs": 0.419,
+      "updateDrawP99Ms": 0.658,
+      "presentMeanMs": 0.006,
+      "presentP99Ms": 0.01,
+      "audioMeanMs": 0.0
+     }
+    },
+    "arm64-nodraw": {
+     "exitCode": 0,
+     "elapsedSeconds": 1169,
+     "rows": 6407,
+     "cursors": 6407,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "1d7345be5da9f91d2f4a540cdb1698f419c187f52564ce674444c141be599568",
+     "csvSha256": "f3b704ed3d402c8585c8a36c17350819529427bce25053b07f9ad6c4f4d44ed3",
+     "final": {
+      "stage": 3,
+      "cursor": 6359,
+      "score": 3442820
+     },
+     "completion": [
+      "TH17_REPLAY_END stage=3 frame=6359 score=3442820"
+     ],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 6407,
+      "activeGameplay": 5983,
+      "workMeanMs": 176.072,
+      "workP50Ms": 176.205,
+      "workP95Ms": 248.127,
+      "workP99Ms": 282.616,
+      "workMaxMs": 3335.643,
+      "atOrAbove16_67Ms": 5957,
+      "longestSlowRun": 5949,
+      "updateDrawMeanMs": 175.956,
+      "updateDrawP99Ms": 282.506,
+      "presentMeanMs": 0.1,
+      "presentP99Ms": 0.123,
+      "audioMeanMs": 0.001
+     }
+    },
+    "arm64-raster": {
+     "exitCode": 124,
+     "elapsedSeconds": 604,
+     "rows": 478,
+     "cursors": 478,
+     "cursorWithTwoScores": false,
+     "stateTraceSha256": "1afd0d65bad917f2ec41fe9e77b8c979d5062dee47d6b6c23128da4012d7f5ca",
+     "csvSha256": "4a378bd7e84434f65bb50a27d7c40f8d1cba55a36d8d9ac7b94d523ac3f3f1d3",
+     "final": {
+      "stage": 3,
+      "cursor": 430,
+      "score": 5780
+     },
+     "completion": [],
+     "swapInterval": "0",
+     "frameStats": {
+      "rows": 478,
+      "activeGameplay": 430,
+      "workMeanMs": 1308.063,
+      "workP50Ms": 1297.909,
+      "workP95Ms": 1425.818,
+      "workP99Ms": 1805.881,
+      "workMaxMs": 3931.321,
+      "atOrAbove16_67Ms": 430,
+      "longestSlowRun": 430,
+      "updateDrawMeanMs": 954.933,
+      "updateDrawP99Ms": 1441.764,
+      "presentMeanMs": 353.115,
+      "presentP99Ms": 605.896,
+      "audioMeanMs": 0.002
+     },
+     "prefixOfX64Uncapped": true
+    }
+   },
+   "comparedWithX64Uncapped": {
+    "x64-paced": {
+     "cursors": 6407,
+     "sharedCursors": 6361,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "x64-logic": {
+     "cursors": 6407,
+     "sharedCursors": 6361,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "arm64-nodraw": {
+     "cursors": 6407,
+     "sharedCursors": 6361,
+     "skippedCursors": 0,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": true,
+     "finalIdentical": true
+    },
+    "arm64-raster": {
+     "cursors": 478,
+     "sharedCursors": 432,
+     "skippedCursors": 5929,
+     "cursorsOnlyHere": 0,
+     "mismatchedScores": 0,
+     "identicalAtSharedCursors": true,
+     "strictlyIdentical": false,
+     "finalIdentical": false
+    }
+   }
+  }
+ }
+}
