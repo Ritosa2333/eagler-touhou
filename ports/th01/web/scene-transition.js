@@ -17,26 +17,26 @@ export function fadeStep(elapsed) {
   return Math.min(15,Math.floor(Math.max(0,elapsed) / PC98_FRAME));
 }
 
-// Move the native title window's caps apart without stretching its pixel art
-// or exposing the menu labels before the window has opened.
-const TITLE_LEFT = 196, TITLE_RIGHT = 444, TITLE_TOP = 242, TITLE_BOTTOM = 383;
-const TITLE_CAP = 16, TITLE_SIDE = 20, TITLE_WINDOW_STEP = 8;
+// Draw the moving frame on its own. The native title framebuffer already
+// contains the logo, so its rows cannot be translated as window artwork.
+const TITLE_LEFT = 196, TITLE_RIGHT = 444, TITLE_TOP = 243, TITLE_BOTTOM = 383;
+const TITLE_EDGE = 0xff0011bb, TITLE_HIGHLIGHT = 0xff2233dd, TITLE_WINDOW_STEP = 8;
 export const TITLE_WINDOW_TICKS = Math.ceil((TITLE_BOTTOM - TITLE_TOP) / TITLE_WINDOW_STEP);
-export function drawTitleWindow(background, menu, target, tick) {
+export function drawTitleWindow(background, target, tick) {
   const height = tick * TITLE_WINDOW_STEP;
   const top = (TITLE_TOP + TITLE_BOTTOM - height) >> 1, bottom = top + height;
-  const cap = Math.min(TITLE_CAP,height >> 1);
   target.set(background);
   for (let y = top; y < bottom; ++y) {
-    const at = y * WIDTH + TITLE_LEFT;
-    if (y - top < cap || bottom - y <= cap) {
-      const row = y - top < cap ? TITLE_TOP + y - top : TITLE_BOTTOM + y - bottom;
-      target.set(menu.subarray(row * WIDTH + TITLE_LEFT,row * WIDTH + TITLE_RIGHT),at);
+    const left = y * WIDTH + TITLE_LEFT, right = y * WIDTH + TITLE_RIGHT;
+    const cap = Math.min(y - top,bottom - y - 1);
+    if (cap < 10) {
+      target.fill(cap === 0 || cap === 2 ? TITLE_HIGHLIGHT : TITLE_EDGE,left,right);
     } else {
-      target.set(menu.subarray(at,at + TITLE_SIDE),at);
-      target.fill(0xff000000,at + TITLE_SIDE,y * WIDTH + TITLE_RIGHT - TITLE_SIDE);
-      const right = y * WIDTH + TITLE_RIGHT;
-      target.set(menu.subarray(right - TITLE_SIDE,right),right - TITLE_SIDE);
+      target.fill(0xff000000,left,right);
+      for (const inset of [1,2,3,4,5,6,7,9]) {
+        const color = inset === 1 || inset === 3 ? TITLE_HIGHLIGHT : TITLE_EDGE;
+        target[left + inset] = target[right - 1 - inset] = color;
+      }
     }
   }
 }

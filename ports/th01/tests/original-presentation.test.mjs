@@ -68,22 +68,21 @@ test('opening runs original logo patterns and waits for a fresh title input', ()
 });
 
 test('the title window opens vertically from the center before displaying native options', () => {
-  const background = new Uint32Array(WIDTH*HEIGHT).fill(0xff112233);
-  const nativeMenu = new Uint32Array(WIDTH*HEIGHT).fill(0xffffffff);
+  // Give each background pixel a distinct color, making displaced scanlines visible to the test.
+  const background = Uint32Array.from({length:WIDTH*HEIGHT},(_, i) => 0xff770000 + i);
   const result = new Uint32Array(WIDTH*HEIGHT);
   const left = 196, center = 320;
-  for (const [y,color] of [[242,0xff0011bb],[382,0xff2233dd]]) {
-    nativeMenu.fill(color,y*WIDTH+left,y*WIDTH+444);
-  }
-  drawTitleWindow(background,nativeMenu,result,0);
+  drawTitleWindow(background,result,0);
   assert.deepEqual(result,background);
-  for (const [tick,top,bottom] of [[2,304,319],[8,280,343],[TITLE_WINDOW_TICKS-1,244,379]]) {
-    drawTitleWindow(background,nativeMenu,result,tick);
-    assert.equal(result[top*WIDTH+center],0xff0011bb);
+  for (const [tick,top,bottom] of [[2,305,320],[8,281,344],[TITLE_WINDOW_TICKS-1,245,380]]) {
+    drawTitleWindow(background,result,tick);
+    assert.equal(result[top*WIDTH+center],0xff2233dd);
     assert.equal(result[bottom*WIDTH+center],0xff2233dd);
-    assert.equal(result[(top-1)*WIDTH+center],background[(top-1)*WIDTH+center]);
-    assert.equal(result[(bottom+1)*WIDTH+center],background[(bottom+1)*WIDTH+center]);
-    assert.equal(result[top*WIDTH+left-1],background[top*WIDTH+left-1]);
+    for (let i=0;i<result.length;++i) {
+      const x=i%WIDTH,y=Math.floor(i/WIDTH);
+      if (x<left||x>=444||y<top||y>bottom) assert.equal(result[i],background[i]);
+      else assert.ok(result[i]===0xff000000||result[i]===0xff0011bb||result[i]===0xff2233dd);
+    }
   }
   assert.equal(result[312*WIDTH+center],0xff000000,'no menu label is copied between the caps');
 });

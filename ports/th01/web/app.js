@@ -132,7 +132,6 @@ function openingInput(){
     const title=opening.titleImage();
     opening=null;
     beginScene('title-window',title);
-    scene.menu=nativeImage();
     present();
   }
   return true;
@@ -260,8 +259,8 @@ function presentScene(now){
   const elapsed=now-scene.at;
   const duration=(scene.kind==='title-window'?TITLE_WINDOW_TICKS:FADE_LEVELS)*PC98_FRAME;
   if(scene.kind==='title-window'&&elapsed<duration){
-    drawTitleWindow(new Uint32Array(scene.source.data.buffer),new Uint32Array(scene.menu.data.buffer),
-      new Uint32Array(sceneImage.data.buffer),Math.floor(elapsed/PC98_FRAME));
+    drawTitleWindow(new Uint32Array(scene.source.data.buffer),new Uint32Array(sceneImage.data.buffer),
+      Math.floor(elapsed/PC98_FRAME));
     context.putImageData(sceneImage,0,0);
     return;
   }
