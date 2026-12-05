@@ -496,6 +496,9 @@ void draw_info_panel(Frame &frame,const soew::EncounterScene &s,const std::optio
         line(tr(L"ランク ",L"RANK ",L"动态等级 ",L"動態等級 ")+std::to_wstring(s.life.playperf));
         line(tr(L"パワー ",L"PWR ",L"火力 ",L"火力 ")+std::to_wstring(s.pickups.power)+L"  Lv "+std::to_wstring(s.pickups.level()));
         line(tr(L"フレーム ",L"FRAME ",L"帧数 ",L"幀數 ")+std::to_wstring(s.ticks));
+        text(tr(L"ミス ",L"Miss ",L"中弹 ",L"中彈 ")+std::to_wstring(s.life.contacts),1,y,62);
+        text(tr(L"ボム ",L"Bomb ",L"灵击 ",L"靈擊 ")+std::to_wstring(s.bomb.activations),65,y,62);
+        y+=line_pitch;
         if(session)line(tr(L"シード ",L"SEED ",L"种子 ",L"種子 ")+std::to_wstring(session->seed()));
     }
     if(encounter.active){
@@ -1003,6 +1006,8 @@ unsigned test_chinese_ascii(){
     }
     check(render(L"NO.10",hant)!=render(L"NC.10",hant));
     check(render(L"NO.10",hant)!=render(L"N0.10",hant));
+    check(soew::stage_label(hans,0)==L"第 1 关"&&soew::stage_label(hant,4)==L"第 5 關");
+    check(soew::stage_label(hans,5)==L"额外关卡"&&soew::stage_label(hant,5)==L"額外關卡");
     constexpr std::wstring_view mixed=L"NO.10 ＜戀色 Magic＞";
     check(display_text_width(mixed,hant)==160);
     check(fit_display_text(mixed,143,hant)==L"NO.10 ＜戀色 Magi");
@@ -1185,6 +1190,7 @@ struct App {
     unsigned motion_stride=1;
     bool display_frames_active=false;
     bool paced_paint_due=false;
+    unsigned display_retraces=1;
     soew::LockedGameClock locked_clock;
     HostTimingSample locked_timing{};
     soew::LogicRate logic_rate;
@@ -1694,7 +1700,7 @@ bool advance_title_demo(HWND hwnd,App &app,std::uint64_t now){
     }else{
         const auto *scene=demo.controller.scene();
         const auto pace=scene?scene->presentation_slowdown():1;
-        const auto steps=app.display_frames_active?app.locked_clock.advance(pace):demo.clock.advance(now,true,pace);
+        const auto steps=app.display_frames_active?app.locked_clock.advance(pace,1,1,app.display_retraces):demo.clock.advance(now,true,pace);
         if(app.display_frames_active)demo.scroll_phase=soew::display_subframe(demo.scroll_phase,app.locked_clock.subframe(pace,soew::scroll_subpixels),steps);
         const HostPerf::Span span(steps&&scene?app.host_perf.get():nullptr,HostPerf::Metric::Simulation);
         const auto played=demo.controller.played_ticks();
@@ -2275,10 +2281,7 @@ void compose_replay_menu(App &app){
     const auto tr=[&](const wchar_t* ja,const wchar_t* en,const wchar_t* hans,const wchar_t* hant){return soew::localized(lang,ja,en,hans,hant);};
     namespace words=soew::text;
     const auto status=[&](soew::NativeReplayOutcome o){return (o==soew::NativeReplayOutcome::Clear?words::clear:o==soew::NativeReplayOutcome::GameOver?words::game_over:words::menu_return)(lang);};
-    const auto stage=[&](int s){
-        if(!soew::is_chinese(lang)||s==5)return soew::stage_label(lang,s);
-        return L"第 "+std::to_wstring(s+1)+tr(L"",L"",L" 关",L" 關");
-    };
+    const auto stage=[&](int s){return soew::stage_label(lang,s);};
     const auto screen=app.replay_menu.screen();
     const auto selected=app.replay_menu.selected_entry();
     const auto title=(screen==Screen::Browse||screen==Screen::Details||screen==Screen::Starting?words::replay_browser:words::save_replay)(lang);
@@ -3175,6 +3178,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }else if(w=='Z'&&!repeat&&app->focused&&!app->stage_scene->paused&&!app->stage_entry_release){
                 app->stage_scene->sound.shot_cadence.reset();
                 app->z_input.event(true,shot_mode(*app));
+                return 0; // Shot input is painted on the next logic frame.
+            }else{
+                return 0; // Sampled gameplay keys do not change the window or its caption.
             }
             caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
         }
@@ -3894,7 +3900,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 const bool stage_active=enabled&&!app->stage_scene->paused;
                 unsigned base_steps=0;
                 if(app->display_frames_active&&stage_active){
-                    base_steps=app->locked_clock.advance(pace,speed_num,speed_den);timing=app->locked_timing;
+                    base_steps=app->locked_clock.advance(pace,speed_num,speed_den,app->display_retraces);timing=app->locked_timing;
                 }else base_steps=app->stage_clock.advance(now,stage_active,pace,(timing_active||app->host_perf)?&timing:nullptr,speed_num,speed_den);
                 if(app->display_frames_active&&stage_active)
                     app->scroll_phase=soew::display_subframe(app->scroll_phase,app->locked_clock.subframe(pace,soew::scroll_subpixels,speed_num,speed_den),base_steps);
@@ -4748,7 +4754,12 @@ struct HostDisplay {
         return true;
     }
     bool present_if_due(HWND hwnd,App &app,std::uint64_t now){
+#ifdef __EMSCRIPTEN__
+        app.display_retraces=app.confirmed_coop?unsigned(cadence.consume(now)):cadence.consume_browser(now);
+        if(!app.display_retraces)return false;
+#else
         if(!cadence.consume(now))return false;
+#endif
         const auto elapsed_ms=last_frame_us?now/1000-last_frame_us/1000:0;
         const auto lost_ms=cadence.late_us>=cadence.period_numerator()/cadence.rate/2?cadence.late_us/1000:0;
         app.locked_timing={elapsed_ms,std::min(elapsed_ms,lost_ms)};

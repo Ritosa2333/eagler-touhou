@@ -5,6 +5,7 @@
 // Pass --about to check the disclaimer on the About page.
 // Pass --focus-setting to exercise the saved Slow Movement option in Story.
 // Pass --logic-fps to check the solo logic counter while playing and paused.
+// Pass --rapid-taps to check repeated playfield taps during gameplay.
 // Pass --touch to drive Story from the Launcher touch controls.
 // Pass --touch-menus for swipes, taps and sliders on a phone viewport.
 // Pass --dialogue=ja|lang_zh-hans|lang_zh-hant for localized dialogue and paint cadence.
@@ -22,12 +23,13 @@ const browser=await launch({executablePath:await findChromiumExecutable(),headle
 try {
   const page=await browser.newPage();
   const logicFps=process.argv.includes('--logic-fps');
+  const rapidTaps=process.argv.includes('--rapid-taps');
   const touchDialogue=process.argv.includes('--touch-dialogue');
   const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1]??(touchDialogue?'lang_zh-hans':undefined);
   const limitedTouch=process.argv.includes('--limited-touch');
   const touchMenus=process.argv.includes('--touch-menus');
-  const touch=limitedTouch||touchMenus||touchDialogue||process.argv.includes('--touch');
-  await page.setViewport(dialogueLanguage||touchMenus?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
+  const touch=rapidTaps||limitedTouch||touchMenus||touchDialogue||process.argv.includes('--touch');
+  await page.setViewport(dialogueLanguage||touchMenus||rapidTaps?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
   if(touch)await enableTouch(page,{mode:limitedTouch?'touch':'touch-unlimited',language:dialogueLanguage});
   const errors=[];
   const clearStates=[];
@@ -307,6 +309,33 @@ try {
         pixels(32,32,380,200).some(colored)&&pixels(432,32,144,200).some(colored);
     });
     if(touch){
+      if(rapidTaps){
+        const readFps=()=>Number(document.querySelector('#pc98-game-fps').textContent.slice(5));
+        await frame.waitForFunction(()=>Number(document.querySelector('#pc98-game-fps').textContent.slice(5))>=40);
+        const {finger,cx,cy}=await startGameTouch(page);
+        await finger.end();
+        await wait(2100);
+        const idleFps=await frame.evaluate(readFps);
+        await frame.evaluate(()=>{
+          const fps=document.querySelector('#pc98-game-fps');
+          window.tapProbe={start:performance.now(),titleUpdates:0,fps:[]};
+          window.tapObserver=new MutationObserver(records=>{
+            if(records.some(({target})=>fps.contains(target)))tapProbe.fps.push(Number(fps.textContent.slice(5)));
+            tapProbe.titleUpdates+=records.filter(({target})=>document.querySelector('title').contains(target)).length;
+          });
+          const options={childList:true,subtree:true,characterData:true};
+          tapObserver.observe(document.querySelector('title'),options);
+          tapObserver.observe(fps,options);
+        });
+        for(let i=0;i<100;++i)await page.touchscreen.tap(cx,cy);
+        const sample=await frame.evaluate(idleFps=>{
+          tapObserver.disconnect();
+          return {idleFps,elapsed:performance.now()-tapProbe.start,titleUpdates:tapProbe.titleUpdates,fps:tapProbe.fps};
+        },idleFps);
+        assert.equal(sample.titleUpdates,0,JSON.stringify(sample));
+        assert(sample.fps.length>=2&&Math.min(...sample.fps.slice(1))>=Math.max(35,sample.idleFps*0.8),JSON.stringify(sample));
+        console.log('PASS TH02 rapid taps do not refresh the title or stall logic',sample);
+      }
       const read=()=>frame.evaluate(hitboxPoints);
       const deadline=Date.now()+10000;
       while(!(await read()).length&&Date.now()<deadline)await wait(100);
@@ -319,6 +348,14 @@ try {
       assert(moved[0].x>initial[0].x+25,JSON.stringify({initial,moved}));
       await startTouchFire(page);
       await page.waitForFunction(()=>runtimeEvents.some(e=>e.event==='audio-health'&&e.state==='running'));
+      if(rapidTaps)await frame.evaluate(()=>{
+        window.tabCounters=new Set();
+        const fill=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+          if(/^(Miss|Bomb) \d+$/.test(text))tabCounters.add(text);
+          return fill.call(this,text,...args);
+        };
+      });
       await press('Tab'); // Show the effective native input in the gameplay HUD.
       const shotKey=()=>{
         const c=document.querySelector('#canvas'),ctx=c.getContext('2d');
@@ -329,6 +366,9 @@ try {
         return p[0]===156&&p[1]===72&&p[2]===218;
       },{timeout:5000});
       await shotActive();
+      if(rapidTaps){
+        await frame.waitForFunction(()=>tabCounters.has('Bomb 0')&&[...tabCounters].some(text=>text.startsWith('Miss ')));
+      }
       const other=await browser.newPage();
       const roundTrip=async()=>{
         await other.bringToFront();
@@ -360,6 +400,11 @@ try {
       await touchGame(page,-90,0,limitedTouch?300:0);
       await wait(400);
       assert((await read())[0]?.x<moved[0].x-25,'Touch should move the player again after resuming');
+      if(rapidTaps){
+        await touchButton(page,'#touchBomb');
+        await frame.waitForFunction(()=>tabCounters.has('Bomb 1'));
+        console.log('PASS TH02 Tab shows Miss and updates Bomb on activation');
+      }
       const hasColor=(x,y,w,h,r,g,b,present=true)=>{
         const c=document.querySelector('#canvas'),ctx=c.getContext('2d');
         const p=ctx.getImageData(x*c.width/640,y*c.height/400,w*c.width/640,h*c.height/400).data;

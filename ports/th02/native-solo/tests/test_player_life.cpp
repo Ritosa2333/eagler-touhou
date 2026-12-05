@@ -19,6 +19,12 @@ int main(){try{
  {soew::PlayerLife l;l.invincibility=220;l.miss_active=true;l.hit=true;l.miss_frame=25;check(!l.input_allowed()&&l.hit);phase(l,0);check(l.miss_frame==26&&l.hit);}
  for(int perf=-6;perf<=16;++perf){soew::PlayerLife l;l.playperf=perf;l.register_hit();for(unsigned i=0;i<24;++i)phase(l,i&1);const int expected=perf>2?0:perf-2<-6?-6:perf-2;check(l.playperf==expected);}
  {soew::PlayerLife l;l.bomb_invincible=true;l.register_hit();check(l.input_allowed()&&!l.hit);l.player_phase_begin();l.player_phase_end(0,3);check(l.pattern==3);}
+ {soew::PlayerLife l;l.invincibility=30;
+  l.begin_frame(0);l.register_hit();l.register_hit();l.negate();
+  check(!l.hit&&l.contacts==1&&l.total_misses==0&&l.lives==2);
+  l.begin_frame(1);l.bomb_invincible=true;l.register_hit();l.negate();
+  check(!l.hit&&l.contacts==2&&l.total_misses==0&&l.lives==2);
+ }
  for(unsigned difficulty=0;difficulty<4;++difficulty){soew::PlayerLife l;l.playperf=-6;l.advance_playperf(1499,difficulty);check(l.playperf==-6);l.advance_playperf(1500,difficulty);check(l.playperf==-5);for(unsigned cycle=1;cycle<60;++cycle)l.advance_playperf(cycle*1800+1500,difficulty);check(l.playperf==(difficulty==0?4:16));l.advance_playperf(0,difficulty);check(l.playperf==(difficulty==0?4:16));}
  std::cout<<"player_life_checks="<<checks<<" failures=0\n";return 0;
 }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

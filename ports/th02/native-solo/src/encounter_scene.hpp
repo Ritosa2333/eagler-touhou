@@ -496,11 +496,12 @@ public:
             next.runtime.random.cursor=runtime.random.cursor;
         }
         next.life.start_bombs=life.start_bombs;next.life.playperf=life.playperf;next.life.power=life.power;next.life.total_misses=life.total_misses;
+        next.life.contacts=life.contacts;
         next.score_core=score_core;next.score_core.stage_extend_init();next.observed_extend_sounds=next.score_core.sound8;
         next.pickups.power=pickups.power;next.pickups.overflow=pickups.overflow;next.pickups.collect_skill=pickups.collect_skill;next.pickups.item_skill=pickups.item_skill;
         next.items.item_skill=items.item_skill;next.items.drop_cycle=items.drop_cycle;next.items.cycle=items.cycle;next.items.bigpower_override=items.bigpower_override;
         if(effects_enabled){IRand rng(resident_frame);next.sparks.initialize(rng,false);next.runtime.random.fill(rng);next.items.initialize(next.runtime.random);next.effects_enabled=true;}
-        if(bomb_enabled){next.enable_bombing();next.bomb.total_used=bomb.total_used;}
+        if(bomb_enabled){next.enable_bombing();next.bomb.total_used=bomb.total_used;next.bomb.activations=bomb.activations;}
         if(coop){
             next.enable_coop(coop->config);
             next.coop->half_power=coop->half_power;

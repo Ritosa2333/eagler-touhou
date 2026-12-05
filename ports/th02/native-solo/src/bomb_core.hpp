@@ -14,6 +14,7 @@ struct BombCore {
     int frame=0,circle_frame=0;
     unsigned shot_type=0;
     std::uint8_t stage_used=0,total_used=0,overlay_frame=0;
+    unsigned activations=0;
     int palette_tone=100,slowdown=1;
     enum Visual {None,Circle,Mask,Body,Recovery};
     Visual visual=None;
@@ -27,7 +28,7 @@ struct BombCore {
     bool start(std::uint8_t &stock,unsigned type,bool infinite=false){
         if(type>2)throw std::runtime_error("Invalid bomb type");
         if(active||(!stock&&!infinite))return false;
-        active=true;shot_type=type;if(!infinite)--stock;++stage_used;++total_used;
+        active=true;shot_type=type;if(!infinite)--stock;++stage_used;++total_used;++activations;
         frame=0;circle_frame=0;circle_done=false;clear_requested=true;finished=false;
         sounds.push_back(9);return true;
     }

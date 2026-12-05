@@ -19,6 +19,9 @@ for (const name of readdirSync(src).filter(name => /\.(hpp|cpp)$/.test(name)))
     add(readFileSync(join(src,name),'utf8'));
 const root = join(build,'content');
 const manifest = JSON.parse(readFileSync(join(root,'full-files.json'),'utf8'));
+// The managed DATA builder includes the Chinese story pack even if imported after staging.
+const story = 'chinese-story-v1.pack';
+if (readdirSync(root).includes(story) && !manifest.includes(story)) manifest.push(story);
 const cp932 = new TextDecoder('shift_jis');
 for (const name of manifest) {
     if (/\.txt$/i.test(name)) add(cp932.decode(readFileSync(join(root,name))));

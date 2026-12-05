@@ -10,6 +10,7 @@
 emcmake cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-web --target soew-full soew-web
 node web/stage-content.mjs <解包资源目录> build-web
+uv run tools/import_wiki_story.py build-web/content
 node web/stage-glyphs.mjs <此分支编译的 Windows SoEW.exe> build-web
 node web/serve.mjs build-web 18323
 ```
@@ -17,6 +18,10 @@ node web/serve.mjs build-web 18323
 打开 [本地游戏](http://127.0.0.1:18323/)，按 Z 或 Enter 操作原生菜单；首次按键或点击启用音频。标题界面的 F8 打开本机 `.rep` 文件。
 
 Boss 面板用一根蓝色总血条标出各阶段，保留 HP、判定限制和独立目标等信息。右上角以秒计时：`~27` 表示估计还剩 27 秒，`27` 表示按游戏帧换算的准确倒计时，`--` 表示当前没有倒计时。
+
+单人按 Tab 可查看本局中弹和灵击次数。无敌时中弹也计入，同一逻辑帧最多计一次；灵击按实际发动次数统计。
+
+网页单人由浏览器重绘回调驱动；逻辑仍按 56.423 Hz 的 PC-98 节拍推进，同一次重绘最多处理三个到期的 PC-98 节拍。多人继续使用确认帧。
 
 练习参数中把「种子模式」设为固定，点「输入种子」整行，或选中后直接打数字。Enter 保存，可用 Ctrl+V 粘贴十进制种子（0–4294967295）。同一套练习参数使用同一固定种子重开。
 

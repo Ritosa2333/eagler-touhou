@@ -56,8 +56,10 @@ inline constexpr std::array<LocalizedText, 4> difficulty = {{{L"イージー", L
 }
 
 inline std::wstring stage_label(Language language, int stage) {
-    return stage == 5 ? std::wstring(text::extra(language)) :
-        localized(language, L"ステージ ", L"Stage ") + std::to_wstring(stage + 1);
+    if(stage==5)return text::extra(language);
+    const auto number=std::to_wstring(stage+1);
+    if(is_chinese(language))return L"第 "+number+localized(language,L"",L"",L" 关",L" 關");
+    return localized(language,L"ステージ ",L"Stage ")+number;
 }
 
 inline constexpr std::array<std::string_view, 10> locale_text_assets = {

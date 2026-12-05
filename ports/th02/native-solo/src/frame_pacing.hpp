@@ -30,18 +30,28 @@ struct DisplayCadence {
         ++frame;
         return true;
     }
+    // The browser's repaint clock does not run at the PC-98 refresh rate.
+    // Carry its fractional phase and allow up to three retraces per repaint.
+    unsigned consume_browser(std::uint64_t now_us){
+        if(now_us<deadline())return 0;
+        const auto due=(now_us-origin_us)*rate/period_numerator()+1;
+        const auto elapsed=due-frame;
+        late_us=elapsed>3?(elapsed-3)*period_numerator()/rate:0;
+        frame=due;
+        return static_cast<unsigned>(std::min<std::uint64_t>(elapsed,3));
+    }
 };
 
 // At native speed each rendered retrace provides at most one logic step,
 // even after a stall. Practice can explicitly scale that opportunity.
 struct LockedGameClock {
     std::uint64_t retraces=0;
-    unsigned advance(unsigned slowdown,unsigned num=1,unsigned den=1){
-        retraces+=num;
+    unsigned advance(unsigned slowdown,unsigned num=1,unsigned den=1,unsigned count=1){
+        retraces+=std::uint64_t(num)*count;
         const auto period=std::uint64_t(slowdown)*den;
         const auto steps=retraces/period;
         retraces%=period;
-        return num==den?unsigned(steps!=0):unsigned(steps);
+        return num==den?unsigned(std::min<std::uint64_t>(steps,count)):unsigned(steps);
     }
     unsigned subframe(unsigned slowdown,unsigned scale,unsigned num=1,unsigned den=1)const{
         return slowdown==1&&num==den?scale:unsigned(std::min<std::uint64_t>(scale,retraces*scale/(std::uint64_t(slowdown)*den)));

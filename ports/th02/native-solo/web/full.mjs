@@ -230,7 +230,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     function stop() {
         if (stopped) return;
         stopped = true;
-        clearTimeout(timer);
+        if(confirmedCoop)clearTimeout(timer);
+        else cancelAnimationFrame(timer);
         resize.disconnect();
         listeners.abort();
         music.select(null);
@@ -369,7 +370,10 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         if (stopped) return;
         beforeFrame?.(player);
         const wait = wasm._soew_host_frame();
-        if (!stopped && !manualFrames) timer = setTimeout(frame,Math.ceil(wait));
+        if (!stopped && !manualFrames) {
+            // Mobile browsers defer timers while dispatching touch input.
+            timer = confirmedCoop ? setTimeout(frame,Math.ceil(wait)) : requestAnimationFrame(frame);
+        }
     }
     resize.observe(canvas);
     focus();

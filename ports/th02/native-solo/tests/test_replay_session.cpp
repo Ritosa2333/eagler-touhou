@@ -972,6 +972,21 @@ void original_gameplay_lock(){
     check(cadence.consume(stall)&&cadence.late_us==100'000&&full.advance(1)==1);
     check(!cadence.consume(stall)&&cadence.deadline()==stall+17'724);
     check(cadence.consume(stall+17'724)&&full.advance(1)==1);
+
+    // Touch traffic can leave only one browser repaint for two PC-98 retraces.
+    // Normal and deliberate slow motion both keep their elapsed-time rate.
+    cadence.reset(start);full={};half={};full_ticks=half_ticks=0;
+    for(unsigned paint=0;paint<=60;++paint){
+        const auto now=start+paint*1'000'000ull/30;
+        const auto count=cadence.consume_browser(now);
+        check(count>=1&&count<=2&&!cadence.consume_browser(now));
+        full_ticks+=full.advance(1,1,1,count);
+        half_ticks+=half.advance(2,1,1,count);
+    }
+    check(full_ticks==113&&half_ticks==56);
+    const auto browser_stall=cadence.deadline()+150'000;
+    check(cadence.consume_browser(browser_stall)==3&&cadence.late_us>0);
+    check(!cadence.consume_browser(browser_stall)&&cadence.deadline()>browser_stall);
 }
 
 void interpolated_gameplay(const fs::path &root){

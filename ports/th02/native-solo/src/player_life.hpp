@@ -20,15 +20,22 @@ struct PlayerLife {
     static int playperf_max(unsigned difficulty){return difficulty==0?4:16;}
     void advance_playperf(std::uint32_t stage_frame,unsigned difficulty){if(stage_frame%1800==1500&&playperf<playperf_max(difficulty))++playperf;}
     unsigned stage_misses=0,total_misses=0;
+    // Tab telemetry: one collision per logic frame, before life protection.
+    unsigned contacts=0;
+    bool contacted_this_frame=false;
     enum EffectKind {Sound,ScoreCommit,Sparks,MissItems,LivesChanged,BombsChanged,PowerChanged};
     struct Effect {EffectKind kind;int x=0,y=0,value=0,count=0;bool gameover=false,as_sprite=false;};
     std::vector<Effect> effects;
     explicit PlayerLife(unsigned spare=2,unsigned stock=3){if(spare>255||stock>253)throw std::runtime_error("Invalid life stock");lives=static_cast<std::uint8_t>(spare);bombs=start_bombs=static_cast<std::uint8_t>(stock);}
     void negate(){if(bomb_invincible||(invincibility&&!miss_active))hit=false;}
-    void begin_frame(unsigned back){if(back>1)throw std::runtime_error("Invalid life page");positions[back]=positions[back^1];pattern.reset();}
+    void begin_frame(unsigned back){if(back>1)throw std::runtime_error("Invalid life page");positions[back]=positions[back^1];pattern.reset();contacted_this_frame=false;}
     bool input_allowed(){negate();return !hit&&!game_over;}
     void moved(unsigned back,int x,int y){positions[back]={x,y};current={x,y};}
-    void register_hit(){if(!game_over)hit=true;}
+    void register_hit(){
+        if(game_over)return;
+        if(!contacted_this_frame){++contacts;contacted_this_frame=true;}
+        hit=true;
+    }
     // Called before shots_update, matching original negate/decrement order.
     void player_phase_begin(){negate();if(invincibility)--invincibility;}
     void sparks(unsigned back,int count){effects.push_back({Sparks,positions[back].x+16,positions[back].y+24,128,count,false,true});}

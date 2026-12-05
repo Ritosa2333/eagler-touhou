@@ -267,6 +267,7 @@ private:
         s.shots.shot_type=unsigned(recipe_.shot);s.shots.level=s.pickups.level();
         if(!s.shots.supports_level()){fail("Practice power requires an unsupported weapon");return;}
         s.life.invincibility=0;s.life.bomb_invincible=false;
+        s.life.contacts=0;s.life.contacted_this_frame=false;s.bomb.activations=0;
         s.life.draw=s.life.current;s.life.pattern=0;
         s.shots.option_left=s.player.x-16-s.player.last_dx;s.shots.option_top=s.player.y+16-s.player.last_dy;
         s.sound.current=255;s.sound.frame=0;s.sound_output={};
