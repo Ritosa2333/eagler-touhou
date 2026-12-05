@@ -1,3 +1,4 @@
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "PauseMenu.hpp"
 #if PORT_TITLE == 16
 #include "BulletTh16.hpp"
@@ -199,9 +200,9 @@ bool PauseMenu::update(u32 pressed,u32 repeat){
 #else
                 choose(80);transition(replay?4:5);break;
 #endif
-            case 4:if constexpr(kPortTitle==14){choose(120);transition(replay?4:5);}break;}
+            case 4:if constexpr(kPortTitle==14){if(!Netplay::RequestRoomRestart()){choose(120);transition(replay?4:5);}}break;}
         }
-        if(!forced_exit&&(pressed&0x200000)){sounds.push_back(kPortTitle==14?7:10);choose(kPortTitle==14?120:80);transition(4);cursor.select(kPortTitle==14?4:3);family(background_animation,1);}
+        if(!forced_exit&&(pressed&0x200000)&&!Netplay::RequestRoomRestart()){sounds.push_back(kPortTitle==14?7:10);choose(kPortTitle==14?120:80);transition(4);cursor.select(kPortTitle==14?4:3);family(background_animation,1);}
         if(pressed&0x10000){sounds.push_back(kPortTitle==14?7:10);choose(kPortTitle==14?118:78);transition(4);cursor.select(1);}
         if(!forced_exit)escape(pressed);break;
     case 4:

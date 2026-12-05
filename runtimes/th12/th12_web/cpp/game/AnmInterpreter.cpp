@@ -215,10 +215,59 @@ int AnmVm::update(AnmEnvironment& env){
 #else
     if(pending_interrupt&&!dispatch_interrupt(*this,&env.rate)){timer.advance(-1);return finish();}
 #endif
-    for(u32 budget=0;instruction->time<=timer.current;++budget){
-        if(budget==100000)return -1;
+#if PORT_TITLE != 14
+    constexpr const RngBoundaryScope* scope=nullptr;
+#else
+    const auto* scope=&rng_scope;
+#endif
+    // Keep the opcode dispatch frame off the stack while the child initializes.
+    // A volatile target keeps Binaryen from inlining it back after Clang.
+#if defined(__wasm__)
+    static auto volatile dispatch=&AnmVm::run_instructions;
+#else
+    constexpr auto dispatch=&AnmVm::run_instructions;
+#endif
+    u32 budget=0;
+    for(;;++budget){
+        SpawnInstruction spawn{};
+        switch((this->*dispatch)(env,budget,spawn,scope)){
+        case InstructionResult::Error:return -1;
+        case InstructionResult::Stopped:return 0;
+        case InstructionResult::Removed:return 1;
+        case InstructionResult::Animate:return finish();
+        case InstructionResult::Spawn:{
+            auto* current=spawn.instruction;
+            const u32 op=current->opcode;
+            auto floating=[&](u32 n)->double{
+                const auto value=current->argument<float>(n);
+                return current->references&(1u<<n)?float_value(value,env):value;
+            };
+            auto* v=env.spawn(*this,spawn.script,op);if(!v)return -1;
+            if(op!=95&&op!=97){
+                // TH13 46fa6a preserves children spawned by the child's first
+                // update when the parent's list was empty.
+                if((kPortTitle!=13&&kPortTitle!=14&&kPortTitle!=16)||child.next)v->child.next=child.next;
+                if(child.next)child.next->previous=&v->child;child.next=&v->child;v->child.previous=&child;
+            }
+            if constexpr(kPortTitle==13||kPortTitle==14||kPortTitle==16){
+                if(op!=95&&op!=97)v->parent=this;
+                if(op==96||op==97){v->child_position.x=float(floating(1));v->child_position.y=float(floating(2));}
+            }else{
+                if(op==96||op==97){v->child_position.x=float(floating(1));v->child_position.y=float(floating(2));}else v->child_position=script_position;v->position=position;
+            }
+            instruction=reinterpret_cast<AnmInstruction*>(reinterpret_cast<u8*>(current)+current->length);
+            break;
+        }
+        }
+    }
+}
+
+AnmVm::InstructionResult AnmVm::run_instructions(AnmEnvironment& env,u32& budget,SpawnInstruction& spawn,
+                                                [[maybe_unused]] const RngBoundaryScope* rng_scope){
+    for(;instruction->time<=timer.current;++budget){
+        if(budget==100000)return InstructionResult::Error;
 #if PORT_TITLE == 14
-        if(rng_scope.failed||!env.th14_instruction_boundary(*this))return -1;
+        if(rng_scope->failed||!env.th14_instruction_boundary(*this))return InstructionResult::Error;
 #endif
         auto* current=instruction;const i32 op=current->opcode;
         push_trace(u32(reinterpret_cast<const u8*>(current)-reinterpret_cast<const u8*>(script_begin)),u16(op),u16(current->length));
@@ -237,8 +286,8 @@ int AnmVm::update(AnmEnvironment& env){
             switch((op-28)/2){case 0:take=a==b;break;case 1:take=a!=b;break;case 2:take=a<b;break;case 3:take=a<=b;break;case 4:take=a>b;break;case 5:take=a>=b;break;}
             if(take){jump(current->argument<u32>(2),current->argument<i32>(3));continue;}
         }else switch(op){
-        case -1:case 1:flags&=~1u;instruction=nullptr;return 1;
-        case 2:instruction=nullptr;return (kPortTitle==13||kPortTitle==14||kPortTitle==16)?0:1;
+        case -1:case 1:flags&=~1u;instruction=nullptr;return InstructionResult::Removed;
+        case 2:instruction=nullptr;return (kPortTitle==13||kPortTitle==14||kPortTitle==16)?InstructionResult::Stopped:InstructionResult::Removed;
         case anm_th14_layer:
             layer=current->argument<u8>(0);
             flags2=(flags2&~0x60000u)|((layer>=3&&layer<=19)?0x20000u:(layer>=20&&layer<=23)?0x40000u:0);
@@ -254,7 +303,7 @@ int AnmVm::update(AnmEnvironment& env){
         case anm_th16_native_mode:
             set_drawing_mode(current->argument<u32>(0));
 #if PORT_TITLE == 16
-            if(drawing_mode()==10&&!env.th16_mode10(*this))return -1;
+            if(drawing_mode()==10&&!env.th16_mode10(*this))return InstructionResult::Error;
 #endif
             break;
         case anm_th16_native_resolution:
@@ -354,7 +403,7 @@ int AnmVm::update(AnmEnvironment& env){
             sprite_size={float(floating(0)),float(floating(1))};break;
         case anm_th16_ring:case anm_th16_centered_arc:case anm_th16_arc:
             set_drawing_mode(op==anm_th16_ring?9:op==anm_th16_centered_arc?13:14);
-            if(!env.allocate_geometry(*this,u32(integer(0))*56u))return -1;break;
+            if(!env.allocate_geometry(*this,u32(integer(0))*56u))return InstructionResult::Error;break;
         case anm_th13_rectangle:case anm_th13_gradient_rectangle:case anm_th13_soft_rectangle:case anm_th13_soft_gradient_rectangle:
             set_drawing_mode(op==anm_th13_rectangle?15:op==anm_th13_gradient_rectangle?19:op==anm_th13_soft_rectangle?20:21);
             sprite_size={float(floating(0)),float(floating(1))};break;
@@ -365,17 +414,17 @@ int AnmVm::update(AnmEnvironment& env){
         case anm_th16_ellipse:
             set_drawing_mode(19);sprite_size={float(floating(0)),float(floating(1))};integers[0]=integer(2);break;
         case anm_th13_arc:
-            set_drawing_mode(14);if(!env.allocate_geometry(*this,u32(integer(0))*0x38))return -1;break;
+            set_drawing_mode(14);if(!env.allocate_geometry(*this,u32(integer(0))*0x38))return InstructionResult::Error;break;
         case anm_th14_cylinder:case anm_th14_world_arc:{
-            const i32 count=integer(0);if(count<2||count>0x1000000/48)return -1;
-            set_drawing_mode(op==anm_th14_cylinder?23:24);if(!env.allocate_geometry(*this,u32(count)*48))return -1;break;
+            const i32 count=integer(0);if(count<2||count>0x1000000/48)return InstructionResult::Error;
+            set_drawing_mode(op==anm_th14_cylinder?23:24);if(!env.allocate_geometry(*this,u32(count)*48))return InstructionResult::Error;break;
         }
 #if PORT_TITLE == 13
-        case anm_th13_callback_effect:if(!anm_th13_install_effect(*this,integer(0),env))return -1;break;
+        case anm_th13_callback_effect:if(!anm_th13_install_effect(*this,integer(0),env))return InstructionResult::Error;break;
 #elif PORT_TITLE == 14
-        case anm_th13_callback_effect:if(!anm_th14_install_effect(*this,integer(0),env))return -1;break;
+        case anm_th13_callback_effect:if(!anm_th14_install_effect(*this,integer(0),env))return InstructionResult::Error;break;
 #elif PORT_TITLE == 16
-        case anm_th13_callback_effect:if(!anm_th16_install_effect(*this,integer(0),env))return -1;break;
+        case anm_th13_callback_effect:if(!anm_th16_install_effect(*this,integer(0),env))return InstructionResult::Error;break;
 #endif
 #if PORT_TITLE == 13 || PORT_TITLE == 14
         case anm_th13_texture_scale:texture_scale={float(floating(0)),float(floating(1))};th13_native_flags|=0x10;break;
@@ -441,10 +490,10 @@ int AnmVm::update(AnmEnvironment& env){
         case anm_th14_sprite:case anm_th14_random_sprite:{
             // 470f50 selects ASCII sprite 258 for every negative index.
             flags|=1;i32 value=integer(0);
-            if(op==anm_th14_random_sprite){const u32 range=u32(integer(1));if(!range)return -1;value=wrapping_add(value,signed_bits(env.script_rng.next32()%range));}
+            if(op==anm_th14_random_sprite){const u32 range=u32(integer(1));if(!range)return InstructionResult::Error;value=wrapping_add(value,signed_bits(env.script_rng.next32()%range));}
             const i32 bound=sprite_callback?sprite_callback(*this,value):value;
             auto* file=bound<0?env.fallback_sprites:resource;
-            if(!file||!bind_sprite_from(*file,bound<0?258:bound))return -1;
+            if(!file||!bind_sprite_from(*file,bound<0?258:bound))return InstructionResult::Error;
             sprite_frame=timer.current;break;
         }
 #if PORT_TITLE == 14
@@ -471,7 +520,7 @@ int AnmVm::update(AnmEnvironment& env){
             flags|=1;const i32 value=integer(0);
             const i32 bound=sprite_callback?sprite_callback(*this,value):value;
             if(bound<0){sprite=nullptr;sprite_index=-1;sprite_size.x=sprite_size.y=0;}
-            else if(!bind_sprite(bound))return -1;
+            else if(!bind_sprite(bound))return InstructionResult::Error;
             sprite_frame=timer.current;break;
         }
         case 4:jump(current->argument<u32>(0),current->argument<i32>(1));continue;
@@ -533,10 +582,10 @@ int AnmVm::update(AnmEnvironment& env){
         case 60:{const float y=float(floating(3)),x=float(floating(2));auto& v=scale_interpolation;v.duration=integer(0);v.mode=InterpolationMode(current->argument<u8>(1));std::memcpy(v.start,&scale,8);v.end[0]=x;v.end[1]=y;v.timer.set(0,&env.rate);flags|=8;break;}
         case 61:flags=(flags^0x200)|8;scale.x=-scale.x;break;
         case 62:flags=(flags^0x400)|8;scale.y=-scale.y;break;
-        case 63:case 69:if(op==69)flags&=~1u;if(pending_interrupt){if(dispatch_interrupt(*this,&env.rate))continue;}else flags|=0x1000;timer.advance(-1);return finish();
+        case 63:case 69:if(op==69)flags&=~1u;if(pending_interrupt){if(dispatch_interrupt(*this,&env.rate))continue;}else flags|=0x1000;timer.advance(-1);return InstructionResult::Animate;
         case 65:{const u32 v=current->argument<u32>(0);field(0xc0000,18,v&65535);field(0x300000,20,v>>16);break;}
         case 66:field(0x70,4,current->argument<u32>(0));break;
-        case 67:set_drawing_mode(current->argument<u32>(0));if(drawing_mode()==10&&!env.change_draw_mode(*this))return -1;break;
+        case 67:set_drawing_mode(current->argument<u32>(0));if(drawing_mode()==10&&!env.change_draw_mode(*this))return InstructionResult::Error;break;
         case 68:layer=current->argument<u8>(0);break;
         case 70:scroll_velocity.x=float(floating(0));if constexpr(kPortTitle==14)flags2|=0x800000u;break;
         case 71:scroll_velocity.y=float(floating(0));if constexpr(kPortTitle==14)flags2|=0x800000u;break;
@@ -559,35 +608,22 @@ int AnmVm::update(AnmEnvironment& env){
             instruction=saved_instruction;continue;
         case 82:field(0x8000000,27,current->argument<u8>(0));break;
         case 83:script_position=position;position={};break;
-        case 84:case 101:flags=op==84?(flags&0xfe7fffff)|0x2400000:(flags&0xff7fffff)|0x3400000;if constexpr(kPortTitle==13||kPortTitle==14)set_drawing_mode(op==84?9:13);if(!env.allocate_geometry(*this,u32(integer(0))*0x38))return -1;break;
+        case 84:case 101:flags=op==84?(flags&0xfe7fffff)|0x2400000:(flags&0xff7fffff)|0x3400000;if constexpr(kPortTitle==13||kPortTitle==14)set_drawing_mode(op==84?9:13);if(!env.allocate_geometry(*this,u32(integer(0))*0x38))return InstructionResult::Error;break;
         case 85:field(0x10000000,28,current->argument<u8>(0));break;
         case 86:field(0x20000000,29,integer(0));break;
         case 87:field(0x40000000,30,current->argument<u8>(0));break;
         case 89:field(0x80000000,31,current->argument<u32>(0));break;
-        case 88:case 90:case 91:case 92:case 95:case 96:case 97:{
-            auto* v=env.spawn(*this,i16(integer(0)),op);if(!v)return -1;
-            if(op!=95&&op!=97){
-                // TH13 46fa6a preserves children spawned by the child's first
-                // update when the parent's list was empty.
-                if((kPortTitle!=13&&kPortTitle!=14&&kPortTitle!=16)||child.next)v->child.next=child.next;
-                if(child.next)child.next->previous=&v->child;child.next=&v->child;v->child.previous=&child;
-            }
-            if constexpr(kPortTitle==13||kPortTitle==14||kPortTitle==16){
-                if(op!=95&&op!=97)v->parent=this;
-                if(op==96||op==97){v->child_position.x=float(floating(1));v->child_position.y=float(floating(2));}
-            }else{
-                if(op==96||op==97){v->child_position.x=float(floating(1));v->child_position.y=float(floating(2));}else v->child_position=script_position;v->position=position;
-            }break;
-        }
+        case 88:case 90:case 91:case 92:case 95:case 96:case 97:
+            spawn={current,i16(integer(0))};return InstructionResult::Spawn;
         case 93:case 94:{const float to=float(floating(2));const i32 duration=integer(0);auto& v=op==93?scroll_x_interpolation:scroll_y_interpolation;v.duration=duration;v.mode=InterpolationMode(current->argument<i32>(1));v.start[0]=op==93?scroll_velocity.x:scroll_velocity.y;v.end[0]=to;v.initial_tangent[0]=v.final_tangent[0]=0;v.timer.set(0,&env.rate);break;}
-        case 98:if(!env.screen_uv(*this))return -1;break;
+        case 98:if(!env.screen_uv(*this))return InstructionResult::Error;break;
         case 99:{constexpr u32 shift=kPortTitle==14?12:kPortTitle==13?13:2,mask=1u<<shift;flags2=(flags2&~mask)|((u32(integer(0))<<shift)&mask);break;}
         case 100:{const float ax=float(floating(1)),ay=float(floating(2)),az=float(floating(3)),bx=float(floating(7)),by=float(floating(8)),bz=float(floating(9));auto& v=position_interpolation;v.duration=integer(0);v.mode=InterpolationMode::Hermite;v.initial_tangent[0]=ax;v.initial_tangent[1]=ay;v.initial_tangent[2]=az;v.final_tangent[0]=bx;v.final_tangent[1]=by;v.final_tangent[2]=bz;const auto from=flags&0x100?child_position:script_position;std::memcpy(v.start,&from,12);const float z=float(floating(6)),y=float(floating(5)),x=float(floating(4));v.end[0]=x;v.end[1]=y;v.end[2]=z;v.timer.set(0,&env.rate);break;}
-        case 102:{flags|=1;const i32 first=integer(0);const u32 range=u32(integer(1));if(!range)return -1;const i32 value=wrapping_add(first,signed_bits(env.script_rng.next32()%range));if(!bind_sprite(sprite_callback?sprite_callback(*this,value):value))return -1;sprite_frame=timer.current;break;}
+        case 102:{flags|=1;const i32 first=integer(0);const u32 range=u32(integer(1));if(!range)return InstructionResult::Error;const i32 value=wrapping_add(first,signed_bits(env.script_rng.next32()%range));if(!bind_sprite(sprite_callback?sprite_callback(*this,value):value))return InstructionResult::Error;sprite_frame=timer.current;break;}
         default:break;
         }
         instruction=reinterpret_cast<AnmInstruction*>(reinterpret_cast<u8*>(current)+current->length);
     }
-    return finish();
+    return InstructionResult::Animate;
 }
 }

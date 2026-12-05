@@ -141,6 +141,10 @@ struct AnmVm {
     // this title's own update reads the fifth bit back out of flags. The low four bits live at 22..25
     // here; without the fifth being written the mode's top bit is set by nobody.
     void set_drawing_mode(u32 mode) noexcept {flags=(flags&~0x3c00000u)|((mode&15)<<22);if constexpr(kPortTitle==13||kPortTitle==14||kPortTitle==16)th13_native_flags=(th13_native_flags&~0x20000000u)|((mode&16)<<25);}
+private:
+    enum class InstructionResult {Error, Stopped, Removed, Animate, Spawn};
+    struct SpawnInstruction {AnmInstruction* instruction; i16 script;};
+    InstructionResult run_instructions(AnmEnvironment& env,u32& budget,SpawnInstruction& spawn,const RngBoundaryScope* rng_scope);
 };
 // Layout assertions apply to the 32-bit comparison/WebAssembly target only.
 #if UINTPTR_MAX == UINT32_MAX
