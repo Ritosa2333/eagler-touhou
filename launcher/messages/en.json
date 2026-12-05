@@ -1125,7 +1125,7 @@
   "runtime_gameExitedAbnormally": "Game exited unexpectedly",
   "runtime_startFailed": "Couldn’t start the game engine",
   "runtime_operationFailed": "The game engine couldn’t complete the operation",
-  "runtime_preparingLocal": "Preparing Runtime (about 1 MB; if it gets stuck here, try going offline)",
+  "runtime_preparingLocal": "Preparing runtime…",
   "runtime_localGameLabel": "{game} local game",
   "runtime_localLoadTimeout": "Local game load timed out",
   "music_initialOggIncomplete": "The first two OGG tracks are not fully prepared; using MIDI for this launch. Game data will not be overwritten.",

@@ -1125,7 +1125,7 @@
   "runtime_gameExitedAbnormally": "游戏异常退出",
   "runtime_startFailed": "游戏运行时启动失败",
   "runtime_operationFailed": "游戏运行时操作失败",
-  "runtime_preparingLocal": "准备 Runtime（下载约 1MB，若卡在这里，可以尝试断网）",
+  "runtime_preparingLocal": "正在准备运行组件…",
   "runtime_localGameLabel": "{game} 本地游戏",
   "runtime_localLoadTimeout": "本地游戏加载超时",
   "music_initialOggIncomplete": "前两首 OGG 尚未完整准备，本次使用 MIDI。游戏内容不会被覆盖。",

@@ -1125,7 +1125,7 @@
   "runtime_gameExitedAbnormally": "ゲームが予期せず終了しました",
   "runtime_startFailed": "ゲームを起動できませんでした",
   "runtime_operationFailed": "ゲームの処理に失敗しました",
-  "runtime_preparingLocal": "ランタイムを準備中（約1MB。ここで止まる場合はオフラインをお試しください）",
+  "runtime_preparingLocal": "ランタイムを準備中…",
   "runtime_localGameLabel": "{game} ローカルゲーム",
   "runtime_localLoadTimeout": "ローカルゲームの読み込みがタイムアウトしました",
   "music_initialOggIncomplete": "最初の2曲のOGGが準備できていないため、今回はMIDIを使用します。ゲームデータは上書きされません。",
