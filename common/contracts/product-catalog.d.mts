@@ -1154,7 +1154,6 @@ export interface MultiplayerInputTimingConfig {
     manualDelayLimit?: number;
 }
 export interface MultiplayerProductConfig {
-    resourcePreparation?: Readonly<{modes: readonly ('lazy' | 'normal')[]; manifest: 'th075MultiplayerAssets'}>;
     challengeMode?: boolean;
     challengeKeepBullets?: boolean;
     relaySourceEnvelope?: boolean;

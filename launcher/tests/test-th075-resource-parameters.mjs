@@ -6,12 +6,47 @@ import {createHash} from 'node:crypto';
 import {zipSync, strToU8} from 'fflate';
 import test from 'node:test';
 import {assertTh075ResourceParameters, assertTh075RequiredFonts} from '../lib/th075-resource-parameters.mjs';
+import {th075ResourcePackage} from '../package/th075-resources.mjs';
+import {RESOURCE_SCHEMA,RESOURCE_LAYOUT} from '../lib/contracts/th075-content.mjs';
 
 test('the actual th075 font requirements reject a package containing only Unifont', () => {
   const descriptor = {base: {files: ['unicode']}, files: {unicode: {target: '/unifont.otf'}, japanese: {target: '/msgothic.ttc'}}};
   assert.throws(() => assertTh075RequiredFonts(descriptor), /both required shared fonts/);
   descriptor.base.files.push('japanese');
   assertTh075RequiredFonts(descriptor);
+});
+
+test('independent-resource Runtime publication requires matching full data and permits import-only upgrades',async()=>{
+  const root=await mkdtemp(resolve(tmpdir(),'th075-index-publication-')),site=resolve(root,'site'),runtime=resolve(root,'runtime'),resources=resolve(root,'resources');
+  const previous={runtime:'runtime/normal/old/th075.html',multiplayerRuntime:'runtime/mp/old/th075.html'},next={runtime:{root:'normal'},multiplayerRuntime:{root:'mp'}};
+  const context={site,runtime,previous,next};
+  try{
+    for(const key of Object.keys(next)){
+      await mkdir(resolve(site,previous[key],'..'),{recursive:true});await mkdir(resolve(runtime,next[key].root),{recursive:true});
+      await writeFile(resolve(site,previous[key],'../shell.mjs'),'legacy');await writeFile(resolve(runtime,next[key].root,'shell.mjs'),'const options={th075Resources:1}');
+    }
+    await assert.rejects(assertTh075ResourceParameters(context),/complete --game-resources/);
+    await writeFile(resolve(site,'site-manifest.json'),JSON.stringify({shared:{resourceMode:'import'}}));
+    await assertTh075ResourceParameters(context);
+    await writeFile(resolve(site,'site-manifest.json'),JSON.stringify({shared:{resourceMode:'hosted'}}));
+    await mkdir(resources,{recursive:true});
+    await writeFile(resolve(resources,'site-manifest.json'),JSON.stringify({shared:{resourceMode:'hosted'},games:{th075:{gameData:{path:'th075.data'}}}}));
+    await assert.rejects(assertTh075ResourceParameters({...context,resources}),/legacy DATA/);
+    const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+    const prepared=await th075ResourcePackage({schema:RESOURCE_SCHEMA,gameplayIdentity:'eagler-touhou/th075-netplay/1:'+digest('fixture'),files:[
+      {path:'/music/catalog.bin',bytes:1,sha256:digest('x')},
+      {path:'/resources/base/data/character/sakuya/stage1.dat.z',bytes:5,sha256:digest('z'),rawBytes:1,rawSha256:digest('x')},
+    ]});
+    const descriptor=prepared.descriptor;
+    for(const [id,target]of [['font','/msgothic.ttc'],['unicode','/unifont.otf']]){descriptor.files[id]={source:id,target,revision:'fixture'};descriptor.base.files.push(id);}
+    await mkdir(resolve(resources,'games/th075/resources'),{recursive:true});
+    await writeFile(resolve(resources,descriptor.files['game-data'].source),new Uint8Array(await prepared.payloads.get('game-data').arrayBuffer()));
+    await writeFile(resolve(resources,'th075.package.json'),JSON.stringify(descriptor));
+    await writeFile(resolve(resources,'site-manifest.json'),JSON.stringify({shared:{resourceMode:'hosted'},games:{th075:{gameData:{path:'th075.resources.json',layout:RESOURCE_LAYOUT,bytes:descriptor.files['game-data'].bytes,sha256:descriptor.files['game-data'].sha256},package:{descriptor:'th075.package.json'}}}}));
+    await assertTh075ResourceParameters({...context,resources});
+    await writeFile(resolve(runtime,next.multiplayerRuntime.root,'shell.mjs'),'legacy');
+    await assert.rejects(assertTh075ResourceParameters({...context,resources}),/both Runtime variants/);
+  }finally{await rm(root,{recursive:true,force:true});}
 });
 
 test('font Runtime transition rejects missing resources before the private publisher can pair old packages', async () => {

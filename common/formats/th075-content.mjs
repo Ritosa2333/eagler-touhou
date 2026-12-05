@@ -1,5 +1,9 @@
 // This DATA format contains local game inputs, never Runtime code or user saves.
 export const CONTENT_SCHEMA = 'eagler-touhou/th075-content/1';
+export const RESOURCE_SCHEMA = 'eagler-touhou/th075-resources/1';
+export const SPLIT_SCHEMA = 'eagler-touhou/th075-multiplayer-assets/1';
+export const RESOURCE_LAYOUT = 'sha256-cdb08e7492f7454f11e1af075ad1c334f18a5d3e65f1462244c692b9120dd3b9';
+export const RESOURCE_COMPRESSION_OPTIONS = Object.freeze({level:1});
 export const CONTENT_LAYOUT = {schema:CONTENT_SCHEMA,roots:['/fonts','/resources/base','/resources/patched','/music/catalog.bin']};
 const safePath = path => typeof path === 'string' && path.length <= 240 &&
   /^\/(?:fonts\/(?:original-glyphs\.bin)|music\/catalog\.bin|resources\/(?:base|patched)\/[a-zA-Z0-9_./ -]+\.z)$/.test(path) &&
@@ -9,6 +13,35 @@ export const storyResource = path => /^\/resources\/(?:base|patched)\/data\/(?:c
 export const validGameplayIdentity = value => typeof value === 'string' && /^eagler-touhou\/th075-netplay\/1:[0-9a-f]{64}$/.test(value);
 const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
   byte => byte.toString(16).padStart(2, '0')).join('');
+
+export function resourceFileName(file) {
+  if (!file || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error('Invalid th075 resource hash');
+  const suffix = file.path?.endsWith('.z') ? '.z' : file.path?.endsWith('.ogg') ? '.ogg' : '.bin';
+  return file.sha256 + suffix;
+}
+
+/** A full resource catalogue, shared by retail conversion and publication. */
+export function validateResourceIndex(index) {
+  if (index?.schema !== RESOURCE_SCHEMA || !validGameplayIdentity(index.gameplayIdentity) ||
+      !Array.isArray(index.files) || !index.files.length || index.files.length > 4096)
+    throw Error('Invalid th075 resource index');
+  const paths = new Set();
+  const files = index.files.map(file => {
+    const music = typeof file?.path === 'string' && file.path.length <= 240 && /^\/music\/[a-z0-9_]+\.ogg$/.test(file.path);
+    if (!file || (!music && (!safePath(file.path) || file.path.startsWith('/fonts/'))) || paths.has(file.path) ||
+        !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 128*1024*1024 ||
+        typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error('Invalid th075 resource entry');
+    if (file.path.endsWith('.z') && (file.bytes < 5 || !Number.isSafeInteger(file.rawBytes) || file.rawBytes <= 0 ||
+        file.rawBytes > 128*1024*1024 || typeof file.rawSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(file.rawSha256)))
+      throw Error('Missing th075 original resource identity');
+    paths.add(file.path);
+    return Object.freeze({path:file.path,bytes:file.bytes,sha256:file.sha256,
+      ...(file.path.endsWith('.z') ? {rawBytes:file.rawBytes,rawSha256:file.rawSha256} : {})});
+  });
+  if (!paths.has('/music/catalog.bin')) throw Error('Incomplete th075 resource index');
+  files.sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  return Object.freeze({schema:RESOURCE_SCHEMA,gameplayIdentity:index.gameplayIdentity,files:Object.freeze(files)});
+}
 
 // Compare the original game bytes. The user's font and the compressor used
 // to store a resource can differ between a retail import and a download node.

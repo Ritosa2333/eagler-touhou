@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto';
 import {basename, dirname, resolve} from 'node:path';
 import {Unzip, UnzipInflate} from 'fflate';
 import {PRODUCT_GAMES} from './contracts/product-catalog.mjs';
+import {validateResourceIndex,RESOURCE_LAYOUT,storyResource} from './contracts/th075-content.mjs';
+import {validatePackageDescriptor} from '../package/package-descriptor.mjs';
+import {originalResourcesRequireImport} from './contracts/resource-mode.mjs';
 
 export function assertTh075RequiredFonts(descriptor) {
   const targets = new Set((descriptor?.base?.files ?? []).map(id => descriptor.files[id]?.target));
@@ -56,6 +59,36 @@ async function assertLanguage(path, pack, language) {
 export async function assertTh075ResourceParameters({site, runtime, previous, next, resources}) {
   if (!next) return;
   const variants = ['runtime', 'multiplayerRuntime'];
+  const small = await Promise.all(variants.map(async name => next[name] &&
+    /th075Resources\s*:\s*1/.test(await readFile(resolve(runtime,next[name].root,'shell.mjs'),'utf8'))));
+  if(small.some(Boolean)) {
+    if(!small.every(Boolean))throw Error('th075: both Runtime variants must support independent resources');
+    const oldSmall=await Promise.all(variants.map(async name=>{
+      if(!previous?.[name])return false;
+      return /th075Resources\s*:\s*1/.test(await readFile(resolve(site,dirname(new URL(previous[name],'https://site.invalid/').pathname.slice(1)),'shell.mjs'),'utf8'));
+    }));
+    let importOnly=false;
+    try{importOnly=originalResourcesRequireImport(JSON.parse(await readFile(resolve(site,'site-manifest.json'),'utf8')),'th075');}catch{}
+    if(!oldSmall.every(Boolean)&&!resources&&!importOnly)throw Error('th075: independent resources require a complete --game-resources candidate');
+    if(resources) {
+      const manifest=JSON.parse(await readFile(resolve(resources,'site-manifest.json'),'utf8')),game=manifest.games?.th075;
+      if((!manifest.shared||!originalResourcesRequireImport(manifest,'th075'))&&(game || !oldSmall.every(Boolean))) {
+        if(game?.gameData?.path!=='th075.resources.json'||game.gameData.layout!==RESOURCE_LAYOUT||!game.package?.descriptor)throw Error('th075: candidate still declares legacy DATA');
+        const descriptor=validatePackageDescriptor(JSON.parse(await readFile(resolve(resources,game.package.descriptor),'utf8')));
+        if(descriptor.runtimeRequirement?.th075Resources!==1)throw Error('th075: candidate Package must declare independent resources');
+        assertTh075RequiredFonts(descriptor);
+        const primary=descriptor.files[descriptor.runtimeRequirement.dataFile],bytes=await readFile(resolve(resources,primary.source));
+        const digest=createHash('sha256').update(bytes).digest('hex');
+        if(primary.target!=='/th075.resources.json'||bytes.length>1024*1024||bytes.length!==primary.bytes||digest!==primary.sha256||digest!==game.gameData.sha256||bytes.length!==game.gameData.bytes)throw Error('th075: candidate resource index identity mismatch');
+        const index=validateResourceIndex(JSON.parse(bytes));
+        if(!index.files.some(file=>storyResource(file.path)))throw Error('th075: complete story resources are required');
+        for(const file of index.files) {
+          const declaration=Object.values(descriptor.files).find(row=>row.target===file.path);
+          if(!declaration||declaration.sha256!==file.sha256||declaration.bytes!==file.bytes)throw Error('th075: resource index and Package differ');
+        }
+      }
+    }
+  }
   const incoming = await Promise.all(variants.map(async name => next[name] &&
     (await readFile(resolve(runtime, next[name].root, 'shell.mjs'), 'utf8')).includes('th075-localization/2')));
   if (!incoming.some(Boolean)) return;
@@ -74,6 +107,7 @@ export async function assertTh075ResourceParameters({site, runtime, previous, ne
   catch {throw Error('th075: resource candidate must contain a valid Site Manifest');}
   if (existing.every(Boolean) && !Object.hasOwn(manifest.games ?? {}, 'th075')) return;
   const game = manifest.games?.th075;
+  if(existing.every(Boolean)&&manifest.shared&&originalResourcesRequireImport(manifest,'th075'))return;
   const languages = game?.languages;
   if (!Array.isArray(languages) || languages.length !== 2 ||
       new Set(languages.map(item => item.id)).size !== 2 ||
