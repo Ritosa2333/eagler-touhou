@@ -3937,6 +3937,7 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
     if(!world->setSpellHost([](const th128::SpellEvent& event,std::string& error){
         if(event.retireFollowEffect)return spellVisuals->retireFollowEffect(error);
         if(event.starting){
+            if(grazeSounds.size()>=65536){error="spell declaration sound journal budget";return false;}
             std::array<bool,3> medals{};
             try{
                 if(normalRecord)medals=normalRecord->spellMedals(event.state.id);
@@ -3953,6 +3954,8 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
                 try{normalRecord->beginSpell(event.state.id,event.title);}
                 catch(const std::exception& failure){error=failure.what();return false;}
             }
+            // Original 40dffc queues the centered spell declaration sound.
+            grazeSounds.push_back({34,0});
             return true;
         }
         if(!spellVisuals->finish(error))return false;
