@@ -119,4 +119,12 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
     ['400 160px "TH128OriginalMincho"', 'る', 240, 144],
   ]);
   assert.deepEqual([surfaces[7].width, surfaces[7].height], [400,176]);
+
+  paint(context, {...line, font: 18}, 'TH128OriginalMincho');
+  assert.deepEqual(glyphs.slice(-3), [
+    ['400 128px "TH128OriginalMincho"', '居', 0, 120],
+    ['400 128px "TH128OriginalMincho"', 'A', 128, 120],
+    ['400 128px "TH128OriginalMincho"', 'る', 192, 120],
+  ]);
+  assert.equal(uploads.at(-1).width, 40);
 });

@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <tuple>
 using namespace ecl_fixture;
 int main(int count,char** arguments){try{
     require(count==4,"text/player/boss ANM required");const auto read=[](const char* name){std::ifstream file(name,std::ios::binary);require(bool(file),"actual ANM missing");return Bytes{std::istreambuf_iterator<char>(file),{}};};
@@ -23,6 +24,20 @@ int main(int count,char** arguments){try{
     require(expressions==3,"all three actual Boss portrait strips must exist");
     event.opcode=7;require(visuals.event(event,error),error);for(int tick=0;tick<16;++tick)require(visuals.tick(error),error);
     snapshots=visuals.snapshots();require(std::any_of(snapshots.begin(),snapshots.end(),[](const auto& draw){return draw.state.bank==7&&draw.state.sprite==50&&draw.state.primary>>24;}),"player face must animate into view with real IRQ2");
+    const auto portraitPoses=[&]{
+        std::vector<std::tuple<std::uint32_t,float,float,std::uint32_t>> poses;
+        for(const auto& draw:visuals.snapshots())if(draw.sprite&&(draw.state.bank==7||draw.state.bank==3)){
+            poses.emplace_back(draw.id,draw.x,draw.y,draw.state.primary);
+        }
+        return poses;
+    };
+    for(const int opcode:{8,7}){
+        const auto previous=portraitPoses();
+        event.opcode=opcode;require(visuals.event(event,error),error);
+        require(portraitPoses()==previous,"MSG7/8 must queue portrait IRQs for the regular ANM tick");
+        for(int tick=0;tick<16;++tick)require(visuals.tick(error),error);
+        require(portraitPoses()!=previous,"the regular ANM ticks must animate the queued speaker change");
+    }
     event.opcode=4;require(visuals.event(event,error),error);event.opcode=5;require(visuals.event(event,error),error);
     for(int tick=0;tick<35;++tick)require(visuals.tick(error),error);
     snapshots=visuals.snapshots();require(std::none_of(snapshots.begin(),snapshots.end(),[](const auto& draw){return draw.state.bank==7||draw.state.bank==3;}),"IRQ1 must retire real portraits");

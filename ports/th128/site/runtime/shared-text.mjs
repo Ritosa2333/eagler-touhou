@@ -165,7 +165,7 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       const glyphs = Array.from(line.text, character => {
         const code = character.codePointAt(0);
         const halfWidth = code < 0x80 || (code >= 0xff61 && code <= 0xff9f);
-        const advance = ruby ? 2 * (line.rubyPitch || 8) : halfWidth ? 20 : 40;
+        const advance = ruby ? 2 * (line.rubyPitch || 8) : halfWidth ? rasterSize / 2 : rasterSize;
         return {character, advance};
       });
       const padding = ruby ? Math.max(0, 16 - glyphs.at(-1).advance) : 0;

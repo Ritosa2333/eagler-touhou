@@ -116,7 +116,9 @@ bool Visuals::event(const Event& event,std::string& error){
         if(!scene_.bind(key,unsigned(key),side==0?7:3,script,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="original message portrait binding failed";return false;}
     }else if(event.opcode==13||event.opcode==14){if(!expression(event.opcode==13?0:1,event.integers[0],error))return false;
     }else if(event.opcode==7||event.opcode==8){
-        textLine_=0;textSpeaker_=event.opcode==7?0:1;const bool left=event.opcode==7;scene_.interrupt(10,left?2:3,true);for(const auto key:{11u,14u,15u})scene_.interrupt(key,left?3:2,true);
+        textLine_=0;textSpeaker_=event.opcode==7?0:1;const bool left=event.opcode==7;
+        // Original MSG7/8 queue portrait changes for the regular ANM update.
+        scene_.interrupt(10,left?2:3);for(const auto key:{11u,14u,15u})scene_.interrupt(key,left?3:2);
         textBatchPending_=true;
         for(unsigned index=0;index<4;++index)if(auto* root=scene_.find(1+index))root->vm.control().offsetY=0;
     }else if(event.opcode==4){scene_.interrupt(10,1,true);
