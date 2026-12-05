@@ -2722,6 +2722,18 @@
     "id": "nav_more",
     "params": []
   },
+  "nav.community": {
+    "id": "nav_community",
+    "params": []
+  },
+  "community.feedbackGroup": {
+    "id": "community_feedbackGroup",
+    "params": []
+  },
+  "community.chatGroup": {
+    "id": "community_chatGroup",
+    "params": []
+  },
   "nav.oldSitePart1": {
     "id": "nav_oldSitePart1",
     "params": []

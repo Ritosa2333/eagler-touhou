@@ -5,6 +5,21 @@ import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 const origin = process.argv[2] || process.env.LAUNCHER_URL || 'http://127.0.0.1:5173/';
 const pc98Cards = '#bookGameGrid :is([data-book-product="th01"],[data-book-product="th05"])';
 const browser = await puppeteer.launch({headless: true, executablePath: await findChromiumExecutable()});
+const communityDialog = '#communityDialog[open]';
+async function checkCommunityDialog(page, title, labels) {
+  await page.waitForSelector(communityDialog, {visible:true});
+  await page.waitForSelector('#mastheadMenuPanel', {hidden:true});
+  assert.equal(await page.$eval('#communityTitle', heading => heading.textContent),title);
+  assert.deepEqual(await page.$$eval(communityDialog + ' a', links => links.map(link => [link.textContent, link.href, link.target])), [
+    ['Discord', 'https://discord.gg/HwVz9ZTSF', '_blank'],
+    [labels[0], 'https://qm.qq.com/q/XFO8KoiegU', '_blank'],
+    [labels[1], 'https://qm.qq.com/q/eeUrxIltug', '_blank'],
+  ]);
+  assert.ok(await page.$eval(communityDialog, dialog => {
+    const {left,right} = dialog.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth;
+  }), 'Community card fits its viewport');
+}
 try {
   const masthead = await browser.newPage();
   await masthead.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
@@ -52,13 +67,19 @@ try {
     const popup = menu.getBoundingClientRect();
     return Math.abs(popup.left - trigger.left) < 1 && popup.right > trigger.right;
   }), 'the More dropdown extends to the right of its trigger');
+  await masthead.focus('#communityOpen');
+  await masthead.keyboard.press('Enter');
+  await checkCommunityDialog(masthead, 'コミュニティ', ['フィードバック用 QQ グループ', '雑談用 QQ グループ']);
+  await masthead.keyboard.press('Escape');
+  await masthead.waitForSelector(communityDialog,{hidden:true});
+  await masthead.waitForFunction(() => document.activeElement.id === 'mastheadMenuToggle');
   await masthead.close();
   for (const width of [320,390]) {
     const page = await browser.newPage();
     await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     await page.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
-    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.goto(new URL('?lang=zh-CN', origin),{waitUntil:'domcontentloaded'});
     await page.waitForSelector('#mastheadHelpToggle:not(:disabled)',{visible:true});
     await page.waitForSelector('.masthead-library-search input',{visible:true});
     assert.ok(await page.$eval('#mastheadHelpToggle', button => {
@@ -74,9 +95,32 @@ try {
     }), 'mobile Help menu fits its viewport');
     await page.keyboard.press('Escape');
     await page.waitForSelector(helpPanel,{hidden:true});
+    await page.tap('#mastheadMenuToggle');
+    const community = await page.waitForSelector('#communityOpen',{visible:true});
+    await community.tap();
+    await checkCommunityDialog(page, '社区', ['反馈 QQ 群', '闲聊 QQ 群']);
+    await page.goBack();
+    await page.waitForSelector(communityDialog,{hidden:true});
+    assert.equal(await page.$('#mastheadMenuPanel[data-state="open"]'), null);
     await page.close();
   }
-  console.log('PASS: masthead resize and Help menu | desktop keyboard and mobile touch');
+  for (const path of ['lobby.html', 'about.html']) {
+    const page = await browser.newPage();
+    await page.setViewport({width:1440,height:900});
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    await page.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
+    await page.goto(new URL(path + '?lang=en',origin),{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('html[data-ui-locale="en"] #mastheadMenuToggle:not(:disabled)',{visible:true});
+    await page.focus('#mastheadMenuToggle');
+    await page.keyboard.press('ArrowDown');
+    const community = await page.waitForSelector('#communityOpen',{visible:true});
+    await community.click();
+    await checkCommunityDialog(page, 'Community', ['Feedback QQ group', 'Casual chat QQ group']);
+    await page.click('#communityClose');
+    await page.waitForSelector(communityDialog,{hidden:true});
+    await page.close();
+  }
+  console.log('PASS: masthead resize, Help menu and Community dialog | desktop keyboard and mobile touch');
   if (!process.argv.includes('--masthead-only')) {
   const lobby = await browser.newPage();
   await lobby.setViewport({width: 1440, height: 900});

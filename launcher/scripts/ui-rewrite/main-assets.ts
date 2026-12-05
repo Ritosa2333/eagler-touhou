@@ -35,10 +35,10 @@ export function mainAssets(): Plugin {
         if (['migrate.html', 'compatibility.html', 'compatibility.en.html', 'compatibility.ja.html'].includes(asset)) {
           res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');res.end(readFileSync(resolve(root,'public',asset)));return;
         }
-        if ((asset.startsWith('assets/') || asset.startsWith('content/')) && STATIC_FRONTEND_PACKAGE_FILES.includes(asset)) {
+        if (/^(assets|content|vendor)\//.test(asset) && STATIC_FRONTEND_PACKAGE_FILES.includes(asset)) {
           try {
             const source = resolvePublicOrRepositorySource(asset);
-            res.setHeader('Content-Type', asset.endsWith('.html') ? 'text/html; charset=utf-8' : asset.endsWith('.mjs') ? 'application/javascript' : asset.endsWith('.svg') ? 'image/svg+xml' : asset.endsWith('.png') ? 'image/png' : asset.endsWith('.webp') ? 'image/webp' : asset.endsWith('.ico') ? 'image/x-icon' : 'application/octet-stream');
+            res.setHeader('Content-Type', asset.endsWith('.html') ? 'text/html; charset=utf-8' : /\.m?js$/.test(asset) ? 'application/javascript' : asset.endsWith('.svg') ? 'image/svg+xml' : asset.endsWith('.png') ? 'image/png' : asset.endsWith('.webp') ? 'image/webp' : asset.endsWith('.ico') ? 'image/x-icon' : 'application/octet-stream');
             res.setHeader('Cache-Control', 'no-cache');
             res.end(readFileSync(source));
           } catch (error) {next(error);}
