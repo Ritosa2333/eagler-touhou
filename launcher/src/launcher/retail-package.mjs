@@ -55,7 +55,7 @@ function indexSources(files, game) {
     const path = (file.archivePath || file.webkitRelativePath || file.name).toLowerCase();
     const slash = path.lastIndexOf('/');
     const name = path.slice(slash + 1);
-    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && name !== 'eagler-hitbox.png') continue;
+    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && !retailSupplementalTargets(game).includes('/' + name)) continue;
     const alias = PRODUCT_CONTENT[game]?.original.aliases?.[name];
     const key = alias ? path.slice(0, slash + 1) + alias.toLowerCase() : path;
     if (sources.has(key)) throw Error(`Duplicate input file: ${path}`);

@@ -48,6 +48,8 @@ Launcher 首次下载时并行比较两个节点，各请求最多 64 KiB 的 Ra
 
 节点 origin 使用 HTTPS，可含端口。资源节点保留文件路径与查询参数，支持 GET、HEAD、Range 及跨域读取，暴露 Content-Length、Content-Range、Accept-Ranges、ETag。Package 语言资源沿用 `games/<作品>/language/` 或 `language/` 路径。th075 语言包由站点原路径直接提供，其路由发现接口返回 404，Launcher 使用清单原地址下载。Runtime 字体由 Runtime 发布源直接提供。
 
+仅提供文件的节点不必实现 `/_eagler/resource-routes` 或 `/site-network.json`，但这两个入口的 404 也须包含 CORS 与 `Cache-Control: no-store`。浏览器据此识别不支持发现接口，直接读取原资源，避免把正常的 404 变成连接失败后反复探测。
+
 Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静态字体，跳过分流登记并继续刷新其他资源。其余未允许的路径仍报错。字体发布名可以包含内容哈希，游戏内目标名由 Package 的 `target` 声明决定。
 
 ## 发布库存与验证

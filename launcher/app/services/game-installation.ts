@@ -31,6 +31,10 @@ export interface GameInstallPlan {
   resourceModes?: readonly MultiplayerResourceMode[];
 }
 
+function th06MusicFile(name: string) {
+  return /^th06_(0[1-9]|1[0-7])\.(ogg|wav)$/i.test(name);
+}
+
 /** The install dialog and FIFO use the same declarations and Package Store.
  * Import-only sites never obtain game DATA or soundtrack from publications. */
 export function createGameInstallation({acquisition, baseUrl, translate: t}: {
@@ -84,7 +88,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
-    const music = {id:'music',title:t('installResources.music'),
+    const music = {id:'music',title:t(game === 'th06' && version === 'original' ? 'installResources.musicTh06' : 'installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
@@ -94,9 +98,22 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     } : {})};
   }
 
-  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal) {
+  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, onProgress?: (value: PreparationProgress) => void) {
     const current = (await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if (!current) throw Error(t('installResources.dataFirst'));
+    const wavs = files.filter(file => /\.wav$/i.test(file.name));
+    if (wavs.length) {
+      const limits = retailArchiveLimits(game);
+      if (wavs.some(file => file.size <= 0 || file.size > limits[file.name.toLowerCase()])) throw Error(t('package.invalidDataSize'));
+      const otherFiles = files.filter(file => !/\.wav$/i.test(file.name));
+      const names = new Set(otherFiles.map(file => file.name.toLowerCase()));
+      const {encodeRetailWavs} = await import('./retail-package');
+      const tracks = await encodeRetailWavs(wavs.filter(file => !names.has(file.name.toLowerCase().replace(/\.wav$/, '.ogg'))), signal, track => {
+        onProgress?.({stage:'package', message:t('package.originalEncoding', {...track, completed:track.completed+1}),
+          completed:track.completed, total:track.total});
+      });
+      files = [...otherFiles, ...tracks];
+    }
     const descriptor: PackageDescriptor = structuredClone(current.descriptor), payloads = new Map<string,Blob>();
     for (const file of files) {
       checkPreparationAbort(signal);
@@ -111,7 +128,10 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const name=file.name.toLowerCase();
         const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===name);
         if (id) target=descriptor.files[id].target;
-        else if (game==='th128' && descriptor.runtimeRequirement?.retailVorbis===1 && Object.hasOwn(retailArchiveLimits(game),name)) {
+        else if (game==='th06' && version==='original' && th06MusicFile(name)) {
+          newId='ogg:'+name;
+          target=`${PRODUCT_GAMES.th06.package.musicMounts.ogg}/${name}`;
+        } else if (game==='th128' && descriptor.runtimeRequirement?.retailVorbis===1 && Object.hasOwn(retailArchiveLimits(game),name)) {
           newId='ogg:'+name;
           newSource='games/th128/music/ogg/'+name;
           target='/music/'+name;
@@ -175,14 +195,15 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           try {language=JSON.parse(new TextDecoder().decode(await readStoredZipEntry(file,entry))).schema==='eagler-touhou/thcrap-static-pack/1';} catch {}
         }
       }
-      (language || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
+      const th06Wav = game==='th06' && version==='original' && /\.wav$/i.test(file.name) && th06MusicFile(file.name);
+      (language || th06Wav || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
     if (data.length) {
       const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       checkPreparationAbort(signal);
       if (original) {
-        const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg)$/i.test(file.name));
+        const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
         await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
       } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
@@ -190,7 +211,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     if (extras.length) {
       const task=acquisition.getOriginalMusicTask(game);
       if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
-      await supplement(game,version,extras,signal);
+      await supplement(game,version,extras,signal,onProgress);
     }
     return acquisition.readCurrent(game,{gameVersion:version});
   }

@@ -14,6 +14,7 @@ const game=process.env.ROOM_RUNTIME_GAME;
 assert(['th01','th02','th03','th04'].includes(game),'ROOM_RUNTIME_GAME must be a multiplayer title');
 const forceRelay=game==='th03'&&process.env.TH03_TEST_RELAY==='1';
 const profileNative=game==='th03'&&process.env.TH03_TEST_PROFILE==='1';
+const peerPoseTest=game==='th03'?process.env.TH03_TEST_PEER_POSES:undefined;
 const testStart=game==='th03'&&process.env.TH03_TEST_EARLY_START==='1';
 const testShot=game==='th03'&&process.env.TH03_TEST_EARLY_SHOT==='1';
 const testSpectatorAudio=game==='th03'&&process.env.TH03_TEST_SPECTATOR_AUDIO==='1';
@@ -28,7 +29,7 @@ const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-
 await mkdir(out,{recursive:true});
 const data=await readFile(process.env.ROOM_RUNTIME_DATA),fonts=new Map();
 let profiledRoom;
-if(profileNative||testStart){
+if(profileNative||testStart||peerPoseTest){
  const source=await readFile(resolve(runtime,'managed-native-room.mjs'),'utf8');
  const factory="return globalThis.createTh03Classic({locateFile:name=>name.endsWith('.wasm')?'./native-classic.wasm':name});";
  assert(source.includes(factory),'native module profiling hook');
@@ -42,6 +43,15 @@ if(profileNative||testStart){
  for(const name of ['step_pair','capture','restore','audio_commit','pixels']){
   const key='_th03_classic_'+name, original=module[key];
   module[key]=(...args)=>{const start=performance.now();try{return original(...args);}finally{const values=profile[name]??=[];values.push(performance.now()-start);}};
+ }
+ if(${!!peerPoseTest}){
+  const nativeFrame=module._th03_classic_peer_frame, present=module._th03_classic_present;
+  if(${peerPoseTest==='unbuffered'})module._th03_classic_peer_frame=(frame,cursor)=>nativeFrame(frame,-1);
+  module._th03_classic_present=(...args)=>{
+   const pixels=present(...args);
+   if(pixels)globalThis.th03PeerAnchor=module._th03_classic_peer_shown();
+   return pixels;
+  };
  }
  return module;`);
 }
@@ -247,14 +257,30 @@ try{
       samples.push(sample);
       await new Promise(resolve=>setTimeout(resolve,150));
     }
-    const start=await Promise.all(frames().slice(0,2).map(frame=>frame.evaluate(async()=>{
+    const start=await Promise.all(frames().slice(0,2).map((frame,seat)=>frame.evaluate(async({seat,peerPoseTest})=>{
       const api=(await import('./managed-native-room.mjs')).managedAPI,health=api.health();
       if(globalThis.th03NativeProfile)for(const values of Object.values(globalThis.th03NativeProfile))values.length=0;
       const now=performance.now();
-      const stats=globalThis.th03FrameTiming={last:now,lastProgress:now,lastDraw:now,frame:health.gameFrame,draw:health.frames,gaps:[],canvasGaps:[],progressGaps:[],chargeGaps:[],releaseAt:-Infinity,running:true,peakUnconfirmed:0,atPredictionLimit:0,battleSamples:0,missedDrawOpportunities:0,stalls:[]};
+      const stats=globalThis.th03FrameTiming={last:now,lastProgress:now,lastDraw:now,lastPresentedAt:now,presented:health.presentedFrame,skipped:0,backward:0,frame:health.gameFrame,draw:health.frames,gaps:[],canvasGaps:[],presentGaps:[],progressGaps:[],chargeGaps:[],releaseAt:-Infinity,running:true,peakUnconfirmed:0,atPredictionLimit:0,battleSamples:0,missedDrawOpportunities:0,stalls:[]};
       let direction=false,charge=true;
       window.__eaglerPC98Input.key({code:'ShiftLeft',key:'Shift',keyCode:16,down:true});
-      stats.controls=setInterval(()=>{direction=!direction;for(const [code,keyCode,down] of [['ArrowLeft',37,direction],['ArrowRight',39,!direction]])window.__eaglerPC98Input.key({code,key:code,keyCode,down});},400);
+      if(peerPoseTest){
+        const keys=['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'];
+        const directions=[[1],[1,2],[2],[2,3],[3],[3,0],[0],[0,1]];
+        const framesPerHeading=6,framesPerLap=framesPerHeading*directions.length;
+        let turn=-1;
+        stats.anchors=[];stats.circles=[];stats.framesPerLap=framesPerLap;
+        stats.circle=frame=>{
+          const elapsed=frame-health.gameFrame,next=Math.max(0,Math.floor(elapsed/framesPerHeading));
+          if(next<=turn)return;
+          turn=next;
+          const lap=Math.floor(elapsed/framesPerLap),side=turn%directions.length;
+          const clockwise=(Math.floor(lap/4)+seat)%2===0;
+          const held=directions[clockwise?side:directions.length-1-side];
+          keys.forEach((code,i)=>window.__eaglerPC98Input.key({code,key:code,keyCode:37+i,down:held.includes(i)}));
+        };
+        stats.circle(health.gameFrame);
+      }else stats.controls=setInterval(()=>{direction=!direction;for(const [code,keyCode,down] of [['ArrowLeft',37,direction],['ArrowRight',39,!direction]])window.__eaglerPC98Input.key({code,key:code,keyCode,down});},400);
       stats.charge=setInterval(()=>{charge=!charge;if(!charge)stats.releaseAt=performance.now();window.__eaglerPC98Input.key({code:'ShiftLeft',key:'Shift',keyCode:16,down:charge});},2400);
       function measure(now){
         if(!stats.running)return;
@@ -262,10 +288,22 @@ try{
         const state=api.health(),frame=state.gameFrame,unconfirmed=frame-state.confirmed;
         if(state.scene===9&&!state.paused)stats.battleSamples++;
         stats.peakUnconfirmed=Math.max(stats.peakUnconfirmed,unconfirmed);
-        if(unconfirmed>=12)stats.atPredictionLimit++;
+        if(unconfirmed>=(state.predictionLimit||12))stats.atPredictionLimit++;
         if(state.frames!==stats.draw){
           stats.canvasGaps.push(now-stats.lastDraw);stats.lastDraw=now;stats.draw=state.frames;
+          if(peerPoseTest)stats.anchors.push([state.rollbacks,globalThis.th03PeerAnchor]);
         }else stats.missedDrawOpportunities++;
+        if(state.presentedFrame!==stats.presented){
+          const delta=state.presentedFrame-stats.presented;
+          if(delta>0){stats.presentGaps.push(now-stats.lastPresentedAt);stats.skipped+=delta-1;}
+          else stats.backward++;
+          stats.lastPresentedAt=now;stats.presented=state.presentedFrame;
+          if(stats.circle&&delta>0){
+            const player=state.players.find(player=>player.seat===seat);
+            if(player)stats.circles.push([state.presentedFrame-health.gameFrame,player.x,player.y]);
+            stats.circle(state.presentedFrame);
+          }
+        }
         // Replaying a tick below the previous high-water mark does not move
         // the live game forward, even though the native frame counter changes.
         if(frame>stats.frame){
@@ -279,7 +317,7 @@ try{
       }
       requestAnimationFrame(measure);
       return {frame:health.gameFrame,draw:health.frames,rollbacks:health.rollbacks,at:performance.now()};
-    })));
+    },{seat,peerPoseTest})));
     const sampleMs=Number(process.env.TH03_TEST_SAMPLE_MS??8000);
     assert(Number.isSafeInteger(sampleMs)&&sampleMs>=1000&&sampleMs<=120000,'invalid TH03 sampling duration');
     await new Promise(resolve=>setTimeout(resolve,sampleMs));
@@ -287,18 +325,61 @@ try{
       const health=(await import('./managed-native-room.mjs')).managedAPI.health();
       const seconds=(performance.now()-before.at)/1000;
       const stats=globalThis.th03FrameTiming;stats.running=false;clearInterval(stats.controls);clearInterval(stats.charge);
-      for(const [code,key,keyCode] of [['ArrowLeft','ArrowLeft',37],['ArrowRight','ArrowRight',39],['ShiftLeft','Shift',16]])window.__eaglerPC98Input.key({code,key,keyCode,down:false});
+      for(const [code,key,keyCode] of [['ArrowLeft','ArrowLeft',37],['ArrowUp','ArrowUp',38],['ArrowRight','ArrowRight',39],['ArrowDown','ArrowDown',40],['ShiftLeft','Shift',16]])window.__eaglerPC98Input.key({code,key,keyCode,down:false});
       const summary=values=>{values.sort((a,b)=>a-b);return {count:values.length,p95:values[Math.floor(values.length*.95)]??0,p99:values[Math.floor(values.length*.99)]??0,max:values.at(-1)??0,over50:values.filter(value=>value>50.5).length,atLeast100:values.filter(value=>value>=100).length,atLeast250:values.filter(value=>value>=250).length};};
       const native=globalThis.th03NativeProfile&&Object.fromEntries(Object.entries(globalThis.th03NativeProfile).map(([name,values])=>[name,{calls:values.length,totalMs:values.reduce((sum,value)=>sum+value,0),...summary(values)}]));
+      let opponentPose;
+      if(stats.anchors){
+        const distances=[], correctionDistances=[];
+        let motion, reversals=0;
+        for(let i=1;i<stats.anchors.length;i++){
+          const [priorRollbacks,prior]=stats.anchors[i-1],[rollbacks,pose]=stats.anchors[i];
+          if(!(prior>=0&&pose>=0)){motion=undefined;continue;}
+          const dx=(pose&2047)-(prior&2047),dy=2*((pose>>11)-(prior>>11));
+          const distance=Math.hypot(dx,dy);
+          if(distance>=2){
+            if(motion&&dx*motion[0]+dy*motion[1]<0)reversals++;
+            motion=[dx,dy];
+          }
+          distances.push(distance);
+          if(rollbacks!==priorRollbacks)correctionDistances.push(distance);
+        }
+        let clockwise=0,counterclockwise=0;
+        const lapSize=stats.framesPerLap,lastLap=Math.floor((stats.circles.at(-1)?.[0]??0)/lapSize);
+        for(let lap=0;lap<lastLap;lap++){
+          const path=stats.circles.filter(([frame])=>frame>=lapSize*lap&&frame<=lapSize*(lap+1));
+          if(path.length<lapSize-3)continue;
+          const area=path.reduce((sum,[,x,y],i)=>{
+            const [,nx,ny]=path[(i+1)%path.length];
+            return sum+x*ny-y*nx;
+          },0)/2;
+          if(area>250)clockwise++;
+          if(area< -250)counterclockwise++;
+        }
+        opponentPose={paintedSamples:distances.length,maxStepPx:Math.max(0,...distances),
+          stepsOverEightPx:distances.filter(px=>px>8).length,correctionSamples:correctionDistances.length,
+          maxCorrectionStepPx:Math.max(0,...correctionDistances),reversals,clockwise,counterclockwise};
+      }
       return {seconds,simulationFps:(stats.frame-before.frame)/seconds,drawFps:(health.frames-before.draw)/seconds,rollbacks:health.rollbacks-before.rollbacks,
-        browserRefreshGapsMs:summary(stats.gaps),canvasGapsMs:summary(stats.canvasGaps),gameProgressGapsMs:summary(stats.progressGaps),chargeReleaseGapsMs:summary(stats.chargeGaps),
+        browserRefreshGapsMs:summary(stats.gaps),canvasGapsMs:summary(stats.canvasGaps),presentedFrameGapsMs:summary(stats.presentGaps),skippedPresentedFrames:stats.skipped,backwardPresentedFrames:stats.backward,gameProgressGapsMs:summary(stats.progressGaps),chargeReleaseGapsMs:summary(stats.chargeGaps),
         tailWithoutProgressMs:performance.now()-stats.lastProgress,tailWithoutDrawMs:performance.now()-stats.lastDraw,
         battleSamples:stats.battleSamples,missedDrawOpportunities:stats.missedDrawOpportunities,peakUnconfirmed:stats.peakUnconfirmed,atPredictionLimit:stats.atPredictionLimit,
-        worstGameStalls:stats.stalls.sort((a,b)=>b.gap-a.gap).slice(0,5),native};
+        worstGameStalls:stats.stalls.sort((a,b)=>b.gap-a.gap).slice(0,5),native,opponentPose};
     },start[index])));
     const heldProofs=proofHold?await frames()[1].evaluate(()=>globalThis.th03HeldProofs):0;
     if(proofHold)assert(heldProofs>0,'at least one reliable proof was delayed');
     console.log('TH03_INPUT_LATENCY',JSON.stringify({oneWayDelayMs:delay,jitterMs:jitter,rawRtc,forceRelay,proofHoldMs:proofHold,heldProofs,sampleMs,samples,rates}));
+    if(peerPoseTest==='buffered')for(const rate of rates){
+      assert.ok(rate.opponentPose.clockwise>=2&&rate.opponentPose.counterclockwise>=2,'both directions must trace multiple complete circles');
+      assert.ok(rate.opponentPose.paintedSamples>=100&&rate.opponentPose.correctionSamples>=8,'test must show the opponent across repeated rollbacks');
+      assert.equal(rate.opponentPose.stepsOverEightPx,0,'confirmed motion must not jump across the canvas');
+    }
+    if(process.env.TH03_TEST_PRESENTATION==='1')for(const rate of rates){
+      assert.equal(rate.skippedPresentedFrames,0,'live battle must present each forward frame');
+      assert.equal(rate.backwardPresentedFrames,0,'rollbacks must not display historical frames');
+      assert.ok(rate.simulationFps>=56,'live battle must keep the native cadence');
+      assert.equal(rate.canvasGapsMs.over50,0,'live canvas must not freeze for three refreshes');
+    }
     assert(samples.every(sample=>sample.moved),'local input did not move the player');
     // Under stress, a single browser refresh can observe multiple catch-up
     // ticks. Keep the existing frame-delta check for latency regressions, and

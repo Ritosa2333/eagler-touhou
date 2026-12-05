@@ -110,7 +110,7 @@ export const PRODUCT_CONTENT = Object.freeze({
         'th06_cm.dat':'紅魔郷CM.DAT','th06_ed.dat':'紅魔郷ED.DAT','th06_in.dat':'紅魔郷IN.DAT',
         'th06_md.dat':'紅魔郷MD.DAT','th06_st.dat':'紅魔郷ST.DAT','th06_tl.dat':'紅魔郷TL.DAT',
       }),
-      optionalFiles: Object.freeze(['eagler-hitbox.png']),
+      optionalFiles: Object.freeze(['hitbox.png']),
       oggSourceFiles: Object.freeze(Array.from({ length: 17 }, (_, index) => `bgm/th06_${String(index + 1).padStart(2, "0")}.wav`)),
     }),
     music: Object.freeze({
@@ -138,7 +138,7 @@ export const PRODUCT_CONTENT = Object.freeze({
           archive: "th07.dat",
           anm: "etama.anm",
           texture: "data/etama/etama2.png",
-          output: "eagler-hitbox.png",
+          output: "hitbox.png",
         }),
       }),
     }),

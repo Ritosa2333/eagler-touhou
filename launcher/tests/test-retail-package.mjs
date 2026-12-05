@@ -1,6 +1,6 @@
 import {oggStartup, requiresCompleteOgg} from '../app/services/game-music-selection';
 import assert from 'node:assert/strict';
-import {test} from 'vitest';
+import {test, vi} from 'vitest';
 import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
@@ -25,6 +25,37 @@ test('TH16 original import recognizes its DATA, soundtrack and shared fonts', ()
   const limits = retailArchiveLimits('th16');
   for (const file of ['th16.dat', 'thbgm.dat', 'th16_01.ogg', 'th128_08.ogg']) assert.ok(limits[file] > 0, file);
   assert.deepEqual(retailFontTargets('th16'), {fontTargets: ['/msgothic.ttc', '/unifont.otf'], optionalFontTargets: []});
+});
+
+test('th06 imports hitbox.png from the original archive as an optional independent file', async () => {
+  const originals = Object.fromEntries(PRODUCT_CONTENT.th06.original.files.map(name =>
+    ['game/' + name, new TextEncoder().encode('PBG3' + '\0'.repeat(12))]));
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const importZip = async entries => createRetailPackage({game: 'th06', inputs:
+    await expandRetailInputs([new File([zipSync(entries)], 'th06.zip')], retailArchiveLimits('th06'), '')});
+  const {descriptor, payloads} = await importZip({...originals, 'game/hitbox.png': png});
+  const id = descriptor.components['extra-resources'].files[0];
+  assert.equal(descriptor.files[id].target, '/hitbox.png');
+  assert.deepEqual(new Uint8Array(await payloads.get(id).arrayBuffer()), png);
+  assert.ok(descriptor.runtimeRequirement.dataFiles.includes(id));
+  assert.equal(Object.values(descriptor.files).some(file => file.target.endsWith('.data')), false);
+
+  const without = await importZip(originals);
+  assert.equal(without.descriptor.runtimeRequirement.dataFiles.length, 6);
+  assert.equal(without.descriptor.components['extra-resources'], undefined);
+  await assert.rejects(importZip({...originals, 'game/hitbox.png': new Uint8Array(8)}), /Invalid PNG/);
+});
+
+test('th06 DATA conversion emits hitbox.png with the extracted bytes', async () => {
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const sizes = [935275, 2017777, 760223, 306003, 2964458, 1040706];
+  const parts = [png, new Uint8Array(40500 - png.length), ...sizes.flatMap(bytes =>
+    [new TextEncoder().encode('PBG3'), new Uint8Array(bytes - 4)])];
+  const files = await readPreloadOriginalFiles('th06', new Blob(parts));
+  assert.equal(files.size, 7);
+  assert.ok(files.has('/hitbox.png'));
+  assert.deepEqual(new Uint8Array(await files.get('/hitbox.png').slice(0, 8).arrayBuffer()), png);
+  for (const name of PRODUCT_CONTENT.th06.original.files) assert.ok(files.has('/' + name));
 });
 
 for (const game of ['th14','th15','th16']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
@@ -283,6 +314,33 @@ test('separate original selections preserve earlier tracks when generated file I
     assert.equal(await (object.blob??new Blob([object.data])).text(),'OggS first');
     assert.deepEqual(current.descriptor.files[retained],initial.descriptor.files[firstId]);
   });
+});
+
+test('TH06 can add WAV tracks to an installed base without reimporting the DAT files',async()=>{
+  const encoder=vi.spyOn(await import('../app/services/retail-package.ts'),'encodeRetailWavs');
+  encoder.mockImplementation(async files=>files.map(file=>new File(['OggS encoded'],file.name.toLowerCase().replace(/\.wav$/,'.ogg'))));
+  try {
+    await withFontAcquisition(async({acquisition,files})=>{
+      const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+      const wav=new File(['test WAV input'],'TH06_02.WAV');
+      await assert.rejects(service.importFiles('th06','original',[wav]),/installResources.dataFirst/);
+      assert.equal(encoder.mock.calls.length,0);
+      const original=await acquisition.importFiles('th06',files);
+      await acquisition.getOriginalMusicTask('th06').done;
+      const ogg=new File(['OggS title'],'th06_01.ogg');
+      await service.importFiles('th06','original',[ogg]);
+      await service.importFiles('th06','original',[wav]);
+      const {generation}=await acquisition.readCurrent('th06');
+      for (const id of original.descriptor.base.files) assert.deepEqual(generation.files[id],original.files[id]);
+      const tracks=generation.descriptor.components.ogg.files;
+      assert.deepEqual(tracks.map(id=>generation.descriptor.files[id].target),['/bgm/th06_01.ogg','/bgm/th06_02.ogg']);
+      for (const id of tracks) assert.ok(generation.files[id].objectId);
+      const plan=await service.plan('th06','original');
+      assert.equal(plan.music.title,'installResources.musicTh06');
+      assert.equal(plan.dataReady,true);
+      assert.deepEqual(encoder.mock.calls[0][0],[wav]);
+    });
+  } finally {encoder.mockRestore();}
 });
 
 test('resource removal keeps DATA until explicit uninstall and permits reimport',async()=>{
