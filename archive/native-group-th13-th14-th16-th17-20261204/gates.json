@@ -1,5 +1,5 @@
 {
- "commit": "e1858c2a6ed5ee396c7195cddb43bd27726204f8",
+ "commit": "08bc105b58c813f016ded25ad74568633b3cae78",
  "ports": {
   "th13": {
    "x64": {
@@ -126,7 +126,7 @@
       "[loading14] resource uploads complete; interrupt1 delivered",
       "Unable to read replay /work/.cache/native/missing-replay.rpy"
      ],
-     "logSha256": "7bc24c83f2eff09457279fb81f79b9cf06ef05c3e6e4d7817df97bf3cbca5c03"
+     "logSha256": "c614b3fa9d075c3702d015dc91108c78bbadd309df8899896e8d65cc06558e05"
     },
     "usage": {
      "exitCode": 2,
@@ -205,9 +205,9 @@
      "expectedExitCode": 1,
      "output": [
       "th16: audio: audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg",
-      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=88064 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=88064/86/0"
+      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=81920 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=81920/80/0"
      ],
-     "logSha256": "0e0721d7013210199b01c8df664b49930ac41ae269f09cb5c75608784929101d"
+     "logSha256": "867baaaa67790bcd5d411fe2e0ca8f0b3fbec0d9e0a9c8c1773412e335cd54d8"
     },
     "missing": {
      "exitCode": 1,
@@ -250,9 +250,9 @@
      "expectedExitCode": 1,
      "output": [
       "th16: audio: audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg",
-      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=6519808 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=6519808/6367/0"
+      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=7496704 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=7496704/7321/0"
      ],
-     "logSha256": "d99cda1da83966587c83a5adc54fc58aee16a0e0ba3e6579e85185a664ce1965"
+     "logSha256": "a03f38bdad58a6817ed97f0899d351da720db71f63f00f6f5ae2744ec114cc69"
     },
     "missing": {
      "exitCode": 1,

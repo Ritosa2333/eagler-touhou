@@ -1,8 +1,8 @@
 {
  "th13": {
-  "recordedCommit": "dfc0b3794ae8a4cea328b1409898ecd308d2fe9a",
-  "startedAt": "2026-12-04T20:26:42.183Z",
-  "finishedAt": "2026-12-04T20:50:45.528Z",
+  "recordedCommit": "08bc105b58c813f016ded25ad74568633b3cae78",
+  "startedAt": "2026-12-05T08:05:44.704Z",
+  "finishedAt": "2026-12-05T08:40:39.086Z",
   "suites": [
    {
     "name": "anm",
@@ -33,7 +33,7 @@
    {
     "name": "items",
     "exitCode": 0,
-    "passed": 62,
+    "passed": 63,
     "failed": []
    },
    {
@@ -108,9 +108,9 @@
   "noComments": "无注释检查通过：592 个文件"
  },
  "th13-mp": {
-  "recordedCommit": "c1b910632aa39b61721a4996aca4e801f4d42d07",
-  "startedAt": "2026-12-04T22:43:01.968Z",
-  "finishedAt": "2026-12-04T23:15:47.684Z",
+  "recordedCommit": "08bc105b58c813f016ded25ad74568633b3cae78",
+  "startedAt": "2026-12-05T09:25:24.151Z",
+  "finishedAt": "2026-12-05T09:54:41.523Z",
   "suites": [
    {
     "name": "anm",
@@ -141,7 +141,7 @@
    {
     "name": "items",
     "exitCode": 0,
-    "passed": 62,
+    "passed": 63,
     "failed": []
    },
    {
