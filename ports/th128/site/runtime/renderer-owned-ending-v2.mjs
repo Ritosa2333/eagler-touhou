@@ -655,7 +655,9 @@ export class WebGlRenderer {
     }
     if(needed)graphics.bufferData(graphics.ARRAY_BUFFER,this.stageVertices.subarray(0,needed),graphics.STREAM_DRAW);
     for(const group of groups){
-      this.material(group.blend);graphics.depthMask(group.blend===0);
+      this.material(group.blend);
+      // Multiply layers such as terrain shading occlude later light beams.
+      graphics.depthMask(group.blend===0||group.blend===2);
       graphics.uniform3fv(this.stageFog,group.fog);
       graphics.bindTexture(graphics.TEXTURE_2D,group.texture.texture);
       graphics.drawArrays(graphics.TRIANGLES,group.start,group.count);
