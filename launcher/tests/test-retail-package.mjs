@@ -343,6 +343,37 @@ test('TH06 can add WAV tracks to an installed base without reimporting the DAT f
   } finally {encoder.mockRestore();}
 });
 
+test('TH06 imports a soundtrack ZIP without touching the installed DAT or earlier tracks',async()=>{
+  const encoder=vi.spyOn(await import('../app/services/retail-package.ts'),'encodeRetailWavs');
+  const encode=async files=>files.map(file=>new File(['OggS encoded'],file.name.toLowerCase().replace(/\.wav$/,'.ogg')));
+  encoder.mockImplementation(encode);
+  try {
+    await withFontAcquisition(async({acquisition,files})=>{
+      const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+      const tracks={'game/bgm/TH06_02.WAV':new TextEncoder().encode('fixture WAV')};
+      const soundtrack=new File([zipSync(tracks)],'bgm.zip');
+      await assert.rejects(service.importFiles('th06','original',[soundtrack]),/installResources.dataFirst/);
+      const originals=Object.fromEntries(await Promise.all(files.map(async file=>['game/'+file.name,new Uint8Array(await file.arrayBuffer())])));
+      await service.importFiles('th06','original',[new File([zipSync(originals)],'th06.zip')]);
+      await acquisition.getOriginalMusicTask('th06').done;
+      const earlier=await service.importFiles('th06','original',[new File(['OggS earlier'],'th06_01.ogg')]);
+      const firstDat='game/'+files[0].name;
+      const incomplete=new File([zipSync({[firstDat]:originals[firstDat],...tracks})],'incomplete.zip');
+      await assert.rejects(service.importFiles('th06','original',[incomplete]),/Missing game files/);
+      const controller=new AbortController();
+      encoder.mockImplementationOnce(async (_files,signal)=>{controller.abort();signal.throwIfAborted();});
+      await assert.rejects(service.importFiles('th06','original',[soundtrack],controller.signal),{name:'AbortError'});
+      assert.equal((await acquisition.readCurrent('th06')).generation.id,earlier.generation.id);
+      const {generation}=await service.importFiles('th06','original',[soundtrack]);
+      for (const id of [...earlier.generation.descriptor.base.files,...earlier.generation.descriptor.components.ogg.files]) {
+        assert.deepEqual(generation.files[id],earlier.generation.files[id]);
+      }
+      assert.ok(generation.files['ogg:th06_02.ogg'].objectId);
+      assert.equal(generation.descriptor.files['ogg:th06_02.ogg'].target,'/bgm/th06_02.ogg');
+    });
+  } finally {encoder.mockRestore();}
+});
+
 test('resource removal keeps DATA until explicit uninstall and permits reimport',async()=>{
   await withFontAcquisition(async({acquisition,files})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;

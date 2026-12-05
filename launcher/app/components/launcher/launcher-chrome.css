@@ -18,7 +18,7 @@
   .book-masthead .masthead-links {grid-area:1 / 1;justify-self:start;align-self:stretch;align-items:center;margin-inline-start:110px;gap:4px}
   .book-masthead .masthead-links::before {content:"";width:1px;height:14px;margin-inline:0 6px;background:var(--kit-control-border);translate:0 var(--masthead-label-offset)}
   .book-masthead .masthead-links > .masthead-text-action {width:auto;height:32px;min-height:0;padding-inline:10px;gap:0;font:500 14px/1 var(--kit-font);translate:0 var(--masthead-label-offset)}
-  .book-masthead .masthead-menu-toggle > svg {display:none}
+  .book-masthead :is(.masthead-menu-toggle,.masthead-help-toggle) > svg {display:none}
   .book-masthead .masthead-links > .masthead-link {display:none}
   .book-masthead .book-main-nav {align-items:center;gap:2px}
   .book-masthead .book-main-nav :is(a,button) {min-width:74px;min-height:32px;padding:0 10px;border:0;border-radius:5px;font-size:14px;font-weight:500}
@@ -74,7 +74,7 @@
     .masthead.book-masthead[data-mobile-header="true"] {
       position:relative;
       width:auto;
-      grid-template-columns:44px minmax(0,1fr) auto;
+      grid-template-columns:max-content minmax(0,1fr) auto;
       grid-template-rows:47px;
       min-height:48px;
       gap:4px;
@@ -110,11 +110,11 @@
       padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
     }
     html[data-ui-home] body:not(.mp-room-active) .main.library-layout {min-height:0}
-    .book-masthead .masthead-links {grid-area:1 / 1;margin:0}
+    .book-masthead .masthead-links {grid-area:1 / 1;margin:0;gap:0}
     .book-masthead .masthead-links::before {display:none}
-    .book-masthead .masthead-links > .masthead-menu-toggle {width:44px;height:44px;padding:0;translate:none}
-    .book-masthead .masthead-links > .masthead-menu-toggle > svg {display:block;width:20px;height:20px;translate:none}
-    .masthead-menu-toggle > .masthead-action-label {display:none}
+    .book-masthead .masthead-links > :is(.masthead-menu-toggle,.masthead-help-toggle) {width:44px;height:44px;padding:0;translate:none}
+    .book-masthead .masthead-links > :is(.masthead-menu-toggle,.masthead-help-toggle) > svg {display:block;width:20px;height:20px;translate:none}
+    :is(.masthead-menu-toggle,.masthead-help-toggle) > .masthead-action-label {display:none}
     .masthead-library-search {display:block;grid-area:1 / 2;align-self:center;min-width:0}
     .masthead-library-search > .book-compact-search {height:34px;padding-inline:10px 2px;border-color:transparent;border-radius:999px;background:var(--kit-secondary)}
     .masthead-library-search > .book-compact-search:focus-within {border-color:var(--kit-ring)}
@@ -130,9 +130,6 @@
   }
   .less-motion .launcher-bottom-navigation .site-navigation-link > svg {transition:none}
 
-  @media (780px < width <= 1350px) {
-    .book-masthead .masthead-links > .book-top-feedback {display:none}
-  }
   @media (780px < width <= 1200px) {
     .book-masthead .masthead-links > .book-top-donation {display:none}
   }

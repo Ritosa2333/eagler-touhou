@@ -29,13 +29,3 @@
 }
 #player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-toggle img{width:12px;height:12px;filter:brightness(0) invert(.9)}
 #player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-toggle:focus-visible{outline-color:#f4f4f5}
-
-/* Neither the room behind the Player nor the game iframe's inline line box
- * contributes scrollable overflow to the mobile fullscreen surface. */
-html:has(#player.open[data-mobile-spectator-fullscreen]){
-  scrollbar-gutter:auto;scrollbar-width:none;overflow:hidden;overscroll-behavior:none
-}
-html:has(#player.open[data-mobile-spectator-fullscreen])::-webkit-scrollbar{display:none}
-#player[data-mobile-spectator-fullscreen]::backdrop{background:#000}
-#player[data-mobile-spectator-fullscreen] #gameViewport{overflow:hidden;background:#000}
-#player[data-mobile-spectator-fullscreen] #gameFrame{display:block}

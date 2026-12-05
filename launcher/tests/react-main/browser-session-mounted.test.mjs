@@ -2468,7 +2468,7 @@ test('actual BrowserLauncher: the game strip supports single and multiple filter
 });
 
 // A direct game query seeds the common filter before or after Launcher Host resolves.
-for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: lobby guide links to the overview across Host timing (${timing})`, async () => {
+for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: directory filters and the masthead guide across Host timing (${timing})`, async () => {
   const f = await mountBrowser({initial: '/lobby.html?game=th07mp&keep=a%20b', holdHost: timing === 'after-directory' ? 'launcher' : true, host: subsetHost(['th06', 'th07'])});
   if (timing === 'after-directory') await until(() => env.document.querySelector('[data-lobby-icon="th07mp"][aria-pressed="true"]'), 'actual directory views TH07 before Launcher Host');
   await React.act(async () => {f.releaseHost();}); await tick();
@@ -2476,8 +2476,7 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/site-manifest.json')).length, 2);
   assert.equal(node('#lobbyOptionsDialog').open, false, 'the directory filter is not an instruction to open game settings');
-  const guidePath = () => new URL(node('#lobbyGuideOpen').href).pathname;
-  assert.equal(guidePath(), '/docs/multiplayer');
+  assert.equal(env.document.querySelector('.lobby-support-links a[href*="/docs/multiplayer"]'), null);
   assert.equal(new URL(currentUrl(), env.window.location.href).searchParams.get('game'), 'th07mp');
   assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
   await click('.book-lobby-all');
@@ -2486,12 +2485,13 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th07mp', 'row selects that product');
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'game options are not opened from the directory card');
-  assert.equal(guidePath(), '/docs/multiplayer');
   await click('.book-lobby-all');
   await click('[data-lobby-icon="th06mp"]');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'viewing another game does not open settings');
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'true');
-  assert.equal(guidePath(), '/docs/multiplayer');
+  await click('#mastheadMenuToggle');
+  const guide = node('#mastheadMenuPanel a[href*="/docs/multiplayer"]');
+  assert.equal(new URL(guide.href).pathname, '/docs/multiplayer');
   assert.equal(env.document.querySelector('#mpGuideDialog'), null);
 });
 
@@ -2519,7 +2519,7 @@ test('actual BrowserLauncher: delayed automatic first-use cannot open or mark se
   await React.act(async () => {f.releaseFirstUse();}); await tick(); await tick();
   assert.equal(node('#firstUseNoticeDialog').open, false, 'retired Launcher request cannot open a modal on the directory');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), null, 'unshown content is not marked seen');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen');
   await until(() => node('#firstUseNoticeDialog').open, 'manual directory help still opens the already-loaded content');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
@@ -2543,7 +2543,7 @@ test('actual BrowserLauncher: unseen first-use resumes automatically on library 
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
   await click('#firstUseNoticeClose'); await until(() => !node('#firstUseNoticeDialog').open, 'closing consumes only the notice entry');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
 });
 
@@ -3862,7 +3862,8 @@ test(`room Leave retires the ${mobileDevice?'mobile':'desktop'} ${game} ${specta
 for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
  test(`actual BrowserLauncher: ${mobileDevice ? 'mobile' : 'desktop'} ${game} spectator return retains its Runtime and settles each launch cover`, async t => {
   const originalAgent=env.window.navigator.userAgent; t.onTestFinished(()=>Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:originalAgent}));
-  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? 'Mozilla/5.0 Android Mobile' : 'Mozilla/5.0 Desktop'});
+  const androidEdge=mobileDevice && game==='th09';
+  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? `Mozilla/5.0 Android Mobile${androidEdge?' EdgA/142.0':''}` : 'Mozilla/5.0 Desktop'});
   const orientation=Object.getOwnPropertyDescriptor(env.window.screen,'orientation'),locks=[];
   if(mobileDevice){
    Object.defineProperty(env.window.screen,'orientation',{configurable:true,value:{type:'portrait-primary',async lock(value){locks.push(value);},unlock(){},addEventListener(){},removeEventListener(){}}});
@@ -3953,8 +3954,11 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    }
    const frame=node('#gameFrame'),returns=f.outbound.filter(m=>m.command==='return-room').length;
    const route=f.router.state.location;
+   const orientationRequests=locks.length;
    await click('.room-workspace-fullscreen');
    assert.equal(f.fullscreen,node('#player'));
+   if(androidEdge) assert.deepEqual(locks.slice(orientationRequests),['landscape'],'Android Edge requests landscape on playback fullscreen entry');
+   else assert.ok(!locks.slice(orientationRequests).includes('landscape'),'other browsers keep their original fullscreen orientation');
    assert.equal(node('#player').classList.contains('room-workspace'),false);
    assert.equal(env.document.querySelector('#mpRoomView'),null,'fullscreen never renders a room page over the game');
    assert.equal(env.document.querySelector('#touchHud'),null,'spectator fullscreen never mounts gameplay buttons');
@@ -3962,7 +3966,12 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    assert.ok(node('#playbackExit'));
    if(game!=='th09'){
     assert.ok(node('#cooperativeSpectatorTimeline'),'normal spectator timeline remains available in fullscreen');
-    assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'seek, pause and live controls start expanded');
+    assert.equal(node('#cooperativeSpectatorDetails').hidden,mobileDevice,'mobile fullscreen keeps the existing compact timeline');
+    if(mobileDevice){
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+     assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'compact controls can still be expanded');
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+    }
     if(game==='th075'&&attempt===0)assert.equal(node('.spectator-score-value').textContent,'<2 : 1>');
    }
    if(mobileDevice){
