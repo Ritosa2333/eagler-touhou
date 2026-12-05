@@ -31,8 +31,45 @@ try {
       }
     }
   }
+  await masthead.setViewport({width:1440,height:900});
+  await masthead.focus('#mastheadHelpToggle');
+  await masthead.keyboard.press('ArrowDown');
+  const helpPanel = '#mastheadHelpPanel[data-state="open"]';
+  await masthead.waitForSelector(helpPanel, {visible:true});
+  const readHelpItems = page => page.$$eval(helpPanel + ' [role="menuitem"]', items => items.map(item => {
+    if (!(item instanceof HTMLAnchorElement)) return item.id;
+    const url = new URL(item.href);
+    return url.origin === location.origin ? url.pathname : url.href;
+  }));
+  const helpItems = ['https://feedback.touhouonline.com/','firstUseNoticeOpen','/faq.html','/docs/multiplayer'];
+  assert.deepEqual((await readHelpItems(masthead)).slice(0,4),helpItems);
+  await masthead.keyboard.press('Escape');
+  await masthead.waitForFunction(() => document.activeElement.id === 'mastheadHelpToggle');
   await masthead.close();
-  console.log('PASS: masthead resize | three languages, two themes, six desktop widths');
+  for (const width of [320,390]) {
+    const page = await browser.newPage();
+    await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    await page.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
+    await page.goto(origin,{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#mastheadHelpToggle:not(:disabled)',{visible:true});
+    await page.waitForSelector('.masthead-library-search input',{visible:true});
+    assert.ok(await page.$eval('#mastheadHelpToggle', button => {
+      const {right,width,height} = button.getBoundingClientRect();
+      return width >= 44 && height >= 44 && right <= document.querySelector('.masthead-library-search').getBoundingClientRect().left;
+    }), 'Help keeps a 44px touch target without overlapping search');
+    await page.tap('#mastheadHelpToggle');
+    await page.waitForSelector(helpPanel,{visible:true});
+    assert.deepEqual((await readHelpItems(page)).slice(0,4),helpItems);
+    assert.ok(await page.$eval(helpPanel, menu => {
+      const {left,right} = menu.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth;
+    }), 'mobile Help menu fits its viewport');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(helpPanel,{hidden:true});
+    await page.close();
+  }
+  console.log('PASS: masthead resize and Help menu | desktop keyboard and mobile touch');
   if (!process.argv.includes('--masthead-only')) {
   const lobby = await browser.newPage();
   await lobby.setViewport({width: 1440, height: 900});

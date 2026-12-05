@@ -287,7 +287,7 @@
   font: 500 12px / 1.4 var(--kit-font);
 }
 @media (max-width: 780px) {
-  .book-masthead .masthead-links > :is(.book-top-faq, .book-top-feedback, .book-top-donation, .book-theme-toggle) {
+  .book-masthead .masthead-links > :is(.book-top-donation, .book-theme-toggle) {
     display: none;
   }
   .book-masthead .masthead-menu-toggle svg { transform: none; }
@@ -366,21 +366,8 @@
   .book-masthead .book-top-donation:is(:hover,:focus-visible):not(:disabled) > svg {animation: masthead-heartbeat 800ms ease-in-out both}
 }
 @keyframes masthead-heartbeat {0%, 100% {transform:scale(1)} 25% {transform:scale(1.18)} 45% {transform:scale(1)} 65% {transform:scale(1.12)}}
-.book-top-faq .book-faq-question {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-.book-top-faq:focus-visible .book-faq-question {animation: masthead-faq-hop 460ms ease-in-out}
-@media (hover: hover) and (pointer: fine) {
-  .book-top-faq:hover .book-faq-question {animation: masthead-faq-hop 460ms ease-in-out}
-}
-@keyframes masthead-faq-hop {
-  24% {transform: scaleY(.82)}
-  52% {transform: translateY(-2px) scaleY(1.08)}
-  76% {transform: scaleY(.94)}
-}
 .book-masthead .book-top-donation:active:not(:disabled) > svg {animation:none;transform:scale(.9)}
 @media (prefers-reduced-motion:reduce) {
-  :is(.book-faq-question, .book-top-donation > svg) {animation:none!important;transition:none;transform:none!important}
+  .book-top-donation > svg {animation:none!important;transition:none;transform:none!important}
 }
-.less-motion :is(.book-faq-question, .book-top-donation > svg) {animation:none!important;transition:none;transform:none!important}
+.less-motion .book-top-donation > svg {animation:none!important;transition:none;transform:none!important}

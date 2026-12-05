@@ -2519,7 +2519,7 @@ test('actual BrowserLauncher: delayed automatic first-use cannot open or mark se
   await React.act(async () => {f.releaseFirstUse();}); await tick(); await tick();
   assert.equal(node('#firstUseNoticeDialog').open, false, 'retired Launcher request cannot open a modal on the directory');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), null, 'unshown content is not marked seen');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen');
   await until(() => node('#firstUseNoticeDialog').open, 'manual directory help still opens the already-loaded content');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
@@ -2543,7 +2543,7 @@ test('actual BrowserLauncher: unseen first-use resumes automatically on library 
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
   await click('#firstUseNoticeClose'); await until(() => !node('#firstUseNoticeDialog').open, 'closing consumes only the notice entry');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
 });
 

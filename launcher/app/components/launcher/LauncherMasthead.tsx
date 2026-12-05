@@ -89,6 +89,10 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     if (!compact && overviewOpen) setOverviewOpen(false);
   }, [compact, overviewOpen, setOverviewOpen]);
   const padding = usePopupPadding(interactive && menuOpen && !compact);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpHost, setHelpHost] = useState<HTMLElement>();
+  const helpTrigger = useRef<HTMLButtonElement>(null);
+  const helpPadding = usePopupPadding(interactive && helpOpen);
   const Link = interactive && !props.nativeLinks ? AppLink : 'a';
   const trigger = useRef<HTMLButtonElement>(null),
     language = useRef<HTMLDivElement>(null),
@@ -223,12 +227,27 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         >
           {t('nav.oldSiteMigration')}
         </a>
-        <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-faq">
-            <a href={faqLink.href} aria-label={faqLink.label}><span className="masthead-action-label">{t('nav.help')}</span></a>
-          </Button>
-        <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-feedback">
-            <a href={feedbackLink.href} aria-label={feedbackLink.label} target="_blank" rel="noopener noreferrer"><span className="masthead-action-label">{feedbackLink.label}</span></a>
-          </Button>
+        <DropdownMenu.Root modal={false} open={interactive && helpOpen} onOpenChange={open => {
+          if (open) setHelpHost(uiPortalHost(helpTrigger.current));
+          setHelpOpen(open);
+        }}>
+          <DropdownMenu.Trigger asChild>
+            <Button ref={helpTrigger} variant="ghost" size="sm" className="masthead-action masthead-text-action masthead-help-toggle"
+              id="mastheadHelpToggle" aria-label={t('nav.help')} aria-controls={helpOpen ? 'mastheadHelpPanel' : undefined} disabled={!interactive}>
+              <NavigationIcon name="faq"/><span className="masthead-action-label">{t('nav.help')}</span>
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal container={helpHost}>
+            <DropdownMenu.Content id="mastheadHelpPanel" aria-labelledby="mastheadHelpToggle" className="ui-menu masthead-menu-panel ui-dropdown-motion"
+              align="start" sideOffset={8} collisionPadding={helpPadding}>
+              {menuLinks([feedbackLink])}
+              <DropdownMenu.Item className="ui-menu-item" id="firstUseNoticeOpen" onSelect={props.onFirstUse}>
+                <NavigationIcon name="firstUse"/>{t('nav.firstUseNotice')}
+              </DropdownMenu.Item>
+              {menuLinks([...helpLinks, ...handbookLink])}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
         {props.donationAvailable !== false && (
           <Button variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-donation"
               aria-label={t('nav.donate')} onClick={props.onDonation} disabled={!interactive}>
@@ -239,7 +258,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         {!compact && <div hidden ref={language}>
           {props.languageControl}
         </div>}
-        {compact ? <MastheadOverview host={props} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} helpLinks={[...helpLinks, feedbackLink]} statusLink={statusLink} aboutLinks={[...aboutLinks, ...handbookLink]} themeSurfaces={themeSurfaces}/> : <DropdownMenu.Root
+        {compact ? <MastheadOverview host={props} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <DropdownMenu.Root
           modal={false}
           open={interactive && menuOpen}
           onOpenChange={(open) => {
@@ -340,14 +359,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                     <DropdownMenu.Item className="ui-menu-item" id="watchReplayButton" onSelect={() => {replayAfterClose.current = true;}}><PlaySquare aria-hidden="true"/>{t('lobby.watchReplay')}</DropdownMenu.Item>
                     <DropdownMenu.Separator className="ui-menu-separator" />
                   </>}
-                  <DropdownMenu.Group aria-label={t('nav.help')}>
-                    <DropdownMenu.Label className="masthead-menu-heading">{t('nav.help')}</DropdownMenu.Label>
-                    <DropdownMenu.Item className="ui-menu-item" id="firstUseNoticeOpen" onSelect={props.onFirstUse}>
-                      <NavigationIcon name="firstUse"/>{t('nav.firstUseNotice')}
-                    </DropdownMenu.Item>
-                    {menuLinks([...helpLinks, feedbackLink, ...handbookLink])}
-                  </DropdownMenu.Group>
-                  <DropdownMenu.Separator className="ui-menu-separator" />
                   <DropdownMenu.Group aria-label={t('nav.site')}>
                     <DropdownMenu.Label className="masthead-menu-heading">{t('nav.site')}</DropdownMenu.Label>
                     {props.donationAvailable !== false && (
