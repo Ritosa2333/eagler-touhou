@@ -1,4 +1,4 @@
-import {COMPETITIONS} from '../../common/contracts/competition.mjs';
+import {COMPETITIONS} from './contracts/competition.mjs';
 
 export const rankingPortraitSize = 256;
 const fullPortrait = Object.freeze([rankingPortraitSize / 2, rankingPortraitSize / 2, rankingPortraitSize]);
