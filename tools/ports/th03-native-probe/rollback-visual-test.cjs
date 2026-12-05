@@ -3,6 +3,7 @@ const { readdir, readFile } = require('node:fs/promises');
 const { join, resolve } = require('node:path');
 const create = require(resolve(process.argv[2]));
 const [content, ui] = process.argv.slice(3, 5);
+const referencePath = process.argv[5];
 const tickMs = 1000 * 9328 / 526315;
 let clock = 0;
 Object.defineProperty(performance, 'now', { value: () => clock });
@@ -31,6 +32,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
 
 (async () => {
   const [straight, corrected] = await Promise.all([create(), create()]);
+  const reference = referencePath ? await require(resolve(referencePath))() : null;
   const assets = [...await files(content), ['/PODDUI'], ...await files(ui, '/PODDUI')];
   function initialize(engine) {
     for (const dir of ['/content', '/user', '/user/REPLAY']) engine.FS.mkdir(dir);
@@ -43,16 +45,22 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     assert.equal(engine._th03_classic_create_versus(), 1);
     engine._th03_classic_defer_audio();
   }
-  function start(left, right) {
+  function start(left, right, baseline) {
     initialize(left); initialize(right);
+    if (baseline) initialize(baseline);
     for (let i = 0; i < 750 && !left._th03_classic_surrender_allowed(); i++) {
       const confirm = i % 60 < 5 ? 32 : 0;
       clock += tickMs;
       step(left, confirm, confirm); step(right, confirm, confirm);
+      if (baseline) {
+        step(baseline, confirm, confirm);
+        if (i % 8 === 0)
+          samePixels(pixels(left, 256), pixels(baseline, 256), `selection and entry reference frame ${i}`);
+      }
     }
     assert.ok(left._th03_classic_surrender_allowed() && right._th03_classic_surrender_allowed());
   }
-  start(straight, corrected);
+  start(straight, corrected, reference);
   assert.ok(straight._th03_classic_surrender_allowed() && corrected._th03_classic_surrender_allowed());
   const controls = frame => [
     (frame % 60 < 30 ? 36 : 40) | (frame === 160 ? 16 : 0),
@@ -64,6 +72,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     if (i % 5 !== 0) {
       clock += tickMs;
       for (const engine of [straight, corrected]) step(engine, ...controls(i));
+      if (reference) step(reference, ...controls(i));
       i++;
       continue;
     }
@@ -75,6 +84,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
       clock += tickMs;
       const [left, right] = controls(i + j);
       step(straight, left, right);
+      if (reference) step(reference, left, right);
       step(corrected, left, i % 20 === 10 ? (right ^ 12) : right);
     }
     clock += tickMs / 2;
@@ -92,7 +102,9 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     assert.equal(corrected._th03_semantic_state_hash(), straight._th03_semantic_state_hash());
     assert.equal(corrected._th03_semantic_replay_samples(), straight._th03_semantic_replay_samples());
     for (const part of [0, 128, 256]) {
-      samePixels(pixels(corrected, part), pixels(straight, part), `matching replay pixels at frame ${i}, phase ${part}`);
+      const expected = pixels(straight, part);
+      samePixels(pixels(corrected, part), expected, `matching replay pixels at frame ${i}, phase ${part}`);
+      if (reference) samePixels(expected, pixels(reference, part), `battle reference frame ${i}, phase ${part}`);
     }
     probes++;
     i += length;
@@ -100,6 +112,10 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
   assert.equal(probes, 62);
   assert.ok(visiblyInterpolated > 0, 'tested snapshots with visibly interpolated movement');
   console.log(`TH03 rollback visuals: ${probes} odd/even corrections, including Bomb; pixels, display clock, state and replay agree`);
+  if (reference) {
+    reference._th03_classic_destroy();
+    console.log('TH03 reference framebuffer is byte-identical in selection, entry, motion and Bomb');
+  }
 
   const [direct, buffered] = await Promise.all([create(), create()]);
   start(direct, buffered);

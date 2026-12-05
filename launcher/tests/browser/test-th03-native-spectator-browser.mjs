@@ -15,6 +15,7 @@ assert(['th01','th02','th03','th04'].includes(game),'ROOM_RUNTIME_GAME must be a
 const forceRelay=game==='th03'&&process.env.TH03_TEST_RELAY==='1';
 const profileNative=game==='th03'&&process.env.TH03_TEST_PROFILE==='1';
 const peerPoseTest=game==='th03'?process.env.TH03_TEST_PEER_POSES:undefined;
+const spectatorMotion=game==='th03'&&process.env.TH03_TEST_SPECTATOR_MOTION==='1';
 const testStart=game==='th03'&&process.env.TH03_TEST_EARLY_START==='1';
 const testShot=game==='th03'&&process.env.TH03_TEST_EARLY_SHOT==='1';
 const testSpectatorAudio=game==='th03'&&process.env.TH03_TEST_SPECTATOR_AUDIO==='1';
@@ -40,7 +41,7 @@ if(profileNative||testStart||peerPoseTest){
  }
  const module=await globalThis.createTh03Classic({locateFile:name=>name.endsWith('.wasm')?'./native-classic.wasm':name});
  const profile=globalThis.th03NativeProfile={};
- for(const name of ['step_pair','capture','restore','audio_commit','pixels']){
+ for(const name of ['step_pair','capture','restore','audio_commit','present']){
   const key='_th03_classic_'+name, original=module[key];
   module[key]=(...args)=>{const start=performance.now();try{return original(...args);}finally{const values=profile[name]??=[];values.push(performance.now()-start);}};
  }
@@ -198,6 +199,13 @@ try{
       await configure(2,1);spectatorStarted=true;
       await wait(async()=>await frames()[2].evaluate(playerFrame)>0,'spectator rendering during latency test',30000);
     }
+    if(spectatorMotion){
+      assert.ok(spectatorStarted&&peerPoseTest,'spectator motion requires a live viewer and eight-way controls');
+      await page.waitForFunction(()=>{
+        const s=events.findLast(event=>event.epoch===3&&event.spectatorPlayback)?.spectatorPlayback;
+        return s?.following&&!s.seeking&&s.position>470&&s.received-s.position>=45&&s.received-s.position<=100;
+      },{timeout:30000});
+    }
     const delay=Number((forceRelay?process.env.EAGLER_NETPLAY_RELAY_DELAY_MS:process.env.TH03_TEST_NETWORK_DELAY_MS)??0);
     const jitter=Number((forceRelay?process.env.EAGLER_NETPLAY_RELAY_JITTER_MS:process.env.TH03_TEST_NETWORK_JITTER_MS)??0);
     const rawRtc=!forceRelay&&process.env.TH03_TEST_RTC_JITTER==='1';
@@ -257,11 +265,37 @@ try{
       samples.push(sample);
       await new Promise(resolve=>setTimeout(resolve,150));
     }
+    if(spectatorMotion)await frames()[2].evaluate(async()=>{
+      const {managedAPI}=await import('./managed-native-room.mjs'),canvas=document.querySelector('#canvas');
+      const context=canvas.getContext('2d'),paint=context.putImageData.bind(context);
+      const metrics=globalThis.th03SpectatorMotion={skipped:0,backward:0,frames:0,maxGap:0,maxStep:[0,0]};
+      let previous;
+      context.putImageData=(...args)=>{
+        paint(...args);
+        if(metrics.done)return;
+        const {scene,paused,gameFrame,players}=managedAPI.health();
+        if(scene!==9||paused||players.length!==2){previous=undefined;return;}
+        if(previous?.frame===gameFrame)return;
+        const now=performance.now();
+        if(previous){
+          const delta=gameFrame-previous.frame;
+          if(delta<0)metrics.backward++;
+          else metrics.skipped+=delta-1;
+          metrics.maxGap=Math.max(metrics.maxGap,now-previous.at);
+          for(const player of players){
+            const prior=previous.players[player.seat];
+            metrics.maxStep[player.seat]=Math.max(metrics.maxStep[player.seat],Math.hypot(player.x-prior.x,player.y-prior.y));
+          }
+        }
+        previous={frame:gameFrame,players,at:now};metrics.frames++;
+      };
+    });
     const start=await Promise.all(frames().slice(0,2).map((frame,seat)=>frame.evaluate(async({seat,peerPoseTest})=>{
       const api=(await import('./managed-native-room.mjs')).managedAPI,health=api.health();
       if(globalThis.th03NativeProfile)for(const values of Object.values(globalThis.th03NativeProfile))values.length=0;
       const now=performance.now();
       const stats=globalThis.th03FrameTiming={last:now,lastProgress:now,lastDraw:now,lastPresentedAt:now,presented:health.presentedFrame,skipped:0,backward:0,frame:health.gameFrame,draw:health.frames,gaps:[],canvasGaps:[],presentGaps:[],progressGaps:[],chargeGaps:[],releaseAt:-Infinity,running:true,peakUnconfirmed:0,atPredictionLimit:0,battleSamples:0,missedDrawOpportunities:0,stalls:[]};
+      stats.tick=api.pacing?.()?.paintTicks;stats.misses={};stats.gapTrace=[];stats.longFrameGaps=[];
       let direction=false,charge=true;
       window.__eaglerPC98Input.key({code:'ShiftLeft',key:'Shift',keyCode:16,down:true});
       if(peerPoseTest){
@@ -284,8 +318,21 @@ try{
       stats.charge=setInterval(()=>{charge=!charge;if(!charge)stats.releaseAt=performance.now();window.__eaglerPC98Input.key({code:'ShiftLeft',key:'Shift',keyCode:16,down:charge});},2400);
       function measure(now){
         if(!stats.running)return;
-        stats.gaps.push(now-stats.last);stats.last=now;
+        const refreshGap=now-stats.last;
+        stats.gaps.push(refreshGap);stats.last=now;
         const state=api.health(),frame=state.gameFrame,unconfirmed=frame-state.confirmed;
+        const pacing=api.pacing?.(),presented=state.presentedFrame>stats.presented;
+        if(pacing){
+          const reason=pacing.paintTicks===stats.tick?'not-due':pacing.paintStall??(presented?'presented':'draw-pending');
+          stats.tick=pacing.paintTicks;
+          if(!presented&&state.scene===9&&!state.paused)stats.misses[reason]=(stats.misses[reason]??0)+1;
+          stats.gapTrace.push({reason,refreshMs:Math.round(refreshGap*10)/10,unconfirmed,recoveryFrames:pacing.recoveryFrames});
+          if(presented){
+            const gap=now-stats.lastPresentedAt;
+            if(gap>40)stats.longFrameGaps.push({frame:stats.presented,gap:Math.round(gap*10)/10,refreshes:stats.gapTrace});
+            stats.gapTrace=[];
+          }
+        }
         if(state.scene===9&&!state.paused)stats.battleSamples++;
         stats.peakUnconfirmed=Math.max(stats.peakUnconfirmed,unconfirmed);
         if(unconfirmed>=(state.predictionLimit||12))stats.atPredictionLimit++;
@@ -321,6 +368,14 @@ try{
     const sampleMs=Number(process.env.TH03_TEST_SAMPLE_MS??8000);
     assert(Number.isSafeInteger(sampleMs)&&sampleMs>=1000&&sampleMs<=120000,'invalid TH03 sampling duration');
     await new Promise(resolve=>setTimeout(resolve,sampleMs));
+    if(spectatorMotion){
+      const motion=await frames()[2].evaluate(()=>{const stats=globalThis.th03SpectatorMotion;stats.done=true;return stats;});
+      console.log('TH03_SPECTATOR_MOTION',JSON.stringify(motion));
+      assert.ok(motion.frames>=sampleMs/30,'spectator renders continuously during live battle');
+      assert.equal(motion.backward,0,'spectator must not draw historical corrections');
+      assert.equal(motion.skipped,0,'spectator must paint each confirmed battle frame');
+      assert.ok(motion.maxStep.every(step=>step<=8),'spectator planes must not jump across multiple frames');
+    }
     const rates=await Promise.all(frames().slice(0,2).map((frame,index)=>frame.evaluate(async before=>{
       const health=(await import('./managed-native-room.mjs')).managedAPI.health();
       const seconds=(performance.now()-before.at)/1000;
@@ -364,7 +419,9 @@ try{
         browserRefreshGapsMs:summary(stats.gaps),canvasGapsMs:summary(stats.canvasGaps),presentedFrameGapsMs:summary(stats.presentGaps),skippedPresentedFrames:stats.skipped,backwardPresentedFrames:stats.backward,gameProgressGapsMs:summary(stats.progressGaps),chargeReleaseGapsMs:summary(stats.chargeGaps),
         tailWithoutProgressMs:performance.now()-stats.lastProgress,tailWithoutDrawMs:performance.now()-stats.lastDraw,
         battleSamples:stats.battleSamples,missedDrawOpportunities:stats.missedDrawOpportunities,peakUnconfirmed:stats.peakUnconfirmed,atPredictionLimit:stats.atPredictionLimit,
-        worstGameStalls:stats.stalls.sort((a,b)=>b.gap-a.gap).slice(0,5),native,opponentPose};
+        worstGameStalls:stats.stalls.sort((a,b)=>b.gap-a.gap).slice(0,5),missedPresentationReasons:stats.misses,
+        longFrameGapCount:stats.longFrameGaps.length,worstPresentationGaps:stats.longFrameGaps.sort((a,b)=>b.gap-a.gap).slice(0,5),
+        native,opponentPose};
     },start[index])));
     const heldProofs=proofHold?await frames()[1].evaluate(()=>globalThis.th03HeldProofs):0;
     if(proofHold)assert(heldProofs>0,'at least one reliable proof was delayed');
