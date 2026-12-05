@@ -45,6 +45,13 @@ try {
   assert.deepEqual((await readHelpItems(masthead)).slice(0,4),helpItems);
   await masthead.keyboard.press('Escape');
   await masthead.waitForFunction(() => document.activeElement.id === 'mastheadHelpToggle');
+  await masthead.click('#mastheadMenuToggle[aria-label="その他"]');
+  await masthead.waitForSelector('#mastheadMenuPanel[data-state="open"][data-align="start"]',{visible:true});
+  assert.ok(await masthead.$eval('#mastheadMenuPanel', menu => {
+    const trigger = document.querySelector('#mastheadMenuToggle').getBoundingClientRect();
+    const popup = menu.getBoundingClientRect();
+    return Math.abs(popup.left - trigger.left) < 1 && popup.right > trigger.right;
+  }), 'the More dropdown extends to the right of its trigger');
   await masthead.close();
   for (const width of [320,390]) {
     const page = await browser.newPage();

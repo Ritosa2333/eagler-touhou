@@ -177,8 +177,8 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     </a>
   </DropdownMenu.Item>);
   const menuTrigger = <Button ref={trigger} variant="ghost" size="icon" className="masthead-action masthead-text-action masthead-menu-toggle"
-    id="mastheadMenuToggle" aria-label={t('nav.settings')} disabled={!interactive}>
-    <NavigationIcon name="menu"/><span className="masthead-action-label">{t('nav.settings')}</span>
+    id="mastheadMenuToggle" aria-label={t(compact ? 'nav.settings' : 'nav.more')} disabled={!interactive}>
+    <NavigationIcon name="menu"/><span className="masthead-action-label">{t('nav.more')}</span>
   </Button>;
   return <>
     <header
@@ -276,7 +276,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
               ref={content}
               className="ui-menu masthead-menu-panel ui-dropdown-motion"
               id="mastheadMenuPanel"
-              align="end"
+              align="start"
               sideOffset={8}
               collisionPadding={padding}
               onCloseAutoFocus={(event) => {
