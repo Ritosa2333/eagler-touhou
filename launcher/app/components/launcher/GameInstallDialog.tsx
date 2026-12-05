@@ -86,7 +86,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
     refresh();
     const unsubscribe=session.metadata.subscribe(refresh);
     return ()=>{refreshPlan.current=null;abort.abort();importer.current?.abort();unsubscribe();};
-  },[session,job.game,job.version,product]);
+  },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.shared?'installResources.sharedReady':resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
     if (resource.id==='music' && converting) return <span className="install-resource-status">
