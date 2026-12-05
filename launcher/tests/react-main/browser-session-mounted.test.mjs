@@ -2468,7 +2468,7 @@ test('actual BrowserLauncher: the game strip supports single and multiple filter
 });
 
 // A direct game query seeds the common filter before or after Launcher Host resolves.
-for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: lobby guide links to the overview across Host timing (${timing})`, async () => {
+for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: directory filters and the masthead guide across Host timing (${timing})`, async () => {
   const f = await mountBrowser({initial: '/lobby.html?game=th07mp&keep=a%20b', holdHost: timing === 'after-directory' ? 'launcher' : true, host: subsetHost(['th06', 'th07'])});
   if (timing === 'after-directory') await until(() => env.document.querySelector('[data-lobby-icon="th07mp"][aria-pressed="true"]'), 'actual directory views TH07 before Launcher Host');
   await React.act(async () => {f.releaseHost();}); await tick();
@@ -2476,8 +2476,7 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/site-manifest.json')).length, 2);
   assert.equal(node('#lobbyOptionsDialog').open, false, 'the directory filter is not an instruction to open game settings');
-  const guidePath = () => new URL(node('#lobbyGuideOpen').href).pathname;
-  assert.equal(guidePath(), '/docs/multiplayer');
+  assert.equal(env.document.querySelector('.lobby-support-links a[href*="/docs/multiplayer"]'), null);
   assert.equal(new URL(currentUrl(), env.window.location.href).searchParams.get('game'), 'th07mp');
   assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
   await click('.book-lobby-all');
@@ -2486,12 +2485,13 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th07mp', 'row selects that product');
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'game options are not opened from the directory card');
-  assert.equal(guidePath(), '/docs/multiplayer');
   await click('.book-lobby-all');
   await click('[data-lobby-icon="th06mp"]');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'viewing another game does not open settings');
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'true');
-  assert.equal(guidePath(), '/docs/multiplayer');
+  await click('#mastheadMenuToggle');
+  const guide = node('#mastheadMenuPanel a[href*="/docs/multiplayer"]');
+  assert.equal(new URL(guide.href).pathname, '/docs/multiplayer');
   assert.equal(env.document.querySelector('#mpGuideDialog'), null);
 });
 

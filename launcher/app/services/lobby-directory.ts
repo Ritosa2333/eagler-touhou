@@ -82,6 +82,7 @@ export interface DirectorySnapshot {
   selectedProduct: MultiplayerProductId | '';
   rooms: readonly DirectoryRoom[];
   visibleRooms: readonly DirectoryRoom[];
+  roomCounts: ReadonlyMap<string, number>;
   mine: DirectoryMembership | null;
   recovering: DirectoryMembership | null;
   supportsRecovery: boolean;
@@ -177,6 +178,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     selectedProduct: initialProduct,
     rooms: [],
     visibleRooms: [],
+    roomCounts: new Map(),
     mine: null,
     recovering: null,
     supportsRecovery: false,
@@ -369,7 +371,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     loadedProduct = null;
     requestedProduct = '';
     localFiltering = options.clientSideFiltering === true;
-    publish({ connection: 'loading' });
+    publish({ connection: 'loading', roomCounts: new Map() });
     let next: DirectorySocket;
     try {
       next = options.createSocket(buildMultiplayerDirectoryRelayUrl(relay, options.memberId()));
@@ -435,9 +437,18 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       loadedProduct =
         typeof message.product === 'string' ? message.product : first ? '' : requestedProduct;
       // A capped all-games response cannot answer every per-game filter.
-      const truncatedDirectory = localFiltering && loadedProduct === '' &&
-        bounded(message.total, 100000) > candidates.length;
-      if (truncatedDirectory) localFiltering = false;
+      const reportedTotal = bounded(message.total, 100000);
+      const total = Math.max(rooms.length, reportedTotal - (candidates.length - rooms.length));
+      const truncatedDirectory = loadedProduct === '' && reportedTotal > candidates.length;
+      const switchToServerFiltering = localFiltering && truncatedDirectory;
+      if (switchToServerFiltering) localFiltering = false;
+      // Product selection must not turn other games' counts into zero.
+      const roomCounts = new Map(loadedProduct ? snapshot.roomCounts : []);
+      if (loadedProduct) roomCounts.set(loadedProduct, total);
+      else if (!truncatedDirectory) {
+        for (const product of snapshot.products) roomCounts.set(product, 0);
+        for (const {product} of rooms) roomCounts.set(product, (roomCounts.get(product) ?? 0) + 1);
+      }
       if (loadedProduct === requestedFilter()) {
         clear(listTimer);
         listTimer = null;
@@ -450,10 +461,11 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         globalRoomCodes: message.globalRoomCodes === true,
         roomNames: message.roomNames === true,
         rooms: Object.freeze(rooms),
-        total: Math.max(rooms.length, bounded(message.total, 100000) - (candidates.length - rooms.length)),
+        roomCounts,
+        total,
         connection: 'live',
       });
-      if ((first || truncatedDirectory) && requestedFilter()) refresh();
+      if ((first || switchToServerFiltering) && requestedFilter()) refresh();
     });
     next.addEventListener('close', (event) => {
       if (disposed || socket !== next) return;

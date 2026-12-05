@@ -15,7 +15,7 @@ import {ratedGames,ratingGameForProduct} from '../../models/competitive-games';
 import {useRatingsByGame} from '../../services/ratings';
 import type {DirectoryFormMode, DirectoryRoom, LobbyDirectoryService} from '../../services/lobby-directory';
 
-type Derived = 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomUsersArtwork';
+type Derived = 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomCounts' | 'roomUsersArtwork';
 const roomKey = (room: DirectoryRoom) => `${room.product}-${room.code}`;
 const roomMotionRetention = microLayoutTiming.duration + 40;
 export interface LobbyDirectoryViewProps extends Omit<LobbySurfaceProps, Derived> {
@@ -50,7 +50,9 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     arrivalTimers.current.add(timer);
   }, [liveRoomKeys, snapshot.connection, snapshot.loading]);
   const [favorites, setFavorites] = useState<string[]>([]);
-  useFavoriteReorder('.lobby-room-list > .lobby-room-row', favorites, JSON.stringify([roomFilter, surface.productFilters, surface.viewingProduct]));
+  useFavoriteReorder('.lobby-room-list > .lobby-room-row', favorites, {
+    filterSignature: JSON.stringify([roomFilter, surface.productFilters, surface.viewingProduct]),
+  });
   useEffect(() => {
     const refresh = () => setFavorites(readBookPreference('multiplayer-favorites', [], stringArray));
     refresh(); window.addEventListener(BOOK_PREFERENCES_EVENT, refresh); window.addEventListener('storage', refresh);
@@ -122,5 +124,6 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
   return <LobbySurface {...surface} assetUrl={assetUrl} selectedProduct={surface.viewingProduct || state.selectedProduct} connectionWarning={warning} membership={membership} notice={state.notice} roomTools={roomTools} roomFilters={roomFilters}
     roomList={<DirectoryRoomRows snapshot={rows} service={service} ratingsByGame={ratingsByGame} initialRows={initialRows} arrivals={arrivals} exiting={exitingKeys}/>}
     hasRooms={!!rows.visibleRooms.length} loading={state.loading} emptyState={rows.visibleRooms.length ? null : empty} roomCount={state.loading && !state.visibleRooms.length ? '' : t('lobby.roomCount', {count: state.visibleRooms.length})}
-    viewingProduct={surface.viewingProduct} roomUsersArtwork={assetUrl('assets/room-users.svg')}/>;
+    viewingProduct={surface.viewingProduct} roomCounts={state.connection === 'live' ? state.roomCounts : undefined}
+    roomUsersArtwork={assetUrl('assets/room-users.svg')}/>;
 }

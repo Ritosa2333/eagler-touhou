@@ -12,7 +12,6 @@ export interface LobbySurfaceProps extends Omit<
   'variant' | 'lobbyLink' | 'inert'
 > {
   masthead: ReactNode;
-  guideHref: string | null;
   rankingsHref: string;
   onNetwork: (() => void) | null;
   networkRunning?: boolean;
@@ -31,6 +30,7 @@ export interface LobbySurfaceProps extends Omit<
     action?: { label: string; onClick: () => void };
   } | null;
   roomCount: string;
+  roomCounts?: ReadonlyMap<string, number>;
   roomUsersArtwork: string;
   children?: ReactNode;
   productFilters?: readonly string[];
@@ -40,7 +40,6 @@ export interface LobbySurfaceProps extends Omit<
 /** Dedicated lobby skeleton from main lobby.html43–105, without home brand/footer. */
 export function LobbySurface({
   masthead,
-  guideHref,
   rankingsHref,
   onNetwork,
   networkRunning = false,
@@ -69,15 +68,7 @@ export function LobbySurface({
         <BookDirectoryGames {...rail} renderContent={gameBar => <div className="lobby-rooms-column">
         <header className="lobby-intro">
           <h1 className="visually-hidden">{t('lobby.title')}</h1>
-          <nav className="lobby-support-links" aria-label={t('multiplayerGuide.title')}>
-            <BookButton variant="quiet" size="sm" asChild={!!guideHref}
-              className="lobby-support-link h-9 px-0 max-[780px]:h-11"
-              id="lobbyGuideOpen"
-              disabled={guideHref ? undefined : true}
-            >
-              {guideHref ? <a href={guideHref}><span>{t('multiplayerGuide.action')}</span><span aria-hidden="true">›</span></a>
-                : <span>{t('multiplayerGuide.action')}</span>}
-            </BookButton>
+          <nav className="lobby-support-links" aria-label={t('lobby.title')}>
             <BookButton variant="quiet" size="sm"
               className={`lobby-support-link h-9 px-0 max-[780px]:h-11${networkRunning ? ' running' : ''}`}
               id="lobbyNetworkCheck"

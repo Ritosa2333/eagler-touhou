@@ -50,7 +50,7 @@ try {
     assert.ok(toolbar.length >= 3);
     assert.ok(toolbar.every(control => control.height === 44), 'main room controls retain their original touch targets');
     toolbarFills[theme] = toolbar[0].background;
-    for (const selector of ['.book-room-filter-trigger', '#lobbyGuideOpen', '#lobbyNetworkCheck', '.lobby-game-sidebar [data-book-category="original"]', '#refreshRooms', '.lobby-game-sidebar .book-rail-game', '#hoverJoin']) {
+    for (const selector of ['.book-room-filter-trigger', '#lobbyNetworkCheck', '.lobby-game-sidebar [data-book-category="original"]', '#refreshRooms', '.lobby-game-sidebar .book-rail-game', '#hoverJoin']) {
       await page.mouse.move(0, 0); await settle();
       const before = await style(selector);
       await page.hover(selector); await settle();

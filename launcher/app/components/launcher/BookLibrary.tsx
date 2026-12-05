@@ -233,11 +233,13 @@ export function BookLibrary({ products, openedProduct, onSelect, onActivate, int
           }}}
         groups={categories.map(({id, Icon}) => {
           const entries = categoryProducts.get(id) ?? [];
+          const expandable = id !== 'all' && entries.length > 0;
           return {id, icon:Icon, label:labels[id], count:entries.length, selected:id === category, panelId:`bookCategory-${id}`,
             products:Object.hasOwn(disclosures, id) ? entries : undefined,
             expanded:disclosures[id] === true,
-            onExpand:id !== 'all' && entries.length ? (open:boolean) => setDisclosure(id, open, true) : undefined,
+            onExpand:expandable ? (open:boolean) => setDisclosure(id, open, true) : undefined,
             onSelect:() => {
+              if (expandable) setDisclosure(id, true);
               if (id !== category) changeCategory(id);
               else {
                 cancelLibraryMotion();

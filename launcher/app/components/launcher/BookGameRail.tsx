@@ -27,6 +27,7 @@ type GameAction = {
   selected: boolean;
   anchorRef?: Ref<HTMLAnchorElement>;
   selection?: ReactNode;
+  roomCount?: number;
   onClick(event: MouseEvent<HTMLElement>): void;
 };
 
@@ -69,6 +70,7 @@ export function BookGameRail<Id extends string>({label, className, groups, searc
               <ul className="book-category-games">
                 {group.products?.map(product => {
                   const action = gameAction(product, group.id);
+                  const countLabel = action.roomCount === undefined ? undefined : t('lobby.roomCount', {count:action.roomCount});
                   return <li key={product.id} data-lobby-rail-product={action.selection ? product.id : undefined}>
                     {action.selection}
                     {action.href
@@ -77,9 +79,10 @@ export function BookGameRail<Id extends string>({label, className, groups, searc
                           title={product.title} onClick={interactive ? action.onClick : undefined}>
                           <BookRailGameIdentity product={product}/>
                         </a></Button>
-                      : <Button variant="ghost" className="book-rail-game" aria-label={action.label}
+                      : <Button variant="ghost" className="book-rail-game" aria-label={action.label} aria-description={countLabel}
                           aria-pressed={action.selected} disabled={!interactive} onClick={action.onClick}>
                           <BookRailGameIdentity product={product}/>
+                          {countLabel && <small className="book-rail-room-count" title={countLabel} aria-hidden="true">{action.roomCount}</small>}
                         </Button>}
                     {favorite && <Button variant="ghost" size="icon-sm" className="book-favorite" disabled={!interactive}
                       data-book-sidebar-favorite={product.id} aria-label={t('library.favorite', {title:product.title})}

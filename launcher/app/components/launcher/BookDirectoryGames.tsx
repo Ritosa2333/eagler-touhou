@@ -58,10 +58,11 @@ export function BookProductMenu<Product extends ProductId>({products,value,asset
   </ActionMenu>;
 }
 
-export function BookDirectoryGames({products,selectedProduct,viewingProduct,productFilters,onProductFiltersChange,onSelect,interactive=true,favoriteProducts,onFavoriteProductsChange,renderContent}:{
+export function BookDirectoryGames({products,selectedProduct,viewingProduct,productFilters,onProductFiltersChange,onSelect,interactive=true,favoriteProducts,onFavoriteProductsChange,roomCounts,renderContent}:{
   products:readonly LibraryProduct[];selectedProduct?:string;productFilters?:readonly string[];
   viewingProduct?:string;onProductFiltersChange?(products:string[]):void;onSelect(id:string):void;interactive?:boolean;
   favoriteProducts?:readonly string[];onFavoriteProductsChange?(products:string[]):void;
+  roomCounts?:ReadonlyMap<string,number>;
   renderContent?(gameBar:ReactNode):ReactNode;
 }) {
   const {t}=useLocale();
@@ -71,6 +72,7 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const [menuOrder,setMenuOrder]=useState<readonly string[] | null>(null);
   const favorites=favoriteProducts??savedFavorites;
   useFavoriteReorder('.book-lobby-tile', favorites);
+  useFavoriteReorder('.lobby-game-sidebar [data-lobby-rail-product]', favorites, {slide:true});
   useEffect(()=>{
     if(favoriteProducts!==undefined)return;
     const refresh=()=>setFavorites(readBookPreference('multiplayer-favorites',[],stringArray));
@@ -138,6 +140,7 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
       favorite={{ids:favorites, onToggle:favorite}}
       gameAction={product => ({
         label:t('directory.viewGame',{game:product.title}), selected:selected.includes(product.id),
+        roomCount:roomCounts?.get(product.id),
         onClick:() => selectOnly(product.id),
         selection:<Checkbox.Root asChild checked={selected.includes(product.id)} disabled={!interactive}
           onCheckedChange={checked=>toggle(product.id,checked===true)}>
