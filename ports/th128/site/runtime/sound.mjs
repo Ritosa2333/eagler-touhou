@@ -194,7 +194,7 @@ function originalSoundPCM(context, bytes) {
 
 export class GameSoundQueue {
   #ownedIdentityHost;
-  static #lowRateWeights;
+  static #resampleWeights;
   constructor(context,gain){
     this.context=context;this.gain=gain;this.buffers=new Map();this.channels=new Map();
     this.pendingIds=new Set();this.disposed=false;this.identityHost=new SoundIdentityHost();this.retiredChannels=new Set();
@@ -218,12 +218,12 @@ export class GameSoundQueue {
   }
   #playbackBuffer(item) {
     const {buffer} = item, rate = this.context.sampleRate;
-    // At 22,050 Hz Chromium's linear interpolation attenuates transients.
-    // Four windowed sinc taps track the measured DirectSound output more closely.
-    if (buffer.sampleRate !== 22050 || !(rate > buffer.sampleRate)) return buffer;
+    // Four windowed sinc taps preserve transients when the original effects
+    // need to be upsampled to the device rate, matching DirectSound more closely.
+    if ((buffer.sampleRate !== 22050 && buffer.sampleRate !== 44100) || !(rate > buffer.sampleRate)) return buffer;
     const outputs = item.outputs ??= new Map();
     if (outputs.has(rate)) return outputs.get(rate);
-    const weights = GameSoundQueue.#lowRateWeights ??= Array.from({length: 257}, (_, phase) => {
+    const weights = GameSoundQueue.#resampleWeights ??= Array.from({length: 257}, (_, phase) => {
       const sinc = x => x === 0 ? 1 : Math.sin(Math.PI*x)/(Math.PI*x);
       const taps = [-1, 0, 1, 2].map(offset => {
         const x = phase/256 - offset;

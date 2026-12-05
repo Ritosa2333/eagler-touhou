@@ -31,30 +31,32 @@ test('native charge sound stop and pan update target the active sound ID',()=>{
   queue.dispose();assert.equal(secondSource.stopped,true);assert.throws(()=>queue.position(31,0));
 });
 
-test('22 kHz sound playback uses a cached output-rate buffer with the neighbouring samples', () => {
-  const {context} = audioFixture();
-  context.sampleRate = 44100;
-  const queue = new GameSoundQueue(context, {});
-  const samples = Float32Array.of(0, 0, 1, 0, 0, 0);
-  const original = {numberOfChannels: 1, sampleRate: 22050, length: samples.length, getChannelData: () => samples};
-  context.createBuffer = (numberOfChannels, length, sampleRate) => {
-    const output = new Float32Array(length);
-    return {numberOfChannels, length, sampleRate, getChannelData: () => output};
-  };
-  queue.buffers.set(7, {buffer: original, volumeRaw: -500});
-  queue.play(7, 0);
-  queue.flush();
-  const output = queue.channels.get(7).source.buffer;
-  assert.equal(output.sampleRate, 44100);
-  assert.equal(output.length, 12);
-  assert.ok(output.getChannelData(0)[1] < 0);
-  assert.ok(output.getChannelData(0)[3] > 0.5);
-  assert.deepEqual([...original.getChannelData(0)], [0, 0, 1, 0, 0, 0]);
-  queue.play(7, 0);
-  queue.flush();
-  assert.equal(queue.channels.get(7).source.buffer, output);
-  queue.dispose();
-});
+for (const [sourceRate, outputRate] of [[22050, 44100], [44100, 48000]]) {
+  test(`${sourceRate} Hz sound uses a cached output-rate buffer with the neighbouring samples`, () => {
+    const {context} = audioFixture();
+    context.sampleRate = outputRate;
+    const queue = new GameSoundQueue(context, {});
+    const samples = Float32Array.of(0, 0, 1, 0, 0, 0);
+    const original = {numberOfChannels: 1, sampleRate: sourceRate, length: samples.length, getChannelData: () => samples};
+    context.createBuffer = (numberOfChannels, length, sampleRate) => {
+      const output = new Float32Array(length);
+      return {numberOfChannels, length, sampleRate, getChannelData: () => output};
+    };
+    queue.buffers.set(7, {buffer: original, volumeRaw: -500});
+    queue.play(7, 0);
+    queue.flush();
+    const output = queue.channels.get(7).source.buffer;
+    assert.equal(output.sampleRate, outputRate);
+    assert.equal(output.length, Math.round(samples.length * outputRate / sourceRate));
+    assert.ok(output.getChannelData(0)[1] < 0);
+    assert.ok(output.getChannelData(0)[Math.floor(2 * outputRate / sourceRate)] > 0.5);
+    assert.deepEqual([...original.getChannelData(0)], [0, 0, 1, 0, 0, 0]);
+    queue.play(7, 0);
+    queue.flush();
+    assert.equal(queue.channels.get(7).source.buffer, output);
+    queue.dispose();
+  });
+}
 
 test('game sound load preserves the original PCM rate and interleaved samples', async () => {
   const wave = (rate, channels, bits, samples) => {
