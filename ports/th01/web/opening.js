@@ -1,5 +1,4 @@
-import {PC98_FRAME,FADE_LEVELS,fadePixels,fadeStep} from './scene-transition.js';
-export {PC98_FRAME};
+import {PC98_FRAME,FADE_LEVELS,fadePixels,fadeStep,pc98Palette} from './pc98-palette.mjs';
 const WIDTH = 640, HEIGHT = 400;
 export const LOGO_FRAMES = 231;
 const LOGO_BYTES = 8272, PALETTE_BYTES = 48;
@@ -80,13 +79,6 @@ function titleLines() {
   return rows;
 }
 
-function palette4(rgb,tone,limit = 15) {
-  return Uint32Array.from({length:16},(_, i) => {
-    const component = j => Math.min(limit,Math.floor(rgb[i * 3 + j] * tone / 100)) * 17;
-    return 0xff000000 | component(0) | component(1) << 8 | component(2) << 16;
-  });
-}
-
 export class Opening {
   constructor(context,assets,start) {
     this.context = context;
@@ -165,7 +157,7 @@ export class Opening {
         if (color && px >= 96 && px < 544) this.indexed[(192 + y) * WIDTH + px] = color;
       }
     }
-    this.show(this.indexed,palette4(this.assets.logoPalette,tone),paint);
+    this.show(this.indexed,pc98Palette(this.assets.logoPalette,tone),paint);
   }
   drawTitle(frame) {
     this.titleImage(frame + 1);
@@ -184,7 +176,7 @@ export class Opening {
     }
   }
   titleImage(level=15) {
-    this.show(this.assets.title,palette4(this.assets.titlePalette,100,level),false);
+    this.show(this.assets.title,pc98Palette(this.assets.titlePalette,100,level),false);
     return this.image;
   }
 }

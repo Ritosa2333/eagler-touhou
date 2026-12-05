@@ -14,7 +14,9 @@ const build = (...args) => execute(process.execPath, ['scripts/build-content-pag
 beforeAll(async () => {
   work = await mkdtemp(resolve(project, '.cache/content-build-')); source = resolve(work, 'source');
   for (const path of ['scripts/build-content-pages.mjs', 'lib/atomic-file.mjs', 'lib/build-lock.mjs', 'lib/build-lock-host.mjs', 'lib/node-runtime.mjs', 'lib/localized-compatibility.mjs', 'lib/site-brand.mjs',
-    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'content/FIRST_USE_NOTICE.md', 'content/MULTIPLAYER.md', 'content/PRIVACY_POLICY.md', 'docs/FAQ.md',
+    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'content/FIRST_USE_NOTICE.md', 'content/MULTIPLAYER.md', 'docs/FAQ.md',
+    'content/PRIVACY_POLICY.md', 'content/PRIVACY_POLICY.en.md', 'content/PRIVACY_POLICY.ja.md',
+    'content/TERMS_OF_SERVICE.md', 'content/TERMS_OF_SERVICE.zh-CN.md', 'content/TERMS_OF_SERVICE.ja.md',
     'public/compatibility.html', 'content/ABOUT.html', 'public/migrate.html', 'public/assets/brand/face-F02B.svg', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
     await mkdir(dirname(resolve(source, path)), {recursive: true}); await cp(resolve(project, path), resolve(source, path));
   }
@@ -89,6 +91,15 @@ test('standalone document generation supplies the theme ownership marker for eve
   for (const file of [...paths, 'compatibility.en.html', 'compatibility.ja.html']) {
     const html = await readFile(resolve(source, 'public', file), 'utf8');
     assert.equal([...html.matchAll(/<meta name="darkreader-lock">/g)].length, 1, file);
+  }
+});
+test('the shared About page credits both TH01 source projects in every locale', async () => {
+  await build();
+  for (const [locale, disclaimer] of [['zh-CN', '非官方同人再创作'], ['en', 'unofficial fan work'], ['ja', '非公式の二次創作']]) {
+    const {content_about: about} = JSON.parse(await readFile(resolve(source, 'messages', locale + '.json'), 'utf8'));
+    assert.ok(about.includes(disclaimer), locale);
+    assert.ok(about.includes('https://github.com/nmlgc/ReC98'), locale);
+    assert.ok(about.includes('https://github.com/IxinorTyan/th01-multiorb-lab'), locale);
   }
 });
 test('atomic output retries transient reader locks and removes its temporary file', async () => {

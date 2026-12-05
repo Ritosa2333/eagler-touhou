@@ -1,21 +1,6 @@
-export const PC98_FRAME = 440000 / 24830;
-export const FADE_LEVELS = 16;
+import {pc98Palette} from './pc98-palette.mjs';
 const WIDTH = 640, HEIGHT = 400;
 const MISS_SIZE = 32, PLAYER_TOP = HEIGHT - MISS_SIZE;
-
-export function fadePixels(source, target, level, inward) {
-  for (let i = 0; i < source.length; i += 4) {
-    for (let j = 0; j < 3; ++j) {
-      const component = Math.floor(source[i + j] / 17);
-      target[i + j] = (inward ? Math.min(component,level) : Math.max(0,component - level)) * 17;
-    }
-    target[i + 3] = 255;
-  }
-}
-
-export function fadeStep(elapsed) {
-  return Math.min(15,Math.floor(Math.max(0,elapsed) / PC98_FRAME));
-}
 
 // Draw the moving frame on its own. The native title framebuffer already
 // contains the logo, so its rows cannot be translated as window artwork.
@@ -53,8 +38,7 @@ export function gameOverPose(tick,left) {
 }
 
 export function unpackMiss(bytes) {
-  const palette = Uint32Array.from({length:16},(_, i) => 0xff000000 |
-    (bytes[i*3]*17) | (bytes[i*3+1]*17) << 8 | (bytes[i*3+2]*17) << 16);
+  const palette = pc98Palette(bytes.subarray(0,48));
   return {palette,cels:Array.from({length:3},(_, cel) =>
     bytes.subarray(48 + cel*MISS_SIZE**2,48 + (cel+1)*MISS_SIZE**2))};
 }
