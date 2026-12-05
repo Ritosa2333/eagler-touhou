@@ -252,6 +252,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     std::array<float,2> c2_stress_release{};
     std::array<bool,2> c2_stress_pending{};
     std::array<u32,2> c2_stress_casts{};
+    std::array<u32,2> c2_stress_last_cast{},c2_stress_max_interval{};
 #endif
     double fps_sample_start=-1.;
     u32 fps_sample_frames=0;
@@ -356,7 +357,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         }else if(!out.Save(*session))return false;
         out.Fields(device,left_device,right_device,paused,over,complete,frames,shake,pending_action,requested_transition,mode,difficulty,game_flags,continues,capture_enabled);
 #if TH09_DEVELOPMENT_HARNESS
-        out.Fields(c2_stress,c2_stress_movement,c2_stress_stage,c2_stress_frames,c2_stress_release,c2_stress_pending,c2_stress_casts);
+        out.Fields(c2_stress,c2_stress_movement,c2_stress_stage,c2_stress_frames,c2_stress_release,c2_stress_pending,c2_stress_casts,c2_stress_last_cast,c2_stress_max_interval);
 #endif
         out.Text(error);
         // Records and wall clocks are committed output, outside rollback.
@@ -594,6 +595,11 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
                 player.control.player_state=3;player.control.protection.reset(120);
                 player.control.available=400;
                 player.control.charge=release?200.f:std::min(player.control.charge,299.f-player.resource.charge_speed);
+                // The fixture owns charging in both native and local-priority
+                // modes. Otherwise the accepted owner's shadow overwrites the
+                // forced C2 charge and eventually releases a different level.
+                if(session->charge_frames[side].owner)
+                    session->charge_frames[side].owner->accept(player.control);
                 if(release)c2_stress_release[side]=player.control.charge;
                 world->configuration.controllers[side]=0;
             }
@@ -628,10 +634,20 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         if(!paused&&!over&&!complete){presentation.renderer.flush();if(!session->update(left,right,keys)){error=session->error;return false;}world=session->world.get();presentation.world=world;}
         over=session->phase==SessionPhase::game_over;complete=session->phase==SessionPhase::match_complete;
 #if TH09_DEVELOPMENT_HARNESS
-        if(c2_stress)for(u32 side=0;side<2;++side)
-            if(c2_stress_pending[side]&&world->battle->fields[side].player->control.charge==0){
+        if(c2_stress)for(u32 side=0;side<2;++side){
+            const auto& control=world->battle->fields[side].player->control;
+            if(c2_stress_pending[side]&&control.charge==0&&
+               (control.protection.current==64||control.protection.current==128)){
+                error="C2 fixture released a different attack level";return false;
+            }
+            // release() gives C2 48 protection ticks, C3 64 and C4 128.
+            // Charge reaching zero alone can also mean a deferred/no-op sample.
+            if(c2_stress_pending[side]&&control.charge==0&&control.protection.current==48){
+                if(c2_stress_casts[side])c2_stress_max_interval[side]=std::max(c2_stress_max_interval[side],c2_stress_frames-c2_stress_last_cast[side]);
+                c2_stress_last_cast[side]=c2_stress_frames;
                 c2_stress_pending[side]=false;++c2_stress_casts[side];
             }
+        }
 #endif
         if(session->phase==SessionPhase::finished)return return_title(!session->is_replay);
         requested_transition=world->transition_pending?100+i32(world->transition):-1;
@@ -1812,16 +1828,17 @@ TH09_EXPORT("th09_probe_c2_stress") u32 th09_probe_c2_stress(u32 enabled){
         probe->world->battle->state.automatic_focus[side]=false;
     }
     probe->c2_stress=enabled!=0;probe->c2_stress_movement=enabled==2;probe->c2_stress_frames=0;probe->c2_stress_release={};
-    probe->c2_stress_pending={};probe->c2_stress_casts={};return 1;
+    probe->c2_stress_pending={};probe->c2_stress_casts={};probe->c2_stress_last_cast={};probe->c2_stress_max_interval={};return 1;
 }
 TH09_EXPORT("th09_probe_c2_stress_info") const float* th09_probe_c2_stress_info(){
-    static float data[16]{};if(!probe||!probe->world)return data;
+    static float data[20]{};if(!probe||!probe->world)return data;
     data[0]=float(probe->c2_stress_frames);data[1]=float(probe->state.rank);
     for(u32 side=0;side<2;++side){const auto& field=probe->world->battle->fields[side];
         data[2+side]=float(field.spells);data[4+side]=float(field.bosses);
         data[6+side]=probe->c2_stress_release[side];data[8+side]=float(field.player->motion.health);
         data[10+side]=field.player->control.available;
         data[12+side]=float(probe->c2_stress_casts[side]);
+        data[16+side]=float(probe->c2_stress_last_cast[side]);data[18+side]=float(probe->c2_stress_max_interval[side]);
     }data[14]=float(probe->world->configuration.selection.selector);data[15]=float(probe->world->configuration.selection.background);return data;
 }
 TH09_EXPORT("th09_probe_c2_stage") u32 th09_probe_c2_stage(i32 selector){
@@ -2511,7 +2528,7 @@ int run_desktop() {
                 }
                 if (!th09_adonis_configure(mode) ||
                     !th09_rework_pofv(start.value("netplayReworkPoFV",false)) ||
-                    !th09_local_charge_priority(!start.value("netplayDisableLocalChargePriority",false)))
+                    !th09_local_charge_priority(!start.value("netplayDisableLocalChargePriority",true)))
                     throw std::runtime_error("Could not configure match timing");
                 if (!(selection ? th09_network_selection_begin(seed,side,low,high,abi,inputDelay,reserve)
                         : mode ? th09_measured_begin(seed,side,difficulty,left,right,low,high,abi,inputDelay,reserve)

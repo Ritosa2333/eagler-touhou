@@ -40,7 +40,7 @@ const rafOutageMs=integer('RAF_OUTAGE_MS',0,0,2000);
 assert.ok(!rafOutageMs||rafOutageMs>=300,'RAF_OUTAGE_MS requires at least 300 ms');
 const recoveryPhase=process.env.RECOVERY_PHASE||'after-present';
 assert.ok(['before-present','after-present'].includes(recoveryPhase),'RECOVERY_PHASE');
-const localChargePriority=process.env.DISABLE_LOCAL_CHARGE_PRIORITY!=='1';
+const localChargePriority=process.env.DISABLE_LOCAL_CHARGE_PRIORITY==='0';
 const motionSmoothing=process.env.MOTION_SMOOTHING!=='0';
 const startupTrace=process.env.STARTUP_TRACE==='1';
 const headedControl=process.env.HEADED_CONTROL==='1';
@@ -686,6 +686,13 @@ try {
    if(responsiveness)window.responsivenessProbe.onFrame(s,n,phase,now);
    if(touchInput)window.touchInputProbe.onFrame(s,n,phase,now);
    if(s[0]>=180&&!m.sdlStart){const p=core._sdl_stats()/4;m.sdlStart=Array.from(core.HEAPU32.subarray(p,p+17));}
+   if(c2Stress){
+    // Timer/network wakes can advance a cast while rAF is unavailable.
+    // Observe those callbacks too; sparse display samples can skip releases.
+    const info=new Float32Array(core.HEAPU8.buffer,core._th09_probe_c2_stress_info(),20);
+    m.c2Casts??=[[],[]];
+    for(let side=0;side<2;++side){const count=info[12+side];m.c2Casts[side].length=count;if(count)m.c2Casts[side][count-1]=info[16+side];}
+   }
    if(!Number.isFinite(window.currentGameRafTimestamp)){
     if(!timerWake&&!window.measuredNetworkWake)throw Error('Unattributed game callback outside requestAnimationFrame');
     const rows=timerWake?m.timerWakeSamples:m.networkWakeSamples;
@@ -769,7 +776,7 @@ try {
   const startupTransport=window.startupTransportProbe?.snapshot({stop:true});
   return {measurementEndpoint:endpoint,postDrain,stats:endpoint?.stats??null,hash:endpoint?.hash??null,audited:endpoint?.audited??null,
    route:endpoint?.route??null,routeEvidence:endpoint?.routeEvidence??null,renderer,audio:endpoint?.audio??null,measure,impairment,memoryBytes:endpoint?.memoryBytes??null,startupTransport,
-   c2Stress:c2Stress?Array.from(new Float32Array(core.HEAPU8.buffer,core._th09_probe_c2_stress_info(),16)):null,
+   c2Stress:c2Stress?Array.from(new Float32Array(core.HEAPU8.buffer,core._th09_probe_c2_stress_info(),20)):null,
    recoveryInfo:(()=>{const at=core._th09_rollback_recovery_info()/4;return Array.from(core.HEAPU32.subarray(at,at+(core.HEAPU32[at]>=2?6:5)));})(),
    localChargeConfiguration:window.localChargeConfiguration,extraPresentations:core._th09_probe_extra_presentations?.(),
    cpuBudgetYields:core._th09_probe_budget_yields?.()??null,
@@ -843,7 +850,14 @@ try {
  if(!release)assert.ok(finalComparable,'Diagnostic frame limit did not reach a fully confirmed common endpoint');
  if(finalComparable){assert.equal(results[0].hash,results[1].hash);if(!release)assert.deepEqual(results[0].audited,results[1].audited);}
  if(c2Stress){
-  for(const r of results){const info=r.c2Stress;assert.equal(info[0],limit);assert.equal(info[1],22);assert.equal(info[8],10);assert.equal(info[9],10);assert.equal(info[14],c2Stage);assert.ok(info[12]>=Math.floor(limit/120)-2&&info[13]>=Math.floor(limit/120)-2,'C2 fixture did not release regularly');}
+  for(const r of results){
+   const info=r.c2Stress;assert.equal(info[0],limit);assert.equal(info[1],22);assert.equal(info[8],10);assert.equal(info[9],10);assert.equal(info[14],c2Stage);
+   for(let side=0;side<2;++side){
+    const casts=r.measure.c2Casts?.[side];assert.equal(casts?.length,info[12+side]);
+    assert.ok(casts.length>=Math.floor(limit/120)-1,'C2 fixture did not repeat');
+    for(let n=0;n<casts.length;++n){const requested=(n+1)*120-side*60;assert.ok(Number.isInteger(casts[n])&&casts[n]>=requested&&casts[n]<requested+120,'Missing or duplicate C2 release');}
+   }
+  }
   assert.deepEqual(results[0].c2Stress,results[1].c2Stress,'Confirmed C2 fixture diverged');
  }
  for(const r of results)assert.equal(r.recoveryInfo[1],+(recoveryPhase==='after-present'),'Actual recovery timing differs from requested policy');

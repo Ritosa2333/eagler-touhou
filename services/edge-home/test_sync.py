@@ -254,6 +254,19 @@ class SyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'escapes'):
                 sync.static_files(source)
 
+    def test_resource_download_uses_the_public_probe_user_agent_and_verifies_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            response = io.BytesIO(b'data')
+            response.status = 200
+            response.headers = {'Content-Length': '4'}
+            with patch.object(sync.OPENER, 'open', return_value=response) as request:
+                result = sync.download_resource(root, 'games/example/game.data',
+                    {'bytes': 4, 'sha256': sync.digest(b'data')},
+                    ['https://resources.example.test'], root / 'download')
+            self.assertEqual(result.read_bytes(), b'data')
+            self.assertEqual(request.call_args.args[0].get_header('User-agent'), 'curl/8.14.1')
+
     def test_resource_rejects_same_size_wrong_hash(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
@@ -346,10 +359,17 @@ class SyncTests(unittest.TestCase):
             (root / 'runtime-manifest.json').write_text(json.dumps(dict(groups=[
                 dict(root='runtime/th09/', current=current, previous=[])])))
             (root / 'site-manifest.json').write_text(json.dumps({'games':{}}))
+            (root / 'th09.package.json').write_text(json.dumps({'files': {
+                'font': {'source': 'assets/fonts/ume-current.ttc', 'bytes': 4, 'sha256': 'c' * 64},
+                'data': {'parts': [{'source': 'games/th09/data.part', 'bytes': 5, 'sha256': 'd' * 64}]},
+            }}))
             output = root / 'catalog.json'
             subprocess.run(['node', str(pathlib.Path(sync.__file__).with_name('build-resource-catalog.mjs')),
                             '--site=' + str(root), '--output=' + str(output)], check=True, capture_output=True)
-            entry = next(iter(json.loads(output.read_text()).values()))
+            catalog = json.loads(output.read_text())
+            self.assertNotIn('/assets/fonts/ume-current.ttc', catalog)
+            self.assertEqual(catalog['/games/th09/data.part']['bytes'], 5)
+            entry = catalog['/runtime/th09/' + 'a' * 64 + '/managed.css']
             self.assertEqual(entry['contentType'], 'text/css; charset=utf-8')
 
     def test_small_runtime_moves_to_static_and_large_data_stays_in_r2(self):

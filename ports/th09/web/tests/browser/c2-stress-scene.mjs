@@ -55,7 +55,7 @@ try{
   const animationFrames=[];const animationObserver=PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')?new PerformanceObserver(list=>{for(const entry of list.getEntries())animationFrames.push(entry.toJSON());}):null;animationObserver?.observe({type:'long-animation-frame',buffered:false});let lastFrame=-1;
   const observer=profile?new PerformanceObserver(list=>{for(const entry of list.getEntries())longTasks.push({at:entry.startTime,duration:entry.duration});}):null;
   observer?.observe({type:'longtask',buffered:false});
-  const info=()=>Array.from(new Float32Array(c.HEAPU8.buffer,c._th09_probe_c2_stress_info(),14));
+  const info=()=>Array.from(new Float32Array(c.HEAPU8.buffer,c._th09_probe_c2_stress_info(),20));
   c.onGameFrame=(ok,cost)=>{lastOk=ok;const now=performance.now();
    if(gpuCurrent){gl.endQuery(timer.TIME_ELAPSED_EXT);gpuPending.push({query:gpuCurrent,frame:info()[0],at:now});gpuCurrent=null;}
    if(gpuCallbacks%8===0)pollGpu();gpuArmed=!!timer&&(++gpuCallbacks%4===0)&&gpuPending.length<128;
