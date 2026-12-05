@@ -36,8 +36,8 @@ i32 SoundEffects::adjusted_volume(i32 volume,i32 master,bool music){
 void SoundEffects::process(){
     if(!initialized||!enabled)return;for(u32 n=0;n<12;++n){const i32 id=state.indices[n];if(id<0)break;state.indices[n]=-1;
         const i32 count=state.counts[n];state.counts[n]=0;if(count<=0||count>128||id>=54)continue;i32 sum=0;for(i32 j=0;j<count;++j)sum=wrapping_add(sum,state.pans[n][j]);
-        const auto buffer=buffers[id];if(!buffer)continue;output.sound_stop(buffer);output.sound_position(buffer,0);output.sound_pan(buffer,sum/count);
-        output.sound_volume(buffer,adjusted_volume(sound_definitions[id].volume,master_volume));output.sound_play(buffer);
+        const auto buffer=buffers[id];if(!buffer)continue;
+        output.sound_restart(buffer,sum/count,adjusted_volume(sound_definitions[id].volume,master_volume));
     }
 }
 }

@@ -7,7 +7,7 @@ import {mkdirSync,readFileSync,realpathSync,statSync,writeFileSync} from 'node:f
 import net from 'node:net';
 import {basename,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright';
+import {loadPlaywright} from '../../../../../tools/browser/playwright.mjs';
 import {presentationServer} from '../../scripts/presentation-server.mjs';
 import {launchBrowser} from '../../../../../tools/browser/launch.mjs';
 import {installAudioOutputProbe} from './audio-output-probe.mjs';
@@ -21,16 +21,27 @@ import {SMOOTHNESS_WINDOW_SCHEMA,summarizeSmoothnessWindow} from './smoothness-w
 import {parseGpuVsyncControl,gpuVsyncLaunchArgs,inspectGpuVsyncLaunch,inspectGpuVsyncRun} from './gpu-vsync-control.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
+const {chromium}=await loadPlaywright();
 const label=process.env.RUN_LABEL||'smoothness';
 assert.match(label,/^[\w-]+$/);
 const members=[randomUUID(),randomUUID()];
 const integer=(key,fallback,min,max)=>{const n=Number(process.env[key]??fallback);assert.ok(Number.isInteger(n)&&n>=min&&n<=max,key);return n;};
 const limit=integer('FRAMES',1800,300,18000),delay=integer('DELAY_MS',39,0,200),jitter=integer('JITTER_MS',5,0,100);
+const characters=(process.env.CHARACTERS||'0,1').split(',').map(Number);
+assert.ok(characters.length===2&&characters.every(n=>Number.isInteger(n)&&n>=0&&n<16),'CHARACTERS');
+const c2Stress=process.env.C2_STRESS==='1',c2Stage=integer('C2_STAGE',13,0,15);
 const slow=integer('CPU_RATE',1,1,8),dropEvery=integer('DROP_EVERY',0,0,1000);
 const firstSlow=integer('CPU_P1_RATE',1,1,8),cpuRatesBySide=[firstSlow,slow];
 const release=process.argv.includes('--release'),profile=process.env.PROFILE_CPU==='1',fallback=process.argv.includes('--relay');
+assert.ok(!c2Stress||!release,'C2 fixture requires development ABI');
 const liveCost=process.env.LIVE_COST==='1';assert.ok(!liveCost||!release,'LIVE_COST requires a DEV build; release is unsupported');
 const renderWork=integer('RENDER_WORK',0,0,1)===1;
+const rafOutageMs=integer('RAF_OUTAGE_MS',0,0,2000);
+assert.ok(!rafOutageMs||rafOutageMs>=300,'RAF_OUTAGE_MS requires at least 300 ms');
+const recoveryPhase=process.env.RECOVERY_PHASE||'after-present';
+assert.ok(['before-present','after-present'].includes(recoveryPhase),'RECOVERY_PHASE');
+const localChargePriority=process.env.DISABLE_LOCAL_CHARGE_PRIORITY!=='1';
+const motionSmoothing=process.env.MOTION_SMOOTHING!=='0';
 const startupTrace=process.env.STARTUP_TRACE==='1';
 const headedControl=process.env.HEADED_CONTROL==='1';
 const gpuVsyncControl=parseGpuVsyncControl(process.env.DISABLE_GPU_VSYNC,headedControl);
@@ -44,10 +55,9 @@ const browserArgs=gpuVsyncLaunchArgs(['--enable-gpu','--use-gl=angle','--use-ang
 const headlessAuxiliaryArgs=['--hide-scrollbars','--mute-audio','--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'];
 const browserLaunchOptions={args:browserArgs};
 if(headedControl){
- const executablePath=realpathSync(chromium.executablePath());
- assert.equal(process.platform,'win32','Headed control currently pins the verified Windows normal Chrome');
- assert.equal(basename(executablePath).toLowerCase(),'chrome.exe','Headed control requires normal Chrome, not headless shell');
- if(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE)assert.equal(realpathSync(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE).toLowerCase(),executablePath.toLowerCase(),'Headed control rejects a different executable override');
+ const executablePath=realpathSync(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||process.env.CHROMIUM_PATH||chromium.executablePath());
+ assert.equal(process.platform,'win32','Headed control requires a verified Windows browser');
+ assert.ok(['chrome.exe','msedge.exe'].includes(basename(executablePath).toLowerCase()),'Headed control requires normal Chrome or Edge, not headless shell');
  Object.assign(browserLaunchOptions,{headless:false,executablePath,args:[...browserArgs,...headlessAuxiliaryArgs]});
 }
 const impairmentSite=process.env.IMPAIRMENT_SITE||'client';assert.ok(['client','relay','none'].includes(impairmentSite),'IMPAIRMENT_SITE');
@@ -68,6 +78,7 @@ assert.ok(!networkTrace||fallback,'NETWORK_TRACE currently requires --relay');
 const responsiveness=process.env.RESPONSIVENESS==='1';
 assert.ok(!responsiveness||inputMode==='wall-clock','Responsiveness requires independent wall-clock input');
 const touchProfile=process.env.TOUCH_PROFILE||'off',touchInput=touchProfile!=='off';
+assert.ok(!c2Stress||!responsiveness&&!touchInput,'C2 stress has its own authored input fixture');
 assert.ok(['off','direct','joystick'].includes(touchProfile),'TOUCH_PROFILE');
 const touchPattern=process.env.TOUCH_PATTERN||'lifecycle';
 assert.ok(['lifecycle','continuous'].includes(touchPattern),'TOUCH_PATTERN');
@@ -80,13 +91,13 @@ const burstAt=integer('BURST_AT_MS',0,0,300000),burstFor=integer('BURST_FOR_MS',
 if(impairmentSite==='none')assert.ok(delay===0&&jitter===0&&dropEvery===0&&burstFor===0&&burstDelay===0,'No injection requires explicit zero DELAY_MS/JITTER_MS/DROP_EVERY/BURST_FOR_MS/BURST_DELAY_MS');
 if(impairmentSite==='relay')assert.equal(dropEvery,0,'Relay DROP_EVERY semantics are not implemented; use a separately declared drop condition');
 const artifactDirectory=resolve(process.env.PC_BUILD||resolve(root,release?'artifacts/sdl-release':'artifacts/sdl3'));
-const out=resolve(root,'artifacts/multiplayer-tests');mkdirSync(out,{recursive:true});
+const out=resolve(process.env.TH09_TEST_OUTPUT||resolve(root,'artifacts/multiplayer-tests'));mkdirSync(out,{recursive:true});
 const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const wasmPath=resolve(artifactDirectory,release?'th09.wasm':'th09-presentation.wasm');
 const identity={wasm:sha(wasmPath),harness:sha(fileURLToPath(import.meta.url)),loader:sha(resolve(artifactDirectory,release?'th09.mjs':'th09-presentation.mjs'))};
 identity.smoothnessWindow=sha(fileURLToPath(new URL('./smoothness-window.mjs',import.meta.url)));
 identity.gpuVsyncControl=sha(fileURLToPath(new URL('./gpu-vsync-control.mjs',import.meta.url)));
-if(headedControl)identity.headedBrowserExecutable={selection:'playwright.chromium.executablePath; existing normal Windows chrome.exe',basename:basename(browserLaunchOptions.executablePath),bytes:statSync(browserLaunchOptions.executablePath).size,sha256:sha(browserLaunchOptions.executablePath),launcherSha256:sha(fileURLToPath(new URL('../../../../../tools/browser/launch.mjs',import.meta.url)))};
+if(headedControl)identity.headedBrowserExecutable={selection:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?'PLAYWRIGHT_CHROMIUM_EXECUTABLE':process.env.CHROMIUM_PATH?'CHROMIUM_PATH':'playwright.chromium.executablePath',basename:basename(browserLaunchOptions.executablePath),bytes:statSync(browserLaunchOptions.executablePath).size,sha256:sha(browserLaunchOptions.executablePath),launcherSha256:sha(fileURLToPath(new URL('../../../../../tools/browser/launch.mjs',import.meta.url)))};
 const relayPath=resolve(process.env.EAGLER_RELAY_SOURCE||'D:/workspace/eagler/eagler-touhou/server/netplay-relay.mjs');
 identity.relay=sha(relayPath);identity.shell=sha(resolve(root,'sdl-runtime/shared-netplay.mjs'));identity.presentationHarness=sha(resolve(root,'tests/browser/presentation.html'));
 if(audioOutput)identity.audioProbe=sha(fileURLToPath(new URL('./audio-output-probe.mjs',import.meta.url)));
@@ -113,7 +124,9 @@ const endpointSnapshots=[];let endpointTraceError,measurementEndpointQualificati
 const rafAnomalyNodePolls=rafAnomaly?{clock:'Node performance.now()',timeOrigin:performance.timeOrigin,
  limit:2048,attempted:0,overflow:0,rows:[],inFlight:null,last:null,
  scope:'Existing 100 ms status-poll CDP request/return brackets. Page clocks are separate; a missing poll is not proof of a pending RAF.'}:undefined;
-const parameters={limit,delay,jitter,slow,dropEvery,release,profile,fallback,inputMode,audioOutput,responsiveness,burstAt,burstFor,burstDelay,rafDiagnostics,hostLoad,networkTrace,impairmentSite,relayDiagnostics,expectedRtcPath,liveCost,clientSendMode:impairmentSite==='client'?'timer':'synchronous',burstClock:impairmentSite==='relay'?'relay-first-nonempty-input-receive':'browser-active',cpuThrottle:{ratesBySide:cpuRatesBySide,configuredAfter:'openProbe',scope:'openProbe and after-open counters precede CPU throttling; subsequent netplay setup and first game callback use the configured per-side rates.'}};
+const parameters={limit,delay,jitter,slow,dropEvery,release,profile,fallback,characters,c2Stress,c2Stage,recoveryPhase,localChargePriority,motionSmoothing,rafOutageMs,inputMode,audioOutput,responsiveness,burstAt,burstFor,burstDelay,rafDiagnostics,hostLoad,networkTrace,impairmentSite,relayDiagnostics,expectedRtcPath,liveCost,clientSendMode:impairmentSite==='client'?'timer':'synchronous',burstClock:impairmentSite==='relay'?'relay-first-nonempty-input-receive':'browser-active',cpuThrottle:{ratesBySide:cpuRatesBySide,configuredAfter:'openProbe',scope:'openProbe and after-open counters precede CPU throttling; subsequent netplay setup and first game callback use the configured per-side rates.'}};
+assert.ok(!rafOutageMs||(inputMode==='tape'&&recoveryPhase==='after-present'&&!rafDiagnostics&&limit>=900),
+ 'RAF outage regression requires a tape, after-present recovery, at least 900 frames, and RAF_DIAGNOSTICS=0');
 const distribution=values=>{const a=values.slice().sort((a,b)=>a-b);return {count:a.length,total:a.reduce((s,n)=>s+n,0),p50:a[Math.floor(a.length*.5)]??null,p95:a[Math.floor(a.length*.95)]??null,p99:a[Math.floor(a.length*.99)]??null,max:a.at(-1)??null,over25ms:a.filter(n=>n>25).length,over50ms:a.filter(n=>n>50).length,over100ms:a.filter(n=>n>100).length,over250ms:a.filter(n=>n>250).length};};
 parameters.startupTrace=startupTrace;parameters.relayInputDiagnostics=relayInputDiagnostics;
 parameters.nativeFrontierObservation='Release pacing ABI sampled on every retained game callback, independently of optional RAF diagnostics';
@@ -301,6 +314,7 @@ async function recordHeadedLaunch(browser,side){
  try{
   cdp=await browser.newBrowserCDPSession();stage='cdp-process-info';
   const {processInfo}=await cdp.send('SystemInfo.getProcessInfo');
+  for(const {id,type} of processInfo)hostProbe?.registerKnownProcess(id,`game-browser-${side+1}-${type}`);
   const matches=processInfo.filter(info=>info.type==='browser');row.browserProcessMatches=matches.length;
   assert.equal(matches.length,1,'Owned browser PID is not unique');row.browserPid=matches[0].id;
   stage='single-pid-cim';const info=await readOwnedBrowserProcess(row.browserPid);
@@ -340,6 +354,7 @@ try {
   if(headedControl)await recordHeadedLaunch(browser,side);
   if(gpuVsyncControl.explicit&&side===1){headedControlEvidence.gpuVsync=inspectGpuVsyncRun(gpuVsyncControl,headedControlEvidence.launches);assert.ok(headedControlEvidence.gpuVsync.qualified,'GPU vsync diagnostic requires two qualified launches with distinct owned PIDs');}
   const page=await browser.newPage();pages.push(page);page.on('pageerror',e=>errors.push({side,error:e.stack}));
+  page.on('requestfailed',request=>errors.push({side,resource:new URL(request.url()).pathname,error:request.failure()?.errorText||'request failed'}));
   if(audioOutput)await page.addInitScript(installAudioOutputProbe);
   if(responsiveness)await page.addInitScript(installResponsivenessProbe);
   if(touchInput)await page.addInitScript(touchModule.installTouchInputProbe,{enabled:true,plan:touchSchedules[side]});
@@ -480,7 +495,10 @@ try {
    prototype.send=function(bytes){
     if(typeof bytes==='string')return send.call(this,bytes);
     const packet=ArrayBuffer.isView(bytes)?new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength):new Uint8Array(bytes);
-    const data=packet[0]===0xe7?packet.subarray(2):packet;
+    let data=packet[0]===0xe7?packet.subarray(2):packet;
+    // Adaptive RTC routes sequence reliable controls in an ETR1 envelope.
+    // Observe the unchanged inner packet, and still send the original wire bytes.
+    if(data.length>=8&&data[0]===69&&data[1]===84&&data[2]===82&&data[3]===49)data=data.subarray(8);
     // Already-confirmed production checks, also available without dev exports.
     if(data.length===20&&data[0]===84&&data[1]===57&&data[2]===72&&data[3]===67){
      const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
@@ -521,6 +539,21 @@ try {
    await page.addInitScript({content:scripts.join('\n')});
   }else await page.addInitScript(installSmoothnessHooks,hookOptions);
   await page.goto(host.url);
+  if(rafOutageMs&&side===0)await page.evaluate(duration=>{
+   const raf=window.requestAnimationFrame.bind(window);
+   window.requestAnimationFrame=callback=>{
+    if(!window.rafOutage&&window.measure?.started&&window.readStats?.()[0]>=600){
+     const snapshot=()=>({at:performance.now(),stats:readStats(),
+      metrics:Array.from(core.HEAPU32.subarray(core._th09_game_metrics()/4,core._th09_game_metrics()/4+10)),
+      recovery:(()=>{const at=core._th09_rollback_recovery_info()/4;return Array.from(core.HEAPU32.subarray(at,at+(core.HEAPU32[at]>=2?6:5)));})()});
+     window.rafOutage={before:snapshot(),overdue:null,after:null};
+     // The 50 ms watchdog deadline has passed before the measured interval.
+     setTimeout(()=>{window.rafOutage.overdue=snapshot();},100);
+     return setTimeout(()=>{window.rafOutage.after=snapshot();raf(callback);},duration);
+    }
+    return raf(callback);
+   };
+  },rafOutageMs);
   if(liveCost)await page.evaluate(()=>{window.onProbeModuleReady=module=>window.liveCallbackCostProbe.attach(module);});
   const graphicsRow=graphicsIdentity[side];graphicsRow.status='open-and-graphics-pending';graphicsRow.requestedAt=performance.now();
   try{
@@ -585,20 +618,31 @@ try {
   assert.ok(schedulerTraces.every(controller=>{const state=controller.snapshot();return state.availability.available===true&&state.status==='recording';}),'Scheduler trace unavailable before gameplay');
  }
  hostProbe?.mark('netplay-setup-start');
- await pages[0].evaluate(async ({port,members})=>{
+ await pages[0].evaluate(async ({port,members,characters})=>{
   const wait=async test=>{const start=performance.now();while(!test()){const closed=window.lobbies?.find(ws=>ws.readyState===WebSocket.CLOSED);if(closed)throw Error('lobby closed '+JSON.stringify(closed.failure));if(performance.now()-start>10000)throw Error('lobby timeout');await new Promise(r=>setTimeout(r,10));}};
   window.lobbies=[];
-  for(const [side,id] of ['smoothnessleft','smoothnessright'].entries()){const ws=new WebSocket(`ws://127.0.0.1:${port}/?room=th09mp-0998&lobby=${id}&member=${members[side]}&intent=${side?'join':'create'}&players=2&difficulty=3`);ws.onclose=e=>{ws.failure={code:e.code,reason:e.reason};};ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='error')throw Error(m.error);ws.latest=m;};lobbies.push(ws);await wait(()=>ws.readyState===WebSocket.OPEN&&ws.latest);}
-  lobbies[0].send(JSON.stringify({type:'take-seat',seat:0,loadout:0}));await wait(()=>lobbies[0].latest.room?.seats[0]);
-  lobbies[1].send(JSON.stringify({type:'take-seat',seat:1,loadout:1}));await wait(()=>lobbies[0].latest.room?.seats[1]);
-  for(const ws of lobbies)ws.send(JSON.stringify({type:'set-ready',ready:true}));await wait(()=>lobbies[0].latest.room?.seats.slice(0,2).every(s=>s?.ready));
+  for(const [side,id] of ['smoothnessleft','smoothnessright'].entries()){const ws=new WebSocket(`ws://127.0.0.1:${port}/?room=th09mp-0998&lobby=${id}&member=${members[side]}&intent=${side?'join':'create'}&players=2&difficulty=3`);ws.onclose=e=>{ws.failure={code:e.code,reason:e.reason};};ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='error')throw Error(m.error);ws.room=m.room||ws.room;ws.latest=m;};lobbies.push(ws);await wait(()=>ws.readyState===WebSocket.OPEN&&ws.room);}
+  lobbies[0].send(JSON.stringify({type:'take-seat',seat:0,loadout:characters[0]}));await wait(()=>lobbies[0].room?.seats[0]);
+  lobbies[1].send(JSON.stringify({type:'take-seat',seat:1,loadout:characters[1]}));await wait(()=>lobbies[0].room?.seats[1]);
+  for(const ws of lobbies)ws.send(JSON.stringify({type:'set-ready',ready:true}));await wait(()=>lobbies[0].room?.seats.slice(0,2).every(s=>s?.ready));
   lobbies[0].send(JSON.stringify({type:'start'}));await wait(()=>lobbies[0].latest.type==='start');
- },{port,members});
- for(let side=0;side<2;++side)await pages[side].evaluate(async ({side,port,limit,inputMode,member,responsiveness,touchInput,rafDiagnostics,networkTrace,liveCost,renderWork,startupTrace,schedulerTrace})=>{
+ },{port,members,characters});
+ for(let side=0;side<2;++side)await pages[side].evaluate(async ({side,port,limit,inputMode,member,responsiveness,touchInput,rafDiagnostics,networkTrace,liveCost,renderWork,startupTrace,schedulerTrace,characters,c2Stress,c2Stage,recoveryPhase,localChargePriority,motionSmoothing})=>{
   const {SharedNetplay}=await import('/app/shared-netplay.mjs');
-  const options={netplayUrl:`ws://127.0.0.1:${port}/?room=th09mp-0998&run=1&players=2&player=${side}&member=${member}`,netplayPlayer:side,netplayPlayerCount:2,netplaySeed:12345,netplayDifficulty:3,netplayLoadouts:[{character:0},{character:1}],netplayIceServers:[],netplaySpectatorCount:0};
+  // Match managed.mjs's production LAN policy before the native loop starts.
+  if(!core._th09_rollback_recovery_mode(+(recoveryPhase==='after-present')))
+   throw Error('Recovery timing configuration failed');
+  core._th09_motion_smoothing(+motionSmoothing);
+  const configureCharge=core._th09_local_charge_priority;
+  core._th09_local_charge_priority=enabled=>{const accepted=configureCharge(enabled);window.localChargeConfiguration={enabled,accepted};return accepted;};
+  const options={netplayUrl:`ws://127.0.0.1:${port}/?room=th09mp-0998&run=1&players=2&player=${side}&member=${member}`,netplayPlayer:side,netplayPlayerCount:2,netplaySeed:12345,netplayDifficulty:3,netplayLoadouts:characters.map(character=>({character})),netplayIceServers:[],netplaySpectatorCount:0};
+  options.netplayDisableLocalChargePriority=!localChargePriority;
+  if(c2Stress){if(!core._th09_probe_c2_stage(c2Stage)||!core._th09_probe_c2_stress(2))throw Error('C2 fixture setup');}
   if(touchInput)Object.assign(options,{netplayAdonisMode:0,netplayInputDelay:0,netplayInputDelayAuto:false});
-  const m=window.measure={samples:[],frameDetails:[],networkPacing:[],loads:[],notices:[],closed:[],inputTape:[],started:0,ended:0,limit,audioStart:0,finished:false};
+  const m=window.measure={samples:[],networkWakeSamples:[],timerWakeSamples:[],memoryChanges:[{at:0,frame:0,bytes:core.HEAPU8.length}],frameDetails:[],networkPacing:[],loads:[],notices:[],closed:[],inputTape:[],started:0,ended:0,limit,audioStart:0,finished:false};
+  let observedFallbacks=core._th09_probe_loop_fallbacks?.()||0;
+  const wake=core._th09_rollback_wake;
+  if(wake)core._th09_rollback_wake=(...args)=>{const previous=window.measuredNetworkWake;window.measuredNetworkWake=true;try{return wake(...args);}finally{window.measuredNetworkWake=previous;}};
   if(renderWork){m.graphicsMetrics=[];m.graphicsMetricsOverflow=false;}
   core.eaglerOptions=options;window.play=new SharedNetplay(core,{onStatus:s=>m.notices.push(s),onClose:s=>{m.closed.push(s);window.responsivenessProbe?.stop();window.touchInputProbe?.stop();},onResult:()=>{m.finished=true;window.responsivenessProbe?.stop();window.touchInputProbe?.stop();}});
   window.readStats=()=>Array.from(core.HEAPU32.subarray(core._th09_rollback_info()/4,core._th09_rollback_info()/4+8));
@@ -633,14 +677,22 @@ try {
   }
   core.onNetworkSpectatorFrame=(...args)=>play.publish(...args);core.onNetworkResult=()=>play.result();
   core.onGameFrame=(ok,ms)=>{
+   const fallbacks=core._th09_probe_loop_fallbacks?.()||0,timerWake=fallbacks!==observedFallbacks;observedFallbacks=fallbacks;
    window.audioOutputProbe?.observe(core.SDL3,play.active&&!m.ended);
    play.frame();if(!play.active||m.ended)return;const now=performance.now();
    if(!m.started){m.started=now;m.audioStart=core.SDL3?.audioContext?.currentTime||0;if(responsiveness)window.responsivenessProbe.start(core,side);if(touchInput)window.touchInputProbe.start(core,side);if(startupTrace)window.startupTransportProbe.mark('first-active');if(schedulerTrace)window.chromeSchedulerTraceProbe?.mark('first-active');}
    updateInput(now);const s=readStats(),at=core._th09_game_metrics()/4,n=core.HEAPU32[at+9],phase=sessionStatus()[0];
+   if(core.HEAPU8.length!==m.memoryChanges.at(-1).bytes)m.memoryChanges.push({at:now-m.started,frame:s[0],bytes:core.HEAPU8.length});
    if(responsiveness)window.responsivenessProbe.onFrame(s,n,phase,now);
    if(touchInput)window.touchInputProbe.onFrame(s,n,phase,now);
    if(s[0]>=180&&!m.sdlStart){const p=core._sdl_stats()/4;m.sdlStart=Array.from(core.HEAPU32.subarray(p,p+17));}
-   if(!Number.isFinite(window.currentGameRafTimestamp))throw Error('Game callback outside measured requestAnimationFrame');
+   if(!Number.isFinite(window.currentGameRafTimestamp)){
+    if(!timerWake&&!window.measuredNetworkWake)throw Error('Unattributed game callback outside requestAnimationFrame');
+    const rows=timerWake?m.timerWakeSamples:m.networkWakeSamples;
+    rows.push([now-m.started,ok,ms,...s,n,phase,now]);
+    if(rows.length>50000)throw Error('Asynchronous wake sample overflow');
+    return;
+   }
    m.samples.push([now-m.started,ok,ms,...s,n,phase,window.currentGameRafTimestamp]);
    if(renderWork){
     if(m.graphicsMetrics.length>=50000){m.graphicsMetricsOverflow=true;throw Error('render work sample overflow');}
@@ -659,7 +711,7 @@ try {
    m.frameDetails.push([s[0],core.HEAPU32[adonis+2],...(tickCost?new Float64Array(core.HEAPU8.buffer,tickCost,2):[])]);
    if(core._th09_probe_load&&m.samples.length%30===0){const at=core._th09_probe_load()/4;m.loads.push([s[0],...core.HEAPU32.subarray(at,at+20)]);}
    if(m.samples.length>50000)throw Error('performance sample overflow');
-   if(s[0]>=limit&&s[1]>=limit){m.ended=now;window.responsivenessProbe?.stop(now);window.touchInputProbe?.stop(now);}
+   if(s[0]>=limit&&s[1]>=limit&&s[7]>=limit){m.ended=now;window.responsivenessProbe?.stop(now);window.touchInputProbe?.stop(now);}
    if(networkTrace)window.networkTransportProbe.observePacing(core,'frame',m.samples.length-1);
   };
   if(networkTrace)window.networkTransportProbe.attachCore(core);
@@ -668,11 +720,12 @@ try {
   if(startupTrace)window.startupTransportProbe.mark('before-connect');
   await play.connect(options);
   if(startupTrace)window.startupTransportProbe.mark('after-connect');
- },{side,port,limit,inputMode,member:members[side],responsiveness,touchInput,rafDiagnostics,networkTrace,liveCost,renderWork,startupTrace,schedulerTrace});
+ },{side,port,limit,inputMode,member:members[side],responsiveness,touchInput,rafDiagnostics,networkTrace,liveCost,renderWork,startupTrace,schedulerTrace,characters,c2Stress,c2Stage,recoveryPhase,localChargePriority,motionSmoothing});
  if(profile)for(const cdp of sessions){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:500});await cdp.send('Profiler.start');}
  hostProbe?.mark('formal-poll-start');
  const began=Date.now(),timeout=limit/60*1000*3+20000;
- let status;
+ let status,lastProgress=began;
+ const screenshotWindows=[];
  while(Date.now()-began<timeout){
   const poll=rafAnomaly?{index:rafAnomalyNodePolls.attempted++,requestedAt:performance.now(),returnedAt:null,sides:[]}:null;
   if(poll)rafAnomalyNodePolls.inFlight=poll;
@@ -680,7 +733,7 @@ try {
    const bracket=poll?{side,requestedAt:performance.now(),returnedAt:null,pagePoll:null,failed:false}:null;
    if(bracket)poll.sides[side]=bracket;
    try{
-    const row=await p.evaluate(enabled=>{const stats=readStats();return {stats,ended:measure.ended,closed:measure.closed,finished:measure.finished,
+    const row=await p.evaluate(enabled=>{const stats=readStats();return {stats,ended:measure.ended,closed:measure.closed,finished:measure.finished,age:measure.started?performance.now()-measure.started:0,
      rafAnomaly:enabled?window.rafAnomalyProbe?.observe({stats}):undefined};},rafAnomaly);
     if(bracket)bracket.pagePoll=row.rafAnomaly?.poll??null;return row;
    }catch(error){if(bracket)bracket.failed=true;throw error;}
@@ -689,15 +742,26 @@ try {
   if(poll){poll.returnedAt=performance.now();rafAnomalyNodePolls.last=poll;rafAnomalyNodePolls.inFlight=null;
    if(rafAnomalyNodePolls.rows.length<rafAnomalyNodePolls.limit)rafAnomalyNodePolls.rows.push(poll);else ++rafAnomalyNodePolls.overflow;}
   if(errors.length||status.some(s=>s.closed.length))throw Error('runtime failure '+JSON.stringify({errors,status}));
+  if(Date.now()-lastProgress>=60000){lastProgress=Date.now();console.log(JSON.stringify({seconds:Math.floor((Date.now()-began)/1000),peers:status.map(s=>({frame:s.stats[0],confirmed:s.stats[1],corrections:s.stats[2]}))}));}
+  if(c2Stress&&limit>=18000&&!screenshotWindows.length&&status.every(s=>s.age>=240000)){
+   const capture=screenshotWindows;capture.push({before:await Promise.all(pages.map(p=>p.evaluate(()=>({at:performance.now(),frame:readStats()[0]})))),after:null});
+   for(let side=0;side<2;++side)await pages[side].locator('canvas').screenshot({path:resolve(out,`${label}-P${side+1}-240s.png`)});
+   capture[0].after=await Promise.all(pages.map(p=>p.evaluate(()=>({at:performance.now(),frame:readStats()[0]}))));
+  }
   if(status.every(s=>s.ended))break;
   if(status.some(s=>s.finished))throw Error('match ended before requested workload '+JSON.stringify(status));
   await new Promise(r=>setTimeout(r,100));
  }
  assert.ok(status.every(s=>s.ended),'incomplete workload '+JSON.stringify(status));
+ // The final input can be confirmed before its correction/output publication.
+ // The fixture freezes simulation at limit; drain the last production control
+ // check before freezing endpoints, without extending the measured window.
+ if(!release)await Promise.all(pages.map(page=>page.waitForFunction(frame=>
+  window.confirmedHashTrace?.some(row=>row[0]>=frame),Math.floor(limit/120)*120,{timeout:3000})));
  hostProbe?.mark('formal-poll-complete');
  await collectCompletedEndpoints();
  if(profile)for(let side=0;side<2;++side){const result=await sessions[side].send('Profiler.stop');writeFileSync(resolve(out,`${label}-P${side+1}.cpuprofile`),JSON.stringify(result.profile));}
- const results=await Promise.all(pages.map((p,side)=>p.evaluate(({endpoint,rafAnomaly})=>{
+ const results=await Promise.all(pages.map((p,side)=>p.evaluate(({endpoint,rafAnomaly,c2Stress})=>{
   const postDrain=window.completedEndpointCapture?.postDrain()??null;
   const gl=document.querySelector('canvas').getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');
   const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
@@ -705,9 +769,14 @@ try {
   const startupTransport=window.startupTransportProbe?.snapshot({stop:true});
   return {measurementEndpoint:endpoint,postDrain,stats:endpoint?.stats??null,hash:endpoint?.hash??null,audited:endpoint?.audited??null,
    route:endpoint?.route??null,routeEvidence:endpoint?.routeEvidence??null,renderer,audio:endpoint?.audio??null,measure,impairment,memoryBytes:endpoint?.memoryBytes??null,startupTransport,
+   c2Stress:c2Stress?Array.from(new Float32Array(core.HEAPU8.buffer,core._th09_probe_c2_stress_info(),16)):null,
+   recoveryInfo:(()=>{const at=core._th09_rollback_recovery_info()/4;return Array.from(core.HEAPU32.subarray(at,at+(core.HEAPU32[at]>=2?6:5)));})(),
+   localChargeConfiguration:window.localChargeConfiguration,extraPresentations:core._th09_probe_extra_presentations?.(),
+   cpuBudgetYields:core._th09_probe_budget_yields?.()??null,
+   rafOutage:window.rafOutage,
    audioOutput:window.audioOutputProbe?.snapshot(),responsiveness:window.responsivenessProbe?.snapshot(),touchInput:window.touchInputProbe?.snapshot(),rafDiagnostics:window.rafDiagnosticProbe?.snapshot(),rafAnomaly:rafAnomaly?window.rafAnomalyProbe?.snapshot({final:true,stats:postDrain?.stats}):undefined,networkTransport:window.networkTransportProbe?.snapshot(),liveCallbackCosts:window.liveCallbackCostProbe?.snapshot(),lifecycle:window.gameLifecycle,sdl:endpoint?.sdl??null,confirmedHashes:window.confirmedHashTrace||[]};
- },{endpoint:endpointSnapshots[side]?.completed??endpointSnapshots[side]?.begin??null,rafAnomaly})));
- retainedResults=results;hostProbe?.mark('browser-sample-capture-complete');
+ },{endpoint:endpointSnapshots[side]?.completed??endpointSnapshots[side]?.begin??null,rafAnomaly,c2Stress})));
+ retainedResults=results;parameters.screenshotWindows=screenshotWindows;hostProbe?.mark('browser-sample-capture-complete');
  measurementEndpointQualification=results.map((result,side)=>{const row=qualifyCompletedEndpoint(result.measurementEndpoint,{limit,fallback,expectedRtcPath}),captureError=endpointSnapshots[side]?.error??null;return {...row,side,captureError,qualified:row.qualified&&!captureError};});
  teardownClean=results.length===2&&results.every(result=>result.postDrain?.teardownClean===true);
  if(renderWork)for(const r of results){
@@ -773,6 +842,22 @@ try {
  if(inputMode==='tape')for(const r of results){assert.ok(r.measure.inputTape.length>=limit);r.inputTapeSha256=createHash('sha256').update(JSON.stringify(r.measure.inputTape.slice(0,limit))).digest('hex');}
  if(!release)assert.ok(finalComparable,'Diagnostic frame limit did not reach a fully confirmed common endpoint');
  if(finalComparable){assert.equal(results[0].hash,results[1].hash);if(!release)assert.deepEqual(results[0].audited,results[1].audited);}
+ if(c2Stress){
+  for(const r of results){const info=r.c2Stress;assert.equal(info[0],limit);assert.equal(info[1],22);assert.equal(info[8],10);assert.equal(info[9],10);assert.equal(info[14],c2Stage);assert.ok(info[12]>=Math.floor(limit/120)-2&&info[13]>=Math.floor(limit/120)-2,'C2 fixture did not release regularly');}
+  assert.deepEqual(results[0].c2Stress,results[1].c2Stress,'Confirmed C2 fixture diverged');
+ }
+ for(const r of results)assert.equal(r.recoveryInfo[1],+(recoveryPhase==='after-present'),'Actual recovery timing differs from requested policy');
+ for(const r of results)assert.deepEqual(r.localChargeConfiguration,{enabled:+localChargePriority,accepted:1},'Native local-charge configuration was not accepted');
+ if(rafOutageMs){
+  const {before,overdue,after}=results[0].rafOutage||{};
+  assert.ok(before&&overdue&&after,'RAF outage did not finish');
+  assert.ok(overdue.at-before.at>=100&&after.at-overdue.at>=150,'Overdue observation interval was too short');
+  const minimumTicks=Math.floor((after.at-overdue.at)*.060)-2;
+  assert.ok(after.stats[0]-overdue.stats[0]>=minimumTicks&&after.stats[4]-overdue.stats[4]>=minimumTicks,
+   'Input and simulation fell behind during the RAF outage');
+  assert.ok(after.stats[3]>overdue.stats[3]&&after.recovery[2]>overdue.recovery[2],'Asynchronous correction was not exercised');
+  assert.deepEqual(after.metrics.map((v,i)=>v-overdue.metrics[i]),Array(10).fill(0),'Asynchronous recovery submitted GPU work during a RAF outage');
+ }
  // Preserve the historical frame-filtered calculation for report consumers and
  // exact comparison with frozen reports; it is not the corrected window.
  const legacySummary=results.map(r=>{
@@ -785,7 +870,7 @@ try {
   r.sdlMeasured=Object.fromEntries(fields.map((name,i)=>[name,r.sdl[i]-r.measure.sdlStart[i]]));
   return {logicHz:(last[3]-first[3])*1000/elapsed,elapsedMs:elapsed,firstFrame:first[3],lastFrame:last[3],callbacks:samples.length,waitCallbacks:samples.filter(s=>s[1]===2).length,corrections:last[5]-first[5],resimulated:last[6]-first[6],captures:last[7]-first[7],callbackWorkMs:distribution(samples.map(s=>s[2])),presentationGapMs:distribution(gaps),effectivePresentationGapMs:distribution(effectiveGaps),callbackCompletionGapMs:distribution(completionGaps),rafGapMs:distribution(rafGaps),plannedDelayMs:distribution(r.impairment.planned),deliveredDelayMs:distribution(r.impairment.delivered),scenes:[...new Set(samples.map(s=>s[12]))]};
  });
- const summary=results.map(r=>summarizeSmoothnessWindow(r,{startFrame:180,endFrame:limit}));
+ const summary=results.map(r=>({...summarizeSmoothnessWindow(r,{startFrame:180,endFrame:limit}),networkWake:{calls:r.measure.networkWakeSamples.length,callbackWorkMs:distribution(r.measure.networkWakeSamples.map(s=>s[2]))},timerWake:{calls:r.measure.timerWakeSamples.length,callbackWorkMs:distribution(r.measure.timerWakeSamples.map(s=>s[2]))},recoveryWake:{calls:r.recoveryInfo[2],replayTicks:r.recoveryInfo[3],maxNativeMs:r.recoveryInfo.length>=6?r.recoveryInfo[5]/1000:null}}));
  const summaryMethod={schema:SMOOTHNESS_WINDOW_SCHEMA,primary:'summary: continuous first-cross frontier window; see each window for completeness, terminal closure and all startup/tail costs',legacy:'legacySummary: original next/cursor frame-filtered calculation, retained verbatim; may splice non-adjacent samples after rollback'};
  assert.equal(sha(wasmPath),identity.wasm,'WASM changed during run');assert.equal(sha(relayPath),identity.relay);
  assert.equal(sha(fileURLToPath(new URL('./smoothness-window.mjs',import.meta.url))),identity.smoothnessWindow,'Smoothness window helper changed during run');

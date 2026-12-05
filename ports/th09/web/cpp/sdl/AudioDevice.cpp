@@ -285,6 +285,15 @@ void AudioDevice::sound_position(u32 n,u32 frame){const MixerLock lock(impl->str
 void AudioDevice::sound_pan(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){const float pan=value>=0?1.f-std::pow(10.f,-float(value)/2000.f):std::pow(10.f,float(value)/2000.f)-1.f;web_sfx::pan(&v->sound,pan);ma_sound_set_pan_mode(&v->sound,ma_pan_mode_balance);ma_sound_set_pan(&v->sound,pan);}}
 void AudioDevice::sound_volume(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::volume(&v->sound,volume(value));ma_sound_set_volume(&v->sound,volume(value));}}
 void AudioDevice::sound_play(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))if(!web_sfx::play(&v->sound))ma_sound_start(&v->sound);}
+void AudioDevice::sound_restart(u32 n,i32 pan,i32 gain){
+#ifdef __EMSCRIPTEN__
+    if(auto* voice=impl->voice(n)){
+        const float balance=pan>=0?1.f-std::pow(10.f,-float(pan)/2000.f):std::pow(10.f,float(pan)/2000.f)-1.f;
+        if(web_sfx::restart(&voice->sound,volume(gain),balance,false))return;
+    }
+#endif
+    SoundOutput::sound_restart(n,pan,gain);
+}
 const u32* AudioDevice::statistics()const{
     auto& a=*impl;
     const MixerLock lock(a.stream);

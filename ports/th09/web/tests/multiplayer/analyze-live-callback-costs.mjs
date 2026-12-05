@@ -122,9 +122,9 @@ function analyzeSide(result, side) {
   const maxRafIndex = intervals.reduce((best, v, i) => v.rafGapMs > intervals[best].rafGapMs ? i : best, 0);
   const long = formal.filter(v => v.callbackWorkMs > 50);
   const memory = { heapBytes: result.memoryBytes, renderer: result.renderer };
-  const audioOutput = { nonzeroBlocks: result.audioOutput.nonzeroBlocks,
+  const audioOutput = result.audioOutput ? { nonzeroBlocks: result.audioOutput.nonzeroBlocks,
     sampledValues: result.audioOutput.sampledValues, maxAmplitude: result.audioOutput.maxAmplitude,
-    overflow: result.audioOutput.overflow };
+    overflow: result.audioOutput.overflow } : null;
   return {
     side, configuredCpuRate: report.parameters.cpuThrottle.ratesBySide[side - 1],
     integrity: { valid: probe.valid, errors: probe.errors, overflow: probe.overflow,
@@ -159,6 +159,7 @@ function analyzeSide(result, side) {
   };
 }
 function analyzeHost(host) {
+  if (!host) return null;
   const byPid = new Map();
   for (const sample of host.processSamples) for (const [pid, name, seconds] of sample.rows) {
     const key = pid + ':' + name;
@@ -207,4 +208,4 @@ console.log(JSON.stringify({ output: path.resolve(output), inputSha256: evidence
     ordinary: v.categories['ordinary-single-forward']?.intervals ?? 0,
     over50: v.formalCallbacksOver50.map(x => ({ sampleIndex: x.sampleIndex, frame: x.frame, ordinary: x.ordinary,
       callbackMs: x.callbackWorkMs, pcmChunks: x.counters.pcmChunks, audioMixMs: x.phases.audioMix.exclusiveMs })) })),
-  hostValid: evidence.host.valid }, null, 2));
+  hostValid: evidence.host?.valid ?? null }, null, 2));
