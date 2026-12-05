@@ -2635,13 +2635,22 @@ test('actual BrowserLauncher: importing after directory Create closes installati
   const location=f.router.state.location,state={...location.state};
   if(parentMarker)delete state.eaglerTouhouMpRoom;else state.eaglerTouhouMpRoom=code;
   await React.act(async()=>{await f.router.navigate({pathname:location.pathname,search:location.search,hash:location.hash},{replace:true,state});});
+  const installationJob=session.getSnapshot().installationJob,progress=[];
+  const stopProgress=session.room.service.subscribe(()=>{
+    const value=session.room.service.getSnapshot().preparation;
+    if(value?.stage==='package'&&value.percent!=null)progress.push(value.percent);
+  });
   const input=node('.game-install-dialog input[type=file]');
   Object.defineProperty(input,'files',{configurable:true,value:[importPackageFile()]});
   await React.act(async()=>{input.dispatchEvent(new env.window.Event('change',{bubbles:true}));});
   await until(()=>!env.document.querySelector('.game-install-dialog'),'successful import closes installation');
+  stopProgress();assert.ok(progress.some(value=>value>0),'import counts reach the owning room while the installer is open');
   await until(()=>session.room.service.getSnapshot().preparation?.status==='ready' || !session.room.service.getSnapshot().room,'preparation settles');
   assert.equal(session.room.service.getSnapshot().room?.code,code,'successful import preserves membership');
   assert.equal(node('#mpRoomCode').textContent,code);
+  const preparation=session.room.service.getSnapshot().preparation;
+  session.reportInstallationProgress(installationJob,{stage:'package',message:'stale import',completed:1,total:2});
+  assert.equal(session.room.service.getSnapshot().preparation,preparation,'a completed import cannot overwrite the prepared room');
 });
 
 for(const outcome of ['retry','retry after required data','skip optional','cancel','leave'])test(`actual BrowserLauncher: room installation keeps visible download progress and handles ${outcome}`,async()=>{

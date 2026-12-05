@@ -38,11 +38,13 @@ export async function th075ResourcePackage(index, {layout=RESOURCE_LAYOUT,source
     payloads:new Map([['game-data',blob]])};
 }
 
-export async function splitTh075DataPackage(generation,{readData,signal,compressResource}={}) {
+export async function splitTh075DataPackage(generation,{readData,signal,compressResource,onProgress}={}) {
   const data=await readData(generation,{preferBlob:true}), old=await openContentBundle(data.blob || data.buffer), files=[],payloadsByPath=new Map(),identities=[];
   const {normalizeTh075Resource}=await import('../src/launcher/th075-retail.mjs');
-  for (const path of old.paths) {
-    signal?.throwIfAborted();if(path.startsWith('/fonts/'))continue;
+  const paths=old.paths.filter(path=>!path.startsWith('/fonts/'));
+  onProgress?.({completed:0,total:paths.length});
+  for (const path of paths) {
+    signal?.throwIfAborted();
     let blob=new Blob([await old.read(path)]),original={};
     if(path.endsWith('.z')) {
       const normalized=await normalizeTh075Resource(new Uint8Array(await blob.arrayBuffer()),{signal,compressResource});
@@ -51,7 +53,9 @@ export async function splitTh075DataPackage(generation,{readData,signal,compress
     }
     signal?.throwIfAborted();
     files.push({path,bytes:blob.size,sha256:await sha256Hex(blob),...original});payloadsByPath.set(path,blob);
+    onProgress?.({completed:files.length,total:paths.length});
   }
+  signal?.throwIfAborted();
   const converted=await th075ResourcePackage({schema:RESOURCE_SCHEMA,files,gameplayIdentity:await gameplayIdentityFromEntries(identities)});
   const {descriptor,payloads}=converted;
   if(generation.descriptor.gameVersion)descriptor.gameVersion=generation.descriptor.gameVersion;

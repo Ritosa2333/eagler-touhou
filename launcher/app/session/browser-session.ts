@@ -47,7 +47,7 @@ import {createSitePreferencesModel, bindSitePreferencesToDocument} from '../mode
 import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
 import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
-import {createPackageAcquisition} from '../services/package-acquisition';
+import {createPackageAcquisition, type PreparationProgress} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
@@ -1436,7 +1436,13 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     markBoot: phase => (window as Window & {__eaglerBoot?: {mark(value: string): void}}).__eaglerBoot?.mark(phase),
     onSettled: () => {if (!runtime?.getSnapshot().launched && navigation && !navigation.hasSelection) navigation.syncSelectionFromRoute(); publish({metadataRevision: snapshot.metadataRevision + 1});},
   });
-  let roomInstallation: {request: GameDownload; download?: GameDownload; signal: AbortSignal} | null = null;
+  let roomInstallation: {request: GameDownload; download?: GameDownload; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;
+  function roomResourceProgress(value: PreparationProgress): RoomPreparationProgress {
+    const loaded=value.loaded??value.completed,total=value.totalBytes??value.total;
+    return {status:'preparing',stage:value.stage==='package'?'package':'runtime',
+      percent:total&&loaded!=null?Math.max(0,Math.min(100,loaded/total*100)):null,
+      ...(value.totalBytes?{loaded:value.loaded,total:value.totalBytes}:{}),error:'',title:value.message};
+  }
   const roomOptionalDownloadSkip = new WeakSet<AbortSignal>();
   // The install sheet can import in place or queue a download before closing.
   // Resume this room only after both owners release the selected installation.
@@ -1444,7 +1450,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (context.signal.aborted) return Promise.reject(context.signal.reason);
     const game = gameIdForProduct(context.product);
     const job = {game, version: selectedVersion(game)};
-    const owner: NonNullable<typeof roomInstallation> = {request: job, signal: context.signal};
+    const owner: NonNullable<typeof roomInstallation> = {request: job, signal: context.signal, report};
     roomInstallation = owner;
     return new Promise<void>((resolve, reject) => {
       let joinedDownload = false;
@@ -1592,10 +1598,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
             },
             onProgress(value) {if (!context.isCurrent()) return; operation.input.onProgress?.(value);
               if (!preparingResources) return;
-              const loaded = value.loaded ?? value.completed, total = value.totalBytes ?? value.total;
-              report({status: 'preparing', stage: value.stage === 'package' ? 'package' : 'runtime',
-                percent: total && loaded != null ? Math.max(0, Math.min(100, loaded / total * 100)) : null,
-                ...(value.totalBytes ? {loaded: value.loaded, total: value.totalBytes} : {}), error: ''});},
+              report(roomResourceProgress(value));},
             onRuntimePlan(plan) {operation.input.onRuntimePlan?.(plan); report({status: 'preparing', stage: 'runtime', percent: null, error: '', title: t('room.preparingRuntime')});},
           }), context.signal);
           if (!context.isCurrent()) return;
@@ -1778,6 +1781,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       const completion=recoveryInstallation.complete;recoveryInstallation=null;completion();return true;
     },
     isRoomInstallation(job: GameDownload) {return roomInstallation?.request === job;},
+    reportInstallationProgress(job: GameDownload, progress: PreparationProgress | null) {
+      if (roomInstallation?.request !== job || roomInstallation.signal.aborted) return;
+      roomInstallation.report?.(progress?roomResourceProgress(progress):
+        {status:'preparing',stage:'package',percent:null,error:'',title:t('room.preparingResources')});
+    },
     skipRoomInstallation(job: GameDownload) {
       if (roomInstallation?.request.game === job.game && roomInstallation.request.version === job.version)
         roomOptionalDownloadSkip.add(roomInstallation.signal);

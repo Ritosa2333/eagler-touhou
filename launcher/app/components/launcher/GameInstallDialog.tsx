@@ -134,7 +134,9 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
     setBusy(true);setError('');setImportProgress(null);
     try {
       await session.installation.importFiles(job.game,job.version,files,signal,password||undefined,progress=>{
-        if (importer.current === attempt && !signal.aborted) setImportProgress(progress);
+        if (importer.current === attempt && !signal.aborted) {
+          setImportProgress(progress);session.reportInstallationProgress(job,progress);
+        }
       });
       const next=await session.installation.plan(job.game,job.version,signal);
       if (signal.aborted) return;
@@ -149,6 +151,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       if (importer.current === attempt) importer.current = null;
       if (!lifetime?.aborted) {
         setBusy(false);
+        session.reportInstallationProgress(job,null);
         if (signal.aborted) refreshPlan.current?.();
       }
     }

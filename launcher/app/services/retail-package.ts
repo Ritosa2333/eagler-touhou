@@ -64,9 +64,9 @@ function retailEncoder() {
   };
 }
 
-export async function splitTh075LocalData(generation:InstalledPackageGeneration,readData:typeof readManagedRuntimeData,signal?:AbortSignal) {
+export async function splitTh075LocalData(generation:InstalledPackageGeneration,readData:typeof readManagedRuntimeData,signal?:AbortSignal,onProgress?:(progress:{completed:number;total:number})=>void) {
   const encoder=retailEncoder();
-  try {return await splitTh075DataPackage(generation,{readData,signal,compressResource:encoder.compressResource});}
+  try {return await splitTh075DataPackage(generation,{readData,signal,onProgress,compressResource:encoder.compressResource});}
   finally {encoder.dispose();}
 }
 

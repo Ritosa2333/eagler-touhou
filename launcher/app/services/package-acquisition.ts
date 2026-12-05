@@ -318,11 +318,13 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       try {
         const {splitTh075LocalData}=await import('./retail-package');
         const {readManagedRuntimeData}=await import('../../src/launcher/runtime-preparation.mts');
-        const converted=await splitTh075LocalData(previous,readManagedRuntimeData,request.signal);
+        const converted=await splitTh075LocalData(previous,readManagedRuntimeData,request.signal,
+          value=>progress(request,'package.migratingLegacyProgress',value));
         const result=await deps.installAcquired({descriptor:converted.descriptor,source:installed.installation?.source || 'local',
           reuseCurrent:true,expectedGenerationId:previous.id,signal:request.signal,
           desiredFileIds:[...new Set([...converted.payloads.keys(),...Object.keys(previous.files).filter(id=>converted.descriptor.files[id])])],
-          acquire:async id=>converted.payloads.get(id) || null});
+          acquire:async id=>converted.payloads.get(id) || null,
+          onProgress:value=>progress(request,'package.installingResourcesProgress',{...value})});
         installed={...installed,...result};await installedChanged(game);
         await garbageCollectPackageStore().catch(error=>request.onWarning?.(preparationErrorText(error)));
       } finally {request.onAcquisitionActivity?.(false);}
@@ -776,10 +778,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if(!data||!declaration||!await packageObjectMatches({blob:data},declaration.bytes??null,declaration.sha256??null))throw Error('Invalid th075 legacy data');
       const {splitTh075LocalData}=await import('./retail-package');
       const previous={id:'local-th075-import',game:'th075',descriptor,files:{}} as InstalledPackageGeneration;
-      const converted=await splitTh075LocalData(previous,async()=>({blob:data,bytes:data.size,fileId:dataId}),signal);
+      const converted=await splitTh075LocalData(previous,async()=>({blob:data,bytes:data.size,fileId:dataId}),signal,
+        value=>progress(request,'package.migratingLegacyProgress',value));
       return done(await deps.installAcquired({descriptor:converted.descriptor,source:'local',reuseCurrent:false,signal,
         desiredFileIds:[...new Set([...converted.payloads.keys(),...files.keys()].filter(id=>!!converted.descriptor.files[id]))],
-        acquire:async id=>converted.payloads.get(id)??files.get(id)?.blob??null}));
+        acquire:async id=>converted.payloads.get(id)??files.get(id)?.blob??null,
+        onProgress:value=>progress(request,'package.importingProgress',{...value})}));
     }
     if (game==='th075' && file.name?.toLowerCase()==='th075.data') {
       const descriptor:PackageDescriptor={schema:PACKAGE_DESCRIPTOR_SCHEMA,game:'th075',gameVersion:version,revision:'local-th075-import',

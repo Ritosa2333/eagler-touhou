@@ -2778,7 +2778,7 @@
   "game_spellCards": "スペルカード取得",
   "game_spellAllLoadouts": "全機体・全難易度の合計",
   "game_noSpellStats": "このセーブのスペルカード取得記録は利用できません",
-  "installResources_music": "音楽（thbgm.dat）",
+  "installResources_music": "音楽",
   "installResources_musicTh06": "音楽（bgm フォルダー内の WAV ファイル）",
   "installResources_multiSelect": "注意：インポート時は複数のファイルを選択できます。",
   "room_loadoutGuide_th08_reimuYukari": "高速は霊夢の拡散・誘導弾、低速は紫の前方射撃とロックオン。喰らいボムの猶予が長い。",

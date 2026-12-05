@@ -218,14 +218,23 @@ test('th075 legacy migration preserves other resources and the original installa
   const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
   try{
     const raw=new TextEncoder().encode('original story resource'),header=new Uint8Array(4);new DataView(header.buffer).setUint32(0,raw.length,true);
-    const z=new Uint8Array([...header,...zlibSync(raw,{level:6})]),catalog=new Uint8Array(16),payload=[catalog,z];
-    const rows=payload.map((bytes,i)=>({path:i?'/resources/base/data/character/sakuya/stage1.dat.z':'/music/catalog.bin',offset:i?catalog.length:0,bytes:bytes.length,sha256:digest(bytes)}));
+    const z=new Uint8Array([...header,...zlibSync(raw,{level:6})]),catalog=new Uint8Array(16),payload=[catalog,z,new Uint8Array(4)];
+    const paths=['/music/catalog.bin','/resources/base/data/character/sakuya/stage1.dat.z','/fonts/original-glyphs.bin'];let offset=0;
+    const rows=payload.map((bytes,i)=>{const row={path:paths[i],offset,bytes:bytes.length,sha256:digest(bytes)};offset+=bytes.length;return row;});
     const table=new TextEncoder().encode(JSON.stringify({schema:'eagler-touhou/th075-content/1',files:rows})),head=new Uint8Array(12);head.set(new TextEncoder().encode('E75DATA1'));new DataView(head.buffer).setUint32(8,table.length,true);
     const data=new Blob([head,table,...payload]),font=new Blob(['font reference']);
     const descriptor={schema:'eagler-touhou/package/1',game:'th075',revision:'legacy',runtimeRequirement:{protocol:'eagler-touhou/1',target:'th075',dataFile:'game-data'},
       files:{'game-data':{target:'/th075.data',source:'th075.data',revision:'legacy',bytes:data.size,sha256:await digest(new Uint8Array(await data.arrayBuffer()))},font:{target:'/msgothic.ttc',source:'msgothic.ttc',revision:'font'}},base:{files:['game-data','font']},components:{}};
     const old=await installPackageFromAcquisition({descriptor,source:'local',desiredFileIds:['game-data','font'],acquire:async id=>id==='game-data'?data:font});
-    const converted=await splitTh075DataPackage(old.generation,{readData:readManagedRuntimeData});
+    const progress=[];
+    const converted=await splitTh075DataPackage(old.generation,{readData:readManagedRuntimeData,onProgress:value=>progress.push(value)});
+    assert.deepEqual(progress,[{completed:0,total:2},{completed:1,total:2},{completed:2,total:2}],
+      'conversion progress counts usable resources and excludes retired glyphs');
+    assert.equal(Object.values(converted.descriptor.files).some(file=>file.target.startsWith('/fonts/')),false);
+    const cancelled=new AbortController();
+    await assert.rejects(splitTh075DataPackage(old.generation,{readData:readManagedRuntimeData,signal:cancelled.signal,
+      onProgress:()=>cancelled.abort()}),{name:'AbortError'});
+    assert.equal((await readCurrentPackageGeneration('th075')).generation.id,old.generation.id);
     assert.equal(converted.descriptor.files['game-data'].target,'/th075.resources.json');
     assert.equal(converted.descriptor.runtimeRequirement.th075Resources,1);assert(converted.descriptor.files.font);
     await assert.rejects(installPackageFromAcquisition({descriptor:converted.descriptor,source:'local',reuseCurrent:true,expectedGenerationId:old.generation.id,
