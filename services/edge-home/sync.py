@@ -520,7 +520,8 @@ def prepare_import_only_files(files, source):
             ids.update(id for id, file in descriptor['files'].items() if file.get('target') == data_target)
             for component in descriptor['components'].values():
                 kind = component['type']
-                if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):
+                if (kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav')
+                        or kind == 'resource' and descriptor.get('runtimeRequirement', {}).get('th075Resources') == 1):
                     ids.update(component.get('files', []))
                     ids.update(entry['file'] for entry in component.get('entries', []))
             descriptor_url = '/' + name.lstrip('/')

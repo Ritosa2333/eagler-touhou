@@ -116,6 +116,29 @@ class SyncTests(unittest.TestCase):
             result=sync.verify_edge(config,files,{})
         self.assertEqual(result,{'verifiedFiles':5,'edgeAddress':'203.0.113.10','verifiedResourceRoutes':0})
 
+    def test_independent_th075_resources_require_import_while_fonts_and_languages_remain_downloadable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = pathlib.Path(folder)
+            descriptor = {'runtimeRequirement': {'dataFile': 'index', 'th075Resources': 1}, 'files': {
+                'index': {'source': 'games/th075/resources/index.json', 'target': '/th075.resources.json'},
+                'texture': {'source': 'games/th075/resources/texture.z'},
+                'catalog': {'source': 'games/th075/resources/catalog.bin'},
+                'font': {'source': 'assets/fonts/ume.ttc', 'target': '/msgothic.ttc'},
+                'unicode': {'source': 'shared/unifont.otf', 'target': '/unifont.otf'},
+                'language': {'source': 'games/th075/language/en.zip'}},
+                'components': {'resources': {'type': 'resource', 'files': ['texture', 'catalog']},
+                               'language': {'type': 'language', 'files': ['language']}}}
+            (source / 'th075.package.json').write_text(json.dumps(descriptor))
+            manifest = {'shared': {'resourceMode': 'external'}, 'games': {'th075': {
+                'gameData': {'path': 'th075.resources.json'}, 'package': {'descriptor': 'th075.package.json'}}}}
+            files = {'/' + row['source']: b'content' for row in descriptor['files'].values()}
+            files.update({path: json.dumps(manifest).encode() for path in ('/site-manifest.json', '/host-manifest.json')})
+            blocked = sync.prepare_import_only_files(files, source)
+            self.assertEqual(blocked, {'/games/th075/resources/index.json', '/games/th075/resources/texture.z',
+                                       '/games/th075/resources/catalog.bin'})
+            self.assertTrue(blocked.isdisjoint(files))
+            self.assertTrue({'/assets/fonts/ume.ttc', '/shared/unifont.otf', '/games/th075/language/en.zip'} <= files.keys())
+
     def test_import_only_preserves_support_downloads_and_blocks_declared_originals(self):
         with tempfile.TemporaryDirectory() as folder:
             source = pathlib.Path(folder)
