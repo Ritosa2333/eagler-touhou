@@ -18,9 +18,8 @@ import{createRoot}from'react-dom/client';
 import{RoomWorkspace}from'./app/components/room/RoomWorkspace.tsx';
 import{PlayerSurface}from'./app/components/player/PlayerSurface.tsx';
 import{TouchControlPreview}from'./app/components/settings/TouchControlPreview.tsx';
+import{FullscreenRoomRestartButton}from'./app/components/room/RoomRestartVote.tsx';
 import{LocaleProvider}from'./app/i18n.tsx';
-import{Button}from'./app/ui/controls';
-import{RotateCcw}from'lucide-react';
 import './app/ui/foundation.css';
 import './app/ui/system.css';
 const noop=()=>{},subscribe=()=>noop;
@@ -47,7 +46,7 @@ function App(){
  return <LocaleProvider locale="zh-CN">
   <PlayerSurface open roomWorkspace={!fullscreen} editing={false} gameplayTouchOpacity={playing?1:undefined} gameplayTouchJoystick={joystick} onElement={setHost}>
    {playing && <TouchControlPreview settings={{gameId:state.product==='th09mp'?'th09':'th06',options:{touchEnabled:true,touchMovementMode:joystick?'joystick':'touch-unlimited'}}}/>}
-   {playing&&fullscreen&&state.product==='th06mp'&&<Button variant="unstyled" className="room-restart-fullscreen" type="button" aria-label="发起推把投票"><RotateCcw aria-hidden="true"/></Button>}
+   {playing&&fullscreen&&state.product==='th06mp'&&<FullscreenRoomRestartButton onRequest={noop}/>}
   </PlayerSurface>
   {host&&<RoomWorkspace visible={!fullscreen} service={service} network={network} context={{launched:params.has('playing'),previewReady:true,th09NetworkOverlayOpen:false,launchStage:null,touchEnabled:false,touchMovementMode:'joystick'}} assetUrl={p=>'/'+p} workspaceHost={host} workspaceStage={host.querySelector('.player-stage')} onLeave={noop} onCopyRoomCode={noop} onGuide={noop} onFullscreen={()=>host.requestFullscreen()} onOpenSettings={noop} settingsOpen={false} panel={null} onOpenPanel={noop} onClosePanel={noop}/>}
  </LocaleProvider>;

@@ -155,7 +155,6 @@
     border-radius: 6px;
   }
   .masthead-menu-panel {
-    min-width: 220px;
     border-color: var(--kit-border);
     border-radius: 8px;
     background: var(--kit-popover);

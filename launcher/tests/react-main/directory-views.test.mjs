@@ -49,6 +49,7 @@ before(async () => {
     export * from './src/launcher/room-invite.mts';
     export {MemoryRouter} from 'react-router';
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
+    define: {'import.meta.env': JSON.stringify({VITE_ACCOUNTS_ENABLED:'false'})},
     plugins: [{name: 'installed-deps-original-mts', setup(ctx) {
       ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
       ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
@@ -129,7 +130,7 @@ async function mount(Component, initial, {locale = 'en', strict = false, localeO
 }
 async function mountLobby(f, extra = {}, options = {}) {
   const opens = []; const m = await mount(owners.LobbyDirectoryView, {service: f.service, assetUrl,
-    masthead: null, products: [], onSelect: () => {}, onActivate: () => {}, onNetwork: () => {},
+    masthead: null, rankingsHref: '/ratings.html', products: [], onSelect: () => {}, onActivate: () => {}, onNetwork: () => {},
     onOpenForm: mode => opens.push(mode), ...extra}, options); return {m, opens};
 }
 async function mountDialog(f, mode = 'create', extra = {}, options = {}) {

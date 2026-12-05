@@ -31,7 +31,7 @@ type GameAction = {
   onClick(event: MouseEvent<HTMLElement>): void;
 };
 
-export function BookGameRail<Id extends string>({label, className, groups, search, interactive, favorite, gameAction, footer}: {
+export function BookGameRail<Id extends string>({label, className, groups, search, interactive, favorite, gameAction, footer, railRef}: {
   label: string;
   className?: string;
   groups: readonly BookRailGroup<Id>[];
@@ -39,10 +39,11 @@ export function BookGameRail<Id extends string>({label, className, groups, searc
   interactive: boolean;
   favorite?: {ids: readonly string[]; onToggle(id: string): void};
   footer?: ReactNode;
+  railRef?: Ref<HTMLElement>;
   gameAction(product: LibraryProduct, group: Id): GameAction;
 }) {
   const {t} = useLocale();
-  return <aside className={className ? `book-sidebar ${className}` : 'book-sidebar'} aria-label={label}>
+  return <aside ref={railRef} className={className ? `book-sidebar ${className}` : 'book-sidebar'} aria-label={label}>
     <div className="book-search-slot"><LibrarySearch {...search} interactive={interactive} desktop/></div>
     <nav>
       {groups.map(group => <Disclosure key={group.id} id={group.panelId} open={group.expanded === true} onOpenChange={next => group.onExpand?.(next)}>

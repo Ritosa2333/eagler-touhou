@@ -1,5 +1,5 @@
 import {BookButton} from './BookButton';
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode, Ref} from 'react';
 import { useLocale } from '../../i18n';
 import type { LibraryCardsProps } from './LibraryCards';
 import {BookDirectoryGames} from './BookDirectoryGames';
@@ -23,6 +23,8 @@ export interface LobbySurfaceProps extends Omit<
   assetUrl?(path: string): string;
   roomFilters?: ReactNode;
   roomList: ReactNode;
+  roomListRef?: Ref<HTMLUListElement>;
+  beforeGameChange?: ComponentProps<typeof BookDirectoryGames>['beforeGameChange'];
   hasRooms: boolean;
   loading: boolean;
   emptyState: {
@@ -50,6 +52,7 @@ export function LobbySurface({
   roomTools,
   roomFilters,
   roomList,
+  roomListRef,
   hasRooms,
   loading,
   emptyState,
@@ -105,7 +108,7 @@ export function LobbySurface({
           data-has-rooms={hasRooms}
         >
           {connectionWarning}
-          <ul className="lobby-room-list" id="roomList" aria-busy={loading} hidden={!hasRooms}>
+          <ul ref={roomListRef} className="lobby-room-list" id="roomList" aria-busy={loading} hidden={!hasRooms}>
             {roomList}
           </ul>
           <div className={showLoading ? 'lobby-empty' : 'visually-hidden'} id="listLoading" role="status" hidden={!loading}>

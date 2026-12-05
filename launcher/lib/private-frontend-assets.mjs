@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { rankingPortraitAssets } from "./ranking-portraits.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -8,11 +9,7 @@ const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // absent, the Launcher hides the corresponding optional control.
 export const PRIVATE_FRONTEND_ASSETS = Object.freeze([
   Object.freeze({ source: "private-assets/donation.webp", target: "assets/donation.webp" }),
-  ...Object.entries({th03: 9, th075: 11, th09: 16}).flatMap(([game, count]) =>
-    Array.from({length: count}, (_, character) => Object.freeze({
-      source: `private-assets/${game}-portraits/${character}.webp`,
-      target: `assets/${game}-portraits/${character}.webp`,
-    }))),
+  ...rankingPortraitAssets.map(target => Object.freeze({source: `private-${target}`, target})),
 ]);
 
 export function privateFrontendAssetSource(target) {

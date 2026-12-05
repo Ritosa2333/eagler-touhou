@@ -87,7 +87,26 @@ try {
   await openFilters(3);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.book-room-filter-popup', {hidden:true});
+  const originalRows = '.lobby-game-sidebar [data-book-category-group="original"] [data-lobby-rail-product]';
+  const railBefore = await page.$$eval(originalRows, rows => rows.map(row => row.dataset.lobbyRailProduct));
+  assert.ok(railBefore.length > 1, 'the expanded category has games to reorder');
+  const favoriteId = railBefore.at(-1);
+  const favoriteButton = `[data-book-sidebar-favorite="${favoriteId}"]`;
+  await page.focus(favoriteButton);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((selector,id) => {
+    const first = document.querySelector(selector);
+    return first?.dataset.lobbyRailProduct === id && first.getAnimations().some(animation =>
+      animation.effect.getKeyframes().some(frame => Math.abs(parseFloat(frame.translate?.split(' ')[1])) > 10));
+  }, {}, originalRows, favoriteId);
+  await settle();
+  assert.equal(await page.$eval(favoriteButton, button => document.activeElement === button && button.getAttribute('aria-pressed') === 'true'), true,
+    'the favorite slides to the front of its category without losing keyboard focus');
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
+  await page.keyboard.press('Space');
+  const restored = await page.$$eval(originalRows, rows => ({order:rows.map(row => row.dataset.lobbyRailProduct),
+    moving:rows.some(row => row.getAnimations().some(animation => animation.effect.getKeyframes().some(frame => frame.translate)))}));
+  assert.deepEqual(restored, {order:railBefore, moving:false}, 'reduced motion preserves the order change without a slide');
   const row = '.lobby-game-sidebar .book-rail-game';
   await page.mouse.move(0, 0); await settle();
   const reduced = await style(row);
@@ -135,5 +154,5 @@ try {
     }, compact);
     assert.equal(layout,true,`${width}px: desktop links sit beside the filter; mobile keeps its original order`);
   }
-  console.log('PASS: lobby hover in both themes, selected/disabled states, fixed geometry, no scale, reduced motion and narrow filtering');
+  console.log('PASS: lobby hover in both themes, favorite reorder, keyboard focus, reduced motion and narrow filtering');
 } finally {await browser.close();}

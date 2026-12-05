@@ -76,9 +76,16 @@ try {
     if (location.pathname === '/lobby.html') Object.defineProperty(navigator,'onLine',{value:false});
   });
   await page.setRequestInterception(true);
-  page.on('request', request => {
+  let replayPanelHeld = false, releaseReplayPanel;
+  const replayPanelReady = new Promise(resolve => {releaseReplayPanel = resolve;});
+  page.on('request', async request => {
     const url = new URL(request.url());
     if (url.origin !== origin.origin) return request.abort();
+    // The permanent player must size itself even while the lazy panel is still loading.
+    if (url.pathname === '/app/components/player/ReplayWorkspace.tsx') {
+      replayPanelHeld = true;
+      await replayPanelReady;
+    }
     if (url.pathname === runtime) return request.respond({contentType:'text/html',body:engine});
     if (url.pathname === match+'/1-1') return request.respond({contentType:'application/x-th09-rpyx',body:Buffer.from(data)});
     if (url.pathname in fixtures || url.pathname.startsWith('/api/')) {
@@ -112,6 +119,9 @@ try {
   const tap=async selector=>(await page.waitForSelector(selector,{visible:true,timeout:15000})).evaluate(button=>button.click());
   await tap('.profile-th09-history-meta button');
   await tap('.profile-th09-replays .th09-replay-actions button:first-child');
+  await page.waitForFunction(() => document.querySelector('#gameFrame')?.contentWindow.playStartSize);
+  assert.equal(replayPanelHeld, true, 'playback has started while the panel module is held');
+  releaseReplayPanel();
   await page.waitForSelector('[data-profile-replays] .replay-archive-set',{visible:true,timeout:10000}).catch(async error => {
     throw new Error(JSON.stringify({errors,frames:page.frames().map(frame=>frame.url()),
       text:await page.evaluate(()=>document.body.innerText.slice(-2000))}),{cause:error});

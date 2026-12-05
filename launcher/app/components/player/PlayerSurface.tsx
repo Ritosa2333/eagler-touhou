@@ -3,8 +3,10 @@ import {useLocale} from '../../i18n';
 import {createContext, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefCallback} from 'react';
 import {useWorkspaceViewport} from './use-workspace-viewport';
 import {useWorkspaceLayout} from './workspace-layout';
+import './replay-workspace.css';
 import './workspace-viewport.css';
 import './playback-fullscreen.css';
+import './touch-corner.css';
 
 /** Controls can compose inside the stage without moving or remounting the iframe. */
 export const PlayerStage = createContext<HTMLDivElement | null>(null);
