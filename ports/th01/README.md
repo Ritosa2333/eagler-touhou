@@ -46,4 +46,9 @@ node ports/th01/scripts/build-eagler.mjs --assets="<原运行时 web 目录>" --
 
 单人开场在 HIT KEY 后从中线展开标题菜单框，边框到位后显示选项。START 以 16 级调色板渐隐切入神社，保留关卡逐字演出与原音效。最后一命耗尽后先播放灵梦倒地、交替滚屏与五向粒子，再显示续关。倒地和粒子取自原盘 `MIKO.PTN`，随同新版资源包装入。
 
-核心可从本分支父提交的 `game.wasm` 重建：依次运行 [风转场补丁](scripts/patch-sariel-wind.cjs) 和 [暂停调色板补丁](scripts/patch-pause-palette.cjs)，后者使用 `ports/th01/scripts` 锁定的 WABT。
+原版演出核心的构建顺序是 [风转场补丁](scripts/patch-sariel-wind.cjs)、[暂停调色板补丁](scripts/patch-pause-palette.cjs)、[开球重置补丁](scripts/patch-orb-reset.cjs)。提交 `7b84957d6` 中的 `ports/th01/web/game.wasm` 已包含前两步，可直接作为开球重置补丁的输入：
+
+```sh
+npm ci --prefix ports/th01/scripts
+node ports/th01/scripts/patch-orb-reset.cjs <输入.wasm> <输出.wasm>
+```
