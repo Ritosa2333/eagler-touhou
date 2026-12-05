@@ -170,7 +170,6 @@ test("release planning separates publication changes from game compilation", asy
     delete product.musicRuntime.requiresCompleteOgg;
     product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
     product.musicRuntime.progressiveMultiplayer = true;
-    product.multiplayer = {resourcePreparation: {modes: ['lazy', 'normal'], manifest: 'th075MultiplayerAssets'}};
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
     product.package.musicMounts.ogg = '/bgm';

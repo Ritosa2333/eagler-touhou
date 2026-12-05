@@ -8,6 +8,7 @@ import {oggMusic, originalMusicProgress,installHostedOgg} from './game-resources
 import {runtimeOggFileIds} from './game-music-selection';
 import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
+import {isTh075Resources} from '../../package/th075-resources.mjs';
 
 // One document-lived acquisition owner gets one progressive worker per game.
 // A replaced Runtime waits for its predecessor's current object transaction,
@@ -33,6 +34,9 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     onUpdateReady: () => input.onUpdateReady?.(epoch),
   }).catch(error => {input.onBackgroundError?.(error, `${game}: background Package update failed${deferredUpdate.installation?.source === 'local' ? ' for local install' : ''}`);}) : Promise.resolve();
   if (!loaded || !resources || !oggMusic(prepared.music) || !currentOgg() || ((['th01','th02','th03','th04'].includes(game)) && prepared.music !== 'ogg-akyu')) {await backgroundUpdate; return;}
+  if (isTh075Resources(resources) && !original && runtimeOggFileIds(resources.descriptor,input.productId).every(id=>!!resources.descriptor.files[id].sha256)) {
+    await backgroundUpdate;return;
+  }
   const initial = new Set(prepared.plan.localOgg?.fileIds ?? []);
   const ids = runtimeOggFileIds(resources.descriptor, input.productId);
   const remaining = ids.filter(id => !initial.has(id));

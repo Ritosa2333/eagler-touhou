@@ -1,12 +1,10 @@
 import {retailArchiveLimits} from '../../src/launcher/retail-package.mjs';
 import {cachedTh128Edition, prepareTh128CloudLanguage, th128Languages} from './th128-cloud-language';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
-import {PRODUCT_GAMES, languagePriority, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
-import type {MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
-import {resourcePreparationModes} from './resource-preparation';
+import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
-import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
+import {installPackageFromAcquisition,fetchPackageFile,type PackageInstallTotalsListener,type PackageInstallProgress} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
@@ -16,6 +14,7 @@ import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contrac
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
+import {isTh075Resources,readTh075ResourceStatus,type Th075ResourceStatus} from '../../package/th075-resources.mjs';
 import {uninstallPackage,garbageCollectPackageStore,reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {declareHostedOgg,installHostedOgg} from './game-resources';
 import {checkPreparationAbort, type PackageAcquisition, type PreparationProgress} from './package-acquisition';
@@ -28,7 +27,7 @@ export interface GameInstallPlan {
   music: InstallResource;
   languages: InstallResource[];
   dataReady: boolean;
-  resourceModes?: readonly MultiplayerResourceMode[];
+  resourceFiles?: Th075ResourceStatus;
 }
 
 function th06MusicFile(name: string) {
@@ -40,7 +39,7 @@ function th06MusicFile(name: string) {
 export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   acquisition: PackageAcquisition; baseUrl: string; translate: Translate;
 }) {
-  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal, productId: ProductId = game): Promise<GameInstallPlan> {
+  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
     const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
     const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
     if (!host) throw Error(t('installResources.availabilityUnknown'));
@@ -92,10 +91,9 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
-    const modes = version === 'original' ? resourcePreparationModes(productId, host) : ['normal'] as const;
-    return {required, dataReady, languages, music, ...(modes.includes('lazy') ? {
-      resourceModes: modes,
-    } : {})};
+    const resourceFiles=isTh075Resources(current)?await readTh075ResourceStatus(current!):undefined;
+    if(resourceFiles&&ogg.length)music.ready=ogg.every(id=>resourceFiles.files.some(file=>file.fileId===id&&file.present));
+    return {required, dataReady, languages, music, ...(resourceFiles?{resourceFiles}:{})};
   }
 
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, onProgress?: (value: PreparationProgress) => void) {
@@ -338,6 +336,29 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     await acquisition.refreshInstalled(game);
     await garbageCollectPackageStore();
   }
-  return {plan,importFiles,download,remove};
+  /** Selection policy belongs to the download UI; storage stays in the shared installer. */
+  async function downloadResources(game:'th075',version:GameVersion,fileIds:readonly string[],options:{signal?:AbortSignal;onTotals?:PackageInstallTotalsListener;onProgress?:(progress:PackageInstallProgress)=>void}={}) {
+    const {signal}=options;
+    const original=acquisition.getOriginalMusicTask(game);
+    if(original&&!original.getSnapshot().done){if(signal)await waitWithAbort(original.done,signal);else await original.done;}
+    let current=await acquisition.readCurrent(game,{gameVersion:version});
+    if(!isTh075Resources(current.generation)){
+      await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal});
+      current=await acquisition.readCurrent(game,{gameVersion:version});
+    }
+    const generation=current.generation;
+    if(!generation||!isTh075Resources(generation))throw Error('th075 independent resources are unavailable');
+    const allowed=new Set(Object.entries(generation.descriptor.files).filter(([,file])=>/^\/(?:resources|music)\//.test(file.target)).map(([id])=>id));
+    if(fileIds.some(id=>!allowed.has(id)))throw Error('Unknown th075 resource selection');
+    const fetchImpl=acquisition.getPackageFetch(game);
+    const installed=await installPackageFromAcquisition({descriptor:generation.descriptor,source:current.installation?.source||'remote',
+      expectedGenerationId:generation.id,reuseCurrent:true,desiredFileIds:[...new Set([...Object.keys(generation.files),...fileIds])],...options,
+      acquire:async(_id,file)=>{
+        if(originalResourcesRequireImport(acquisition.getMetadata().siteManifest,game))throw Error(t('package.importServerNoFiles'));
+        return fetchPackageFile(file,baseUrl,{fetchImpl,signal});
+      }});
+    await acquisition.refreshInstalled(game);return installed.generation;
+  }
+  return {plan,importFiles,download,downloadResources,remove};
 }
 export type GameInstallation = ReturnType<typeof createGameInstallation>;

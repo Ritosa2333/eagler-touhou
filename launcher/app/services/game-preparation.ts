@@ -18,7 +18,7 @@ import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, ty
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
 import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
-import {usesLazyResources} from './resource-preparation';
+import {isTh075Resources} from '../../package/th075-resources.mjs';
 import {startPreparedGameBackground} from './game-preparation-background';
 import {oggStartup, requiresCompleteOgg, runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
@@ -106,6 +106,7 @@ function identityPlan(input: FilePreparationInput, acquired: PackageAcquisitionR
   if (!entry) throw new Error(input.translate('runtime.multiplayerRuntimeMissing', {game: game}));
   const publishedRuntime = !!host?.shared.runtimeManifest;
   return {game, runtimeVariant, generation: acquired.generation, entry, publishedRuntime,
+    ...(game === 'th075' ? {th075ResourcesRemote:!!host&&!originalResourcesRequireImport(host,game)} : {}),
     // A versioned TH128 MP entry still needs the Host that authorizes it.
     ...(!host ? {localCatalogRuntime: true} : !publishedRuntime || input.productId === 'th128mp' ? {runtimeHost: host} : {}),
     configure: {music: 'none'}};
@@ -152,17 +153,7 @@ async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcq
   checkPreparationAbort(input.signal);
   return plan;
 }
-async function th075RoomAssetPlan(input: GamePreparationInput): Promise<RuntimePlan | null> {
-  if (input.productId !== 'th075mp' || input.settings.gameVersion !== 'original' || (input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload')) return null;
-  const host = input.acquisition.getMetadata().siteManifest, game = host?.games.th075;
-  if (!host || !game?.multiplayerRuntime) return null;
-  const local = await input.acquisition.readCurrent('th075', {gameVersion: input.settings.gameVersion});
-  if (!usesLazyResources(input.productId, host, local, input.acquisition.getResourceMode?.(input.productId))) return null;
-  return {game: 'th075', runtimeVariant: 'multiplayer', entry: game.multiplayerRuntime,
-    generation: null, th075SplitAssets: true, runtimeHost: host, publishedRuntime: !!host.shared.runtimeManifest,
-    configure: {music: 'none'}};
-}
-function effectiveMusic(input: GamePreparationInput, generation: InstalledPackageGeneration | null, host: SiteManifest | null, splitAssets = false) {
+function effectiveMusic(input: GamePreparationInput, generation: InstalledPackageGeneration | null, host: SiteManifest | null) {
   const {settings, acquisition} = input, hosted = host?.games[settings.gameId];
   const policy = PRODUCT_GAMES[settings.gameId].musicRuntime;
   const metadata = acquisition.getMetadata();
@@ -170,7 +161,7 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     musicSources: 'sources' in policy ? policy.sources : [],
     embeddedOgg: settings.context.musicAvailability.embeddedOgg,
     midiAvailable: PRODUCT_GAMES[settings.gameId].musicCapabilities.midi && hosted?.music.midi.supported !== false,
-    importServer: originalResourcesRequireImport(host, settings.gameId), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
+    importServer: originalResourcesRequireImport(host, settings.gameId), remoteOggAdvertised: !!hosted?.music.ogg,
     remoteRevision: metadata.releaseCatalog?.games[settings.gameId]?.revision ?? null,
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});
@@ -215,7 +206,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   const launcherControls = () => ({restartButtonEnabled: settings.options.restartButtonEnabled,
     thpracTouchControlsEnabled: settings.options.thpracTouchControlsEnabled, magnifierEnabled: settings.options.magnifierEnabled,
     touchControlOpacity: settings.options.touchControlOpacity, touchLayout: input.touchLayout ? structuredClone(input.touchLayout) : null});
-  let music = effectiveMusic(input, generation, host, initial.th075SplitAssets);
+  let music = effectiveMusic(input, generation, host);
   const catalog = input.productId === 'th03mp' ? settings.context.languages : buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
     legacyLanguages: host?.games[settings.gameId]?.languages, offlineEntries: settings.context.languages,
     generation, translate: t, priority: languagePriority});
@@ -259,7 +250,9 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     replay: input.replayPath !== undefined || input.replayWorkspace === true,
   });
   if (input.optionalDownloadSignal?.aborted) music = 'none';
-  ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
+  const demandMusic = isTh075Resources(generation) && runtimeOggFileIds(generation!.descriptor,input.productId).length > 0 &&
+    runtimeOggFileIds(generation!.descriptor,input.productId).every(id=>!!generation!.descriptor.files[id].sha256);
+  if (!demandMusic) ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
     completeSet: completeOgg,
     downloadSignal: input.optionalDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,
     translate: t, onProgress: input.onProgress, onWarning: input.onWarning}));
@@ -268,7 +261,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   if (music !== 'none' && PRODUCT_GAMES[settings.gameId].musicCapabilities.midi) await input.prepareMidi(music);
   guard();
   const useOptionalAlbum = !('embeddedOgg' in musicPolicy && musicPolicy.embeddedOgg === true) || music === 'ogg-akyu';
-  const ids = generation && oggMusic(music) && useOptionalAlbum ? runtimeOggFileIds(generation.descriptor, input.productId).filter(id => !!generation!.files[id]?.objectId) : [];
+  const ids = !demandMusic && generation && oggMusic(music) && useOptionalAlbum ? runtimeOggFileIds(generation.descriptor, input.productId).filter(id => !!generation!.files[id]?.objectId) : [];
   const options = gameRuntimeOptions(input, language, music, host);
   const th128 = initial.game === 'th128' ? th128InstalledConfigure(language, music,
     gameRuntimeOptions(input, th128LanguageAvailable(language) ? TH128_INSTALLED_LANGUAGE : language, music, host),
@@ -281,8 +274,8 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   const shared = await sharedResources({game: settings.gameId, generation, host, language,
     thprac: settings.options.thpracEnabled, baseUrl: input.baseUrl, translate: t, acquisition, signal: input.signal});
   const plan: RuntimePlan = {...initial, ...(generation && generation !== initial.generation ? {resourceGeneration: generation} : {}),
-    configure: th128?.configure ?? {language, music: musicTransport(music), resources: initial.th075SplitAssets || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
-      runtimeResources: initial.th075SplitAssets ? [] : remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
+    configure: th128?.configure ?? {language, music: musicTransport(music), resources: demandMusic || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
+      runtimeResources: remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
     ...(generation ? {resourceFileIds: packageResourceIds(generation)} : {}),
     ...(ids.length ? {localOgg: {fileIds: oggStartup(generation!, {productId: input.productId, completeSet: completeOgg, music}).fileIds, fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
     launcherControls: launcherControls()};
@@ -303,10 +296,9 @@ export async function prepareFilePlan(input: FilePreparationInput): Promise<Runt
  * multiplayer resources without navigating or writing into that native epoch. */
 export async function prepareRoomResourcePlan(input: GamePreparationInput): Promise<PreparedGamePlan> {
   if (input.multiplayer?.kind !== 'room-preload') throw new Error('Room resource preparation requires a room-entry intent');
-  const request = requestFor(input, true), split = await th075RoomAssetPlan(input);
-  const acquired = split ? null : await input.acquisition.acquire(request);
+  const acquired = await input.acquisition.acquire(requestFor(input, true));
   const guard = () => checkPreparationAbort(input.signal);
-  const plan = split ?? identityPlan(input, acquired!);
+  const plan = identityPlan(input, acquired);
   if (plan.game === 'th128') plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
   await mountCloudLanguage(input, plan);
   guard(); return finishPlan(input, plan, guard);
@@ -355,10 +347,9 @@ export async function prepareGameCheck(input: GamePreparationInput & {
 export async function prepareGame(input: GamePreparationInput & {runtime: RuntimeService}): Promise<PreparedGame> {
   if (!input.runtime.prepareWithReady) throw new Error('Game preparation requires the native-ready Runtime continuation');
   if (input.multiplayer?.kind === 'preflight') throw new Error('Use the exclusive Runtime game-check owner for preflight');
-  const request = requestFor(input, true), split = await th075RoomAssetPlan(input);
-  const acquired = split ? null : await input.acquisition.acquire(request);
+  const acquired = await input.acquisition.acquire(requestFor(input, true));
   checkPreparationAbort(input.signal);
-  const initial = split ?? await initialGamePlan(input, acquired!);
+  const initial = await initialGamePlan(input, acquired);
   if (input.multiplayer?.kind === 'room') initial.multiplayerProgram = {
     generation: new URL(input.multiplayer.options.netplayUrl).searchParams.get('runtimeGeneration') ?? undefined,
   };

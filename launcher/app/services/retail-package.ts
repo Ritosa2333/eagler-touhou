@@ -4,6 +4,11 @@ import wasmUrl from 'wasm-media-encoders/wasm/ogg.wasm?url';
 import encoderWorkerUrl from './retail-ogg.worker?worker&url';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
 import type {SiteGameData} from '../../src/contracts/site-manifest.mts';
+import {splitTh075DataPackage} from '../../package/th075-resources.mjs';
+import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
+import type {readManagedRuntimeData} from '../../src/launcher/runtime-preparation.mts';
+import {readCurrentPackageGeneration,readPackageObject,packageObjectMatches} from '../../package/package-store.mjs';
+import {isTh075Resources} from '../../package/th075-resources.mjs';
 
 export type {RetailInput} from '../../src/launcher/retail-package.mjs';
 
@@ -59,6 +64,12 @@ function retailEncoder() {
   };
 }
 
+export async function splitTh075LocalData(generation:InstalledPackageGeneration,readData:typeof readManagedRuntimeData,signal?:AbortSignal) {
+  const encoder=retailEncoder();
+  try {return await splitTh075DataPackage(generation,{readData,signal,compressResource:encoder.compressResource});}
+  finally {encoder.dispose();}
+}
+
 export async function encodeRetailWavs(files: readonly File[], signal?: AbortSignal, onTrack?: (track: RetailTrack) => void) {
   const encoder = retailEncoder();
   const tracks: File[] = [];
@@ -94,7 +105,20 @@ export async function convertRetailPackage(options: {
   let inputs: RetailInput[] | undefined;
   try {
     inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
-    return await createRetailPackage({...options, inputs, ...encoder});
+    let reuseResource: Parameters<typeof createRetailPackage>[0]['reuseResource'];
+    if(options.game==='th075'&&globalThis.indexedDB){
+      const {generation}=await readCurrentPackageGeneration('th075');
+      if(isTh075Resources(generation)){
+        const resources=new Map(Object.entries(generation!.descriptor.files).filter(([,file])=>typeof file.rawSha256==='string').map(([id,file])=>[file.rawSha256,{id,file}]));
+        reuseResource=async(_path,rawSha256,rawBytes)=>{
+          const entry=resources.get(rawSha256);if(!entry||entry.file.rawBytes!==rawBytes)return null;
+          const objectId=generation!.files[entry.id]?.objectId || 'obj-'+entry.file.sha256;
+          const stored=await readPackageObject(objectId);
+          return stored&&await packageObjectMatches(stored,entry.file.bytes??null,entry.file.sha256??null) ? stored.blob??new Blob([stored.data!]) : null;
+        };
+      }
+    }
+    return await createRetailPackage({...options, inputs, ...encoder,reuseResource});
   } finally {
     encoder.dispose();
     if (inputs) await releaseRetailInputs(inputs);

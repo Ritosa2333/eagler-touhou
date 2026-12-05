@@ -1432,7 +1432,7 @@ for(const mode of ['split','missing-index','import','local'])test(`th075 room re
     ...(mode==='missing-index'?{}:{th075MultiplayerAssets:{path:'assets/th075mp/index.json',sha256:hash}}),
   }}};
   const service=owner.createRoomPreparation({
-    acquisition:{getMetadata:()=>({siteManifest:host}),getGameVersion:()=> 'original',getResourceMode:()=> 'lazy',
+    acquisition:{getMetadata:()=>({siteManifest:host}),getGameVersion:()=> 'original',
       readCurrent:async()=>({generation,installation:generation?{source:'local'}:null}),refreshInstalled:async()=>{},
       fetchImpl:async()=>assert.fail('preparation gate cannot download full game data')},
     requestInstallation:async()=>{events.push('install');generation={game:'th075'};},metadataReady:async()=>{},
@@ -1441,7 +1441,7 @@ for(const mode of ['split','missing-index','import','local'])test(`th075 room re
   });
   const result=await service.prepare({product:'th075mp',signal:controller.signal,isCurrent:()=>true},()=>{});
   assert.equal(result.runtimeGeneration,hash);
-  assert.deepEqual(events,mode==='import'||mode==='missing-index'?['install','program']:['program']);
+  assert.deepEqual(events,mode==='local'?['program']:['install','program']);
 });
 
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {
@@ -1988,7 +1988,7 @@ test('TH09 spectator invite joins without seating and waits for authoritative sp
 for(const product of spectatorProducts)
 test(`${product} resumes an admitted spectator launch after explicit resource recovery`,async()=>{
  let installed=false;
- const f=roomFixture({testBuild:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
+ const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
  f.service.enterRoom(product,'1234',false);await flush();const socket=f.sockets[0];socket.open();
  const timing=multiplayerInputTimingPolicy(multiplayerConfigForProduct(product));
  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,
@@ -2164,7 +2164,7 @@ test('TH09 directory admits full and starting rooms before spectator history is 
 });
 
 for(const product of spectatorProducts.filter(product=>!multiplayerConfigForProduct(product).inGameSelection))test(`Directory observer intent never auto-reserves a player seat: ${product}`,async()=>{
-  const f=roomFixture({testBuild:()=>true});
+  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true});
   assert.equal(f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true}),product),true);
   await flush();const socket=f.sockets.at(-1);socket.open();
   socket.message({type:'state',room:roomState('other_host',{seats:[{clientId:'other_host',name:'A',loadout:0,ready:true},{clientId:'other_guest',name:'B',loadout:1,ready:true}]})});

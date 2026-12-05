@@ -1,6 +1,34 @@
 import {sha256Hex} from '../../package/package-integrity.mjs';
-import {CONTENT_SCHEMA as TH075_CONTENT_SCHEMA, gameplayIdentityFromEntries, storyResource} from '../../lib/contracts/th075-content.mjs';
-export {TH075_CONTENT_SCHEMA};
+import {zlibSync} from 'fflate';
+import {RESOURCE_SCHEMA, RESOURCE_COMPRESSION_OPTIONS, validateResourceIndex, gameplayIdentityFromEntries, storyResource} from '../../lib/contracts/th075-content.mjs';
+
+export async function compressTh075Resource(input, signal) {
+  signal?.throwIfAborted();
+  const raw = new Uint8Array(await input.arrayBuffer());
+  const sha256 = await sha256Hex(raw);
+  signal?.throwIfAborted();
+  return {blob:new Blob([zlibSync(raw,RESOURCE_COMPRESSION_OPTIONS)]),sha256};
+}
+
+/** Canonicalize a legacy zlib entry without keeping the entire archive in memory. */
+export async function normalizeTh075Resource(packed, {signal,compressResource=compressTh075Resource} = {}) {
+  if (packed.length < 5) throw Error('Truncated th075 resource');
+  const size = new DataView(packed.buffer,packed.byteOffset,4).getUint32(0,true);
+  if (!size || size > 128*1024*1024) throw Error('Invalid th075 resource size');
+  const raw = new Uint8Array(size), reader = new Blob([packed.subarray(4)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  let offset=0;
+  try {
+    for (;;) {
+      signal?.throwIfAborted();
+      const {done,value}=await reader.read();if(done)break;
+      if (offset+value.length>size) throw Error('Oversized th075 resource');
+      raw.set(value,offset);offset+=value.length;
+    }
+  } finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
+  if (offset!==size) throw Error('Truncated th075 resource');
+  const result=await compressResource(new Blob([raw]),signal);
+  return {blob:new Blob([word(size),result.blob]),rawBytes:size,rawSha256:result.sha256};
+}
 
 export function th075Directory(bytes, archiveSize) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -63,20 +91,23 @@ export async function th075MusicTracks(blob) {
   return tracks;
 }
 
-export async function th075Data(base, patch, signal, onProgress, compressResource) {
-  const files = [], payloads = [];
-  let offset = 0;
+/** Emit independent resources with backpressure; no outer DATA is required. */
+export async function th075Resources(base, patch, {signal, onProgress, compressResource, onResource, reuseResource} = {}) {
+  const files = [], payloads = new Map();
   async function add(path, blob) {
     signal?.throwIfAborted();
-    files.push({path, offset, bytes: blob.size, sha256: await sha256Hex(blob)});
-    payloads.push(blob); offset += blob.size;
-    if (offset > 511 * 1024 * 1024) throw Error('th075 DATA exceeds Runtime capacity');
+    const file = {path, bytes: blob.size, sha256: await sha256Hex(blob)};
+    files.push(file);
+    return file;
   }
   const editions = [
     ['base', base, await directory(base, 'data/system/title.dat')],
     ['patched', patch, await directory(patch, 'data/character/meiling/meiling.pat')],
   ];
-  await add('/music/catalog.bin', new Blob(cues.flatMap(([id, start, end]) => [id,start,end,Number(start > 0)].map(word))));
+  const catalog = new Blob(cues.flatMap(([id, start, end]) => [id,start,end,Number(start > 0)].map(word)));
+  const catalogFile = await add('/music/catalog.bin', catalog);
+  if (onResource) await onResource(Object.freeze(catalogFile), catalog);
+  else payloads.set(catalogFile.path, catalog);
   const total = editions.reduce((sum, [, , index]) => sum + index.size, 0);
   let completed = 0;
   const identities = [];
@@ -84,15 +115,23 @@ export async function th075Data(base, patch, signal, onProgress, compressResourc
     for (const [name, {offset: start, size}] of index) {
       signal?.throwIfAborted();
       const input = archive.slice(start, start + size), path = '/resources/' + edition + '/' + name + '.z';
-      const result = compressResource ? await compressResource(input, signal) : {
-        blob: await new Response(input.stream().pipeThrough(new CompressionStream('deflate'), {signal})).blob(),
-        sha256: await sha256Hex(input),
-      };
-      await add(path, new Blob([word(size), result.blob]));
+      let result;
+      if(reuseResource){
+        const sha256=await sha256Hex(input),cached=await reuseResource(path,sha256,size);
+        if(cached)result={blob:cached.slice(4),sha256};
+      }
+      result ||= await (compressResource || compressTh075Resource)(input, signal);
+      const packed = new Blob([word(size), result.blob]);
+      const file = await add(path, packed);
+      file.rawBytes = size; file.rawSha256 = result.sha256;
+      if (!/^[a-f0-9]{64}$/.test(file.rawSha256)) throw Error('Invalid th075 original resource identity');
+      signal?.throwIfAborted();
+      if (onResource) await onResource(Object.freeze(file), packed);
+      else payloads.set(path, packed);
       if (!storyResource(path)) identities.push([path,result.sha256]);
       onProgress?.({completed: ++completed, total});
     }
   }
-  const table = new Blob([JSON.stringify({schema: TH075_CONTENT_SCHEMA, files, gameplayIdentity:await gameplayIdentityFromEntries(identities)})]);
-  return new Blob(['E75DATA1', word(table.size), table, ...payloads]);
+  const index = validateResourceIndex({schema:RESOURCE_SCHEMA,files,gameplayIdentity:await gameplayIdentityFromEntries(identities)});
+  return {index,payloads};
 }
