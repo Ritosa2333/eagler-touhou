@@ -4976,17 +4976,18 @@
      if(perfectHudConfigured){
          for(const auto& node:bossHud->snapshots()){
              const auto& state=node.state;if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
-@@ -5567,22 +5472,26 @@
+@@ -5567,22 +5472,27 @@
          }
      }
      const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
--    if(playerConfigured){
+-    if(playerConfigured&&playerHit->snapshot().gate.stateF78!=2){
 -        const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
 -        if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
 -            const auto position=world->playerAimPosition();
 -            const auto outline=playerHit->powerOutline(grazeGlobals.powerRaw);
 +    if(playerConfigured)for(unsigned seat=0;seat<(coopActive()?coop->seats:1u);++seat){
 +        const auto& body=seat?coop->extra[seat-1]->body:*playerHit;
++        if(!coopActive()&&body.snapshot().gate.stateF78==2)continue;
 +        const auto* state=body.animationState();const auto* sprite=body.spriteInfo();
 +        if(!state||!sprite||!state->visible||!(state->flags&2U)||state->deleteRequested)continue;
 +        auto position=world->playerAimPosition();
