@@ -1347,7 +1347,7 @@ const menu={
   page:'main',main:0,difficulty:1,route:0,option:0,music:0,pause:0,
   versionIndex:0,infoMode:'text',infoTitle:'INFO',infoDescription:'',infoReturn:'main',optionsInitialized:false,
   launching:false,launchId:0,launchReturn:'route',launchSelection:null,launchMessage:'',launchPreviousAutoFlow:false,
-  audioUnlocked:false,audioUnlockPromise:null,suppressTitleAudio:false,musicRequestId:0,
+  audioUnlocked:false,audioUnlockPromise:null,suppressTitleAudio:false,musicRequestId:0,startupMusicPending:false,
   fault:false,pauseOpen:false,faultReason:'',
 };
 const menuDifficultyNames=['RANK 0 / EASY','RANK 1 / NORMAL','RANK 2 / HARD','RANK 3 / LUNATIC'];
@@ -2098,7 +2098,7 @@ function stopTitleSource(){
   state.source=null;
 }
 function startTitleSource(){
-  if(!state.audio||state.audio.state==='closed'||!state.gain||!state.buffer||!state.track)return;
+  if(menu.startupMusicPending||!state.audio||state.audio.state==='closed'||!state.gain||!state.buffer||!state.track)return;
   stopTitleSource();
   if(state.ordinaryMainMusic&&!state.ordinaryMainMusic.disposed){
     const music=state.ordinaryMainMusic;music.track=state.track;music.buffer=state.buffer;music.start();state.source=music.source;recordOwnedHeardTrack(state.track.name).catch(error);return;
@@ -2645,6 +2645,7 @@ async function loadVariant(variant){
       if(ticket!==state.loading)return;
       state.buffer=buffer;state.track=track;
     }
+    stopDeadline();
     if(startup){await startup.ready;startup.close();}
     if(ticket!==state.loading||signal.aborted)return;
     state.module=module;state.manifest=manifest;state.base=base;
@@ -2657,7 +2658,7 @@ async function loadVariant(variant){
     find('#segment').disabled=!module._th128_world_enable_bullet_updates;
     find('#shots').disabled=!module._th128_world_enable_player_shots;
     find('#play-stage').disabled=!module._th128_world_enable_z_fire;
-    enterTitleMenu();
+    enterTitleMenu({fromStartup:true});
     syncDebugStageJumpControls();
   }catch(problem){if(ticket===state.loading&&problem.name!=='AbortError')error(problem);}
   finally{startup?.close();stopDeadline();}
@@ -2980,6 +2981,11 @@ async function advanceSerial(){
   if(state.mainSaveDebugBusy)return;
   const owner=originalMainController(),frame=owner.module._th128_frame();
   const snapshot=await owner.step();
+  // Retail cold boot issues the title BGM Play command on title tick 11.
+  if(menu.startupMusicPending&&state.module===owner.module&&owner.module._th128_frame()>=11){
+    menu.startupMusicPending=false;
+    if(menu.audioUnlocked&&!state.source)startTitleSource();
+  }
   syncNativeMenuState();
   const canDemo=!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
     &&!snapshot.mainAction&&owner.prepared&&state.active&&!state.paused&&!state.worldMode&&!state.launcherExited
@@ -4517,8 +4523,9 @@ function maybeAutoHandoff(){
     state.handoffFailed=false;state.pendingCarryToken=0;
   })().catch(problem=>{if(generation===state.handoffGeneration)handoffFailure(problem.message??String(problem));});
 }
-function enterTitleMenu(){
+function enterTitleMenu({fromStartup=false}={}){
   menu.page='main';menu.launching=false;menu.audioUnlocked=false;menu.audioUnlockPromise=null;
+  menu.startupMusicPending=fromStartup;
   menu.suppressTitleAudio=false;menu.infoMode='text';menu.optionsInitialized=false;
   menu.fault=false;menu.pauseOpen=false;menu.faultReason='';
   syncDebugRespawnUI(null);

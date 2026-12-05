@@ -51,7 +51,10 @@ test('ordinary sealed Music7 adoption keeps the same source muted after reconnec
 });
 test('actual legacy title source connects to the music policy, not the SFX destination',()=>{
  const g=graph(),state={audio:g.context,gain:g.master,buffer,track:{...track},source:null,ordinaryMainMusic:null};
- const run=load('startTitleSource','stopMenuMusic',{state,stopTitleSource(){},recordOwnedHeardTrack:async()=>{},error:assert.fail,musicOutput:policy.musicOutput});
+ const menu={startupMusicPending:true};
+ const run=load('startTitleSource','stopMenuMusic',{state,menu,stopTitleSource(){},recordOwnedHeardTrack:async()=>{},error:assert.fail,musicOutput:policy.musicOutput});
+ run();assert.equal(state.source,null);
+ menu.startupMusicPending=false;
  run();assert(state.source.started);assert.equal(g.level(state.source),0,'legacy title leaks BGM');
 });
 test('actual legacy music-room path remains muted after resume and uses cached decoded bytes',async()=>{
