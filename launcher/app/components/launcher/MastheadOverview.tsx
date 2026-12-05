@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, type MouseEvent, type ReactElement, type ReactNode} from 'react';
-import {ArrowLeft, Heart, Info, Languages, X} from 'lucide-react';
+import {ArrowLeft, Code, Heart, Info, Languages, X} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {Button} from '../../ui/button';
@@ -14,6 +14,7 @@ import {MastheadTooltip} from './MastheadTooltip';
 import type {LauncherMastheadProps} from './LauncherMasthead';
 import {LauncherWordmark} from './LauncherWordmark';
 import {LauncherAccountRow, useLauncherIdentity} from './AccountIdentity';
+import {LauncherDeveloperFields, type LauncherDeveloperSettings} from './LauncherPreferences';
 
 export interface MastheadSiteLink {
   href: string;
@@ -22,10 +23,11 @@ export interface MastheadSiteLink {
   external?: boolean;
   policy?: string;
 }
-type OverviewPanel = 'language' | 'about';
+type OverviewPanel = 'language' | 'developer' | 'about';
 
-export function MastheadOverview({host, open, onOpenChange, trigger, installsLink, statusLink, aboutLinks, themeSurfaces}: {
+export function MastheadOverview({host, developerSettings, open, onOpenChange, trigger, installsLink, statusLink, aboutLinks, themeSurfaces}: {
   host: LauncherMastheadProps;
+  developerSettings: LauncherDeveloperSettings;
   open: boolean;
   onOpenChange(open: boolean): void;
   trigger: ReactElement;
@@ -52,7 +54,8 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
     }
   }, [open, panel]);
   const identity = useLauncherIdentity(accountsEnabled && open);
-  const title = panel === 'language' ? t('ui.language') : panel === 'about' ? t('nav.aboutSite') : t('nav.main');
+  const title = panel === 'language' ? t('ui.language') : panel === 'developer' ? t('developer.options')
+    : panel === 'about' ? t('nav.aboutSite') : t('nav.main');
   const PageLink = host.nativeLinks ? 'a' : AppLink;
   function openPanel(next: OverviewPanel) {
     returnPanel.current = next;
@@ -110,6 +113,8 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
       <div ref={panelMotion} className="masthead-overview-scroll" key={panel ?? 'main'}>
         {panel === 'language' ? <SettingsGroup>
           <SettingsField label={title}>{host.languageControl}</SettingsField>
+        </SettingsGroup> : panel === 'developer' ? <SettingsGroup>
+          <LauncherDeveloperFields settings={developerSettings}/>
         </SettingsGroup> : panel === 'about' ? <SettingsGroup>
           {overviewLinks(aboutLinks)}
         </SettingsGroup> : <>
@@ -138,6 +143,9 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
               <BookThemeToggle surfaces={themeSurfaces} row rowLabel={t('nav.switchTheme')}/>
               <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="language" onClick={() => openPanel('language')}>
                 <SettingsRowContent icon={<Languages aria-hidden="true"/>}>{t('ui.language')}</SettingsRowContent>
+              </Button>
+              <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="developer" onClick={() => openPanel('developer')}>
+                <SettingsRowContent icon={<Code aria-hidden="true"/>}>{t('developer.options')}</SettingsRowContent>
               </Button>
               <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="about" onClick={() => openPanel('about')}>
                 <SettingsRowContent icon={<Info aria-hidden="true"/>}>{t('nav.aboutSite')}</SettingsRowContent>

@@ -95,6 +95,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   const returnToDeveloper=useRef(false);
   const [testFeatures,setTestFeatures]=useState(false);
   useLayoutEffect(() => {if (interactive) setTestFeatures(testFeaturesEnabled(window));}, [interactive]);
+  const toggleTestFeatures = () => reloadTestFeatures(window, !testFeatures);
   const masthead = useRef<HTMLElement>(null);
   const mobileNavigation = !profileOpen && !props.replayActive && variant !== 'help' && (!section || section === 'home');
   const mobileHeader = mobileNavigation && variant === 'library' && section !== 'home';
@@ -239,7 +240,10 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         {!compact && <div hidden ref={language}>
           {props.languageControl}
         </div>}
-        {compact ? <MastheadOverview host={props} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <ActionMenu
+        {compact ? <MastheadOverview host={props} developerSettings={{
+          diagnosticsEnabled:props.diagnosticsEnabled, onToggleDiagnostics:props.onToggleDiagnostics,
+          testFeatures, onToggleTestFeatures:toggleTestFeatures,
+        }} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <ActionMenu
           trigger={menuTrigger} label={t('nav.more')} open={interactive && menuOpen}
           align="start" sideOffset={8} minimumWidth={220} className="masthead-menu-panel"
           onOpenChange={(open) => {
@@ -272,7 +276,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   <ActivityLogIcon/>{t('diagnostics.toggle')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
                 <DropdownMenu.CheckboxItem className="ui-menu-item" id="betaFeaturesToggle" checked={testFeatures}
-                  onCheckedChange={enabled=>reloadTestFeatures(window,enabled===true)}>
+                  onCheckedChange={toggleTestFeatures}>
                   <FlaskConical/>{t('developer.betaFeatures')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
               </> : languagesOpen ? (
