@@ -56,6 +56,8 @@ Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静�
 
 资源发布沿用一个权威站点。`publication.py catalog` 从其活动 Site Manifest、Package Descriptor、语言包和 Deployment 中的程序字体生成元数据清单；同一批资源的 `catalogId` 不随纯前端发布变化。清单包含路径、长度、SHA-256 和原版资源分类，生成时只读元数据。
 
+正常测试站与正式站同时活动时，权威配置可用 `additionalSources` 加入测试站的 `current`。合并清单沿用正式 `releaseId`，保留两站正在使用的资源；同一路径的内容或分类冲突会停止发布。th075 独立小包中的 `resources` 组件属于原版资源，字体与语言包继续单独分类。`routes` 配置的 `catalogConfig` 指向权威配置后，现有定时流程会先刷新活动清单，再核对节点回执。
+
 `publication.py node` 由资源节点消费清单。首次核对本地文件摘要及公开 HTTPS 行为；后续复用文件路径、设备、inode、大小、修改时间、元数据变更时间和内容身份一致的摘要记录。变化的文件重新验证，nginx 配置或验证器变化时重新验证协议。已验证文件每轮轮转检查两个公开地址，只读取一字节正文；通过 `httpChecksPerRun` 可设为 1～16。`upstream` 可指定已验证的资源节点，缺失或变化的文件流式接收、核对完整 SHA-256 后原子替换。原有内容寻址对象通过替换链接入口更新，避免改写旧对象。
 
 协议检查带实际玩家站 Origin 和版本查询参数，覆盖一字节 Range 的内容与范围、HEAD 长度和 ETag、OPTIONS 预检、416 不可满足范围及 404。CORS、CORP 和暴露的响应头同时核对。错误响应应允许浏览器读取真实状态。配置中的 `serverConfig` 包含实际生效的资源 location 和公共响应头配置，配置更新会使旧验证记录失效。
