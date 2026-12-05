@@ -25,11 +25,11 @@ export async function th075ResourcePackage(index, {layout=RESOURCE_LAYOUT,source
   index = validateResourceIndex(index);
   const blob = new Blob([JSON.stringify(index)+'\n']), sha256 = await sha256Hex(blob);
   if(blob.size>1024*1024)throw Error('th075 resource index exceeds size limit');
-  const files = {'game-data':{source:sourceBase+'index.json',target:TH075_RESOURCE_TARGET,bytes:blob.size,sha256,revision:sha256}};
+  const files = {'game-data':{source:sourceBase+'index.json',target:TH075_RESOURCE_TARGET,bytes:blob.size,sha256,revision:sha256.slice(0,16)}};
   const resources = [], music = [];
   for (const [i,file] of index.files.entries()) {
     const id = `resource-${i}`;
-    files[id] = {...file,source:sourceBase+resourceFileName(file),target:file.path,revision:file.sha256};
+    files[id] = {...file,source:sourceBase+resourceFileName(file),target:file.path,revision:file.sha256.slice(0,16)};
     (file.path.endsWith('.ogg') ? music : resources).push(id);
   }
   return {descriptor:{schema:'eagler-touhou/package/1',game:'th075',gameVersion:'original',revision:sha256,

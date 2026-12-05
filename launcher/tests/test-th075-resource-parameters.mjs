@@ -26,8 +26,9 @@ test('the deployment resource migration preserves original bytes and supports su
       {path:'/resources/base/data/character/sakuya/stage1.dat.z',bytes:5,sha256:hash('z'),rawBytes:1,rawSha256:hash('x')}];
     const index={schema:RESOURCE_SCHEMA,gameplayIdentity:'eagler-touhou/th075-netplay/1:'+hash('fixture'),files};
     const prepared=await th075ResourcePackage(index),descriptor=prepared.descriptor;
+    for(const file of Object.values(descriptor.files))assert.equal(file.revision,file.sha256.slice(0,16),'published file revisions use the shared 16-digit format');
     for(const [id,target] of [['japanese','/msgothic.ttc'],['unicode','/unifont.otf']]) {
-      descriptor.files[id]={source:'shared/'+id+'.otf',target,bytes:1,sha256:hash(id),revision:hash(id)};
+      descriptor.files[id]={source:'shared/'+id+'.otf',target,bytes:1,sha256:hash(id),revision:hash(id).slice(0,16)};
       descriptor.base.files.push(id);
     }
     const primary=descriptor.files['game-data'];primary.source=`games/th075/resources/${primary.sha256}.json`;

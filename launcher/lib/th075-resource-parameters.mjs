@@ -62,6 +62,8 @@ export async function assertTh075ResourceUpdate({site, resources, previous, entr
   }
   const inventory = await read(resolve(resources, 'resource-inventory.json'));
   for (const file of Object.values(descriptor.files)) {
+    if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || !/^[a-f0-9]{64}$/.test(file.sha256 ?? '') ||
+        file.revision !== file.sha256.slice(0,16)) throw Error('th075: invalid published Package file identity');
     if (!same(inventory['/' + file.source], {bytes: file.bytes, sha256: file.sha256})) {
       throw Error('th075: resource lacks verified external inventory');
     }
