@@ -9063,6 +9063,18 @@
     "id": "account_passwordLength",
     "params": []
   },
+  "account.passwordWeak": {
+    "id": "account_passwordWeak",
+    "params": []
+  },
+  "account.passwordTooLong": {
+    "id": "account_passwordTooLong",
+    "params": []
+  },
+  "account.disposableEmail": {
+    "id": "account_disposableEmail",
+    "params": []
+  },
   "account.passwordMismatch": {
     "id": "account_passwordMismatch",
     "params": []

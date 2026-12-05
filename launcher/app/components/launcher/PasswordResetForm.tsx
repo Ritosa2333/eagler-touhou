@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent, type Ref} from 'react';
 import {ArrowLeft} from 'lucide-react';
-import {accountRequest, AccountRequestError, mailCaptchaError} from '../../services/account-client';
+import {accountRequest, AccountRequestError, mailCaptchaError, accountInputError} from '../../services/account-client';
 import {useLocale, type UiMessageKey} from '../../i18n';
 import {Input} from '../../ui/input';
 import {FormCallout} from '../../ui/form-callout';
@@ -41,7 +41,7 @@ export function PasswordResetForm({emailInputRef, onBack}: {emailInputRef: Ref<H
     } catch (cause) {
       if (controller.signal.aborted || cause instanceof DOMException && cause.name === 'AbortError') return;
       const code = cause instanceof AccountRequestError ? cause.code : '';
-      setError(mailCaptchaError(cause) ?? (cause instanceof AccountRequestError && cause.status === 429 || code === 'TOO_MANY_REQUESTS' ? 'account.tooManyRequests'
+      setError(mailCaptchaError(cause) ?? accountInputError(cause) ?? (cause instanceof AccountRequestError && cause.status === 429 || code === 'TOO_MANY_REQUESTS' ? 'account.tooManyRequests'
         : ['INVALID_OTP', 'INVALID_EMAIL_OTP', 'OTP_EXPIRED', 'VERIFICATION_CODE_EXPIRED'].includes(code) ? 'account.codeInvalid' : 'account.requestFailed'));
     } finally {if (!controller.signal.aborted) setBusy(false);}
   };
