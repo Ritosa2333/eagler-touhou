@@ -65,7 +65,7 @@
   .message-composer {display:grid;gap:8px}
   .message-composer-actions {display:flex;align-items:center;justify-content:flex-end;gap:12px}
   .announcement-editor {display:grid;gap:4px;min-width:0}
-  .announcement-editor-tools {display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+  .announcement-editor-tools {display:flex;flex-wrap:wrap;gap:2px;align-items:center;min-inline-size:0;margin:0;padding:0;border:0}
   .announcement-editor-preview-toggle {margin-inline-start:auto}
   .announcement-editor-preview-toggle[aria-pressed="true"] {background:var(--kit-accent);color:var(--kit-foreground)}
   .announcement-editor-preview {min-width:0;min-height:96px;padding:8px 12px;border:1px solid var(--kit-border);border-radius:var(--radius-md)}

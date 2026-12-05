@@ -84,14 +84,14 @@ export function AnnouncementEditor({value, onChange, preview, onPreviewChange, m
     field.setSelectionRange(change.from, change.to);
   };
   return <div className="announcement-editor">
-    <div className="announcement-editor-tools" role="group" aria-label={t('announcements.formatting')}>
+    <fieldset className="announcement-editor-tools" aria-label={t('announcements.formatting')}>
       {formats.map(({id, Icon}) => <Button key={id} variant="ghost" size="icon-sm" disabled={readOnly || preview}
         aria-label={t(`announcements.format.${id}`)} title={t(`announcements.format.${id}`)}
         onMouseDown={event => event.preventDefault()} onClick={() => apply(id)}><Icon aria-hidden="true"/></Button>)}
       <Button variant="ghost" size="icon-sm" className="announcement-editor-preview-toggle"
         aria-label={t('announcements.preview')} title={t('announcements.preview')} aria-pressed={preview}
         disabled={!value.trim()} onClick={() => onPreviewChange(!preview)}><Eye aria-hidden="true"/></Button>
-    </div>
+    </fieldset>
     <Textarea ref={input} value={value} onChange={event => onChange(event.target.value)} aria-label={t('announcements.write')}
       placeholder={t('announcements.write')} maxLength={maxLength} rows={3} readOnly={readOnly} required hidden={preview}
       onKeyDown={event => {
@@ -101,8 +101,8 @@ export function AnnouncementEditor({value, onChange, preview, onPreviewChange, m
         event.preventDefault();
         apply(format.id);
       }}/>
-    {preview && <div className="announcement-editor-preview" role="region" aria-label={t('announcements.preview')}>
+    {preview && <section className="announcement-editor-preview" aria-label={t('announcements.preview')}>
       <Suspense fallback={<p className="announcement-body">{value.trim()}</p>}><FeedbackMarkdown body={value.trim()}/></Suspense>
-    </div>}
+    </section>}
   </div>;
 }
