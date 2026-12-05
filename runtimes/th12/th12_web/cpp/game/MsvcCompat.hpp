@@ -19,8 +19,6 @@
 
 [[noreturn]] inline void __builtin_trap() noexcept { std::abort(); }
 [[noreturn]] inline void __builtin_unreachable() noexcept { __assume(0); }
-template <class T>
-inline T* __builtin_assume_aligned(T* ptr, std::size_t) noexcept { return ptr; }
 inline void __atomic_signal_fence(int) noexcept { std::atomic_signal_fence(std::memory_order_seq_cst); }
 
 template <class T>
