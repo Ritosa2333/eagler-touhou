@@ -1,9 +1,10 @@
+import {PC98_FRAME,FADE_LEVELS,fadePixels,fadeStep} from './scene-transition.js';
+export {PC98_FRAME};
 const WIDTH = 640, HEIGHT = 400;
-export const PC98_FRAME = 440000 / 24830;
 export const LOGO_FRAMES = 231;
 const LOGO_BYTES = 8272, PALETTE_BYTES = 48;
 const logoDelay = LOGO_FRAMES * 2 * PC98_FRAME;
-const TITLE_FADE = 16, TITLE_WAIT = 100, TITLE_LINES = 100;
+const TITLE_FADE = FADE_LEVELS, TITLE_WAIT = 100, TITLE_LINES = 100;
 const titleReady = TITLE_FADE + TITLE_WAIT + TITLE_LINES;
 
 export function openingAssets(bytes) {
@@ -106,29 +107,39 @@ export class Opening {
   }
   press(now) {
     if (this.phase(now) === 'hit-key') return true;
-    if (now < this.titleAt) this.titleAt = now;
+    if (now < this.titleAt && !this.skipLogo) {
+      this.skipLogo = {at:now,frame:Math.floor((now-this.logoAt)/(2*PC98_FRAME))};
+      this.titleAt = now + FADE_LEVELS * PC98_FRAME;
+      // The last logo frame is held while its palette drops to black.
+      this.last = -1;
+    } else if (now < this.titleAt) return false;
     else this.titleAt = now - titleReady * PC98_FRAME - 1;
     return false;
   }
   render(now) {
     if (now < this.titleAt) {
-      const frame = Math.max(0,Math.floor((now - this.logoAt) / (2 * PC98_FRAME)));
+      const frame = this.skipLogo ? LOGO_FRAMES + fadeStep(now-this.skipLogo.at) :
+        Math.max(0,Math.floor((now - this.logoAt) / (2 * PC98_FRAME)));
       if (this.last === frame) return;
       this.last = frame;
-      this.drawLogo(frame);
+      if (this.skipLogo) {
+        this.drawLogo(this.skipLogo.frame,false);
+        fadePixels(this.image.data,this.image.data,frame-LOGO_FRAMES,false);
+        this.context.putImageData(this.image,0,0);
+      } else this.drawLogo(frame);
     } else {
       const frame = Math.max(0,Math.floor((now - this.titleAt) / PC98_FRAME));
       const shown = Math.min(frame,titleReady + 1) + (frame >= titleReady && (frame - titleReady) % 70 < 50 ? 1 : 0);
-      if (this.last === LOGO_FRAMES + shown) return;
-      this.last = LOGO_FRAMES + shown;
+      if (this.last === 2*LOGO_FRAMES + shown) return;
+      this.last = 2*LOGO_FRAMES + shown;
       this.drawTitle(frame);
     }
   }
-  show(indexed,palette) {
+  show(indexed,palette,paint=true) {
     for (let i = 0; i < indexed.length; ++i) this.rgba[i] = palette[indexed[i]];
-    this.context.putImageData(this.image,0,0);
+    if (paint) this.context.putImageData(this.image,0,0);
   }
-  drawLogo(frame) {
+  drawLogo(frame,paint=true) {
     while (this.motionFrame < frame) advanceLogo(this.motion,this.motionFrame++);
     this.indexed.fill(0);
     for (const [x,y] of this.motion.stars) if (x >= 96 && x < 544 && y >= 100 && y < 300) {
@@ -154,7 +165,7 @@ export class Opening {
         if (color && px >= 96 && px < 544) this.indexed[(192 + y) * WIDTH + px] = color;
       }
     }
-    this.show(this.indexed,palette4(this.assets.logoPalette,tone));
+    this.show(this.indexed,palette4(this.assets.logoPalette,tone),paint);
   }
   drawTitle(frame) {
     const palette = palette4(this.assets.titlePalette,100,frame + 1);

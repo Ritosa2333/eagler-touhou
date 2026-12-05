@@ -44,4 +44,6 @@ node ports/th01/scripts/build-eagler.mjs --assets="<原运行时 web 目录>" --
 
 开发启动脚本也接受环境变量 `PC98_TH01_ORIGINAL_DISC`。原盘素材只写入本地资源包，开发 Launcher 通过同一安装入口读取新包。未包含开场素材的旧资源包继续直接进入标题菜单；选关练习与多人房间直接入场。
 
+单人标题的 START 以 16 级调色板渐隐切入神社，保留关卡逐字演出与原音效。最后一命耗尽后先播放灵梦倒地、交替滚屏与五向粒子，再显示续关。倒地和粒子取自原盘 `MIKO.PTN`，随同新版资源包装入。
+
 核心可从本分支父提交的 `game.wasm` 重建：依次运行 [风转场补丁](scripts/patch-sariel-wind.cjs) 和 [暂停调色板补丁](scripts/patch-pause-palette.cjs)，后者使用 `ports/th01/scripts` 锁定的 WABT。

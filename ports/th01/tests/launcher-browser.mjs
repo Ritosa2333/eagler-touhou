@@ -60,7 +60,7 @@ try{
   if(opening.opening){
     if(opening.opening==='logo'){
       await page.keyboard.press('KeyZ',{delay:100});
-      assert.equal((await health()).opening,'title');
+      await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().opening==='title');
     }
     if((await health()).opening==='title'){
       await page.keyboard.press('KeyZ',{delay:100});
@@ -71,7 +71,11 @@ try{
     assert.equal((await health()).menu,1,'HIT KEY opens the menu without activating START');
   }
   await page.keyboard.press('KeyZ',{delay:100});
-  await frame.waitForFunction(async()=> (await import('./app.js')).managedAPI.health().menu===0,{timeout:5000});
+  assert.equal((await health()).transition,'start-out');
+  await frame.waitForFunction(async()=> {
+    const state=(await import('./app.js')).managedAPI.health();
+    return state.menu===0&&!state.transition;
+  },{timeout:5000});
   assert.deepEqual(errors,[]);
   console.log('PASS full Launcher Package Store installation and TH01 solo presentation');
 }catch(error){await page.screenshot({path:resolve(out,'failure.png')});console.error(await page.evaluate(()=>document.body.innerText.slice(-3500)));throw error;}

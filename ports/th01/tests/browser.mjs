@@ -78,10 +78,12 @@ try{
     const frame=page.frames().find(f=>f.url().includes('runtimeEpoch='));
     const health=await frame.evaluate(async()=>{const m=await import('./app.js');return m.managedAPI.health();});
     assert(health.frames>0);assert.equal(health.menu,1,'single player starts at the native title menu');
+    const sendKey=(code,key,keyCode,down)=>
+      page.evaluate(fields=>rpc(0,'keyboard',fields),{code,key,keyCode,down});
     const tap=async(code,key,keyCode)=>{
-      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:true}),{code,key,keyCode});
+      await sendKey(code,key,keyCode,true);
       await new Promise(r=>setTimeout(r,100));
-      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:false}),{code,key,keyCode});
+      await sendKey(code,key,keyCode,false);
     };
     const view=()=>frame.evaluate(async()=>{
       const health=(await import('./app.js')).managedAPI.health(),{core}=window.th01Native;
@@ -96,7 +98,7 @@ try{
     if(health.opening){
       if(health.opening==='logo'){
         await tap('KeyZ','z',90);
-        assert.equal((await view()).opening,'title');
+        await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().opening==='title');
       }
       if((await view()).opening==='title'){
         await tap('KeyZ','z',90);
@@ -116,8 +118,20 @@ try{
     await tap('ArrowDown','ArrowDown',40);
     const moved=await view();assert(moved.frames>idleEnd.frames&&moved.identical,'title selection redraws with correct pixels');
     await tap('ArrowUp','ArrowUp',38);
-    await tap('KeyZ','z',90);
+    await sendKey('KeyZ','z',90,true);
+    await new Promise(r=>setTimeout(r,100));
+    const fadeOut=await view();
+    assert.equal(fadeOut.transition,'start-out');
+    assert.equal(fadeOut.menu,1,'title remains the current scene while fading out');
+    assert.equal(fadeOut.identical,false,'fade changes the actual canvas palette');
+    await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition==='stage-in');
     await wait(async()=>{const state=await view();return state.menu===0&&state.frames>moved.frames&&state.identical;},'native game replaces title');
+    await frame.waitForFunction(()=>{const {core,audio}=th01Native;return core.th_get(11,0)>=2&&
+      core.th_sound_event(1)===14&&audio().ready&&audio().cursor>=2;});
+    await frame.waitForFunction(()=>!th01Native.core.th_get(117,0),{timeout:5000});
+    assert.equal((await view()).phase,0,'holding START through the entrance does not launch the orb');
+    await sendKey('KeyZ','z',90,false);
+    console.log('PASS title fades to the shrine; native entrance cue 14 is consumed');
     await tap('Escape','Escape',27);
     await wait(async()=>{const state=await view();return state.menu===3&&state.identical;},'pause menu redraws');
     const pause=await view();await new Promise(r=>setTimeout(r,250));assert.equal((await view()).frames,pause.frames,'stable pause is not redrawn');
@@ -127,6 +141,22 @@ try{
     await page.evaluate(()=>rpc(0,'sync'));const saved=await page.evaluate(()=>rpc(0,'list'));
     assert(saved.files.some(file=>file.path==='scores.dat'),'native score must be exported');
     const score=await page.evaluate(()=>rpc(0,'read',{path:'scores.dat'}));for(let at=8;at<808;at+=20)assert.equal(new DataView(Uint8Array.from(score.bytes).buffer).getUint32(at,true),0,'fresh score table is empty');
+    await frame.waitForFunction(()=>!th01Native.core.th_get(117,0),{timeout:5000});
+    await tap('KeyZ','z',90);
+    await frame.waitForFunction(()=>th01Native.core.th_get(0,0)===1);
+    await frame.evaluate(()=>th01Native.core.th_debug_hit(0,1)); // Exhaust the life stock.
+    await frame.waitForFunction(async()=>{
+      const h=(await import('./app.js')).managedAPI.health();
+      return h.transition==='miss'&&h.phase===3&&!document.querySelector('#solo-replay-dialog')?.open;
+    });
+    await tap('KeyZ','z',90);
+    assert.equal((await view()).phase,3,'a shot during the miss animation does not continue the run');
+    await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition==='continue-in',{timeout:5000});
+    await frame.waitForFunction(async()=>{
+      const h=(await import('./app.js')).managedAPI.health();
+      return h.transition===null&&h.menu===9;
+    },{timeout:5000});
+    console.log('PASS final life plays the miss animation before Continue');
   }
   if(!process.argv.includes('--solo-only')){
     relay=spawn(process.execPath,['services/relay/src/netplay-relay.mjs'],{cwd:root,windowsHide:true,env:{...process.env,EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_RTC_TIMEOUT_MS:'10000',EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:process.env.PC98_TEST_RELAY==='1'?'1':'0'},stdio:['ignore','pipe','pipe']});

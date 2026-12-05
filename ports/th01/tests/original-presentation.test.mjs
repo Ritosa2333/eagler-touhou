@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {Opening,openingAssets,logoPose,LOGO_FRAMES,PC98_FRAME} from '../web/opening.js';
-import {decodeGrp} from '../scripts/original-opening.mjs';
+import {decodeGrp,importOpening,MISS_ASSET} from '../scripts/original-opening.mjs';
+import {drawGameOver,fadePixels,fadeStep,FADE_LEVELS,gameOverPose,gameOverTicks,unpackMiss} from '../web/scene-transition.js';
 import {NativeSimulation} from '../web/netplay/runtime-core.js';
 import {captureNative,decodeNative,encodeNative,replicaBinary,restoreNative} from '../web/replay/native-state.js';
 
@@ -54,11 +55,51 @@ test('opening runs original logo patterns and waits for a fresh title input', ()
   assert.equal(opening.press(title + 276 * PC98_FRAME),true);
   const skipped = new Opening(context,decoded,0);
   assert.equal(skipped.press(1000),false);
-  assert.equal(skipped.phase(1000),'title');
-  assert.equal(skipped.press(1010),false);
-  assert.equal(skipped.phase(1010),'hit-key');
-  assert.equal(skipped.press(1020),true);
+  assert.equal(skipped.press(1010),false,'repeat presses cannot skip through the logo fade');
+  assert.equal(skipped.phase(1000 + 15 * PC98_FRAME),'logo');
+  assert.equal(skipped.phase(1000 + 16 * PC98_FRAME),'title');
+  assert.equal(skipped.press(1300),false);
+  assert.equal(skipped.phase(1300),'hit-key');
+  assert.equal(skipped.press(1310),true);
 });
+
+test('binary handoff uses PC-98 palette steps through black', () => {
+  const source=Uint8ClampedArray.of(17,136,255,255), out=new Uint8ClampedArray(4);
+  for (const [age,inward,expected] of [[0,false,[17,136,255,255]],
+    [8,false,[0,0,119,255]],[15,false,[0,0,0,255]],[0,true,[0,0,0,255]],
+    [8,true,[17,136,136,255]],[15,true,[17,136,255,255]]]) {
+    fadePixels(source,out,fadeStep((age+.1)*PC98_FRAME),inward);
+    assert.deepEqual([...out],expected);
+  }
+  assert.equal(fadeStep(FADE_LEVELS*PC98_FRAME),15);
+});
+
+test('last-life animation alternates scroll and sends five effects outward before Continue', () => {
+  assert.equal(gameOverTicks.at(-1),30);
+  assert.deepEqual(gameOverPose(0,304).effects,[[296,368],[296,360],[304,360],[312,360],[312,368]]);
+  assert.equal(gameOverPose(1,304).scroll,8);
+  assert.equal(gameOverPose(29,0).effects.length,3);
+  assert.equal(gameOverPose(30,304),null);
+  const source=new Uint32Array(WIDTH*HEIGHT), target=new Uint32Array(source.length);
+  source[392*WIDTH]=17;
+  const pose=gameOverPose(1,304), cels=Array.from({length:3},()=>new Uint8Array(1024).fill(15));
+  cels[1][0]=1;cels[2][0]=2;
+  drawGameOver(source,target,pose,{cels,palette:[0,123,456]});
+  assert.equal(target[0],17);
+  assert.equal(target[376*WIDTH+304],456);
+  assert.equal(target[360*WIDTH+288],123);
+});
+
+test('original disc supplies two distinct miss effects and the fallen Reimu cel',
+  {skip:!process.env.PC98_TH01_ORIGINAL_DISC},async () => {
+    const art=unpackMiss((await importOpening(process.env.PC98_TH01_ORIGINAL_DISC)).get(MISS_ASSET));
+    for (const cel of art.cels) {
+      assert.ok(cel.includes(15));
+      assert.ok(cel.some(color=>color!==15));
+    }
+    assert.notDeepEqual(art.cels[0],art.cels[1]);
+    assert.notDeepEqual(art.cels[0],art.cels[2]);
+  });
 
 test('the pause palette uses the PC-98 four-bit DAC and preserves white', async () => {
   const c = await native();
