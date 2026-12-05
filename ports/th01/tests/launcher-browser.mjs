@@ -71,6 +71,15 @@ try{
     await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition===null);
     assert.equal((await health()).menu,1,'HIT KEY opens the menu without activating START');
   }
+  await page.keyboard.press('ArrowUp',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(51,0)===5);
+  await page.keyboard.press('KeyZ',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(50,0)===14);
+  await page.screenshot({path:resolve(out,'about.png')});
+  await page.keyboard.press('KeyX',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(50,0)===1);
+  await page.keyboard.press('ArrowDown',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(51,0)===0);
   await page.keyboard.press('KeyZ',{delay:100});
   assert.equal((await health()).transition,'start-out');
   await frame.waitForFunction(async()=> {

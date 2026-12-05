@@ -85,7 +85,7 @@ const musicTracks=new Map();
 onBgmVersion(()=>{musicTracks.clear();stopMusicSource();musicTrack=null;if(core&&musicWanted)void startMusic();});
 function musicCue(){
   if(opening?.phase(performance.now())==='logo')return 'silent';
-  if(scene?.kind==='start-out'||(solo&&[1,2].includes(core?.th_get(50,0))))return 'reimu';
+  if(scene?.kind==='start-out'||(solo&&[1,2,14].includes(core?.th_get(50,0))))return 'reimu';
   const cue=core?.th_get(79,0)??0;
   return cue===2?'silent':cue<2?musicRoomTracks[cue].key:musicRoomTracks[cue-3].key;
 }

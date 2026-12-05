@@ -8,9 +8,9 @@ import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const {build}=require('esbuild');
 const touchDriver=(await build({entryPoints:[resolve(import.meta.dirname,'../../../launcher/app/services/player-direct-touch.ts')],bundle:true,format:'esm',platform:'browser',write:false})).outputFiles[0].contents;
-const root=resolve(import.meta.dirname,'../../..'),portRoot=resolve(import.meta.dirname,'..'),runtime=resolve(portRoot,'build-eagler'),out=resolve(portRoot,'.cache/browser');
+const root=resolve(import.meta.dirname,'../../..'),portRoot=resolve(import.meta.dirname,'..'),buildRoot=resolve(process.env.PC98_TEST_BUILD_ROOT||portRoot),runtime=resolve(buildRoot,'build-eagler'),out=resolve(portRoot,'.cache/browser');
 await mkdir(out,{recursive:true});
-const data=await readFile(resolve(portRoot,'content/th01.data'));
+const data=await readFile(resolve(buildRoot,'content/th01.data'));
 let browser,relay,log='';const sockets=[],errors=[],requests=[],failures=[],results=[];
 const wait=async(check,label,ms=90000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await check())return;await new Promise(r=>setTimeout(r,100));}throw Error(label+' timeout\n'+log);};
 const html=`<!doctype html><style>body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>
@@ -23,7 +23,7 @@ const server=createServer(async(req,res)=>{try{
   if(path==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
   if(path==='/touch-driver.js'){res.setHeader('Content-Type','text/javascript');res.end(touchDriver);return;}
   if(path==='/data'){res.end(data);return;}
-  if(/^\/music\/\d{2}\.ogg$/.test(path)){res.setHeader('Content-Type','audio/ogg');res.end(await readFile(resolve(portRoot,'content',path.slice(1))));return;}
+  if(/^\/music\/\d{2}\.ogg$/.test(path)){res.setHeader('Content-Type','audio/ogg');res.end(await readFile(resolve(buildRoot,'content',path.slice(1))));return;}
   if(!path.startsWith('/runtime/')){res.writeHead(404).end();return;}
   const file=resolve(runtime,decodeURIComponent(path.slice(9)));if(!file.startsWith(runtime+sep))throw Error('path');
   res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json'})[extname(file)]||'application/octet-stream');res.end(await readFile(file));
@@ -84,6 +84,7 @@ try{
       await sendKey(code,key,keyCode,true);
       await new Promise(r=>setTimeout(r,100));
       await sendKey(code,key,keyCode,false);
+      await new Promise(r=>setTimeout(r,40));
     };
     const view=()=>frame.evaluate(async()=>{
       const health=(await import('./app.js')).managedAPI.health(),{core}=window.th01Native;
@@ -121,8 +122,26 @@ try{
     assert.equal(idleEnd.menu,1,'title remains open without input');
     assert.equal(idleEnd.frames,idleStart.frames,'static title is not redrawn');
     assert(idleStart.identical&&idleEnd.identical,'direct Wasm surface matches the old copied pixels');
+    const menuState=()=>frame.evaluate(()=>[th01Native.core.th_get(50,0),th01Native.core.th_get(51,0)]);
+    await tap('ArrowUp','ArrowUp',38);
+    assert.deepEqual(await menuState(),[1,5],'ABOUT is a separate title option after QUIT');
+    await (await page.$('#p0')).screenshot({path:resolve(out,'title-about.png')});
+    await tap('KeyZ','z',90);
+    assert.deepEqual(await menuState(),[14,5]);
+    assert((await view()).identical,'About is drawn by the game core on the native framebuffer');
+    await (await page.$('#p0')).screenshot({path:resolve(out,'about-details.png')});
+    await tap('KeyX','x',88);
+    assert.deepEqual(await menuState(),[1,5]);
+    await tap('KeyZ','z',90);
+    assert.deepEqual(await menuState(),[14,5]);
+    await tap('Enter','Enter',13);
+    assert.deepEqual(await menuState(),[1,5]);
+    await tap('ArrowDown','ArrowDown',40);
+    assert.deepEqual(await menuState(),[1,0],'returning from About leaves the title menu active');
+    console.log('PASS TH01 native About opens and returns inside the game');
     await tap('ArrowDown','ArrowDown',40);
     const moved=await view();assert(moved.frames>idleEnd.frames&&moved.identical,'title selection redraws with correct pixels');
+    assert.deepEqual(await menuState(),[1,1]);
     await tap('ArrowUp','ArrowUp',38);
     await sendKey('KeyZ','z',90,true);
     await new Promise(r=>setTimeout(r,100));
