@@ -26,7 +26,7 @@ export function mainAssets(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const pathname = req.url?.split('?')[0];
         const asset = pathname?.startsWith(deployment.mountPath) ? pathname.slice(deployment.mountPath.length) : '';
-        const privateImage = asset.startsWith('assets/th09-portraits/') ? privateFrontendAssetSource(asset) : null;
+        const privateImage = /^assets\/th\d+-portraits\//.test(asset) ? privateFrontendAssetSource(asset) : null;
         if (privateImage && existsSync(privateImage)) {
           res.setHeader('Content-Type','image/webp');res.setHeader('Cache-Control','no-cache');res.end(readFileSync(privateImage));return;
         }
