@@ -3,8 +3,7 @@
 namespace th11 {
 namespace wire=Netplay::SpectatorStageWire;
 namespace {
-constexpr u32 legacy_checkpoint_schema=1,game=14;
-constexpr u32 spectator_run_schema=3;
+constexpr u32 game=14;
 constexpr u8 marker='E';
 }
 bool RoomTh14::begin(const char* url,const char* spectator_id,u64 now){
@@ -111,15 +110,9 @@ bool RoomTh14::record(u32 number,const Netplay::InputReplay::Frame& keys,const F
     if(!replay.Append(number,chapter,keys.data(),setup.seats))return false;
     if(output.restart)replay_stage_offset+=7;
     if(!setup.local&&publish){
-        const auto stage=output.active_stage;
-        const bool checkpoint=!number||(stage&&(stage!=recorded_stage||bookmark_restart));
-        if(checkpoint){
-            recorded_stage=stage?stage:(setup.difficulty==4?7:1);
-            bookmark_restart=false;
-        }
-        if(checkpoint||output.boss_slots)
-            spectator_marks.push_back({number,recorded_stage,output.boss_slots,checkpoint});
-        bookmark_restart|=output.restart;
+        if(!output.stage_initializer.empty())recorded_stage=output.active_stage;
+        if(!output.stage_initializer.empty()||output.boss_slots)
+            spectator_marks.push_back({number,recorded_stage,output.boss_slots,output.stage_initializer});
     }
     publish_confirmed();
     return true;
@@ -137,7 +130,7 @@ void RoomTh14::publish_confirmed(){
             if(marked){
                 const auto& mark=spectator_marks[published_marks];
                 record.stage=mark.stage;record.bossSlots=mark.boss_slots;
-                if(mark.checkpoint){record.schema=spectator_run_schema;record.initializer=setup.describe();}
+                if(!mark.initializer.empty()){record.schema=th14_spectator_stage_schema;record.initializer=mark.initializer;}
             }
             const auto* recorded=replay.FrameAt(record.frame);
             if(!recorded){publish=false;break;}
@@ -168,6 +161,20 @@ bool RoomTh14::finish_publication(u64 now){
     return channel.FlushRetirementFence(inputs,confirmed-1,now)&&
         (!channel.CanRetire(inputs,confirmed-1)||channel.Retire(inputs,confirmed-1,now));
 }
+bool RoomTh14::read_stage(const Netplay::SpectatorStageEvent& event,std::optional<RoomStageTh14>& stage)const{
+    stage.reset();
+    const auto description=setup.describe();
+    if(event.schema!=th14_spectator_stage_schema||event.state.size()<description.size()||
+       !std::equal(description.begin(),description.end(),event.state.begin()))return false;
+    const auto initial=u32(setup.difficulty==4?7:1);
+    if(event.stage==initial)return event.state.size()==description.size();
+    if(!event.frame||setup.difficulty==4)return false;
+    RoomStageTh14 decoded;
+    if(!decoded.decode(std::vector<u8>(event.state.begin()+description.size(),event.state.end()),
+                       event.stage,setup.seats,setup.difficulty))return false;
+    stage=decoded;
+    return true;
+}
 bool RoomTh14::receive(){
 #ifdef TH14_NATIVE_ROOM
     transport.Pump();
@@ -183,11 +190,9 @@ bool RoomTh14::receive(){
         if(Netplay::IsSpectatorStageEvent(bytes.data(),bytes.size())){
             Netplay::SpectatorStageEvent event;
             if(!Netplay::DecodeSpectatorStageEvent(bytes.data(),bytes.size(),&event)||event.game!=marker||
-               event.playerCount!=setup.seats||event.sessionId!=setup.id||event.gameplayAbi!=setup.abi()||
-               (event.kind==Netplay::SpectatorEventKind::Checkpoint&&
-                ((event.schema!=spectator_run_schema&&(event.schema!=legacy_checkpoint_schema||event.frame!=0))||
-                 event.stage<1||event.stage>7||event.state!=setup.describe()||
-                 (viewer.History().Segments().empty()&&event.frame!=0)))||
+               event.playerCount!=setup.seats||event.sessionId!=setup.id||event.gameplayAbi!=setup.abi())return false;
+            std::optional<RoomStageTh14> stage;
+            if((event.kind==Netplay::SpectatorEventKind::Checkpoint&&!read_stage(event,stage))||
                !viewer.Receive(event))return false;
         }else{
             Netplay::SpectatorFramePacket packet;
