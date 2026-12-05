@@ -1,0 +1,79 @@
+{
+ "commit": "e1858c2a6ed5ee396c7195cddb43bd27726204f8",
+ "emscripten": "6.0.9",
+ "ports": {
+  "th13": {
+   "build": {
+    "game": "th13",
+    "sha256": "a1805a390ed236e80a764eb3604f722e6b50d11b694ca9e752118ac79d091654",
+    "bytes": 3726749,
+    "output": "/work/eagler-touhou/ports/th13/web/artifacts/sdl3/th13-sdl.mjs",
+    "module": "ports/th13/web/artifacts/sdl3/th13-sdl.wasm",
+    "moduleSha256Now": "a1805a390ed236e80a764eb3604f722e6b50d11b694ca9e752118ac79d091654",
+    "matchesLogFile": true
+   }
+  },
+  "th14": {
+   "build": {
+    "sha256": "269909e2ce06b9e661ef8cf0291d308e840b43dfe665847002effebd06dfe82a",
+    "units": 154,
+    "module": ".cache/native/web-final/th14-core/th14-sdl.wasm",
+    "bytes": 5168807,
+    "moduleSha256Now": "269909e2ce06b9e661ef8cf0291d308e840b43dfe665847002effebd06dfe82a",
+    "matchesLogFile": true
+   }
+  },
+  "th16": {
+   "build": {
+    "game": "th16",
+    "sha256": "bc851886c680a73ecc972f478e8e05f6ec829e48559828263dbd27151e665c32",
+    "bytes": 3275594,
+    "output": "/work/eagler-touhou/ports/th16/web/artifacts/sdl3/th16-sdl.mjs",
+    "module": "ports/th16/web/artifacts/sdl3/th16-sdl.wasm",
+    "moduleSha256Now": "bc851886c680a73ecc972f478e8e05f6ec829e48559828263dbd27151e665c32",
+    "matchesLogFile": true
+   }
+  },
+  "th17": {
+   "build": {
+    "sha256": "2a75b3b0f166e38b80f16ae4dd833342475bb3a736341f192e372c9811817d89",
+    "bytes": 3516217,
+    "loader": "/work/ports/th17/web/artifacts/sdl-release/th17.mjs",
+    "module": "ports/th17/web/artifacts/sdl-release/th17.wasm",
+    "moduleSha256Now": "2a75b3b0f166e38b80f16ae4dd833342475bb3a736341f192e372c9811817d89",
+    "matchesLogFile": true
+   }
+  },
+  "th13-mp": {
+   "build": {
+    "game": "th13",
+    "sha256": "a284b6bb73608b483d1135903f9ae767e803961795a2d5a085aed4ae37d34dbd",
+    "bytes": 5117677,
+    "output": "/work/eagler-touhou/ports/th13-mp/web/artifacts/sdl3/th13-sdl.mjs",
+    "module": "ports/th13-mp/web/artifacts/sdl3/th13-sdl.wasm",
+    "moduleSha256Now": "a284b6bb73608b483d1135903f9ae767e803961795a2d5a085aed4ae37d34dbd",
+    "matchesLogFile": true
+   }
+  },
+  "th14-mp": {
+   "build": {
+    "sha256": "ef046b70787de6acec24c9d0f480abb1abb41dbc49e90edf769d47f47b23ff9b",
+    "units": 165,
+    "module": ".cache/native/web-final/th14-mp-core/th14-sdl.wasm",
+    "bytes": 5492824,
+    "moduleSha256Now": "ef046b70787de6acec24c9d0f480abb1abb41dbc49e90edf769d47f47b23ff9b",
+    "matchesLogFile": true
+   }
+  },
+  "th17-mp": {
+   "build": {
+    "sha256": "5e62715c4a097f091319f70479ee7a725f507e935bfb6bee0663dc02f92f59c5",
+    "bytes": 3836947,
+    "loader": "/work/ports/th17-mp/web/artifacts/sdl-multiplayer/th17.mjs",
+    "module": "ports/th17-mp/web/artifacts/sdl-multiplayer/th17.wasm",
+    "moduleSha256Now": "5e62715c4a097f091319f70479ee7a725f507e935bfb6bee0663dc02f92f59c5",
+    "matchesLogFile": true
+   }
+  }
+ }
+}

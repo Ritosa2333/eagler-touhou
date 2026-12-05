@@ -1,0 +1,186 @@
+{
+ "finalCommit": "e1858c2a6",
+ "baseTree": "e1858c2a6 的树，把六个目录换回接入前的状态：th13、th13-mp 取 e991ee05c（#304 末端），th14、th14-mp、th16、th17-mp 取 663112a1a",
+ "method": "各入口的 Web 构建脚本照常运行，编译步骤换成用同一组参数做预处理（emcc -E，emsdk 6.0.9，含 --use-port=sdl3 的搜索路径），去掉行标后逐行比较同一翻译单元；七个入口的构建脚本都不含 pthread 选项",
+ "emscripten": "6.0.9",
+ "ports": {
+  "th13-mp": {
+   "units": 130,
+   "identical": 128,
+   "changed": [
+    {
+     "unit": "ports/th13-mp/web/cpp/game/DrawCapture.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/game/TitleFrame.cpp",
+     "added": 7,
+     "removed": 0
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": []
+  },
+  "th13": {
+   "units": 113,
+   "identical": 111,
+   "changed": [
+    {
+     "unit": "ports/th13/web/cpp/game/DrawCapture.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13/web/cpp/game/TitleFrame.cpp",
+     "added": 7,
+     "removed": 0
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": []
+  },
+  "th14-mp": {
+   "units": 164,
+   "identical": 162,
+   "changed": [
+    {
+     "unit": "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+     "added": 12,
+     "removed": 5913
+    },
+    {
+     "unit": "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+     "added": 13,
+     "removed": 5912
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+   ]
+  },
+  "th14": {
+   "units": 153,
+   "identical": 151,
+   "changed": [
+    {
+     "unit": "ports/th14/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+     "added": 12,
+     "removed": 5913
+    },
+    {
+     "unit": "ports/th14/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+     "added": 13,
+     "removed": 5912
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th14/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+   ]
+  },
+  "th16": {
+   "units": 62,
+   "identical": 47,
+   "changed": [
+    {
+     "unit": "ports/th16/portable/sdl/Renderer.cpp",
+     "added": 150,
+     "removed": 96
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/GameSession.cpp",
+     "added": 46,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Gui.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Localization.cpp",
+     "added": 6,
+     "removed": 3
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/ReplayRecording.cpp",
+     "added": 3,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Spellcard.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TextPaint.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TextRaster.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TitleScene.cpp",
+     "added": 16,
+     "removed": 64
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/Application.cpp",
+     "added": 121,
+     "removed": 56
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/AudioDevice.cpp",
+     "added": 275,
+     "removed": 171
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 46,
+     "removed": 35
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/FontPainter.cpp",
+     "added": 54,
+     "removed": 35
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/GraphicsDevice.cpp",
+     "added": 12,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/ThpracUi.cpp",
+     "added": 46,
+     "removed": 35
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th16/web/cpp/game/ReplayDirectory.cpp"
+   ]
+  },
+  "th17-mp": {
+   "units": 233,
+   "identical": 232,
+   "changed": [
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 2,
+     "removed": 0
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": []
+  }
+ },
+ "totals": {
+  "units": 855,
+  "identical": 831
+ }
+}

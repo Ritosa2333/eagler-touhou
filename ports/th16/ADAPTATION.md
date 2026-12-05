@@ -176,3 +176,4 @@
 
 - [2026-11-23 构建、性能与逐帧验收](../../archive/th16-delivery-20261123/README.md)：normal 的 BUILD-02／03／04 已验证；VERIFY-01／02／03／04／05／08 的操作、结果与附件已归档，复核状态见上表。二十九段 1594703 帧逐帧位级一致，WASI 3600 帧逻辑加完整绘制 8.230–8.451 秒。
 - [2026-11-29 长回放与 WASI 性能复核](../../archive/th16-pr299-20261129/README.md)记录 normal 的 VERIFY-02／03／08，包含 100 份通关录像的状态对照与 WASI 3600 帧同机比较。
+- [2026-12-04 原生桌面版接入与运行验收](../../archive/native-group-th13-th14-th16-th17-20261204/README.md#th16-原生桌面版)：normal 的 BUILD-02／03 新增 Web wasm32、Linux x64 与 Linux arm64 的构建记录，核心库按共用预设在 Windows x64、arm64 构建；参考用例在 Linux x64、Linux arm64 与 Windows x64（Wine）通过。同一份 1,274 帧录像在 Linux x64 与 arm64 逐帧一致；X11 窗口与 Web 入口各走完一段从标题、实战、暂停到保存录像的操作。音频设备回调、录像目录与节点测试套件的前后对照见记录。

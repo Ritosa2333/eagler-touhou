@@ -1,0 +1,1400 @@
+{
+ "commit": "e1858c2a6ed5ee396c7195cddb43bd27726204f8",
+ "runs": {
+  "th13mp:natural-settlement": {
+   "th13mp": [
+    {
+     "scenario": "natural-settlement",
+     "mode": 1,
+     "difficulty": 3,
+     "generation": "a6308546256bccae8995239a97ff86c2a9c697dadc214086c45a4aebea65221e",
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "finalFrames": [
+      1564,
+      1561
+     ],
+     "recordings": [
+      [
+       "th13mp_01.rpy"
+      ],
+      [
+       "th13mp_01.rpy"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      true
+     ],
+     "quitMs": [
+      111,
+      86,
+      110
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "s35cd04a6c53dbf80_8036df58",
+      "revision": 586,
+      "min": 0,
+      "position": 1622,
+      "received": 1622,
+      "edge": 1622,
+      "target": 0,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 0,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "offlineReplay": "TH13_REPLAY_COMPLETE frames=1622 stage=1",
+     "framesWhenRoomStopped": [
+      1564,
+      1561
+     ],
+     "confirmRounds": 14
+    }
+   ]
+  },
+  "th13mp:rollback-settlement": {
+   "th13mp": [
+    {
+     "scenario": "rollback-settlement",
+     "mode": 0,
+     "difficulty": 3,
+     "generation": "a6308546256bccae8995239a97ff86c2a9c697dadc214086c45a4aebea65221e",
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "finalFrames": [
+      1579,
+      1577
+     ],
+     "recordings": [
+      [
+       "th13mp_01.rpy"
+      ],
+      [
+       "th13mp_01.rpy"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      true
+     ],
+     "quitMs": [
+      112,
+      114,
+      86
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "sfd6d70ee0fc45edf_7f0279e0",
+      "revision": 453,
+      "min": 0,
+      "position": 1622,
+      "received": 1622,
+      "edge": 1622,
+      "target": 0,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 0,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "offlineReplay": "TH13_REPLAY_COMPLETE frames=1622 stage=1",
+     "framesWhenRoomStopped": [
+      1579,
+      1577
+     ],
+     "confirmRounds": 14
+    }
+   ]
+  },
+  "th13mp:spectator-controls": {
+   "th13mp": [
+    {
+     "scenario": "spectator-controls",
+     "mode": 1,
+     "difficulty": 1,
+     "generation": "a6308546256bccae8995239a97ff86c2a9c697dadc214086c45a4aebea65221e",
+     "wrongBuild": {
+      "message": "th13 room requires the prepared Runtime build",
+      "exit": 0
+     },
+     "playersWhenViewerReached120": [
+      480,
+      482
+     ],
+     "viewerControls": {
+      "paused": {
+       "version": 1,
+       "run": "se315bfa5fa307615_6a1bc556",
+       "revision": 128,
+       "min": 0,
+       "position": 180,
+       "received": 514,
+       "edge": 424,
+       "target": 0,
+       "paused": true,
+       "seeking": false,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "resumed": {
+       "version": 1,
+       "run": "se315bfa5fa307615_6a1bc556",
+       "revision": 169,
+       "min": 0,
+       "position": 180,
+       "received": 566,
+       "edge": 476,
+       "target": 0,
+       "paused": false,
+       "seeking": false,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "sought": {
+       "version": 1,
+       "run": "se315bfa5fa307615_6a1bc556",
+       "revision": 174,
+       "min": 0,
+       "position": 184,
+       "received": 570,
+       "edge": 480,
+       "target": 0,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "jumped": {
+       "version": 1,
+       "run": "se315bfa5fa307615_6a1bc556",
+       "revision": 177,
+       "min": 0,
+       "position": 3,
+       "received": 575,
+       "edge": 485,
+       "target": 485,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "live": {
+       "version": 1,
+       "run": "se315bfa5fa307615_6a1bc556",
+       "revision": 235,
+       "min": 0,
+       "position": 507,
+       "received": 695,
+       "edge": 605,
+       "target": 485,
+       "paused": false,
+       "seeking": false,
+       "following": true,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "gapWhenFollowing": 98,
+      "gapAfter10s": 249,
+      "viewsIn10s": 9,
+      "reachedLiveEdge": false,
+      "playersFrames": [
+       1322,
+       1328
+      ]
+     },
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "playersBeforeViewerExit": [
+      1322,
+      1328
+     ],
+     "playersAfterViewerExit": [
+      1442,
+      1448
+     ],
+     "lateViewerFrame": 987,
+     "recordings": [
+      [],
+      [],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "viewerFrame": 176,
+       "playersFrames": [
+        480,
+        482
+       ]
+      },
+      {
+       "name": "paused",
+       "file": "viewer-paused.xwd",
+       "exit": 0,
+       "viewerFrame": 180,
+       "playersFrames": [
+        480,
+        482
+       ]
+      },
+      {
+       "name": "seeking",
+       "file": "viewer-seeking.xwd",
+       "exit": 0,
+       "viewerFrame": 567,
+       "playersFrames": [
+        720,
+        723
+       ]
+      },
+      {
+       "name": "live",
+       "file": "viewer-live.xwd",
+       "exit": 0,
+       "viewerFrame": 567,
+       "playersFrames": [
+        720,
+        723
+       ]
+      }
+     ],
+     "quitMs": [
+      107,
+      108,
+      106
+     ],
+     "offlineReplay": null
+    }
+   ]
+  },
+  "th13mp:spectator-disconnect": {
+   "th13mp": [
+    {
+     "scenario": "spectator-disconnect",
+     "mode": 1,
+     "difficulty": 1,
+     "generation": "a6308546256bccae8995239a97ff86c2a9c697dadc214086c45a4aebea65221e",
+     "wrongBuild": {
+      "message": "th13 room requires the prepared Runtime build",
+      "exit": 0
+     },
+     "playersWhenViewerReached120": [
+      480,
+      480
+     ],
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "playersBeforeViewerExit": [
+      480,
+      480
+     ],
+     "playersAfterViewerExit": [
+      601,
+      600
+     ],
+     "lateViewerFrame": 173,
+     "recordings": [
+      [],
+      [],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "viewerFrame": 173,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "watching-late",
+       "file": "viewer-watching-late.xwd",
+       "exit": 0,
+       "viewerFrame": 173,
+       "playersFrames": [
+        480,
+        480
+       ]
+      }
+     ],
+     "quitMs": [
+      111,
+      97,
+      84
+     ],
+     "offlineReplay": null
+    }
+   ]
+  },
+  "th14mp:natural-settlement": {
+   "th14mp": [
+    {
+     "scenario": "natural-settlement",
+     "mode": 1,
+     "difficulty": 3,
+     "generation": "9b78daca4767316bba82cf3d6e0ce3a996b4330f73031b0530d6c5ff011b1a0e",
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "finalFrames": [
+      1080,
+      1080
+     ],
+     "recordings": [
+      [
+       "th14mp_udd2f0.rpyx"
+      ],
+      [
+       "th14mp_udd2f0.rpyx"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      true
+     ],
+     "quitMs": [
+      252,
+      225,
+      244
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "s77e207f8e4d1d2f0_4395c6fc",
+      "revision": 35,
+      "min": 0,
+      "position": 1143,
+      "received": 1143,
+      "edge": 1143,
+      "target": 320,
+      "paused": false,
+      "seeking": false,
+      "following": true,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 0,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "offlineReplay": "TH14_ROOM_REPLAY_END frames=1143 stage=1",
+     "framesWhenRoomStopped": [
+      1080,
+      1080
+     ],
+     "confirmRounds": 1
+    }
+   ]
+  },
+  "th14mp:rollback-settlement": {
+   "th14mp": [
+    {
+     "scenario": "rollback-settlement",
+     "mode": 0,
+     "difficulty": 3,
+     "generation": "9b78daca4767316bba82cf3d6e0ce3a996b4330f73031b0530d6c5ff011b1a0e",
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "finalFrames": [
+      1080,
+      1080
+     ],
+     "recordings": [
+      [
+       "th14mp_udce3e.rpyx"
+      ],
+      [
+       "th14mp_udce3e.rpyx"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      true
+     ],
+     "quitMs": [
+      263,
+      251,
+      237
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "s1c91c99ff123ce3e_6dce7c48",
+      "revision": 31,
+      "min": 0,
+      "position": 1143,
+      "received": 1143,
+      "edge": 1143,
+      "target": 402,
+      "paused": false,
+      "seeking": false,
+      "following": true,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 0,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "offlineReplay": "TH14_ROOM_REPLAY_END frames=1143 stage=1",
+     "framesWhenRoomStopped": [
+      1080,
+      1080
+     ],
+     "confirmRounds": 1
+    }
+   ]
+  },
+  "th14mp:spectator-controls": {
+   "th14mp": [
+    {
+     "scenario": "spectator-controls",
+     "mode": 1,
+     "difficulty": 1,
+     "generation": "9b78daca4767316bba82cf3d6e0ce3a996b4330f73031b0530d6c5ff011b1a0e",
+     "wrongBuild": {
+      "message": "th14 room requires the prepared Runtime build",
+      "exit": 0
+     },
+     "playersWhenViewerReached120": [
+      480,
+      480
+     ],
+     "viewerControls": {
+      "paused": {
+       "version": 1,
+       "run": "s40da03d779082b35_32fa2bd2",
+       "revision": 3,
+       "min": 0,
+       "position": 392,
+       "received": 482,
+       "edge": 392,
+       "target": 360,
+       "paused": true,
+       "seeking": false,
+       "following": true,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "resumed": {
+       "version": 1,
+       "run": "s40da03d779082b35_32fa2bd2",
+       "revision": 5,
+       "min": 0,
+       "position": 393,
+       "received": 502,
+       "edge": 412,
+       "target": 360,
+       "paused": false,
+       "seeking": false,
+       "following": true,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "sought": {
+       "version": 1,
+       "run": "s40da03d779082b35_32fa2bd2",
+       "revision": 7,
+       "min": 0,
+       "position": 32,
+       "received": 504,
+       "edge": 414,
+       "target": 96,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "jumped": {
+       "version": 1,
+       "run": "s40da03d779082b35_32fa2bd2",
+       "revision": 9,
+       "min": 0,
+       "position": 129,
+       "received": 510,
+       "edge": 420,
+       "target": 420,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "live": {
+       "version": 1,
+       "run": "s40da03d779082b35_32fa2bd2",
+       "revision": 10,
+       "min": 0,
+       "position": 447,
+       "received": 537,
+       "edge": 447,
+       "target": 420,
+       "paused": false,
+       "seeking": false,
+       "following": true,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 0,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "gapWhenFollowing": 0,
+      "gapAfter10s": 0,
+      "viewsIn10s": 0,
+      "reachedLiveEdge": true,
+      "playersFrames": [
+       480,
+       480
+      ]
+     },
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "playersBeforeViewerExit": [
+      480,
+      480
+     ],
+     "playersAfterViewerExit": [
+      600,
+      600
+     ],
+     "lateViewerFrame": 472,
+     "recordings": [
+      [
+       "th14mp_ud2b35.rpyx"
+      ],
+      [
+       "th14mp_ud2b35.rpyx"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "viewerFrame": 382,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "paused",
+       "file": "viewer-paused.xwd",
+       "exit": 0,
+       "viewerFrame": 392,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "seeking",
+       "file": "viewer-seeking.xwd",
+       "exit": 0,
+       "viewerFrame": 472,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "live",
+       "file": "viewer-live.xwd",
+       "exit": 0,
+       "viewerFrame": 472,
+       "playersFrames": [
+        480,
+        480
+       ]
+      }
+     ],
+     "quitMs": [
+      231,
+      242,
+      212
+     ],
+     "offlineReplay": "TH14_ROOM_REPLAY_END frames=602 stage=1"
+    }
+   ]
+  },
+  "th14mp:spectator-disconnect": {
+   "th14mp": [
+    {
+     "scenario": "spectator-disconnect",
+     "mode": 1,
+     "difficulty": 1,
+     "generation": "9b78daca4767316bba82cf3d6e0ce3a996b4330f73031b0530d6c5ff011b1a0e",
+     "wrongBuild": {
+      "message": "th14 room requires the prepared Runtime build",
+      "exit": 0
+     },
+     "playersWhenViewerReached120": [
+      480,
+      480
+     ],
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "cpus": {
+      "player0": "0",
+      "player1": "1",
+      "viewer": "2",
+      "relayAndDriver": "3"
+     },
+     "playersBeforeViewerExit": [
+      480,
+      480
+     ],
+     "playersAfterViewerExit": [
+      600,
+      600
+     ],
+     "lateViewerFrame": 376,
+     "recordings": [
+      [
+       "th14mp_ud80fa.rpyx"
+      ],
+      [
+       "th14mp_ud80fa.rpyx"
+      ],
+      []
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "viewerFrame": 376,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "watching-late",
+       "file": "viewer-watching-late.xwd",
+       "exit": 0,
+       "viewerFrame": 376,
+       "playersFrames": [
+        480,
+        480
+       ]
+      }
+     ],
+     "quitMs": [
+      262,
+      228,
+      191
+     ],
+     "offlineReplay": "TH14_ROOM_REPLAY_END frames=601 stage=1"
+    }
+   ]
+  },
+  "th17mp:.": {
+   "th17mp": [
+    {
+     "scenario": "spectator-disconnect",
+     "generation": "f33dcdae1d9bdb49898cae41f1bc97943e53f12e639e0aaa177e1196ce3a2966",
+     "mode": 1,
+     "roomSetup": {
+      "rollback": 0,
+      "inputDelay": 0
+     },
+     "wrongBuildRejected": true,
+     "playersBeforeViewerExit": [
+      480,
+      480
+     ],
+     "playersAfterViewerExit": [
+      600,
+      600
+     ],
+     "lateViewerFrame": 360,
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "stateComparison": {
+      "words": 39,
+      "playerFrames": 601,
+      "viewerFrames": 345
+     },
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "watching-late",
+       "file": "viewer-watching-late.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      }
+     ],
+     "offlineReplay": "TH17_REPLAY_FINISHED 601 score=0 recorded_score=0"
+    },
+    {
+     "scenario": "natural-settlement",
+     "generation": "f33dcdae1d9bdb49898cae41f1bc97943e53f12e639e0aaa177e1196ce3a2966",
+     "mode": 1,
+     "roomSetup": {
+      "rollback": 0,
+      "inputDelay": 0
+     },
+     "finalFrames": [
+      1440,
+      1440
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "sb374e94558e9159b_264d7a3f",
+      "revision": 187,
+      "min": 46,
+      "position": 1467,
+      "received": 1467,
+      "edge": 1467,
+      "target": 46,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 46,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "stateComparison": {
+      "words": 39,
+      "playerFrames": 1467
+     },
+     "offlineReplay": "TH17_REPLAY_FINISHED 1467 score=1062 recorded_score=1062"
+    },
+    {
+     "scenario": "spectator-controls",
+     "generation": "f33dcdae1d9bdb49898cae41f1bc97943e53f12e639e0aaa177e1196ce3a2966",
+     "mode": 1,
+     "roomSetup": {
+      "rollback": 0,
+      "inputDelay": 0
+     },
+     "difficulty": 1,
+     "playersWhenViewerReached120": [
+      480,
+      480
+     ],
+     "lateViewerFrame": 464,
+     "playersBeforeViewerExit": [
+      480,
+      480
+     ],
+     "playersAfterViewerExit": [
+      600,
+      600
+     ],
+     "viewerControls": {
+      "paused": {
+       "version": 1,
+       "run": "s74ec9ded53f2cc8d_999444d9",
+       "revision": 44,
+       "min": 46,
+       "position": 389,
+       "received": 482,
+       "edge": 392,
+       "target": 46,
+       "paused": true,
+       "seeking": false,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 46,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "resumed": {
+       "version": 1,
+       "run": "s74ec9ded53f2cc8d_999444d9",
+       "revision": 48,
+       "min": 46,
+       "position": 390,
+       "received": 506,
+       "edge": 416,
+       "target": 46,
+       "paused": false,
+       "seeking": false,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 46,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "sought": {
+       "version": 1,
+       "run": "s74ec9ded53f2cc8d_999444d9",
+       "revision": 50,
+       "min": 46,
+       "position": 47,
+       "received": 508,
+       "edge": 418,
+       "target": 92,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 46,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "jumped": {
+       "version": 1,
+       "run": "s74ec9ded53f2cc8d_999444d9",
+       "revision": 52,
+       "min": 46,
+       "position": 287,
+       "received": 514,
+       "edge": 424,
+       "target": 424,
+       "paused": false,
+       "seeking": true,
+       "following": false,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 46,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "live": {
+       "version": 1,
+       "run": "s74ec9ded53f2cc8d_999444d9",
+       "revision": 53,
+       "min": 46,
+       "position": 432,
+       "received": 522,
+       "edge": 432,
+       "target": 424,
+       "paused": false,
+       "seeking": false,
+       "following": true,
+       "ended": false,
+       "nodes": [
+        {
+         "id": 1,
+         "kind": "stage",
+         "frame": 46,
+         "stage": 1,
+         "bossSlots": 0
+        }
+       ]
+      },
+      "gapWhenFollowing": 0,
+      "gapAfter10s": 0,
+      "viewsIn10s": 0,
+      "reachedLiveEdge": true
+     },
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "returnedToTitle": [
+      true,
+      false
+     ],
+     "viewerShots": [
+      {
+       "name": "watching",
+       "file": "viewer-watching.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "paused",
+       "file": "viewer-paused.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "seeking",
+       "file": "viewer-seeking.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      },
+      {
+       "name": "live",
+       "file": "viewer-live.xwd",
+       "exit": 0,
+       "playersFrames": [
+        480,
+        480
+       ]
+      }
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ]
+    },
+    {
+     "scenario": "rollback-settlement",
+     "generation": "f33dcdae1d9bdb49898cae41f1bc97943e53f12e639e0aaa177e1196ce3a2966",
+     "mode": 0,
+     "roomSetup": {
+      "rollback": 1,
+      "inputDelay": 0
+     },
+     "finalFrames": [
+      1440,
+      1440
+     ],
+     "viewerFinalView": {
+      "version": 1,
+      "run": "sabb930793654c216_e28df39a",
+      "revision": 161,
+      "min": 46,
+      "position": 1472,
+      "received": 1472,
+      "edge": 1472,
+      "target": 46,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": true,
+      "nodes": [
+       {
+        "id": 1,
+        "kind": "stage",
+        "frame": 46,
+        "stage": 1,
+        "bossSlots": 0
+       }
+      ]
+     },
+     "exitCodes": [
+      0,
+      0,
+      0
+     ],
+     "noVsync": [
+      {
+       "name": "game-0",
+       "readback": "0"
+      },
+      {
+       "name": "game-1",
+       "readback": "0"
+      },
+      {
+       "name": "game-2",
+       "readback": "0"
+      }
+     ],
+     "stateComparison": {
+      "words": 39,
+      "playerFrames": 1472
+     },
+     "offlineReplay": "TH17_REPLAY_FINISHED 1472 score=1062 recorded_score=1062"
+    }
+   ]
+  }
+ }
+}

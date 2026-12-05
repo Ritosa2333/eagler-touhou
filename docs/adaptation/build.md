@@ -55,7 +55,7 @@ th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、
 
 ### 独立核心检查
 
-th08、th10、th15 两版及 th09 可单独构建各自的 `<作品>_runtime`。SDL 宿主默认开启，正式程序沿用各作原生构建。适配新工具链时，可先检查核心：
+th08、th10、th13、th14、th15、th17 两版，th16 与 th09 可单独构建各自的 `<作品>_runtime`（th13-mp 与 th14-mp 的目标名是 `th13mp_runtime`、`th14mp_runtime`）。SDL 宿主默认开启，正式程序沿用各作原生构建。适配新工具链时，可先检查核心：
 
 ```sh
 cmake -S ports/th10 -B /tmp/th10-core -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=OFF
@@ -66,9 +66,11 @@ MP 换用对应目录，th09 的单机和联机共用一个程序。目标工具
 
 th10 两版可启用 `BUILD_TESTING`，构建后运行 `ctest --test-dir <构建目录> --output-on-failure`，执行共用脚本、动画、菜单与运行时参考集。[工具链实测](../../archive/native-platform-audit-20261130/README.md#编译器原语与-softfloat)
 
-th08、th09、th10 的五个入口引用[共用预设](../../common/cmake/NativePresets.json)。[Native ports](../../.github/workflows/native-ports.yml) 检查 Windows/Linux x64、arm64 核心，执行 th10 参考集，并以 Debug 检查数值链接。交叉运行器同时指定目标库目录，Debian 交叉包使用 `qemu-aarch64;-L;/usr/aarch64-linux-gnu`。
+th13、th14、th17 两版与 th16 同样以 `BUILD_TESTING` 生成参考用例：th13 的录像录制与会话、输入和帧调度，th14 的脚本引用、房间描述与弹幕规则，th16 的随机数、录像、分数与混音，th17 的录像布局，th17-mp 另有多人会话与队伍灵。构建后运行 `ctest --test-dir <构建目录> --no-tests=error --output-on-failure`。th14 核心的资源读取与本地化读取由核心声明、宿主翻译单元实现，`cpp/game` 不包含 SDL；th13 以 #304 的重构为基线，多人版里依赖传输实现的源码归宿主程序。[拆分与验证记录](../../archive/native-group-th13-th14-th16-th17-20261204/README.md)
 
-Linux 工作流另构建、安装五个完整 SDL 宿主并检查命令行入口。th10 两版覆盖音频参考集，多人版另查文件宿主。[检查范围与证据](../../archive/native-platform-audit-20261130/README.md#sdl-宿主持续检查)
+th08、th09、th10、th13、th14、th15、th16、th17 的入口引用[共用预设](../../common/cmake/NativePresets.json)，其中 th09 与 th16 为单一入口。[Native ports](../../.github/workflows/native-ports.yml) 按作品分组检查 Windows/Linux x64、arm64 核心：th10、th13、th14、th16、th17 的各版本执行参考集，th10 另以 Debug 检查数值链接。交叉运行器同时指定目标库目录，Debian 交叉包使用 `qemu-aarch64;-L;/usr/aarch64-linux-gnu`。
+
+Linux 工作流另构建、安装完整 SDL 宿主并检查命令行入口，覆盖 th08、th09、th10、th13、th14、th15、th16、th17 的各版本。th10 两版覆盖音频参考集，多人版另查文件宿主；th13-mp、th14-mp、th17-mp 另从准备包检查本机文件与入口绑定。[检查范围与证据](../../archive/native-platform-audit-20261130/README.md#sdl-宿主持续检查)
 
 ### Windows 运行目录
 
@@ -90,7 +92,7 @@ cmake --install C:/build/th13 --prefix C:/packages/th13 --component NativeRuntim
 
 ### 原生运行包准备
 
-th08、th10、th11、th15 多人入口及 th09 在 CMake 安装之后使用共用准备工具。th09 的离线与联机模式共用程序，联机包产品为 th09mp。Node.js 用于构建与交付阶段，游戏运行由 C++ 宿主复核文件。原版资源和可写存档沿各作原有目录管理。
+th08、th10、th11、th13、th14、th15、th17 多人入口及 th09 在 CMake 安装之后使用共用准备工具。th09 的离线与联机模式共用程序，联机包产品为 th09mp。Node.js 用于构建与交付阶段，游戏运行由 C++ 宿主复核文件。原版资源和可写存档沿各作原有目录管理。
 
 配方记录产品、构建来源和参与验收的目标安装包。以下以 th11mp 为例，路径相对配方文件解析；`sources` 填入对应构建输入回执。
 
@@ -109,7 +111,7 @@ th08、th10、th11、th15 多人入口及 th09 在 CMake 安装之后使用共�
 
 跨宿主搬运运行包时，归档与安装保留目标平台的文件属性。Unix 入口沿用 CMake 安装的执行权限，文件哈希与执行权限分别验收，最终从交付目录实际启动。[Linux 归档往返及运行记录](../../archive/native-platform-audit-20261130/README.md#th09-原生长帧分段)
 
-th08、th10 多人版的 Linux CI 另从已准备目录检查本机文件与入口绑定。该检查在 SDL 初始化处结束，录像、房间和设备按各自流程验收。
+th08、th10、th13、th14、th17 多人版的 Linux CI 另从已准备目录检查本机文件与入口绑定。该检查在 SDL 初始化处结束，录像、房间和设备按各自流程验收。
 
 ```sh
 node launcher/scripts/prepare-native-runtime.mjs package RECIPE.json PACKAGES
