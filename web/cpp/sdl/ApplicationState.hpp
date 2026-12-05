@@ -271,7 +271,8 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     std::array<u32, 24> ending_anm_vms{};
     struct EndingFade {
         ApplicationState* owner = nullptr;
-        i32 kind = 0, duration = 0, time = 0, alpha = 0;
+        i32 kind = 0, duration = 0, alpha = 0;
+        float time = 0;
         bool playfield_only = false;
         FrameCallback update, draw;
     };
