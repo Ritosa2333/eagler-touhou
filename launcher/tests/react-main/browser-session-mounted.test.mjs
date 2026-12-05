@@ -3862,7 +3862,8 @@ test(`room Leave retires the ${mobileDevice?'mobile':'desktop'} ${game} ${specta
 for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
  test(`actual BrowserLauncher: ${mobileDevice ? 'mobile' : 'desktop'} ${game} spectator return retains its Runtime and settles each launch cover`, async t => {
   const originalAgent=env.window.navigator.userAgent; t.onTestFinished(()=>Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:originalAgent}));
-  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? 'Mozilla/5.0 Android Mobile' : 'Mozilla/5.0 Desktop'});
+  const androidEdge=mobileDevice && game==='th09';
+  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? `Mozilla/5.0 Android Mobile${androidEdge?' EdgA/142.0':''}` : 'Mozilla/5.0 Desktop'});
   const orientation=Object.getOwnPropertyDescriptor(env.window.screen,'orientation'),locks=[];
   if(mobileDevice){
    Object.defineProperty(env.window.screen,'orientation',{configurable:true,value:{type:'portrait-primary',async lock(value){locks.push(value);},unlock(){},addEventListener(){},removeEventListener(){}}});
@@ -3953,8 +3954,11 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    }
    const frame=node('#gameFrame'),returns=f.outbound.filter(m=>m.command==='return-room').length;
    const route=f.router.state.location;
+   const orientationRequests=locks.length;
    await click('.room-workspace-fullscreen');
    assert.equal(f.fullscreen,node('#player'));
+   if(androidEdge) assert.deepEqual(locks.slice(orientationRequests),['landscape'],'Android Edge requests landscape on playback fullscreen entry');
+   else assert.ok(!locks.slice(orientationRequests).includes('landscape'),'other browsers keep their original fullscreen orientation');
    assert.equal(node('#player').classList.contains('room-workspace'),false);
    assert.equal(env.document.querySelector('#mpRoomView'),null,'fullscreen never renders a room page over the game');
    assert.equal(env.document.querySelector('#touchHud'),null,'spectator fullscreen never mounts gameplay buttons');
@@ -3962,7 +3966,12 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    assert.ok(node('#playbackExit'));
    if(game!=='th09'){
     assert.ok(node('#cooperativeSpectatorTimeline'),'normal spectator timeline remains available in fullscreen');
-    assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'seek, pause and live controls start expanded');
+    assert.equal(node('#cooperativeSpectatorDetails').hidden,mobileDevice,'mobile fullscreen keeps the existing compact timeline');
+    if(mobileDevice){
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+     assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'compact controls can still be expanded');
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+    }
     if(game==='th075'&&attempt===0)assert.equal(node('.spectator-score-value').textContent,'<2 : 1>');
    }
    if(mobileDevice){

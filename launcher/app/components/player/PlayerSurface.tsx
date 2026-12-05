@@ -4,6 +4,7 @@ import {createContext, useLayoutEffect, useState, type CSSProperties, type React
 import {useWorkspaceViewport} from './use-workspace-viewport';
 import {useWorkspaceLayout} from './workspace-layout';
 import './workspace-viewport.css';
+import './playback-fullscreen.css';
 
 /** Controls can compose inside the stage without moving or remounting the iframe. */
 export const PlayerStage = createContext<HTMLDivElement | null>(null);

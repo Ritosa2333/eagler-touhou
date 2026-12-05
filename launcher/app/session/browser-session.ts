@@ -60,7 +60,7 @@ import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutE
 import {bindPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
 import {createMidiBridge} from '../services/midi-bridge';
-import {createTouchNativePorts} from '../services/touch-native';
+import {createTouchNativePorts, playbackFullscreenOrientation} from '../services/touch-native';
 import {createStartupController} from '../services/startup';
 import {createLocalPackageMaintenance} from '../services/local-package-maintenance';
 import {createMetadataRetry} from '../services/metadata-retry';
@@ -674,20 +674,24 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const unsubscribeTitle = titleNetwork.subscribe(() => {const state = titleNetwork.getSnapshot(); document.getElementById('player')?.classList.toggle('th09-network-open', state.open); publish({th09NetworkOverlayOpen: state.open}); roomSession?.sync();});
   let roomViewportFullscreen = false;
   const isRoomViewportFullscreen = () => roomViewportFullscreen && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
+  const playbackOrientation = () => snapshot.runtime?.spectator === true || snapshot.replayViewer || replays?.getSnapshot().open === true
+    ? playbackFullscreenOrientation(window.navigator.userAgent) : undefined;
   const fullscreenChanged = () => {
     const fullscreen = nativeTouch.isFullscreen(), expanded = snapshot.roomPlayerExpanded;
     if (!fullscreen && isRoomViewportFullscreen()) return;
     if (fullscreen) roomViewportFullscreen = false;
     publish({roomPlayerExpanded: fullscreen});
-    if (fullscreen) void nativeTouch.probeOrientation().then(() => publish({}));
+    if (fullscreen) {
+      if (!playbackOrientation()) void nativeTouch.probeOrientation().then(() => publish({}));
+    }
     else if (expanded && roomSession?.service.getSnapshot().room) navigation?.closeRoomFullscreen?.();
   };
-  async function enterRoomPlayerFullscreen(player: HTMLElement) {
+  async function enterRoomPlayerFullscreen(player: HTMLElement, orientation?: TouchLayoutOrientation) {
     navigation?.openRoomFullscreen?.();
     roomViewportFullscreen = appleStandalone;
     publish({roomPlayerExpanded: true});
     if (roomViewportFullscreen) return;
-    try {await nativeTouch.enterFullscreen(player);}
+    try {await nativeTouch.enterFullscreen(player, orientation);}
     catch (error) {if (!iosWebKitTouch) throw error;}
     // Keep the fixed Player usable when WebKit lacks or refuses element fullscreen.
     if (iosWebKitTouch && snapshot.roomPlayerExpanded && !nativeTouch.isFullscreen()) {
@@ -1856,9 +1860,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       }
       const target = document.querySelector<HTMLElement>('#player.replay-workspace #gameViewport') ?? document.querySelector<HTMLElement>('#player');
       if (!target) return;
+      const orientation = playbackOrientation();
       try {
-        if (roomPlayer) await enterRoomPlayerFullscreen(target);
-        else await nativeTouch.enterFullscreen(target);
+        if (roomPlayer) await enterRoomPlayerFullscreen(target, orientation);
+        else await nativeTouch.enterFullscreen(target, orientation);
+        if (orientation) publish({});
       } catch (error) {feedback.playerStatus(t('fullscreen.switchFailed', {reason: errorText(error)}));}
     },
     getRuntime: () => runtime, getReplays: () => replays, getDiagnostics: () => diagnostics, getGameplayNetwork: () => gameplayNetwork,
