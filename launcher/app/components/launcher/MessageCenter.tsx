@@ -86,7 +86,7 @@ function Announcements({feed, updates, assetUrl}: {
     .map(item => [item.id, item] as const)).values()];
   return <div className="message-announcements">
     {feed?.canPublish && <>
-      <MessageComposer label="announcements.write" action="announcements.publish" limit={4000}
+      <MessageComposer label="announcements.write" action="announcements.publish" limit={4000} markdown
         send={async (body, requestId) => {setPublished(false); await publishAnnouncement(body, requestId); setPublished(true);}}/>
       {published && <p role="status">{t('announcements.published')}</p>}
     </>}
