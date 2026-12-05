@@ -11259,6 +11259,17 @@
     "id": "messages_contact",
     "params": []
   },
+  "announcements.formatting": {"id": "announcements_formatting", "params": []},
+  "announcements.preview": {"id": "announcements_preview", "params": []},
+  "announcements.format.heading": {"id": "announcements_format_heading", "params": []},
+  "announcements.format.bold": {"id": "announcements_format_bold", "params": []},
+  "announcements.format.italic": {"id": "announcements_format_italic", "params": []},
+  "announcements.format.link": {"id": "announcements_format_link", "params": []},
+  "announcements.format.bulletList": {"id": "announcements_format_bulletList", "params": []},
+  "announcements.format.orderedList": {"id": "announcements_format_orderedList", "params": []},
+  "announcements.format.quote": {"id": "announcements_format_quote", "params": []},
+  "announcements.format.code": {"id": "announcements_format_code", "params": []},
+  "announcements.format.codeBlock": {"id": "announcements_format_codeBlock", "params": []},
   "announcements.write": {
     "id": "announcements_write",
     "params": []

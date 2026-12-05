@@ -588,7 +588,7 @@ try {
   });
   assert.equal(compactHeader.overflow, false, '320px header has no horizontal overflow');
   assert.ok(compactHeader.accountLeft - compactHeader.brandRight >= 8, `320px brand and account controls have a gutter: ${JSON.stringify(compactHeader)}`);
-  assert.equal(compactHeader.actions, 2, 'the narrow masthead shows the account and overview triggers');
+  assert.equal(compactHeader.actions, 3, 'the narrow masthead shows Help, account and overview triggers');
   assert.ok(compactHeader.loginLabel, 'the narrow login link displays its label');
   assert.equal(compactHeader.loginIconLarger, true, 'the guest icon is slightly larger and shares the drawer icon stroke weight');
   assert.equal(compactHeader.loginTargetSize, true, 'narrow account icon keeps a 44px target');
@@ -598,7 +598,7 @@ try {
   const theme = await page.$eval('html', node => node.dataset.bookTheme);
   await page.click('.masthead-overview-theme');
   await page.waitForFunction(previous => document.documentElement.dataset.bookTheme !== previous, {}, theme);
-  assert.ok(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), 'help is available inside the overview');
+  assert.equal(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), null, 'help has its own menu');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#mastheadMenuPanel', {hidden: true});
   assert.deepEqual(errors, []);

@@ -44,7 +44,8 @@ const isPasswordError = (message: string) => /wrong password|password is incorre
 self.onmessageerror = () => self.postMessage({error: 'Unable to read the local archive request'});
 
 self.onmessage = async ({data}: MessageEvent<{
-  input: Blob; outputDirectory?: string; kind: 'rar' | 'zip' | '7z'; limits: Record<string, number>; password: string; wasmUrl: string;
+  input: Blob; outputDirectory?: string; kind: 'rar' | 'zip' | '7z'; limits: Record<string, number>; onlyNames?: readonly string[];
+  password: string; wasmUrl: string;
 }>) => {
   try {
     let out = '', errors = '';
@@ -80,7 +81,7 @@ self.onmessage = async ({data}: MessageEvent<{
     const candidates = selectRetailArchiveEntries(parseListing(listing.out), data.limits, entry => ({
       path: entry.directory ? '' : entry.path.replaceAll('\\', '/'),
       size: entry.size,
-    }));
+    }), data.onlyNames);
     // biome-ignore lint/suspicious/noControlCharactersInRegex: The 7-Zip include list uses a newline to delimit each path.
     if (candidates.some(({entry}) => entry.link || /[\x00-\x1f\x7f]/.test(entry.path))) throw Error('Unsafe game archive entry');
     if (!data.password && candidates.some(({entry}) => entry.encrypted)) throw Error('Password required');

@@ -37,7 +37,7 @@ function RelativeTime({published}: {published: string}) {
     age >= 60000 ? format.format(-Math.floor(age / 60000), 'minute') : t('announcements.justNow')}</time>;
 }
 
-function AnnouncementCopy({body, lines, rich}: {body: string; lines: 6 | 10; rich: boolean}) {
+function AnnouncementCopy({body, lines}: {body: string; lines: 6 | 10}) {
   const {t} = useLocale();
   const content = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -62,7 +62,7 @@ function AnnouncementCopy({body, lines, rich}: {body: string; lines: 6 | 10; ric
   return <div className="announcement-copy" data-collapsed={collapsed}>
     <div className="announcement-clip" style={{height: height.full ? (collapsed ? height.limit : height.full) : undefined}}>
       <div ref={content} className="announcement-copy-content">
-        {rich ? <Suspense fallback={<p className="announcement-body">{body}</p>}><FeedbackMarkdown body={body}/></Suspense> : <p className="announcement-body">{body}</p>}
+        <Suspense fallback={<p className="announcement-body">{body}</p>}><FeedbackMarkdown body={body}/></Suspense>
       </div>
     </div>
     {overflow && action(collapsed ? 'announcements.more' : 'announcements.less')}
@@ -94,7 +94,7 @@ export function AnnouncementTimeline({recent = false, published = noPublished, a
       <article>
         <RelativeTime published={entry.published}/>
         {'title' in entry && <h2>{entry.title}</h2>}
-        <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10} rich={'title' in entry}/>
+        <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10}/>
         <footer>{t('announcements.byline', {author: entry.author, time: timestamp(entry.published)})}</footer>
       </article>
     </li>)}

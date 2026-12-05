@@ -38,6 +38,7 @@ import {createStartupErrorModel} from '../models/startup-error';
 import {createFeedbackModel} from '../models/feedback';
 import {createRuntimeDiagnostics} from '../models/runtime-diagnostics';
 import {createSpectatorPlayback, spectatorPlaybackCommand, type SpectatorPlaybackAction} from '../../src/launcher/spectator-playback.mts';
+import {createPlaybackWakeLock, playbackKeepsScreenAwake} from '../services/playback-wake-lock';
 import {createGameplayNetwork} from '../models/gameplay-network';
 import {createNetplayCalibration} from '../models/netplay-calibration';
 import {createTitleNetwork} from '../models/title-network';
@@ -59,7 +60,7 @@ import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutE
 import {bindPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
 import {createMidiBridge} from '../services/midi-bridge';
-import {createTouchNativePorts} from '../services/touch-native';
+import {createTouchNativePorts, playbackFullscreenOrientation} from '../services/touch-native';
 import {createStartupController} from '../services/startup';
 import {createLocalPackageMaintenance} from '../services/local-package-maintenance';
 import {createMetadataRetry} from '../services/metadata-retry';
@@ -191,10 +192,15 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   // Completion guards retain identity after launch/preparation busy flags settle.
   let playerIntentRevision = 0;
   let gameUpdates: ReturnType<typeof createGameUpdatePrompt> | null = null;
+  const spectatorPlayback = createSpectatorPlayback();
+  const playbackWakeLock = createPlaybackWakeLock(document, window.navigator.wakeLock);
+  const syncPlaybackWakeLock = () => playbackWakeLock.setWatching(preferTouchSettings() && playbackKeepsScreenAwake(snapshot, spectatorPlayback.getSnapshot()));
   function publish(patch: Partial<BrowserSessionSnapshot>) {
     if (disposed) return;
     if (patch.playerOpen === true) playerIntentRevision++;
-    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})}); for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
+    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})});
+    syncPlaybackWakeLock();
+    for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
   }
   const t: Translate = (key, params) => translate(snapshot.locale, key, params);
   const stringTranslate = (key: string, params?: Record<string, string | number>) => {
@@ -204,7 +210,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const feedback = createFeedbackModel(), decisions = createDecisionStore();
   feedback.translatedStatus(() => t('status.selectGame'));
   const calibration = createNetplayCalibration({timers: window, userAgent: window.navigator.userAgent});
-  const spectatorPlayback = createSpectatorPlayback();
   let roomPreload: {product: ProductId; epoch: number; prepared: PreparedGame} | null = null;
   let roomPreloadTask: Promise<unknown> = Promise.resolve();
   let roomLeaveTask: Promise<void> | null = null;
@@ -325,7 +330,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const artwork = 'cardArtwork' in game && game.cardArtwork ? `url(${JSON.stringify(new URL(`assets/${game.cardArtwork}`, baseUrl).href)})` : 'none';
     publish({bootTouchPreview: touchPreview, bootTouchPreviewImage: artwork, playerOpen: true, touchHelpOpen: touchPreview === 'touch'});
   }
-  const syncTouchSettingsOrder = () => settings.setTouchSettingsPriority(preferTouchSettings());
+  const syncTouchSettingsOrder = () => {settings.setTouchSettingsPriority(preferTouchSettings()); syncPlaybackWakeLock();};
   primaryTouchPointer.addEventListener('change', syncTouchSettingsOrder);
   const unsubscribeMetadata = metadata.subscribe(() => {
     const current = metadata.getSnapshot();
@@ -669,20 +674,24 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const unsubscribeTitle = titleNetwork.subscribe(() => {const state = titleNetwork.getSnapshot(); document.getElementById('player')?.classList.toggle('th09-network-open', state.open); publish({th09NetworkOverlayOpen: state.open}); roomSession?.sync();});
   let roomViewportFullscreen = false;
   const isRoomViewportFullscreen = () => roomViewportFullscreen && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
+  const playbackOrientation = () => snapshot.runtime?.spectator === true || snapshot.replayViewer || replays?.getSnapshot().open === true
+    ? playbackFullscreenOrientation(window.navigator.userAgent) : undefined;
   const fullscreenChanged = () => {
     const fullscreen = nativeTouch.isFullscreen(), expanded = snapshot.roomPlayerExpanded;
     if (!fullscreen && isRoomViewportFullscreen()) return;
     if (fullscreen) roomViewportFullscreen = false;
     publish({roomPlayerExpanded: fullscreen});
-    if (fullscreen) void nativeTouch.probeOrientation().then(() => publish({}));
+    if (fullscreen) {
+      if (!playbackOrientation()) void nativeTouch.probeOrientation().then(() => publish({}));
+    }
     else if (expanded && roomSession?.service.getSnapshot().room) navigation?.closeRoomFullscreen?.();
   };
-  async function enterRoomPlayerFullscreen(player: HTMLElement) {
+  async function enterRoomPlayerFullscreen(player: HTMLElement, orientation?: TouchLayoutOrientation) {
     navigation?.openRoomFullscreen?.();
     roomViewportFullscreen = appleStandalone;
     publish({roomPlayerExpanded: true});
     if (roomViewportFullscreen) return;
-    try {await nativeTouch.enterFullscreen(player);}
+    try {await nativeTouch.enterFullscreen(player, orientation);}
     catch (error) {if (!iosWebKitTouch) throw error;}
     // Keep the fixed Player usable when WebKit lacks or refuses element fullscreen.
     if (iosWebKitTouch && snapshot.roomPlayerExpanded && !nativeTouch.isFullscreen()) {
@@ -1851,9 +1860,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       }
       const target = document.querySelector<HTMLElement>('#player.replay-workspace #gameViewport') ?? document.querySelector<HTMLElement>('#player');
       if (!target) return;
+      const orientation = playbackOrientation();
       try {
-        if (roomPlayer) await enterRoomPlayerFullscreen(target);
-        else await nativeTouch.enterFullscreen(target);
+        if (roomPlayer) await enterRoomPlayerFullscreen(target, orientation);
+        else await nativeTouch.enterFullscreen(target, orientation);
+        if (orientation) publish({});
       } catch (error) {feedback.playerStatus(t('fullscreen.switchFailed', {reason: errorText(error)}));}
     },
     getRuntime: () => runtime, getReplays: () => replays, getDiagnostics: () => diagnostics, getGameplayNetwork: () => gameplayNetwork,
@@ -1874,6 +1885,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); diagnostics?.refresh(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
     reportError,
     async dispose() {
+      playbackWakeLock.dispose();
       singleLaunch?.controller.abort(new RuntimeSessionSupersededError());
       unsubscribeInstallTransfer(); downloads.dispose();
       acquisition.cancelOriginalImports();

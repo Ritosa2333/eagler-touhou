@@ -131,7 +131,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
-    lobby: {masthead, guideHref: null, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
+    lobby: {masthead, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
     renderLobby: props => <Directory session={session} {...props} active={!replayWorkspace && props.interactive !== false} network={network} networkRunning={networkRunning}/>,
     overlays: <SessionOverlays session={session} firstUse={firstUse} assetUrl={assetUrl} onDonationUnavailable={() => setDonationAvailable(false)} network={network} onNetworkRunning={setNetworkRunning}/>,
   };
@@ -245,7 +245,6 @@ function ServerStatusNote({session}: {session: BrowserSession}) {
 }
 function Directory({session, network, active, ...props}: LobbySurfaceProps & {session: BrowserSession; active: boolean; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
   const navigation = useSurfaceNavigation();
-  const {locale} = useLocale();
   const location = useLocation();
   const routeViewingProduct = useMemo(() => {
     const product = new URLSearchParams(location.search).get('game') || '';
@@ -287,7 +286,7 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
       if (ids.length) next.searchParams.set('games', ids.join(','));
       navigation.navigateAddress(routerDestination(next.href, session.baseUrl));
     }}
-    assetUrl={path => new URL(path, session.baseUrl).href} guideHref={withUiLanguage(new URL(multiplayerGuidePath().slice(1), session.baseUrl).href, locale)}
+    assetUrl={path => new URL(path, session.baseUrl).href}
     onNetwork={() => {navigation.openInfoDialog('lobbyNetworkDialog'); void network.current?.run();}}
     onReplay={() => {void session.openReplayViewer(directory.selectedProduct || directory.products[0] || 'th06mp').catch(session.reportError);}}
     onOpenForm={mode => {if (session.directory.prepareForm(mode)) navigation.openDirectoryForm(mode);}}/>;

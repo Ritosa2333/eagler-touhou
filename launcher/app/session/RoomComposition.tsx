@@ -1,13 +1,12 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import {createPortal} from 'react-dom';
-import {RotateCcw} from 'lucide-react';
 import { gameIdForProduct, isMultiplayerProductId } from '../../src/contracts/product-catalog.mts';
 import { multiplayerGuidePath } from '../../lib/multiplayer-guide.mjs';
 import { withUiLanguage } from '../../src/launcher/i18n.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {readTh075RoomScore} from '../../src/launcher/th09-room-stats.mts';
 import { RoomView } from '../components/room';
-import {RoomRestartVote} from '../components/room/RoomRestartVote';
+import {FullscreenRoomRestartButton, RoomRestartVote} from '../components/room/RoomRestartVote';
 import {Button} from '../ui/controls';
 import { RoomMusicInvite } from '../components/room/RoomMusic';
 import type { BrowserSession } from './browser-session';
@@ -144,8 +143,7 @@ export function RoomComposition({
         localSeat={room.seat} canVote={canVote} onRequest={()=>session.room.service.requestRestart()}
         onVote={(accept, id)=>session.room.service.requestRestart(accept, room.startSerial, id)}/>}
       {usePlayerLayer && room.seat !== null && canVote && !restartRoom.restartVote &&
-        <Button variant="unstyled" className="room-restart-fullscreen" type="button" aria-label={t('room.restartRequest')}
-          title={t('room.restartRequest')} onClick={()=>session.room.service.requestRestart()}><RotateCcw aria-hidden="true"/></Button>}
+        <FullscreenRoomRestartButton onRequest={()=>session.room.service.requestRestart()}/>}
     </>,voteHost)}
     {room.room && session.room.music && navigation.surface !== 'touch' &&
       <RoomMusicInvite model={session.room.music} panelOpen={!!navigation.roomPanel} />}

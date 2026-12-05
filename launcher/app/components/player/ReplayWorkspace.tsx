@@ -24,7 +24,6 @@ import {errorText} from '../../services/error-text';
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId} from '../../../src/contracts/product-catalog.mts';
 import type {ReplayDescription} from '../../../src/launcher/replay-description.mts';
 import type {UiMessageKey} from '../../../src/launcher/i18n.mts';
-import './replay-workspace.css';
 
 export interface ReplayPlaybackState extends ReplayTransportState {
   kind: 'replay'; difficulty: number; left: number; right: number; stage: number;

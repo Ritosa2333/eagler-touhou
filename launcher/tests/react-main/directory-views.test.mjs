@@ -49,6 +49,7 @@ before(async () => {
     export * from './src/launcher/room-invite.mts';
     export {MemoryRouter} from 'react-router';
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
+    define: {'import.meta.env': JSON.stringify({VITE_ACCOUNTS_ENABLED:'false'})},
     plugins: [{name: 'installed-deps-original-mts', setup(ctx) {
       ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
       ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
@@ -129,7 +130,7 @@ async function mount(Component, initial, {locale = 'en', strict = false, localeO
 }
 async function mountLobby(f, extra = {}, options = {}) {
   const opens = []; const m = await mount(owners.LobbyDirectoryView, {service: f.service, assetUrl,
-    masthead: null, products: [], onSelect: () => {}, onActivate: () => {}, guideHref: '/docs/multiplayer', onNetwork: () => {},
+    masthead: null, rankingsHref: '/ratings.html', products: [], onSelect: () => {}, onActivate: () => {}, onNetwork: () => {},
     onOpenForm: mode => opens.push(mode), ...extra}, options); return {m, opens};
 }
 async function mountDialog(f, mode = 'create', extra = {}, options = {}) {
@@ -329,12 +330,8 @@ for (const locale of ['zh-CN', 'en']) test(`Lobby real loading/live/empty/list c
   assert.equal(n('#roomCount').hidden, true, 'An empty directory needs no zero-room footer');
   assert.equal(n('#connectionWarning').hidden, true); assert.equal(n('#membership').hidden, true);
   assert.equal(n('.book-directory h1').textContent, t(locale, 'lobby.title'));
-  const guide = n('.lobby-support-links #lobbyGuideOpen');
-  assert.equal(guide.localName, 'a');
-  assert.equal(guide.getAttribute('href'), '/docs/multiplayer');
-  for (const [control, key] of [[guide, 'multiplayerGuide.action'], [n('.lobby-support-links #lobbyNetworkCheck'), 'networkCheck.action']]) {
-    assert.equal(control.textContent.replace('›', '').trim(), t(locale, key));
-  }
+  assert.equal(env.document.querySelector('.lobby-support-links #lobbyGuideOpen'), null);
+  assert.equal(n('.lobby-support-links #lobbyNetworkCheck').textContent.replace('›', '').trim(), t(locale, 'networkCheck.action'));
   assert.equal(env.document.querySelector('.lobby-support-links a[href*="ratings.html"]'), null);
   assert.equal(env.document.querySelector('.book-room-view-toggle'),null);
   await click('#emptyAction'); await click('#createButton'); await click('#codeButton'); assert.deepEqual(opens, ['create', 'create', 'join']);
@@ -477,7 +474,7 @@ test('Lobby defaults to live ratings and shows no-rating games without a win-rat
       seats:[{initial:'R',online:true,profile:{username,th09:{games:26,wins:13}}},null],
     })));
     const props = {service:f.service,assetUrl,masthead:null,products:[],onSelect:()=>{},onActivate:()=>{},
-      guideHref:null,rankingsHref:'/review/ratings.html',onNetwork:null,onOpenForm:()=>{}};
+      rankingsHref:'/review/ratings.html',onNetwork:null,onOpenForm:()=>{}};
     const m = await mount(ownersAccounts.LobbyDirectoryView,props,{locale:'zh-CN',localeOwner:ownersAccounts,router:true});
     await React.act(async () => {await new Promise(resolve=>setTimeout(resolve,0));});
     assert.deepEqual(requests.filter(path=>path.startsWith('/api/v1/th09/ratings')),
@@ -862,6 +859,34 @@ test('Local game filtering returns to all rooms without a loading request', asyn
   assert.equal(f.socket.sent.at(-1).product, '');
 });
 
+test('Sidebar room counts show the public directory independently of the active filters and update with the relay', async () => {
+  const games = ['th06', 'th07', 'th08'];
+  const products = owners.createLibraryProducts(games.map(game => game + 'mp'), assetUrl, id => `?game=${id}`);
+  const f = fixture({selectedProduct: '', clientSideFiltering: true, host: {games}});
+  const {m} = await mountLobby(f, {products, productFilters: []});
+  const count = id => n(`[data-lobby-rail-product="${id}"] .book-rail-room-count`);
+  const counts = () => products.map(({id}) => Number(count(id).textContent));
+  assert.equal(all('.book-rail-room-count').length, 0, 'unloaded counts are not shown as zero');
+  await f.live([
+    room({code: '1234'}), room({code: '1235', phase: 'running', joinable: false}),
+    room({product: 'th07mp', code: '2345'}), room({product: 'th08mp', code: '3456', players: 0, spectators: 0, seats: []}),
+    room({product: 'unknown-game', code: '4567'}),
+  ]);
+  assert.equal(f.service.getSnapshot().total, 3, 'unrecognized rows do not make a complete relay page look truncated');
+  assert.deepEqual(counts(), [2, 1, 0]);
+  const {title} = count('th06mp');
+  assert.equal(title, t('en', 'lobby.roomCount', {count:2}));
+  assert.equal(count('th06mp').closest('button').getAttribute('aria-description'), title);
+  await m.update({productFilters: ['th06mp', 'th08mp']});
+  assert.deepEqual(all('#roomList .lobby-room-row').map(row => row.dataset.key).sort(), ['th06mp-1234', 'th06mp-1235']);
+  await click('.book-room-filter-trigger');
+  await click('[data-room-facet="status"][data-room-value="open"]');
+  assert.deepEqual(all('#roomList .lobby-room-row').map(row => row.dataset.key), ['th06mp-1234']);
+  assert.deepEqual(counts(), [2, 1, 0]);
+  await f.receive([room({product: 'th07mp', code: '2345'}), room({product: 'th08mp', code: '3457'})], {product: ''});
+  assert.deepEqual(counts(), [0, 1, 1], 'relay updates counts even for games not being shown');
+});
+
 test('Truncated all-game response falls back to server filtering and restores the selected room', async () => {
   const f = fixture({selectedProduct: 'th06mp', clientSideFiltering: true});
   const {m} = await mountLobby(f);
@@ -870,8 +895,10 @@ test('Truncated all-game response falls back to server filtering and restores th
   await f.receive(truncated, {product: '', total: 201});
   assert.deepEqual(f.socket.sent.at(-1), {type: 'refresh', product: 'th06mp'});
   assert.equal(f.service.getSnapshot().loading, true);
+  assert.equal(f.service.getSnapshot().roomCounts.size, 0, 'a capped list does not give exact counts');
 
   await f.receive([room({product: 'th06mp', code: '4321'})], {product: 'th06mp', total: 1});
+  assert.deepEqual([...f.service.getSnapshot().roomCounts], [['th06mp', 1]]);
   assert.deepEqual(f.service.getSnapshot().visibleRooms.map(item => `${item.product}-${item.code}`), ['th06mp-4321']);
   assert.deepEqual(all('.lobby-room-row').map(row => row.dataset.key), ['th06mp-4321']);
 
@@ -883,6 +910,7 @@ test('Truncated all-game response falls back to server filtering and restores th
   await React.act(async () => filterTimer.fn());
   assert.deepEqual(f.socket.sent.at(-1), {type: 'refresh', product: 'th07mp'});
   await f.receive([room({product: 'th07mp', code: '5678'})], {product: 'th07mp', total: 1});
+  assert.deepEqual([...f.service.getSnapshot().roomCounts], [['th06mp', 1], ['th07mp', 1]]);
   assert.deepEqual(f.service.getSnapshot().visibleRooms.map(item => `${item.product}-${item.code}`), ['th07mp-5678']);
   assert.deepEqual(all('#roomList .lobby-room-row:not(.lobby-room-exiting)').map(row => row.dataset.key), ['th07mp-5678']);
   assert.equal(all('#roomList .lobby-room-exiting').length, 1);

@@ -12,7 +12,6 @@ import {BookThemeToggle} from './BookThemeToggle';
 import {AppLink} from './AppLink';
 import {MastheadTooltip} from './MastheadTooltip';
 import type {LauncherMastheadProps} from './LauncherMasthead';
-import {NavigationIcon} from './NavigationIcon';
 import {LauncherWordmark} from './LauncherWordmark';
 import {LauncherAccountRow, useLauncherIdentity} from './AccountIdentity';
 
@@ -23,16 +22,14 @@ export interface MastheadSiteLink {
   external?: boolean;
   policy?: string;
 }
-type OverviewAction = 'onDonation' | 'onFirstUse';
 type OverviewPanel = 'language' | 'about';
 
-export function MastheadOverview({host, open, onOpenChange, trigger, installsLink, helpLinks, statusLink, aboutLinks, themeSurfaces}: {
+export function MastheadOverview({host, open, onOpenChange, trigger, installsLink, statusLink, aboutLinks, themeSurfaces}: {
   host: LauncherMastheadProps;
   open: boolean;
   onOpenChange(open: boolean): void;
   trigger: ReactElement;
   installsLink?: MastheadSiteLink;
-  helpLinks: readonly MastheadSiteLink[];
   statusLink: MastheadSiteLink;
   aboutLinks: readonly MastheadSiteLink[];
   themeSurfaces?: readonly BackgroundSurface[];
@@ -43,7 +40,7 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
   const back = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const returnPanel = useRef<OverviewPanel | undefined>(undefined);
-  const afterClose = useRef<OverviewAction | null>(null);
+  const donateAfterClose = useRef(false);
   const currentHost = useRef(host);
   useLayoutEffect(() => {currentHost.current = host;}, [host]);
   useLayoutEffect(() => {
@@ -61,9 +58,8 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
     returnPanel.current = next;
     setPanel(next);
   }
-  function closeThen(action: OverviewAction) {
-    if (afterClose.current) return;
-    afterClose.current = action;
+  function openDonation() {
+    donateAfterClose.current = true;
     onOpenChange(false);
   }
   function follow(event: MouseEvent<HTMLAnchorElement>) {
@@ -86,7 +82,7 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
   }
   return <Dialog open={open} onOpenChange={next => {
     if (next) {
-      afterClose.current = null;
+      donateAfterClose.current = false;
       returnPanel.current = undefined;
       setPanel(null);
     }
@@ -98,11 +94,11 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
       onInteractOutside={event => {
         if (!open || (event.target instanceof Element && event.target.closest('#mastheadMenuToggle'))) event.preventDefault();
       }} onCloseAutoFocus={() => {
-      const action = afterClose.current;
-      afterClose.current = null;
+      const donate = donateAfterClose.current;
+      donateAfterClose.current = false;
       // Closing the drawer pops its history entry. Resolve the action on the
       // committed parent so a routed dialog cannot copy the retired drawer.
-      if (action) queueMicrotask(() => currentHost.current[action]?.());
+      if (donate) queueMicrotask(() => currentHost.current.onDonation());
     }}>
       <header className="masthead-overview-heading">
         {panel ? <div className="masthead-overview-subheading">
@@ -116,9 +112,6 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
           <SettingsField label={title}>{host.languageControl}</SettingsField>
         </SettingsGroup> : panel === 'about' ? <SettingsGroup>
           {overviewLinks(aboutLinks)}
-          {!!host.onFirstUse && <Button variant="ghost" size="row" className="settings-navigation-row" id="firstUseNoticeOpen" onClick={() => closeThen('onFirstUse')}>
-            <SettingsRowContent icon={<NavigationIcon name="firstUse"/>}>{t('nav.firstUseNotice')}</SettingsRowContent>
-          </Button>}
         </SettingsGroup> : <>
           {accountsEnabled && <LauncherAccountRow compact identity={identity} assetUrl={host.assetUrl}/>}
           {installsLink && <div className="masthead-overview-group">
@@ -130,16 +123,10 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
               </Button>
             </SettingsGroup>
           </div>}
-          <section className="masthead-overview-group" aria-labelledby="masthead-overview-help">
-            <h3 id="masthead-overview-help">{t('nav.help')}</h3>
-            <SettingsGroup>
-              {overviewLinks(helpLinks)}
-            </SettingsGroup>
-          </section>
           <section className="masthead-overview-group" aria-labelledby="masthead-overview-site">
             <h3 id="masthead-overview-site">{t('nav.site')}</h3>
             <SettingsGroup>
-              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={() => closeThen('onDonation')}>
+              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={openDonation}>
                 <SettingsRowContent icon={<Heart aria-hidden="true"/>}>{t('nav.supportUs')}</SettingsRowContent>
               </Button>}
               {overviewLinks([{...statusLink, label:t('nav.shortServiceStatus')}])}
