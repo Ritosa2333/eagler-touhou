@@ -6,6 +6,7 @@ import {BookDirectoryGames} from './BookDirectoryGames';
 import {accountsEnabled} from '../../release-features';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {LoadingActivity} from '../../ui/loading-activity';
+import {useCompactNavigation} from '../../navigation/navigation-motion';
 
 export interface LobbySurfaceProps extends Omit<
   LibraryCardsProps,
@@ -59,35 +60,35 @@ export function LobbySurface({
   ...rail
 }: LobbySurfaceProps) {
   const {t, locale} = useLocale();
+  const compact = useCompactNavigation();
   const showLoading = loading && !hasRooms && rail.interactive !== false;
+  const supportLinks = <nav className="lobby-support-links" aria-label={t('lobby.title')}>
+    <BookButton variant="quiet" size="sm"
+      className={`lobby-support-link h-9 px-0 max-[780px]:h-11${networkRunning ? ' running' : ''}`}
+      id="lobbyNetworkCheck"
+      aria-disabled={networkRunning ? 'true' : undefined}
+      type="button"
+      disabled={!onNetwork}
+      onClick={onNetwork ?? undefined}
+    >
+      <span>{t('networkCheck.action')}</span>
+      <span aria-hidden="true">›</span>
+    </BookButton>
+    {accountsEnabled && <BookButton variant="quiet" size="sm" asChild
+      className="lobby-support-link h-9 px-0 max-[780px]:h-11">
+      <a href={withUiLanguage(rankingsHref, locale)}>
+        <span>{t('th09.ratingBoard')}</span><span aria-hidden="true">›</span>
+      </a>
+    </BookButton>}
+  </nav>;
   return (
     <>
       <main className="lobby-main book-directory" inert={rail.interactive === false}>
         {masthead}
         <div className="lobby-directory-body">
         <BookDirectoryGames {...rail} renderContent={gameBar => <div className="lobby-rooms-column">
-        <header className="lobby-intro">
-          <h1 className="visually-hidden">{t('lobby.title')}</h1>
-          <nav className="lobby-support-links" aria-label={t('lobby.title')}>
-            <BookButton variant="quiet" size="sm"
-              className={`lobby-support-link h-9 px-0 max-[780px]:h-11${networkRunning ? ' running' : ''}`}
-              id="lobbyNetworkCheck"
-              aria-disabled={networkRunning ? 'true' : undefined}
-              type="button"
-              disabled={!onNetwork}
-              onClick={onNetwork ?? undefined}
-            >
-              <span>{t('networkCheck.action')}</span>
-              <span aria-hidden="true">›</span>
-            </BookButton>
-            {accountsEnabled && <BookButton variant="quiet" size="sm" asChild
-              className="lobby-support-link h-9 px-0 max-[780px]:h-11">
-              <a href={withUiLanguage(rankingsHref, locale)}>
-                <span>{t('th09.ratingBoard')}</span><span aria-hidden="true">›</span>
-              </a>
-            </BookButton>}
-          </nav>
-        </header>
+        <h1 className="visually-hidden">{t('lobby.title')}</h1>
+        {compact && <header className="lobby-intro">{supportLinks}</header>}
         <p className="lobby-notice" id="notice" role="status" hidden={!notice}>
           {notice}
         </p>
@@ -95,6 +96,7 @@ export function LobbySurface({
         {gameBar}
         <header className="lobby-room-tools">
           {roomFilters}
+          {!compact && supportLinks}
           <div className="lobby-actions">{roomTools}</div>
         </header>
         <section

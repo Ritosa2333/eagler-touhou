@@ -88,7 +88,8 @@
     .book-sidebar.lobby-game-sidebar {display:flex;grid-area:sidebar}
     .book-directory .lobby-library {display:none}
     .book-directory .lobby-rooms-column {grid-area:rooms;padding:12px var(--lobby-column-gutter) 24px;overflow:hidden}
-    .book-directory .lobby-intro {margin:0}
+    .book-directory .lobby-room-tools {justify-content:flex-start;column-gap:24px}
+    .book-directory .lobby-actions {margin-inline-start:auto}
     .book-directory .lobby-list-surface {flex:1;min-height:0}
     .book-directory .lobby-room-list {overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
   }

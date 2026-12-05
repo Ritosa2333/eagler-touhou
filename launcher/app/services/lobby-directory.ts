@@ -427,8 +427,8 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         recovering = null;
         noticeText = options.translate(mine ? 'lobby.releaseChanged' : 'lobby.released');
       }
-      const candidates = message.rooms
-        .slice(0, 200)
+      const page = message.rooms.slice(0, 200);
+      const candidates = page
         .map(parseRoom)
         .filter((room): room is DirectoryRoom => room !== null);
       // Older relays may retain empty rows while a previous Runtime socket
@@ -438,8 +438,8 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         typeof message.product === 'string' ? message.product : first ? '' : requestedProduct;
       // A capped all-games response cannot answer every per-game filter.
       const reportedTotal = bounded(message.total, 100000);
-      const total = Math.max(rooms.length, reportedTotal - (candidates.length - rooms.length));
-      const truncatedDirectory = loadedProduct === '' && reportedTotal > candidates.length;
+      const total = rooms.length + Math.max(0, reportedTotal - page.length);
+      const truncatedDirectory = loadedProduct === '' && reportedTotal > page.length;
       const switchToServerFiltering = localFiltering && truncatedDirectory;
       if (switchToServerFiltering) localFiltering = false;
       // Product selection must not turn other games' counts into zero.

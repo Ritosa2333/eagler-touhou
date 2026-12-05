@@ -117,18 +117,23 @@ try {
   await page.mouse.move(0, 0); await settle();
   assert.notEqual((await style(filterTrigger)).background, idleFilter.background, 'an applied filter stays highlighted after closing');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  for (const width of [320, 390, 600, 850, 1440]) {
+  for (const width of [320, 390, 600, 780, 781, 850, 1440]) {
     await page.setViewport({width, height:844});
     await page.waitForSelector('.book-room-filter-trigger', {visible:true});
-    const originalLayout = await page.evaluate(() => {
-      const links = document.querySelector('.lobby-intro .lobby-support-links');
-      const tools = document.querySelector('.lobby-room-tools');
-      return {helpVisible: links.getBoundingClientRect().height > 0,
-        fits: tools.getBoundingClientRect().right <= innerWidth + 1,
-        regrouped: !!document.querySelector('.lobby-mobile-links,.lobby-filter-tools')};
-    });
-    assert.ok(originalLayout.helpVisible && originalLayout.fits);
-    assert.equal(originalLayout.regrouped,false,'main keeps help links in their existing location');
+    const compact = width <= 780;
+    await page.waitForSelector((compact ? '.lobby-intro' : '.lobby-room-tools') + ' > .lobby-support-links',{visible:true});
+    const layout = await page.evaluate(compact => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const links = box('.lobby-support-links'), toolbar = box('.lobby-room-tools');
+      if (compact) {
+        const games = box('.book-lobby-games');
+        return links.bottom <= games.top && games.bottom <= toolbar.top && toolbar.right <= innerWidth + 1;
+      }
+      const filter = box('.book-room-filter-trigger');
+      return filter.right < links.left && Math.abs((filter.top + filter.bottom) - (links.top + links.bottom)) < 1
+        && links.right <= toolbar.right;
+    }, compact);
+    assert.equal(layout,true,`${width}px: desktop links sit beside the filter; mobile keeps its original order`);
   }
   console.log('PASS: lobby hover in both themes, selected/disabled states, fixed geometry, no scale, reduced motion and narrow filtering');
 } finally {await browser.close();}

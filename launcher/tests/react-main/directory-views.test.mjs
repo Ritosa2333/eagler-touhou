@@ -869,7 +869,9 @@ test('Sidebar room counts show the public directory independently of the active 
   await f.live([
     room({code: '1234'}), room({code: '1235', phase: 'running', joinable: false}),
     room({product: 'th07mp', code: '2345'}), room({product: 'th08mp', code: '3456', players: 0, spectators: 0, seats: []}),
+    room({product: 'unknown-game', code: '4567'}),
   ]);
+  assert.equal(f.service.getSnapshot().total, 3, 'unrecognized rows do not make a complete relay page look truncated');
   assert.deepEqual(counts(), [2, 1, 0]);
   const {title} = count('th06mp');
   assert.equal(title, t('en', 'lobby.roomCount', {count:2}));
