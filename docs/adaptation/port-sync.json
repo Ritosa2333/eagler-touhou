@@ -4873,7 +4873,7 @@
             "web/cpp/sdl/TrophyNotice.cpp",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "5f9521af405e9967b68a03c66921a1a848b9b881",
+          "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
           "history": [
             {
               "kind": "manual",
@@ -4946,6 +4946,16 @@
                 "ports/th17-mp/web/scripts/build-sdl-application.mjs"
               ],
               "note": "两版使用 desktop/Main.cpp、RuntimePaths、设备音频及共用的原生编译与 GLES 配置；MP 接入原生房间和观战。两版链接各自的游戏核心，共用普通版 tests/native 下的录像布局测试；共用的键盘采样留在现有帧循环。"
+            },
+            {
+              "kind": "manual",
+              "base": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "source": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+              "targetHead": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+              "paths": [
+                "ports/th17-mp/portable/package-eagler.mjs"
+              ],
+              "note": "普通版 93096761b（萃梦想改用共享按需字体）随 #304 头部合并主线进入本分支：合并后的 common/tools/cp932.mjs 同时导出 createCp932Map 与 cp932Map，普通版 package-eagler.mjs 沿主线的动态载入，多人版沿静态导入，映射表输出逐字节相同。"
             }
           ]
         },
@@ -4972,7 +4982,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
+      "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
       "history": [
         {
           "kind": "manual",
@@ -5093,6 +5103,18 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
           ],
           "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
+        },
+        {
+          "kind": "manual",
+          "base": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
+          "source": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "targetHead": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-spawn-fixture.cpp"
+          ],
+          "note": "普通版 c50b4dc55（减少辉针城初始化子动画时的 Wasm 栈占用）随 #304 头部合并主线进入本分支，多人版已由同一主线的 7227be792 接收：AnmInterpreter.cpp 与 AnmVm.hpp 两版逐字节相同；th14-anm-spawn-fixture.cpp 是普通版 Web 测试的夹具，留在普通版目录。"
         }
       ]
     }
