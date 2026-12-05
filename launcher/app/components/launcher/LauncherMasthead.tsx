@@ -63,6 +63,7 @@ export interface LauncherMastheadProps {
   onToggleDiagnostics: () => void;
   onDonation: () => void;
   donationAvailable?: boolean;
+  onCommunity?: () => void;
   onFirstUse: () => void;
   /** The shared MainSelect, with the original uiLanguageSelect native props. */
   languageControl: ReactNode;
@@ -328,6 +329,9 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   </>}
                   <DropdownMenu.Group aria-label={t('nav.site')}>
                     <DropdownMenu.Label className="masthead-menu-heading">{t('nav.site')}</DropdownMenu.Label>
+                    {props.onCommunity && <ActionMenuItem id="communityOpen" onAction={props.onCommunity}>
+                      <UsersRound aria-hidden="true"/>{t('nav.community')}
+                    </ActionMenuItem>}
                     {props.donationAvailable !== false && (
                       <DropdownMenu.Item className="ui-menu-item book-menu-donation" onSelect={props.onDonation}>
                         <HeartIcon aria-hidden="true" />

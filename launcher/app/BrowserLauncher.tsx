@@ -25,6 +25,7 @@ import {NetworkDiagnosticsDialog, type NetworkDiagnosticsHandle} from './compone
 import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
+import {CommunityDialog} from './components/notices/CommunityDialog';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
@@ -224,6 +225,7 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
     diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
+    onCommunity={() => navigation.openInfoDialog('communityDialog')}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;
 }
 function LanguageControl({session, id}: {session: BrowserSession; id?: string}) {
@@ -394,6 +396,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
       completionContext={{locationKey: location.key, parentKey: navigation.directoryFormParentKey, href: location.pathname + location.search + location.hash}}/>}
     <FirstUseNotice ref={firstUse} open={navigation.infoDialogOpen('firstUseNoticeDialog')} onCloseRequest={() => navigation.closeInfoDialog('firstUseNoticeDialog')} onOpenRequest={() => navigation.openInfoDialog('firstUseNoticeDialog')} storage={session.storage} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={libraryDocument}/>
     <DonationDialog open={navigation.infoDialogOpen('donationDialog')} onCloseRequest={() => navigation.closeInfoDialog('donationDialog')} closeDurationMs={navigation.context === 'lobby' ? 0 : 220} assetUrl={assetUrl} onArtworkUnavailable={onDonationUnavailable}/>
+    <CommunityDialog open={navigation.infoDialogOpen('communityDialog')} onCloseRequest={() => navigation.closeInfoDialog('communityDialog')}/>
     <AppleRefreshDialog open={navigation.infoDialogOpen('appleRefreshDialog')} onCloseRequest={() => navigation.closeInfoDialog('appleRefreshDialog')}/>
     {installationJob && <RequestedGameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob}/>}
 

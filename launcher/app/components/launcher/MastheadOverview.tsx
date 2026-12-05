@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, type MouseEvent, type ReactElement, type ReactNode} from 'react';
-import {ArrowLeft, Code, Heart, Info, Languages, X} from 'lucide-react';
+import {ArrowLeft, Code, Heart, Info, Languages, UsersRound, X} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {Button} from '../../ui/button';
@@ -42,7 +42,7 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
   const back = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const returnPanel = useRef<OverviewPanel | undefined>(undefined);
-  const donateAfterClose = useRef(false);
+  const actionAfterClose = useRef<'onDonation' | 'onCommunity' | null>(null);
   const currentHost = useRef(host);
   useLayoutEffect(() => {currentHost.current = host;}, [host]);
   useLayoutEffect(() => {
@@ -61,8 +61,8 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
     returnPanel.current = next;
     setPanel(next);
   }
-  function openDonation() {
-    donateAfterClose.current = true;
+  function openAfterClose(action: NonNullable<typeof actionAfterClose.current>) {
+    actionAfterClose.current = action;
     onOpenChange(false);
   }
   function follow(event: MouseEvent<HTMLAnchorElement>) {
@@ -85,7 +85,7 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
   }
   return <Dialog open={open} onOpenChange={next => {
     if (next) {
-      donateAfterClose.current = false;
+      actionAfterClose.current = null;
       returnPanel.current = undefined;
       setPanel(null);
     }
@@ -97,11 +97,11 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
       onInteractOutside={event => {
         if (!open || (event.target instanceof Element && event.target.closest('#mastheadMenuToggle'))) event.preventDefault();
       }} onCloseAutoFocus={() => {
-      const donate = donateAfterClose.current;
-      donateAfterClose.current = false;
+      const action = actionAfterClose.current;
+      actionAfterClose.current = null;
       // Closing the drawer pops its history entry. Resolve the action on the
       // committed parent so a routed dialog cannot copy the retired drawer.
-      if (donate) queueMicrotask(() => currentHost.current.onDonation());
+      if (action) queueMicrotask(() => currentHost.current[action]?.());
     }}>
       <header className="masthead-overview-heading">
         {panel ? <div className="masthead-overview-subheading">
@@ -131,7 +131,10 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
           <section className="masthead-overview-group" aria-labelledby="masthead-overview-site">
             <h3 id="masthead-overview-site">{t('nav.site')}</h3>
             <SettingsGroup>
-              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={openDonation}>
+              {host.onCommunity && <Button id="communityOpen" variant="ghost" size="row" className="settings-navigation-row" onClick={() => openAfterClose('onCommunity')}>
+                <SettingsRowContent icon={<UsersRound aria-hidden="true"/>}>{t('nav.community')}</SettingsRowContent>
+              </Button>}
+              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={() => openAfterClose('onDonation')}>
                 <SettingsRowContent icon={<Heart aria-hidden="true"/>}>{t('nav.supportUs')}</SettingsRowContent>
               </Button>}
               {overviewLinks([{...statusLink, label:t('nav.shortServiceStatus')}])}
