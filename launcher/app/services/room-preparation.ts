@@ -1,4 +1,5 @@
 import {installedGamePlayable} from './metadata';
+import {usesLazyResources, resourcePreparationModes} from './resource-preparation';
 import {gameIdForProduct} from '../../src/contracts/product-catalog.mts';
 import {createNetworkActivityTracker, type NetworkActivitySnapshot} from '../../src/launcher/network-activity.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
@@ -11,7 +12,7 @@ import type {RoomOperationContext, RoomPreparationProgress} from './multiplayer-
 type RuntimeWorker = Exclude<NonNullable<Parameters<typeof prepareRuntimeLaunch>[1]>['worker'], PromiseLike<unknown> | null | undefined>;
 export interface RoomPreparationOptions {
   acquisition: PackageAcquisition;
-  requestInstallation(context: RoomOperationContext): Promise<void>;
+  requestInstallation(context: RoomOperationContext, report: (value: RoomPreparationProgress) => void): Promise<void>;
   metadataReady(): Promise<unknown>;
   baseUrl: string;
   translate: Translate;
@@ -68,21 +69,25 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
     };
     context.signal.addEventListener('abort', finish, {once: true});
     try {
+      if (!acquisition.getMetadata().siteManifest) {try {await options.metadataReady();} catch {}}
+      if (!context.isCurrent()) return;
       const gameVersion = acquisition.getGameVersion(game);
+      if (!resourcePreparationModes(context.product, acquisition.getMetadata().siteManifest).length) throw Error(t('room.resourcesUnavailable'));
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
-      if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
-        await options.requestInstallation(context);
+      const lazy = () => gameVersion === 'original' && usesLazyResources(context.product, acquisition.getMetadata().siteManifest, installed, acquisition.getResourceMode?.(context.product));
+      if (!lazy() &&
+          !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
+        await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
         installed = await acquisition.readCurrent(game, {gameVersion});
-        if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+        if (!lazy() && !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
       }
       if (!context.isCurrent()) return;
       // Publication is a hint read; canonical committed generation stays authority.
       void acquisition.refreshInstalled(game).catch(() => {});
       stage = 'runtime';
       report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingRuntime')});
-      if (!acquisition.getMetadata().siteManifest) {try {await options.metadataReady();} catch {}}
       if (!context.isCurrent()) return;
       const host = acquisition.getMetadata().siteManifest;
       if (!host) throw new Error(t('multiplayer.runtimeCheckFailed'));

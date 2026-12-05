@@ -39,7 +39,7 @@ import type { LibraryProduct } from './components/launcher/products';
 import { SettingsBody } from './components/settings/SettingsBody';
 import type { SettingsActions, TouchEditorNativePorts } from './components/settings/types';
 import type { GameSettingsModel, SettingsContext, SettingsDisclosureState } from './models/game-settings';
-import type { WatchTh09Replay } from './models/th09-replay-archive';
+import type { WatchMatchReplay } from './models/competition-replay-archive';
 import type { SitePreferencesModel } from './models/site-preferences';
 import type { DecisionStore } from './models/decisions';
 import type { TouchLayoutModel } from './models/touch-layout';
@@ -69,7 +69,7 @@ export interface LauncherHost {
   desktopLibraryDetails?: boolean;
   readLocalSaves?:LocalSaveReader;
   cloudSync?:CloudSaveSync|null;
-  watchTh09Replay?: WatchTh09Replay;
+  watchMatchReplay?: WatchMatchReplay;
   locale: UiLocale;
   lessMotion?: boolean;
   products: readonly LibraryProduct[];
@@ -405,7 +405,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         {accountPage ? (
           <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
         ) : profilePage ? (
-          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchTh09Replay={host.watchTh09Replay}/></Suspense>
+          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchMatchReplay={host.watchMatchReplay}/></Suspense>
         ) : section === 'announcements' || section === 'messages' || section === 'replies' ? (
           <MessageCenter section={section} homeHref={host.assetUrl(localeHome(host.locale))} assetUrl={host.assetUrl}/>
         ) : section === 'installs' ? (

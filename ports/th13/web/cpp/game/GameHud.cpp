@@ -134,6 +134,7 @@ bool GameHud::begin_stage_clear() {
 }
 
 bool GameHud::finish_stage_clear() {
+    if (!(flags & 0x100u)) return true;
     if (!check(animations.interrupt(clear_banner, 1, false))) return false;
     flags &= ~0x100u;
     clear_age.set(0);

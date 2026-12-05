@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
             th128::spell::Visuals visuals;
             if (!visuals.load(7, animation, error)) throw std::runtime_error(error);
             if (!visuals.initializeShotLevel(first, error)) throw std::runtime_error(error);
-            for (int i = 0; i < 60; ++i) if (!visuals.tick({}, false, error)) throw std::runtime_error(error);
+            for (int i = 0; i < 60; ++i) if (!visuals.tick({}, {}, false, error)) throw std::runtime_error(error);
             checkLabel(visuals, first, false);
             if (!visuals.levelUp(int(next), {}, error)) throw std::runtime_error(error);
             checkLabel(visuals, next, true);
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
             th128::spell::Visuals visuals;
             if (!visuals.load(7, animation, error)) throw std::runtime_error(error);
             if (!visuals.initializeShotLevel(group, error)) throw std::runtime_error(error);
-            for (int i = 0; i < 60; ++i) if (!visuals.tick({}, false, error)) throw std::runtime_error(error);
+            for (int i = 0; i < 60; ++i) if (!visuals.tick({}, {}, false, error)) throw std::runtime_error(error);
             checkLabel(visuals, group, false);
         }
     } catch (const std::exception& error) {

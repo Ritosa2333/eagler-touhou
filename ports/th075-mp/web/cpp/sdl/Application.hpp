@@ -48,6 +48,7 @@ public:
  std::unique_ptr<BattleScene> battle;std::string error;u32 frame=0,now=0;bool initialized=false,exiting=false;
  Application();~Application();bool initialize(u32 scale);bool tick(const BattleSystemInput&,u32 milliseconds);bool save_scores();bool save_replay(u32 slot,const char*);bool return_title();
  u8 current_scene()const{return scene;}
+ const std::string& saved_replay_path()const{return saveReplayPath;}
  bool battle_load_pending()const{return (sceneCode&0xff)==1&&!loaderReady;}
  bool room_preview=false;
  bool preview_room(bool on){if(on&&(!initialized||!return_title()))return false;room_preview=on;return true;}
@@ -58,6 +59,7 @@ public:
    for(auto& player:input.players){player.buttons[1]=0;if(title.selected!=8)player.buttons[0]=0;}
   }
  }
+ bool open_replay(const char*,u32);
  bool restart();bool probe_scene(u8);bool probe_battle(u8,u8,u8,u8);
  bool prepare_multiplayer(u32,u8,u8,u8,u8,u8);
  bool prepare_multiplayer_selection(u32 seed,u8 difficulty);

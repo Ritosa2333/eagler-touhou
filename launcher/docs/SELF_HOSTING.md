@@ -42,6 +42,12 @@
 
 3. 用新的浏览器配置打开站点，安装并启动一作，再断网重开。已安装的作品应能再次进入游戏。
 
+### 启动失败诊断
+
+错误面板的 `stage` 是最后一次启动标记，`kind` 是错误类别，`detail` 提供具体异常。`stage=app-module-request` 写在模块入口前，不能单凭它认定下载失败。若 `detail` 是 React 水合错误，需检查预渲染文档与客户端首次渲染是否一致；`args[]=HTML` 本身不能定位失配节点。
+
+复现时保存完整 URL（含查询串和片段）、直接打开或站内返回等进入方式、浏览器版本和完整错误。用发布产物检查首次接管，入口与覆盖范围见[启动验收](../tests/README.md#资源导入与启动验收)。桌面模拟相同 UA 未复现时，仍须记录原设备上的证据缺口。
+
 ## 启用多人联机
 
 部署 [Relay](../../services/relay/deploy/README.md)。需要为无法直连的玩家中继游戏流量时，再配置 [TURN](../../services/turn/README.md)。复制[配置示例](../config/eagler-touhou.config.example.json)为 `launcher/eagler-touhou.config.json`，填好 `netplay.relay` 并重新组装。从两个网络开房、开局和退出，检查启用的传输路径。

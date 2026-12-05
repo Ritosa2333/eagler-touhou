@@ -5,6 +5,7 @@ import type {Translate} from '../i18n';
 import type {PreparationProgress} from '../services/package-acquisition';
 import type {RuntimeLocalResourceProgress, RuntimePlan} from '../services/runtime';
 import {preparationErrorText} from '../services/package-acquisition';
+import {gameDownloadProgress, type GameDownloads} from './game-downloads';
 
 export function isSlowDownload(speed: number | null) {return speed !== null && speed >= 0 && speed < 500 * 1024;}
 
@@ -78,9 +79,9 @@ export function createTransferModel({translate: t, context, ports, frames,
   now?: () => number;
 }) {
   const listeners = new Set<() => void>(); let disposed = false, speed = 0;
-  let foreground = emptyNetwork, installation = emptyNetwork;
   let preparing: TransferPresentation | null = null;
   let network: NetworkActivitySnapshot = emptyNetwork, local: RuntimeLocalResourceProgress | null = null;
+  let installation: ReturnType<GameDownloads['getSnapshot']> | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | null = null, midiTimer: ReturnType<typeof setTimeout> | null = null;
   let networkFrame: number | null = null, midiFrame: number | null = null;
   let snapshot: TransferSnapshot = Object.freeze({slow: false, canSkip: false, hidden: true, kind: '', mode: '', title: t('player.loading'), label: t('player.gameData'),
@@ -97,16 +98,25 @@ export function createTransferModel({translate: t, context, ports, frames,
   const speedText = (value: number) => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB/s` : `${Math.round(value / 1024)} KiB/s`;
   const networkMiB = (value: number) => `${(Math.max(0, Number(value) || 0) / 1048576).toFixed(1)} MiB`;
   function renderNetwork() {
-    network = foreground.count ? foreground : installation;
+    if (!network.count && installation?.active) {
+      const {loaded, total, percent, phase, speed, eta} = gameDownloadProgress(installation);
+      const label = t(phase === 'waiting' ? 'transfer.waitingServer' : phase === 'saving' ? 'downloadTasks.saving' : 'transfer.preparing');
+      publish({hidden: false, networkActive: true, networkOwned: true, installationOwned: true, kind: 'game', mode: 'base',
+        slow: phase === 'receiving' && isSlowDownload(speed), title: installation.task?.title || t('downloadTasks.downloading'),
+        label: installation.task?.label || label, amount: total ? `${networkMiB(loaded)} / ${networkMiB(total)}` : loaded ? networkMiB(loaded) : label,
+        barWidth: `${percent ?? 0}%`, indeterminate: percent === null, speedText: speed === null ? '' : speedText(speed),
+        etaText: eta === null ? '' : transferClock(eta), warningVisible: false, retryVisible: false});
+      return;
+    }
     if (!network.count) {
       if (snapshot.networkOwned && preparing && !context().launched) {publish({networkActive: false}); show(preparing); return;}
-      publish({networkActive: false, indeterminate: false, ...(snapshot.networkOwned ? {hidden: true, networkOwned: false} : {})}); return;
+      publish({networkActive: false, indeterminate: false, ...(snapshot.networkOwned ? {hidden: true, networkOwned: false, installationOwned: false} : {})}); return;
     }
     const current = [...network.active].reverse().find(task => task.phase === 'receiving' && task.loaded > 0) || network.active.at(-1);
     if (!current) return;
     const elapsed = Math.max((now() - current.startedAt) / 1000, .1), instant = current.loaded / elapsed;
     const known = network.total > 0, currentKnown = current.total > 0;
-    publish({hidden: false, networkActive: true, networkOwned: true, installationOwned: !foreground.count && !!installation.count, slow: current.phase === 'receiving' && current.loaded > 0 && isSlowDownload(instant),
+    publish({hidden: false, networkActive: true, networkOwned: true, installationOwned: false, slow: current.phase === 'receiving' && current.loaded > 0 && isSlowDownload(instant),
       title: current.title || t('transfer.serverRequesting'), label: network.count > 1 ? `${current.label}  +${network.count - 1}` : current.label,
       amount: known ? `${networkMiB(network.loaded)} / ${networkMiB(network.total)}` : current.phase === 'requesting' ? t('transfer.waitingServer')
         : current.loaded > 0 ? t('transfer.received', {amount: networkMiB(current.loaded)}) : t('transfer.receiving'),
@@ -116,10 +126,14 @@ export function createTransferModel({translate: t, context, ports, frames,
       etaText: currentKnown && instant > 1024 ? transferClock((current.total - current.loaded) / instant) : t('transfer.requestCount', {count: network.count}),
       warningVisible: false, retryVisible: false});
   }
+  function scheduleNetwork() {
+    if (disposed || networkFrame !== null) return;
+    networkFrame = frames.request(() => {networkFrame = null; if (!disposed) renderNetwork();});
+  }
   function hide() {
     if (disposed) return;
     preparing = null;
-    if (network.count > 0) {renderNetwork(); return;}
+    if (network.count > 0 || installation?.active) {renderNetwork(); return;}
     clearHide(); speed = 0;
     publish({hidden: true, networkOwned: false, installationOwned: false, indeterminate: false, warningVisible: false, retryVisible: false,
       debugVisible: false, debugText: '', kind: '', mode: ''});
@@ -211,13 +225,8 @@ export function createTransferModel({translate: t, context, ports, frames,
         phase: plan.generation ? 'preparing' : 'requesting', indeterminate: true};
       show(preparing);
     },
-    networkSnapshot(next: NetworkActivitySnapshot, source: 'foreground' | 'installation' = 'foreground') {
-      if (disposed) return;
-      if (source === 'installation') installation = next; else foreground = next;
-      network = foreground.count ? foreground : installation;
-      if (networkFrame !== null) return;
-      networkFrame = frames.request(() => {networkFrame = null; if (!disposed) renderNetwork();});
-    },
+    networkSnapshot(next: NetworkActivitySnapshot) {network = next; scheduleNetwork();},
+    installationSnapshot(next: ReturnType<GameDownloads['getSnapshot']>) {installation = next; scheduleNetwork();},
     preparationProgress(progress: PreparationProgress) {
       if (disposed) return;
       // Main 6068–6145 reports language requests/bytes only in the transfer

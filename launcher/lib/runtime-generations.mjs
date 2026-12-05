@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, posix } from "node:path";
 import { parse } from "acorn";
 import {
@@ -11,6 +11,7 @@ import {
 } from "./contracts/runtime-generations.mjs";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
 import { createFileIdentityReader } from "./file-identity.mjs";
+import {renameAtomic} from './atomic-file.mjs';
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
@@ -156,7 +157,7 @@ export async function writeRuntimeGeneration({ site, root, entry, source, names,
       schema: RUNTIME_GENERATION_SCHEMA, protocol: RUNTIME_PROTOCOL, root, ...generation,
     }));
     await mkdir(dirname(target), { recursive: true });
-    await rename(temporary, target);
+    await renameAtomic(temporary,target);
   } finally { await rm(temporary, { recursive: true, force: true }); }
   return generation;
 }
@@ -226,7 +227,7 @@ export async function publishRuntimeManifest(site, inputs, { previousSite = site
   await mkdir(dirname(temporary), { recursive: true });
   await writeFile(temporary, json(manifest));
   // The stable pointer changes only after every referenced generation exists.
-  await rename(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
+  await renameAtomic(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
   await pruneGenerations(site, manifest);
   return manifest;
 }

@@ -219,7 +219,6 @@ AnmVm* AnmManager::spawn_child(AnmVm& source, i32 script, u32 ordering) {
     auto* vm = instantiate_preserve_ip(*source.resource, source.local_script_index(script));
     if (!vm) return nullptr;
     vm->visual.translation = {};
-    vm->visual.layer = source.visual.layer;
     vm->creation_parent = &source;
     vm->rotation_parent = &source;
     vm->visual.render_flags |= 0x200;

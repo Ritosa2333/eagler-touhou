@@ -24,8 +24,6 @@ const bundle = await build({stdin:{resolveDir:project,loader:'tsx',contents:`
   import {createNetplayCalibration} from './app/models/netplay-calibration.ts';
   import {createDecisionStore} from './app/models/decisions.ts';
   import {createGameUpdatePrompt} from './app/models/game-update-prompt.ts';
-  import {GameDataImportWindows} from './app/components/player/GameDataImportWindows.tsx';
-  import {createGameDataImportModel} from './app/models/game-data-import.ts';
   import {StartupError} from './app/components/feedback/StartupError.tsx';
   import {createStartupErrorModel} from './app/models/startup-error.ts';
   import './app/components/room/room-workspace.css';
@@ -33,9 +31,6 @@ const bundle = await build({stdin:{resolveDir:project,loader:'tsx',contents:`
   const decisions=createDecisionStore(), context={product:'th06mp',gameVersion:'original',epoch:1};
   let restarts=0,returns=0,setPhase;
   const t=(k,p)=>translate('zh-CN',k,p);
-  const gameData=createGameDataImportModel({translate:t,acquisition:{importPackage:async()=>{throw Error('No file import in layout test');}},
-    getContext:()=>({product:'th06mp',roomCode:'1234',runtimeReady:false,runtimeEpoch:null,launched:false,playerOpen:false,replayViewer:false,importServer:false,fallback:{url:'https://downloads.invalid/package.zip',hint:'touhou'}}),
-    ports:{pickFile:async()=>null,closePlayer:async()=>true,resetUnlaunchedRuntime(){},openPlayer(){},launchConfigured:async()=>{},feedback:{status(){},playerStatus(){},toast(){}},beginBlockingDownload:()=>({finish(){},cancel:async()=>{}})}});
   const startupError=createStartupErrorModel({translate:t,launched:()=>false,copyText:async()=>true,toast(){}});
   const updates=createGameUpdatePrompt({decisions,translate:(k,p)=>translate('zh-CN',k,p),current:()=>context,busy:()=>false,restart:async()=>{restarts++;},onError:e=>{throw e;}});
   const result={phase:'ready',automatic:true,adonisMode:2,inputDelay:1,fullDelay:3,predictionReserve:2,rttP95Us:100000,samples:120,lost:0,route:'rtc',calibration:{game:'th10mp',build:'layout-fixture',completedAt:100,localPlayer:0,players:[0,1].map(player=>({player,p95Us:100000,samples:120,lost:0,minUs:1000,maxUs:150000,meanUs:50000}))}};
@@ -47,9 +42,9 @@ const bundle = await build({stdin:{resolveDir:project,loader:'tsx',contents:`
       <button id="fullscreen" style={{position:'fixed',left:12,bottom:12,zIndex:60}} onClick={()=>document.querySelector('#player').requestFullscreen()}>全屏</button>
       <NetplayConnectionWindow network={network} calibration={calibration} english={false} onReturn={()=>{returns++;set('hidden');calibration.dismiss();}}/>
       <NetplayCalibrationReport model={calibration} english={false} currentNetwork={()=>'RTC 38 ms'}/>
-    </PlayerSurface><FullscreenTransient><GameDataImportWindows model={gameData} getRuntimeReady={()=>false}/><StartupError model={startupError}/><ConfirmationDialog open={!!request} {...request} onConfirm={()=>decisions.resolve('confirm')} onCancel={()=>decisions.resolve('cancel')}/></FullscreenTransient></LocaleProvider>;
+    </PlayerSurface><FullscreenTransient><StartupError model={startupError}/><ConfirmationDialog open={!!request} {...request} onConfirm={()=>decisions.resolve('confirm')} onCancel={()=>decisions.resolve('cancel')}/></FullscreenTransient></LocaleProvider>;
   }
-  window.fixture={phase:p=>{calibration.reset(1);setPhase(p);if(p==='measuring')calibration.record({phase:'measuring',probes:40,replies:38},1);if(p==='ready')calibration.record(result,1);},import:()=>gameData.beginManual({kind:'install-only',reason:'安装包缺少运行所需的共享字体，请更新游戏资源'}),error:()=>startupError.show(Error('资源准备失败')),update:()=>updates.ready(context),returns:()=>returns,restarts:()=>restarts};
+  window.fixture={phase:p=>{calibration.reset(1);setPhase(p);if(p==='measuring')calibration.record({phase:'measuring',probes:40,replies:38},1);if(p==='ready')calibration.record(result,1);},error:()=>startupError.show(Error('资源准备失败')),update:()=>updates.ready(context),returns:()=>returns,restarts:()=>restarts};
   createRoot(document.getElementById('app')).render(<App/>);
 `},bundle:true,write:false,outdir:out,format:'esm',platform:'browser',jsx:'automatic',plugins:[authoredSourcesPlugin(project)],define:{'process.env.NODE_ENV':'"production"'}});
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents;
@@ -74,14 +69,6 @@ async function visibleControl(page,selector){
 }
 try{
   async function resourceWindows(page,fullscreen){
-    await page.evaluate(()=>fixture.import());
-    await page.locator('#gameDataImportWindow').waitFor({state:'visible'});
-    await visibleControl(page,'#transferImport');await visibleControl(page,'#transferDownload');
-    assert.equal(await page.locator('#gameDataImportWindow').evaluate(n=>!!n.closest('#player')),fullscreen);
-    await page.locator('#transferDownload').click();
-    await visibleControl(page,'#gameDataFallbackUrl');await visibleControl(page,'#gameDataLinkClose');
-    await page.locator('#gameDataLinkClose').click();await page.locator('#gameDataImportClose').click();
-    await page.locator('#gameDataImportWindow').waitFor({state:'hidden'});
     await page.evaluate(()=>fixture.error());await visibleControl(page,'#startupErrorCopy');await visibleControl(page,'#startupErrorClose');
     await page.locator('#startupErrorClose').click();
     assert.ok(await page.locator('#fullscreen').evaluate(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'empty transient host permits room interaction');

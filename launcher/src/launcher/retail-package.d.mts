@@ -20,6 +20,7 @@ export function createRetailPackage(options: {
   optionalFontTargets?: readonly string[];
   loadFont?(target: string): Promise<Blob | null>;
   encodeOgg(input: Blob, options: {pcm: boolean; signal?: AbortSignal}): Promise<Blob>;
+  compressResource?(input: Blob, signal?: AbortSignal): Promise<{blob: Blob; sha256: string}>;
   onDataProgress?(progress: {completed: number; total: number}): void;
   onTrack?(track: RetailTrack): void;
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;

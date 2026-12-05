@@ -1,4 +1,5 @@
 #include "../../harness/test_framework.hpp"
+#include "game/AnmOverlay.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/Session.hpp"
 #include "multiplayer/TerminalHandoff.hpp"
@@ -350,3 +351,78 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
 }
 
 int __attribute__((weak)) main() { return run_all("MP production team wipe"); }
+
+TEST(restart_retires_boss_and_pending_trance_with_pause_capture) {
+    App app;
+    CHECK(boot(app, 2, "boss-trance-restart.bin"));
+    if (!app.run) return;
+    GameInput input;
+    for (i32 tick = 0; tick < 100; ++tick) CHECK(frame(app, input));
+    auto& battle = app.run->battle;
+    auto& seat = battle.seats[0];
+    auto* boss = battle.sim.spawn_enemy("MBoss", seat.x, seat.y, 7000, nullptr, false);
+    CHECK(boss != nullptr);
+    if (!boss) return;
+    battle.sim.boss_main_serial = boss->serial;
+    const u32 boss_animation = boss->anm_slot_handle[0];
+    CHECK(app.animations.registry.find(boss_animation) != nullptr);
+    boss->position[0] = seat.x;
+    boss->position[1] = seat.y;
+    boss->flags &= ~(0x22u | 0x8000u | 0x8000000u);
+    boss->body_invulnerable = 0;
+    seat.invulnerable = 0;
+    CHECK_EQ(seat.phase, StagePlayerState::Phase::Active);
+    app.progress.ending_points = 600;
+    battle.sim.enemy_body_collision(*boss);
+    CHECK_EQ(seat.phase, StagePlayerState::Phase::Deathbomb);
+    for (i32 tick = 0; tick < 20 && !battle.team_trance_active(); ++tick) CHECK(battle.step(input));
+    CHECK(battle.team_trance_active());
+    CHECK(app.run->presentation->sync(battle, 0));
+    StagePresentation::SnapshotData state;
+    CHECK(app.run->presentation->capture_presentation(state));
+    const auto* trance = app.animations.registry.find(state.trance_handle);
+    CHECK(trance && trance->geometry.overlay && trance->geometry.overlay->mode == 2 && trance->pending_interrupt == 9);
+    CHECK(app.begin_run_transition());
+    const u32 transition = app.run_transition.handle();
+    u32 effect = app.animations.create(RunTransitionEffect::kEffectBank, 0);
+    CHECK(effect != 0);
+    CHECK(app.request_pause());
+    const auto snapshot = app.pause->state.snapshot_animation;
+    CHECK(snapshot != 0);
+    CHECK(app.restart_run());
+    CHECK(app.begin_run());
+    CHECK(app.animations.take_captures().empty());
+    for (const u32 handle : {boss_animation, state.trance_handle, snapshot, effect}) {
+        const auto* vm = app.animations.registry.find(handle);
+        CHECK(!vm || (vm->visual.render_flags & 32u));
+    }
+    CHECK_EQ(app.run_transition.handle(), transition);
+    const auto* entrance = app.animations.registry.find(transition);
+    CHECK(entrance && !(entrance->visual.render_flags & 32u));
+    CHECK(!app.run->battle.team_trance_active());
+    CHECK(app.run->battle.sim.boss() == nullptr);
+}
+
+TEST(stage_change_retires_entry_effect_and_exits_clear_banner_once) {
+    App app;
+    CHECK(boot(app, 2, "stage-change-presentation.bin"));
+    if (!app.run) return;
+    CHECK(app.begin_run_transition());
+    const auto entry = app.run_transition.handle();
+    CHECK(app.animations.registry.find(entry) != nullptr);
+    CHECK(app.run->hud.begin_stage_clear());
+    const auto banner = app.run->hud.clear_banner;
+    app.progress.stage = 2;
+    CHECK(app.prepare_next_stage());
+    CHECK_EQ(app.run_transition.handle(), 0u);
+    const auto* old_entry = app.animations.registry.find(entry);
+    CHECK(!old_entry || (old_entry->visual.render_flags & 32u));
+    auto* clear = app.animations.registry.find(banner);
+    CHECK(clear != nullptr);
+    if (!clear) return;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 1);
+    clear->pending_interrupt = 0;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 0);
+}

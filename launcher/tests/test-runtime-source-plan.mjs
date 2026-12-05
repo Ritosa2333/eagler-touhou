@@ -20,21 +20,90 @@ test("release planning separates publication changes from game compilation", asy
   const commit = () => {git("add", "."); git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD");};
   try {
     git("init", "-q");
-    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {th08: {workspaceRepository: "port", variants: {normal: {}}}}}));
-    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08"}}));
-    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}}};');
+    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
+      th08: {workspaceRepository: "port", sourceBuild: {commonInputs: ['formats/fixture.mjs']}, variants: {normal: {}}},
+      th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{}}},
+      th10: {workspaceRepository: "alignment", variants: {normal: {}}},
+    }}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
+    const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
+      multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
+      musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
+      package: {musicMounts: {ogg: '/music'}}};
+    const alignment = {features: {languages: false}, runtime: './runtime/th10/th10.html',
+      multiplayerRuntime: './runtime/th10/multiplayer/th10.html'};
+    const putProduct = () => put("common/contracts/product-catalog.mjs",
+      `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product, th10: alignment,th03:{testOnly:true}})};`);
+    await putProduct();
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
-    await put("ports/th08/runtime.cpp", "// game before");
+    await put("ports/th08/runtime.cpp", '#include "shared-a.hpp"\n// game before');
+    await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
+    await put("common/include/shared-b.hpp", '// shared before');
+    await put("common/formats/fixture.mjs", "// codec before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
     const base = commit();
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
     const publication = commit();
-    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head], {encoding: "utf8"}));
+    const games = Object.fromEntries(['th08', 'th10'].map(game => [game, {
+      runtime: `runtime/${game}/current/${game}.html`, multiplayerRuntime: `runtime/${game}/multiplayer/current/${game}.html`,
+    }]));
+    await put('deployed-site.json', JSON.stringify({games}));
+    await put('deployed-release.json', JSON.stringify({files: Object.values(games).flatMap(entry =>
+      Object.values(entry).map(path => ({path})))}));
+    const plan = (head, alignment = '') => JSON.parse(execFileSync(process.execPath, [script, base, head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')], {
+      encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
+    }));
     assert.deepEqual(plan(publication).updates, []);
+    await put("common/browser/unreferenced.mjs", '// unused helper');
+    assert.deepEqual(plan(commit()).updates, [], 'unconsumed shared helpers do not rebuild games');
+    await put("common/include/shared-b.hpp", '// shared after');
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: true, resources: false}], 'shared headers rebuild their transitive consumers');
+    await put("common/include/shared-b.hpp", '// shared before');
+    commit();
+    await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
+    await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
+    assert.deepEqual(plan(commit()).updates, [], 'assembly and validation changes reuse published resources');
+    await put("launcher/server/th08-thcrap-compiler.mjs", "// changed title-specific language output");
+    assert.deepEqual(plan(commit()).updates.map(({game, resources}) => ({game, resources})),
+      [{game: 'th08', resources: true}], 'title-specific language preparation invalidates only that title');
+    git("rm", "launcher/server/th08-thcrap-compiler.mjs");
+    commit();
+
+    await put("common/formats/fixture.mjs", "// codec after");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: true, resources: false}], 'a shared format rebuilds only its declared consumers');
+    await put("common/formats/fixture.mjs", "// codec before");
+    commit();
+    assert.deepEqual(plan(publication, 'th10').updates.map(({game, rebuild, resources, recipe}) =>
+      ({game, rebuild, resources, recipe})), [{game: 'th10', rebuild: true, resources: false, recipe: 'published-copy'}]);
+    delete product.musicRuntime.requiresCompleteOgg;
+    product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
+    product.musicRuntime.progressiveMultiplayer = true;
+    product.multiplayer = {resourcePreparation: {modes: ['lazy', 'normal'], manifest: 'th075MultiplayerAssets'}};
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
+    product.package.musicMounts.ogg = '/bgm';
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: false, resources: true}], 'changing the resource mount still requires resource publication');
     await put("ports/th08/runtime.cpp", "// game after");
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
+    await put("ports/th10/runtime.cpp", "// source changes require a real build");
+    assert.throws(() => plan(commit(), 'th10'), /otherwise unchanged published Runtime/);
+    const th03Base = git("rev-parse","HEAD");
+    const th03Only = head => JSON.parse(execFileSync(process.execPath, [script, th03Base, head], {encoding: "utf8"})).updates
+      .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));
+    const expected = [{game:"th03",rebuild:true,resources:false,testOnly:true}];
+    await put("tools/ports/th03-native-probe/apply_visual_effects.py", "# patch the core");
+    assert.deepEqual(th03Only(commit()),expected);
+    await put("common/contracts/th03/story-languages.mjs", "// TH03 metadata");
+    const metadata = commit();
+    assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))
+      .updates.map(({game})=>game),["th03"]);
   } finally {await rm(root, {recursive: true, force: true});}
 });
 

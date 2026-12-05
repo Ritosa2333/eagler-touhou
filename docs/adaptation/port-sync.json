@@ -484,6 +484,91 @@
               "note": "音效预解码、WebSfx 输出、暂停销毁与头文件编译输入已对应迁入并完成两版编译。MP 网络与音频补缓冲块数保持各自策略。th075 使用目录同步记录，当前投影工具未提供该作导入锚点。"
             }
           ]
+        },
+        "resource-content": {
+          "paths": [
+            "portable/content-bundle.mjs",
+            "portable/package-eagler.mjs",
+            "web/scripts/build-sdl.mjs",
+            "web/sdl-runtime/shell.mjs"
+          ],
+          "base": "e539bfc6088f53492d14db9dd158250b975e3222",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "75c3ba5775b7307ad8855738118d79149ca90665",
+              "source": "81e7e3954cceca196146e3f509d2f90bc768040a",
+              "targetHead": "81e7e3954cceca196146e3f509d2f90bc768040a",
+              "paths": [
+                "ports/th075-mp/portable/content-bundle.mjs",
+                "ports/th075-mp/portable/package-eagler.mjs",
+                "ports/th075-mp/web/scripts/build-sdl.mjs",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "普通版与多人版共用 DATA 编解码和 Blob 切片读取，同步外置构建输出与打包输入。MP 保留按需资源、渐进音乐及房间预备。已完成双端三种延迟预设和中途观战验证，单人入口进入开场。"
+            },
+            {
+              "kind": "manual",
+              "base": "81e7e3954cceca196146e3f509d2f90bc768040a",
+              "source": "93096761b1d4391bec741a07477c475a38f949d2",
+              "targetHead": "93096761b1d4391bec741a07477c475a38f949d2",
+              "paths": [
+                "ports/th075-mp/portable/package-eagler.mjs",
+                "ports/th075-mp/web/scripts/build-sdl.mjs",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "两侧同步共享字体挂载、编码表和无字库 DATA，验证新旧按需索引冷启动"
+            },
+            {
+              "kind": "manual",
+              "base": "93096761b1d4391bec741a07477c475a38f949d2",
+              "source": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "targetHead": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "paths": [
+                "ports/th075-mp/portable/package-eagler.mjs",
+                "ports/th075-mp/web/scripts/build-sdl.mjs",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "两侧接入 v2 字体语言包并拒绝 GG75，合并共享录像入口与编码表打包"
+            }
+          ]
+        },
+        "font-raster": {
+          "paths": [
+            "web/cpp/game/TextRaster.cpp",
+            "web/cpp/game/TextRaster.hpp",
+            "web/cpp/sdl/FontDevice.cpp",
+            "web/cpp/sdl/FontDevice.hpp"
+          ],
+          "base": "40711a1e3bfbd8a083d9110b91296be7f49b3aec",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "515da8a050d0ec30444f6c803d4c8433f1684534",
+              "source": "93096761b1d4391bec741a07477c475a38f949d2",
+              "targetHead": "93096761b1d4391bec741a07477c475a38f949d2",
+              "paths": [
+                "ports/th075-mp/web/cpp/game/TextRaster.cpp",
+                "ports/th075-mp/web/cpp/game/TextRaster.hpp",
+                "ports/th075-mp/web/cpp/sdl/FontDevice.cpp",
+                "ports/th075-mp/web/cpp/sdl/FontDevice.hpp"
+              ],
+              "note": "普通版和多人版共用按需字体，保留各自排版和翻译字库，完成菜单与对白对照"
+            },
+            {
+              "kind": "manual",
+              "base": "93096761b1d4391bec741a07477c475a38f949d2",
+              "source": "40711a1e3bfbd8a083d9110b91296be7f49b3aec",
+              "targetHead": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "paths": [
+                "ports/th075-mp/web/cpp/game/TextRaster.cpp",
+                "ports/th075-mp/web/cpp/game/TextRaster.hpp",
+                "ports/th075-mp/web/cpp/sdl/FontDevice.cpp",
+                "ports/th075-mp/web/cpp/sdl/FontDevice.hpp"
+              ],
+              "note": "两侧改为共享字体的 Unicode 按需渲染，普通版和房间预览的中英文菜单、剧情已验证"
+            }
+          ]
         }
       }
     },
@@ -4428,6 +4513,66 @@
               "note": "原生构建拆分（519d31345、e22c6c84f）已由 th13-mp 的 9026fb6d5、fe22bbb33 接收：th13mp_runtime 只收非传输多人规则，NetplayRuntime.cpp 与 Session.cpp 归宿主可执行文件；多人版专属为原生运行时身份校验和会话契约 CTest"
             }
           ]
+        },
+        "retail-scene-presentation": {
+          "paths": [
+            "web/cpp/game/AnmManager.cpp",
+            "web/cpp/game/GameHud.cpp",
+            "web/cpp/game/RunPause.cpp",
+            "web/cpp/game/StagePresentation.cpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/ApplicationState.hpp",
+            "tests/anm/anm_manager_test.cpp"
+          ],
+          "base": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "57ac074c8faf9cf2407f94141b968f68037e5184",
+              "source": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+              "targetHead": "1fa1b984942e1d27783462c9a267f6b835a50300",
+              "paths": [
+                "ports/th13-mp/tests/anm/anm_manager_test.cpp",
+                "ports/th13-mp/web/cpp/game/AnmManager.cpp",
+                "ports/th13-mp/web/cpp/game/RunPause.cpp",
+                "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp",
+                "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
+              ],
+              "note": "普通版与多人版共用附属动画层号、暂停快照清理和换面淡幕时序。多人回滚保存小数淡幕进度。"
+            },
+            {
+              "kind": "manual",
+              "base": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+              "source": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+              "targetHead": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+              "paths": [
+                "ports/th13-mp/web/cpp/game/GameHud.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp"
+              ],
+              "note": "普通版与多人版均在换关时退役开局特效，并只向通关横幅发一次退场指令。"
+            }
+          ]
+        },
+        "retail-spirit-homing": {
+          "paths": [
+            "web/cpp/game/ItemManager.cpp",
+            "tests/items/items_core_test.cpp"
+          ],
+          "base": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "79d1ce689becc7ae33a2c482228dae6d3612d68a",
+              "source": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+              "targetHead": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+              "paths": [
+                "ports/th13-mp/tests/items/items_core_test.cpp",
+                "ports/th13-mp/web/cpp/game/ItemManager.cpp"
+              ],
+              "note": "两版均按原版在比较普通神灵追踪半径前对距离平方舍入一次，并共享边界用例。"
+            }
+          ]
         }
       }
     },
@@ -4803,6 +4948,24 @@
               "note": "两版使用 desktop/Main.cpp、RuntimePaths、设备音频及共用的原生编译与 GLES 配置；MP 接入原生房间和观战。两版链接各自的游戏核心，共用普通版 tests/native 下的录像布局测试；共用的键盘采样留在现有帧循环。"
             }
           ]
+        },
+        "cp932-package": {
+          "paths": [
+            "portable/package-eagler.mjs"
+          ],
+          "base": "93096761b1d4391bec741a07477c475a38f949d2",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "515da8a050d0ec30444f6c803d4c8433f1684534",
+              "source": "93096761b1d4391bec741a07477c475a38f949d2",
+              "targetHead": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "paths": [
+                "ports/th17-mp/portable/package-eagler.mjs"
+              ],
+              "note": "普通版仅复用公共 CP932 生成器，输出与原生成器字节一致，多人版无行为变化"
+            }
+          ]
         }
       }
     },
@@ -4919,6 +5082,17 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
           ],
           "note": "核心 SDL 剥离与静态库拆分已由 th14-mp 的 11eabf711 接收：RuntimeHost 接缝、MsvcCompat 与 th14mp_runtime（含 BattleImageTh14、RoomSetupTh14）；多人版专属为 RoomTh14 归宿主可执行文件与原生运行时身份校验"
+        },
+        {
+          "kind": "manual",
+          "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
+          "source": "c50b4dc553d161dea55a6b6bcf41aa1c6daa3dd1",
+          "targetHead": "7227be792cd9fb992a4fbfd2e98f3bef8b2139e5",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
+          ],
+          "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
         }
       ]
     }

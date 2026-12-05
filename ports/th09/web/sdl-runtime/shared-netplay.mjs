@@ -574,6 +574,11 @@ export class SharedNetplay {
     this.onMatch(result);
   }
   captureReplay(start, bytes) {
+    if(globalThis.parent?.__eaglerCaptureReplayV1){
+      const url=new URL(this.options.netplayUrl,location.href),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
+      parent.__eaglerCaptureReplayV1({game:'th09',session,start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+      return;
+    }
     if (bytes.length > 1024 * 1024) return;
     this.savedReplay = {start, bytes};
     this.publishReplay();

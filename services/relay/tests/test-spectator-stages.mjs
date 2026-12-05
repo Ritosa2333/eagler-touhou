@@ -149,6 +149,23 @@ for (const game of ['th14mp', 'th17mp']) test(`${game} continuous spectators kee
   assert.equal(stream.bootstrap().readUInt32LE(24), 2);
   assert.throws(() => stream.accept(input(marker, 3, 602)), /frame limit/);
 });
+test('TH14 portable stage entries start new viewers at the current stage', () => {
+  const marker = COOPERATIVE_SPECTATOR_MARKERS.th14mp;
+  for (const count of [2, 3]) {
+    const stream = new SpectatorStageRelay(marker, count);
+    stream.accept(event(marker, count, {frame: 0, stage: 1, schema: 4}));
+    stream.accept(input(marker, count, 0));
+    const previous = stream.history;
+    const next = event(marker, count, {frame: 1, stage: 2, serial: 2, schema: 4});
+    assert.equal(stream.accept(next), 'checkpoint');
+    const nextInput = input(marker, count, 1);
+    stream.accept(nextInput);
+    assert.deepEqual(stream.history, [next, nextInput]);
+    assert.equal(previous.length, 2);
+    assert.equal(stream.bootstrap().readUInt32LE(20), 2);
+    assert.equal(stream.bootstrap().readUInt32LE(24), 2);
+  }
+});
 test('native Replay stage headers fit inside the bounded relay envelope',()=>{
   const header=event(70,3),large=Buffer.alloc(40+SPECTATOR_STAGE_LIMITS.stateBytes);
   large.set(header.subarray(0,40));large.writeUInt32LE(large.length-40,36);

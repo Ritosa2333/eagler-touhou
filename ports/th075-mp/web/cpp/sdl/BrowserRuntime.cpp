@@ -204,3 +204,5 @@ EMSCRIPTEN_KEEPALIVE int th075_probe_scene(unsigned scene){using namespace th075
 EMSCRIPTEN_KEEPALIVE int th075_probe_battle(unsigned mode,unsigned first,unsigned other,unsigned background){using namespace th075::sdl;return app&&app->probe_battle(mode,first,other,background);}
 #endif
 }
+
+#include <eagler/replay/Th075Playback.hpp>

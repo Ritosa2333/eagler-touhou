@@ -36,6 +36,9 @@ network_pause:
     mov byte [cs:practice_pause_choice],0
     call practice_pause_draw
 %if GAME = 2
+%ifdef NETWORK_RESTART_VOTE
+    mov byte [cs:network_result],0
+%endif
     mov word [cs:network_previous],0xffff
 .loop:
     push word 1
@@ -73,6 +76,10 @@ network_pause:
     je .restart
     jmp .quit
 .restart:
+%ifdef NETWORK_RESTART_VOTE
+    mov byte [cs:network_result],3
+    jmp .finish
+%else
     les di,[0x27fc]
     xor al,al
     cmp byte [es:di+22],4
@@ -93,6 +100,7 @@ network_pause:
     mov word [cs:0x13d],0x111
     mov byte [cs:network_result],2
     jmp .finish
+%endif
 .resume:
     mov byte [cs:network_result],0
     jmp .finish
@@ -123,9 +131,15 @@ network_pause:
     popf
     xor ax,ax
     mov al,[cs:network_result]
+%ifdef NETWORK_RESTART_VOTE
+    cmp al,3
+    jne .return
+    xor al,al
+%else
     cmp al,2
     jne .return
     mov al,1
+%endif
 .return:
     ret
 network_previous: dw 0

@@ -99,6 +99,10 @@ export interface MultiplayerRoomState {
   predictionLimit?: number;
   settingsVersion?: number;
   phase?: 'lobby' | 'starting' | 'running';
+  restartAvailable?: boolean;
+  restartFrom?: number;
+  restartVote?: NormalizedMultiplayerLobbySnapshot['restartVote'];
+  restartVoteDeadline?: number;
   gameplayRelayFallback?: boolean;
   created: boolean;
   connection?: MultiplayerConnectionState;

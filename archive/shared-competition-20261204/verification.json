@@ -1,0 +1,20 @@
+{
+  "publicBase": "d0a059134cb0f210baedd451c7c9869240003ec4",
+  "accountBase": "adeaaafda9b1fc5ebb9fae009636ef68e64f2c9f",
+  "whr": {
+    "rounds": 160,
+    "days": 40,
+    "cases": 4,
+    "overallCharacterHistoryIntervalWarmStart": "deepEqual"
+  },
+  "runtime": {
+    "normal": {
+      "bytes": 3857559,
+      "sha256": "1e0fc805b49ff5f06edd70bf9f7cc8035a7edb81c9d87593003cc80a171259f5"
+    },
+    "multiplayer": {
+      "bytes": 4041008,
+      "sha256": "cf2aa995453bd4c8f286c58d3d3a36ee710c2209889fc7ffa7e4cf56c46f67a2"
+    }
+  }
+}

@@ -14,7 +14,9 @@ namespace th13::multiplayer {
 
 struct HostState {
     struct FadeState {
-        i32 kind = 0, duration = 0, time = 0, alpha = 0;
+        i32 kind = 0, duration = 0;
+        float time = 0;
+        i32 alpha = 0;
         bool playfield_only = false;
     };
     struct StateFields {

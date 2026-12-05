@@ -1,7 +1,9 @@
 import {retailArchiveLimits} from '../../src/launcher/retail-package.mjs';
 import {cachedTh128Edition, prepareTh128CloudLanguage, th128Languages} from './th128-cloud-language';
-import {th128MountedLanguage, th128InstalledSoundtrack} from '../../src/launcher/th128-managed-package.mts';
-import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
+import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {PRODUCT_GAMES, languagePriority, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
+import type {MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
@@ -9,7 +11,7 @@ import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
-import {canInstallGameData, installedGamePlayable} from './metadata';
+import {canInstallGameData} from './metadata';
 import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
@@ -26,6 +28,7 @@ export interface GameInstallPlan {
   music: InstallResource;
   languages: InstallResource[];
   dataReady: boolean;
+  resourceModes?: readonly MultiplayerResourceMode[];
 }
 
 /** The install dialog and FIFO use the same declarations and Package Store.
@@ -33,7 +36,7 @@ export interface GameInstallPlan {
 export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   acquisition: PackageAcquisition; baseUrl: string; translate: Translate;
 }) {
-  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
+  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal, productId: ProductId = game): Promise<GameInstallPlan> {
     const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
     const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
     if (!host) throw Error(t('installResources.availabilityUnknown'));
@@ -85,15 +88,10 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
-    if (game === 'th128') {
-      music.ready = th128InstalledSoundtrack(current);
-      // The runtime mounts the DAT, ten tracks and an edition together. The
-      // install sheet already lists music and languages from this generation.
-      required[0].ready = installedGamePlayable(current, host);
-      if (dataReady) required[0].downloadable = (music.ready || music.downloadable) &&
-        !!(th128MountedLanguage(current) || editions || published?.descriptor.components.language);
-    }
-    return {required, dataReady, languages, music};
+    const modes = version === 'original' ? resourcePreparationModes(productId, host) : ['normal'] as const;
+    return {required, dataReady, languages, music, ...(modes.includes('lazy') ? {
+      resourceModes: modes,
+    } : {})};
   }
 
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal) {
@@ -168,6 +166,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     // archives continue through the established package/archive validators.
     const extras: File[]=[], data:File[]=[];
     for (const file of files) {
+      checkPreparationAbort(signal);
       let language=game==='th128' && /^lang_(ja|zh-hans|en)\.zip$/i.test(file.name);
       if (!language && /\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
         const {parseOriginalZip}=await import('./retail-input-archive');
@@ -181,6 +180,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     if (data.length) {
       const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
+      checkPreparationAbort(signal);
       if (original) {
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg)$/i.test(file.name));
         await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
@@ -189,7 +189,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     if (extras.length) {
       const task=acquisition.getOriginalMusicTask(game);
-      if (task && !task.getSnapshot().done) await task.done;
+      if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
       await supplement(game,version,extras,signal);
     }
     return acquisition.readCurrent(game,{gameVersion:version});
@@ -243,7 +243,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const totalBytes=all.every(id=>Number.isSafeInteger(descriptor.files[id]?.bytes))?all.reduce((sum,id)=>sum+descriptor.files[id].bytes!,0):null;
       return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
     };
-    if ((job.music || game==='th128') && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+    if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));

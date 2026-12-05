@@ -14,6 +14,8 @@ const root = resolve(process.argv[3]);
     }
   }
   await copy(root, '/content');
+  assert.equal(m._th03_visual_test_portrait_blend(), 1, 'portrait uses 80% opacity beneath later effects');
+  assert.equal(m._th03_visual_test_bomb_blend(), 1, 'late Bomb uses one 50% layer beneath subsequent writes');
   const created = m._th03_visual_create();
   assert.equal(created, 1, `visual create: ${created}`);
   const pointer = m._th03_visual_pixels();

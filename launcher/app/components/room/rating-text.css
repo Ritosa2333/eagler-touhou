@@ -1,0 +1,9 @@
+@layer components {
+  .rating-number {font-variant-numeric:tabular-nums;font-weight:650}
+  .rating-number[data-strength="higher"] {--rating-tone:var(--kit-destructive)}
+  .rating-number[data-strength="lower"] {--rating-tone:var(--rating-green)}
+  .rating-number[data-strength] {color:color-mix(in srgb, currentColor, var(--rating-tone) var(--rating-tint))}
+  .mp-seat .rating-number[data-strength="higher"] {--rating-tone:#ffabb1}
+  .mp-seat .rating-number[data-strength="lower"] {--rating-tone:#a0f3b4}
+  .mp-seat .rating-number[data-strength] {-webkit-text-stroke:1.3px #211a20;paint-order:stroke fill}
+}

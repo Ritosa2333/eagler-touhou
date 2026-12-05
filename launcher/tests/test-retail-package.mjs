@@ -1,3 +1,4 @@
+import {oggStartup, requiresCompleteOgg} from '../app/services/game-music-selection';
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {zipSync} from 'fflate';
@@ -5,6 +6,7 @@ import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retai
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {createRetailPackage, retailArchiveLimits, retailFontTargets, retailRequiredFiles} from '../src/launcher/retail-package.mjs';
 import {installPackageFromAcquisition} from '../package/package-installer.mjs';
+import {readPackageObject} from '../package/package-store.mjs';
 import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
@@ -214,6 +216,22 @@ test('original import obtains shared fonts when resource downloads are enabled',
     assert.ok(Object.values(generation.descriptor.files).some(file=>file.target==='/msgothic.ttc'));
     assert.deepEqual(calls.map(call=>call.url),['https://launcher.invalid/shared/msgothic.ttc','https://launcher.invalid/shared/unifont.otf']);
     assert.ok(calls.every(call=>call.cache==='reload'),'stale redirect responses must not win over the current Host');
+  });
+});
+
+test('separate original selections preserve earlier tracks when generated file IDs collide',async()=>{
+  await withFontAcquisition(async({acquisition})=>{
+    const archive=th07(),first=new File(['OggS first'],'th07_01.ogg'),second=new File(['OggS second'],'th07_02.ogg');
+    await acquisition.importFiles('th07',[archive,first]);await acquisition.getOriginalMusicTask('th07').done;
+    const initial=(await acquisition.readCurrent('th07')).generation;
+    const firstId=initial.descriptor.components.ogg.files[0];
+    await acquisition.importFiles('th07',[archive,second]);await acquisition.getOriginalMusicTask('th07').done;
+    const current=(await acquisition.readCurrent('th07')).generation,ids=current.descriptor.components.ogg.files;
+    assert.deepEqual(ids.map(id=>current.descriptor.files[id].target).sort(),['/bgm-ogg/th07_01.ogg','/bgm-ogg/th07_02.ogg']);
+    const retained=ids.find(id=>current.descriptor.files[id].target.endsWith('/th07_01.ogg'));
+    const object=await readPackageObject(current.files[retained].objectId);
+    assert.equal(await (object.blob??new Blob([object.data])).text(),'OggS first');
+    assert.deepEqual(current.descriptor.files[retained],initial.descriptor.files[firstId]);
   });
 });
 
@@ -468,4 +486,32 @@ test('a Deflate ZIP is detected by its header and extracts only selected game re
 test('a separate BGM DAT uses the original resource import path instead of the ZIP parser', async () => {
   assert.equal(await isOriginalGameSelection([new File(['ZWAV'], 'thbgm.dat')]), true);
   await assert.rejects(createRetailPackage({game:'th08', inputs:[new File(['ZWAV'], 'thbgm.dat')]}), /th08\.dat/);
+});
+
+test('music readiness uses one barrier for progressive imports and complete runtime scenes', async () => {
+  function generation(game, count, installed) {
+    const ids=Array.from({length:count},(_,i)=>'track-'+i);
+    return {game, descriptor:{schema:'eagler-touhou/package/1',game,revision:'test',runtimeRequirement:{protocol:'eagler-touhou/1',target:game,dataFile:'data',dataLayout:PRODUCT_CONTENT[game].dataLayout},base:{files:['data']},files:{data:{source:'data.bin',target:'/data.bin',revision:'test'},...Object.fromEntries(ids.map((id,i)=>[id,{source:'music/'+i+'.ogg',target:'/music/'+i+'.ogg',revision:'test'}]))},
+      components:{ogg:{type:'music',files:ids}}}, files:Object.fromEntries(ids.slice(0,installed).map(id=>[id,{objectId:id}]))};
+  }
+  assert.equal(oggStartup(generation('th06',0,0)).ready,false);
+  assert.equal(oggStartup(generation('th06',1,1)).ready,true);
+  const progressive=generation('th06',3,2);
+  assert.equal(oggStartup(progressive).ready,true);
+  assert.equal(oggStartup(progressive,{productId:'th06mp'}).ready,true);
+  assert.equal(oggStartup(generation('th075',3,2)).ready,false);
+  assert.equal(oggStartup(generation('th075',3,3)).ready,true);
+  assert.equal(oggStartup(generation('th075',3,2),{productId:'th075mp'}).ready,true);
+  for(const options of [{room:true},{replay:true}])
+    assert.equal(requiresCompleteOgg('th09',options),true);
+  assert.equal(requiresCompleteOgg('th14',{room:true,spectator:true}),true);
+  assert.equal(requiresCompleteOgg('th02',{music:'ogg-akyu'}),true);
+  assert.equal(requiresCompleteOgg('th14',{room:true}),false);
+  const full=generation('th06',3,2);
+  const installed=[];
+  const result=await ensureOggStartup({generation:full,completeSet:true,music:'ogg-stream',translate:(key,p)=>p?.reason??key,onWarning:message=>{throw Error(message);},
+    acquisition:{getPackageFetch:()=>fetch,refreshInstalled:async()=>{},getMetadata:()=>({siteManifest:{shared:{},games:{th06:{gameDataImportOnly:false}}}}),getPublication:async()=>({catalog:{games:{th06:{revision:'test'}}}}),
+      installPublished:async(_game,options)=>{installed.push(...options.addFileIds);return {generation:{...full,files:{...full.files,'track-2':{objectId:'track-2'}}}};}}});
+  assert.equal(result.music,'ogg-stream');
+  assert.deepEqual(installed,['track-0','track-1','track-2']);
 });

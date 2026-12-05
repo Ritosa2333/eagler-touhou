@@ -98,6 +98,43 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 .room-workspace-viewport-tools>button svg{width:22px;height:22px}
 /* Fairy Wars' authored FPS meter sits on the bottom line of the right game panel. */
 .room-workspace-viewport-tools[data-th128-coop]{right:auto;left:clamp(6px,1.7%,12px);bottom:clamp(26px,7%,48px)}
+.room-pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 42%);
+  pointer-events: auto;
+}
+.room-pause-menu {
+  display: grid;
+  gap: 9px;
+  width: min(230px, 75%);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--kit-card);
+  color: var(--paper);
+}
+.room-pause-menu h2 { margin: 0 0 4px; font-size: 1rem; }
+.room-pause-menu kbd { opacity: .7; }
+#player > .room-pause-overlay { z-index: 40; }
+#player.room-workspace[data-room-touch] > .room-pause-overlay {
+  position: fixed;
+  inset: auto;
+  left: var(--room-touch-left);
+  top: var(--room-touch-top);
+  width: var(--room-touch-width);
+  height: var(--room-touch-height);
+}
+.room-restart-vote{position:absolute;z-index:3;top:12px;left:50%;transform:translateX(-50%);display:grid;gap:6px;width:max-content;max-width:calc(100% - 24px);padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--kit-card);color:var(--paper);pointer-events:auto}
+.room-restart-vote-actions{display:flex;align-items:center;gap:8px}
+.room-restart-vote-actions>span{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.room-restart-fullscreen{position:absolute;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));display:grid;place-items:center;width:44px;height:44px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--kit-card);color:var(--paper);pointer-events:auto}
+#player>.room-restart-vote,#player>.room-restart-fullscreen{z-index:41}
+@media(pointer:coarse){.room-restart-vote button{min-width:44px;min-height:44px;touch-action:manipulation}}
+.room-restart-fullscreen svg{width:22px;height:22px}
 /* Grouped form reuses MainSelect, RoomTiming, RoomChoiceGroup and OptionSwitch. */
 #mpRoomView.room-workspace-view .room-grouped-settings{display:block!important;position:static!important;padding:0!important;background:none!important;border:0!important}
 #mpRoomView.room-workspace-view .mizuki-select{width:100%}
