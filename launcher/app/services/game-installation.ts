@@ -99,6 +99,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   }
 
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, onProgress?: (value: PreparationProgress) => void) {
+    const task=acquisition.getOriginalMusicTask(game);
+    if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
     const current = (await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if (!current) throw Error(t('installResources.dataFirst'));
     const wavs = files.filter(file => /\.wav$/i.test(file.name));
@@ -203,16 +205,23 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       checkPreparationAbort(signal);
       if (original) {
+        if (game==='th06' && data.length===1) {
+          const {expandRetailInputs,releaseRetailInputs}=await import('./retail-input-archive');
+          const limits=retailArchiveLimits(game);
+          const tracks=await expandRetailInputs(data,limits,archivePassword??'',signal,Object.keys(limits).filter(th06MusicFile));
+          try {
+            if (tracks.length) {
+              await supplement(game,version,[...extras,...tracks.map(track=>new File([track],track.name))],signal,onProgress);
+              return acquisition.readCurrent(game,{gameVersion:version});
+            }
+          } finally {await releaseRetailInputs(tracks);}
+        }
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg|wav)$/i.test(file.name));
         await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
         for (const file of resources) extras.splice(extras.indexOf(file), 1);
       } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
     }
-    if (extras.length) {
-      const task=acquisition.getOriginalMusicTask(game);
-      if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
-      await supplement(game,version,extras,signal,onProgress);
-    }
+    if (extras.length) await supplement(game,version,extras,signal,onProgress);
     return acquisition.readCurrent(game,{gameVersion:version});
   }
 
