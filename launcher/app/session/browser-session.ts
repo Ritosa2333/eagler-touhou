@@ -38,6 +38,7 @@ import {createStartupErrorModel} from '../models/startup-error';
 import {createFeedbackModel} from '../models/feedback';
 import {createRuntimeDiagnostics} from '../models/runtime-diagnostics';
 import {createSpectatorPlayback, spectatorPlaybackCommand, type SpectatorPlaybackAction} from '../../src/launcher/spectator-playback.mts';
+import {createPlaybackWakeLock, playbackKeepsScreenAwake} from '../services/playback-wake-lock';
 import {createGameplayNetwork} from '../models/gameplay-network';
 import {createNetplayCalibration} from '../models/netplay-calibration';
 import {createTitleNetwork} from '../models/title-network';
@@ -191,10 +192,15 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   // Completion guards retain identity after launch/preparation busy flags settle.
   let playerIntentRevision = 0;
   let gameUpdates: ReturnType<typeof createGameUpdatePrompt> | null = null;
+  const spectatorPlayback = createSpectatorPlayback();
+  const playbackWakeLock = createPlaybackWakeLock(document, window.navigator.wakeLock);
+  const syncPlaybackWakeLock = () => playbackWakeLock.setWatching(preferTouchSettings() && playbackKeepsScreenAwake(snapshot, spectatorPlayback.getSnapshot()));
   function publish(patch: Partial<BrowserSessionSnapshot>) {
     if (disposed) return;
     if (patch.playerOpen === true) playerIntentRevision++;
-    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})}); for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
+    snapshot = Object.freeze({...snapshot, ...patch, ...(patch.playerOpen === false ? {roomPlayerExpanded: false} : {})});
+    syncPlaybackWakeLock();
+    for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();
   }
   const t: Translate = (key, params) => translate(snapshot.locale, key, params);
   const stringTranslate = (key: string, params?: Record<string, string | number>) => {
@@ -204,7 +210,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const feedback = createFeedbackModel(), decisions = createDecisionStore();
   feedback.translatedStatus(() => t('status.selectGame'));
   const calibration = createNetplayCalibration({timers: window, userAgent: window.navigator.userAgent});
-  const spectatorPlayback = createSpectatorPlayback();
   let roomPreload: {product: ProductId; epoch: number; prepared: PreparedGame} | null = null;
   let roomPreloadTask: Promise<unknown> = Promise.resolve();
   let roomLeaveTask: Promise<void> | null = null;
@@ -325,7 +330,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const artwork = 'cardArtwork' in game && game.cardArtwork ? `url(${JSON.stringify(new URL(`assets/${game.cardArtwork}`, baseUrl).href)})` : 'none';
     publish({bootTouchPreview: touchPreview, bootTouchPreviewImage: artwork, playerOpen: true, touchHelpOpen: touchPreview === 'touch'});
   }
-  const syncTouchSettingsOrder = () => settings.setTouchSettingsPriority(preferTouchSettings());
+  const syncTouchSettingsOrder = () => {settings.setTouchSettingsPriority(preferTouchSettings()); syncPlaybackWakeLock();};
   primaryTouchPointer.addEventListener('change', syncTouchSettingsOrder);
   const unsubscribeMetadata = metadata.subscribe(() => {
     const current = metadata.getSnapshot();
@@ -1874,6 +1879,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); diagnostics?.refresh(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
     reportError,
     async dispose() {
+      playbackWakeLock.dispose();
       singleLaunch?.controller.abort(new RuntimeSessionSupersededError());
       unsubscribeInstallTransfer(); downloads.dispose();
       acquisition.cancelOriginalImports();
