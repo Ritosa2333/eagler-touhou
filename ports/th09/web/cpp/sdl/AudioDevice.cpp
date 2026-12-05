@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <utility>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/MusicFile.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th09::sdl {
 namespace {
@@ -210,6 +211,11 @@ bool AudioDevice::music(i32 track){
     if(decoded!=MA_SUCCESS&&read_file(loose.c_str(),next->music_bytes))
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);
 #else
+    if(eagler::audio::music_file_missing(path.c_str())){
+        std::unique_ptr<Impl::Voice> previous;
+        {const MixerLock lock(a.stream);previous=a.detach_music();a.track=track;a.fade=0;a.music_paused=false;}
+        error.clear();return true;
+    }
     if(decoded!=MA_SUCCESS)decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
 #endif
     if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;TH09_PERF_COUNT(MusicDecoderOpens,1);
