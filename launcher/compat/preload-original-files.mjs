@@ -22,7 +22,8 @@ export async function readPreloadOriginalFiles(game, blob, overrides = new Map()
     offset += bytes;
     if (/\.dat$/i.test(path)) await readRetailArchive(content, game);
     else if (String.fromCharCode(...new Uint8Array(await content.slice(0,8).arrayBuffer())) !== '\x89PNG\r\n\x1a\n') continue;
-    files.set(path,content);
+    const target = path.endsWith('.png') ? '/' + PRODUCT_CONTENT[game].hostPreparation.dataAssets.focusHitbox.output : path;
+    files.set(target,content);
   }
   return files;
 }

@@ -27,6 +27,37 @@ test('TH16 original import recognizes its DATA, soundtrack and shared fonts', ()
   assert.deepEqual(retailFontTargets('th16'), {fontTargets: ['/msgothic.ttc', '/unifont.otf'], optionalFontTargets: []});
 });
 
+test('th06 imports hitbox.png from the original archive as an optional independent file', async () => {
+  const originals = Object.fromEntries(PRODUCT_CONTENT.th06.original.files.map(name =>
+    ['game/' + name, new TextEncoder().encode('PBG3' + '\0'.repeat(12))]));
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const importZip = async entries => createRetailPackage({game: 'th06', inputs:
+    await expandRetailInputs([new File([zipSync(entries)], 'th06.zip')], retailArchiveLimits('th06'), '')});
+  const {descriptor, payloads} = await importZip({...originals, 'game/hitbox.png': png});
+  const id = descriptor.components['extra-resources'].files[0];
+  assert.equal(descriptor.files[id].target, '/hitbox.png');
+  assert.deepEqual(new Uint8Array(await payloads.get(id).arrayBuffer()), png);
+  assert.ok(descriptor.runtimeRequirement.dataFiles.includes(id));
+  assert.equal(Object.values(descriptor.files).some(file => file.target.endsWith('.data')), false);
+
+  const without = await importZip(originals);
+  assert.equal(without.descriptor.runtimeRequirement.dataFiles.length, 6);
+  assert.equal(without.descriptor.components['extra-resources'], undefined);
+  await assert.rejects(importZip({...originals, 'game/hitbox.png': new Uint8Array(8)}), /Invalid PNG/);
+});
+
+test('th06 DATA conversion emits hitbox.png with the extracted bytes', async () => {
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const sizes = [935275, 2017777, 760223, 306003, 2964458, 1040706];
+  const parts = [png, new Uint8Array(40500 - png.length), ...sizes.flatMap(bytes =>
+    [new TextEncoder().encode('PBG3'), new Uint8Array(bytes - 4)])];
+  const files = await readPreloadOriginalFiles('th06', new Blob(parts));
+  assert.equal(files.size, 7);
+  assert.ok(files.has('/hitbox.png'));
+  assert.deepEqual(new Uint8Array(await files.get('/hitbox.png').slice(0, 8).arrayBuffer()), png);
+  for (const name of PRODUCT_CONTENT.th06.original.files) assert.ok(files.has('/' + name));
+});
+
 for (const game of ['th14','th15','th16']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
   const generation={descriptor:{revision:'local',base:{files:['data']},files:{data:{target:`/${game}.dat`}},components:{}},files:{data:{objectId:'data'}}};
   for(const target of retailFontTargets(game).fontTargets){generation.descriptor.base.files.push(target);generation.descriptor.files[target]={target};generation.files[target]={objectId:target};}
