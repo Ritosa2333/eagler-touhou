@@ -11,6 +11,25 @@ import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
 import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
 import {runtimeBuildInputKey, runtimeBuildJobs} from '../lib/runtime-build-inputs.mjs';
+import {contentAtRevision} from '../scripts/import-release-content.mjs';
+
+test('historical content declarations resolve format dependencies from the requested revision', async () => {
+  const root=await mkdtemp(resolve(tmpdir(),'eagler-content-history-'));
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+  const put=async(path,content)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),content);};
+  const commit=()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
+  try {
+    git('init','-q');await put('common/contracts/product-catalog.mjs','export const PRODUCT_GAMES={};');
+    await put('launcher/lib/content-definition.mjs','export const PRODUCT_CONTENT={legacy:true};');
+    const legacy=commit();assert.deepEqual(await contentAtRevision(git,legacy),{legacy:true});
+    await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="first";');
+    await put('launcher/lib/content-definition.mjs','import {RESOURCE_LAYOUT} from "./contracts/th075-content.mjs";export const PRODUCT_CONTENT={th075:{dataLayout:RESOURCE_LAYOUT}};');
+    const first=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="second";');
+    const second=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="uncommitted";');
+    assert.equal((await contentAtRevision(git,first)).th075.dataLayout,'first');
+    assert.equal((await contentAtRevision(git,second)).th075.dataLayout,'second');
+  } finally {await rm(root,{recursive:true,force:true});}
+});
 
 test('candidate downloads resume received bytes and restart if the server ignores Range', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-download-resume-'));
