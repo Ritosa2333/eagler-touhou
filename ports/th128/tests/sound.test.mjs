@@ -30,3 +30,85 @@ test('native charge sound stop and pan update target the active sound ID',()=>{
   assert.throws(()=>queue.position(31,NaN));assert.throws(()=>queue.stop(999));
   queue.dispose();assert.equal(secondSource.stopped,true);assert.throws(()=>queue.position(31,0));
 });
+
+for (const [sourceRate, outputRate] of [[22050, 44100], [44100, 48000]]) {
+  test(`${sourceRate} Hz sound uses a cached output-rate buffer with the neighbouring samples`, () => {
+    const {context} = audioFixture();
+    context.sampleRate = outputRate;
+    const queue = new GameSoundQueue(context, {});
+    const samples = Float32Array.of(0, 0, 1, 0, 0, 0);
+    const original = {numberOfChannels: 1, sampleRate: sourceRate, length: samples.length, getChannelData: () => samples};
+    context.createBuffer = (numberOfChannels, length, sampleRate) => {
+      const output = new Float32Array(length);
+      return {numberOfChannels, length, sampleRate, getChannelData: () => output};
+    };
+    queue.buffers.set(7, {buffer: original, volumeRaw: -500});
+    queue.play(7, 0);
+    queue.flush();
+    const output = queue.channels.get(7).source.buffer;
+    assert.equal(output.sampleRate, outputRate);
+    assert.equal(output.length, Math.round(samples.length * outputRate / sourceRate));
+    assert.ok(output.getChannelData(0)[1] < 0);
+    assert.ok(output.getChannelData(0)[Math.floor(2 * outputRate / sourceRate)] > 0.5);
+    assert.deepEqual([...original.getChannelData(0)], [0, 0, 1, 0, 0, 0]);
+    queue.play(7, 0);
+    queue.flush();
+    assert.equal(queue.channels.get(7).source.buffer, output);
+    queue.dispose();
+  });
+}
+
+test('game sound load preserves the original PCM rate and interleaved samples', async () => {
+  const wave = (rate, channels, bits, samples) => {
+    const alignment = channels * bits / 8;
+    const bytes = Buffer.alloc(44 + samples.length * bits / 8);
+    bytes.write('RIFF', 0);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    bytes.write('WAVEfmt ', 8);
+    bytes.writeUInt32LE(16, 16);
+    bytes.writeUInt16LE(1, 20);
+    bytes.writeUInt16LE(channels, 22);
+    bytes.writeUInt32LE(rate, 24);
+    bytes.writeUInt32LE(rate * alignment, 28);
+    bytes.writeUInt16LE(alignment, 32);
+    bytes.writeUInt16LE(bits, 34);
+    bytes.write('data', 36);
+    bytes.writeUInt32LE(bytes.length - 44, 40);
+    samples.forEach((sample, index) => bits === 8
+      ? bytes.writeUInt8(sample, 44 + index)
+      : bytes.writeInt16LE(sample, 44 + 2 * index));
+    return bytes;
+  };
+  const responses = [
+    wave(22050, 1, 8, [0,128,192,255]),
+    wave(44100, 2, 16, [-32768,0,16384,-16384]),
+  ];
+  const context = {
+    sampleRate: 48000,
+    decodeAudioData: async () => {
+      throw new Error('decodeAudioData resamples to the output context rate');
+    },
+    createBuffer(numberOfChannels, length, sampleRate) {
+      const samples = Array.from({length: numberOfChannels}, () => new Float32Array(length));
+      return {numberOfChannels, length, sampleRate, getChannelData: index => samples[index]};
+    },
+  };
+  const fetch = globalThis.fetch;
+  const queue = new GameSoundQueue(context, {});
+  try {
+    globalThis.fetch = async () => new Response(responses.shift());
+    await queue.load({sounds: {
+      1: {name:'se_plst00.wav',volumeRaw:0},
+      2: {name:'se_enep00.wav',volumeRaw:0},
+    }}, '', (_, path) => path);
+    const first = queue.buffers.get(1).buffer, second = queue.buffers.get(2).buffer;
+    assert.equal(first.sampleRate, 22050);
+    assert.deepEqual([...first.getChannelData(0)], [-1,0,0.5,127/128]);
+    assert.equal(second.sampleRate, 44100);
+    assert.deepEqual([...second.getChannelData(0)], [-1,0.5]);
+    assert.deepEqual([...second.getChannelData(1)], [0,-0.5]);
+  } finally {
+    globalThis.fetch = fetch;
+    queue.dispose();
+  }
+});

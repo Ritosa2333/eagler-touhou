@@ -15,7 +15,7 @@ import {ensureOggStartup} from '../../app/services/game-resources';
 import {installedGamePlayable} from '../../app/services/metadata';
 import {prepareTh128CloudLanguage} from '../../app/services/th128-cloud-language.ts';
 import {provideTh128ManagedPackage, th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
-import {createImportOnlyGameEntry} from '../../lib/publication-host-seed.mjs';
+import {addPublishedTh128Languages, createImportOnlyGameEntry} from '../../lib/publication-host-seed.mjs';
 import {publishedLanguageSelection} from '../../package/package-launcher.mjs';
 
 // The DATA layout is a public format identifier. Bodies and installation
@@ -390,4 +390,14 @@ test('normal and co-op mount their server edition over the same DAT and OGG inst
     assert.equal(Object.keys(generation.descriptor.files).length, 11);
     assert.equal(generation.descriptor.components.language, undefined);
   }
+});
+
+test('TH128 publication keeps configured language versions and accepts a deployment override', () => {
+  const path = revision => `games/th128/languages/${revision.repeat(16)}/language.package.json`;
+  const current = {normal: {ja: path('a'), 'lang_zh-hans': path('b'), lang_en: path('c')}, multiplayer: path('d')};
+  const host = {shared: {resourceMode: 'external'}, games: {th128: {th128LanguagePacks: current}}};
+  assert.deepEqual(addPublishedTh128Languages(host).games.th128.th128LanguagePacks, current);
+  const replacement = {normal: {ja: path('e'), lang_en: path('f')}, multiplayer: path('a')};
+  assert.deepEqual(addPublishedTh128Languages(host, replacement).games.th128.th128LanguagePacks, replacement);
+  assert.deepEqual(host.games.th128.th128LanguagePacks, current);
 });

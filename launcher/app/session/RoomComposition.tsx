@@ -17,6 +17,8 @@ import {SpectatorPlayback} from '../components/player/SpectatorPlayback';
 import {SpectatorMatchScore} from '../components/player/SpectatorMatchScore';
 import {GameSettingsPopover} from '../components/settings/GameAudioControls';
 import {useRoomPauseVote} from './room-pause-vote';
+import {RoomReplayTransport} from '../components/player/ReplayTransport';
+import type {ReplayPlaybackState} from '../components/player/ReplayWorkspace';
 
 /** Room chrome and fullscreen share one permanent Player and room owner. */
 export function RoomComposition({
@@ -60,7 +62,9 @@ export function RoomComposition({
     enabled: !!restartRoom && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
     canVote, serial: room.startSerial, requestVote: () => session.room.service.requestRestart()});
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
-  const playback = state.runtime?.launched && state.runtime.spectator
+  const localReplay = state.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
+  const playback = localReplay?.inGameReview ? <RoomReplayTransport session={session} playback={localReplay}/> :
+    state.runtime?.launched && state.runtime.spectator
     ? state.runtime.game !== 'th09' ? <SpectatorPlayback session={session} score={th075Score?.wins}
       minutes={th075Score?.minutes}
       names={[room.room?.seats?.[0]?.name ?? '',room.room?.seats?.[1]?.name ?? '']}/>

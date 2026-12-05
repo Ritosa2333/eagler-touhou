@@ -10,13 +10,6 @@ canvas[data-game-over] + #game-over { display: block; }
 #title-controls[hidden] { display:none; }
 #title-replay { position:absolute; left:61%; top:59%; width:20%; height:5.5%; background:none; padding:0; border:0; cursor:pointer; pointer-events:auto; }
 #title-replay:focus-visible { outline:2px solid #b2e7ff; outline-offset:2px; }
-#replay-menu { position: absolute; inset: .75rem auto auto .75rem; padding: .4rem .65rem; max-width: min(33rem, calc(100% - 2rem)); background: #000d; color: #fff; font-size: .875rem; }
-#replay-menu[hidden], #replay-menu [hidden] { display: none; }
-#replay-menu input[type="file"] { max-width: min(16rem, 46vw); }
-#replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; margin-top: .45rem; }
-#replay-controls label { display: flex; align-items: center; gap: .3rem; }
-#replay-controls input[type="range"] { max-width: 25vw; }
-#replay-status { margin: .35rem 0 0; overflow-wrap: anywhere; }
 output { position: absolute; inset: auto 1rem 1rem; text-align: center; color: #fff; background: #000d; padding: .5rem; }
 output[hidden] { display: none; }
 

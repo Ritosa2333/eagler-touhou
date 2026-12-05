@@ -105,6 +105,27 @@ test('a title acknowledgement does not replace launch and a failed first draw ca
   await session.dispose();
 });
 
+test('the shared replay viewer presents and reads files without connecting to a room',async()=>{
+  const env=fakeWindow(),calls=[];
+  const session=mountManagedTh128Room({window:env.win,identity,verifyMounts(){},disposeResources(){},
+    presentTitle(){throw Error('unexpected room preview');},launchRoom(){throw Error('unexpected room launch');},
+    launchViewer(){calls.push('viewer');return true;},
+    playback(data){calls.push(data.action);return {viewed:true};},
+    files({command}){calls.push(command);return {files:[]};},
+  });
+  const send=(command,id,fields)=>env.send(envelope(command,id,fields));
+  const reply=id=>env.messages.find(row=>row.data.request===id)?.data;
+  session.markReady();
+  send('configure','config',{music:'none',options:{replayViewer:true}});await flush();
+  send('launch','launch',{launchSerial:3});await flush();
+  assert.equal(reply('launch').ok,true);
+  assert.equal(env.messages.find(row=>row.data.event==='first-frame')?.data.launchSerial,3);
+  send('list','local');await flush();assert.deepEqual(reply('local').files,[]);
+  send('playback','open',{action:'open',path:'replay/match.th128mp'});await flush();assert.equal(reply('open').viewed,true);
+  assert.deepEqual(calls,['viewer','list','open']);
+  await session.dispose();
+});
+
 test('only the cooperative room accepts its shared boolean Cirno palette option',()=>{
   const build={...identity,gameplay:'same-stage-coop'};
   const enabled=options({player:0},{netplayRandomCirnoPalette:true});

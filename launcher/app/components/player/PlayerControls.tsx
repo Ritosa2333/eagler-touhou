@@ -33,6 +33,8 @@ import { Th09MatchStats } from './Th09MatchStats';
 import { SpectatorPlayback } from './SpectatorPlayback';
 import {NetplayPlayerStatus} from './NetplayPlayerStatus';
 import {PlayerStage} from './PlayerSurface';
+import {RoomReplayTransport} from './ReplayTransport';
+import type {ReplayPlaybackState} from './ReplayWorkspace';
 import './browser-practice.css';
 const noopSubscribe = () => () => {};
 const initialTouch = () => undefined;
@@ -117,6 +119,7 @@ export function PlayerControls({
   }, [compactSpectator]);
   const {t} = useLocale();
   const runtime = state.runtime;
+  const localReplay = runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
   const needsLoadingCover = state.playerOpen && !roomWorkspace && !replayWorkspace &&
     navigation.surface !== 'touch' && !state.bootTouchPreview && !state.startupError && !runtime?.error &&
     (!!state.roomLaunchStage || (!runtime?.firstFrame && !runtime?.firstFrameTimedOut &&
@@ -188,6 +191,8 @@ export function PlayerControls({
           }}
         />
       )}
+      {!roomWorkspace && !replayWorkspace && localReplay?.inGameReview && stage &&
+        createPortal(<RoomReplayTransport session={session} playback={localReplay}/>, stage)}
       <PlayerInformationColumn
         enabled={informationColumn}
         className={th09Information ? 'th09-player-information' : undefined}
@@ -355,7 +360,6 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
       const open = launched && flags?.browserPracticeOpen === 'true';
       if (open && !player.classList.contains('browser-practice-open')) input?.cancelPointers();
       player.classList.toggle('browser-practice-open', open);
-      player.classList.toggle('th128-frame-touch', th128Solo && launched && flags?.th128FrameTouch === 'true');
     };
     const sync = () => {
       const next = runtime.getMidiEventContext()?.document as Document | null;
@@ -363,14 +367,14 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
         observer?.disconnect(); nativeDocument = next;
         if (next?.documentElement) {
           observer = new MutationObserver(update);
-          observer.observe(next.documentElement, {attributes: true, attributeFilter: ['data-browser-practice-open', 'data-th128-frame-touch']});
+          observer.observe(next.documentElement, {attributes: true, attributeFilter: ['data-browser-practice-open']});
         }
       }
       update();
     };
     const unsubscribe = runtime.subscribe(sync); sync();
-    return () => {unsubscribe(); observer?.disconnect(); player.classList.remove('browser-practice-open', 'th128-frame-touch');};
-  }, [session, browserPractice, th128Solo, input]);
+    return () => {unsubscribe(); observer?.disconnect(); player.classList.remove('browser-practice-open');};
+  }, [session, browserPractice, input]);
   useLayoutEffect(() => {
     const player = document.getElementById('player');
     const binding = bindPlayerInput({

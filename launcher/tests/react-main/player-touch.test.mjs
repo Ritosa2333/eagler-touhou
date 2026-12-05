@@ -314,3 +314,18 @@ test('TH14 interrupted drag retires without a final confirmation release',()=>{
  const messages=keepTh14CancelCase('drag-cancel',f);
  assert.deepEqual(messages.map(m=>[m.command,m.type]),[['direct-touch','down'],['direct-touch','move'],['touch-cancel',undefined]]);
 });
+
+for (const ios of [false, true]) test('TH128 cancels interrupted touch without confirming the game menu: ' + (ios ? 'iOS' : 'Pointer Events'), () => {
+  const f = fixture({game: 'th128', ios});
+  if (ios) {
+    const point = {identifier: 7, clientX: 210, clientY: 320};
+    f.iosEvent('directSurface', 'touchstart', [point]);
+    f.iosEvent('directSurface', 'touchcancel', [point]);
+  } else {
+    f.pointer('directSurface', 'pointerdown');
+    f.pointer('directSurface', 'pointercancel');
+  }
+  assert.deepEqual(f.sent.map(message => [message.command, message.type]), [
+    ['direct-touch', 'down'], ['touch-cancel', undefined],
+  ]);
+});

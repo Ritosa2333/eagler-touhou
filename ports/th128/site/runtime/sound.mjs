@@ -148,8 +148,53 @@ class SoundIdentityHost {
   clear(){for(const slot of this.slots){slot.identifier=-1;slot.count=0;slot.pans.fill(0);}}
 }
 
+function originalSoundPCM(context, bytes) {
+  const wave = new DataView(bytes);
+  if (wave.byteLength < 12 || wave.getUint32(0) !== 0x52494646 || wave.getUint32(8) !== 0x57415645) return null;
+
+  const end = wave.getUint32(4, true) + 8;
+  let format, data;
+  if (end < 12 || end > wave.byteLength) throw new Error('Invalid original WAV size');
+  for (let offset = 12; offset + 8 <= end;) {
+    const id = wave.getUint32(offset), size = wave.getUint32(offset + 4, true), start = offset + 8;
+    const next = start + size;
+    if (next > end) throw new Error('Invalid original WAV chunk size');
+    if (id === 0x666d7420 && format === undefined) {
+      if (size < 16) throw new Error('Invalid original WAV format');
+      format = start;
+    } else if (id === 0x64617461 && data === undefined) {
+      data = {start, size};
+    }
+    offset = next + size % 2;
+  }
+  if (format === undefined || data === undefined) throw new Error('Missing original WAV format or samples');
+  const encoding = wave.getUint16(format, true);
+  const channels = wave.getUint16(format + 2, true);
+  const sampleRate = wave.getUint32(format + 4, true);
+  const alignment = wave.getUint16(format + 12, true);
+  const bits = wave.getUint16(format + 14, true);
+  if (channels !== 1 && channels !== 2) throw new Error('Unsupported original WAV channel count');
+  if (encoding !== 1 || (bits !== 8 && bits !== 16)) return null;
+  if (alignment !== channels * bits / 8 || !data.size || data.size % alignment) {
+    throw new Error('Invalid original WAV PCM alignment');
+  }
+
+  // Keep the original PCM for every audio output rate.
+  const frames = data.size / alignment;
+  const buffer = context.createBuffer(channels, frames, sampleRate);
+  for (let channel = 0; channel < channels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    let offset = data.start + channel * bits / 8;
+    for (let frame = 0; frame < frames; frame++, offset += alignment) {
+      samples[frame] = bits === 8 ? (wave.getUint8(offset) - 128) / 128 : wave.getInt16(offset, true) / 32768;
+    }
+  }
+  return buffer;
+}
+
 export class GameSoundQueue {
   #ownedIdentityHost;
+  static #resampleWeights;
   constructor(context,gain){
     this.context=context;this.gain=gain;this.buffers=new Map();this.channels=new Map();
     this.pendingIds=new Set();this.disposed=false;this.identityHost=new SoundIdentityHost();this.retiredChannels=new Set();
@@ -161,11 +206,45 @@ export class GameSoundQueue {
       if(!/^[0-9]+$/.test(identifier)||!/^se_[A-Za-z0-9_-]+\.wav$/.test(sound.name)||!Number.isInteger(sound.volumeRaw))throw new Error('Invalid prepared native sound binding');
       const response=await fetchResource(resolveUrl(base,`sounds/${sound.name}`),{signal});
       if(!response.ok)throw new Error(`Original sound asset unavailable: ${sound.name}`);
-      const buffer=await this.context.decodeAudioData(await response.arrayBuffer());
+      const bytes=await response.arrayBuffer();
+      if(this.disposed||signal?.aborted)return;
+      const buffer=originalSoundPCM(this.context,bytes)??await this.context.decodeAudioData(bytes);
       if(this.disposed||signal?.aborted)return;
       if(buffer.numberOfChannels!==1&&buffer.numberOfChannels!==2)throw new Error('Unsupported original WAV channel count');
-      this.buffers.set(Number(identifier),{buffer,volumeRaw:sound.volumeRaw,loop:Boolean(sound.loop)});
+      const item={buffer,volumeRaw:sound.volumeRaw,loop:Boolean(sound.loop)};
+      this.#playbackBuffer(item);
+      this.buffers.set(Number(identifier),item);
     }
+  }
+  #playbackBuffer(item) {
+    const {buffer} = item, rate = this.context.sampleRate;
+    // Four windowed sinc taps preserve transients when the original effects
+    // need to be upsampled to the device rate, matching DirectSound more closely.
+    if ((buffer.sampleRate !== 22050 && buffer.sampleRate !== 44100) || !(rate > buffer.sampleRate)) return buffer;
+    const outputs = item.outputs ??= new Map();
+    if (outputs.has(rate)) return outputs.get(rate);
+    const weights = GameSoundQueue.#resampleWeights ??= Array.from({length: 257}, (_, phase) => {
+      const sinc = x => x === 0 ? 1 : Math.sin(Math.PI*x)/(Math.PI*x);
+      const taps = [-1, 0, 1, 2].map(offset => {
+        const x = phase/256 - offset;
+        return Math.abs(x) < 2 ? sinc(0.95*x)*sinc(x/2) : 0;
+      });
+      const sum = taps.reduce((total, value) => total + value, 0);
+      return taps.map(value => value/sum);
+    });
+    const ratio = buffer.sampleRate/rate;
+    const output = this.context.createBuffer(buffer.numberOfChannels, Math.round(buffer.length/ratio), rate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const input = buffer.getChannelData(channel), result = output.getChannelData(channel);
+      for (let frame = 0; frame < result.length; frame++) {
+        const position = frame*ratio, left = Math.floor(position);
+        const [before, first, second, after] = weights[Math.round((position-left)*256)];
+        result[frame] = before*(input[left-1] ?? 0) + first*(input[left] ?? 0)
+          + second*(input[left+1] ?? 0) + after*(input[left+2] ?? 0);
+      }
+    }
+    outputs.set(rate, output);
+    return output;
   }
   enqueue(identifier,positionX){
     if(this.disposed)throw new Error('Game sound service is disposed');
@@ -268,7 +347,7 @@ export class GameSoundQueue {
       }
       const {left,right,splitter}=channel.pan;
       const [leftGain,rightGain]=directSoundPanGains(pan);
-      source.buffer=channel.item.buffer;
+      source.buffer=this.#playbackBuffer(channel.item);
       source.loop=Boolean(channel.item.loop);
       channel.gain.gain.value=Math.pow(10,channel.item.volumeRaw/2000);
       left.gain.value=leftGain;
@@ -347,7 +426,7 @@ export class OriginalPauseController{
       ||['enter','leave','suspend'].some(name=>typeof audio?.[name]!=='function'))throw new Error('Original menu consumer is incomplete');
     this.module=module;this.isCurrent=isCurrent;this.releaseInput=releaseInput;this.consumeSound=consumeSound;this.audio=audio;
     this.onResume=onResume;this.onTitle=onTitle;this.onRestart=onRestart;this.onPresentation=onPresentation;this.onReplayOpen=onReplayOpen;this.wake=null;
-    this.active=false;this.suspended=false;this.heldKeys=new Set();this.releaseKeys();this.busy=false;this.closed=false;
+    this.active=false;this.suspended=false;this.replayResumeRequested=false;this.heldKeys=new Set();this.releaseKeys();this.busy=false;this.closed=false;
   }
   current(){return !this.closed&&this.isCurrent();}
   checked(result){
@@ -358,7 +437,7 @@ export class OriginalPauseController{
     if(this.active||this.busy||!this.current())throw new Error('Original menu is already owned');
     this.busy=true;
     try{
-      this.releaseInput();this.releaseKeys();
+      this.releaseInput();this.releaseKeys();this.replayResumeRequested=false;
       await this.audio.enter();
       if(!this.current())return;
       if(!alreadyOpened)this.checked(this.module._th128_world_pause_open(replayFinished?2:0));
@@ -368,11 +447,21 @@ export class OriginalPauseController{
     }catch(problem){if(this.current())throw problem;}finally{this.busy=false;}
   }
   keyDown(code){
-    if(!this.active||!this.current()||!pressMenuKey(this,code))return;
+    if(!this.active||!this.current())return;
+    if(code==='KeyR')this.restartRequested=true;
+    else if(!pressMenuKey(this,code))return;
+    this.wakeForInput();
+  }
+  requestReplayResume(){
+    if(!this.active||!this.current())return;
+    this.replayResumeRequested=true;
+    this.wakeForInput();
+  }
+  wakeForInput(){
     if(this.suspended){this.suspended=false;this.wake=this.audio.enter().catch(error=>{if(this.current())this.failure=error;});}
   }
   keyUp(code){releaseMenuKey(this,code);}
-  releaseKeys(){this.heldKeys.clear();this.held=0;this.pressed=0;}
+  releaseKeys(){this.heldKeys.clear();this.held=0;this.pressed=0;this.restartRequested=false;}
   async step(){
     if(!this.active||this.suspended||!this.current())return;
     if(this.failure)throw this.failure;
@@ -380,7 +469,19 @@ export class OriginalPauseController{
     this.busy=true;
     try{
       if(this.wake){await this.wake;this.wake=null;if(!this.current())return;if(this.failure)throw this.failure;}
-      const pressed=this.pressed;this.pressed=0;
+      let pressed=this.pressed;this.pressed=0;
+      if(this.restartRequested){
+        const pause=this.snapshot();
+        if(pause.closing||pause.confirm||pause.manual||pause.replayPhase)this.restartRequested=false;
+        else if(pause.ready){pressed|=0x200000;this.restartRequested=false;}
+      }
+      if(this.replayResumeRequested){
+        const pause=this.snapshot();
+        if(pause.kind!==2||pause.closing)this.replayResumeRequested=false;
+        else if(pause.ready){
+          pressed|=keyBits.get('Escape');this.replayResumeRequested=false;
+        }
+      }
       this.checked(this.module._th128_world_pause_tick(this.held,pressed));
       await this.consumeSound();if(!this.current())return;
       const snapshot=this.snapshot();await this.onPresentation(snapshot);if(!this.current())return;

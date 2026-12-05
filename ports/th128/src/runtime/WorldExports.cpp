@@ -3937,6 +3937,7 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
     if(!world->setSpellHost([](const th128::SpellEvent& event,std::string& error){
         if(event.retireFollowEffect)return spellVisuals->retireFollowEffect(error);
         if(event.starting){
+            if(grazeSounds.size()>=65536){error="spell declaration sound journal budget";return false;}
             std::array<bool,3> medals{};
             try{
                 if(normalRecord)medals=normalRecord->spellMedals(event.state.id);
@@ -3953,6 +3954,8 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
                 try{normalRecord->beginSpell(event.state.id,event.title);}
                 catch(const std::exception& failure){error=failure.what();return false;}
             }
+            // Original 40dffc queues the centered spell declaration sound.
+            grazeSounds.push_back({34,0});
             return true;
         }
         if(!spellVisuals->finish(error))return false;
@@ -5567,7 +5570,7 @@ const char* th128_world_bullet_draws() {
         }
     }
     const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
-    if(playerConfigured){
+    if(playerConfigured&&playerHit->snapshot().gate.stateF78!=2){
         const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
         if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
             const auto position=world->playerAimPosition();

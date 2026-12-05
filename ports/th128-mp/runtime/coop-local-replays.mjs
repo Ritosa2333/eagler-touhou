@@ -11,6 +11,26 @@ const shelfSort=(a,b)=>Number.isInteger(a.slot)?Number.isInteger(b.slot)?a.slot-
 export function pruneCoopReplaySlots(existing,next){return [...existing.filter(row=>row.id!==next.id),next].sort(recent).slice(limit).map(row=>row.id);}
 const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const completed=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error??Error('Multiplayer replay storage transaction aborted'));t.onerror=()=>reject(t.error);});
+const pathForRow=row=>row.path??`replay/${Number.isInteger(row.slot)?'No.'+String(row.slot+1).padStart(2,'0')+'-'+row.core.slice(0,8)+'-'+row.resource.slice(0,8):row.id.slice(0,12)}-${row.name}`;
+export function coopReplayFileName(path){
+ const name=typeof path==='string'&&path.startsWith('replay/')?path.slice(7):'';
+ if(!/^[a-z0-9_(). -]{1,192}\.th128mp$/i.test(name)||name.includes('..'))throw Error('Invalid multiplayer replay path');
+ return name;
+}
+export async function readCoopReplayFiles(indexedDB,path){
+ if(path!==undefined)coopReplayFileName(path);
+ if(!(await indexedDB.databases()).some(row=>row.name===schema))return [];
+ const db=await request(indexedDB.open(schema,1));
+ try{
+   const tx=db.transaction(['slots','tapes']);
+   const rows=(await request(tx.objectStore('slots').getAll())).filter(row=>!path||pathForRow(row)===path);
+   const tapes=tx.objectStore('tapes');
+   const files=await Promise.all(rows.map(row=>request(tapes.get(row.id))));
+   return (await Promise.all(files.map(async(file,i)=>file instanceof Blob?{
+     path:pathForRow(rows[i]),size:file.size,modifiedAt:rows[i].savedAt,bytes:new Uint8Array(await file.arrayBuffer()),
+   }:null))).filter(file=>file!==null);
+ }finally{db.close();}
+}
 export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexedDB}){
  let opening=null,closed=false;
  function open(){signal.throwIfAborted();if(closed)throw Error('Multiplayer replay storage closed');
@@ -24,8 +44,8 @@ export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexe
  }
  signal.addEventListener('abort',()=>{closed=true;void opening?.then(db=>db.close(),()=>{});},{once:true});
  const matches=row=>row&&row.core===build.coreSHA256&&row.resource===build.resourceSHA256;
- return Object.freeze({async save(file,placement=null){
-   if(!(file instanceof File)||file.size<1||file.size>maxFile||!file.name.endsWith('.th128mp'))throw Error('Invalid multiplayer replay slot');
+ return Object.freeze({async save(file,placement=null,path){
+   if(!(file instanceof File)||file.size<1||file.size>maxFile||!/\.th128mp$/i.test(file.name))throw Error('Invalid multiplayer replay slot');
    const operation=placement?.signal;operation?.throwIfAborted();
    let id,details={};
    if(placement){
@@ -33,6 +53,13 @@ export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexe
      if(typeof playerName!=='string'||!/^[ -~]{0,8}$/.test(playerName))throw Error('Invalid multiplayer replay name');
      const {tape}=await readTh128ReplayFile(file,build),{rules}=tape.header;
      details={slot,playerName,frames:tape.status().nextFrame,difficulty:rules.difficulty,route:rules.route,players:rules.players};
+   }else if(path!==undefined){
+     if(coopReplayFileName(path)!==file.name)throw Error('Multiplayer replay filename differs');
+     await readTh128ReplayFile(file,build);
+     const identity=new TextEncoder().encode(`import:${path.toLowerCase()}`);
+     const digest=await crypto.subtle.digest('SHA-256',identity);
+     id=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+     details={path};
    }else{
      const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
      id=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
@@ -41,15 +68,24 @@ export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexe
    const tx=db.transaction(['slots','tapes'],'readwrite'),done=completed(tx),slots=tx.objectStore('slots'),tapes=tx.objectStore('tapes');
    const cancel=()=>{try{tx.abort();}catch{}};operation?.addEventListener('abort',cancel,{once:true});
    try{
-     if(placement){slots.put(row);tapes.put(file,id);}
+     if(placement||path!==undefined){slots.put(row);tapes.put(file,id);}
      else{
        // Legacy saves do not evict the user-selected numbered archives.
        const list=slots.getAll();list.onsuccess=()=>{slots.put(row);tapes.put(file,id);
-         for(const key of pruneCoopReplaySlots(list.result.filter(r=>!Number.isInteger(r.slot)),row)){slots.delete(key);tapes.delete(key);}};
+         for(const key of pruneCoopReplaySlots(list.result.filter(r=>!Number.isInteger(r.slot)&&!r.path),row)){slots.delete(key);tapes.delete(key);}};
      }
      await done;return row;
    }finally{operation?.removeEventListener('abort',cancel);}
-  },async list(){const db=await open();signal.throwIfAborted();const rows=await request(db.transaction('slots').objectStore('slots').getAll());return rows.filter(matches).sort(shelfSort);},
+ },async list(){const db=await open();signal.throwIfAborted();const rows=await request(db.transaction('slots').objectStore('slots').getAll());return rows.filter(matches).sort(shelfSort);},
+  async remove(path){
+   coopReplayFileName(path);
+   const db=await open();signal.throwIfAborted();
+   const tx=db.transaction(['slots','tapes'],'readwrite'),done=completed(tx),slots=tx.objectStore('slots');
+   const row=(await request(slots.getAll())).find(row=>pathForRow(row)===path);
+   if(row){slots.delete(row.id);tx.objectStore('tapes').delete(row.id);}
+   await done;
+   if(!row)throw Error('Replay file was not found');
+  },
   async get(id){if(typeof id!=='string'||(!hash.test(id)&&!(/^[a-f0-9]{64}:[a-f0-9]{64}:(?:[0-9]|1[0-9]|2[0-4])$/).test(id)))return null;
    const db=await open();signal.throwIfAborted();const tx=db.transaction(['slots','tapes']);
    const [row,blob]=await Promise.all([request(tx.objectStore('slots').get(id)),request(tx.objectStore('tapes').get(id))]);

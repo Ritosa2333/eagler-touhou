@@ -99,13 +99,26 @@ test('a failed launch never reports first-frame or successful launch and may ret
 });
 test('keyboard is not buffered before launch and only declared runtime keys reach the hook',async()=>{
  const e=setup();e.session.markReady();e.send(envelope('keyboard','early',{down:true,code:'KeyZ'}));await flush();assert.equal(e.calls.keys.length,0);
- await running(e);e.send(envelope('keyboard','key',{down:true,code:'KeyZ'}));e.send(envelope('keyboard','bad',{down:true,code:'F8'}));await flush();
+ await running(e);e.send(envelope('keyboard','key',{down:true,code:'KeyZ'}));e.send(envelope('keyboard','bad',{down:true,code:'F9'}));await flush();
  assert.deepEqual(e.calls.keys,[{down:true,code:'KeyZ',repeat:false,inputSource:'physical'}]);assert.equal(e.reply('bad').ok,false);
 });
 test('keyboard clear only calls the injected input lease and never claims absent network or playback modes',async()=>{
  const e=setup();await running(e);const before=e.calls.clear;e.send(envelope('keyboard-clear','clear'));await flush();assert.equal(e.calls.clear,before+1);
  for(const command of ['prepare-room','playback']){e.send(envelope(command,command));await flush();assert.equal(e.reply(command).errno,'unsupported-command');}
  e.send(envelope('direct-touch','unbound',{type:'down',id:1,x:.5,y:.5}));await flush();assert.equal(e.reply('unbound').errno,'unavailable');
+});
+test('shared replay controls use the configured viewer and await the playback owner',async()=>{
+ let finish;
+ const calls=[],e=setup({hooks:{playback:data=>{calls.push(data);return new Promise(resolve=>finish=resolve);}}});
+ const data={action:'open',path:'replay/th128_00.rpy',stage:11};
+ await running(e);e.send(envelope('playback','normal',data));await flush();
+ assert.equal(e.reply('normal').errno,'invalid-state');assert.deepEqual(calls,[]);
+ const viewer=setup({hooks:e.hooks});viewer.session.markReady();
+ viewer.send(envelope('configure','cfg',{music:'ogg',options:{replayViewer:true}}));await flush();
+ viewer.send(envelope('launch','go'));await flush();
+ viewer.send(envelope('playback','open',data));await flush();
+ assert.equal(viewer.reply('open'),undefined);assert.equal(calls[0]?.stage,11);
+ finish({opened:true});await flush();assert.equal(viewer.reply('open').opened,true);
 });
 test('exit aborts an in-flight load and suppresses its late response and first frame',async()=>{
  let resolve,signal;const e=setup({hooks:{launch:args=>{signal=args.signal;return new Promise(yes=>resolve=yes);}}});e.session.markReady();e.send(envelope('configure','cfg',{music:'ogg'}));await flush();

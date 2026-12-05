@@ -347,7 +347,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     if (!product || !valid(token, product)) return false;
     let mutationStarted = false;
     try {
-      if (!isTh09ReplayDirectory(directory) || !isReplayFilePath(path)) throw new Error(t('replay.folderInvalid'));
+      if (replayFilePolicy(product).flatReplayDirectory || !isTh09ReplayDirectory(directory) || !isReplayFilePath(path)) throw new Error(t('replay.folderInvalid'));
       if (path.slice(0, path.lastIndexOf('/')).toLowerCase() === directory.toLowerCase()) return true;
       await mutations.run(async () => {
         if (disposed) throw new Error(t('replay.operationCancelled'));

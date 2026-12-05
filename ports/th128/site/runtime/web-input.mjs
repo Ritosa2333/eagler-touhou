@@ -1,21 +1,25 @@
 // All virtual keys share source ownership with physical keyboard input.
 import{mountFullTouch}from'./full-touch.mjs';
+import{bindTouchGameplay}from'./upstream-touch-input.mjs';
+import{touchOptions}from'./touch-options.mjs';
 const INPUT_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC','ControlLeft','KeyR','Enter','Escape','ShiftLeft','ShiftRight','Tab','Backspace','F1','F2','F3','F4','F5','F6','F7','F8','F12']);
 export function mountWebInput({canvas,container=canvas?.parentElement,document=canvas?.ownerDocument??globalThis.document,
  window=document?.defaultView??globalThis.window,getContext=()=>null,isEnabled=()=>true,
  getGameContext=null,onTouchMotion=null,onPracticePointer,onTouchMode,storage=null,options={},onSettingsOpen,viewport,zoomEnabled,hostedControls=false}={}){
  if(!canvas||!container||!document||!window)throw new Error('Web input needs a canvas container');
- const layer=document.createElement('div');layer.className='web-input';layer.setAttribute('aria-label','触控游戏操作');
- const pad=document.createElement('div');pad.className='web-input-pad';pad.setAttribute('data-web-drag','1');pad.setAttribute('aria-label','拖动方向');
- const legend=document.createElement('span');legend.textContent='移动';pad.appendChild(legend);
- const actions=document.createElement('div');actions.className='web-input-actions';
- const specs=[['focus','低速','ShiftLeft'],['shot','射击 / 确认','KeyZ'],['freeze','完美冻结','KeyX'],['pause','暂停','Escape'],['back','返回','KeyX']];
- const targets=[pad];
- for(const [action,label,code]of specs){const node=document.createElement('button');node.type='button';node.textContent=label;node.className='web-input-button';
-  node.setAttribute('data-web-action',action);node.setAttribute('aria-label',label);node.setAttribute('data-web-code',code);actions.appendChild(node);targets.push(node);}
- // The Launcher owns the visible HUD. The full touch input can still receive
- // canvas gestures inside a managed document.
- layer.appendChild(pad);layer.appendChild(actions);if(!hostedControls)container.appendChild(layer);
+ let layer=null,pad=null,actions=null;
+ const targets=[];
+ if(!hostedControls){
+  layer=document.createElement('div');layer.className='web-input';layer.setAttribute('aria-label','触控游戏操作');
+  pad=document.createElement('div');pad.className='web-input-pad';pad.setAttribute('data-web-drag','1');pad.setAttribute('aria-label','拖动方向');
+  const legend=document.createElement('span');legend.textContent='移动';pad.appendChild(legend);
+  actions=document.createElement('div');actions.className='web-input-actions';
+  const specs=[['focus','低速','ShiftLeft'],['shot','射击 / 确认','KeyZ'],['freeze','完美冻结','KeyX'],['pause','暂停','Escape'],['back','返回','KeyX']];
+  targets.push(pad);
+  for(const [action,label,code]of specs){const node=document.createElement('button');node.type='button';node.textContent=label;node.className='web-input-button';
+   node.setAttribute('data-web-action',action);node.setAttribute('aria-label',label);node.setAttribute('data-web-code',code);actions.appendChild(node);targets.push(node);}
+  layer.append(pad,actions);container.appendChild(layer);
+ }
  const listeners=[],pointers=new Map(),sources=new Map(),counts=new Map(),physical=new Set(),activeCodes=new Map(),synthetic=new WeakSet();let context=getContext(),disposed=false,muted=false;
  const listen=(node,type,fn)=>{node.addEventListener(type,fn,{passive:false});listeners.push([node,type,fn]);};
  const send=(type,code)=>{const event=new window.KeyboardEvent(type,{code,bubbles:true,cancelable:true});synthetic.add(event);window.dispatchEvent(event);};
@@ -56,7 +60,7 @@ export function mountWebInput({canvas,container=canvas?.parentElement,document=c
  }
  function finish(event){if(!pointers.has(event.pointerId))return;end(event.pointerId);event.preventDefault?.();}
  for(const node of targets){listen(node,'pointerdown',down);listen(node,'pointermove',move);listen(node,'pointerup',finish);listen(node,'pointercancel',finish);listen(node,'lostpointercapture',finish);}
- const forget=()=>{release(false);physical.clear();activeCodes.clear();};
+ const forget=()=>{if(hostedControls)fullTouch?.cancelTouch();release(false);physical.clear();activeCodes.clear();};
  listen(window,'blur',forget);listen(window,'pagehide',forget);listen(document,'visibilitychange',()=>{if(document.hidden)forget();});
  let fullTouch=null;
  const input={layer,syncContext(){syncContext();fullTouch?.syncTouchContext();},releaseAll(notify=true){fullTouch?.cancelTouch();release(notify);},physicalKeyDown:code=>code==='ShiftLeft'||code==='ShiftRight'?!!heldPhysical('ShiftLeft'):physical.has(code),
@@ -73,11 +77,37 @@ export function mountWebInput({canvas,container=canvas?.parentElement,document=c
    if(activeCodes.has(key)){if(heldPhysical(key))return false;const actual=activeCodes.get(key);activeCodes.delete(key);if(actual!==event.code){send('keyup',actual);return false;}}
    return true;
   },
-  dispose(){if(disposed)return;fullTouch?.dispose();release();disposed=true;physical.clear();activeCodes.clear();for(const [node,type,fn]of listeners)node.removeEventListener(type,fn);layer.remove();}
+  dispose(){if(disposed)return;fullTouch?.dispose?.();release();disposed=true;physical.clear();activeCodes.clear();for(const [node,type,fn]of listeners)node.removeEventListener(type,fn);layer?.remove();}
  };
- if(typeof getGameContext==='function'){
+ if(typeof getGameContext==='function'&&hostedControls){
+  let settings=touchOptions({touchEnabled:!!window.matchMedia?.('(pointer: coarse)').matches||Number(window.navigator?.maxTouchPoints)>0,...options});
+  let overlayOpen=false;
+  const gameplay=bindTouchGameplay({canvas,window,input,getGameContext,onTouchMotion,onPracticePointer,
+   isEnabled:()=>!overlayOpen&&!document.hidden&&settings.touchEnabled});
+  function configureTouch(value){
+   settings=touchOptions(value,settings);
+   gameplay.configure(settings);
+   if(!settings.touchEnabled)gameplay.cancelTouch();
+   return settings;
+  }
+  configureTouch(settings);
+  fullTouch={
+   configureTouch,
+   sampleTouch:gameplay.sampleTouch,previewDirectMotion:gameplay.previewDirectMotion,
+   syncTouchContext:gameplay.syncTouchContext,cancelTouch:gameplay.cancelTouch,dispose:gameplay.cancelTouch,
+   setOverlayActive(value){overlayOpen=value===true;gameplay.cancelTouch();},
+   touchControls(value){
+    for(const key of Object.keys(gameplay.controls))if(value[key]!==undefined)gameplay.controls[key]=value[key];
+    if(value.touchSensitivity!==undefined&&settings.touchSensitivity!==value.touchSensitivity)
+     configureTouch({touchSensitivity:value.touchSensitivity});
+   },
+   directTouch:gameplay.directTouch,
+  };
+ }else if(typeof getGameContext==='function'){
   pad.remove();actions.remove();
-  fullTouch=mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options,onSettingsOpen,viewport,zoomEnabled,hostedControls});
+  fullTouch=mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options,onSettingsOpen,viewport,zoomEnabled});
+ }
+ if(fullTouch){
   for(const[name,value]of Object.entries(fullTouch))if(name!=='dispose')input[name]=value;
  }
  return input;

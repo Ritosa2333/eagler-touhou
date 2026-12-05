@@ -146,3 +146,98 @@ export class TouchInput {
     return {held,pressed:pulses,motion};
   }
 }
+
+const touchCodes = new Map([
+  [1, 'KeyZ'], [2, 'KeyX'], [8, 'ShiftLeft'], [16, 'ArrowUp'],
+  [32, 'ArrowDown'], [64, 'ArrowLeft'], [128, 'ArrowRight'], [256, 'Escape'], [512, 'KeyC'],
+]);
+
+// The runtime samples either front end's gestures on the same fixed game tick.
+export function bindTouchGameplay({canvas, window, input, getGameContext, onTouchMotion, onPracticePointer, isEnabled}) {
+  const controller = new TouchInput();
+  const source = Symbol('fixed-touch-input');
+  const controls = {fireEnabled: true, focusEnabled: false, bombSerial: 0, escapeSerial: 0, joystickX: 0, joystickY: 0};
+  let lastKey = null;
+  let lastMotion = null;
+  const keys = codes => input.setKeySource(source, codes);
+  const arrowsHeld = () => ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(input.physicalKeyDown);
+  const focusHeld = () => input.physicalKeyDown('ShiftLeft') || input.physicalKeyDown('ShiftRight');
+
+  function clearMotion(state) {
+    if (!lastMotion) return;
+    state ??= getGameContext();
+    if (state && (state.kind === 'game' || state.kind === 'dialogue') && !state.paused && lastMotion.generation === state.generation) {
+      onTouchMotion?.({mode: 0, x: 0, y: 0, generation: state.generation});
+    }
+    lastMotion = null;
+  }
+
+  function gamePoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect(), scale = Math.min(rect.width / 640, rect.height / 480);
+    if (!(scale > 0)) return null;
+    return {
+      x: (clientX - rect.left - (rect.width - 640 * scale) / 2) / scale,
+      y: (clientY - rect.top - (rect.height - 480 * scale) / 2) / scale,
+    };
+  }
+  function pointer(contact, state = getGameContext()) {
+    if (state && isEnabled()) controller.pointer(contact, state);
+  }
+
+  return {
+    controls,
+    configure: settings => controller.configure(settings),
+    focused: () => controller.focused(),
+    gamePoint,
+    pointer,
+    directTouch({id, type, x, y}) {
+      // The shared Player sends coordinates normalized to the whole iframe.
+      const point = gamePoint(x * window.innerWidth, y * window.innerHeight);
+      if (point && !onPracticePointer?.(type, id, point.x, point.y)) pointer({id, type, ...point});
+    },
+    cancelTouch() {
+      controller.cancel();
+      controls.focusEnabled = false;
+      controls.joystickX = controls.joystickY = 0;
+      keys([]);
+      clearMotion();
+    },
+    syncTouchContext(onChange) {
+      const state = getGameContext();
+      if (!state || controller.context === state.key) return;
+      controller.sync(state);
+      keys([]);
+      onChange?.();
+      clearMotion(state);
+      lastKey = state.key;
+    },
+    previewDirectMotion(phase) {
+      if (!isEnabled() || !controller.primary) return null;
+      const state = getGameContext();
+      return state ? controller.previewDirectMotion(state, phase, {
+        arrows: state.arrowsHeld || arrowsHeld(),
+        keyFocused: state.keyFocused || controls.focusEnabled || focusHeld(),
+      }) : null;
+    },
+    sampleTouch() {
+      const state = getGameContext();
+      if (!state) return false;
+      if (lastKey !== state.key) {controller.sync(state); lastKey = state.key; lastMotion = null;}
+      if (!isEnabled() || state.kind === 'replay') {
+        keys([]);
+        if (state.kind !== 'replay') clearMotion(state);
+        return false;
+      }
+      controller.controls(controls, state);
+      const sample = controller.sample(state, {arrows: state.arrowsHeld || arrowsHeld(), keyFocused: state.keyFocused || focusHeld()});
+      const held = state.kind === 'game' && controls.fireEnabled ? (sample.held & ~1) | 512 : sample.held;
+      keys([...touchCodes].filter(([bit]) => held & bit).map(([, code]) => code));
+      if ((state.kind === 'game' || state.kind === 'dialogue') && state.ready && !state.paused) {
+        const motion = {...(sample.motion ?? {mode: 0, x: 0, y: 0}), generation: state.generation};
+        onTouchMotion?.(motion);
+        lastMotion = motion;
+      }
+      return true;
+    },
+  };
+}

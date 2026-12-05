@@ -1678,6 +1678,7 @@
   "netplay_return": "Return to room",
   "replay_ui_choose": "Choose a replay or replay archive",
   "replay_ui_speed": "Playback speed",
+  "replay_ui_perspective": "Player viewpoint",
   "replay_ui_fullSpeed": "Full speed",
   "replay_ui_unknownTime": "Unknown time",
   "replay_ui_back": "Back",

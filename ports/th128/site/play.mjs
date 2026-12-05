@@ -1,5 +1,5 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
-import {loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
+import {createJapaneseDialoguePainter,loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
 import {selectRuntimeCore} from './runtime/runtime-core.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
@@ -17,6 +17,8 @@ import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
 import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
 import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayCompatibility} from './runtime/thprac128-replay.mjs';
+import {decodeReplay} from './runtime/replay.mjs';
+import {ownedReplaySlot,readOwnedReplayFiles} from './runtime/replay-file-bridge.mjs';
 
 import {createThprac128Session,prepareThprac128Native,readThprac128Native,thprac128RuntimeSupported,thprac128Presentation} from './runtime/thprac128.mjs';
 import {QualificationOwner,evaluateOwnedQualification,EX_QUALIFICATION_SCHEMA} from './runtime/ex-qualification.mjs';
@@ -962,6 +964,7 @@ function resolveStage(catalog,stageId){
 
 async function initialize(){
 const launcherContext=getPageLaunchContext(),localConfig=localPlayerLaunch();launcherContext?.signal.throwIfAborted();
+const sharedReplayViewer=launcherContext?.config.options?.replayViewer===true;
 const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all([
   import('./runtime/renderer-owned-ending-v2.mjs'),import('./runtime/draw.mjs'),import('./runtime/timing.mjs'),
   import('./inspector.mjs'),import('./runtime/sound.mjs')]),'运行页依赖');
@@ -1194,7 +1197,7 @@ function worldPresentationForDraw(){
 // new stage, after one black frame. The loading ANM has its own clock.
 function replayTransitionView(world,records,background){
   const selection=state.stageSelection;
-  if(!selection?.transitionAnimation||!state.replayPlayback)return {records,background};
+  if(!selection?.transitionAnimation||(!state.replayPlayback&&!selection.openingLoading))return {records,background};
   const elapsed=world.stageTransition?.elapsed??0,carry=selection.handoffPresentation;
   let loading=null,age=0,openingShade=0;
   if(selection.openingLoading){
@@ -2967,7 +2970,7 @@ async function advanceSerial(){
   const canDemo=!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
     &&!snapshot.mainAction&&owner.prepared&&state.active&&!state.paused&&!state.worldMode&&!state.launcherExited
     &&!state.mainQuit&&!menu.launching&&!document.hidden&&!practiceMenu?.isOpen&&!thpracToolsPanel?.isOpen
-    &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable;
+    &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable&&!sharedReplayViewer;
   if(!canDemo)titleDemoClock.reset();
   else if(owner.module._th128_frame()===frame+1){
     const demo=titleDemoClock.tick(true,owner.lastInput||state.pressed.size);
@@ -3293,7 +3296,89 @@ async function restartOwnedReplay(){
 }
 function returnOwnedReplayToTitle(){
   const owner=state.replayPlayback;if(!owner)return;owner.cancel();state.replayPlayback=null;state.replayReturnSlot=null;
+  if(sharedReplay){sharedReplay=null;launcherContext?.runtimeInfo({playback:null});}
   state.replayReturning=true;try{returnToTitle();}finally{state.replayReturning=false;}
+}
+
+let sharedReplay=null;
+async function loadSharedReplay(path,bytes,signal){
+  const slot=ownedReplaySlot(path);
+  if(bytes!==undefined&&(!(bytes instanceof Uint8Array)||bytes.length>16*1024*1024))throw new Error('Replay bytes are invalid');
+  const input=bytes??(await readOwnedReplayFiles(indexedDB,path))[0]?.bytes;
+  signal.throwIfAborted();
+  if(!input)throw new Error('Replay file was not found');
+  const decoded=decodeReplay(input),practice=readThprac128Replay(input);
+  const owner=practice?new Thprac128ReplayPlayback(input,typeof slot==='number'?slot:25):
+    new OwnedReplayPlayback(input,typeof slot==='number'?slot:25);
+  const stages=owner.stageChoices().filter(row=>row.available).map(row=>({id:row.stage,frames:row.frames,score:row.scoreRaw*10}));
+  const {metadata}=decoded;
+  return {owner,description:{name:metadata.name,character:0,difficulty:metadata.rank,score:metadata.score,
+    slowdown:metadata.slowdown,timestamp:Number(metadata.timestamp),stages}};
+}
+function reportSharedReplay(now,force=false){
+  if(!sharedReplay?.ready||!state.worldMode||state.handoff)return;
+  const {owner,description,path,startIndex}=sharedReplay;
+  if(state.replayPlayback!==owner||!force&&now-sharedReplay.reportedAt<200)return;
+  const replay=owner.snapshot(),ended=replay.complete&&!owner.hasNext();
+  const frame=Math.max(0,replay.consumedTotal-startIndex);
+  sharedReplay.reportedAt=now;
+  launcherContext.runtimeInfo({playback:{kind:'replay',path,description,stage:replay.stage,difficulty:replay.rank,
+    frame,total:owner.totalFrames-startIndex,startFrame:0,ended,paused:state.paused,
+    seeking:false,target:null,rate:1,seekable:false,rateControl:false,fileRelocation:1}});
+}
+async function startSharedReplay(owner,entry){
+  state.replayPlayback=owner;state.replayReturnSlot=null;
+  sharedReplay={...entry,owner,ready:false,reportedAt:-Infinity};
+  try{
+    const selection=owner.firstSelection();
+    await startStage(selection.stage,selection);
+    sharedReplay.ready=true;
+    reportSharedReplay(performance.now(),true);
+  }catch(error){
+    if(state.replayPlayback===owner&&!state.launcherExited)returnOwnedReplayToTitle();
+    throw error;
+  }
+}
+async function sharedReplayCommand(data,signal){
+  const {action,path}=data;
+  if(action==='inspect'||action==='open'){
+    const {owner,description}=await loadSharedReplay(path,action==='open'?data.bytes:undefined,signal);
+    if(action==='inspect'){owner.cancel();return {description};}
+    const choice=data.stage===undefined?owner.stageChoices().findIndex(row=>row.available):
+      owner.stageChoices().findIndex(row=>row.available&&row.stage===data.stage);
+    if(choice<0){owner.cancel();throw new Error('Recorded stage is unavailable');}
+    const selection=owner.chooseStage(choice);
+    const startIndex=description.stages.slice(0,description.stages.findIndex(row=>row.id===selection.stage)).reduce((total,row)=>total+row.frames,0);
+    if(state.replayPlayback){
+      await state.worldAdvancePromise;
+      signal.throwIfAborted();
+      state.replayPlayback?.cancel();state.replayPlayback=null;
+    }
+    await startSharedReplay(owner,{path,description,startIndex});
+    return {};
+  }
+  const entry=sharedReplay;
+  if(!entry||state.replayPlayback!==entry.owner)throw new Error('No active replay');
+  if(action==='relocate'){
+    ownedReplaySlot(data.target);
+    if(path!==entry.path)throw new Error('Active replay path changed');
+    entry.path=data.target;
+  }else if(action==='play'||action==='pause'||action==='seek'&&data.value===0){
+    await state.worldAdvancePromise;
+    signal.throwIfAborted();
+    if(entry!==sharedReplay||entry.owner!==state.replayPlayback||state.handoff)throw new Error('Replay is changing stages');
+    if(action==='seek'||action==='play'&&entry.owner.snapshot().complete&&!entry.owner.hasNext()){
+      const next=entry.owner.restartSelected();entry.owner.cancel();await startSharedReplay(next,entry);
+    }else if(action==='pause'&&!state.paused)await openOriginalNativePause();
+    else if(action==='play'&&state.paused){
+      const controller=state.nativePause;
+      await state.nativePausePending;
+      signal.throwIfAborted();
+      controller?.requestReplayResume();
+    }
+  }else throw new Error('Unsupported replay control');
+  reportSharedReplay(performance.now(),true);
+  return {};
 }
 async function finishOwnedReplay(alreadyOpened=false){
   if(!state.replayPlayback||state.titleDemoRun)return;
@@ -3611,13 +3696,21 @@ find('#ecl').addEventListener('click',async()=>{
   finally{if(ticket===state.loading)find('#ecl').disabled=false;}
 });
 const originalStageFontLoads=new Map();
+const drawJapaneseDialogue=createJapaneseDialoguePainter();
+let originalJapaneseMinchoFamily;
 async function ensureOriginalStageTextFont(variant){
   if(variant==='en')return;
   if(!['zh','ja'].includes(variant))throw new Error('Unsupported original text font variant');
   if(!originalStageFontLoads.has(variant))originalStageFontLoads.set(variant,(async()=>{
     const source=variant==='zh'?'local("SimHei"), local("黑体")':'local("MS Gothic"), local("ＭＳ ゴシック")';
     const face=new FontFace(variant==='zh'?'TH128OriginalHeiti':'TH128OriginalGothic',source,{style:'normal',weight:'400'});
-    try{await face.load();document.fonts.add(face);return face.family;}
+    const mincho=variant==='ja'?new FontFace('TH128OriginalMincho','local("MS Mincho"), local("ＭＳ 明朝")').load().catch(()=>null):null;
+    try{
+      const [,minchoFace]=await Promise.all([face.load(),mincho]);
+      document.fonts.add(face);
+      if(minchoFace){document.fonts.add(minchoFace);originalJapaneseMinchoFamily=minchoFace.family;}
+      return face.family;
+    }
     catch(problem){if(!thcrapLocalization())throw problem;return null;}
   })());
   return originalStageFontLoads.get(variant);
@@ -4206,7 +4299,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         // The native profile and recorder must be installed before World frame 1.
         const observed=recordOrdinary&&!carryToken?await (state.nativeScoreStore??=new OwnedNativeTitleRecordStore()).observe():null;
         if(sceneLoading)await sceneLoading.ready;
-        if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac)
+        if(selection.restartTransition||(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac))
           selection.transitionAnimation=await transitionAnimationResource().module;
         if(stale()||signal.aborted||module!==state.module)return;
         if(selection.transitionAnimation&&sceneLoading){
@@ -4512,17 +4605,7 @@ function originalPauseConsumer(){
       worldMovementInput(0,763);find('#game').focus();status('游戏继续。');
     },
     onTitle:()=>{if(!current())return;menu.pauseOpen=false;if(state.replayPlayback)returnOwnedReplayToTitle();else returnToTitle();},
-    onRestart:()=>owned(async()=>{
-      if(state.replayPlayback)return restartOwnedReplay();
-      await recordOwnedMainSession();
-      if(!current())return;
-      const selected=state.stageSelection;
-      if(!selected)throw new Error('重新开始缺少当前路线');
-      if(selected.thprac){menu.pauseOpen=false;return startLaunch(inheritThpracTools(thpracStageSelection(selected.thpracOrigin??selected.thprac).selection),'route');}
-      const stageId=selected.stage.id===16?16:selected.stage.id<=5?1:selected.stage.id<=10?6:11;
-      const next=prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true});
-      menu.pauseOpen=false;return startLaunch(inheritThpracTools(next),'route');
-    }),
+    onRestart:()=>owned(()=>restartTouchRun(true)),
     onPresentation:snapshot=>owned(async()=>{
       if(Number.isInteger(snapshot.replaySettlementFrame)&&snapshot.replaySettlementFrame!==lastSettlementFrame){
         lastSettlementFrame=snapshot.replaySettlementFrame;
@@ -4852,8 +4935,11 @@ window.addEventListener('keydown',event=>{
   if(state.webInput&&!state.webInput.acceptKeyDown(event))return;
   if(state.pressed.has(event.code)||suppressedKeys.has(event.code))return;
   state.pressed.add(event.code);
-  if((event.code==='KeyR'||event.code==='KeyF'&&event.shiftKey&&thpracToolsPanel?.fastRetry&&state.stageSelection?.thprac)&&state.active&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
-    event.preventDefault();void restartTouchRun().catch(error);return;
+  if(state.active&&state.worldMode&&!menu.fault&&!menu.launching&&!state.handoff&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
+    if(event.code==='KeyR'){event.preventDefault();void requestQuickRestart().catch(error);return;}
+    if(event.code==='KeyF'&&event.shiftKey&&thpracToolsPanel?.fastRetry&&state.stageSelection?.thprac){
+      event.preventDefault();void restartTouchRun().catch(error);return;
+    }
   }
   if(state.normalPostrun){
     if(state.paused){if(['Escape','Enter','KeyZ','KeyX'].includes(menuCode))resumeNormalPostrun();return;}
@@ -5021,7 +5107,13 @@ document.addEventListener('pointerdown',event=>{if(event.isTrusted)regainRuntime
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();else regainRuntimeFocus();});
 window.addEventListener('pagehide',()=>{state.webInput?.dispose();cancelOriginalEnding();state.controller?.abort();state.renderer?.dispose();stopAudio();});
 
-async function restartTouchRun(){
+async function requestQuickRestart(){
+  if(!menu.pauseOpen)await openOriginalNativePause();
+  const pause=state.nativePause;
+  await state.nativePausePending;
+  if(menu.pauseOpen&&pause===state.nativePause)pause?.keyDown('KeyR');
+}
+async function restartTouchRun(restartTransition=false){
   const selected=state.stageSelection,module=state.module,action=state.action;
   if(!selected||state.handoff||menu.launching||state.restartSealing)return;
   state.webInput?.cancelTouch?.();
@@ -5037,9 +5129,11 @@ async function restartTouchRun(){
     await recordOwnedMainSession();if(!current())return;
   }finally{state.restartSealing=false;}
   menu.pauseOpen=false;
-  if(selected.thprac)return startLaunch(inheritThpracTools(thpracStageSelection(selected.thpracOrigin??selected.thprac).selection),'route');
   const stageId=selected.stage.id===16?16:selected.stage.id<=5?1:selected.stage.id<=10?6:11;
-  return startLaunch(inheritThpracTools(prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true})),'route');
+  const next=selected.thprac?thpracStageSelection(selected.thpracOrigin??selected.thprac).selection:
+    prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true});
+  if(restartTransition)next.restartTransition=true;
+  return startLaunch(inheritThpracTools(next),'route');
 }
 function installWebInput(){
   if(state.webInput)return state.webInput;
@@ -5122,6 +5216,7 @@ function installLauncherRuntime(){
       if(value.thpracMobilePanelsEnabled!==undefined)thpracToolsPanel?.setMobile(value.thpracMobilePanelsEnabled,value.thpracMobilePanelsVisible===true);
     },
     touchCancel(){cancelThpracPointer();state.webInput.cancelTouch();},
+    playback:sharedReplayCommand,
     exit(){
       if(state.launcherExited)return;
       state.launcherExited=true;state.active=false;state.paused=true;state.loading=(state.loading??0)+1;++menu.launchId;
@@ -5221,7 +5316,10 @@ async function present(timestamp){
     const shouldPresent=highFramerateEnabled||!fixedWorld||presentationSteps>0;
     const beforePresentation=state.presentationSerial??0;
     const presented=state.active&&shouldPresent?draw(interpolation):false;
-    if(state.launcherManaged)noteLauncherPresentation(beforePresentation,presentationStart,presented);
+    if(state.launcherManaged){
+      noteLauncherPresentation(beforePresentation,presentationStart,presented);
+      reportSharedReplay(presentationStart);
+    }
     if(presented&&state.worldMode&&state.shotMode&&!document.hidden)originalPresentationFPS.observe(performance.now());
     else if(!state.active||!state.worldMode||!state.shotMode||document.hidden||state.endingHost||state.endingLoading)originalPresentationFPS.reset();
     if(state.autoFlow&&state.worldMode&&!state.paused&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading)maybeAutoHandoff();
@@ -5355,14 +5453,13 @@ window.th128Debug={
       for(const line of dialogue){
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
+        }else if(originalJapanese){
+          drawJapaneseDialogue(context,line,originalJapaneseMinchoFamily);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;
-          context.font=`400 ${size}px ${originalJapanese?'"MS Mincho","ＭＳ 明朝","Hiragino Mincho ProN","Noto Serif CJK JP",serif':originalStageTextFamily(locale)}`;
-          context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle=originalJapanese?'#000':'#fff';
-          if(originalJapanese){
-            context.beginPath();context.rect(0,0,512,20);context.clip();
-          }
+          context.font=`400 ${size}px ${originalStageTextFamily(locale)}`;
+          context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
           context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(line.text,0,0);
           context.globalAlpha=line.alpha;if(line.alpha>0)context.fillText(line.text,0,0);context.restore();
         }

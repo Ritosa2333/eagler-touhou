@@ -57,7 +57,7 @@ export function messageTextLayout(state,variant,{nativeRasters=false,originalJap
   for(const bytes of content.lines){
     const raw=decoder.decode(Uint8Array.from(bytes)),match=/^\|(\d+),(\d+),(.*)$/s.exec(raw);
     const text=match?match[3]:raw,x=left+(match?Number(match[1]):0);
-    const y=content.y+(match?Number(match[2]):originalJapanese?27+25*row:27*(row+1));
+    const y=content.y+(originalJapanese?(match?21:27)+25*row:match?Number(match[2]):27*(row+1));
     const slot=row;
     if(!match)++row;
     const primary=Array.isArray(state.textPoses)?state.textPoses[slot]:null,outline=Array.isArray(state.textPoses)?state.textPoses[slot+2]:null,pose=match?outline:primary;
@@ -67,6 +67,7 @@ export function messageTextLayout(state,variant,{nativeRasters=false,originalJap
     if(alpha<=0&&outlineAlpha<=0)continue;
     const line={text,x,y:y+(pose?.offsetY??0),alpha,outlineAlpha,sx:pose?.sx??1,sy:pose?.sy??1,
       align:!originalJapanese&&content.speaker===1?'right':'left',font:match?(originalJapanese?8:18):state.font===6?18:20};
+    if(originalJapanese&&match)line.rubyPitch=Number(match[2]);
     if(nativeRasters){
       const glyphBytes=match?bytes.slice(bytes.indexOf(44,bytes.indexOf(44)+1)+1):bytes;
       line.rawHex=glyphBytes.map(value=>value.toString(16).padStart(2,'0')).join('');

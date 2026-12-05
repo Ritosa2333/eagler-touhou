@@ -1678,6 +1678,7 @@
   "netplay_return": "返回房间",
   "replay_ui_choose": "请选择录像或录像压缩包",
   "replay_ui_speed": "播放速度",
+  "replay_ui_perspective": "玩家视角",
   "replay_ui_fullSpeed": "满速",
   "replay_ui_unknownTime": "时间未知",
   "replay_ui_back": "返回",

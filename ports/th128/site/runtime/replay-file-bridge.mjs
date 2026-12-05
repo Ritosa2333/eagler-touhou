@@ -3,7 +3,7 @@ import {readNativeScoreFile} from './native-score-file.mjs';
 const ROOT='replay/',DB='th128-owned-replays-v1',MAX=16*1024*1024;
 function fail(message,errno='invalid-field'){return Object.assign(new Error(message),{errno});}
 function pathFor(slot){return ROOT+'th128_'+String(slot).padStart(2,'0')+'.rpy';}
-function slotFor(path){
+export function ownedReplaySlot(path){
  if(typeof path!=='string'||!/^replay\//.test(path))throw fail('Unsupported Replay slot path');
  const name=path.slice(ROOT.length);
  if(th128UserReplayName.test(name))return name.toLowerCase();
@@ -11,14 +11,33 @@ function slotFor(path){
  if(!match||Number(match[1])>=25)throw fail('Unsupported Replay slot path');
  return Number(match[1]);
 }
+async function hasReplayStore(indexedDB){
+ if(typeof indexedDB?.databases!=='function')throw fail('Replay storage enumeration is unavailable','unavailable');
+ return (await indexedDB.databases()).some(row=>row.name===DB);
+}
+function replayEntries({rows,users}){
+ return [...rows.flatMap((row,i)=>row?[{path:pathFor(i),row}]:[]),
+  ...users.map(row=>({path:ROOT+row.fileName,row}))];
+}
+export async function readOwnedReplayFiles(indexedDB,path){
+ const slot=path===undefined?null:ownedReplaySlot(path);
+ if(!await hasReplayStore(indexedDB))return [];
+ const store=new OwnedReplayStore(indexedDB);
+ try{
+  const [rows,users]=await Promise.all([typeof slot==='string'?[]:store.observe(),
+   typeof slot==='number'?[]:slot===null?store.observeUserReplays():store.readUserReplay(slot).then(row=>row?[{...row,fileName:slot}]:[])]);
+  return replayEntries({rows,users}).filter(entry=>!path||entry.path.toLowerCase()===path.toLowerCase()).map(({path,row})=>({
+   path,bytes:row.bytes,size:row.bytes.length,
+  }));
+ }finally{store.close();}
+}
 export function createReplayFileBridge({indexedDB=globalThis.indexedDB,crypto=globalThis.crypto,signal,isCurrent=()=>true}={}){
  const controller=new AbortController(),abort=()=>controller.abort();let store=null,closed=false,busy=false;
  signal?.addEventListener('abort',abort,{once:true});
  function current(){if(closed||signal?.aborted||controller.signal.aborted||!isCurrent())throw new DOMException('Replay file owner cancelled','AbortError');}
  function actualStore(){if(!store)store=new OwnedReplayStore(indexedDB,crypto);return store;}
  async function snapshot(){
-  current();if(typeof indexedDB?.databases!=='function')throw fail('Replay storage enumeration is unavailable','unavailable');
-  const databases=await indexedDB.databases();current();if(!databases.some(row=>row.name===DB))return {rows:Array(25).fill(null),users:[]};
+  current();const exists=await hasReplayStore(indexedDB);current();if(!exists)return {rows:Array(25).fill(null),users:[]};
   const store=actualStore(),[rows,users]=await Promise.all([store.observe(),store.observeUserReplays()]);current();return {rows,users};
  }
  async function nativeExport(){
@@ -37,10 +56,9 @@ export function createReplayFileBridge({indexedDB=globalThis.indexedDB,crypto=gl
      const file=await nativeExport();if(!file)throw fail('Native score profile is absent',44);
      return{path:'scoreth128.dat',bytes:Array.from(file.bytes),sha256:file.sha256,profileSHA256:file.profileSHA256,readOnly:true};
     }
-    const slot=['read','write','remove'].includes(command)?slotFor(data.path):null;
+    const slot=['read','write','remove'].includes(command)?ownedReplaySlot(data.path):null;
     const {rows,users}=await snapshot();current();
-    const files=[...rows.flatMap((row,i)=>row?[{path:pathFor(i),size:row.bytes.length,sha256:row.digest}]:[]),
-      ...users.map(row=>({path:ROOT+row.fileName,size:row.bytes.length,sha256:row.digest}))];
+    const files=replayEntries({rows,users}).map(({path,row})=>({path,size:row.bytes.length,sha256:row.digest}));
     if(command==='list'){
      const score=await nativeExport();if(score)files.push({path:'scoreth128.dat',size:score.bytes.length,sha256:score.sha256});
      return{files};

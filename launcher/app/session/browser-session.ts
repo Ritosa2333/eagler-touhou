@@ -541,9 +541,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (replayReturnProduct && settings.getSnapshot()?.context.productId !== replayReturnProduct) settings.hydrate(settingsContext(replayReturnProduct, snapshot.locale));
     publish({playerOpen: false, touchHelpOpen: false, startupError: null, roomLaunchStage: null, replayViewer: false, spectatorViewer: false});
     cloudSync?.finished(handoff);
-    if (replayReturnProduct) replayRoomEpoch = null;
     const returnedRoom = roomSession?.service.getSnapshot();
-    if (!keepReplayWorkspace && !leaveRoom && returnedRoom?.room && returnedRoom.room.phase === 'lobby')
+    const resumedReplayRoom = replayRoomEpoch !== null && returnedRoom?.epoch === replayRoomEpoch;
+    if (replayReturnProduct) replayRoomEpoch = null;
+    if (!keepReplayWorkspace && !leaveRoom && returnedRoom?.room && (returnedRoom.room.phase === 'lobby' || resumedReplayRoom))
       queueMicrotask(() => {
         const currentRoom = roomSession?.service.getSnapshot();
         if (currentRoom?.epoch === returnedRoom.epoch && currentRoom.room?.code === returnedRoom.room?.code)
@@ -727,6 +728,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       onEvent: (message, context) => {const ownsPresentation = !context.fileOnly || fileRuntimePresentation?.() !== false; if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
+      if (!context.fileOnly && message.event === 'runtime-info' && message.replayWorkspaceRequested === true &&
+          runtime?.getSnapshot().runtimeVariant === 'multiplayer' && runtime.getSnapshot().game === 'th128' &&
+          !runtime.getSnapshot().launched && roomSession?.service.getSnapshot().product === 'th128mp') {
+        void openReplayViewer('th128mp').catch(reportError);
+      }
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
       if (!context.fileOnly && message.event === 'runtime-info' && message.netplayRestartRequested === true) {
         const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;

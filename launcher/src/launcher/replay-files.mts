@@ -3,7 +3,7 @@ const replayExtensions = new Set(['rpy', 'rpyx', ...Object.values(PRODUCT_GAMES)
 export const replayImportAccept = ['zip', ...replayExtensions].map(extension => '.' + extension).join(',');
 const hsobReplayName = /^Main_replay(\d{2}|ud[0-9a-z]{4})\.dat$/i;
 const hsobReplayPrefix = "Main_replay";
-export function replayImportAcceptFor(product: string): string {return product === 'hsob' ? '.zip,.dat' : replayImportAccept;}
+export function replayImportAcceptFor(product: string): string {return product === 'hsob' ? '.zip,.dat' : product === 'th128mp' ? '.zip,.th128mp' : replayImportAccept;}
 export function isHsobReplayPath(path: string): boolean {return path.startsWith('replay/') && hsobReplayName.test(path.slice(7));}
 
 
@@ -90,12 +90,14 @@ export type ReplayArchiveImportPlan =
 function replayExtension(name: string): string | null {
   if (hsobReplayName.test(name)) return '.dat';
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  if (extension === 'th128mp' && /\.th128mp$/i.test(name)) return '.th128mp';
   return replayExtensions.has(extension) ? '.' + extension : null;
 }
 
 function matchesArchiveReplay(name: string, prefix?: string): boolean {
   const extension = replayExtension(name);
-  return prefix === hsobReplayPrefix ? hsobReplayName.test(name) : extension !== null && extension !== ".dat";
+  if (prefix === 'th128mp') return extension === '.th128mp';
+  return prefix === hsobReplayPrefix ? hsobReplayName.test(name) : extension !== null && extension !== ".dat" && extension !== '.th128mp';
 }
 
 function basename(path: string): string {
@@ -132,6 +134,7 @@ export function selectReplayExportPaths(paths: Iterable<string>): string[] {
 export function isValidReplayName(prefix: string, name: unknown): name is string {
   if (typeof name !== "string" || !prefix) return false;
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name);
+  if (prefix === 'th128mp') return /^[a-z0-9_(). -]{1,192}\.th128mp$/i.test(name) && !name.includes('..');
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
   if (product && 'slotPrefix' in product.replay) {
     if(prefix==='th128'&&/^th128_ud[0-9a-z_-]{4}\.rpy$/i.test(name))return true;
@@ -168,9 +171,10 @@ export function allocateReplayName(
 ): string | null {
   const extension = replayExtension(sourceName);
   if (!extension) return null;
+  if ((prefix === 'th128mp') !== (extension === '.th128mp')) return null;
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
   const extensions=product && 'extensions' in product.replay ? product.replay.extensions as readonly string[] : ['rpy','rpyx'];
-  if(!extensions.includes(extension.slice(1)))return null;
+  if(prefix !== 'th128mp' && !extensions.includes(extension.slice(1)))return null;
   const sanitized = sanitizeReplayImportName(sourceName);
   if (isValidReplayName(prefix, sanitized)) {
     const name = prefix === hsobReplayPrefix
@@ -198,7 +202,8 @@ export function allocateReplayName(
 }
 
 export function isReplayImportFileName(name: unknown, product?: string): name is string {
-  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || (product === "hsob" ? hsobReplayName.test(name) : replayExtension(name) !== null && !hsobReplayName.test(name)));
+  return typeof name === "string" && (name.toLowerCase().endsWith('.zip') || (product === "hsob" ? hsobReplayName.test(name) :
+    product === 'th128mp' ? replayExtension(name) === '.th128mp' : replayExtension(name) !== null && replayExtension(name) !== '.th128mp' && !hsobReplayName.test(name)));
 }
 
 export function planReplayArchiveImport(

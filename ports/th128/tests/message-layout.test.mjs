@@ -6,6 +6,8 @@ test('MSG subtitle layout decodes actual bytes and preserves speaker positions a
  const right=draws.messageTextLayout({...state,x:480,speaker:1},'ja');assert.equal(right[0].x,480);assert.equal(right[0].align,'right');
  const controlled=draws.messageTextLayout({...state,lines:[[...new TextEncoder().encode('|8,18,....')],state.lines[0]]},'ja');
  assert.equal(controlled[0].text,'....');assert.equal(controlled[0].x,188);assert.equal(controlled[0].y,274);assert.equal(controlled[1].y,283);
+ const ruby=draws.messageTextLayout({...state,lines:[[...new TextEncoder().encode('|8,18,....')],state.lines[0],[...new TextEncoder().encode('|12,15,....')],state.lines[0]]},'ja',{originalJapanese:true});
+ assert.deepEqual(ruby.map(({x,y,rubyPitch})=>[x,y,rubyPitch]),[[190,277,18],[182,283,undefined],[194,302,15],[182,308,undefined]]);
  assert.deepEqual(draws.messageTextLayout({...state,active:false},'ja'),[]);assert.throws(()=>draws.messageTextLayout({...state,x:Infinity},'ja'));
 });
 

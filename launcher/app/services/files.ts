@@ -208,7 +208,9 @@ export function createFileActions(options: FileActionsOptions) {
           throw error;
         }
         const existing = listing(await access.send('list', {})).map(item => item.path);
-        const plan = replay.planReplayArchiveImport(replayPrefix, guard.paths, existing, replayFilePolicy(product).sharedExtensionSlot, th09ReplayImportDirectory);
+        const {flatReplayDirectory, sharedExtensionSlot} = replayFilePolicy(product);
+        const plan = replay.planReplayArchiveImport(replayPrefix, guard.paths, existing, sharedExtensionSlot,
+          flatReplayDirectory ? undefined : th09ReplayImportDirectory);
         if (!plan.ok) throw new Error(t(plan.reason === 'unsafe-path' ? 'file.zipUnsafePath' : plan.reason === 'duplicate-path' ? 'file.zipDuplicatePath' : 'file.replaySlotsExhausted'));
         files = plan.entries.map(entry => {
           let replayMatch: Th09ReplayMatch | null = null;

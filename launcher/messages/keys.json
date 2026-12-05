@@ -6773,6 +6773,10 @@
     "id": "replay_ui_speed",
     "params": []
   },
+  "replay.ui.perspective": {
+    "id": "replay_ui_perspective",
+    "params": []
+  },
   "replay.ui.fullSpeed": {
     "id": "replay_ui_fullSpeed",
     "params": []

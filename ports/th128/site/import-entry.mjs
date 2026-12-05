@@ -9,15 +9,20 @@ import {mountLocalLaunchPanel} from './runtime/local-launch-panel.mjs';
 import {configureLocalPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 const main=document.querySelector('main');
 if(main)main.hidden=true;
-const loader=document.createElement('section');
-loader.id='resource-loader';
-loader.innerHTML='<h1>妖精大战争</h1><p data-hint>正在准备游戏…</p><progress max="1" value="0" aria-label="资源下载进度" hidden></progress><div class="resource-actions"><input type="file" accept=".zip,application/zip" aria-label="TH128 资源 ZIP" disabled><button type="button" disabled>开始游戏</button><button type="button" data-retry hidden>重新下载</button></div><p role="status">正在读取网站配置…</p>';
-document.body.prepend(loader);
-const file=loader.querySelector('input'),start=loader.querySelector('button'),status=loader.querySelector('[role="status"]'),
- retry=loader.querySelector('[data-retry]'),hint=loader.querySelector('[data-hint]'),meter=loader.querySelector('progress');
 const launchQuery=new URLSearchParams(location.search??'');
 const managedPackage=launchQuery.has('managedPackage');
-if(window.parent!==window&&(managedPackage||launchQuery.get('hosted')==='1'))loader.hidden=true;
+const parentWindow=typeof window==='undefined'?globalThis.window:window;
+const sharedPackage=managedPackage&&parentWindow&&parentWindow.parent!==parentWindow;
+let loader,file,start,status,retry,hint,meter;
+if(!sharedPackage){
+ loader=document.createElement('section');
+ loader.id='resource-loader';
+ loader.innerHTML='<h1>妖精大战争</h1><p data-hint>正在准备游戏…</p><progress max="1" value="0" aria-label="资源下载进度" hidden></progress><div class="resource-actions"><input type="file" accept=".zip,application/zip" aria-label="TH128 资源 ZIP" disabled><button type="button" disabled>开始游戏</button><button type="button" data-retry hidden>重新下载</button></div><p role="status">正在读取网站配置…</p>';
+ if(parentWindow&&parentWindow.parent!==parentWindow&&launchQuery.get('hosted')==='1')loader.hidden=true;
+ document.body.prepend(loader);
+ file=loader.querySelector('input');start=loader.querySelector('button');status=loader.querySelector('[role="status"]');
+ retry=loader.querySelector('[data-retry]');hint=loader.querySelector('[data-hint]');meter=loader.querySelector('progress');
+}
 let store=null,storeError=null;
 if(!managedPackage&&typeof globalThis.indexedDB?.open==='function'){
  try{store=new DatPackageArchiveStore();}catch(error){storeError=error;}
@@ -26,7 +31,7 @@ let busy=true,launched=false,launchAttempted=false,pageGone=false,provider=null,
 const controller=new AbortController(),isCurrent=()=>!pageGone&&!controller.signal.aborted;
 function requireCurrent(){if(!isCurrent())throw new DOMException('Game launch page was closed','AbortError');}
 function progress(value){
- if(!isCurrent())return;
+ if(!status||!isCurrent())return;
  if(value.phase==='download'){
   meter.hidden=false;meter.max=value.total;meter.value=value.loaded;
   status.textContent='正在下载游戏资源：'+(value.loaded/1024/1024).toFixed(1)+' / '+(value.total/1024/1024).toFixed(1)+' MB';
@@ -42,8 +47,8 @@ async function ready(next,nextOwner=null){
   nextOwner=await bindManagedDatProvider(next,{window:parentWindow,document,location,signal:controller.signal,isCurrent});
  }
  try{requireCurrent();}catch(error){nextOwner?.dispose();throw error;}
- managedOwner?.dispose();provider?.dispose();managedOwner=nextOwner;provider=next;start.disabled=!provider;
- status.textContent=provider?'资源已准备好，点击“开始游戏”。':'请选择 TH128 资源 ZIP。';
+ managedOwner?.dispose();provider?.dispose();managedOwner=nextOwner;provider=next;
+ if(start){start.disabled=!provider;status.textContent=provider?'资源已准备好，点击“开始游戏”。':'请选择 TH128 资源 ZIP。';}
  if(localLaunchPanel){
   let variants=null;if(provider)try{const response=await provider.fetch(location.origin+'/assets/catalog.json',{signal:controller.signal});variants=(await response.json()).variants;}catch{}
   requireCurrent();localLaunchPanel.ready(variants);
@@ -52,18 +57,20 @@ async function ready(next,nextOwner=null){
 async function launch(config=null){
  if(launchAttempted){if(config)throw new Error('Runtime initialization was already attempted; reopen this page');return;}
  if(!provider||!isCurrent()){if(config)throw new DOMException('Runtime page owner exited','AbortError');return;}
- launchAttempted=true;busy=true;start.disabled=true;file.disabled=true;retry.hidden=true;status.textContent='正在进入游戏…';
+ launchAttempted=true;busy=true;
+ if(start){start.disabled=true;file.disabled=true;retry.hidden=true;status.textContent='正在进入游戏…';}
  try{
   requireCurrent();installResourceFetchProvider(provider);
   if(config){pageLaunch=createPageLaunchContext({config,onPresented:actual=>launcher?.notePresented(actual),
     onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
   else if(localLaunchPanel){const settings=localLaunchPanel.settings();configureLocalPlayerLaunch(settings);if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});}
   // The original startup ANM is drawn before the game reports Title ready.
-  if(main){main.hidden=false;loader.hidden=true;}
+  if(main)main.hidden=false;
+  if(loader)loader.hidden=true;
   await import('./play.mjs');requireCurrent();
   if(pageLaunch)await pageLaunch.waitRuntime();requireCurrent();
-  launched=true;loader.remove();if(main)main.hidden=false;store?.close();
- }catch(error){if(isCurrent()){if(main)main.hidden=true;loader.hidden=false;status.textContent='启动失败，请重新打开页面：'+error.message;}throw error;}
+  launched=true;loader?.remove();if(main)main.hidden=false;store?.close();
+ }catch(error){if(isCurrent()){if(main)main.hidden=true;if(loader){loader.hidden=false;status.textContent='启动失败，请重新打开页面：'+error.message;}}throw error;}
 }
 async function runOnline(){
  if(launched||launchAttempted||!isCurrent())return;
@@ -79,7 +86,7 @@ async function runOnline(){
   if(isCurrent()&&!launchAttempted){loader.hidden=false;status.textContent='游戏资源加载失败：'+error.message;retry.hidden=false;retry.disabled=false;}
  }finally{if(!launchAttempted)busy=false;}
 }
-file.addEventListener('change',async()=>{
+file?.addEventListener('change',async()=>{
  if(busy||launchAttempted||!file.files?.[0]||deployment)return;
  const selected=file.files[0];busy=true;file.disabled=true;start.disabled=true;
  let next=null;
@@ -91,12 +98,13 @@ file.addEventListener('change',async()=>{
  }catch(error){next?.dispose();if(isCurrent()){status.textContent='导入失败：'+error.message+(provider?'。已保留原资源。':'');start.disabled=!provider;}}
  finally{busy=false;if(isCurrent())file.disabled=false;}
 });
-start.addEventListener('click',()=>{if(!busy)return launch().catch(()=>{});});
-retry.addEventListener('click',()=>{if(!busy)return deployment?runOnline():discover();});
+start?.addEventListener('click',()=>{if(!busy)return launch().catch(()=>{});});
+retry?.addEventListener('click',()=>{if(!busy)return deployment?runOnline():discover();});
 function closeEntry(){
  if(pageGone)return;
  pageGone=true;controller.abort();
- try{replayFiles?.dispose();}finally{try{managedOwner?.dispose();}finally{try{pageLaunch?.abort();}finally{try{provider?.dispose();}finally{store?.close();status.textContent='游戏已退出。';}}}}
+ if(main)main.hidden=true;
+ try{replayFiles?.dispose();}finally{try{managedOwner?.dispose();}finally{try{pageLaunch?.abort();}finally{try{provider?.dispose();}finally{store?.close();if(status)status.textContent='游戏已退出。';}}}}
 }
 addEventListener('pagehide',()=>{try{closeEntry();}finally{launcher?.dispose();}},{once:true});
 let reloadAfterRestore=false;
@@ -105,12 +113,13 @@ addEventListener('pageshow',event=>{
 });
 async function discover(){
  if(launched||launchAttempted||!isCurrent())return;
- busy=true;file.disabled=true;start.disabled=true;retry.hidden=true;retry.disabled=true;
+ busy=true;
+ if(file){file.disabled=true;start.disabled=true;retry.hidden=true;retry.disabled=true;}
  let next=null,nextOwner=null;
  try{
   if(managedPackage){
    if(!launcher)throw new Error('Package Store mode needs an authenticated launcher session');
-   file.hidden=true;start.hidden=true;
+   if(file){file.hidden=true;start.hidden=true;}
    const opened=await openManagedDatPackage({window:parentWindow,document,location,signal:controller.signal,isCurrent,onProgress:progress});
    next=opened.provider;nextOwner=opened.owner;
    await ready(next,nextOwner);next=null;nextOwner=null;hostedReady();return;
@@ -126,8 +135,7 @@ async function discover(){
  }catch(error){
   nextOwner?.dispose();next?.dispose();
   if(isCurrent()){
-   loader.hidden=false;
-   status.textContent='游戏准备失败：'+error.message;
+   if(loader){loader.hidden=false;status.textContent='游戏准备失败：'+error.message;}
    if(managedPackage)launcher?.reportError(error);
    else{retry.textContent='重试加载';retry.hidden=false;retry.disabled=false;}
   }
@@ -136,18 +144,17 @@ async function discover(){
 
 function hostedReady(){
  if(!provider)return;
- file.hidden=true;start.hidden=true;hint.textContent='资源已准备好，等待启动器开始游戏。';
+ if(file){file.hidden=true;start.hidden=true;hint.textContent='资源已准备好，等待启动器开始游戏。';}
  launcher.runtimeInfo({version:'th128-hosted-bootstrap/1',partialAdapter:true,musicOutput:{modes:['ogg','none'],midi:false},dataMode:managedPackage?'launcher-package-store':managedOwner?'managed-original-DAT-with-verified-package':'validated-installed-DAT-OGG',fileBridge:false,managedResources:!!managedOwner,replayFiles:{root:'replay/',slots:25,userReplays:true,commands:['list','read','write','remove','sync'],mutableBeforeLaunchOnly:true},nativeScoreExport:{path:'scoreth128.dat',readOnly:true}});
  launcher.markReady();
 }
-const parentWindow=typeof window==='undefined'?globalThis.window:window;
 launcher=mountLauncherSession({window:parentWindow,document,location,hooks:{
  async configure(config){
   requireCurrent();if(!provider)throw new Error('Installed game resources are not ready');
   if(config.music!=='ogg'&&config.music!=='none')throw Object.assign(new Error('This page currently supports OGG or no BGM'),{errno:'unsupported-command'});
   if(config.runtimePack!=null||!managedOwner&&[config.resources,config.runtimeResources,config.sharedResources].some(rows=>rows?.length))
    throw Object.assign(new Error('External resource maps are not installed by this page'),{errno:'unavailable'});
-  const options=config.options??{},booleanOptions=new Set(['limitPresentationTo60','touchEnabled','thpracEnabled','doubleTapBombEnabled','restartButtonEnabled','thpracTouchControlsEnabled']);
+  const options=config.options??{},booleanOptions=new Set(['limitPresentationTo60','touchEnabled','thpracEnabled','doubleTapBombEnabled','restartButtonEnabled','thpracTouchControlsEnabled','replayViewer']);
   if(options.alwaysHitbox!==undefined&&options.alwaysHitbox!==false)
    throw Object.assign(new Error('TH128 does not support an always-visible hitbox'),{errno:'unsupported-command'});
   if(options.oggDecodeMode!==undefined&&options.oggDecodeMode!=='full')
@@ -174,17 +181,17 @@ launcher=mountLauncherSession({window:parentWindow,document,location,hooks:{
  directTouch(value){requireCurrent();const runtime=pageLaunch?.runtime;if(typeof runtime?.directTouch!=='function')throw new Error('Runtime direct touch is not ready');return runtime.directTouch(value);},
  touchControls(value){requireCurrent();const runtime=pageLaunch?.runtime;if(typeof runtime?.touchControls!=='function')throw new Error('Runtime touch controls are not ready');return runtime.touchControls(value);},
  touchCancel(){pageLaunch?.runtime?.touchCancel?.();},
- async files({command,data,phase,signal}){
+ playback(data,signal){requireCurrent();return pageLaunch.runtime.playback(data,signal);},
+ async files({command,data,signal}){
   requireCurrent();
   if(signal.aborted||!provider)throw new DOMException('Replay file owner unavailable','AbortError');
-  if(['write','remove'].includes(command)&&(phase==='running'||launchAttempted))throw Object.assign(new Error('Replay file mutations require the prelaunch owner'),{errno:'invalid-state'});
   replayFiles??=createReplayFileBridge({signal:controller.signal,isCurrent});
   return replayFiles.execute(command,data);
  },
  exit(){closeEntry();}
 }});
 if(launcher){
- loader.hidden=true;
+ if(loader)loader.hidden=true;
  if(document.documentElement)document.documentElement.dataset.managed='true';
-}else localLaunchPanel=mountLocalLaunchPanel({window,loader,file,start,retry,hint,meter,status,signal:controller.signal});
+}else if(loader&&parentWindow)localLaunchPanel=mountLocalLaunchPanel({window:parentWindow,loader,file,start,retry,hint,meter,status,signal:controller.signal});
 await discover();
