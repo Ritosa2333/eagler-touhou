@@ -121,7 +121,8 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   const touchCommands=['direct-touch','touch-controls','touch-cancel'];
   const supported=['configure','resources','launch','keyboard','keyboard-clear',...touchCommands];
   if(!supported.includes(command)){fail(request,'unsupported-command','Runtime does not implement '+command);return;}
-  if(command==='resources'&&phase==='running'&&hooks.acceptLiveResources?.()===true){
+  // In a room, background OGG mounts must not hold the Start/configure lock.
+  if(command==='resources'&&(phase==='running'||room&&(phase==='configured'||phase==='loading'))&&hooks.acceptLiveResources?.()===true){
    if(resourcesBusy){fail(request,'invalid-state','A resource receipt is already pending');return;}
    resourcesBusy=true;
    try{
