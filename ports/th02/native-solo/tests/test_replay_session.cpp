@@ -108,12 +108,12 @@ void replay_intro_speed(const fs::path &root){
     viewer.advance(17,false,replay_view_speed(true));
     viewer.advance(34,true,replay_view_speed(true));
     check(viewer.elapsed==0); // No background catch-up.
-    viewer.advance(51,true,replay_view_speed(true));
-    viewer.advance(68,true,replay_view_speed(false));
+    viewer.advance(34+pc98_elapsed_ms(1),true,replay_view_speed(true));
+    viewer.advance(34+pc98_elapsed_ms(2),true,replay_view_speed(false));
     check(viewer.elapsed==5);
     unsigned frames=0;
     for(;viewer.active();++frames){
-        const auto now=85+17*frames;
+        const auto now=34+pc98_elapsed_ms(3+frames);
         viewer.advance(now,true,replay_view_speed(true));
         ordinary.advance(now,true);
     }
@@ -892,21 +892,26 @@ void paced_background_positions(){
             const auto phase=logic.subframe(1,scroll_subpixels,unsigned(due%1000));
             const auto position=scroll.display_pixels*scroll_subpixels-background_scroll_lag(scroll,phase);
             const auto elapsed_us=due-begin;
-            const auto moving_us=elapsed_us>17'000?elapsed_us-17'000:0;
-            const auto expected=moving_us*scroll.speed*scroll_subpixels/(17'000*scroll.interval);
+            const auto phase_units=elapsed_us*pc98_refresh_num;
+            const auto retrace=pc98_ms_phase*1000;
+            // The fractional draw may reach the next edge before the
+            // millisecond clock has granted that logic tick.
+            const auto drawn=std::min(phase_units,(steps+1)*retrace);
+            const auto moving=drawn>retrace?drawn-retrace:0;
+            const auto expected=moving*scroll.speed*scroll_subpixels/(retrace*scroll.interval);
             check(position>=previous&&position>=expected-std::min<std::uint64_t>(2,expected)&&position<=expected+2);
             if(frame>3)check(position>previous);
             previous=position;
         }
-        check(steps==3000/17);
+        check(steps==3000ull*pc98_refresh_num/pc98_ms_phase);
         // Rendering a still scene does not change the captured subframe.
         const auto paused=logic.subframe(1,scroll_subpixels);
         const auto pause_ticks=logic.advance(begin/1000+3050,false);
         check(!pause_ticks&&display_subframe(paused,logic.subframe(1,scroll_subpixels),pause_ticks)==paused);
         const auto resumed=logic.advance(begin/1000+3100,true);
         check(!resumed&&display_subframe(paused,logic.subframe(1,scroll_subpixels),resumed)==paused);
-        const auto next=logic.advance(begin/1000+3117,true);
-        check(next==1&&display_subframe(paused,logic.subframe(1,scroll_subpixels),next)==0);
+        const auto next=logic.advance(begin/1000+3100+pc98_elapsed_ms(1),true);
+        check(next==1&&display_subframe(paused,logic.subframe(1,scroll_subpixels),next)==logic.subframe(1,scroll_subpixels));
         check(cadence.consume(begin+5'000'000)&&cadence.deadline()>begin+5'000'000);
     }
 
@@ -932,28 +937,26 @@ void paced_background_positions(){
 
 void measured_frame_rate(){
     constexpr std::uint64_t begin=2'000'000;
-    DisplayCadence cadence;cadence.reset(begin,60);
-    FrameRateMeter full,half;
-    for(unsigned frame=0;frame<=60;++frame){
-        const auto now=cadence.deadline();
-        check(cadence.consume(now));
-        full.submitted(now);
-        if(frame%2==0)half.submitted(now);
-        if(frame<60)check(!full.tenths(now)&&!half.tenths(now));
+    LogicRate full,half;
+    check(!full.sample(begin)&&!half.sample(begin));
+    for(unsigned quarter=0;quarter<=24;++quarter){
+        const auto now=begin+quarter*250'000;
+        full.advanced(now,quarter%2?10:18);
+        half.advanced(now,quarter%2?5:9);
+        const auto full_rate=full.sample(now),half_rate=half.sample(now);
+        if(quarter<4)check(!full_rate&&!half_rate);
+        if(quarter>=12)check(full_rate==560&&half_rate==280);
     }
-    check(full.tenths(begin+1'000'000)==600&&half.tenths(begin+1'000'000)==300);
-    constexpr auto later=begin+2'000'001;
-    check(!full.tenths(later)&&!half.tenths(later));
-    full.submitted(later);
-    check(!full.tenths(later));
-    half.reset();
-    check(!half.tenths(begin+1'000'000));
+    const auto count=full.frames();
+    constexpr auto later=begin+6'750'000;
+    check(!full.sample(later)&&!half.sample(later)&&full.frames()==count);
+    full.advanced(later,2);
+    check(!full.sample(later)&&full.frames()==count+2);
 }
 
 void original_gameplay_lock(){
     constexpr std::uint64_t start=1'000'000;
     DisplayCadence cadence;cadence.reset(start);
-    FrameRateMeter meter;
     LockedGameClock full,half,third;
     unsigned full_ticks=0,half_ticks=0,third_ticks=0;
     for(unsigned frame=0;frame<3400;++frame){
@@ -963,8 +966,6 @@ void original_gameplay_lock(){
         full_ticks+=full.advance(1);half_ticks+=half.advance(2);third_ticks+=third.advance(3);
         check(full_ticks==frame+1&&half_ticks==(frame+1)/2&&third_ticks==(frame+1)/3);
         check(full.subframe(1,256)==256&&half.subframe(2,256)==(frame%2?0:128));
-        meter.submitted(due);
-        if(frame>=57)check(meter.tenths(due)==564);
     }
     // A 100 ms overrun grants exactly one frame; no backlog or short follow-up.
     const auto stall=cadence.deadline()+100'000;
@@ -1292,6 +1293,15 @@ int main(int argc,char **argv){
             story_weather_replay(root,stock_boss_rules_revision);
             stage_boundary(root);
             std::cout<<"story_weather_replay_checks="<<checks<<" failures=0\n";
+            return 0;
+        }
+        if(argc==3&&std::string_view(argv[2])=="--host-pacing"){
+            replay_intro_speed(root);
+            host_timing_preserves_replay(root);
+            paced_background_positions();
+            measured_frame_rate();
+            original_gameplay_lock();
+            std::cout<<"host_pacing_checks="<<checks<<" failures=0\n";
             return 0;
         }
         if(argc==3&&std::string_view(argv[2])=="--background-smoothing"){

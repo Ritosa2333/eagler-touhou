@@ -79,12 +79,12 @@ int main(int argc,char**argv){try{if(argc!=2)throw std::runtime_error("need asse
     intro.arm(0,false);check(!intro.active());
     intro.arm(0,true);check(intro.active());
     intro.advance(500,false);intro.advance(1000,true);check(intro.active()&&intro.elapsed==0);
-    for(unsigned i=1;i<I::wait_frames;++i)intro.advance(1000+17*i,true);
+    for(unsigned i=1;i<I::wait_frames;++i)intro.advance(1000+soew::pc98_elapsed_ms(i),true);
     check(intro.active()&&intro.elapsed==99&&intro.showing_eye()&&!intro.revealing());
-    intro.advance(1000+17*I::wait_frames,true);check(intro.active()&&intro.elapsed==100&&intro.revealing()&&intro.reveal_frame()==0);
-    for(unsigned i=1;i<42;++i){intro.advance(1000+17*(I::wait_frames+i),true);check(intro.revealing()&&intro.reveal_frame()==i);}
+    intro.advance(1000+soew::pc98_elapsed_ms(I::wait_frames),true);check(intro.active()&&intro.elapsed==100&&intro.revealing()&&intro.reveal_frame()==0);
+    for(unsigned i=1;i<42;++i){intro.advance(1000+soew::pc98_elapsed_ms(I::wait_frames+i),true);check(intro.revealing()&&intro.reveal_frame()==i);}
     check(intro.active()&&intro.elapsed==141&&intro.reveal_frame()==41);
-    intro.advance(1000+17*(I::wait_frames+42),true);check(!intro.active());
+    intro.advance(1000+soew::pc98_elapsed_ms(I::total_frames),true);check(!intro.active());
     intro.arm(0,true);intro.cancel();check(!intro.active());
     auto with_overlay=soew::StageTransition{},without_overlay=soew::StageTransition{};
     with_overlay.phase=without_overlay.phase=P::Leave;

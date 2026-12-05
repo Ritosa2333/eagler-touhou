@@ -12,7 +12,7 @@ void verify(bool value,std::source_location where=std::source_location::current(
 }
 void timer(HWND hwnd,App &app,bool intro=false) {
     auto &clock=intro?app.stage_intro.clock:app.stage_clock;
-    clock.defer_batch(host_ms()-17);
+    clock.defer_batch(host_ms()-soew::pc98_elapsed_ms(1));
     SendMessageW(hwnd,WM_TIMER,2,0);
 }
 void intro_run(HWND hwnd,App &app,bool enabled) {

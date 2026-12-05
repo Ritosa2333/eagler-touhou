@@ -1179,7 +1179,7 @@ struct App {
     std::optional<std::uint32_t> story_seed;
     std::string settings_warning;
     fs::path evidence_dir;
-    PresentationClock stage_clock; // host test cadence, NOT verified original scheduler
+    PresentationClock stage_clock;
     unsigned scroll_phase=soew::scroll_subpixels;
     soew::MotionFrame motion_before;
     unsigned motion_stride=1;
@@ -1187,7 +1187,7 @@ struct App {
     bool paced_paint_due=false;
     soew::LockedGameClock locked_clock;
     HostTimingSample locked_timing{};
-    soew::FrameRateMeter frame_rate;
+    soew::LogicRate logic_rate;
     AudioPreview audio;
     double host_music_gain=1,host_effect_gain=1;
     soew::AudioLevels output_levels() const {
@@ -1697,11 +1697,13 @@ bool advance_title_demo(HWND hwnd,App &app,std::uint64_t now){
         const auto steps=app.display_frames_active?app.locked_clock.advance(pace):demo.clock.advance(now,true,pace);
         if(app.display_frames_active)demo.scroll_phase=soew::display_subframe(demo.scroll_phase,app.locked_clock.subframe(pace,soew::scroll_subpixels),steps);
         const HostPerf::Span span(steps&&scene?app.host_perf.get():nullptr,HostPerf::Metric::Simulation);
+        const auto played=demo.controller.played_ticks();
         for(unsigned i=0;i<steps&&demo.controller.phase()==phase;++i){
             if(scene&&app.display_frames_active&&app.menu.smooth_background)scene->capture_motion(demo.motion_before);
             demo.controller.update(true,false,no_title_demo_scene);
             if(phase==DemoPhase::Score)++demo.score_frame;
         }
+        if(const auto count=demo.controller.played_ticks()-played)app.logic_rate.advanced(host_us(),count);
         if(steps||app.display_frames_active)InvalidateRect(hwnd,nullptr,FALSE);
     }
     if(demo.controller.phase()!=phase){
@@ -3664,12 +3666,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             const bool show_fps=app->focused&&!app->minimized&&!app->resizing&&
                 (active_play||(demo&&!demo->paused))&&view.w>16&&view.h>16;
             if(show_fps){
-                const auto fps=app->frame_rate.tenths(host_us());
+                const auto fps=app->logic_rate.sample(host_us());
                 app->presenter.corner_label(fps?L"FPS "+std::to_wstring(*fps/10)+L"."+std::to_wstring(*fps%10):L"FPS --",
                     {view.x,view.y,view.x+view.w-8,view.y+view.h-8});
-            }else app->frame_rate.reset();
+            }
             {const HostPerf::Span span(app->host_perf.get(),HostPerf::Metric::PresentCommit);app->presenter.commit(dc);}
-            if(show_fps)app->frame_rate.submitted(host_us());
             if(app->host_perf)app->host_perf->submitted();
             app->last_paint_practice=app->practice_session&&!app->practice_visible;app->retry_probe.presented(*app);
         }
@@ -3785,13 +3786,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if((!app->stage_scene&&!app->audio.pause(!enabled||app->practice_builder.has_value()||app->practice_load.has_value()||app->practice_audio_load.has_value()))||!app->audio.pump()){audio_error(*app);caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);}
             }
             app->retry_probe.audio_pumped(*app);
-            const auto music_steps=app->music_clock.advance(now,enabled&&app->menu.music_room,1,nullptr,
-                PresentationClock::period_ms(1)*soew::pc98_refresh_num,1000*soew::pc98_refresh_den);
+            const auto music_steps=app->music_clock.advance(now,enabled&&app->menu.music_room);
             for(unsigned i=0;i<music_steps;++i)app->music_polygons.tick();
             if(music_steps)InvalidateRect(hwnd,nullptr,FALSE);
             if(app->page_transition.active()){
-                const auto steps=app->page_transition_clock.advance(now,enabled,1,nullptr,
-                    PresentationClock::period_ms(1)*soew::pc98_refresh_num,1000*soew::pc98_refresh_den);
+                const auto steps=app->page_transition_clock.advance(now,enabled);
                 for(unsigned i=0;i<steps;++i){
                     auto &entry=app->page_transition;
                     const auto previous=entry.phase;
@@ -3820,8 +3819,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
             const bool demo_owns_title=advance_title_demo(hwnd,*app,now);
             app->story_resident+=app->story_title_clock.advance(now,
-                enabled&&IsWindowEnabled(hwnd)&&!demo_owns_title&&title_demo_idle_screen(*app),1,nullptr,
-                PresentationClock::period_ms(1)*soew::pc98_refresh_num,1000*soew::pc98_refresh_den);
+                enabled&&IsWindowEnabled(hwnd)&&!demo_owns_title&&title_demo_idle_screen(*app));
             if(demo_owns_title)return 0;
             if(replay_menu_active){
                 app->staff_music_poll=0;
@@ -3924,7 +3922,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(!z_held&&app->z_input.blocked)app->z_input.event(false,shot_mode(*app));
                     if(!enabled||app->stage_scene->paused){app->z_input.clear();app->dialogue_hold.clear();app->mima_dialogue_tap.reset(z_held);}
                 }
-                unsigned iterations=0;
+                unsigned iterations=0,logic_frames=0;
 #ifdef __EMSCRIPTEN__
                 const auto dialogue_before=static_dialogue_paint(*app);
 #endif
@@ -3990,7 +3988,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                             const auto event=soew::practice_replay_tick(*app->stage_scene,input,group,fast,pointer);
                             const auto samples=app->practice_session->samples();
                             app->practice_session->tick(*app->stage_scene,event.input,event.dialogue_group,event.dialogue_fast_forward,event.pointer);
-                            if(app->recorder&&app->practice_session->samples()!=samples&&!app->recorder->record(event))app->recorder.reset();
+                            const bool consumed=app->practice_session->samples()!=samples;
+                            logic_frames+=consumed;
+                            if(app->recorder&&consumed&&!app->recorder->record(event))app->recorder.reset();
                             if(advanced.enabled(soew::PracticeAdvanced::FastRetry)&&app->stage_scene->life.total_misses!=prior_misses){
                                 app->fast_retry_left=soew::PracticeAdvanced::retry_frames;
                                 InvalidateRect(hwnd,nullptr,FALSE);break;
@@ -4014,6 +4014,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                         if(step.stage_advanced)app->lock_timer_frames=0;
                         else if(!coop&&app->stage_scene->ticks!=prior_tick&&gameplay)update_practice_lock_timer(*app);
                     }
+                    logic_frames+=step.consumed_tick;
                     if(step.status==soew::ReplayStepStatus::Failed){
                         app->stage_scene->invalidate_hitboxes();
                         std::cerr<<"Run step failed: "<<step.error<<'\n';
@@ -4045,6 +4046,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     }
                 }
                 }
+                if(logic_frames)app->logic_rate.advanced(host_us(),logic_frames);
                 if(app->host_perf)app->host_perf->simulation_steps(iterations);
                 if(steps||app->display_frames_active){
 #ifdef __EMSCRIPTEN__
@@ -4104,10 +4106,12 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 break;
             }
             if(score_steps)InvalidateRect(hwnd,nullptr,FALSE);
-            const auto steps=app->clock.advance(now,enabled&&app->opening.active,1,nullptr,
-                PresentationClock::period_ms(1)*soew::pc98_refresh_num,1000*soew::pc98_refresh_den);
+            const auto steps=app->clock.advance(now,enabled&&app->opening.active);
+            const auto opening_before=app->opening.frame;
+            unsigned startup_frames=0;
             for(unsigned i=0;i<steps;++i){
                 if(app->zunsoft.active()){
+                    ++startup_frames;
                     if(app->zunsoft.tick()&&app->audio.active()&&!app->zunsoft_assets->effects.empty()&&!app->audio.effect(15))audio_error(*app);
                     if(!app->zunsoft.active()&&!app->audio.stop())audio_error(*app);
                     continue;
@@ -4124,6 +4128,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(app->menu.music!=0)start_preview(*app,0);
                 }
             }
+            if(const auto count=startup_frames+app->opening.frame-opening_before)app->logic_rate.advanced(host_us(),count);
             if(steps)InvalidateRect(hwnd,nullptr,FALSE);
             // Permit normal first input after focus return only if no control is held.
             if(enabled&&!app->menu.allowed){
@@ -4732,7 +4737,7 @@ struct HostDisplay {
         const bool precise=locked_display_active(hwnd,app);
         if(precise==app.display_frames_active)return false;
         app.display_frames_active=precise;
-        app.frame_rate.reset();
+        app.logic_rate.reset();
         if(precise){
             cadence.reset(host_us());last_frame_us=0;app.locked_clock={};
         }else{
@@ -4931,6 +4936,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t soew_full_confirmed_hash(){
 }
 extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_coop_frame(){
     return browser_app.confirmed_coop->frame;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_logic_frames(){
+    return unsigned(browser_app.logic_rate.frames());
 }
 int soew_full_import_replay(){
     try{

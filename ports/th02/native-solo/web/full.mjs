@@ -36,7 +36,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const picker = document.createElement('input');
     picker.type = 'file';
     picker.accept = '.rep';
-    let wasm, cells, lastError, image, stopped = false, timer, frames = 0, ticks = 0;
+    let wasm, cells, lastError, image, stopped = false, timer, frames = 0;
     const listeners = new AbortController();
     const listen = (target,type,fn,options) => target.addEventListener(type,fn,{...options,signal:listeners.signal});
     let audio, audioPaused = false, playbackPaused = false, roomPaused = false;
@@ -351,7 +351,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         },
         pausePlayback(value){if(playbackPaused!==value){playbackPaused=value;if(!value)syncMusic();updateAudioPause();}},
         present:frame,
-        health:() => ({frames,gameFrame:confirmedCoop?wasm._soew_full_coop_frame():ticks,audio:{state:audio?.state ?? 'suspended',
+        health:() => ({frames,gameFrame:(confirmedCoop?wasm._soew_full_coop_frame():wasm._soew_full_logic_frames())>>>0,audio:{state:audio?.state ?? 'suspended',
             musicTrack:wantedTrack,playing:music.playing&&(!confirmedCoop||confirmedCoop.music===3||pcm.playing)&&
                 !roomPaused&&!playbackPaused&&!audioPaused&&audio?.state==='running',
             ...(confirmedCoop?{sfx:wasm._soew_full_coop_effects(),paused:roomPaused}: {})}})};
@@ -369,7 +369,6 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         if (stopped) return;
         beforeFrame?.(player);
         const wait = wasm._soew_host_frame();
-        ++ticks;
         if (!stopped && !manualFrames) timer = setTimeout(frame,Math.ceil(wait));
     }
     resize.observe(canvas);

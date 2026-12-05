@@ -1,12 +1,17 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <optional>
 
 namespace soew {
 // ReC98 th02_main.asm loc_BEE0 waits one counted retrace at full speed.
 // Nominal PC-9801 24 kHz mode: 21,052,600 / (8 * 106 * 440) Hz.
 inline constexpr unsigned pc98_refresh_num=526315,pc98_refresh_den=9328;
+inline constexpr std::uint64_t pc98_ms_phase=1000ull*pc98_refresh_den;
+constexpr std::uint64_t pc98_elapsed_ms(unsigned retraces){
+    return (retraces*pc98_ms_phase+pc98_refresh_num-1)/pc98_refresh_num;
+}
 
 // Absolute deadlines avoid rounding drift. A badly late frame rebases the
 // schedule so that it cannot be followed by a near-immediate catch-up frame.
@@ -43,32 +48,30 @@ struct LockedGameClock {
     }
 };
 
-// Measure completed presents, independently of the timer and simulation.
-class FrameRateMeter {
-    static constexpr std::uint64_t sample_us=1'000'000;
-    std::uint64_t first_us_=0;
-    std::optional<std::uint64_t> last_us_;
-    unsigned intervals_=0;
+// Only executed logic steps feed the rolling rate, regardless of paint cadence.
+class LogicRate {
+    struct Sample {std::uint64_t time,frames;};
+    std::deque<Sample> samples_;
+    std::uint64_t frames_=0;
+    std::optional<std::uint64_t> last_tick_;
     std::optional<unsigned> tenths_;
 public:
-    void reset(){*this={};}
-    std::optional<unsigned> tenths(std::uint64_t now_us)const{
-        return last_us_&&now_us-*last_us_<=sample_us?tenths_:std::nullopt;
+    void reset(){samples_.clear();last_tick_.reset();tenths_.reset();}
+    std::uint64_t frames()const{return frames_;}
+    void advanced(std::uint64_t now,unsigned count){
+        if(!count)return;
+        if(last_tick_&&now-*last_tick_>=750'000)reset();
+        frames_+=count;last_tick_=now;
     }
-    void submitted(std::uint64_t now_us){
-        if(!last_us_||now_us-*last_us_>sample_us){
-            reset();
-            first_us_=now_us;
-        }else{
-            ++intervals_;
-            const auto elapsed=now_us-first_us_;
-            if(elapsed>=sample_us){
-                tenths_=static_cast<unsigned>((intervals_*10*sample_us+elapsed/2)/elapsed);
-                first_us_=now_us;
-                intervals_=0;
-            }
-        }
-        last_us_=now_us;
+    std::optional<unsigned> sample(std::uint64_t now){
+        if(!last_tick_||now-*last_tick_>=750'000){reset();return std::nullopt;}
+        if(!samples_.empty()&&now-samples_.back().time<250'000)return tenths_;
+        samples_.push_back({now,frames_});
+        while(samples_.size()>1&&now-samples_[1].time>=3'000'000)samples_.pop_front();
+        const auto elapsed=now-samples_.front().time;
+        if(elapsed>=1'000'000)
+            tenths_=static_cast<unsigned>(((frames_-samples_.front().frames)*10'000'000+elapsed/2)/elapsed);
+        return tenths_;
     }
 };
 

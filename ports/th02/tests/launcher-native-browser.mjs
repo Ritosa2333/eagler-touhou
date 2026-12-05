@@ -4,6 +4,7 @@
 // Pass --marisa-clock to check the Stage 4 boss countdown and orb notice.
 // Pass --about to check the disclaimer on the About page.
 // Pass --focus-setting to exercise the saved Slow Movement option in Story.
+// Pass --logic-fps to check the solo logic counter while playing and paused.
 // Pass --touch to drive Story from the Launcher touch controls.
 // Pass --touch-menus for swipes, taps and sliders on a phone viewport.
 // Pass --dialogue=ja|lang_zh-hans|lang_zh-hant for localized dialogue and paint cadence.
@@ -20,6 +21,7 @@ url.searchParams.set('test','th02');
 const browser=await launch({executablePath:await findChromiumExecutable(),headless:true});
 try {
   const page=await browser.newPage();
+  const logicFps=process.argv.includes('--logic-fps');
   const touchDialogue=process.argv.includes('--touch-dialogue');
   const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1]??(touchDialogue?'lang_zh-hans':undefined);
   const limitedTouch=process.argv.includes('--limited-touch');
@@ -411,7 +413,19 @@ try {
     }
     await press('ArrowLeft',200);
     await page.waitForFunction(()=>runtimeEvents.some(e=>e.event==='audio-health'&&e.state==='running'));
+    const gameFps=(min,max)=>{
+      const match=document.querySelector('#pc98-game-fps')?.textContent.match(/^FPS: (\d+)$/);
+      return !!match&&Number(match[1])>=min&&Number(match[1])<=max;
+    };
+    if(logicFps)await frame.waitForFunction(gameFps,{timeout:7000},35,58);
     await press('Escape');
+    if(logicFps){
+      await frame.waitForFunction(gameFps,{timeout:7000},0,0);
+      await press('Escape');
+      await frame.waitForFunction(gameFps,{timeout:7000},35,58);
+      await press('Escape');
+      console.log('PASS TH02 logic FPS stops on pause and resumes with simulation');
+    }
     await wait(120);
     await press('KeyQ');
     await frame.waitForFunction(()=>!(/一時停止|Esc: Pause/u.test(document.title)));

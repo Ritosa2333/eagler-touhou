@@ -1,4 +1,5 @@
 #pragma once
+#include "frame_pacing.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -22,15 +23,17 @@ struct RecordedHostTiming {
 // Replay's viewer control scales the number of due steps, not the clock or recorded input.
 namespace soew { inline constexpr unsigned replay_view_speed(bool held_z){return held_z?4u:1u;} }
 
-// Host presentation clock only, not a verified PC98 simulation scheduler.
+// Whole-retrace steps at the shared PC-98 frequency, with fractional phase
+// carried between host callbacks. Pacing never changes what a tick consumes.
 struct PresentationClock {
-    static constexpr unsigned period_ms(unsigned slowdown){return 17u*std::clamp(slowdown,1u,3u);}
+    static constexpr std::uint64_t period_phase(unsigned slowdown){return soew::pc98_ms_phase*std::clamp(slowdown,1u,3u);}
     std::uint64_t last=0, remainder=0;
     bool initialized=false, running=false;
     void reset(std::uint64_t now) {last=now;remainder=0;initialized=true;running=false;}
     void defer_batch(std::uint64_t now){reset(now);running=true;}
     unsigned subframe(unsigned slowdown,unsigned scale,unsigned fractional_us=0)const{
-        return static_cast<unsigned>(std::min<std::uint64_t>(scale,(remainder*1000+fractional_us)*scale/(period_ms(slowdown)*1000)));
+        return static_cast<unsigned>(std::min<std::uint64_t>(scale,
+            (remainder*1000+std::uint64_t(fractional_us)*soew::pc98_refresh_num)*scale/(period_phase(slowdown)*1000)));
     }
     unsigned advance(std::uint64_t now,bool enabled,unsigned slowdown=1,HostTimingSample *sample=nullptr,unsigned num=1,unsigned den=1) {
         if(sample)*sample={};
@@ -41,13 +44,14 @@ struct PresentationClock {
         if(sample)sample->active_ms=delta;
         // Discard long stalls instead of jumping through unseen animation frames.
         if(delta>250){if(sample)sample->lost_ms=delta;remainder=0;return 0;}
-        remainder+=delta*num;
-        const auto period=std::uint64_t(period_ms(slowdown))*den;
+        const auto rate=std::uint64_t(soew::pc98_refresh_num)*num;
+        remainder+=delta*rate;
+        const auto period=period_phase(slowdown)*den;
         const auto due=remainder/period;
         const auto limit=std::max<std::uint64_t>(8,(8ull*num+den-1)/den);
         const auto steps=std::min(limit,due);
-        if(sample)sample->lost_ms=std::min(delta,(due-steps)*period/num);
-        remainder=steps==limit?0:remainder-steps*period;
+        if(sample)sample->lost_ms=std::min(delta,((due-steps)*period+rate/2)/rate);
+        remainder%=period;
         return static_cast<unsigned>(steps);
     }
 };
@@ -133,13 +137,25 @@ inline unsigned test_opening(){
     entry.start(PageTransition::FadeIn);
     for(unsigned i=0;i<34;++i){check(entry.phase==PageTransition::FadeIn&&entry.darkness()==100-6*(i/2));entry.tick();}
     check(!entry.active()&&entry.darkness()==0);
-    PresentationClock clock;check(clock.advance(0,true)==0);check(clock.advance(16,true)==0);check(clock.advance(17,true)==1);
-    check(clock.advance(500,false)==0);check(clock.advance(10000,true)==0);check(clock.advance(10017,true)==1);
-    check(clock.advance(12000,true)==0);check(clock.advance(12017,true)==1);
-    check(clock.advance(1,true)==0);check(clock.advance(18,true)==1);
+    PresentationClock clock;check(clock.advance(0,true)==0);check(clock.advance(17,true)==0);check(clock.advance(18,true)==1);
+    check(clock.advance(500,false)==0);check(clock.advance(10000,true)==0);check(clock.advance(10018,true)==1);
+    check(clock.advance(12000,true)==0);check(clock.advance(12018,true)==1);
+    check(clock.advance(1,true)==0);check(clock.advance(19,true)==1);
     clock.reset(100);check(clock.advance(100,true,3)==0);
-    check(clock.advance(150,true,3)==0);check(clock.advance(151,true,3)==1);
-    clock.defer_batch(200);check(clock.advance(216,true)==0);check(clock.advance(217,true)==1);
+    check(clock.advance(153,true,3)==0);check(clock.advance(154,true,3)==1);
+    clock.defer_batch(200);check(clock.advance(217,true)==0);check(clock.advance(218,true)==1);
+    for(const unsigned pace:{1u,2u,3u})for(const unsigned speed:{1u,2u}){
+        constexpr std::uint64_t duration=1'000'000;
+        unsigned steps=0;
+        clock.defer_batch(0);
+        for(std::uint64_t now=0;now<duration;){
+            now=std::min(duration,now+7+now%19);
+            steps+=clock.advance(now,true,pace,nullptr,speed,1);
+        }
+        check(steps==duration*soew::pc98_refresh_num*speed/(soew::pc98_ms_phase*pace));
+    }
+    clock.defer_batch(0);
+    check(clock.advance(200,true)==8&&clock.advance(212,true)==0&&clock.advance(213,true)==1);
     for(unsigned i=0;i<100;++i){check(clock.advance(1000+i*1000,false)==0);check(clock.advance(1500+i*1000,true)==0);}
     PresentationClock observed,baseline;
     RecordedHostTiming timing;
@@ -151,13 +167,13 @@ inline unsigned test_opening(){
     measure(0,true,1);measure(12,true,1);measure(34,true,1);
     check(timing.total.active_ms==34&&timing.total.lost_ms==0);
     measure(204,true,1); // 10 due, 8 consumed.
-    check(timing.total.active_ms==204&&timing.total.lost_ms==34);
+    check(timing.total.active_ms==204&&timing.total.lost_ms==35);
     measure(504,true,1);
-    check(timing.total.active_ms==504&&timing.total.lost_ms==334);
+    check(timing.total.active_ms==504&&timing.total.lost_ms==335);
     timing.boundary();measure(804,true,2); // Focus edge even without an inactive timer.
     measure(872,true,2);measure(974,true,3);
-    check(timing.total.active_ms==674&&timing.total.lost_ms==334);
-    measure(1500,false,1);measure(1900,true,1);measure(1917,true,1);
-    check(timing.total.active_ms==691&&timing.total.lost_ms==334);
+    check(timing.total.active_ms==674&&timing.total.lost_ms==335);
+    measure(1500,false,1);measure(1900,true,1);measure(1918,true,1);
+    check(timing.total.active_ms==692&&timing.total.lost_ms==335);
     return checks;
 }
