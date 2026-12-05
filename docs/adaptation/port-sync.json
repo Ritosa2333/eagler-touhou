@@ -4982,7 +4982,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
+      "base": "68ed8c16660d0c0a183e3954eb327581561df02e",
       "history": [
         {
           "kind": "manual",
@@ -5126,6 +5126,15 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp"
           ],
           "note": "普通版 8e549b0ac（修正 MSVC 下的 assume_aligned 重载与 lambda 常量引用）与多人版 d17fccd46 同步修改，两处文件逐字节相同。目录历史从多人版投影合并普通版投影（c20369aed）并写回（bb93b11b0），多人版目录树不变；此前的 470f456ae、27003cb94 与 184b0be79 一并成为多人版历史的祖先。"
+        },
+        {
+          "base": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
+          "source": "68ed8c16660d0c0a183e3954eb327581561df02e",
+          "targetHead": "68ed8c16660d0c0a183e3954eb327581561df02e",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp"
+          ],
+          "note": "同步 assume_aligned 修正：删除垫片里的自定义声明，沿用 MSVC <intrin.h> 的声明。多人版文件与普通版逐字节相同，g++ 与 emcc 的目标文件不变。"
         }
       ]
     }
