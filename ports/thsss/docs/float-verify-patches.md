@@ -17,9 +17,9 @@
 
 两份补丁**仍在仓库**，但在 [patches/series](../patches/series) 里以 `#` 注释掉，`PrepareGameSources prepare` **不应用**它们，正式构建路径不含这些改动。
 
-原因见适配表 VERIFY-01…08：本作以 IL 还原为主线，逻辑问题面已经收窄；Web 侧剩余小误差难与原版逐帧对齐，**暂时不做 VERIFY**，因此停用仅为 VERIFY 服务的浮点对齐补丁。
+013／014 停用，因为零售 IL 不在这两处把中间结果收成 float32。不带它们的构建上，`thSSS_19` 全长 35,013 帧的坐标、方向与发射角与零售逐位一致，见 [x87-native-math.md](x87-native-math.md)。
 
-同系列的 [010-float-direction.patch](../patches/010-float-direction.patch)／[011-float-spread.patch](../patches/011-float-spread.patch) 已按零售 IL 的证据停用：它们的 float32 舍入与反汇编不符（纯 double 运算，只有最后一次性 conv.r4），停用后 2,000 帧漂移从 0.015 px 降到 0.009 px。本页只记录 013／014。
+同系列的 [010-float-direction.patch](../patches/010-float-direction.patch)／[011-float-spread.patch](../patches/011-float-spread.patch) 同样停用：反汇编是纯 double 运算，只有最后一次 `conv.r4`。本页只记录 013／014。
 
 ## 重新启用
 

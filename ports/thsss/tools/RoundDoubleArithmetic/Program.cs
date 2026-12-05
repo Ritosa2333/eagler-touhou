@@ -1,11 +1,14 @@
-// Rewrites the game sources so every double arithmetic result is rounded to a
+// Rewrites the game sources so every double arithmetic result rounds once to a
 // 24-bit significand, which is what the retail process does: its x87 control word
 // has precision control set to single, so +, -, *, / and sqrt round every
-// intermediate to float precision while the transcendental instructions keep
-// full precision.
+// intermediate to 24 bits while the transcendental instructions keep full precision.
 //
 // The rewrite is type driven: only expressions whose semantic type is double are
-// wrapped, so float and integer arithmetic stay exactly as written.
+// replaced, so float and integer arithmetic stay exactly as written. Each operation
+// becomes X87Math.Add24/Sub24/Mul24/Div24 or Sqrt24, which round the exact
+// significand once. Wrapping the IEEE double result in a float cast would round twice.
+// A pi-ratio the decompiler spelled out of one literal (Math.PI * 2.0, Math.PI / 2.0,
+// Math.PI / 18.0) stays as source, so the compiler emits that same literal.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -143,7 +146,9 @@ internal static class Program
 					call = null;
 					other = null;
 				}
-				if (call != null && IsDouble(other))
+				// Velocity and scale are float. A float loaded into the x87 register is exact,
+				// and the multiply still sees the 64-bit transcendental.
+				if (call != null && IsReal(other))
 				{
 					var name = ((MemberAccessExpressionSyntax)call.Expression).Name.Identifier.Text;
 					var visitedOther = (ExpressionSyntax)Visit(other);
@@ -161,13 +166,22 @@ internal static class Program
 						})));
 				}
 			}
-			var visited = (BinaryExpressionSyntax)base.VisitBinaryExpression(node);
 			if (!isDouble)
 			{
-				return visited;
+				return base.VisitBinaryExpression(node);
 			}
+			// ILSpy prints a pi-ratio literal (2π, π/2, 2π/3, π/18) as Math.PI * n / m.
+			// The retail IL is one IEEE double, not a 24-bit multiply. Leave the
+			// expression so the compiler emits that literal. A real multiply, such as
+			// 120.0 * Math.PI / 180.0 or x * Math.PI * 2.0, is not this shape.
+			if (IsPiRatioLiteral(node))
+			{
+				return node;
+			}
+			var left = (ExpressionSyntax)Visit(node.Left);
+			var right = (ExpressionSyntax)Visit(node.Right);
 			Count++;
-			return Wrap(visited);
+			return Call(OpName(node.Kind()), left, right);
 		}
 
 		private static bool TryGetTranscendental(ExpressionSyntax node, out InvocationExpressionSyntax call)
@@ -211,11 +225,10 @@ internal static class Program
 				return visited;
 			}
 			Count++;
-			var expression = SyntaxFactory.BinaryExpression(op, visited.Left, visited.Right);
 			return SyntaxFactory.AssignmentExpression(
 				SyntaxKind.SimpleAssignmentExpression,
 				visited.Left,
-				Wrap(expression));
+				Call(OpName(op), visited.Left, visited.Right));
 		}
 
 		private static bool IsSimpleTarget(ExpressionSyntax node)
@@ -250,7 +263,7 @@ internal static class Program
 				return visited;
 			}
 			Count++;
-			return Wrap(visited);
+			return Call("Sqrt24", visited.ArgumentList.Arguments[0].Expression);
 		}
 
 		private bool IsDouble(ExpressionSyntax node)
@@ -259,14 +272,73 @@ internal static class Program
 			return type != null && type.SpecialType == SpecialType.System_Double;
 		}
 
-		private static ExpressionSyntax Wrap(ExpressionSyntax inner)
+		private bool IsReal(ExpressionSyntax node)
 		{
+			var type = model.GetTypeInfo(node).Type;
+			return type != null && (type.SpecialType == SpecialType.System_Double
+				|| type.SpecialType == SpecialType.System_Single);
+		}
+
+		// True when every leaf is Math.PI or an integer factor of at most 18.
+		// 24 and 180 stay outside this set: those factors are real x87 operations.
+		private static bool IsPiRatioLiteral(ExpressionSyntax node)
+		{
+			switch (node.Kind())
+			{
+				case SyntaxKind.MultiplyExpression:
+				case SyntaxKind.DivideExpression:
+					var binary = (BinaryExpressionSyntax)node;
+					return IsPiRatioLiteral(binary.Left) && IsPiRatioLiteral(binary.Right);
+				case SyntaxKind.UnaryMinusExpression:
+				case SyntaxKind.UnaryPlusExpression:
+					return IsPiRatioLiteral(((PrefixUnaryExpressionSyntax)node).Operand);
+				case SyntaxKind.ParenthesizedExpression:
+					return IsPiRatioLiteral(((ParenthesizedExpressionSyntax)node).Expression);
+				case SyntaxKind.SimpleMemberAccessExpression:
+					return ((MemberAccessExpressionSyntax)node).Name.Identifier.Text == "PI";
+				case SyntaxKind.NumericLiteralExpression:
+					return IsSmallInteger(((LiteralExpressionSyntax)node).Token.Value);
+				default:
+					return false;
+			}
+		}
+
+		private static bool IsSmallInteger(object value)
+		{
+			double number;
+			if (value is int integer) number = integer;
+			else if (value is long longer) number = longer;
+			else if (value is double real) number = real;
+			else if (value is float single) number = single;
+			else return false;
+			return number != 0.0 && Math.Abs(number) <= 18.0 && number == Math.Truncate(number);
+		}
+
+		private static string OpName(SyntaxKind kind)
+		{
+			switch (kind)
+			{
+				case SyntaxKind.AddExpression: return "Add24";
+				case SyntaxKind.SubtractExpression: return "Sub24";
+				case SyntaxKind.MultiplyExpression: return "Mul24";
+				case SyntaxKind.DivideExpression: return "Div24";
+				default: return null;
+			}
+		}
+
+		private static ExpressionSyntax Call(string name, params ExpressionSyntax[] args)
+		{
+			var arguments = new List<ArgumentSyntax>(args.Length);
+			foreach (var arg in args)
+			{
+				arguments.Add(SyntaxFactory.Argument(arg));
+			}
 			return SyntaxFactory.InvocationExpression(
 				SyntaxFactory.MemberAccessExpression(
 					SyntaxKind.SimpleMemberAccessExpression,
 					SyntaxFactory.IdentifierName("Thsss.Numerics.X87Math"),
-					SyntaxFactory.IdentifierName("Round24")),
-				SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(inner))));
+					SyntaxFactory.IdentifierName(name)),
+				SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(arguments)));
 		}
 	}
 }

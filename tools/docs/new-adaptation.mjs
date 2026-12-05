@@ -43,6 +43,7 @@ export function notApplicable(check, game, variant) {
   if (check.profile === 'midi' && !product.musicCapabilities?.midi) return '本作使用 OGG 音乐';
   if (check.profile === 'thprac' && build.features.thprac === false) return '该构建未提供 thprac';
   if (check.profile === 'language' && !product.features.languages) return '本作使用内置原文';
+  if (check.id === 'VERIFY-01' && product.features.builtInDemos === false) return '本作没有内置 Demo 回放';
   return null;
 }
 

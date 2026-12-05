@@ -159,14 +159,14 @@
 
 | 编号 | 检查项 | normal | 记录 |
 | --- | --- | --- | --- |
-| VERIFY-01 | [全部内置 Demo 对照](../../docs/adaptation/validation.md#verify-01) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-02 | [长 Replay 样本](../../docs/adaptation/validation.md#verify-02) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-05 | [单独维护原版基准](../../docs/adaptation/validation.md#verify-05) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。 |
-| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 待核对 | 本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY。起点为 Splash fadeout 后的起始页。 |
+| VERIFY-01 | [全部内置 Demo 对照](../../docs/adaptation/validation.md#verify-01) | 不适用 | 本作没有内置 Demo 回放。 |
+| VERIFY-02 | [长 Replay 样本](../../docs/adaptation/validation.md#verify-02) | 已验证 | `thSSS_19` 全长 35,013 帧。坐标、方向、发射角与零售逐位一致，浏览器与零售同帧结束。见 [replay-verify-windows.md](docs/replay-verify-windows.md) 与[运行验收记录](#运行验收记录)。 |
+| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 已验证 | `thSSS_19` 回放 `a13c45a77bf7bdc159556b04e956e99fdd7a0bac6d87c3141bc83acd0912a436`、`THSSS.exe` `a418cdf9cc20f78ca7907615fd631b2ffd59a7a97b40ae6af40eea62eaeaa580`、资源 `b0c404ade9501ecc7c21ec5d0f90869a14277e7fc3350647569941eec61fc233` 与零售轨迹头一致。轨迹 `28522824048b8530c0bcf003ebd01bf43e6b06a555b6a42dec9bff8b65232126`。见[运行验收记录](#运行验收记录)。 |
+| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 已验证 | long 套件检查前后，回放、`THSSS.exe` 与原版轨迹哈希保持原值。见[运行验收记录](#运行验收记录)。 |
+| VERIFY-05 | [单独维护原版基准](../../docs/adaptation/validation.md#verify-05) | 待核对 | 通关交接（`GameSetMenu`、`FinalReplaySaveMenu`、`GameOverMenu`）现在写 `complete`。已有的 35,013 帧捕获是在这之前采集的，金标仍未写入。 |
+| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 已验证 | 注入测试把差异归到 `player`。实体 `id` 现为列表序号。已有捕获的第一处摘要差异是当时的进程对象哈希；去掉该哈希和墙钟后，35,013 帧的状态字段一致。见 [replay-verify-windows.md](docs/replay-verify-windows.md) 与[运行验收记录](#运行验收记录)。 |
+| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 已验证 | Release 普通构建定义为 `TRACE;BROWSER;RELEASE`，程序集没有 `THSSS.Observe`。诊断构建追加 `THSSS_DIAGNOSTIC`，并生成完整类型元数据；程序集含 `Observe`、`RngTape`、`VerifySnapshot`。普通构建仍走自己的回放开档。见[运行验收记录](#运行验收记录)。 |
+| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 已验证 | 首个对照帧是 StEx 逻辑帧 0。类别与 `tools/replay-verifier/state-schema.json` 一致，Splash 不进轨迹。结束条件是进入 GameOverMenu 之前。见[运行验收记录](#运行验收记录)。 |
 
 <!-- manual-verification -->
 
@@ -182,7 +182,7 @@
 
 INPUT／TOUCH：开启触摸后左侧出现开火／低速／BOMB／ESC／R。`InputSurface` 与 `TouchShift` 已绑定；标题为 menu，关卡为 play。方向键改变自机附近亮点；Z 连续 `se_plst00.wav`；X 与 BOMB 放出炸弹（现场可见）。标题静止点按 `direct-touch` 播出 `se_ok00.wav`。`touchMovementMode=touch` 时自右向左拖动，亮点从右侧移到左侧。`joystick` 推下标题菜单从 Game Start 移到 Replay，进局后左右推杆移动自机。`hold-button`／`toggle-button` 低速文案与切换正确；`doubleTapBombEnabled` 双击放出炸弹（手动确认）。`touch-controls` 开火锁住后有射击音；`escapeSerial` 进入暂停；`touch-cancel` 成功。布局编辑器可打开并保存。键位面板 WASD 改键生效；手柄映射与摇杆／按钮手动通过。自由摇杆绕圈、双指低速、死后同指续拖、无限速远距对照、无限速落率、对话短按／长按已手动通过。灵敏度 100% 与放大镜缩放见 2026-11-27 记录。
 
-这次核对覆盖 BUILD-05、RUNTIME-02、DISPLAY-06、DISPLAY-07、AUDIO-01、AUDIO-07、SAVE-02、SAVE-03、SAVE-04、INPUT-01、INPUT-02、INPUT-03、INPUT-04、TOUCH-01、TOUCH-03、TOUCH-05、TOUCH-06、TOUCH-08、TOUCH-11、TOUCH-16、TOUCH-17。联机、MIDI、语言包按产品声明记为不适用。AUDIO-05 已接入（实现＋单测）。VERIFY-01 至 VERIFY-08：本作自 IL 还原，逻辑面与原版同源；Web 侧小误差难与原版逐帧对齐，暂不做 VERIFY，状态保留待核对。
+这次核对覆盖 BUILD-05、RUNTIME-02、DISPLAY-06、DISPLAY-07、AUDIO-01、AUDIO-07、SAVE-02、SAVE-03、SAVE-04、INPUT-01、INPUT-02、INPUT-03、INPUT-04、TOUCH-01、TOUCH-03、TOUCH-05、TOUCH-06、TOUCH-08、TOUCH-11、TOUCH-16、TOUCH-17。联机、MIDI、语言包按产品声明记为不适用。AUDIO-05 已接入（实现＋单测）。
 
 后续手动＋视觉核对：BUILD-05、RUNTIME-05、RUNTIME-06、PACKAGE-05、INPUT-06、INPUT-07、TOUCH-13、TOUCH-15、DISPLAY-04、DISPLAY-05、DISPLAY-08、AUDIO-02、AUDIO-03、AUDIO-06、REPLAY-01、REPLAY-02、REPLAY-04、REPLAY-05、REPLAY-06、REPLAY-07、SAVE-05、SAVE-06。AUDIO-04：切后台自动暂停 BGM，回前台从原游标续播。RUNTIME-04：切后台／恢复后声音与画面可继续，退出后监听器与临时输入已释放。
 
@@ -224,6 +224,8 @@ TOUCH-02／10／12（2026-11-24 手动）：`touch-unlimited` 远距跟随请求
 
 BUILD：`node tools/workspace.mjs select thsss --variant=normal` 列出 launcher、common、tools、docs、ports/thsss。本机 .NET SDK 10.0.404、wasm-tools 10.0.115、Bun 1.4.4。`dotnet publish THSSS.Browser/THSSS.Browser.csproj -c Release -p:StageGameAssets=false` 退出码 0，`THSSS.Browser.wasm` sha256 `4e719e4cdbf9c07162c31aa82e6e7ad0365129470e2ca4ef12fcf8997fa5f6c3`。帧步进拆出后重新 `npm run stage:eagler`，`shell.mjs` 171717 字节，wasm 哈希未变，`runtime-files.json` 与 5 个运行文件一致。`node tools/ports/check.mjs --game=thsss --variant=normal` 为 10/10。
 
-VERIFY-01 至 VERIFY-08：本作自 IL 还原（`vendor/THSSS-src/`），逻辑面与原版同源，逻辑问题面相对收窄；Web 实现的小误差难与原版逐帧对齐，暂不做 VERIFY，八项状态保留待核对。工具入口见 `tools/replay-verifier/`。曾为 VERIFY 准备的 `013-float-degree`／`014-float-aim` 补丁仍保留在 `patches/`，已从 `series` 停用，说明见 [float-verify-patches.md](docs/float-verify-patches.md)。
+2026-12-02，Windows，诊断 wasm 对零售 `THSSS.verify.exe`。长回放 `thSSS_19` 全长 35,013 帧：坐标、方向、发射角逐位一致，浏览器与零售同帧结束。VERIFY-02 记为已验证。VERIFY-01 不适用：本作没有内置 Demo 回放。脚本事件中心按 `Single` 的 7 位通用格式读写，补丁 `017-event-region-digits`。`013`／`014` 仍停用，说明见 [float-verify-patches.md](docs/float-verify-patches.md)。工具入口见 `tools/replay-verifier/`。
+
+同日续，Windows，构建模式 `normal` 与 `-p:ThsssDiagnostic=true`。VERIFY-03、04、06、07、08 记为已验证。来源哈希与零售轨迹头一致；long 检查没有改写回放、exe 和原版轨迹。注入差异指向 `player`。35,013 帧在去掉对象标识和墙钟后状态一致，套件第一处摘要差异是第 61 帧的对象标识。普通程序集没有观察器，诊断程序集有。对照从 StEx 第 0 帧开始。VERIFY-05 仍待核对：金标接受要求轨迹 `complete` 为 true，这次结局没有进入 GameOverMenu。
 
 2026-11-29，构建模式 `normal`。手工实跑将下列「已实现」升为「已验证」：RUNTIME-01／03、PACKAGE-01..03、INPUT-05、DISPLAY-01..03。RUNTIME 全项、DISPLAY 全项现均为已验证；PACKAGE 仍剩 04／06 为已实现。

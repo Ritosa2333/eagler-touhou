@@ -199,25 +199,31 @@ namespace THSSS.Observe
 
 		public static bool IsLeavingStage(object present)
 		{
-			object stage = present == null ? null : Get(present, "StageData");
-			object next = stage == null ? null : Get(stage, "StateSwitchData");
-			return next != null && AsString(Get(next, "NextState")) == "GameOverMenu";
+			string next = NextStateName(present);
+			// MusicLoading is the stage's own reload. PauseMenu can return to the stage.
+			// Another St/Bs/StEx keeps the replay going. Anything else is the stage handoff.
+			if (next.Length == 0 || next == "MusicLoading" || next == "PauseMenu")
+			{
+				return false;
+			}
+			return !IsReplayStage(next);
 		}
 
 		public static bool IsGameOver(object game)
 		{
-			if (StateType(game) == "GameState_GameOverMenu")
+			string type = StateType(game);
+			if (type == "GameState_GameOverMenu" || type == "GameState_GameSetMenu" || type == "GameState_ReplaySaveMenu" || type == "GameState_ED")
 			{
 				return true;
 			}
-			object present = Get(game, "PresentState");
-			if (present == null)
-			{
-				return false;
-			}
-			object stage = Get(present, "StageData");
-			object next = stage == null ? null : Get(stage, "StateSwitchData");
-			return next != null && AsString(Get(next, "NextState")) == "GameOverMenu";
+			return IsLeavingStage(Get(game, "PresentState"));
+		}
+
+		static string NextStateName(object present)
+		{
+			object stage = present == null ? null : Get(present, "StageData");
+			object data = stage == null ? null : Get(stage, "StateSwitchData");
+			return data == null ? "" : AsString(Get(data, "NextState"));
 		}
 
 		static void AppendProgress(StringBuilder json, object game, string stageName)
@@ -396,6 +402,7 @@ namespace THSSS.Observe
 			if (items != null)
 			{
 				bool any = false;
+				int index = 0;
 				foreach (object item in items)
 				{
 					if (item == null)
@@ -411,7 +418,9 @@ namespace THSSS.Observe
 					int ey;
 					ReadPoint(Get(item, "OriginalPosition"), out ex, out ey);
 					json.Append("{\"t\":\"").Append(Esc(item.GetType().Name)).Append('"');
-					json.Append(",\"id\":").Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item).ToString(CultureInfo.InvariantCulture));
+					// Both runs share list order. The process object hash does not.
+					json.Append(",\"id\":").Append(index.ToString(CultureInfo.InvariantCulture));
+					index++;
 					json.Append(",\"x\":").Append(ex.ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"y\":").Append(ey.ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"hp\":").Append(F32(Get(item, "HealthPoint")).ToString(CultureInfo.InvariantCulture));

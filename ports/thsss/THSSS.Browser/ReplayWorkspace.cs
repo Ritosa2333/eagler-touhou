@@ -149,6 +149,14 @@ namespace Shooting
 			{
 				return snapshot;
 			}
+			if (THSSS.Observe.VerifySnapshot.IsLeavingStage(PresentState))
+			{
+				return "{\"frame\":" + WorkspaceFrame.ToString(CultureInfo.InvariantCulture)
+					+ ",\"total\":" + WorkspaceTotal.ToString(CultureInfo.InvariantCulture)
+					+ ",\"ended\":true"
+					+ ",\"stage\":" + WorkspaceStage.ToString(CultureInfo.InvariantCulture)
+					+ ",\"startStage\":" + WorkspaceStartStage.ToString(CultureInfo.InvariantCulture) + "}";
+			}
 #endif
 			return "{\"frame\":" + WorkspaceFrame.ToString(CultureInfo.InvariantCulture)
 				+ ",\"total\":" + WorkspaceTotal.ToString(CultureInfo.InvariantCulture)

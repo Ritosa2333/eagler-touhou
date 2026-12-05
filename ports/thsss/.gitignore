@@ -167,3 +167,7 @@ tools/replay-verifier/**/obj/
 /tools/x87-math/verify/verify.exe
 /tools/x87-math/verify/oracle.exe
 /tools/x87-math/verify/oracle.txt
+/tools/x87-round/oracle.exe
+/tools/x87-round/oracle.txt
+/tools/x87-round/bin/
+/tools/x87-round/obj/

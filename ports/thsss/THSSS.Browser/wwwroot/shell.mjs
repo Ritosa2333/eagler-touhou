@@ -19,6 +19,7 @@ const saveRoot = "/savesthsss";
 const query = new URLSearchParams(location.search);
 const epoch = Number(query.get("runtimeEpoch"));
 const parentWindow = window.parent;
+const canvas = document.getElementById("game");
 
 installRuntimeFileSystem(window);
 
@@ -90,6 +91,7 @@ const touch = createTouchBridge({
   keys,
   surface,
   options: () => (runtime && runtime.options) || {},
+  viewport: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }),
   shift(dx, dy, unlimited) {
     const host = runtime && runtime.host;
     if (!host || typeof host.TouchShift !== "function") return false;
@@ -157,7 +159,7 @@ const keyboardBridge = hosted()
   : null;
 // Joystick modes hide the launcher direct surface; capture on the canvas instead.
 const canvasTouch = bindCanvasDirectTouch({
-  canvas: document.getElementById("game"),
+  canvas,
   direct: (message) => touch.direct(message),
   options: () => (runtime && runtime.options) || {},
 });
