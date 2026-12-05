@@ -86,6 +86,75 @@ function th07(marker = 'th07_0100b.ver', tracks = 1) {
   return new File([header, packed, version, literals(entries)], 'th07.dat');
 }
 
+function th128Pcm() {
+  const encrypt = (plain, key, step, block) => {
+    const result = Buffer.from(plain);
+    const tail = plain.length % block;
+    const length = plain.length - (tail < block / 4 ? tail : 0) - (plain.length & 1);
+    for (let start = 0; start < length; start += block) {
+      const count = Math.min(block, length - start);
+      let cursor = start;
+      for (const parity of [1, 0]) {
+        for (let index = count - 2 + parity; index >= 0; index -= 2) {
+          result[cursor++] = plain[start + index] ^ (key & 255);
+          key += step;
+        }
+      }
+    }
+    return result;
+  };
+  const names = PRODUCT_CONTENT.th128.music.ogg.files;
+  const format = Buffer.alloc(names.length * 52);
+  const samples = Buffer.alloc(16 + names.length * 8);
+  samples.write('ZWAV'); samples.writeUInt32LE(1, 4);
+  for (const [i, name] of names.entries()) {
+    const start = i * 52, offset = 16 + i * 8;
+    format.write(name.replace(/\.ogg$/, '.wav'), start);
+    for (const [field, value] of [[16, offset], [24, 4], [28, 8], [32, 0x20001], [36, 44100]])
+      format.writeUInt32LE(value, start + field);
+    samples.fill(i + 80, offset, offset + 8);
+  }
+  const member = (name, offset, bytes) => {
+    const nameBytes = (name.length + 4) & ~3;
+    const row = Buffer.alloc(nameBytes + 12);
+    row.write(name); row.writeUInt32LE(offset, nameBytes); row.writeUInt32LE(bytes, nameBytes + 4);
+    return row;
+  };
+  const directory = Buffer.concat([member('thbgm.fmt', 16, format.length), member('th128_100a.ver', 16 + format.length, 1)]);
+  const table = encrypt(literals(directory), 0x3e, 0x9b, 0x80);
+  const header = Buffer.alloc(16);
+  header.write('THA1'); header.writeUInt32LE(123456789 + directory.length, 4);
+  header.writeUInt32LE(987654321 + table.length, 8); header.writeUInt32LE(135792468 + 2, 12);
+  const inputs = [new File([encrypt(header, 0x1b, 0x37, 16), encrypt(format, 0x99, 0x7d, 0x80), new Uint8Array([0]), table], 'th128.dat'),
+    new File([samples], 'thbgm.dat')];
+  return {inputs, names, samples};
+}
+
+test('TH128 imports its original BGM as one lossless soundtrack', async () => {
+  const {inputs, names, samples} = th128Pcm();
+  const progress = [];
+  const {descriptor, payloads} = await createRetailPackage({
+    game: 'th128', inputs,
+    encodeOgg: () => assert.fail('Original PCM must bypass the lossy encoder'),
+    onPackage: async (value, {completed}) => {
+      progress.push(completed);
+      assert.equal(value.payloads.size, 11);
+    },
+  });
+  assert.deepEqual(progress, [10]);
+  assert.equal(descriptor.runtimeRequirement.retailPcm, 1);
+  assert.deepEqual(descriptor.components.ogg.files.slice(0, 2), ['ogg:th128_07.ogg', 'ogg:th128_00.ogg']);
+  for (const [i, name] of names.entries()) {
+    const id = 'ogg:' + name, offset = 16 + i * 8;
+    const wave = Buffer.from(await payloads.get(id).arrayBuffer());
+    assert.equal(descriptor.files[id].target, '/music/' + name.replace(/\.ogg$/, '.wav'));
+    assert.equal(wave.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(wave.readUInt32LE(24), 44100);
+    assert.equal(wave.readUInt32LE(40), 8);
+    assert.deepEqual(wave.subarray(44), samples.subarray(offset, offset + 8));
+  }
+});
+
 for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
   const previous = globalThis.indexedDB, previousRange = globalThis.IDBKeyRange;
   globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
@@ -239,6 +308,23 @@ async function withFontAcquisition(run, resourceMode='external', testBuild=false
   try {await run({acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
   finally {acquisition.cancelOriginalImports(); Object.assign(globalThis,previous);}
 }
+
+test('TH128 reimport retains original PCM when the archive contains incomplete OGG music', async () => {
+  await withFontAcquisition(async ({acquisition,metadataSnapshot}) => {
+    metadataSnapshot.siteManifest.games.th128={th128LanguagePacks:{}};
+    const {inputs,names}=th128Pcm();
+    const original=await acquisition.importFiles('th128',inputs);
+    await acquisition.getOriginalMusicTask('th128').done;
+    const expected=original.descriptor.components.ogg.files;
+    for (const selection of [[inputs[0]],[inputs[0], new File(['OggS alternate'],names[0])]]) {
+      const installed=await acquisition.importFiles('th128',selection);
+      await acquisition.getOriginalMusicTask('th128').done;
+      assert.equal(installed.descriptor.runtimeRequirement.retailPcm,1);
+      assert.deepEqual(installed.descriptor.components.ogg.files,expected);
+      for (const id of expected) assert.equal(installed.files[id].objectId,original.files[id].objectId);
+    }
+  },'import',true);
+});
 
 test('TH128 imports loose soundtrack files in separate selections without dropping the DAT or the first track', async () => {
   await withFontAcquisition(async ({acquisition,calls})=>{

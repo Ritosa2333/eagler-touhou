@@ -18,18 +18,19 @@ export function readDatOggDescriptor(bytes){
  need(!d.runtime&&!d.runtimes,'Runtime scripts cannot be carried by a resource package');
  const r=d.runtimeRequirement;
  need(r?.protocol==='eagler-touhou/1'&&r.target==='th128'&&r.dataFile==='game-data'&&r.dataLayout===LAYOUT,'incompatible DAT mount layout');
+ const retailPcm=r.retailPcm===1;
  need(plain(d.files)&&Object.keys(d.files).length<=100,'invalid package file table');
  const sources=new Set(),targets=new Set(),kind=new Map();let total=bytes.length;
  for(const[id,row]of Object.entries(d.files)){
   need(ID.test(id)&&plain(row),'invalid file identifier');
-  const optionalMusic=/^\/music\/th128_\d\d\.ogg$/.test(row.target);
+  const optionalMusic=(retailPcm?/^\/music\/th128_\d\d\.wav$/:/^\/music\/th128_\d\d\.ogg$/).test(row.target);
   if(!optionalMusic||row.bytes!=null||row.sha256!=null)recordBytes(row);
   if(row.bytes!=null){need(row.bytes<=MAX_PACKAGE-total,'file payload package size budget exceeded');total+=row.bytes;}
   need(safeName(row.source)&&typeof row.target==='string'&&row.target.startsWith('/'),'unsafe source/target');
   need(!sources.has(row.source)&&!targets.has(row.target),'duplicate package source/target');sources.add(row.source);targets.add(row.target);
   if(id==='game-data')need(row.source==='games/th128/th128.dat'&&row.target==='/th128.dat','missing original DAT mount'),kind.set(id,'data');
   else if(optionalMusic){
-   need(row.source.endsWith('/'+row.target.split('/').at(-1)),'invalid OGG mount');kind.set(id,'ogg');
+   need(row.source.endsWith('/'+row.target.split('/').at(-1)),'invalid music mount');kind.set(id,'ogg');
   }else if(/^games\/th128\/language\/lang_(?:zh-hans|ja|en)\.zip$/.test(row.source)){
    need(row.target==='/__eagler/language/'+row.source.split('/').at(-1),'invalid language mount');kind.set(id,'language');
   }else if(/^shared\/[A-Za-z0-9_.-]+\.(?:ttc|otf|ttf)$/.test(row.source)||sharedFontTargets.has(row.target)){
@@ -138,10 +139,9 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   need(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)&&archive.names.includes(name),'unknown DAT resource');recordBytes(row);
   if(row.patch)need(variant!=='ja'&&row.patch==='raw/'+name&&inner.has(row.patch),'missing translated raw resource');
  }
- // Server language packs retain their published receipts. For a retail import, bind
- // just the ten encoded streams to their verified local OGG files and retain the
- // authored track names, loop sample positions and all other prepared resources.
- const retailMusic=d.runtimeRequirement.retailVorbis===1;
+ // Bind local retail tracks to the language pack's authored loop positions.
+ const retailPcm=d.runtimeRequirement.retailPcm===1;
+ const retailMusic=retailPcm||d.runtimeRequirement.retailVorbis===1;
  const localMusic=new Map();
  for(const[target,row]of Object.entries(index.resources)){
   need(target.startsWith('/assets/')&&safeName(target.slice(1))&&plain(row),'unsafe runtime target');recordBytes(row);
@@ -152,15 +152,22 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
    const wanted=d.files[row.fileId];
    need(!wanted||d.components.ogg?.files.includes(row.fileId),'undeclared music resource');
    if(retailMusic){
-    const file=wanted?.target.slice('/music/'.length)??row.fileId.replace(/^ogg:/,'');
+    const file=row.fileId.replace(/^ogg:/,'');
     need(row.fileId==='ogg:'+file&&target==='/assets/generations/'+index.generation+'/'+variant+'/music/ogg/'+file&&!localMusic.has(file),'invalid retail track binding');
+    const mount='/music/'+(retailPcm?file.replace(/\.ogg$/,'.wav'):file);
+    need(retailPcm?wanted?.target===mount&&wanted.bytes!=null:!wanted||wanted.target===mount,'invalid retail music mount');
     localMusic.set(file,{published:{bytes:row.bytes,sha256:row.sha256},local:wanted});
     if(wanted?.bytes!=null){row.bytes=wanted.bytes;row.sha256=wanted.sha256;}
+    if(retailPcm){
+     delete index.resources[target];
+     index.resources[target.slice(0,-('music/ogg/'+file).length)+mount.slice(1)]=row;
+    }
    }else need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
   }else need(false,'unsupported resource binding');
  }
- let retailManifest=null;
- const manifestTarget='/assets/generations/'+index.generation+'/'+variant+'/manifest.json';
+ const retailResources=new Map();
+ const directory='/assets/generations/'+index.generation+'/'+variant+'/';
+ const manifestTarget=directory+'manifest.json';
  if(retailMusic){
   need(localMusic.size===10,'incomplete retail music component');
   const row=index.resources[manifestTarget];need(row?.kind==='entry','missing retail asset manifest');
@@ -171,8 +178,34 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
    const file=track.name?.replace(/\.wav$/,'.ogg'),receipt=localMusic.get(file);
    need(receipt&&track.file==='music/ogg/'+file&&!seen.has(file)&&track.bytes===receipt.published.bytes&&track.sha256===receipt.published.sha256,'retail track manifest mismatch');
    seen.add(file);if(receipt.local?.bytes!=null){track.bytes=receipt.local.bytes;track.sha256=receipt.local.sha256;}
+   if(retailPcm){
+    need(track.bytes===track.pcmBytes+44,'retail WAV size differs from the original loop');
+    track.file='music/'+track.name;
+    track.codec='pcm-s16le';
+    track.audioFormat='pcm-s16le';
+    delete track.quality;
+   }
   }
-  retailManifest=new TextEncoder().encode(JSON.stringify(manifest)+'\n');
+  const ending=manifest.nativeEndingAssets;
+  const track=manifest.music.find(track=>track.name==='th128_09.wav');
+  const edition=localMusic.get('th128_09.ogg');
+  if(ending&&track&&edition?.local?.bytes!=null){
+   const endingTarget=directory+ending.file,entry=index.resources[endingTarget];
+   need(entry?.kind==='entry'&&entry.bytes===ending.bytes&&entry.sha256===ending.sha256,'retail ending manifest receipt mismatch');
+   const original=await checked(await read(inner.get(entry.entry)),entry);
+   const routes=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(original));
+   need(Array.isArray(routes.routes)&&routes.routes.length===6,'invalid retail ending routes');
+   for(const route of routes.routes){
+    const {asset,metadata}=route.music??{};
+    need(asset?.file==='music/ogg/th128_09.ogg'&&asset.bytes===edition.published.bytes&&asset.sha256===edition.published.sha256&&
+     metadata?.name===track.name&&metadata.pcmBytes===track.pcmBytes&&metadata.loopStartBytes===track.loopStartBytes,'retail ending track receipt mismatch');
+    route.music={asset:{...asset,file:track.file,bytes:track.bytes,sha256:track.sha256,codec:track.codec},metadata:track};
+   }
+   const bytes=new TextEncoder().encode(JSON.stringify(routes)+'\n');
+   ending.bytes=bytes.length;ending.sha256=await hash(bytes);current();
+   retailResources.set(endingTarget,bytes);
+  }
+  retailResources.set(manifestTarget,new TextEncoder().encode(JSON.stringify(manifest)+'\n'));
  }
  const eclTargets=new Map();
  const demoTargets=new Map();
@@ -200,7 +233,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
  }
  async function load(target,localSignal){
   if(fontTargets.has(target))return payloads.get(fontTargets.get(target));
-  if(retailManifest&&target===manifestTarget)return retailManifest;
+  if(retailResources.has(target))return retailResources.get(target);
   if(demoTargets.has(target))return raw(demoTargets.get(target),localSignal);
   if(eclTargets.has(target)&&!index.resources[target]){
    if(!resourceCache.has(target)){
@@ -248,7 +281,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
    payloads.set(id,owned);mountedHashes.set(id,digest);
    return Object.freeze({fileId:id,path:target,bytes:owned.length,sha256:digest,reused});
   },
-  dispose(){closed=true;archive=null;index=null;payloads.clear();mountedHashes.clear();resourceCache.clear();rawCache.clear();inner.clear();entries.clear();},
+  dispose(){closed=true;archive=null;index=null;payloads.clear();mountedHashes.clear();resourceCache.clear();retailResources.clear();rawCache.clear();inner.clear();entries.clear();},
   async fetch(input,init={}){
    const localSignal=init.signal??(input instanceof Request?input.signal:undefined);current(localSignal);
    const url=new URL(input instanceof Request?input.url:String(input),baseOrigin);

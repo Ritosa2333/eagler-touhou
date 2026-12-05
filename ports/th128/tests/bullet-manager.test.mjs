@@ -28,7 +28,8 @@ test('bounded production bullet manager allocates real births and preserves expl
     const output = path.join(directory, `bullet-manager${sanitized ? '-ubsan' : ''}.cjs`);
     const flags = sanitized ? ['-fsanitize=undefined', '-fno-sanitize-recover=all'] : [];
     const build = spawnSync(python, [compiler, 'tests/native/bullet-manager.cpp', 'src/game/BulletManager.cpp',
-      'src/game/BulletRules.cpp', '-Isrc', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
+      'src/game/BulletRules.cpp', 'src/game/BulletExtension4.cpp', 'src/game/BulletExtension256.cpp',
+      'src/game/Extension1048576.cpp', '-Isrc', '-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror',
       '-fno-fast-math', '-ffp-contract=off', ...flags, '-sENVIRONMENT=node', '-sNODERAWFS=1',
       '-sEXIT_RUNTIME=1', '-sALLOW_MEMORY_GROWTH=1', '-o', output],
     {cwd: root, encoding: 'utf8', env: environment, timeout: 180000});

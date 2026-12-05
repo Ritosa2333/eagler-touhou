@@ -17,6 +17,28 @@ test('game sound requests play after frame flush with native volume and bounded 
   assert.throws(()=>queue.play(999,0));assert.throws(()=>queue.play(44,NaN));
   queue.dispose();assert.throws(()=>queue.play(44,0));queue.dispose();
 });
+test('the battle volume applies the original curve to each sound and live volume changes', () => {
+  const {context} = audioFixture();
+  const master = {gain:{value:.5}};
+  const queue = new GameSoundQueue(context,master,{originalVolume:true});
+  queue.buffers.set(0,{buffer:{numberOfChannels:1},volumeRaw:-1900});
+  queue.buffers.set(34,{buffer:{numberOfChannels:1},volumeRaw:-300});
+  queue.play(0,0);
+  queue.play(34,0);
+  assert.equal(queue.flush(),2);
+  const mixedGain = id => queue.channels.get(id).gain.gain.value * master.gain.value;
+  assert.equal(mixedGain(0),10 ** (-2288/2000));
+  assert.equal(mixedGain(34),10 ** (-888/2000));
+
+  master.gain.value=1;
+  queue.syncOutputVolume();
+  assert.equal(mixedGain(0),10 ** (-1900/2000));
+  assert.equal(mixedGain(34),10 ** (-300/2000));
+  master.gain.value=0;
+  queue.syncOutputVolume();
+  assert.equal(mixedGain(34),0);
+  assert.equal(queue.channels.get(34).gain.gain.value,0);
+});
 test('native charge sound stop and pan update target the active sound ID',()=>{
   const {context}=audioFixture(),queue=new GameSoundQueue(context,{});
   queue.buffers.set(31,{buffer:{numberOfChannels:1},volumeRaw:0,loop:true});
@@ -31,12 +53,13 @@ test('native charge sound stop and pan update target the active sound ID',()=>{
   queue.dispose();assert.equal(secondSource.stopped,true);assert.throws(()=>queue.position(31,0));
 });
 
-for (const [sourceRate, outputRate] of [[22050, 44100], [44100, 48000]]) {
+for (const [sourceRate, outputRate] of [[22050, 44100], [22050, 48000], [44100, 48000]]) {
   test(`${sourceRate} Hz sound uses a cached output-rate buffer with the neighbouring samples`, () => {
     const {context} = audioFixture();
     context.sampleRate = outputRate;
     const queue = new GameSoundQueue(context, {});
-    const samples = Float32Array.of(0, 0, 1, 0, 0, 0);
+    const samples = new Float32Array(sourceRate === 22050 ? 80 : 6);
+    samples[2] = 1;
     const original = {numberOfChannels: 1, sampleRate: sourceRate, length: samples.length, getChannelData: () => samples};
     context.createBuffer = (numberOfChannels, length, sampleRate) => {
       const output = new Float32Array(length);
@@ -50,7 +73,24 @@ for (const [sourceRate, outputRate] of [[22050, 44100], [44100, 48000]]) {
     assert.equal(output.length, Math.round(samples.length * outputRate / sourceRate));
     assert.ok(output.getChannelData(0)[1] < 0);
     assert.ok(output.getChannelData(0)[Math.floor(2 * outputRate / sourceRate)] > 0.5);
-    assert.deepEqual([...original.getChannelData(0)], [0, 0, 1, 0, 0, 0]);
+    if (sourceRate === 22050 && outputRate === 44100) {
+      // Pulse captured from the original 22.05 kHz DirectSound buffer at 44.1 kHz.
+      const response = [-.20723226, .03343679, .63494771, .96633743, .63494771, .03343679, -.20723226];
+      for (const [index, sample] of response.entries()) {
+        assert.ok(Math.abs(output.getChannelData(0)[index + 1] - sample) < .00001,
+          `Original response differs at offset ${index - 3}`);
+      }
+      assert.ok(output.getChannelData(0).every(Number.isFinite));
+      assert.ok(Math.abs(output.getChannelData(0)[64] - 4.1e-7) < 1e-7);
+    }
+    if (sourceRate === 22050 && outputRate === 48000) {
+      const response = [-.204082705, -.04110752, .485408469, .927495089, .840362, .314146191, -.135617563];
+      for (const [index, sample] of response.entries()) {
+        assert.ok(Math.abs(output.getChannelData(0)[index + 1] - sample) < .00001);
+      }
+      assert.ok(output.getChannelData(0).every(Number.isFinite));
+    }
+    assert.ok(original.getChannelData(0).every((value, index) => value === Number(index === 2)));
     queue.play(7, 0);
     queue.flush();
     assert.equal(queue.channels.get(7).source.buffer, output);

@@ -2,7 +2,7 @@ import {openTh128Dat} from '../../th128/site/runtime/th128-dat.mjs';
 import {parseEclIncludes} from '../../th128/site/runtime/ecl-includes.mjs';
 import {originalType33Bytes} from '../../th128/site/runtime/original-bullet-type33.mjs';
 import {readWorldDrawRecords} from '../../th128/site/runtime/world-presentation.mjs';
-import {coopWire} from './coop-rules.mjs';
+import {coopWire,matchesCoopResources} from './coop-rules.mjs';
 import {bindCoopStage} from './coop-stage.mjs';
 import {bindNativeRollbackWorld} from './native-world.mjs';
 
@@ -97,8 +97,9 @@ async function prepareNativeStage({resources,factory,backgroundFactory,original3
     const m=await instantiate('game',ownerSignal);install(m,rules,ownerSignal,cooperative);return m;
   }
   function install(m,rules,ownerSignal,cooperative,carry=null){
-    if((!cooperative&&(rules.route!=='A1-3'||rules.difficulty!==1))||(!carry&&rules.stageId!==stageId)||!Number.isInteger(rules.difficulty)||rules.difficulty<0||rules.difficulty>4||(rules.difficulty===4)!==(stageId===16)||rules.rollbackWindow>2||rules.coreSHA256!==resources.build.coreSHA256||
-      rules.resourceSHA256!==resources.build.resourceSHA256)throw new Error('Preview World does not match the local A1-3 build');
+    const build=resources.build,resourceMatch=cooperative?matchesCoopResources(rules,build):rules.resourceSHA256===build.resourceSHA256;
+    if((!cooperative&&(rules.route!=='A1-3'||rules.difficulty!==1))||(!carry&&rules.stageId!==stageId)||!Number.isInteger(rules.difficulty)||rules.difficulty<0||rules.difficulty>4||(rules.difficulty===4)!==(stageId===16)||rules.rollbackWindow>2||rules.coreSHA256!==build.coreSHA256||
+      !resourceMatch)throw new Error('Preview World does not match the local A1-3 build');
     if(cooperative&&typeof m._th128_coop_bind!=='function')throw new Error('This is not a native co-op core');
     const ok=value=>{if(value!==1)throw new Error(m.UTF8ToString(m._th128_world_error())||'Native preview setup rejected');};
     const bind=(name,arrays,head=[],tail=[])=>withMemory(m,arrays,args=>ok(m[`_th128_world_${name}`](...head,...args,...tail)));

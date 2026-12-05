@@ -62,6 +62,12 @@ const dialogueSourceHeight = 44;
 const dialogueTextureHeight = 20;
 const dialogueRasterScale = 4;
 const dialogueSampleAlpha = 120;
+const minchoFamily = '"MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
+
+function originalGlyphAdvance(character, size) {
+  const code = character.codePointAt(0);
+  return code < 0x80 || (code >= 0xff61 && code <= 0xff9f) ? size / 2 : size;
+}
 
 // D3DX9_42 triangle-filter weights measured with isolated source pixels for
 // the original 1024×44 to 512×20 upload. Each entry includes the outer
@@ -150,53 +156,57 @@ function uploadDialogueCoverage(mask, context, width) {
 }
 
 export function createJapaneseDialoguePainter(makeCanvas = () => document.createElement('canvas')) {
-  const family = '"MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
   const textures = new Map();
   let animated;
-  let samples;
+  let samples, previousReference;
 
-  return (context, line, originalFamily) => {
+  return (context, line, originalFamily, reference) => {
     if (!line.text || line.alpha <= 0 || line.sx === 0 || line.sy === 0) return;
     const ruby = line.font === 8;
+    if (reference !== previousReference) {
+      textures.clear();
+      previousReference = reference;
+    }
     const key = `${line.font}:${line.rubyPitch ?? 0}:${originalFamily ?? ''}:${line.text}`;
     let texture = textures.get(key);
     if (!texture) {
       const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
-      const glyphs = Array.from(line.text, character => {
-        const code = character.codePointAt(0);
-        const halfWidth = code < 0x80 || (code >= 0xff61 && code <= 0xff9f);
-        const advance = ruby ? 2 * (line.rubyPitch || 8) : halfWidth ? rasterSize / 2 : rasterSize;
-        return {character, advance};
-      });
+      const glyphs = Array.from(line.text, character => ({
+        character, advance: ruby ? 2 * (line.rubyPitch || 8) : originalGlyphAdvance(character, rasterSize),
+      }));
       const padding = ruby ? Math.max(0, 16 - glyphs.at(-1).advance) : 0;
       const sourceWidth = Math.min(dialogueSourceWidth, padding + glyphs.reduce((width, {advance}) => width + advance, 0));
-      const supersampled = Boolean(originalFamily);
-      const scale = supersampled ? dialogueRasterScale : 1;
-      const source = supersampled ? (samples ??= makeCanvas()) : makeCanvas();
-      source.width = sourceWidth * scale;
-      source.height = dialogueSourceHeight * scale;
-      const raster = source.getContext('2d', {alpha: ruby || supersampled, willReadFrequently: true});
-      if (!ruby && !supersampled) {
-        raster.fillStyle = '#fff';
-        raster.fillRect(0, 0, source.width, source.height);
-        raster.fillStyle = '#000';
-      }
-      raster.font = `${ruby && !supersampled ? 700 : 400} ${rasterSize * scale}px ${supersampled ? `"${originalFamily}"` : family}`;
-      raster.textBaseline = supersampled ? 'alphabetic' : 'top';
-      const baseline = supersampled ? (ruby ? 15 : rasterSize === 32 ? 30 : 36) * scale : 2;
-      let position = 0;
-      for (const {character, advance} of glyphs) {
-        if (position >= source.width) break;
-        raster.fillText(character, position, baseline);
-        // The original GDI bold face adds a second draw one source pixel to the right.
-        if (ruby && supersampled) raster.fillText(character, position + scale, baseline);
-        position += advance * scale;
-      }
+      let mask = reference?.(glyphs, sourceWidth, rasterSize, ruby);
+      if (!mask) {
+        const supersampled = Boolean(originalFamily);
+        const scale = supersampled ? dialogueRasterScale : 1;
+        const source = supersampled ? (samples ??= makeCanvas()) : makeCanvas();
+        source.width = sourceWidth * scale;
+        source.height = dialogueSourceHeight * scale;
+        const raster = source.getContext('2d', {alpha: ruby || supersampled, willReadFrequently: true});
+        if (!ruby && !supersampled) {
+          raster.fillStyle = '#fff';
+          raster.fillRect(0, 0, source.width, source.height);
+          raster.fillStyle = '#000';
+        }
+        raster.font = `${ruby && !supersampled ? 700 : 400} ${rasterSize * scale}px ${supersampled ? `"${originalFamily}"` : minchoFamily}`;
+        raster.textBaseline = supersampled ? 'alphabetic' : 'top';
+        const baseline = supersampled ? (ruby ? 15 : rasterSize === 32 ? 30 : 36) * scale : 2;
+        let position = 0;
+        for (const {character, advance} of glyphs) {
+          if (position >= source.width) break;
+          raster.fillText(character, position, baseline);
+          // The original GDI bold face adds a second draw one source pixel to the right.
+          if (ruby && supersampled) raster.fillText(character, position + scale, baseline);
+          position += advance * scale;
+        }
 
+        mask = readDialogueMask(raster, sourceWidth, ruby, supersampled);
+      }
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
       texture.height = dialogueTextureHeight;
-      const mask = readDialogueMask(raster, sourceWidth, ruby, supersampled);
+
       uploadDialogueCoverage(mask, texture.getContext('2d'), texture.width);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);
@@ -221,6 +231,137 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
     context.globalAlpha = line.alpha;
     context.imageSmoothingEnabled = false;
     context.drawImage(texture, 0, 0);
+    context.restore();
+  };
+}
+
+const spellSourceWidth = 662;
+const spellSourceHeight = 36;
+const spellTextureWidth = 320;
+const spellTextureHeight = 17;
+const spellGray = [0, 0, 6, 7, 8, 9, 9, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15];
+
+function triangleIntegral(x) {
+  if (x <= -1) return 0;
+  if (x < 0) return (x + 1) ** 2 / 2;
+  if (x < 1) return 1 - (1 - x) ** 2 / 2;
+  return 1;
+}
+
+function textureTriangleTaps(sourceSize, targetSize) {
+  const ratio = sourceSize / targetSize;
+  return Array.from({length: targetSize}, (_, target) => {
+    const start = target * ratio - 0.5, end = (target + 1) * ratio - 0.5;
+    const taps = [];
+    for (let sample = Math.floor(start - 1) + 1; sample < Math.ceil(end + 1); sample++) {
+      const weight = (triangleIntegral(end - sample) - triangleIntegral(start - sample)) / ratio;
+      taps.push([(sample + sourceSize) % sourceSize, weight]);
+    }
+    return taps;
+  });
+}
+
+const spellXWeights = textureTriangleTaps(spellSourceWidth, spellTextureWidth);
+const spellYWeights = textureTriangleTaps(spellSourceHeight, spellTextureHeight);
+
+export function convertJapaneseSpellCoverage(coverage, output) {
+  const width = spellSourceWidth, height = spellSourceHeight;
+  const opaque = new Uint8Array(coverage.length), gray = new Uint8Array(coverage.length);
+  const isInk = (x, y) => x >= 0 && x < width && y >= 0 && y < height && coverage[y * width + x] >= 2;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      // The original stamps the black outline two pixels away in all four diagonals.
+      opaque[index] = isInk(x, y) || isInk(x - 2, y - 2) || isInk(x + 2, y - 2) || isInk(x - 2, y + 2) || isInk(x + 2, y + 2);
+      gray[index] = spellGray[coverage[index]];
+    }
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      if (opaque[index]) continue;
+      const neighbors = [x > 0 ? index - 1 : -1, x + 1 < width ? index + 1 : -1,
+        y > 0 ? index - width : -1, y + 1 < height ? index + width : -1];
+      let sum = 0, count = 0;
+      for (const neighbor of neighbors) {
+        if (opaque[neighbor]) {sum += gray[neighbor]; count++;}
+      }
+      // The texture uploader leaves the adjacent texel transparent and halves its RGB.
+      if (count) gray[index] = Math.floor(sum / (2 * count));
+    }
+  }
+
+  for (let y = 0; y < spellTextureHeight; y++) {
+    for (let x = 0; x < spellTextureWidth; x++) {
+      let alpha = 0, intensity = 0;
+      for (const [sy, wy] of spellYWeights[y]) {
+        for (const [sx, wx] of spellXWeights[x]) {
+          const index = sy * width + sx, weight = Math.fround(wx * wy);
+          alpha = Math.fround(alpha + Math.fround(opaque[index] * 15 * weight));
+          intensity = Math.fround(intensity + Math.fround(gray[index] * weight));
+        }
+      }
+      const offset = 4 * (y * spellTextureWidth + x), rgb = Math.round(intensity) * 17;
+      output[offset] = output[offset + 1] = output[offset + 2] = rgb;
+      output[offset + 3] = Math.round(alpha) * 17;
+    }
+  }
+}
+
+export function createJapaneseSpellPainter(makeCanvas = () => document.createElement('canvas')) {
+  let source, texture, previousText, previousFamily, previousReference;
+  return (context, text, pose, originalFamily, reference) => {
+    const alpha = (pose.color >>> 24) / 255;
+    if (!text || !alpha || !pose.sx || !pose.sy) return;
+    if (text !== previousText || originalFamily !== previousFamily || reference !== previousReference) {
+      let coverage = reference?.(text);
+      if (!coverage) {
+        const scale = dialogueRasterScale, stride = spellSourceWidth * scale;
+        source ??= makeCanvas();
+        source.width = stride;
+        source.height = spellSourceHeight * scale;
+        const raster = source.getContext('2d', {willReadFrequently: true});
+        raster.font = `400 ${32 * scale}px ${originalFamily ? `"${originalFamily}"` : minchoFamily}`;
+        raster.textBaseline = 'alphabetic';
+        const glyphs = Array.from(text);
+        let left = 640 - glyphs.reduce((width, character) => width + originalGlyphAdvance(character, 32), 0);
+        for (const character of glyphs) {
+          raster.fillText(character, left * scale, 30 * scale);
+          left += originalGlyphAdvance(character, 32);
+        }
+        const pixels = raster.getImageData(0, 0, stride, source.height).data;
+        coverage = new Uint8Array(spellSourceWidth * spellSourceHeight);
+        for (let y = 0; y < spellSourceHeight; y++) {
+          for (let x = 0; x < spellSourceWidth; x++) {
+            const first = 4 * scale * (y * stride + x) + 3;
+            let samples = 0;
+            for (let row = 0; row < scale; row++) {
+              for (let column = 0; column < scale; column++) {
+                samples += pixels[first + 4 * (row * stride + column)] >= 112;
+              }
+            }
+            coverage[y * spellSourceWidth + x] = samples;
+          }
+        }
+      }
+      texture ??= makeCanvas();
+      texture.width = spellTextureWidth;
+      texture.height = spellTextureHeight;
+      const upload = texture.getContext('2d');
+      const bitmap = upload.createImageData(texture.width, texture.height);
+      convertJapaneseSpellCoverage(coverage, bitmap.data);
+      upload.putImageData(bitmap, 0, 0);
+      previousText = text;
+      previousFamily = originalFamily;
+      previousReference = reference;
+    }
+    context.save();
+    context.translate(pose.x, pose.y);
+    context.scale(pose.sx, pose.sy);
+    context.globalAlpha = alpha;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(texture, -spellTextureWidth, 0);
     context.restore();
   };
 }

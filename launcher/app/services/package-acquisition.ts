@@ -316,7 +316,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (installed.generation) {
       const cloudLanguages = metadataSnapshot.siteManifest?.games.th128?.th128LanguagePacks;
       const current = installed.generation;
-      if (game === 'th128' && !cloudLanguages && current.descriptor.runtimeRequirement?.retailVorbis === 1 &&
+      const retail = current.descriptor.runtimeRequirement;
+      const localRetail = retail?.retailVorbis === 1 || retail?.retailPcm === 1;
+      if (game === 'th128' && !cloudLanguages && localRetail &&
           ['ja', 'lang_zh-hans', 'lang_en'].includes(request.language) && th128MountedLanguage(current, request.language) !== request.language) {
         try {
           request.onAcquisitionActivity?.(true);
@@ -331,7 +333,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           return {kind: 'managed', generation: result.generation, deferredUpdate: null};
         } finally {request.onAcquisitionActivity?.(false);}
       }
-      const th128Publication = game === 'th128' && !cloudLanguages && current.descriptor.runtimeRequirement?.retailVorbis !== 1 && metadataSnapshot.siteManifest?.shared.resourceMode !== 'import'
+      const th128Publication = game === 'th128' && !cloudLanguages && !localRetail && metadataSnapshot.siteManifest?.shared.resourceMode !== 'import'
         && !requiresLocalGameData(metadataSnapshot, game)
         ? metadataSnapshot.releaseCatalog?.games.th128 : undefined;
       if (th128Publication && Array.isArray(th128Publication.locales) && th128Publication.locales.includes(request.language) &&
@@ -681,8 +683,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
           if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
         }
+        const installingPcm = descriptor.runtimeRequirement?.retailPcm === 1;
+        const retainingPcm = retained?.descriptor.runtimeRequirement?.retailPcm === 1;
+        const incomingMusic = descriptor.components.ogg?.files ?? [];
+        const existingMusic = retained?.descriptor.components.ogg?.files;
+        const keepPcm = retainingPcm && !installingPcm && incomingMusic.length < (existingMusic?.length ?? 0);
+        if (keepPcm && descriptor.runtimeRequirement) {
+          delete descriptor.runtimeRequirement.retailVorbis;
+          descriptor.runtimeRequirement.retailPcm = 1;
+          for (const id of incomingMusic) {
+            delete descriptor.files[id];
+            payloads.delete(id);
+          }
+          descriptor.components.ogg = {type: 'ogg', files: []};
+        }
+        // A complete soundtrack import can replace the previous format atomically.
+        const retainedMusic = !installingPcm && (!retainingPcm || keepPcm) ? existingMusic : undefined;
         const desired = new Set(payloads.keys());
-        for (const id of retained?.descriptor.components.ogg?.files ?? []) {
+        for (const id of retainedMusic ?? []) {
           const row = retained!.descriptor.files[id];
           if (retained!.files[id]?.objectId && !Object.values(descriptor.files).some(next => next.target === row.target)) {
             const retainedId = Object.hasOwn(descriptor.files, id) ? `retained-${id}` : id;

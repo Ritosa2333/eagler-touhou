@@ -1,4 +1,5 @@
 import {GameSoundQueue,StageMusic} from '../../th128/site/runtime/sound.mjs';
+import {createGameAudioOutput} from '../../th128/site/runtime/game-audio-mix.mjs';
 import {safeAssetUrl} from '../../th128/site/inspector.mjs';
 
 const menuIds=new Set([7,9,10,14,18]);
@@ -42,7 +43,7 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
   try{
     signal.addEventListener('abort',close,{once:true});
     menuCtx=createContext();menuGain=menuCtx.createGain();menuQueue=makeQueue(menuCtx,menuGain);
-    gain.connect(ctx.destination);menuGain.connect(menuCtx.destination);
+    gain.connect(await createGameAudioOutput(ctx));menuGain.connect(menuCtx.destination);
     // Browser autoplay may awaken a previously pending resume after the room
     // paused. The room phase still owns the final disposition of the clock.
     ctx.addEventListener?.('statechange',()=>{if(ctx.state==='running'&&!gameWanted())suspendGame();},{signal:owner.signal});
@@ -95,7 +96,7 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
   }
   function commit(batch,effects){
     if(closed||phase==='stopped')return;
-    if(effects?.musicTrack&&music){const [stage,index]=effects.musicTrack,name=stages.get(stage)?.[index];if(!name)throw Error('Confirmed track is not in the original catalog');music.switchTo(name);}
+    if(effects?.musicTrack&&music){const [stage,index]=effects.musicTrack,name=stages.get(stage)?.[index];if(!name)throw Error('Confirmed track is not in the original catalog');music.switchTo(name,{fromDialogue:index===1});}
     if(effects?.musicFade!=null&&music)music.fadeOutFrames(effects.musicFade);
     if(phase==='playing')emit(queue,ctx,batch);
   }

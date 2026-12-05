@@ -39,6 +39,7 @@ function room(){
   async consumeMusic(){while(pending.length){if(!await audio.consumeMusic(module))break;}},syncText:async()=>{},onAction:snapshot=>{actions.push(snapshot.mainAction);}});
  const bindings={state,menu,document:{hidden:false},clock:new FrameStepper(),originalMenuClock:new FrameStepper(),originalPresentationFPS:{reset(){}},
   highFramerateEnabled:false,highFramerateCatchup:false,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,
+  renderThpracUi(){},pollStageGamepad(){},
   renderInterpolationPhase,advance:()=>controller.step(),resetHighFrameratePresentation(){},captureHighFramerateWorld(){},syncGameplayFrameUI(){},
   draw(){frames.push({ticks,page:menu.page,row:menu.selection});return false;},requestAnimationFrame(fn){next=fn;},
   pause(){state.paused=true;overlays.push('动画已暂停');},status(){},error(problem){errors.push(problem);}};
@@ -66,7 +67,7 @@ test('the second Z may wait for music without stopping snow animation or further
   h.decode.resolve();await turn();await h.frame(408);
   assert.deepEqual(h.acks,[0,1]);assert.deepEqual(h.previews,[7]);assert.deepEqual(h.errors,[]);assert.deepEqual(h.overlays,[]);
   await h.frame(708);
-  assert.deepEqual(h.overlays,['动画已暂停'],'a genuine gap in browser callbacks still pauses');
+  assert.deepEqual(h.overlays,[],'the title remains available after re-anchoring across a browser frame gap');
  }finally{h.decode.resolve();await second;h.dispose();}
 });
 

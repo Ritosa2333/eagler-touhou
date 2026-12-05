@@ -1,4 +1,5 @@
 #include "game/BulletManager.hpp"
+#include "animation/AnmTypes.hpp"
 
 #include <cassert>
 #include <bit>
@@ -14,6 +15,38 @@ int main(int argc, char** argv) {
     const std::vector<unsigned char> profileBytes((std::istreambuf_iterator<char>(stream)), {});
     Profile profile;
     std::string error;
+    Birth appearing;
+    appearing.state.motionState = 2;
+    appearing.state.extensionIndex = 1;
+    appearing.state.transformSound = 40;
+    appearing.state.laterExtensions[0].type = 4;
+    appearing.state.laterExtensions[0].parameterA = 1;
+    appearing.state.laterExtensions[0].parameterR = 0;
+    appearing.state.laterExtensions[0].parameterS = -999999.f;
+    appearing.extensionListEmpty = false;
+    th128::anm::State visual;
+    std::vector<int> birthSounds;
+    const auto sound = [&](int id, std::string&) {
+        birthSounds.push_back(id);
+        return true;
+    };
+    assert(initializeBirthExtensions(appearing, visual, {0, 400, 0}, sound, error));
+    assert(birthSounds == std::vector{40});
+    assert(appearing.state.extensionIndex == 2 && appearing.extension4.active && appearing.extension4.time == 0);
+    assert(appearing.state.motionState == 2 && appearing.age == 0);
+    Birth rotating;
+    rotating.state.motionState = 2;
+    rotating.state.extensionIndex = 1;
+    rotating.state.transformSound = 40;
+    rotating.state.laterExtensions[0].type = 8;
+    rotating.state.laterExtensions[0].parameterA = 60;
+    rotating.state.laterExtensions[0].parameterS = -.025f;
+    rotating.extensionListEmpty = false;
+    birthSounds.clear();
+    assert(initializeBirthExtensions(rotating, visual, {0, 400, 0}, sound, error));
+    assert(birthSounds == std::vector{40});
+    assert(rotating.state.extensionIndex == 2 && rotating.extension8.active && rotating.extension8.time == 0);
+    assert(rotating.state.motionState == 2 && rotating.age == 0);
     assert(profile.load(profileBytes.data(), profileBytes.size(), error));
     assert(profile.type == 8 && profile.script == 43 && profile.secondaryScript == 0);
     assert(profile.tail.hitboxSize == 2.4f && profile.tail.auxiliarySize == 16 && profile.tail.value == 4);
@@ -55,7 +88,7 @@ int main(int argc, char** argv) {
     const auto geometry = emissionPrefix(emitter, 0, 0, *aim);
     assert(first.state.velocity.x == geometry->velocityX && first.state.velocity.y == geometry->velocityY);
     assert(manager.sounds().empty());
-    assert(!manager.emit(emitter, profile, {0, 400, 0}, 1, error));
+    assert(!manager.emit(emitter, profile, {0, 400, 0}, -1, error));
     assert(manager.activeCount() == 1 && manager.birthCount() == 1);
     emitter.extension0.type = 4;
     assert(!manager.emit(emitter, profile, {0, 400, 0}, 0, error));

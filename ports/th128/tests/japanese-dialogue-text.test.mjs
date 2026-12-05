@@ -1,6 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createJapaneseDialoguePainter} from '../site/runtime/shared-text.mjs';
+
+test('original Japanese can start when MS Gothic or both Windows fonts are missing', async () => {
+  const source=readFileSync(new URL('../site/play.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('async function ensureOriginalStageTextFont(');
+  const end=source.indexOf('async function prepareOriginalStageTextRasters(',start);
+  assert.ok(start>=0&&end>start);
+  const bind=new Function('FontFace','document','thcrapLocalization',`
+    const originalStageFontLoads=new Map();
+    let originalJapaneseMinchoFamily;
+    ${source.slice(start,end)}
+    return {load:ensureOriginalStageTextFont, mincho:()=>originalJapaneseMinchoFamily};
+  `);
+  for(const minchoAvailable of [true,false]){
+    const registered=[];
+    class LocalFace {
+      constructor(family){this.family=family;}
+      async load(){
+        if(this.family!=='TH128OriginalMincho'||!minchoAvailable)throw new DOMException('Local font unavailable','NetworkError');
+        return this;
+      }
+    }
+    const loader=bind(LocalFace,{fonts:{add:face=>registered.push(face.family)}},()=>null);
+    await loader.load('ja');
+    await loader.load('ja');
+    assert.deepEqual(registered,minchoAvailable?['TH128OriginalMincho']:[]);
+    assert.equal(loader.mincho(),minchoAvailable?'TH128OriginalMincho':undefined);
+  }
+});
 
 test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when cached', () => {
   const surfaces = [], glyphs = [], uploads = [], draws = [], sourceOptions = [], resamples = [];

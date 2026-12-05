@@ -4,6 +4,7 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describeCoreInputs, matchesBuiltCore} from './build-runtime.mjs';
 import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
+import {buildMinchoRaster, minchoRasterInputs} from './build-mincho-raster.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coreReceipts=new Map([
@@ -30,6 +31,7 @@ const legal=new Map([
  ['licenses/notice.txt','NOTICE.md'],
  ['licenses/eagler-touch-notice.txt','licenses/EAGLER-TOUCH-NOTICE.md'],
  ['licenses/thprac-mit.txt','licenses/THPRAC-MIT.txt'],
+ ['licenses/freetype-ftl.txt','licenses/FreeType-FTL.txt'],
  ['licenses/tweet-meta-mit.txt','licenses/Tweet-META-MIT.txt'],
  ['licenses/eagler-touhou-launcher-gpl-3.0.txt','licenses/eagler-touhou-launcher-GPL-3.0.txt'],
  ['licenses/eagler-touhou-th12-mit.txt','licenses/eagler-touhou-th12-MIT.txt'],
@@ -48,7 +50,7 @@ export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
-   'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
+   'tools/sound-identity-library.js', ...minchoRasterInputs, ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
  for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
@@ -96,6 +98,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  const output=join(realpathSync(dirname(resolve(out))),resolve(out).split(sep).at(-1));
  if(output===core||output===site||below(core,output)||below(site,output))throw new Error('Use a new Runtime output outside both input roots');
  const {receipt,payload,coreGeneration}=readLauncherCorePayload(core);
+ for (const [name,bytes] of buildMinchoRaster()) payload.set(name,bytes);
  buildPracticeUi({output:join(site,'runtime')});
  for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
   const file='runtime/'+name;payload.set(file,read(site,file));

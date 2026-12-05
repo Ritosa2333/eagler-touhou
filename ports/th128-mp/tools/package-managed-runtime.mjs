@@ -48,6 +48,7 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
   if(!html.includes('src="./managed-entry.mjs"')||!html.includes('href="./managed.css"'))throw new Error('Managed Runtime shell is missing its entry');
   emit('th128.html',Buffer.from(html.replace('src="./managed-entry.mjs"','src="./ports/th128-mp/site/managed-entry.mjs"')
     .replace('href="./managed.css"','href="./ports/th128-mp/site/managed.css"')));
+  module('ports/th128/site/runtime/peak-limiter-worklet.mjs');
   module('ports/th128-mp/site/managed-entry.mjs');emit('ports/th128-mp/site/managed.css',file(mp,'site/managed.css'));
   const receipt=JSON.parse(file(coreRoot,'runtime/build.json')),coreGeneration=receipt.generation;
   const coreDir=`runtime/builds/${coreGeneration}`;

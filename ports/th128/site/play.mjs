@@ -1,6 +1,7 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
-import {createJapaneseDialoguePainter,loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
+import {createJapaneseDialoguePainter,createJapaneseSpellPainter,decodeText,loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
+import {loadOriginalMinchoRaster} from './runtime/original-mincho-raster.mjs';
 import {selectRuntimeCore} from './runtime/runtime-core.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
@@ -8,7 +9,7 @@ import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
 import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './runtime/music-output.mjs';
 import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
-import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
+import {bindGameAudioMix,applyGameAudioMix,createGameAudioOutput} from './runtime/game-audio-mix.mjs';
 import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
 import {mountLocalBindings} from './runtime/local-input-bindings.mjs';
 import {mountThprac128Menu} from './runtime/thprac128-menu.mjs';
@@ -2264,7 +2265,7 @@ function drainMusicControlLegacy(){
 function syncGameplayMusicState(message){
   const messageTrack=state.stageSelection?.stage.music?.[1];
   if(!message||!messageTrack||!state.stageMusic||message.musicSerial===state.messageMusicSerial)return;
-  state.stageMusic.switchTo(messageTrack);recordOwnedHeardTrack(messageTrack).catch(error);state.messageMusicSerial=message.musicSerial;
+  state.stageMusic.switchTo(messageTrack,{fromDialogue:true});recordOwnedHeardTrack(messageTrack).catch(error);state.messageMusicSerial=message.musicSerial;
   if(state.stageIntroLoaded)stageIntroCaption(messageTrack,1);
 }
 function assertSynchronousWorldDrainAllowed(){
@@ -2281,7 +2282,7 @@ async function prepareGameSounds(base,signal,tracks,selection=null){
   if(typeof globalThis.AudioContext!=='function')return null;
   const demo=state.titleDemoRun;
   if(demo){
-    const audio=ensureTitleAudioContext(),gain=state.gain,queue=new GameSoundQueue(audio,gain);
+    const audio=ensureTitleAudioContext(),gain=state.gain,queue=new GameSoundQueue(audio,gain,{originalVolume:true});
     try{
       await queue.load(await readJson('/assets/runtime/sound-bindings.json',signal),base,safeAssetUrl,{signal});
       return {audio,gain,queue,music:null,retainedTitle:demo};
@@ -2289,8 +2290,14 @@ async function prepareGameSounds(base,signal,tracks,selection=null){
   }
   const retained=selection?.thpracRetainFrom&&state.audio?.state!=='closed'&&state.stageMusic?.retainPracticeOwner(selection.thpracRetainFrom,selection,tracks[0]);
   const audio=retained?state.audio:new AudioContext(),gain=retained?state.gain:audio.createGain();
-  if(!retained){gain.gain.value=Number(find('#volume').value)/100;gain.connect(audio.destination);if(localVolumes)bindGameAudioMix(audio,gain,localVolumes);}
-  const queue=new GameSoundQueue(audio,gain),music=retained?state.stageMusic:new StageMusic(audio,gain);
+  if(!retained){
+    const output=await createGameAudioOutput(audio);
+    const saved=state.mainSavedSettings,legacy=Number(find('#volume').value);
+    const volumes=localVolumes??{musicVolume:saved?.bgm??legacy,effectsVolume:saved?.se??legacy};
+    gain.connect(output);
+    bindGameAudioMix(audio,gain,volumes,output,{originalBgm:true});
+  }
+  const queue=new GameSoundQueue(audio,gain,{originalVolume:true}),music=retained?state.stageMusic:new StageMusic(audio,gain);
   try{
     state.loadingAudio=audio;
     try{await audio.resume();}finally{if(state.loadingAudio===audio)state.loadingAudio=null;}
@@ -2358,13 +2365,18 @@ function buildOptions(){
   }));
   updateMenuSelection();
 }
+function refreshBattleVolume(value){
+  if(state.gameSounds?.gain&&state.gameSounds.gain!==state.gain)state.gameSounds.gain.gain.value=value/100;
+  state.gameSounds?.syncOutputVolume();
+}
 function setLocalVolume(key,value){
   if(!localVolumes||!Object.hasOwn(localVolumes,key)||!Number.isInteger(value)||value<0||value>100)return;
   localVolumes={...localVolumes,[key]:value};writeLocalPlayerSettings(window,{[key]:value});
   if(state.gain)applyGameAudioMix(state.gain,localVolumes);
+  if(key==='musicVolume')state.stageMusic?.syncOutputVolume();
   if(key==='effectsVolume'){
     menu.volume=value;find('#volume').value=String(value);
-    if(state.gameSounds?.gain&&state.gameSounds.gain!==state.gain)state.gameSounds.gain.gain.value=value/100;
+    refreshBattleVolume(value);
     savePreference('volume',value);
   }
   localTools?.syncVolumes();
@@ -2373,7 +2385,9 @@ function setMenuVolume(value){
   menu.volume=Math.max(0,Math.min(100,Math.round(value)));
   if(localVolumes){setLocalVolume('musicVolume',menu.volume);setLocalVolume('effectsVolume',menu.volume);if(menu.page==='options')buildOptions();return;}
   find('#volume').value=String(menu.volume);
-  if(state.gain)state.gain.gain.value=menu.volume/100;
+  if(state.gain&&!applyGameAudioMix(state.gain,{musicVolume:menu.volume,effectsVolume:menu.volume}))state.gain.gain.value=menu.volume/100;
+  state.stageMusic?.syncOutputVolume();
+  refreshBattleVolume(menu.volume);
   savePreference('volume',menu.volume);
   if(menu.page==='options')buildOptions();
 }
@@ -3697,21 +3711,36 @@ find('#ecl').addEventListener('click',async()=>{
 });
 const originalStageFontLoads=new Map();
 const drawJapaneseDialogue=createJapaneseDialoguePainter();
-let originalJapaneseMinchoFamily;
+const drawJapaneseSpell=createJapaneseSpellPainter();
+let originalJapaneseMinchoFamily, originalJapaneseRaster;
+let watchingOriginalMincho = false;
+function watchOriginalStageTextFont(variant) {
+  if (watchingOriginalMincho || variant !== 'ja' || thcrapLocalization()) return;
+  watchingOriginalMincho = true;
+  loadOriginalMinchoRaster(raster => {
+    originalJapaneseRaster = raster;
+    state.stageTextPresentation = null;
+    if (state.active && state.worldMode && !state.backgroundPaused) draw();
+  });
+}
 async function ensureOriginalStageTextFont(variant){
   if(variant==='en')return;
   if(!['zh','ja'].includes(variant))throw new Error('Unsupported original text font variant');
   if(!originalStageFontLoads.has(variant))originalStageFontLoads.set(variant,(async()=>{
+    const patch=thcrapLocalization();
+    if(variant==='ja'&&!patch){
+      const mincho=await new FontFace('TH128OriginalMincho','local("MS Mincho"), local("ＭＳ 明朝")').load().catch(()=>null);
+      if(mincho){document.fonts.add(mincho);originalJapaneseMinchoFamily=mincho.family;}
+      return mincho?.family??null;
+    }
     const source=variant==='zh'?'local("SimHei"), local("黑体")':'local("MS Gothic"), local("ＭＳ ゴシック")';
     const face=new FontFace(variant==='zh'?'TH128OriginalHeiti':'TH128OriginalGothic',source,{style:'normal',weight:'400'});
-    const mincho=variant==='ja'?new FontFace('TH128OriginalMincho','local("MS Mincho"), local("ＭＳ 明朝")').load().catch(()=>null):null;
     try{
-      const [,minchoFace]=await Promise.all([face.load(),mincho]);
+      await face.load();
       document.fonts.add(face);
-      if(minchoFace){document.fonts.add(minchoFace);originalJapaneseMinchoFamily=minchoFace.family;}
       return face.family;
     }
-    catch(problem){if(!thcrapLocalization())throw problem;return null;}
+    catch(problem){if(!patch)throw problem;return null;}
   })());
   return originalStageFontLoads.get(variant);
 }
@@ -3734,7 +3763,7 @@ function disposeOriginalStageTextRasters(bank){
 function originalStageTextFamily(variant){
   if(variant==='en')return 'Arial, sans-serif';
   if(!originalStageFontLoads.has(variant))throw new Error('Original stage text font is not ready');
-  return variant==='zh'?'"TH128OriginalHeiti", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif':'"TH128OriginalGothic"';
+  return variant==='zh'?'"TH128OriginalHeiti", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif':'"TH128OriginalGothic", "TH128 MS Gothic", "TH128 Unifont", sans-serif';
 }
 function enemyAnimationBankLimit(selection,names){
   const expected=['enemy.anm','enemy_ll.anm','boss04.anm','enemy_bf.anm'];
@@ -3836,7 +3865,12 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       discardPendingCarry();
       state.handoffFailed=false;state.handoff=false;++state.handoffGeneration;
     }
-    if(shots){await ensureOriginalStageTextFont(find('#variant').value);preparedTextRasters=await prepareOriginalStageTextRasters(base,find('#variant').value,signal);}
+    if(shots){
+      const variant=find('#variant').value;
+      watchOriginalStageTextFont(variant);
+      await ensureOriginalStageTextFont(variant);
+      preparedTextRasters=await prepareOriginalStageTextRasters(base,variant,signal);
+    }
     if(shots){
       const tracks=presentation.bossMusic?[stage.music[1],...stage.music.filter(name=>name!==stage.music[1])]:stage.music;
       pendingAudio=await prepareGameSounds(base,signal,tracks,selection);
@@ -5454,7 +5488,7 @@ window.th128Debug={
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
         }else if(originalJapanese){
-          drawJapaneseDialogue(context,line,originalJapaneseMinchoFamily);
+          drawJapaneseDialogue(context,line,originalJapaneseMinchoFamily,originalJapaneseRaster?.dialogue);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;
@@ -5469,6 +5503,8 @@ window.th128Debug={
         context.save();context.beginPath();context.rect(128,16,384,448);context.clip();
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{kind:'spell',rawHex:spell.title.map(value=>value.toString(16).padStart(2,'0')).join(''),x:pose.x,y:pose.y,sx:pose.sx,sy:pose.sy,alpha:(pose.color>>>24)/255,outlineAlpha:(pose.color>>>24)/255,align:'right'});
+        }else if(originalJapanese){
+          drawJapaneseSpell(context,decodeText(spell.title,'shift_jis'),pose,originalJapaneseMinchoFamily,originalJapaneseRaster?.spell);
         }else{
           const title=patch?.spells?.[spell.id]??patch?.spells?.[spell.id-(spell.id%4)]
             ??new TextDecoder('shift_jis',{fatal:true}).decode(Uint8Array.from(spell.title));

@@ -55,7 +55,7 @@ export function readTh128RoomOptions(options,identity){
     difficulty:options.netplayDifficulty,route:options.netplayDifficulty===4?'EX':'A',challengeMode:options.netplayChallengeMode??false,
     ...(options.netplayRandomCirnoPalette===true?{randomCirnoPalette:true,cirnoPaletteSet}:{}),
     freezeMotivationMultiplier:options.netplayFreezeMotivationMultiplier??1,
-    inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.resourceSHA256}):createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:`${room}-${run}`,epoch:1,mode:'parallel-stage',route:'A1-3',seed,
+    inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.gameplayResourceSHA256??identity.resourceSHA256}):createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:`${room}-${run}`,epoch:1,mode:'parallel-stage',route:'A1-3',seed,
     inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity?.coreSHA256,resourceSHA256:identity?.resourceSHA256});
   const ice=options.netplayIceServers??[],count=options.netplaySpectatorCount??0;
   if(!Array.isArray(ice)||ice.length>32||!int(count,0,128))throw invalid('Invalid TH128 room transport settings');

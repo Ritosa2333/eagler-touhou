@@ -148,7 +148,7 @@ export function matchesBuiltCore(receipt,{wasmEh=false}={}) {
   return receipt.generation===generation&&receipt.entry===`runtime/builds/${generation}/core.mjs`;
 }
 
-function build({wasmEh=false}={}) {
+async function build({wasmEh=false}={}) {
   for(const source of sources)if(!fs.existsSync(path.join(root,source)))throw new Error(`Missing runtime implementation ${source}`);
   const requested=process.env.TH128_EMCC ?? (process.env.EMSDK && path.join(process.env.EMSDK,'upstream','emscripten','emcc.py'));
   if(!requested)throw new Error('Set EMSDK or TH128_EMCC to an activated Emscripten 4.0.22 SDK.');
@@ -167,6 +167,7 @@ function build({wasmEh=false}={}) {
   const built=spawnSync(python,[compiler,...sources,...compilerFlags,'-o',path.join(buildOutput,'core.mjs')],{cwd:root,stdio:'inherit',env:environment});
   if(built.status!==0){process.exitCode=built.status??1;return;}
   if(JSON.stringify(describeCoreInputs({wasmEh}))!==JSON.stringify(input))throw new Error('TH128 sources changed during compilation.');
+  const mincho = wasmEh ? new Map() : (await import('./build-mincho-raster.mjs')).buildMinchoRaster();
   const artifacts=Object.fromEntries(['core.mjs','core.wasm'].map(name=>{
     const bytes=fs.readFileSync(path.join(buildOutput,name));return [name,{bytes:bytes.length,sha256:hash(bytes)}];
   }));
@@ -185,8 +186,14 @@ function build({wasmEh=false}={}) {
     fs.unlinkSync(path.join(buildOutput,name));
   }
   fs.rmdirSync(buildOutput);
+  const minchoRaster = {};
+  for (const [name,bytes] of mincho) {
+    fs.writeFileSync(path.join(target,name),bytes);
+    minchoRaster[name] = {bytes:bytes.length,sha256:hash(bytes)};
+  }
   const manifest={schema:receiptSchema,game:'th128',compiler:'emscripten4.0.22',generation,
-    entry:`runtime/builds/${generation}/core.mjs`,packageDataLayout,sourceFiles,hostInputs,compilerFlags,artifacts};
+    entry:`runtime/builds/${generation}/core.mjs`,packageDataLayout,sourceFiles,hostInputs,compilerFlags,artifacts,
+    ...(!wasmEh ? {minchoRaster} : {})};
   const manifestStage=path.join(output,`.build-${process.pid}.json`);
   fs.writeFileSync(manifestStage,JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
   fs.renameSync(manifestStage,path.join(output,wasmEh?'wasm-eh-build.json':'build.json'));
@@ -196,5 +203,5 @@ function build({wasmEh=false}={}) {
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))){
   const args=process.argv.slice(2);
   if(args.length&&(args.length!==1||args[0]!=='--wasm-eh'))throw new Error('Usage: node tools/build-runtime.mjs [--wasm-eh]');
-  build({wasmEh:args.length===1});
+  await build({wasmEh:args.length===1});
 }

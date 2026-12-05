@@ -6,6 +6,7 @@ import {bindManagedDatProvider,openManagedDatPackage} from './runtime/managed-da
 import {createReplayFileBridge} from './runtime/replay-file-bridge.mjs';
 import {createPageLaunchContext,installPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {mountLocalLaunchPanel} from './runtime/local-launch-panel.mjs';
+import {requestLocalMinchoFont} from './runtime/original-mincho-raster.mjs';
 import {configureLocalPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 const main=document.querySelector('main');
 if(main)main.hidden=true;
@@ -63,7 +64,12 @@ async function launch(config=null){
   requireCurrent();installResourceFetchProvider(provider);
   if(config){pageLaunch=createPageLaunchContext({config,onPresented:actual=>launcher?.notePresented(actual),
     onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
-  else if(localLaunchPanel){const settings=localLaunchPanel.settings();configureLocalPlayerLaunch(settings);if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});}
+  else if(localLaunchPanel){
+   const settings=localLaunchPanel.settings();
+   if(settings.language==='ja')requestLocalMinchoFont();
+   configureLocalPlayerLaunch(settings);
+   if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});
+  }
   // The original startup ANM is drawn before the game reports Title ready.
   if(main)main.hidden=false;
   if(loader)loader.hidden=true;

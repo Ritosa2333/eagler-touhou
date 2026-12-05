@@ -1,4 +1,5 @@
 import {fetchResource} from '../resource-fetch.mjs';
+import {battleAudioOutput,battleMusicVolume,originalVolumeRaw as originalTitleVolumeRaw} from './game-audio-mix.mjs';
 import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './music-output.mjs';
 import {nativeProfileView,nativeRouteScorePacket,checkedStoredScoreProfile} from './title-records.mjs';
 export {nativeRouteScorePacket,validatedOwnedNativeTitleRecord} from './title-records.mjs';
@@ -33,7 +34,11 @@ export class StageMusic {
     const response=await fetchResource(resolveUrl(base,track.file),{signal});
     if(response.status===404){loaded.set(name,{track:{...track},buffer:silentMusicBuffer(this.context)});continue;}
     if(!response.ok)throw new Error('Original stage music asset unavailable');
-    const buffer=await this.context.decodeAudioData(await response.arrayBuffer());
+    const bytes=await response.arrayBuffer();
+    const nativePcm=track.codec==='pcm-s16le';
+    const buffer=nativePcm?originalSoundPCM(this.context,bytes,16):await this.context.decodeAudioData(bytes);
+    if(nativePcm&&(buffer?.sampleRate!==track.sampleRate||buffer.numberOfChannels!==track.channels))
+      throw new Error('Original soundtrack PCM format differs from the track metadata');
     if(this.disposed||signal?.aborted)throw new DOMException('Aborted music decoding','AbortError');
     if(!Number.isFinite(buffer.duration)||buffer.duration+1/track.sampleRate<track.loopEnd)throw new Error('Original music loop exceeds decoded PCM');
     loaded.set(name,{track:{...track},buffer});
@@ -54,14 +59,14 @@ export class StageMusic {
     try{source.stop();}catch{}
     source.disconnect();
   }
-  start(){
+  start(delaySeconds=0){
     if(this.disposed)throw new Error('Stage music is disposed');
     if(this.source)throw new Error('Stage music already started');
     if(!this.buffer||!this.track)throw new Error('Stage music is not loaded');
     this.cancelFade();
     const source=this.context.createBufferSource();
     source.buffer=this.buffer;source.loop=true;source.loopStart=this.track.loopStart;source.loopEnd=this.track.loopEnd;
-    source.connect(this.output);source.start();this.source=source;
+    source.connect(this.output);source.start(delaySeconds ? this.context.currentTime+delaySeconds : 0);this.source=source;
   }
   fadeOut(seconds){
     if(this.disposed)throw new Error('Stage music is disposed');
@@ -71,13 +76,10 @@ export class StageMusic {
     if(seconds===0){this.stopSource();this.cancelFade();return {seconds:0,immediate:true};}
     const now=this.context.currentTime;
     if(!Number.isFinite(now))throw new Error('Invalid audio clock');
-    const end=now+seconds,target=Math.pow(10,-5000/2000);
+    const end=now+seconds,target=Math.pow(10,-5000/2000),source=this.source;
     this.cancelFade();
-    this.output.gain.cancelScheduledValues(now);
-    this.output.gain.setValueAtTime(1,now);
-    this.output.gain.exponentialRampToValueAtTime(target,end);
-    const source=this.source;
-    this.fade={seconds,start:now,end,source,target};
+    this.fade={seconds,start:now,end,source,target,frames:Math.round(seconds*60)};
+    if(!this.syncOutputVolume())this.output.gain.exponentialRampToValueAtTime(target,end);
     source.onended=()=>{if(this.source===source){this.source=null;this.fade=null;}};
     try{source.stop(end);}catch{}
     return {seconds,start:now,end,target,immediate:false};
@@ -86,13 +88,31 @@ export class StageMusic {
     if(!Number.isInteger(frames)||frames<0)throw new Error('Invalid original BGM fade frame count');
     return this.fadeOut(frames/60);
   }
+  syncOutputVolume(){
+    const fade=this.fade,percent=battleMusicVolume(this.context,this.gain);
+    if(percent===null||!fade?.frames||fade.frames>36000)return false;
+    const now=this.context.currentTime;
+    if(now>=fade.end)return true;
+    const first=Math.min(fade.frames-1,Math.max(0,Math.floor((now-fade.start)*60+1e-8)));
+    const gain=this.output.gain, steady=originalTitleVolumeRaw('bgm',percent);
+    gain.cancelScheduledValues(now);
+    // DirectSound applies the slider to each tick's fade value before converting from dB.
+    for(let tick=first;tick<fade.frames;tick++){
+      const raw=Math.trunc(5000*(fade.frames-tick)/fade.frames)-5000;
+      const relative=originalTitleVolumeRaw('bgm',percent,raw)-steady;
+      gain.setValueAtTime(Math.pow(10,relative/2000),tick===first?now:fade.start+tick/60);
+    }
+    return true;
+  }
   snapshot(){return {track:this.track?.name??null,playing:Boolean(this.source)&&!this.disposed,loopStart:this.track?.loopStart??0,loopEnd:this.track?.loopEnd??0};}
-  switchTo(name){
+  switchTo(name,{fromDialogue=false}={}){
     if(this.disposed)throw new Error('Stage music is disposed');
     const next=this.preloaded.get(name);if(!next)throw new Error(`Original track was not preloaded: ${name}`);
     if(this.track?.name===name&&this.source)return;
     this.cancelFade();this.stopSource();
-    this.track=next.track;this.buffer=next.buffer;this.start();
+    this.track=next.track;this.buffer=next.buffer;
+    // The original dialogue command starts its new stream four 60 Hz ticks after stopping the old track.
+    this.start(fromDialogue ? 4/60 : 0);
   }
   dispose(){
     if(this.disposed)return;this.disposed=true;
@@ -148,7 +168,7 @@ class SoundIdentityHost {
   clear(){for(const slot of this.slots){slot.identifier=-1;slot.count=0;slot.pans.fill(0);}}
 }
 
-function originalSoundPCM(context, bytes) {
+function originalSoundPCM(context, bytes, requiredBits) {
   const wave = new DataView(bytes);
   if (wave.byteLength < 12 || wave.getUint32(0) !== 0x52494646 || wave.getUint32(8) !== 0x57415645) return null;
 
@@ -174,7 +194,7 @@ function originalSoundPCM(context, bytes) {
   const alignment = wave.getUint16(format + 12, true);
   const bits = wave.getUint16(format + 14, true);
   if (channels !== 1 && channels !== 2) throw new Error('Unsupported original WAV channel count');
-  if (encoding !== 1 || (bits !== 8 && bits !== 16)) return null;
+  if (encoding !== 1 || (bits !== 8 && bits !== 16) || (requiredBits && bits !== requiredBits)) return null;
   if (alignment !== channels * bits / 8 || !data.size || data.size % alignment) {
     throw new Error('Invalid original WAV PCM alignment');
   }
@@ -195,11 +215,27 @@ function originalSoundPCM(context, bytes) {
 export class GameSoundQueue {
   #ownedIdentityHost;
   static #resampleWeights;
-  constructor(context,gain){
+  static #originalRateWeights = new Map();
+  constructor(context,gain,{originalVolume=false}={}){
     this.context=context;this.gain=gain;this.buffers=new Map();this.channels=new Map();
     this.pendingIds=new Set();this.disposed=false;this.identityHost=new SoundIdentityHost();this.retiredChannels=new Set();
     this.#ownedIdentityHost=this.identityHost;
+    this.originalVolume=originalVolume;
     this.maxChannels=12;this.maxQueuedPerChannel=60;
+  }
+  #voiceGain(raw){
+    if(!this.originalVolume)return Math.pow(10,raw/2000);
+    const master=this.gain.gain.value;
+    if(master===0)return 0;
+    // The gain bus also serves the pause context. Compensate for its linear gain per voice.
+    const native=originalTitleVolumeRaw('se',Math.round(master*100),raw);
+    return Math.pow(10,native/2000)/master;
+  }
+  syncOutputVolume(){
+    if(!this.originalVolume)return;
+    for(const channel of this.channels.values()){
+      if(channel.gain)channel.gain.gain.value=this.#voiceGain(channel.item.volumeRaw);
+    }
   }
   async load(bindings,base,resolveUrl,{signal}={}){
     for(const [identifier,sound] of Object.entries(bindings.sounds??{})){
@@ -223,6 +259,11 @@ export class GameSoundQueue {
     if ((buffer.sampleRate !== 22050 && buffer.sampleRate !== 44100) || !(rate > buffer.sampleRate)) return buffer;
     const outputs = item.outputs ??= new Map();
     if (outputs.has(rate)) return outputs.get(rate);
+    if (buffer.sampleRate === 22050 && (rate === 44100 || rate === 48000)) {
+      const output = this.#resampleOriginalEffects(buffer, rate);
+      outputs.set(rate, output);
+      return output;
+    }
     const weights = GameSoundQueue.#resampleWeights ??= Array.from({length: 257}, (_, phase) => {
       const sinc = x => x === 0 ? 1 : Math.sin(Math.PI*x)/(Math.PI*x);
       const taps = [-1, 0, 1, 2].map(offset => {
@@ -244,6 +285,49 @@ export class GameSoundQueue {
       }
     }
     outputs.set(rate, output);
+    return output;
+  }
+  #resampleOriginalEffects(buffer, rate) {
+    const [phaseStep, phases] = rate === 44100 ? [1, 2] : [147, 320];
+    const cache = GameSoundQueue.#originalRateWeights;
+    if (!cache.has(rate)) {
+      // The DirectSound impulse response gives the window in source samples.
+      const i0 = x => {
+        let sum = 1, term = 1;
+        for (let k = 1; k <= 18; k++) {
+          term *= (x / (2 * k)) ** 2;
+          sum += term;
+        }
+        return sum;
+      };
+      const beta = 10.05, radius = 31.125, cutoff = .96633743, gain = i0(beta);
+      const response = Array.from({length: phases}, (_, phase) => Float64Array.from({length: 64}, (_, tap) => {
+        const sample = phase / phases - (tap - 31);
+        if (Math.abs(sample) > radius) return 0;
+        const x = cutoff * sample;
+        const sinc = x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+        const window = i0(beta * Math.sqrt(1 - (sample / radius) ** 2)) / gain;
+        return cutoff * sinc * window;
+      }));
+      cache.set(rate, response);
+    }
+    const response = cache.get(rate);
+    const length = Math.round(buffer.length * phases / phaseStep);
+    const output = this.context.createBuffer(buffer.numberOfChannels, length, rate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const input = buffer.getChannelData(channel), result = output.getChannelData(channel);
+      for (let frame = 0; frame < length; frame++) {
+        const position = frame * phaseStep;
+        const left = Math.floor(position / phases) - 31;
+        const weights = response[position % phases];
+        const low = Math.max(0, -left), high = Math.min(weights.length, input.length - left);
+        let sample = 0;
+        for (let tap = low; tap < high; tap++) {
+          sample += input[left + tap] * weights[tap];
+        }
+        result[frame] = sample;
+      }
+    }
     return output;
   }
   enqueue(identifier,positionX){
@@ -349,7 +433,7 @@ export class GameSoundQueue {
       const [leftGain,rightGain]=directSoundPanGains(pan);
       source.buffer=this.#playbackBuffer(channel.item);
       source.loop=Boolean(channel.item.loop);
-      channel.gain.gain.value=Math.pow(10,channel.item.volumeRaw/2000);
+      channel.gain.gain.value=this.#voiceGain(channel.item.volumeRaw);
       left.gain.value=leftGain;
       right.gain.value=rightGain;
       if(splitter){
@@ -1025,14 +1109,7 @@ export class TitleSoundWindowConsumer{
 }
 
 
-export function originalTitleVolumeRaw(kind,percent,baseRaw=0){
-  if(!['bgm','se'].includes(kind)||!Number.isInteger(percent)||percent<0||percent>100||!Number.isInteger(baseRaw)||baseRaw< -10000||baseRaw>0)
-    throw new Error('Original Title volume domain rejected');
-  if(percent===0)return -10000;
-  const remaining=Math.fround(1-Math.fround(percent/100));
-  const power=kind==='bgm'?Math.fround(remaining*remaining):Math.fround(remaining*remaining*remaining);
-  return Math.trunc(Math.fround(1-power)*(baseRaw+5000))-5000;
-}
+export {originalTitleVolumeRaw};
 class OriginalTitleSoundQueue extends GameSoundQueue{
   constructor(context,gain){super(context,gain);this.percent=80;}
   setPercent(percent){
@@ -1164,7 +1241,10 @@ export class OriginalTitleAudio{
     if(!context||!gain||!Array.isArray(tracks)||[resolveUrl,onStopTitle,onStartTitle,onPreview].some(callback=>typeof callback!=='function')
       ||typeof bgmLedger?.commit!=='function')throw new Error('Original Title audio consumers unavailable');
     Object.assign(this,{context,gain,base,tracks,resolveUrl,signal,onStopTitle,onStartTitle,onPreview,bgmLedger});
-    this.sounds=new OriginalTitleSoundQueue(context,gain);this.bgmGain=context.createGain();this.bgmGain.connect(musicOutput(context,gain));
+    const battleOutput=battleAudioOutput(context,gain);
+    this.sounds=new OriginalTitleSoundQueue(context,battleOutput??gain);
+    this.bgmGain=context.createGain();
+    this.bgmGain.connect(battleOutput&&musicOutputEnabled()?battleOutput:musicOutput(context,gain));
     this.music=new StageMusic(context,this.bgmGain);this.disposed=false;this.pendingBgm=null;
   }
   checked(){if(this.disposed||this.signal?.aborted||this.context.state==='closed')throw new DOMException('Original Title audio cancelled','AbortError');}

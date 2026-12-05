@@ -10,8 +10,8 @@ test('a confirmed frame dispatches the original SE operations once, honours susp
 test('original OGG stage/boss switches and native fade are committed on timeline events, not on simulation',async()=>{
  const events=new EventTarget(),ctx={state:'running',createGain:()=>({connect(){},disconnect(){}}),destination:{},close(){return Promise.resolve();}},scope=new AbortController(),commands=[];
  const resources={base:'https://room.invalid/assets/',musicTracks:['a','b'],async read(k){return new TextEncoder().encode(JSON.stringify(k==='atlas'?{stages:[{id:1,music:['a','b']}]}:{sounds:{}}));}};
- const music={async load(_tracks,_base,_resolve,opts){commands.push(['load',...opts.tracks]);},switchTo(n){commands.push(n);},fadeOutFrames(n){commands.push(['fade',n]);},dispose(){commands.push('dispose');}},queue={async load(){},dispose(){}};
- const sound=await openCoopSound({resources,signal:scope.signal,events,createContext:()=>ctx,makeQueue:()=>queue,musicEnabled:true,makeMusic:()=>music});sound.commit(null,{musicTrack:[1,0]});sound.commit(null,{musicTrack:[1,1]});sound.commit(null,{musicFade:120});sound.close();assert.deepEqual(commands,[['load','a','b'],'a','b',['fade',120],'dispose']);
+ const music={async load(_tracks,_base,_resolve,opts){commands.push(['load',...opts.tracks]);},switchTo(name,timing){commands.push(['track',name,timing.fromDialogue]);},fadeOutFrames(n){commands.push(['fade',n]);},dispose(){commands.push('dispose');}},queue={async load(){},dispose(){}};
+ const sound=await openCoopSound({resources,signal:scope.signal,events,createContext:()=>ctx,makeQueue:()=>queue,musicEnabled:true,makeMusic:()=>music});sound.commit(null,{musicTrack:[1,0]});sound.commit(null,{musicTrack:[1,1]});sound.commit(null,{musicFade:120});sound.close();assert.deepEqual(commands,[['load','a','b'],['track','a',false],['track','b',true],['fade',120],'dispose']);
 });
 test('shared pause freezes the stage clock but original menu clips remain audible; terminal stops that source',async()=>{
  const calls=[],lanes=[],owner=new AbortController(),events=new EventTarget();

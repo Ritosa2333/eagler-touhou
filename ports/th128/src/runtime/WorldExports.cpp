@@ -3086,7 +3086,7 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
                 info.spriteRemap[index]=*mapped;
             }
             auto visual=visualRuntime->create(info,error,[&birth](th128::bullet::BulletVisuals::Visual& visual,std::string& reason){
-                    return th128::bullet::initializeBirthExtension1048576(birth,visual.primary.control(),world->playerAimPosition(),
+                    return th128::bullet::initializeBirthExtensions(birth,visual.primary.control(),world->playerAimPosition(),
                         [](int identifier,std::string& failure){
                             if(grazeSounds.size()>=65536){failure="extension sound journal budget";return false;}
                             grazeSounds.push_back({identifier,0});return true;
@@ -3416,7 +3416,7 @@ int th128_world_enable_messages(const void* data,unsigned size,const void* text,
             stageTransitionError=error;return false;
         }
         if(event.opcode==19)++messageMusicSerial;
-        if(event.opcode==11){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
+        if(event.playConfirmSound){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
         return true;
     },operationError))return 0;
     if(!world->setMessageHost([](int entry,std::string& error){return messages->start(entry,error);},[](std::string&)->std::optional<bool>{return messages->holdsEcl();},
@@ -4885,7 +4885,7 @@ int th128_world_tick(){
             if(messagesConfigured&&messages->state().active){
                 if(!playerFire->suspend([](int operation,int identifier,std::string& error){
                     if(grazeSounds.size()>=65536){error="dialogue fire sound journal budget";return false;}
-                    grazeSounds.push_back({identifier,world->playerAimPosition().x,operation});return true;
+                    grazeSounds.push_back({identifier,0.f,operation});return true;
                 },operationError)||!playerHit->setHeldTimer(playerFire->state().held,operationError)){world->reportRuntimeFault(operationError);return 0;}
             }else{
             if(!playerFire->heldTimer(playerHit->snapshot().heldTimer,operationError)
@@ -4895,7 +4895,8 @@ int th128_world_tick(){
                     grazeGlobals.powerRaw,[](int count,std::string& error){const auto position=world->playerAimPosition();
                         return playerShots->emitCycle(cumulativeFrozenArea,shotDifficulty,count,{position.x,position.y,.1f},error);},
                     [](int operation,int identifier,std::string& error){if(grazeSounds.size()>=65536){error="fire sound journal budget";return false;}
-                        grazeSounds.push_back({identifier,world->playerAimPosition().x,operation});return true;},
+                        // The original queues centered cues before the separate live pan update.
+                        grazeSounds.push_back({identifier,operation==2?world->playerAimPosition().x:0.f,operation});return true;},
                     [](int power,std::string& error){const auto position=world->playerAimPosition();return iceHost->activate(power,{position.x,position.y,position.z},error);},
                     operationError,
                     [](int,std::string& reason){

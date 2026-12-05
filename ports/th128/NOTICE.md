@@ -10,6 +10,8 @@
 - TH128 replay fixer：参考 `kikones34/th128-replay-fixer` 固定提交 `595d1451edbf4a55e121d45174b877f6eb0446d5`。录像编解码研究说明位于 `docs/research/replay.md` 和 `docs/research/replay-browser.md`，MIT 许可保留在 `docs/research/replay-license.txt` 与 `licenses/kikones34-MIT.txt`。
 - THPRAC 练习参数与练习 Replay 封装参考上游实现，保留 [MIT 与归属](licenses/THPRAC-MIT.txt)。借用的 Eagler Touhou 触控设置与布局保留 [改编说明](licenses/EAGLER-TOUCH-NOTICE.md)、[GPL-3.0 许可](licenses/eagler-touhou-launcher-GPL-3.0.txt)及对应源码。
 
+- 日语文字光栅化模块基于 FreeType 团队的 FreeType 2.13.3。发布包附带 [FreeType 许可](licenses/FreeType-FTL.txt)。字体由浏览器按需读取用户授权的本机文件。
+
 ## 外部研究工具
 
 - Touhou Toolkit：参考 `thpatch/thtk`；原研究环境使用 Windows release 12。工具二进制没有随本仓库分发。格式研究参考提交 `917a3d3858850f01276b7fb5b9327e2c24d27d5b`，不将它与 release 12 声称为同一版本。

@@ -24,6 +24,10 @@ export function makeCoopRules(input){
  if([w.coreSHA256,w.resourceSHA256].some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h)))throw Error('Missing co-op core/package identity');
  const [stageId,ecl]=entries.get(w.route),rules=Object.freeze({...w,randomCirnoPalette:w.randomCirnoPalette===true,freezeMotivationMultiplier:w.freezeMotivationMultiplier??1,stageId,ecl,tickRate:60});wireOf.set(rules,w);return rules;
 }
+// Existing recordings were identified by the complete installation.
+export function matchesCoopResources(rules,build){
+  return rules.resourceSHA256===build?.resourceSHA256||rules.resourceSHA256===build?.gameplayResourceSHA256;
+}
 export function coopWire(rules){const wire=wireOf.get(rules);if(!wire)throw Error('Not a validated co-op rule');return wire;}
 export async function coopFingerprint(rules){const bytes=new TextEncoder().encode(JSON.stringify(coopWire(rules)));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');}
 export async function checkCoopAgreement(local,wire,claim){const remote=makeCoopRules(wire);if(JSON.stringify(coopWire(local))!==JSON.stringify(coopWire(remote))||claim!==await coopFingerprint(remote))throw Error('Co-op room settings or build differ');return remote;}

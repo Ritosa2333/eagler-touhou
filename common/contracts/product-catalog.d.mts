@@ -798,6 +798,7 @@ export declare const PRODUCT_GAMES: Readonly<{
     th128: Readonly<{
         testOnly: true; importOnly: true;
         number: "12.8"; title: "妖精大戦争"; subtitle: "東方三月精"; cardArtwork: "th128.jpg";
+        originalJapaneseFont: "MS-Mincho";
         storage: Readonly<{saveRoot: "/savesth128"; scoreFile: "scoreth128.dat"; scoreReadOnly: true; configFiles: readonly string[]}>;
         runtime: "./runtime/th128/th128.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
         multiplayerRuntime: "./runtime/th128/multiplayer/th128.html";

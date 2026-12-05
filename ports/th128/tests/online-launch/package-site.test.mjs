@@ -129,6 +129,36 @@ test('publishes both backends from a paired manifest and rejects a missing accel
   assert.deepEqual(readFileSync(join(options.outputRoot, fastDirectory, 'core.wasm')), fastWasm);
 });
 
+test('publishes the optional original-font rasterizer only as a verified module and WASM pair', () => {
+  const dir = join(base, 'original-font-pair');
+  const fixture = makeFixture(dir);
+  const buildPath = join(fixture.coreRoot, 'site/runtime/build.json');
+  const build = JSON.parse(readFileSync(buildPath, 'utf8'));
+  build.minchoRaster = {};
+  const sources = {
+    'runtime/original-mincho.mjs': Buffer.from('export default function createRaster() {}'),
+    'runtime/original-mincho.wasm': Buffer.from([0,97,115,109,1,0,0,0]),
+  };
+  for (const [name, bytes] of Object.entries(sources)) {
+    write(join(fixture.coreRoot, 'site', name), bytes);
+    build.minchoRaster[name] = {bytes: bytes.length, sha256: sha(bytes)};
+  }
+  write(buildPath, JSON.stringify(build));
+  const options = {
+    siteRoot: fixture.siteRoot, coreRoot: fixture.coreRoot, coreBuild: fixture.coreGeneration,
+    resourceZip: fixture.resourceZip, packageManifest: fixture.manifestPath,
+  };
+  const outputRoot = join(dir, 'out');
+  buildOnlineSite({...options, outputRoot});
+  for (const [name, bytes] of Object.entries(sources)) assert.deepEqual(readFileSync(join(outputRoot, name)), bytes);
+  assert.ok(existsSync(join(outputRoot, 'licenses/freetype-ftl.txt')));
+
+  write(join(fixture.coreRoot, 'site/runtime/original-mincho.wasm'), Buffer.from('tampered'));
+  const rejected = join(dir, 'rejected');
+  assert.throws(() => buildOnlineSite({...options, outputRoot: rejected}), /original-mincho[.]wasm.*(bytes|sha256)/);
+  assert.equal(existsSync(rejected), false);
+});
+
 test('assembles a complete static root with the game entry as index.html', () => {
   root = join(base, `case-${++seq}`);
   mkdirSync(root, { recursive: true });
@@ -165,6 +195,7 @@ test('assembles a complete static root with the game entry as index.html', () =>
   );
   assert.notEqual(readFileSync(join(outputRoot, 'index.html'), 'utf8'), 'inspector-index');
   assert.equal(existsSync(join(outputRoot, 'inspector.mjs')), true);
+  assert.equal(existsSync(join(outputRoot, 'runtime', 'launcher-shell.css')), true);
 
   // never copies the unused module, does copy the MAIN-owned online module
   assert.equal(existsSync(join(outputRoot, 'runtime', 'imported-resources.mjs')), false);

@@ -57,10 +57,11 @@ export function requireTh128BasePackage(generation: InstalledPackageGeneration |
     throw new Error('TH128 needs its installed DAT resource package');
   }
   const ogg = descriptor.components.ogg?.files ?? [];
+  const musicPath = requirement.retailPcm === 1 ? /^\/music\/th128_\d\d\.wav$/ : /^\/music\/th128_\d\d\.ogg$/;
   const language = descriptor.components.language?.entries;
   const selected = language?.find(entry => cloud || generation.files[entry.file]?.objectId);
   if (Object.keys(descriptor.files).length > 100 || (ogg.length && !['ogg', 'music'].includes(descriptor.components.ogg?.type)) || ogg.length > 10 || new Set(ogg).size !== ogg.length ||
-      ogg.some(id => !/^\/music\/th128_\d\d\.ogg$/.test(descriptor.files[id]?.target ?? '')) ||
+      ogg.some(id => !musicPath.test(descriptor.files[id]?.target ?? '')) ||
       descriptor.components.language?.type !== 'language' || !language || !selected || language.length > 3 ||
       new Set(language.map(entry => entry.id)).size !== language.length ||
       language.some(entry => !['ja', 'lang_zh-hans', 'lang_en'].includes(entry.id) ||
