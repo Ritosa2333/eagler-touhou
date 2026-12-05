@@ -212,6 +212,7 @@
     "test:book-layout:browser": "node tests/browser/test-book-layout.mjs",
     "test:cross-document-transition:browser": "node tests/browser/test-cross-document-navigation.mjs",
     "test:lobby-hover:browser": "node tests/browser/test-lobby-hover.mjs",
+    "test:announcements:browser": "node tests/browser/test-announcements.mjs",
     "test:profile:browser": "node tests/browser/test-profile-display.mjs",
     "test:profile-motion:browser": "node tests/browser/test-profile-motion.mjs",
     "test:theme-layout:browser": "node tests/browser/test-theme-layout.mjs",

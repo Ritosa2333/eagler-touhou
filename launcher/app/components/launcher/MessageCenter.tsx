@@ -1,19 +1,17 @@
-import {lazy, Suspense, useState} from 'react';
+import {lazy, Suspense} from 'react';
 import {Mail, Megaphone, MessageCircle} from 'lucide-react';
 import {useLocation} from 'react-router';
 import {useLocale} from '../../i18n';
 import {accountsEnabled, feedbackInboxEnabled} from '../../release-features';
-import {fetchPublishedUpdates, useFeedbackUnread, usePublishedUpdates, validFeedbackPost} from '../../services/feedback-inbox';
+import {useFeedbackUnread, usePublishedUpdates, validFeedbackPost} from '../../services/feedback-inbox';
 import {
-  fetchAnnouncements, publishAnnouncement, useInboxSummary, useMessageIdentity,
-  usePublishedAnnouncements, validMessageUsername, type PublishedAnnouncement,
+  useInboxSummary, useMessageIdentity, validMessageUsername,
 } from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {useAccountLinks} from './AccountIdentity';
 import {AppLink} from './AppLink';
 import {LauncherBack} from './LauncherBack';
 import {AnnouncementTimeline, useAnnouncementUnread} from './AnnouncementTimeline';
-import {MessageComposer} from './MessageComposer';
 import {PrivateMessages} from './PrivateMessages';
 import {launcherSectionHref, type MessageSection} from './launcher-sections';
 import './message-center.css';
@@ -28,9 +26,8 @@ export function MessageCenter({section, homeHref, assetUrl}: {
   const {state, retry} = useMessageIdentity();
   const {loginHref} = useAccountLinks();
   const member = state.status === 'member' ? state.user.username : undefined;
-  const feed = usePublishedAnnouncements(member);
   const updates = usePublishedUpdates();
-  const announcementUnread = useAnnouncementUnread([...feed?.items ?? [], ...updates?.items ?? []]);
+  const announcementUnread = useAnnouncementUnread([...updates.items]);
   const messageUnread = useInboxSummary(section === 'messages' ? undefined : member);
   const replyUnread = useFeedbackUnread(member);
   const tabs = [
@@ -55,7 +52,7 @@ export function MessageCenter({section, homeHref, assetUrl}: {
       </nav>
     </aside>
     <section className="message-center-content" key={section} aria-label={activeTab.title}>
-      {section === 'announcements' ? <Announcements key={member ?? 'guest'} feed={feed} updates={updates} assetUrl={assetUrl}/> :
+      {section === 'announcements' ? <Announcements key={member ?? 'guest'} updates={updates} assetUrl={assetUrl}/> :
         member ? (section === 'replies' ? <Suspense fallback={<p role="status">{t('messages.loading')}</p>}>
           <FeedbackReplies key={member} post={post} reply={reply} listHref={launcherSectionHref(homeHref, 'replies')}/>
         </Suspense> :
@@ -71,40 +68,13 @@ export function MessageCenter({section, homeHref, assetUrl}: {
   </main>;
 }
 
-function Announcements({feed, updates, assetUrl}: {
-  feed: ReturnType<typeof usePublishedAnnouncements>; updates: ReturnType<typeof usePublishedUpdates>; assetUrl: (path: string) => string;
+function Announcements({updates, assetUrl}: {
+  updates: ReturnType<typeof usePublishedUpdates>; assetUrl: (path: string) => string;
 }) {
   const {t} = useLocale();
-  const [older, setOlder] = useState<{items: PublishedAnnouncement[]; nextBefore: number | null}>();
-  const [olderUpdates, setOlderUpdates] = useState<NonNullable<typeof updates>>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const [published, setPublished] = useState(false);
-  const next = older ? older.nextBefore : feed?.nextBefore;
-  const nextUpdate = olderUpdates ? olderUpdates.nextCursor : updates?.nextCursor;
-  const entries = [...new Map([...older?.items ?? [], ...olderUpdates?.items ?? [], ...feed?.items ?? [], ...updates?.items ?? []]
-    .map(item => [item.id, item] as const)).values()];
   return <div className="message-announcements">
-    {feed?.canPublish && <>
-      <MessageComposer label="announcements.write" action="announcements.publish" limit={4000} markdown
-        send={async (body, requestId) => {setPublished(false); await publishAnnouncement(body, requestId); setPublished(true);}}/>
-      {published && <p role="status">{t('announcements.published')}</p>}
-    </>}
-    <AnnouncementTimeline assetUrl={assetUrl} published={entries}/>
-    {error && <p role="status" className="message-request-error">{t('messages.loadFailed')}</p>}
-    {(next || nextUpdate) && <Button variant="outline" disabled={loading} onClick={async () => {
-      setLoading(true);
-      try {
-        const [site, published] = await Promise.allSettled([
-          next ? fetchAnnouncements(next) : undefined, nextUpdate ? fetchPublishedUpdates(nextUpdate) : undefined,
-        ]);
-        const sitePage = site.status === 'fulfilled' ? site.value : undefined;
-        const updatePage = published.status === 'fulfilled' ? published.value : undefined;
-        if (sitePage) setOlder(previous => ({items: [...previous?.items ?? [], ...sitePage.items], nextBefore: sitePage.nextBefore}));
-        if (updatePage) setOlderUpdates(previous => ({items: [...previous?.items ?? [], ...updatePage.items], nextCursor: updatePage.nextCursor}));
-        setError(site.status === 'rejected' || published.status === 'rejected');
-      }
-      finally {setLoading(false);}
-    }}>{t('messages.older')}</Button>}
+    <AnnouncementTimeline assetUrl={assetUrl} published={updates.items}/>
+    {updates.error && <p role="status" className="message-request-error">{t('messages.loadFailed')}</p>}
+    {updates.nextCursor && <Button variant="outline" disabled={updates.loading} onClick={updates.loadMore}>{t('messages.older')}</Button>}
   </div>;
 }
