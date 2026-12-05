@@ -326,7 +326,16 @@ if (runtimeOption) {
         catalog.games[game] = entry.package;
         continue;
       }
-      if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
+      if (Object.hasOwn(hostManifest.games, game)) {
+        const {assertPackageIdentityRepair} = await import('../lib/package-identity-repair.mjs');
+        const bytes = await assertPackageIdentityRepair({site: appRoot, resources, game,
+          previous: hostManifest.games[game], entry});
+        await writeFile(resolve(appRoot, entry.package.descriptor), bytes);
+        hostManifest.games[game] = entry;
+        catalog.games[game] = entry.package;
+        continue;
+      }
+      if (!Object.hasOwn(runtimeRelease.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
       }
