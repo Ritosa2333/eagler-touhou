@@ -26,6 +26,8 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
+    "artwork:covers": "python scripts/prepare-host-artwork.py --book-covers",
+    "artwork:covers:check": "python scripts/prepare-host-artwork.py --book-covers --check",
     "dev": "bun --bun run dev:ui-rewrite",
     "build": "bun --bun run vendor && bun --bun run build:content && bun --bun run build:launcher",
     "typecheck": "bun --bun run typecheck:ui-rewrite && bun --bun run typecheck:ui-rewrite:tools",

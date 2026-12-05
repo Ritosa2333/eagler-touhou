@@ -373,10 +373,10 @@ test('default single-player list starts at TH01 and keeps favorite priority', as
   assert.deepEqual(order([], 'reverse'), [...ascending].reverse());
 });
 
-test('TH13, TH14, TH16 and TH17 single-player cards use the bundled disc covers', async () => {
-  const games = ['th13', 'th14', 'th16', 'th17'];
+test('registered single-player and multiplayer cards use the generated disc covers', async () => {
   const coverDir = resolve(project, 'app/components/launcher/book-covers');
-  const sources = JSON.parse(await readFile(resolve(coverDir, 'sources.json'), 'utf8'));
+  const {files: sources, profile} = JSON.parse(await readFile(resolve(coverDir, 'sources.json'), 'utf8'));
+  const games = sources.map(entry => entry.game);
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
   await mount(api.createLibraryProducts(games, p => p, id => '?game=' + id));
   for (const game of games) {
@@ -385,7 +385,14 @@ test('TH13, TH14, TH16 and TH17 single-player cards use the bundled disc covers'
     assert.match(image.src, /^data:image\/webp;base64,/);
     assert.equal(sha256(Buffer.from(image.src.split(',')[1], 'base64')), source.generated_sha256);
     assert.equal(sha256(await readFile(resolve(project, source.source_file))), source.source_sha256);
+    assert.ok(source.width <= profile.maxWidth && source.height <= profile.maxHeight);
+    assert.ok(source.bytes <= 256 * 1024);
   }
+  await React.act(async () => root.render(React.createElement(api.LocaleProvider, {locale: 'en'},
+    React.createElement(api.BookDirectoryGames, {products: api.createLibraryProducts(['th128mp'], p => p, id => '?game=' + id),
+      productFilters: [], viewingProduct: '', onProductFiltersChange() {}, onSelect() {}}))));
+  assert.equal(sha256(Buffer.from(node('[data-lobby-icon="th128mp"] img').src.split(',')[1], 'base64')),
+    sources.find(entry => entry.game === 'th128').generated_sha256);
 });
 
 test('number sorting places numeric works including decimals before lettered fan works', () => {

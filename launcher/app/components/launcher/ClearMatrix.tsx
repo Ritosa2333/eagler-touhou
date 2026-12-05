@@ -6,7 +6,7 @@ import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {Popover, PopoverContent, PopoverTrigger} from '../../ui/popover';
 import {useLocale, type Translate, type UiMessageKey} from '../../i18n';
-import {bookGameArtwork} from './game-book-artwork';
+import {bookGameArtwork} from './book-artwork';
 import '../../ui/menu-motion.css';
 import './clear-matrix.css';
 
