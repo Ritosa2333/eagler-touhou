@@ -4,6 +4,8 @@ const {join, resolve} = require('node:path');
 const create = require(resolve(process.argv[2]));
 const [content, ui] = process.argv.slice(3, 5);
 const configPath = '/user/PODD.CFG';
+const flashTenths = 2;
+const maxFlashDelta = Math.round(255 * flashTenths / 10);
 
 async function copy(fs, directory, target) {
   for (const entry of await readdir(directory, {withFileTypes: true})) {
@@ -35,6 +37,10 @@ const pixels = module => {
   return Buffer.from(module.HEAPU8.buffer, pointer, 640 * 400 * 4);
 };
 const colorAt = (rgba, x, y) => rgba.readUInt32LE((y * 640 + x) * 4);
+const blend = (base, effect, tenths) => [0, 8, 16].reduce((color, shift) => {
+  const a = (base >>> shift) & 255, b = (effect >>> shift) & 255;
+  return color + (Math.round((a * (10 - tenths) + b * tenths) / 10) << shift);
+}, 0xff000000);
 function dominant(rgba, left) {
   const colors = new Map();
   for (let y = 27; y < 220; y += 7) for (let x = left; x < left + 273; x += 7) {
@@ -42,6 +48,25 @@ function dominant(rgba, left) {
     colors.set(color, (colors.get(color) ?? 0) + 1);
   }
   return [...colors.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+}
+function meanLight(rgba) {
+  let sum = 0, count = 0;
+  for(let y=8;y<400;y+=16) for(let x=8;x<640;x+=16) {
+    const at=(y*640+x)*4;
+    sum+=(rgba[at]+rgba[at+1]+rgba[at+2])/3;
+    count++;
+  }
+  return sum/count;
+}
+const rgbDelta = (a, b) => Math.max(...[0, 8, 16].map(shift =>
+  Math.abs(((a >>> shift) & 255) - ((b >>> shift) & 255))));
+function fieldJump(before, after, left) {
+  let changed = 0, total = 0;
+  for (let y = 16; y < 376; y += 4) for (let x = left; x < left + 273; x += 4) {
+    if (rgbDelta(colorAt(before, x, y), colorAt(after, x, y)) > maxFlashDelta) changed++;
+    total++;
+  }
+  return changed / total;
 }
 const commands = module => {
   const ptr = module._th03_classic_audio_commands();
@@ -63,15 +88,28 @@ const pcm = module => {
     FS.mkdir('/content/PODDUI');
     await copy(FS, ui, '/content/PODDUI');
     module._th03_classic_external_music(1);
-    assert.equal(module._th03_classic_create_versus(), 1);
+    assert.equal(module._th03_classic_create(), 1);
   }
+  assert.ok(reduced.FS.readFile(configPath)[15] & 8, 'a fresh solo save defaults to reduced flash');
   disableReducedFlash(full);
+  full._th03_classic_destroy();
+  assert.equal(full._th03_classic_create(), 1);
+  assert.equal(full.FS.readFile(configPath)[15] & 8, 0, 'an existing solo preference stays off');
 
   function step(p1 = 0, p2 = 0) {
     for (const module of [reduced, full]) {
       assert.equal(module._th03_classic_step_pair(p1, p2, p1 | p2, 0), 0);
     }
   }
+  const title = [[],[]];
+  for(let i=0;i<480;i++){
+    step();
+    for(const [index,module] of [reduced,full].entries()) title[index].push(meanLight(pixels(module)));
+  }
+  const jumps = values => values.slice(1).map((value,i)=>Math.abs(value-values[i])).filter(delta=>delta>100).length;
+  assert.ok(jumps(title[1])>=16, 'original long intro contains repeated bright flashes');
+  assert.ok(jumps(title[0])<=2, 'reduced flash removes the repeating title strobe');
+  console.log(`Solo title: ${jumps(title[1])} large brightness jumps narrowed to ${jumps(title[0])}`);
   const cases = [
     ['Reimu', 0, 74, 88, 140],
     ['Mima', 1],
@@ -82,8 +120,10 @@ const pcm = module => {
     ['Rikako', 6],
     ['Chiyuri', 7, 74, 132, 90],
     ['Yumemi', 8, 75, 132, 70],
+    ['Reimu P2', 0, undefined, undefined, undefined, 2],
+    ['Reimu both seats', 0, undefined, undefined, undefined, 3],
   ];
-  for (const [name, slot, start, end, stableTone] of cases) {
+  for (const [name, slot, start, end, stableTone, bombSeats = 1] of cases) {
     for (const module of [reduced, full]) {
       module._th03_classic_destroy();
       module._th03_classic_room_seed(42);
@@ -96,6 +136,26 @@ const pcm = module => {
       for (let frame = 0; frame < 24; frame++) step();
     }
     assert.equal(reduced._th03_selection_index(0), slot, name + ' is selected');
+    if (name === 'Reimu') {
+      for (const seat of [0, 1]) {
+        const x = 0, y = 399;
+        const base = colorAt(pixels(full), x, y);
+        assert.equal(colorAt(pixels(reduced), x, y), base, 'ordinary selection colors are unchanged');
+        let flashFrames = 0;
+        for (let frame = 0; frame < 40; frame++) {
+          const confirm = frame < 5 ? 32 : 0;
+          step(seat === 0 ? confirm : 0, seat === 1 ? confirm : 0);
+          assert.equal(reduced._th03_classic_scene(), 3);
+          assert.equal(Buffer.compare(commands(reduced), commands(full)), 0, 'original confirmation audio');
+          const original = colorAt(pixels(full), x, y);
+          if (original <= base) continue;
+          assert.equal(colorAt(pixels(reduced), x, y), blend(base, original, flashTenths), '20% selection flash');
+          flashFrames++;
+        }
+        assert.ok(flashFrames >= 5, `seat ${seat + 1} confirmation visibly flashes in the original`);
+      }
+      console.log('Versus selection: tested the 20% confirmation pulse on both seats');
+    }
     for (let frame = 0; frame < 750 && !reduced._th03_classic_surrender_allowed(); frame++) {
       const confirm = frame % 60 < 5 ? 32 : 0;
       step(confirm, confirm);
@@ -104,7 +164,7 @@ const pcm = module => {
     assert.ok(reduced._th03_classic_surrender_allowed());
     assert.equal(Buffer.compare(pixels(reduced), pixels(full)), 0, 'ordinary frames are unchanged');
 
-    if (slot === 0) {
+    if (name === 'Reimu') {
       let movingFrames = 0;
       for (let i = 0; i < 28; i++) {
         step(i % 4 === 0 ? 40 : 8);
@@ -121,13 +181,23 @@ const pcm = module => {
       assert.ok(movingFrames >= 12, `smooth motion rendered intermediate positions on ${movingFrames} frames`);
     }
 
-    const openingBase = dominant(pixels(full), 22);
-    step(16);
+    const base = [22, 342].map(left => dominant(pixels(reduced), left));
+    let previous = [reduced, full].map(module => Buffer.from(pixels(module)));
+    const largestJump = [0, 0];
     const signals = [[],[]];
     const openingEnd = slot === 1 ? 80 : slot === 8 ? 64 : 63;
-    let soundCues = 0, audibleFrames = 0, openingWhites = 0, lateDifferences = 0;
-    for (let frame = 0; frame < 155; frame++) {
-      step();
+    let soundCues = 0, audibleFrames = 0, openingDifferences = 0, lateDifferences = 0;
+    let paletteSpan = 0, spanFrame, jumpFrame;
+    for (let frame = -1; frame < 183; frame++) {
+      if (frame === 55 && bombSeats === 1) {
+        for (const module of [reduced, full]) {
+          const state = module._th03_semantic_state_hash();
+          assert.equal(module._th03_classic_capture(0), 1);
+          assert.equal(module._th03_classic_restore(0), 1);
+          assert.equal(module._th03_semantic_state_hash(), state);
+        }
+      }
+      step(frame === -1 && (bombSeats & 1) ? 16 : 0, frame === -1 && (bombSeats & 2) ? 16 : 0);
       assert.equal(reduced._th03_semantic_state_hash(), full._th03_semantic_state_hash());
       assert.equal(reduced._th03_semantic_replay_samples(), full._th03_semantic_replay_samples());
       const audio = commands(reduced);
@@ -139,49 +209,47 @@ const pcm = module => {
       if (pcm(reduced).some(byte => byte !== 0)) audibleFrames++;
       const softened = pixels(reduced), authored = pixels(full);
       const difference = Buffer.compare(softened, authored);
-      if (frame < openingEnd) {
-        if (difference) {
-          const changed = new Map();
-          for (let at = 0; at < authored.length; at += 4) {
-            const from = authored.readUInt32LE(at), to = softened.readUInt32LE(at);
-            if (from === to) continue;
-            assert.ok(!changed.has(from) || changed.get(from) === to, name + ' preserves the original effect shape');
-            changed.set(from, to);
-          }
-          assert.equal(changed.size, 1, name + ' only the early flash palette entry changes');
-          for (const [from,to] of changed) {
-            const channels = [0,8,16].map(shift => (from >>> shift) & 255);
-            const keep = (Math.min(...channels) / 17 - 11) / 8;
-            assert.ok(keep > 0 && keep <= 0.5, name + ' only bright whites are softened');
-            const expected = channels.reduce((color, ch, i) => {
-              const shift = i * 8, base = (openingBase >>> shift) & 255;
-              return color + (Math.round(ch * (1 - keep) + base * keep) << shift);
-            }, 0xff000000);
-            assert.equal(to, expected, name + ' blends opening white over the normal playfield');
-            if (keep === 0.5) openingWhites++;
-          }
+      if (difference) frame < openingEnd ? openingDifferences++ : lateDifferences++;
+      for (const [index, image] of [softened, authored].entries()) {
+        const jump = Math.max(fieldJump(previous[index], image, 22), fieldJump(previous[index], image, 342));
+        if (jump > largestJump[index]) {
+          if (index === 0) jumpFrame = frame;
+          largestJump[index] = jump;
         }
-      } else if(difference) lateDifferences++;
+      }
+      previous = [softened, authored].map(image => Buffer.from(image));
+      // Sample both fields' dominant palette through the entire Bomb, not
+      // just the bright-white frame or the opponent's stabilized late tone.
+      for (const [index, left] of [22, 342].entries()) {
+        const color = dominant(softened, left), delta = rgbDelta(color, base[index]);
+        if (delta > paletteSpan) {
+          paletteSpan = delta;
+          spanFrame = [frame, reduced._th03_classic_scene(), index, color.toString(16), base[index].toString(16)];
+        }
+      }
       if(!stableTone) continue;
       for (const [index, game] of [reduced,full].entries()) {
         // The other seat isolates the full-screen tone from the caster's art.
         signals[index].push(dominant(pixels(game), 342));
       }
     }
-    if ([1,2,6,7,8].includes(slot)) assert.ok(openingWhites > 0, name + ' opening pure-white frames use 50% opacity');
+    assert.ok(openingDifferences > 0, name + ' opening flashes are attenuated');
     assert.ok(soundCues > 0 && audibleFrames > 0, name + ' played original sound effects');
     assert.ok(lateDifferences > 0, name + ' late compositing is active');
     if (stableTone) {
-      const base = signals[0][0];
-      const expected = [0, 8, 16].reduce((color, shift) => {
-        const channel = ((base >>> shift) & 255) / 17;
+      const neutral = base[1];
+      const tonedPalette = [0, 8, 16].reduce((color, shift) => {
+        const channel = ((neutral >>> shift) & 255) / 17;
         const toned = stableTone < 100 ? Math.floor(channel * stableTone / 100) :
           15 - Math.floor((15 - channel) * (200 - stableTone) / 100);
-        return color + (Math.round(17 * (channel + toned) / 2) << shift);
+        return color + ((17 * toned) << shift);
       }, 0xff000000);
-      assert.ok(new Set(signals[1].slice(start, end)).size > 1, name + ' originally flashes on the opposite seat');
-      assert.deepEqual([...new Set(signals[0].slice(start, end))], [expected], name + ' steady tone at 50%');
+      const expected = blend(neutral, tonedPalette, flashTenths);
+      assert.ok(new Set(signals[1].slice(start + 1, end + 1)).size > 1, name + ' originally flashes on the opposite seat');
+      assert.deepEqual([...new Set(signals[0].slice(start + 1, end + 1))], [expected], name + ' retains the steady tone at 20%');
     }
-    console.log(`${name} bomb: ${openingWhites} opening frames at 50%, ${lateDifferences} late frames recomposited; unchanged audio (${soundCues} cues), state and replay`);
+    console.log(`${name} bomb: ${openingDifferences}/${lateDifferences} early/late frames reduced; field delta ${paletteSpan}/255; largest frame jump ${largestJump.map(n => (100*n).toFixed(1)).join('/')}% (reduced/original); unchanged audio (${soundCues} cues), state and replay`);
+    assert.ok(paletteSpan <= maxFlashDelta, `${name} bomb changes the field background by at most 20%: ${paletteSpan}/255 at ${spanFrame}`);
+    assert.ok(largestJump[0] < 0.1, `${name} bomb has no large-area brightness jump with reduced flash: frame ${jumpFrame}`);
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
