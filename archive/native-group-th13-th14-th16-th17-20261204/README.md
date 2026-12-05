@@ -27,7 +27,7 @@
 | 结果 | 见[结果](#结果)与各节的逐项数字；相对基线的差异写在 th13 回归摘要与 Web wasm32 回归两节 |
 | 附件 | 本目录的 JSON 与截图；驱动脚本、日志、逐帧 CSV 等见 [native-group-th13-th14-th16-th17-20261204-evidence.zip](native-group-th13-th14-th16-th17-20261204-evidence.zip) |
 
-th13 与 th13-mp 以 #304 的 `e991ee05c` 为基线（合并提交 `b01be80fb`，保留 #304 的提交父链）。#304 其后推进到 `108961e71`；试合并的冲突全部落在 main 与 codex 分支之间，`ports/th13*` 没有冲突。
+th13 与 th13-mp 以 #304 的 `e991ee05c` 为基线（合并提交 `b01be80fb`，保留 #304 的提交父链）。#304 其后的提交与试合并的结果见“#304 后续提交的试合并”一节。
 
 ## 构建矩阵与参考用例
 
@@ -144,6 +144,12 @@ th13 与 th13-mp 各跑一轮 `tools/gate.mjs --group all`（[th13-gates.json](t
 
 回归摘要与金标 `3a2edeb90`（11 月 26 日登记）对照，事件流 265 行相同，状态行不同。最终源码的逐帧行与 #304 末端逐字节相同，这一差异随 #304 在金标登记之后的提交带入。
 
+## #304 后续提交的试合并
+
+#304 在基线 `e991ee05c` 之后推进到 `108961e71`（105 个提交），`ports/th13` 与 `ports/th13-mp` 有 25 个文件改动，没有新增或删除文件。把它合进目标分支有 40 个文件冲突，其中 26 个在 `ports/th13*`；合进本分支是 13 个，`ports/th13*` 全部自动合并，这 13 个都是 main 与 codex 分支各自改动过的文件，与直接合进目标分支时的冲突逐个相同。
+
+把这棵试合并树的 13 个冲突文件取本分支一侧后，th13 与 th13-mp 的 x64 核心、完整宿主与 CTest 通过；th13 的 demo0 回放 4,048 帧与上文的 x64 记录逐帧相同。th13 与 th13-mp 的门禁在这棵树上各跑一轮：格式、无注释、WASI harness、Web 构建与 th13 的两步回归摘要照常完成，ecl 189 项、ui 566／568 项、anm 74 项、items 63 项、audio 28 项、e2e 4 项、contracts 9 项、multiplayer 56 项与 combat、bomb 两组全部通过。逐套件核对用例名，与归档的两轮相比只有 #304 自己的两处测试改动：anm 的一项改了名字，items 新增一项；失败的仍是同样的 8 项（[merge-preview.json](merge-preview.json)）。
+
 ## Web wasm32 回归
 
 七个入口在 emsdk 6.0.9 下重新构建；th17 两版的发布包打包、th14 两版的帧调度用例、th16 的 WASI harness 重建与回放对照各自通过（[web.json](web.json)、[th16.json](th16.json)）。受原生接入影响的翻译单元按各入口 Web 构建的实际编译参数做预处理对照：基线树是 `e1858c2a6` 的树把六个目录换回接入前的状态（th13 两版取 #304 末端 `e991ee05c`，th14 两版、th16 与 th17-mp 取 `663112a1a`），同一单元去掉行标后逐行比较。th17 的源码与 `663112a1a` 逐字相同。七个入口的构建脚本都不含 pthread 选项。
@@ -205,6 +211,7 @@ th13 与 th13-mp 各跑一轮 `tools/gate.mjs --group all`（[th13-gates.json](t
 | [th13-regression-digest.json](th13-regression-digest.json)、[th13-gates.json](th13-gates.json) | th13 回归摘要对照与两轮门禁 |
 | [web.json](web.json)、[web-preprocess.json](web-preprocess.json) | Web 构建摘要与预处理对照 |
 | [th16.json](th16.json) | th16 套件、WASI 对照、录像目录、Web 冒烟与抓屏 |
+| [merge-preview.json](merge-preview.json) | #304 新头部的试合并：冲突清单、构建、回放与门禁 |
 | `spectator-th13mp.png`、`spectator-th14mp.png`、`spectator-th17mp.png` | 三个多人版的观战窗口 |
 | `th16-native-gameplay.png`、`th16-web-gameplay.png` | th16 原生窗口与 Web 入口的实战画面 |
 | `native-group-th13-th14-th16-th17-20261204-evidence.zip` | 驱动脚本、容器镜像定义、日志、逐帧 CSV、回归摘要、预处理差异与截图，附文件清单 |
