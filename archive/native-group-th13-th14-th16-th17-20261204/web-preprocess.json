@@ -1,0 +1,479 @@
+{
+ "finalCommit": "08bc105b58c813f016ded25ad74568633b3cae78",
+ "baseTree": "08bc105b58c813f016ded25ad74568633b3cae78 的树去掉原生接入的改动（pp/reference-tree.py 生成）：th13、th13-mp 取 108961e71（#304 最新头部）；th16 取接入前的 663112a1a；th14、th14-mp、th17-mp 以合并 #304 头部的提交为准，把“663112a1a → 915e32d39”（原生接入的改动）逐文件反向套用，主线到 bbecd9163 的改动保留，再把同一改动正向套用回结果、核对与合并提交逐文件相同",
+ "baseTreeCommit": "232f7d3044049b73ec27f6501e203cc35f191cbb",
+ "method": "各入口的 Web 构建脚本照常运行，编译步骤换成用同一组参数做预处理（emcc -E，emsdk 6.0.9，含 --use-port=sdl3 的搜索路径），去掉行标后逐行比较同一翻译单元；七个入口的构建脚本都不含 pthread 选项",
+ "emscripten": "6.0.9",
+ "ports": {
+  "th13-mp": {
+   "units": 130,
+   "identical": 115,
+   "changed": [
+    {
+     "unit": "ports/th13-mp/portable/sdl/Renderer.cpp",
+     "added": 28,
+     "removed": 12
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/game/DrawCapture.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/game/PostGameFlow.cpp",
+     "added": 3,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/game/RunScene.cpp",
+     "added": 2,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/game/TitleFrame.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/multiplayer/NetplayRuntime.cpp",
+     "added": 98,
+     "removed": 119
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/multiplayer/Session.cpp",
+     "added": 58,
+     "removed": 51
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/multiplayer/WorldState.cpp",
+     "added": 2,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/Application.cpp",
+     "added": 97,
+     "removed": 55
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/ApplicationGame.cpp",
+     "added": 97,
+     "removed": 51
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/ApplicationTitle.cpp",
+     "added": 17,
+     "removed": 6
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp",
+     "added": 150,
+     "removed": 18
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 273,
+     "removed": 169
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/FileStore.cpp",
+     "added": 29,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13-mp/web/cpp/sdl/FontDevice.cpp",
+     "added": 31,
+     "removed": 1
+    }
+   ],
+   "onlyInBase": [
+    "common/src/netplay/DesktopSwarmTurn.cpp"
+   ],
+   "onlyInFinal": []
+  },
+  "th13": {
+   "units": 113,
+   "identical": 101,
+   "changed": [
+    {
+     "unit": "ports/th13/portable/sdl/Renderer.cpp",
+     "added": 28,
+     "removed": 12
+    },
+    {
+     "unit": "ports/th13/web/cpp/game/DrawCapture.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13/web/cpp/game/PostGameFlow.cpp",
+     "added": 3,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th13/web/cpp/game/RunScene.cpp",
+     "added": 2,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13/web/cpp/game/TitleFrame.cpp",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/Application.cpp",
+     "added": 47,
+     "removed": 11
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/ApplicationGame.cpp",
+     "added": 46,
+     "removed": 6
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/ApplicationTitle.cpp",
+     "added": 17,
+     "removed": 6
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/AudioDevice.cpp",
+     "added": 150,
+     "removed": 18
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 53,
+     "removed": 40
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/FileStore.cpp",
+     "added": 29,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th13/web/cpp/sdl/FontDevice.cpp",
+     "added": 31,
+     "removed": 1
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": []
+  },
+  "th14-mp": {
+   "units": 164,
+   "identical": 161,
+   "changed": [
+    {
+     "unit": "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmGeometry.cpp",
+     "added": 2,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+     "added": 12,
+     "removed": 5913
+    },
+    {
+     "unit": "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+     "added": 13,
+     "removed": 5912
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+   ]
+  },
+  "th14": {
+   "units": 153,
+   "identical": 150,
+   "changed": [
+    {
+     "unit": "ports/th14/runtimes/th12/th12_web/cpp/game/AnmGeometry.cpp",
+     "added": 2,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th14/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+     "added": 12,
+     "removed": 5913
+    },
+    {
+     "unit": "ports/th14/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+     "added": 13,
+     "removed": 5912
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th14/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+   ]
+  },
+  "th16": {
+   "units": 62,
+   "identical": 47,
+   "changed": [
+    {
+     "unit": "ports/th16/portable/sdl/Renderer.cpp",
+     "added": 150,
+     "removed": 96
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/GameSession.cpp",
+     "added": 46,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Gui.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Localization.cpp",
+     "added": 6,
+     "removed": 3
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/ReplayRecording.cpp",
+     "added": 3,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/Spellcard.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TextPaint.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TextRaster.cpp",
+     "added": 4,
+     "removed": 0
+    },
+    {
+     "unit": "ports/th16/web/cpp/game/TitleScene.cpp",
+     "added": 16,
+     "removed": 64
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/Application.cpp",
+     "added": 121,
+     "removed": 56
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/AudioDevice.cpp",
+     "added": 275,
+     "removed": 171
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 46,
+     "removed": 35
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/FontPainter.cpp",
+     "added": 54,
+     "removed": 35
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/GraphicsDevice.cpp",
+     "added": 12,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th16/web/cpp/sdl/ThpracUi.cpp",
+     "added": 46,
+     "removed": 35
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": [
+    "ports/th16/web/cpp/game/ReplayDirectory.cpp"
+   ]
+  },
+  "th17-mp": {
+   "units": 233,
+   "identical": 199,
+   "changed": [
+    {
+     "unit": "ports/th17-mp/web/cpp/game/BulletDraw.cpp",
+     "added": 600,
+     "removed": 592
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/BulletManager.cpp",
+     "added": 600,
+     "removed": 609
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/BulletScene.cpp",
+     "added": 603,
+     "removed": 594
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyCallbacks.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyCombat.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyDamage.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyDeath.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyManager.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/EnemyRuntime.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/GameBattle.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/GameDraw.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/LaserCommands.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/LaserScene.cpp",
+     "added": 600,
+     "removed": 592
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/RunGameplay.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/RunInput.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/RunPause.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/RunStageObjects.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/StageAssets.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/StageGameplay.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/game/StagePauseActions.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/AnimationState.cpp",
+     "added": 20,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/AppFrameState.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/PickupState.cpp",
+     "added": 20,
+     "removed": 2
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/ProjectileState.cpp",
+     "added": 49,
+     "removed": 18
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/multiplayer/StageState.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/Application.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/ApplicationEnding.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/ApplicationGame.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/ApplicationLoading.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/ApplicationTitle.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/AudioDevice.cpp",
+     "added": 19,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+     "added": 21,
+     "removed": 1
+    },
+    {
+     "unit": "ports/th17-mp/web/cpp/sdl/SceneDisplay.cpp",
+     "added": 19,
+     "removed": 1
+    }
+   ],
+   "onlyInBase": [],
+   "onlyInFinal": []
+  }
+ },
+ "totals": {
+  "units": 855,
+  "identical": 773
+ }
+}

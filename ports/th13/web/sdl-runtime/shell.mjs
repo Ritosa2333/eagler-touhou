@@ -1,55 +1,36 @@
 import {installStartupBranding, finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th13-sdl.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
-import {installLowLatencyCanvas} from './low-latency-canvas.mjs';
+import {installContextAttributes} from './context-attributes.mjs';
 import {installLanguagePack} from './language-pack.mjs';
 import {practiceSections} from './practice-catalog.mjs';
 import {scanCodes} from './keyboard.mjs';
-import {runtimeAssets} from './runtime-assets.mjs';
+import {assembleInstalledMusic, isManagedMusicShard, runtimeAssets, writeManagedMusic} from './runtime-assets.mjs';
 
-const runtimeBuild = /*TH13_BUILD_INFO*/{version: 'development-incomplete', completeGame: false};
+const runtimeBuild = {version: 'development-incomplete', completeGame: false};
 const game = 'th13', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), $ = s => document.querySelector(s);
 const epoch = Number(query.get('runtimeEpoch'));
 const validEpoch = Number.isSafeInteger(epoch) && epoch > 0;
-let core, launched = false, first = false, stopping = false, options = {}, music = true, queue = Promise.resolve();
+let core, launched = false, first = false, stopping = false, options = {}, practiceLanguage = 'lang_zh-hans', music = true, queue = Promise.resolve();
 const emit = (event, fields = {}) => parent.postMessage({protocol, game, epoch, event, ...fields}, location.origin);
-// E2 input kick：壳消息路径 down 边沿后的即时微拍（?inputKick=0 关闭，默认开）。
-// launcher 内嵌时 iframe URL 由 launcher 自构（不透传站点页 query）；
-// 同源下回退读父窗 query——把 ?inputKick=0 加到站点 URL 重载即可关闭
-//（生产回退路径；跨源读不到时保持默认开）。
-const inputKickParam = () => {
-  let value = query.get('inputKick');
-  if (value === null && parent !== window)
-    try { value = new URLSearchParams(parent.location.search).get('inputKick'); } catch {}
-  return value;
-};
-const inputKick = inputKickParam() !== '0';
-// 触摸坐标换算的 canvas 包围盒缓存：resize/视口变化时失效，避免每次
-// pointermove 消息都强制布局（getBoundingClientRect）。
 let canvasBox = null;
 const invalidateCanvasBox = () => { canvasBox = null; };
 addEventListener('resize', invalidateCanvasBox);
 visualViewport?.addEventListener?.('resize', invalidateCanvasBox);
 const canvasRect = () => canvasBox ??= canvas.getBoundingClientRect();
-// 低延迟画布：SP/MP shell 与独立 th13.html 共用模块（详见 low-latency-canvas.mjs）。
-// desynchronized 让支持的平台的画布绕过合成器排队，提前一个刷新周期上屏；
-// high-performance 在双显卡机器上选独显。实际生效情况记入 renderer 报告。
-const lowLatency = installLowLatencyCanvas(canvas);
-const canvasPresentation = () => lowLatency?.presentation() ?? {desynchronized: false, powerPreference: null};
-const rendererReport = () => lowLatency?.rendererReport() ?? 'SDL3 / WebGL2 / C++';
+installContextAttributes(canvas);
 const keyboard = createBrowserKeyboard({
   hostContext: {
     protocol,
     game,
     epoch,
     origin: location.origin,
-    ready: () => launched && !document.hidden && !stopping,
+    ready: () => launched && !document.hidden && !stopping && !document.getElementById('th13-practice')?.open,
     reset: clearKeyboard,
   },
   accept: code => !!scanCodes[code],
   send: (code, down) => {
     core?._th13_key(scanCodes[code], +down);
-    if (+down && inputKick) core?._th13_input_kick?.(performance.now());
   },
 });
 function clearKeyboard() {
@@ -68,10 +49,6 @@ const fatal = e => {
   emit('error', {error: message});
 };
 
-// 存档读：优先 'th13.scoredat'（原版格式存档键，launcher 存档线写入）；
-// 新键缺席时回退读旧 'th13.save'——过渡兼容：已放出去的旧存档在壳升级后
-// 不至于「消失」。回退只读不写：写路径一律落新键（旧键并存由 remove 统一
-// 清理），一旦写过新键即恒优先。
 function readSaveBytes() {
   try {
     const text = localStorage.getItem('th13.scoredat') ?? localStorage.getItem('th13.save');
@@ -85,8 +62,6 @@ function readSaveBytes() {
   }
 }
 
-// 存档写：一律落 'th13.scoredat'。旧 'th13.save' 保留不动，供旧版本壳
-// 过渡回退读取。
 function writeSaveBytes(bytes) {
   try {
     let binary = '';
@@ -98,15 +73,6 @@ function writeSaveBytes(bytes) {
   }
 }
 
-// ---- Replay 文件通道（replay/th13_(\d{2}|ud[a-z0-9]{4})\.rpyx? 命名空间）----
-// launcher Replay 工作台经 list/read/write/remove postMessage 命令读写本
-// 存储区；游戏内保存经 Module.onReplaySaved 落同一索引（C++ 已先行 import
-// 进 catalog），launch 时 restoreReplaysToCatalog 重导入。键定死（与
-// th13.html 同款内联实现——打包名册固定，不新增模块文件）：索引
-// th13.replays = JSON 数组 [{name,size,ts}]，blob th13.replay.<name> =
-// base64；name 恒为小写（sanitizePath 已归一）。护栏：单条 >1MiB 拒收；
-// 索引总量（base64 账面）超 5MiB 先逐出最旧条目，配额溢出再逐出重试——
-// 正在写入的条目绝不逐出，全部失败返回 false 由调用方报错（不静默丢档）。
 const replayIndexKey = 'th13.replays', replayBlobPrefix = 'th13.replay.';
 const replayNamePattern = /^th13_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?$/;
 const replaySingleMax = 1024 * 1024, replayTotalMax = 5 * 1024 * 1024;
@@ -146,7 +112,7 @@ function writeReplayFile(name, bytes) {
     if (!replayNamePattern.test(name) || !bytes || !bytes.length || bytes.length > replaySingleMax) return false;
     const list = replayIndex().filter(entry => entry.name !== name);
     list.push({name, size: bytes.length, ts: Date.now()});
-    const weight = entry => Math.ceil((entry.size || 0) * 4 / 3);  // base64 账面
+    const weight = entry => Math.ceil((entry.size || 0) * 4 / 3);
     const dropOldest = () => {
       let oldest = 0;
       for (let i = 1; i < list.length; ++i) if ((list[i].ts ?? 0) < (list[oldest].ts ?? 0)) oldest = i;
@@ -159,8 +125,6 @@ function writeReplayFile(name, bytes) {
       replayWriteIndex(list);
     };
     try {
-      // list 已含本次条目：超总量时逐最旧，绝不逐出正写入的条目（最新 ts，
-      // 且 list.length>1 兜底——单条 ≤1MiB 恒小于总量上限，理论到不了）。
       while (list.reduce((sum, entry) => sum + weight(entry), 0) > replayTotalMax && list.length > 1)
         dropOldest();
       save();
@@ -171,7 +135,7 @@ function writeReplayFile(name, bytes) {
           dropOldest();
           save();
           return true;
-        } catch { /* 继续逐出最旧 */ }
+        } catch {}
       }
       return false;
     }
@@ -186,10 +150,6 @@ function removeReplayFile(name) {
   replayWriteIndex(replayIndex().filter(entry => entry.name !== name));
   return true;
 }
-// launch 时按索引把持久化录像重导入 catalog（与手动导入同一
-// _th13_replay_import 路径：th13_NN.rpy → 编号槽 NN-1 覆盖，其余 → 首个
-// 空闲用户槽；原文件名 → 槽位语义不变）。失败只记 console——持久档损坏
-// 不阻断启动，launcher 工作台仍可读/删原文件。
 function restoreReplaysToCatalog() {
   for (const entry of replayIndex()) {
     const bytes = readReplayFile(entry.name);
@@ -221,6 +181,7 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   try {
+    document.getElementById('th13-practice')?.close();
     core._th13_loop_stop();
     closeAudio();
     launched = false;
@@ -236,28 +197,99 @@ function sanitizePath(value) {
   return name;
 }
 
+function practiceKey(event, down) {
+  if (!options.thpracEnabled || (event.code !== 'KeyP' && !/^[pP]$/.test(event.key))) return false;
+  const dialog = document.getElementById('th13-practice');
+  if (down && !event.repeat && dialog && !dialog.open) {
+    clearKeyboard();
+    core._th13_touch_cancel();
+    core._th13_loop_pause(1);
+    document.documentElement.dataset.browserPracticeOpen = 'true';
+    dialog.showModal();
+  }
+  return true;
+}
+
 function syncPracticePanel() {
   let dialog = document.getElementById('th13-practice');
-  if (!options.thpracEnabled) {
-    if (dialog instanceof HTMLDialogElement) dialog.close();
+  if (!options.thpracEnabled || dialog?.lang !== practiceLanguage) {
+    dialog?.close();
     dialog?.remove();
+    dialog = null;
+  }
+  if (!options.thpracEnabled) {
     core?._th13_practice_set?.(0, 0, -1, -1, -1, -1);
     return;
   }
   if (dialog) return;
+  const language = practiceLanguage === 'lang_zh-hans' ? 'zh' : practiceLanguage === 'ja' ? 'ja' : 'en';
+  const labels = {
+    zh: ['起始关卡', '按所选模式', '第 {n} 关', '残机', '灵击', '灵力', '灵界槽', '应用到下一局', '关闭',
+      '练习点', '关卡开头', '阶段', '显示对话'],
+    ja: ['開始ステージ', '選択したモードに従う', 'ステージ {n}', '残機', 'ボム', 'パワー', '霊界ゲージ',
+      '次のプレイに適用', '閉じる', '練習地点', 'ステージ開始', 'フェーズ', '会話を表示'],
+    en: ['Starting stage', 'Follow selected mode', 'Stage {n}', 'Lives', 'Bombs', 'Power', 'Trance', 'Apply to next run',
+      'Close', 'Practice checkpoint', 'Stage start', 'Phase', 'Show dialogue'],
+  }[language];
   dialog = document.createElement('dialog');
   dialog.id = 'th13-practice';
+  dialog.lang = practiceLanguage;
+  dialog.setAttribute('aria-label', 'thprac');
+  const form = document.createElement('form');
+  form.method = 'dialog';
+  const title = document.createElement('p');
+  title.textContent = 'thprac';
+  const stageLabel = document.createElement('label');
+  stageLabel.textContent = labels[0];
   const section = document.createElement('select');
-  const none = document.createElement('option');
-  none.value = '0';
-  none.textContent = '不传送';
-  section.append(none);
-  for (const item of practiceSections) {
-    const option = document.createElement('option');
-    option.value = String(item.id);
-    option.textContent = `${item.stage}-${item.group}-${item.index} ${item.zh}`;
-    section.append(option);
+  section.id = 'th13-practice-stage';
+  section.append(new Option(labels[1], '0'));
+  for (let stage = 1; stage <= 7; stage++) {
+    const item = practiceSections.find(section => section.stage === stage);
+    section.append(new Option(stage === 7 ? 'Extra' : labels[2].replace('{n}', stage), String(item.id)));
   }
+  stageLabel.append(section);
+  form.append(title, stageLabel);
+  const targetLabel = document.createElement('label');
+  targetLabel.textContent = labels[9];
+  const target = document.createElement('select');
+  target.id = 'th13-practice-target';
+  targetLabel.append(target);
+  const phaseLabel = document.createElement('label');
+  phaseLabel.textContent = labels[11];
+  const phase = document.createElement('select');
+  phase.id = 'th13-practice-phase';
+  phaseLabel.append(phase);
+  const dialogueLabel = document.createElement('label');
+  dialogueLabel.textContent = labels[12];
+  const dialogue = document.createElement('input');
+  dialogue.id = 'th13-practice-dialogue';
+  dialogue.type = 'checkbox';
+  dialogueLabel.append(dialogue);
+  form.append(targetLabel, phaseLabel, dialogueLabel);
+
+  const syncTarget = () => {
+    const checkpoint = practiceSections.find(item => item.id === Number(target.value));
+    phase.replaceChildren();
+    for (let n = 0; n <= (checkpoint?.phases ?? 0); n++) {
+      phase.append(new Option(String(n + 1), String(n)));
+    }
+    phaseLabel.hidden = !checkpoint?.phases;
+    dialogue.checked = false;
+    dialogueLabel.hidden = !checkpoint?.dialogue;
+  };
+  const syncStage = () => {
+    const stage = practiceSections.find(item => item.id === Number(section.value))?.stage;
+    target.replaceChildren(new Option(labels[10], '0'));
+    for (const item of practiceSections.filter(item => item.stage === stage)) {
+      target.append(new Option(item[language], String(item.id)));
+    }
+    targetLabel.hidden = !stage;
+    syncTarget();
+  };
+  section.addEventListener('change', syncStage);
+  target.addEventListener('change', syncTarget);
+  syncStage();
   const field = (id, label, max, value) => {
     const input = document.createElement('input');
     input.id = id;
@@ -265,35 +297,37 @@ function syncPracticePanel() {
     input.min = '0';
     input.max = String(max);
     input.value = String(value);
+    input.required = true;
     const caption = document.createElement('label');
     caption.textContent = label;
     caption.append(input);
-    dialog.append(caption);
+    form.append(caption);
     return input;
   };
-  const title = document.createElement('p');
-  title.textContent = 'thprac';
-  dialog.append(title, section);
-  const life = field('th13-practice-life', '残机', 8, 8);
-  const bomb = field('th13-practice-bomb', '灵击', 8, 8);
-  const power = field('th13-practice-power', '灵力', 400, 400);
+  const life = field('th13-practice-life', labels[3], 8, 8);
+  const bomb = field('th13-practice-bomb', labels[4], 8, 8);
+  const power = field('th13-practice-power', labels[5], 400, 400);
+  const trance = field('th13-practice-trance', labels[6], 600, 200);
   const applyButton = document.createElement('button');
-  applyButton.type = 'button';
-  applyButton.textContent = '应用练习';
-  applyButton.addEventListener('click', () => {
-    core?._th13_practice_set?.(1, Number(section.value) || 0, Number(life.value), Number(bomb.value), Number(power.value), 200);
-    if (dialog instanceof HTMLDialogElement) dialog.close();
+  applyButton.type = 'submit';
+  applyButton.textContent = labels[7];
+  form.addEventListener('submit', () => {
+    const checkpoint = Number(target.value);
+    core._th13_practice_set(1, checkpoint || Number(section.value), life.valueAsNumber, bomb.valueAsNumber,
+      power.valueAsNumber, trance.valueAsNumber, checkpoint, Number(phase.value), Number(dialogue.checked));
   });
   const close = document.createElement('button');
   close.type = 'button';
-  close.textContent = '关闭';
-  close.addEventListener('click', () => { if (dialog instanceof HTMLDialogElement) dialog.close(); });
-  dialog.append(applyButton, close);
-  document.body.append(dialog);
-  addEventListener('keydown', event => {
-    if (!options.thpracEnabled || (event.key !== 'p' && event.key !== 'P') || event.repeat) return;
-    if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+  close.textContent = labels[8];
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    delete document.documentElement.dataset.browserPracticeOpen;
+    clearKeyboard();
+    if (launched && !stopping) core._th13_loop_pause(+document.hidden);
   });
+  form.append(applyButton, close);
+  dialog.append(form);
+  document.body.append(dialog);
 }
 
 function apply() {
@@ -309,7 +343,7 @@ function apply() {
 
 async function resource(r) {
   if (!r || typeof r.path !== 'string' ||
-      (!['/msgothic.ttc', '/unifont.otf', '/fonts/cp932.bin'].includes(r.path) &&
+      (!['/msgothic.ttc', '/unifont.otf', '/fonts/cp932.bin'].includes(r.path) && !isManagedMusicShard(r.path) &&
        !/^\/assets\/[a-zA-Z0-9_-]+\.(?:anm|ecl|std|sht|msg|wav|fmt|txt|ver|ogg|png)$/.test(r.path))) {
     throw Error('资源路径无效');
   }
@@ -331,16 +365,18 @@ async function command(m) {
       if (launched) throw Error('不能配置正在运行的游戏');
       if (!['ogg', 'none'].includes(m.music)) throw Error('不支持的音乐模式');
       options = m.options || {};
+      practiceLanguage = m.language || 'lang_zh-hans';
       music = m.music === 'ogg';
       for (const r of [...(m.sharedResources || []), ...(m.runtimeResources || []), ...(m.resources || [])]) await resource(r);
-      if (m.runtimePack) await installLanguagePack(core, m.runtimePack, game);
+      await installLanguagePack(core, m.runtimePack, game);
       apply();
       return {};
     case 'resources':
       for (const r of m.resources || []) await resource(r);
       return {};
     case 'keyboard':
-      if (launched && !document.hidden && !stopping) keyboard.event(m, !!m.down, 'hosted');
+      if (launched && !document.hidden && !stopping && !practiceKey(m, !!m.down) &&
+          !document.getElementById('th13-practice')?.open) keyboard.event(m, !!m.down, 'hosted');
       return {};
     case 'keyboard-clear':
       clearKeyboard();
@@ -350,7 +386,7 @@ async function command(m) {
       return {};
     case 'direct-touch': {
       if (m.type === 'cancel') { core._th13_touch_cancel(); return {}; }
-      if (!launched || document.hidden || stopping || !options.touchEnabled ||
+      if (!launched || document.hidden || stopping || !options.touchEnabled || document.getElementById('th13-practice')?.open ||
           !['down', 'move', 'up'].includes(m.type) || ![m.x, m.y, m.id].every(Number.isFinite)) return {};
       const b = canvas.getBoundingClientRect();
       if (b.width && b.height) core._th13_touch(({down: 0, move: 1, up: 2})[m.type], m.id,
@@ -371,6 +407,7 @@ async function command(m) {
     }
     case 'launch':
       if (!launched) {
+        assembleInstalledMusic(core.FS);
         let builtAt = new Date().toISOString();
         try {
           const resp = await fetch('./manifest.json');
@@ -382,8 +419,6 @@ async function command(m) {
           try { scaleOption = new URLSearchParams(parent.location.search).get('renderScale'); } catch {}
         }
         const requested = Number(scaleOption);
-        // 移动端默认 renderScale=1（= 原版原生 640×480 分辨率）：粗指针/小屏
-        // 默认降档保 60fps；显式 options/URL 指定优先。桌面与无头捕获不受影响。
         const mobileDefault = matchMedia('(pointer: coarse)').matches ||
             Math.min(screen.width || 9999, screen.height || 9999) < 640 ? 1 : 2;
         core._th13_render_scale(options.renderScale === 1 ? 1 : options.renderScale === 2 ? 2
@@ -403,11 +438,8 @@ async function command(m) {
         first = false;
         $('#loading').textContent = '';
         core._th13_loop_start();
-        // 持久化录像回灌 catalog（launcher 工作台经 write 写入的、以及上次
-        // 会话游戏内保存的）：晚于 loop_start，与 th13.html 内置预装同一拍。
         restoreReplaysToCatalog();
-        emit('runtime-info', {renderer: rendererReport(), presentation: canvasPresentation(),
-          architecture: protocol, ...runtimeBuild});
+        emit('runtime-info', {renderer: 'SDL3 / WebGL2 / C++', architecture: protocol, ...runtimeBuild});
       }
       return {};
     case 'sync':
@@ -456,7 +488,6 @@ async function command(m) {
       const target = sanitizePath(m.path);
       if (target === 'scoreth13.dat') {
         localStorage.removeItem('th13.scoredat');
-        // 过渡键一并清除：readSaveBytes 的回退读会 resurrect 旧档。
         localStorage.removeItem('th13.save');
         return {};
       }
@@ -490,7 +521,7 @@ document.addEventListener('visibilitychange', () => {
   if (launched) {
     clearKeyboard();
     core?._th13_touch_cancel();
-    core?._th13_loop_pause(+document.hidden);
+    core?._th13_loop_pause(+(document.hidden || !!document.getElementById('th13-practice')?.open));
   }
 });
 window.addEventListener('blur', () => {
@@ -500,7 +531,7 @@ window.addEventListener('blur', () => {
 
 for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 2]]) {
   canvas.addEventListener(event, e => {
-    if (!launched || !options.touchEnabled || e.pointerType === 'mouse') return;
+    if (!launched || !options.touchEnabled || document.getElementById('th13-practice')?.open || e.pointerType === 'mouse') return;
     e.preventDefault();
     if (type === 0) canvas.setPointerCapture(e.pointerId);
     const b = canvas.getBoundingClientRect();
@@ -511,6 +542,11 @@ for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup
 
 for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
   if (!launched || e.altKey || e.metaKey) return;
+  if (practiceKey(e, event === 'keydown')) {
+    e.preventDefault();
+    return;
+  }
+  if (document.getElementById('th13-practice')?.open) return;
   if (keyboard.mapNative(e, event === 'keydown')) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -527,6 +563,7 @@ canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   fatal(Error('图形环境失效，请退出后重新开始。'));
 });
+canvas.addEventListener('webglcontextrestored', () => console.warn('[th13] 图形上下文已恢复，请重新启动游戏。'));
 window.addEventListener('pagehide', () => {
   clearKeyboard();
   if (launched) {
@@ -577,13 +614,11 @@ const initialized = (async () => {
   });
 
   core.SDL3 = core.SDL3 || {};
+  if (query.get('glDebug') === '1') core._th13_debug_gl_checks?.(1);
   if (parent !== window && parent.__touhouAudioContext) core.SDL3.audioContext = parent.__touhouAudioContext;
   window.Module = core;
   window.FS = core.FS;
   core.resetBrowserKeyboard = () => keyboard.clear();
-  // 游戏内保存录像（save_replay_slot → 下载 EM_JS 钩子）：catalog 已由
-  // C++ 侧 import_replay_bytes 入槽，这里只补 localStorage 持久化。自吞
-  // 异常——持久化失败不影响游戏内保存/下载流程。
   core.onReplaySaved = (name, bytes) => {
     try {
       return writeReplayFile(String(name).toLowerCase(), bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
@@ -598,11 +633,9 @@ const initialized = (async () => {
       throw Error('请从 eagler-touhou 启动此运行时');
     }
     const {buffer} = await parent.__eaglerPrepareManagedRuntimeDataV1({game, generation: query.get('gameGeneration'), epoch});
-    // The Launcher owns this buffer in the parent realm. Check the native
-    // ArrayBuffer brand instead of comparing its constructor with the iframe's.
     let byteLength = 0;
     try { byteLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get.call(buffer); }
-    catch { /* Non-ArrayBuffer values are invalid package data. */ }
+    catch {}
     if (byteLength < 16 || byteLength > 256 * 1024 * 1024)
       throw Error('游戏资源包无效');
     const view = new DataView(buffer);
@@ -619,7 +652,8 @@ const initialized = (async () => {
     let offset = 0;
     const verified = [];
     for (const f of manifest.files) {
-      if (!f || typeof f.path !== 'string' || !/^assets\/[a-zA-Z0-9_-]+\.(?:png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver|ogg)$/.test(f.path) ||
+      if (!f || typeof f.path !== 'string' || (!isManagedMusicShard('/' + f.path) &&
+          !/^assets\/[a-zA-Z0-9_-]+\.(?:png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver|ogg)$/.test(f.path)) ||
           names.has(f.path) || !Number.isSafeInteger(f.offset) || f.offset !== offset ||
           !Number.isSafeInteger(f.bytes) || f.bytes <= 0 || f.bytes > buffer.byteLength - baseOffset - offset ||
           typeof f.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(f.sha256)) throw Error('资源条目无效');
@@ -634,8 +668,16 @@ const initialized = (async () => {
     if (baseOffset + offset !== buffer.byteLength) throw Error('资源包尾部长度无效');
     for (const name of [...runtimeAssets, 'thbgm.fmt'])
       if (!names.has('assets/' + name)) throw Error('资源包缺少：' + name);
+    const musicParts = [];
     core.FS.mkdirTree('/assets');
-    for (const [path, bytes] of verified) core.FS.writeFile('/' + path, bytes, {canOwn: true});
+    for (const [path, bytes] of verified) {
+      if (isManagedMusicShard('/' + path)) musicParts.push(['/' + path, bytes]);
+      else core.FS.writeFile('/' + path, bytes, {canOwn: true});
+    }
+    if (musicParts.length) {
+      if (names.has('assets/thbgm.ogg')) throw Error('资源包含两份音乐');
+      writeManagedMusic(core.FS, musicParts);
+    }
 
     const response = await fetch('./resources.json').catch(() => null);
     if (response && response.ok) {

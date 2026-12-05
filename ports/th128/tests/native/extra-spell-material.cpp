@@ -20,12 +20,12 @@ int main(int argc,char** argv){try{
   require(v.start({0,96,0},error,{},stage),error);
   auto rows=v.snapshots();auto has=[&](int bank,int script){return std::any_of(rows.begin(),rows.end(),[&](const auto& n){return n.state.bank==bank&&n.state.script==script;});};
   require(has(3,stage==16?17:11),"original stage-specific cut-in");
-  for(int i=0;i<473;++i)require(v.tick({0,96,0},true,error),error);
+  for(int i=0;i<473;++i)require(v.tick({0,96,0},{}, true,error),error);
   rows=v.snapshots();
   if(stage==16){require(has(3,19)&&has(3,20),"Extra boss background needs original children 19 and 20");require(!has(12,1)&&!has(12,2)&&!has(12,3),"ordinary card art mixed into Extra");}
   else {require(has(12,3)&&has(12,1)&&has(12,2),"ordinary scrolling card backdrop");require(!has(3,19)&&!has(3,20),"Extra background leaked into ordinary play");}
   require(v.titlePose().has_value(),"original title owner missing");require(v.finish(error),error);
-  for(int i=0;i<40;++i)require(v.tick({0,96,0},false,error),error);
+  for(int i=0;i<40;++i)require(v.tick({0,96,0},{}, false,error),error);
   require(v.snapshots().empty(),"retired spell left stale art");
  }
  std::cout<<"CHECKS "<<checks<<" FAILED 0 WORLDS 0\n";return 0;

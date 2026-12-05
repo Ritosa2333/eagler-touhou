@@ -94,6 +94,17 @@ test('metadata: construction is side-effect free; concurrent initialize shares a
   await first; assert.equal(net.calls.length, 2); assert.equal(service.getSnapshot().phase, 'ready');
   assert.ok(notifications >= 2); unsubscribe(); service.dispose();
 });
+test('TH03 multiplayer pause languages do not depend on the solo story packs', async () => {
+  const service = fixture(network(host({th03: hostGame('th03', {
+    languageOptions:[{id:'ja', title:'Japanese', pack:null}],
+  })})));
+  await service.initialize();
+  const room = service.settingsContext('th03mp','en').languages;
+  assert.deepEqual(room.map(entry=>entry.id).sort(),['ja','lang_en','lang_zh-hans','lang_zh-hant']);
+  assert.ok(room.every(entry=>entry.pack===null&&!entry.packageFile));
+  assert.deepEqual(service.settingsContext('th03','en').languages.map(entry=>entry.id),['ja']);
+  service.dispose();
+});
 for (const fail of ['host', 'catalog', 'both']) test(`metadata: ${fail} failure preserves independent successful authority`, async () => {
   const net = network(fail === 'host' || fail === 'both' ? new Error('host offline') : host(),
     fail === 'catalog' || fail === 'both' ? new Error('catalog offline') : catalog);
@@ -154,6 +165,7 @@ test('metadata: latest per-game read wins and dispose prevents stale read/networ
 test('metadata: host publication, test-only product and multiplayer-runtime filters retain main policy', async () => {
   const published = host({th06: hostGame('th06'), th07: hostGame('th07', {multiplayerRuntime: 'runtime/th07/mp.html'}),
     th075: hostGame('th075', {multiplayerRuntime: 'runtime/th075/mp.html'}),
+    th14: hostGame('th14', {gameData: {...hostGame('th14').gameData, path: 'th14.dat'}, multiplayerRuntime: 'runtime/th14/mp.html'}),
     th17: hostGame('th17', {
       gameData: {...hostGame('th17').gameData, path: 'th17.dat'}, multiplayerRuntime: 'runtime/th17/mp.html',
     }), th20: hostGame('th20')});
@@ -161,7 +173,7 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
   const normal = fixture(network(published));
   for (const product of testProducts) assert.equal(normal.getSnapshot().products.includes(product), false);
   await normal.initialize();
-  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th17', 'th07mp', 'th075mp', 'th17mp']);
+  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th14', 'th17', 'th07mp', 'th075mp', 'th14mp', 'th17mp']);
   normal.dispose();
   for (const extra of [{testBuild: true}, {baseUrl: 'https://launcher.invalid/deploy/?test'}]) {
     const service = fixture(network(published), extra); await service.initialize();
@@ -174,8 +186,8 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
 });
 
 test('published experimental games and multiplayer runtimes require the visibility preference', async () => {
-  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19', 'th20', 'hsob'];
-  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19'];
+  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
+  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19'];
   const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
   const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];

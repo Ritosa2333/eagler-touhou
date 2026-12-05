@@ -1,0 +1,34 @@
+{
+ "wasm32-head_vs_wasm32-304": {
+  "summary": "rows compared 353, identical 353",
+  "files": 12,
+  "rows": 353,
+  "identicalRows": 353,
+  "allIdentical": true
+ },
+ "x64-native_vs_wasm32": {
+  "summary": "rows compared 353, identical 353",
+  "files": 12,
+  "rows": 353,
+  "identicalRows": 353,
+  "allIdentical": true
+ },
+ "arm64-native_vs_wasm32": {
+  "summary": "rows compared 353, identical 353",
+  "files": 12,
+  "rows": 353,
+  "identicalRows": 353,
+  "allIdentical": true
+ },
+ "goldenEvents": "golden (3a2edeb90 build): rows 265; events identical 265; state identical 0",
+ "harnessX64": [
+  "[x64 compile] exit=0 units=102 69s objects=102 units-with-warnings=1",
+  "[x64 link] ok add7e67e638f608907aac3cd5f6a521aaab6634fcaf83896d433e0c7476e9768",
+  "[x64 replay demo0] exit=0 1s rows=69 :: replay-runscene chain stop stage=0 destination=0 game_over=0 consumed=4048 next=1/1"
+ ],
+ "harnessARM64": [
+  "[arm64 compile] exit=0 units=102 42s objects=102 units-with-warnings=1",
+  "[arm64 link] ok c404fdfe0cf06028514055f57b4d7ff17325e593ff5f1912e5822f8b00adec3c",
+  "[arm64 replay demo0] exit=0 5s rows=69 :: replay-runscene chain stop stage=0 destination=0 game_over=0 consumed=4048 next=1/1"
+ ]
+}

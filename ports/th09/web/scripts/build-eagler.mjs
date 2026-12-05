@@ -19,6 +19,8 @@ const inputs = [
   ['replay-player.mjs', resolve(common, 'browser/versus-replay-th09.mjs')],
   ['playback-clock.mjs', resolve(common, 'browser/playback-clock.mjs')],
   ['th09-replay-upload.mjs', resolve(common, 'browser/th09-replay-upload.mjs')],
+  ['competition-replay-upload.mjs',resolve(common,'browser/competition-replay-upload.mjs')],
+  ['competition.mjs',resolve(common,'contracts/competition.mjs')],
   ['th09-match-archive.mjs', resolve(common, 'contracts/th09-match-archive.mjs')],
   ['match-archive-player.mjs', resolve(root, 'sdl-runtime/match-archive-player.mjs')],
   ['th09.mjs', resolve(compiled, 'th09.mjs')],
@@ -56,7 +58,8 @@ if (missing.length) throw Error(`TH09 multiplayer WASM is missing exports: ${mis
 mkdirSync(output, { recursive: true });
 for (const [name, source] of inputs) {
   mkdirSync(resolve(output, name, '..'), { recursive: true });
-  copyFileSync(source, resolve(output, name));
+  if(name==='competition-replay-upload.mjs')writeFileSync(resolve(output,name),readFileSync(source,'utf8').replace('../contracts/competition.mjs','./competition.mjs'));
+  else copyFileSync(source, resolve(output, name));
 }
 writeFileSync(resolve(output, 'manifest.json'), JSON.stringify({
   game: 'th09', protocol: 'eagler-touhou/1', features: { thprac: false, languages: true, focusHitbox: false },

@@ -1,4 +1,5 @@
 #include "Application.hpp"
+#include "RuntimePaths.hpp"
 
 #include "../game/ScancodeMap.hpp"
 #include "../game/TitleScene.hpp"
@@ -8,6 +9,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifndef __EMSCRIPTEN__
+// 只有原生拖入回放的导入读写文件系统；浏览器不把这两组声明带进 Web 单元
+#include <filesystem>
+#include <fstream>
+#endif
 
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
 #include <SDL3/SDL.h>
@@ -34,6 +40,22 @@ std::uint64_t touch_time_ms() {
 }
 constexpr u32 movement_keys = InputState::kLeft | InputState::kRight | InputState::kUp | InputState::kDown;
 
+// 分段耗时用的单调时钟（纳秒）；浏览器不采集，恒为 0
+u64 host_now_ns() {
+#ifndef __EMSCRIPTEN__
+    return SDL_GetTicksNS();
+#else
+    return 0;
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
+// 0x451560 的 FindFirstFileA("th16_ud*.rpy")：'?' 在扩展名前匹配 0..1 个字符，目录枚举再放宽到 4 个
+bool user_replay_name(const std::string& name) {
+    return name.size() >= 11 && name.size() <= 15 && name.compare(0, 7, "th16_ud") == 0 &&
+           name.compare(name.size() - 4, 4, ".rpy") == 0;
+}
+#endif
 }  // namespace
 
 Application::~Application() {
@@ -152,6 +174,15 @@ void Application::sample_input() {
     session.host_input = held | keyboard_input_bits(keys);
     session.host_touch = target;
     session.pad_buttons = buttons;
+#ifndef __EMSCRIPTEN__
+    if (replay_benchmark) {
+        // 回放只读录像里的输入：物理键盘、手柄与触屏采样都不进快照
+        std::memset(session.keyboard_state, 0, sizeof(session.keyboard_state));
+        session.host_input = 0;
+        session.pad_buttons = 0;
+        session.host_touch = {};
+    }
+#endif
 }
 
 void Application::set_hosted_key(const char* dom_code, bool down) {
@@ -202,8 +233,14 @@ void Application::touch_pointer(unsigned type, int id, float x, float y) {
     touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
 }
 
-bool Application::initialize(const char* archive_path, u32 render_scale) {
+bool Application::initialize(const char* archive_path, u32 render_scale, const char* replay) {
     if (initialized) return true;
+#ifndef __EMSCRIPTEN__
+    // 原生：语言包随数据目录，成绩 / 配置 / 回放写存档目录，OGG 乐曲取 --music-dir 或数据目录的 music/
+    session.localization.root = paths::asset("thcrap/th16") + "/";
+    session.save_directory = paths::saves;
+    if (music_directory.empty()) music_directory = paths::music_directory();
+#endif
     if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
     if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
     session.localization.load();
@@ -253,16 +290,34 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         fonts.flush(graphics, session.animations, session.text_into_texture);
     };
 
+#ifndef __EMSCRIPTEN__
+    if (replay != nullptr) {
+        // 回放验收：不进启动幕与标题，按录像开局关卡直接进场景 7
+        replay_benchmark = true;
+        if (!session.start_replay_file(replay)) { failure = std::string("cannot start replay ") + replay + ": " + session.failure; return false; }
+        initialized = true;
+        return true;
+    }
+#endif
     if (!session.begin_boot(render_scale == 2)) { failure = session.failure; return false; }
     initialized = true;
     return true;
 }
 
-bool Application::step() {
+bool Application::step(FrameTiming* timing) {
     if (!initialized) return false;
+    u64 began = host_now_ns();
     sample_input();
     if (!session.logic_step()) { failure = session.failure; return false; }
+    if (timing != nullptr) {
+        timing->update_draw = host_now_ns() - began;
+        began = host_now_ns();
+    }
     audio.pump();
+    if (timing != nullptr) {
+        timing->audio = host_now_ns() - began;
+        began = host_now_ns();
+    }
 #if TH_ENABLE_THPRAC
     practice.render(*this);
 #endif
@@ -270,19 +325,26 @@ bool Application::step() {
 #if TH_ENABLE_THPRAC
     practice.presented();
 #endif
+    if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
     return failure.empty();
 }
 
-bool Application::step_at(double wall_seconds) {
+bool Application::step_at(double wall_seconds, FrameTiming* timing) {
     if (!initialized) return false;
+    u64 began = host_now_ns();
 #if TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
     const u32 steps = clock.begin_frame(wall_seconds);
 #endif
-    session.wall_clock_seconds = wall_seconds;
+#ifndef __EMSCRIPTEN__
+    // 回放验收不接墙钟：与 oracle / WASI harness 同一口径（无 FPS 文字、无实时计时），各平台走同一条代码路径
+    if (replay_benchmark) session.wall_clock_seconds = -1.0;
+    else
+#endif
+        session.wall_clock_seconds = wall_seconds;
     for (u32 i = 0; i < steps; ++i) {
         sample_input();
         // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
@@ -296,7 +358,15 @@ bool Application::step_at(double wall_seconds) {
         graphics.set_skip_backbuffer_color(false);
         if (!advanced) { failure = session.failure; return false; }
     }
+    if (timing != nullptr) {
+        timing->update_draw = host_now_ns() - began;
+        began = host_now_ns();
+    }
     audio.pump();
+    if (timing != nullptr) {
+        timing->audio = host_now_ns() - began;
+        began = host_now_ns();
+    }
     if (steps != 0) {
 #if TH_ENABLE_THPRAC
         practice.render(*this);
@@ -306,9 +376,63 @@ bool Application::step_at(double wall_seconds) {
         practice.presented();
 #endif
     }
+    if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
     return failure.empty();
 }
 
+#ifndef __EMSCRIPTEN__
+bool Application::handle_event(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return false;
+    switch (event.type) {
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        // 失焦：物理键盘复位、托管键与触屏清空；Option 的失焦自动暂停仍由游戏按键盘快照自己判断
+        SDL_ResetKeyboard();
+        clear_hosted_keys();
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (event.drop.data != nullptr) import_replay(event.drop.data);
+        SDL_free(const_cast<char*>(event.drop.data));
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
+bool Application::gameplay_active() const {
+    const GameManager& game = session.game;
+    return session.game_live && session.supervisor.current == SceneId::Game &&
+           session.supervisor.requested == SceneId::Game && game.player_live &&
+           (game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
+}
+
+// 拖入的回放进存档目录的 replay/：标题 Replay 画面每次打开都按 0x451560 重新扫描该目录
+void Application::import_replay(const char* path) {
+    namespace fs = std::filesystem;
+    const fs::path source = fs::u8path(path);
+    std::string name = source.filename().u8string();
+    if (!user_replay_name(name)) {
+        // 不合命名规则的文件按内容起名：同一文件重复拖入落在同一个槽
+        std::ifstream file(source, std::ios::binary);
+        u32 hash = 2166136261u;
+        for (char byte; file.get(byte);) { hash ^= u8(byte); hash *= 16777619u; }
+        if (!file.eof()) { std::fprintf(stderr, "th16: cannot read replay %s\n", path); return; }
+        char derived[32];
+        std::snprintf(derived, sizeof derived, "th16_ud%04x.rpy", hash);
+        name = derived;
+    }
+    const fs::path target = fs::u8path(paths::save("replay")) / name;
+    std::error_code error;
+    const bool already_there = fs::equivalent(source, target, error);
+    error.clear();
+    if (!already_there) {
+        fs::create_directories(target.parent_path(), error);
+        if (!error) fs::copy_file(source, target, fs::copy_options::overwrite_existing, error);
+        if (error) { std::fprintf(stderr, "th16: cannot import replay %s: %s\n", path, error.message().c_str()); return; }
+    }
+    std::printf("TH16_REPLAY_IMPORT %s\n", target.u8string().c_str());
+}
+#endif
 }  // namespace th16::sdl

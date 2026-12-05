@@ -20,6 +20,7 @@ import { NetplayConnectionWindow } from '../NetplayConnectionWindow';
 import { NetplayCalibrationReport } from '../NetplayCalibrationReport';
 import { RuntimeDiagnostics, type NetplayDiagnosticLines } from './RuntimeDiagnostics';
 import { TransferPanel } from './TransferPanel';
+import { FullscreenTransient } from '../FullscreenTransient';
 import { TouchControlPreview } from '../settings/TouchControlPreview';
 import { GameSettingsPopover } from '../settings/GameAudioControls';
 import { useSurfaceNavigation } from '../../navigation/surface-navigation';
@@ -61,16 +62,20 @@ export function PlayerControls({
     session.settings.getSnapshot,
     session.settings.getSnapshot,
   );
+  const activeInstall = useSyncExternalStore(session.downloads.subscribe, () => session.downloads.getSnapshot().active, () => null);
   const installJob = useSyncExternalStore(session.downloads.subscribe,
     () => session.downloads.getSnapshot().requiredReady ? session.downloads.getSnapshot().active : null, () => null);
-  const installingForRoom = navigation.roomCode !== null && selected?.multiplayer && selected.gameId === installJob?.game;
+  const inRoom = navigation.roomCode !== null;
+  const installingForRoom = inRoom && selected?.multiplayer && selected.gameId === activeInstall?.game && selected.gameVersion === activeInstall?.version;
   const skipInstall = installJob && !state.playerOpen && selected?.gameVersion === installJob.version &&
     (installingForRoom || selected?.context.productId === installJob.game && navigation.productId === installJob.game) ? async () => {
+      if (installingForRoom) return session.skipRoomInstallation(installJob);
       await session.downloads.releaseForLaunch(installJob.game, installJob.version);
-      if (!installingForRoom && session.settings.getSnapshot()?.context.productId === installJob.game) await session.launch(installJob.game, true);
+      if (session.settings.getSnapshot()?.context.productId === installJob.game) await session.launch(installJob.game, true);
     } : undefined;
   const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
-    preparingRoom={!!installingForRoom}/>;
+    onCancelInstall={installingForRoom && activeInstall ? () => session.downloads.cancelJob(activeInstall) : undefined}
+    preparingRoom={!!installingForRoom} inRoom={inRoom}/>;
   const settings = session.getActiveSettings() ?? selected,
     diagnostics = session.getDiagnostics();
   const gameplay = session.getGameplayNetwork();
@@ -217,7 +222,8 @@ export function PlayerControls({
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
         status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}
-      {transferHost ? createPortal(transferPanel, transferHost) : transferPanel}
+      {inRoom ? <FullscreenTransient>{transferPanel}</FullscreenTransient>
+        : transferHost ? createPortal(transferPanel, transferHost) : transferPanel}
       <span id="playerStatus" className="visually-hidden" role="status">
         {feedback.playerStatus}
       </span>

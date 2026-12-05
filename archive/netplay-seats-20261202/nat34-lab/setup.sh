@@ -30,6 +30,7 @@ start)
   ns "r$side" iptables -t raw -A PREROUTING -p udp -j NOTRACK
   ns "r$side" iptables -t raw -A PREROUTING -p udp -j NFQUEUE --queue-num 34
   systemd-run --quiet --unit="e344x-nat-$side" -p RuntimeMaxSec=3600 -p MemoryMax=96M ip netns exec "$prefix""r$side" env LD_LIBRARY_PATH="$dir/root/usr/lib/x86_64-linux-gnu" PYTHONPATH="$dir/root/usr/lib/python3/dist-packages" python3 "$dir/nat.py" "$side"
+  systemd-run --quiet --unit="e344x-http-$side" -p RuntimeMaxSec=3600 -p MemoryMax=64M ip netns exec "$prefix$side" setpriv --reuid=nobody --regid=nogroup --clear-groups python3 -m http.server 9899 --bind 127.0.0.1 --directory "$dir"
  done
  systemd-run --quiet --unit=e344x-stun -p RuntimeMaxSec=3600 -p MemoryMax=64M ip netns exec e344xhub setpriv --reuid=nobody --regid=nogroup --clear-groups python3 "$dir/stun.py" serve
  systemd-run --quiet --unit=e344x-turn -p RuntimeMaxSec=3600 -p MemoryMax=128M ip netns exec e344xhub env LD_LIBRARY_PATH="$dir/root/usr/lib/x86_64-linux-gnu" "$dir/root/usr/bin/turnserver" --listening-ip=198.18.0.1 --relay-ip=198.18.0.1 --listening-port=3479 --realm=qa.invalid --lt-cred-mech --user=test:test-secret --no-cli --no-tls --no-dtls --no-tcp-relay --min-port=49300 --max-port=49363 --allow-loopback-peers --no-multicast-peers --log-file=stdout --simple-log --pidfile="$dir/turn.pid"

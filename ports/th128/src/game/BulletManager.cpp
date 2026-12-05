@@ -582,4 +582,27 @@ std::vector<Birth> Manager::snapshots() const {
     return result;
 }
 
+std::optional<std::span<const Birth* const>> Manager::presentationOrder(
+    std::array<const Birth*,Capacity>& scratch) const {
+    // TH128 0x408d50 builds six draw lists in pool order. 0x408e70 draws
+    // them from lowest to highest using the profile's +0x10c value.
+    std::array<std::size_t,6> next{};
+    for (const auto& slot : slots_) {
+        if (!slot) continue;
+        const auto bucket=static_cast<std::size_t>(slot->state.profileValue);
+        if (bucket>=next.size()) return std::nullopt;
+        ++next[bucket];
+    }
+    std::size_t count=0;
+    for (auto& limit : next) {
+        const auto size=limit;
+        limit=count;
+        count+=size;
+    }
+    for (const auto& slot : slots_) {
+        if (slot) scratch[next[slot->state.profileValue]++]=&*slot;
+    }
+    return std::span<const Birth* const>{scratch.data(),count};
+}
+
 }

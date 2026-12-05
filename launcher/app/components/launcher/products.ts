@@ -45,25 +45,29 @@ export function bookWorkCategories(product: Pick<LibraryProduct, 'gameId' | 'num
   return [bookWorkSeries(product)];
 }
 
-export type MultiplayerGroup = BookGameKind | 'pc98';
+export type MultiplayerGroup = BookGameKind | 'pc98' | 'doujin';
 export function multiplayerGroup(product: Pick<LibraryProduct, 'gameId'>): MultiplayerGroup {
+  const series = bookWorkSeries(PRODUCT_GAMES[product.gameId]);
+  if (series === 'doujin') return 'doujin';
   const kind = bookGameKind(product.gameId);
-  return kind === 'original' && isPc98Product(PRODUCT_GAMES[product.gameId]) ? 'pc98' : kind;
+  return kind === 'original' && series === 'pc98' ? 'pc98' : kind;
 }
 
-const multiplayerGroups = ['versus', 'fighting', 'original', 'pc98'] as const;
+const multiplayerGroups = ['versus', 'fighting', 'original', 'pc98', 'doujin'] as const;
 
 export const multiplayerGroupLabelKey = (group: MultiplayerGroup) =>
-  group === 'pc98' ? 'library.category.pc98' : `directory.group.${group}` as const;
+  group === 'pc98' || group === 'doujin' ? `library.category.${group}` as const : `directory.group.${group}` as const;
 
-export function groupMultiplayerWorks<T extends Pick<LibraryProduct, 'gameId'>>(works: readonly T[]) {
+export function groupMultiplayerWorks<T extends Pick<LibraryProduct, 'gameId'>>(works: readonly T[], {reserveDoujin = false} = {}) {
   return multiplayerGroups
     .map(id => ({id, products: works.filter(work => multiplayerGroup(work) === id)}))
-    .filter(group => group.products.length > 0);
+    .filter(group => group.products.length > 0 || (reserveDoujin && group.id === 'doujin'));
 }
 
 export function compareWorkNumbers(a: Pick<LibraryProduct, 'number'>, b: Pick<LibraryProduct, 'number'>) {
-  return Number(a.number) - Number(b.number);
+  const left = Number(a.number), right = Number(b.number);
+  if (Number.isNaN(left)) return Number.isNaN(right) ? a.number.localeCompare(b.number, 'en') : 1;
+  return Number.isNaN(right) ? -1 : left - right;
 }
 
 /** Same catalog fields as lib/frontend-assets.mjs; no copied product list. */

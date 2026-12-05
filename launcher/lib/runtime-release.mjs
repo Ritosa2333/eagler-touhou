@@ -10,6 +10,7 @@ import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
 import { normalizeProductSelection } from "./product-selection.mjs";
+import {assertRuntimeFontAsset} from './contracts/runtime-fonts.mjs';
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";
 export const RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/2";
@@ -57,17 +58,20 @@ export async function directoryFeatureAttestation(game, build) {
 
 // A directory runtime remains a closed, hash-identified code/resource set. It does
 // not relax the old Emscripten contract or allow original EXE/DAT/DLL content.
-export function runtimeFileNames(game, files) {
+export function runtimeFileNames(game, files, variant = "normal") {
   const product = PRODUCT_GAMES[game], stem = runtimeStem(game);
   if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error(`${game}: missing Runtime file identities`);
   const names = Object.keys(files);
+  for(const name of names)assertRuntimeFontAsset(name);
   if (product?.runtimeFileLayout !== "directory") {
     const expected = [`${stem}.html`, `${stem}.js`, `${stem}.wasm`];
     if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error(`${game}: Runtime file set must be HTML/JS/WASM only`);
     return names;
   }
-  if (names.length > 2048 || product.runtimeAssets.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
+  const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
+  if (names.length > 2048 || required.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
   for (const name of names) {
+    if (game === 'th128' && variant === 'multiplayer' && /^ports\/th128-mp\/site\/palettes\/cirno-0[1-6]\.bin$/.test(name)) continue;
     if (game === 'th03' && /^bgm\/akyu\/[0-9]{2}\.opus$/.test(name)) continue;
     if (product.runtimeFileTree === true && isCanonicalRelativePath(name) &&
         /^(?:[a-z0-9._-]+\/)*[a-z0-9._-]+\.(?:html|js|mjs|css|wasm|json|txt|png|jpe?g|webp|gif)$/i.test(name)) continue;
@@ -78,8 +82,7 @@ export function runtimeFileNames(game, files) {
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
       /^[a-z0-9._-]+\.json$/i.test(name) ||
       (game === "th12" && name === "native-tables.bin") ||
-      /^fonts\/[a-z0-9._-]+\.(?:bin|woff2?)$/i.test(name) ||
-      (game === "th14" && (/^fonts\/font[0-7]\.bin\.gz$/.test(name) || name === "fonts/unifont.otf" || name === "fonts/msgothic.ttc"))
+      /^fonts\/[a-z0-9._-]+\.(?:bin|ttf|ttc|otf|woff2?)$/i.test(name)
     )) throw new Error(`${game}: forbidden directory Runtime file: ${name}`);
   }
   return names;
@@ -122,7 +125,7 @@ export function validateRuntimeReleaseManifest(manifest, { requiredGames } = {})
       if (!isCanonicalRelativePath(runtime.root)) {
         throw new Error(`${game} ${variant}: invalid Runtime root`);
       }
-      const expectedNames = runtimeFileNames(game, runtime.files);
+      const expectedNames = runtimeFileNames(game, runtime.files, variant === "multiplayerRuntime" ? "multiplayer" : "normal");
       if (manifest.schema === RUNTIME_RELEASE_SCHEMA) {
         const expectedRoot = `runtime/${game}/${variant === "multiplayerRuntime" ? "multiplayer/" : ""}`;
         const files = expectedNames.map(path => ({ path, ...runtime.files[path] }));
@@ -170,7 +173,7 @@ export async function verifyRuntimeRelease(root, options) {
       if (entry.multiplayerRuntime?.root === entry.runtime.root) assertSharedRuntimeShell(htmlSource, game);
       const protocolSources = [{ name: `${stem}.html`, source: htmlSource }];
       if (product.runtimeFileLayout === "directory") {
-        for (const name of runtimeFileNames(game, runtime.files)) {
+        for (const name of runtimeFileNames(game, runtime.files, variant)) {
           if (!/\.(?:html|m?js)$/i.test(name) || name === `${stem}.html`) continue;
           protocolSources.push({ name, source: await readFile(resolve(base, runtime.root, name), "utf8") });
         }

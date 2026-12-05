@@ -178,13 +178,14 @@ export async function installPublishedPackage(game, {
         if (damaged.size) current = {...current,
           files: Object.fromEntries(Object.entries(current.files).filter(([id]) => !damaged.has(id)))};
       }
+      const selection = {...publishedLanguageSelection(published.descriptor, preferredLanguage), ...selectedComponentEntries};
+      if (game === 'th128' && selection.language && current?.descriptor.revision === published.descriptor.revision) {
+        const installed = current.descriptor.components.language?.entries?.filter(entry => current.files[entry.file]?.objectId) ?? [];
+        selection.language = unique([...installed.map(entry => entry.id), ...selection.language]);
+      }
       return desiredFilesForPublishedPackage(published.descriptor, {
         current, addComponents, addFileIds,
-        selectedComponentEntries: {
-          // A site may deliver translations separately in its language catalog.
-          ...publishedLanguageSelection(published.descriptor, preferredLanguage),
-          ...selectedComponentEntries,
-        },
+        selectedComponentEntries: selection,
       });
     },
     source: currentResult => preserveLocalSource && currentResult.installation?.source === "local" ? "local" : "remote",
@@ -203,7 +204,8 @@ export async function repairInstalledPackage({generation, installation}, {
   const {descriptor} = generation;
   const required = new Set(descriptor.base.files);
   if (descriptor.game === "th128") {
-    for (const id of componentFileIds(descriptor, "ogg")) required.add(id);
+    // Legacy DAT packages carry their prepared index in the language component.
+    // OGG stays optional, including while a local conversion is in progress.
     const languages = descriptor.components?.language?.entries ?? [];
     const mounted = languages.filter(entry => generation.files[entry.file]?.objectId);
     for (const entry of mounted.length ? mounted : languages.slice(0, 1)) required.add(entry.file);

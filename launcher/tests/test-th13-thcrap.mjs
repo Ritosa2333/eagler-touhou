@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createThcrapClient } from "../integrations/thcrap.mjs";
-import { ThcrapRuntimeCompiler } from "../server/thcrap-compiler.mjs";
+import { patchThmsgDump, ThcrapRuntimeCompiler } from "../server/thcrap-compiler.mjs";
 
 const root = "https://fixture.test/";
 const mount = (path, bytes, kind = "jdiff") => ({
   game: "th13", path, mountPath: "/thcrap/" + path, kind,
   bytes: Buffer.isBuffer(bytes) ? bytes : Buffer.from(JSON.stringify(bytes))
+});
+
+test("TH13 stage translations preserve dialogue instruction timing and count", () => {
+  const source = Buffer.from("entry 0 (256)\n@10\n\t17;original\n\t17;second\n\t11;60\n@20\n\t17;last\n");
+  const diff = {0: {"10_0": {lines: ["译文"]}, "20_0": {lines: ["末句", "多出的行"]}}};
+  assert.equal(patchThmsgDump(source, diff, 13).toString(),
+    "entry 0 (256)\n@10\n\t17;\uFEFF译文\n\t17;\uFEFF\n\t11;60\n@20\n\t17;\uFEFF末句\n");
 });
 
 test("TH13 keeps Simplified Chinese dialogue, endings and named textures", async () => {
@@ -15,7 +22,8 @@ test("TH13 keeps Simplified Chinese dialogue, endings and named textures", async
     "th13/e01.msg.jdiff": 2,
     "th13/title/title01.png": 3,
     "th13/st01.ecl": 4,
-    "th13/stringlocs.js": 5
+    "th13/stringlocs.js": 5,
+    "stringdefs.js": 6
   };
   const client = createThcrapClient({repository: root, fetchImpl: async url => Response.json(
     new URL(url).pathname.endsWith("/patch.js") ? {id: "lang_zh-hans"} : files
@@ -51,9 +59,9 @@ test("TH13 keeps Simplified Chinese dialogue, endings and named textures", async
     mount("th13/title/title01.png", Buffer.from("png"), "image")
   ]);
   assert.equal(message.targetPath, "/thcrap/th13/st01a.msg");
-  assert.match(message.bytes.toString(), /17;简体对话/);
+  assert.match(message.bytes.toString(), /17;\uFEFF简体对话/);
   assert.equal(ending.targetPath, "/thcrap/th13/e01.msg");
-  assert.match(ending.bytes.toString(), /3;简体结局/);
+  assert.match(ending.bytes.toString(), /3;\uFEFF简体结局/);
   assert.equal(texture.targetPath, "/thcrap/th13/title/title01.png");
   assert.equal(texture.bytes.toString(), "png");
 });

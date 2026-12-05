@@ -72,7 +72,14 @@ bool AudioDevice::select_music(i16 cue){
  const auto filename=original.substr(original.find_last_of('/')+1);
  const auto path="/music/"+filename.substr(0,filename.size()-4)+".ogg";
  bool fetched=false;
- if(!FileResources::make_available(path,fetched)){error="Missing music "+path;return false;}
+ if(!FileResources::make_available(path,fetched)){
+#ifdef __EMSCRIPTEN__
+  if(EM_ASM_INT({return Module.eaglerProgressiveMusic===true?1:0;})){
+   stop_music();a.current.reset();a.pending.reset();a.currentCue=a.pendingCue=-1;return true;
+  }
+#endif
+  error="Missing music "+path;return false;
+ }
  auto next=std::make_unique<Impl::Voice>();
  if(fetched&&FileResources::on_demand())next->fetchedMusic=std::make_shared<Impl::FetchedMusic>(path);
  else{

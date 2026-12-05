@@ -111,12 +111,18 @@ export class Multiplayer {
   }
   reportMatch(){
     const offset=this.core._th075_mp_match_report()/4;
-    const [start,frames,winner]=this.core.HEAPU32.subarray(offset,offset+3);
+    const [start,frames,winner,first,second]=this.core.HEAPU32.subarray(offset,offset+5);
     if(start===0xffffffff)return;
     const last=this.lastMatch;
     if(last?.start===start&&(last.winner||!winner&&frames<last.frames+3600))return;
     this.lastMatch={start,frames,winner};
-    this.emit('runtime-info',{th075Match:{start,frames,...(winner?{winner:winner-1}:{})}});
+    const game='th075',characters=[first,second];
+    if(winner){const saved=this.core._th075_mp_saved_replays();if(saved>(this.replaySerial??0)){
+      this.replaySerial=saved;const path=this.core.UTF8ToString(this.core._th075_mp_saved_replay_path());
+      const url=new URL(this.options.netplayUrl),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
+      parent.__eaglerCaptureReplayV1?.({game,session,start,bytes:this.core.FS.readFile(path),epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+    }}
+    this.emit('runtime-info',{match:{version:1,game,start,frames,characters,...(winner?{winner:winner-1}:{})}});
   }
   playback({run,action,frame}){
     const operation=['pause','play','seek','live'].indexOf(action);
@@ -141,7 +147,7 @@ export class Multiplayer {
       const now=performance.now();
       if(now>=(this.nextPlaybackReport??0)){this.nextPlaybackReport=now+200;this.reportPlayback();}
     }else if(this.options.netplayInGameSelection===true){
-      if(this.options.netplayPlayer===0)this.reportMatch();
+      this.reportMatch();
       const saved=this.core._th075_mp_saved_replays();
       if(saved>this.savedReplays){this.savedReplays=saved;this.onReplaySaved();}
     }else if(s[1]===5&&!this.finished){this.finished=true;globalThis.__eaglerNetplayLanActive=false;this.onFinished();}

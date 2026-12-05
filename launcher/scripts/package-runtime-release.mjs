@@ -61,7 +61,7 @@ async function copyVariant(game, build, root, variant) {
   if (PRODUCT_GAMES[game].runtimeFileLayout === "directory") {
     const directory = JSON.parse(await readFile(resolve(build, "runtime-files.json"), "utf8"));
     if (directory.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: missing directory Runtime build manifest`);
-    for (const name of runtimeFileNames(game, directory.files)) {
+    for (const name of runtimeFileNames(game, directory.files, variant)) {
       const source = resolve(build, name), actual = await identity(source), expected = directory.files[name];
       if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime build identity: ${name}`);
       await mkdir(dirname(resolve(staging, root, name)), { recursive: true });

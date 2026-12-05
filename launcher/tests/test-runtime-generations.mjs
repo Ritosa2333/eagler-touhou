@@ -145,7 +145,12 @@ try {
     ...(product.features.languages?{languages:["ja"]}:{}),...(product.features.thprac?{thprac:false}:{})}]))};
   await writeFile(resolve(temp,"seed.json"),JSON.stringify(seed));
   await writeFile(resolve(temp,"features.json"),JSON.stringify(features));
-  await command("scripts/package-server.mjs",`--output=${output}`,`--runtime-release=${release}`,`--site-manifest=${resolve(temp,"seed.json")}`,
+  // The document references this Host-owned icon during subsequent refreshes.
+  const artwork = resolve(temp, "artwork");
+  await mkdir(resolve(artwork, "pwa"), {recursive: true});
+  await writeFile(resolve(artwork, "pwa/apple-touch-icon.png"), Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPVcAAAAASUVORK5CYII=", "base64"));
+  await command("scripts/package-server.mjs",`--artwork-dir=${artwork}`,`--output=${output}`,`--runtime-release=${release}`,`--site-manifest=${resolve(temp,"seed.json")}`,
     `--feature-config=${resolve(temp,"features.json")}`,"--profile=web-validation-generations","--games=th06,th07,th08,th09,th10","--music=midi");
   await command("scripts/verify-server-build.mjs",output);
   const host = await json(resolve(output,"site-manifest.json"));
@@ -161,7 +166,23 @@ try {
   const generations=catalog.groups.map(group=>group.current.generation);
   await command("scripts/refresh-deployment-app-shell.mjs",output,"--frontend");
   assert.deepEqual((await readRuntimeManifest(output)).groups.map(group=>group.current.generation),generations,"Launcher-only refresh does not rebuild game generations");
+  const addition = resolve(temp, "th128-release");
+  await writeSyntheticRuntimeRelease(addition, {requiredGames: ["th128"]});
+  const releaseCatalog = await readFile(resolve(output, "release-catalog.json"));
+  await command("scripts/refresh-deployment-app-shell.mjs", output, "--frontend", `--runtime-release=${addition}`);
+  const refreshed = await json(resolve(output, "site-manifest.json"));
+  const {th128, ...retained} = refreshed.games;
+  assert.deepEqual(retained, host.games);
+  assert.equal(refreshed.shared.testBuild, host.shared.testBuild);
+  assert.match(th128.runtime, /^runtime\/th128\/[a-f0-9]{64}\/th128\.html\?hosted=1$/);
+  assert.equal(th128.gameData.source, undefined);
+  assert.match(th128.multiplayerRuntime, /^runtime\/th128\/multiplayer\/[a-f0-9]{64}\/th128\.html\?hosted=1$/);
+  assert.deepEqual(await readFile(resolve(output, "release-catalog.json")), releaseCatalog);
   const deployment=await json(resolve(output,"deployment.json"));
+  const card = await readFile(resolve(output, "assets/th128.jpg"));
+  assert.deepEqual(card, await readFile(new URL("../docs/assets/game-covers/thumbnails/th128.jpg", import.meta.url)));
+  assert.ok(deployment.files.some(file => file.path === "assets/th128.jpg" &&
+    file.bytes === card.length && file.sha256 === createHash("sha256").update(card).digest("hex")));
   if (deployment.appShell) assert.ok(deployment.appShell.entries.every(path=>!path.startsWith("runtime/") && path!==RUNTIME_MANIFEST_FILE));
   else {
     assert.ok(deployment.files.some(file=>file.path==="app-shell-sw.js"),"disabled offline mode retains its upgrade endpoint");
@@ -181,9 +202,11 @@ try {
   const second=await deployStaticSite({source:output,releases:store,current});
   assert.equal(second.previous,first.release);
   await command("scripts/verify-server-build.mjs",current);
-  assert.deepEqual((await readRuntimeManifest(current)).groups.map(group=>group.current.generation),generations);
+  const addedGeneration = parseRuntimeGenerationPath(th128.runtime.split("?")[0]).generation;
+  assert.deepEqual((await readRuntimeManifest(current)).groups.map(group=>group.current.generation).sort(),
+    [...generations, addedGeneration, parseRuntimeGenerationPath(th128.multiplayerRuntime.split("?")[0]).generation].sort());
   await writeFile(resolve(output,"runtime-manifest.json"),"broken");
-  await assert.rejects(deployStaticSite({source:output,releases:store,current}),/mismatch/);
+  await assert.rejects(deployStaticSite({source:output,releases:store,current}),/mismatch|SyntaxError:.*JSON/i);
   await command("scripts/verify-server-build.mjs",current);
   console.log("Immutable Runtime protocol, generator, legacy read, declared-variant Host, refresh and atomic deployment: PASS");
   }

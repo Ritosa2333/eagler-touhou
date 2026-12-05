@@ -214,7 +214,7 @@ export function ChatMessageText({ entry, label }: {entry: QuickChatEntry; label:
   const {t, locale} = useLocale();
   const rating = entry.rating;
   const badge = rating ? 'bot' : entry.spectator ? t('chat.spectator') : `P${entry.seat + 1}`;
-  const profile = (username: string) => withUiLanguage('/u/' + encodeURIComponent(username), locale);
+  const profile = (username: string) => withUiLanguage('/u/' + encodeURIComponent(username)+(rating?'?game='+(rating.game??'th09'):''), locale);
   return <>
     <span className="chat-sender">
       {(!rating || rating.authorProfile) && <strong>{rating ? <a href={profile(rating.author)} target="_blank" rel="noopener">{entry.name}</a> : entry.name || badge}</strong>}

@@ -8,6 +8,22 @@ const factory=()=>{
 };
 const body=async(provider,path,init)=>new Uint8Array(await(await provider.fetch(origin+path,init)).arrayBuffer());
 
+test('base-only ready accepts later verified OGG and a failed mount can be retried',async()=>{
+ const f=fixture(),track=f.files.get('music-00').slice();
+ for(const id of f.descriptor.components.ogg.files)f.files.delete(id);
+ const provider=await factory()(f.descriptorBytes,f.files,{origin});
+ try{
+  assert.equal((await provider.fetch(origin+'/assets/music/first.ogg')).status,404);
+  const damaged=track.slice();damaged[7]^=1;
+  await assert.rejects(provider.verifyMountedFile('/music/th128_00.ogg',damaged),/SHA-256/);
+  assert.equal((await provider.fetch(origin+'/assets/music/first.ogg')).status,404);
+  const receipt=await provider.verifyMountedFile('/music/th128_00.ogg',track);
+  assert.equal(receipt.reused,false);
+  assert.deepEqual(await body(provider,'/assets/music/first.ogg'),track);
+  assert.equal((await provider.verifyMountedFile('/music/th128_00.ogg',track)).reused,true);
+ }finally{provider.dispose();}
+});
+
 test('file payloads actually supply THA1 raw assets, derived assets and original music bytes',async()=>{
  const create=factory(),f=fixture(),progress=[];
  const provider=await create(f.descriptorBytes,f.files,{origin,onProgress:p=>progress.push(p)});
@@ -17,6 +33,25 @@ test('file payloads actually supply THA1 raw assets, derived assets and original
   assert.deepEqual([...await body(provider,'/assets/music/first.ogg')],[79,103,103,83,0,0,0,0]);
   assert.deepEqual(provider.targets,['/assets/catalog.json','/assets/dense.zip','/assets/music/first.ogg','/assets/runtime/front.anm']);
   assert.equal(progress.at(-1).completed,12);assert.equal(progress.at(-1).total,12);
+ }finally{provider.dispose();}
+});
+test('the runtime serves verified fonts from both launcher and shared package paths',async()=>{
+ const f=fixture(),fonts=[
+  {source:'msgothic.ttc',target:'/msgothic.ttc',bytes:Uint8Array.of(116,116,99,102)},
+  {source:'shared/unifont.otf',target:'/unifont.otf',bytes:Uint8Array.of(79,84,84,79)},
+ ];
+ for(const {source,target,bytes} of fonts){
+  const id=`font-${source.split('/').at(-1)}`;
+  f.descriptor.files[id]={source,target,bytes:bytes.length,sha256:sha(bytes)};
+  f.descriptor.base.files.push(id);f.files.set(id,bytes);
+ }
+ refreshDescriptor(f);
+ const provider=await factory()(f.descriptorBytes,f.files,{origin});
+ try{
+  for(const {target,bytes} of fonts){
+   assert.ok(provider.targets.includes(target));
+   assert.deepEqual(await body(provider,target),bytes);
+  }
  }finally{provider.dispose();}
 });
 test('all caller buffers and map ownership detach before asynchronous verification',async()=>{
@@ -35,7 +70,7 @@ test('returned response bytes and exported descriptor cannot change later reads'
  }finally{provider.dispose();}
 });
 for(const [name,mutate]of [
- ['missing declared ID',f=>f.files.delete('music-09')],
+ ['missing base ID',f=>f.files.delete('language-zh')],
  ['undeclared ID',f=>f.files.set('injected',new Uint8Array([1]))],
  ['wrong payload type',f=>f.files.set('game-data',new ArrayBuffer(51))],
  ['wrong payload size',f=>f.files.set('game-data',new Uint8Array(50))],

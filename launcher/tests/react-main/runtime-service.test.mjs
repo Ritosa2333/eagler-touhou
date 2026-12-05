@@ -180,6 +180,7 @@ test('TH12: fonts use acknowledged resource messages before configure without gl
   plan.generation.files.font={objectId:'font-object',revision:'font-r1'};plan.resourceFileIds=['font'];
   const pending=f.service.prepare(plan);await flush();f.event('ready');await flush();
   assert.equal(f.outbound.some(message=>message.command==='configure'),false);
+  await vi.waitFor(()=>assert.ok(f.outbound.find(message=>message.command==='resources')));
   const resource=f.outbound.find(message=>message.command==='resources');assert.ok(resource);
   const url=resource.resources[0].url;assert.equal(await (await fetch(url)).arrayBuffer().then(value=>new Uint8Array(value).join(',')),'4,5,6');
   assert.equal(f.runtime.FS,undefined);assert.equal(f.runtime.Module,undefined);
@@ -564,12 +565,12 @@ test('runtime: managed code and DATA stay separately leased and bound to exact g
   assert.equal(f.released.length, 1); await assert.rejects(provide({game: plan.game, generation: plan.generation.id, epoch}), {name: 'AbortError'});
 });
 
-test('runtime: TH14 can request chunk-readable DATA while legacy shells still receive a buffer', async () => {
+for(const game of ['th14','th075'])test(`runtime: ${game} can request chunk-readable DATA while legacy shells still receive a buffer`, async () => {
   const original = new Blob([new Uint8Array([1, 2, 3])]);
   const f = fixture({readData: (generation, options) => owners.readManagedRuntimeData(generation, {
     ...options, readObject: async () => ({blob: original}),
   })});
-  const plan = managedPlan('th14');
+  const plan = managedPlan(game);
   await f.prepare(plan);
   const provide = f.host.__eaglerPrepareManagedRuntimeDataV1;
   const request = {game: plan.game, generation: plan.generation.id, epoch: f.service.getSnapshot().epoch};

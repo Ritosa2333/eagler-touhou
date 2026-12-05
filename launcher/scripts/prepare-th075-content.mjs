@@ -1,4 +1,4 @@
-// Format adapter: TH075 uses prepared zlib resources and measured glyph tables.
+// Format adapter: th075 uses prepared zlib resources. Fonts are shared Host content.
 // Shared Host orchestration calls the same --original/--output interface as other preparers.
 import {existsSync,readFileSync,copyFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';

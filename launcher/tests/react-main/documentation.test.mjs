@@ -17,6 +17,13 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{await rm(work,{recursive:true,force:true});});
 const markup=body=>renderToStaticMarkup(createElement('div',null,body));
+test('embedded terms resolve local donation links within the deployment mount',()=>{
+  const html=markup(api.renderHelpContent('<a href="assets/donation.webp">Donate</a><a href="terms.html#rule">Rule</a><a href="https://example.org/">External</a>',new URL('https://eagler.invalid/app/terms.html'),'en'));
+  assert.ok(html.includes('href="/app/assets/donation.webp"'));
+  assert.ok(html.includes('href="https://example.org/"'));
+  assert.ok(html.includes('href="/app/terms.html#rule"'));
+  assert.ok(!html.includes('eagler.invalid'));
+});
 test('authored headings and localized safe links produce matching TOC anchors',()=>{
   const {body,toc}=api.prepareHelpDocument('<h1>Title</h1><h2>One &amp; two</h2><h2>One &amp; two</h2><a href="lobby.html">Lobby</a><a href="compatibility.html">Help</a><a href="#section-2">Jump</a>','/app/','ja');
   const html=markup(body);

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset } from "./frontend-static-manifest.mjs";
+import { STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset, isHostSiteArtworkLink } from "./frontend-static-manifest.mjs";
 import { REACT_APP_SHELL_META, normalizeReactMountPath, validateReactAppShellDeployment } from "./react-app-shell-deployment.mjs";
 import {PRIVATE_FRONTEND_ASSETS} from "./private-frontend-assets.mjs";
 
@@ -176,6 +176,7 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
       if (!url || !url.includes("/assets/")) continue;
       if (!url.startsWith(mountPath + "assets/")) throw new Error(`React document asset escapes its graph/mount: ${url}`);
       const relative = reactDocumentAssetUrl(url, tag).slice(mountPath.length);
+      if (!publication && tag === 'link' && isHostSiteArtworkLink(attributes.rel, relative)) continue;
       if (/^assets\/manifest-[a-f0-9]+\.js$/.test(relative)) {generated.add(relative); entrypoints.add(relative);}
       if (!generated.has(relative) && !(tag === 'link' && staticFiles.has(relative))) throw new Error(`React document asset is absent from Vite graph: ${url}`);
       if (entrypoints.has(relative)) referencedEntry = true;

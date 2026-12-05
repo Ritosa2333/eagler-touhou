@@ -77,7 +77,7 @@ export function UptimePage({endpoint}: {endpoint: string}) {
         {ranges.map(value => <ChoiceItem className="min-h-11 flex-1" key={value} value={value}>{t(value === '24h' ? 'uptime.range24h' : value === '7d' ? 'uptime.range7d' : 'uptime.range90d')}</ChoiceItem>)}
       </ChoiceGroup>
     </div>
-    <p role={failed ? 'alert' : 'status'} className="uptime-message">{failed ? t('uptime.failed') : pending ? t('uptime.loading') : ''}</p>
+    <p role={failed ? 'alert' : 'status'} className="uptime-message">{failed ? t('uptime.failed') : pending ? t('uptime.loading') : ''}{data && data.range !== range && ` | ${t('uptime.history', {range: data.range})}`}</p>
     <section className="uptime-list" data-empty-failure={failed && !data || undefined} aria-label={t('uptime.services')} aria-busy={pending && !failed}>
       {(!failed || data) && <div className="uptime-columns" aria-hidden="true"><span>{t('uptime.status')}</span><span>{t('uptime.service')}</span><span>{t('uptime.history', {range: data?.range ?? range})}</span><span>{t('uptime.response')}</span><span>{t('uptime.availability')}</span></div>}
       {groups.map(group => {

@@ -20,8 +20,10 @@ import {accountsEnabled} from '../../release-features';
 import { RoomElapsed } from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import {bookGameArtwork} from '../launcher/game-book-artwork';
-import {Th09RatingText} from '../room/Th09RatingText';
-import {Th09RatingCardsContext, type Th09Rating, type Th09RatingCards} from '../../services/th09-ratings';
+import {RatingText} from '../room/RatingText';
+import {RatingCardsContext, emptyRatingCards, type Rating, type RatingCards, type GameRatings} from '../../services/ratings';
+import {CompetitionContext} from '../../models/competition-context';
+import {competitiveGameForProduct,ratingGameForProduct,type CompetitiveGame} from '../../models/competitive-games';
 import {directoryRoomDifficulty} from './directory-room-filter';
 import './directory-room-list.css';
 
@@ -32,9 +34,10 @@ export interface DirectoryRoomRowsProps {
   initialRows?: boolean;
   arrivals?: ReadonlySet<string>;
   exiting?: ReadonlySet<string>;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
-  cards?: Th09RatingCards;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
+  cards?: RatingCards;
+  ratingsByGame?:Partial<Record<CompetitiveGame,GameRatings>>;
 }
 /** Original public/lobby.html165–177 row template + lobby.mts260–347 renderer. */
 export function DirectoryRoomRows({
@@ -46,23 +49,27 @@ export function DirectoryRoomRows({
   ratings,
   myRating,
   cards,
+  ratingsByGame,
 }: DirectoryRoomRowsProps) {
   return (
     <>
-      {snapshot.visibleRooms.map((room) => (
-        <Th09RatingCardsContext.Provider key={`${room.product}-${room.code}`} value={room.product === 'th09mp' ? cards : undefined}>
+      {snapshot.visibleRooms.map((room) => {
+        const game=competitiveGameForProduct(room.product)??'th09',rated=ratingGameForProduct(room.product);
+        const view=rated?ratingsByGame?.[rated]:undefined;
+        return (
+        <CompetitionContext.Provider key={`${room.product}-${room.code}`} value={game}><RatingCardsContext.Provider value={view?.cards??(rated==='th09'?cards:emptyRatingCards)}>
           <RoomRow
             room={room}
             snapshot={snapshot}
             service={service}
-            ratings={ratings}
-            myRating={myRating}
+            ratings={view?.players??(rated==='th09'?ratings:undefined)}
+            myRating={view?.mine??(rated==='th09'?myRating:undefined)}
             initial={initialRows}
             arriving={arrivals?.has(`${room.product}-${room.code}`) ?? false}
             exiting={exiting?.has(`${room.product}-${room.code}`) ?? false}
           />
-        </Th09RatingCardsContext.Provider>
-      ))}
+        </RatingCardsContext.Provider></CompetitionContext.Provider>
+      );})}
     </>
   );
 }
@@ -82,8 +89,8 @@ function RoomRow({
   initial: boolean;
   arriving: boolean;
   exiting: boolean;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
 }) {
   const { t, locale } = useLocale(),
     initiallyHiddenMotion = useRef(initial).current;
@@ -110,11 +117,12 @@ function RoomRow({
     const compact = abbreviate(value);
     return compact.length <= 4 ? compact : value.toExponential(0).replace('e+', 'e');
   };
-  const duelRecords = room.product === 'th09mp' && accountsEnabled ? room.seats.slice(0, 2).map((seat, side) => {
+  const ratingGame=ratingGameForProduct(room.product);
+  const duelRecords = ratingGame && accountsEnabled ? room.seats.slice(0, 2).map((seat, side) => {
     if (!seat) return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side} aria-hidden="true"><span>&nbsp;</span></span>;
     const profile = seat.profile;
     return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side}>
-      <span><Th09RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.th09?.games}/></span>
+      <span><RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.competitions?.[ratingGame]?.games??(ratingGame==='th09'?profile?.th09?.games:undefined)}/></span>
     </span>;
   }) : [];
   const minutes = Math.max(...room.seats.map(seat => seat?.stats?.minutes ?? 0), 0);

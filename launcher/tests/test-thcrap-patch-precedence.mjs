@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import assert from 'node:assert/strict';
-import {createThcrapClient} from '../integrations/thcrap.mjs';
+import {crc32, createThcrapClient, downloadThcrapPack} from '../integrations/thcrap.mjs';
 
 test("thcrap patch precedence", async () => {
 const root='https://fixture.test/';
@@ -22,4 +22,26 @@ for(const path of ['th15/title/result00.png','th15/musiccmt.js']){
 assert.equal(pack.assets.find(x=>x.mountPath==='/thcrap/th15/th15.js')?.path,'global.js',
  'Font-options precedence must remain unchanged');
 console.log('PASS: language leaf artwork/tables and independent font-options precedence');
+});
+
+test('TH12.8 downloads the selected translation from the shared CDN patch stack', async () => {
+  const dialogue = 'th128/st_b1.msg.jdiff';
+  const text = new TextEncoder().encode('{"0":{"1_0":{"lines":["你好"]}}}');
+  const fixtures = new Map([
+    ['base_tsa/patch.js', {id: 'base_tsa'}],
+    ['base_tsa/files.js', {[dialogue]: 1, 'th12/st01_00.msg.jdiff': 2}],
+    ['lang_zh-hans/patch.js', {id: 'lang_zh-hans', dependencies: ['nmlgc/base_tsa']}],
+    ['lang_zh-hans/files.js', {[dialogue]: crc32(text)}],
+  ]);
+  const fetchImpl = async url => {
+    const path = new URL(url).pathname.slice(1);
+    if (path === 'lang_zh-hans/' + dialogue) return new Response(text);
+    return fixtures.has(path) ? Response.json(fixtures.get(path)) : new Response(null, {status: 404});
+  };
+  const client = createThcrapClient({repository: 'https://fixture.test/', fetchImpl});
+  const pack = await client.resolveLanguage('lang_zh-hans', 'th128');
+  const {resources} = await downloadThcrapPack(pack, {fetchImpl});
+  assert.deepEqual(pack.dependencies, ['nmlgc/base_tsa', 'thpatch/lang_zh-hans']);
+  assert.deepEqual(resources.map(item => item.mountPath), ['/thcrap/' + dialogue]);
+  assert.deepEqual(resources[0].bytes, text);
 });

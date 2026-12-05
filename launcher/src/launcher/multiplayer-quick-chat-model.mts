@@ -1,3 +1,4 @@
+import {isCompetition} from '../contracts/competition.mjs';
 import { QUICK_CHAT_PHRASES, quickChatPhrase, type QuickChatPhrase } from '../contracts/multiplayer-quick-chat.mjs';
 import type {RoomAccountProfile} from './room-account-profile.mjs';
 
@@ -47,6 +48,7 @@ export interface QuickChatEntry {
   readonly delivery?: 'pending' | 'failed';
 }
 export interface RatingAnnouncement {
+  game?: 'th03'|'th075'|'th09';
   id: number;
   author: string;
   authorProfile?: {name: string; avatar?: string};
@@ -67,7 +69,8 @@ function ratingAnnouncement(value: unknown): RatingAnnouncement | undefined {
   const authorProfile = profile && typeof profile.name === 'string' && profile.name.length > 0 && profile.name.length <= 32
     ? {name: profile.name, ...(typeof profile.avatar === 'string' && /^[a-f0-9]{16}$/.test(profile.avatar) ? {avatar: profile.avatar} : {})}
     : undefined;
-  return {id: item.id!, author: item.author, settledAt: item.settledAt!, changes: item.changes,
+  if(item.game!==undefined&&!isCompetition(item.game))return;
+  return {...(item.game?{game:item.game}:{}),id: item.id!, author: item.author, settledAt: item.settledAt!, changes: item.changes,
     ...(Number.isSafeInteger(item.replayUploadedAt) && item.replayUploadedAt! > 0 ? {replayUploadedAt:item.replayUploadedAt} : {}),
     ...(authorProfile ? {authorProfile} : {})};
 }
@@ -218,13 +221,13 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
   }
   function receive(message: Record<string, unknown>, silent = false) {
     if (disposed) return;
-    if (message.type === 'th09-rating') {
+    if ((message.type === 'th09-rating'||message.type==='competition-rating')) {
       const rating = ratingAnnouncement(message.settlement);
       if (!rating || !snapshot.context?.visible || message.room !== snapshot.context.room) return;
       const name = rating.authorProfile?.name ?? 'bot';
-      const index = snapshot.entries.findIndex(entry => entry.rating?.id === rating.id && !entry.replayUploaded);
+      const index = snapshot.entries.findIndex(entry => (entry.rating?.game??'th09') === (rating.game??'th09') && entry.rating?.id === rating.id && !entry.replayUploaded);
       const replayNotice = (value: RatingAnnouncement) => {
-        if (!value.replayUploadedAt || snapshot.entries.some(entry => entry.replayUploaded && entry.rating?.id === value.id)) return;
+        if (!value.replayUploadedAt || snapshot.entries.some(entry => entry.replayUploaded && (entry.rating?.game??'th09') === (value.game??'th09') && entry.rating?.id === value.id)) return;
         append({id:++sequence, clientId:'th09-rating', seat:-1, spectator:false, name,
           phrase:{id:'th09-rating',zh:'',en:''}, rating:value, replayUploaded:true, at:value.replayUploadedAt,
           ...(silent ? {expiredInGame:true} : {})}, silent);

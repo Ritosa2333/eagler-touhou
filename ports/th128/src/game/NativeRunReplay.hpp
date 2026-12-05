@@ -1,5 +1,6 @@
 #pragma once
 #include "game/NativeReplayInput.hpp"
+#include "game/NativeReplaySpellTime.hpp"
 #include "game/TouchMotion.hpp"
 #include <algorithm>
 #include <array>
@@ -16,6 +17,7 @@ class NativeRunReplay {
         std::array<std::uint8_t,144> header{};
         NativeReplayInput input;
         unsigned worldFrames=0;
+        unsigned spellTimes=0;
         th128::player::TouchMotion touch{};
         std::vector<std::array<std::int32_t,4>> touchEvents;
         std::vector<std::array<unsigned,4>> auxiliary;
@@ -66,12 +68,19 @@ public:
         store32(candidate.header,0x14,std::bit_cast<std::uint32_t>(pointValue));store32(candidate.header,0x18,std::bit_cast<std::uint32_t>(horizontal));
         store32(candidate.header,0x1c,std::bit_cast<std::uint32_t>(vertical));store32(candidate.header,0x20,continues);
         store32(candidate.header,0x28,std::bit_cast<std::uint32_t>(graze));
-        std::uint32_t value=0;for(unsigned index=0;index<20;++index){store32(candidate.header,0x30+index*4,value);value-=0x21522153u;}
+        std::uint32_t value=0;for(unsigned index=0;index<kSpellTimeEntries;++index){store32(candidate.header,kSpellTimeOffset+index*4,value);value-=0x21522153u;}
         store32(candidate.header,0x80,std::bit_cast<std::uint32_t>(motivation));store32(candidate.header,0x84,std::bit_cast<std::uint32_t>(perfect));
         store32(candidate.header,0x88,std::bit_cast<std::uint32_t>(frozenArea));store32(candidate.header,0x8c,1);
         if(stages_.empty())route_=practice_?(stage==16?6:stage<=5?(stage>=4?1:0):stage<=10?(stage>=9?3:2):(stage>=14?5:4)):(stage==16?6:stage==11?4:stage==6?2:0);
         else if(stage==4||stage==9||stage==14)++route_;
         stages_.push_back(std::move(candidate));lastStage_=stage;rank_=rank;
+    }
+    void recordSpellTime(unsigned centiseconds){
+        if(stages_.empty())throw std::runtime_error("spell time requires a replay stage");
+        auto& stage=stages_.back();
+        if(stage.spellTimes>=kSpellTimeEntries)return;
+        const auto offset=kSpellTimeOffset+stage.spellTimes++*4;
+        store32(stage.header,offset,encodeSpellTime(std::min(centiseconds,kMissingSpellTime)));
     }
     bool append(std::array<std::uint16_t,3> input,bool messageAuxiliary,float actualFPS,double actualSeconds,
                 th128::player::TouchMotion touch={}){

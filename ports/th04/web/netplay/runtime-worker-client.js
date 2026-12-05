@@ -75,6 +75,7 @@ async function load(config){
  worker.onmessage=({data})=>{
   if(data.type==='frame'&&stopped){releaseFrame(data);return;}
   if(stopped)return;
+  if(data.type==='restart-vote'){(globalThis.__eaglerPC98Emit??globalThis.parent?.__eaglerPC98Emit)?.({event:'runtime-info',netplayRestartRequested:true});return;}
   if(data.type==='confirmed-exit'){sync.onConfirmedExit?.();return;}
   if(data.type==='notify'){
    if(data.message.fault){cache.fault=data.message.fault;lastFaultCpu=data.message.fault.cpu;}

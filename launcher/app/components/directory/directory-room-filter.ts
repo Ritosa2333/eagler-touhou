@@ -1,5 +1,7 @@
+import {ratedGames,type CompetitiveGame} from '../../models/competitive-games';
+import type {GameRatings} from '../../services/ratings';
 import {directoryRoomCanEnter, directoryRoomSpectatorEntry, directoryRoomState, type DirectoryRoom} from '../../services/lobby-directory';
-import type {Th09Rating} from '../../services/th09-ratings';
+import type {Rating} from '../../services/ratings';
 import {PRODUCT_IDS, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
 import {bookGameKind} from '../launcher/products';
 
@@ -77,10 +79,10 @@ export function countDirectoryRoomFacets(rooms: readonly DirectoryRoom[], {statu
   return counts;
 }
 
-export function orderTh09OpenRooms(rooms: DirectoryRoom[], players: Readonly<Record<string, Th09Rating>>, mine?: Th09Rating) {
+export function orderOpenRoomsForGame(rooms: DirectoryRoom[], players: Readonly<Record<string, Rating>>, mine?: Rating,game:CompetitiveGame='th09') {
   if (!mine) return rooms;
   const own = mine;
-  const waiting = (room: DirectoryRoom) => room.product === 'th09mp' && room.phase === 'lobby' && room.joinable && room.players === 1;
+  const waiting = (room: DirectoryRoom) => room.product === game+'mp' && room.phase === 'lobby' && room.joinable && room.players === 1;
   function distance(room: DirectoryRoom) {
     const name = room.seats.find(seat => seat?.online)?.profile?.username;
     const rating = name ? players[name] : undefined;
@@ -89,4 +91,10 @@ export function orderTh09OpenRooms(rooms: DirectoryRoom[], players: Readonly<Rec
   const ordered = rooms.filter(waiting).sort((left, right) => distance(left) - distance(right));
   let next = 0;
   return rooms.map(room => waiting(room) ? ordered[next++] : room);
+}
+
+export function orderCompetitiveOpenRooms(rooms:DirectoryRoom[],ratings:Partial<Record<CompetitiveGame,GameRatings>>) {
+  return ratedGames.reduce((ordered,game)=>{
+    const view=ratings[game];return view?orderOpenRoomsForGame(ordered,view.players,view.mine,game):ordered;
+  },rooms);
 }

@@ -76,7 +76,7 @@ export class WorkerGameRuntime extends GameRuntime{
   }
   persistScores(result){if(result.scores&&!stageSelection(this.settings.startStage).practice)try{localStorage.setItem('th01-native-net-scores-v1',btoa(String.fromCharCode(...result.scores)));}catch{this.scoreSaveError=true;}}
   confirm(prefix){
-    for(const [at,result] of this.pendingEffects)if(at<prefix){this.audioState=result.audio;this.audio.update(this.audioCore);this.persistScores(result);this.pendingEffects.delete(at);}
+    for(const [at,result] of this.pendingEffects)if(at<prefix){this.audioState=result.audio;this.audio.update(this.audioCore);this.persistScores(result);if(result.restartVote){globalThis.__eaglerPC98Emit?.({event:'runtime-info',netplayRestartRequested:true});}this.pendingEffects.delete(at);}
     this.call('confirm',{prefix}).catch(error=>{if(!this.stopped)this.failWorker(error);});
   }
   state(){return this.cache?.state??null;}

@@ -5,8 +5,22 @@ export const TH128_PACKAGE_VERSION = 'th128-dat-ogg/1';
 const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
 const dataId = 'game-data', maxFile = 128 * 1024 * 1024, maxPackage = 256 * 1024 * 1024;
 
-export function th128MountedLanguage(generation: InstalledPackageGeneration | null) {
-  return generation?.descriptor.components.language?.entries?.find(entry => generation.files[entry.file]?.objectId)?.id;
+export function th128InstalledEditions(generation: InstalledPackageGeneration | null) {
+  return generation?.descriptor.components.language?.entries?.filter(entry => generation.files[entry.file]?.objectId) ?? [];
+}
+
+export function th128MountedLanguage(generation: InstalledPackageGeneration | null, preferred?: string) {
+  const installed = th128InstalledEditions(generation);
+  return (installed.find(entry => entry.id === preferred) ?? installed[0])?.id;
+}
+
+/** Only the launch view changes. Keep every installed edition in the Store. */
+export function selectTh128Edition(generation: InstalledPackageGeneration, preferred: string) {
+  const language = generation.descriptor.components.language;
+  const selected = th128InstalledEditions(generation).find(entry => entry.id === preferred);
+  if (!selected || !language?.entries || language.entries[0] === selected) return generation;
+  const entries = [selected, ...language.entries.filter(entry => entry !== selected)];
+  return {...generation, descriptor:{...generation.descriptor, components:{...generation.descriptor.components, language:{...language, entries}}}};
 }
 
 export type Th128CloudLanguage = Readonly<{
@@ -25,7 +39,7 @@ export function th128BasePackage(descriptor: PackageDescriptor): PackageDescript
     files: Object.fromEntries(Object.entries(descriptor.files).filter(([id]) => !languageIds.has(id)))};
 }
 
-export function requireCompleteTh128Package(generation: InstalledPackageGeneration | null, cloud?: Th128CloudLanguage) {
+export function requireTh128BasePackage(generation: InstalledPackageGeneration | null, cloud?: Th128CloudLanguage) {
   let descriptor = generation?.descriptor;
   if (cloud && descriptor) {
     const base = th128BasePackage(descriptor), id = `language:${cloud.id}`;
@@ -40,26 +54,28 @@ export function requireCompleteTh128Package(generation: InstalledPackageGenerati
       descriptor?.schema !== 'eagler-touhou/package/1' || descriptor.runtime || descriptor.runtimes ||
       requirement?.target !== 'th128' || requirement.protocol !== 'eagler-touhou/1' || requirement.dataFile !== dataId ||
       requirement.dataLayout !== layout || descriptor.files[dataId]?.target !== '/th128.dat' || !descriptor.base.files.includes(dataId)) {
-    throw new Error('TH128 needs its installed DAT + OGG resource package');
+    throw new Error('TH128 needs its installed DAT resource package');
   }
-  const ogg = descriptor.components.ogg?.files;
+  const ogg = descriptor.components.ogg?.files ?? [];
   const language = descriptor.components.language?.entries;
   const selected = language?.find(entry => cloud || generation.files[entry.file]?.objectId);
-  if (Object.keys(descriptor.files).length > 100 || descriptor.components.ogg?.type !== 'ogg' || !ogg || ogg.length !== 10 || new Set(ogg).size !== 10 ||
+  if (Object.keys(descriptor.files).length > 100 || (ogg.length && !['ogg', 'music'].includes(descriptor.components.ogg?.type)) || ogg.length > 10 || new Set(ogg).size !== ogg.length ||
       ogg.some(id => !/^\/music\/th128_\d\d\.ogg$/.test(descriptor.files[id]?.target ?? '')) ||
       descriptor.components.language?.type !== 'language' || !language || !selected || language.length > 3 ||
       new Set(language.map(entry => entry.id)).size !== language.length ||
       language.some(entry => !['ja', 'lang_zh-hans', 'lang_en'].includes(entry.id) ||
         descriptor.files[entry.file]?.target !== `/__eagler/language/${entry.id === 'ja' ? 'lang_ja' : entry.id}.zip`)) {
-    throw new Error('TH128 requires its complete OGG and language files');
+    throw new Error('TH128 requires a valid resource declaration and prepared language index');
   }
   const excluded = new Set(language.filter(entry => entry !== selected).map(entry => entry.file));
   const files = Object.entries(descriptor.files).filter(([id]) => !excluded.has(id));
   let total = 0;
   for (const [id, declaration] of files) {
     const ref = Object.hasOwn(generation.files, id) ? generation.files[id] : undefined;
-    if (!(cloud && id === selected.file) && (!ref?.objectId || ref.revision !== declaration.revision)) throw new Error(`TH128 package is missing installed file: ${id}`);
+    const optional = ogg.includes(id);
+    if (!(cloud && id === selected.file) && (!ref?.objectId || ref.revision !== declaration.revision) && !optional) throw new Error(`TH128 package is missing installed file: ${id}`);
     const bytes = declaration.bytes;
+    if (optional && bytes == null && declaration.sha256 == null) continue;
     if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > maxFile ||
         typeof declaration.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(declaration.sha256) || bytes > maxPackage - total) {
       throw new Error(`TH128 package has an invalid file receipt: ${id}`);
@@ -89,7 +105,7 @@ export async function provideTh128ManagedPackage({generation, epoch, checkCurren
   cloudLanguage?: Th128CloudLanguage;
 }) {
   checkCurrent();
-  const descriptor = requireCompleteTh128Package(generation, cloudLanguage);
+  const descriptor = requireTh128BasePackage(generation, cloudLanguage);
   const descriptorBytes = new TextEncoder().encode(JSON.stringify(descriptor));
   if (descriptorBytes.byteLength > 1024 * 1024) throw new Error('TH128 package descriptor exceeds its size budget');
   const read = await readData(generation, {preferBlob: false}); checkCurrent();

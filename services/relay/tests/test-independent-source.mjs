@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,cp,mkdir,symlink,rm} from 'node:fs/promises';
+import {mkdtemp,cp,mkdir,rm} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
@@ -14,7 +14,7 @@ test('cold service plus common accepts another client without any Launcher files
     await mkdir(service,{recursive:true});
     await cp(resolve(source,'src'),resolve(service,'src'),{recursive:true});
     await cp(resolve(source,'../../common/contracts'),resolve(work,'common/contracts'),{recursive:true});
-    await symlink(resolve(source,'node_modules'),resolve(service,'node_modules'),process.platform==='win32'?'junction':'dir');
+    await cp(resolve(source,'node_modules'),resolve(service,'node_modules'),{recursive:true});
     assert.equal(existsSync(resolve(work,'launcher')),false);
     child=spawn(process.execPath,['src/netplay-relay.mjs'],{cwd:service,windowsHide:true,stdio:['ignore','pipe','pipe'],
       env:{...process.env,EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0'}});

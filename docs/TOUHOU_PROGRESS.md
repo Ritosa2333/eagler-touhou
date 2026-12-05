@@ -40,7 +40,7 @@
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th105.jpg" width="40" alt="东方绯想天"> | **[th105] 東方緋想天 v1.06a** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th123.jpg" width="40" alt="东方非想天则"> | **[th123] 東方非想天則 v1.10a** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th125.jpg" width="40" alt="东方文花帖DS"> | **[th125] ダブルスポイラー v1.00a** | ![Unassigned][unassigned] | - | - | - |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th128.jpg" width="40" alt="妖精大战争"> | **[th128] 妖精大戦争 v1.00a** | [momoiio224](https://github.com/momoiio224/th128)<br>![In Progress][in-progress] | [momoiio224](https://github.com/momoiio224/th128)<br>![In Progress][in-progress] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/296)<br>![In Progress][in-progress] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/301)<br>![In Progress][in-progress] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th128.jpg" width="40" alt="妖精大战争"> | **[th128] 妖精大戦争 v1.00a** | [momoiio224](https://github.com/momoiio224/th128)<br>![Done][done] | [momoiio224](https://github.com/momoiio224/th128)<br>![Done][done] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/296)<br>![In Progress][in-progress] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/301)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th135.jpg" width="40" alt="东方心绮楼"> | **[th135] 東方心綺楼 v1.34b** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th143.jpg" width="40" alt="弹幕天邪鬼"> | **[th143] 弾幕アマノジャク v1.00a** | - | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th145.jpg" width="40" alt="东方深秘录"> | **[th145] 東方深秘録 v1.41** | ![Unassigned][unassigned] | - | - | - |
@@ -61,7 +61,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th02.jpg" width="32" alt="东方封魔录"> | **[th02] 東方封魔録** | - | - | [IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th03.jpg" width="28" alt="东方梦时空"> | **[th03] 東方夢時空** | - | - | [Goan114、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th04.jpg" width="60" alt="东方幻想乡"> | **[th04] 東方幻想郷** | - | - | [IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | - | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | [KyoriAsh、Goan114、nmlgc/rec98](https://github.com/KyoriAsh/uth05win)<br>![Done][done] | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
 
 ## Fangames
 
@@ -75,7 +75,8 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 
 阶段进度结合[产品发布配置](../common/contracts/product-catalog.mjs)、[逐作适配记录](../ports/README.md)和已留档的运行验收。增强和多人阶段的 Done 表示已接入默认发布配置且有相应运行证据，可选能力与长期回归仍见各作适配表。测试入口和独立实验按实际进展记录。Unassigned 指本表暂无已登记的负责人，短横线表示缺少阶段记录。人员按对应阶段的实际贡献列出，历史来源见[仓库迁移记录](migration/README.md)。
 
-- th143 的旧署名缺少可复核的项目记录。th128 的接入仍在 PR 审阅中。
+- th128 已完成单机行为还原与移植。单机 Web 版已接入 Launcher，支持练习和原生录像。双人／三人合作版已合入主线，支持中途观战、录像保存与复演。[单机适配记录](../ports/th128/ADAPTATION.md) · [多人适配记录](../ports/th128-mp/ADAPTATION.md)
+- th143 的旧署名缺少可复核的项目记录。
 - th16 的还原与 Web 单机移植已通过 [PR #299](https://github.com/Ritosa2333/eagler-touhou/pull/299) 合入主线。简体中文、英文、紫版 thprac、触控与录像已接入测试版。运行时仍需显式选入构建，详细验收见 [适配表](../ports/th16/ADAPTATION.md)。
 - th17 的[导入记录](../archive/th17-development-20261030/README.md)只有交付文件身份。SteinsGateON 的独立来源仓库尚未核实。
 - th19 的[原始交付](migration/th19-eagler-20261104.json)缺少提交历史。表中署名以[接入及后续提交](https://github.com/Ritosa2333/eagler-touhou/commits/main/ports/th19/)为依据，未覆盖初始快照的完整作者名单。

@@ -3,6 +3,9 @@ import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import {assertReactFrontendEnvironment} from '../compat/frontend-environment.mjs';
 assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
+import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { addPublishedTh128Languages, createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -41,10 +44,13 @@ const sharedOption = values.find(value => value.startsWith("--shared-overrides="
 const runtimeOption = values.find(value => value.startsWith("--runtime-release="));
 const resourcesOption = values.find(value => value.startsWith("--game-resources="));
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
+const publishTh128Languages = values.includes("--publish-th128-languages");
+const th128OriginalPackage = values.find(value => value.startsWith("--th128-original-package="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>]");
+    value !== "--publish-th128-languages" &&
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128OriginalPackage].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-original-package=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
@@ -220,6 +226,7 @@ if (sharedOption) {
   hostManifest = validateSiteManifest(hostManifest);
 }
 
+const addedArtwork = new Set();
 let runtimeUpdate;
 if (runtimeOption) {
   const { RUNTIME_RELEASE_SCHEMA, verifyRuntimeRelease } = await import("../lib/runtime-release.mjs");
@@ -229,6 +236,9 @@ if (runtimeOption) {
   if (!games.length) throw new Error("Runtime update has no games");
   const runtimeRelease = await verifyRuntimeRelease(input, { requiredGames: games });
   if (runtimeRelease.schema !== RUNTIME_RELEASE_SCHEMA) throw new Error("Runtime updates require an immutable generation");
+  const {assertTh075ResourceParameters} = await import('../lib/th075-resource-parameters.mjs');
+  await assertTh075ResourceParameters({site: appRoot, runtime: input, previous: hostManifest.games.th075,
+    next: runtimeRelease.games.th075, resources: resourcesOption?.slice('--game-resources='.length)});
   if (resourcesOption) {
     const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
     const resources = resolve(resourcesOption.slice("--game-resources=".length));
@@ -239,6 +249,53 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
+      if (game === "th075" && Object.hasOwn(hostManifest.games, game) && Object.hasOwn(runtimeRelease.games, game)) {
+        const {validatePackageDescriptor} = await import('../package/package-descriptor.mjs');
+        const old = hostManifest.games[game];
+        const previous = old.th075MultiplayerAssets;
+        const next = entry.th075MultiplayerAssets;
+        const updatedFields = new Set(['package', 'gameData', 'languages', 'languageOptions', 'th075MultiplayerAssets']);
+        const retained = value => Object.fromEntries(Object.entries(value).filter(([key]) => !updatedFields.has(key)));
+        if (!previous || !next || !/^assets\/th075mp\/[a-f0-9]{64}\.json$/.test(next.path) ||
+            next.path !== `assets/th075mp/${next.sha256}.json` ||
+            !isDeepStrictEqual(retained(entry), retained(old)) || !externalInventoryOption ||
+            !/^th075-[a-f0-9]{16}\.package\.json$/.test(entry.package?.descriptor ?? '')) {
+          throw new Error("th075: resource update requires verified immutable metadata");
+        }
+        const oldBytes = await readFile(resolve(appRoot, previous.path));
+        const nextBytes = await readFile(resolve(resources, next.path));
+        const before = JSON.parse(oldBytes);
+        const after = JSON.parse(nextBytes);
+        const table = JSON.parse(await readFile(resolve(resources, 'data-index.json'), 'utf8'));
+        const records = new Map(table.files.map(file => [file.path, file]));
+        if (createHash("sha256").update(oldBytes).digest("hex") !== previous.sha256 ||
+            createHash("sha256").update(nextBytes).digest("hex") !== next.sha256 ||
+            after.gameplayIdentity !== before.gameplayIdentity || table.gameplayIdentity !== after.gameplayIdentity ||
+            !isDeepStrictEqual(after.files, before.files.filter(file => file.path !== '/fonts/original-glyphs.bin')) ||
+            table.files.some(file => file.path.startsWith('/fonts/')) ||
+            after.files.some(file => !file.path.endsWith('.ogg') && (file.path.startsWith('/fonts/') ||
+              file.bytes !== records.get(file.path)?.bytes || file.sha256 !== records.get(file.path)?.sha256))) {
+          throw new Error("th075: font-file resource index changes gameplay or includes a glyph bank");
+        }
+        const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+        const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+        const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+        if (descriptor.game !== game || descriptor.revision !== entry.package.revision ||
+            descriptor.runtimeRequirement?.dataLayout !== runtimeRelease.games[game].dataLayout ||
+            descriptor.files['shared:unifont.otf']?.target !== '/unifont.otf' ||
+            !descriptor.base.files.includes('shared:unifont.otf') ||
+            Object.values(descriptor.files).some(file => inventory['/' + file.source]?.bytes !== file.bytes ||
+              inventory['/' + file.source]?.sha256 !== file.sha256)) {
+          throw new Error('th075: Package resources disagree with the verified external inventory');
+        }
+        await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
+        await mkdir(dirname(resolve(appRoot, next.path)), {recursive: true});
+        await copyFile(resolve(resources, next.path), resolve(appRoot, next.path));
+        deployment.files.push({path: next.path, ...await fileIdentity(resolve(appRoot, next.path))});
+        hostManifest.games[game] = entry;
+        catalog.games[game] = entry.package;
+        continue;
+      }
       if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
@@ -252,6 +309,24 @@ if (runtimeOption) {
   }
   const copied = new Set();
   for (const [game, update] of Object.entries(runtimeRelease.games)) {
+    const product = PRODUCT_GAMES[game];
+    if (!hostManifest.games[game] && product?.importOnly && product.localLanguageOptions) {
+      const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
+      hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
+      assertReactFrontendGameCoverage(selectedArtifact, [game]);
+      if (product.cardArtwork) {
+        const path = `assets/${product.cardArtwork}`;
+        if (!deployment.files.some(file => file.path === path)) {
+          const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
+          if (!source) throw new Error(`${game}: missing bundled host artwork`);
+          const target = resolve(appRoot, path);
+          await mkdir(dirname(target), {recursive: true});
+          await copyFile(resolve(project, source), target);
+          deployment.files.push({path, ...await fileIdentity(target)});
+          addedArtwork.add(product.cardArtwork);
+        }
+      }
+    }
     const host = hostManifest.games[game];
     if (!host || host.gameData.layout !== update.dataLayout ||
         Object.keys(update.features).some(key => host.features?.[key] === true && !update.features[key])) {
@@ -259,7 +334,9 @@ if (runtimeOption) {
     }
     for (const field of ["runtime", "multiplayerRuntime"]) {
       const next = update[field];
-      if (Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
+      const addingMultiplayer = field === "multiplayerRuntime" && next && !host[field] &&
+        product?.importOnly && product.multiplayerRuntime && product.localLanguageOptions;
+      if (!addingMultiplayer && Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
       if (!next) continue;
       if (!copied.has(next.root)) {
         const runtimeRoot = next.root.slice(0, -(next.generation.length));
@@ -270,13 +347,40 @@ if (runtimeOption) {
         if (generated.generation !== next.generation) throw new Error(`${game}: Runtime generation mismatch`);
         copied.add(next.root);
       }
-      const url = new URL(host[field], "https://runtime.invalid/");
+      const url = new URL(addingMultiplayer ? host.runtime : host[field], "https://runtime.invalid/");
       url.pathname = `/${next.root}/${game}.html`;
       url.searchParams.delete("v");
       host[field] = url.pathname.slice(1) + url.search;
     }
   }
+  hostManifest = validateSiteManifest(hostManifest);
   runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
+}
+
+const th128Compatibility = hostManifest.games.th128?.offlineCompatibility;
+if (th128Compatibility) th128Compatibility.requiredShared = [...PRODUCT_GAMES.th128.requiredShared];
+if (publishTh128Languages || th128OriginalPackage) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
+if (th128OriginalPackage) {
+  const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+  const { validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
+  const path = resolve(th128OriginalPackage.slice("--th128-original-package=".length));
+  const bytes = await readFile(path);
+  const descriptor = validatePackageDescriptor(JSON.parse(bytes));
+  const host = hostManifest.games.th128;
+  const data = descriptor.files[descriptor.runtimeRequirement?.dataFile];
+  if (descriptor.game !== "th128" || descriptor.runtimeRequirement?.dataLayout !== host.gameData.layout ||
+      data?.sha256 !== host.gameData.sha256 || data.bytes !== host.gameData.bytes ||
+      descriptor.components.ogg?.files?.length !== 10 || descriptor.components.language) {
+    throw new Error("TH12.8 original Package must match the published DAT and contain the original soundtrack");
+  }
+  const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+  const published = { descriptor: "th128.package.json", revision: descriptor.revision };
+  host.package = published;
+  catalog.games.th128 = published;
+  await writeFile(resolve(appRoot, published.descriptor), bytes);
+  await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
+  hostManifest = validateSiteManifest(hostManifest);
 }
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
@@ -345,7 +449,11 @@ try {
       for (const name of availableHostArtwork) {
         const path = `assets/${name}`;
         const target = resolve(appRoot, path);
-        await copyFile(resolve(artworkRoot, name), target);
+        try { await copyFile(resolve(artworkRoot, name), target); }
+        catch (error) {
+          if (error.code === "ENOENT" && addedArtwork.has(name)) continue;
+          throw error;
+        }
         const bytes = await readFile(target);
         Object.assign(inventory.get(path), {
           bytes: bytes.length,

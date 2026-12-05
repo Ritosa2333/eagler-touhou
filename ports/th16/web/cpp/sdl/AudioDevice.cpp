@@ -26,17 +26,19 @@
 // 共享网页音效输出：预录 se_*.wav 走 WebAudio 独立声部，绕开混音队列的缓冲延迟；
 // 非 Emscripten 构建里所有 web_sfx 命令返回 0，自动回落到 miniaudio 声部。
 #include <eagler/audio/WebSfx.hpp>
+// 原生设备回调期间 SDL 持有流锁；主线程改动混音器时取同一把锁
+#include <eagler/audio/SdlStreamLock.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 
-#if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+#ifdef TH16_AUDIO_SDL
 #include <SDL3/SDL.h>
-#define TH16_AUDIO_SDL 1
 #endif
 
 namespace th16::sdl {
@@ -111,6 +113,57 @@ struct PcmFileSource {
 const ma_data_source_vtable kPcmFileVtable{PcmFileSource::on_read, PcmFileSource::on_seek, PcmFileSource::on_format,
                                            PcmFileSource::on_cursor, PcmFileSource::on_length, nullptr, 0};
 
+#if defined(TH16_DEVICE_AUDIO)
+// thbgm.dat 的一段 16 位 PCM，整段读入内存：音频回调只读内存，不碰文件
+struct PcmTrack {
+    u32 offset = 0, size = 0, frames = 0, channels = 0, rate = 0;
+    std::vector<i16> samples;
+};
+
+struct PcmMemorySource {
+    ma_data_source_base base{};
+    std::shared_ptr<const PcmTrack> track;
+    u64 cursor = 0;
+
+    static PcmMemorySource& self(ma_data_source* ds) { return *reinterpret_cast<PcmMemorySource*>(ds); }
+
+    static ma_result on_read(ma_data_source* ds, void* out, ma_uint64 count, ma_uint64* read) {
+        PcmMemorySource& s = self(ds);
+        if (read != nullptr) *read = 0;
+        if (s.cursor >= s.track->frames) return MA_AT_END;
+        const u64 n = std::min<u64>(count, u64(s.track->frames) - s.cursor);
+        std::memcpy(out, s.track->samples.data() + size_t(s.cursor) * s.track->channels,
+                    size_t(n) * s.track->channels * sizeof(i16));
+        s.cursor += n;
+        if (read != nullptr) *read = n;
+        return n == 0 ? MA_AT_END : MA_SUCCESS;
+    }
+    static ma_result on_seek(ma_data_source* ds, ma_uint64 frame) {
+        PcmMemorySource& s = self(ds);
+        if (frame > s.track->frames) return MA_BAD_SEEK;
+        s.cursor = frame;
+        return MA_SUCCESS;
+    }
+    static ma_result on_format(ma_data_source* ds, ma_format* format, ma_uint32* channels, ma_uint32* rate,
+                               ma_channel* map, size_t map_cap) {
+        PcmMemorySource& s = self(ds);
+        if (format != nullptr) *format = ma_format_s16;
+        if (channels != nullptr) *channels = s.track->channels;
+        if (rate != nullptr) *rate = s.track->rate;
+        if (map != nullptr) ma_channel_map_init_standard(ma_standard_channel_map_default, map, map_cap, s.track->channels);
+        return MA_SUCCESS;
+    }
+    static ma_result on_cursor(ma_data_source* ds, ma_uint64* cursor) { *cursor = self(ds).cursor; return MA_SUCCESS; }
+    static ma_result on_length(ma_data_source* ds, ma_uint64* length) {
+        PcmMemorySource& s = self(ds);
+        *length = s.track->frames;
+        return MA_SUCCESS;
+    }
+};
+const ma_data_source_vtable kPcmMemoryVtable{PcmMemorySource::on_read, PcmMemorySource::on_seek, PcmMemorySource::on_format,
+                                             PcmMemorySource::on_cursor, PcmMemorySource::on_length, nullptr, 0};
+#endif
+
 #if TH_ENABLE_THPRAC
 struct TunedSource {
     ma_data_source_base base{};
@@ -172,13 +225,46 @@ struct AudioDevice::Impl {
         }
     };
 
-    // 串流器：PCM 文件段或 OGG 解码器二选一
-    struct Stream {
+    // 一首乐曲的数据源：thbgm.dat 的 PCM 文件段（浏览器）、内存 PCM 段（原生）或 OGG 解码器三者其一
+    struct TrackSource {
         PcmFileSource pcm{};
         ma_decoder decoder{};
-        ma_sound sound{};
+#if defined(TH16_DEVICE_AUDIO)
+        PcmMemorySource memory{};
+        std::shared_ptr<const PcmTrack> track;
+        std::vector<u8> encoded;
+#endif
         bool pcm_live = false;
         bool decoder_live = false;
+
+        ma_data_source* get() {
+#if defined(TH16_DEVICE_AUDIO)
+            return pcm_live ? reinterpret_cast<ma_data_source*>(&memory) : reinterpret_cast<ma_data_source*>(&decoder);
+#else
+            return pcm_live ? reinterpret_cast<ma_data_source*>(&pcm) : reinterpret_cast<ma_data_source*>(&decoder);
+#endif
+        }
+        void close() {
+#if defined(TH16_DEVICE_AUDIO)
+            if (pcm_live) ma_data_source_uninit(&memory.base);
+            memory.cursor = 0;
+            track.reset();
+            encoded.clear();
+            encoded.shrink_to_fit();
+#else
+            if (pcm_live) ma_data_source_uninit(&pcm.base);
+            if (pcm.file != nullptr) std::fclose(pcm.file);
+            pcm.file = nullptr;
+#endif
+            if (decoder_live) ma_decoder_uninit(&decoder);
+            pcm_live = decoder_live = false;
+        }
+        ~TrackSource() { close(); }
+    };
+
+    // 串流器：数据源之外只剩 DirectSound 缓冲（ma_sound）
+    struct Stream {
+        ma_sound sound{};
         bool attached = false;
         bool looped = false;
 #if TH_ENABLE_THPRAC
@@ -186,7 +272,8 @@ struct AudioDevice::Impl {
         bool tuned_live = false;
 #endif
         BgmEntry entry;
-        ma_data_source* source() { return pcm_live ? reinterpret_cast<ma_data_source*>(&pcm) : reinterpret_cast<ma_data_source*>(&decoder); }
+        std::unique_ptr<TrackSource> source;
+
         void close() {
             if (attached) ma_sound_uninit(&sound);
             attached = false;
@@ -195,13 +282,7 @@ struct AudioDevice::Impl {
             tuned_live = false;
             tuned.channels.reset();
 #endif
-            if (pcm_live) {
-                ma_data_source_uninit(&pcm.base);
-                if (pcm.file != nullptr) std::fclose(pcm.file);
-                pcm.file = nullptr;
-            }
-            if (decoder_live) ma_decoder_uninit(&decoder);
-            pcm_live = decoder_live = false;
+            source.reset();
         }
         ~Stream() { close(); }
     };
@@ -210,11 +291,13 @@ struct AudioDevice::Impl {
         Impl* impl = nullptr;
         bool available(i32 voice) const override { return impl->voice(voice) != nullptr; }
         bool playing(i32 voice) override {
+            const auto guard = impl->lock();
             Voice* v = impl->voice(voice);
             if (v == nullptr) return false;
             return web_sfx::contains(&v->sound) ? web_sfx::playing(&v->sound) : ma_sound_is_playing(&v->sound);
         }
         void stop(i32 voice) override {
+            const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 web_sfx::stop(&v->sound);
                 ma_sound_stop(&v->sound);
@@ -222,12 +305,14 @@ struct AudioDevice::Impl {
         }
         void set_position(i32 voice, u32 byte) override {
             // 声部缓冲为解码后的 PCM；原版只传 0
+            const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 web_sfx::seek(&v->sound, byte / 4, kMixRate);
                 ma_sound_seek_to_pcm_frame(&v->sound, byte / 4);
             }
         }
         void set_pan(i32 voice, i32 pan) override {
+            const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 web_sfx::pan(&v->sound, balance(pan));
                 ma_sound_set_pan_mode(&v->sound, ma_pan_mode_balance);
@@ -235,12 +320,14 @@ struct AudioDevice::Impl {
             }
         }
         void set_volume(i32 voice, i32 volume) override {
+            const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 web_sfx::volume(&v->sound, amplitude(volume));
                 ma_sound_set_volume(&v->sound, amplitude(volume));
             }
         }
         void play(i32 voice, u32 flags) override {
+            const auto guard = impl->lock();
             if (Voice* v = impl->voice(voice)) {
                 ma_sound_set_looping(&v->sound, (flags & 1u) ? MA_TRUE : MA_FALSE);
                 if (!web_sfx::play(&v->sound, (flags & 1u) != 0)) ma_sound_start(&v->sound);
@@ -253,6 +340,7 @@ struct AudioDevice::Impl {
         AudioDevice* owner = nullptr;
         // 0x471270：Stop + SetCurrentPosition(0)；close_file 时另关 thbgm.dat 读取器
         void stop(bool close_file) override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) {
                 ma_sound_stop(&s.sound);
@@ -263,10 +351,12 @@ struct AudioDevice::Impl {
         // 0x470bb0：重建 DirectSound 缓冲（音量回到配置值）并绑定曲目
         void open(const BgmEntry& entry) override { owner->open_stream(entry); }
         void seek(const BgmEntry&, u32 offset) override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) ma_sound_seek_to_pcm_frame(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
         }
         void play(bool looped, u32 offset) override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (!s.attached) return;
             s.looped = looped;
@@ -274,18 +364,22 @@ struct AudioDevice::Impl {
             ma_sound_seek_to_pcm_frame(&s.sound, offset / std::max<u32>(1, s.entry.block_align));
         }
         void start() override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) ma_sound_start(&s.sound);
         }
         void pause() override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) ma_sound_stop(&s.sound);
         }
         void resume() override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) ma_sound_start(&s.sound);
         }
         void halt() override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (s.attached) ma_sound_stop(&s.sound);
         }
@@ -297,6 +391,7 @@ struct AudioDevice::Impl {
             restart_at(at);
         }
         double position_seconds() override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (!s.attached) return 0.0;
             ma_uint64 cursor = 0;
@@ -305,6 +400,7 @@ struct AudioDevice::Impl {
         }
         // 0x471c90：Stop → 字节偏移 = int(采样率 × 秒) × 块长 − 块长（≥ 0）→ 重开并从该偏移播放
         void restart_at(double seconds) override {
+            const auto guard = impl->lock();
             Stream& s = impl->stream;
             if (!s.attached) return;
             const u32 block = std::max<u32>(1, s.entry.block_align);
@@ -337,13 +433,69 @@ struct AudioDevice::Impl {
 #ifdef TH16_AUDIO_SDL
     SDL_AudioStream* sdl_stream = nullptr;
 #endif
+#if defined(TH16_DEVICE_AUDIO)
+    std::array<std::shared_ptr<const PcmTrack>, 2> pcm_cache;
+    unsigned cache_next = 0;
+    u64 callback_frames = 0;
+    u32 callback_chunks = 0, callback_failures = 0;
+
+    // SDL 在设备回调期间持有这把递归锁；未开设备时为空锁
+    eagler::audio::SdlStreamLock lock() const { return eagler::audio::SdlStreamLock(sdl_stream); }
+    // 音频设备线程：按 ≤1024 帧取混音器输出送入播放流，直到补足设备要的字节数
+    static void SDLCALL fill(void* userdata, SDL_AudioStream* output, int additional, int) {
+        auto& a = *static_cast<Impl*>(userdata);
+        if (a.suspended) return;
+        constexpr int frame_bytes = int(sizeof(float) * kMixChannels);
+        int remaining = additional / frame_bytes + (additional % frame_bytes != 0);
+        while (remaining > 0) {
+            const int frames = std::min(remaining, 1024);
+            float pcm[1024 * kMixChannels];
+            // 供不上数与主线程 pump 的处理同口径：计一次失败，设备下次来取时再试
+            if (!a.mix(pcm, u32(frames))) { ++a.callback_failures; return; }
+            if (!SDL_PutAudioStreamData(output, pcm, frames * frame_bytes)) { ++a.callback_failures; return; }
+            ++a.callback_chunks;
+            a.callback_frames += u64(frames);
+            remaining -= frames;
+        }
+    }
+    // 整段 PCM 在流锁之外读入内存；最近两段留在缓存，标题 ↔ 关卡、前奏 ↔ 循环段来回切不再读盘
+    std::shared_ptr<const PcmTrack> load_pcm_track(const std::string& path, const BgmEntry& entry, std::string& why) {
+        for (const auto& cached : pcm_cache)
+            if (cached && cached->offset == entry.offset && cached->size == entry.size) return cached;
+        auto track = std::make_shared<PcmTrack>();
+        track->offset = entry.offset;
+        track->size = entry.size;
+        track->channels = entry.channels;
+        track->rate = entry.sample_rate;
+        track->frames = entry.size / std::max<u32>(1, entry.block_align);
+        track->samples.resize(entry.size / sizeof(i16));
+        if (FILE* file = std::fopen(path.c_str(), "rb")) {
+            const bool positioned = std::fseek(file, long(entry.offset), SEEK_SET) == 0;
+            const size_t got = positioned ? std::fread(track->samples.data(), sizeof(i16), track->samples.size(), file) : 0;
+            std::fclose(file);
+            if (got != track->samples.size()) { why = "audio: cannot read " + entry.name + " from " + path; return nullptr; }
+        } else {
+            why = "audio: cannot open " + path;
+            return nullptr;
+        }
+        pcm_cache[cache_next] = track;
+        cache_next ^= 1;
+        return track;
+    }
+#else
+    // 浏览器由主线程独占混音器，纯混音器没有播放流：流锁为空操作
+    eagler::audio::SdlStreamLock lock() const { return eagler::audio::SdlStreamLock(nullptr); }
+#endif
+    bool mix(float*, u32);
 
     ~Impl() {
+#if defined(TH16_AUDIO_SDL)
+        // 先停设备线程，再拆混音器
+        if (sdl_stream != nullptr) SDL_DestroyAudioStream(sdl_stream);
+        sdl_stream = nullptr;
+#endif
         stream.close();
         for (auto& v : voices) v.reset();
-#ifdef TH16_AUDIO_SDL
-        if (sdl_stream != nullptr) SDL_DestroyAudioStream(sdl_stream);
-#endif
         if (engine_ready) ma_engine_uninit(&engine);
     }
 
@@ -361,9 +513,16 @@ AudioDevice::~AudioDevice() = default;
 SoundOutput& AudioDevice::sfx_output() { return impl->sfx; }
 MusicOutput& AudioDevice::music_output() { return impl->music; }
 bool AudioDevice::ready() const { return impl->ready; }
-bool AudioDevice::music_open() const { return impl->stream.attached; }
-bool AudioDevice::music_playing() const { return impl->stream.attached && ma_sound_is_playing(&impl->stream.sound); }
+bool AudioDevice::music_open() const {
+    const auto guard = impl->lock();
+    return impl->stream.attached;
+}
+bool AudioDevice::music_playing() const {
+    const auto guard = impl->lock();
+    return impl->stream.attached && ma_sound_is_playing(&impl->stream.sound);
+}
 u64 AudioDevice::music_cursor() const {
+    const auto guard = impl->lock();
     if (!impl->stream.attached) return 0;
     ma_uint64 cursor = 0;
     ma_sound_get_cursor_in_pcm_frames(&impl->stream.sound, &cursor);
@@ -428,10 +587,18 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
         }
         a.voices[size_t(v)] = std::move(voice);
     }
+    a.ready = true;
+#if defined(TH16_DEVICE_AUDIO)
+    // 设备回调在恢复播放流之后才会运行，此时混音器已就绪
+    if (a.sdl_stream != nullptr && !SDL_SetAudioStreamGetCallback(a.sdl_stream, Impl::fill, &a)) {
+        a.ready = false;
+        error = SDL_GetError();
+        return false;
+    }
+#endif
 #ifdef TH16_AUDIO_SDL
     if (a.sdl_stream != nullptr) SDL_ResumeAudioStreamDevice(a.sdl_stream);
 #endif
-    a.ready = true;
     error.clear();
     return true;
 }
@@ -440,46 +607,96 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
 void AudioDevice::open_stream(const BgmEntry& entry) {
     Impl& a = *impl;
     Impl::Stream& s = a.stream;
-    s.close();
-    s.entry = entry;
     const u32 block = std::max<u32>(1, entry.block_align);
     const u64 frames = u64(entry.size) / block;
+    auto next = std::make_unique<Impl::TrackSource>();
+#if !defined(TH16_DEVICE_AUDIO)
+    // 浏览器在主线程混音：先释放旧缓冲，再按条目重建
+    s.close();
+    s.entry = entry;
+#endif
     bool opened = false;
     if (!thbgm_path.empty()) {
+#if defined(TH16_DEVICE_AUDIO)
+        std::string why;
+        next->track = a.load_pcm_track(thbgm_path, entry, why);
+        if (next->track) {
+            ma_data_source_config cfg = ma_data_source_config_init();
+            cfg.vtable = &kPcmMemoryVtable;
+            if (ma_data_source_init(&cfg, &next->memory.base) == MA_SUCCESS) {
+                next->memory.track = next->track;
+                next->pcm_live = true;
+                opened = true;
+            } else {
+                next->track.reset();
+            }
+        }
+#else
         if (FILE* f = std::fopen(thbgm_path.c_str(), "rb")) {
             ma_data_source_config cfg = ma_data_source_config_init();
             cfg.vtable = &kPcmFileVtable;
-            if (ma_data_source_init(&cfg, &s.pcm.base) == MA_SUCCESS) {
-                s.pcm.file = f;
-                s.pcm.begin = entry.offset;
-                s.pcm.frames = frames;
-                s.pcm.cursor = 0;
-                s.pcm.channels = entry.channels;
-                s.pcm.rate = entry.sample_rate;
-                s.pcm.block = block;
-                s.pcm_live = true;
+            if (ma_data_source_init(&cfg, &next->pcm.base) == MA_SUCCESS) {
+                next->pcm.file = f;
+                next->pcm.begin = entry.offset;
+                next->pcm.frames = frames;
+                next->pcm.cursor = 0;
+                next->pcm.channels = entry.channels;
+                next->pcm.rate = entry.sample_rate;
+                next->pcm.block = block;
+                next->pcm_live = true;
                 opened = true;
             } else {
                 std::fclose(f);
             }
         }
+#endif
     }
     if (!opened) {
         const std::string path = music_directory + "/" + stem_of(entry.name) + ".ogg";
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, entry.channels, entry.sample_rate);
-        if (ma_decoder_init_file(path.c_str(), &cfg, &s.decoder) != MA_SUCCESS) {
+#if defined(TH16_DEVICE_AUDIO)
+        if (FILE* file = std::fopen(path.c_str(), "rb")) {
+            std::fseek(file, 0, SEEK_END);
+            const long size = std::ftell(file);
+            std::fseek(file, 0, SEEK_SET);
+            next->encoded.resize(size > 0 ? size_t(size) : 0);
+            const size_t got = next->encoded.empty() ? 0 : std::fread(next->encoded.data(), 1, next->encoded.size(), file);
+            std::fclose(file);
+            if (got != next->encoded.size()) next->encoded.clear();
+        }
+        if (next->encoded.empty() ||
+            ma_decoder_init_memory(next->encoded.data(), next->encoded.size(), &cfg, &next->decoder) != MA_SUCCESS) {
+            error = "audio: cannot open " + path;
+            const auto guard = a.lock();
+            s.close();
+            s.entry = entry;
+            return;
+        }
+#else
+        if (ma_decoder_init_file(path.c_str(), &cfg, &next->decoder) != MA_SUCCESS) {
             error = "audio: cannot open " + path;
             return;
         }
-        s.decoder_live = true;
+#endif
+        next->decoder_live = true;
         ma_uint64 length = 0;
-        if (ma_decoder_get_length_in_pcm_frames(&s.decoder, &length) != MA_SUCCESS || length != frames) {
+        if (ma_decoder_get_length_in_pcm_frames(&next->decoder, &length) != MA_SUCCESS || length != frames) {
             error = "audio: PCM frame count differs from thbgm.fmt: " + path;
+#if defined(TH16_DEVICE_AUDIO)
+            const auto guard = a.lock();
+#endif
             s.close();
+            s.entry = entry;
             return;
         }
-        opened = true;
     }
+#if defined(TH16_DEVICE_AUDIO)
+    // 流锁内接入：音频回调此刻不在混音器里，换源对它是一次原子替换
+    const auto guard = a.lock();
+    s.close();
+    s.entry = entry;
+#endif
+    s.source = std::move(next);
     if (!attach_music_stream()) {
         s.close();
         return;
@@ -488,10 +705,12 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
 }
 
 bool AudioDevice::attach_music_stream() {
+    const auto guard = impl->lock();
     auto& a = *impl;
     auto& s = a.stream;
+    if (!s.source) return false;
     const u32 block = std::max<u32>(1, s.entry.block_align);
-    auto* source = s.source();
+    auto* source = s.source->get();
     ma_uint32 flags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
 #if TH_ENABLE_THPRAC
     if (s.entry.channels == 2 && (a.music_speed != 1.f || a.music_pitch != 1.f)) {
@@ -525,6 +744,7 @@ bool AudioDevice::attach_music_stream() {
 }
 
 void AudioDevice::set_music_tuning(float speed, float pitch) {
+    const auto guard = impl->lock();
     auto& a = *impl;
     if (a.music_speed == speed && a.music_pitch == pitch) return;
     a.music_speed = speed;
@@ -545,6 +765,7 @@ void AudioDevice::set_music_tuning(float speed, float pitch) {
 
 // 0x4711f0：(1 − (1 − m/100)²) × (base + 5000) − 5000，m = 0 → -10000；未接 MusicManager 时按 m = 100
 void AudioDevice::apply_music_volume(i32 base) {
+    const auto guard = impl->lock();
     Impl::Stream& s = impl->stream;
     impl->music_base = base;
     if (!s.attached) return;
@@ -558,6 +779,13 @@ void AudioDevice::set_music_enabled(bool on) {
 }
 
 bool AudioDevice::music_enabled() const { return impl->music_on; }
+
+#if defined(TH16_DEVICE_AUDIO)
+AudioDevice::DeviceCounters AudioDevice::device_counters() const {
+    const auto guard = impl->lock();
+    return {impl->callback_frames, impl->callback_chunks, impl->callback_failures};
+}
+#endif
 
 u32 AudioDevice::queued_frames() const {
 #ifdef TH16_AUDIO_SDL
@@ -578,27 +806,40 @@ std::string AudioDevice::status() const {
 #ifdef TH16_AUDIO_SDL
     if (a.sdl_stream != nullptr) queued = std::max(0, SDL_GetAudioStreamQueued(a.sdl_stream)) / i32(sizeof(float) * kMixChannels);
 #endif
+    const auto guard = impl->lock();
     char line[256];
     std::snprintf(line, sizeof(line), "ready=%d stream=%d queued=%d mixed=%llu mix_fail=%u music=%d/%d/%llu cur=%s q=%zu err=%s",
                   a.ready ? 1 : 0, queued >= 0 ? 1 : 0, queued, (unsigned long long)a.mixed_frames, a.mix_failures,
                   music_open() ? 1 : 0, music_playing() ? 1 : 0, (unsigned long long)music_cursor(),
                   music != nullptr && !music->current.empty() ? music->current.c_str() : "-", music != nullptr ? music->queue.size() : size_t(0),
                   error.c_str());
+#if defined(TH16_DEVICE_AUDIO)
+    // 原生追加设备回调的 帧数/块数/失败数
+    return std::string(line) + " device=" + std::to_string(a.callback_frames) + '/' + std::to_string(a.callback_chunks) + '/' +
+           std::to_string(a.callback_failures);
+#else
     return line;
+#endif
 }
 
-bool AudioDevice::mix(float* stereo, u32 frames) {
-    Impl& a = *impl;
-    if (!a.ready || stereo == nullptr) return false;
+bool AudioDevice::Impl::mix(float* stereo, u32 frames) {
+    if (!ready || stereo == nullptr) return false;
     ma_uint64 read = 0;
-    if (ma_engine_read_pcm_frames(&a.engine, stereo, frames, &read) != MA_SUCCESS || read != frames) { ++a.mix_failures; return false; }
+    if (ma_engine_read_pcm_frames(&engine, stereo, frames, &read) != MA_SUCCESS || read != frames) { ++mix_failures; return false; }
     for (u32 n = 0; n < frames * kMixChannels; ++n) stereo[n] = std::clamp(stereo[n], -1.0f, 1.0f);
-    a.mixed_frames += frames;
+    mixed_frames += frames;
     return true;
 }
 
+bool AudioDevice::mix(float* stereo, u32 frames) {
+#if defined(TH16_DEVICE_AUDIO)
+    const auto guard = impl->lock();
+#endif
+    return impl->mix(stereo, frames);
+}
+
 void AudioDevice::pump() {
-#ifdef TH16_AUDIO_SDL
+#if defined(TH16_AUDIO_SDL) && !defined(TH16_DEVICE_AUDIO)
     Impl& a = *impl;
     if (!a.ready || a.sdl_stream == nullptr || a.suspended) return;
     // 队列保持在 2048..3072 帧之间（约 46..70 ms），每帧最多补三块
@@ -621,8 +862,17 @@ void AudioDevice::pump() {
 
 void AudioDevice::suspend(bool value) {
     Impl& a = *impl;
+#if defined(TH16_DEVICE_AUDIO)
+    {
+        // 回调按 suspended 决定是否供数：标志在流锁内改，设备的暂停 / 恢复在锁外做
+        const auto guard = a.lock();
+        if (a.suspended == value) return;
+        a.suspended = value;
+    }
+#else
     if (a.suspended == value) return;
     a.suspended = value;
+#endif
     web_sfx::suspend(value);
 #ifdef TH16_AUDIO_SDL
     if (a.sdl_stream != nullptr) {

@@ -39,7 +39,7 @@ import type { LibraryProduct } from './components/launcher/products';
 import { SettingsBody } from './components/settings/SettingsBody';
 import type { SettingsActions, TouchEditorNativePorts } from './components/settings/types';
 import type { GameSettingsModel, SettingsContext, SettingsDisclosureState } from './models/game-settings';
-import type { WatchTh09Replay } from './models/th09-replay-archive';
+import type { WatchMatchReplay } from './models/competition-replay-archive';
 import type { SitePreferencesModel } from './models/site-preferences';
 import type { DecisionStore } from './models/decisions';
 import type { TouchLayoutModel } from './models/touch-layout';
@@ -69,7 +69,7 @@ export interface LauncherHost {
   desktopLibraryDetails?: boolean;
   readLocalSaves?:LocalSaveReader;
   cloudSync?:CloudSaveSync|null;
-  watchTh09Replay?: WatchTh09Replay;
+  watchMatchReplay?: WatchMatchReplay;
   locale: UiLocale;
   lessMotion?: boolean;
   products: readonly LibraryProduct[];
@@ -222,8 +222,10 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const mobileProduct = fullPage && (optionsOpen || presence.open) && !presence.product?.multiplayer ? presence.product : undefined;
   const detailProduct = inlineProduct ?? mobileProduct;
   const [detailSettingsOpen, setDetailSettingsOpen] = useSurfaceLayerState<boolean>('game-detail-settings', false);
-  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeLaunched === true);
+  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeLaunched === true,
+    settings?.gameId === detailProduct?.gameId ? settings?.language : undefined);
   const save = gameStatistics?.status === 'ready' ? gameStatistics.save : undefined;
+  const playtime = gameStatistics?.status === 'ready' ? gameStatistics.statistics?.playtimeSeconds : undefined;
   const statistics = detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
   const friends = detailProduct && gameStatistics?.owner && (!compact || gameStatistics.status !== 'loading') ? (
     <SocialProvider key={gameStatistics.owner} username={gameStatistics.owner} includeLists list="friends">
@@ -340,7 +342,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       fullPage={fullPage && !presence.product.multiplayer}
       page={mobileProduct && <MobileGameDetail key={mobileProduct.id} product={mobileProduct} cover={bookArtwork(mobileProduct)}
         actions={settings?.context.productId === mobileProduct.id ? host.optionsActions : undefined}
-        statistics={statistics} friends={friends} playtime={save?.statistics.playtimeSeconds} saved={!!save}
+        statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
         settings={detailSettingsOpen} setSettings={setDetailSettingsOpen} onBack={navigation.closeSurface}>
         {settings?.context.productId === mobileProduct.id && settingsBody}
       </MobileGameDetail>}
@@ -403,7 +405,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         {accountPage ? (
           <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
         ) : profilePage ? (
-          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchTh09Replay={host.watchTh09Replay}/></Suspense>
+          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchMatchReplay={host.watchMatchReplay}/></Suspense>
         ) : section === 'announcements' || section === 'messages' || section === 'replies' ? (
           <MessageCenter section={section} homeHref={host.assetUrl(localeHome(host.locale))} assetUrl={host.assetUrl}/>
         ) : section === 'installs' ? (
@@ -439,7 +441,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
                 onBack={navigation.closeSurface}
                 active={navigation.surface === 'options' && !host.runtimeOpen && !host.runtimeLaunched && !host.replayWorkspace}
                 actions={settings?.context.productId === inlineProduct.id ? host.optionsActions : undefined}
-                statistics={statistics} friends={friends} playtime={save?.statistics.playtimeSeconds} saved={!!save}
+                statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
                 settings={detailSettingsOpen} setSettings={setDetailSettingsOpen}
               >
                 {settings?.context.productId === inlineProduct.id && settingsBody}

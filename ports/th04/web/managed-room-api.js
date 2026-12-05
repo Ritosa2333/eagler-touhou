@@ -24,7 +24,7 @@ export const managedAPI={
     const spares=options.netplayInitialSpares??2,bombs=options.netplayInitialBombs??2;
     if(!Number.isInteger(spares)||spares<0||spares>5||!Number.isInteger(bombs)||bombs<0||bombs>2)throw Error('初始残机或 Bomb 无效');
     const challengeMode=options.netplayChallengeMode===true;
-    const settings={players:count,difficulty,lives:challengeMode?2:spares+1,bombs:challengeMode?0:bombs,...(challengeMode?{challengeMode:true}:{}),language:language==='ja'?'jp':'cn',rollback:options.netplayAdonisMode===0,
+    const settings={players:count,difficulty,...(url.searchParams.get('restartVote')==='1'?{restartVote:true}:{}),lives:challengeMode?2:spares+1,bombs:challengeMode?0:bombs,...(challengeMode?{challengeMode:true}:{}),language:language==='ja'?'jp':'cn',rollback:options.netplayAdonisMode===0,
       p1:loadouts[0].character*2+loadouts[0].shot,p2:loadouts[1].character*2+loadouts[1].shot,p3:loadouts[2]?loadouts[2].character*2+loadouts[2].shot:0};
     session={role:roles[local],room:url.searchParams.get('room'),token:'launcher-owned'};
     state={phase:'loading',generation:[session.room,runId,url.searchParams.get('runtimeGeneration')].join(':'),runId,revision:1,settings,

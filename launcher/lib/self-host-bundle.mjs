@@ -85,6 +85,7 @@ const hostRuntimeRoots = [
   "scripts/package-server.mjs",
   "scripts/prepare-host-artwork.py",
   "docs/assets/game-covers/thumbnails/th14.jpg",
+  ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.artwork?.bundledSource).filter(Boolean),
   ...preparedContentScripts,
   ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.preparedContent?.baseline).filter(Boolean),
   ...languagePreparationScripts,
@@ -114,9 +115,12 @@ const hostRuntimeRoots = [
   "assets/contracts/site-manifest.mjs",
   "assets/contracts/compat/host-manifest.mjs",
   "assets/contracts/product-catalog.mjs",
+  "assets/contracts/th075-content.mjs",
   "assets/contracts/release-catalog.mjs",
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",
+  "assets/contracts/runtime-fonts.mjs",
+  "assets/contracts/th03-story-languages.mjs",
 ];
 
 const hostRuntimeModules = await localModuleClosure({

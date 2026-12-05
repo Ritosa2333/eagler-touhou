@@ -5,6 +5,8 @@ export const multiplayerLoadoutStorageKey = (product: string): string =>
 export const multiplayerReplayAutoSaveStorageKey = (product: string): string =>
   `eagler-touhou-${product}-replay-auto-save-v1`;
 export const multiplayerPreferTurnStorageKey = 'eagler-touhou-multiplayer-prefer-turn-v1';
+export type MultiplayerResourceMode = 'lazy' | 'normal';
+export const multiplayerResourceModeStorageKey = (product: string) => `eagler-touhou-${product}-resource-mode-v1`;
 
 export interface MultiplayerPreferenceStorage {
   getItem(key: string): string | null;
@@ -24,6 +26,8 @@ export interface MultiplayerPreferenceStore {
   persistReplayAutoSave(product: string, enabled: boolean): void;
   preferTurn(): boolean;
   persistPreferTurn(enabled: boolean): void;
+  resourceMode(product: string): MultiplayerResourceMode | null;
+  persistResourceMode(product: string, mode: MultiplayerResourceMode): void;
 }
 
 function browserLocalStorage(): MultiplayerPreferenceStorage | null {
@@ -81,5 +85,14 @@ export function createMultiplayerPreferenceStore({
     turnPreference = enabled === true;
     try { storage?.setItem(multiplayerPreferTurnStorageKey, turnPreference ? '1' : '0'); } catch {}
   };
-  return Object.freeze({ load, persistShareSingleplayerSettings, persistPreferredLoadout, replayAutoSave, persistReplayAutoSave, preferTurn, persistPreferTurn });
+  const resourceModes = new Map<string, MultiplayerResourceMode>();
+  const resourceMode = (product: string): MultiplayerResourceMode | null => {
+    if (resourceModes.has(product)) return resourceModes.get(product)!;
+    try {const value = storage?.getItem(multiplayerResourceModeStorageKey(product)); return value === 'lazy' || value === 'normal' ? value : null;} catch {return null;}
+  };
+  const persistResourceMode = (product: string, mode: MultiplayerResourceMode) => {
+    resourceModes.set(product, mode);
+    try {storage?.setItem(multiplayerResourceModeStorageKey(product), mode);} catch {}
+  };
+  return Object.freeze({ load, persistShareSingleplayerSettings, persistPreferredLoadout, replayAutoSave, persistReplayAutoSave, preferTurn, persistPreferTurn, resourceMode, persistResourceMode });
 }

@@ -65,7 +65,10 @@ class DelaySession final:private Netplay::PeerTransport {
         *out=std::move(pending.front());pending.pop_front();return true;
     }
 public:
-    static constexpr unsigned BattleLoadTimeoutMs=90'000;
+    // A cold on-demand scene can exceed 90 seconds on a slow connection.
+    // Individual asset reads enforce an idle timeout; this bounds the whole
+    // transition, including the wait for the other player's loaded fence.
+    static constexpr unsigned BattleLoadTimeoutMs=10*60'000;
     explicit DelaySession(Netplay::PeerTransport& transport):wire(transport){}
     bool Begin(const Netplay::SessionConfig& c,std::uint64_t nowUs,std::uint32_t delay,unsigned timingMode=1,unsigned limit=0){
         if(configured||startup.Active())return fail("TH075 session already configured");
