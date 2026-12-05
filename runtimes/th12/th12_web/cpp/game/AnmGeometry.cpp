@@ -143,7 +143,7 @@ Vec2 anm_screen_uv(Vec3 p) noexcept {Vec2 uv{float(double(p.x)/640),float(double
 bool anm_ring_vertices(const AnmVm& vm,AnmVertex* out,u32 capacity,const AnmRenderSpace& space) noexcept {
     const u32 mode=vm.drawing_mode();const i32 count=vm.integers[0];
     if((mode!=9&&mode!=13&&!((kPortTitle==13||kPortTitle==14)&&mode==14))||count<2||u32(count)>capacity/2||!out)return false;
-    constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;
+    static constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;
     auto normalize=[](float value){u32 loops=0;while(value>pi){value=float(double(value)-tau);if(loops++>32)break;}while(value<-pi){value=float(double(value)+tau);if(loops++>32)break;}return value;};
     float angle=mode==9?vm.rotation.z:normalize(float(double(vm.rotation.z)-(mode==14?0:double(vm.rotation.x)*.5)));
     const float angle_step=float((mode==9?tau:double(vm.rotation.x))/float(count-1));
@@ -261,7 +261,7 @@ void anm_th14_ribbon_update(AnmVm& vm,AnmEnvironment& env) noexcept{
 bool anm_world_ring_vertices(const AnmVm& vm,AnmWorldVertex* out,u32 capacity) noexcept{
     const u32 mode=vm.drawing_mode();const i32 count=vm.integers[0];
     if((mode!=23&&mode!=24)||count<2||u32(count)>capacity/2||!out)return false;
-    constexpr float pi=3.1415927410125732421875f,tau=6.283185482025146484375f;
+    static constexpr float pi=3.1415927410125732421875f,tau=6.283185482025146484375f;
     auto normalize=[](float value){u32 loops=0;while(value>pi){value=float(value-tau);if(loops++>32)break;}while(value<-pi){value=float(value+tau);if(loops++>32)break;}return value;};
     float angle=normalize(float(vm.floats[3]-float(vm.floats[0]*.5f))),v=0;
     const float step=float(vm.floats[0]/float(count-1)),uv_step=float(float(vm.integers[1])/float(count-1));
