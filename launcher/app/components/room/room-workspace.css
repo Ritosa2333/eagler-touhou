@@ -135,6 +135,15 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 #player>.room-restart-vote,#player>.room-restart-fullscreen{z-index:41}
 @media(pointer:coarse){.room-restart-vote button{min-width:44px;min-height:44px;touch-action:manipulation}}
 .room-restart-fullscreen svg{width:22px;height:22px}
+#player.touch-enabled:not(.room-workspace)>.room-restart-fullscreen{
+  top:calc(max(12px,env(safe-area-inset-top)) + 52px);bottom:auto;left:max(12px,env(safe-area-inset-left));
+  box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;
+  background:rgba(24,24,27,.82);color:#e8e6e8;touch-action:manipulation;
+}
+/* Keep the optional keyboard R available without putting it over the vote button. */
+#player.touch-enabled:not(.room-workspace,.touch-layout-custom):has(>.room-restart-fullscreen)>#touchRestart{
+  top:max(12px,env(safe-area-inset-top));left:calc(max(12px,env(safe-area-inset-left)) + 52px);
+}
 /* Grouped form reuses MainSelect, RoomTiming, RoomChoiceGroup and OptionSwitch. */
 #mpRoomView.room-workspace-view .room-grouped-settings{display:block!important;position:static!important;padding:0!important;background:none!important;border:0!important}
 #mpRoomView.room-workspace-view .mizuki-select{width:100%}
