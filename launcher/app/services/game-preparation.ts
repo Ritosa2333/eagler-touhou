@@ -18,9 +18,8 @@ import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, ty
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
 import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
-import {isTh075Resources} from '../../package/th075-resources.mjs';
 import {startPreparedGameBackground} from './game-preparation-background';
-import {oggStartup, requiresCompleteOgg, runtimeOggFileIds} from './game-music-selection';
+import {oggStartup, requiresCompleteOgg, runtimeOggFileIds, usesOnDemandOgg} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from './th128-cloud-language';
 import {selectTh128Edition, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
@@ -250,8 +249,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     replay: input.replayPath !== undefined || input.replayWorkspace === true,
   });
   if (input.optionalDownloadSignal?.aborted) music = 'none';
-  const demandMusic = isTh075Resources(generation) && runtimeOggFileIds(generation!.descriptor,input.productId).length > 0 &&
-    runtimeOggFileIds(generation!.descriptor,input.productId).every(id=>!!generation!.descriptor.files[id].sha256);
+  const demandMusic = usesOnDemandOgg(generation,input.productId);
   if (!demandMusic) ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
     completeSet: completeOgg,
     downloadSignal: input.optionalDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,

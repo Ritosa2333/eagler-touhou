@@ -12,7 +12,7 @@ import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pac
 import {canInstallGameData} from './metadata';
 import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
-import {runtimeOggFileIds} from './game-music-selection';
+import {runtimeOggFileIds,usesOnDemandOgg} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
 import {isTh075Resources,readTh075ResourceStatus,type Th075ResourceStatus} from '../../package/th075-resources.mjs';
 import {uninstallPackage,garbageCollectPackageStore,reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
@@ -264,6 +264,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       fonts.push(new File([await response.blob()],target.slice(1)));
     }
     if (fonts.length) generation=await supplement(game,version,fonts,signal);
+    if (job.music && isTh075Resources(generation) && !runtimeOggFileIds(generation.descriptor).length)
+      generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);
     await acquisition.refreshInstalled(game);
     options.onRequiredReady?.();
     const musicTotals=(ids:readonly string[])=>{
@@ -271,7 +273,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const totalBytes=all.every(id=>Number.isSafeInteger(descriptor.files[id]?.bytes))?all.reduce((sum,id)=>sum+descriptor.files[id].bytes!,0):null;
       return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
     };
-    if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+    const demandMusic=usesOnDemandOgg(generation) && !originalResourcesRequireImport(hostManifest,game);
+    if (job.music && !demandMusic && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));

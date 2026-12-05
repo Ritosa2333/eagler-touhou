@@ -9,6 +9,9 @@ import {RESOURCE_SCHEMA,RESOURCE_LAYOUT} from '../src/contracts/th075-content.mt
 import {installPackageFromAcquisition} from '../package/package-installer.mjs';
 import {readManagedRuntimeData,readManagedRuntimeResource} from '../src/launcher/runtime-preparation.mts';
 import {createGameInstallation} from '../app/services/game-installation';
+import {createPackageAcquisition} from '../app/services/package-acquisition';
+import {startPreparedGameBackground} from '../app/services/game-preparation-background';
+import {usesOnDemandOgg} from '../app/services/game-music-selection';
 import {putPackageResourceObjects,readPackageObject,putPackageObject,garbageCollectPackageStore,retainPackageGeneration,releasePackageGeneration,readCurrentPackageGeneration} from '../package/package-store.mjs';
 import { generationKey, openPackageStore, putPackageObjects, readPackageObjects } from "../package/package-store.mjs";
 
@@ -79,6 +82,68 @@ test('package object batches preserve bytes and reject partial writes', async ()
     await assert.rejects(putPackageObjects([new Uint8Array([4]), new Blob(['def'])], options));
   } finally { IDBObjectStore.prototype.put = put; }
   assert.equal(await count(), 2, 'aborting a batch preserves existing objects and writes no partial batch');
+});
+
+test('th075 music installation declares the album and fetches only tracks opened by playback',async()=>{
+  const saved={indexedDB:globalThis.indexedDB,IDBKeyRange:globalThis.IDBKeyRange};
+  globalThis.indexedDB=new IDBFactory();globalThis.IDBKeyRange=IDBKeyRange;
+  const baseUrl='https://assets.invalid/',digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+  try {
+    const catalog=new Uint8Array(16),prepared=await th075ResourcePackage({schema:RESOURCE_SCHEMA,
+      gameplayIdentity:'eagler-touhou/th075-netplay/1:'+digest(catalog),
+      files:[{path:'/music/catalog.bin',bytes:catalog.length,sha256:digest(catalog)}]});
+    const {descriptor,payloads}=prepared;
+    for(const name of ['msgothic.ttc','unifont.otf']) {
+      const bytes=new TextEncoder().encode('fixture '+name);
+      descriptor.files[name]={target:'/'+name,source:name,revision:digest(bytes),sha256:digest(bytes),bytes:bytes.length};
+      descriptor.base.files.push(name);payloads.set(name,new Blob([bytes]));
+    }
+    const localDescriptor=structuredClone(descriptor),responses=new Map();
+    for(const [id,payload]of payloads)responses.set(new URL(descriptor.files[id].source,baseUrl).href,payload);
+    descriptor.components.ogg={type:'ogg',files:[]};
+    for(let n=0;n<34;n++) {
+      const id='song'+n,name=n===0?'sys00_op.ogg':n+'.ogg',bytes=new TextEncoder().encode('OggS track '+n);
+      descriptor.files[id]={target:'/music/'+name,source:'music/'+name,revision:digest(bytes),sha256:digest(bytes),bytes:bytes.length};
+      descriptor.components.ogg.files.push(id);responses.set(baseUrl+'music/'+name,bytes);
+    }
+    responses.set(baseUrl+'th075.package.json',JSON.stringify(descriptor));
+    const metadata={siteManifest:{shared:{resourceMode:'external'},games:{th075:{gameData:{layout:RESOURCE_LAYOUT},music:{}}}},
+      releaseCatalog:{schema:'eagler-touhou/release-catalog/1',games:{th075:{revision:descriptor.revision,descriptor:'th075.package.json'}}}};
+    const requests=[],fetchImpl=async url=>{requests.push(String(url));assert.ok(responses.has(String(url)),String(url));return new Response(responses.get(String(url)));};
+    const acquisition=createPackageAcquisition({baseUrl,translate:key=>key,fetchImpl,
+      metadata:{getSnapshot:()=>metadata,initialize:async()=>{}}});
+    const installation=createGameInstallation({acquisition,baseUrl,translate:key=>key});
+    // Exercise both a published installation and a DATA-only local import.
+    for(const local of [false,true]) {
+      if(local)await installPackageFromAcquisition({descriptor:localDescriptor,source:'local',desiredFileIds:localDescriptor.base.files,acquire:async id=>payloads.get(id)});
+      requests.length=0;let ready=false;
+      await installation.download({game:'th075',version:'original',music:true},{signal:new AbortController().signal,
+        onTotals(){},onNetwork(){},onRequiredReady:()=>{ready=true;}},fetchImpl);
+      const {generation}=await readCurrentPackageGeneration('th075');
+      assert.equal(ready,true);assert.equal(generation.descriptor.components.ogg.files.length,34);
+      assert.equal(usesOnDemandOgg(generation),true);
+      assert.equal(requests.some(url=>url.endsWith('.ogg')),false,'installation must not fetch an album');
+      assert.equal(Object.keys(generation.files).some(id=>id.startsWith('song')||id.startsWith('optional-ogg')),false);
+      await startPreparedGameBackground({epoch:1,deferredUpdate:null,prepared:{music:'ogg-stream',plan:{game:'th075',generation}},
+        input:{productId:'th075',settings:{gameVersion:'original'},acquisition,translate:key=>key,
+          runtime:{getSnapshot:()=>({epoch:1,game:'th075',launched:true,music:'ogg'}),extendOggResources:()=>assert.fail('demand music must not be bulk mounted')}}});
+      assert.equal(requests.some(url=>url.endsWith('.ogg')),false,'background preparation must not fetch an album');
+    }
+    const {generation}=await readCurrentPackageGeneration('th075'),options={readData:readManagedRuntimeData,readResource:readManagedRuntimeResource,baseUrl,fetchImpl};
+    const reader=await openTh075ManagedResources(generation,options);requests.length=0;
+    await Promise.all([reader.read('/music/sys00_op.ogg'),reader.read('/music/sys00_op.ogg')]);
+    assert.deepEqual(requests,[baseUrl+'music/sys00_op.ogg']);
+    const reopened=await openTh075ManagedResources(generation,options);
+    await reopened.read('/music/sys00_op.ogg');assert.equal(requests.length,1,'reopening must reuse Package Store');
+    await reopened.read('/music/1.ogg');assert.deepEqual(requests,[baseUrl+'music/sys00_op.ogg',baseUrl+'music/1.ogg']);
+    assert.equal((await readTh075ResourceStatus(generation)).cachedObjects,2);
+    const incomplete=structuredClone(generation);delete incomplete.descriptor.files['optional-ogg-0'].bytes;
+    assert.equal(usesOnDemandOgg(incomplete),false,'unverified progressive imports use the existing import path');
+    metadata.siteManifest.shared.gameDataImportOnly=true;requests.length=0;
+    await assert.rejects(installation.download({game:'th075',version:'original',music:true},
+      {signal:new AbortController().signal,onTotals(){},onNetwork(){}},fetchImpl),/installResources.musicMissing/);
+    assert.equal(requests.some(url=>url.endsWith('.ogg')),false,'import-only policy still forbids remote music');
+  } finally {Object.assign(globalThis,saved);}
 });
 
 test('th075 demand resources share imported bytes, survive live generations and reject stale reads',async()=>{
