@@ -1,7 +1,7 @@
 // Synchronized permission/command state for the native TH04 pause menu.
 // Rendering and gameplay suspension belong to MAIN.EXE, not an HTML overlay.
 export class PauseMenu {
-  constructor(hostSlot,players=2){this.hostSlot=hostSlot;this.previous=Array(players).fill(0);this.paused=false;this.selection=0;this.exited=false;}
+  constructor(hostSlot,players=2){this.restartVote=false;this.hostSlot=hostSlot;this.previous=Array(players).fill(0);this.paused=false;this.selection=0;this.exited=false;}
   step(inputs){
     const edge=inputs.map((bits,i)=>bits&~this.previous[i]);this.previous=[...inputs];
     if(this.exited)return 'exit';
@@ -18,7 +18,7 @@ export class PauseMenu {
     if((host&1024)||((host&(256|32))&&this.selection===1)){
       this.exited=true;return 'exit';
     }
-    if((host&(256|32))&&this.selection===2){this.paused=false;return 'restart';}
+    if((host&(256|32))&&this.selection===2){if(this.restartVote)return 'restart-vote';this.paused=false;return 'restart';}
     if(host&(256|32)){this.paused=false;return 'resume';}
     return 'paused';
   }

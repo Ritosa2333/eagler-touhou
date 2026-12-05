@@ -6,8 +6,12 @@ const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame] =
 if (![4, 6, 7].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
   throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME]]");
 }
+const alignmentGame = process.env.LAUNCHER_RUNTIME_ALIGNMENT;
+if (alignmentGame && (alignmentGame !== "th10" || !releaseManifestFile)) {
+  throw new Error("Runtime alignment requires a published TH10 release baseline");
+}
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url) });
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url), maxBuffer: 32 * 1024 * 1024 });
 git("merge-base", "--is-ancestor", base, head);
 const paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0").filter(Boolean);
 const config = revision => JSON.parse(git("show", `${revision}:launcher/config/runtime-builds.json`));
@@ -17,32 +21,84 @@ const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
 ).toString("base64")}`);
 
 const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
+if (alignmentGame && !nextCatalog.PRODUCT_GAMES[alignmentGame]) {
+  throw new Error(`${alignmentGame}: test alignment requires a registered game`);
+}
 const previousConfig = config(base), nextConfig = config(head);
 const previousWorkspace = workspace(base), nextWorkspace = workspace(head);
 const catalogPaths = new Set([
   "common/contracts/product-catalog.mjs",
   "common/contracts/product-catalog.d.mts",
 ]);
-const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path);
+const crashReporter = "common/browser/runtime-crash-reporter.js";
+const crashReporterGames = new Set(["th075", "th12", "th14", "th15"]);
+const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path) &&
+  !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
+const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
+const th03ContractPath = path => path.startsWith("common/contracts/th03/");
 const shared = paths.filter(path => sourcePath(path) && (
-  (path.startsWith("common/") && !catalogPaths.has(path)) ||
-  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
+  (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter && !th03ContractPath(path)) ||
+  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-source-plan\.mjs|scripts\/build-runtime\.mjs))/.test(path)
 ));
+// Follow shared source references in batches, including transitive headers and
+// browser helpers. Unreferenced publication validators do not rebuild games.
+const consumers = new Map(), dependencies = new Map();
+const sharedSource = path => path.startsWith("common/") || path.startsWith("tools/build/");
+for (const path of shared.filter(path => sharedSource(path) && !/\.d\.mts$/.test(path))) {
+  const input = path.startsWith('common/pc98/pmd-player/') ? 'common/pc98/pmd-player/Cargo.toml' : path;
+  if (!dependencies.has(input)) dependencies.set(input, new Set());
+  dependencies.get(input).add(path);
+}
+let pending = [...dependencies.keys()];
+while (pending.length) {
+  const next = new Set(), names = [...new Set(pending.map(path => path.split('/').at(-1)))];
+  for (const revision of [base, head]) {
+    let matches;
+    try { matches = git("grep", "-I", "-F", ...names.flatMap(name => ["-e", name]), revision, "--", "common", "ports", "tools"); }
+    catch (error) { if (error.status === 1) continue; throw error; }
+    for (const row of matches.trim().split("\n")) {
+      const content = row.slice(revision.length + 1), at = content.indexOf(':');
+      const file = content.slice(0, at), text = content.slice(at + 1);
+      if (!sourcePath(file) || /\.d\.mts$/.test(file)) continue;
+      for (const dependency of pending) {
+        if (file === dependency || !text.includes(dependency.split('/').at(-1))) continue;
+        const origins = dependencies.get(dependency);
+        if (file.startsWith("ports/")) {
+          for (const origin of origins) {
+            if (!consumers.has(origin)) consumers.set(origin, new Set());
+            consumers.get(origin).add(file);
+          }
+        } else if (sharedSource(file)) {
+          const before = dependencies.get(file) ?? new Set(), size = before.size;
+          for (const origin of origins) before.add(origin);
+          dependencies.set(file, before);
+          if (before.size !== size) next.add(file);
+        }
+      }
+    }
+  }
+  pending = [...next];
+}
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
   !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
 const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
+const formatInputs = entry => Object.values(entry?.variants ?? {}).flatMap(variant =>
+  ({...entry.sourceBuild, ...variant.sourceBuild}).commonInputs ?? []).map(path => `common/${path}`);
+const declaredFormats = new Set([...Object.values(previousConfig.games), ...Object.values(nextConfig.games)].flatMap(formatInputs));
+for (const path of shared.filter(path => path.startsWith("common/formats/"))) {
+  if (!declaredFormats.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
+}
 const languageBuilderChanged = paths.some(path => (
   path === "launcher/scripts/prepare-th06-language-pack.mjs" ||
   path === "launcher/scripts/subset-font.py" ||
   path === "launcher/integrations/thcrap.mjs" ||
   path === "launcher/lib/language-pack-preparation.mjs" ||
-  /^launcher\/server\/(?:th[a-z0-9]*-)?(?:thcrap|thtk)-/.test(path)
+  /^launcher\/server\/(?:thcrap|thtk)-/.test(path) && path !== "launcher/server/thcrap-static-pack.mjs"
 ));
+// Assembly and validation tools reuse the published immutable resources.
+// Resource declarations and title-specific preparers require new resources.
 const contentPackagingChanged = paths.some(path => [
-  "launcher/host/lib/site-builder.mjs",
   "launcher/lib/content-definition.mjs",
-  "launcher/scripts/package-server.mjs",
-  "launcher/scripts/prepare-host-artwork.py",
 ].includes(path));
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
@@ -56,8 +112,16 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product) {
   if (!product) return null;
-  // The score roster labels the launcher matrix and has no resource payload.
-  const {testOnly, buildOptIn, scoreLoadouts, ...policy} = product;
+  const {testOnly, buildOptIn, scoreLoadouts, musicRuntime, multiplayer, ...policy} = product;
+  if (musicRuntime) {
+    // These options control startup readiness for the same installed tracks.
+    const {requiresCompleteOgg, startupTracks, progressiveMultiplayer, ...musicPolicy} = musicRuntime;
+    if (Object.keys(musicPolicy).length) policy.musicRuntime = musicPolicy;
+  }
+  if (multiplayer) {
+    const {resourcePreparation, ...multiplayerPolicy} = multiplayer;
+    if (Object.keys(multiplayerPolicy).length) policy.multiplayer = multiplayerPolicy;
+  }
   return policy;
 }
 
@@ -105,19 +169,30 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const productChanged = variantsPublished
     ? !isDeepStrictEqual(resourcePolicy(previousProduct), resourcePolicy(product))
     : !isDeepStrictEqual(previousProduct, product);
-  const ownerChanged = Object.values(next?.variants ?? {}).some(variant => {
+  const owners = Object.values(next?.variants ?? {}).map(variant => {
     const owner = variant.workspaceRepository ?? next.workspaceRepository;
     const path = nextWorkspace[owner];
     if (!path) throw new Error(`${game}: Runtime owner ${owner} is missing from the workspace`);
-    return path !== previousWorkspace[owner] || paths.some(file => file.startsWith(`${path}/`) && sourcePath(file));
+    return { path, moved: path !== previousWorkspace[owner] };
   });
+  const ownerMoved = owners.some(owner => owner.moved);
+  const ownerChanges = paths.filter(file => sourcePath(file) && owners.some(owner => file.startsWith(`${owner.path}/`)));
   const runtimeAssemblyChanged = paths.some(path => path === `launcher/scripts/prepare-${game}-runtime.mjs` ||
     path.startsWith(`launcher/scripts/assemble-${game}-`));
-  const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
+  const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
+    path === `launcher/lib/${game}-content-layout.mjs` ||
+    path === `launcher/lib/${game}-resource-parameters.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.some(path => !importGame || ![
+  const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
+    (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
+  const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
+  const sharedRebuild = shared.some(path => (path.startsWith("common/formats/") ? consumedFormats.has(path) :
+    !sharedSource(path) || [...(consumers.get(path) ?? [])].some(file => owners.some(owner => file.startsWith(`${owner.path}/`)))) && (!importGame || ![
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
-  ].includes(path));
+  ].includes(path)));
+  const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
+  const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
+  const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   if (importGame && game !== importGame &&
       (rebuild || contentChanged || languageChanged || runtimeAssemblyChanged ||
@@ -125,14 +200,27 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     throw new Error(`${game}: an unrelated change requires a separate release`);
   }
   const resources = importGame ? false : contentChanged || productChanged || contentPackagingChanged || languageChanged;
-  if (rebuild || resources || runtimeAssemblyChanged || game === importGame) {
+  let recipe;
+  if (game === alignmentGame) {
+    if (importGame || rebuild || resources || !variantsPublished) {
+      throw new Error(`${game}: test alignment requires an otherwise unchanged published Runtime`);
+    }
+    recipe = "published-copy";
+  }
+  if (variantsPublished && !resources && !nativeInputsChanged && !importGame) {
+    if (game === "th12" && reporterChanged && ownerChanges.length === 0) recipe = "crash-reporter";
+    if ((game === "th06" || game === "th07") && ownerChanges.length === 1 &&
+        ownerChanges[0] === `ports/${game}/resources/shell.html`) recipe = "shell";
+  }
+  if (rebuild || resources || runtimeAssemblyChanged || game === importGame || game === alignmentGame) {
     updates.push({
       game,
-      rebuild: rebuild || game === importGame,
+      rebuild: rebuild || game === "th075" && resources || game === importGame || game === alignmentGame,
       resources,
       testOnly: product.testOnly === true,
       newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),
       managedImport: product.importOnly === true,
+      ...(recipe ? {recipe} : {}),
     });
   }
 }

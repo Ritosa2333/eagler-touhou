@@ -18,6 +18,8 @@ import type {SiteManifest, SiteGameData} from '../../src/contracts/site-manifest
 import {RELEASE_CATALOG_FILE, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescriptor, InstalledPackageResult} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
+import {createMultiplayerPreferenceStore, type MultiplayerPreferenceStorage, type MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
@@ -121,7 +123,8 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, storage, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  storage?: MultiplayerPreferenceStorage | null;
   getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
@@ -136,6 +139,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   onOriginalMusicFailure?(game: GameId, reason: string): void;
   testBuild?: boolean;
 }) {
+  const resourcePreferences = createMultiplayerPreferenceStore({storage});
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
     repairInstalled: repairInstalledPackage,
     installAcquired: installPackageFromAcquisition, installZip: installParsedPackageZip, parseZip: parsePackageZip,
@@ -562,22 +566,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
-    if (game !== 'th13' && game !== 'th128') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
+    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const current = (await readCurrent(game)).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
-    // A second selection may contain only the soundtrack. Keep verified files
-    // from the same original DAT when the new selection doesn't replace them.
-    if (game === 'th128' && current && descriptor.files['game-data'].sha256 === current.descriptor.files['game-data']?.sha256) {
-      for (const id of current.descriptor.components.ogg?.files ?? []) {
-        if (current.files[id]?.objectId && !Object.values(descriptor.files).some(row => row.target === current.descriptor.files[id].target)) {
-          descriptor.files[id] = current.descriptor.files[id];
-          descriptor.components.ogg ??= {type: 'ogg', files: []};
-          descriptor.components.ogg.files!.push(id);
-          desired.add(id);
-        }
-      }
-    }
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
       reuseCurrent: true, expectedGenerationId: current?.id ?? null, signal,
       acquire: async id => payloads.get(id) ?? null,
@@ -593,6 +585,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     signal?.addEventListener('abort', cancel, {once: true}); if (signal?.aborted) cancel();
     let state: OriginalMusicProgress = {generation: null, name: '', completed: 0, total: 0, done: false, error: null};
     let verifier: ReturnType<typeof reuseVerifiedPackageObjects> | undefined, readyPublished = false;
+    let retained: InstalledPackageGeneration | null = null;
+    const retainedPayloads = new Map<string, Blob>();
     const publish = (patch: Partial<OriginalMusicProgress>) => {state = {...state, ...patch}; for (const listener of listeners) listener();};
     let resolveReady!: (generation: InstalledPackageGeneration) => void, rejectReady!: (error: unknown) => void;
     const ready = new Promise<InstalledPackageGeneration>((resolve, reject) => {resolveReady = resolve; rejectReady = reject;});
@@ -616,8 +610,31 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
       async ({descriptor, payloads}, track) => {
         const previous = state.generation;
-        const result = await deps.installAcquired({descriptor, desiredFileIds: [...payloads.keys()], source: 'local',
-          reuseCurrent: !!previous, expectedGenerationId: previous?.id, verifyObject: verifier?.verify, signal: controller.signal,
+        const current = previous ?? (await readCurrent(game)).generation;
+        if (!previous && current) {
+          const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
+          if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
+        }
+        const desired = new Set(payloads.keys());
+        for (const id of retained?.descriptor.components.ogg?.files ?? []) {
+          const row = retained!.descriptor.files[id];
+          if (retained!.files[id]?.objectId && !Object.values(descriptor.files).some(next => next.target === row.target)) {
+            const retainedId = Object.hasOwn(descriptor.files, id) ? `retained-${id}` : id;
+            if (retainedId !== id) {
+              if (!retainedPayloads.has(retainedId)) {
+                const object = await readPackageObject(retained!.files[id].objectId);
+                if (!object) throw Error(t('package.objectNotPersisted'));
+                retainedPayloads.set(retainedId, object.blob ?? new Blob([object.data!]));
+              }
+              payloads.set(retainedId, retainedPayloads.get(retainedId)!);
+            }
+            descriptor.files[retainedId] = row;
+            descriptor.components.ogg ??= {type: 'music', files: []};
+            descriptor.components.ogg.files!.push(retainedId); desired.add(retainedId);
+          }
+        }
+        const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
+          reuseCurrent: true, expectedGenerationId: current?.id ?? null, verifyObject: verifier?.verify, signal: controller.signal,
           acquire: async id => payloads.get(id) ?? null});
         if (verifier) verifier.remember(result.generation); else verifier = reuseVerifiedPackageObjects(result.generation);
         publish({...track, generation: result.generation});
@@ -730,7 +747,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
     if (!installed.generation) throw new Error('Installed package is unavailable');
     const game = gameIdForProduct(request.productId);
-    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game) ||
+        isMultiplayerProductId(request.productId) && installed.installation?.source === 'local')
+      return {kind:'managed',generation:installed.generation,deferredUpdate:null};
     if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     if (!metadata.getSnapshot().releaseCatalog) {try {await metadata.initialize();} catch {}}
     checkPreparationAbort(request.signal);
@@ -780,7 +799,13 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+    getResourceMode: resourcePreferences.resourceMode,
+    setResourceMode(product: ProductId, mode: MultiplayerResourceMode) {
+      if (!resourcePreparationModes(product, metadata.getSnapshot().siteManifest).includes(mode)) throw Error('Unsupported resource preparation mode');
+      resourcePreferences.persistResourceMode(product, mode);
+    },
+    getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;
       owner.controller.abort();await owner.task.done.catch(()=>{});

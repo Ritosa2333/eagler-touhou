@@ -8,13 +8,15 @@ import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 import type {ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {readCurrentPackageGeneration} from '../../package/package-store.mjs';
-import {componentFileIds} from '../../package/package-generation.mjs';
+import {runtimeOggFileIds} from './game-music-selection';
 import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
-import {th128InstalledEditions, th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {th128InstalledEditions} from '../../src/launcher/th128-managed-package.mts';
 import {th128RoomAvailable} from './runtime-entry-authority';
+import {storyLanguages} from '../../../common/contracts/th03/story-languages.mjs';
+const th03RoomLanguages = storyLanguages.map(({id, title}) => ({id, title, pack: null}));
 
 export interface MetadataSnapshot {
   phase: 'idle' | 'loading' | 'ready';
@@ -40,10 +42,8 @@ export function requiresLocalGameData(snapshot: Pick<MetadataSnapshot, 'siteMani
   return originalResourcesRequireImport(snapshot.siteManifest, game) ||
     (productRequiresImport(game) && !hasPublishedGameData(snapshot, game));
 }
-export function installedGamePlayable(generation: InstalledPackageGeneration | null | undefined, host: SiteManifest | null) {
-  if (!generation) return false;
-  if (generation.game !== 'th128') return true;
-  return th128InstalledSoundtrack(generation) && !!(th128MountedLanguage(generation) || host?.games.th128?.th128LanguagePacks);
+export function installedGamePlayable(generation: InstalledPackageGeneration | null | undefined, _host: SiteManifest | null) {
+  return !!generation;
 }
 /** Only data that acquisition can commit to the Package Store belongs in the download queue. */
 export function canInstallGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
@@ -203,7 +203,10 @@ export function createMetadataService(options: MetadataServiceOptions) {
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),
-      languages: packagedLanguages?.map(entry => ({...entry})) ?? buildLanguageCatalog({
+      languages: productId === 'th03mp' ? buildLanguageCatalog({
+        languageOptions: th03RoomLanguages,
+        translate: key => options.translate(locale, key), priority: languagePriority,
+      }) : packagedLanguages?.map(entry => ({...entry})) ?? buildLanguageCatalog({
         languageOptions: game?.languageOptions, legacyLanguages: hostGame?.languages,
         offlineEntries: loadOfflineLanguageIndex(options.storage, gameId), generation,
         translate: key => options.translate(locale, key), priority: languagePriority,
@@ -217,7 +220,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
         remoteOggAdvertised: Boolean(music?.ogg),
         remoteRevision: snapshot.releaseCatalog?.games?.[gameId]?.revision ?? null,
         installed: generation ? {revision: generation.descriptor.revision,
-          oggFileIds: componentFileIds(generation.descriptor, 'ogg'), files: generation.files} : null,
+          oggFileIds: runtimeOggFileIds(generation.descriptor, productId), files: generation.files} : null,
       },
       webMidiAvailable: options.webMidiAvailable, mobile: options.mobile,
     };

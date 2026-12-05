@@ -24,8 +24,8 @@ async function hexBytes(profile,size,label){
   need(await sha(value)===profile.sha256,`${label} profile checksum mismatch`);return value;
 }
 
-// This owner consumes the already complete DAT + language + ten OGG supplied
-// by the author Launcher. Game assets never fall back to a network URL or to
+// This owner consumes the DAT and prepared index supplied by the Launcher.
+// Optional OGG arrives through the shared resource mount. Assets never fall back to a network URL or to
 // the test rig's extracted bytes. Game code is a separate, verified Runtime.
 export async function openManagedTh128StageResources({window=globalThis.window,document=window?.document,
   location=window?.location,signal,isCurrent=()=>true,program,loadProgram}){
@@ -83,9 +83,9 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
     need(Array.isArray(manifest.music)&&manifest.music.length===10,'Managed TH128 stage requires ten OGG tracks');
     for(const row of manifest.music){
       const id=/^th128_(\d\d)\.wav$/.exec(row?.name)?.[1],target=`/music/th128_${id}.ogg`;
-      const declared=descriptor.files[`ogg:th128_${id}.ogg`];
-      need(id&&row.file===`music/ogg/th128_${id}.ogg`&&row.sha256===declared?.sha256&&row.bytes===declared?.bytes&&
-        declared?.target===target&&allowed.has(directory+row.file)&&!byMusic.has(row.name),'Managed OGG track receipt differs');
+      const declared=Object.values(descriptor.files).find(file=>file.target===target);
+      need(id&&row.file===`music/ogg/th128_${id}.ogg`&&(!declared?.sha256||row.sha256===declared.sha256&&row.bytes===declared.bytes)&&
+        allowed.has(directory+row.file)&&!byMusic.has(row.name),'Managed OGG track receipt differs');
       byMusic.set(row.name,Object.freeze({...row}));
     }
     async function music(name){

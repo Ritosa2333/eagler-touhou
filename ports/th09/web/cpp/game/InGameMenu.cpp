@@ -1,3 +1,4 @@
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "InGameMenu.hpp"
 namespace th09 {
 void InGameMenus::start(AnmVm& a,i32 script){resources.start(AnimationFile::ascii,a,script,false);}
@@ -7,7 +8,7 @@ void InGameMenus::update_pause(const InputFrame& input){
     const auto close=[&](i32 state){services.menu_sound(10);m.state=state;for(u32 n=0;n<7;++n)if(m.animations[n].visible)m.animations[n].pendingInterrupt=2;m.frames=0;};
     if((keys&8)&&m.state!=3){close(3);m.animations[7].pendingInterrupt=1;}
     if((keys&0x200)&&m.state!=8)close(8);
-    if((keys&0x4000)&&m.state!=9)close(9);
+    if((keys&0x4000)&&m.state!=9&&!Netplay::RequestRoomRestart())close(9);
     if(m.state==0){for(u32 n=0;n<7;++n)start(m.animations[n],i32(n)+1);interrupt(m,0,3,1);resources.sprite(AnimationFile::ascii,m.animations[6],services.difficulty+125);m.state=1;m.frames=0;}
     const i32 state=m.state;
     if(state==1||state==2){
@@ -21,7 +22,7 @@ void InGameMenus::update_pause(const InputFrame& input){
         const bool yes=state==4||state==6;select(m.animations[4],yes,0xffff8080);select(m.animations[5],!yes,0xffff8080);
         if(m.frames>3){
             if(keys&0x30){m.state=yes?(state==4?5:7):(state==5?4:6);services.menu_sound(0);}
-            if(keys&0x1001){services.menu_sound(10);if(yes){interrupt(m,3,3,2);m.frames=0;m.state=m.state==4?8:9;}
+            if((keys&0x1001)&&(state!=6||!Netplay::RequestRoomRestart())){services.menu_sound(10);if(yes){interrupt(m,3,3,2);m.frames=0;m.state=m.state==4?8:9;}
                 else {interrupt(m,0,3,1);interrupt(m,3,3,2);if(m.state==5)m.state=2;m.frames=0;}}
         }
     }else if(state==8&&m.frames>=20){m.state=0;services.menu_action(InGameAction::title);}
@@ -54,7 +55,7 @@ bool InGameMenus::update_match_end(const InputFrame& input){
     const i32 state=m.state;
     if(state>=1&&state<=3){
         for(i32 n=0;n<3;++n)select(m.animations[n],n==state-1);
-        if(m.frames>=4){if(keys&0x10){m.state=state==1?3:state-1;services.menu_sound(0);}if(keys&0x20){m.state=state==3?1:state+1;services.menu_sound(0);}if(keys&0x1001){services.menu_sound(10);interrupt(m,0,3,2);m.state=state+3;m.frames=0;}}
+        if(m.frames>=4){if(keys&0x10){m.state=state==1?3:state-1;services.menu_sound(0);}if(keys&0x20){m.state=state==3?1:state+1;services.menu_sound(0);}if((keys&0x1001)&&(state!=1||!Netplay::RequestRoomRestart())){services.menu_sound(10);interrupt(m,0,3,2);m.state=state+3;m.frames=0;}}
     }else if(state>=4&&state<=6&&m.frames>19){m.state=0;services.menu_action(state==4?InGameAction::retry:state==5?InGameAction::title:InGameAction::save_score);return true;}
     advance(m,3,false);return false;
 }

@@ -33,7 +33,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
       const limit=catching?32:smoothPresentation?Math.min(1,Math.floor(budget)):Math.floor(budget),edge=following&&!end&&target===null&&!catching?Math.min(rows.length,Math.max(1,rows.length-delay)):rows.length;let count=0;
       while(!closed&&owner===replica&&(!paused||target!==null)&&owner.frame<edge&&count<limit){
         if(target!==null&&owner.frame>=target)break;
-        if(owner.advanceBatch){const end=Math.min(edge,owner.frame+limit-count,target??edge),batch=rows.slice(owner.frame,end);await owner.advanceBatch(batch);count+=batch.length;}
+        if(owner.advanceBatch){const first=owner.frame,end=Math.min(edge,first+limit-count,target??edge),batch=rows.slice(first,end);await owner.advanceBatch(batch);const advanced=owner.frame-first;count+=advanced;if(advanced<batch.length)break;}
         else{await owner.advance(rows[owner.frame]);count++;}
       }
       if(!catching)budget=Math.max(0,budget-count);

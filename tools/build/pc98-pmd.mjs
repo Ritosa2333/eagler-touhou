@@ -3,7 +3,7 @@ import {copyFile,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
 export async function installPc98Pmd(repo,output,runtime){
-  const target=resolve(repo,'.cache/pc98-pmd');
+  const target=resolve(process.env.EAGLER_PC98_PMD_TARGET||resolve(repo,'.cache/pc98-pmd'));
   execFileSync(process.env.CARGO||'cargo',['build','--release','--locked','--target','wasm32-unknown-unknown',
     '--manifest-path',resolve(repo,'common/pc98/pmd-player/Cargo.toml'),'--target-dir',target,'-p','pc98-pmd-web'],{stdio:'inherit'});
   await mkdir(output,{recursive:true});

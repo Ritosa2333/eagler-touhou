@@ -6,9 +6,11 @@
 
 Host 读取 `runtime-release/`、所选作品的 `games/<game-id>/`、可选 `shared/unifont.otf` 和 `shared/japanese-font.otf`，以及可选 `eagler-touhou.config.json`。用 `npm run host:doctor -- --games=th10` 检查所选作品和输入，组装时使用相同的作品名单。省略 `--games` 时检查[产品目录](../../common/contracts/product-catalog.mjs)中的默认作品。
 
+原作文件的版本与摘要要求见各作[资源制备指南](../../ports/README.md)，例如 [th05 原版 DAT 校验](../../ports/th05/docs/DEVELOPMENT.md#游戏资源与-pr-音频)。Host 输入检查与原始介质识别各有范围，磁盘合辑或预制 DATA 不能仅凭文件名互换。
+
 如果 `shared/` 没有字体，Host 在工作区 `dependencies/unifont-15.1.05/unifont-15.1.05.otf` 和仓库 `common/fonts/msgothic.ttc` 查找。组装站点需要两种字体。
 
-th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。当前前端接入不包含 th05 的原生编译器与原始音源制作链；更新界面时沿用已发布的 Runtime 和内容。
+th05 使用普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。重新构建和制备资源按 [th05 开发指南](../../ports/th05/docs/DEVELOPMENT.md)执行；只更新界面时沿用已发布的 Runtime 和内容。
 
 花映塚个人主页和排行榜共用 `private-assets/th09-portraits/` 中的 `0.webp` 至 `15.webp`。把获准公开使用的立绘放在这里，Host 会将其发布到 `assets/th09-portraits/`，由页面按需加载。
 
@@ -61,6 +63,8 @@ External 部署使用同一 Hosted 版本构建的站点配对。重定向、COR
 ## 静态托管
 
 将文件发布到站点配置的挂载路径。Launcher 和 Runtime HTML 响应须带 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`。确认代理和 CDN 也返回这些头。使用正确的 JavaScript、WebAssembly 和 Web App Manifest MIME 类型，保留查询参数，缺失文件返回 404。Launcher HTML、可变 JSON 清单和 App Shell worker 需要重新验证，带内容哈希的 Runtime 与 Package 可以使用 immutable 缓存。
+
+核对可变清单缓存时，对同一内容分别记录冷请求和暖请求的条件头、上游状态、传输字节及正文摘要。Service Worker 返回给页面的 200 可能复用了上游 304 的缓存正文，页面显示的传输量也不包含所有上游链路。浏览器到 Worker、Worker 到服务器分别取证，不能只凭页面状态码判断是否重新下载全文。
 
 单独替换 Launcher 时，先用目标站点的清单检查新前端是否仍支持已发布的作品：
 

@@ -24,7 +24,7 @@ export class OriginalTitleDemoClock {
 }
 
 export const originalStartupSignatureBank=26;
-const asciiBank=11,frontBank=5;
+const asciiBank=11,frontBank=5,loadingKey=0x684;
 const coreError=module=>module.UTF8ToString(module._th128_error());
 function drawRecords(module){
   const count=module._th128_draw_count(),failure=coreError(module);
@@ -44,7 +44,7 @@ function bindOriginalLoadingScene(module,signature,x=480,y=392){
   module._th128_reset();
   if(coreError(module))throw new Error(coreError(module));
   if(signature)bind(module,originalStartupSignatureBank,0,0x683);
-  bind(module,asciiBank,22,0x684);
+  bind(module,asciiBank,22,loadingKey);
   return {
     step:()=>step(module),
     draws:()=>drawRecords(module).map(record=>record.bank===asciiBank?{...record,x:record.x+x,y:record.y+y}:record),
@@ -86,7 +86,12 @@ function showOriginalLoading({module,renderer,document,window,signal,onPresent},
   }
   signal.addEventListener('abort',abort,{once:true});document.addEventListener('visibilitychange',visibility);
   visibility();id=window.requestAnimationFrame(present);
-  return {ready,close};
+  return {ready,close,takeExitScene(){
+    if(signature||closed)return null;
+    module._th128_irq(loadingKey,1);
+    close();
+    return scene;
+  }};
 }
 export const showOriginalStartup=options=>showOriginalLoading(options,true);
 export const showOriginalTransition=options=>showOriginalLoading(options,false);

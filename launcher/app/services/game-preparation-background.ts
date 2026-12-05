@@ -23,7 +23,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
 }): Promise<void> {
   const {acquisition, runtime, translate: t} = input, game = prepared.plan.game;
   const loaded = prepared.plan.generation, resources = prepared.plan.resourceGeneration ?? loaded;
-  const current = () => {const snapshot = runtime.getSnapshot(); return snapshot.epoch === epoch && snapshot.launched && snapshot.game === game;};
+  const current = () => {const snapshot = runtime.getSnapshot(); return snapshot.epoch === epoch && (snapshot.launched || snapshot.roomPreview) && snapshot.game === game;};
   const currentOgg = () => current() && runtime.getSnapshot().music === 'ogg';
   const originalTask = acquisition.getOriginalMusicTask?.(game);
   const importedGeneration = originalTask?.getSnapshot().generation;

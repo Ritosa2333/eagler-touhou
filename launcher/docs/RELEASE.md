@@ -4,6 +4,12 @@
 
 公开 `main` 的 CI 通过后，部署工作流构建前端和有变动的游戏，并更新主站测试环境。测试站验证通过后，工作流核对账号 API、Relay 和候选产物，立即使用同一份候选发布正式站并校验生产镜像。账号 API 和 Relay 由各自的发布流程更新。
 
+音乐启动时等待的曲目与完整曲目要求属于启动策略，沿用已发布资源。资源挂载或内容声明变化时，发布计划要求重新准备并验证资源。
+
+发布计划按作品的资源声明和专用准备器识别资源更新。通用组装、校验工具修改沿用现有资源。共享源码沿直接及传递引用确定需要更新的程序。
+
+旧作打包从正式发布清单核对 DATA、音乐和已有程序输入，构建输入及中间物放在本轮输出目录，发布附件只包含程序。`LAUNCHER_PRODUCTION_ORIGIN` 提供原始发布清单、包描述和程序文件，`LAUNCHER_GAME_RESOURCE_ORIGIN` 提供旧作资源；读取时校验正式清单中的长度和摘要。th02、th04 的 CI 另安装 Rust Wasm 目标和 NASM。th03 从固定版本的 th98port 编译核心，运行原生画面、减闪和浏览器测试。
+
 在 [Actions 发布流水线](https://github.com/Ritosa2333/eagler-touhou/actions/workflows/launcher-deploy.yml)查看源提交、测试回执和正式发布结果。将 GitHub 通知中的 Actions 设置为仅失败邮件或站内通知，可以收到自己触发的失败。 [GitHub 通知设置](https://github.com/settings/notifications)
 
 - 遇到网络或镜像故障，先看失败作业。恢复后使用 **Re-run failed jobs** 继续当前候选。正式站切换后如果镜像校验超时，发布器回退并在镜像恢复后重试一次。
@@ -13,6 +19,8 @@
 已登记的本地导入单机测试作品首次上线时，可以在 **Run workflow** 填写 `import_game`、已审核的 `candidate_commit` 及线上 `base_release`。先核对完整打包工具的变更只服务于这项接入。流水线比较其他作品的资源声明与程序变更，在指定基线上构建作品程序、验证不可变运行包，并沿用测试站、正式站和镜像验收。主站条目使用已登记的 DATA 身份与本地语言选项。
 
 ## 先核对在线版本
+
+`LAUNCHER_PRODUCTION_ORIGIN` 是 CI 读取发布模板的 HTTPS 源，提供与 Release Manifest 摘要一致的原始站点清单和不可变程序文件。
 
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
 2. 分别核对香港主站、大陆回退站和 Cloudflare 的当前版本。Linux 节点记录实际 Web 根目录、符号链接和解析后的版本目录，Cloudflare 记录活动版本与流量比例。各节点分别记录回退目标。
@@ -40,6 +48,8 @@ npm run verify:release -- releases/candidate
 候选包含 `hosted-site/`、`external-site/`、`import-site/`、程序包和校验清单。External 与同一次组装的 Hosted 配对。测试盘空间有限时，可对同一卷内的只读资源快照和程序包使用 `--link-input-files=1`。
 
 ## 在测试站验收
+
+只做隔离演练时，使用独立目录、域名和服务配置。公开 `main` 的 CI 成功会进入自动发布计划，推送不是仅在测试站运行的开关；测试站验证通过后，同一候选会继续正式发布。
 
 1. 在测试环境分开部署玩家站与资源端。先验证资源端，再切换玩家站。测试站使用独立的版本目录、域名和联机配置。按[服务器配置示例](../examples/deployment/README.md)设置 HTTPS、缓存以及 `.mjs` 和 `.wasm` 的 MIME 类型。
 2. 用干净浏览器配置安装并启动本次受影响的作品。需要自动首帧记录时，从 `launcher/` 运行以下命令，把域名和游戏编号换成测试目标。

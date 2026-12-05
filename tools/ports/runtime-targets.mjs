@@ -43,6 +43,16 @@ export async function runtimeTestTargets({game, variant = 'all', gameplay, input
 
 export const runtimeTargetKey = target => `${target.game}/${target.variant}`;
 
+export async function roomRuntimeTargets({game, players}) {
+  const targets = await runtimeTestTargets({game, variant: 'multiplayer'});
+  const supported = targets.filter(target => PRODUCT_GAMES[target.game].multiplayer?.playerCounts.includes(players));
+  if (game !== undefined) for (const target of targets) {
+    assert.ok(supported.includes(target), `${target.game}: ${players}-player rooms are not supported`);
+  }
+  assert.ok(supported.length, `No applicable ${players}-player room scenarios`);
+  return supported;
+}
+
 export function selectRuntimeInputs(config, required) {
   assert.ok(Array.isArray(required) && required.length, 'Required Runtime selection must be nonempty');
   assert.ok(Array.isArray(config.targets), 'Private manifest must contain targets');

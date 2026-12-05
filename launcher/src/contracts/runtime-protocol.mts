@@ -93,7 +93,7 @@ export interface RuntimeConfigureOptions {
   th05MultiplayerDisplay?: Readonly<Th05MultiplayerDisplay>;
   th02RapidFire?: boolean;
   th03RapidFire?: boolean;
-  th03FocusEnabled?: boolean;
+  th03PauseLocale?: string;
   renderScale?: 1 | 2;
   thpracEnabled?: boolean;
   limitPresentationTo60?: boolean;
@@ -197,8 +197,8 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayDisableLocalChargePriority: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH09 multiplayer; true restores native charge progression and Replay; fixed before HELLO"}),
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),
-  th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03"}),
-  th03FocusEnabled: Object.freeze({requirement:"optional",capability:"focus-hitbox",when:"TH03 single player"}),
+  th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03 multiplayer"}),
+  th03PauseLocale: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH03 multiplayer local pause-menu language"}),
   netplayDisableFocus: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH02 multiplayer room rule; fixed before HELLO"}),
   netplayTh19Rules: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH19 only; nine native rule and card-selection indices; immutable after start"}),
   netplayChapterThreshold: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH15 multiplayer chapter reward; 500000–5000000 in steps of 250000; immutable after start"}),

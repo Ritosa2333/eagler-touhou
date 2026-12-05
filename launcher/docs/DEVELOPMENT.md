@@ -48,6 +48,8 @@ EAGLER_FONT_ROOT=/absolute/path/to/th10-fonts node ports/th10/portable/package-e
 
 查看配方时，在构建命令末尾加 `--dry-run`；构建记录位于 `artifacts/validation/source-builds/`。
 
+作品共用的 `common/formats/` 模块须在构建配方的 `sourceBuild.commonInputs` 登记。发布计划只重编声明使用该格式的作品；安装方式与音乐起播门槛属于启动器策略，不改变既有资源包。Host 与浏览器共同引用的格式通过 `src/contracts/` 纯导出和既有契约编译入口打包，不将越出前端目录的源码路径带入分发包。
+
 ## 4. 启动集成服务器
 
 ```sh
@@ -62,6 +64,16 @@ EAGLER_DEVELOPMENT_GAMES=th10 npm start
 DATA、音乐和共用字体可位于工作树之外。服务器为清单明确声明的文件分配同源下载地址，独立工作树复用本机资源时无需复制素材。
 
 PowerShell 中先用 `$env:EAGLER_FONT_ROOT='C:\path\to\fonts'` 或 `$env:EAGLER_DEVELOPMENT_GAMES='th10'` 设置相应变量，再运行该行的 `node` 或 `npm` 命令。
+
+### 资源准备的公共入口
+
+安装窗口和游戏内导入最终交给 [`package-acquisition.ts`](../app/services/package-acquisition.ts)，共用已安装代际、共享字体和后台音乐任务。原版格式转换由 `src/launcher/retail-package.mjs` 分派，作品差异放在转换器与产品声明中。
+
+[`game-preparation.ts`](../app/services/game-preparation.ts) 负责启动编排和语言回退。音乐启动门槛统一由 `services/game-music-selection.ts` 的 `oggStartup` 判定，安装提示、启动下载及运行时挂载使用同一组曲目。默认等待排序后的前两首（只有一首则等待该首），产品可声明优先曲目与完整 OGG 要求；支持多人渐进音乐的声明仅豁免其多人入口。th09、th14 多人预载沿用完整曲目要求，在角色绑定前依据产品身份判定。DATA-only 可无 BGM 启动。房间标题呈现后，既有后台任务继续转换、下载并挂载余下曲目，开局复用该任务；后台进度只更新下载浮窗，房间保持就绪。主 `signal` 取消整次启动，`optionalDownloadSignal` 只跳过本次音乐与语言下载，随后按无 BGM、日文继续。必需资源仍须就绪；本次回退不改用户保存的偏好。慢速提示共用 `models/transfer.ts` 的 `isSlowDownload`，阈值为 500 KiB/s。
+
+房间缺少游戏时，`room-preparation.ts` 请求同一个安装窗口，等待安装结果后重新读取已提交代际，再准备多人程序。关闭安装窗口后留在房间，离房使本次等待失效。房间准备不另建资源库，也不自行启动游戏。对应检查与待覆盖项见[资源导入与启动验收](../tests/README.md#资源导入与启动验收)。
+
+多人安装方式依据[产品能力声明](GAME_ADAPTER_CONTRACT.md#产品声明)，先选择按需下载或正常安装。正常安装复用现有资源窗口；仅支持按需下载的产品直接准备。th075 联机站点声明 `th075MultiplayerAssets` 时，房间门槛与原生准备共用资源来源判定，按选择进入[按需下载](../../ports/th075-mp/docs/DEVELOPMENT.md#联机房按需下载)。有效的本地导入包优先使用本地资源；导入站点及未声明拆分目录的站点走数据包入口。
 
 ## 5. 增加作品或模式
 

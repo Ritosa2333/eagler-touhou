@@ -37,13 +37,19 @@ for game in (2,4):
    d=Path(t);(d/'net-pause-config.inc').write_text(f'%define GAME {game}\n%define PATCH_ORG {org}\n%define DELAY_SEGMENT {delay}\n%define PAUSE_STATE {state}\n');binary=d/'overlay.bin'
    subprocess.run([nasm,'-f','bin','-I',str(d)+'/', '-I',str(ROOT/'common/pc98')+'/',str(ROOT/'common/pc98/netplay/net-pause.asm'),'-o',str(binary)],check=True)
    code=binary.read_bytes()
+   subprocess.run([nasm,'-DNETWORK_RESTART_VOTE=1','-f','bin','-I',str(d)+'/', '-I',str(ROOT/'common/pc98')+'/',str(ROOT/'common/pc98/netplay/net-pause.asm'),'-o',str(binary)],check=True)
+   vote_code=binary.read_bytes()
   gap=(len(code)+15)&~15;assert org+gap<65536
   extra=[]
   if game==2:
    for op in (0x1c8,0x1de):
     needle=b'\x9a'+struct.pack('<HH',op,delay);assert code.count(needle)==1;extra.append(ins+code.index(needle)+3)
   result['languages'][lang]={'sourceMainSha256':sha(exe),'codeSegment':cs,'dataSegment':ds,'insert':ins,'bytes':gap,'code':code.hex(),'hook':hook,'before':before.hex(),'extraRelocations':extra}
-  if game==2:
-   assert code.count(b'NPRST02!')==1
-   result['languages'][lang]['restartResult']=org+code.index(b'NPRST02!')+8
+  assert code.count(b'NPRST02!')==vote_code.count(b'NPRST02!')==1
+  result['languages'][lang]['restartResult']=org+code.index(b'NPRST02!')+8
+  vote_gap=(len(vote_code)+15)&~15
+  assert org+vote_gap<65536
+  result['languages'][lang]['vote']={'bytes':vote_gap,'code':vote_code.hex(),
+   'extraRelocations':[ins+vote_code.index(b'\x9a'+struct.pack('<HH',op,delay))+3 for op in (0x1c8,0x1de)],
+   'restartResult':org+vote_code.index(b'NPRST02!')+8}
  out.write_text(json.dumps(result,indent=2)+'\n');print(out,[(k,len(v['code'])//2) for k,v in result['languages'].items()])
