@@ -17,7 +17,7 @@
 | 提交 | `e1858c2a6ed5ee396c7195cddb43bd27726204f8`（代码）。其后的提交只含文档、上游的文档合并与本目录的证据 |
 | 源码 | `ports/th13`、`ports/th13-mp`、`ports/th14`、`ports/th14-mp`、`ports/th16`、`ports/th17`、`ports/th17-mp` |
 | 构建 | normal：th13、th14、th16、th17；multiplayer：th13-mp、th14-mp、th17-mp。Release（`-O3 -DNDEBUG`），按共用预设配置；可执行文件 SHA-256 见 [hosts.json](hosts.json) |
-| 公共库 | `codex/native-multiplatform-20261202` 的 `663112a1a`（合并提交 `ba4316354`）；其后上游的文档提交 `6bb514432` 经合并提交 `c85e9d68a` 进入，不改源码 |
+| 公共库 | `codex/native-multiplatform-20261202` 的 `663112a1a`（合并提交 `ba4316354`）；其后上游的文档提交 `6bb514432`、`aaa780145` 分别经合并提交 `c85e9d68a`、`275e3a7d9` 进入，不改源码 |
 | 环境 | Debian 13 云主机，AMD EPYC 9B14，4 vCPU，无 GPU。Mesa 25.0.7 llvmpipe 软件光栅化；回放用 SDL offscreen 视频与 dummy 音频，交换间隔 0；窗口与键盘验收用 Xvfb 与 xdotool，观战窗口同样开在 Xvfb 上；Web 用无头 Chromium 156（SwiftShader 的 WebGL2） |
 | 原生 SDK | g++ 14.2.0（x64 与 aarch64 交叉），CMake 3.31.6，SDL 3.2.10（Debian `libsdl3-dev`）；arm64 程序经 qemu-aarch64 10.0.13 运行；Web 用 emsdk 6.0.9，WASI 用 wasi-sdk 34 |
 | Windows 原生 | clang-cl 19.1.7（`--driver-mode=cl`）加 MSVC CRT 与 Windows SDK 10.0.26100 的头文件、导入库（xwin），x64 与 arm64 各构建七个核心（宿主关闭，参考用例开启）；x64 的参考用例在 Wine 10.0 下执行 |
