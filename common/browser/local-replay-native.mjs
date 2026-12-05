@@ -60,9 +60,10 @@ export function createNativeLocalReplay({core: getCore,module: getModule,physica
         if(Array.isArray(d.nameBytes))d.name=new TextDecoder('shift_jis').decode(new Uint8Array(d.nameBytes)).replace(/\0.*$/,'').trim();return d;}));},
     open(path,stage){outputPaused=null;if(openReplay)return openReplay(path,stage);const bytes=cbytes(physical(path));
       if(bytesCall(bytes,p=>api('eagler_replay_open')(p,stage))!==1)throw Error(api('eagler_replay_error')?text(api('eagler_replay_error')()):'录像原生启动失败');},
-    step(render){const ok=stepReplay?stepReplay(render):api('eagler_replay_step')?.(+render)===1;
-      if(!ok&&api('eagler_replay_error'))throw Error(text(api('eagler_replay_error')()));
-      (api('eagler_replay_audio_pump')??api('sdl_audio_pump'))?.();return ok;},
+    step(render){const result=stepReplay?stepReplay(render):api('eagler_replay_step')?.(+render)===1;
+      const finish=ok=>{if(!ok&&api('eagler_replay_error'))throw Error(text(api('eagler_replay_error')()));
+        (api('eagler_replay_audio_pump')??api('sdl_audio_pump'))?.();return ok;};
+      return result?.then?result.then(finish):finish(result);},
     present(){api('eagler_replay_present')?.();},
     deferPresentation(){return deferPresentation??(typeof api('eagler_replay_present')==='function');},
     state(){const preparing=api('eagler_replay_preparing'),extra=preparing?{preparing:!!preparing()}:{};

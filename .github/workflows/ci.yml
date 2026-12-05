@@ -109,7 +109,7 @@ jobs:
         bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/contracts-build.test.mjs
     - name: Verify font resource publication
-      run: node --test tests/test-th075-resource-parameters.mjs
+      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:
       run:
         working-directory: launcher

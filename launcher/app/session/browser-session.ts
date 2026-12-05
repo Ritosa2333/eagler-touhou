@@ -374,7 +374,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       setTimer: callback => window.setTimeout(callback, 0), clearTimer: id => window.clearTimeout(id)},
   });
   const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t});
-  const acquisition = createPackageAcquisition({metadata, baseUrl, storage, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
+  const acquisition = createPackageAcquisition({metadata, baseUrl, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
     testBuild,
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
     requestPersistence: async () => {try {await window.navigator.storage?.persist?.();} catch {}}});

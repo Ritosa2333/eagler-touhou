@@ -97,11 +97,12 @@ export async function createConfirmedHistory({rules,allowedMask}){
   const {status,read,append,chunk,seal,replayBytes}=makeTrack(header,rules);
   return Object.freeze({header,status,read,append,chunk,seal,replayBytes});
 }
-async function validateHeader(value,build){
+async function validateHeader(value,build,replay=false){
   const input=fields(value,['schema','rules','fingerprint','allowedMask']);
   if(input.schema!==historySchemas(input.rules).header)throw new Error('Unknown multiplayer history schema');
   const rules=historyRules(input.rules);
-  if(rules.coreSHA256!==build?.coreSHA256||rules.resourceSHA256!==build?.resourceSHA256)throw new Error('Multiplayer history build or resource mismatch');
+  const sameResource=rules.resourceSHA256===build?.resourceSHA256||replay&&rules.resourceSHA256===build?.legacyResourceSHA256;
+  if(rules.coreSHA256!==build?.coreSHA256||!sameResource)throw new Error('Multiplayer history build or resource mismatch');
   if(input.fingerprint!==await fingerprint(rules))throw new Error('Multiplayer history rule fingerprint mismatch');
   checkMask(input.allowedMask);
   return [Object.freeze({...input,rules:historyWire(rules)}),rules];
@@ -115,7 +116,7 @@ export async function readMultiplayerReplay(bytes,build){
   if(!(bytes instanceof Uint8Array)||!integer(bytes.byteLength,1,maxReplayBytes))throw new Error('Invalid multiplayer replay size');
   const parsed=fields(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),['schema','header','tail','held']);
   if(parsed.schema!==historySchemas(parsed.header?.rules).replay)throw new Error('Unknown multiplayer replay schema');
-  const [header,rules]=await validateHeader(parsed.header,build);
+  const [header,rules]=await validateHeader(parsed.header,build,true);
   const {loadReplay,status,read}=makeTrack(header,rules);
   loadReplay(parsed.held,parsed.tail);
   return Object.freeze({header,status,read});

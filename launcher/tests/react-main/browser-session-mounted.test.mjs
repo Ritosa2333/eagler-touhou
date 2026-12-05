@@ -141,7 +141,7 @@ before(async () => {
       ` : `
         import {readCurrentPackageGeneration as readCurrent, readPackageObject} from './package/package-store.mjs';
         export {readPackageObject};
-        export {packageObjectMatches, reuseVerifiedPackageObjects} from './package/package-store.mjs';
+          export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
         export function readCurrentPackageGeneration(game) {const wait = gate?.(game); return wait ? Promise.resolve(wait).then(() => readCurrent(game)) : readCurrent(game);}
       `}));
@@ -4615,27 +4615,18 @@ test('actual BrowserLauncher: room loading renders authenticated Runtime byte pr
  assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
 });
 
-for(const choice of ['normal','lazy'])test(`th075 installation starts with parallel resource mode choices (${choice})`,async()=>{
+test('th075 room opens the shared installer directly despite a saved legacy resource mode',async()=>{
  const host=developmentAcquisitionHost(['th075']);host.shared.netplayRelay='wss://relay.invalid/socket';
  host.games.th075.th075MultiplayerAssets={path:'assets/th075mp/'+'a'.repeat(64)+'.json',sha256:'a'.repeat(64)};
- const f=await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true});
- const session=api.getTestSession();
- await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'mode choice before installation');
- assert.ok(node('[data-install-action="normal"]'));
- assert.equal(env.document.querySelector('.install-resource-required'),null);
- if(choice==='normal'){
-  await click('[data-install-action="normal"]');
-  assert.ok(node('.install-resource-required'));assert.ok(node('[data-install-action="import"]'));
-  assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
-  await click('button[aria-label="Installation mode"]');
-  await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'return to mode choice');
- }else{
-  await click('[data-install-action="lazy"]');
-  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','on-demand native menu',15_000);
-  assert.equal(session.acquisition.getResourceMode('th075mp'),'lazy');
-  assert.equal((await session.acquisition.readCurrent('th075')).generation,null);
-  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
- }
+ await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,
+   seedStorage:storage=>storage.values.set('eagler-touhou-th075mp-resource-mode-v1','lazy')});
+ await until(()=>env.document.querySelector('.install-resource-required'),'shared resource installer');
+ assert.ok(node('[data-install-action="import"]'));
+ assert.ok(node('[data-install-action="download"]'));
+ assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
+ assert.equal(env.document.querySelector('[data-install-action="normal"]'),null);
+ assert.equal(env.document.querySelector('button[aria-label="Installation mode"]'),null);
+ assert.notEqual(api.getTestSession().room.service.getSnapshot().preparation?.status,'ready','the legacy preference cannot skip installation');
 });
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
