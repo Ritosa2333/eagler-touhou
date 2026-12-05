@@ -237,6 +237,9 @@ int run(const Options& options) {
                 if (!save_room()) std::fputs("No room replay available\n", stderr);
             } else if (room.spectator && command != SDL_SCANCODE_UNKNOWN) {
                 spectator_command(command);
+                // Sample the control reply before the next frame completes a short rewind.
+                if (trace)
+                    if (const char* view = th14_room_spectator_state()) std::printf("TH14_VIEW %s\n", view);
                 next_view_trace = 0;
             }
         } else if (command == SDL_SCANCODE_F9 && state.replay && !benchmark) {
