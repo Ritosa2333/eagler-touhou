@@ -1139,10 +1139,14 @@ export class EaglerRuntimeAdapter {
       // 第二路径——正式房间默认关闭。远端位置一律由本端用远端输入确定性模拟得出。
       posSync: n.posSync === true,          // 默认关闭；显式 true 才启用（调试用）
       rollback: n.rollback !== false,
-      // fullReplay = BRO 架构内与 eagler journal 等价的完整对象图回滚：
-      // 用输入流从关卡起点重放重建 boss/bullet/item/task，轻量快照做不到这点。
-      // 默认打开，分叉时自动升级；DIGEST 仍保留做检测基线。
-      autoFullReplay: n.autoFullReplay !== false,
+      // 实机严重 bug 根治：fullReplayRollback 内部会调 BRO_enter_stage 重新进关
+      // （multiplayer.lua:1625 → boot.lua:583 BRO_complete_load + stage.next_stage），
+      // 每 ~90 帧一次「重进关卡」= 加载过场 + CPU 卡顿，且重进关卡会重置实体/帧
+      // 基准使分叉永远追不平 → 「无限过场 + 卡顿 + 移动不同步」三症状。
+      // eagler 严格 lockstep + journal 快照从不需要「重进关卡」恢复；对齐 eagler
+      // 必须关掉这条自动升级路径。核心 multiplayer.mjs:322 本就把 autoFullReplay
+      // 设为 opt-in（默认关），此处对齐该默认，仅显式 true 才开启。
+      autoFullReplay: n.autoFullReplay === true,
       // 对齐 eagler：SessionGate 会话契约握手 + 实测 RTT D/P 栅栏 + 暂停同步。
       sessionGate: n.sessionGate !== false,   // 默认开（显式 false 才关）
       pauseSync: n.pauseSync !== false,       // 默认开
@@ -1600,10 +1604,13 @@ export class EaglerRuntimeAdapter {
       // 轻量回滚默认开启（只回滚玩家/计分状态，边界见 PROBE_3K），可用
       // netplayRollback:false 显式关掉；关卡级全量重放昂贵，仍为显式 opt-in。
       rollback: o.netplayRollback !== false,
-      // 对齐 eagler journal：fullReplay（关卡级完整对象图重放回滚）默认开启，
-      // 分叉追不平时自动升级；仅 netplayAutoFullReplay:false 显式关闭。
-      autoFullReplay: o.netplayAutoFullReplay !== false,
-      posSync: o.netplayPosSync === true,   // POS 冗余路径默认关闭
+      // 实机严重 bug 根治：fullReplay 恢复要 BRO_enter_stage 重进关卡，自动触发
+      // 会造成无限加载过场 + 卡顿 + 移动分叉永不收敛（详见 _multiOptions 注释）。
+      // 对齐 eagler 严格 lockstep：默认关闭，仅显式 true 开启。
+      autoFullReplay: o.netplayAutoFullReplay === true,
+      // 移动同步兜底：开启 POS 位置广播，让本端用对端实测坐标纠正远端真身，
+      // 避免纯输入预测在真机抖动/丢包下累积成可见的不同步。
+      posSync: o.netplayPosSync !== false,   // 默认开启；显式 false 关闭
       // 对齐 eagler：SessionGate 握手 + 实测 D/P 栅栏 + 暂停同步，正式房间默认全开。
       sessionGate: o.netplaySessionGate !== false,
       pauseSync: o.netplayPauseSync !== false,
