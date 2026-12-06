@@ -65,7 +65,7 @@ bool graphics_ok(){
 constexpr std::string_view replay_name="replay/th10_udeagler.rpy";
 struct Options {
     fs::path content,save,replay,frame_times,touch_config,archive;
-    u32 stage=1;
+    u32 stage=0;
     bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false;
     int locale=0;
 } options;
@@ -203,13 +203,16 @@ int run_replay(Application& app){
         ++ticks;if(sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
     }
     const std::string path="/"+std::string(replay_name);
+    th10::browser::ReplayDocument document(app.files,0);
+    constexpr std::string_view replay_directory="replay/";
+    if(document.load(replay_name.substr(replay_directory.size()).data())||!document.value.info)return 1;
+    if(!options.stage){
+        for(u32 stage=1;stage<8;++stage)if(document.value.readers[stage].stage){options.stage=stage;break;}
+    }
     if(!eagler_replay_open(path.c_str(),options.stage)){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
         return 1;
     }
-    th10::browser::ReplayDocument document(app.files,0);
-    constexpr std::string_view replay_directory="replay/";
-    if(document.load(replay_name.substr(replay_directory.size()).data())||!document.value.info)return 1;
     unsigned expected_stages=0;
     for(u32 stage=options.stage;stage<8;++stage)
         if(document.value.readers[stage].stage)expected_stages|=1u<<stage;
