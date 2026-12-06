@@ -1,0 +1,229 @@
+{
+ "commit": "08bc105b58c813f016ded25ad74568633b3cae78",
+ "ports": {
+  "th13": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 6,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 6,
+     "cases": []
+    },
+    "sha256": "5fd84e1eeeef682c96f4611d4f484d8007685f9cc11a368fb8580159650c4982"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 6,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 6,
+     "cases": []
+    },
+    "sha256": "23954f885ba614d1f00d9c6f1735037ef61d133174498ce36bf80e09d97023f4"
+   }
+  },
+  "th14": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "sha256": "37934533be81eececc3450e5ec89990f13c3a0c83aa65ab3118ff624f6fb875d"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "sha256": "9cc393e9d97a351650c0abc6a0632b7407154189d63509a4176fbe784ccd71a4"
+   }
+  },
+  "th16": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "sha256": "c2586578227579dd271a87294a197c89eb642e7aa4712314796f3f98af1027ed"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "sha256": "3ca36a33b43f7864438a8dc326ab5fdb0aafd29a799a2874666e2988061df77b"
+   }
+  },
+  "th17": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 2,
+     "cases": []
+    },
+    "sha256": "ceaf3bd0474034b6a731a097313d014f4cd74df0e562ad4d7474c7ca0ce40a44"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 1,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 1,
+     "cases": []
+    },
+    "sha256": "4f4cda34e88015922fc864777c12af0cbffe339df5a4feb2197bf2f716afa306"
+   }
+  },
+  "th13-mp": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 7,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 7,
+     "cases": []
+    },
+    "sha256": "01802ff7101ff1a3dd541f100ef527e3dd62cbedad66502b4c8c42efd2299afd"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 7,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 7,
+     "cases": []
+    },
+    "sha256": "aa4cfd70902c8bbf8a75a4015e1d316b720b7dfb847a5ecd253db1bfccd26ece"
+   }
+  },
+  "th14-mp": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "sha256": "ffc6d0280d9adb4a37440244224b317017deaf4399dad2e8a7d10a1cb13aae2f"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "sha256": "d25f6237a5440700fa6faa59a03618be891573cee2da307e832216a0ed480f1a"
+   }
+  },
+  "th17-mp": {
+   "x64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 4,
+     "cases": []
+    },
+    "sha256": "2e0b62030463c5dc74c39d900ddfe322b731e37d176cadfd453c1b8d9bda4086"
+   },
+   "arm64": {
+    "ctestCiEnvironment": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 3,
+     "cases": []
+    },
+    "ctest": {
+     "passedPercent": 100,
+     "failed": 0,
+     "total": 3,
+     "cases": []
+    },
+    "sha256": "a2a0f767507ca285a619d09f583bb1bd3fe72017bd1367c6d95bec46b0ef1915"
+   }
+  }
+ }
+}

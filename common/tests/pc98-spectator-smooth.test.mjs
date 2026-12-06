@@ -57,3 +57,24 @@ test('spectator subtracts execution time from the next frame wait',()=>{
   assert.equal(spectatorNextDelay(1,20,2,true),0);
   assert.equal(spectatorNextDelay(0,20,21,false),8);
 });
+
+test('a bounded spectator batch resumes at its first unplayed row',async()=>{
+  const rows=Array.from({length:60},(_,index)=>({index})),seen=[];
+  let frame=0,partial=0;
+  const channel={ready:true,close(){},postMessage(message){
+    if(message.type==='pull')queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,
+      header:{game:'03',tickMs:4},first:message.first,rows:rows.slice(message.first),available:rows.length,end:{frame:rows.length,reason:'end'}}}));
+  }};
+  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},channelFactory:()=>channel,
+    createReplica:async()=>({get frame(){return frame;},stop(){},present(){},advanceBatch(batch){if(batch.length>2)partial++;for(const row of batch.slice(0,2)){seen.push(row.index);frame++;}}}),
+    validateHeader(){},validateRow(){},stable:JSON.stringify});
+  try{
+    viewer.seek(0);
+    const deadline=Date.now()+2000;
+    while(viewer.received<rows.length&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+    viewer.live();
+    while(frame<rows.length&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+    assert.ok(partial>0);
+    assert.deepEqual(seen,rows.map(row=>row.index));
+  }finally{viewer.stop();}
+});

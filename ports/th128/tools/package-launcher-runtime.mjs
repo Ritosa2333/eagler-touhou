@@ -38,15 +38,56 @@ const legal=new Map([
  ['licenses/ecl-upstream.txt','src/ecl/UPSTREAM_LICENSE.txt'],
 ]);
 
+// The standalone site discovers an online resource archive. Launcher obtains
+// game resources through its managed package or local import instead.
+function launcherSource(name) {
+ return name === 'runtime/online-resources.mjs' ? 'tools/launcher-local-resources.mjs' : 'site/' + name;
+}
+
 export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
-   'tools/sound-identity-library.js', ...front.map(name=>'site/'+name), ...legal.values()];
+   'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
  for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
+}
+
+/** Validate build receipts and artifact bytes before writing a Launcher package. */
+export function readLauncherCorePayload(core){
+ const receiptBytes=read(core,'runtime/build.json');
+ const approved=coreReceipts.get(sha(receiptBytes));
+ const receipt=JSON.parse(decoder.decode(receiptBytes));
+ if(Object.hasOwn(receipt,'wasmEh')||!approved&&!matchesBuiltCore(receipt))throw new Error('TH128 core receipt does not match the current sources');
+ const coreGeneration=approved?.generation??receipt.generation;
+ const coreDir=`runtime/builds/${coreGeneration}`;
+ if(receipt.game!=='th128'||(approved&&receipt.privateCore!==approved.number)||receipt.generation!==coreGeneration||receipt.entry!==`${coreDir}/core.mjs`)
+  throw new Error('Unexpected TH128 core identity');
+ const payload=new Map([['runtime/build.json',receiptBytes]]);
+ function addCore(build){
+  const dir=`runtime/builds/${build.generation}`;
+  for(const name of ['core.mjs','core.wasm']){
+   const path=`${dir}/${name}`,bytes=read(core,path),expected=build.artifacts[name];
+   if(bytes.length!==expected.bytes||sha(bytes)!==expected.sha256)throw new Error(`TH128 core file differs: ${path}`);
+   payload.set(path,bytes);
+  }
+ }
+ addCore(receipt);
+ let optional;
+ try{optional=read(core,'runtime/wasm-eh-build.json');}
+ catch(error){if(error.code!=='ENOENT')throw error;}
+ if(optional){
+  const fast=JSON.parse(decoder.decode(optional));
+  if(approved||!matchesBuiltCore(fast,{wasmEh:true})||fast.generation===coreGeneration
+    ||fast.artifacts['core.wasm'].sha256===receipt.artifacts['core.wasm'].sha256)
+   throw new Error('TH128 Wasm EH must be a distinct build of the same current sources');
+  addCore(fast);
+  const {generation,entry,artifacts}=fast;
+  payload.set('runtime/build.json',json({...receipt,wasmEh:{generation,entry,artifacts}}));
+ }
+ return {receipt,payload,coreGeneration};
 }
 
 /** Assemble a reviewed build or one compiled from this exact source tree. */
@@ -54,20 +95,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  const core=realpathSync(coreSite), site=realpathSync(join(root,'site'));
  const output=join(realpathSync(dirname(resolve(out))),resolve(out).split(sep).at(-1));
  if(output===core||output===site||below(core,output)||below(site,output))throw new Error('Use a new Runtime output outside both input roots');
- const receiptBytes=read(core,'runtime/build.json');
- const approved=coreReceipts.get(sha(receiptBytes));
- const receipt=JSON.parse(decoder.decode(receiptBytes));
- if(!approved&&!matchesBuiltCore(receipt))throw new Error('TH128 core receipt does not match the current sources');
- const coreGeneration=approved?.generation??receipt.generation;
- const coreDir=`runtime/builds/${coreGeneration}`;
- if(receipt.game!=='th128'||(approved&&receipt.privateCore!==approved.number)||receipt.generation!==coreGeneration||receipt.entry!==`${coreDir}/core.mjs`)
-  throw new Error('Unexpected TH128 core identity');
- const payload=new Map([['runtime/build.json',receiptBytes]]);
- for(const name of ['core.mjs','core.wasm']){
-  const path=`${coreDir}/${name}`, bytes=read(core,path), expected=receipt.artifacts[name];
-  if(bytes.length!==expected.bytes||sha(bytes)!==expected.sha256)throw new Error(`TH128 core file differs: ${name}`);
-  payload.set(path,bytes);
- }
+ const {receipt,payload,coreGeneration}=readLauncherCorePayload(core);
  buildPracticeUi({output:join(site,'runtime')});
  for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
   const file='runtime/'+name;payload.set(file,read(site,file));
@@ -78,7 +106,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  for(const name of frontend){
   if(name!=='play.html'&&!/^(?:runtime\/)?[a-z0-9][a-z0-9._-]*\.(?:mjs|css|json)$/.test(name))
    throw new Error(`Not a Runtime source file: ${name}`);
-  let bytes=read(site,name);
+  let bytes=read(root,launcherSource(name));
   if(name==='play.html'){
    const html=decoder.decode(bytes);
    if(!html.includes('<head>')||html.includes('eagler-data-provider'))throw new Error('Unexpected TH128 page header');

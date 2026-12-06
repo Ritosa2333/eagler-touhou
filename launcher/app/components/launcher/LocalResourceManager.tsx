@@ -3,6 +3,7 @@ import {Download,FileCog,FolderOpen,PackageOpen,Trash2,Upload} from 'lucide-reac
 import {Dialog,DialogContent,DialogDescription,DialogTitle,DialogHeading} from '../../ui/dialog';
 import {Button} from '../../ui/controls';
 import {useLocale} from '../../i18n';
+import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
 import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import {GameInstallDialog} from './GameInstallDialog';
@@ -14,6 +15,8 @@ import './local-resource-manager.css';
 
 export function LocalResourceManager({session,job,onClose}:{session:BrowserSession;job:GameDownload;onClose():void}) {
   const {t}=useLocale();
+  const storage=PRODUCT_GAMES[job.game].storage;
+  const scoreReadOnly='scoreReadOnly' in storage && storage.scoreReadOnly;
   const [page,setPage]=useSurfaceLayerState<'home'|'game'|'files'>('local-resources-page','home');
   const [files,setFiles]=useState<{path:string;size:number}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [pendingAction,setPendingAction]=useSurfaceLayerState<string|null>('local-file-change',null);
@@ -41,9 +44,9 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
         <ul className="local-file-list">{files.map(file=><li key={file.path}>
           <FolderOpen aria-hidden="true"/><span>{file.path}<small>{(file.size/1024).toFixed(1)} KiB</small></span>
           <Button variant="icon" disabled={busy} aria-label={`${t('action.download')} ${file.path}`} onClick={()=>{void fileAction('download',file.path);}}><Download aria-hidden="true"/></Button>
-          <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPendingAction(`delete:${file.path}`)}><Trash2 aria-hidden="true"/></Button>
+          {(!scoreReadOnly || file.path!==storage.scoreFile) && <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPendingAction(`delete:${file.path}`)}><Trash2 aria-hidden="true"/></Button>}
         </li>)}</ul>
-        <footer><Button disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button></footer>
+        {(!scoreReadOnly || storage.configFiles.length>0) && <footer><Button disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button></footer>}
       </>}
       <ConfirmationDialog open={!!pending} idPrefix="localFileChange" title={pending?.path??t('action.import')}
         message={t('localResources.fileChangeConfirm')} confirmText={t(pending?.action==='delete'?'action.delete':'action.import')} cancelText={t('action.cancel')} tone="danger"

@@ -1,3 +1,4 @@
+#include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 
@@ -13,11 +14,13 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
 namespace {
 using namespace th11::desktop;
+eagler::io::NativeRuntime runtime;
 
 struct Task {
     void (*callback)(void*);
@@ -53,9 +56,15 @@ bool open_room(const std::string& path, const std::string& replay = {}) {
                 return false;
             words[i] = values[i].get<unsigned>();
         }
+        constexpr std::size_t build_offset = 14;
+        for (std::size_t i = 0; i < runtime.build.size(); ++i) {
+            if (words[build_offset + i] != runtime.build[i]) {
+                std::fputs("th14 room requires the prepared Runtime build\n", stderr);
+                return false;
+            }
+        }
         if (!replay.empty()) {
-            constexpr std::size_t build_offset = 14;
-            return words[0] == 2 && open_replay(replay, 0, words.data() + build_offset);
+            return words[0] == 2 && open_replay(replay, 0, runtime.build.data());
         }
         const auto relay = config.at("relay").get<std::string>();
         const auto viewer = config.value("spectator", std::string{});
@@ -228,6 +237,9 @@ int run(const Options& options) {
                 if (!save_room()) std::fputs("No room replay available\n", stderr);
             } else if (room.spectator && command != SDL_SCANCODE_UNKNOWN) {
                 spectator_command(command);
+                // Sample the control reply before the next frame completes a short rewind.
+                if (trace)
+                    if (const char* view = th14_room_spectator_state()) std::printf("TH14_VIEW %s\n", view);
                 next_view_trace = 0;
             }
         } else if (command == SDL_SCANCODE_F9 && state.replay && !benchmark) {
@@ -375,5 +387,13 @@ int main(int argc, char** argv) {
                    "        [--replay FILE [--stage N] [--uncapped]] [--frame-times CSV]\n", stderr);
         return 2;
     }
-    return run(options);
+    try {
+        runtime = eagler::io::ReadDesktopNativeRuntime("th14mp", EAGLER_NATIVE_TARGET);
+        if (runtime.OutputAliases(std::filesystem::u8path(options.frame_times)))
+            throw std::runtime_error("Frame-time output refers to a Runtime input");
+        return run(options);
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "%s\n", error.what());
+        return 1;
+    }
 }

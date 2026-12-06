@@ -39,6 +39,6 @@ test('single-player shell owns the practice panel and both shells install only z
   }
   const overlay = read('../web/cpp/sdl/LanguagePack.cpp');
   assert.match(overlay, /suffix\(base, "\.png"\)/);
-  assert.doesNotMatch(overlay, /suffix\(base, "\.msg"\)/);
+  assert.match(overlay, /language_message_allowed/);
   assert.equal(read('../web/cpp/sdl/LanguagePack.cpp'), read('../../th13-mp/web/cpp/sdl/LanguagePack.cpp'));
 });

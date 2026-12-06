@@ -13,6 +13,106 @@ async function loadAccountClient(fetcher) {
   return import('../../app/services/account-client.ts');
 }
 
+it('shares a live cloud-save listing while cancellation belongs to each caller', async () => {
+  let respond;
+  const reads = [];
+  const {accountRequest} = await loadAccountClient(vi.fn((url, init) => {
+    if (url === '/api/ready') return Promise.resolve(Response.json({ready: true}));
+    reads.push(init);
+    return new Promise(resolve => {respond = resolve;});
+  }));
+  const controller = new AbortController();
+  const cancelled = accountRequest('v1/me/cloud-saves', undefined, {signal: controller.signal});
+  const other = accountRequest('v1/me/cloud-saves');
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  controller.abort();
+  await expect(cancelled).rejects.toMatchObject({name: 'AbortError'});
+  expect(reads[0].signal.aborted).toBe(false);
+  respond(Response.json({revision: 3}));
+  await expect(other).resolves.toEqual({revision: 3});
+});
+
+it('starts a new cloud listing after an account change and rejects the old account response', async () => {
+  const reads = [];
+  const {accountRequest, cancelAccountRequests} = await loadAccountClient(vi.fn((url, init) => {
+    if (url === '/api/ready') return Promise.resolve(Response.json({ready: true}));
+    return new Promise(resolve => reads.push({init, resolve}));
+  }));
+  const old = accountRequest('v1/me/cloud-saves');
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  cancelAccountRequests();
+  const next = accountRequest('v1/me/cloud-saves');
+  await vi.waitFor(() => expect(reads).toHaveLength(2));
+  reads[0].resolve(Response.json({owner: 'alice'}));
+  reads[1].resolve(Response.json({owner: 'bob'}));
+  await expect(old).rejects.toMatchObject({name: 'AbortError'});
+  await expect(next).resolves.toEqual({owner: 'bob'});
+});
+
+it('does not reuse a listing started before a cloud-save write', async () => {
+  const reads = [];
+  const {accountRequest} = await loadAccountClient(vi.fn((url, init) => {
+    if (url === '/api/ready') return Promise.resolve(Response.json({ready: true}));
+    if (init.method === 'POST') return Promise.resolve(Response.json({revision: 2}));
+    return new Promise(resolve => reads.push(resolve));
+  }));
+  const old = accountRequest('v1/me/cloud-saves');
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  await accountRequest('v1/me/cloud-saves/th06/delete', {baseRevision: 1});
+  const next = accountRequest('v1/me/cloud-saves');
+  await vi.waitFor(() => expect(reads).toHaveLength(2));
+  reads[0](Response.json({revision: 1}));
+  reads[1](Response.json({revision: 2}));
+  await expect(old).resolves.toEqual({revision: 1});
+  await expect(next).resolves.toEqual({revision: 2});
+  await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: false})).resolves.toEqual({revision: 2});
+  expect(reads).toHaveLength(2);
+});
+
+it('reuses recent cloud statistics for navigation while fresh reads and expiry reach the server', async () => {
+  let reads = 0;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  try {
+    const {accountRequest, cancelAccountRequests} = await loadAccountClient(vi.fn(async url =>
+      url === '/api/ready' ? Response.json({ready: true}) : Response.json({revision: ++reads})));
+    const hint = (cacheOwner = 'alice') => accountRequest('v1/me/cloud-saves', undefined, {fresh: false, cacheOwner});
+    await expect(hint()).resolves.toEqual({revision: 1});
+    await expect(hint()).resolves.toEqual({revision: 1});
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: false, signal: cancelled.signal}))
+      .rejects.toMatchObject({name: 'AbortError'});
+    await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: true})).resolves.toEqual({revision: 2});
+    await expect(hint()).resolves.toEqual({revision: 2});
+    clock.mockReturnValue(1_030_001);
+    await expect(hint()).resolves.toEqual({revision: 3});
+    await expect(hint('bob')).resolves.toEqual({revision: 4});
+    cancelAccountRequests();
+    await expect(hint()).resolves.toEqual({revision: 5});
+    expect(reads).toBe(5);
+  } finally {clock.mockRestore();}
+});
+
+it('invalidates statistics read while an upload was still pending', async () => {
+  let revision = 1, finishWrite;
+  const {accountRequest} = await loadAccountClient(vi.fn(async (url, init) => {
+    if (url === '/api/ready') return Response.json({ready: true});
+    if (init.method === 'POST') return new Promise(resolve => {finishWrite = () => {
+      revision = 2;
+      resolve(Response.json({revision}));
+    };});
+    return Response.json({revision});
+  }));
+  const hint = () => accountRequest('v1/me/cloud-saves', undefined, {fresh: false});
+  await expect(hint()).resolves.toEqual({revision: 1});
+  const writing = accountRequest('v1/me/cloud-saves/th06', {baseRevision: 1});
+  await vi.waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+  await expect(hint()).resolves.toEqual({revision: 1});
+  finishWrite();
+  await writing;
+  await expect(hint()).resolves.toEqual({revision: 2});
+});
+
 it('keeps writes on the account origin when readiness fails', async () => {
   const fetcher = vi.fn(async () => {throw new TypeError('connection lost');});
   const {accountRequest} = await loadAccountClient(fetcher);

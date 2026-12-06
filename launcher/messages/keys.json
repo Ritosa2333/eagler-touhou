@@ -36,6 +36,10 @@
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},
+  "installResources.mode": {"id": "installResources_mode", "params": []},
+  "installResources.lazy": {"id": "installResources_lazy", "params": []},
+  "installResources.normal": {"id": "installResources_normal", "params": []},
+  "installResources.recommended": {"id": "installResources_recommended", "params": []},
   "installResources.data": {"id": "installResources_data", "params": []},
   "installResources.required": {"id": "installResources_required", "params": []},
   "installResources.optional": {"id": "installResources_optional", "params": []},
@@ -1067,6 +1071,47 @@
   },
   "room.nudgeCooldown": {
     "id": "room_nudgeCooldown",
+    "params": []
+  },
+  "room.restartRequest": {
+    "id": "room_restartRequest",
+    "params": []
+  },
+  "room.restartTitle": {
+    "id": "room_restartTitle",
+    "params": []
+  },
+  "room.restartAccept": {
+    "id": "room_restartAccept",
+    "params": []
+  },
+  "room.restartReject": {
+    "id": "room_restartReject",
+    "params": []
+  },
+  "room.restartVotes": {
+    "id": "room_restartVotes",
+    "params": [
+      "count",
+      "total"
+    ]
+  },
+  "room.restartCountdown": {
+    "id": "room_restartCountdown",
+    "params": [
+      "seconds"
+    ]
+  },
+  "room.restartRejected": {
+    "id": "room_restartRejected",
+    "params": []
+  },
+  "room.restartExpired": {
+    "id": "room_restartExpired",
+    "params": []
+  },
+  "room.restartCancelled": {
+    "id": "room_restartCancelled",
     "params": []
   },
   "room.gameSettingsGroup": {
@@ -5107,6 +5152,10 @@
     "id": "networkCheck_checking",
     "params": []
   },
+  "networkCheck.udpAvailable": {"id": "networkCheck_udpAvailable", "params": []},
+  "networkCheck.directLimited": {"id": "networkCheck_directLimited", "params": []},
+  "networkCheck.undetermined": {"id": "networkCheck_undetermined", "params": []},
+  "networkCheck.directHelp": {"id": "networkCheck_directHelp", "params": []},
   "networkCheck.wsLatency": {
     "id": "networkCheck_wsLatency",
     "params": [
@@ -11767,5 +11816,14 @@
   "room.loadoutGuide.heading": {
     "id": "room_loadoutGuide_heading",
     "params": []
-  }
+  },
+  "multiplayer.character.th03_0": {"id": "multiplayer_character_th03_0", "params": []},
+  "multiplayer.character.th03_1": {"id": "multiplayer_character_th03_1", "params": []},
+  "multiplayer.character.th03_2": {"id": "multiplayer_character_th03_2", "params": []},
+  "multiplayer.character.th03_3": {"id": "multiplayer_character_th03_3", "params": []},
+  "multiplayer.character.th03_4": {"id": "multiplayer_character_th03_4", "params": []},
+  "multiplayer.character.th03_5": {"id": "multiplayer_character_th03_5", "params": []},
+  "multiplayer.character.th03_6": {"id": "multiplayer_character_th03_6", "params": []},
+  "multiplayer.character.th03_7": {"id": "multiplayer_character_th03_7", "params": []},
+  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []}
 }

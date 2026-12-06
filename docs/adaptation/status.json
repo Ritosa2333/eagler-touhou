@@ -4365,6 +4365,190 @@
     },
     {
       "game": "th128",
+      "variant": "multiplayer",
+      "directory": "ports/th128-mp",
+      "sourceDigest": "c4c4fd71e2d8da993378ddfdd52d11cb59543ae5ce6fa12a16d49b3853db3949",
+      "sourceSelection": "build-entrypoint",
+      "dependencies": [],
+      "translationUnits": 85,
+      "features": {
+        "thcrap": false,
+        "thprac": false
+      },
+      "command": [
+        "node",
+        "tools/package-launcher-runtime.mjs",
+        "--print-inputs"
+      ],
+      "gates": [
+        {
+          "id": "source-inputs",
+          "status": "passed",
+          "level": "source-inputs",
+          "complete": true,
+          "checks": [
+            "BUILD-01"
+          ],
+          "files": [
+            "ports/th128-mp"
+          ]
+        },
+        {
+          "id": "runtime-protocol",
+          "status": "passed",
+          "level": "source-contract",
+          "checks": [
+            "RUNTIME-01",
+            "RUNTIME-02",
+            "RUNTIME-03"
+          ],
+          "files": [
+            "site/managed-entry.mjs",
+            "runtime/managed-room.mjs",
+            "runtime/seat-input.mjs",
+            "runtime/managed-run.mjs",
+            "runtime/managed-spectator-playback.mjs",
+            "tests/managed-room.test.mjs",
+            "tests/coop-room.test.mjs"
+          ],
+          "complete": true
+        },
+        {
+          "id": "native-gamepad",
+          "status": "passed",
+          "level": "source-contract",
+          "checks": [
+            "INPUT-04"
+          ],
+          "files": [
+            "site/managed-entry.mjs",
+            "runtime/managed-room.mjs",
+            "runtime/seat-input.mjs",
+            "runtime/managed-run.mjs",
+            "runtime/managed-spectator-playback.mjs",
+            "tests/seat-input.test.mjs",
+            "tests/managed-menu-input.test.mjs"
+          ],
+          "complete": true
+        },
+        {
+          "id": "spectator-playback",
+          "status": "passed",
+          "level": "source-contract",
+          "checks": [
+            "MP-06",
+            "MP-07"
+          ],
+          "files": [
+            "site/managed-entry.mjs",
+            "runtime/managed-room.mjs",
+            "runtime/seat-input.mjs",
+            "runtime/managed-run.mjs",
+            "runtime/managed-spectator-playback.mjs",
+            "tests/managed-spectator-run.test.mjs",
+            "tests/managed-spectator-playback.test.mjs"
+          ],
+          "complete": true
+        },
+        {
+          "id": "held-touch-continuity",
+          "excludeGames": [
+            "th01",
+            "th02",
+            "th03",
+            "th04",
+            "thsss"
+          ],
+          "level": "module",
+          "complete": false,
+          "checks": [
+            "TOUCH-09"
+          ],
+          "files": [
+            "tools/ports/touch-continuity.test.mjs"
+          ],
+          "status": "passed"
+        },
+        {
+          "id": "immediate-sfx-routing",
+          "excludeGames": [
+            "th01",
+            "th02",
+            "th03",
+            "th04",
+            "thsss"
+          ],
+          "level": "source-contract",
+          "complete": false,
+          "checks": [
+            "AUDIO-07"
+          ],
+          "files": [
+            "tools/ports/sfx-routing.test.mjs"
+          ],
+          "status": "passed"
+        },
+        {
+          "id": "package-store",
+          "level": "module",
+          "runner": "vitest",
+          "project": "repository",
+          "checks": [
+            "PACKAGE-01",
+            "PACKAGE-02",
+            "PACKAGE-03",
+            "PACKAGE-04",
+            "PACKAGE-06"
+          ],
+          "files": [
+            "launcher/tests/test-package-store-contract.mjs",
+            "launcher/tests/test-package-generation-conditions.mjs",
+            "launcher/tests/test-runtime-preparation.mjs"
+          ],
+          "complete": true,
+          "status": "passed"
+        },
+        {
+          "id": "launcher-input-owners",
+          "level": "module",
+          "runner": "vitest",
+          "project": "unit",
+          "checks": [
+            "INPUT-02",
+            "INPUT-03",
+            "INPUT-05"
+          ],
+          "files": [
+            "launcher/tests/react-main/player-keyboard.test.mjs",
+            "launcher/tests/react-main/keyboard-mapping.test.mjs",
+            "launcher/tests/react-main/gamepad-mapping.test.mjs",
+            "launcher/tests/react-main/gamepad-matrix.test.mjs"
+          ],
+          "complete": true,
+          "status": "passed"
+        },
+        {
+          "id": "shared-touch-controls",
+          "level": "module",
+          "runner": "vitest",
+          "project": "unit",
+          "checks": [
+            "TOUCH-17",
+            "TOUCH-18",
+            "TOUCH-19"
+          ],
+          "files": [
+            "launcher/tests/react-main/player-touch.test.mjs",
+            "launcher/tests/react-main/touch-native.test.mjs",
+            "launcher/tests/react-main/touch-editor-selects.test.mjs"
+          ],
+          "complete": true,
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "game": "th128",
       "variant": "normal",
       "directory": "ports/th128",
       "sourceDigest": "139f725be94e766214ae5c6618a04731c4a1a0c173bd8fabd957d2a0f268195c",

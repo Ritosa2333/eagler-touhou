@@ -1,7 +1,7 @@
 import {marked} from 'marked';
 import {useMemo} from 'react';
 import {useLocale} from '../../i18n';
-import {renderHelpContent} from '../documents/content';
+import {helpContentText, renderHelpContent} from '../documents/content';
 
 const feedbackOrigin = new URL('https://feedback.touhouonline.com/');
 const renderer = new marked.Renderer();
@@ -17,6 +17,12 @@ renderer.image = function (token) {
     return marked.Renderer.prototype.image.call(this, {...token, href: url.href});
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 };
+
+export function feedbackPreview(body: string) {
+  const text = helpContentText(marked.parse(body, {async: false, breaks: true, renderer}));
+  const characters = Array.from(text);
+  return characters.length > 200 ? characters.slice(0, 200).join('') + '…' : text;
+}
 
 export function FeedbackMarkdown({body}: {body: string}) {
   const {locale} = useLocale();

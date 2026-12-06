@@ -53,28 +53,36 @@ bool Visuals::finish(std::string& error){
  error.clear();if(executing_||!failure_.empty()){error="unavailable spell visual end";return false;}Guard guard(executing_);
  scene_.remove(1);scene_.remove(5);scene_.remove(6);scene_.remove(7);for(int key=2;key<=4;++key)scene_.interrupt(key,1);return checked(error);
 }
-bool Visuals::bindShotLevel(int level,std::string& error){
+bool Visuals::bindShotLevel(unsigned level,std::string& error){
  scene_.remove(100);scene_.collect();
- if(level>=0&&!scene_.bind(100,100,7,26+level*3,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="native persistent shot level notice rejected";return false;}
+ if(!scene_.bind(100,100,7,26+int(level)*3,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="native persistent shot level notice rejected";return false;}
  return true;
 }
-bool Visuals::initializeShotLevel(unsigned level,std::string& error,bool restoreNotice){
+bool Visuals::initializeShotLevel(unsigned level,std::string& error){
  error.clear();if(executing_||!failure_.empty()||level>15){error="invalid initial shot level notice context";return false;}Guard guard(executing_);
- // A World can start with the final group already selected. Only bind the
- // authored persistent notice, without playing a level-up burst or sound.
- return bindShotLevel(restoreNotice||level==15?int(level):-1,error)&&checked(error);
+ // Each stage starts with the current shot level label. The burst is only for live upgrades.
+ return bindShotLevel(level,error)&&checked(error);
 }
 bool Visuals::levelUp(int level,std::array<float,3> player,std::string& error){
  error.clear();if(executing_||!failure_.empty()||level<0||level>15){error="invalid original shot level-up context";return false;}Guard guard(executing_);
- if(!bindShotLevel(level,error))return false;
+ if(!bindShotLevel(unsigned(level),error))return false;
  const auto identity=1000u+unsigned(level);scene_.remove(identity);scene_.collect();
  if(!scene_.bind(identity,identity,7,24+level*3,anm::Membership::Primary,320+player[0],16+player[1],{},false,nullptr,0,0,23,false,player[2])){error="native shot level effect rejected";return false;}
+ activeLevelEffects_|=1u<<level;
  return checked(error);
 }
-bool Visuals::tick(std::array<float,3> position,bool active,std::string& error){
+bool Visuals::tick(std::array<float,3> boss,std::array<float,3> player,bool active,std::string& error){
  error.clear();if(executing_||!failure_.empty()){error=failure_.empty()?"spell visual tick reentered":failure_;return false;}Guard guard(executing_);
- if(active){for(std::size_t index=0;index<3;++index){const float difference=float(double(position[index])-position_[index]),delta=float(double(difference)*.05000000074505806);position_[index]=float(double(position_[index])+delta);}
+ if(active){for(std::size_t index=0;index<3;++index){const float difference=float(double(boss[index])-position_[index]),delta=float(double(difference)*.05000000074505806);position_[index]=float(double(position_[index])+delta);}
   if(auto* root=scene_.find(5)){auto& state=root->vm.control();state.engineX=320+position_[0];state.engineY=16+position_[1];state.engineZ=position_[2];}}
+ // The upgrade animation is anchored to Cirno for the entire effect.
+ for(auto pending=activeLevelEffects_;pending;pending&=pending-1){
+  const auto level=std::countr_zero(pending);
+  if(auto* root=scene_.find(1000u+level)){
+   auto& state=root->vm.control();
+   state.engineX=320+player[0];state.engineY=16+player[1];state.engineZ=player[2];
+  }else activeLevelEffects_&=~(1u<<level);
+ }
  scene_.tickPrimary();scene_.tickSecondary();return checked(error);
 }
 bool Visuals::pose(const anm::Node& node,Visual& output,unsigned depth) const {

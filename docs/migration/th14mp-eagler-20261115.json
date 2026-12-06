@@ -8,11 +8,12 @@
   "destination": "ports/th14-mp",
   "mode": "source-history-connection",
   "currentMode": "git-subtree",
+  "exportMode": "rebuild-from-source",
   "subtree": {
     "upstreamCommit": "b36956a726f0727a3dedef5fe53094e2798e8b21",
     "initialJoin": "c78431ba20dc622f90815317786baaa0fa99c47b",
     "initialSplit": "e76130709b492d88a1e54ec7ac71f452061e7be4",
-    "latestJoin": "1dc8e90e8f5418fc20ce91649d665e7af5f8c470",
-    "currentSplit": "b9d5f535f7c5309eee2927b047bf2fdde8a72489"
+    "latestJoin": "cb14257e4ab646c029a0df8e2d83d69a6edfdf7d",
+    "currentSplit": "bf202610770e9d3a8ce924af368ea43d1ce4f416"
   }
 }

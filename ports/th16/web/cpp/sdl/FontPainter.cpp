@@ -1,6 +1,7 @@
 #include "FontPainter.hpp"
 
 #include "GraphicsDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/Localization.hpp"
 
 #include <algorithm>
@@ -89,17 +90,6 @@ struct FontPainter::Faces final : TextGlyphSource {
         TTF_Quit();
     }
 
-    static std::string find(const char* name) {
-        const std::string candidates[] = {std::string("/") + name, std::string("/fonts/") + name};
-        for (const std::string& path : candidates) {
-            if (SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "rb")) {
-                SDL_CloseIO(io);
-                return path;
-            }
-        }
-        return {};
-    }
-
     // CreateFontA 正高度为单元高（ascent + descent）：先按高度开，再按实测单元高换算 em
     static TTF_Font* open(const std::string& path, const FontSpec& spec) {
         if (path.empty()) return nullptr;
@@ -118,12 +108,12 @@ struct FontPainter::Faces final : TextGlyphSource {
             error = "TTF_Init failed";
             return false;
         }
-        const std::string gothic = find("msgothic.ttc");
-        const std::string mincho = find("msmincho.ttc");
-        const std::string meiryo = find("meiryo.ttc");
-        const std::string localized = find("thcrap.otf");
+        const std::string gothic = paths::font_path("msgothic.ttc");
+        const std::string mincho = paths::font_path("msmincho.ttc");
+        const std::string meiryo = paths::font_path("meiryo.ttc");
+        const std::string localized = paths::font_path("thcrap.otf");
         size_t locale_size = 0;
-        if (void* locale = SDL_LoadFile("/thcrap/th16/runtime-language.txt", &locale_size)) {
+        if (void* locale = SDL_LoadFile(paths::asset("thcrap/th16/runtime-language.txt").c_str(), &locale_size)) {
             english = std::string_view(static_cast<const char*>(locale), locale_size) == "lang_en";
             SDL_free(locale);
         }
@@ -150,7 +140,7 @@ struct FontPainter::Faces final : TextGlyphSource {
         encoding.assign(65536, 0x30fb);
         for (u32 c = 0; c < 0x80; ++c) encoding[c] = u16(c);
         size_t size = 0;
-        if (void* bytes = SDL_LoadFile("/fonts/cp932.bin", &size)) {
+        if (void* bytes = SDL_LoadFile(paths::code_page_map().c_str(), &size)) {
             if (size == 131072) {
                 const u8* b = static_cast<const u8*>(bytes);
                 for (size_t i = 0; i < 65536; ++i) encoding[i] = u16(b[i * 2] | (b[i * 2 + 1] << 8));

@@ -253,9 +253,7 @@ export function buildMultiplayerRuntimeOptions(
     netplayPlayer: player,
     netplayPlayerCount: playerCount,
     netplaySeed: seed,
-    // The local room's one selectable Normal option is index 0; Core127's
-    // native rank selector still uses the original game index 1.
-    netplayDifficulty: roomProduct === 'th128mp' ? 1 : difficulty,
+    netplayDifficulty: difficulty,
     ...(rollback || input.inputDelay !== undefined
       ? {
           netplayInputDelay:

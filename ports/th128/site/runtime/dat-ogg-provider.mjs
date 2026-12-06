@@ -5,6 +5,7 @@ import {originalTitleDemos} from './original-title-scenes.mjs';
 const LAYOUT='sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
 const MAX_ENTRY=128*1024*1024,MAX_PACKAGE=256*1024*1024;
 const HASH=/^[0-9a-f]{64}$/,ID=/^[a-z0-9][a-z0-9._:-]{0,127}$/i;
+const sharedFontTargets=new Set(['/msgothic.ttc','/unifont.otf']);
 function need(value,message){if(!value)throw new Error('TH128 DAT package: '+message);}
 function safeName(name){return typeof name==='string'&&name.length>0&&!name.startsWith('/')&&!name.includes('\\')&&!name.includes(':')&&!name.includes('\0')&&name.split('/').every(p=>p&&p!=='.'&&p!=='..');}
 function plain(o){return o!==null&&typeof o==='object'&&!Array.isArray(o);}
@@ -20,25 +21,27 @@ export function readDatOggDescriptor(bytes){
  need(plain(d.files)&&Object.keys(d.files).length<=100,'invalid package file table');
  const sources=new Set(),targets=new Set(),kind=new Map();let total=bytes.length;
  for(const[id,row]of Object.entries(d.files)){
-  need(ID.test(id)&&plain(row),'invalid file identifier');recordBytes(row);
-  need(row.bytes<=MAX_PACKAGE-total,'file payload package size budget exceeded');total+=row.bytes;
+  need(ID.test(id)&&plain(row),'invalid file identifier');
+  const optionalMusic=/^\/music\/th128_\d\d\.ogg$/.test(row.target);
+  if(!optionalMusic||row.bytes!=null||row.sha256!=null)recordBytes(row);
+  if(row.bytes!=null){need(row.bytes<=MAX_PACKAGE-total,'file payload package size budget exceeded');total+=row.bytes;}
   need(safeName(row.source)&&typeof row.target==='string'&&row.target.startsWith('/'),'unsafe source/target');
   need(!sources.has(row.source)&&!targets.has(row.target),'duplicate package source/target');sources.add(row.source);targets.add(row.target);
   if(id==='game-data')need(row.source==='games/th128/th128.dat'&&row.target==='/th128.dat','missing original DAT mount'),kind.set(id,'data');
-  else if(/^games\/th128\/music\/ogg\/th128_\d\d\.ogg$/.test(row.source)){
-   need(row.target==='/music/'+row.source.split('/').at(-1),'invalid OGG mount');kind.set(id,'ogg');
+  else if(optionalMusic){
+   need(row.source.endsWith('/'+row.target.split('/').at(-1)),'invalid OGG mount');kind.set(id,'ogg');
   }else if(/^games\/th128\/language\/lang_(?:zh-hans|ja|en)\.zip$/.test(row.source)){
    need(row.target==='/__eagler/language/'+row.source.split('/').at(-1),'invalid language mount');kind.set(id,'language');
-  }else if(/^shared\/[A-Za-z0-9_.-]+\.(?:ttc|otf|ttf)$/.test(row.source)){
+  }else if(/^shared\/[A-Za-z0-9_.-]+\.(?:ttc|otf|ttf)$/.test(row.source)||sharedFontTargets.has(row.target)){
    need(row.target==='/'+row.source.split('/').at(-1),'invalid shared font mount');kind.set(id,'font');
   }else need(false,'unsupported file layout');
  }
  need(kind.get('game-data')==='data','missing game-data');
  const base=d.base?.files;need(Array.isArray(base)&&new Set(base).size===base.length&&base.includes('game-data'),'invalid base file set');
  need(base.length===[...kind.values()].filter(k=>k==='data'||k==='font').length&&base.every(id=>['data','font'].includes(kind.get(id))),'base files are incomplete');
- const ogg=d.components?.ogg;
- need(ogg?.type==='ogg'&&Array.isArray(ogg.files)&&new Set(ogg.files).size===ogg.files.length,'invalid OGG component');
- need(ogg.files.length===10&&ogg.files.length===[...kind.values()].filter(k=>k==='ogg').length&&ogg.files.every(id=>kind.get(id)==='ogg'),'OGG component is incomplete');
+ const ogg=d.components?.ogg??{type:'ogg',files:[]};
+ need(['ogg','music'].includes(ogg.type)&&Array.isArray(ogg.files)&&new Set(ogg.files).size===ogg.files.length,'invalid OGG component');
+ need(ogg.files.length<=10&&ogg.files.length===[...kind.values()].filter(k=>k==='ogg').length&&ogg.files.every(id=>kind.get(id)==='ogg'),'OGG component is incomplete');
  const language=d.components?.language;
  need(language?.type==='language'&&Array.isArray(language.entries)&&language.entries.length===1,'missing language component');
  const entry=language.entries[0];
@@ -67,7 +70,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
  const page=new URL(origin);need(page.protocol==='http:'||page.protocol==='https:','unsupported page origin');
  const baseOrigin=page.origin;
  let closed=false,archive=null,index=null;
- const payloads=new Map(),resourceCache=new Map(),rawCache=new Map();
+ const payloads=new Map(),mountedHashes=new Map(),resourceCache=new Map(),rawCache=new Map();
  function current(localSignal){
   if(closed||signal?.aborted||localSignal?.aborted||!isCurrent())throw new DOMException('DAT package owner was cancelled or disposed','AbortError');
  }
@@ -100,24 +103,25 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
  }else{
    d=readDatOggDescriptor(new Uint8Array(source.descriptorBytes));
   const ids=Object.keys(d.files);
-  need(source.filesById.size===ids.length,'file payload table differs from descriptor');
+  need(source.filesById.size<=ids.length,'file payload table differs from descriptor');
   let total=source.descriptorBytes.length;
   // Detach the complete table synchronously. Caller-owned buffers may be
   // transferred or mutated as soon as the first digest yields.
   for(const[id,input]of source.filesById){
    need(Object.hasOwn(d.files,id),'undeclared file payload');
    const row=d.files[id];
-   need(input instanceof Uint8Array&&input.length===row.bytes,'file payload size/type differs from descriptor');
+   need(input instanceof Uint8Array&&input.length>0&&input.length<=MAX_ENTRY&&(row.bytes==null||input.length===row.bytes),'file payload size/type differs from descriptor');
    need(total<=MAX_PACKAGE-input.length,'file payload package size budget exceeded');total+=input.length;
    payloads.set(id,new Uint8Array(input));
   }
-  need(payloads.size===ids.length&&ids.every(id=>payloads.has(id)),'declared file payload is missing');
+  need(ids.every(id=>payloads.has(id)||d.components.ogg?.files.includes(id)),'declared base file payload is missing');
   readPayload=async(_row,id)=>payloads.get(id);
  }
  let count=0;
  for(const[id,row]of Object.entries(d.files)){
   const body=await readPayload(row,id);current();
-  need(body.length===row.bytes&&await hash(body)===row.sha256,'package SHA-256 mismatch: '+row.source);current();
+  if(!body&&d.components.ogg?.files.includes(id))continue;
+  need(body&&(row.bytes==null||body.length===row.bytes)&&(!row.sha256||await hash(body)===row.sha256),'package SHA-256 mismatch: '+row.source);current();
   payloads.set(id,body);onProgress({completed:++count,total:Object.keys(d.files).length});current();
  }
  archive=openTh128Dat(payloads.get('game-data'));
@@ -145,13 +149,14 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   else if(row.kind==='raw'){
    const wanted=index.raw[row.name];need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'raw resource receipt mismatch');
   }else if(row.kind==='music'){
-   const wanted=d.files[row.fileId];need(wanted&&d.components.ogg.files.includes(row.fileId),'undeclared music resource');
+   const wanted=d.files[row.fileId];
+   need(!wanted||d.components.ogg?.files.includes(row.fileId),'undeclared music resource');
    if(retailMusic){
-    const file=wanted.target.slice('/music/'.length);
+    const file=wanted?.target.slice('/music/'.length)??row.fileId.replace(/^ogg:/,'');
     need(row.fileId==='ogg:'+file&&target==='/assets/generations/'+index.generation+'/'+variant+'/music/ogg/'+file&&!localMusic.has(file),'invalid retail track binding');
     localMusic.set(file,{published:{bytes:row.bytes,sha256:row.sha256},local:wanted});
-    row.bytes=wanted.bytes;row.sha256=wanted.sha256;
-   }else need(wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
+    if(wanted?.bytes!=null){row.bytes=wanted.bytes;row.sha256=wanted.sha256;}
+   }else need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
   }else need(false,'unsupported resource binding');
  }
  let retailManifest=null;
@@ -165,12 +170,14 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   for(const track of manifest.music){
    const file=track.name?.replace(/\.wav$/,'.ogg'),receipt=localMusic.get(file);
    need(receipt&&track.file==='music/ogg/'+file&&!seen.has(file)&&track.bytes===receipt.published.bytes&&track.sha256===receipt.published.sha256,'retail track manifest mismatch');
-   seen.add(file);track.bytes=receipt.local.bytes;track.sha256=receipt.local.sha256;
+   seen.add(file);if(receipt.local?.bytes!=null){track.bytes=receipt.local.bytes;track.sha256=receipt.local.sha256;}
   }
   retailManifest=new TextEncoder().encode(JSON.stringify(manifest)+'\n');
  }
  const eclTargets=new Map();
  const demoTargets=new Map();
+ const fontTargets=new Map(Object.entries(d.files)
+  .filter(([,row])=>sharedFontTargets.has(row.target)).map(([id,row])=>[row.target,id]));
  for(const [target,row] of Object.entries(index.resources)){
   if(row.kind!=='raw'||row.name!=='sig.anm'||!target.endsWith('/runtime/sig.anm'))continue;
   const prefix=target.slice(0,-'sig.anm'.length);
@@ -183,7 +190,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   const prefix=target.slice(0,-suffix.length);
   eclTargets.set(prefix+'/ecl/'+row.name.slice(0,-4)+'.json',row.name);
  }
- async function checked(body,row,localSignal){need(body.length===row.bytes&&await hash(body)===row.sha256,'runtime asset SHA-256 mismatch');current(localSignal);return body;}
+ async function checked(body,row,localSignal){need(body&&(row.bytes==null||body.length===row.bytes)&&(!row.sha256||await hash(body)===row.sha256),'runtime asset SHA-256 mismatch');current(localSignal);return body;}
  async function raw(name,localSignal){
   if(!rawCache.has(name)){
    const row=index.raw[name],pending=(async()=>checked(row.patch?await read(inner.get(row.patch),localSignal):archive.read(name),row,localSignal))();
@@ -192,6 +199,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   const body=await rawCache.get(name);current(localSignal);return body;
  }
  async function load(target,localSignal){
+  if(fontTargets.has(target))return payloads.get(fontTargets.get(target));
   if(retailManifest&&target===manifestTarget)return retailManifest;
   if(demoTargets.has(target))return raw(demoTargets.get(target),localSignal);
   if(eclTargets.has(target)&&!index.resources[target]){
@@ -209,13 +217,13 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   if(!resourceCache.has(target)){
    const pending=(async()=>{
     const body=row.kind==='entry'?await read(inner.get(row.entry),localSignal):row.kind==='raw'?await raw(row.name,localSignal):payloads.get(row.fileId);
-    return checked(body,row,localSignal);
+    return checked(body,row.kind==='music'?d.files[row.fileId]:row,localSignal);
    })();
    resourceCache.set(target,pending);pending.catch(()=>resourceCache.delete(target));
   }
   const body=await resourceCache.get(target);current(localSignal);return body;
  }
- const targets=Object.freeze([...new Set([...Object.keys(index.resources),...eclTargets.keys(),...demoTargets.keys()])].sort());
+ const targets=Object.freeze([...new Set([...Object.keys(index.resources),...eclTargets.keys(),...demoTargets.keys(),...fontTargets.keys()])].sort());
  return Object.freeze({
   revision:d.revision,descriptor:structuredClone(d),targets,
   async adoptManagedData(input){
@@ -227,21 +235,28 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
    archive=next;payloads.set('game-data',owned);rawCache.clear();resourceCache.clear();
    return Object.freeze({fileId:'game-data',bytes:row.bytes,sha256:row.sha256});
   },
-  async verifyMountedFile(target,input,localSignal){
+  async verifyMountedFile(target,input,localSignal,receipt={}){
    current(localSignal);
    const match=Object.entries(d.files).find(([,row])=>row.target===target);
-   need(match&&input instanceof Uint8Array&&input.length===match[1].bytes,'mounted file receipt size/path mismatch');
+   need(match&&input instanceof Uint8Array&&input.length>0&&input.length<=MAX_ENTRY&&(match[1].bytes==null||input.length===match[1].bytes),'mounted file receipt size/path mismatch');
    const[id,row]=match,owned=new Uint8Array(input);
-   need(payloads.has(id)&&await hash(owned)===row.sha256,'mounted file SHA-256 mismatch');current(localSignal);
-   return Object.freeze({fileId:id,path:target,bytes:row.bytes,sha256:row.sha256,reused:true});
+   const digest=await hash(owned),expected=row.sha256??mountedHashes.get(id)??receipt.sha256;
+   need(HASH.test(expected??'')&&digest===expected,'mounted file SHA-256 mismatch');current(localSignal);
+   const reused=payloads.has(id);
+   need(reused||d.components.ogg?.files.includes(id),'only optional OGG may extend the mounted package');
+   need([...payloads].reduce((sum,[fileId,body])=>sum+(fileId===id?0:body.length),source.descriptorBytes?.length??0)+owned.length<=MAX_PACKAGE,'file payload package size budget exceeded');
+   payloads.set(id,owned);mountedHashes.set(id,digest);
+   return Object.freeze({fileId:id,path:target,bytes:owned.length,sha256:digest,reused});
   },
-  dispose(){closed=true;archive=null;index=null;payloads.clear();resourceCache.clear();rawCache.clear();inner.clear();entries.clear();},
+  dispose(){closed=true;archive=null;index=null;payloads.clear();mountedHashes.clear();resourceCache.clear();rawCache.clear();inner.clear();entries.clear();},
   async fetch(input,init={}){
    const localSignal=init.signal??(input instanceof Request?input.signal:undefined);current(localSignal);
    const url=new URL(input instanceof Request?input.url:String(input),baseOrigin);
    need(url.origin===baseOrigin&&!url.search&&!url.hash,'resource URL origin/source rejected');
    const method=String(init.method??(input instanceof Request?input.method:'GET')).toUpperCase();
    need((method==='GET'||method==='HEAD')&&init.body==null,'resource method must be GET or HEAD');
+   const resource=index.resources[url.pathname];
+   if(resource?.kind==='music'&&!payloads.has(resource.fileId))return new Response(null,{status:404});
    const body=await load(url.pathname,localSignal),headers=new Headers(input instanceof Request?input.headers:undefined);
    for(const[k,v]of new Headers(init.headers))headers.set(k,v);
    const responseHeaders={'Content-Type':mime(url.pathname),'Accept-Ranges':'bytes','Content-Length':String(body.length)};

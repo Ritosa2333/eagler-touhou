@@ -7,7 +7,7 @@ const arg=(key,fallback)=>process.argv.find(s=>s.startsWith('--'+key+'='))?.slic
 const assets=resolve(arg('assets',resolve(root,'web/assets'))),out=resolve(arg('output',resolve(root,'assets-ogg')));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
-const files=['fonts/original-glyphs.bin','music/catalog.bin',...['base','patched'].flatMap(edition=>walk(resolve(assets,'resources',edition)).filter(n=>n.endsWith('.z')).map(n=>n.slice(assets.length+1).replaceAll('\\','/')))].sort();
+const files=['music/catalog.bin',...['base','patched'].flatMap(edition=>walk(resolve(assets,'resources',edition)).filter(n=>n.endsWith('.z')).map(n=>n.slice(assets.length+1).replaceAll('\\','/')))].sort();
 const blobs=[];let offset=0;
 const entries=files.map(name=>{const bytes=readFileSync(resolve(assets,name));blobs.push(bytes);const file={path:'/'+name,offset,bytes:bytes.length,sha256:hash(bytes)};offset+=bytes.length;return file;});
 const index=Buffer.from(JSON.stringify({schema:CONTENT_SCHEMA,files:entries})),header=Buffer.alloc(12);header.write('E75DATA1');header.writeUInt32LE(index.length,8);

@@ -218,6 +218,7 @@ NormalTerminalRuntime normalTerminal;
 constexpr int replayClearMenuTicks = 120;
 struct ReplayTerminalRuntime {
     bool configured=false,begun=false,messageDone=false,requested=false;
+    bool pauseOwnsSettlement=false,advancingPausedWorld=false;
     unsigned generation=0,seed=0,frames=0,carryToken=0,sourceGeneration=0,lastTickFrame=0,musicSerial=0;
     int stage=0,progress=0,rank=0,route=0,bonus=0,counter=0;
     std::unique_ptr<th128::stage::StageSettlementHost> settlement;
@@ -336,7 +337,6 @@ struct StageCarryRecord {
     double practiceReplayOrigin=0,practiceReplayClock=0;
     bool practicePlayback=false,sourcePlaybackComplete=false,sourceOriginalReplay=false;
     th128::player::hit::Timer replayPlayerProtection{};
-    bool shotLevelNotice=false;
     std::shared_ptr<th128::hud::PerfectHud> hud;
     std::shared_ptr<th128::stage::StageTransitionHost> clearScreen;
     std::shared_ptr<th128::record::NativeRunReplay> normalReplay;
@@ -813,9 +813,18 @@ void writeMessageState(Writer& text){
         <<",\"eclReleased\":"<<(state.eclReleased?"true":"false")<<",\"waiting\":"<<(state.waiting?"true":"false")
         <<",\"entry\":"<<state.entry<<",\"clock\":"<<state.clock<<",\"remaining\":"<<state.waitRemaining<<",\"speaker\":"<<state.speaker
         <<",\"font\":"<<state.font<<",\"x\":"<<state.x<<",\"y\":"<<state.y<<",\"musicSerial\":"<<messageMusicSerial<<",\"lines\":[";
-    bool comma=false;for(const auto& line:state.textLines){if(comma)text<<',';comma=true;text<<'[';for(std::size_t index=0;index<line.size();++index){if(index)text<<',';text<<unsigned(line[index]);}text<<']';}
-    text<<"],\"textPoses\":[";
-    bool poseComma=false;for(const auto& pose:messageVisuals->textPresentation()){if(poseComma)text<<',';poseComma=true;text<<"{\"visible\":"<<(pose.visible?"true":"false")<<",\"alpha\":"<<pose.alpha<<",\"sx\":"<<pose.sx<<",\"sy\":"<<pose.sy<<",\"offsetY\":"<<pose.offsetY<<'}';}
+    const auto writeLines=[&](const auto& lines){
+        bool comma=false;for(const auto& line:lines){if(comma)text<<',';comma=true;text<<'[';for(std::size_t index=0;index<line.size();++index){if(index)text<<',';text<<unsigned(line[index]);}text<<']';}
+    };
+    writeLines(state.textLines);
+    const auto& displayed=messageVisuals->displayedText();
+    const auto textPoses=messageVisuals->textPresentation();
+    text<<"],\"displayedText\":{\"x\":"<<displayed.position[0]<<",\"y\":"<<displayed.position[1]
+        <<",\"speaker\":"<<displayed.speaker<<",\"lines\":[";
+    if(std::any_of(textPoses.begin(),textPoses.end(),[](const auto& pose){return pose.visible&&pose.alpha>0;}))
+        writeLines(displayed.lines);
+    text<<"]},\"textPoses\":[";
+    bool poseComma=false;for(const auto& pose:textPoses){if(poseComma)text<<',';poseComma=true;text<<"{\"visible\":"<<(pose.visible?"true":"false")<<",\"alpha\":"<<pose.alpha<<",\"sx\":"<<pose.sx<<",\"sy\":"<<pose.sy<<",\"offsetY\":"<<pose.offsetY<<'}';}
     text<<"],\"routeChoice\":";
     writeRouteChoiceState(text);
     text<<'}';
@@ -3104,6 +3113,9 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
         return standaloneEclEffect(bank,script,position,layer,head,error);
     },operationError))return 0;
     if(!world->setEclRadiusCancellation([](th128::bullet::Birth& bullet,std::string& error){
+        // ECL 510 enters this host in state 3. The ECL 512/513 circle leaves
+        // the effect at its spawn position and changes the bullet to state 4 afterward.
+        const bool driftEffect=bullet.state.motionState==3;
         if(bullet.type==30){
             const auto owned=bulletAnimations.find(bullet.id);
             const auto profile=bulletProfiles.find(30);
@@ -3125,7 +3137,7 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
             const auto effect=cancellationEffects->spawn(bullet.cancellationScript,320+bullet.state.position.x,
                 16+bullet.state.position.y,bullet.state.position.z,23,error);
             if(!effect){error="type30 radius cancellation effect: "+error;return false;}
-            if(!cancellationEffects->initializeNativeDrift(*effect,{bullet.state.velocity.x,
+            if(driftEffect&&!cancellationEffects->initializeNativeDrift(*effect,{bullet.state.velocity.x,
                 bullet.state.velocity.y,bullet.state.velocity.z},1,{0,0,0},error)){
                 cancellationEffects->remove(*effect);return false;
             }
@@ -3154,7 +3166,7 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
             const auto effect=cancellationEffects->spawn(bullet.cancellationScript,320+bullet.state.position.x,
                 16+bullet.state.position.y,bullet.state.position.z,23,error);
             if(!effect){error="type24 radius cancellation effect: "+error;return false;}
-            if(!cancellationEffects->initializeNativeDrift(*effect,{bullet.state.velocity.x,
+            if(driftEffect&&!cancellationEffects->initializeNativeDrift(*effect,{bullet.state.velocity.x,
                 bullet.state.velocity.y,bullet.state.velocity.z},1,{0,0,0},error)){
                 cancellationEffects->remove(*effect);return false;
             }
@@ -3655,7 +3667,6 @@ unsigned th128_world_capture_stage_carry() {
         if(candidate.sourceOriginalReplay){
             candidate.replayPlayerProtection=playerHit->snapshot().protection;
             candidate.hud=perfectHud;
-            candidate.shotLevelNotice=spellsConfigured&&spellVisuals->hasShotLevelNotice();
             candidate.clearScreen=stageTransition;
         }
     }
@@ -3801,7 +3812,7 @@ int th128_world_restore_stage_carry(unsigned token) {
                                           {playerPose.x,playerPose.y,playerPose.z},operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
-    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError,stageCarry.shotLevelNotice)){
+    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
     if(!stageCarry.sourceOriginalReplay&&playerWindowControl.perfectCharge4b4d70/10000<stageCarry.perfectCharge/10000
@@ -3950,7 +3961,12 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
             catch(const std::exception& failure){error=failure.what();return false;}
         }
         if(!perfectHudConfigured||!perfectHud->spellResult(event.result.notice,event.result.bonus,error))return false;
-        const auto elapsed=normalReplay&&spellStartSeconds?std::optional<double>(normalReplayClock-*spellStartSeconds):std::nullopt;
+        std::optional<unsigned> elapsed;
+        if(replayPlayback.active())elapsed=replayPlayback.nextSpellTime();
+        else if(normalReplay&&spellStartSeconds){
+            elapsed=unsigned(std::min((normalReplayClock-*spellStartSeconds)*100,99999.));
+            normalReplay->recordSpellTime(*elapsed);
+        }
         if(!perfectHud->spellTimes(unsigned(std::max(event.state.age,0))+1,elapsed,error))return false;
         if(world->thpracChapter()&&thpracReplay.record&&thpracReplay.generation==worldGeneration
             &&!thpracReplay.playback&&!replayPlayback.active()&&(event.state.flags&1u)
@@ -3973,6 +3989,7 @@ int th128_world_pause_load_manual(const void* bytes,unsigned size){
     try{originalPauseMenu->loadManual({static_cast<const std::uint8_t*>(bytes),size});return 1;}
     catch(const std::exception& failure){operationError=failure.what();return 0;}
 }
+int th128_world_tick();
 int th128_world_pause_active(){return originalPauseMenu&&originalPauseMenu->state().active?1:0;}
 int th128_world_pause_action(){if(normalReplaySave&&normalReplaySave->finished()&&!normalReplaySave->gameOver())return int(th128::pause::Action::Title);return originalPauseMenu?int(originalPauseMenu->state().action):0;}
 static int openOriginalWorldPause(int reason,bool settledGameOver){
@@ -3988,9 +4005,11 @@ static int openOriginalWorldPause(int reason,bool settledGameOver){
         const auto frame=world->frame();
         const bool sceneEnded=replayTerminal.requested&&replayTerminal.generation==worldGeneration
             &&replayTerminal.lastTickFrame==frame&&replayTerminal.counter==replayClearMenuTicks;
+        const bool settlementOpening=replayTerminal.pauseOwnsSettlement&&replayTerminal.begun
+            &&replayTerminal.generation==worldGeneration&&replayTerminal.counter==0;
         if(!playback||normalReplay||normalRecord||replayPlayback.generation()!=worldGeneration||replayPlayback.pending()
             ||replayPlayback.stage()!=unsigned(stageIdForEcl(worldStartedName))||replayPlayback.rank()!=unsigned(worldStartDifficulty)
-            ||(!sceneEnded&&(replayPlayback.consumed()!=replayPlayback.frames()||frame<replayPlayback.frames()
+            ||(!sceneEnded&&!settlementOpening&&(replayPlayback.consumed()!=replayPlayback.frames()||frame<replayPlayback.frames()
             ||(thpracReplay.playback&&(thpracReplay.generation!=worldGeneration||frame!=thpracReplay.playbackWorldFrames||thpracReplay.auxiliaryCursor!=thpracReplay.auxiliary.size()))
             ||(ordinaryReplayAuxiliary.active&&(ordinaryReplayAuxiliary.generation!=worldGeneration||frame!=ordinaryReplayAuxiliary.worldFrames||ordinaryReplayAuxiliary.cursor!=ordinaryReplayAuxiliary.inputs.size()))
             ||(nativeTouch.playback&&(nativeTouch.generation!=worldGeneration||frame!=nativeTouch.worldFrames||nativeTouch.cursor!=nativeTouch.events.size()))))){
@@ -4016,6 +4035,17 @@ int th128_world_pause_tick(unsigned holding,unsigned pressed){
         operationError="pause ANM tick requires active owner and completed real sound boundary";return 0;
     }
     try{
+        if(replayTerminal.pauseOwnsSettlement&&originalPauseMenu->state().kind==th128::pause::Kind::ReplayFinished){
+            if(!replayTerminal.requested){
+                struct ReplaySettlementGuard {
+                    bool& advancing;
+                    explicit ReplaySettlementGuard(bool& value):advancing(value){advancing=true;}
+                    ~ReplaySettlementGuard(){advancing=false;}
+                } guard(replayTerminal.advancingPausedWorld);
+                if(th128_world_tick()!=1)return 0;
+            }
+            if(replayTerminal.requested&&perfectHudConfigured)perfectHud->score(scoreRaw);
+        }
         if(normalTerminal.transition.bound()){
             if(!normalTerminal.transition.tickPaused(worldGeneration,ordinaryGlobalTaskControls(),operationError))return 0;
             projectOrdinaryGlobalFade();
@@ -4044,8 +4074,11 @@ const char* th128_world_pause_state(){
     std::ostringstream output;
     if(!originalPauseMenu){originalPauseStateText="{\"configured\":false,\"active\":false}";return originalPauseStateText.c_str();}
     const auto& menu=originalPauseMenu->state();
-    output<<"{\"configured\":true,\"active\":"<<(menu.active?"true":"false")
-        <<",\"kind\":"<<int(menu.kind)<<",\"ready\":"<<(menu.ready?"true":"false")
+    output<<"{\"configured\":true,\"active\":"<<(menu.active?"true":"false");
+    if(menu.active&&replayTerminal.pauseOwnsSettlement&&menu.kind==th128::pause::Kind::ReplayFinished)
+        output<<",\"replaySettlementFrame\":"<<world->frame()
+            <<",\"replaySettling\":"<<(replayTerminal.requested?"false":"true");
+    output<<",\"kind\":"<<int(menu.kind)<<",\"ready\":"<<(menu.ready?"true":"false")
         <<",\"selection\":"<<menu.selection<<",\"rows\":"<<menu.rows
         <<",\"confirm\":"<<(menu.confirm?"true":"false")<<",\"confirmSelection\":"<<menu.confirmSelection
         <<",\"closing\":"<<(menu.closing?"true":"false")<<",\"action\":"<<th128_world_pause_action()
@@ -4518,7 +4551,7 @@ int th128_world_tick(){
     if(replayTerminal.requested){operationError="completed native Replay terminal cannot generate further World input";return 0;}
     if(normalTerminal.requested){operationError="pending ordinary ending requires audio-first controller consumption before another World update";return 0;}
     if(world->faulted())return 0;
-    if(th128_world_pause_active()){operationError="actual World tick is suspended by original pause/GameOver owner";return 0;}
+    if(th128_world_pause_active()&&!replayTerminal.advancingPausedWorld){operationError="actual World tick is suspended by original pause/GameOver owner";return 0;}
     const int hudScoreAtFrameStart=scoreRaw;
     const bool settleGameOver=playerDeathConfigured&&playerHit->snapshot().gate.stateF78==2
         &&playerHit->snapshot().stateTimer.current>=30&&motivationRaw<0&&!debugInfiniteRespawnRun;
@@ -5037,7 +5070,10 @@ int th128_world_tick(){
     if(success&&world->positionIntegrated()&&!laserLines->tickEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(success&&playerConfigured&&!playerHit->tickLaserEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(success&&perfectHudConfigured){
-        perfectHud->score(hudScoreAtFrameStart);
+        if(stageTransitionConfigured&&stageTransition->elapsed()==0&&stageTransition->state().settlementDone){
+            perfectHud->initializeScore(scoreRaw);
+            perfectHud->retireSpellTimes();
+        }else if(!replayTerminal.pauseOwnsSettlement)perfectHud->score(hudScoreAtFrameStart);
         if(!perfectHud->tick(operationError)){world->reportRuntimeFault(operationError);return 0;}
     }
     if(success&&geometryConfigured&&!geometryEffects->tickPrimary(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -5046,8 +5082,11 @@ int th128_world_tick(){
     if(success&&messagesConfigured&&!messageVisuals->tick(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(success&&spellsConfigured){
         const auto enemy=world->bossEntity(0);const auto spell=world->phaseSpellContext();
-        const std::array<float,3> position=enemy?std::array{enemy->x,enemy->y,enemy->z}:std::array{0.f,0.f,0.f};
-        if(!spellVisuals->tick(position,spell&&(spell->flags&1u),operationError)){world->reportRuntimeFault(operationError);return 0;}
+        const auto boss=enemy?std::array{enemy->x,enemy->y,enemy->z}:std::array{0.f,0.f,0.f};
+        const auto player=world->playerAimPosition();
+        if(!spellVisuals->tick(boss,{player.x,player.y,player.z},spell&&(spell->flags&1u),operationError)){
+            world->reportRuntimeFault(operationError);return 0;
+        }
         if(spellResultFrames>0)--spellResultFrames;
     }
     if(world->positionIntegrated()) {
@@ -5110,6 +5149,16 @@ int th128_world_tick(){
         // finishes the current battle frame before running the menu.
         tickGuard.release();
         return openOriginalWorldPause(1,true)?2:0;
+    }
+    // Original playback opens its end menu during MSG21 while the clear manager keeps ticking.
+    // Web recordings with auxiliary or direct-touch packets retain their existing end boundary.
+    if(success&&replayTerminal.begun&&replayTerminal.counter==0&&originalPauseMenu
+        &&!ordinaryReplayAuxiliary.active&&!nativeTouch.playback){
+        tickGuard.release();
+        replayTerminal.pauseOwnsSettlement=true;
+        if(openOriginalWorldPause(2,false))return 2;
+        replayTerminal.pauseOwnsSettlement=false;
+        return 0;
     }
     if(success&&debugRecordDriver.bound)debugRecordDriver.phase=2;
     return success?1:0;
@@ -5367,11 +5416,18 @@ const char* th128_world_bullet_draws() {
             }
         }
     }
-    for(const auto& bullet:world->bullets().snapshots()) {
+    std::array<const th128::bullet::Birth*,th128::bullet::Manager::Capacity> bulletScratch;
+    const auto bullets=world->bullets().presentationOrder(bulletScratch);
+    if(!bullets){presentationError="Unsupported original bullet draw group";bulletDraws="[]";return bulletDraws.c_str();}
+    for(const auto* queued:*bullets) {
+        const auto& bullet=*queued;
         const auto found=bulletAnimations.find(bullet.id);
         if(found==bulletAnimations.end()){presentationError="Missing committed bullet animation";bulletDraws="[]";return bulletDraws.c_str();}
         const auto* state=bulletVisuals->animationState(found->second);
         if(!state){presentationError="Stale bullet animation generation";bulletDraws="[]";return bulletDraws.c_str();}
+        // The native bullet draw callback writes this origin into the live VM.
+        // Ice clones that VM even when a late display has skipped a logic tick.
+        found->second.lastDrawOrigin=std::array{bullet.state.position.x,bullet.state.position.y,bullet.state.position.z};
         if(found->second.hasSecondary){
             const auto* secondary=bulletVisuals->animationState(found->second,true);
             if(secondary&&secondary->visible&&(secondary->flags&2U)&&!secondary->deleteRequested){
@@ -5510,6 +5566,7 @@ const char* th128_world_bullet_draws() {
             bulletDraws="[]";return bulletDraws.c_str();
         }
     }
+    const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
     if(playerConfigured){
         const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
         if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
@@ -5623,8 +5680,8 @@ const char* th128_world_bullet_draws() {
         if(stageTransitionConfigured&&age>120)
             alpha=std::min(255,(age-121)*255/30);
         else if(stageCarry.sourceOriginalReplay&&stageCarry.scalarRestoredGeneration==worldGeneration
-            &&frame>10&&frame<43)
-            alpha=255-std::max(0,frame-13)*255/30;
+            &&frame>31&&frame<64)
+            alpha=255-std::max(0,frame-34)*255/30;
         if(alpha>0){
             const auto bank=scoreFont.bank(11);
             if(!bank||bank->sprites.size()<=313){presentationError="missing original white field sprite";bulletDraws="[]";return bulletDraws.c_str();}
@@ -5694,7 +5751,7 @@ const char* th128_world_bullet_draws() {
             }
         }
     }
-    if(headPowerConfigured){
+    if(headPowerConfigured&&!outgoingStage&&!battleMessageActive()&&!(stageManager.flags5a04&8u)){
         const auto player=world->playerAimPosition();
         const auto head=th128::hud::headPower(grazeGlobals.powerRaw,playerHit->snapshot().heldTimer.current,player.x,player.y);
         const auto bank=scoreFont.bank(11);

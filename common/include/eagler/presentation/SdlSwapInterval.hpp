@@ -6,15 +6,34 @@
 
 namespace eagler::presentation {
 
+// GLX 只能经扩展设交换间隔；X11 软件渲染的客户端一个都没有，SDL 读回的默认值即 0
+inline bool GlxLacksSwapIntervalControl(SDL_Window *window)
+{
+    const auto properties = SDL_GetWindowProperties(window);
+    const auto display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+    if (!display || SDL_EGL_GetWindowSurface(window)) return false;
+    using QueryExtensions = const char *(*)(void *, int);
+    const auto query = reinterpret_cast<QueryExtensions>(SDL_GL_GetProcAddress("glXQueryExtensionsString"));
+    const char *extensions =
+        query ? query(display, SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_SCREEN_NUMBER, 0)) : NULL;
+    if (!extensions) return false;
+    return !SDL_strstr(extensions, "GLX_EXT_swap_control") && !SDL_strstr(extensions, "GLX_MESA_swap_control") &&
+           !SDL_strstr(extensions, "GLX_SGI_swap_control");
+}
+
 inline bool DisableSwapSynchronization()
 {
-    if (!SDL_GL_SetSwapInterval(0)) return false;
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+    if (!SDL_GL_SetSwapInterval(0)) {
+        if (!GlxLacksSwapIntervalControl(window)) return false;
+        SDL_Log("GLX exposes no swap interval control; leaving the default");
+    }
 
     int interval = 0;
     if (!SDL_GL_GetSwapInterval(&interval)) return false;
     if (interval != 0) return SDL_SetError("Expected GL swap interval 0, got %d", interval);
 
-    if (SDL_EGL_GetWindowSurface(SDL_GL_GetCurrentWindow())) {
+    if (SDL_EGL_GetWindowSurface(window)) {
         // SDL reads back the requested EGL interval. EGL can clamp it to the config's minimum.
 #ifdef _WIN32
         using GetConfigAttrib = unsigned int (__stdcall *)(SDL_EGLDisplay, SDL_EGLConfig, SDL_EGLint, SDL_EGLint*);

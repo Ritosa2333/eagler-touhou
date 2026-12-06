@@ -101,6 +101,34 @@ after(() => {
 
 let seq = 0;
 
+test('publishes both backends from a paired manifest and rejects a missing accelerated artifact', () => {
+  const dir = join(base, `case-${++seq}`);
+  const fixture = makeFixture(dir);
+  const { siteRoot, coreRoot, coreGeneration, resourceZip, manifestPath } = fixture;
+  const manifestPathInCore = join(coreRoot, 'site', 'runtime', 'build.json');
+  const manifest = JSON.parse(readFileSync(manifestPathInCore, 'utf8'));
+  const fastGeneration = 'b'.repeat(64), fastDirectory = `runtime/builds/${fastGeneration}`;
+  const fastCore = Buffer.from('export default function nativeFactory(){return {};}');
+  const fastWasm = Buffer.from('synthetic-native-wasm');
+  manifest.wasmEh = {
+    generation: fastGeneration, entry: `${fastDirectory}/core.mjs`,
+    artifacts: {
+      'core.mjs': { bytes: fastCore.length, sha256: sha(fastCore) },
+      'core.wasm': { bytes: fastWasm.length, sha256: sha(fastWasm) },
+    },
+  };
+  write(manifestPathInCore, Buffer.from(JSON.stringify(manifest)));
+  write(join(coreRoot, 'site', fastDirectory, 'core.mjs'), fastCore);
+  const options = { siteRoot, coreRoot, coreBuild: { generation: coreGeneration },
+    resourceZip, packageManifest: manifestPath, outputRoot: join(dir, 'out') };
+  assert.throws(() => buildOnlineSite(options), /Wasm EH.*core\.wasm.*missing/);
+  assert.equal(existsSync(options.outputRoot), false);
+  write(join(coreRoot, 'site', fastDirectory, 'core.wasm'), fastWasm);
+  buildOnlineSite(options);
+  assert.deepEqual(readFileSync(join(options.outputRoot, manifest.wasmEh.entry)), fastCore);
+  assert.deepEqual(readFileSync(join(options.outputRoot, fastDirectory, 'core.wasm')), fastWasm);
+});
+
 test('assembles a complete static root with the game entry as index.html', () => {
   root = join(base, `case-${++seq}`);
   mkdirSync(root, { recursive: true });

@@ -5,12 +5,13 @@ const keys=[...new Set([...source.matchAll(/["']((?:help|touch|settings|player)_
 const languages=await Promise.all(['zh-CN','en','ja'].map(async locale=>JSON.parse(await readFile(new URL(`launcher/messages/${locale}.json`,root),'utf8'))));
 for(const [i,locale] of ['zh','en','ja'].entries()){
   const path=new URL(`native/lib/l10n/launcher_${locale}.arb`,root);
-  const arb=JSON.parse(await readFile(path,'utf8'));
+  const previous=await readFile(path,'utf8'),eol=previous.includes('\r\n')?'\r\n':'\n';
+  const arb=JSON.parse(previous);
   for(const [target,key] of Object.entries({touchEditorReset:'action_reset',touchEditorDoubleBombHint:'touch_doubleTapBombHint',touchEditorThpracHint:'touch_thpracButtonsHint',touchEditorOpacityHint:'touch_opacityHint'})){
     if(typeof languages[i][key]!=='string')throw new Error(`Missing touch message ${key}`);
     arb[target]=languages[i][key];
   }
-  await writeFile(path,JSON.stringify(arb,null,2)+'\n');
+  await writeFile(path,(JSON.stringify(arb,null,2)+'\n').replaceAll('\n',eol));
 }
 const rows=keys.map(key=>{
   const values=languages.map(language=>{if(!(key in language))throw new Error(`Missing touch message ${key}`);return JSON.stringify(language[key]);});

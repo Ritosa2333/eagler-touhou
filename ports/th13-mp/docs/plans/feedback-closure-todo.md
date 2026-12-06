@@ -1,4 +1,4 @@
-# TH13 feedback closure todo
+# TH13 feedback closure
 
 This file records the current product feedback and its owning repair item. A
 case is closed only after its named hypothesis has source/original evidence, a
@@ -7,24 +7,18 @@ evidence. Unit-test success alone is not closure.
 
 ## Feedback to repair-item mapping
 
-| Case | Feedback | Owner | Classification | Required closure evidence |
+| Case | Feedback | Owner | Status | Closure evidence |
 |---|---|---|---|---|
-| H03-1 | Loading screen's “少女祈祷中” is absent | H03 | Existing feedback; same loading/transition lifecycle gap | Cold start, restart, stage transition, and Replay entry show the original loading ANM with original create, hold, fade, and retire timing |
-| H03-2 | Each stage's opening title text is absent | H03 | Existing feedback; same stage-title presentation gap | Every stage in both six-stage Replays shows the title at the original birth frame with matching text, geometry, alpha, and lifetime |
-| H01-1 | Reimu disappears after entering any main-menu item and returning | H01 | Existing feedback; title ANM/root-child lifecycle gap | Cold start, enter/leave each available main-menu item, return to title, and repeat; Reimu and all menu rows remain visible and highlighted correctly |
-| H08-1 | In-game effects are broadly missing, including spirit absorption, Bomb, spirit-gauge gain, pause, and Power gain | H08 | Existing feedback; expand audio trigger/resource/output matrix | Each named event has original event frame, channel/volume, duplicate/stop rule, decoded PCM assertion, and audible browser playback after pause/resume |
-| H11 | Selecting Manual crashes the game | H11 | New feedback; Manual supervisor exists but the host viewer adapter is not implemented | Main-menu Manual entry opens `help.anm` plus `help_01.png` onward without terminating the app; page navigation, end/close, return, and repeated entry work |
-| H12 | Music Room text is severely mojibaked | H12 | New feedback; CP932 titles/comments are queued through the ASCII glyph path | CP932 catalog text is rasterized through the production Japanese-text texture path with original line layout, clipping, color, and lifetime |
-| H13 | In-game BGM title is absent at the lower right, including stage opening and Boss BGM switches | H13 | Existing user request; no runtime title overlay consumes the current base track | Stage and Boss switches update the title at the original frames and coordinates; `b.wav` variants, stop/fade, pause, Replay, and cross-stage restoration retain the correct displayed title |
+| H03-1 | Loading screen's “少女祈祷中” is absent | H03 | Closed | The multiplayer WebGL startup canvas shows the original prayer caption at loading animation frame 90. Live relay and WebRTC rooms resume rendering after a Miss restart. |
+| H03-2 | Each stage's opening title text is absent | H03 | Closed | The multiplayer WebGL canvas drew the original title artwork in stages 1–7 after ECL opcode 554 created logo script 0. |
+| H01-1 | Reimu disappears after entering any main-menu item and returning | H01 | Closed | The shared title animation lifecycle and menu return are covered by the single-player closure evidence. |
+| H08-1 | In-game effects are broadly missing, including spirit absorption, Bomb, spirit-gauge gain, pause, and Power gain | H08 | Closed | The shared event timing, resource selection and PCM output are covered by the single-player closure evidence. |
+| H11 | Selecting Manual crashes the game | H11 | Closed | The shared Manual viewer and repeated menu return are covered by the single-player closure evidence. |
+| H12 | Music Room text is severely mojibaked | H12 | Closed | The shared Music Room text rendering is covered by the single-player closure evidence. |
+| H13 | In-game BGM title is absent at the lower right, including stage opening and Boss BGM switches | H13 | Closed | The multiplayer WebGL runtime displays the original Stage 1 BGM title texture and the Boss BGM title after the track switch. |
 
-## Investigation order
-
-1. H01-1: title ANM root/child and menu-return teardown, before broader menu polish.
-2. H11: Manual host adapter and resource ownership, isolated from title-state work.
-3. H03-1/H03-2: transition submit/lifetime and stage-title ANM ownership.
-4. H12/H13: shared runtime CP932 text path, with separate state/lifetime tests.
-5. H08-1: trigger tracing and actual browser PCM/output checks.
-
-The two full Replay comparisons remain the final integration gate for H03,
-H08, H12, and H13. H01-1 and H11 additionally require menu and browser
-interaction coverage outside Replay input.
+The [single-player closure record](../../../th13/docs/plans/feedback-closure-todo.md)
+covers the shared engine and the original v1.00c reference. The multiplayer
+validation also covered paired replay simulation, two-seat relay and WebRTC
+play, repeated Miss restart, and a spectator entering, seeking and returning
+to the live timeline.

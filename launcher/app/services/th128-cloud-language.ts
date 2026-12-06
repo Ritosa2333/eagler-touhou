@@ -1,3 +1,4 @@
+import {languagePackCacheKey} from './language-pack';
 import {validatePackageFileDeclaration} from '../../package/package-descriptor.mjs';
 import {fetchPackageFile} from '../../package/package-installer.mjs';
 import type {SiteGameManifest} from '../../src/contracts/site-manifest.mts';
@@ -18,6 +19,16 @@ function selectedLanguage(value: string): keyof typeof th128Languages {
   return 'ja';
 }
 
+// Keep this edition in the same per-game cache used by the install sheet.
+export async function cachedTh128Edition(cache: Cache | null, language: string, path: string, baseUrl: string) {
+  if (!cache) return false;
+  try {
+    const receipt = await (await cache.match(new URL(path, baseUrl)))?.json();
+    return receipt?.locale === language && /^[a-f0-9]{64}$/.test(receipt.file?.sha256) &&
+      !!(await cache.match(languagePackCacheKey('th128', language, receipt.file.sha256, baseUrl)))?.ok;
+  } catch {return false;}
+}
+
 export async function prepareTh128CloudLanguage({packs, multiplayer, language, baseUrl, fetchImpl, signal, translate: t, onProgress, onFallback}: {
   packs: NonNullable<SiteGameManifest['th128LanguagePacks']>;
   multiplayer: boolean;
@@ -34,7 +45,9 @@ export async function prepareTh128CloudLanguage({packs, multiplayer, language, b
     if (!path) throw new Error(t('language.empty'));
     const url = new URL(path, baseUrl);
     if (url.origin !== new URL(baseUrl).origin) throw new Error('Invalid TH128 cloud language URL');
-    const response = await fetchImpl(url, {cache: 'force-cache', signal});
+    let cache: Cache | undefined;
+    try {cache = await globalThis.caches?.open('eagler-touhou-language-packs-v1');} catch {}
+    const response = await cache?.match(url).catch(() => undefined) ?? await fetchImpl(url, {cache: 'force-cache', signal});
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const descriptor = await response.json();
     if (descriptor?.schema !== 'eagler-touhou/th128-language/1' || descriptor.game !== 'th128' ||
@@ -47,13 +60,26 @@ export async function prepareTh128CloudLanguage({packs, multiplayer, language, b
         !declaration.parts || declaration.parts.some(part => !/^objects\/[a-f0-9]{2}\/[a-f0-9]{64}\.bin$/.test(part.source))) {
       throw new Error('Invalid TH128 cloud language declaration');
     }
-    let cache: Cache | undefined;
-    try {cache = await globalThis.caches?.open('eagler-th128-cloud-languages-v1');} catch {}
-    const key = new URL(declaration.sha256, url);
+    const key = languagePackCacheKey('th128', id, declaration.sha256, baseUrl);
     const valid = async (archive: Blob) => archive.size === declaration.bytes &&
       await sha256Hex(new Uint8Array(await archive.arrayBuffer())) === declaration.sha256;
     let archive: Blob | null = null;
     try {archive = await (await cache?.match(key))?.blob() ?? null;} catch {}
+    if (!archive && globalThis.caches) {
+      // Migrate verified downloads made by earlier launcher versions.
+      const oldName = 'eagler-th128-cloud-languages-v1';
+      try {
+        if (cache && await globalThis.caches.has(oldName)) {
+          const old = await globalThis.caches.open(oldName), oldKey = new URL(declaration.sha256, url);
+          const previous = await (await old.match(oldKey))?.blob();
+          if (previous && await valid(previous)) {
+            await cache.put(key, new Response(previous));
+            await old.delete(oldKey);
+            archive = previous;
+          }
+        }
+      } catch {}
+    }
     if (archive && await valid(archive)) {
       signal?.throwIfAborted();
     } else {
@@ -66,6 +92,7 @@ export async function prepareTh128CloudLanguage({packs, multiplayer, language, b
       onProgress?.({stage: 'language', message: t('language.downloadComplete'), completion: 'language'});
     }
     signal?.throwIfAborted();
+    try {await cache?.put(url, Response.json(descriptor));} catch {}
     return {id, declaration, archive};
   }
 

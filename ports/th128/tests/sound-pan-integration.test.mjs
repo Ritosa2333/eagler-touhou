@@ -101,6 +101,60 @@ test('production same-ID frame requests coalesce to one voice and preserve pendi
   queue.dispose();
 });
 
+test('retriggering an active stereo sound replaces only its source and applies the new pan',()=>{
+  const {queue,nodes}=queueWith({id:2,numberOfChannels:2});
+  queue.play(1,-192);
+  assert.equal(queue.flush(),1);
+  const channel=queue.channels.get(1);
+  const first=channel.source,pan=channel.pan,volume=channel.gain;
+  const graphNodes=nodes.length;
+
+  channel.item.volumeRaw=-1200;
+  queue.play(1,192);
+  assert.equal(queue.flush(),1);
+  const second=channel.source;
+  assert.notEqual(second,first);
+  assert.equal(first.stopped,true);
+  assert.equal(first.disconnected,true);
+  assert.equal(nodes.length,graphNodes+1);
+  assert.equal(channel.pan,pan);
+  assert.equal(channel.gain,volume);
+  assert.equal(second.connections[0].target,pan.splitter);
+  assert.equal(volume.gain.value,Math.pow(10,-1200/2000));
+  assert.equal(pan.left.gain.value,Math.pow(10,-.5));
+  assert.equal(pan.right.gain.value,1);
+
+  first.onended();
+  assert.equal(channel.source,second);
+  assert.equal(pan.splitter.disconnected,false);
+  assert.equal(queue.stop(1),true);
+  assert.equal(second.stopped,true);
+  assert.equal(pan.splitter.disconnected,true);
+  assert.equal(volume.disconnected,true);
+  queue.dispose();
+});
+
+test('retriggering a sound after the audio output changes builds a graph for that output',()=>{
+  const {queue,nodes}=queueWith({id:2,numberOfChannels:2});
+  queue.play(1,0);
+  assert.equal(queue.flush(),1);
+  const channel=queue.channels.get(1);
+  const oldSource=channel.source,oldVolume=channel.gain,oldPan=channel.pan;
+
+  // A pause menu temporarily switches the same sound queue to its own context.
+  const menuOutput=node('menu');
+  queue.context=context(nodes);
+  queue.gain=menuOutput;
+  queue.play(1,0);
+  assert.equal(queue.flush(),1);
+  assert.equal(oldSource.stopped,true);
+  assert.equal(oldVolume.disconnected,true);
+  assert.equal(oldPan.splitter.disconnected,true);
+  assert.equal(channel.gain.connections[0].target,menuOutput);
+  assert.equal(channel.source.connections[0].target,channel.pan.splitter);
+  queue.dispose();
+});
+
 test('production stereo matrix preserves authored channels and onended releases graph',()=>{
   const {queue,nodes}=queueWith({id:2,numberOfChannels:2});
   assert.equal(queue.play(1,0),true);

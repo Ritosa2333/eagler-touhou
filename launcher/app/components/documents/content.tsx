@@ -8,6 +8,9 @@ import {withUiLanguage, type UiLocale} from '../../../src/launcher/i18n.mts';
 type Node = DefaultTreeAdapterMap['node'];
 const tableContainers = new Set(['table', 'thead', 'tbody', 'tr']);
 const plainText = (node:Node,depth=0):string => depth>64?'':node.nodeName==='#text' ? (node as DefaultTreeAdapterMap['textNode']).value : 'childNodes' in node ? node.childNodes.map(child=>plainText(child,depth+1)).join('') : '';
+export function helpContentText(html: string) {
+  return parseFragment(html).childNodes.map(node => plainText(node)).join(' ').replace(/\s+/g, ' ').trim();
+}
 
 /** Render the shared authored vocabulary as React nodes. Full pages also collect TOC anchors. */
 export function renderHelpContent(html:string, base:URL, locale:UiLocale, toc?:TOCItemType[]) {
@@ -20,10 +23,12 @@ function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemT
     let url:URL; try{url=new URL(value,base);}catch{return undefined;}
     if(!['http:','https:',...(mail?['mailto:']:[])].includes(url.protocol))return undefined;
     if(url.origin!==base.origin)return url.href;
-    if(value.startsWith('#'))return toc?value:url.href;
-    if(!toc&&url.pathname===base.pathname&&url.search===base.search&&url.hash)return url.href;
+    // Embedded documents share the prerender base; never expose that origin in links.
+    const local = toc || base.origin === 'https://eagler.invalid';
+    if(value.startsWith('#'))return local?value:url.href;
+    if(!local&&url.pathname===base.pathname&&url.search===base.search&&url.hash)return url.href;
     if(/\/compatibility(?:\.(?:en|ja))?\.html$/.test(url.pathname))url.pathname=url.pathname.replace(/compatibility(?:\.(?:en|ja))?\.html$/,`compatibility${locale==='zh-CN'?'':'.'+locale}.html`);
-    const path=toc?url.pathname+url.search+url.hash:url.href;
+    const path=local?url.pathname+url.search+url.hash:url.href;
     return /\/(?:faq|about|guide|multiplayer|lobby|profile|login)\.html$/.test(url.pathname)?withUiLanguage(path,locale):path;
   };
   const render=(node:Node,key:number,depth=0):ReactNode=>{

@@ -1409,6 +1409,26 @@ function preparationFixture({
   };
 }
 
+for(const mode of ['split','missing-index','import','local'])test(`th075 room resource source is shared with native preparation (${mode})`,async()=>{
+  const controller=new AbortController(),events=[];
+  let generation=mode==='local'?{game:'th075'}:null;
+  const host={shared:{resourceMode:mode==='import'?'import':'external',runtimeManifest:'runtime-manifest.json'},games:{th075:{
+    multiplayerRuntime:'runtime/th075/mp.html',
+    ...(mode==='missing-index'?{}:{th075MultiplayerAssets:{path:'assets/th075mp/index.json',sha256:hash}}),
+  }}};
+  const service=owner.createRoomPreparation({
+    acquisition:{getMetadata:()=>({siteManifest:host}),getGameVersion:()=> 'original',getResourceMode:()=> 'lazy',
+      readCurrent:async()=>({generation,installation:generation?{source:'local'}:null}),refreshInstalled:async()=>{},
+      fetchImpl:async()=>assert.fail('preparation gate cannot download full game data')},
+    requestInstallation:async()=>{events.push('install');generation={game:'th075'};},metadataReady:async()=>{},
+    activeWorker:async()=>null,baseUrl:'https://launcher.invalid/',translate:key=>key,
+    dependencies:{prepareRuntime:async()=>{events.push('program');return {generation:hash};}},
+  });
+  const result=await service.prepare({product:'th075mp',signal:controller.signal,isCurrent:()=>true},()=>{});
+  assert.equal(result.runtimeGeneration,hash);
+  assert.deepEqual(events,mode==='import'||mode==='missing-index'?['install','program']:['program']);
+});
+
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {
   const fixture = preparationFixture({ installed: false });
   const prepared = await fixture.service.prepare(fixture.context, fixture.report);

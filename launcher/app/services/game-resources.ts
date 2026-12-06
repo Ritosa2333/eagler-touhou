@@ -13,7 +13,7 @@ import type {InstalledPackageGeneration} from '../../src/contracts/package-read-
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
 import type {Translate} from '../i18n';
 import {GameDataAcquisitionError} from './game-data-acquisition';
-import {includesOggTrack, runtimeOggFileIds} from './game-music-selection';
+import {includesOggTrack, oggStartup, runtimeOggFileIds} from './game-music-selection';
 import {checkPreparationAbort, preparationErrorText, type PackageAcquisition, type PreparationProgress, type OriginalMusicProgress} from './package-acquisition';
 
 export function originalMusicProgress(state: OriginalMusicProgress, t: Translate): PreparationProgress {
@@ -69,7 +69,7 @@ export async function ensureRequiredSharedResources(generation: InstalledPackage
   let missing = required.filter(path => !targets.has(path));
   if (!missing.length) return generation;
   if(acquisition.reuseSharedFonts) {
-    generation=await acquisition.reuseSharedFonts(generation,missing,signal);
+    generation=await acquisition.reuseSharedFonts(generation,missing,signal,generation.game==='th128');
     missing=missing.filter(path=>!generation!.descriptor.base.files.some(id=>generation!.descriptor.files[id].target===path && generation!.files[id]?.objectId));
     if(!missing.length)return generation;
   }
@@ -215,10 +215,10 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   if (embedded && music !== 'ogg-akyu') return {generation, music};
   const fallback: MusicMode = embedded ? 'ogg-stream' : PRODUCT_GAMES[generation.game].musicCapabilities?.midi === true ? 'midi' : 'none';
   checkPreparationAbort(signal);
-  const declared = runtimeOggFileIds(generation.descriptor, productId);
-  const initial = completeSet ? declared : declared.slice(0, 2);
+  const startup = oggStartup(generation, {productId, music, completeSet});
+  const initial = startup.fileIds;
   if (initial.length === 0) return {generation, music: fallback};
-  if (initial.every(id => !!generation.files[id]?.objectId)) return {generation, music};
+  if (startup.ready) return {generation, music};
   const linked = linkAbortSignals(signal, downloadSignal);
   try {
     onMusicDownloadActivity?.(true);
@@ -247,7 +247,7 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
       fetchImpl: acquisition.getPackageFetch(generation.game),
       onProgress: progress => onProgress?.({stage: 'music', message: t('music.preparingInitialOggProgress', {...progress}), completed: progress.completed, total: progress.total})});
     checkPreparationAbort(signal);
-    if (!initial.every(id => !!result.generation.files[id]?.objectId)) throw new Error(t('music.initialOggPersistFailed'));
+    if (!oggStartup(result.generation, {productId, music, completeSet}).ready) throw new Error(t('music.initialOggPersistFailed'));
     // The running DATA stays pinned. A newer publication/current cannot be
     // silently attached as optional resources for an older native document.
     if (JSON.stringify(result.generation.descriptor) !== JSON.stringify(generation.descriptor) || generation.descriptor.base.files.some(id => JSON.stringify(result.generation.files[id]) !== JSON.stringify(generation.files[id]))) throw new Error(t('music.initialOggPersistFailed'));

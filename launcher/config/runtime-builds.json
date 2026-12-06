@@ -228,6 +228,7 @@
       "workspaceRepository": "th075",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": ["formats/th075-content.mjs", "formats/th075-content.d.mts", "tools/cp932.mjs"],
         "build": [
           "web/scripts/build-sdl.mjs",
           "--release",
@@ -463,7 +464,8 @@
         "commonMarker": "contracts/product-catalog.mjs"
       },
       "variants": {
-        "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}}
+        "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}},
+        "multiplayer": {"workspaceRepository": "th128mp", "features": {"thcrap": false, "thprac": false}, "cache": {}}
       }
     },
     "th13": {
@@ -511,6 +513,7 @@
       "workspaceRepository": "th17",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": ["tools/cp932.mjs"],
         "build": [
           "web/scripts/build-sdl-application.mjs",
           "--release"

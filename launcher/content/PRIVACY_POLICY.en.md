@@ -16,7 +16,7 @@ We store passwords as hashes. We generally keep email addresses, IP addresses, s
 
 ## Access and deletion
 
-You can contact us through the site to ask what personal information we hold about you. You can usually request account deletion in your account settings or by contacting an admin. Once we receive a request, we stop collecting that data, set existing records aside, and usually delete or anonymize them within 30 business days. Account deletion may be limited for banned accounts or serious abuse, and relevant records may be kept.
+You can contact us through the site to ask what personal information we hold about you. To request account deletion, contact an admin. Once we receive a request, we stop collecting that data, set existing records aside, and usually delete or anonymize them within 30 business days. Account deletion may be limited for banned accounts or serious abuse, and relevant records may be kept.
 
 Minors must use the site with a parent or guardian's permission and guidance. Guardians can contact us to ask about their child's data or request deletion of data collected without their permission.
 

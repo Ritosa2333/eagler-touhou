@@ -445,7 +445,7 @@ constexpr AddressAnchor kAnchors[] = {
     {"title-stage-scores", 0x4513C0, "game/TitleScene.cpp draw_stage_practice_scores（Stage 1..6 练习最高分）"},
     {"title-player-data-draw", 0x453030, "game/TitleScene.cpp draw_player_data（排名页 10 行 + 各页底部游玩次数 / 时长 / 通关次数）"},
     {"title-replay-list-draw", 0x451D50, "game/TitleScene.cpp draw_replay_list / print_replay_list_row（sub2：页 0 No.%.2d 行 x=32 行距 15、User 页 \"%s  %s\" 行（原版 5 个 %s 只压 4 个串的 UB 按 (null) / 0.0 还原）；sub4：选中行滑到 y=80 + 7 关 \"%s  %.8d%d\"（下一关段头 +0x34/+0x3c，末关用户块 +0x14/+0x94））"},
-    {"title-replay-scan", 0x451560, "game/TitleScene.cpp scan_replay_slots（槽 0..24 = th16_01..25.rpy；25..74 = replay/th16_ud????.rpy 按名字序，+0x223 取 ud 后 4 字节）"},
+    {"title-replay-scan", 0x451560, "game/TitleScene.cpp scan_replay_slots（槽 0..24 = th16_01..25.rpy；25..74 = replay/th16_ud????.rpy 按名字序，+0x223 取 ud 后 4 字节；目录枚举与名字序在 game/ReplayDirectory.cpp）"},
     {"title-name-entry", 0x4532F0, "game/TitleScene.cpp update_name_entry（title_origin=3 → 画面 0xe：th128_08、0x43e250 入榜（关卡记 8）、13 列字符表、End 写名次与 last_name；未续关 → 0xf）"},
     {"title-name-entry-draw", 0x4538B0, "game/TitleScene.cpp draw_name_entry_ranks（10 条排名：入榜名次白 / 其余 0xff808040；入榜行名字输入 x=58）"},
     {"title-replay-save", 0x453C10, "game/TitleScene.cpp update_name_confirm（画面 0xf：25 槽 0x447ef0 → 0x4483b0(1) 关卡记 8 → 名字输入 → 0x448400 存 th16_%.2d.rpy；取消回主菜单 th16_01）"},

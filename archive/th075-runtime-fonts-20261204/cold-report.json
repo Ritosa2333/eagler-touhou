@@ -1,0 +1,14 @@
+[
+  {
+    "lazy": "old",
+    "ready": true,
+    "legacyGlyphRequests": 0,
+    "fullDataRequests": 0
+  },
+  {
+    "lazy": "fresh",
+    "ready": true,
+    "legacyGlyphRequests": 0,
+    "fullDataRequests": 0
+  }
+]

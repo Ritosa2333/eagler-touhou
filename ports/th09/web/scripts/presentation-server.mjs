@@ -30,6 +30,8 @@ export async function presentationServer(port=0,{release=false,artifactDirectory
  files.set('/app/playback-clock.mjs',resolve(workspace,'../../common/browser/playback-clock.mjs'));
  files.set('/app/replay-player.mjs',resolve(workspace,'../../common/browser/versus-replay-th09.mjs'));
  files.set('/app/th09-replay-upload.mjs',resolve(workspace,'../../common/browser/th09-replay-upload.mjs'));
+ files.set('/app/competition-replay-upload.mjs',resolve(workspace,'../../common/browser/competition-replay-upload.mjs'));
+ files.set('/contracts/competition.mjs',resolve(workspace,'../../common/contracts/competition.mjs'));
  for(const name of ['cp932.bin','blend.bin','msgothic.ttc'])files.set('/'+name,resolve(fixtureAssets,name));
  const music=readdirSync(fixtureMusic).filter(n=>n.endsWith('.ogg')).sort();
  for(const name of music)files.set('/music/'+name,resolve(fixtureMusic,name));

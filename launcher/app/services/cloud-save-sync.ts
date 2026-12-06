@@ -324,6 +324,7 @@ export function createCloudSaveSync(ports: Ports) {
         publish({ product: productIds[0]!, error: 'cloudSave.syncPending' });
         return;
       }
+      let data: CloudSaveList | undefined;
       for (const record of pending) {
         const lease = await acquireProductLock(record.product);
         if (!lease) continue;
@@ -341,7 +342,9 @@ export function createCloudSaveSync(ports: Ports) {
           )
             continue;
           if (needsReview(record.product)) continue;
-          const data = await listCloudSaves(operationSignal);
+          // Product leases and compare-and-set uploads isolate each product;
+          // the other products' revisions are unchanged by this batch.
+          data ??= await listCloudSaves(operationSignal);
           check(operationSignal, user, lease);
           await synchronize(current, data, operationSignal, lease);
           check(operationSignal, user, lease);
