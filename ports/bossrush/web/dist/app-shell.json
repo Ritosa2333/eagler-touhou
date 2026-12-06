@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-9f74e5af0cddf53a188d89fe225ff6986d0f13845ba40fdd027fb50eec04c6fe",
+  "version": "sha256-4c8a1f0560702a3aeb44fea709ad5639a2dc7667bdf26dfc09e52eaf96898831",
   "files": [
     {
       "p": "bro.html",
@@ -114,8 +114,8 @@
     },
     {
       "p": "src/runtime_entry.mjs",
-      "n": 25426,
-      "h": "09696f7cf3eea3473ea8855ff0abb889957022d66eed1c3210c87fb1834ef792"
+      "n": 25979,
+      "h": "d31b5a8a8164784701d604d2bffb056ed0c5a66f5ca019f401c8d55594b6f917"
     },
     {
       "p": "src/save_files.mjs",

@@ -411,17 +411,23 @@ export async function startBRO(options = {}) {
           // 共同起跑帧，两端永远开不了闸（死锁）。只有真正的停摆（no-multi /
           // 帧异常）才 break。
           if (!r || (!r.advanced && !r.gated)) { accumulator = 0; return false; }
-          if (r.advanced && adapter.publishSpectatorFrame && adapter.spectatorUploader) {
-            try {
-              const rows = adapter._luaJsonCall('BRO_spectator_rows') || [];
-              const seed = adapter.netplay?.seed || 0;
-              adapter.publishSpectatorFrame(runtime.frames, seed, rows);
-            } catch { /* 观战尽力而为 */ }
-          }
           storage.tick(++runtime.frames);
           return true;
         };
 
+        // 观战上传每 rAF 只做一次（用本帧推进后的最终 runtime.frames）。
+        // 之前放在 stepOne 内，catchup 时每个 advanced 帧都跨 JS↔Lua 取全玩家行
+        // +packSpecInput+ws.send，主机落后越多上传越密，形成正反馈。观战按帧号
+        // 播放、协议容忍丢帧，中间帧不取样无副作用。端口保留协作者的
+        // netplay.gate.lastWallFrame 帧基准改动，仅把上传去重。
+        const publishSpectatorOnce = () => {
+          if (!(adapter.publishSpectatorFrame && adapter.spectatorUploader)) return;
+          try {
+            const rows = adapter._luaJsonCall('BRO_spectator_rows') || [];
+            const seed = adapter.netplay?.seed || 0;
+            adapter.publishSpectatorFrame(runtime.frames, seed, rows);
+          } catch { /* 观战尽力而为 */ }
+        };
         // 常规按时间步推进（消耗 accumulator）。
         while (accumulator >= stepMs && stepped < 4) {
           accumulator -= stepMs;
@@ -439,6 +445,7 @@ export async function startBRO(options = {}) {
             behind--;
           }
         }
+        if (stepped > 0) publishSpectatorOnce();
       } else {
         while (accumulator >= stepMs && stepped < 4) {
           input.syncHeld();
