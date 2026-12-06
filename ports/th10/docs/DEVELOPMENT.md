@@ -42,7 +42,7 @@ cmake --install $build --prefix $package --component NativeRuntime --config Rele
 & "$package/bin/th10.exe" --content 'C:/local-content/th10' --save 'C:/local-saves/th10'
 ```
 
-`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，资源读取与解码沿现有游戏任务执行。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频命令与提交。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
+`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，资源读取与解码沿现有游戏任务执行。默认从录像的首个有效关卡开始，`--stage 7` 可显式选择 Extra。`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频命令与提交。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
 
 ## 源码与验证
 
