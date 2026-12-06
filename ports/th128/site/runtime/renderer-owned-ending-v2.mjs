@@ -612,7 +612,15 @@ export class WebGlRenderer {
           [graphics.FRAGMENT_SHADER,`#version 300 es
           precision highp float;uniform sampler2D image;uniform vec3 fogColor;
           in vec2 coordinate;in vec4 color;in float fog;out vec4 fragment;
-          void main(){fragment=texture(image,coordinate)*color;if(fragment.a<1.0/255.0)discard;fragment.rgb=mix(fragment.rgb,fogColor,clamp(fog,0.0,1.0));}`]]){
+          void main(){
+            vec2 offset=vec2(1.0)-mod(gl_FragCoord.xy,2.0);
+            // Recover screen-linear UV/w and 1/w before moving to the logical pixel center.
+            vec3 value=vec3(coordinate,1.0)*gl_FragCoord.w;
+            vec3 center=value+dFdx(value)*offset.x+dFdy(value)*offset.y;
+            fragment=texture(image,center.xy/center.z)*color;
+            if(fragment.a<1.0/255.0)discard;
+            fragment.rgb=mix(fragment.rgb,fogColor,clamp(fog,0.0,1.0));
+          }`]]){
           const shader=graphics.createShader(kind);shaders.push(shader);graphics.shaderSource(shader,source);graphics.compileShader(shader);
           if(!graphics.getShaderParameter(shader,graphics.COMPILE_STATUS))throw new Error(graphics.getShaderInfoLog(shader));
           graphics.attachShader(program,shader);

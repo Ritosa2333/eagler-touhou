@@ -4875,6 +4875,10 @@ int th128_world_tick(){
     }
     if(playerShotsConfigured){
         if(shotHitsConfigured&&!damageFields->tickUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
+        // The original player update stops firing while the outgoing stage's
+        // replacement session has no shooting owner (0x43bfda); existing shots still tick.
+        const bool suspendFire=battleMessageActive()||(stageManager.flags5a04&8u)
+            ||(stageTransitionConfigured&&stageTransition->state().begun);
         if(!deathbombActivatedThisTick&&playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
             world->reportRuntimeFault(operationError);return 0;
         }
@@ -4882,7 +4886,7 @@ int th128_world_tick(){
             if(perfectBatchOwned&&iceHost->statistics().objects==0){
                 perfectBatchOwned=false;perfectZDenied.clear();
             }
-            if(messagesConfigured&&messages->state().active){
+            if(suspendFire){
                 if(!playerFire->suspend([](int operation,int identifier,std::string& error){
                     if(grazeSounds.size()>=65536){error="dialogue fire sound journal budget";return false;}
                     grazeSounds.push_back({identifier,0.f,operation});return true;
@@ -4914,7 +4918,9 @@ int th128_world_tick(){
             if(!iceHost->charge(playerHit->snapshot().heldTimer.current,{chargePosition.x,chargePosition.y,chargePosition.z},operationError)){
                 world->reportRuntimeFault(operationError);return 0;
             }
-        }else if(rapidShotConfigured&&playerHit->snapshot().gate.stateF78==1&&!(messagesConfigured&&messages->state().active)){
+        }else if(rapidShotConfigured&&suspendFire){
+            rapidShotCount=-1;
+        }else if(rapidShotConfigured&&playerHit->snapshot().gate.stateF78==1){
             if(rapidShotCount<0&&th128::player::startsShotCycle(playerInput,rapidShotCount))rapidShotCount=0;
             if(rapidShotCount>=0){
                 const auto position=world->playerAimPosition();

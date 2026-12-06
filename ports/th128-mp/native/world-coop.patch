@@ -4806,10 +4806,15 @@
                      const auto activated=perfectHost->status();
                      playerWindowControl.perfectCharge4b4d70=activated.charge;
                      playerWindowControl.mode3c=1;perfectModeOwned=true;
-@@ -4872,7 +4813,7 @@
+@@ -4872,11 +4813,8 @@
      }
      if(playerShotsConfigured){
          if(shotHitsConfigured&&!damageFields->tickUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
+-        // The original player update stops firing while the outgoing stage's
+-        // replacement session has no shooting owner (0x43bfda); existing shots still tick.
+-        const bool suspendFire=battleMessageActive()||(stageManager.flags5a04&8u)
+-            ||(stageTransitionConfigured&&stageTransition->state().begun);
++        const bool suspendFire=messagesConfigured&&messages->state().active;
 -        if(!deathbombActivatedThisTick&&playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
 +        if(playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
              world->reportRuntimeFault(operationError);return 0;
