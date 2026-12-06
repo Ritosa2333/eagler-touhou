@@ -63,7 +63,6 @@ private:
     struct Depth {GLuint buffer=0;bool stencil=false;};
     struct Uniform {GLint location=-1;std::array<float,16> value{};int count=-1;};
     struct Program {GLuint id=0;std::array<Uniform,28> uniforms{};};
-    struct Stream {GLuint id=0;u32 size=0,used=0,frame=~0u;};
     SDL_Window* window=nullptr;SDL_GLContext context=nullptr;
     std::map<u32,GPU> surfaces;std::map<u32,Depth> depths;std::map<std::array<u32,10>,Program> programs;
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
@@ -72,7 +71,7 @@ private:
     GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;
     GLint imguiProjMtx=-1,imguiTexture=-1;
     Program generic{};bool warming=true,buildingGeneric=false;Program* program=nullptr;
-    Stream vertices{},indices{},instances{};State batchState{};
+    GLuint vertices=0,indices=0,instances=0;State batchState{};
     GLuint modelQuadVbo=0;std::array<u8,80> modelQuadBytes{};
     bool modelQuadValid=false;ModelQuadStatistics modelQuadStats{};
     std::vector<u8> batchBytes,quad,worlds,pixels;bool batching=false,instancing=false;
@@ -80,7 +79,7 @@ private:
     GPU& surface(u32);GPU& target(u32,u32);void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32);
     void bind_texture(GLuint);void bind_framebuffer(GLenum,GLuint);
     void select(const State&);void uniform(int,int,const float*);void integer(int,int);
-    u32 upload(Stream&,GLenum,const void*,u32,u32);
+    u32 upload(GLuint,GLenum,const void*,u32);
 };
 Renderer* current();void set_current(Renderer*);
 }
