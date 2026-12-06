@@ -11,7 +11,9 @@ const roles = ['host','guest','guest2'];
 const integer = (value,min,max) => Number.isSafeInteger(value) && value>=min && value<=max;
 const maxAhead = 64;
 const hashInterval = 120;
-const captureReserve = 4;
+const maxPlayoutLead = 12;
+const captureReserve = maxPlayoutLead + 2;
+const stablePlayoutFrames = 120;
 
 export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
@@ -43,7 +45,8 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         rows[owner].set(at,mask);
     }
     function check(owner,at,hash){
-        if(!integer(at,Math.max(hashInterval,frame-maxAhead),frame+maxAhead) || at%hashInterval || !integer(hash,0,0xffffffff))
+        if(!integer(at,hashInterval,frame+maxAhead) || at%hashInterval || !integer(hash,0,0xffffffff) ||
+            (owner!==seat&&at<=frame&&!hashes.has(at)))
             throw Error('Invalid TH02 state check');
         const record=hashes.get(at)??{hash,seats:new Set()};
         if(record.seats.has(owner)||record.hash!==hash)throw Error(`TH02 co-op state diverged at frame ${at}`);
@@ -93,6 +96,10 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             }
             return true;
         }),
+        buffered(frames){
+            for(let at=frame;at<frame+frames;++at)if(rows.some(row=>!row.has(at)))return false;
+            return true;
+        },
         close,
         get ready(){return ready();},
         get frame(){return frame;},
@@ -101,15 +108,17 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     };
 }
 
-// Capture and simulation have independent fixed-retrace budgets. A late
-// input does not stop local sampling; a recovered row does not cost another
-// physical sample. Limit both the queued lead and catch-up work per paint.
+// Capture stays on the physical retrace clock. When a missing row consumes
+// the playout margin, keep the newly built lead instead of spending it on
+// catch-up and hitting the same network wait again.
 export class ConfirmedRoomClock {
     constructor(period){
         this.period=period;
         this.last=undefined;
         this.captureDue=0;
         this.stepDue=0;
+        this.playoutLead=0;
+        this.stableFrames=0;
         this.waits=0;
         this.catchups=0;
     }
@@ -118,9 +127,9 @@ export class ConfirmedRoomClock {
         const elapsed=this.last===undefined?period:now-this.last;
         this.last=now;
         const delta=elapsed>=4*period?period:elapsed;
-        this.captureDue=Math.min(this.captureDue+delta,2*period);
-        this.stepDue=Math.min(this.stepDue+delta,2*period);
-        while(this.captureDue>=period){
+        this.captureDue=Math.min(this.captureDue+delta,4*period);
+        this.stepDue=Math.min(this.stepDue+delta,4*period);
+        for(let ticks=0;ticks<2&&this.captureDue>=period;++ticks){
             this.captureDue-=period;
             if(!peer.capture()){
                 this.captureDue=0;
@@ -128,17 +137,24 @@ export class ConfirmedRoomClock {
             }
         }
         let stepped=0;
-        while(this.stepDue>=period&&peer.frame<peer.captured&&!peer.finished){
+        while(stepped<2&&this.stepDue>=period&&peer.frame+this.playoutLead<peer.captured&&!peer.finished){
             if(!peer.advance()){
                 ++this.waits;
+                this.playoutLead=Math.min(maxPlayoutLead,peer.captured-peer.frame+1);
+                this.stableFrames=0;
+                this.stepDue=0;
                 break;
             }
             this.stepDue-=period;
             ++stepped;
         }
-        // Retire the capture backlog after the link recovers. Keep one real
-        // frame in reserve so catching up does not reopen the same wait.
-        if(stepped===1&&peer.frame<peer.captured&&peer.advance(true))++stepped;
+        // A late render can create extra work beyond the network margin.
+        if(stepped===1&&peer.frame+this.playoutLead<peer.captured&&peer.advance(true))++stepped;
         if(stepped>1)++this.catchups;
+        if(stepped&&this.playoutLead){
+            // Trim one tick only after a sustained surplus of confirmed input.
+            this.stableFrames=peer.buffered(3)?this.stableFrames+stepped:0;
+            if(this.stableFrames>=stablePlayoutFrames){--this.playoutLead;this.stableFrames=0;}
+        }
     }
 }

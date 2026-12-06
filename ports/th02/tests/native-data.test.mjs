@@ -41,7 +41,7 @@ test('TH02 packages a Chinese story imported after the source file list was gene
     await Promise.all([mkdir(content,{recursive:true}),mkdir(join(source,'web'),{recursive:true})]);
     await Promise.all([
       ...['soew-full.mjs','soew-full.wasm','soew-glyphs.bin'].map(file=>writeFile(join(build,file),payload)),
-      ...['full.mjs','audio.mjs','glyph-cells.mjs','clock.mjs'].map(file=>writeFile(join(source,'web',file),payload)),
+      ...['full.mjs','audio.mjs','glyph-cells.mjs','clock.mjs','pixel-scale.mjs'].map(file=>writeFile(join(source,'web',file),payload)),
       ...nativeNotices.map(file=>writeFile(join(source,file),payload)),
       writeFile(join(content,'full-files.json'),'["STAGE0.TXT"]\n'),
       writeFile(join(content,'STAGE0.TXT'),payload),

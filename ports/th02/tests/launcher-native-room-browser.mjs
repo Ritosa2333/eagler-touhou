@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 import {enableTouch,hitboxPoints,startTouchFire,touchButton,touchGame} from './browser-touch.mjs';
+import {installTurnProbe,measureTurn} from './turn-browser-probe.mjs';
 
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url));
 const puppeteer=require('puppeteer-core');
@@ -11,6 +12,7 @@ const challenge=process.env.TH02_TEST_CHALLENGE==='1',rapidFire=process.env.TH02
 const keepBullets=process.env.TH02_TEST_KEEP_BULLETS==='1';
 const akyu=process.env.TH02_TEST_AKYU==='1';
 const touch=process.env.TH02_TEST_TOUCH==='1';
+const turnSeconds=Number(process.env.TH02_TEST_TURN_SECONDS??0);
 const renderer='SoEW Native';
 assert([2,3].includes(seats));
 assert(!keepBullets||challenge);
@@ -27,6 +29,7 @@ async function open(url){
   page.on('requestfailed',request=>diagnostics.push(`${request.url()}: ${request.failure()?.errorText}`));
   page.on('response',response=>{if(response.status()>=400)diagnostics.push(`${response.status()} ${response.url()}`);});
   await page.setViewport({width:1400,height:900,hasTouch:touch});
+  if(turnSeconds)await installTurnProbe(page);
   if(touch)await enableTouch(page,{mode:process.env.TH02_TEST_TOUCH_MODE??(challenge?'touch':'touch-unlimited'),music:akyu?'ogg-akyu':undefined});
   await page.exposeFunction('recordRuntimeEvent',m=>events.push(m));
   if(akyu&&!touch)await page.evaluateOnNewDocument(()=>{
@@ -104,12 +107,31 @@ try {
       (await Promise.all(players.map(page=>page.$eval(toggle,(e,v)=>e.getAttribute('aria-checked')===String(v),keepBullets)))).every(Boolean));
   }else for(const page of players)assert.equal(await page.$('#mpChallengeKeepBullets'),null);
   if(!rapidFire)for(const page of players)assert(await page.$('.room-workspace-meta .room-challenge-on'));
+  if(turnSeconds){
+    for(const page of players){
+      await page.waitForFunction(()=>[...document.querySelectorAll('.room-startup-routes button')].some(e=>e.textContent==='TURN'&&!e.disabled));
+      await page.evaluate(()=>[...document.querySelectorAll('.room-startup-routes button')].find(e=>e.textContent==='TURN').click());
+      await page.waitForFunction(()=>[...document.querySelectorAll('.room-startup-routes button')].some(e=>e.textContent==='TURN'&&e.getAttribute('aria-pressed')==='true'));
+    }
+  }
   for(const page of players)await page.click('#mpReady');
   await wait('start match',()=>enabled(host,'#mpStartGame'));
   assert(pages.every(p=>p.tracks.size===0),'room preload must not download recordings');
   await host.click('#mpStartGame');
   await wait('all players draw a frame',()=>players.every(page=>received(page,m=>m.renderer===renderer)&&received(page,m=>m.event==='first-frame')));
   for(const page of players)assert(await runtime(page).$eval('#game canvas',e=>e.width>0&&e.height>0&&e.getBoundingClientRect().width>0));
+  if(turnSeconds){
+    assert.equal(seats,2);
+    await wait('TURN warm-up',async()=>(await Promise.all(players.map(
+      page=>runtime(page).evaluate(()=>globalThis.__eaglerNetplayLanConfirmed>=155)))).every(Boolean));
+    console.log('TH02_TURN_METRICS '+JSON.stringify(await measureTurn(players.map(runtime),turnSeconds)));
+  }else await verifyMatchAndSpectator(host,players,roomUrl);
+} catch(error){
+  for(const {page,events,diagnostics} of pages)console.log(page.url(),events.slice(-6),diagnostics);
+  throw error;
+} finally {await browser.close();}
+
+async function verifyMatchAndSpectator(host,players,roomUrl){
   await wait('all players continue past the first state check',async()=>
     (await Promise.all(players.map(page=>runtime(page).evaluate(()=>globalThis.__eaglerNetplayLanConfirmed>=130)))).every(Boolean));
   for(const page of players){
@@ -188,7 +210,4 @@ try {
     await wait('spectator returns to live',()=>playback(observer)?.following&&playback(observer).position>paused);
     console.log('PASS Eagler late join, '+renderer+' spectator pixels, pause, seek and return live');
   }
-} catch(error){
-  for(const {page,events,diagnostics} of pages)console.log(page.url(),events.slice(-6),diagnostics);
-  throw error;
-} finally {await browser.close();}
+}

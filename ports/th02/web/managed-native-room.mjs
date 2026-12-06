@@ -51,7 +51,7 @@ export function createNativeRoom({input,emit,audioLevels}){
             closed=false;
             const rules=roomRules(options,language),count=rules[0],seat=options.netplayPlayer;
             const clock=new ConfirmedRoomClock(tickMs),rows=[];
-            let ended=false;
+            let ended=false,checkedFrame=0;
             canvas=roomCanvas(document.querySelector('#game'));
             player=await playFull(canvas,undefined,{
                 hosted:true,audioLevels,settings:nativeSettings({options,music,language}),confirmedCoop:{rules,seat,music:nativeMusic(music,options)},
@@ -79,8 +79,10 @@ export function createNativeRoom({input,emit,audioLevels}){
                     const buttons=(bits&15)|((bits&16)<<1)|((bits&32)>>1)|((bits&64)<<4)|((bits&128)>>1)|((bits&256)>>1);
                     return packTouch(buttons,options.touchEnabled?input.motion():undefined);
                 },
+                checkpoint(frame){checkedFrame=Math.max(checkedFrame,frame);},
                 confirmed(_frame,masks){if(seat===0){rows.push(masks);publisher.kick();}},
             });
+            status.timing=()=>({frame:peer.frame,checkedFrame,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
             keys=new AbortController();
             for(const target of [window,parent])target.addEventListener('keydown',player.unlock,{capture:true,signal:keys.signal});
             canvas.focus();player.unlock();peer.start();

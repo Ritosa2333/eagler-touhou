@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../web/native-coop-peers.mjs';
 
-function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire}={}){
+function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];
     const samples=[0,0];
     const runs=channels.map((channel,seat)=>{
         channel.send=text=>{
-            if(wire&&JSON.parse(text).type==='input')wire(1-seat,text);
+            const {type}=JSON.parse(text);
+            if(wire&&type==='input')wire(1-seat,text);
+            else if(wireCheck&&type==='check')wireCheck(1-seat,text);
             else pending[1-seat].push(text);
         };
         return createConfirmedPeerRun({
@@ -79,7 +81,20 @@ test('the first unequal confirmed checkpoint stops both peers',()=>{
     assert(p.runs.every(run=>!run.ready&&!run.advance()));
 });
 
-test('capture continues through a missing row, catches up in bounded batches and preserves ordered inputs',()=>{
+test('an outstanding checkpoint is verified even when it arrives after later inputs and checkpoints',()=>{
+    const delayed=[];
+    const p=pair({wireCheck:(seat,text)=>delayed.push([seat,text])});
+    for(let i=0;i<240;++i){
+        for(const run of p.runs){assert(run.capture());assert(run.advance());}
+        p.flush();
+    }
+    assert.deepEqual(p.errors,[[],[]]);
+    for(const [seat,text] of delayed.reverse())p.receive(seat,text);
+    assert.deepEqual(p.checks,[[[240,42],[120,42]],[[240,42],[120,42]]]);
+    assert.deepEqual(p.errors,[[],[]]);
+});
+
+test('capture grows a bounded lead through a missing row and preserves ordered inputs on recovery',()=>{
     const p=pair(),clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
     const tick=(now,deliver=true)=>{
         clocks.forEach((clock,seat)=>clock.frame(now,p.runs[seat]));
@@ -89,47 +104,64 @@ test('capture continues through a missing row, catches up in bounded batches and
     assert.deepEqual(p.runs.map(r=>r.frame),[3,3]);
     assert.deepEqual(p.samples,[8,8]);
     for(let i=8;i<30;++i)tick(i*10,false);
-    assert.deepEqual(p.samples,[8,8],'bounded local future lead');
+    assert.deepEqual(p.samples,[18,18],'bounded local future lead');
     p.flush();
     tick(300);
     assert.deepEqual(p.runs.map(r=>r.frame),[5,5]);
-    assert(clocks.every(clock=>clock.catchups===1));
+    assert(clocks.every(clock=>clock.catchups===1&&clock.playoutLead===12));
     for(let i=31;i<150;++i)tick(i*10);
     assert.deepEqual(p.frames[0],p.frames[1]);
     assert.deepEqual(p.errors,[[],[]]);
     assert(p.runs.every(r=>r.frame>=120));
-    assert(p.runs.every(r=>r.captured===r.frame),'the extra capture lead drains after recovery');
+    assert(clocks.every(clock=>clock.playoutLead>=11),'catch-up only trims one tick after sustained recovery');
+    for(let i=150;i<1700;++i)tick(i*10);
+    assert(clocks.every(clock=>clock.playoutLead===0),'a recovered link does not keep the latency of the outage');
+    assert(p.runs.every(run=>run.captured===run.frame));
 });
 
-test('independent capture sustains the retrace rate under delay above the three-frame input offset',t=>{
-    function measure(independent){
-        let now=0;
-        const inFlight=[],period=10;
-        const p=pair({wire(seat,text){
-            const frame=JSON.parse(text).frame;
-            inFlight.push({seat,text,at:now+33+((frame*7+seat*5)%12)});
-        }});
-        const clocks=p.runs.map(()=>new ConfirmedRoomClock(period));
-        for(;now<2400;++now){
-            for(let i=inFlight.length-1;i>=0;--i){
-                const {seat,text,at}=inFlight[i];
-                if(at<=now){inFlight.splice(i,1);p.receive(seat,text);}
-            }
-            p.runs.forEach((run,seat)=>{
-                if(independent)clocks[seat].frame(now,run);
-                else if(now%period===0){
-                    if(run.captured===run.frame)run.capture();
-                    run.advance();
-                }
-            });
-            p.flush();
+test('a late browser callback pays off its retrace debt without an unbounded batch',()=>{
+    const p=pair(),clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    const tick=now=>{
+        clocks.forEach((clock,seat)=>clock.frame(now,p.runs[seat]));
+        p.flush();
+    };
+    tick(0);tick(39);
+    assert.deepEqual(p.samples,[3,3]);
+    tick(40);
+    assert.deepEqual(p.samples,[5,5]);
+    assert.deepEqual(p.runs.map(run=>run.frame),[5,5]);
+    assert(clocks.every(clock=>clock.playoutLead===0));
+});
+
+for(const {rtt, jitter, leadRange:[minLead,maxLead]} of [
+    {rtt:20,jitter:4,leadRange:[0,0]},
+    {rtt:200,jitter:25,leadRange:[4,8]},
+])test(`confirmed frames sustain each retrace at ${rtt} ms RTT with jitter`,()=>{
+    let now=0;
+    const inFlight=[],period=18;
+    const p=pair({wire(seat,text){
+        const frame=JSON.parse(text).frame;
+        inFlight.push({seat,text,at:now+rtt/2+(frame*17+seat*7)%(2*jitter+1)-jitter});
+    }});
+    const clocks=p.runs.map(()=>new ConfirmedRoomClock(period));
+    const warmup=90,retraces=400;
+    let startFrames,startWaits;
+    for(;now<(warmup+retraces)*period;++now){
+        if(now===warmup*period){
+            startFrames=p.runs.map(run=>run.frame);
+            startWaits=clocks.map(clock=>clock.waits);
         }
-        const frames=Math.min(...p.runs.map(r=>r.frame));
-        assert.deepEqual(p.errors,[[],[]]);
-        assert.deepEqual(p.frames[0].slice(0,frames),p.frames[1].slice(0,frames));
-        return frames;
+        for(let i=inFlight.length-1;i>=0;--i){
+            const {seat,text,at}=inFlight[i];
+            if(at<=now){inFlight.splice(i,1);p.receive(seat,text);}
+        }
+        if(now%period===0)clocks.forEach((clock,seat)=>clock.frame(now,p.runs[seat]));
+        p.flush();
     }
-    const baseline=measure(false),independent=measure(true);
-    t.diagnostic(`baseline=${baseline} independent=${independent} of 240 retraces`);
-    assert(independent>=235&&independent>=baseline+45);
+    const frames=Math.min(...p.runs.map(run=>run.frame));
+    assert.deepEqual(p.errors,[[],[]]);
+    assert.deepEqual(p.frames[0].slice(0,frames),p.frames[1].slice(0,frames));
+    assert.deepEqual(p.runs.map((run,i)=>run.frame-startFrames[i]),[retraces,retraces]);
+    assert.deepEqual(clocks.map(clock=>clock.waits),startWaits);
+    for(const clock of clocks)assert(clock.playoutLead>=minLead&&clock.playoutLead<=maxLead,`playout lead ${clock.playoutLead}`);
 });
