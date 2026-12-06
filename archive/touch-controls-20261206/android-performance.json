@@ -129,15 +129,23 @@
     "paced_replay_gpu_trace": {
       "frames_recorded": 4520,
       "present_intervals_33_ms": 3,
-      "late_acquire_frames": 0
+      "late_acquire_frames": 0,
+      "latch_to_present_histogram_ms": {
+        "15": 3106,
+        "16": 1,
+        "31": 3,
+        "32": 1410
+      },
+      "system_capture_sha256": "6e107db2cc32b60d3450b06ce7406d81d8f04232fa05af1e5f05ad2d8dc82bad"
     },
-    "scope": "SurfaceFlinger timestats histograms. Counts are each capture window, not the complete replay; these are not GPU durations."
+    "scope": "SurfaceFlinger timestats histograms. Counts are each capture window, not the complete replay; these are not GPU durations.",
+    "latency_scope": "Latch-to-present intervals cover one part of the display pipeline. They do not measure touch-to-display latency or establish the cause of reported live-play stutter."
   },
   "texture_store_experiment": {
     "adopted": false,
     "reason": "paced replay update-frame cost stayed around 18–19 ms. Unpaced results also matched the existing subimage implementation. Restored baseline API."
   },
-  "remaining": "Reproduce and attribute repeated visual stutter during live dynamic scenes; verify actual display cadence alongside workload.",
+  "remaining": "Reproduce and attribute live dynamic-scene stutter. Compare screen-space displacement and touch-to-display latency before and after sustained gameplay, with actual presentation timestamps.",
   "web_normal": {
     "passed": true,
     "wasmMemory": "ArrayBuffer",
@@ -178,7 +186,41 @@
     "apk_sha256": "a20d23c88f4aafd1faf5bee23f52047b0d1facbee28f72ff5181d5659864f4d1",
     "scope": "th10 normal 60 Hz host deadline with one scheduled logic step per callback. No Web or shared pacer behavior change.",
     "device_result": "User reports severe stutter persists and touch sensitivity decreases after a two-finger viewport gesture.",
-    "device_timing_capture": null,
+    "device_timing_capture": {
+      "scope": "Stage 1 active segment of the user-feedback session. The full session also includes title demonstrations and a long pause. No system presentation timestamps or raw touch events were recorded for this segment.",
+      "full_capture_rows": 302370,
+      "full_capture_sha256": "89403bb314cbd0a9036ef5d8d9c6f0ac161e71aeba26ca8994befe018912da88",
+      "first_tick": 27135,
+      "last_tick": 29737,
+      "rows": 2603,
+      "work_p95_ms": 6.569769,
+      "work_max_ms": 7.967154,
+      "over16_67": 0,
+      "csv_in_archive": "native-clock-user-stage1.csv",
+      "csv_sha256": "b4ca0aac7298c0f8887e8e44c6253282351aab253d69235909bc7e39f4727372",
+      "accepted_as_smooth": false,
+      "interval_mean_ms": 16.662791160968112,
+      "interval_p95_ms": 16.673692,
+      "interval_max_ms": 17.073962,
+      "consecutive_stage_frame_deltas": [
+        1
+      ]
+    },
     "disposition": "Experimental scheduling source reverted. No performance improvement accepted."
+  },
+  "touch_ageing_measurement": {
+    "status": "incomplete",
+    "production_apk_sha256": "49c46a034276e9280b2418f1e9bbc3a7696f8d492307e501b605cb0617ff080f",
+    "installed": true,
+    "source": "91552dc8e2a",
+    "reason": "The first comparison entered Game Over during its wait. USB then disconnected. No temporal sensitivity conclusion is drawn.",
+    "next_capture": {
+      "device_owned_stimulus": "Prepared. Same 60 physical pixel swipes before and after 60 and 120 seconds, without viewport zoom. Not yet deployed.",
+      "system_trace_categories": [
+        "gfx",
+        "input"
+      ],
+      "reference": "https://developer.android.com/games/optimize#touch-to-display_latency"
+    }
   }
 }
