@@ -57,7 +57,7 @@ bool graphics_ok(){
     if(!eagler::touch::Healthy())return false;
 #endif
     if(const char* error=sdl_error();*error){
-        std::fprintf(stderr,"%s\n",error);
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Graphics: %s",error);
         return false;
     }
     return true;
