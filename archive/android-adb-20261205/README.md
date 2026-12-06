@@ -2,6 +2,8 @@
 
 设备为 TYH212U，Android 11、arm64；主机为 Windows 构建 26300，接口使用 WinUSB。诊断以设备 uptime 和主机单调时钟排序，手机系统日期偏旧。
 
+本页记录 12 月 5 日实验。随后再次出现未授权，后续配置与验证见[12 月 6 日记录](../android-adb-20261206/README.md)。
+
 ## 已确认的现象
 
 电脑公私钥配对正确，手机授权文件中已保存同一公钥。授权超时设置为 0。原故障日志出现 `expected 2, got 1`：手机拒绝了编号不匹配的授权回执；这条记录本身不能定位物理 USB 故障。[Android 11 授权回调](https://github.com/aosp-mirror/platform_system_core/blob/android-11.0.0_r48/adb/daemon/auth.cpp#L209)
@@ -27,7 +29,7 @@
 
 第一轮逐秒巡检在 117 次采样后因电脑创建进程失败而中断，错误为 Windows 1455；该段不计为长时间在线通过。`adb reconnect device` 在本机关闭了请求流，却没有产生新的连接握手，也不计入有效重连次数。随后约 280 秒的空闲订阅未出现状态变化，按用户要求结束并恢复游戏测试。[分项结果](service-reset-validation.json) | [脱敏原始证据](service-reset-evidence.zip)
 
-## 当前实验配置
+## 当日实验配置
 
 SDK 37.0.3 在启动服务时通过 `ADB_USB_LEGACY=1` 选择 NATIVE 后端，由 `server-status` 核对。握手日志按诊断场景开启。该配置是这组 Windows 与设备的实验兼容选项。[SDK 后端变更](https://developer.android.com/tools/releases/platform-tools)
 

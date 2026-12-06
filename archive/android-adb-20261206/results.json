@@ -1,0 +1,230 @@
+{
+  "date": "2026-12-06",
+  "device": "TYH212U Android 11 arm64",
+  "status": "Transport failure reproduced; one-shot pipe recovery verified. Prevention remains under investigation.",
+  "initial_server": {
+    "source": "external toolbox",
+    "version": "35.0.1",
+    "process_restarted_during_repeated_faults": false
+  },
+  "keys": {
+    "private_modulus_matches": true,
+    "private_exponent_matches": true,
+    "montgomery_n0_matches": true,
+    "montgomery_rr_matches": true,
+    "sdk_generated_public_blob_matches": true
+  },
+  "authorization_timeout_ms": 0,
+  "authorization_observation": {
+    "expected_id": 17,
+    "received_id": 16,
+    "saved_key_matches_host": true,
+    "interpretation": "Stale authorization reply rejected. This alone does not identify the initial signature rejection or physical disconnect cause."
+  },
+  "backend_comparison": {
+    "first_official_native_attempt": "unauthorized",
+    "first_forced_libusb_attempt": {
+      "authorized": true,
+      "signature_attempts": 1,
+      "public_key_prompts": 0
+    },
+    "completed_switchback_trials": [
+      {
+        "backend": "NATIVE",
+        "verified_backend": "NATIVE",
+        "state": "device",
+        "seconds": 0.032,
+        "automatic_authorization": true,
+        "signature_attempts": 1,
+        "public_key_prompts": 0
+      },
+      {
+        "backend": "LIBUSB",
+        "verified_backend": "LIBUSB",
+        "state": "device",
+        "seconds": 0.046,
+        "automatic_authorization": true,
+        "signature_attempts": 1,
+        "public_key_prompts": 0
+      }
+    ],
+    "interrupted_comparison": "Further switches stopped after a forced libusb server shutdown exceeded 10 seconds."
+  },
+  "current_server": {
+    "version": "37.0.3",
+    "usb_backend": "LIBADBUSB",
+    "backend_override": false,
+    "client_selection": "Toolchain Android SDK platform-tools"
+  },
+  "device_service_restart": {
+    "before_pid": "23015",
+    "after_pid": "14416",
+    "automatic_authorization": true,
+    "seconds": 0.751,
+    "intermediate_states": [
+      "error: device '<device>' not found"
+    ],
+    "termination_returncode": 255,
+    "termination_error": ""
+  },
+  "stability": {
+    "requested_seconds": 1200,
+    "passed": false,
+    "observed_seconds": 1041.148,
+    "payload_bytes": 20971520,
+    "payload_sha256": "196185f55381203f967a643af90691a6a9def274450dfccf0ed813c87756d867",
+    "transfers_verified": 9,
+    "events": [
+      {
+        "elapsed_s": 0.505,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 31.783,
+        "kind": "screen-off"
+      },
+      {
+        "elapsed_s": 122.141,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 151.371,
+        "kind": "screen-on"
+      },
+      {
+        "elapsed_s": 241.525,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 360.467,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 481.643,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 600.715,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 721.598,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 842.413,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 961.364,
+        "kind": "transfer",
+        "hash_matches": true
+      },
+      {
+        "elapsed_s": 1041.148,
+        "kind": "fault",
+        "stdout": "",
+        "stderr": "error: device '<device>' not found"
+      },
+      {
+        "elapsed_s": 1041.148,
+        "kind": "finish",
+        "passed": false,
+        "span_s": 1041.148
+      }
+    ]
+  },
+  "boundaries": {
+    "ro_adb_secure": 1,
+    "selinux": "Enforcing",
+    "changed_keys": false,
+    "changed_authorization_files": false,
+    "changed_system_binaries": false,
+    "physical_unplug_this_round": false,
+    "host_suspend_this_round": false
+  },
+  "failure": {
+    "layer": "Windows USB bulk transfer",
+    "win32_error": 31,
+    "pnp_adb_interface_remained_present": true,
+    "host_server_running": true,
+    "normal_server_restart_recovered": false,
+    "official_36_0_2_native_recovered": false,
+    "device_adbd_pid_before_and_after": 14416
+  },
+  "pipe_recovery": {
+    "pipe_reset": {
+      "open": true,
+      "steps": [
+        {
+          "pipe": "0x81",
+          "action": "WinUsb_AbortPipe",
+          "ok": true,
+          "error": 0
+        },
+        {
+          "pipe": "0x81",
+          "action": "WinUsb_ResetPipe",
+          "ok": true,
+          "error": 0
+        },
+        {
+          "pipe": "0x81",
+          "action": "WinUsb_FlushPipe",
+          "ok": true,
+          "error": 0
+        },
+        {
+          "pipe": "0x1",
+          "action": "WinUsb_AbortPipe",
+          "ok": true,
+          "error": 0
+        },
+        {
+          "pipe": "0x1",
+          "action": "WinUsb_ResetPipe",
+          "ok": true,
+          "error": 0
+        },
+        {
+          "pipe": "0x1",
+          "action": "WinUsb_FlushPipe",
+          "ok": false,
+          "error": 87
+        }
+      ],
+      "initialize": {
+        "ok": true,
+        "error": 0
+      }
+    },
+    "automatic_authorization": true,
+    "user_confirmation_required": false,
+    "scope": "Windows pipe reset and host server restart. This restores a stalled link; it does not establish why the failure happens."
+  },
+  "clock_note": "Device wall clock is January 2025. Durations use the host monotonic clock.",
+  "recovery_limit": "The temporary recovery entry targets this phone and its currently verified Windows USB interface. Other-device and new-port cases require interface verification.",
+  "stale_dialog": {
+    "authenticated_shell_while_dialog_visible": true,
+    "dialog_activity": "com.android.systemui.UsbDebuggingActivity",
+    "back_dismissed_dialog": true,
+    "authenticated_shell_after_dismissal": true,
+    "normal_game_exit_after_dismissal": true,
+    "frame_capture_recovered_after_exit": true,
+    "test_entry_guard": "Cancel only an obsolete prompt for this known host after both authenticated shell and public-key fingerprint checks."
+  },
+  "recovery_entry_validation": {
+    "already_online_guard": "Passed: healthy link was not reset.",
+    "test_entry_authenticated_shell": "Passed",
+    "stale_prompt_guard": "The manual cancellation was verified on the stale dialog. The helper was verified on a healthy connection; automatic dismissal awaits a recurring stale dialog.",
+    "full_script_reset_branch": "The pipe reset sequence was verified directly on the fault. The consolidated script has not re-induced that fault."
+  }
+}
