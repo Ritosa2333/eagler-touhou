@@ -21,8 +21,8 @@
     {
       "source": "ADAPTATION.md",
       "destination": "ports/thkkd-mp/ADAPTATION.md",
-      "bytes": 27581,
-      "sha256": "5162c0bfd2f799fd79231d847e7f2ddf0fbc00a45a0c438eca14590ae19b467e"
+      "bytes": 21608,
+      "sha256": "e696e619ae7cef8b39cfa993d291512cc8cce19b6fb967003783cec4c32af951"
     },
     {
       "source": "README.md",
@@ -69,8 +69,8 @@
     {
       "source": "docs/PERFORMANCE.md",
       "destination": "ports/thkkd-mp/docs/PERFORMANCE.md",
-      "bytes": 5640,
-      "sha256": "82ff00b5e7bda7debb56c54bdf95361008f97b6e6917eee8ac2a9624e8ed35b9"
+      "bytes": 4859,
+      "sha256": "03fc9887fbdbca9b177f050901068ec5ae00c16cd51d6cb8a635173d45fac3be"
     },
     {
       "source": "docs/RENDERING.md",
@@ -159,8 +159,8 @@
     {
       "source": "scripts/release-web.py",
       "destination": "ports/thkkd-mp/scripts/release-web.py",
-      "bytes": 13805,
-      "sha256": "55edd1503e29f07bd2995218ae26f58d14263a98bf5cb274e412de71227973d0"
+      "bytes": 13795,
+      "sha256": "141b27e5489d6db789f0cfd7605d47be20d1c0f236a6e52240c9d39d515bcd59"
     },
     {
       "source": "scripts/replay-reference.py",
@@ -3721,12 +3721,6 @@
       "sha256": "99741329ae016d0c0e400e1fa84f912d0581711ed292ba1821b8c3ec0431454c"
     },
     {
-      "source": "src/platform/web/LegacyDisplayData.hpp",
-      "destination": "ports/thkkd-mp/src/platform/web/LegacyDisplayData.hpp",
-      "bytes": 803,
-      "sha256": "d4af07a2016d2973f09952cdf42233a5973bfcfe552375be1a104ee7a461e183"
-    },
-    {
       "source": "src/platform/web/Main.cpp",
       "destination": "ports/thkkd-mp/src/platform/web/Main.cpp",
       "bytes": 15929,
@@ -3793,84 +3787,6 @@
       "sha256": "1f43204b96fd8331c4d72a8350080c353e90ae32bba436a78e8c464d52266e81"
     },
     {
-      "source": "src/render/BackgroundDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/BackgroundDrawing.cpp",
-      "bytes": 46407,
-      "sha256": "b0a85269fee9de41b893d5be9d2e4f5053f7e5d30c37ab75213109bd23eea587"
-    },
-    {
-      "source": "src/render/DialogueDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/DialogueDrawing.cpp",
-      "bytes": 1049496,
-      "sha256": "fe636cfded7a7da941370a1fe8b275173dedf46c6d66fc3adaa55646bc11cb21"
-    },
-    {
-      "source": "src/render/DisplayConstants.inc",
-      "destination": "ports/thkkd-mp/src/render/DisplayConstants.inc",
-      "bytes": 2343168,
-      "sha256": "25ab203623dde75cf2002bbed71e2eada9769f360867495eb4cce1d5ecfc6be8"
-    },
-    {
-      "source": "src/render/DisplayDispatch.cpp",
-      "destination": "ports/thkkd-mp/src/render/DisplayDispatch.cpp",
-      "bytes": 3047,
-      "sha256": "a8616c11bd784ba86cf303828779b8b9fab2ba5bd14fc40bc4c2cb4fac779a7a"
-    },
-    {
-      "source": "src/render/DisplayFunctions.hpp",
-      "destination": "ports/thkkd-mp/src/render/DisplayFunctions.hpp",
-      "bytes": 2652,
-      "sha256": "2f638e3a02c5887b821d8bd282bbe46f37de4433b63f0ec4836abafda4e599c3"
-    },
-    {
-      "source": "src/render/DisplayJumpTables.inc",
-      "destination": "ports/thkkd-mp/src/render/DisplayJumpTables.inc",
-      "bytes": 18656,
-      "sha256": "d3782fc1c061c1867eb810bfad086e34333800b5ece7f3f4febf359a717da27d"
-    },
-    {
-      "source": "src/render/DisplayState.cpp",
-      "destination": "ports/thkkd-mp/src/render/DisplayState.cpp",
-      "bytes": 7558,
-      "sha256": "fbc6ae0b7af578bd42be141e05ffe654b91a092de32e4f72bf59c9f355289275"
-    },
-    {
-      "source": "src/render/DisplayState.hpp",
-      "destination": "ports/thkkd-mp/src/render/DisplayState.hpp",
-      "bytes": 3359,
-      "sha256": "d41d5f11019a0df6bd8964c9b282a848162f29540c9d6995a868bda471a1bd21"
-    },
-    {
-      "source": "src/render/EffectsDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/EffectsDrawing.cpp",
-      "bytes": 90726,
-      "sha256": "7e9da0fdd572144f0295212c22b84fb076056d9abc5e45778d6ec0a4c173b68d"
-    },
-    {
-      "source": "src/render/EntitiesDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/EntitiesDrawing.cpp",
-      "bytes": 295124,
-      "sha256": "1d215b4ab59bf247cf77cbb0355fe594fbc57f1d5f035791ff93f44fe9105c9a"
-    },
-    {
-      "source": "src/render/FrameDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/FrameDrawing.cpp",
-      "bytes": 122350,
-      "sha256": "a39c0f9a80fea0f094194634cd156d08ff6608d6d1a9bedfede7675c55a3c54a"
-    },
-    {
-      "source": "src/render/PlayerDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/PlayerDrawing.cpp",
-      "bytes": 126042,
-      "sha256": "6a5e73843ef2916db396038ec0724c458f5d167ce7516984ecb56e4a3e3c4659"
-    },
-    {
-      "source": "src/render/ProjectilesDrawing.cpp",
-      "destination": "ports/thkkd-mp/src/render/ProjectilesDrawing.cpp",
-      "bytes": 314067,
-      "sha256": "2df92404317fb4560bc08e0cf1385ee4a77b8eee0ebab509c76a69e1a6cb9bee"
-    },
-    {
       "source": "tests/ai-adapter-browser.mjs",
       "destination": "ports/thkkd-mp/tests/ai-adapter-browser.mjs",
       "bytes": 4642,
@@ -3933,20 +3849,20 @@
     {
       "source": "tests/extensions.test.mjs",
       "destination": "ports/thkkd-mp/tests/extensions.test.mjs",
-      "bytes": 18893,
-      "sha256": "1f40fbb91fe7ccd8ec5f6346787fa3046c9a386a663dd442fd2683d278d49cee"
+      "bytes": 15485,
+      "sha256": "027ddc78012537bca1bf37a1d8e84329e08b60f5db406c16a2d9706310d7697a"
     },
     {
       "source": "tests/features-browser.mjs",
       "destination": "ports/thkkd-mp/tests/features-browser.mjs",
-      "bytes": 7765,
-      "sha256": "c7eb9c3408ef85acd8d2f0fb7dda8e2c7ce0f4ccbbc4cb5b8576b5b8822ea583"
+      "bytes": 7792,
+      "sha256": "1e836af0d9eb4cc668804486fd35d989554a4e01b8a86a700a7e0ed3b22210ab"
     },
     {
       "source": "tests/files-ui-browser.mjs",
       "destination": "ports/thkkd-mp/tests/files-ui-browser.mjs",
-      "bytes": 9513,
-      "sha256": "5eee1d9ab624f070c7b4ed5c15da896c0bd9b2173519101a4ee86a51e0fd1eab"
+      "bytes": 9571,
+      "sha256": "2a931dc48bb97bd83fc83685f4a8962e863c35eaa447cf886208136f3cdfd7d6"
     },
     {
       "source": "tests/fixtures/rendering.json",
@@ -3957,14 +3873,14 @@
     {
       "source": "tests/flow-browser.mjs",
       "destination": "ports/thkkd-mp/tests/flow-browser.mjs",
-      "bytes": 10599,
-      "sha256": "173c211ef344f8478cbc4c316dcd0e2869fa37c517193687e204b2eb9b8d88b8"
+      "bytes": 10433,
+      "sha256": "6fba19620e52ef000489900e0b0413979886cda452f0d583f49402425609a6eb"
     },
     {
       "source": "tests/font-coverage.py",
       "destination": "ports/thkkd-mp/tests/font-coverage.py",
-      "bytes": 2560,
-      "sha256": "4e1a5d27335060e9f203fa6243de5cda1f5a87ccd2394af99e3119617f35bd33"
+      "bytes": 2631,
+      "sha256": "a15263958b65360acba9685a604a256abaedad85774a2865b1a6ba1709061013"
     },
     {
       "source": "tests/font-requirements.txt",
@@ -3973,22 +3889,16 @@
       "sha256": "7e839fb9746ed7475dea9c2dc329ff8eebc3b914a6916789a734135c41384d8a"
     },
     {
-      "source": "tests/high-refresh-browser.mjs",
-      "destination": "ports/thkkd-mp/tests/high-refresh-browser.mjs",
-      "bytes": 8485,
-      "sha256": "df274b1569e410176e6ab445148dd6b133e20f5b2951ef215d014f90a8e315bd"
-    },
-    {
       "source": "tests/high-refresh.test.mjs",
       "destination": "ports/thkkd-mp/tests/high-refresh.test.mjs",
-      "bytes": 6639,
-      "sha256": "34518cc56c64b80e50b10c00b6269e930258a0e5108d77759322f67465e17f84"
+      "bytes": 1706,
+      "sha256": "2a9bd2e07edff294bdf26cc7f2fc722cbfc8f63b9d80345c0abaef38bcb22e5f"
     },
     {
       "source": "tests/input-adaptation-browser.mjs",
       "destination": "ports/thkkd-mp/tests/input-adaptation-browser.mjs",
-      "bytes": 11260,
-      "sha256": "e03dc1bc7cfdd2721f166ceab7530dede488501210d0e3e273b623f4d9ff5990"
+      "bytes": 11530,
+      "sha256": "f538e3b881ba67a6b4eb803b8c27cfc9643362b80df5b6e5b4c0a149d5cc0129"
     },
     {
       "source": "tests/launcher-controls-browser.mjs",
@@ -4071,8 +3981,8 @@
     {
       "source": "tests/multiplayer-input.test.mjs",
       "destination": "ports/thkkd-mp/tests/multiplayer-input.test.mjs",
-      "bytes": 3798,
-      "sha256": "c2db0ab8976ae7761a252c00ad6fe041799fc9236b8b2de3c9f3ffea02bbd311"
+      "bytes": 3799,
+      "sha256": "bc9c6aad75b7918ba306f90159ea16abf18cc05669e932fe8c605ff9a4cf5972"
     },
     {
       "source": "tests/multiplayer-lifecycle-browser.mjs",
@@ -4095,8 +4005,8 @@
     {
       "source": "tests/multiplayer-replay-browser.mjs",
       "destination": "ports/thkkd-mp/tests/multiplayer-replay-browser.mjs",
-      "bytes": 4669,
-      "sha256": "a099c825bdf5faf3e90e0d87d05b4fc258883da354457ca55f1d46753f44f04a"
+      "bytes": 4670,
+      "sha256": "143d6714d198576881fa1ea362a6b854b8f1826c3b7fe7694d2c5e1e3233e9e8"
     },
     {
       "source": "tests/multiplayer-terminal-browser.mjs",
@@ -4197,8 +4107,8 @@
     {
       "source": "tests/production-driver.mjs",
       "destination": "ports/thkkd-mp/tests/production-driver.mjs",
-      "bytes": 9403,
-      "sha256": "bae8ea7b40fea651b93b6532168f02f5003a4032577d6c274d3cb0f228d01209"
+      "bytes": 9257,
+      "sha256": "1f7461768d197faf9b862483a88237a3a32e4b5c2e924bd2e36c01b81c9a200d"
     },
     {
       "source": "tests/profile-browser.mjs",
@@ -4217,18 +4127,6 @@
       "destination": "ports/thkkd-mp/tests/quality-browser.mjs",
       "bytes": 4433,
       "sha256": "d98effae4772225d6ecec567bfc61fda2b0d908331ebb92b9fb299bbd1458aa0"
-    },
-    {
-      "source": "tests/render-overhead-browser.mjs",
-      "destination": "ports/thkkd-mp/tests/render-overhead-browser.mjs",
-      "bytes": 8679,
-      "sha256": "546639ea9e8d443d22c4a2cc5dcecb93b6cb81c8a3aded4161735abdb12c491a"
-    },
-    {
-      "source": "tests/renderer-differential.mjs",
-      "destination": "ports/thkkd-mp/tests/renderer-differential.mjs",
-      "bytes": 4901,
-      "sha256": "cee2268c2b60365533dfb5cb78f16be9a1637e6d500abee96f025b52adf8c173"
     },
     {
       "source": "tests/rendering-browser.mjs",
@@ -4251,8 +4149,8 @@
     {
       "source": "tests/replay-completion-browser.mjs",
       "destination": "ports/thkkd-mp/tests/replay-completion-browser.mjs",
-      "bytes": 5897,
-      "sha256": "612ed07572a18cc332ea84038d396fbbdce43e40ee8163543a4ac0b2a7fd531a"
+      "bytes": 5894,
+      "sha256": "293f005f04c6c14fab0f94c6ed54e59659e43b3b714ba8e3e4a3c7063bcf7dc7"
     },
     {
       "source": "tests/replay-corpus.mjs",
@@ -4263,8 +4161,8 @@
     {
       "source": "tests/replay-entry-browser.mjs",
       "destination": "ports/thkkd-mp/tests/replay-entry-browser.mjs",
-      "bytes": 11207,
-      "sha256": "183c3704b7c164bcd4cc4b27e21616bbdba8a5b66150715cf47ef8e7593263cb"
+      "bytes": 11223,
+      "sha256": "7239a3ac565dc53ae30dff30fd82e6599d57d6c061d4a70a50a0b07eb1ab0305"
     },
     {
       "source": "tests/replay-fixture.mjs",
@@ -4663,12 +4561,6 @@
       "sha256": "a72e0fcf73480a90adcde6eb782ab1bb7028733d8c622a567b86674e774f7560"
     },
     {
-      "source": "web/presentation-motion.mjs",
-      "destination": "ports/thkkd-mp/web/presentation-motion.mjs",
-      "bytes": 1303,
-      "sha256": "45138bd47803ee0c06edbf7b310146e7ac3068f9a26d3bb4c36f6b29a9c347c1"
-    },
-    {
       "source": "web/presentation-stats.mjs",
       "destination": "ports/thkkd-mp/web/presentation-stats.mjs",
       "bytes": 466,
@@ -4695,8 +4587,8 @@
     {
       "source": "web/shell.mjs",
       "destination": "ports/thkkd-mp/web/shell.mjs",
-      "bytes": 35603,
-      "sha256": "765c8609cb2b8ffe6957d62e89e131c9a35276dadcb196f6835af6305c2baac8"
+      "bytes": 35596,
+      "sha256": "a67051e4667f908683bc14f0498b17adae891f00f640cd119f845e9a65adf475"
     },
     {
       "source": "web/spectator-session.mjs",
@@ -4725,6 +4617,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkdmp-development-20261206/FILE-SHA256.json",
-    "sha256": "fc656d7d7e3c0ab101e90c05507434c25e20749c2bfcb3f9b09ab45c1b7a19ae"
+    "sha256": "74091509151598551c5388f8e60bf9051ea7e70e0ffa26c5908de0fd3fd3fb1a"
   }
 }
