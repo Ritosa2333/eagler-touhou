@@ -6529,7 +6529,7 @@
       "game": "thkkd",
       "variant": "multiplayer",
       "directory": "ports/thkkd-mp",
-      "sourceDigest": "d6e2a2b70d353fd765298de9b095a09debde902201bcd8f499e71c300fcf27f7",
+      "sourceDigest": "9b1e7b40a637aedcf83094bc9d21411740ce99798089d0a86a478c9cc9f4500d",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
       "translationUnits": 11,
@@ -6607,7 +6607,8 @@
             "th01",
             "th02",
             "th03",
-            "th04"
+            "th04",
+            "thsss"
           ],
           "level": "module",
           "complete": false,
@@ -6625,7 +6626,8 @@
             "th01",
             "th02",
             "th03",
-            "th04"
+            "th04",
+            "thsss"
           ],
           "level": "source-contract",
           "complete": false,
@@ -6700,10 +6702,10 @@
       "game": "thkkd",
       "variant": "normal",
       "directory": "ports/thkkd",
-      "sourceDigest": "400737ecc21ff8ec01e55e757cb71d173b1fc7bb549f6ad1e9f575b4f0f7ab7e",
+      "sourceDigest": "485d4f295823fbdca9dc01aaaf7c9fd82ee75bffe582e149d9c6efac67d5b89d",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
-      "translationUnits": 11,
+      "translationUnits": 5,
       "features": {
         "thcrap": false,
         "thprac": false
@@ -6778,7 +6780,8 @@
             "th01",
             "th02",
             "th03",
-            "th04"
+            "th04",
+            "thsss"
           ],
           "level": "module",
           "complete": false,
@@ -6796,7 +6799,8 @@
             "th01",
             "th02",
             "th03",
-            "th04"
+            "th04",
+            "thsss"
           ],
           "level": "source-contract",
           "complete": false,
@@ -6891,7 +6895,8 @@
             "launcher/tests/test-presentation-contract-coverage.mjs"
           ],
           "complete": true,
-          "status": "passed"
+          "status": "failed",
+          "error": "Executable checks failed; see normal-presentation.log"
         }
       ]
     },

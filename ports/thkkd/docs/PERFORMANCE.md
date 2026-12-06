@@ -29,7 +29,6 @@ node ports/thkkd/scripts/build-eagler.mjs --probe
 python -X utf8 ports/thkkd/scripts/verify-wasm.py --archive ../recovery-archive --all
 node ports/thkkd/tests/replay-regression-browser.mjs --url=http://127.0.0.1:8174/ --replays=path/to/authorized-replays --output=ports/thkkd/build/replay-regression
 node ports/thkkd/tests/cpu-performance-browser.mjs --url=http://127.0.0.1:8174/ --replay=path/to/authorized-ex.rpy --output=ports/thkkd/build/cpu-performance
-node ports/thkkd/tests/renderer-differential.mjs --commit=63a593f70f8900f1435debbc86c2cd2f9f68460d
 ```
 
 无绘图回归逐字节核对原有不可变状态流，覆盖全部 17 份录像、42 组 Omniverse 和 EX 返回。浏览器录像检查从正式文件协议导入，使用原生播放及定位流程，记录每 1024 个输入的状态检查点和结束状态；`--baseline=旧版结果.json` 比较计时、随机数及游戏对象摘要。`--cases=corpus-01,corpus-02` 可分组执行，完整验收核对全部 17 个编号与输入身份。
@@ -37,7 +36,3 @@ node ports/thkkd/tests/renderer-differential.mjs --commit=63a593f70f8900f1435deb
 分组结果用 `compare-browser-replays.py --before 旧版记录1.json 旧版记录2.json --after 新版记录1.json 新版记录2.json --output=汇总.json` 合并。工具按录像编号收集已完成记录，核对两组各自单一的 Runtime 身份、全部 17 份输入、每个检查点及结束状态，并保留检查点的 SHA-256。
 
 `profile-browser.mjs` 在实际游戏中采集 DevTools 调用栈。构建增加 `--symbols` 生成 `build/web/thkkd.mjs.symbols`，同时核对 WASM 哈希与正式版本相同；`summarize-profile.py --profiles=采样目录 --symbols=符号表 --demangler=toolchains/emsdk/upstream/bin/llvm-cxxfilt.exe` 映射为函数名。调用栈采样服务于瓶颈定位，正式 FPS 测量关闭采样并单独运行。
-
-顶点差分检查从 Git 基线读取参照呈现器，比较 1800 条命令在七个插值参数下的绘制状态、当前帧属性与 Float32 精度内的位置，覆盖缓冲扩容、混合、裁剪、逐顶点颜色及透视，并核对 4800 条精灵命令；源码包可用 `--reference=旧版renderer.mjs` 指定参照文件。
-
-`node ports/thkkd/tests/render-overhead-browser.mjs --commit=参照提交 --data=本机测试DATA路径` 使用独立临时浏览器和合成原版格式录像，在九种机体的射击、Bomb 和后续场景中比较新旧呈现器，`--quick=1` 选择一个机体的三个场景。原始逻辑帧逐像素核对，绘制前后检查逻辑状态和命令只读性；计时交替运行同一快照的新旧实现。`gl.finish` 在计时之前排空 GPU 队列，结果记录 JS 呈现调用开销，生产流程保持异步提交。另行测量每帧 1200 个精灵的命令准备开销。测试 DATA 复用本机准备结果。

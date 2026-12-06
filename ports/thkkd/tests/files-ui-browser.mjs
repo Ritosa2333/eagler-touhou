@@ -12,7 +12,7 @@ const save=new Uint8Array(329*4),view=new DataView(save.buffer);[1,2,3,0,5,4,11,
 const replay=replayFixture(),savePath=output+'th_kaikeidou01.dat',replayPath=output+'test.rpy';writeFileSync(savePath,save);writeFileSync(replayPath,replay);
 const config=new TextEncoder().encode('01000\n'),configPath=output+'config.txt';writeFileSync(configPath,config);
 const extra=replayFixture({count:480,shot:1}),extended=await encodeExtended(replayFixture({count:600}),new Map([[60,{x:100,y:200}]]),true);
-mkdirSync(output+'second',{recursive:true});const extraPath=output+'second/test.rpy',extendedPath=output+'test.thkkdr';writeFileSync(extraPath,extra);writeFileSync(extendedPath,extended);
+mkdirSync(output+'second',{recursive:true});const extraPath=output+'second/test.rpy',extendedPath=output+'extended.rpy';writeFileSync(extraPath,extra);writeFileSync(extendedPath,extended);
 for(const name of ['thkkd-save.zip','thkkd00.rpy'])if(existsSync(output+name))unlinkSync(output+name);
 const report={schema:'thkkd/files-ui/1',checks:[]},driver=await productionBrowser({url:process.env.THKKD_SITE_URL||'http://127.0.0.1:8177/',report}),{browser,page}=driver;
 const visibleButtons=async()=>page.$$eval('dialog[open] button,[role="dialog"] button',buttons=>buttons.filter(button=>button.getClientRects().length).map(button=>button.textContent.trim()));
@@ -31,7 +31,7 @@ try{
  if(batch){
   await page.evaluate(()=>{window.__fileWorkspacePlayback=null;addEventListener('message',event=>{const m=event.data;if(event.source===document.querySelector('#gameFrame')?.contentWindow&&m?.event==='runtime-info'&&m.playback)__fileWorkspacePlayback=m.playback;});});
   report.played=[];
-  for(const path of [report.importedReplay,report.importedReplays.find(path=>path.endsWith('.thkkdr'))]){
+  for(const path of [report.importedReplay,report.importedReplays.find(p=>p!==report.importedReplay&&p.endsWith('extended.rpy'))||report.importedReplays.at(-1)]){
    await page.locator('[data-replay-watch="'+path+'"]').click();
    const stage='[data-replay-file="'+path+'"] [data-replay-stage="0"]';await page.waitForSelector(stage,{visible:true});
    await page.evaluate(()=>{__fileWorkspacePlayback=null;});await page.click(stage);

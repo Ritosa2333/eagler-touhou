@@ -27,8 +27,6 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 - **局域网 HTTP 兼容、移动端小字与扩展 `.rpy` 统一格式**：`replay.mjs` 与 `launcher` 补充纯 JS SHA-256、`randomUUID` 与 `serviceWorker` 判空以兼容 `--lan` HTTP 非安全上下文；`text.mjs` 调整小字最低字重（`>= 400`）、非抗锯齿笔画平滑保留与 `edge + 4` 边距修复 Boss 战黄色小字显示；`WebHost.cpp` 移除 `0x40e6b0` 局内自由移动提示并在 `.rpy` 末尾原生 62 字节前以 `THKKDM1\0` 二进制扩展块同步保存与读取触控轨迹；
 - **移动端触控边界钳制、开火切换保留与对话拖动**：`input.mjs` 新增 `clampTarget` 将直触目标坐标钳制在 `[8, 376] × [16, 432]` 消除板边溢出死区；`clearTouch()` 仅重置瞬态字段并保留 `fireEnabled` 等切换配置，在 `touch-cancel` 后立即 `syncTouchOwners()`；新增 `movesPlayer()`（`isGameplay() || isDialogue()`）在对话期间开放直触拖动并抑制菜单滑动手势／多指 `KeyX` 返回脉冲，同时保持自动开火、双击 Bomb 与菜单手势隔离；详见[原生渲染、录像与触控验证](../../../archive/thkkd-native-render-20261202/README.md)。
 
-说明：由于渲染批处理与输入采样已从 JS 辅助函数下沉至 C++（`RenderQueue.hpp`、`DirectInput.hpp`），旧版单元回归文件 `tests/extensions.test.mjs` 与 `tests/high-refresh.test.mjs` 中针对原 `input.motion()`／`renderer.circle()` 接口的 9 条前端断言尚待同步重构。
-
 ## 资源与显示
 
 网页导入两份独立 DXA 文件或原版 ZIP。启动器的 `thkkd-original`、`thkkd-dxa` 和 `thkkd-image` 模块读取 DXA v3/v4，按 `launcher/src/launcher/thkkd-original-assets.json` 校验 327 项内容，生成 301 项运行资源。这份清单由启动器统一维护，支持只检出启动器与公共目录的前端构建。原始图片与遮罩生成 PNG，四段 WMV 使用仓库内的专用 FFmpeg 内核在本机转为 VP8 WebM，MP3 和 WAV 使用原字节。游戏资源保留在本机被忽略的 `assets` 或 `content` 中。
@@ -74,7 +72,7 @@ node tools/ports/check.mjs --game=thkkd --variant=normal
 
 字体覆盖检查先安装 `tests/font-requirements.txt`，再运行 `python -X utf8 -B ports/thkkd/tests/font-coverage.py --output=ports/thkkd/build/font-coverage.json`。该检查汇集核心文本、显示常量和网页标记，核对随包 WOFF2 的字符映射。
 
-高刷显示修改运行 `node --test ports/thkkd/tests/high-refresh.test.mjs`，并按影响范围选择 `high-refresh-browser.mjs`、`normal-cadence-browser.mjs` 和 `presentation-adaptation-browser.mjs`。前者对比逻辑帧像素、GPU 几何和缓冲复用；后两者覆盖正式帧循环与录像的刷新率调度。`normal-cadence-browser.mjs --data=本机测试DATA` 复用已经准备的素材，模拟 60～360 Hz 与显示限频开关。
+高刷显示修改运行 `node --test ports/thkkd/tests/high-refresh.test.mjs`，并按影响范围选择 `normal-cadence-browser.mjs` 和 `presentation-adaptation-browser.mjs` 覆盖正式帧循环与录像的刷新率调度。`normal-cadence-browser.mjs --data=本机测试DATA` 复用已经准备的素材，模拟 60～360 Hz 与显示限频开关。
 
 辅助对象池的定点显示检查先运行 `node ports/thkkd/scripts/build-eagler.mjs --presentation-probe`，再运行 `presentation-probe-browser.mjs --url=站点 --profile=专用测试目录`。诊断入口复用正式游戏与显示代码，测试驱动按请求提供诊断模块；状态写入接口由诊断构建提供，normal Runtime 保持正式入口。纯显示修改复用已核对的核心、原版基准和资源转换结果，测试组合与范围见[高刷验收](../../../archive/thkkd-high-refresh-20261127/README.md)。
 

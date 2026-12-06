@@ -359,8 +359,8 @@ test('批量录像含无效文件时不写入任何文件',async()=>{
 });
 
 
-test('海恵堂混合录像批次保留两种扩展名与原字节',async()=>{
- const f=fixture();await f.actions.importFiles('replay',[new File(['native'],'run.rpy'),new File(['extended'],'run.thkkdr')],'thkkd');
- assert.deepEqual(f.stored.get('replay/run.rpy'),[...new TextEncoder().encode('native')]);
- assert.deepEqual(f.stored.get('replay/run.thkkdr'),[...new TextEncoder().encode('extended')]);
+test('海恵堂原版与扩展录像批量均以 .rpy 保留原字节',async()=>{
+ const f=fixture();await f.actions.importFiles('replay',[new File(['native'],'native.rpy'),new File(['extended'],'extended.rpy')],'thkkd');
+ assert.deepEqual(f.stored.get('replay/native.rpy'),[...new TextEncoder().encode('native')]);
+ assert.deepEqual(f.stored.get('replay/extended.rpy'),[...new TextEncoder().encode('extended')]);
 });

@@ -79,7 +79,7 @@ function path(value) {
   if (typeof value !== 'string') throw Error('用户文件路径无效');
   let name = value.replaceAll('\\', '/');
   if (name.startsWith(saveRoot + '/')) name = name.slice(saveRoot.length + 1);
-  if (!/^(?:config\.txt|th_kaikeidou(?:01|_score00|_score10|_spell01|_spell10)\.dat|replay\/(?:[\p{L}\p{N} _().-]+\/)*[\p{L}\p{N} _().-]+\.(?:rpy|thkkdr|thkkdmpr))$/iu.test(name) || name.split('/').some(p => p === '..' || p === '.')) throw Error('用户文件路径超出允许范围');
+  if (!/^(?:config\.txt|th_kaikeidou(?:01|_score00|_score10|_spell01|_spell10)\.dat|replay\/(?:[\p{L}\p{N} _().-]+\/)*[\p{L}\p{N} _().-]+\.(?:rpy|thkkdmpr))$/iu.test(name) || name.split('/').some(p => p === '..' || p === '.')) throw Error('用户文件路径超出允许范围');
   return name;
 }
 function listFiles() { const files = []; const visit = dir => { for (const name of core.FS.readdir(saveRoot + dir)) { if (name === '.' || name === '..') continue; const full = saveRoot + dir + '/' + name, stat = core.FS.stat(full); if (core.FS.isDir(stat.mode)) visit(dir + '/' + name); else { const relative = (dir + '/' + name).slice(1); try { path(relative); files.push({ path: relative, size: stat.size, mtime: stat.mtime.getTime() }); } catch {} } } }; visit(''); return files; }

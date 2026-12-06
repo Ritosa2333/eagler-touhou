@@ -85,6 +85,6 @@ export async function observeCadence(frame,duration=1600,trigger){
   const before=await nativeState(frame);if(trigger)await trigger();await wait(duration);const after=await nativeState(frame);
   return frame.evaluate(({before,after})=>{
     const m=__qualityMeasure,seconds=(performance.now()-m.start)/1000;
-    return {before,after,seconds,callbacks:m.rafTimes.size,presents:m.presents,steps:m.steps,callbackHz:m.rafTimes.size/seconds,presentHz:m.presents/seconds,logicHz:m.steps/seconds,renderedFPS:document.querySelector('#fps')?.textContent||[...__thkkdRuntime.platform.renderer.commands].map(command=>command.texture?.text).filter(text=>typeof text==='string'&&text.endsWith('FPS')).at(-1)};
+    return {before,after,seconds,callbacks:m.rafTimes.size,presents:m.presents,steps:m.steps,callbackHz:m.rafTimes.size/seconds,presentHz:m.presents/seconds,logicHz:m.steps/seconds,renderedFPS:document.querySelector('#fps')?.textContent||''};
   },{before,after});
 }

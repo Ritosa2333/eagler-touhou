@@ -61,13 +61,30 @@ for(const directory of directories.filter(directory => !["ports/th01","ports/th0
  if(directory==='ports/thkkd'||directory==='ports/thkkd-mp'){
   test(directory+' held pointer resumes after native relocation',async()=>{
    const {Input}=await import(pathToFileURL(native05));
+   const directInputHeader=readFileSync(resolve(root,directory,'src/platform/web/DirectInput.hpp'),'utf8');
+   assert.match(directInputHeader,/bool compute_motion\([\s\S]*if \(state != 0\) \{\s*buf\.motion_blocked = 1;/);
+   assert.match(directInputHeader,/buf\.reanchor_touch = 1;/);
    for(const mode of ['touch','touch-unlimited']){
     const input=new Input({protocol:'eagler-touhou/1',game:'thkkd',epoch:1,origin:'http://localhost'},()=>true);
-    input.isGameplay=()=>true;input.configure({touchEnabled:true,touchMovementMode:mode});input.player={x:200,y:300};
-    input.command({command:'direct-touch',type:'down',id:7,x:.4,y:.7});input.command({command:'direct-touch',type:'move',id:7,x:.5,y:.7});
-    const state={x:210,y:380,oldX:210,oldY:380,speed:4,cursor:1,blocked:true};assert.equal(input.motion(state),null);
-    input.command({command:'direct-touch',type:'move',id:7,x:.6,y:.7});assert(input.motion({...state,blocked:false}).x>210);
-    input.clearTouch();assert.equal(input.motion({...state,blocked:false}),null);
+    const buf=new ArrayBuffer(1024),ptr=64,fBase=ptr>>>3;
+    input.core={HEAPU8:new Uint8Array(buf),HEAPU32:new Uint32Array(buf),HEAPF64:new Float64Array(buf),_thkkd_input_ptr:()=>ptr};
+    input.inputPtr=ptr;input.core.HEAPF64[fBase+38]=200;input.core.HEAPF64[fBase+39]=300;
+    input.isGameplay=()=>true;input.configure({touchEnabled:true,touchMovementMode:mode});
+    input.command({command:'direct-touch',type:'down',id:7,x:.4,y:.7});
+    input.command({command:'direct-touch',type:'move',id:7,x:.5,y:.7});
+    input.syncToWasm();
+    assert.equal(input.core.HEAPU8[ptr+262],1);
+    assert(input.core.HEAPF64[fBase+34]>200);
+    input.core.HEAPU8[ptr+263]=1;input.core.HEAPF64[fBase+38]=210;input.core.HEAPF64[fBase+39]=380;
+    input.readPlayerFromWasm();
+    assert.equal(input.core.HEAPU8[ptr+263],0);
+    assert.equal(input.reanchorTouch,true);
+    input.command({command:'direct-touch',type:'move',id:7,x:.6,y:.7});
+    assert.equal(input.reanchorTouch,false);
+    input.syncToWasm();
+    assert(input.core.HEAPF64[fBase+34]>210);
+    input.clearTouch();input.syncToWasm();
+    assert.equal(input.core.HEAPU8[ptr+262],0);
    }
   });continue;
  }

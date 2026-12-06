@@ -141,18 +141,18 @@ export function selectReplayExportPaths(paths: Iterable<string>): string[] {
 export function isValidReplayName(prefix: string, name: unknown): name is string {
   if (typeof name !== "string" || !prefix) return false;
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name);
-  const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
-  if (product && 'slotPrefix' in product.replay) {
+  const product=replayProducts.find(game=>game.replay.prefix===prefix);
+  if (product?.replay.slotPrefix && product.replay.slots !== undefined) {
     if(prefix==='th128'&&/^th128_ud[0-9a-z_-]{4}\.rpy$/i.test(name))return true;
     const slot = new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}([0-9]{2})\\.rpy$`, 'i').exec(name);
     return slot !== null && Number(slot[1]) < product.replay.slots;
   }
-  if(product && 'naming' in product.replay && product.replay.naming==='filename') {
+  if(product?.replay.naming==='filename') {
     const extension = replayExtension(name);
     const extensions: readonly string[] = product.replay.extensions ?? [];
     return extension !== null && extensions.includes(extension.slice(1)) && /^[a-zA-Z0-9_(). -]+$/.test(name) && !name.includes('..') && name.length <= 200;
   }
-  const extensions = product && 'extensions' in product.replay
+  const extensions = product?.replay.extensions
     ? [...product.replay.extensions]
     : ['rpy', 'rpyx'];
   return new RegExp(`^${escapeRegExp(prefix)}_(?:\\d{2}|ud[0-9a-f]{4})\\.(?:${extensions.map(escapeRegExp).join('|')})$`, "i").test(name);

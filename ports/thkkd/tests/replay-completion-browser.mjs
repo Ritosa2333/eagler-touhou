@@ -28,7 +28,7 @@ try{
   const extended=await encodeExtended(replayFixture({count:480,bombFrame:100}),new Map([[60,{x:100,y:200}],[120,{x:150,y:220}],[240,{x:200,y:240}]]),true);
   const chosen=args.cases?new Set(args.cases.split(',')):null;
   const original=readdirSync(args.replays).filter(name=>/^corpus-\d+\.rpy$/.test(name)&&(!chosen||chosen.has(name.slice(0,-4)))).map(name=>({id:name.slice(0,-4),bytes:readFileSync(resolve(args.replays,name)),extension:'rpy'})).sort((a,b)=>a.bytes.length-b.bytes.length);
-  const cases=[{id:'normal-speed',bytes:synthetic,extension:'rpy',normal:true},{id:'extended-motion',bytes:extended,extension:'thkkdr',count:480},...original];
+  const cases=[{id:'normal-speed',bytes:synthetic,extension:'rpy',normal:true},{id:'extended-motion',bytes:extended,extension:'rpy',count:480},...original];
   for(const item of cases){
     const count=item.count||nativeReplay(new Uint8Array(item.bytes)).count,target=count-1,path='replay/completion.'+item.extension;
     await frame.evaluate(()=>{__completionTrace.active=false;});

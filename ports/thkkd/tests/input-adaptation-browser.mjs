@@ -27,7 +27,7 @@ try{
     const r=__thkkdRuntime,input=r.input,w=address=>r.core._thkkd_word(address),savedOptions=input.options,savedControls={...input.controls},checks=[];
     const real=address=>{const data=new DataView(new ArrayBuffer(8));data.setUint32(0,w(address),true);data.setUint32(4,w(address+4),true);return data.getFloat64(0,true);};
     const position=()=>({x:real(0xa8cdf8),y:real(0xa8ce00)});
-    const step=(n=1)=>{for(let i=0;i<n;i++){const result=r.core._thkkd_step();if(result!==0)throw Error('Native step failed: '+r.core.UTF8ToString(r.core._thkkd_error()));}};
+    const step=(n=1)=>{for(let i=0;i<n;i++){input.syncToWasm();const result=r.core._thkkd_step();if(result!==0)throw Error('Native step failed: '+r.core.UTF8ToString(r.core._thkkd_error()));}};
     const check=(id,ok,data)=>{checks.push({id,passed:!!ok,...data});if(!ok)throw Error(id+': '+JSON.stringify(data));};
     const controls=extra=>input.command({command:'touch-controls',fireEnabled:false,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0,touchSensitivity:100,...extra});
     const reset=(mode='touch',extra={})=>{input.clear();input.configure({touchEnabled:true,touchMovementMode:mode,...extra});controls({touchSensitivity:extra.touchSensitivity||100});step(2);};
@@ -46,7 +46,7 @@ try{
         check('TOUCH-14-sensitivity-'+sensitivity,Math.abs(before.x-after.x-6.4*sensitivity/100)<.001,{before,after});
       }
       reset('touch-unlimited');before=position();touch('down');touch('move',1,.6,.5);step();after=position();
-      check('TOUCH-02-unlimited-native-motion',Math.abs(after.x-before.x-64)<.001&&input.unlimitedUsed,{before,after});
+      check('TOUCH-02-unlimited-native-motion',Math.abs(after.x-before.x-64)<.001&&!!r.core._thkkd_unlimited_used(),{before,after});
       reset('touch');before=position();touch('down');touch('move',1,.4,.5);step();after=position();
       check('TOUCH-02-return-to-limited',Math.abs(after.x-before.x)<=fast+.001,{before,after});
       for(const mode of ['joystick','joystick-free'])for(const [x,y]of [[1,0],[-1,0],[0,-1],[0,1],[1,-1],[-1,1],[-1,-1],[1,1]]){
@@ -64,7 +64,7 @@ try{
       check('TOUCH-11-drag-is-not-double-tap',w(0xa8cd80)===bombs,{bombsAfter:w(0xa8cd80),bombs});
       reset('touch',{doubleTapBombEnabled:true});touch('down',1,.2,.6);touch('move',1,.21,.6);touch('down',2,.7,.7);touch('up',2,.7,.7);touch('down',3,.7,.7);step();
       check('TOUCH-11-native-bomb-retains-movement',w(0xa8cd80)===bombs-1&&w(0xa8cd94)>0&&input.pointers.has(1),{bombs:w(0xa8cd80),timer:w(0xa8cd94)});
-      return {checks,frame:w(0xb3e2e8),recordedCoordinates:input.recordedMotion.size};
+      return {checks,frame:w(0xb3e2e8),recordedCoordinates:r.core._thkkd_recorded_motion_count()};
     }finally{input.clear();input.configure(savedOptions);input.command(savedControls);}
   });
   report.checks.push(...report.native.checks.map(check=>check.id));
@@ -72,21 +72,20 @@ try{
   const paused=await nativeState(frame);await page.click('#touchRestart');await frame.waitForFunction(()=>__thkkdRuntime.core._thkkd_word(0xa78e2c)===0&&__thkkdRuntime.core._thkkd_word(0xb3e2e8)<50);
   report.restart={paused,after:await nativeState(frame)};report.checks.push('TOUCH-08-shared-pause-button','TOUCH-18-shared-restart-button');
   report.heldRespawn=await frame.evaluate(()=>{
-    const r=__thkkdRuntime,input=r.input,motion=input.motion.bind(input);let dead=false,resumed=false,afterRespawn=0,violation=null;const samples=[];
+    const r=__thkkdRuntime,input=r.input,w=address=>r.core._thkkd_word(address);
+    const real=address=>{const data=new DataView(new ArrayBuffer(8));data.setUint32(0,w(address),true);data.setUint32(4,w(address+4),true);return data.getFloat64(0,true);};
+    let dead=false,resumed=false,afterRespawn=0,violation=null;const samples=[];
     input.clear();input.configure({touchEnabled:true,touchMovementMode:'touch'});input.command({command:'touch-controls',fireEnabled:false,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0,touchSensitivity:100});
-    r.core._thkkd_step();input.command({command:'direct-touch',type:'down',id:90,x:.5,y:.7});
-    input.motion=state=>{
-      const value=motion(state);
-      if(state.blocked)dead=true;
-      else if(dead){resumed=true;afterRespawn++;if(samples.length<8)samples.push({state,value});if(value&&Math.hypot(value.x-state.oldX,value.y-state.oldY)>state.speed+.001)violation={state,value};}
-      return value;
-    };
+    input.syncToWasm();r.core._thkkd_step();input.command({command:'direct-touch',type:'down',id:90,x:.5,y:.7});
     let movedAfterRespawn=false;
-    try{
-      for(let step=0;step<6000&&afterRespawn<45&&!violation;step++){const result=r.core._thkkd_step();if(result!==0)throw Error('Native death scenario stopped');}
-      if(resumed&&!violation){const before=r.core._thkkd_word(0xa8cdfc);input.command({command:'direct-touch',type:'move',id:90,x:.51,y:.7});r.core._thkkd_step();movedAfterRespawn=r.core._thkkd_word(0xa8cdfc)!==before;}
+    for(let step=0;step<6000&&afterRespawn<45&&!violation;step++){
+      const oldX=real(0xa8cdf8),oldY=real(0xa8ce00);
+      input.syncToWasm();const result=r.core._thkkd_step();if(result!==0)throw Error('Native death scenario stopped');
+      const blocked=!!r.core.HEAPU8[input.inputPtr+264],x=real(0xa8cdf8),y=real(0xa8ce00),speed=real(0xa8ce18);
+      if(blocked)dead=true;
+      else if(dead){resumed=true;afterRespawn++;if(samples.length<8)samples.push({oldX,oldY,x,y,speed,blocked});if(Math.hypot(x-oldX,y-oldY)>speed+.001)violation={oldX,oldY,x,y,speed};}
     }
-    finally{input.motion=motion;}
+    if(resumed&&!violation){const before=w(0xa8cdfc);input.command({command:'direct-touch',type:'move',id:90,x:.51,y:.7});input.syncToWasm();r.core._thkkd_step();movedAfterRespawn=w(0xa8cdfc)!==before;}
     const held=input.pointers.has(90);input.command({command:'touch-cancel'});return {dead,resumed,held,afterRespawn,violation,samples,movedAfterRespawn};
   });
   assert.ok(report.heldRespawn.dead&&report.heldRespawn.resumed&&report.heldRespawn.held,'真实死亡和复活保留同一触点');assert.equal(report.heldRespawn.violation,null,'复活过程不因触控超过原生移动速度');

@@ -23,7 +23,7 @@ test('纯按键录像继续使用原紧凑编码',async()=>{
 });
 test('联机版本不同时拒绝录像',async()=>{
   const bytes=await encodeMultiplayerReplay(header,[[1,2],[16,32]]),view=new DataView(bytes.buffer),size=view.getUint32(8,true),json=JSON.parse(new TextDecoder().decode(bytes.subarray(16,16+size)));
-  json.version='0.3';const metadata=new TextEncoder().encode(JSON.stringify(json));assert.equal(metadata.length,size);bytes.set(metadata,16);
+  json.version='0.99';const metadata=new TextEncoder().encode(JSON.stringify(json));assert.equal(metadata.length,size);bytes.set(metadata,16);
   await assert.rejects(decodeMultiplayerReplay(bytes),/多人录像联机版本不匹配/);
 });
 test('触点增量每个新输入帧消费一次，暂停清除残留设备移动',()=>{

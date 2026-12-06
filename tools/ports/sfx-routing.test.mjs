@@ -13,7 +13,7 @@ for(const target of targets().filter(target=>(!selected||selected.includes(targe
   assert(inputs.translationUnits.includes('src/platform/web/WebHost.cpp'));
   assert.match(readFileSync(resolve(owner,'src/platform/web/WebHost.cpp'),'utf8'),/Module\.thkkdPlatform\.call/);
   const platform=readFileSync(resolve(owner,'web/platform.mjs'),'utf8');
-  assert.match(platform,/case 0x4425f0:return this\.playSound/);assert.match(platform,/node\.start\(0,sound\.offset\)/);
+  assert.match(platform,/case 0x4425f0:\s*return this\.playSound/);assert.match(platform,/node\.start\(0,\s*sound\.offset\)/);
   return;
  }
  if(target.game==='th128' && target.variant==='multiplayer'){

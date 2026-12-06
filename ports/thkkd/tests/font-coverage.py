@@ -18,11 +18,12 @@ def check_font():
         for value in re.findall(r'return\s*\{\s*"((?:\\x[0-9a-fA-F]{2})+)"\s*,\s*\d+\s*\}', path.read_text(encoding='utf-8')):
             strings.append(bytes.fromhex(value.replace('\\x', '')).decode('gbk'))
     core_strings = len(strings)
-    raw = bytes(int(value, 16) for value in re.findall(r'0x([0-9a-f]{2})', (ROOT / 'src/render/DisplayConstants.inc').read_text()))
+    constants_source = (ROOT / 'src/platform/web/NativeDisplayData.cpp').read_text(encoding='utf-8').split('lookup_jump_table')[0]
+    raw = bytes(int(value, 16) for value in re.findall(r'0x([0-9a-f]{2})', constants_source))
     base = 0x6a0000
     addresses = set()
-    for path in (ROOT / 'src/render').glob('*.cpp'):
-        addresses.update(int(value, 16) for value in re.findall(r'0x([0-9a-f]{6})u', path.read_text()) if base <= int(value, 16) < base + len(raw))
+    for path in (ROOT / 'src/platform/web').glob('NativeRender*.cpp'):
+        addresses.update(int(value, 16) for value in re.findall(r'0x([0-9a-f]{6})u', path.read_text(encoding='utf-8')) if base <= int(value, 16) < base + len(raw))
     for address in sorted(addresses):
         data = raw[address - base:address - base + 2048].split(b'\0', 1)[0]
         try:
@@ -32,7 +33,6 @@ def check_font():
         if len(text) > 1 and all(char.isprintable() or char in '\n\r\t' for char in text):
             strings.append(text)
     display_strings = len(strings) - core_strings
-    strings.append('自由移动 · 处理落率 100%')
     characters = {ord(char) for text in strings for char in text if char.isprintable() and not char.isspace()}
     missing = [f'U+{value:04X}' for value in sorted(characters - coverage)]
     return {'schema': 'thkkd/font-coverage/1', 'result': 'failed' if missing else 'passed',

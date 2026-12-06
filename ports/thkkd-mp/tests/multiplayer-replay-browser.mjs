@@ -13,7 +13,7 @@ try{
       for(let f=0;f<600;f++){s.step(Array.from({length:count},(_,i)=>16|(Math.floor(f/37+i)%2?1:2)|(f===120&&i===1?32:0)));if([99,299,599].includes(f))checkpoints[f+1]=await s.digest();}
       for(let f=0;f<6;f++)s.step(Array(count).fill(0),{confirm:false});const bytes=await recording.encode(),decoded=await decodeMultiplayerReplay(bytes);ensure(decoded.count===600,'保存只能包含确认输入');
       const corrupted=bytes.slice();corrupted[corrupted.length-40]^=1;let checksum=false;try{await decodeMultiplayerReplay(corrupted);}catch{checksum=true;}ensure(checksum,'损坏输入必须拒绝');
-      let mismatched=false;try{await decodeMultiplayerReplay(await encodeMultiplayerReplay({...decoded.header,version:'0.3'},decoded.inputs));}catch{mismatched=true;}ensure(mismatched,'不同联机版本必须拒绝');
+      let mismatched=false;try{await decodeMultiplayerReplay(await encodeMultiplayerReplay({...decoded.header,version:'0.99'},decoded.inputs));}catch{mismatched=true;}ensure(mismatched,'不同联机版本必须拒绝');
       const playback=new MultiplayerPlayback(s),fileEvents=[],realFile=p.onConfirmedFile;p.onConfirmedFile=(...args)=>fileEvents.push(args);
       try{
         await playback.open(bytes);for(let i=0;i<300;i++)ensure(playback.step(),'顺序播放');ensure(await s.digest()===checkpoints[300],'实时与录像同帧状态');

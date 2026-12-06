@@ -48,16 +48,16 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
   const records = [];
   if(game==='thkkd'){
     return [result('runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],files,()=>{
-      assert.match(source,/m\.epoch!==epoch/);assert.match(source,/event\.source!==parent/);assert.match(source,/event\.origin!==location\.origin/);
+      assert.match(source,/m\.epoch\s*!==\s*epoch/);assert.match(source,/event\.source\s*!==\s*parent/);assert.match(source,/event\.origin\s*!==\s*location\.origin/);
       for(const command of RUNTIME_PROTOCOL_COMMANDS){const games=RUNTIME_PROTOCOL_COMMAND_BEHAVIOR[command].games;if(games&&!games.includes(game))continue;assert.match(source,new RegExp(`case\\s+['"]${command}['"]`),`Missing command: ${command}`);}
       for(const event of RUNTIME_PROTOCOL_EVENTS){if(RUNTIME_PROTOCOL_EVENT_BEHAVIOR[event].requirement==='conditional')continue;assert.ok(new RegExp(`emit\\(['"]${event}['"]`).test(source),`Missing event: ${event}`);}
     }),result('touch-sensitivity',['TOUCH-14'],[...files,'tests/extensions.test.mjs'],()=>{
       execFileSync(process.execPath,['--test',resolve(root,directory,'tests/extensions.test.mjs')],{cwd:resolve(root,directory),encoding:'utf8',windowsHide:true});
     }),result('native-gamepad',['INPUT-04'],[...files,'src/platform/web/WebHost.cpp'],()=>{
-      assert.match(native,/thkkd_keys/);assert.match(source,/this\.input\.sample\(output\)/);assert.match(source,/__eaglerGamepadInputBridge\?\.sample\(0\)/);
+      assert.match(native,/direct_motion\.buf\.keys/);assert.match(source,/syncToWasm\(\)/);assert.match(source,/this\.sample\((?:keySlice|this\.keys)\)/);assert.match(source,/__eaglerGamepadInputBridge\?\.sample\(0\)/);
       assert.match(source,/createBrowserKeyboard/);
-      assert.match(native,variant==='multiplayer'?/case 0x43da40:out\.eax=virtual_input\?0:browser\(r\)/:/case 0x43da40:out\.eax=browser\(r\)/);
-      assert.match(source,/case 0x43da40:return this\.input\.padState\(\)/);
+      assert.match(native,variant==='multiplayer'?/case 0x43da40:\s*out\.eax\s*=\s*virtual_input\s*\?\s*0\s*:\s*direct_motion\.buf\.pad_state\b/:/case 0x43da40:\s*out\.eax\s*=\s*direct_motion\.buf\.pad_state\b/);
+      assert.match(source,/case 0x43da40:\s*return this\.input\.padState\(\)/);
       execFileSync(process.execPath,['--test','--test-name-pattern=手柄语义输入|公共键盘 Enter',resolve(root,directory,'tests/extensions.test.mjs')],{cwd:resolve(root,directory),encoding:'utf8',windowsHide:true});
     })];
   }

@@ -22,7 +22,7 @@ try{
    assert.equal(result.error,'');assert.deepEqual(result.state,report.cadence[0]?.state??result.state);assert.ok(Math.abs(result.displays-(limited?121:hz*2+1))<=1);report.cadence.push({hz,limited,...result});
  }
  report.checks.push('60/120/144-Hz-identical-native-state-and-60-Hz-limit');
- const purity=await page.evaluate(async()=>{const r=__thkkdRuntime,before=JSON.stringify(state()),files=JSON.stringify(await r.command({command:'list'})),audio=[...r.platform.sounds.values()].map(s=>[s.playing,s.offset,s.started]);for(let i=0;i<100;i++)r.platform.renderer.present(i/100);return {state:before===JSON.stringify(state()),files:files===JSON.stringify(await r.command({command:'list'})),audio:JSON.stringify(audio)===JSON.stringify([...r.platform.sounds.values()].map(s=>[s.playing,s.offset,s.started])),marker:r.platform.renderer.commands.some(c=>c.identity?.startsWith('always-hitbox:'))};});
+ const purity=await page.evaluate(async()=>{const r=__thkkdRuntime,before=JSON.stringify(state()),files=JSON.stringify(await r.command({command:'list'})),audio=[...r.platform.sounds.values()].map(s=>[s.playing,s.offset,s.started]);for(let i=0;i<100;i++)r.platform.renderer.present(i/100);const header=new Uint32Array(r.core.HEAPU32.buffer,r.core._thkkd_render_header(),12);return {state:before===JSON.stringify(state()),files:files===JSON.stringify(await r.command({command:'list'})),audio:JSON.stringify(audio)===JSON.stringify([...r.platform.sounds.values()].map(s=>[s.playing,s.offset,s.started])),marker:r.platform.hitbox()!==null&&header[1]>0};});
  assert.deepEqual(purity,{state:true,files:true,audio:true,marker:true});report.purity=purity;report.checks.push('extra-presentations-preserve-state-files-and-audio-events');
  report.recordings=[];
  for(const extended of [false,true]){
@@ -37,7 +37,7 @@ try{
      steps(20);r.input.key('KeyZ',true,'keyboard');steps(10);if(extended){r.input.player={x:192,y:384};r.input.command({command:'direct-touch',type:'down',id:2,x:.3,y:.7});r.input.command({command:'direct-touch',type:'move',id:2,x:.4,y:.6});steps(1);r.input.command({command:'direct-touch',type:'up',id:2,x:.4,y:.6});}steps(15);r.input.clear();
      // 原作 ReplayPauseEntry 在 cursor+1==count 时停片；多录一帧后比较这个原生结束点。
      const recorded=state();steps(1);key('Escape');key('ArrowDown');key('KeyZ');if(w(0xa8ce58)!==16||w(0xb41215)!==3)throw Error('没有进入原作录像保存询问');key('KeyZ');key('KeyZ');key('ArrowLeft');key('KeyZ');await r.command({command:'sync'});
-     const files=(await r.command({command:'list'})).files.filter(f=>f.path.endsWith(extended?'.thkkdr':'.rpy'));if(!files.length)throw Error('原作保存器没有写出录像');const name=files.at(-1).path;
+     const files=(await r.command({command:'list'})).files.filter(f=>f.path.endsWith('.rpy'));if(!files.length)throw Error('原作保存器没有写出录像');const name=files.at(-1).path;
      const bytes=(await r.command({command:'read',path:name})).bytes;
      await r.command({command:'playback',action:'open',path:name});await r.command({command:'playback',action:'pause'});await r.command({command:'playback',action:'seek',value:recorded.cursor});
      return {extended,name,bytes:bytes.length,recorded,nativeCount:r.core._thkkd_word(0xb43a08),firstMotion:motion,final};

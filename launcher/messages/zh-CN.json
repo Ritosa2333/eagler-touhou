@@ -2897,7 +2897,7 @@
   "announcements_published": "公告已发布",
   "package_originalPreparingResources": "正在准备资源 {completed}/{total} · {name}",
   "package_thkkdImportHint": "同时选择原版 dat.dxa 和 bgm.dxa，或选择包含这两份文件的 ZIP；ZIP 内的文件可放在根目录或同一个单层游戏目录。",
-  "file_thkkdChooseReplay": "请选择 .rpy、.thkkdr 录像或录像 ZIP，可同时选择多个文件。",
+  "file_thkkdChooseReplay": "请选择 .rpy 录像或录像 ZIP，可同时选择多个文件。",
   "thkkd_progress_noSave": "尚无本地存档。导入原版存档或游玩并保存后，可在这里查看通关进度。",
   "thkkd_character_reimu": "博丽灵梦",
   "thkkd_character_marisa": "雾雨魔理沙",

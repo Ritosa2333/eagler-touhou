@@ -36,7 +36,7 @@ try{
     function stalePractice(){choose(3);key('KeyZ',45);key('KeyZ');key('KeyZ');if(w(0xa87f48)!==20)throw Error('Practice selection failed: '+JSON.stringify(state()));for(let i=0;i<5;i++)key('ArrowDown');if(w(0xa87f30)!==5)throw Error('Practice cursor missing');for(let i=0;i<5&&w(0xa8ce58)!==10;i++)key('KeyX',45);if(w(0xa8ce58)!==10)throw Error('Practice return failed');}
     async function open(bytes,entry,{stale=false,extended=false}={}){
       await reset();if(stale)stalePractice();const before=state();
-      const path=entry==='native'?'replay/thkkd00.rpy':'replay/entry.'+(extended?'thkkdr':'rpy');
+      const path=entry==='native'?'replay/thkkd00.rpy':(extended?'replay/entry-extended.rpy':'replay/entry.rpy');
       await r.command({command:'write',path,bytes});
       if(entry==='native'){choose(4);key('KeyZ',0);for(let i=0;i<3&&w(0xa8ce58)!==100;i++)step();}
       else {await r.command({command:'playback',action:'open',path});await r.command({command:'playback',action:'pause'});}

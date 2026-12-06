@@ -6,7 +6,7 @@
 
 游戏计算沿用 24 位有效数规则、字段别名、随机顺序与写入顺序。`WebMemory.hpp` 和 `IndexedGameMemory.hpp` 为原地址访问提供索引，跨区间访问继续遵守原有边界和别名行为。数学、随机数、状态布局或调度调整时运行相关原版录像回归。
 
-`src/platform/web/LegacyDisplayData.hpp` 与 `NativeDisplayData.cpp` 保存弹型、机体武器、Bomb 与剧情显示分支的只读数据，由原生 C++ 渲染路径直接读取。
+`src/platform/web/NativeDisplayRuntime.hpp`、`NativeDisplayData.cpp`、`NativeRenderLowered.cpp` 与 `NativeRenderDialogue.cpp` 保存弹型、机体武器、Bomb 与剧情显示分支的只读数据并由原生 C++ 渲染路径直接读取。
 
 ## 图形与媒体
 

@@ -37,7 +37,7 @@ def source_files():
             continue
         if any(part in policy.SKIP_DIRS|{'node_modules','toolchains','artifacts','test-results','.github'} for part in path.parts):
             continue
-        if path.suffix.lower() in policy.SKIP_SUFFIXES|{'.thkkdr','.rep','.dmp'} or path.name in policy.SKIP_NAMES:
+        if path.suffix.lower() in policy.SKIP_SUFFIXES|{'.rep','.dmp'} or path.name in policy.SKIP_NAMES:
             continue
         if path.name.startswith('.env') and not path.name.endswith(('.example','.template')):
             continue
