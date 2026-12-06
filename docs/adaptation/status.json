@@ -5102,6 +5102,49 @@
       ]
     },
     {
+      "game": "th143",
+      "variant": "normal",
+      "directory": "ports/th143",
+      "sourceDigest": "1881048368bdb97aad296fb955a8521a83c9905d45b4588a6a40afea862a4205",
+      "sourceSelection": "build-entrypoint",
+      "dependencies": [],
+      "translationUnits": 7,
+      "features": {
+        "thcrap": false,
+        "thprac": true
+      },
+      "command": [
+        "node",
+        "tools/build-eagler.mjs",
+        "--print-inputs"
+      ],
+      "gates": [
+        {
+          "id": "production-build",
+          "status": "passed",
+          "level": "build",
+          "complete": true,
+          "checks": [
+            "BUILD-02",
+            "BUILD-03",
+            "BUILD-04"
+          ],
+          "command": [
+            "node",
+            "launcher/scripts/build-runtime.mjs",
+            "--game=th143",
+            "--variant=normal",
+            "--emsdk=<sdk>"
+          ],
+          "environment": "Windows x64; Node 24; Python 3; Emscripten SDK",
+          "evidence": {
+            "path": "archive/th143-integration-20261206/production-build.json",
+            "sha256": "70dafe9d71120de5b802b1ff5059e5e6ed74d9b97f99095cf1995f3f03686479"
+          }
+        }
+      ]
+    },
+    {
       "game": "th15",
       "variant": "multiplayer",
       "directory": "ports/th15-mp",

@@ -1,3 +1,4 @@
+import {TH143_DATA_LAYOUT, TH143_MUSIC_FILES} from "./th143-content-layout.mjs";
 import {TH05_DATA_LAYOUT,TH05_MUSIC_FILES} from "./th05-content-layout.mjs";
 import {TH17_MUSIC_FILES} from "./th17-content-layout.mjs";
 import { TH12_DATA_LAYOUT, TH12_MUSIC_FILES } from "./th12-content-layout.mjs";
@@ -443,6 +444,17 @@ export const PRODUCT_CONTENT = Object.freeze({
         developmentFiles: Object.freeze(["th14.dat", "assets-eagler/th14.data"]),
         preparedArchive: "assets-eagler/th14.data",
       }),
+    }),
+  }),
+  th143: Object.freeze({
+    original: Object.freeze({files: Object.freeze(["th143.dat"]), oggSourceFiles: Object.freeze(["thbgm.dat"])}),
+    dataLayout: TH143_DATA_LAYOUT,
+    music: Object.freeze({ogg: Object.freeze({mount: "/music", files: TH143_MUSIC_FILES})}),
+    hostPreparation: Object.freeze({
+      dataAssets: Object.freeze({kind: "original-file", source: "th143.dat"}),
+      ogg: Object.freeze({kind: "prepared-content"}),
+      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "docs/assets/game-covers/th143.png"}),
+      preparedContent: Object.freeze({directory: "content", markerFiles: Object.freeze(["th143.dat", ...TH143_MUSIC_FILES.map(file => `music/${file}`)]), script: "scripts/prepare-th143-content.mjs"}),
     }),
   }),
   th15: Object.freeze({

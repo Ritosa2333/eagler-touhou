@@ -53,6 +53,7 @@ ARTWORK_BY_GAME = {
     # same host artwork workflow and allow an explicit same-name override.
     "th14": ("th14-card.jpg",),
     "th17": ("th17-card.webp",),
+    "th143": ("th143-card.webp",),
     "th19": (),
     "th16": (),
 }
@@ -450,6 +451,8 @@ def _extract_th17_title(root: Path, thdat: str, thanm: str) -> bytes:
 
 
 def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = "thdat", thanm: str = "thanm") -> bytes:
+    if game == "th143" and name == "th143-card.webp":
+        return (Path(__file__).resolve().parent.parent / "docs/assets/game-covers/th143.png").read_bytes()
     if name == "favicon.ico":
         return (Path(__file__).resolve().parent.parent / "favicon.ico").read_bytes()
     if game == "hsob" and name == "hsob-card.webp":
@@ -587,7 +590,7 @@ def prepare_host_artwork(
                     else:
                         data = raw
                         _validate_artwork(name, data)
-                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14", "th128") else "original-extraction"
+                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14", "th128", "th143") else "original-extraction"
                     source_bytes = len(raw)
                 except (FileNotFoundError, ValueError, EOFError, OSError) as error:
                     entries.append({
