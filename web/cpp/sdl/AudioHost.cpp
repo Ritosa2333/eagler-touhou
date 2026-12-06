@@ -76,6 +76,9 @@ struct Host {
     std::vector<th10::browser::Audio*> owners;
     u32 next=1,next_event=1;uint64_t millis=1000;ma_engine engine{};
     SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,refilling=true;
+#ifndef __EMSCRIPTEN__
+    float music_gain=1,effects_gain=1;
+#endif
     // TH07's web queue policy: bounded 1024-frame work slices, hysteresis.
     static constexpr int chunk=1024,low=2048,high=3072;
     u32 pumps=0,empty_checks=0,mixed_frames=0,min_queued=~0u,error=0;
@@ -154,7 +157,13 @@ struct Host {
         web_sfx::volume(&b,std::pow(10.f,float(b.volume)/2000.f));
         web_sfx::pan(&b,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
         web_sfx::speed(&b,float(b.frequency)/std::max(1u,read32(b.format.data()+4)));
-        ma_sound_set_volume(&b.sound,std::pow(10.f,float(b.volume)/2000.f));
+        float gain=std::pow(10.f,float(b.volume)/2000.f);
+#ifndef __EMSCRIPTEN__
+        // NotifiedSoundStream requests CTRLPOSITIONNOTIFY (0x100); static
+        // sound effects do not. Keep host gains separate from game settings.
+        gain*=b.flags&0x100?music_gain:effects_gain;
+#endif
+        ma_sound_set_volume(&b.sound,gain);
         ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);
         ma_sound_set_pan(&b.sound,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
         ma_sound_set_pitch(&b.sound,float(b.frequency)/std::max(1u,read32(b.format.data()+4)));
@@ -337,6 +346,13 @@ void audio_host_attach(th10::browser::Audio* owner,bool attach){
 }
 #define EXPORT(name) EAGLER_WASM_EXPORT(name)
 EXPORT("sdl_audio_pump") void sdl_audio_pump(){host.pump();}
+#ifndef __EMSCRIPTEN__
+void sdl_master_volume(float music,float effects){
+    eagler::audio::SdlStreamLock lock(host.stream);
+    host.music_gain=std::clamp(music,0.f,1.f);host.effects_gain=std::clamp(effects,0.f,1.f);
+    for(auto& object:host.objects)host.controls(*object.second);
+}
+#endif
 EXPORT("sdl_audio_pause") void sdl_audio_pause(u32 paused){
 #ifndef __EMSCRIPTEN__
     {eagler::audio::SdlStreamLock lock(host.stream);

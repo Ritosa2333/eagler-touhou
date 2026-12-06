@@ -8,6 +8,13 @@
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <GLES3/gl3.h>
 #include <algorithm>
+#ifdef __ANDROID__
+#include <atomic>
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include "TouchHost.hpp"
+#endif
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -34,6 +41,10 @@ int eagler_replay_open(const char*,u32);
 const u32* eagler_replay_state();
 int eagler_replay_step(u32);
 void sdl_audio_pump();
+void sdl_master_volume(float,float);
+void application_touch_display(Application*,int);
+void sdl_loop_pause(u32);
+void sdl_keys_clear();
 const char* eagler_replay_error();
 }
 
@@ -42,6 +53,9 @@ namespace {
 namespace fs=std::filesystem;
 
 bool graphics_ok(){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!eagler::touch::Healthy())return false;
+#endif
     if(const char* error=sdl_error();*error){
         std::fprintf(stderr,"%s\n",error);
         return false;
@@ -50,30 +64,62 @@ bool graphics_ok(){
 }
 constexpr std::string_view replay_name="replay/th10_udeagler.rpy";
 struct Options {
-    fs::path content,save,replay,frame_times;
+    fs::path content,save,replay,frame_times,touch_config,archive;
     u32 stage=1;
-    bool limit=false,music=true,practice=true,chinese=false,pace_replay=false;
+    bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false;
     int locale=0;
 } options;
 bool stopping=false;
 int exit_code=0;
+#ifdef __ANDROID__
+struct AndroidLifecycle {
+    std::atomic<bool> changed{false},paused{false},device_reset{false};
+} android_lifecycle;
+bool watch_android_lifecycle(void*,SDL_Event* event){
+    switch(event->type){
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        android_lifecycle.paused=true;android_lifecycle.changed=true;break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        android_lifecycle.paused=false;android_lifecycle.changed=true;break;
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+        android_lifecycle.device_reset=true;break;
+    default:break;
+    }
+    return true;
+}
+bool pump_android_lifecycle(){
+    SDL_PumpEvents();
+    if(android_lifecycle.changed.exchange(false)){
+        sdl_keys_clear();sdl_loop_pause(android_lifecycle.paused?1:0);
+    }
+    if(android_lifecycle.device_reset){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Graphics device was reset; reopen the game");
+        return false;
+    }
+    return true;
+}
+#endif
 
 void usage(){
     std::puts("th10 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
-              "     [--replay FILE [--stage 1..7] [--paced] [--frame-times FILE]]\n"
-              "     [--limit-presentation-to-60] [--save-language jp|chs] [--no-thprac] [--thprac-locale chs|en|ja]");
+              "     [--replay FILE [--stage 1..7] [--paced]] [--frame-times FILE]\n"
+              "     [--limit-presentation-to-60] [--save-language jp|chs] [--no-thprac] [--thprac-locale chs|en|ja]\n"
+              "     [--archive FILE] [--touch-config FILE] [--always-hitbox]");
 }
 
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
         if(name=="--no-vsync")continue;
+        if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--no-music"){options.music=false;continue;}
         if(name=="--paced"){options.pace_replay=true;continue;}
         if(name=="--no-thprac"){options.practice=false;continue;}
         if(name=="--limit-presentation-to-60"){options.limit=true;continue;}
         if(i+1>=argc)return false;
         const std::string_view value=argv[++i];
+        if(name=="--archive"){options.archive=fs::u8path(value);continue;}
+        if(name=="--touch-config"){options.touch_config=fs::u8path(value);continue;}
         if(name=="--content")options.content=fs::u8path(value);
         else if(name=="--save")options.save=fs::u8path(value);
         else if(name=="--replay")options.replay=fs::u8path(value);
@@ -117,12 +163,25 @@ void configure_egl(){
 
 bool closed(){
     SDL_Event event{};
-    while(SDL_PollEvent(&event))
+    while(SDL_PollEvent(&event)){
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)return true;
+#ifdef EAGLER_NATIVE_TOUCH
+        eagler::touch::ProcessEvent(event,nullptr);
+#endif
+    }
     return false;
 }
 
 struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;};
+
+bool write_frame_times(const std::vector<FrameSample>& times){
+    if(options.frame_times.empty())return true;
+    if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay,options.archive,options.content/"game/th10.dat"}))return false;
+    std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
+    file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls\n";
+    for(std::size_t i=0;i<times.size();++i){const auto& s=times[i];file<<i+1<<','<<s.stage<<','<<s.frame<<','<<s.stage_frame<<','<<s.work<<','<<s.gameplay<<','<<s.interval<<','<<s.score<<','<<s.rng<<','<<s.rng_calls<<'\n';}
+    file.close();return bool(file);
+}
 
 bool active_gameplay(const Application& app){
     const auto* world=app.world;
@@ -131,8 +190,18 @@ bool active_gameplay(const Application& app){
 }
 
 int run_replay(Application& app){
-    for(unsigned ticks=0;ticks<6000&&!eagler_replay_ready();++ticks)
-        if(closed()||sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::SetReplayMode(true);
+    eagler::touch::SetGameState(true,app.state.practice.enabled,false);
+#endif
+    for(unsigned ticks=0;ticks<6000&&!eagler_replay_ready();){
+        if(closed())return 0;
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+        if(android_lifecycle.paused){SDL_Delay(10);continue;}
+#endif
+        ++ticks;if(sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
+    }
     const std::string path="/"+std::string(replay_name);
     if(!eagler_replay_open(path.c_str(),options.stage)){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
@@ -155,7 +224,12 @@ int run_replay(Application& app){
     Uint64 next=start,previous=0;
     unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
     std::int64_t score=0;
-    while(ticks<1000000&&!closed()){
+    while(ticks<1000000){
+        if(closed())return 0;
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+        if(android_lifecycle.paused){SDL_Delay(10);next=SDL_GetTicksNS();previous=0;continue;}
+#endif
         if(options.pace_replay){
             const auto now=SDL_GetTicksNS();
             if(now<next)SDL_DelayPrecise(next-now);
@@ -187,17 +261,7 @@ int run_replay(Application& app){
             return 1;
         }
         if(state[2]){
-            if(!options.frame_times.empty()){
-                if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay}))return 1;
-                std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
-                file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls\n";
-                for(std::size_t i=0;i<times.size();++i){
-                    const auto& sample=times[i];
-                    file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.stage_frame<<','<<sample.work<<','<<sample.gameplay<<','<<sample.interval<<','<<sample.score<<','<<sample.rng<<','<<sample.rng_calls<<'\n';
-                }
-                file.close();
-                if(!file)return 1;
-            }
+            if(!write_frame_times(times))return 1;
             // The original title retires a cleared scene before trailing replay input.
             const bool complete=consumed&&stages==expected_stages&&score==expected_score;
             std::printf("%s ticks=%u recorded=%u consumed=%u stages=%02x expected_stages=%02x stage_frame=%u score=%lld expected_score=%lld seconds=%.3f\n",
@@ -226,12 +290,18 @@ std::string replay_source(const std::string& name){return name==replay_name?opti
 
 namespace th10 {
 std::string sdl_host_path(const char* path){
+    if(std::string_view(path)=="/game/th10.dat"&&!desktop::options.archive.empty())return desktop::options.archive.u8string();
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     constexpr std::string_view prefix="/savesth10/";
     const bool save=name.substr(0,prefix.size())==prefix;
     const auto& root=save?desktop::options.save:desktop::options.content;
-    return (root/std::filesystem::u8path(name.substr(save?prefix.size():1))).u8string();
+    const auto resolved=root/std::filesystem::u8path(name.substr(save?prefix.size():1));
+#ifdef __ANDROID__
+    // SDL file I/O reads bundled host fonts from APK assets by relative name.
+    if(!save&&name.substr(0,7)=="/fonts/"&&!std::filesystem::exists(resolved))return std::string(name.substr(1));
+#endif
+    return resolved.u8string();
 }
 }
 
@@ -243,7 +313,16 @@ int main(int argc,char** argv){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
         return 1;
     }
+#ifndef __ANDROID__
     configure_egl();
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+    initialize_android_touch(sdl_master_volume);
+    if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
+#endif
+#ifdef __ANDROID__
+    SDL_AddEventWatch(watch_android_lifecycle,nullptr);
+#endif
     sdl_music_enabled(options.music);
     SDL_Time now=0;
     SDL_GetCurrentTime(&now);
@@ -251,9 +330,14 @@ int main(int argc,char** argv){
     auto* app=sdl_game_open(0,seed);
     if(!app){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open th10 content or video: %s",SDL_GetError());
+#ifdef __ANDROID__
+        SDL_RemoveEventWatch(watch_android_lifecycle,nullptr);
+#endif
         sdl_game_close();
+        SDL_Quit();
         return 1;
     }
+    application_touch_display(app,options.always_hitbox?1:0);
 #ifdef TH_ENABLE_THPRAC
     practice_enable(app,options.practice);
 #endif
@@ -261,14 +345,37 @@ int main(int argc,char** argv){
     else{
         sdl_loop_start(app);
         eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+        std::vector<FrameSample> times;
+        if(!options.frame_times.empty())times.reserve(160000);
+        Uint64 previous=0;
         while(!stopping){
             pacer.Wait();
+#ifdef __ANDROID__
+            if(!pump_android_lifecycle()){exit_code=1;break;}
+#endif
+            const bool recording=!options.frame_times.empty()&&times.size()<1000000;
+            const auto before=recording?SDL_GetTicksNS():0;const auto stage=app->state.game.stage;
+            const bool was_playing=recording&&active_gameplay(*app);
             const bool alive=sdl_desktop_frame();
+            const auto work=recording?SDL_GetTicksNS()-before:0;
+            if(recording){
+                bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
+#ifdef __ANDROID__
+                active=active&&!android_lifecycle.paused;
+#endif
+                times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls});
+                previous=before;
+                if(times.size()==1000000)SDL_Log("Frame recording reached its sample limit");
+            }
             if(!graphics_ok()){exit_code=1;break;}
             if(!alive)break;
         }
+        if(!write_frame_times(times))exit_code=1;
     }
     sdl_game_close();
+#ifdef __ANDROID__
+    SDL_RemoveEventWatch(watch_android_lifecycle,nullptr);
+#endif
     SDL_Quit();
     return exit_code;
 }
