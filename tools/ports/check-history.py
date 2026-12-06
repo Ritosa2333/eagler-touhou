@@ -152,7 +152,7 @@ def delivery_snapshots(repo, head, workspace):
     """A non-Git delivery is pinned to its original checksum manifest."""
     records = []
     for name in repo.git("ls-tree", "--name-only", f"{head}:docs/migration").splitlines():
-        if not re.fullmatch(r"th[0-9]+-eagler-[0-9]+\.json", name):
+        if not re.fullmatch(r"th(?:[0-9]+|kkd(?:mp)?)-eagler-[0-9]+\.json", name):
             continue
         record = repo.document(head, f"docs/migration/{name}")
         if record.get("schema") != "eagler-touhou/source-snapshot/1":

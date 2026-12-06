@@ -5,13 +5,13 @@ import {WebSocket} from 'ws';
 import {multiplayerConfigForProduct} from '../../../common/contracts/product-catalog.mjs';
 import {COOPERATIVE_SPECTATOR_MARKERS} from '../src/spectator-stages.mjs';
 const child=spawn(process.execPath,[fileURLToPath(new URL('../src/netplay-relay.mjs',import.meta.url))],{windowsHide:true,stdio:['ignore','pipe','pipe'],
- env:{...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_CONNECTIONS_PER_MINUTE:'240',EAGLER_NETPLAY_MAX_ROOMS_PER_IP:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length)}});
+ env:{...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_CONNECTIONS_PER_MINUTE:'240',EAGLER_NETPLAY_MAX_ROOMS_PER_IP:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length),EAGLER_NETPLAY_ROOM_LOOKUPS_PER_MINUTE:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length)}});
 let log='',port;child.stdout.on('data',b=>{log+=b;const m=String(b).match(/listening ws:\/\/127\.0\.0\.1:(\d+)/);if(m)port=Number(m[1]);});child.stderr.on('data',b=>log+=b);
 const sockets=[];
 async function wait(check,label){const end=Date.now()+6000;while(!check()){if(Date.now()>end)throw Error(label+' timeout\n'+log);await new Promise(r=>setTimeout(r,5));}}
 async function open(query){const ws=new WebSocket(`ws://127.0.0.1:${port}/?${query}`),r={ws,json:[],binary:[],closed:false};sockets.push(ws);ws.on('message',(b,binary)=>binary?r.binary.push(Buffer.from(b)):r.json.push(JSON.parse(String(b))));ws.on('close',(code,reason)=>{r.closed=true;r.closeReason=code+' '+reason;});await wait(()=>ws.readyState===1||r.closed,'open');assert.equal(r.closed,false,query+' '+r.closeReason+'\n'+log);return r;}
 const send=(s,v)=>s.ws.send(JSON.stringify(v)),room=s=>s.json.findLast(m=>m.room&&typeof m.room==='object')?.room;
-function checkpoint(marker,session){const b=Buffer.alloc(44);b.set([69,marker,83,86,2,1,2,0]);b.writeBigUInt64LE(session,8);b.writeUInt32LE(7,16);b.writeUInt32LE(1,24);b.writeUInt32LE(1,28);b.writeUInt32LE(1,32);b.writeUInt32LE(4,36);b.set([4,3,2,1],40);return b;}
+function checkpoint(marker,session){const b=Buffer.alloc(44);b.set([69,marker,83,86,2,1,2,0]);b.writeBigUInt64LE(session,8);b.writeUInt32LE(7,16);b.writeUInt32LE(marker===COOPERATIVE_SPECTATOR_MARKERS.thkkdmp?0:1,24);b.writeUInt32LE(1,28);b.writeUInt32LE(1,32);b.writeUInt32LE(4,36);b.set([4,3,2,1],40);return b;}
 function input(marker,session){const b=Buffer.alloc(48);b.set([69,marker,78,80,4,3,2,0]);b.writeBigUInt64LE(session,8);b.writeUInt32LE(7,20);return b;}
 const upload=(s,b)=>s.ws.send(Buffer.concat([Buffer.from([0xe8]),b]));
 try{await wait(()=>port,'startup');let index=0;

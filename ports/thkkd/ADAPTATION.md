@@ -19,7 +19,7 @@
 | BUILD-03 | [对应模式独立构建](../../docs/adaptation/build.md#build-03) | 已验证 | normal：normal WASM 与启动器独立构建通过；本作只有单机模式；[构建与接入记录](../../archive/thkkd-import-20261126/README.md)。 |
 | BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：当前 28 项 Runtime 文件、619 项 C++ 输入与构建记录一致；Runtime buildId `75713e5fca58b59efab8ca16e135abf88b58dbcc57f66488a26c032a3431f512`，`thkkd.wasm` SHA-256 `4e28aa258f7e202cdf14c415475aa08894be60859fa3b1d900d24ffe34835e30`（5,746,487 字节）；[本轮记录](../../archive/thkkd-native-render-20261202/README.md)。 |
 | BUILD-05 | [前端搭配单个游戏运行](../../docs/adaptation/build.md#build-05) | 已验证 | normal：单作品站点实际启动，以及四种前端隔离构建、10 项检查通过；[功能验收](../../archive/thkkd-web-only-20261126/ACCEPTANCE.md)。 |
-| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | normal：源码基线、素材位置与哈希已登记；见[来源登记](../../docs/migration/thkkd-file-import-20261126.md)及[第三方来源](THIRD_PARTY.md)。 |
+| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | normal：源码基线、素材位置、开发交付快照与逐文件 SHA-256 已登记；见[来源登记](../../docs/migration/thkkd-file-import-20261126.md)、[源码快照](../../docs/migration/thkkd-eagler-20261206.json)、[FILE-SHA256](../../archive/thkkd-development-20261206/FILE-SHA256.json)及[第三方来源](THIRD_PARTY.md)。 |
 
 ## 近期专项
 
@@ -191,7 +191,7 @@
 | --- | --- |
 | 实际设备 | 实体手柄、触屏、120／144 Hz 显示器的连续操作，以及其他浏览器引擎 |
 | 连续视觉位置 | 九机体及辅助池定点显示已验证；后续结合实体高刷体验观察完整关卡 |
-| 来源登记 | 源码与素材入口按 BUILD-06 继续核对 |
+| 来源登记 | 已完成 `source-snapshot/1` 与 `FILE-SHA256.json` 快照清单及 `check-history.py` 校验，第三方素材入口继续按 BUILD-06 核对 |
 
 ### 本作功能范围
 

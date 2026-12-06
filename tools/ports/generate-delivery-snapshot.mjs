@@ -12,11 +12,11 @@ const option = name => args.find(arg => arg.startsWith(`--${name}=`))?.slice(nam
 const game = option('game');
 const date = option('date');
 const check = args.includes('--check');
-if (!/^th\d+$/.test(game ?? '') || !/^\d{8}$/.test(date ?? '') || args.some(arg => arg !== '--check' && arg !== `--game=${game}` && arg !== `--date=${date}`)) {
+if (!/^th(?:\d+|kkd(?:mp)?)$/.test(game ?? '') || !/^\d{8}$/.test(date ?? '') || args.some(arg => arg !== '--check' && arg !== `--game=${game}` && arg !== `--date=${date}`)) {
   throw Error('Usage: node tools/ports/generate-delivery-snapshot.mjs --game=th16 --date=20261123 [--check]');
 }
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const directory = `ports/${game}`;
+const directory = game === 'thkkdmp' ? 'ports/thkkd-mp' : `ports/${game}`;
 for (const extra of [[], ['--cached']]) {
   const result = spawnSync('git', ['diff', ...extra, '--quiet', '--', directory], {cwd: root});
   if (result.status !== 0) throw Error(`${directory} has uncommitted changes; commit the source before snapshotting it`);
@@ -50,7 +50,7 @@ const migration = json({
 const title = game.toUpperCase();
 const readme = `# ${title} 源码交付来源\n\n` +
   `\`FILE-SHA256.json\` 固定 ${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)} 的本地源码身份。` +
-  `迁入映射见 \`../../docs/migration/${game}-eagler-${date}.json\`，当前开发入口为 \`../../ports/${game}/README.md\`。` +
+  `迁入映射见 \`../../docs/migration/${game}-eagler-${date}.json\`，当前开发入口为 \`../../${directory}/README.md\`。` +
   '本记录不包含原版 DATA、音乐、字体或预编译 Runtime。\n\n' +
   `重新生成或核对：\`node tools/ports/generate-delivery-snapshot.mjs --game=${game} --date=${date}\`（加 \`--check\` 只核对，不写文件）。\n`;
 const outputs = new Map([[manifestPath, manifest], [migrationPath, migration], [`${archive}/README.md`, readme]]);

@@ -23,7 +23,7 @@ mp-r2 的精简转码、原版风格 HUD、独立库存与 Power、差异化 AI 
 | BUILD-03 | [对应模式独立构建](../../docs/adaptation/build.md#build-03) | 已验证 | multiplayer：[旁观与自然通关验收](../../archive/thkkd-multiplayer-playability-20261127/validation.json) |
 | BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | multiplayer：[旁观与自然通关验收](../../archive/thkkd-multiplayer-playability-20261127/validation.json) |
 | BUILD-05 | [前端搭配单个游戏运行](../../docs/adaptation/build.md#build-05) | 已验证 | multiplayer：[旁观与自然通关验收](../../archive/thkkd-multiplayer-playability-20261127/validation.json) |
-| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | multiplayer：来源与同步已登记；来源历史门禁缺少普通版锚点和多人保留历史登记，见[交付检查](../../archive/thkkd-multiplayer-delivery-20261127/validation.json) |
+| BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | multiplayer：单机与多人开发交付快照、`FILE-SHA256.json` 及目录合并历史已登记，见[单机来源快照](../../docs/migration/thkkd-eagler-20261206.json)、[多人来源快照](../../docs/migration/thkkdmp-eagler-20261206.json)、[FILE-SHA256](../../archive/thkkdmp-development-20261206/FILE-SHA256.json)与[来源与同步](../../docs/migration/thkkd-multiplayer-local.md)；前序纪录见[交付检查](../../archive/thkkd-multiplayer-delivery-20261127/validation.json) |
 
 ## 启动与资源
 
