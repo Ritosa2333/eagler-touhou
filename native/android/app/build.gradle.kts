@@ -30,7 +30,7 @@ android {
         }
     }
     defaultConfig {
-        testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner="com.touhouonline.touhouonline.NativeGameDiagnostics"
         minSdk = flutter.minSdkVersion
         ndk {
             val requested = providers.gradleProperty("target-platform").orElse("android-arm64").get().split(",")
@@ -84,12 +84,6 @@ kotlin {
 
 flutter {
     source = "../.."
-}
-
-dependencies {
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }
 
 // CMake writes the pinned SDK license files before asset packaging.
