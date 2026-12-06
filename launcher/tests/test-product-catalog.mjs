@@ -36,7 +36,10 @@ test("TH16 product registration", () => {
 test("TH143 shared product registration", () => {
   const product = allProductGames.th143;
   const content = allProductContent.th143;
-  assert.equal(productEnabledForBuild('th143'), true);
+  assert.equal(product.testOnly, true);
+  assert.equal(productEnabledForBuild('th143'), false);
+  assert.equal(productEnabledForBuild('th143', false), false);
+  assert.equal(productEnabledForBuild('th143', true), true);
   assert.equal(product.package.dataTarget, '/th143.dat');
   assert.deepEqual(product.package.rawDataImport.fileNames, ['th143.dat']);
   assert.equal(product.storage.saveRoot, '/savesth143');
@@ -331,7 +334,7 @@ for (const [game, product] of Object.entries(allProductGames)) {
 console.log("Product catalog policy: PASS");
 
 for (const id of allProductIds) {
-  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thsss", "th13", "th13mp", "th128", "th128mp", "th16", "th19", "th19mp", "th20"].includes(id);
+  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thsss", "th13", "th13mp", "th128", "th128mp", "th143", "th16", "th19", "th19mp", "th20"].includes(id);
   assert.equal(productEnabledForBuild(id), visible);
   assert.equal(productEnabledForBuild(id, false), visible);
   assert.equal(productEnabledForBuild(id, true), true, "Test builds include every registered product");

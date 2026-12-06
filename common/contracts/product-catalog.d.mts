@@ -912,6 +912,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac:true;languages:true;focusHitbox:false}>;
     }>;
     th143: Readonly<{
+        testOnly: true;
         scoreMatrix: Readonly<{rowLabel: string; columns: readonly Readonly<{value: number; label: string}>[]; rows: readonly Readonly<{value: number; label: string; columns: readonly number[]}>[]}>;
         number: "14.3"; title: "弾幕アマノジャク"; subtitle: "Impossible Spell Card"; cardArtwork: "th143-card.webp";
         storage: Readonly<{saveRoot: "/savesth143"; scoreFile: "scoreth143.dat"; configFiles: readonly string[]}>;
