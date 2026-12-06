@@ -1139,6 +1139,13 @@ export class EaglerRuntimeAdapter {
       // 第二路径——正式房间默认关闭。远端位置一律由本端用远端输入确定性模拟得出。
       posSync: n.posSync === true,          // 默认关闭；显式 true 才启用（调试用）
       rollback: n.rollback !== false,
+      // 架构级根治（对齐 eagler）：eagler 没有全状态 DIGEST 比对，回滚只由
+      // **远端输入预测失配** 触发（StoreRemoteInput:241-250）。BRO 的 DIGEST 覆盖
+      // 所有非 GHOST 对象 x/y/vx/vy，任一端差 1 就报分叉→整槽回滚（只恢复标量、
+      // 不重建对象图、不重跑引擎帧），是「高频回滚 + 本人被拽回 + 主机更严重」的
+      // 架构根因，性能只是放大器。核心 multiplayer.mjs:313 默认响应分叉，此处
+      // 显式关掉，DIGEST 降级为纯诊断；仅显式 true 才恢复（调试用）。
+      reactToDivergence: n.reactToDivergence === true,
       // 实机严重 bug 根治：fullReplayRollback 内部会调 BRO_enter_stage 重新进关
       // （multiplayer.lua:1625 → boot.lua:583 BRO_complete_load + stage.next_stage），
       // 每 ~90 帧一次「重进关卡」= 加载过场 + CPU 卡顿，且重进关卡会重置实体/帧
@@ -1604,6 +1611,9 @@ export class EaglerRuntimeAdapter {
       // 轻量回滚默认开启（只回滚玩家/计分状态，边界见 PROBE_3K），可用
       // netplayRollback:false 显式关掉；关卡级全量重放昂贵，仍为显式 opt-in。
       rollback: o.netplayRollback !== false,
+      // 架构级根治：DIGEST 全对象哈希分叉→整槽回滚是高频回滚根因（eagler 无此机制），
+      // 默认关闭，仅显式 true 恢复；远端输入预测纠错回滚（rollback）保留。
+      reactToDivergence: o.netplayReactToDivergence === true,
       // 实机严重 bug 根治：fullReplay 恢复要 BRO_enter_stage 重进关卡，自动触发
       // 会造成无限加载过场 + 卡顿 + 移动分叉永不收敛（详见 _multiOptions 注释）。
       // 对齐 eagler 严格 lockstep：默认关闭，仅显式 true 开启。
