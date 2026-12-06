@@ -48,6 +48,7 @@ struct State {
     std::string fontPrefix,focusMode="hold-button";
     bool failed=false,configured=false,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
     int locale=0,nextId=1,width=0,height=0;
+    SDL_Rect safe{};
     float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
     Uint64 lastFrame=0;
     Pinch pinch;
@@ -72,7 +73,9 @@ void Geometry(SDL_Window* window){
     const float pixelX=float(pixelsW)/windowW,pixelY=float(pixelsH)/windowH;
     const int safeLeft=std::lround(safeWindow.x*pixelX),safeTop=std::lround(safeWindow.y*pixelY);
     const SDL_Rect safePixels{safeLeft,safeTop,int(std::lround((safeWindow.x+safeWindow.w)*pixelX))-safeLeft,int(std::lround((safeWindow.y+safeWindow.h)*pixelY))-safeTop};
-    if(resized)SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
+    if(resized||std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h)){
+        state.safe=safePixels;SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
+    }
     const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
     const float sw=std::max(1.f,width-sx-std::max(8.f,(pixelsW-safePixels.x-safePixels.w)/state.density));
     const float sh=std::max(1.f,height-sy-std::max(8.f,(pixelsH-safePixels.y-safePixels.h)/state.density));

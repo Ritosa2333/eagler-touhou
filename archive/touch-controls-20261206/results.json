@@ -22,8 +22,9 @@
       "keyboard/mouse and slider cancellation",
       "repeated launch and parent process recovery",
       "production replay equivalence and gameplay frame times",
-      "BGM mounting and audible volume validation"
-    ]
+      "SFX audible volume validation"
+    ],
+    "deferred_to_launcher": "shared OGG import and mounting; music playback is outside this acceptance round"
   },
   "screenshots": [
     {

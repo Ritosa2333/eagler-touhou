@@ -80,6 +80,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void main() {
         int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+        android.util.Log.i("NativeGame", "Game main returned " + code);
         preferenceWriter.shutdown();
         try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
         catch (InterruptedException error) { Thread.currentThread().interrupt(); }
