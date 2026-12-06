@@ -63,7 +63,7 @@ public final class NativeTouchDeviceTest {
         config=new JSONObject(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
         assertTrue("Enable touch in launcher settings first",config.getBoolean("enabled"));
         waitGeometry(false);
-        if(width<height){click(width-safeRight-26-52,safeTop+26);waitGeometry(true);}
+        if(width<height){click(width-safeRight-26,safeTop+26);waitGeometry(true);}
         assertTrue("The device must have a landscape surface",width>height);
         assertFalse("Use the Web default layout for this check",config.getJSONObject("profiles").getJSONObject("landscape").getBoolean("custom"));
     }

@@ -52,7 +52,7 @@ struct State {
     Uint64 lastFrame=0;
     Pinch pinch;
 } state;
-const char* Tr(const char* zh,const char* en,const char* ja){return state.locale==1?en:state.locale==2?ja:zh;}
+const char* Tr(const char* key){return state.panels.Text(key);}
 float Number(const Json& j,const char* key,float fallback,float minimum,float maximum){
     const auto i=j.find(key);if(i==j.end()||!i->is_number())return fallback;
     const float value=i->get<float>();return std::isfinite(value)?std::clamp(value,minimum,maximum):fallback;
@@ -66,7 +66,12 @@ void Geometry(SDL_Window* window){
     state.width=pixelsW;state.height=pixelsH;
     if(!state.profiles.is_object())return;
     const auto& profile=state.profiles.at(width>height?"landscape":"portrait");
-    SDL_Rect safePixels{};SDL_GetWindowSafeArea(window,&safePixels);
+    int windowW=0,windowH=0;if(!SDL_GetWindowSize(window,&windowW,&windowH)||windowW<=0||windowH<=0)return;
+    SDL_Rect safeWindow{};if(!SDL_GetWindowSafeArea(window,&safeWindow))safeWindow={0,0,windowW,windowH};
+    // SDL reports the safe area in window coordinates, not drawable pixels.
+    const float pixelX=float(pixelsW)/windowW,pixelY=float(pixelsH)/windowH;
+    const int safeLeft=std::lround(safeWindow.x*pixelX),safeTop=std::lround(safeWindow.y*pixelY);
+    const SDL_Rect safePixels{safeLeft,safeTop,int(std::lround((safeWindow.x+safeWindow.w)*pixelX))-safeLeft,int(std::lround((safeWindow.y+safeWindow.h)*pixelY))-safeTop};
     if(resized)SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
     const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
     const float sw=std::max(1.f,width-sx-std::max(8.f,(pixelsW-safePixels.x-safePixels.w)/state.density));
@@ -176,11 +181,11 @@ void DrawButton(ImDrawList* list,Control control){
     const float scale=b.scale;
     if(control==Bomb){Text(list,b,"B",24*scale,fg,-4.333f*scale,0,state.largeFont);Text(list,b,"BOMB",8*scale,fg,14.5f*scale,.96f*scale);}
     else if(control==Focus){
-        const char* title=Tr("低速","Focus","低速");const char* mode=state.focusMode=="toggle-button"?Tr("（切换）","(toggle)","（切替）"):Tr("（按住）","(hold)","（長押し）");
+        const char* title=Tr("touch_focus");const char* mode=Tr(state.focusMode=="toggle-button"?"touch_actionToggle":"touch_actionHold");
         auto* font=state.buttonFont;const auto titleSize=font->CalcTextSizeA(18*scale,FLT_MAX,0,title),modeSize=font->CalcTextSizeA(10*scale,FLT_MAX,0,mode);
         const float x=b.x+(b.w-titleSize.x-modeSize.x-scale)/2,y=b.y+(b.h-titleSize.y)/2;
         list->AddText(font,18*scale,{x,y},fg,title);list->AddText(font,10*scale,{x+titleSize.x+scale,y+8*scale},fg,mode);
-    }else if(control==Fire){Text(list,b,Tr("开火","Fire","ショット"),17*scale,fg,-7.5f*scale);Text(list,b,Tr("（切换）","(toggle)","（切替）"),10*scale,fg,12.3f*scale);}
+    }else if(control==Fire){Text(list,b,Tr("touch_fire"),17*scale,fg,-7.5f*scale);Text(list,b,Tr("touch_actionToggle"),10*scale,fg,12.3f*scale);}
     else if(control==Joystick){
         const ImVec2 center{b.x+b.w/2,b.y+b.h/2};list->AddCircle(center,std::min(b.w,b.h)*.36f,Color(231,214,239,51),48,scale);
         ImVec2 knob=center;bool active=false;
@@ -191,8 +196,11 @@ void DrawButton(ImDrawList* list,Control control){
         const float radius=(state.width/state.density<=760?22:24)*scale;
         if(active)list->AddCircleFilled(knob,radius+5*scale,Color(231,214,239,32),32);
         list->AddCircleFilled(knob,radius,active?Color(231,214,239):Color(101,81,111),32);list->AddCircle(knob,radius,Color(255,255,255,23),32,scale);
-    }else if(control==Practice)Text(list,b,Tr("作弊和高级设置","Cheats & settings","チートと詳細設定"),11*scale,fg);
-    else if(control==Zoom)Text(list,b,Tr("复位","Reset","リセット"),12,fg);
+    }else if(control==Practice){
+        const char* text=Tr("touch_cheatsAndSettings");const float size=11*scale,wrap=b.w-12*scale;
+        const auto measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
+        list->AddText(state.buttonFont,size,{b.x+(b.w-measured.x)/2,b.y+(b.h-measured.y)/2},fg,text,nullptr,wrap);
+    }else if(control==Zoom)Text(list,b,Tr("action_reset"),12,fg);
     else if(control==Settings){
         const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,7,fg,24,1.8f);list->AddCircle(center,2.5f,fg,16,1.8f);
         for(int i=0;i<8;++i){const float a=i*3.14159265f/4;list->AddLine({center.x+8*std::cos(a),center.y+8*std::sin(a)},{center.x+11*std::cos(a),center.y+11*std::sin(a)},fg,3);}

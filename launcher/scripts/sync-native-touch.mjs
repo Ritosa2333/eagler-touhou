@@ -1,7 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 const root=new URL('../../',import.meta.url);
-const source=await readFile(new URL('common/src/input/TouchPanels.cpp',root),'utf8');
-const keys=[...new Set([...source.matchAll(/["']((?:help|touch|settings|player)_[A-Za-z0-9]+)["']/g)].map(match=>match[1]))].sort();
+const source=(await Promise.all(['common/src/input/TouchPanels.cpp','common/src/input/NativeTouch.cpp'].map(path=>readFile(new URL(path,root),'utf8')))).join('\n');
+const keys=[...new Set([...source.matchAll(/["']((?:action|touch|settings|player)_[A-Za-z0-9]+)["']/g)].map(match=>match[1]))].sort();
 const languages=await Promise.all(['zh-CN','en','ja'].map(async locale=>JSON.parse(await readFile(new URL(`launcher/messages/${locale}.json`,root),'utf8'))));
 for(const [i,locale] of ['zh','en','ja'].entries()){
   const path=new URL(`native/lib/l10n/launcher_${locale}.arb`,root);

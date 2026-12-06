@@ -20,6 +20,7 @@ public:
     void Pointer(int type,int id,float x,float y);
     void FrameInput();
     void Draw(float width,float height);
+    const char* Text(const char*) const;
 private:
     struct Event {ImVec2 point;bool down;};
     std::deque<Event> events;
@@ -27,7 +28,6 @@ private:
     bool down=false;
     bool editingVolume=false;
     int savedMusic=100,savedEffects=100;
-    const char* Text(const char*) const;
     void Settings();
 };
 }
