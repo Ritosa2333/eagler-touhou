@@ -1,0 +1,102 @@
+{
+  "scope": "th10 normal | production Flutter launcher and independent Android game process | partial hardware acceptance",
+  "tested_source": "9923ed48ce1",
+  "device": {
+    "model": "TYH212U ARES",
+    "android": 11,
+    "api": 30,
+    "abi": "arm64-v8a",
+    "drawable": [
+      2400,
+      1080
+    ],
+    "density": 3
+  },
+  "input": "existing local th10 DATA; normal stage 1 gameplay, native controls, real multi-pointer gestures",
+  "checks": {
+    "moving_contact_and_independent_held_focus": "passed; focus is visibly active while the other contact moves, released after gesture",
+    "home_resume": "passed; game PID 28321 unchanged, held focus released, fire stayed disabled",
+    "normal_exits": "two game processes returned 0; launcher recovered",
+    "relaunch": "new PID 29856, fire remained disabled",
+    "practice_and_touch_fonts": "Chinese practice and Noto touch labels visible in separate contexts",
+    "practice_settings_coexistence": "both visible; actual overlapping panels still require verification"
+  },
+  "timing_scope": "ordinary live gameplay capture; includes UI automation and observer activity; excludes rows marked inactive_gameplay",
+  "sessions": [
+    {
+      "file": "frames-1.csv",
+      "sha256": "f230a1b2e29b17e3cf1d9cd03e8e3c0ef99d201d6ab8f5f9cdeb6524deefa119",
+      "rows": 36997,
+      "active_gameplay": 9021,
+      "work_ms": {
+        "p50": 13.429769,
+        "p95": 19.457462,
+        "p99": 21.787923,
+        "max": 68.464192,
+        "over_16_67_count": 1399
+      },
+      "interval_ms": {
+        "p50": 16.668846,
+        "p95": 19.481231,
+        "p99": 21.820616,
+        "max": 68.480692,
+        "over_16_67_count": 3910
+      }
+    },
+    {
+      "file": "frames-2.csv",
+      "sha256": "7a9f64604c9c8ef5de89e86224fe98d9d3da3958854eafb265128a883eaf690d",
+      "rows": 1429,
+      "active_gameplay": 397,
+      "work_ms": {
+        "p50": 10.869307,
+        "p95": 16.825039,
+        "p99": 17.551,
+        "max": 19.207731,
+        "over_16_67_count": 26
+      },
+      "interval_ms": {
+        "p50": 16.669192,
+        "p95": 16.8525,
+        "p99": 17.571077,
+        "max": 19.229,
+        "over_16_67_count": 173
+      }
+    }
+  ],
+  "remaining": [
+    "all movement modes and gestures",
+    "saved layout and viewport match on hardware",
+    "actual overlapping practice panels and touch settings",
+    "keyboard and slider cancellation",
+    "SFX audible volume and persistence",
+    "gameplay work below 16.67 ms"
+  ],
+  "performance_acceptance": "ongoing; initial lifecycle captures predate the buffer upload correction. Current measurements and visual stutter investigation are in android-performance.json.",
+  "replay_demo2": {
+    "source": "d6677ce2b7e",
+    "fixture": "original demo2.rpy imported through the launcher",
+    "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+    "stage": 3,
+    "rows": 7057,
+    "desktop_cursor_match": true,
+    "terminal_score": 5827130,
+    "known_header_score": 5827160,
+    "exit_code": 1,
+    "exit_reason": "existing 30-point difference from the built-in demo header; same terminal score as the desktop reference",
+    "state_fields": [
+      "stage",
+      "replay_frame",
+      "stage_frame",
+      "score",
+      "rng",
+      "rng_calls"
+    ],
+    "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+    "previous_android_state_trace_match": true,
+    "active_gameplay_rows": 7054,
+    "work_p95_ms": 20.914961,
+    "performance_acceptance": "not passed"
+  },
+  "current_performance_evidence": "android-performance.json"
+}

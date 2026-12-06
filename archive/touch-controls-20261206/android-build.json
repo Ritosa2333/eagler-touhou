@@ -1,9 +1,9 @@
 {
   "scope": "arm64 release candidate; latest device runtime acceptance pending",
-  "source": "fb96839aafaa1f73d32d3c13ba2bc562024c088a",
-  "apk_sha256": "c7efe31b81f2597f872cf2ef60580703742246cb15c0db255b0311f91c0555ad",
-  "bytes": 55477577,
-  "built_at": "2026-12-06T02:20:28.197885+00:00",
+  "source": "a6222b702b29ed331d251d1a61a65d6f8343ad55",
+  "apk_sha256": "339ffa68d2e7891c878db3e8311bd708374915b364b51da1b2ca524ef77c60fa",
+  "bytes": 55380039,
+  "built_at": "2026-12-06T07:43:47.585653+00:00",
   "min_api": 24,
   "target_api": 36,
   "zip_alignment_16kb": true,
@@ -30,7 +30,7 @@
     },
     "libapp.so": {
       "bytes": 11535320,
-      "sha256": "786c74f70d88df891acfd7d181bb60f96416195f7483b2a38d243f2d7e58dfea",
+      "sha256": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
       "load_alignment": [
         65536,
         65536,
@@ -122,8 +122,8 @@
       ]
     },
     "libth10.so": {
-      "bytes": 5810384,
-      "sha256": "67909b304e77a966cfdce3ba4a1d5040a3be84eee5e10d1d0f79a3c26306b6df",
+      "bytes": 5789672,
+      "sha256": "6e3d85bbbdfb7ceb336e904ee5961d763554ed261dfb67994c02d6102a89b97a",
       "load_alignment": [
         16384,
         16384,

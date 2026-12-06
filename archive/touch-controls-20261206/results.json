@@ -1,5 +1,5 @@
 {
-  "scope": "th10 normal | actual Web references and Flutter editor previews | latest Android touch hardware acceptance pending",
+  "scope": "th10 normal | actual Web references, Flutter editor previews and partial Android hardware acceptance",
   "web": {
     "url": "https://touhouonline.com/?game=th10",
     "runtime": "0361a3b200f1e7a5de9f9fdc78672e3a422b9e41fa443b479eb22b138a97d008",
@@ -14,17 +14,19 @@
   },
   "android": {
     "device": "TYH212U ARES Android 11 arm64",
-    "status": "offline; latest candidate not installed",
-    "accepted_earlier": "launcher resource import, th10 start, portrait/landscape transition",
+    "status": "connected during lifecycle acceptance; full functional and performance acceptance in progress",
+    "accepted_earlier": "resource import, start, rotation, independent moving/held contacts, Home resume and two normal exits/relaunch",
     "remaining": [
-      "latest font/color/layer review",
       "all movement modes and gestures",
-      "keyboard/mouse and slider cancellation",
-      "repeated launch and parent process recovery",
-      "production replay equivalence and gameplay frame times",
-      "SFX audible volume validation"
+      "saved layout and viewport match on hardware",
+      "actual overlapping practice panels and touch settings",
+      "keyboard and slider cancellation",
+      "SFX audible volume and persistence",
+      "gameplay work below 16.67 ms"
     ],
-    "deferred_to_launcher": "shared OGG import and mounting; music playback is outside this acceptance round"
+    "deferred_to_launcher": "shared OGG import and mounting; music playback is outside this acceptance round",
+    "device_evidence": "android-device-results.json",
+    "performance_evidence": "android-performance.json"
   },
   "screenshots": [
     {

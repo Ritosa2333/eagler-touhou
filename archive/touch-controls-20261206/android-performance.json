@@ -1,0 +1,175 @@
+{
+  "scope": "th10 Android 11 arm64 | main-thread wall time and separate system presentation evidence | stutter investigation ongoing",
+  "definition": "work_ns includes simulation, rendering submission, native touch UI, audio and swap waits. It excludes the outer software pacer and is not asynchronous GPU completion time.",
+  "source": "a6222b702b29ed331d251d1a61a65d6f8343ad55",
+  "build_apk_sha256": "cbdcf959ab881a602aac493d36f3c77d25ff9f019a5225f05792190e274afd15",
+  "datasets": {
+    "replay-stage3": {
+      "csv_sha256": "95ed584baeeef8d6da709505d4e42847b0d708c50a02588bd43a60d04fe8fde5",
+      "rows": 7057,
+      "active_rows": 7054,
+      "work_ms": {
+        "p95": 20.914961,
+        "p99": 38.212692,
+        "max": 107.449846,
+        "over_16_67": 1106
+      },
+      "source": "d6677ce2b7e"
+    },
+    "replay-upload-test": {
+      "csv_sha256": "c87f03604f0f7dc1b3bc606805a4cdb7875059263aa6edc5503f286b4dce5396",
+      "rows": 7057,
+      "active_rows": 7054,
+      "work_ms": {
+        "p95": 8.085538,
+        "p99": 8.989038,
+        "max": 24.965769,
+        "over_16_67": 1
+      },
+      "source": "temporary Android buffer-store experiment from d6677ce2b7e"
+    },
+    "replay-unified-extra": {
+      "csv_sha256": "1518bfa104c89e23d7b0905f473641e4b170c16bfe87d6cee9b889b817c28ead",
+      "rows": 39114,
+      "active_rows": 39111,
+      "work_ms": {
+        "p95": 7.790384,
+        "p99": 9.189769,
+        "max": 49.222924,
+        "over_16_67": 4
+      },
+      "source": "33494f18c30"
+    },
+    "fx-stages1-4": {
+      "csv_sha256": "2e18df70337d052d49d9dd86898ea3c3e4fa7bb8ba207edddba09f89e605011f",
+      "rows": 92860,
+      "active_rows": 92377,
+      "work_ms": {
+        "p95": 7.9685,
+        "p99": 10.147153,
+        "max": 20.581077,
+        "over_16_67": 34
+      },
+      "source": "33494f18c30"
+    },
+    "fx-graphics-counters": {
+      "csv_sha256": "6f2096bc8470cbd3289ccf9093dff5b57777dbce90c54ed5cc76c790ae083d22",
+      "rows": 20464,
+      "active_rows": 19953,
+      "work_ms": {
+        "p95": 8.482385,
+        "p99": 9.776885,
+        "max": 61.851039,
+        "over_16_67": 10
+      },
+      "source": "a6222b702b29ed331d251d1a61a65d6f8343ad55"
+    },
+    "replay-paced-graphics": {
+      "csv_sha256": "83d8828716833da2a34682af80dea035b88499a8e2d2b2d45cc4d74a29661f12",
+      "rows": 7057,
+      "active_rows": 7054,
+      "work_ms": {
+        "p95": 8.948039,
+        "p99": 11.096654,
+        "max": 27.453192,
+        "over_16_67": 4
+      },
+      "source": "a6222b702b29ed331d251d1a61a65d6f8343ad55"
+    },
+    "replay-gpu-kernel": {
+      "csv_sha256": "7f5e21992a22707197693d3077e0a64df9f5312ad548aa5ba298e784fd1ee671",
+      "rows": 7057,
+      "active_rows": 7054,
+      "work_ms": {
+        "p95": 8.743385,
+        "p99": 11.012231,
+        "max": 18.9125,
+        "over_16_67": 3
+      },
+      "source": "a6222b702b29ed331d251d1a61a65d6f8343ad55"
+    }
+  },
+  "known_replay_header_difference": {
+    "fixture": "original demo2.rpy, stage 3",
+    "rows": 7057,
+    "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+    "terminal_score": 5827130,
+    "header_score": 5827160,
+    "exit_code": 1,
+    "scope": "same existing terminal score as desktop and prior Android reference"
+  },
+  "gpu_jobs": {
+    "scope": "Mali job submission to completion including queue wait; not isolated GPU execution time",
+    "max_queue_depth": {
+      "1": 2,
+      "0": 2
+    },
+    "errors": {},
+    "slots": {
+      "0": {
+        "jobs": 10829,
+        "p95_ms": 1.9130000000586733,
+        "p99_ms": 2.701999997952953,
+        "max_ms": 4.947000001266133
+      },
+      "1": {
+        "jobs": 10826,
+        "p95_ms": 0.18200000340584666,
+        "p99_ms": 0.28700000257231295,
+        "max_ms": 0.5039999959990382
+      }
+    }
+  },
+  "presentation": {
+    "moving_and_bombs": {
+      "frames_recorded": 2547,
+      "present_intervals_33_ms": 2,
+      "late_acquire_frames": 0
+    },
+    "paced_replay_gpu_trace": {
+      "frames_recorded": 4520,
+      "present_intervals_33_ms": 3,
+      "late_acquire_frames": 0
+    },
+    "scope": "SurfaceFlinger timestats histograms. Counts are each capture window, not the complete replay; these are not GPU durations."
+  },
+  "texture_store_experiment": {
+    "adopted": false,
+    "reason": "paced replay update-frame cost stayed around 18–19 ms. Unpaced results also matched the existing subimage implementation. Restored baseline API."
+  },
+  "remaining": "Reproduce and attribute repeated visual stutter during live dynamic scenes; verify actual display cadence alongside workload.",
+  "web_normal": {
+    "passed": true,
+    "wasmMemory": "ArrayBuffer",
+    "workerCreations": 0,
+    "fixtures": [
+      {
+        "selectedStage": 3,
+        "ended": false,
+        "frame": 136,
+        "total": 7032
+      }
+    ]
+  },
+  "web_multiplayer": {
+    "passed": true,
+    "wasmMemory": "ArrayBuffer",
+    "workerCreations": 0,
+    "fixtures": [
+      {
+        "selectedStage": 1,
+        "ended": true,
+        "frame": 2499,
+        "total": 2499
+      }
+    ]
+  },
+  "restored_candidate": {
+    "apk_sha256": "339ffa68d2e7891c878db3e8311bd708374915b364b51da1b2ca524ef77c60fa",
+    "rows": 7057,
+    "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+    "work_p95_ms": 8.062961,
+    "max_ms": 24.762615,
+    "over16_67": 1
+  }
+}
