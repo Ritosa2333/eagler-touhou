@@ -30,8 +30,10 @@ public final class NativeGameDiagnostics extends Instrumentation {
         result.putString("evidence",evidence.getPath());sendStatus(0,result);
     }
     private void copy(File source,String name) throws Exception {
+        File destination=new File(evidence,name);
+        if(destination.exists()&&!destination.delete())throw new IllegalStateException("Cannot replace evidence file");
         if(!source.isFile())return;
-        try(FileInputStream input=new FileInputStream(source);FileOutputStream output=new FileOutputStream(new File(evidence,name))){
+        try(FileInputStream input=new FileInputStream(source);FileOutputStream output=new FileOutputStream(destination)){
             byte[] buffer=new byte[65536];int count;
             while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
         }
@@ -90,7 +92,9 @@ public final class NativeGameDiagnostics extends Instrumentation {
                 if(seen>finished&&gamePid()>0)running=true;
                 if(running&&gamePid()==0){
                     File root=new File(target.getFilesDir(),"native-runtime/shared");
-                    copy(new File(target.getFilesDir(),"th10-frame-times.csv"),"frames-"+seen+".csv");
+                    File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
+                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
+                    copy(capture,"frames-"+seen+".csv");
                     copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
                     copy(new File(root,"touch-state.json"),"preferences-"+seen+".json");
                     finished=seen;running=false;status("exit",finished);
