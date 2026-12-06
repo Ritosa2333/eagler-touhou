@@ -13,6 +13,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import android.os.Bundle;
 import android.os.Process;
+import android.os.Build;
+import android.view.Display;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.WindowManager;
 import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
 import java.util.ArrayList;
@@ -23,6 +28,28 @@ public final class GameActivity extends SDLActivity {
     private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
     private File preferenceFile;
     private JSONObject launch;
+    private float presentationRate;
+    private void requestPresentationRate(SurfaceHolder holder) {
+        if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+            holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        }
+    }
+    private void configurePresentationRate() throws Exception {
+        presentationRate=60;
+        if (!launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true)) {
+            Display display=getWindowManager().getDefaultDisplay();
+            Display.Mode current=display.getMode();
+            for (Display.Mode mode:display.getSupportedModes()) {
+                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
+                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
+                }
+            }
+        }
+        WindowManager.LayoutParams attributes=getWindow().getAttributes();
+        attributes.preferredRefreshRate=presentationRate;
+        getWindow().setAttributes(attributes);
+        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
+    }
     @Keep public void touchPreferences(int music,int effects,boolean fire){
         final JSONObject values=new JSONObject();
         try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
@@ -44,9 +71,18 @@ public final class GameActivity extends SDLActivity {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
             preferenceFile=new File(launch.getString("uiState"));
+            configurePresentationRate();
         }
         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
         super.onCreate(savedState);
+        if (mSurface!=null) {
+            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
+                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
+                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
+            });
+            requestPresentationRate(mSurface.getHolder());
+        }
     }
 
     @Override protected String[] getLibraries() { return new String[]{"SDL3",launch.optString("game")}; }

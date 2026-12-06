@@ -1,0 +1,61 @@
+diff --git a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+index 011c6ac850b..d067dc241d6 100644
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -15,2 +15,7 @@ import android.os.Bundle;
+ import android.os.Process;
++import android.os.Build;
++import android.view.Display;
++import android.view.Surface;
++import android.view.SurfaceHolder;
++import android.view.WindowManager;
+ import org.json.JSONObject;
+@@ -25,2 +30,24 @@ public final class GameActivity extends SDLActivity {
+     private JSONObject launch;
++    private float presentationRate;
++    private void requestPresentationRate(SurfaceHolder holder) {
++        if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
++            holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
++        }
++    }
++    private void configurePresentationRate() throws Exception {
++        presentationRate=60;
++        {
++            Display display=getWindowManager().getDefaultDisplay();
++            Display.Mode current=display.getMode();
++            for (Display.Mode mode:display.getSupportedModes()) {
++                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
++                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
++                }
++            }
++        }
++        WindowManager.LayoutParams attributes=getWindow().getAttributes();
++        attributes.preferredRefreshRate=presentationRate;
++        getWindow().setAttributes(attributes);
++        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
++    }
+     @Keep public void touchPreferences(int music,int effects,boolean fire){
+@@ -46,2 +73,3 @@ public final class GameActivity extends SDLActivity {
+             preferenceFile=new File(launch.getString("uiState"));
++            configurePresentationRate();
+         }
+@@ -49,2 +77,10 @@ public final class GameActivity extends SDLActivity {
+         super.onCreate(savedState);
++        if (mSurface!=null) {
++            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
++                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
++                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
++                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
++            });
++            requestPresentationRate(mSurface.getHolder());
++        }
+     }
+diff --git a/ports/th10/desktop/Main.cpp b/ports/th10/desktop/Main.cpp
+index 24ab371981a..04f2f71ab3b 100644
+--- a/ports/th10/desktop/Main.cpp
++++ b/ports/th10/desktop/Main.cpp
+@@ -375,3 +375,3 @@ int main(int argc,char** argv){
+         sdl_loop_start(app);
+-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
++        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),false);
+         std::vector<FrameSample> times;

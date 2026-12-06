@@ -79,6 +79,8 @@ th11 的入口主要将游戏与宿主源码编入同一程序，继续沿实际
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
+刷新率声明归 Android 宿主，交付按实际呈现频率验收。RMX5080 已验证实际 120 Hz；60 帧的提交节奏仍在定位。[宿主约定](../../common/android/README.md) | [分项实测](../../archive/android-high-refresh-20261206/README.md)
+
 资源导入、设置、存档管理与大厅沿启动器现有入口。游戏进程持有模拟、绘制、音频与对局传输，逐帧数据沿原生链路发送。启动参数与退出结果在宿主边界交接。主入口重建与游戏进程回收分别验收，后者的游玩状态恢复尚未接入。
 
 th10 普通版已通过现有 `GameLauncher` 接入 Android。房间入口仍需交接会话设置和运行包身份，其他作品由各自适配接入。

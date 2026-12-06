@@ -6,6 +6,8 @@ Flutter 启动器在同一 App 的 `:game` 进程运行 th10，游戏进程只�
 
 SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
+Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。实际呈现按设备采样验收，软件节拍和交换间隔 0 分别控制。[高刷实测与后续实验](../../archive/android-high-refresh-20261206/README.md)
+
 触控复用现有 ImGui 1.82 与独立字体图集。触控文案由 `node launcher/scripts/sync-native-touch.mjs` 同步。字体生成方法见 [字体说明](../../native/assets/fonts/README.md)。
 
 设备验收包使用 Android SDK 的 `Instrumentation`，与正式 APK 的依赖隔离。从 `native/android/` 构建 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`，分别安装正式包与验收包。验收沿真实启动器启动游戏，由外部 UI 自动化操作，帧时落在 App 私有目录。
