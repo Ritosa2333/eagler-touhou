@@ -1,17 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPageLaunchContext} from '../../site/runtime/page-launch-context.mjs';
+import {applyGameAudioMix,bindGameAudioMix} from '../../site/runtime/game-audio-mix.mjs';
 import {bootPlay,functionSource} from '../web-input/play-harness.mjs';
 function bind(e,config={}){
  const notices=[],c=createPageLaunchContext({config,onPresented:value=>notices.push(value)}),counts={audio:0,ending:0,renderer:0,high:[]};
  const find=()=>({hidden:false}),releaseGameInput=()=>{e.state.pressed.clear();},clock={reset(){}},resetHighFrameratePresentation=()=>{};
- const ctor=new Function('state','menu','getPageLaunchContext','releaseGameInput','clock','resetHighFrameratePresentation','stopAudio','cancelOriginalEnding','setHighFramerateMode','find',
+ const ctor=new Function('state','menu','getPageLaunchContext','releaseGameInput','clock','resetHighFrameratePresentation','stopAudio','cancelOriginalEnding','setHighFramerateMode','find','applyGameAudioMix',
   'const thpracUi=null,disposeThpracUi=()=>{};async '+functionSource('sharedReplayCommand')+'\n'+
-  ['installLauncherRuntime','finishLauncherStartup','noteLauncherPresentation'].map(functionSource).join('\n')+'\nreturn {installLauncherRuntime,finishLauncherStartup,noteLauncherPresentation};');
- const api=ctor(e.state,e.menu,()=>c,releaseGameInput,clock,resetHighFrameratePresentation,()=>counts.audio++,()=>counts.ending++,value=>counts.high.push(value),find);
+  ['refreshBattleVolume','applyLauncherAudioLevels','installLauncherRuntime','finishLauncherStartup','noteLauncherPresentation'].map(functionSource).join('\n')+'\nreturn {installLauncherRuntime,finishLauncherStartup,noteLauncherPresentation};');
+ const api=ctor(e.state,e.menu,()=>c,releaseGameInput,clock,resetHighFrameratePresentation,()=>counts.audio++,()=>counts.ending++,value=>counts.high.push(value),find,applyGameAudioMix);
  e.state.loading=4;e.state.renderer={dispose(){counts.renderer++;}};e.state.controller=new AbortController();
  api.installLauncherRuntime();return{c,api,counts,notices};
 }
+test('live player audio updates the separate battle, pause and title controls',async()=>{
+ const e=bootPlay(),b=bind(e);b.api.finishLauncherStartup();const runtime=await b.c.waitRuntime();
+ const context={destination:{},createGain:()=>({context,gain:{value:1},connect(){}})};
+ const effects=context.createGain(),pause=context.createGain(),calls=[];
+ const {bgm}=bindGameAudioMix(context,effects,{musicVolume:35,effectsVolume:35},context.destination,{originalBgm:true});
+ Object.assign(e.state,{gain:effects,
+  gameSounds:{gain:pause,syncOutputVolume(){calls.push(['pause',pause.gain.value]);}},
+  stageMusic:{syncOutputVolume(){calls.push(['battle',bgm.gain.value]);}},
+  titleAudio:{setVolumes(...levels){calls.push(['title',...levels]);}}});
+ runtime.setAudioLevels({musicVolume:0,effectsVolume:100});
+ assert.equal(effects.gain.value,1);
+ assert.deepEqual(calls,[['battle',0],['pause',1],['title',0,100]]);
+ runtime.setAudioLevels({musicVolume:50,effectsVolume:0});
+ assert.equal(effects.gain.value,0);
+ assert.deepEqual(calls.slice(3),[['battle',10**(-1250/2000)],['pause',0],['title',50,0]]);
+ e.input.dispose();
+});
 test('the real bound page input hook uses source ownership while physical Z stays held',async()=>{
  const e=bootPlay(),b=bind(e);b.api.finishLauncherStartup();const runtime=await b.c.waitRuntime();
  e.key('keydown','KeyZ');runtime.keyboard({down:true,code:'KeyZ'});runtime.clearInput();assert(e.state.pressed.has('KeyZ'));

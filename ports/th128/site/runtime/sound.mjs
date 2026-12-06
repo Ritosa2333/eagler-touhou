@@ -224,7 +224,7 @@ export class GameSoundQueue {
     this.maxChannels=12;this.maxQueuedPerChannel=60;
   }
   #voiceGain(raw){
-    if(!this.originalVolume)return Math.pow(10,raw/2000);
+    if(!this.originalVolume)return raw===-10000?0:Math.pow(10,raw/2000);
     const master=this.gain.gain.value;
     if(master===0)return 0;
     // The gain bus also serves the pause context. Compensate for its linear gain per voice.
@@ -648,7 +648,7 @@ export class MenuAudioGate{
     const game=this.queue.context,gameGain=this.queue.gain;
     if(!game||!gameGain||game.state==='closed'||this.queue.disposed)throw new Error('Game audio is unavailable');
     const menu=this.createContext(),gain=menu.createGain();
-    gain.gain.value=gameGain.gain.value;gain.connect(menu.destination);
+    gain.connect(menu.destination);
     const entry={game,gameGain,menu,gain,retired:false,entering:true,pending:null,cleanup:null};
     entry.cancelled=new Promise(resolve=>{entry.cancel=resolve;});
     this.entry=entry;menuAudioOwners.set(this.queue,entry);
@@ -656,6 +656,7 @@ export class MenuAudioGate{
     entry.pending=(async()=>{
       await game.suspend();this.checkOwner(entry);
       if(this.queue.context!==game||this.queue.gain!==gameGain)throw new Error('Game audio output changed during suspension');
+      gain.gain.value=gameGain.gain.value;
       this.queue.context=menu;this.queue.gain=gain;
       await this.resumeEntry(entry);
     })();
@@ -1114,7 +1115,7 @@ class OriginalTitleSoundQueue extends GameSoundQueue{
   constructor(context,gain){super(context,gain);this.percent=80;}
   setPercent(percent){
     originalTitleVolumeRaw('se',percent);this.percent=percent;
-    for(const channel of this.channels.values())if(channel.gain)channel.gain.gain.value=Math.pow(10,originalTitleVolumeRaw('se',percent,channel.item.volumeRaw)/2000);
+    for(const channel of this.channels.values())if(channel.gain)channel.gain.gain.value=percent===0?0:Math.pow(10,originalTitleVolumeRaw('se',percent,channel.item.volumeRaw)/2000);
   }
   flush(options={}){
     const saved=Array.from(this.buffers.values(),item=>[item,item.volumeRaw]);
@@ -1258,7 +1259,7 @@ export class OriginalTitleAudio{
     this.music.dispose();music.output.disconnect();music.output.connect(this.bgmGain);music.gain=this.bgmGain;this.music=music;this.ordinaryTitleMusic=true;
     return{source:music.source,track:music.track,buffer:music.buffer};
   }
-  setVolumes(bgm,se){this.checked();this.bgmGain.gain.value=Math.pow(10,originalTitleVolumeRaw('bgm',bgm)/2000);this.sounds.setPercent(se);}
+  setVolumes(bgm,se){this.checked();const raw=originalTitleVolumeRaw('bgm',bgm);this.bgmGain.gain.value=bgm===0?0:Math.pow(10,raw/2000);this.sounds.setPercent(se);}
   async consumeMusic(module){
     this.checked();
     const request=JSON.parse(module.UTF8ToString(module._th128_title_music_bgm_request()));

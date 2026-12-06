@@ -8,12 +8,12 @@ const source=fs.readFileSync(new URL('../../site/import-entry.mjs',import.meta.u
 function element(){return{hidden:false,disabled:true,textContent:'',events:{},files:null,addEventListener(type,fn){this.events[type]=fn;},remove(){this.removed=true;}};}
 async function setup({heldRuntime=false,importError=null,stopError=null}={}){
  assert.equal(typeof contextModule.createPageLaunchContext,'function','Hosted current entry lifecycle missing');
- const env=fakeWindow(),main=element(),loader=element(),file=element(),start=element(),status=element(),retry=element(),hint=element(),progress=element(),localHandlers={},calls={imports:0,provider:0,dispose:0,stops:0,close:0,keys:[],ready:0,reloads:0};
+ const env=fakeWindow(),main=element(),loader=element(),file=element(),start=element(),status=element(),retry=element(),hint=element(),progress=element(),localHandlers={},calls={imports:0,provider:0,dispose:0,stops:0,close:0,keys:[],ready:0,reloads:0,volumes:[]};
  env.win.location.reload=()=>{calls.reloads++;};
  retry.hidden=true;loader.querySelector=s=>s==='input'?file:s==='button'?start:s==='[data-retry]'?retry:s==='[data-hint]'?hint:s==='progress'?progress:status;
  const document={...env.win.document,querySelector:()=>main,createElement:()=>loader,body:{prepend(){}}};
  let activeContext=null;const make=options=>{activeContext=contextModule.createPageLaunchContext(options);return activeContext;};
- const runtime={keyboard:value=>calls.keys.push(value),clearInput(){},exit(){calls.stops++;if(stopError)throw stopError;},applyOptions(){}};
+ const runtime={keyboard:value=>calls.keys.push(value),clearInput(){},exit(){calls.stops++;if(stopError)throw stopError;},applyOptions(){},setAudioLevels:levels=>calls.volumes.push(levels)};
  const provider={revision:'release',fetch:async(url,init)=>{assert.equal(url,'https://game.example/assets/catalog.json');assert(init.signal instanceof AbortSignal);return new Response(JSON.stringify({variants:{zh:{},ja:{}}}));},dispose(){calls.dispose++;}};
  class Store{close(){calls.close++;}}
  const body=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
@@ -26,6 +26,22 @@ test('hosted entry prepares a saved authenticated package but does not start bef
  const e=await setup();assert.equal(e.calls.imports,0);assert.equal(e.messages.filter(x=>x.data.event==='ready').length,1);
  e.send(envelope('configure','cfg',{music:'ogg',language:'zh'}));await flush();e.send(envelope('launch','launch'));await flush();
  assert.equal(e.calls.imports,1);assert.equal(e.calls.provider,1);assert.equal(e.main.hidden,false);assert.equal(e.messages.find(x=>x.data.request==='launch').data.ok,true);
+});
+test('hosted audio settings are available before launch and update the live game independently',async()=>{
+ const e=await setup();
+ const set=e.win.Module?.eaglerSetAudioLevels;
+ assert.equal(typeof set,'function');
+ set(0,1);
+ e.send(envelope('configure','cfg',{music:'ogg'}));await flush();
+ e.send(envelope('launch','launch'));await flush();
+ assert.deepEqual(e.context.audioLevels,{musicVolume:0,effectsVolume:100});
+ set(.5,.8);
+ assert.deepEqual(e.calls.volumes,[{musicVolume:50,effectsVolume:80}]);
+ assert.deepEqual(e.context.audioLevels,e.calls.volumes[0]);
+ e.localHandlers.pagehide();
+ set(1,0);
+ assert.equal(e.calls.volumes.length,1);
+ assert.equal(e.win.Module?.eaglerSetAudioLevels,undefined);
 });
 test('unsupported raw resource maps and unsupported music do not boot the game or return hollow success',async()=>{
  const e=await setup();e.send(envelope('configure','bad',{music:'midi',language:'zh'}));await flush();

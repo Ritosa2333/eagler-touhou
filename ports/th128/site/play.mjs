@@ -2293,7 +2293,7 @@ async function prepareGameSounds(base,signal,tracks,selection=null){
   if(!retained){
     const output=await createGameAudioOutput(audio);
     const saved=state.mainSavedSettings,legacy=Number(find('#volume').value);
-    const volumes=localVolumes??{musicVolume:saved?.bgm??legacy,effectsVolume:saved?.se??legacy};
+    const volumes=launcherContext?.audioLevels??localVolumes??{musicVolume:saved?.bgm??legacy,effectsVolume:saved?.se??legacy};
     gain.connect(output);
     bindGameAudioMix(audio,gain,volumes,output,{originalBgm:true});
   }
@@ -2312,6 +2312,7 @@ function installPreparedStageAudio(prepared){
     keepTitleMusic:!!prepared?.retainedTitle});
   if(!prepared)return;
   state.audio=prepared.audio;state.gain=prepared.gain;state.gameSounds=prepared.queue;state.stageMusic=prepared.music;
+  if(launcherContext?.audioLevels)applyLauncherAudioLevels(launcherContext.audioLevels);
   if(prepared.retainedTitle)startTitleDemoMusic(prepared.retainedTitle,state.audio);
   else{if(!state.stageMusic.source)state.stageMusic.start();recordOwnedHeardTrack(state.stageMusic.track.name).catch(error);}
   state.soundCursor=0;state.soundWindow=null;
@@ -2322,7 +2323,9 @@ function ensureTitleAudioContext(){
     state.audio=new AudioContext({sampleRate:state.track?.sampleRate??44100});
     state.gain=state.audio.createGain();state.gain.gain.value=Number(find('#volume').value)/100;
     state.gain.connect(state.audio.destination);
-    if(localVolumes)bindGameAudioMix(state.audio,state.gain,localVolumes);
+    const levels=launcherContext?.audioLevels;
+    if(levels)bindGameAudioMix(state.audio,state.gain,levels,state.audio.destination,{originalBgm:true});
+    else if(localVolumes)bindGameAudioMix(state.audio,state.gain,localVolumes);
   }
   return state.audio;
 }
@@ -2368,6 +2371,16 @@ function buildOptions(){
 function refreshBattleVolume(value){
   if(state.gameSounds?.gain&&state.gameSounds.gain!==state.gain)state.gameSounds.gain.gain.value=value/100;
   state.gameSounds?.syncOutputVolume();
+}
+function applyLauncherAudioLevels(levels){
+  if(state.gain)applyGameAudioMix(state.gain,levels);
+  state.stageMusic?.syncOutputVolume();
+  refreshBattleVolume(levels.effectsVolume);
+  state.titleAudio?.setVolumes(levels.musicVolume,levels.effectsVolume);
+}
+function applyTitleAudioLevels(audio,bgm,se){
+  const levels=state.launcherManaged?launcherContext.audioLevels:null;
+  audio.setVolumes(levels?.musicVolume??bgm,levels?.effectsVolume??se);
 }
 function setLocalVolume(key,value){
   if(!localVolumes||!Object.hasOwn(localVolumes,key)||!Number.isInteger(value)||value<0||value>100)return;
@@ -3236,7 +3249,7 @@ async function ensureOriginalTitleAudio({forPostrunHandoff=false}={}){
       if(state.source){state.source.disconnect();state.source.connect(audio.bgmGain);}
       const saved=state.mainSavedSettings??(state.normalPostrun?await originalMainSettingsStore().observe():OriginalMainSettingsStore.defaults());
       if(signal.aborted||state.module!==module||ticket!==(state.mainAudioTicket??0))throw new DOMException('Title settings owner replaced','AbortError');
-      state.mainSavedSettings=saved;audio.setVolumes(saved.bgm,saved.se);return audio;
+      state.mainSavedSettings=saved;applyTitleAudioLevels(audio,saved.bgm,saved.se);return audio;
     }catch(problem){audio.dispose();ledger.close();bgmLedger.close();throw problem;}
     finally{if(ticket===(state.mainAudioTicket??0))state.mainAudioLoading=null;}
   })();return state.mainAudioLoading;
@@ -3268,7 +3281,7 @@ async function syncOriginalMainSettings(snapshot){
   const saved=state.mainSavedSettings;
   if(saved.bgm!==changes.bgm||saved.se!==changes.se||saved.rapid!==changes.rapid||JSON.stringify(saved.mapping)!==JSON.stringify(changes.mapping))
     state.mainSavedSettings=await updateOwnedMainSettings(()=>changes);
-  state.titleAudio?.setVolumes(changes.bgm,changes.se);
+  if(state.titleAudio)applyTitleAudioLevels(state.titleAudio,changes.bgm,changes.se);
   if(snapshot.page===0&&snapshot.ready&&!snapshot.transitioning&&state.replayReturnSlot!==null&&state.replayReturnSlot!==undefined){const slot=state.replayReturnSlot;state.replayReturnSlot=null;nativeMenuPage(6,slot);return;}
   if(snapshot.page===0)status('原版主菜单 · 方向键选择，Z/Enter 确认，X/Esc 返回。');
 }
@@ -5244,6 +5257,7 @@ function installLauncherRuntime(){
   const context=getPageLaunchContext();if(!context)return;
   state.launcherManaged=true;const owner=Symbol('launcher-keyboard');
   context.bindRuntime({
+    setAudioLevels:applyLauncherAudioLevels,
     keyboard(value){
       if(context.signal.aborted||state.launcherExited)throw new Error('Runtime page exited');
       const input=state.webInput,keys=new Set(input.readKeySource(owner));

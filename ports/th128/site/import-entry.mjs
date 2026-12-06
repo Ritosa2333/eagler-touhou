@@ -29,6 +29,12 @@ if(!managedPackage&&typeof globalThis.indexedDB?.open==='function'){
  try{store=new DatPackageArchiveStore();}catch(error){storeError=error;}
 }
 let busy=true,launched=false,launchAttempted=false,pageGone=false,provider=null,deployment=null,launcher=null,pageLaunch=null,managedOwner=null,replayFiles=null,localLaunchPanel=null;
+let audioLevels=null;
+function setLauncherAudioLevels(music,effects){
+ if(!isCurrent()||![music,effects].every(value=>Number.isFinite(value)&&value>=0&&value<=1))return;
+ audioLevels=Object.freeze({musicVolume:Math.round(music*100),effectsVolume:Math.round(effects*100)});
+ pageLaunch?.runtime?.setAudioLevels?.(audioLevels);
+}
 const controller=new AbortController(),isCurrent=()=>!pageGone&&!controller.signal.aborted;
 function requireCurrent(){if(!isCurrent())throw new DOMException('Game launch page was closed','AbortError');}
 function progress(value){
@@ -62,7 +68,7 @@ async function launch(config=null){
  if(start){start.disabled=true;file.disabled=true;retry.hidden=true;status.textContent='正在进入游戏…';}
  try{
   requireCurrent();installResourceFetchProvider(provider);
-  if(config){pageLaunch=createPageLaunchContext({config,onPresented:actual=>launcher?.notePresented(actual),
+  if(config){pageLaunch=createPageLaunchContext({config,readAudioLevels:()=>audioLevels,onPresented:actual=>launcher?.notePresented(actual),
     onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
   else if(localLaunchPanel){
    const settings=localLaunchPanel.settings();
@@ -109,6 +115,7 @@ retry?.addEventListener('click',()=>{if(!busy)return deployment?runOnline():disc
 function closeEntry(){
  if(pageGone)return;
  pageGone=true;controller.abort();
+ if(parentWindow?.Module?.eaglerSetAudioLevels===setLauncherAudioLevels)delete parentWindow.Module.eaglerSetAudioLevels;
  if(main)main.hidden=true;
  try{replayFiles?.dispose();}finally{try{managedOwner?.dispose();}finally{try{pageLaunch?.abort();}finally{try{provider?.dispose();}finally{store?.close();if(status)status.textContent='游戏已退出。';}}}}
 }
@@ -197,6 +204,7 @@ launcher=mountLauncherSession({window:parentWindow,document,location,hooks:{
  exit(){closeEntry();}
 }});
 if(launcher){
+ (parentWindow.Module??={}).eaglerSetAudioLevels=setLauncherAudioLevels;
  if(loader)loader.hidden=true;
  if(document.documentElement)document.documentElement.dataset.managed='true';
 }else if(loader&&parentWindow)localLaunchPanel=mountLocalLaunchPanel({window:parentWindow,loader,file,start,retry,hint,meter,status,signal:controller.signal});
