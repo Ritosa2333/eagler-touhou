@@ -1,0 +1,18 @@
+/* Keep the root, native top layer, and iframe on the same opaque canvas while
+ * the browser resizes them across portrait/landscape. */
+html:has(#player.open[data-mobile-spectator-fullscreen], #player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen)){
+  overflow:hidden;overscroll-behavior:none;scrollbar-gutter:auto;scrollbar-width:none;background:#000;color-scheme:dark;
+}
+html:has(#player.open[data-mobile-spectator-fullscreen], #player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen))::-webkit-scrollbar{display:none}
+html:has(#player.open[data-mobile-spectator-fullscreen], #player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen)) body{
+  overflow:hidden;background:#000;
+}
+#player.open[data-mobile-spectator-fullscreen],
+#player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen){
+  position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;
+  margin:0;aspect-ratio:auto;border:0;border-radius:0;transform:none;overflow:hidden;background:#000;
+}
+#player[data-mobile-spectator-fullscreen]::backdrop,
+#player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen)::backdrop{background:#000}
+#player[data-mobile-spectator-fullscreen] #gameViewport{overflow:hidden;background:#000}
+#player[data-mobile-spectator-fullscreen] #gameFrame{position:absolute;inset:0;display:block}

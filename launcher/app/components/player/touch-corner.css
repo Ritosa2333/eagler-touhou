@@ -1,0 +1,22 @@
+@layer foundation {
+/* Default touch corner slots. The room action owns row two when present.
+ * The editor's saved coordinates still own the movable ESC and R controls. */
+#player.touch-enabled {
+  --touch-corner-top: max(12px,env(safe-area-inset-top));
+  --touch-corner-left: max(12px,env(safe-area-inset-left));
+  --touch-corner-size: 44px;
+  --touch-corner-step: calc(var(--touch-corner-size) + 8px);
+}
+#player.touch-enabled:not(.touch-layout-custom) #touchEscape {
+  top:var(--touch-corner-top);left:var(--touch-corner-left);
+  width:var(--touch-corner-size);height:var(--touch-corner-size);transform:none;
+}
+#player.touch-enabled:not(.room-workspace)>[data-touch-corner-action] {
+  top:calc(var(--touch-corner-top) + var(--touch-corner-step));bottom:auto;
+  left:var(--touch-corner-left);
+  width:var(--touch-corner-size);height:var(--touch-corner-size);
+}
+#player.touch-enabled:not(.room-workspace,.touch-layout-custom):has(>[data-touch-corner-action])>#touchRestart {
+  top:var(--touch-corner-top);left:calc(var(--touch-corner-left) + var(--touch-corner-step));
+}
+}

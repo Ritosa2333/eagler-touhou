@@ -15,9 +15,10 @@ try {
   const responses = {
     '/api/ready': {ready:true},
     '/api/auth/get-session': {user:null},
-    '/api/v1/announcements': {canPublish:false, nextBefore:null,
-      items:[{id:1, author:'Fixture', body:'Announcement preview line.\n'.repeat(14).trim(),
-        publishedAt:Date.parse('2026-11-26T23:00:00Z')}]},
+    '/api/v1/feedback/updates': {pagination:{nextCursor:null},
+      data:[{id:'01900000-0000-7000-8000-000000000001', author:{name:'Fixture',username:null,image:null},
+        content:'Announcement preview line.\n'.repeat(14).trim(), contentEn:null,
+        publishedAt:'2026-11-26T23:00:00Z'}]},
     [profilePath]: {username:'surface-fixture', nickname:'Surface fixture', joinedAt:'2026-01-01T00:00:00Z',
       details:{bio:'A local profile fixture.', display:{visible:{versus:true, records:true}}}},
     [profilePath + '/statistics']: {games:[], records:true, playtimeSeconds:0},

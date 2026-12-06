@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, link, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
+import {validateResourceIndex,resourceFileName} from '../lib/contracts/th075-content.mjs';
 import { basename, dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -212,7 +213,7 @@ function retailDataSource(game) {
   const preparation = PRODUCT_CONTENT[game].hostPreparation?.dataAssets;
   if (PRODUCT_GAMES[game].dataProvider === 'original-files') return resolve(dataAssets[game], PRODUCT_CONTENT[game].original.files[0]);
   if (preparation?.kind === "original-file") return resolve(dataAssets[game], preparation.source);
-  if (preparation?.kind === "prepared-content") return resolve(dataAssets[game], `${game}.data`);
+  if (preparation?.kind === "prepared-content") return resolve(dataAssets[game], PRODUCT_GAMES[game].package.dataTarget.slice(1));
   throw new Error(`${game}: retail-memory DATA preparation is not declared`);
 }
 
@@ -770,6 +771,22 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     entry.gameData = { path: dataPath, ...identity, version: `sha256-${identity.sha256}`, layout: PRODUCT_CONTENT[game].dataLayout };
     packageFiles[dataFileId] = await descriptorFile(target, dataTarget);
     const baseFiles = [dataFileId];
+    if (game === 'th075') {
+      delete entry.th075MultiplayerAssets;
+      for(const directory of [builds[game],builds[`${game}Multiplayer`]||builds[game]]) {
+        if(!/th075Resources\s*:\s*1/.test(await readFile(resolve(directory,'shell.mjs'),'utf8')))throw Error('th075: both Runtime variants must support independent resources');
+      }
+      const index=validateResourceIndex(JSON.parse(await readFile(resolve(staging,target),'utf8'))),ids=[];
+      for(const [i,file]of index.files.entries()) {
+        const id='resource-'+i,source='games/th075/resources/'+resourceFileName(file);
+        await mkdir(dirname(resolve(staging,source)),{recursive:true});
+        await cp(resolve(dataAssets[game],resourceFileName(file)),resolve(staging,source));
+        packageFiles[id]={...file,...await descriptorFile(source,file.path)};
+        if(packageFiles[id].bytes!==file.bytes||packageFiles[id].sha256!==file.sha256)throw Error('Corrupt th075 published resource');
+        ids.push(id);
+      }
+      components.resources={type:'resource',files:ids};
+    }
     if (product.dataProvider === 'original-files') {
       for (const [index,name] of PRODUCT_CONTENT[game].original.files.entries()) {
         if (index===0) continue;
@@ -828,6 +845,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     await addLanguageDescriptorEntries(game, entry, packageFiles, components);
     const descriptor = { schema: PACKAGE_DESCRIPTOR_SCHEMA, game, revision: "pending",
       runtimeRequirement: { protocol: manifest.protocol, target: game, dataFile: dataFileId, dataLayout: entry.gameData.layout,
+        ...(game === 'th075' ? {th075Resources:1} : {}),
         ...(product.dataProvider === 'original-files' ? {dataFiles: Object.keys(packageFiles).filter(id => /\.(dat|png)$/i.test(packageFiles[id].target))} : {}) },
       files: packageFiles, base: { files: baseFiles }, components };
     descriptor.revision = createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);

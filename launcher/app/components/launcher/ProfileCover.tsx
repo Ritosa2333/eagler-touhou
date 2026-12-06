@@ -25,6 +25,7 @@ function CoverImage({src: requestedSource, className, responsive, backgroundUrl}
   return <div className={className ? `profile-cover ${className}` : 'profile-cover'}
     data-default={!src || undefined} data-responsive={responsive || undefined} data-wide={src && wide ? true : undefined}
     style={{aspectRatio: PROFILE_IMAGE_ASPECT.cover}}>
+    {responsive && src && wide && <img className="profile-cover-backdrop" crossOrigin="anonymous" src={src} alt="" decoding="async"/>}
     <div className="profile-cover-frame">
       <img crossOrigin="anonymous" src={image} alt="" decoding="async" onError={() => {
         if (src) setLoad(load === 'initial' ? 'waiting' : 'failed');

@@ -1,4 +1,5 @@
 import {componentFileIds} from '../../package/package-generation.mjs';
+import {isTh075Resources} from '../../package/th075-resources.mjs';
 import {PRODUCT_GAMES, isMultiplayerProductId, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 
@@ -9,6 +10,16 @@ export interface OggStartupOptions {
   room?: boolean;
   spectator?: boolean;
   replay?: boolean;
+}
+
+/** The th075 resource reader fetches verified tracks when native playback opens them. */
+export function usesOnDemandOgg(generation: InstalledPackageGeneration | null | undefined, productId?: ProductId) {
+  if (!generation || !isTh075Resources(generation)) return false;
+  const ids = runtimeOggFileIds(generation.descriptor, productId);
+  return ids.length > 0 && ids.every(id => {
+    const file = generation.descriptor.files[id];
+    return !!file.sha256 && typeof file.bytes === 'number' && Number.isSafeInteger(file.bytes) && file.bytes > 0;
+  });
 }
 
 export function requiresCompleteOgg(game: GameId, options: OggStartupOptions = {}) {

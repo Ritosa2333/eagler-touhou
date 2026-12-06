@@ -19,6 +19,8 @@ $actual = (& git -C $sourcePath rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $actual -ne $revision) { throw "Expected th98port revision $revision, got $actual" }
 $workspace = Join-Path $buildPath 'source'
 New-Item -ItemType Directory -Force -Path $workspace | Out-Null
+# Emscripten emits CommonJS factories even under the monorepo's ESM package.
+[IO.File]::WriteAllText((Join-Path $buildPath 'package.json'), '{"type":"commonjs"}')
 & git -C $sourcePath archive --format=tar $revision -o (Join-Path $buildPath 'source.tar')
 if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
 & tar -xf (Join-Path $buildPath 'source.tar') -C $workspace
@@ -52,7 +54,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Classic link failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Node visual test failed' }
 $uiPath = if ($Ui) { (Resolve-Path -LiteralPath $Ui).Path } else { Join-Path $obj 'PODDUI' }
 & node (Join-Path $PSScriptRoot 'reduced-flash-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
-if ($LASTEXITCODE -ne 0) { throw 'TH03 Bomb presentation and audio test failed' }
+if ($LASTEXITCODE -ne 0) { throw 'TH03 reduced flash and audio test failed' }
+& node (Join-Path $PSScriptRoot 'rollback-visual-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
+if ($LASTEXITCODE -ne 0) { throw 'TH03 rollback presentation test failed' }
 & node (Join-Path $PSScriptRoot 'visual-browser-test.cjs') $buildPath $Content $Chrome
 if ($LASTEXITCODE -ne 0) { throw 'Browser visual test failed' }
 if ($StoryPacks) {

@@ -14,6 +14,7 @@ const crashReporter=globalThis.__eaglerCrashReporterV1;
 crashReporter?.identify(build);
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve();
 let localReplay;
+let assetWaitMs=0,assetWaitStarted=null;
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const inputActive=()=>!!core&&launched&&!localReplay?.active&&!document.hidden&&!stopping;
 const actionCode=/^Th075Action[0-7]$/;
@@ -99,7 +100,7 @@ function loop(){
     if(document.hidden){requestAnimationFrame(frame);return;}
     busy=true;const start=performance.now();
     try{
-      if(!await call('tick',['number'],[time])){if(core._th075_phase()===4){busy=false;await stop();return;}throw Error(error());}
+      if(!await call('tick',['number'],[time-assetWaitMs])){if(core._th075_phase()===4){busy=false;await stop();return;}throw Error(error());}
       // The C++ tick commits the shared renderer before returning. Do not use ready as presentation proof.
       if(first){first=false;emit('first-frame');}
       presents++;maximum=Math.max(maximum,performance.now()-start);
@@ -131,6 +132,7 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
 function replayPlayer(){
  if(!localReplay)localReplay=createNativeLocalReplay({
   core:()=>core,module:()=>core,physical:path=>'/save/'+userPath(path),
+  stepReplay:async render=>await core.ccall('eagler_replay_step','number',['number'],[+render],{async:true})===1,
   stopLoop:()=>{++loopId;clearKeyboard();cancelTouch();},
   async openReplay(path,stage){
    if(!await core.ccall('eagler_replay_open','number',['string','number'],['/save/'+userPath(path),stage],{async:true}))throw Error(error());
@@ -232,12 +234,15 @@ canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(
 setInterval(()=>{if(launched&&!busy&&!document.hidden)void save().catch(fatal);},30000);
 const initialized=(async()=>{
   if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
-  const {buffer,blob}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true});
-  bundle=await openContentBundle(blob??buffer);
+  const {buffer,blob,th075Resources}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true,th075Resources:1});
+  bundle=th075Resources??await openContentBundle(blob??buffer);
   core=await createModule({canvas,resourceFiles:new Set([...bundle.paths.map(path=>path.slice(1))]),
-    async readAsset(path){if(path.startsWith('/music/')&&path.endsWith('.ogg')){try{return core.FS.readFile(path).buffer;}catch{throw Error('Music must be installed through Package Store');}}return (await bundle.read(path)).buffer;},
+    async readAsset(path){if(path.startsWith('/music/')&&path.endsWith('.ogg')){try{return core.FS.readFile(path).buffer;}catch{if(!th075Resources)throw Error('Music must be installed through Package Store');}}const bytes=await bundle.read(path);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);},
     onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
-    printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';}});
+    printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';
+      if(on)assetWaitStarted=performance.now();
+      else if(assetWaitStarted!==null){assetWaitMs+=performance.now()-assetWaitStarted;assetWaitStarted=null;}
+    }});
   core.SDL3=core.SDL3||{};if(parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
   crashReporter?.bindCore(core,{hookAbort:false,context:()=>({language:core.th075Language||'ja',music})});
   window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
