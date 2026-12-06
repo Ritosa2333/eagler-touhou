@@ -44,6 +44,9 @@ export class Input {
     const x = this.core.HEAPF64[fBase + 38];
     const y = this.core.HEAPF64[fBase + 39];
     if (x !== 0 || y !== 0 || this.player) this.player = { x, y };
+    const fast = this.core.HEAPF64[fBase + 43]; // offset 344 / 8 = 43
+    const slow = this.core.HEAPF64[fBase + 44]; // offset 352 / 8 = 44
+    if (fast > 0 && slow > 0) this.playerSpeeds = { fast, slow };
     if (this.core.HEAPU8[this.inputPtr + 263]) {
       this.reanchorTouch = true;
       this.core.HEAPU8[this.inputPtr + 263] = 0;
@@ -119,6 +122,14 @@ export class Input {
     this.clearTouch();
   }
 
+  isSlowActive() {
+    return !!(this.controls.focusEnabled
+      || (this.options.touchFocusMode === 'two-finger' && this.pointers.size >= 2)
+      || this.owners.has('ShiftLeft')
+      || this.owners.has('ShiftRight')
+      || (this.padBits & (1 << 2)));
+  }
+
   movesPlayer() {
     return this.isGameplay?.() === true || this.isDialogue?.() === true;
   }
@@ -164,8 +175,11 @@ export class Input {
         if (this.options.doubleTapBombEnabled && this.isGameplay?.() && this.lastTap && performance.now() - this.lastTap.time < 280 && Math.hypot(m.x - this.lastTap.x, m.y - this.lastTap.y) < .08) this.pulse('KeyX');
         this.lastTap = null;
       } else if (m.type === 'move' && old) {
+        const speeds = this.speeds?.() || this.playerSpeeds;
+        const unlimited = this.options.touchMovementMode === 'touch-unlimited';
+        const slowScale = !unlimited && this.isSlowActive() && speeds?.fast > 0 && speeds?.slow > 0 ? speeds.slow / speeds.fast : 1;
+        const gain = ((this.controls.touchSensitivity || this.options.touchSensitivity || 100) / 100) * slowScale;
         if (this.movesPlayer() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode)) {
-          const gain = (this.controls.touchSensitivity || this.options.touchSensitivity || 100) / 100;
           this.mpDeltaX = (this.mpDeltaX || 0) + (m.x - old.x) * 640 * gain;
           this.mpDeltaY = (this.mpDeltaY || 0) + (m.y - old.y) * 480 * gain;
         }
@@ -173,7 +187,6 @@ export class Input {
         if (this.movesPlayer() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode) && this.player) {
           if (!this.target || this.reanchorTouch) this.target = clampTarget(this.player);
           this.reanchorTouch = false;
-          const gain = (this.controls.touchSensitivity || this.options.touchSensitivity || 100) / 100;
           this.target.x = clamp(this.target.x + (m.x - old.x) * 640 * gain, 8, 376);
           this.target.y = clamp(this.target.y + (m.y - old.y) * 480 * gain, 16, 432);
         } else if (!this.movesPlayer() && !old.gesture && !old.multi) {

@@ -147,7 +147,22 @@ private:
         if(!input.unlimited&&length>speed){dx*=speed/length;dy*=speed/length;}
         const auto store=[](double value){return binary_float::to_binary64(binary_float::rounded(binary_float::binary64(options_detail::bits(value)),0,rules::PrecisionBits));};
         const auto nx=store(std::clamp(ox+dx,8.,376.)),ny=store(std::clamp(oy+dy,16.,432.));
-        memory_.quad(0xa8cdf8,nx);memory_.quad(0xa8ce00,ny);memory_.reconcile();
+        memory_.quad(0xa8cdf8,nx);memory_.quad(0xa8ce00,ny);
+        const double mx=real(nx)-ox,my=real(ny)-oy,ax=std::abs(mx),ay=std::abs(my);
+        if(std::hypot(ax,ay)>0.05){
+            constexpr double kTan22_5=0.41421356237309505;
+            const auto set_dir=[&](unsigned slot,unsigned opp_slot,bool active){
+                if(!active)return;
+                const auto b=game_.savedata.bindings[slot],opp=game_.savedata.bindings[opp_slot];
+                if(b<16u&&(opp>=16u||memory_.word(0xa72208u+opp*4u)==0u)){
+                    const auto addr=0xa72208u+b*4u;
+                    if(memory_.word(addr)==0u)memory_.word(addr,1u);
+                }
+            };
+            if(ax>ay*kTan22_5){set_dir(0,1,mx<0.0);set_dir(1,0,mx>0.0);}
+            if(ay>ax*kTan22_5){set_dir(3,2,my>0.0);}
+        }
+        memory_.reconcile();
         if(touch.active)touch.Consume(float(real(nx)-ox),float(real(ny)-oy));
     }
     static unsigned graze_oxygen_threshold(unsigned difficulty,unsigned count){

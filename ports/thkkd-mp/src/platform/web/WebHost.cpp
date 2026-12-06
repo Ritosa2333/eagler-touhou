@@ -94,6 +94,15 @@ WebHost::WebHost(GameState& state, bool replay_variant)
     g_active_direct_motion = &direct_motion;
 }
 
+void sync_web_speeds(std::uint64_t fast_bits, std::uint64_t slow_bits) {
+    if (!g_active_direct_motion) return;
+    double fast = 0.0, slow = 0.0;
+    std::memcpy(&fast, &fast_bits, 8);
+    std::memcpy(&slow, &slow_bits, 8);
+    if (std::isfinite(fast) && fast > 0.0) g_active_direct_motion->buf.fast_speed = fast;
+    if (std::isfinite(slow) && slow > 0.0) g_active_direct_motion->buf.slow_speed = slow;
+}
+
 bool apply_web_movement(std::uint64_t& x, std::uint64_t& y, std::uint64_t old_x, std::uint64_t old_y,
                         std::uint64_t speed, std::uint32_t state, std::uint32_t frame,
                         std::uint32_t cursor, bool replay) {

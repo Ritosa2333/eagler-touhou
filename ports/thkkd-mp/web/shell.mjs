@@ -55,6 +55,20 @@ const input = new Input(identity, () => launched && !document.hidden && !stoppin
 input.isGameplay = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) === 0;
 input.isDialogue = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) !== 0;
 input.bindings = () => Array.from({ length: 9 }, (_, index) => core._thkkd_word(0xa733dc + index * 4));
+const speedBuf = new ArrayBuffer(8), speedWords = new Uint32Array(speedBuf), speedView = new Float64Array(speedBuf);
+input.speeds = () => {
+  const n = globalThis.__thkkdRuntime?.network;
+  if (n?.connected && core?._thkkd_mp_word) {
+    const readD = offset => {
+      speedWords[0] = core._thkkd_mp_word(n.local, offset);
+      speedWords[1] = core._thkkd_mp_word(n.local, offset + 4);
+      return speedView[0];
+    };
+    const fast = readD(0xb0), slow = readD(0xc0);
+    if (fast > 0 && slow > 0) return { fast, slow };
+  }
+  return input.playerSpeeds;
+};
 input.onRestart = () => { if (globalThis.__thkkdRuntime?.network.connected) return; if (core?._thkkd_restart() === 1) input.resetRecording(); };
 const sync = createSaveSync(() => core);
 const presentationClock = new PresentationClock();

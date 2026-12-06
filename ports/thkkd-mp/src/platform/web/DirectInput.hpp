@@ -24,10 +24,12 @@ struct DirectInputBuffer {
     std::uint32_t motion_cursor = 0;
     std::uint8_t prev_player_valid = 0;
     double prev_player_x = 0.0, prev_player_y = 0.0;
+    double fast_speed = 0.0, slow_speed = 0.0;
 };
 static_assert(offsetof(DirectInputBuffer, pad_state) == 256, "pad_state offset");
 static_assert(offsetof(DirectInputBuffer, target_x) == 272, "target_x offset");
 static_assert(offsetof(DirectInputBuffer, player_x) == 304, "player_x offset");
+static_assert(offsetof(DirectInputBuffer, fast_speed) == 344, "fast_speed offset");
 
 struct ReplayMotionEntry {
     std::uint32_t cursor;
