@@ -171,5 +171,14 @@
     "work_p95_ms": 8.062961,
     "max_ms": 24.762615,
     "over16_67": 1
+  },
+  "native_clock_experiment": {
+    "adopted": false,
+    "source_base": "dbbfb77531a20ef5f9179847730ab566927e82e9",
+    "apk_sha256": "a20d23c88f4aafd1faf5bee23f52047b0d1facbee28f72ff5181d5659864f4d1",
+    "scope": "th10 normal 60 Hz host deadline with one scheduled logic step per callback. No Web or shared pacer behavior change.",
+    "device_result": "User reports severe stutter persists and touch sensitivity decreases after a two-finger viewport gesture.",
+    "device_timing_capture": null,
+    "disposition": "Experimental scheduling source reverted. No performance improvement accepted."
   }
 }

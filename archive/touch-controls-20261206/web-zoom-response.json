@@ -1,0 +1,70 @@
+{
+  "schema": "eagler-touhou/web-zoom-response/1",
+  "url": "https://touhouonline.com/?game=th10&lang=zh-CN",
+  "viewport_css_pixels": [
+    800,
+    360
+  ],
+  "movement": "touch-unlimited",
+  "sensitivity_percent": 150,
+  "gesture": "Both fingers released after pinch. Fresh single-finger drag moves 20 CSS pixels right.",
+  "memory": "ArrayBuffer",
+  "purpose": "Functional screen-space movement reference. Desktop browser timing is not Android performance evidence.",
+  "measurements": [
+    {
+      "case": "before_zoom",
+      "player_before": [
+        0,
+        400
+      ],
+      "player_after": [
+        40,
+        400
+      ],
+      "world_dx": 40,
+      "screen_dx": 30.0,
+      "iframe_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 800,
+        "height": 360,
+        "transform": "none"
+      },
+      "viewport_transform": "matrix(1, 0, 0, 1, 0, 0)",
+      "canvas_rect_in_iframe": {
+        "x": 160,
+        "y": 0,
+        "width": 480,
+        "height": 360
+      }
+    },
+    {
+      "case": "after_zoom",
+      "player_before": [
+        -40,
+        400
+      ],
+      "player_after": [
+        -13.329999923706055,
+        400
+      ],
+      "world_dx": 26.670000076293945,
+      "screen_dx": 30.00375008583069,
+      "iframe_rect": {
+        "x": -200,
+        "y": -90,
+        "width": 1200,
+        "height": 540,
+        "transform": "none"
+      },
+      "viewport_transform": "matrix(1.5, 0, 0, 1.5, -200, -90)",
+      "canvas_rect_in_iframe": {
+        "x": 160,
+        "y": 0,
+        "width": 480,
+        "height": 360
+      }
+    }
+  ],
+  "screenshot_sha256": "1a30b5343c5b5fcca5ba0be714823796ce91d61ad1074e03c1ce16435a3a4e0e"
+}
