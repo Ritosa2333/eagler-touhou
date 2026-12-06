@@ -63,6 +63,7 @@ jobs:
           common
           ports/th09/web/sdl-runtime
           ports/th128/site
+          ports/th143/web
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
