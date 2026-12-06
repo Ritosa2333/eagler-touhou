@@ -129,6 +129,7 @@
     :is(h1,h2,h3,h4,h5,h6) {font-weight:650;margin-block:0.75em 0.25em}
     h1 {font-size:1.3em}
     h2 {font-size:1.15em}
+    li > p {margin-block:0}
     p + p {margin-block-start:0.5em}
     :is(ul,ol) {padding-inline-start:1.5em}
     ul {list-style:disc}
