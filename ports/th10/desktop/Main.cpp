@@ -138,7 +138,7 @@ bool parse(int argc,char** argv){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
-    return !options.content.empty()&&(!options.replay.empty()||(!options.pace_replay&&options.frame_times.empty()));
+    return !options.content.empty()&&(!options.pace_replay||!options.replay.empty());
 }
 
 bool initialize_paths(){

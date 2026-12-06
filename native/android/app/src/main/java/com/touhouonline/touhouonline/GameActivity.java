@@ -54,16 +54,24 @@ public final class GameActivity extends SDLActivity {
     @Override protected String[] getArguments() {
         try {
             JSONObject preferences = launch.getJSONObject("preferences");
+            JSONObject diagnostics = launch.optJSONObject("diagnostics");
+            boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
             ArrayList<String> args = new ArrayList<>();
             Collections.addAll(args, "--content", launch.getString("content"),
                 "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
                 "--touch-config", launch.getString("touchConfig"),
                 "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
             if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
-            if(preferences.optBoolean("frameLimit60Enabled",true))args.add("--limit-presentation-to-60");
+            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
             if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
             if ("none".equals(preferences.optString("music"))) args.add("--no-music");
-            if (!launch.isNull("replayPath")) Collections.addAll(args, "--replay", launch.getString("replayPath"), "--paced");
+            if (!launch.isNull("replayPath")) {
+                Collections.addAll(args, "--replay", launch.getString("replayPath"));
+                if (!unpaced) args.add("--paced");
+            }
+            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
+            }
             return args.toArray(new String[0]);
         } catch (Exception error) {
             throw new IllegalArgumentException("Invalid game launch snapshot", error);

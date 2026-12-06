@@ -54,10 +54,24 @@ public final class NativeTouchDeviceTest {
         context.startActivity(intent);
         launcher=monitor.waitForActivityWithTimeout(15000);instrumentation.removeMonitor(monitor);
         assertNotNull("Launcher Activity did not open",launcher);
+        Instrumentation.ActivityMonitor diagnostics=new Instrumentation.ActivityMonitor(){
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent next){
+                if(next.getComponent()!=null && GameActivity.class.getName().equals(next.getComponent().getClassName())){
+                    try {
+                        JSONObject snapshot=new JSONObject(next.getStringExtra("launch"));
+                        snapshot.put("diagnostics",new JSONObject().put("frameTimes",true));
+                        next.putExtra("launch",snapshot.toString());
+                    }catch(Exception error){throw new AssertionError("Invalid game snapshot",error);}
+                }
+                return null;
+            }
+        };
+        instrumentation.addMonitor(diagnostics);
         UiObject start=device.findObject(new UiSelector().description("开始游戏"));
         assertTrue("th10 detail is not ready",start.waitForExists(15000));start.click();
         long deadline=SystemClock.uptimeMillis()+15000;
         while(SystemClock.uptimeMillis()<deadline && (gamePid=findGamePid())==0)SystemClock.sleep(50);
+        instrumentation.removeMonitor(diagnostics);
         assertTrue("Game process did not start",gamePid>0);
         File file=new File(context.getFilesDir(),"native-runtime/shared/touch-session.json");
         config=new JSONObject(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
