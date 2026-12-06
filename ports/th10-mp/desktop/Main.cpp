@@ -7,7 +7,6 @@
 
 #include "Host.hpp"
 #include "../web/cpp/platform/Application.hpp"
-#include "../web/cpp/platform/ReplayFiles.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
 
 #include <charconv>
@@ -64,7 +63,7 @@ using Json=nlohmann::json;
 constexpr char replayName[]="replay/th10_native.rpy";
 struct Options {
     fs::path content,save,room,replay,timing;
-    u32 stage=0;
+    u32 stage=1;
     bool music=true,chinese=false,uncapped=false;
 } options;
 struct Room {
@@ -114,7 +113,7 @@ bool parse(int argc,char** argv){
         return false;
     }
     return !options.content.empty()&&(options.room.empty()||options.replay.empty())&&
-        (!options.replay.empty()||(!options.uncapped&&options.stage<=1));
+        (!options.replay.empty()||(!options.uncapped&&options.stage==1));
 }
 
 Room load_room(const eagler::io::NativeRuntime& installed){
@@ -269,11 +268,6 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
 int run_replay(Application* app){
     for(unsigned i=0;i<3600&&!eagler_replay_ready();++i)
         if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok())return 1;
-    if(!options.stage){
-        th10::browser::ReplayDocument document(app->files,0);
-        if(document.load("th10_native.rpy"))return 1;
-        for(u32 stage=1;stage<8;++stage)if(document.value.readers[stage].stage){options.stage=stage;break;}
-    }
     if(!eagler_replay_open("/replay/th10_native.rpy",options.stage)){
         std::fprintf(stderr,"%s\n",eagler_replay_error());
         return 1;
