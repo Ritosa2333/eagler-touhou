@@ -309,8 +309,10 @@ export class BROMultiplayer {
       emit: (ev, data) => this.emit(ev, data),
     });
     this.rollbackReplayFrames = opts.rollbackReplayFrames === true;
-    // 3L：回滚是否响应真实 DIGEST 分叉。回滚本身 opt-in；一旦 arm 则默认响应。
-    this.reactToDivergence = opts.reactToDivergence !== false;
+    // 本地手感优先（对齐 eagler 输入确认前沿）：DIGEST 分叉默认**不**触发本地回滚。
+    // DIGEST 只做远端状态检测/诊断；回滚只保留「远端输入预测失配」这一必要用途。
+    // 显式 reactToDivergence:true 才恢复分叉驱动回滚（调试/对照用）。
+    this.reactToDivergence = opts.reactToDivergence === true;
     this.rollbackMinGap = Number.isFinite(opts.rollbackMinGap) ? Math.max(1, opts.rollbackMinGap | 0) : 8;
     this._remoteDigests = new Map();       // frame -> 对端 hash（JS 侧缓存，避免 Lua 全表扫描）
     this._divergenceEvents = [];           // 待回滚消费的分叉帧
@@ -921,8 +923,9 @@ export class BROMultiplayer {
   armRollback(opts = {}) {
     const state = this.rollback.arm(opts);
     if (opts.replayFrames === true) this.rollbackReplayFrames = true;
-    // 3L：回滚一旦打开，默认就响应 DIGEST 分叉；可显式关掉只做输入纠错回滚。
-    this.reactToDivergence = opts.reactToDivergence !== false;
+    // 本地手感优先：arm 回滚只启用「远端输入预测纠错」，DIGEST 分叉默认不触发
+    // 本地回滚（对齐 eagler 输入确认前沿）；显式 reactToDivergence:true 才恢复。
+    this.reactToDivergence = opts.reactToDivergence === true;
     // 3N：分级选路默认关闭。显式打开后，轻量回滚追不平才自动做关卡级重放恢复。
     this._autoFullReplay = opts.autoFullReplay === true;
     if (Number.isFinite(opts.minGap)) this.rollbackMinGap = Math.max(1, opts.minGap | 0);
@@ -1917,11 +1920,16 @@ export class BROMultiplayer {
         this.call('BRO_net_peer_digest', f, h);
         this._remoteDigests.set(f, h);
         this.emit('digest', { frame: f, player: who, hash: h, objCount });
-        // 3L：分叉帧入回滚队列。用本端该帧已登记的 hash 直接比，避免 recent 只留 8 帧的盲区。
-        const localRaw = Number(this.call('BRO_net_local_digest', f));
-        if (localRaw >= 0 && h !== (localRaw >>> 0) && !this._divergenceAttempted.has(f)) {
-          this._divergenceAttempted.add(f);
-          this._divergenceEvents.push({ kind: 'digest', frame: f, local: localRaw >>> 0, remote: h });
+        // 本地手感优先（对齐 eagler 输入确认前沿）：DIGEST 只做「远端状态检测」，
+        // 默认绝不因分叉触发本地回滚。reactToDivergence 关闭时连回滚队列都不入，
+        // 避免无谓累积/future 缓冲/requeue 的死开销；诊断 UI 的 divergence 统计
+        // 仍照常工作，只是不再牵动本地引擎。仅显式开启时才喂给回滚决策。
+        if (this.reactToDivergence) {
+          const localRaw = Number(this.call('BRO_net_local_digest', f));
+          if (localRaw >= 0 && h !== (localRaw >>> 0) && !this._divergenceAttempted.has(f)) {
+            this._divergenceAttempted.add(f);
+            this._divergenceEvents.push({ kind: 'digest', frame: f, local: localRaw >>> 0, remote: h });
+          }
         }
         // 性能：getDivergence() 每次 pairs(320) + sort + Serialize（实测 ~118us/包），
         // 这是每帧每包一次。分叉判定已在上面用 BRO_net_local_digest O(1) 完成并入
