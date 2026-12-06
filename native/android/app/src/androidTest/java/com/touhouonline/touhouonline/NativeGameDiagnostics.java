@@ -60,8 +60,11 @@ public final class NativeGameDiagnostics extends Instrumentation {
                                 if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
                                 snapshot.put("replayPath",replay.getPath());
                             }
-                            snapshot.put("diagnostics",new JSONObject().put("frameTimes",true)
-                                .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false"))));
+                            JSONObject diagnostics=new JSONObject().put("frameTimes",true)
+                                .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false")));
+                            String stage=arguments.getString("stage");
+                            if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
+                            snapshot.put("diagnostics",diagnostics);
                             File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
                             if(frames.exists()&&!frames.delete())throw new IllegalStateException("Cannot replace previous frame capture");
                             intent.putExtra("launch",snapshot.toString());

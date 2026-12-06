@@ -67,6 +67,11 @@ public final class GameActivity extends SDLActivity {
             if ("none".equals(preferences.optString("music"))) args.add("--no-music");
             if (!launch.isNull("replayPath")) {
                 Collections.addAll(args, "--replay", launch.getString("replayPath"));
+                if (diagnostics != null && diagnostics.has("replayStage")) {
+                    int stage = diagnostics.getInt("replayStage");
+                    if (stage < 1 || stage > 7) throw new IllegalArgumentException("Invalid replay stage");
+                    Collections.addAll(args, "--stage", Integer.toString(stage));
+                }
                 if (!unpaced) args.add("--paced");
             }
             if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
