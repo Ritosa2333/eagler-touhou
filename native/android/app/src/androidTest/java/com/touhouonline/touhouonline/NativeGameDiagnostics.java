@@ -53,6 +53,13 @@ public final class NativeGameDiagnostics extends Instrumentation {
                     if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
                         try{
                             JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
+                            String replayName=arguments.getString("replayName");
+                            if(replayName!=null){
+                                if(!replayName.equals(new File(replayName).getName()))throw new IllegalArgumentException("Expected an imported replay filename");
+                                File replay=new File(new File(snapshot.getString("userDataPath"),"replay"),replayName);
+                                if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
+                                snapshot.put("replayPath",replay.getPath());
+                            }
                             snapshot.put("diagnostics",new JSONObject().put("frameTimes",true)
                                 .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false"))));
                             File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
