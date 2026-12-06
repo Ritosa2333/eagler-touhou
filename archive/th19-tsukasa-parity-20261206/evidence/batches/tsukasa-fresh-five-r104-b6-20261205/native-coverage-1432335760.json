@@ -1,0 +1,31 @@
+{
+  "seed": 1432335760,
+  "secondary": 655696464,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\native-1432335760\\present-y8151g1x",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "82c7ca2548e6445fdfeb461b63b0963ef270d31a6d4e8fca1bef0aa4051422c7",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      8,
+      8
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

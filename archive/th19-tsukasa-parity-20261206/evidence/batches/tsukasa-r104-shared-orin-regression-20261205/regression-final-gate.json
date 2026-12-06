@@ -1,0 +1,7 @@
+{
+  "accepted": true,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-shared-orin-regression-20261205\\results.json"
+}

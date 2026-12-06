@@ -38,10 +38,10 @@ struct ChargeAttack {
     // Sanae C2 also clears its busy flag at 0x4242ba..0x4242fd when
     // the updated timer exceeds 70, before the charge-input timer arms.
     bool busy_for_charge(bool versus)const{
-        return frame>=0&&!((delayed_versus_beam(versus)||(versus&&(character==2||character==3||character==4||character==5||character==6||character==7||(character==0&&group==10))))&&frame==end_frame());
+        return frame>=0&&!((delayed_versus_beam(versus)||(versus&&(character==2||character==3||character==4||character==5||character==6||character==7||character==8||(character==0&&group==10))))&&frame==end_frame());
     }
     // Sanae C1 and C2 publish idle after the final ordinary-shot check.
-    void tick(bool versus=false){if(frame>=0&&++frame>=end_frame()+int(delayed_versus_beam(versus)||(versus&&((character==0&&group==10)||character==2||character==3||character==4||character==5||character==6||character==7))))frame=-1;}
+    void tick(bool versus=false){if(frame>=0&&++frame>=end_frame()+int(delayed_versus_beam(versus)||(versus&&((character==0&&group==10)||character==2||character==3||character==4||character==5||character==6||character==7||character==8))))frame=-1;}
 };
 // Ran 0x419ae0 / 0x419c00: timed power state, independent of shot clock.
 struct RanSkill {
@@ -70,7 +70,9 @@ struct ChargeArea {
     bool release_skill(int ch,float px,float py){if(ch==5||ch==7||ch==8||ch==9||ch==18){if(frame>=0)return false;character=ch;frame=0;x=px;y=py;converted_count=0;}else if(!release(ch,px,py))return false;enhanced=true;return true;}
     int duration()const{return character==7?60:character==8?170:character==5||character==18?90:character==9?1:character==10?(enhanced?110:40):(enhanced?40:20);}
     int script()const{return character==7||character==8?12:character==18?10:character==5||character==9?9:enhanced?10:character==10?8:9;}
-    bool active()const{return frame>=0&&frame<duration();}
+    // Tsukasa's final published circle still runs at timer170 (retail9925).
+    // The next manager update retires it after that full-radius scan.
+    bool active()const{return frame>=0&&frame<duration()+int(character==8);}
     int damage()const{return character==9?20:character==10?1:25;}
     float radius()const {
         if(character==7||character==8){float t=std::clamp((frame+1)/float(duration()),0.f,1.f);

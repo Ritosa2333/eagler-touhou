@@ -60,6 +60,8 @@ struct AnmVm {
     const u8* stream=nullptr;u32 stream_len=0;u32 ip=0;i32 time=0;
     // Standalone cancellation roots use the native manager's end-of-tick clock.
     bool clock_after_execution=false;
+    bool stop_clock_when_halted=false; // Embedded bullet updater freezes its stopped main clock.
+    float clock_fraction=0; // Fractional native script time, including Aura half-speed.
     bool independent_tick=false;
     u32 independent_frame=~u32(0);
     bool defer_child_initialization=false;
@@ -82,9 +84,9 @@ struct AnmVm {
     u32 return_ip=0; i32 return_time=0; bool return_halted=false,has_return=false;
     inline static u32 next_registration=1;
     u32 registration=0;
-    void tick(const AnmVm* parent=nullptr,bool advance_children=true);
+    void tick(const AnmVm* parent=nullptr,bool advance_children=true,float clock_step=1.f);
     void tick_before_parent(const AnmVm* parent){tick(parent);initialized_this_tick_=true;}
-    void bind(const u8* s,u32 len){registration=next_registration++;stream=s;stream_len=len;ip=0;time=0;deleted=false;}
+    void bind(const u8* s,u32 len){registration=next_registration++;stream=s;stream_len=len;ip=0;time=0;clock_fraction=0;deleted=false;}
     void bind_entry(const u8* s,u32 len,const std::unordered_map<i32,AnmScriptLoc>* table){
         bind(s,len);global_scripts=table;
     }

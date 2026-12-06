@@ -1,0 +1,92 @@
+{
+  "seed": 296465585,
+  "frame": 27326,
+  "descriptorComponentsAccepted": true,
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b4-regression-20261205\\th19-web-8SOwts\\report.json",
+  "checks": {
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "strictCompleteNativePrefixIdentity": true,
+    "entireSupplementPrefixMatchesFullGameplay": true,
+    "actualCurrentBulletDescriptorsMatchFullCapture": true,
+    "everyUnhandledDescriptorDirectlyVerifiedInRawTraces": true,
+    "actualRawCpuInputsAndPlayerPositionsIdentical": true,
+    "sameCpuPlayerRadius": true,
+    "everyObservedReplacementHasCpuGeometryIdentityOrBothGateExclusion": true,
+    "allOutsideActualCollisionAndGraze": true,
+    "allOtherFull36000Checks": true,
+    "noRuntimeOrWaveOverride": true
+  },
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b4-regression-20261205\\th19-web-8SOwts\\report.json",
+  "nativeIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b4-296465585-27326-native-identity.json",
+  "windowReceipt": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b4-296465585-27326-cpu-window.json",
+  "details": [
+    {
+      "nativeDescriptor": {
+        "frame": 27326,
+        "side": 1,
+        "stream": "native",
+        "kind": 18,
+        "color": 1,
+        "position": [
+          -110.8468017578125,
+          280.873046875
+        ],
+        "actualGrazeMargin": 116.6225027774557,
+        "category": "unhandled"
+      },
+      "webDescriptor": {
+        "frame": 27326,
+        "side": 1,
+        "stream": "web",
+        "kind": 33,
+        "color": 1,
+        "position": [
+          -110.8468017578125,
+          280.873046875
+        ],
+        "actualGrazeMargin": 115.8115400942425,
+        "category": "unhandled"
+      },
+      "actualNativeCpuObject": [
+        3269308816,
+        1133277120,
+        1036831949,
+        1109149279,
+        1133064030,
+        1036831949,
+        0,
+        0,
+        1082130432,
+        1074027361,
+        0,
+        1075419546,
+        0,
+        409712776,
+        1
+      ],
+      "actualWebCpuObject": [
+        -110.846802,
+        280.873047,
+        0,
+        0,
+        0,
+        4,
+        2.06807733,
+        2.4000001,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": true,
+      "identicalPlainCircleGeometry": true,
+      "nativeRangeExpression": 26186.749561086297,
+      "webRangeExpression": 26186.74970039025,
+      "all18CandidatesClearance": 126.01946303621206,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    }
+  ],
+  "scope": "Only these actual single-frame same-coordinate replacements. Physical contact/graze excluded; ordinary-circle geometry is bit-identical, or both actual steering and all18 candidates exclude the objects. Full36000 gameplay and all round/final RNG independently retained. Fixed.021 matching, no runtime changes."
+}

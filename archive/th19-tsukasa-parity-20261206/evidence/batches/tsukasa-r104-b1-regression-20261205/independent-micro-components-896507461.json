@@ -1,0 +1,74 @@
+{
+  "seed": 896507461,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 2192,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.001068115234375,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      13819,
+      13836
+    ],
+    [
+      13838,
+      13839
+    ],
+    [
+      13841,
+      13842
+    ],
+    [
+      13845,
+      13861
+    ],
+    [
+      13863,
+      13869
+    ],
+    [
+      13871,
+      13875
+    ],
+    [
+      13879,
+      13880
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    17217,
+    30315
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b1-regression-20261205\\th19-web-ZWmLY9\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-05T10:51:11.897105+00:00"
+}

@@ -1,0 +1,11 @@
+{
+  "dll": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\d3d9-r104-b6-framezero-preserved-cpu.dll",
+  "dllSha256": "573d39a09a5378d12604a4526fd487d3ba99ae050d05ad035ab8715faf37cffa",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r104-b6-framezero-preserved-cpu.cpp",
+  "sourceSha256": "8bdf93b875ff9048f2d9f747134151aeff1f9779cea60bc256c78e2e6e6174fa",
+  "baseSource": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r100-b4-selected-cpu.cpp",
+  "baseSourceSha256": "1d3d3ecf57b5546e6830a01c7818d482af3d201552788cfdd0ffb154d2285dbf",
+  "onlyChange": "detailedFrame logging selection only; all-generation frame0 preserved as baseline; gen0 7815..7817,11847..11849; gen1 12086..12100,13096..13108",
+  "readOnlyDiagnostic": true,
+  "gameLogicModified": false
+}

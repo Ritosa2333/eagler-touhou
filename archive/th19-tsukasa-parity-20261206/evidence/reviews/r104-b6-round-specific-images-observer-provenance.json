@@ -1,0 +1,13 @@
+{
+  "dll": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\d3d9-r104-b6-round-specific-images.dll",
+  "dllSha256": "91db2faba1de110f1bffc4359dcc3a7883cd99b85282984a06beba3d2cdf07f0",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r104-b6-round-specific-images.cpp",
+  "sourceSha256": "14a9bb77101044dcf08299e30de021ebb8f5e0d32996631cd34f7222432e468b",
+  "baseSource": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r100-b4-selected-cpu.cpp",
+  "baseSourceSha256": "1d3d3ecf57b5546e6830a01c7818d482af3d201552788cfdd0ffb154d2285dbf",
+  "onlyChange": "detailedFrame logging selection only; Logging windows only plus explicit diagnostic PNG requests in generation1; baseline CLI PNG schedule retained unchanged; no gameplay or RNG writes",
+  "readOnlyDiagnostic": true,
+  "gameLogicModified": false,
+  "base": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r100-b4-selected-cpu.cpp",
+  "baseSha256": "1d3d3ecf57b5546e6830a01c7818d482af3d201552788cfdd0ffb154d2285dbf"
+}

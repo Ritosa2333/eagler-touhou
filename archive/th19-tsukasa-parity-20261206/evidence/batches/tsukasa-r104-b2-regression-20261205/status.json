@@ -1,0 +1,252 @@
+[
+  {
+    "seed": 1702675907,
+    "secondary": 562630310,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-1702675907\\present-xy0te5ma",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-yFWTZV",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 13514,
+        "web": 1722640226,
+        "original": 1933526331
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 4173,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0010986328125,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 13514,
+        "web": 1722640226,
+        "original": 1933526331
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-yFWTZV\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b2-regression-20261205\\independent-micro-components-1702675907.json"
+  },
+  {
+    "seed": 1780788158,
+    "secondary": 1319584330,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-1780788158\\present-v52gj4_m",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-3F0fg5",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": null,
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 2786,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0005645751953125,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-3F0fg5\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    }
+  },
+  {
+    "seed": 441868093,
+    "secondary": 2970039,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-441868093\\present-kd88sr4n",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-5URCf3",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 15134,
+        "web": 2007485047,
+        "original": 634424260
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 5199,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0025177001953125,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 15134,
+        "web": 2007485047,
+        "original": 634424260
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-5URCf3\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b2-regression-20261205\\independent-micro-components-441868093.json"
+  },
+  {
+    "seed": 2040366540,
+    "secondary": 2022927600,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-2040366540\\present-0jxyw7pj",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-KRGERW",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": null,
+      "cpuDifference": {
+        "frame": 12837,
+        "web": [
+          147,
+          1
+        ],
+        "original": [
+          139,
+          1
+        ]
+      },
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 3808,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.00079345703125,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-KRGERW\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false,
+      "substantiveCpuDifference": null
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": false,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b2-regression-20261205\\independent-r104-inoperative-input-2040366540.json"
+  },
+  {
+    "seed": 303584975,
+    "secondary": 884679110,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-303584975\\present-qjy28oni",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-puvuA3",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": null,
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 2474,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.00030517578125,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-puvuA3\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    }
+  }
+]

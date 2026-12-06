@@ -90,7 +90,14 @@ struct PlayerBomb {
     if(frame+1>=duration){++frame;return;}
     speed=frame+1<60?speed+.05f:speed>0?speed-.035f:speed;
    }
-   if(ch==8){y-=1;angle+=.0872664626f;}
+   if(ch==8){
+    // BombTsukasa publishes its translated centre on the native 1/100 grid.
+    // Preserve the floored stationary X as well as the moving Y: a subpixel
+    // centre difference can cancel an edge bullet one tick too early.
+    x=std::floor(x*100.f)/100.f;
+    y=std::floor((y-1.f)*100.f)/100.f;
+    angle=std::remainder(angle+.0872664626f,6.283185307179586f);
+   }
    if(ch==9||ch==10)y-=.1f;
    const float start=ch>=9?24.f:1.f;
    const float t=nativeEase(ch==4?1:4,float(frame+1)/((ch==7||ch==8)?20:duration));

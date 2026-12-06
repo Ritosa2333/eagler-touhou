@@ -3,6 +3,7 @@
 #include "BossMovement.hpp"
 #include "BulletPattern.hpp"
 #include "EnemyOrbit.hpp"
+#include "NativeMovement.hpp"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -91,7 +92,11 @@ bool EclVm::game_object(const EclInstruction& ins){
                 case 607:s.aim_mode=static_cast<unsigned short>(param_i32(ins,1));break;
                 case 608:s.sound=param_i32(ins,1);s.end_sound=param_i32(ins,2);break;
                 // Native +4e6c relative vector, +4f2c absolute vector, +24 muzzle radius.
-                case 618:{float a=param_f32(ins,1),r=param_f32(ins,2);s.x=std::cos(a)*r;s.y=std::sin(a)*r;break;}
+                case 618:{float a=param_f32(ins,1),r=param_f32(ins,2);
+                    // 0x502478 fsincos -> fmul radius -> fstp float offset.
+                    s.x=float(std::cos(double(a))*double(r));s.y=float(std::sin(double(a))*double(r));
+                    if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"emitter-polar-offset\",\"frame\":%d,\"id\":%u,\"emitter\":%d,\"angle\":%.9g,\"radius\":%.9g,\"position\":[%.9g,%.9g]}\n",world_->battle_frame,host_id,index,a,r,s.x,s.y);
+                    break;}
                 case 619:s.muzzle_radius=param_f32(ins,1);break;
                 case 620:s.absolute_x=param_f32(ins,1);s.absolute_y=param_f32(ins,2);s.absolute_origin=s.absolute_x>=-990.f;break;
                 case 700:s.length=param_f32(ins,1);s.max_length=param_f32(ins,2);s.offset=param_f32(ins,3);s.width=param_f32(ins,4);break;
@@ -541,7 +546,7 @@ bool EclVm::game_object(const EclInstruction& ins){
         }
         case 404: { // set polar velocity (angle, speed)
             float ang=param_f32(ins,0),spd=param_f32(ins,1);
-            if(has_host)for(auto& e:world_->enemies)if(e.id==host_id){e.angle=e.mirrored?3.14159265358979323846f-ang:ang;e.speed=spd;e.polar=true;e.orbit=false;e.vx=std::cos(e.angle)*spd;e.vy=std::sin(e.angle)*spd;break;}
+            if(has_host)for(auto& e:world_->enemies)if(e.id==host_id){e.angle=e.mirrored?nativeMirroredMovementAngle(ang):nativeMovementAngle(ang);e.speed=spd;e.polar=true;e.orbit=false;e.vx=float(std::cos(double(e.angle))*double(spd));e.vy=float(std::sin(double(e.angle))*double(spd));break;}
             return true;
         }
         case 405: { // native 0x4ff...: angle/speed interpolation; shipped waves use mode 0.
@@ -640,11 +645,12 @@ bool EclVm::game_object(const EclInstruction& ins){
             if(has_host)for(auto&e:world_->enemies)if(e.id==host_id){
                 auto& m=ins.id==441?e.turn:e.accelerate;
                 m.duration=std::max(0,param_i32(ins,0));m.elapsed=0;m.mode=param_i32(ins,1);
-                m.from=ins.id==441?std::remainder(e.angle,6.28318530717958647692f):e.speed;m.to=param_f32(ins,2);
+                m.from=ins.id==441?nativeMovementAngle(e.angle):e.speed;m.to=param_f32(ins,2);
                 if(ins.id==441){
-                    if(e.mirrored)m.to=3.14159265358979323846f-m.to;
-                    // Retail interpolates from the normalized current heading.
-                    m.to=m.from+std::remainder(m.to-e.angle,6.28318530717958647692f);
+                    if(e.mirrored)m.to=nativeMirroredMovementAngle(m.to);
+                    // 5003ba..5004ab: mirror, then403b70 relative to the
+                    // canonical current bearing, then add that bearing back.
+                    m.to=m.from+nativeMovementAngleDelta(m.to,m.from);
                 }
                 e.polar=true;break;
             }return true;

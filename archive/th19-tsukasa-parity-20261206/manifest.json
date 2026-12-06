@@ -1,0 +1,2012 @@
+{
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "files": [
+    {
+      "path": "evidence/reviews/r104-active-handoff.json",
+      "sha256": "c4df5cc15f82eed8c4d668f29177bbf0755dbfa13496bd40728b0429aa9d4dc5",
+      "bytes": 16150
+    },
+    {
+      "path": "evidence/reviews/r104-all-old-regression-final-gate.json",
+      "sha256": "3ccdf1994d3bfd8a4b3588bc39c002083cef5cf40b069676cf15bc95e36048c5",
+      "bytes": 2839
+    },
+    {
+      "path": "evidence/reviews/r104-b1-descriptor-component.json",
+      "sha256": "9d1d142f35b807cb0127675fd8833a2d745bef2d131decab8b9c380d5de77956",
+      "bytes": 2235
+    },
+    {
+      "path": "evidence/reviews/r104-b1-second31058-images-status.json",
+      "sha256": "068561675427c8f766959ee973f24e064ecaa7b31b2dd426845e38818d394ff9",
+      "bytes": 553
+    },
+    {
+      "path": "evidence/reviews/r104-b1-second31058-native-identity.json",
+      "sha256": "00ae40b3a7360362373bba917587b5652a52cbd3ed637aae98a840cabb23ec5d",
+      "bytes": 1132
+    },
+    {
+      "path": "evidence/reviews/r104-b2-fourth-input-component.json",
+      "sha256": "0e996a68728ece7009f89221242aeb7e2cb6cb9f7075f3cf02e5742457ec950b",
+      "bytes": 18753
+    },
+    {
+      "path": "evidence/reviews/r104-b2-fourth-input-live.json",
+      "sha256": "ea0b96906b182e14774e726d35d63b758a38d6e66540de8cb9cf92cc6d966306",
+      "bytes": 134
+    },
+    {
+      "path": "evidence/reviews/r104-b2-fourth-input-workflow-status.json",
+      "sha256": "7a7b8dfe36604f86e7f6291ecd04098e73cea18c03e3a1e1da69bc6efa7a6ea8",
+      "bytes": 304
+    },
+    {
+      "path": "evidence/reviews/r104-b2-fourth12837-input-native-identity.json",
+      "sha256": "d66fb361c263ad890d3fce6e84a656382eace82be2647d8ee72cc80d45e58785",
+      "bytes": 1144
+    },
+    {
+      "path": "evidence/reviews/r104-b3-1529216686-12376-cpu-window.json",
+      "sha256": "603391a3d211191658b5632a5ed3c05dc7a7cfe87e4d18d22fbfbb7d9a5bbd47",
+      "bytes": 1209
+    },
+    {
+      "path": "evidence/reviews/r104-b3-1529216686-12376-descriptor-proof.json",
+      "sha256": "3cabcb95b1d545e576bdd260f29b87f615d38fb60d5d62e4ba87724e33b4020e",
+      "bytes": 3328
+    },
+    {
+      "path": "evidence/reviews/r104-b3-1529216686-12376-native-identity.json",
+      "sha256": "d168730b56eb3b4b37437d2e32fe26d3cf17ef106277bca05394bf0f7b7c6046",
+      "bytes": 1139
+    },
+    {
+      "path": "evidence/reviews/r104-b3-635223132-31076-cpu-window.json",
+      "sha256": "8e95ca1b3473975a1392ae330917704f59b7f43b09b3dae5ed6a6ce4d34acdb7",
+      "bytes": 1208
+    },
+    {
+      "path": "evidence/reviews/r104-b3-635223132-31076-descriptor-proof.json",
+      "sha256": "dbd5d413bda862bea8c861549d853d018e4e363dde7433275e55193f1e5ba4db",
+      "bytes": 3331
+    },
+    {
+      "path": "evidence/reviews/r104-b3-635223132-31076-native-identity.json",
+      "sha256": "74dbdc40f18604ed6f9e8a966d12b80b9ffa344c29392e961249e23733eb5cc5",
+      "bytes": 1140
+    },
+    {
+      "path": "evidence/reviews/r104-b3-b4-independent-review-status.json",
+      "sha256": "52b351c638fccee518ed541742fc3c94c16ea0b4f92415cf19bd9c42e29f9434",
+      "bytes": 132
+    },
+    {
+      "path": "evidence/reviews/r104-b4-1598699544-26965-cpu-window.json",
+      "sha256": "d487cd72c576057c6e8f7d43371adc5863d47056cec749a6d7700981745f58a6",
+      "bytes": 1209
+    },
+    {
+      "path": "evidence/reviews/r104-b4-1598699544-26965-descriptor-proof.json",
+      "sha256": "c4b4a1bac291e7e92bbe51716d145372f008f40d311db82db8f6fc95e861c579",
+      "bytes": 3278
+    },
+    {
+      "path": "evidence/reviews/r104-b4-1598699544-26965-native-identity.json",
+      "sha256": "5f51f60b4f709c1664cac1673f186b704696ca30adf907240ad5d7d87ef48d65",
+      "bytes": 1139
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-12633-cpu-window.json",
+      "sha256": "d2fbf75315ab08e5976fc1aed8eaec2636cbc45d450fb94890e73d79333232aa",
+      "bytes": 1209
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-12633-descriptor-proof.json",
+      "sha256": "3583c58c19aa3cd2b7530f48b770a2005bc1f3cb388d84ac52038388290cf7af",
+      "bytes": 11180
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-12633-native-identity.json",
+      "sha256": "14842b616fb4e5e656bfe1ca0a102882f86c381f6e3abbe8e5127ce17f6dd584",
+      "bytes": 1139
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-4428-cpu-window.json",
+      "sha256": "087525875d494860576ba0969f5c1b9869e31fd1831e3a038dc45dd543487794",
+      "bytes": 1205
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-4428-descriptor-proof.json",
+      "sha256": "da6e1dbe96d0aa984284c75ed3feffda4d618b305d4cfdbd1574569684be6cd0",
+      "bytes": 3300
+    },
+    {
+      "path": "evidence/reviews/r104-b4-2124477657-4428-native-identity.json",
+      "sha256": "1ee61658a85089854f7033186cb4af432d324848281e0f8c7ba36bd8ec55e5ad",
+      "bytes": 1137
+    },
+    {
+      "path": "evidence/reviews/r104-b4-296465585-27326-cpu-window.json",
+      "sha256": "f8eb4246843820e143ad496ded75abb3bac2532cd0cc649094da3b6b5417c2b5",
+      "bytes": 1212
+    },
+    {
+      "path": "evidence/reviews/r104-b4-296465585-27326-descriptor-proof.json",
+      "sha256": "26d3a63f9ed5828eb117e51c86c689a1492976c9ad0b3c53a8caed97a093aa0d",
+      "bytes": 3292
+    },
+    {
+      "path": "evidence/reviews/r104-b4-296465585-27326-native-identity.json",
+      "sha256": "0fa6dfe53923b93a3c42e457582e34f667b05c9a53fabbecff1850982fa52386",
+      "bytes": 1144
+    },
+    {
+      "path": "evidence/reviews/r104-b4-487337329-5105-cpu-window.json",
+      "sha256": "147aa5a4af89ab3b85adbc502d7a2faba721fe88cf5ce2f7462c66f6dce6990b",
+      "bytes": 1201
+    },
+    {
+      "path": "evidence/reviews/r104-b4-487337329-5105-descriptor-proof.json",
+      "sha256": "5daad7e868d1390077d4bb99de41943932b1ba99a707d500f67a7db8e31b8e91",
+      "bytes": 3299
+    },
+    {
+      "path": "evidence/reviews/r104-b4-487337329-5105-native-identity.json",
+      "sha256": "1ff693bf3e42a300cc37fd7ca9f7ae5e2bd1334536dd01f37ca95f2083810e9c",
+      "bytes": 1135
+    },
+    {
+      "path": "evidence/reviews/r104-b4-813914961-16785-cpu-window.json",
+      "sha256": "de786695bc471e57c06ae299889f23b4835f7a5da364d98998f7abd910a5942b",
+      "bytes": 1205
+    },
+    {
+      "path": "evidence/reviews/r104-b4-813914961-16785-descriptor-proof.json",
+      "sha256": "c55014b0d0021733ac9ea0d574cd4fa75f74e332a849307befa40229f3e91b55",
+      "bytes": 3329
+    },
+    {
+      "path": "evidence/reviews/r104-b4-813914961-16785-native-identity.json",
+      "sha256": "47ff70324236e91ad7e570c1ea08975974b06e01e58b8656fb1ff27a55f7c98c",
+      "bytes": 1137
+    },
+    {
+      "path": "evidence/reviews/r104-b5-fourth-1448255763-31530-cpu-window.json",
+      "sha256": "3a06aca84961dc20ed953535c1ad8a45ed28249f12e353ba25647c919388e160",
+      "bytes": 1214
+    },
+    {
+      "path": "evidence/reviews/r104-b5-fourth-1448255763-31530-descriptor-proof.json",
+      "sha256": "d86306fb8fd571091104c5eb3eabf74fe984f9407e66d977d07a1ace5a197b6f",
+      "bytes": 3374
+    },
+    {
+      "path": "evidence/reviews/r104-b5-fourth-remaining-cpu-windows.json",
+      "sha256": "62820950c5c33aed702a5ca8e2cae68723ee61e0a58dce5332a7b5a8763fc9b5",
+      "bytes": 1398
+    },
+    {
+      "path": "evidence/reviews/r104-b5-fourth-remaining-web-workflow-status.json",
+      "sha256": "081ab32a34496e1a95354fb6093b03629cadd75afe430467256e8a4f5cf8bea3",
+      "bytes": 138
+    },
+    {
+      "path": "evidence/reviews/r104-b5-fourth31530-native-identity.json",
+      "sha256": "ce343f6cc05473192c731d95e95e636bcfc9ef65131edb22faea2adaf4affd03",
+      "bytes": 1136
+    },
+    {
+      "path": "evidence/reviews/r104-b5-third-regression-status.json",
+      "sha256": "131d35d04a145b6deecfbddef2053f817f87073e9bb69288f221296c5771df65",
+      "bytes": 714
+    },
+    {
+      "path": "evidence/reviews/r104-b6-1432335760-11848-cpu-window.json",
+      "sha256": "6458943f1b2f40bfbb5e7da3d4c33cdab6c79f32c93d6aae8d812c44e8a8b7e2",
+      "bytes": 1212
+    },
+    {
+      "path": "evidence/reviews/r104-b6-1432335760-11848-descriptor-proof.json",
+      "sha256": "eb94e01de5b7a8c72275e0d932d0974505f9542fa12ec3c0510984ddc3c0f5da",
+      "bytes": 11179
+    },
+    {
+      "path": "evidence/reviews/r104-b6-1432335760-7816-cpu-window.json",
+      "sha256": "8c7aa0278c567efe79e4a21315363abc2563cd1b534509d5dd89913092f400b0",
+      "bytes": 1209
+    },
+    {
+      "path": "evidence/reviews/r104-b6-1432335760-7816-descriptor-proof.json",
+      "sha256": "207ac7976299823747bb7e4d4768df6e94fdc78bdf37a0dc4e1d2c9fa9a2c446",
+      "bytes": 3306
+    },
+    {
+      "path": "evidence/reviews/r104-b6-canonical-trace-observer-provenance.json",
+      "sha256": "745d5bd6a9518c9bbe0ca58b74afabc3aa84786bf750961e14938474a3b2c3a8",
+      "bytes": 614
+    },
+    {
+      "path": "evidence/reviews/r104-b6-cpu-review-workflow-status.json",
+      "sha256": "f090953f96ad2023039995806de64ccac947fe9b34c50a1c40725933188ea0f6",
+      "bytes": 119
+    },
+    {
+      "path": "evidence/reviews/r104-b6-diagnostic-native-workflow-status.json",
+      "sha256": "caaef989f0a2a04676ead3a6acb639ff6c13f43d218491e575bdd1768814ec79",
+      "bytes": 328
+    },
+    {
+      "path": "evidence/reviews/r104-b6-first-micro-diagnostic-plan.json",
+      "sha256": "c6fa5fc53a24f5ff57a2d594395502d8fbf663941d20fa5013109b7163a5b7da",
+      "bytes": 3329
+    },
+    {
+      "path": "evidence/reviews/r104-b6-framezero-preserved-cpu-observer-provenance.json",
+      "sha256": "cde803fb336e208c23950e95b8c61c8bfc218bb765863cabae6e12689239e0d3",
+      "bytes": 946
+    },
+    {
+      "path": "evidence/reviews/r104-b6-round-specific-images-observer-provenance.json",
+      "sha256": "6658b18c94a8e6214177be4a7807bed4568f73769e09d388c58a3d91975a2adb",
+      "bytes": 1211
+    },
+    {
+      "path": "evidence/reviews/r104-b6-selected-cpu-observer-provenance.json",
+      "sha256": "d4c637c0f7093f711cb6d1469eac7594e87f726e8e678fda3ce0f19ee7688bcb",
+      "bytes": 900
+    },
+    {
+      "path": "evidence/reviews/r104-b6-supplementary-workflow-status.json",
+      "sha256": "a665d7a901fa6b1e4d4c7cae98ee24eb0657cd0335fcf538f246a171897e2808",
+      "bytes": 72
+    },
+    {
+      "path": "evidence/reviews/r104-b6-third-supplementary-workflow-status.json",
+      "sha256": "8a9ae0593335e071a983f53a693ab1cddfd1bcf41beee3acf3fedf38183ad1f8",
+      "bytes": 88
+    },
+    {
+      "path": "evidence/reviews/r104-b6-workflow-recovery.json",
+      "sha256": "8deb55db43e91e99c2885e4fb4bf6a9bb49fd2b760670dcf75d585298e4a994d",
+      "bytes": 2354
+    },
+    {
+      "path": "evidence/reviews/r104-b7-1843172278-13172-cpu-window.json",
+      "sha256": "a636dac89bea8e11bbf971f2c38751c355bff14a09bc98b724219a04294fe9cd",
+      "bytes": 1214
+    },
+    {
+      "path": "evidence/reviews/r104-b7-1843172278-13172-descriptor-proof.json",
+      "sha256": "0b9f3c5f150a202f211c70bc054dac72a70776ae4b4b5cfa9a21638d6b0430cb",
+      "bytes": 3338
+    },
+    {
+      "path": "evidence/reviews/r104-b7-fourth13172-native-workflow-status.json",
+      "sha256": "f55303aa6e39c96a0ffd60b8691cdd0413d6874e7141c2f87e94802cafe11240",
+      "bytes": 253
+    },
+    {
+      "path": "evidence/reviews/r104-b7-fourth13172-observer-provenance.json",
+      "sha256": "fa79bd66c434b7932db4e0ddac72c7b405a35f09e1e99932c1715f07972b89fb",
+      "bytes": 1147
+    },
+    {
+      "path": "evidence/reviews/r104-b7-fourth13172-web-workflow-status.json",
+      "sha256": "eccaef5411fadc316b1053a2ec04722efaf63f069f6678760a87c208c923e0d7",
+      "bytes": 89
+    },
+    {
+      "path": "evidence/reviews/r104-b7-pairs-workflow-status.json",
+      "sha256": "901b7d7ef5576be8743deb341bac53c0b45a5e727687ca4a5d1ca3ba9ec0cf07",
+      "bytes": 258
+    },
+    {
+      "path": "evidence/reviews/r104-build-complete.json",
+      "sha256": "15d4410d28ecda398c28df5d208687e432544617b0829941d8ce70846f0ec6d8",
+      "bytes": 158
+    },
+    {
+      "path": "evidence/reviews/r104-completed-browser-cache-cleanup-receipts.json",
+      "sha256": "3478388abb8a3d9d70486534a45e3852be0b161c87898158c375a1235e3cd652",
+      "bytes": 123904
+    },
+    {
+      "path": "evidence/reviews/r104-completed-browser-cache-cleanup-status.json",
+      "sha256": "525277f0145e74cd4673a0cd3c277b490c1716142d651400b044babc6a5fe9a1",
+      "bytes": 242
+    },
+    {
+      "path": "evidence/reviews/r104-descriptor31058-live.json",
+      "sha256": "4d91fc08cf50a7199f880fec150410d69a9fdd5dcee734e553664e07136af823",
+      "bytes": 134
+    },
+    {
+      "path": "evidence/reviews/r104-descriptor31058-status.json",
+      "sha256": "c032c3426f62f027c7bda807fc40f3b9c39db81c06bc2f57409b6beec92638f9",
+      "bytes": 283
+    },
+    {
+      "path": "evidence/reviews/r104-descriptor31058-supplement.json",
+      "sha256": "39300baf3f6c82d4d1c8e0818616766f9ce8652acc137ab95244aa697963f3bc",
+      "bytes": 893
+    },
+    {
+      "path": "evidence/reviews/r104-final-objective-audit.json",
+      "sha256": "184cd2012681f339333bd7409179f2aec56af37f66fee3cc78d818f5a982c35e",
+      "bytes": 7079
+    },
+    {
+      "path": "evidence/reviews/r104-fresh-b6-workflow-status.json",
+      "sha256": "d12669a7fdb2ba9f89ebd5b8e8ea238decee8e17ddf5a8a946b413f4b3bbcc72",
+      "bytes": 303
+    },
+    {
+      "path": "evidence/reviews/r104-fresh-b7-workflow-status.json",
+      "sha256": "64eb24c2c7c3f9ca0901876e6b0e2618a072fc299ae23c751804ee634cede9c4",
+      "bytes": 302
+    },
+    {
+      "path": "evidence/reviews/r104-memory-helper-v6-stop.json",
+      "sha256": "6a1f427b8336998a6be2b700c25ad78e9daa3b1c3e95daf9101d515c87904bed",
+      "bytes": 166
+    },
+    {
+      "path": "evidence/reviews/r104-old28-to-fresh-b6-status.json",
+      "sha256": "98b2b838ac2dc0f889bdfa72ed2fe378bdb6f325e84cca03fa6afd9ae9b2bb39",
+      "bytes": 214
+    },
+    {
+      "path": "evidence/reviews/r104-regression-chain-status.json",
+      "sha256": "48d2f97f5ceedb2bba49c0af25b518c834ecb23632493240e988ab1d285b9b2f",
+      "bytes": 141
+    },
+    {
+      "path": "evidence/reviews/r104-runtime-freeze-before-fresh.json",
+      "sha256": "fe4f8c8564283dccbc1e4e0839931303d4853d67a73dea8e2295179fb25d4edc",
+      "bytes": 1900
+    },
+    {
+      "path": "evidence/reviews/r104-safe-web-bullet-dedup-status.json",
+      "sha256": "44325da39ae871b94b87f207941ce833dea49954cfa52488c687dfc5e728c375",
+      "bytes": 281
+    },
+    {
+      "path": "evidence/reviews/r104-source-freeze.json",
+      "sha256": "635d01f06ec797116ea96360d4a525a8288e9bd3d37cd9f382f519469fd6e4cd",
+      "bytes": 26287
+    },
+    {
+      "path": "evidence/reviews/r104-target-respawn-shot-health-proof.json",
+      "sha256": "f439669ed9e2d23c21a0cdad2b0cf08f1e12c91a2278a7a886c61b07e77cc79b",
+      "bytes": 2455
+    },
+    {
+      "path": "evidence/reviews/r104-third-short-gate.json",
+      "sha256": "f46d63e009debb354173f3ea59f7446bb1418f1c880e78f46ac25c73801a101a",
+      "bytes": 719
+    },
+    {
+      "path": "evidence/reviews/r104-third12762-before-after-pair-status.json",
+      "sha256": "bddac2400f6746461a52f889d334679e7777ec4b880501fbbca6f57659dbdb30",
+      "bytes": 115
+    },
+    {
+      "path": "evidence/reviews/r104-third12762-native-identity-for-pair.json",
+      "sha256": "1e25075a86af357fc24478f7b009a9ff73977dcddd0f4cbe9723b1de47d80b52",
+      "bytes": 1139
+    },
+    {
+      "path": "evidence/reviews/r104-third34460-fixed-images-status.json",
+      "sha256": "eacc42c99df19a1d1e3da677f7b2edcb7d783ad75488975fc945609240a5839b",
+      "bytes": 609
+    },
+    {
+      "path": "evidence/reviews/r104-third34460-images-native-identity.json",
+      "sha256": "cb791ac825b44e38016bf655e67d7685a610ffe3a6e996d6a68fd6e35eb5e9aa",
+      "bytes": 1146
+    },
+    {
+      "path": "evidence/reviews/r104-tsukasa-respawn-charge-origin-fix-provenance.json",
+      "sha256": "a718fb2c78b79cbcc5033104f9ddc4c3c562b89cc96b2b79c9008aa6c1c3f80d",
+      "bytes": 1533
+    },
+    {
+      "path": "evidence/reviews/r104-[(33, 1, 139.989990234375, 321.7073059082031)]-1529216686-12376-descriptor-proof.json",
+      "sha256": "3cabcb95b1d545e576bdd260f29b87f615d38fb60d5d62e4ba87724e33b4020e",
+      "bytes": 3328
+    },
+    {
+      "path": "evidence/tools/audit-gameplay-micro-components-r95.py",
+      "sha256": "a82a2f87a9df0cc3168d6e2778e04973834eaf0ba570cd6eaf6a2e8a633be377",
+      "bytes": 7134
+    },
+    {
+      "path": "evidence/tools/audit-bullet-unordered-matching.py",
+      "sha256": "2ae03062c088665c1597a9ca71b0dc1d26c96bbd592290b26dc5bb5ecaa3e50a",
+      "bytes": 2977
+    },
+    {
+      "path": "evidence/tools/audit-native-continuous-identity.py",
+      "sha256": "c07307e94dd00468b2bd751782dc2bba36778823b1f859ac45d10ca04317597e",
+      "bytes": 2018
+    },
+    {
+      "path": "evidence/tools/audit-r104-b7-actual-cpu-component.py",
+      "sha256": "0d5f5ca2d6035e11a5a53dd467a67856bb950b5ea7480f78f30fd05db02e62d0",
+      "bytes": 7888
+    },
+    {
+      "path": "evidence/tools/collect-and-check-r104-fresh-five-b7.py",
+      "sha256": "a3edf55516147cc2e1ec606511b7ebbdca3de283d3dadf287b5971f910bbeb06",
+      "bytes": 15261
+    },
+    {
+      "path": "evidence/tools/build-r104-b7-fourth13172-observer.py",
+      "sha256": "b26c27698e319c9505903311f6792602a36926aa6b8ab50475ea39c3995cddc7",
+      "bytes": 1644
+    },
+    {
+      "path": "evidence/tools/observe-r104-b7-fourth13172.cpp",
+      "sha256": "93ee0d6f6e71a47dcf349c86c369ea096aee06a6b63b9e916764eb9caedde6a1",
+      "bytes": 122380
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/plan.json",
+      "sha256": "3e3a605b4bc5270604e0731acfe8b0216e4050e85566ff591998d83af8f7fc4a",
+      "bytes": 24630
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/status.json",
+      "sha256": "4568ac61473d430d7efcd0c96d896facf9545f0c50d4e58f132dcf8ca7a75e40",
+      "bytes": 9788
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/results.json",
+      "sha256": "363f3721f403caec687eab9d600d226a934dc3a161e56af425ead1dcf002a1fb",
+      "bytes": 10575
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/regression-final-gate.json",
+      "sha256": "0cb3df1679ba361e4a87ff141727152a15d868ae7441d2fdf710858c2f650f63",
+      "bytes": 310
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/independent-micro-components-1375843850.json",
+      "sha256": "c2d628523d406c74817fbd8a631857afd9614a156fcd1307bd64a5d7cd17812f",
+      "bytes": 3345
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b1-regression-20261205/independent-micro-components-896507461.json",
+      "sha256": "9964e87442718c6eaa636dd581a14b112274d9560bd2453591d91f2c1a53a567",
+      "bytes": 2117
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/plan.json",
+      "sha256": "f76407783a2d74e76436eb1173404d43ad761650bf87796edc187c0523ab3aa1",
+      "bytes": 24630
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/status.json",
+      "sha256": "46b47b57a98fafd80450d1e4ba7cad8060817174c106ff0b0b298f3e1fd35b51",
+      "bytes": 9982
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/results.json",
+      "sha256": "63bbf1d9228d238270bfe99259b570f189d4246baa9611671007d5c8755e9f15",
+      "bytes": 10771
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/regression-final-gate.json",
+      "sha256": "d3fa4741a1c84cff9496d95a8f6efe77975eb93b920b3f55c6f86202ddd3963c",
+      "bytes": 310
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/independent-micro-components-1702675907.json",
+      "sha256": "27e5bb08106927f1f6be42b70a539221e531a4d9346c624135593e40ee841fbf",
+      "bytes": 2074
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/independent-micro-components-2040366540.json",
+      "sha256": "27c6cab38e6e54dc4ffc2465eacc5ba80abc9e5646e2434419aeba1fb8d91d0d",
+      "bytes": 1822
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/independent-micro-components-441868093.json",
+      "sha256": "161015e2867f2c738223b8c3c871d3efbd3e7ddd81b24d91ec6b0e83582b3b50",
+      "bytes": 1854
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b2-regression-20261205/independent-r104-inoperative-input-2040366540.json",
+      "sha256": "95a14dce515bc411859a3f72974d6543a7bbe57ee4a2aaa064a05fca72336308",
+      "bytes": 1429
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/plan.json",
+      "sha256": "5b9705dc65963384f41d4778355fca814870138c71f42f26defcf96903ed3853",
+      "bytes": 24630
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/status.json",
+      "sha256": "1593af84bf2a9641767aea616bf9ecc2a6c708faea92b3fac8a852689319037b",
+      "bytes": 10300
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/results.json",
+      "sha256": "ec3fadc73530057bf99eb735d2aa500c71441dc10384696d84c9bfa5c409150d",
+      "bytes": 11119
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/regression-final-gate.json",
+      "sha256": "571df7e48d5a3fac1611daf72dd4cc1be23bb95a6af3999dd276c9307150d552",
+      "bytes": 310
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/independent-micro-components-1529216686.json",
+      "sha256": "6715cb241abd9240b8f18b28ec8620f63d8992276757d8b2e7babcacea62f392",
+      "bytes": 3319
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/independent-micro-components-1696071113.json",
+      "sha256": "bfc4e884fde8dc498c9ae0b311cccd54ac621b5612ee2bdeba302a80a31766f9",
+      "bytes": 1865
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/independent-micro-components-635223132.json",
+      "sha256": "1b9c495bde5a56969608678fa674c9424d591bfbd72b37733b021b5b1906ed45",
+      "bytes": 3337
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/independent-r104-cpu-descriptor-1529216686.json",
+      "sha256": "22297abce9e420815745061251b79e8a121fb50a0c34483269738a2ec700ecf4",
+      "bytes": 1616
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b3-regression-20261205/independent-r104-cpu-descriptor-635223132.json",
+      "sha256": "d88a0362052f5b2607734f004ee11f97da27be00e6e568e39985160bda0b18dc",
+      "bytes": 1613
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/plan.json",
+      "sha256": "520e2f6bc9d5d5cb8909efc2ae17538f3fbb6b905ccdf73b1ae29482cccf4a5f",
+      "bytes": 24630
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/status.json",
+      "sha256": "7fe32c6653ccbb240da550d5d834b5e1cf49a6b553b61b813b152c4bcb1eb328",
+      "bytes": 11978
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/results.json",
+      "sha256": "ba92bff67a82fad8321500ac7bb7767af62b34c0ec84948eaab0b8b0bbce51ba",
+      "bytes": 12921
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/regression-final-gate.json",
+      "sha256": "ae797458b06351d35d1c8ae8898a6abba25a92410718d54c1fb4daf95615e07a",
+      "bytes": 310
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-micro-components-1598699544.json",
+      "sha256": "c665a8a6002979ea8fdbe30a7dda9983be94eb9fafa9068bf19c52bbbbeafcb5",
+      "bytes": 3425
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-micro-components-2124477657.json",
+      "sha256": "b4fbfcaefbc3550dac439f8a9a35448a5cd1ee197b6df416138b01a829e12fc2",
+      "bytes": 9254
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-micro-components-296465585.json",
+      "sha256": "2a94bb2c3013fa02ba733fdda2de0e7bf52ddb6eaac62ae9f12cbd505200ba43",
+      "bytes": 3389
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-micro-components-487337329.json",
+      "sha256": "b2531be5669a752280d736820d7e17dc824668281cba6cda37ee255a777ddda8",
+      "bytes": 3369
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-micro-components-813914961.json",
+      "sha256": "f3c3c4e28a6660d79404007722fdf4fb2d68170806b2e3c94522d5c6f6315e06",
+      "bytes": 3367
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-r104-cpu-descriptor-1598699544.json",
+      "sha256": "81262590258d6c713418d3d5f5b065248ec8f022835ed6dc828ad05a5dd9d171",
+      "bytes": 1616
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-r104-cpu-descriptor-2124477657.json",
+      "sha256": "48b183baaf26e451fac2f5460c0f0a4f44bfa6232c9320f700a6ad2550b07042",
+      "bytes": 1766
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-r104-cpu-descriptor-296465585.json",
+      "sha256": "a2b84de3597a0980daa50b9b95f38af8883d7ca774acf4a714c019603155a542",
+      "bytes": 1613
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-r104-cpu-descriptor-487337329.json",
+      "sha256": "dcdab474060f07b147cc2c0a2d97583f220d7ffdcbd9464a4b729aa457b92181",
+      "bytes": 1612
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b4-regression-20261205/independent-r104-cpu-descriptor-813914961.json",
+      "sha256": "e3af9b585135f5f1b3a6cb857be1aaefa14392ed66b2d6f80b5012c335bb9da2",
+      "bytes": 1613
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-regression-20261205/plan.json",
+      "sha256": "ed680874f561b86e926999f912188ad418a8878dbd807067b8a5b07bb1c72b2e",
+      "bytes": 24630
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-regression-20261205/status.json",
+      "sha256": "f2130db6784d0346c43e530bc8745b1184a05ccb9a1ff3fc8ad22a289b24aea6",
+      "bytes": 9430
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-regression-20261205/results.json",
+      "sha256": "45cdafea1622764186353436f3ab536162e3cd713d81bbc545d0b8aa752d66d4",
+      "bytes": 10197
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-regression-20261205/regression-final-gate.json",
+      "sha256": "29aeab37a2f1935282002c5e911904bf41c23c95e75a5e19a07704ee1d81d917",
+      "bytes": 310
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-regression-20261205/independent-micro-components-1448255763.json",
+      "sha256": "f757777fd788ac76fe384eb638cdb4ca72ae80ef0ff8472a16bc2c4b92e0893b",
+      "bytes": 3109
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-third-regression-20261205/plan.json",
+      "sha256": "d6c7e8a937b131a7cbc6db41f4f6c18a17c32f9333c3698902ddab23a6e582b5",
+      "bytes": 26243
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-third-regression-20261205/status.json",
+      "sha256": "d0f3a4f109dd452914b0bf6baf7b142a0c7fa765dd8234e90322dc65817e1d8d",
+      "bytes": 1582
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-b5-third-regression-20261205/results.json",
+      "sha256": "69e58a0c46e79e7c7fa34b0ad1791bd66f7a3e9d9d0d6cc87848a2bca487ae18",
+      "bytes": 1859
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-default-regression-20261205/plan.json",
+      "sha256": "6cc692e153ffd9b4b9f00271b38ff7a21a1266a4e23a3ab35c1fbb8a9c86e225",
+      "bytes": 24635
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-default-regression-20261205/status.json",
+      "sha256": "2173e0d55d95486055e041b3ec580db17296e11a1f4b2c0091a186e7c3650cfa",
+      "bytes": 2136
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-default-regression-20261205/results.json",
+      "sha256": "458ab7045afae57e5f81b9532ff2d54e0823e00531b7ecf0082aaf2fd3cf6bed",
+      "bytes": 2531
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-default-regression-20261205/regression-final-gate.json",
+      "sha256": "f0e8a84a8c47744bf6a738f2dca6bb476a4979606245f6ac8bc51e722a5978dd",
+      "bytes": 315
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-default-regression-20261205/independent-micro-components-3058262.json",
+      "sha256": "29049168318b5b9b112595c41b081069aaf3fb6fb2b209e528b0cf962860b17b",
+      "bytes": 1952
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/plan.json",
+      "sha256": "387ac0005570adbfcdd4433ea15f00929e3e7c67f1a8a1b2f4d55eb79046a366",
+      "bytes": 24639
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/status.json",
+      "sha256": "ed2a7beceab36b185941848748ded1cb6c4e3e04fae6ac74070307a02822c506",
+      "bytes": 4265
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/results.json",
+      "sha256": "9660be6e009985ec9cfd7b029c063f10f77297b597ff2ca53c55762b356e46be",
+      "bytes": 4766
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/regression-final-gate.json",
+      "sha256": "1c33b8446d178a009795bd1329e7ebeb86a7531fe77d1f9a2069522fed0b1698",
+      "bytes": 319
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/independent-micro-components-1810621166.json",
+      "sha256": "ceea793e99ddd538056ca283f9952aa1f8960a4a3892427fde9e83fdd61d79f1",
+      "bytes": 1984
+    },
+    {
+      "path": "evidence/batches/tsukasa-r104-shared-orin-regression-20261205/independent-micro-components-3058262.json",
+      "sha256": "b91fa0567544182a11879000cf7a7755fe6874d676c436e583d2db4d845aed5b",
+      "bytes": 2023
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/plan.json",
+      "sha256": "656ffd6f613ecc06da9594a795b5dc559e68aed2cb70fc021a129f321d89e658",
+      "bytes": 29759
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/status.json",
+      "sha256": "375d773667aafb7dfdd6cf59c88665d2cda54dc5444bbf074a2065092c95de5a",
+      "bytes": 12920
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/results.json",
+      "sha256": "01e6e506e1a0aff1c0cc2a56ab6e17aa346d62d4affd582117eb8cd4d72f7749",
+      "bytes": 16538
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/final-gate.json",
+      "sha256": "33e47bfde526fda2c072ae612eb35ccbdc95c23e12b8895e0cba5fb42408ff6b",
+      "bytes": 570
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/independent-micro-components-1432335760.json",
+      "sha256": "b676e1c1e9d27b92bbab738b580842e6f732d97be22825ba6b8d9b55e5c754d2",
+      "bytes": 10286
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/independent-micro-components-316812315.json",
+      "sha256": "3e6a8404eb469a13c485058c6ea1bcb8ace4444337f0bbebaff80280d3eb4ffa",
+      "bytes": 42415
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/independent-micro-components-757139192.json",
+      "sha256": "98587b8952f5023046c1ff235313b605521ffe1aa4a6d6282fcc0f06b874c1e5",
+      "bytes": 1908
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/independent-r104-cpu-descriptor-1432335760.json",
+      "sha256": "58ccca3e90cdbbc6382e4c7783304c237788c79fb27a691f66eb55851f97b6bf",
+      "bytes": 1677
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/native-coverage-1045551672.json",
+      "sha256": "bf0bc25754eea987a7e04a237d1e6667194d124a150e835e5fecc05927ef4167",
+      "bytes": 787
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/native-coverage-1432335760.json",
+      "sha256": "5b3b29d7619aec45de8e1e0381678a757d8ba7d46125355f753fa048ac8a1c88",
+      "bytes": 794
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/native-coverage-316812315.json",
+      "sha256": "86f26a516b3555019ea949d064fb9da0ffc66b3868d849cdf592d8c722fcdfa0",
+      "bytes": 792
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/native-coverage-757139192.json",
+      "sha256": "cdcad6df70c82466f0d809199dc739e3e0275a92acc27021869bcf6fd50d4716",
+      "bytes": 793
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b6-20261205/native-coverage-77040615.json",
+      "sha256": "1304d8cc6306bcf5bfbc275c4f9eb00019f7c0e142d3235e9675203703e1c462",
+      "bytes": 783
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/plan.json",
+      "sha256": "5642aef5a23b377763a7b70cda2096273c2a2ed4f0a6ffed6e35593c8e4974b4",
+      "bytes": 29760
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/status.json",
+      "sha256": "e22af1f8763d8cadb5b545bf0d1f734ea4a4e9c184500c8a1d6b3498e94a8f6f",
+      "bytes": 12633
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/results.json",
+      "sha256": "09a037f17a52c875e68ba3a503fad7e65339d886f74fa014953fd2dcad49a95b",
+      "bytes": 13836
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/final-gate.json",
+      "sha256": "4d014917ed847a40ed624054285063dfe485c7f8e9b5ed9d4ab8e005b7e5923b",
+      "bytes": 886
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/paired-first-run-screenshot-receipts.json",
+      "sha256": "b87b01f7d0d06dc59953e3017d57b8940cceee22bdc25e420dc2bf600bf769c9",
+      "bytes": 3470
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/independent-micro-components-1233128789.json",
+      "sha256": "507105872a10b0a38f96e7260f2df970583bea3919f36d7f6ff357e82278f5cf",
+      "bytes": 2393
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/independent-micro-components-1513782765.json",
+      "sha256": "660ddeabd9097adafbff65c22ce12e1ae04fe1c516f8210be0e3bd3f98b32825",
+      "bytes": 1895
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/independent-micro-components-1843172278.json",
+      "sha256": "7600e40c2ec479d83396fc5577dedacd2106625c5b2fb9eceebe8de4f9c9e341",
+      "bytes": 3416
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/independent-micro-components-224600815.json",
+      "sha256": "dff3adbafb29a1050e7fa8ad75bfc7caf4b7b315434899a93545d87296b592ed",
+      "bytes": 2328
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/independent-r104-cpu-descriptor-1843172278.json",
+      "sha256": "6c589cd7446f509a8069432a71dbe856c572684bfe067d14ed7d5f3d7256902f",
+      "bytes": 1579
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/native-coverage-1233128789.json",
+      "sha256": "e2ad09dddb57a05eac6fb7adf1a55f8a05b321dba33d7db24e8b10c4d17c97fb",
+      "bytes": 794
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/native-coverage-1513782765.json",
+      "sha256": "50463e0be3e93690d41d0b22fe283439d216070c39ed96ef898c0fc11c749238",
+      "bytes": 786
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/native-coverage-1611903543.json",
+      "sha256": "13e077c76f4b7b477b1f6b36d0fa77d0b565f91651681ae087f2c1c7ac2c29a1",
+      "bytes": 794
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/native-coverage-1843172278.json",
+      "sha256": "3b184075b171c160972462d6cdeb474204ee0082d5eba832911e6e4995046a30",
+      "bytes": 794
+    },
+    {
+      "path": "evidence/batches/tsukasa-fresh-five-r104-b7-20261205/native-coverage-224600815.json",
+      "sha256": "71e09fdbed33976cf1e59bc921c9fbd8ccca350ef9dfcf6d7e1cd08cf32c1d4f",
+      "bytes": 793
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AnmGeometry.hpp",
+      "sha256": "baa4b0e96ca96e91f38c2f372b32288af20e35745997ee6ff0d3ee2723f4b7da",
+      "bytes": 8093
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AnmResource.cpp",
+      "sha256": "d13222b4386d8bb097eb3d1bf635a09927b35fc94326d31fdf6a4eb3f0a96694",
+      "bytes": 2703
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AnmResource.hpp",
+      "sha256": "8d003b069112dbf8cf74f651d3c10f495de32c00afbac006aae201e10c8e3736",
+      "bytes": 919
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AnmVm.cpp",
+      "sha256": "2cbd64c758d7768e1d65ec6135c86ac8638d5e72a97afc64456fa6c45715e837",
+      "bytes": 32916
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AnmVm.hpp",
+      "sha256": "e1bada320e4ff329808005068289067ef1ea05abb1b4a86dcc93868ae9b72ebe",
+      "bytes": 6741
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Archive.cpp",
+      "sha256": "4d5293af02862f2a92e59c62cc38a726560cdb9929c4ae0bab04d28cbe118ddc",
+      "bytes": 4149
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Archive.hpp",
+      "sha256": "f2aee1b5e8df7acce28610ea5917345fd247c2d15bb66b5104de41ff1d4291d0",
+      "bytes": 1100
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AttackWarning.hpp",
+      "sha256": "f174d57940e3b6257efbe72feb496cf6f2ab714708ff27eff04497f361b0f063",
+      "bytes": 1628
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/AutoBarrier.hpp",
+      "sha256": "4837c7d069bc5f98fc1f3e4dbd0dbff3490a10643887a23e3d66b44a0d56f143",
+      "bytes": 1284
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Battle.cpp",
+      "sha256": "2a664ac04b0efff9ae2c31f6273910ca5bb9f1e7b08efb4db1fb145d61804030",
+      "bytes": 5310
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Battle.hpp",
+      "sha256": "be0ce9a767e2f5a8e5e526250d4f0f25f3480444bcb3ccf4385aa9b49b9b9c58",
+      "bytes": 6224
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BombHud.hpp",
+      "sha256": "3de0020ef4fd0caff564d8ed3485e9a54f54e67b22105fe7403345ccb249b8a4",
+      "bytes": 414
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BossMovement.hpp",
+      "sha256": "f3d7144f6ec5205c5517ed4f48950ee915472c73f3252154f37f265e5b5bf65d",
+      "bytes": 1008
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BossPhase.hpp",
+      "sha256": "b301fb22e156e89ece217980d770aabd056f8c04042ec72e0ab028c48ca11733",
+      "bytes": 1035
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BulletChanges.hpp",
+      "sha256": "1b1541407505ea6b2d9072bc5e2fa2b2345ed393b89bdfb6138a7366af05bab7",
+      "bytes": 13456
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BulletGraze.hpp",
+      "sha256": "0fae8acead05840f2dd712341254fc2f5a2d0af641bf61ebe963917afd0ff2dd",
+      "bytes": 1992
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BulletPattern.hpp",
+      "sha256": "83b5b67b0afd810cc56f2dcda1930320e68afb021e988c93b2ebcf12f3bf4704",
+      "bytes": 2037
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BulletSprites.hpp",
+      "sha256": "8df878642b385566fbfb2bafe9a15fb9caa8fb2a39504afa0052705b462f23ae",
+      "bytes": 3306
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/BulletVisual.hpp",
+      "sha256": "86bfd32dd44eaa6a9dc6852460557e8eecf8bc06be2013f8ea5b1c7cfbbe790a",
+      "bytes": 13080
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CardEffects.hpp",
+      "sha256": "3e6f18075c090b23b31ec47acf400fa8ffd6086b707c924b6231e6b675a8306b",
+      "bytes": 1734
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ChargeAttack.hpp",
+      "sha256": "6bc1ba5b8a590d9d9c117ddf4ebda4b29aead2cb2216adbd33a824f11fa49ea0",
+      "bytes": 6246
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ChargeGauge.hpp",
+      "sha256": "4838b32d549fa4071fe9aaca0c7b77b265f6f2a7fb69310c2890c7d68c1754d9",
+      "bytes": 4093
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ChargePoint.hpp",
+      "sha256": "b83de0bef10b194a773f2233da638e5a806b197f3f9d1fe72fa292d9764da600",
+      "bytes": 3655
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ChargeRegion.hpp",
+      "sha256": "caf726de189eef59ec79ef1fd08f47042d2bc9328bb91e236cac46fbe0962d36",
+      "bytes": 12458
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ComboAttack.hpp",
+      "sha256": "431e78a0b1748c3abaf63f494fb262a8c388e7c5abd908fc6f0588f75f606507",
+      "bytes": 1719
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuAvoidance.hpp",
+      "sha256": "b67def3e424f37e398c7ea348156d9289c1b6a9a48159ade10104d6e4b3521de",
+      "bytes": 5237
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuCharge.hpp",
+      "sha256": "a84a3da1a8a09e9f495906e897ca2b236205b85953ee1c862dcc1f0256f409fd",
+      "bytes": 752
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuControl.hpp",
+      "sha256": "d6cc8d631894805d022d63476c9349460f6c9ee0f2c8a308dfae9de6f80f1e21",
+      "bytes": 2528
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuObstacle.hpp",
+      "sha256": "e26b2184cbbecf98db8201814bf25cd3d941fd01d273b7c9a7bf8ad9c608763b",
+      "bytes": 3507
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuStory.hpp",
+      "sha256": "a608d8efada2ba064c7c3bab6a69b0e7f61dff477acaebdfdb559d8cc924baa6",
+      "bytes": 1639
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CpuTarget.hpp",
+      "sha256": "188fc5b7c60a49a2bb732304498d759bb5b76ded0fdf7966197f60a253525b07",
+      "bytes": 2225
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/CurveLaserPath.hpp",
+      "sha256": "61710737d6c76a72542fd03279f69c612bf25ebd219dc186e753848b053e2718",
+      "bytes": 7301
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/DeathRewards.hpp",
+      "sha256": "1191e441c3cab1a3e5e0d5cf29e134f3f4c15e3f9891e6df181c8d8509378bc5",
+      "bytes": 1054
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/DialogueBubble.hpp",
+      "sha256": "b358cbb5087d3d23af7fbcf1f800a6a2e67e4ca682b6779914239928e819a487",
+      "bytes": 1971
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EclProgram.cpp",
+      "sha256": "687bb1694034829471f127f4eca43860ef488ba95b45e470f474aec795da254e",
+      "bytes": 3292
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EclProgram.hpp",
+      "sha256": "8839581cc1490e0c9324d2af8aa1c3bfdd3b8641b55c7aeb8f38ecc083747d07",
+      "bytes": 1131
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EclVm.cpp",
+      "sha256": "5297fdd035794e4ce4acba9e3cbd7a88e7abe982cb4ccf1414eabb5362b99438",
+      "bytes": 29528
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EclVm.hpp",
+      "sha256": "728eca21becb2f42f8cea0c5c13c18955912188f0e5b6fd9f26bb575fc1af884",
+      "bytes": 4834
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EnemyDeath.hpp",
+      "sha256": "f8eaf3765f5076d26186af084079c3b23a0f0b303bfc0b8a782cc368f6fbc235",
+      "bytes": 467
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EnemyOrbit.hpp",
+      "sha256": "710e93f81b25ea402684740b178767e2d156757f8a11bae9bb3c636f12040599",
+      "bytes": 560
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/EnemyVisual.hpp",
+      "sha256": "59466c2d2006da20649059775e279cd7614b931ea5f35176c2e1b1e78f6f0130",
+      "bytes": 835
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/FixedStep.hpp",
+      "sha256": "b50d1ef53363aecf75ed0b62bb8bdd2f9d9c8268df4ba450ba63f37597271910",
+      "bytes": 668
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/FrameRate.hpp",
+      "sha256": "52b3a32ee1182d6d62a9e5adf89030449b4addd26785e4419b6a57679002684c",
+      "bytes": 397
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/GameObject.cpp",
+      "sha256": "9606f240052cb2b63e648a2c99759928bf875416d0d64b93f833d2ce971827dc",
+      "bytes": 52963
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/GameWorld.cpp",
+      "sha256": "785944a66931da890042c0b0ccc831c8381bb200fcaa41cef15b254f5b9f02ac",
+      "bytes": 185943
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/GameWorld.hpp",
+      "sha256": "b2de03016da7fa9a21c5eccb56fa71dca0289a446b62a07cca71a6b5667c398a",
+      "bytes": 36881
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/GlobalRank.hpp",
+      "sha256": "c0a3f9c439a3d686e01101fb045c43f3d3fa379d401728f600ea4d519fb3d39a",
+      "bytes": 995
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/GrazeParticle.hpp",
+      "sha256": "059dead3215bbbd9fc22e43c01e4d1697830fbf3a635350dac2d0939cf068e63",
+      "bytes": 8377
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Interpolation.hpp",
+      "sha256": "abf8dbe78461860da6d170e40b51fd7f6b7e10f72f2095723e9da11b99ce381e",
+      "bytes": 851
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/LaserVisual.hpp",
+      "sha256": "22af83b0d9329190c32aa534c52d6b9e4c9754d52182f615f62c0c8fbb00fe68",
+      "bytes": 1490
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Lzss.cpp",
+      "sha256": "c507986352b5968939369137e3f56f3b6be483a3927f0265b453cc366980eaef",
+      "bytes": 838
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Lzss.hpp",
+      "sha256": "f7c329058866b166956321dcad72e591301fe8b4a4ebf948fd314c576b665dab",
+      "bytes": 357
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/MarisaSkill.hpp",
+      "sha256": "e6a93cc554d56ba0d23806bd39480c1498976fe238043aff3428e17723d34393",
+      "bytes": 637
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/NativeRandom.hpp",
+      "sha256": "401ca963f616b6bf2c4a03537308e7431ca7b036b651671b783219f94aa2bb80",
+      "bytes": 693
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/PauseAnimation.hpp",
+      "sha256": "87991290cdad8c3a75d619907b656df326ce3ba3723493ab92c455a7b886579f",
+      "bytes": 2082
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/PlayerBomb.hpp",
+      "sha256": "fc38ba756245fb203fde1677af5dc4c555629013e43fc6a01c0d69bf6c9f5080",
+      "bytes": 6264
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/PlayerDamage.hpp",
+      "sha256": "7580189755b0bf1ac6f4cf000bddea3f27a3d62e012b7e7d622aaac79c4ace21",
+      "bytes": 4612
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/PlayerShotTable.hpp",
+      "sha256": "c74989ba3a3ccf3297928e10678ea5cd1957edde6cd4a771d2dde9c9bfd73407",
+      "bytes": 5276
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/PolygonContact.hpp",
+      "sha256": "cd291060c0aecc944ebcd5532342a411b8770ce5c2b916283ca167e0743fbaa5",
+      "bytes": 2139
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ReflectedBullet.hpp",
+      "sha256": "50373a63e17a778177346ae5148ce7679645f99d9808d80853d2525eb86fc57f",
+      "bytes": 3658
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ReimuSkill.hpp",
+      "sha256": "da91169cadce345313aba2624ff9bce973d1f4f2f4d21ca641c7d25deeecb6ab",
+      "bytes": 1166
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ReplayInput.hpp",
+      "sha256": "15d4d82700bdb17cc4d91c3cbcbaaaa9cf11efe49f5aee9069980c9de4b404d6",
+      "bytes": 2194
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ResourceCrypt.cpp",
+      "sha256": "2983d123e11d3d6aac6c565bcea916429bd86ee54eaff25bd1537a81139e30a8",
+      "bytes": 851
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ResourceCrypt.hpp",
+      "sha256": "2ab4c6e776a39cdb542ab908006d8c5fc252818ee8e7137ad72e3234dea6594d",
+      "bytes": 781
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ScreenShake.hpp",
+      "sha256": "8de6f94e8307ee5379b33607b60f1a616d38f444aa95162671504832b51ae0bf",
+      "bytes": 1369
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ShotCollision.hpp",
+      "sha256": "47f2660fd0ad0959c0175a7e676e14fbcc851ee6905aa9af8df73dddbf0faaf8",
+      "bytes": 3667
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ShotResource.cpp",
+      "sha256": "1d26a8901d50aaf42defb6f7fdd4985756d00073631585a73deaec09a47731d4",
+      "bytes": 262
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/ShotResource.hpp",
+      "sha256": "704a2d3a11d8ab2b477c1375ce3c338ad2694aaff2d3a5adc4f98516e7b6c839",
+      "bytes": 271
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/SoundTable.hpp",
+      "sha256": "a00a5bbe8c67f20285813beb5dda53897a49ff93024b4b6a2ba56a58460d70b7",
+      "bytes": 2950
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/SpiritMeter.hpp",
+      "sha256": "e4528e3343daef11913a87eaef1fc74d626a607730776b6b79e702c456fbd225",
+      "bytes": 1776
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/SpiritRouting.hpp",
+      "sha256": "a5f8de980f2628f061fa39f849e8ebee604220f598d0914c403be1d29d90ae6d",
+      "bytes": 3050
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/StdScene.hpp",
+      "sha256": "e0b0996ff6e9b75d5c730e64dc5c7be906aa5e1adfd201399aed166b76a64b41",
+      "bytes": 5610
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/StoryData.hpp",
+      "sha256": "2050fa93f36fe1fc36ebf89351c23ac7639b054e4ac3e3ca8bd473a4a6500b7c",
+      "bytes": 779838
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/StoryPlayback.hpp",
+      "sha256": "6c42c6bb3bc896e45f37eeefafc27c9e8231f5f1f2d8dbf596f8111ccf4bdd05",
+      "bytes": 1871
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/StorySession.hpp",
+      "sha256": "9cd2e5f9c826d5769ddc9aa06a2c59b101d8f215e1f2e53963a53c29f67ac91b",
+      "bytes": 3137
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/StraightLaserChanges.hpp",
+      "sha256": "ef4144138e14ef0c4f0a1a5b2815dca66d7f55303a6edd4f25c20da6f9cbef95",
+      "bytes": 2976
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/TitleWave.hpp",
+      "sha256": "f964de4ca87bb7ddb63544b785d46cd2e3fdbd39783dc7b4c25d6ee88a00cfc4",
+      "bytes": 3037
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/Types.hpp",
+      "sha256": "424e96bb9068c0b80a804385922326b4303082bbfc6963a2ccefec043a552f0b",
+      "bytes": 613
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/VsCardSelection.hpp",
+      "sha256": "ab7c23eb96f415cb4978fa71848f74fb30b397424ed7d5c7d1d79cdb68d4b07c",
+      "bytes": 645
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/VsMatch.hpp",
+      "sha256": "b75b4d87f70f46939d1f56ed968ce75fb22dcad9d95ebe11cf2556e5e39aa1a8",
+      "bytes": 1036
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/VsRuleData.hpp",
+      "sha256": "a5faf1f670c291a0dfb590662e6a09ba128a8fb06ac7e973a360f7349df807ca",
+      "bytes": 3929
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/VsScene.hpp",
+      "sha256": "b5eaf49756e4263089114f014f19c256a5828d24ee6a7d2cf0fd46ed18c24939",
+      "bytes": 885
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/VsStoryData.hpp",
+      "sha256": "5b1d7c594f6408f8dd7123eee102b274eead63c43c0968dd6a81f740e4479687",
+      "bytes": 557726
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/WaveSchedule.hpp",
+      "sha256": "8806efbbc07d9a27744398c4396d7429c4b5953f4183f0a6e7e402dcdf0bf992",
+      "bytes": 1369
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/WorldCheckpoint.hpp",
+      "sha256": "452ec65a4a2586aa276332aca7f0162cd877eec722b40d20ff228fb6259a691e",
+      "bytes": 1848
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/WorldStrip.hpp",
+      "sha256": "8907e8b23b5bbb090d3bab51a7ca0cbbfab19397c0c32ae6c1ef5dc28ecb8143",
+      "bytes": 1975
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ability_names.h",
+      "sha256": "e16a470968aa779322c7346edff3848db1228af1bacebfcfe36a628349febbf6",
+      "bytes": 2438
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ability_text.h",
+      "sha256": "bfd8aee824708f2b86aa5595329994f26b800472be8e1173ffa785c3c01aafca",
+      "bytes": 4719
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/Application.cpp",
+      "sha256": "a47a4d680e6fcebd81456588765984a0436ecaecc7929538f335933ba211804b",
+      "bytes": 731704
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ApplicationCheckpoint.inc",
+      "sha256": "1970b6b31132da4d18c2c063421874ed016964526db28e904a7360f2fb0a2682",
+      "bytes": 33341
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/dialogue_text.h",
+      "sha256": "7209ad97e76e3b44101a005e59d291aeff53fe2e4e3349f14eec60bbd107881b",
+      "bytes": 467321
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ending.h",
+      "sha256": "a14426e9fc3b761b47a3852d07e655ca123f2daa5ad2a640ae09a4774e2e96d2",
+      "bytes": 10765380
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ending_events.h",
+      "sha256": "af26ab6e3ba6fb4cd9ac927437bf28ee4a481852da9f38e4849ed2e868a4578d",
+      "bytes": 4362
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/ending_text.h",
+      "sha256": "3a7e5a9446943c7985723c8924261f1b6b72e44bba291c7cd08f04b43c3191c2",
+      "bytes": 153733
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/FieldClip.hpp",
+      "sha256": "3209cde6eeb48a196d2f5f4a5fc879793e7495c972d109bbf6aafafc9280dfe5",
+      "bytes": 1832
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/GraphicsDevice.cpp",
+      "sha256": "1dd74670ec028f1f18ceaa9f5428604fc709ea05c63c9c0e86bb4a3c37bd5853",
+      "bytes": 5199
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/GraphicsDevice.hpp",
+      "sha256": "b30ae67817c5233e089252bc9bda76d85b822836e8466a7be744778f070e5b5f",
+      "bytes": 2154
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/music_names.h",
+      "sha256": "44a1705faa58525308b6be147eda78435672942ff9656186bc6f200af5edc2ff",
+      "bytes": 3040154
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/native_music_text.h",
+      "sha256": "57eb6c9f9ee97e7ff53b355496344902034b189c461fe303019983835529cfdf",
+      "bytes": 7997
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/native_spell_text.h",
+      "sha256": "c433feafad406508ad5d66eae9f34c2a6b3b7afe2cf28428ec074900577a42ad",
+      "bytes": 5996
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/notice_text.h",
+      "sha256": "1570aa8cc609877b774996a750e678c6af6fb9140e792b2c47c8babb218caeaa",
+      "bytes": 1974
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/RouteNotices.hpp",
+      "sha256": "5d87980492c51b2cbc1aa22e27e82bd2809b14e7f0dcb356683badd0dc63e5aa",
+      "bytes": 1023
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/spellcard_names.h",
+      "sha256": "bb3666f76d0653bb9074fb767932ccca46d847efa7267295a8fd4ae0e994373a",
+      "bytes": 3250
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/staff_events.h",
+      "sha256": "a919d4cf4d2277b77d6b4bb09c9e613a22e5d8f0a6d722e201102d1643e5413a",
+      "bytes": 309
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/trophy.h",
+      "sha256": "18fa018f482e72dfe4ca4870bd28f6c4767578e24f527fd5551b8a09971949c6",
+      "bytes": 2879380
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/sdl/trophy_text.h",
+      "sha256": "7947b0f753d205eade8258be437fcf2181808e97c2388a288f38d0660a6e8b18",
+      "bytes": 17268
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/tests/tsukasa-strengthening.cpp",
+      "sha256": "70176a2c5532edd057c9cdea7ffaa81ff5802c7c185a0d084b95a348cb23f392",
+      "bytes": 16478
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/web/cpp/game/NativeMovement.hpp",
+      "sha256": "c094b4307e0e5f6e66f159def23b73a970d89f0c62ac183011a316f091578763",
+      "bytes": 1019
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/tests/enemy-movement-angle.cpp",
+      "sha256": "2f3b063b7ba5c4321dd12fd6c5d8ea57a39e1cc4ae1e03cb950ba2b900c44508",
+      "bytes": 1330
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/tests/enemy-movement-angle.mjs",
+      "sha256": "69daa5ce4569f46c3dacd44ab6637a1cf5d07e216fb5810456f1fec88b3be9e5",
+      "bytes": 854
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/tests/straight-reflection-circle.cpp",
+      "sha256": "7e23dfb55c3b4fd282dcff55ddb7d2a74df56f6d722c30a7a032da77f4b092cb",
+      "bytes": 1947
+    },
+    {
+      "path": "evidence/frozen-sources/ports/th19/tests/straight-reflection-circle.mjs",
+      "sha256": "95ebc8ef133b289142ab7473ec0a86dad088838ec538f544f4d029f55baca3b0",
+      "bytes": 1077
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13171.png",
+      "sha256": "29fa28bb5789d9ce327ce6ab29c38390f31a96ffb4ebb13aa57520941ca645e2",
+      "bytes": 1909407
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13172.png",
+      "sha256": "1bd68b8464a78e49776706a1f57ff8bc86fcfc71488074fd900e966d7888ed01",
+      "bytes": 1917230
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13173.png",
+      "sha256": "9be10c8dcb569ecb525eb563c6a50197eedb1df5c3efdfecacc3be8d56a3b7db",
+      "bytes": 1923488
+    },
+    {
+      "path": "images/tsukasa-r104-b7-224600815-first-run-paired/frame-120.png",
+      "sha256": "90e0329ee423ecc71b704662bc90845e4a81b75c3d779915cb493dd7f26c600e",
+      "bytes": 1449380
+    },
+    {
+      "path": "images/tsukasa-r104-b7-224600815-first-run-paired/frame-33149.png",
+      "sha256": "ba6e921e222c794d8332d482460f0c4fd89ac19f2455f84f55ef0342ae800757",
+      "bytes": 2098789
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1513782765-first-run-paired/frame-120.png",
+      "sha256": "4477452510e993e2488ec2f67c8e1746f795c7efa5fd275780a327e7e51c270b",
+      "bytes": 1508144
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1513782765-first-run-paired/frame-33055.png",
+      "sha256": "41156e46d2e4053e651a7aac3d6b1caddfbae238776be37f7b8f43da76da3625",
+      "bytes": 2083375
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1611903543-first-run-paired/frame-120.png",
+      "sha256": "a9acd0374356ac368f040a9822c8ecf72e5bf77b15172e3f1ce26f09a4b7610d",
+      "bytes": 1456852
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1611903543-first-run-paired/frame-32871.png",
+      "sha256": "3b0658bd5780f917ab5884f4658ce476d7e63386d86a65b03212d662ce8c294e",
+      "bytes": 1586787
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1843172278-first-run-paired/frame-120.png",
+      "sha256": "e5fc2f222801830bbac0ba4894f914ec0f8393da0df750d7e90c520afd5471d2",
+      "bytes": 1520711
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1843172278-first-run-paired/frame-34778.png",
+      "sha256": "0aca48db460aefdf74cbdc92862ff439816793fd6fa852e70e0c9a0986b97fc5",
+      "bytes": 1479658
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1233128789-first-run-paired/frame-120.png",
+      "sha256": "bebf8fb897e6c39184767be8164ba8a1b60e1f5c702387f45477a9202e5449a4",
+      "bytes": 1450985
+    },
+    {
+      "path": "images/tsukasa-r104-b7-1233128789-first-run-paired/frame-30840.png",
+      "sha256": "b76a0b0387c12a6e74f36508be4c60d8d671cb1548b3f4fc59f8a40385084982",
+      "bytes": 1564350
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7815.png",
+      "sha256": "3246da5af140ea0c5f50fd1d6b6835b3e5dc826ca834a94aca4f022cfaae6ee6",
+      "bytes": 2054262
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7816.png",
+      "sha256": "8f91d221942d473e96973a5c8922be3d29a8980f76b663e2bb4d4d201588db94",
+      "bytes": 2054774
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7817.png",
+      "sha256": "eec3313fa2ffc69ee720ef2b88e17ccfd9bc86a6b51cc87eaa3b75d5e99c2b5a",
+      "bytes": 2062806
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11847.png",
+      "sha256": "53ffe3589320fbbcfe37aa66309bb01197fa513dac2296424be2cc7a464ca8a4",
+      "bytes": 2138428
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11848.png",
+      "sha256": "e5f272b9f55d938a59224e3c6e0fe416cca7002488535da8b25e8edd48b98b5b",
+      "bytes": 2141486
+    },
+    {
+      "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11849.png",
+      "sha256": "1507e2c7a8e8a6935af7f861e0de347dc14ad507c3f3c5e12a17802937e3e09b",
+      "bytes": 2129240
+    },
+    {
+      "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26964.png",
+      "sha256": "302912d9c7f0e93a590425053265585e34517370d0ec0de3bf16b24ea6c3b8ce",
+      "bytes": 1927452
+    },
+    {
+      "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26965.png",
+      "sha256": "87b4bcc6ebc91d2456a237d21ff95114bf107d0f56628aec498d449dc22b2a38",
+      "bytes": 1919783
+    },
+    {
+      "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26966.png",
+      "sha256": "1343a510370b4a253c26f8e1294bfbae49a1de596689e125c7e75229f606c24a",
+      "bytes": 1912913
+    },
+    {
+      "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5104.png",
+      "sha256": "4f41e63cdcecc522809b4ed20b637d1be00e64c4c18d0be48e1ac3f72b0ecd0e",
+      "bytes": 2022428
+    },
+    {
+      "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5105.png",
+      "sha256": "7813f246309889eebb94efac07031a5443210c5cb37c477cce794fec56d85882",
+      "bytes": 2023189
+    },
+    {
+      "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5106.png",
+      "sha256": "9d9403f866389afbdb4babe9df38bf44755bc3e776c86a7be0505ac3ef1514a5",
+      "bytes": 2021039
+    },
+    {
+      "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27325.png",
+      "sha256": "d5b89256c52d05f95e558ad136a84a8499e244ec3b4350e71157252197ff464d",
+      "bytes": 2488247
+    },
+    {
+      "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27326.png",
+      "sha256": "83258adf1cf5939318e017e7ef392523ef596ec8f60c917fca65be884b50732c",
+      "bytes": 2488309
+    },
+    {
+      "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27327.png",
+      "sha256": "9a7c3b57032195538b861c055c341c2559cb1c1ac30c95d471bd5672b9a9dfcb",
+      "bytes": 2497470
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4427.png",
+      "sha256": "02f0c8d7c9bb32ed93b0aced197cd65eecad2c6a65410a2afa46b9c0b357f773",
+      "bytes": 1817347
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4428.png",
+      "sha256": "b2413ea18f9b2d4a0f4e423a273d0a71ce063ab280de0a764e1614ea5a812e9b",
+      "bytes": 1822728
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4429.png",
+      "sha256": "4f3fc05a48b1d2e6b6c4ceb7ce473ea98b8f21e861ef77360b4af86a07354cb2",
+      "bytes": 1828560
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12632.png",
+      "sha256": "55c9281aa92b14daa2fa9996933c9b4b5d9aaad5415859246c61176f87827d6e",
+      "bytes": 2035165
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12633.png",
+      "sha256": "aa07f7bfcf1f78c81ab865866d5786be4eb9d620da95b595ee01cdd7354409ac",
+      "bytes": 2034501
+    },
+    {
+      "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12634.png",
+      "sha256": "5ba2b434edb0e60775101519446b269b4627f9f5a76dcb8d8d7abdc2ce2113b8",
+      "bytes": 2031853
+    },
+    {
+      "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16784.png",
+      "sha256": "4a47e68d7ec83b62e4c1d4ed340836f26b4db205e97dbd5e4535e097615554b4",
+      "bytes": 1973779
+    },
+    {
+      "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16785.png",
+      "sha256": "badcbae8886cc7765c68d05eab18315d3b50fa68570a359abec0135e72b683aa",
+      "bytes": 1970410
+    },
+    {
+      "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16786.png",
+      "sha256": "aa73e5e65fa3e178935230aed02e12018a65c5d36c7945cd35224c23dec6587e",
+      "bytes": 1967852
+    },
+    {
+      "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31075.png",
+      "sha256": "e28355eb21b7ca1cd80b92583a15a4f8725c9093e6412f62980544ccd5d91d44",
+      "bytes": 2134312
+    },
+    {
+      "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31076.png",
+      "sha256": "4e46ce37e5fea7eddbd99ffc984c100643d7ae490c4c2a08db0e30a185ae3c0e",
+      "bytes": 2137571
+    },
+    {
+      "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31077.png",
+      "sha256": "4d5ad9c0a241b0d31905948001f95e7839c1d000140e1b542960b77b7652200d",
+      "bytes": 2128443
+    },
+    {
+      "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12375.png",
+      "sha256": "4b8899c1799d049620df50a5865bad44ae4daf8a4ca77fd79c454af9c6a68011",
+      "bytes": 2118586
+    },
+    {
+      "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12376.png",
+      "sha256": "70b79e93fd9875ef2cb020ec910e32491b244ee0657fc68d19ef78d3f15e0712",
+      "bytes": 2116103
+    },
+    {
+      "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12377.png",
+      "sha256": "851bbd6a16302ec4ff3526844dcb6bb04dbd3d22cec96500f73cf411c33c93fe",
+      "bytes": 2121594
+    },
+    {
+      "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12836.png",
+      "sha256": "0f0ff048576702d3ef9f5b4bee7557e8dfd42b17a54eda12786e845005ec271f",
+      "bytes": 1948605
+    },
+    {
+      "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12837.png",
+      "sha256": "631cfd947626cf3beb23053c180c46d3c2c8e531ac3de14c95517a1abfa53c13",
+      "bytes": 1945731
+    },
+    {
+      "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12845.png",
+      "sha256": "2fd5aa8ea29d72f845611600054ca70d2abf396d5bf56a427b700a280e1a5d6a",
+      "bytes": 1945167
+    },
+    {
+      "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31057.png",
+      "sha256": "25d5cabbc962d023d33fc9d5839ad47f4fe79566ab9a46b3b3bec052a5489484",
+      "bytes": 2047540
+    },
+    {
+      "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31058.png",
+      "sha256": "c4cbe39134e112d79ab61631d73d4fb17f1c7cfed35713a1e2a77079bd51c93d",
+      "bytes": 2046162
+    },
+    {
+      "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31059.png",
+      "sha256": "0295a6780812f08881316671c3b81f7cbea76d6486d67f459e933c53be8e6d2a",
+      "bytes": 2047890
+    },
+    {
+      "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png",
+      "sha256": "045978d66fdf00174b4440b1b9f4ed01925d56ad3410c6787d74c6ccb51951ad",
+      "bytes": 1898491
+    },
+    {
+      "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png",
+      "sha256": "c141196e9125531880857a8c9c0a4a3828d858f5bbd2470341643b5d81221424",
+      "bytes": 1897041
+    },
+    {
+      "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png",
+      "sha256": "f801b31ea8e955af49ca926fa3d11c2cd3f2bd0d8c4ea029f393f4ec2ce0be23",
+      "bytes": 1895746
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12761.png",
+      "sha256": "45a53cdb4594d74f54fe928d8b6d3ec478673677f70bebc731f421bfabd648b4",
+      "bytes": 1882364
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12762.png",
+      "sha256": "88276c7fc03f7c530f4f038f7b3612c9c4ed63d9ba0dbf9d7c03639b5f60b6cf",
+      "bytes": 1887608
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12763.png",
+      "sha256": "0ac5efe421c05ff762094e8ac634f93bdc5016e23e2c001d1e5f381d62349497",
+      "bytes": 1892316
+    },
+    {
+      "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12761.png",
+      "sha256": "8e5d141eb6db554f7d9415bbd15aee866e02d77f4aa1cdbf3de534444a8a4f3f",
+      "bytes": 1880100
+    },
+    {
+      "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12762.png",
+      "sha256": "aff002d4f4a2fdb1cd8cda3e7f862a1bf485eb61a422aa85d5d37230909bcb29",
+      "bytes": 1886665
+    },
+    {
+      "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12763.png",
+      "sha256": "50658d934b1b761769bfb3625dd6910282889673fa700b59e9bf7abb547ab981",
+      "bytes": 1891887
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34459.png",
+      "sha256": "4cc511058fcf84d01e77da9df971b42d6dd7aeca3cdde4efddfe73817c2c06ea",
+      "bytes": 2317420
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34460.png",
+      "sha256": "cbff12933216d8aedc1765a6630495dc83d7b40ae5f2711fc9997f4d31ea4e38",
+      "bytes": 2326698
+    },
+    {
+      "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34461.png",
+      "sha256": "deffc1662d30cca930b4ceb007b1b8aca264134f9d2ceae8a20004e735725ee5",
+      "bytes": 2333222
+    },
+    {
+      "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34459.png",
+      "sha256": "024d1ca1c80be6c893c3bc618dc2a2501a97c9a97a662a326ea6a055d85c9155",
+      "bytes": 2315213
+    },
+    {
+      "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34460.png",
+      "sha256": "dad67a8fd6f3d33e98873f0e78952450b33007d0d005feea33ab0cb48b7db987",
+      "bytes": 2323824
+    },
+    {
+      "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34461.png",
+      "sha256": "71fc3d8b2cc87b3ce1061ff3988acde6abefdf343856daa93f936848ac1bf8ea",
+      "bytes": 2334836
+    },
+    {
+      "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28159.png",
+      "sha256": "7a3f931a9ea53401f5bb982066a5ecfbd9bd2aa86368597508d75db8118d8c34",
+      "bytes": 2214295
+    },
+    {
+      "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28898.png",
+      "sha256": "9b150050577c5843fcbbc31b147d021d6e666221e0cc60a6b7bf2d789fb2913a",
+      "bytes": 1463911
+    },
+    {
+      "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-29078.png",
+      "sha256": "a69bc04e2b4bfa9b4deb9c8177091160e3f724badf49e4067f90072b03d6a8f0",
+      "bytes": 1465671
+    },
+    {
+      "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30803.png",
+      "sha256": "20bbe70739deb3ce49a6f53389b94b8db52939300413bed3da435e9cde7e60f1",
+      "bytes": 1475944
+    },
+    {
+      "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30983.png",
+      "sha256": "b6be2d5cb5b525acd80c168dba91a809c105d0819808889246f494487472150c",
+      "bytes": 1552218
+    },
+    {
+      "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-31133.png",
+      "sha256": "d5585d5f832085cb5dea4310822ed494892ab86a71e44b6a35e331bf390aaf7a",
+      "bytes": 1369502
+    },
+    {
+      "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png",
+      "sha256": "d907ebf8211fccffb7437b816f470154edd21975c8719cee169ee97b8756fc09",
+      "bytes": 1897381
+    },
+    {
+      "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png",
+      "sha256": "64c25efb5e34d08d70b6297cd42301d652bb43242e74169124192b31693ef238",
+      "bytes": 1895774
+    },
+    {
+      "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png",
+      "sha256": "a0108d8a65de5640f1210184c1fe2ccfb537735e4fc52f4be98704e6794077ae",
+      "bytes": 1894500
+    },
+    {
+      "path": "images/tsukasa-r100-b5-first27318-full-failure-pair/frame-28159.png",
+      "sha256": "46244cf27d5933f906c9efd7d70105ff0341f8d807a2576243170cd91e6d2ab4",
+      "bytes": 1808303
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4427.png",
+      "sha256": "c30a2ca5b8a73b2b96775451716d50c2735e5a202bd32ba8694d2e20dee46001",
+      "bytes": 1820544
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4428.png",
+      "sha256": "a1b6f4609a9907af427bda491f19cf74d5a8f231647d01147a452a104b140c5f",
+      "bytes": 1825805
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4429.png",
+      "sha256": "36c586a3e24593bdf98eb722718b3a2b84ad364ea29e10f1c51694b8ca2f613d",
+      "bytes": 1831523
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12632.png",
+      "sha256": "4d13083205368f2940d11d55df71a088f27cb7810e4f375915c7dc1dbeb583ea",
+      "bytes": 2038190
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12633.png",
+      "sha256": "3d7572b5adaefb86afb77bca053bf6f3361a73d749117fbadfde405a35f57c0e",
+      "bytes": 2037541
+    },
+    {
+      "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12634.png",
+      "sha256": "31a2a88f4c8e5cabdac0b815492c9a724a1688ab91caa6c756331762eae7f8fc",
+      "bytes": 2034890
+    },
+    {
+      "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26964.png",
+      "sha256": "b7ca2de6a24d107bdfb1f30f6612b8284140bd40c0c2f3695590e1f779b7bff2",
+      "bytes": 1931240
+    },
+    {
+      "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26965.png",
+      "sha256": "a37c3d040f3569ed788d18d5dc00b276ff81257a6a5b17386e29fb70288de441",
+      "bytes": 1923591
+    },
+    {
+      "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26966.png",
+      "sha256": "d947e1875b37f2215c1ce4cfb4e340305c2dce26bf6c5a2ce1620243b74c0dcc",
+      "bytes": 1916812
+    },
+    {
+      "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5104.png",
+      "sha256": "a676df5271f4a2f0c27c54353569a1b679f5ff4ff0c7865eb5afc31870c18de5",
+      "bytes": 2024902
+    },
+    {
+      "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5105.png",
+      "sha256": "f31cbc18108693b88c4faa4ca7f74d060b3f5daac6c477fe935c385646ad7e5c",
+      "bytes": 2025646
+    },
+    {
+      "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5106.png",
+      "sha256": "383f92e1e9b1a567e526e4a959bacb68cae01428493a786406f0faeed6a9e0c7",
+      "bytes": 2023585
+    },
+    {
+      "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31075.png",
+      "sha256": "bdb05f5f71b603ab445faf0a52d9df80b038914146831f12355de378d98602e6",
+      "bytes": 2139011
+    },
+    {
+      "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31076.png",
+      "sha256": "f6c622fcaf1cc702a54048c94afba20ed428c68fee4d029745711e1c430dbaf6",
+      "bytes": 2141982
+    },
+    {
+      "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31077.png",
+      "sha256": "627ff2059e4d39e1d12159f309aa92bb0581299c20439000146567db58d41268",
+      "bytes": 2133157
+    },
+    {
+      "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12375.png",
+      "sha256": "3d887b7cc8837d5455ebacce5a4a84e63487e8c25f20831a144230d19d0c431c",
+      "bytes": 2123098
+    },
+    {
+      "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12376.png",
+      "sha256": "c122b11ff366273441f541b9aabf7bdb9a44a4382abdf335e3f6d116aa9d76c1",
+      "bytes": 2120627
+    },
+    {
+      "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12377.png",
+      "sha256": "e6911fa61557b951d2d48118cf41ef4a6f69a4feba49312fb31728aad1e346c1",
+      "bytes": 2126008
+    },
+    {
+      "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12836.png",
+      "sha256": "eda1f132ce0f00b0e0d1b1da8271c79863c3f753b57ad94a0da21cedc114f975",
+      "bytes": 1948494
+    },
+    {
+      "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12837.png",
+      "sha256": "a82baba72ebafbf07291acec9619d4b8df105b1c4620d2f26b9fac843fa814b7",
+      "bytes": 1945544
+    },
+    {
+      "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12845.png",
+      "sha256": "43fea9d67be02263b310d4d5e732591c9b37c6747780c697caa0774a9d9efe7f",
+      "bytes": 1944990
+    },
+    {
+      "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31057.png",
+      "sha256": "f1e9bfa7ce37c6736b71a508091e83b69cac0381004678800a53282a5d31f5c6",
+      "bytes": 2052403
+    },
+    {
+      "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31058.png",
+      "sha256": "0fbf8e6d250a24a91767d729b9de223973292f5d83be395812bf19e478a8ab7b",
+      "bytes": 2051175
+    },
+    {
+      "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31059.png",
+      "sha256": "0580747ac9eb09644d98230f606c59bfd09a1b642a917d82497fe40c3cf99bb9",
+      "bytes": 2052966
+    },
+    {
+      "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27325.png",
+      "sha256": "804dd98dabdcf865a5bfed70e11eafeb8d33fad3e195e53f1b0887d79c28b46d",
+      "bytes": 2491545
+    },
+    {
+      "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27326.png",
+      "sha256": "7c0d05b5d56763053ed8c8aa2bb39f90fe8f96f05f13418d570b58242f21f2e8",
+      "bytes": 2491567
+    },
+    {
+      "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27327.png",
+      "sha256": "3fd4904e59a8cb1b7e8d130c1289003b0b510d3947604ee28a620c50939e61f4",
+      "bytes": 2501197
+    },
+    {
+      "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16784.png",
+      "sha256": "ce3cf6629d38356f3593083a868ca03b19b239ae7f8d5ca060dc448450277db5",
+      "bytes": 1977516
+    },
+    {
+      "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16785.png",
+      "sha256": "d9d91b5ba05b72d1ec619862c5631699b0532fa4dcaa4fdad8e11e4319a11992",
+      "bytes": 1974431
+    },
+    {
+      "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16786.png",
+      "sha256": "74fbf345dfdcfcad818ad19e3db99bcfec8bc1885af6e8d2a8f5900423eb591a",
+      "bytes": 1971164
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13703.png",
+      "sha256": "0dc172a1530fb162b3ff05f1e024a1cd0a20a93b81f047f3741058d0ee88ba38",
+      "bytes": 2231385
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13704.png",
+      "sha256": "1cae9e9f5644f770cd274bf311c36123c70d958b89dbef4b201826e0acf4183c",
+      "bytes": 2233785
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13705.png",
+      "sha256": "bcdab46904cb7c48921e8622b8ea862af495a3d9a0bdeee196d539a2ed814d69",
+      "bytes": 2236483
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17036.png",
+      "sha256": "48cb751840aa8060bf75d6b85336ecf34fa0a6db2363530e80d76d81e547a6a1",
+      "bytes": 1381051
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17037.png",
+      "sha256": "166d0ac9b93d2df697dc368546febc45fb0f78ea3c822e6fef2377bdad519419",
+      "bytes": 1381097
+    },
+    {
+      "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17038.png",
+      "sha256": "767b1bfe0bb60e881c0081a0e4cbb5b4a236d9fda5c24fa2ecd195d853d36832",
+      "bytes": 1383887
+    }
+  ],
+  "screenshotCount": 110,
+  "sourceSnapshotCount": 112,
+  "gameplayPassed": 5,
+  "strictPassed": 1,
+  "rawTraces": "Full original raw logs retained on D drive",
+  "validation": [
+    {
+      "test": "enemy-movement-angle",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "tsukasa-strengthening",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "world-limits",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "straight-reflection-circle",
+      "exitCode": 0,
+      "passed": true
+    }
+  ]
+}

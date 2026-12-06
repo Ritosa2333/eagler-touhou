@@ -1,0 +1,29 @@
+{
+  "seed": 1432335760,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": true,
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b6-20261205\\th19-web-RLBT3O\\report.json",
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true,
+    "allCurrentCpuComponentsProven": true
+  },
+  "components": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b6-1432335760-7816-descriptor-proof.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b6-1432335760-11848-descriptor-proof.json"
+  ],
+  "strictMicroProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\independent-micro-components-1432335760.json",
+  "scope": "All raw unmatched frames7816/11848 proven from actual current CPU geometry, strict entire native prefix identity and same frozen web prefix. Full36000 retained. No game or comparison changes during batch; raw differences retained."
+}

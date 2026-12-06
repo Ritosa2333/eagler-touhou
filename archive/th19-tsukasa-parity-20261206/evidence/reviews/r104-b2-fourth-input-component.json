@@ -1,0 +1,840 @@
+{
+  "seed": 2040366540,
+  "inputComponentAccepted": true,
+  "checks": {
+    "exactKnownNineFrames": true,
+    "allRawInputsDirectlyInoperative": true,
+    "strictNativePrefixIdentity": true,
+    "sameCurrentBuild": true,
+    "supplementUsesVerifiedNative": true,
+    "sourceFrozen": true,
+    "noFailure": true
+  },
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-KRGERW\\report.json",
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "details": [
+    {
+      "frame": 12837,
+      "mask": [
+        24,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        0,
+        2,
+        6,
+        426343,
+        2,
+        1,
+        1744,
+        2,
+        0,
+        423515,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        1,
+        2,
+        5,
+        426343,
+        2,
+        1,
+        1745,
+        2,
+        0,
+        423515,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12837,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 8,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            1
+          ],
+          "inputPressed": [
+            8,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12838,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 8,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            1
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12838,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        1,
+        2,
+        5,
+        426343,
+        2,
+        1,
+        1745,
+        2,
+        0,
+        423515,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        2,
+        2,
+        4,
+        426343,
+        2,
+        1,
+        1746,
+        2,
+        0,
+        423515,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12838,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 8,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            1
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12839,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 8,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            1
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12839,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        2,
+        2,
+        4,
+        426343,
+        2,
+        1,
+        1746,
+        2,
+        0,
+        423515,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        3,
+        2,
+        3,
+        426343,
+        2,
+        1,
+        1747,
+        2,
+        0,
+        420687,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12839,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 8,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            1
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12840,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            81
+          ],
+          "inputPressed": [
+            0,
+            80
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12840,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        3,
+        2,
+        3,
+        426343,
+        2,
+        1,
+        1747,
+        2,
+        0,
+        420687,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        4,
+        2,
+        2,
+        426343,
+        2,
+        1,
+        1748,
+        2,
+        0,
+        420687,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12840,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            81
+          ],
+          "inputPressed": [
+            0,
+            80
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12841,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            65
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12841,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        4,
+        2,
+        2,
+        426343,
+        2,
+        1,
+        1748,
+        2,
+        0,
+        420687,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        5,
+        2,
+        1,
+        426343,
+        2,
+        1,
+        1749,
+        2,
+        0,
+        424687,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12841,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            65
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12842,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            32
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12842,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        5,
+        2,
+        1,
+        426343,
+        2,
+        1,
+        1749,
+        2,
+        0,
+        424687,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        6,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1750,
+        2,
+        0,
+        428687,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12842,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            32
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12843,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12843,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        6,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1750,
+        2,
+        0,
+        428687,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        7,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1751,
+        2,
+        0,
+        432000,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12843,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12844,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12844,
+      "mask": [
+        8,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        7,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1751,
+        2,
+        0,
+        432000,
+        2
+      ],
+      "webDamageAfter": [
+        4,
+        8,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1752,
+        2,
+        0,
+        432000,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12844,
+          "cpu": 359333920,
+          "bits": 139,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12845,
+          "cpu": 359333920,
+          "bits": 147,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 12845,
+      "mask": [
+        16,
+        0
+      ],
+      "checks": {
+        "onlyDirectionAndFocusBitsDiffer": true,
+        "nativeExactPendingToDeadTransitionBlocksMovement": true,
+        "webExactPendingToDeadTransitionBlocksMovement": true,
+        "sameCurrentWebFullState": true,
+        "damageDiagnosticMatchesIfRecordedInFull": true,
+        "bothActualPositionsUnchanged": true
+      },
+      "webDamageBefore": [
+        4,
+        8,
+        2,
+        0,
+        426343,
+        2,
+        1,
+        1752,
+        2,
+        0,
+        432000,
+        2
+      ],
+      "webDamageAfter": [
+        2,
+        1,
+        1,
+        179,
+        426343,
+        1,
+        1,
+        1753,
+        2,
+        0,
+        432000,
+        2
+      ],
+      "nativeInputGate": [
+        {
+          "frame": 12845,
+          "cpu": 359333920,
+          "bits": 147,
+          "playerState": 4,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            139,
+            33
+          ],
+          "inputPressed": [
+            0,
+            0
+          ]
+        }
+      ],
+      "nativeNextVisit": [
+        {
+          "frame": 12846,
+          "cpu": 359333920,
+          "bits": 147,
+          "playerState": 2,
+          "playerTimer": 0,
+          "bombManager": 335306728,
+          "bombManagerState": 0,
+          "stock": 0,
+          "stageBlocked": 0,
+          "enemyReady": 7,
+          "holder": 17898080,
+          "bombHolder": 17898080,
+          "inputDown": [
+            147,
+            33
+          ],
+          "inputPressed": [
+            16,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "fullReplayDamageDiagnosticRecorded": false,
+  "workflow": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\b2-fourth12837input-r104-v2-workflow-status.json",
+  "scope": "Only9 direction/focus differences while both real native and current web Pending4, with exact same4-to-Dead2 transition at12845. Shoot/charge/Bomb bits unchanged. No later movement,mechanics or round RNG differences; strict report retained. No runtime state modifications.",
+  "time": "2026-12-05T10:59:38.954848+00:00"
+}

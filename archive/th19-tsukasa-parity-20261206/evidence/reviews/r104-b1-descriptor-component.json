@@ -1,0 +1,69 @@
+{
+  "seed": 1375843850,
+  "frame": 31058,
+  "roundFrame": 12041,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "descriptorComponentAccepted": true,
+  "checks": {
+    "all18CpuCandidatesExcluded": true,
+    "entireSupplementPrefixMatchesFull": true,
+    "sameCurrentBuildAndFullOriginalTrace": true,
+    "sameOriginalGeometryReference": true,
+    "sameObservedFrame": true,
+    "sameActualCpuCenterRadiusSpeedAndHeading": true,
+    "sameCpuPlayer": true,
+    "outsideBothNative128RangeGates": true,
+    "outsidePhysicalContact": true,
+    "full36000CoreExact": true,
+    "noBrowserFailure": true,
+    "sourceFrozen": true,
+    "rawStrictRetained": true
+  },
+  "nativeCpuObject": [
+    3269541906,
+    1131851639,
+    1036831949,
+    0,
+    0,
+    0,
+    1112815963,
+    1090519040,
+    1091043328,
+    1074258806,
+    1070420284,
+    1075524403,
+    0,
+    409869272,
+    9
+  ],
+  "currentWebCpuObject": [
+    -112.625137,
+    246.68541,
+    0,
+    0,
+    0,
+    8.5,
+    2.12325811,
+    2.42499995,
+    1,
+    0
+  ],
+  "nativePlayer": [
+    -84.3046875,
+    392.953125
+  ],
+  "currentWebPlayer": [
+    -84.3046875,
+    392.953125
+  ],
+  "distance": 148.9842037558009,
+  "nativeCpuRangeExpression": 22021.0859375,
+  "webCpuRangeExpression": 22021.0859375,
+  "rangeThreshold": 16384,
+  "all18CandidateClearance": 112.1464258509708,
+  "nativeIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b1-second31058-native-identity.json",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b1-regression-20261205\\th19-web-ARd0bn\\report.json",
+  "currentSupplement": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-b1-descriptor31058-r104-20261205\\th19-web-bQNdNy\\report.json",
+  "scope": "Only isolated18-to33 same-coordinate descriptor at31058; actual current-build CPU radius/speed/heading identical to native and outside128range. Does not accept unrelated outbound census or inactive input differences. No status mutation.",
+  "time": "2026-12-05T10:48:29.510535+00:00"
+}

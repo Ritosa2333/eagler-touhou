@@ -6,6 +6,7 @@
 #include "ShotCollision.hpp"
 #include "EnemyDeath.hpp"
 #include "EnemyOrbit.hpp"
+#include "NativeMovement.hpp"
 #include "BulletSprites.hpp"
 #include "GameWorld.hpp"
 #include "EclVm.hpp"
@@ -59,7 +60,7 @@ void hold_finished_attack_controller(Enemy& enemy){
 }
 }
 Enemy& GameWorld::spawn_enemy(const std::string& sub_name,float x,float y,i32 life,i32 item,i32 score,
-                             const std::vector<const EclProgram*>* source_programs){
+                             const std::vector<const EclProgram*>* source_programs,u32 reserved_id){
     const auto& scripts=source_programs?*source_programs:programs_;
     enemies.emplace_back();
     Enemy& e=enemies.back();
@@ -73,7 +74,7 @@ Enemy& GameWorld::spawn_enemy(const std::string& sub_name,float x,float y,i32 li
     // and extend the table; stopping at the first declaration loses plXXb.anm.
     for(auto*p:scripts)for(size_t i=e.animation_files.size();i<p->anims.size();++i)
         e.animation_files.push_back(p->anims[i]);
-    e.id=next_id++;e.set_absolute_position(x,y);e.previous_x=x;e.previous_y=y;e.life=life;e.item=item;e.score=score;
+    e.id=reserved_id?reserved_id:next_id++;e.set_absolute_position(x,y);e.previous_x=x;e.previous_y=y;e.life=life;e.item=item;e.score=score;
     extern bool traceOpeningRng;
     if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"spawn\",\"id\":%u,\"position\":[%.9g,%.9g]}\n",battle_frame,e.id,x,y);
     last_spawned_id=e.id;
@@ -229,6 +230,12 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
+    }else if(reward_mode==2&&character==8){
+        // 0x41e250 samples a 70..129-clock flight before both primary tangents.
+        AnmVm::rand_integer(true);
+        f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
+        f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
+        f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
     }else if(reward_mode==2&&character==5){
         // 0x5406ac assigns the destination before 0x41af40 builds the flight.
         f.x=AnmVm::rand_signed_unit(120.f,true);
@@ -293,6 +300,12 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
             }
             if(result_phase){++native_extra_sequence;++sent;continue;}
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==8){
+            // 0x41e875/41e961 alternate edges; X is signed, Y is nonnegative.
+            const float tx=AnmVm::rand_signed_unit(16.f,true)+((native_extra_sequence&1)?148.f:-148.f);
+            const float ty=AnmVm::rand_unit(true)*200.f+160.f;
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
         }else if(reward_mode==2&&character==7){
             // 0x41d2ca/41d346 sample the destination before virtual ExtraInf construction.
             const float tx=AnmVm::rand_signed_unit(132.f,true);
@@ -355,7 +368,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
         }
         if(character==14)target.sound_events.push_back(44);
         auto&flight=target.extra_flights.back();flight.credit_birth=true;flight.source_x=attack_credit_x;flight.source_y=attack_credit_y;
-        if(character!=0&&character!=1&&!(reward_mode==2&&(character==2||character==3||character==4)))native_extra_reservations.push_back(flight.duration+240);
+        if(character!=0&&character!=1&&character!=8&&!(reward_mode==2&&(character==2||character==3||character==4)))native_extra_reservations.push_back(flight.duration+240);
         ++native_extra_sequence;++sent;
     }
     for(auto&t:native_extra_reservations)if(t>0&&--t==0)--native_extra_reserved_count;
@@ -518,7 +531,7 @@ Bullet& GameWorld::spawn_bullet(){
 void GameWorld::retire_bullet(Bullet& bullet){
     if(bullet.state==4)return;
     extern bool traceOpeningRng;
-    if(traceOpeningRng)std::printf("BULLETDBG {\"frame\":%d,\"event\":\"retire\",\"id\":%u,\"type\":[%d,%d],\"state\":%d,\"position\":[%.9g,%.9g],\"age\":%d,\"flags\":%u,\"cursor\":%d}\n",battle_frame,bullet.id,bullet.kind,bullet.color,bullet.state,bullet.x,bullet.y,bullet.age,bullet.flags,bullet.changes.cursor);
+    if(traceOpeningRng)std::printf("BULLETDBG {\"frame\":%d,\"event\":\"retire\",\"id\":%u,\"nativeSlot\":%u,\"type\":[%d,%d],\"state\":%d,\"position\":[%.9g,%.9g],\"age\":%d,\"flags\":%u,\"cursor\":%d}\n",battle_frame,bullet.id,bullet.native_slot,bullet.kind,bullet.color,bullet.state,bullet.x,bullet.y,bullet.age,bullet.flags,bullet.changes.cursor);
     // 0x4f50fb preserves the movement bit when pushing onto the free list.
     if(reward_mode==2){
         reusable_bullet_release_.push_back(bullet.animation.ivar[0]);
@@ -782,7 +795,7 @@ void GameWorld::cancel_contact_bullet(Bullet& bullet){
 }
 void GameWorld::cancel_bullet(Bullet& bullet,bool inlineAnimation){
     extern bool traceOpeningRng;
-    if(traceOpeningRng)std::printf("BULLETDBG {\"frame\":%d,\"event\":\"cancel\",\"id\":%u,\"type\":[%d,%d],\"state\":%d,\"position\":[%.9g,%.9g],\"age\":%d,\"flags\":%u,\"cursor\":%d}\n",battle_frame,bullet.id,bullet.kind,bullet.color,bullet.state,bullet.x,bullet.y,bullet.age,bullet.flags,bullet.changes.cursor);
+    if(traceOpeningRng)std::printf("BULLETDBG {\"frame\":%d,\"event\":\"cancel\",\"id\":%u,\"nativeSlot\":%u,\"type\":[%d,%d],\"state\":%d,\"position\":[%.9g,%.9g],\"age\":%d,\"flags\":%u,\"cursor\":%d}\n",battle_frame,bullet.id,bullet.native_slot,bullet.kind,bullet.color,bullet.state,bullet.x,bullet.y,bullet.age,bullet.flags,bullet.changes.cursor);
     if(inlineAnimation&&bullet.animation.stream){
         bullet.animation.interrupt(1);
         bullet.animation.tick();
@@ -927,11 +940,14 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
         }
         auto base=lasers[i];
         if(laser_id&&base.id!=laser_id)continue;
+        // 530468 admits global rectangles only after 5308e1 publishes bit1.
+        // Early CPU geometry alone does not make a newborn reflection clearable.
+        if(registered_only&&reward_mode==2&&rectangleSample&&!laser_id&&base.straight&&!base.rectangle_clear_registered)continue;
         // The native player clears respawn circles before arrival lasers join
         // the laser manager. Their first registration pass still awaits here.
         // Circle-cut straight children also wait for that first manager visit.
         if(registered_only&&reward_mode==2&&
-           ((base.fixed()&&!base.age)||(base.straight&&base.fragment&&base.age==1)||(base.straight&&base.motion_frame<0)))continue;
+           ((base.fixed()&&!base.age)||(base.straight&&base.fragment&&base.age==1)||(base.straight&&base.motion_frame<0&&!base.early_circle_clear_registered)))continue;
         // Guarded EX controllers register their new fixed beams after older
         // discharge controllers finish this ECL pass.
         if(before_owner&&base.fixed()&&!base.age&&base.owner_id>before_owner)continue;
@@ -1058,25 +1074,52 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
                     bullet_cancels.push_back({px,py,212+base.source.color*2,{},next_visual_order++});
                 }
             }
+
+            if(traceOpeningRng&&rectangleSample){
+                std::printf("ENEMYDBG {\"event\":\"straight-rectangle-mask\",\"frame\":%d,\"id\":%u,\"sourceColor\":%d,\"position\":[%.9g,%.9g],\"length\":%.9g,\"angle\":%.9g,\"mask\":[",battle_frame,base.id,base.source.color,base.x,base.y,base.length,base.angle);
+                for(size_t q=0;q<mask.size();++q)std::printf("%s%d",q?",":"",int(mask[q]));
+                std::printf("]}\n");
+            }
             if(std::none_of(mask.begin(),mask.end(),[](bool b){return b;}))continue;
             // 0x52cd04 retires the controller on its next manager update.
             // Later cancellation callbacks in this tick still sample its span.
             if(reward_mode==2&&std::all_of(mask.begin(),mask.end(),[](bool b){return b;})){
-                lasers[i].cancel_pending=true;continue;
+                lasers[i].cancel_pending=true;
+                if(laser_id&&rectangleSample&&!lasers[i].contact_retire_cpu_visit)lasers[i].contact_retire_cpu_visit=1;
+                continue;
             }
             lasers[i].active=false;lasers[i].curve_clear_frame=battle_frame;bool kept=false;
             for(size_t k=0;k<mask.size();){if(mask[k]){++k;continue;}size_t first=k;while(k<mask.size()&&!mask[k])++k;
                 // 0x52d8ec..0x52d923 builds each split from whole samples.
-                const float len=16.f*(k-first);
-                if(len<=24.f){
-                    // A retiring circle-cut head still owns its controller.
-                    // Any surviving tail must register a fresh controller.
-                    if(!first){lasers[i].length=len;kept=true;}
-                    continue;
-                }
-                auto part=base;const float offset=16.f*first;part.x+=std::cos(base.angle)*offset;part.y+=std::sin(base.angle)*offset;
+                const float len=16.f*(k-first),offset=16.f*first;
+                // 52d7c3 checks the actual length left after trimming the
+                // leading samples, including the fractional tail (7781:31.73).
                 const float retainedLength=reward_mode==2&&!kept&&first&&k==mask.size()
                     ?base.length-offset:len;
+                if(retainedLength<=24.f){
+                    // 52d826/52d8a8 mark this short controller for its next
+                    // manager visit. CPU still reads its registered rectangle.
+                    // Later surviving tails belong to new controllers.
+                    if(reward_mode==2&&!kept){
+                        auto& shortPart=lasers[i];
+                        shortPart.x=base.x+std::cos(base.angle)*offset;
+                        shortPart.y=base.y+std::sin(base.angle)*offset;
+                        shortPart.length=retainedLength;
+                        shortPart.cut_contact=base.contact_span();
+                        shortPart.active=true;shortPart.cancel_pending=true;
+                        if(!first){
+                            shortPart.straight_target=base.straight_target-(base.length-len);
+                            shortPart.source.max_length=shortPart.straight_target;
+                        }else if(base.length-offset>24.f){
+                            shortPart.straight_target=len;
+                            shortPart.source.max_length=len;
+                        }
+                        if(first)shortPart.travelled=offset;
+                        kept=true;
+                    }else if(!first){lasers[i].length=len;kept=true;}
+                    continue;
+                }
+                auto part=base;part.x+=std::cos(base.angle)*offset;part.y+=std::sin(base.angle)*offset;
                 part.length=part.straight_target=retainedLength;part.travelled=0;part.travel_cap=base.source.offset;part.offscreen_grace=30;
                 if(!kept){
                     // 0x52db90 registers the hit rectangle before the bomb's
@@ -1088,6 +1131,10 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
                     // growth target. A head segment still growing keeps its
                     // remaining growth; a shifted leading run resets the target.
                     if(!first)part.straight_target=base.straight_target-(base.length-len);
+                    // 0x52d7e8/0x52d880 updates constructor+0x10 as well as
+                    // the live span. A later reflection inherits the cut target;
+                    // constructor+0x14 (the initial length) stays unchanged.
+                    part.source.max_length=part.straight_target;
                     part.travel_cap=base.travel_cap;part.travelled=first?offset:base.travelled;
                     part.offscreen_grace=base.offscreen_grace;
                     lasers[i]=part;kept=true;
@@ -1097,7 +1144,21 @@ int GameWorld::cancel_lasers_region(const std::function<bool(float,float)>& insi
                     // A new controller does not inherit an earlier clear's
                     // deferred retirement flag from its source controller.
                     part.cancel_pending=false;
+                    part.rectangle_clear_registered=false;part.early_circle_clear_registered=false;part.contact_retire_cpu_visit=0;
+                    // 52d8f9 copies the constructor record, not the live motion
+                    // state. 5300d7 restores its angle and 5300c5 its speed.
+                    // A reflected/accelerated parent can have a different
+                    // current heading and speed when a rectangle splits it.
+                    part.angle=part.source.angle;
+                    part.source.speed=base.straight_birth_speed.value_or(base.source.speed);
+                    // 52d913/52d91b publish both lengths in the copied constructor.
+                    // Later edge reflections must inherit this split span instead
+                    // of regrowing the original descriptor's 24 -> 160 beam.
+                    part.source.length=retainedLength;
+                    part.source.max_length=retainedLength;
+                    part.age=0;part.clock=0;
                     part.id=next_id++;part.cut_contact.reset();
+                    if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"straight-split-born\",\"frame\":%d,\"parent\":%u,\"id\":%u,\"position\":[%.9g,%.9g],\"angle\":%.9g,\"length\":%.9g}\n",battle_frame,base.id,part.id,part.x,part.y,part.angle,part.length);
                     part.graze_clock=0;part.aura_slowed=false;part.motion_frame=-1;
                     // A rectangular player clear runs after the native laser
                     // visit, before battle_frame advances in the VS world.
@@ -1188,7 +1249,7 @@ void GameWorld::tick_vs_death_chain_cancels(){
         if(age<=chain->duration)cancel_death_chain_bullets(*chain,deathChainRadius(*chain,age),battle_frame+1);
     }
 }
-void GameWorld::cancel_death_chain_bullets(const DeathChain& c,float radius,int frame){
+void GameWorld::cancel_death_chain_bullets(const DeathChain& c,float radius,int frame,int reflected_kind){
     // 0x51c8c0: only live descriptors 0..3, radius+1, without the
     // ordinary cancellation lock/width filter. Each becomes a cross-field transit.
     // VS traverses the active list from the newest slot.
@@ -1222,7 +1283,7 @@ void GameWorld::cancel_death_chain_bullets(const DeathChain& c,float radius,int 
             const auto target=ReflectedBulletFlight::destination(b.x,dx,dy);
             transit.targetX=target.x;
             transit.targetY=target.y;
-            transit.kind=chainBulletType(b.kind,frame,frame>=3600?AnmVm::rand_integer(true):0);
+            transit.kind=reflected_kind>=0?reflected_kind:chainBulletType(b.kind,frame,frame>=3600?AnmVm::rand_integer(true):0);
             AnmVm::rand_integer(true);
             transit.duration=ReflectedBulletFlight::flightDuration(AnmVm::random_checkpoint(true));
             transit.startTangentX=AnmVm::rand_signed_unit(100.f,true);
@@ -1386,23 +1447,41 @@ int GameWorld::convert_zanmu(float x,float y,float radius,int&ordinary_count){
 }
 // ECL624(2), 0x4fbff0: strict 32-unit radius, age >20, last host ID.
 // 0x4f11a0 changes appearance/contact size without resetting motion or age.
-void GameWorld::strengthen_tsukasa_bullets(const Enemy& e){
+void GameWorld::strengthen_tsukasa_bullets(const Enemy& e,bool registered_origin,const std::function<bool(const Bullet&,int)>& prepare_filter){
+    // The birth callback4fbff0 samples the registered center before its first
+    // motion. The split flight pass retains that center in previous_x/y.
+    const float cx=registered_origin?e.previous_x:e.x;
+    const float cy=registered_origin?e.previous_y:e.y;
     for(auto&b:bullets){
-        if(b.state>=Bullet::Canceling||b.age<=20||b.last_tsukasa_id==e.id)continue;
-        const float dx=b.x-e.x,dy=b.y-e.y;
+        // Counter arrivals publish their first age in the earlier flight visit.
+        // The native enemy callback observes the prior timer, before that
+        // arrival slot's ordinary bullet update; scripted shots use current age.
+        const int callbackAge=b.age-int(reward_mode==2&&b.reflected&&!b.scripted);
+        if(traceOpeningRng&&std::abs(b.x-cx)<40.f&&std::abs(b.y-cy)<40.f)std::printf("ENEMYDBG {\"event\":\"tsukasa-strength-check\",\"frame\":%d,\"host\":%u,\"hostPosition\":[%.9g,%.9g],\"bullet\":%u,\"position\":[%.9g,%.9g],\"kind\":%d,\"age\":%d,\"state\":%d,\"lastHost\":%u}\n",battle_frame,e.id,cx,cy,b.id,b.x,b.y,b.kind,callbackAge,int(b.state),b.last_tsukasa_id);
+        if(b.state>=Bullet::Canceling||callbackAge<=20||b.last_tsukasa_id==e.id)continue;
+        const float dx=b.x-cx,dy=b.y-cy;
         if(dx*dx+dy*dy>=1024.f)continue;
-        b.last_tsukasa_id=e.id;
         int kind=-1,color=1;
         switch(b.kind){case 0:case 1:kind=4;color=b.color;break;
             case 4:case 5:kind=18;break;case 8:kind=20;break;
-            case 9:kind=31;break;case 18:kind=33;break;default:continue;}
+            case 9:kind=31;break;case 18:kind=33;break;default:if(!prepare_filter)b.last_tsukasa_id=e.id;continue;}
+        if(prepare_filter&&!prepare_filter(b,kind))continue;
+        b.last_tsukasa_id=e.id;
         b.kind=kind;b.color=color;b.sprite=nativeBulletSprite(kind,color);
         b.hit_width=nativeBulletContactRadius(kind);
         b.cancel_script=nativeBulletCancelScript(kind,color);
         b.animation={};b.attached_effect={};
         if(bullet_scripts){
             auto it=bullet_scripts->find(nativeBulletAnimation(kind));
-            if(it!=bullet_scripts->end()){b.animation.bind_entry(it->second.stream,it->second.len,bullet_scripts);b.animation.tick();}
+            if(it!=bullet_scripts->end()){b.animation.bind_entry(it->second.stream,it->second.len,bullet_scripts);
+                // 0x4f11a0 initializes the replacement VM at script time zero.
+                // Its startup sprite must survive the same bounds visit as retail.
+                b.animation.clock_after_execution=true;b.animation.stop_clock_when_halted=true;b.animation.time=0;b.animation.tick();
+                // 4c19c0 already performs the replacement constructor's tick.
+                // A moved bullet still awaiting the normal ANM pass must not
+                // receive that pass a second time in the same update.
+                if(b.motion_advanced)b.defer_animation_update=true;
+                if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"tsukasa-morph-clock\",\"frame\":%d,\"bullet\":%u,\"kind\":%d,\"color\":%d,\"moved\":%d,\"defer\":%d,\"clock\":[%d,%.9g],\"step\":%.9g}\n",battle_frame,b.id,kind,color,int(b.motion_advanced),int(b.defer_animation_update),b.animation.time,b.animation.clock_fraction,b.animation_clock_step);}
             const int attached=nativeBulletAttachedEffect(kind);it=bullet_scripts->find(attached);
             if(attached&&it!=bullet_scripts->end())b.attached_effect.bind_entry(it->second.stream,it->second.len,bullet_scripts);
         }
@@ -1446,6 +1525,10 @@ static bool marisaAuraOverlapsLaser(const ChargeRegion& region,const InfiniteLas
         if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"sanae-aura-laser\",\"region\":[%.9g,%.9g,%.9g,%d],\"laser\":[%.9g,%.9g,%.9g,%.9g,%.9g],\"hit\":%d}\n",region.x,region.y,region.radius,region.age,cx,cy,length,laser.collisionWidth(),laser.angle,int(contact));
         return contact;
     }
+    // Tsukasa 0x41e180 uses rectangle/rectangle contact (4r by r).
+    if(region.held&&region.character==8)
+        return shotRectanglesOverlap(cx-region.x,cy-region.y,laser.angle,length,laser.collisionWidth(),
+                                     region.angle,region.radius*4.f,region.radius);
     return region.held&&region.character==1&&
         shotRectanglesOverlap(cx-region.x,cy-224.f,laser.angle,length,laser.collisionWidth(),
                               0.f,region.radius*2.f,448.f);
@@ -1477,7 +1560,7 @@ void GameWorld::tick_bullet_graze(Bullet& b,float px,float py,float player_radiu
     const bool grazed=contact==2||aura_graze;
     const int passes=extraSpawnPass&&!(b.flags&0x200)?2:1;
     if(traceOpeningRng&&grazed)std::printf("ENEMYDBG {\"event\":\"bullet-graze-contact\",\"id\":%u,\"kind\":%d,\"color\":%d,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"radius\":[%.9g,%.9g],\"contact\":%d,\"aura\":%d,\"passes\":%d}\n",b.id,b.kind,b.color,b.x,b.y,px,py,radius,player_radius,contact,int(aura_graze),passes);
-    if(traceOpeningRng&&((b.kind==11&&b.color==6)||(b.kind==1&&b.color==3)))
+    if(traceOpeningRng&&((b.kind==11&&b.color==6)||(b.kind==1&&b.color==3)||(charge_region.character==8&&b.kind==4&&b.color==9)))
         std::printf("BULLETDBG {\"event\":\"graze-state\",\"frame\":%d,\"id\":%u,\"position\":[%.9g,%.9g],\"stock\":%d,\"elapsed\":%d,\"previous\":%d,\"outside\":%d,\"contacts\":%d,\"grazed\":%d}\n",battle_frame,b.id,b.x,b.y,b.graze.stock,b.graze.elapsed,b.graze.previous,b.graze.outsideFrames,b.graze.contactFrames,int(grazed));
     for(int pass=0;pass<passes;++pass){
         const auto result=b.graze.tick(grazed);
@@ -1554,7 +1637,7 @@ void GameWorld::award_graze(float x,float y,u32 color){
     graze_particles.emplace_back().start(x,y,color,delay);
     graze_particles.back().order=next_visual_order++;
 }
-void GameWorld::finish_laser_graze(bool player_contacts,float player_radius){
+void GameWorld::finish_laser_graze(bool player_contacts,float player_radius,bool invulnerable){
     if(player_contacts)for(auto it=lasers.rbegin();it!=lasers.rend();++it){
         auto& laser=*it;
         const auto span=laser.contact_span();
@@ -1602,9 +1685,13 @@ void GameWorld::finish_laser_graze(bool player_contacts,float player_radius){
             }
             continue;
         }
+        // 0x52df8d cancels the laser that entered hit grace and returns without
+        // advancing its graze timer; the new protection belongs to later visits.
+        if(laser.player_hit_frame==battle_frame)continue;
         // A newly split controller joins the native contact list on its next visit.
         if(laser.split_registration_frame==battle_frame)continue;
-        if(!laser.straight||!laser.active||laser.cancel_pending||(laser.fragment&&laser.age==0)||(laser.phase!=2&&laser.phase!=4)||span.length<=16.f||laser.width<=3.f)continue;
+        // A post-CPU corner child is registered but has no contact/graze visit yet.
+        if(!laser.straight||!laser.active||laser.cancel_pending||laser.age==0||(laser.phase!=2&&laser.phase!=4)||span.length<=16.f||laser.width<=3.f)continue;
         const float dx=std::cos(laser.angle),dy=std::sin(laser.angle);
         const float half=span.length*.5f;
         const float cx=span.x+dx*half,cy=span.y+dy*half;
@@ -1612,10 +1699,12 @@ void GameWorld::finish_laser_graze(bool player_contacts,float player_radius){
         // 0x417a60 tests Marisa's Aura against the straight laser's hit rectangle.
         const bool aura=marisaAuraOverlapsLaser(charge_region,laser,cx,cy,length);
         if(aura)laser.aura_slowed=true; // 0x52de63 sets the 0.75 multiplier for subsequent updates.
-        const bool physical=laser.hitsPlayer(player_x,player_y,player_radius+30.f);
+        const bool hit=laser.hitsPlayer(player_x,player_y,player_radius);
+        const bool physical=!hit&&laser.hitsPlayer(player_x,player_y,player_radius+30.f);
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"laser-graze\",\"id\":%u,\"position\":[%.9g,%.9g],\"angle\":%.9g,\"clock\":%u,\"physical\":%d,\"aura\":%d}\n",battle_frame,laser.id,span.x,span.y,laser.angle,laser.graze_clock,physical,aura);
-        if((!aura&&!physical)||laser.hitsPlayer(player_x,player_y,player_radius)||laser.graze_clock++%8!=0)continue;
+        // Protected physical contact returns zero; Aura still admits a reward.
+        if((!aura&&!physical)||(hit&&!invulnerable)||laser.graze_clock++%8!=0)continue;
         // 0x52df1b projects either the player or the Aura's activation point.
         const auto target=physical?ChargeRegion::Point{player_x,player_y}:charge_region.origin;
         const float along=std::clamp((target.x-cx)*dx+(target.y-cy)*dy,-length*.5f,length*.5f);
@@ -1862,6 +1951,7 @@ void GameWorld::advance_bullet(Bullet& b){
     if(spawning){b.x+=b.vx*.5f;b.y+=b.vy*.5f;if(b.animation.ivar[0])b.state=1;}
     const bool auraSlow=!spawning&&b.state==1&&!(b.flags&0x200)&&
         (!b.reflected||b.scripted||b.age>0)&&charge_region.slows(b.x,b.y,nativeBulletContactRadius(b.kind));
+    b.animation_clock_step=reward_mode==2&&auraSlow?.5f:1.f;
     if(traceOpeningRng&&((charge_region.character==5&&b.kind==1&&b.color==9)||(b.kind==12&&b.color==10&&b.x>-30&&b.x<0)))
         std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"aura-bullet\",\"bullet\":[%.9g,%.9g],\"region\":[%.9g,%.9g,%.9g,%d,%d],\"slow\":%d}\n",battle_frame,b.x,b.y,charge_region.x,charge_region.y,charge_region.radius,charge_region.age,int(charge_region.held),int(auraSlow));
     b.motion_advanced=true;
@@ -1909,6 +1999,7 @@ void GameWorld::advance_vs_projectiles(){
             if(bullet.state==1||bullet.state==2)cull_vs_bullet(bullet);
         }else if(bullet.state==1&&bullet.reflected&&!bullet.scripted&&!(bullet.flags&0x200)){
             const float movement=bullet.age>0&&charge_region.slows(bullet.x,bullet.y,nativeBulletContactRadius(bullet.kind))?.5f:1.f;
+            bullet.animation_clock_step=movement;
             bullet.x+=bullet.vx*movement;
             bullet.y+=bullet.vy*movement;
             bullet.motion_advanced=true;
@@ -1941,22 +2032,50 @@ void GameWorld::tick_graze_particles(){
 }
 void GameWorld::advance_lasers(LaserPass pass,int motion_frame){
     std::vector<InfiniteLaser> reflected_lasers;
-    for(auto& laser:lasers){
+    // 0x4f9c5a walks the VS manager from its newest list entry. Reflections
+    // born in one visit retain that parent order when inserted at the head.
+    for(size_t visit=0;visit<lasers.size();++visit){
+        auto& laser=lasers[reward_mode==2&&pass!=LaserPass::Remaining?lasers.size()-1-visit:visit];
         // A retired curve must not re-enter its path tick and become active again.
         if(!laser.active)continue;
         const bool beforeCpu=reward_mode==2&&(laser.straight||laser.fixed());
         if(beforeCpu!=(pass!=LaserPass::Remaining))continue;
         if(pass==LaserPass::NewStraight&&!laser.straight&&!laser.fixed())continue;
+        // The post-contact pending controller survives the next CPU and BombInf
+        // callbacks. Only the later 51dfff manager retires it.
+        if(pass==LaserPass::NewStraight&&laser.cancel_pending&&laser.contact_retire_cpu_visit==2){
+            laser.active=false;continue;
+        }
+        // 530884 visits even controllers moved by the early CPU pass; 5308e1
+        // publishes bit1 afterward. Reflections appended below await that visit.
+        if(pass==LaserPass::NewStraight&&laser.straight)laser.rectangle_clear_registered=true;
         if(laser.motion_frame==motion_frame)continue;
         laser.motion_frame=motion_frame;
-        if(laser.cancel_pending){laser.active=false;continue;}
+        if(laser.cancel_pending){
+            // 4f9c7d -> 52e0c0 still advances a retired straight controller;
+            // 4f9d4b -> 52db90 then exports its rectangle to this CPU visit.
+            // The later laser manager reclaims it before physical contacts.
+            if(reward_mode==2&&laser.straight&&laser.contact_retire_cpu_visit&&pass==LaserPass::BeforeCpu){
+                laser.tick(player_x,player_y,&reflected_lasers);
+                laser.contact_retire_cpu_visit=2;
+                continue;
+            }
+            laser.active=false;continue;
+        }
         laser.tick(player_x,player_y,&reflected_lasers);
         for(int n=0;n<laser.change_sounds&&laser.source.end_sound>=0;++n)sound_events.push_back(laser.source.end_sound);
         laser.change_sounds=0;
     }
-    for(auto& laser:reflected_lasers)if(lasers.size()<512){
+    for(size_t i=0;i<reflected_lasers.size()&&lasers.size()<512;++i){
+        auto laser=std::move(reflected_lasers[i]);
         laser.id=next_id++;
-        laser.motion_frame=motion_frame;
+        // 530c60/52c9f0 already see reflections registered by4f9c7d.
+        // Their rectangle gate still waits for the late5308e1 visit.
+        laser.early_circle_clear_registered=pass==LaserPass::BeforeCpu;
+        if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"straight-reflection-born\",\"frame\":%d,\"pass\":%d,\"motion\":%d,\"id\":%u,\"position\":[%.9g,%.9g],\"angle\":%.9g,\"length\":%.9g}\n",battle_frame,int(pass),motion_frame,laser.id,laser.x,laser.y,laser.angle,laser.length);
+        // 52ebfb/52ed38 initialize and register without advancing changes.
+        // CPU-born segments first tick in the later 51dfff manager visit;
+        // children born there first tick at next frame's 4f9c7d CPU visit.
         lasers.push_back(std::move(laser));
     }
     lasers.erase(std::remove_if(lasers.begin(),lasers.end(),[&](const auto& laser){
@@ -1967,15 +2086,16 @@ void GameWorld::finish_new_lasers(){
     advance_lasers(LaserPass::NewStraight,battle_frame);
 }
 void GameWorld::register_marisa_extra_arrival(const std::string& sub,float x,float y,int life,
-                                             const std::vector<const EclProgram*>& source){
+                                             const std::vector<const EclProgram*>& source,u32 reserved_id){
     const auto actorIndex=enemies.size();
-    auto& enemy=spawn_enemy(sub,x,y,life,0,0,&source);
+    auto& enemy=spawn_enemy(sub,x,y,life,0,0,&source,reserved_id);
     // Orin's initial ECL reads the first coordinate-grid value. Its
     // separately rounded combined position is published after birth motion;
     // rounding the absolute baseline twice loses a centipixel at values such
     // as 68.631042 -> float68.63 -> 68.62 before motion even begins.
     enemy.set_absolute_position(snapEnemyCoordinate(enemy.x),snapEnemyCoordinate(enemy.y));
-    const bool orinBody=std::find(enemy.animation_files.begin(),enemy.animation_files.end(),"pl07b.anm")!=enemy.animation_files.end();
+    const bool orinBody=std::find(enemy.animation_files.begin(),enemy.animation_files.end(),"pl07b.anm")!=enemy.animation_files.end()||
+        std::find(enemy.animation_files.begin(),enemy.animation_files.end(),"pl08b.anm")!=enemy.animation_files.end();
     if(!orinBody)enemy.set_absolute_position(snapEnemyCoordinate(enemy.x),snapEnemyCoordinate(enemy.y));
     // 0x50c540 computes the arrival's combined displacement from the
     // constructor's zero position before its two registration guards clear.
@@ -2003,6 +2123,31 @@ void GameWorld::register_native_extra_release(){
     // Arrival is followed by the native sender clock in the same frame.
     if(native_extra_reservations.size()<100)native_extra_reservations.push_back(239);
 }
+void GameWorld::prepare_tsukasa_birth_strengthening(float x,float y,float width,float height,float angle){
+    if(reward_mode!=2)return;
+    for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
+        auto& flight=*it;
+        if(flight.character!=8||flight.age<flight.duration||flight.arrival_registered||flight.prepared_birth_id)continue;
+        // Reserve the birth identity without registering a world enemy yet.
+        // Early registration changes last_spawned_id seen by existing ECL hosts.
+        flight.prepared_birth_id=next_id++;
+        Enemy actor;actor.id=flight.prepared_birth_id;actor.active=true;
+        actor.x=snapEnemyCoordinate(flight.x);actor.y=snapEnemyCoordinate(flight.y);
+        // Retail14068 runs4fbff0 at the registered birth origin before BombInf.
+        // Contact, displacement and sender accounting keep their own later visits.
+        actor.previous_x=snapEnemyCoordinate(actor.x);actor.previous_y=snapEnemyCoordinate(actor.y);
+        {
+            strengthen_tsukasa_bullets(actor,true,[&](const Bullet& bullet,int kind){
+                if(bullet.cancel_lock!=0)return false;
+                const float radius=nativeBulletContactRadius(kind);
+                return nativeEnemyRectangleContact(bullet.x-x,bullet.y-y,angle,width,height,radius)&&
+                       nativeEnemyRectangleContact(bullet.x,bullet.y-224,0,296,448,radius);
+            });
+            // The ordinary arrival callback still visits all remaining bullets.
+
+        }
+    }
+}
 void GameWorld::prepare_sanae_extra_arrivals(float x,float y,float radius,bool result_phase){
     if(reward_mode!=2||result_phase)return;
     // Native registers Sanae's arrived curve before BombInf visits the laser
@@ -2026,11 +2171,13 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
         if(traceOpeningRng&&battle_frame>=28510&&battle_frame<=28530)std::printf("ENEMYDBG {\"event\":\"extra-arrival-pending-input\",\"frame\":%d,\"flight\":%u,\"character\":%d,\"age\":%d,\"duration\":%d,\"registered\":%d,\"newerThan\":%u,\"position\":[%.9g,%.9g],\"source\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.character,flight.age,flight.duration,int(flight.arrival_registered),newer_than,flight.x,flight.y,flight.source_x,flight.source_y);
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
-            register_marisa_extra_arrival(flight.sub,flight.x,flight.y,flight.life,flight.programs);
+            const size_t actorIndex=enemies.size();
+            register_marisa_extra_arrival(flight.sub,flight.x,flight.y,flight.life,flight.programs,flight.prepared_birth_id);
+
             // EX arrival visits player contact before the shared counter-flight callback.
             const auto visit_birth_contact=[&](Enemy& actor,bool combined_contact=false)->int{
                 if(reward_mode!=2||!enemy_graze_enabled)return 0;
@@ -2044,7 +2191,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
             };
             if(flight.character==4||flight.character==5||flight.character==6){
                 sound_events.push_back(62);
-                auto& actor=enemies.back();
+                auto& actor=enemies[actorIndex];
                 // Motion starts from the rounded absolute destination. CPU contact
                 // reads the separately rounded combined position until the update.
                 actor.absolute_base_x=snapEnemyCoordinate(flight.x);
@@ -2053,8 +2200,8 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 visit_birth_contact(actor);
 
             }
-            if(flight.character==7&&!enemies.empty()){
-                auto& actor=enemies.back();
+            if((flight.character==7||flight.character==8)&&!enemies.empty()){
+                auto& actor=enemies[actorIndex];
                 actor.extra_credit_birth=flight.credit_birth;
                 // Publish the registered origin before the synchronous contact:
                 // AuraInf recognizes this birth visit before displacement.
@@ -2096,17 +2243,30 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 const bool heldByCircle=arrivalRegion.character==7&&arrivalRegion.skill_radius>0&&
                     circleDx*circleDx+circleDy*circleDy<=circleRadius*circleRadius;
                 if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"orin-extra-birth-motion\",\"flight\":%u,\"credit\":%d,\"circle\":[%.9g,%.9g,%.9g],\"held\":%d,\"position\":[%.9g,%.9g]}\n",battle_frame,flight.id,int(flight.credit_birth),charge_region.skill_x,charge_region.skill_y,charge_region.skill_radius,int(heldByCircle),actor.x,actor.y);
-                actor.extra_birth_displacement_deferred=!heldByCircle&&arrivalRegion.contains(actor.x,actor.y,actor.hitbox_w*.5f);
+                // Tsukasa's ordinary host samples Aura at its destination. Its
+                // first half-step still executes instead of waiting for conversion.
+                if(flight.character==8)actor.arrival_slow_motion=arrivalRegion.slows(actor.x,actor.y,actor.hitbox_w*.5f);
+                actor.extra_birth_displacement_deferred=flight.character==7&&!heldByCircle&&arrivalRegion.contains(actor.x,actor.y,actor.hitbox_w*.5f);
                 if(!heldByCircle&&!actor.extra_birth_displacement_deferred){
                     const float birthStep=actor.arrival_slow_motion?.5f:1.f;
                     actor.set_absolute_position(snapEnemyCoordinate(actor.x+vx*birthStep),snapEnemyCoordinate(actor.y+vy*birthStep));
+                }
+                // 0x509274 dispatches Tsukasa's installed callback in the
+                // synchronous arrival visit, before death-chain scans and CPU.
+                // Retain the registered origin even after the birth displacement.
+                const bool outsideX=actor.x+actor.body_half_width< -148.f||actor.x-actor.body_half_width>148.f;
+                const bool outsideY=actor.y+actor.body_half_height<0.f||actor.y-actor.body_half_height>448.f;
+                const bool retires=(actor.status_flags&1u)&&((outsideX&&!(actor.flags&4u))||(outsideY&&!(actor.flags&8u)));
+                if(flight.character==8&&actor.active&&!retires&&actor.native_update_callback==2&&!actor.extra_birth_strengthening_visited){
+                    strengthen_tsukasa_bullets(actor,true);
+                    actor.extra_birth_strengthening_visited=true;
                 }
                 actor.extra_birth_motion=true;
                 actor.script_advanced_before_cpu=true;
                 actor.attack_entry=Enemy::AttackEntry::StepScript;
             }
             if(flight.character==3&&!enemies.empty()){
-                auto& actor=enemies.back();
+                auto& actor=enemies[actorIndex];
                 if(birth_clear&&birth_clear(actor)){
                     actor.spawn_hold=2;
                     // Respawn damage finishes the birth contact before the graze reward.
@@ -2140,13 +2300,13 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran/Orin ECL arrivals register after this frame's native flight pass.
             // 0x419e4f attack-credit flights register before it and tick at birth.
             // Keep these phases distinct even when the target world ticks later.
-            if((f.character!=3&&f.character!=7)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
+            if((f.character!=3&&f.character!=7&&f.character!=8)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
             continue;
         }
         // Orin 0x41cf3a checks the flight timer before 0x41d00c advances it.
@@ -2190,7 +2350,7 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         if(!b.attached_effect.stream&&bullet_scripts){int id=nativeBulletAttachedEffect(b.kind);auto it=bullet_scripts->find(id);if(id&&it!=bullet_scripts->end())b.attached_effect.bind_entry(it->second.stream,it->second.len,bullet_scripts);}
         if(b.attached_effect.stream)b.attached_effect.tick();
         if(b.defer_animation_update)b.defer_animation_update=false;
-        else if(b.animation.stream)b.animation.tick();
+        else if(b.animation.stream)b.animation.tick(nullptr,true,b.animation_clock_step);
         if(reward_mode==2&&b.animation.stream&&b.animation.deleted){retire_bullet(b);continue;}
         if(reward_mode!=2&&b.native_timer>0)--b.native_timer;
         ++b.age;
@@ -2272,6 +2432,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         // 0x509030: spirits enter the registered Disable script once;
         // only ordinary enemies use the half-speed clock below.
         auto&spirit=enemies[i];
+        const bool birth_strengthening_visited=spirit.extra_birth_strengthening_visited;
+        spirit.extra_birth_strengthening_visited=false;
+        if(traceOpeningRng&&spirit.native_update_callback==2)std::printf("ENEMYDBG {\"event\":\"tsukasa-host-visit\",\"frame\":%d,\"id\":%u,\"position\":[%.9g,%.9g],\"flags\":%u,\"initialized\":%d,\"update\":%zu,\"initialCount\":%zu}\n",battle_frame,spirit.id,spirit.x,spirit.y,spirit.status_flags,int(spirit.script_initialized_this_tick),update,initial_count);
         // A cleared EX birth has already visited damage during construction.
         if(spirit.script_initialized_this_tick && (spirit.status_flags&0x04000000u) &&
            spirit.vm && std::string_view(spirit.vm->current_sub_name())=="ExAttack2"){
@@ -2295,6 +2458,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // Advance ECL once on the first held tick, as 0x4f9df5 does.
             if(--spirit.spawn_hold==1&&reward_mode==2&&spirit.vm&&
                spirit.attack_entry!=Enemy::AttackEntry::RetireController)spirit.vm->step();
+            // The first held visit runs ECL and callback 0x4fbff0; the
+            // second visit only clears the constructor guard (0x509268).
+            if(enemies[i].spawn_hold==1&&enemies[i].active&&enemies[i].native_update_callback==2&&!birth_strengthening_visited)
+                strengthen_tsukasa_bullets(enemies[i]);
             apply_damage(enemies[i]);
             if(reward_mode==2&&enemy_graze_enabled&&!enemies[i].extra_birth_graze_visited)tick_enemy_graze(enemies[i],player_x,player_y,enemy_graze_radius);
             enemies[i].extra_birth_graze_visited=false;
@@ -2384,6 +2551,11 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // Its normal ECL step still runs while displacement and HP hold.
             if(script_updated&&!guarded_script_updated&&converted_wolf)
                 step_enemy_script(enemies[i]);
+            // The held arrival still visits Tsukasa's installed update callback.
+            // Only motion and damage are guarded; nearby bullets can strengthen
+            // on the first ExAttackFunc visit before ordinary motion resumes.
+            if(enemies[i].active&&enemies[i].native_update_callback==2&&!birth_strengthening_visited)
+                strengthen_tsukasa_bullets(enemies[i]);
             // The arrival guard protects HP while registered shots are still
             // consumed and hit feedback is published for every spirit type.
             const auto savedFlags=enemies[i].flags;
@@ -2402,6 +2574,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             extern bool traceOpeningRng;
             if(traceOpeningRng&&e.sprite>=0)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"enemy-health\",\"id\":%u,\"hp\":%d,\"flags\":[%u,%u],\"body\":[%.9g,%.9g],\"hitbox\":[%.9g,%.9g]}\n",battle_frame,e.id,e.life,e.flags,e.status_flags,e.body_half_width,e.body_half_height,e.hitbox_w,e.hitbox_h);
             if(traceOpeningRng&&e.sprite>=0)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"motion-before\",\"id\":%u,\"position\":[%.9g,%.9g],\"absolute\":[%.9g,%.9g],\"polar\":[%.9g,%.9g],\"velocity\":[%.9g,%.9g],\"turn\":[%d,%.9g,%d,%.9g,%.9g]}\n",battle_frame,e.id,e.x,e.y,e.absolute_x(),e.absolute_y(),e.angle,e.speed,e.vx,e.vy,e.turn.duration,e.turn.elapsed,e.turn.mode,e.turn.from,e.turn.to);
+            if(traceOpeningRng&&charge_region.character==8&&e.sprite>=0)
+                std::printf("ENEMYDBG {\"event\":\"aura-motion-rate\",\"frame\":%d,\"id\":%u,\"rate\":%.9g,\"slowed\":%d,\"held\":%d,\"center\":[%.9g,%.9g],\"radius\":%.9g,\"arrivalSlow\":%d,\"birthReuse\":%d}\n",battle_frame,e.id,motion_step,int(slowed),int(charge_region.held),charge_region.x,charge_region.y,charge_region.radius,int(e.arrival_slow_motion),int(reuse_birth_motion));
             if(traceOpeningRng&&(e.status_flags&0x700000u)==0x200000u&&e.vm)
                 std::printf("ENEMYDBG {\"event\":\"wolf-ecl-clock\",\"frame\":%d,\"id\":%u,\"clock\":%.9g,\"arrival\":%d,\"converted\":%d}\n",battle_frame,e.id,e.vm->current_time(),int(e.arrival_motion),bool(e.status_flags&0x80000u));
             if(!reuse_birth_motion){e.previous_x=e.x;e.previous_y=e.y;}
@@ -2410,6 +2584,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // 0x50a4cc and 0x50a4f3 advance the scalar clocks before
             // 0x4d4dc0 applies the Aura rate to the resulting movement.
             e.turn.advance(e.angle);e.accelerate.advance(e.speed);
+            // 50a4cc ->40fdf0 canonicalizes the interpolated angle before
+            // the polar movement step, including the terminal interpolation tick.
+            e.angle=nativeMovementAngle(e.angle);
             if(e.move_x.duration>0||e.move_y.duration>0){
                 // 0x50a5d4 -> 0x4108c0 advances the position interpolator
                 // with the frame clock, independently of Aura displacement rate.
@@ -2443,7 +2620,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
                 // The ordinary path sets half-speed at birth. The spirit
                 // path at 0x509058 preserves it, including during conversion.
                 // The pre-CPU birth visit already integrated this actor, including its half-rate displacement.
-                const float movement=reuse_birth_motion?0.f:e.arrival_slow_motion?.5f:motion_step;
+                // 0x509058 retains the arrival rate only on the animal-spirit
+                // branch. Ordinary EX hosts recompute Aura slowdown each visit.
+                const bool retainedArrivalRate=e.arrival_slow_motion&&(e.status_flags&0x700000u);
+                const float movement=reuse_birth_motion?0.f:retainedArrivalRate?.5f:motion_step;
                 e.x+=e.vx*movement;e.y+=e.vy*movement;
             }
             // 0x50a686 and 0x50a6cd advance the separate positions through
@@ -2451,7 +2631,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // Orin's early birth callback already rounded absolute motion.
             // Keep that record separate from the combined-position round below.
             const bool roundedOrinBirth=reuse_birth_motion&&
-                std::find(e.animation_files.begin(),e.animation_files.end(),"pl07b.anm")!=e.animation_files.end();
+                (std::find(e.animation_files.begin(),e.animation_files.end(),"pl07b.anm")!=e.animation_files.end()||
+                 std::find(e.animation_files.begin(),e.animation_files.end(),"pl08b.anm")!=e.animation_files.end());
             if(!roundedOrinBirth){e.x=snapEnemyCoordinate(e.x);e.y=snapEnemyCoordinate(e.y);}
             if(e.relative_ellipse){
                 e.relative_phase=std::remainder(e.relative_phase+e.relative_omega*motion_step,6.28318530718f);
@@ -2500,7 +2681,6 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
                     e.absolute_base_y=e.y-e.relative_y;
                 }else if(!e.relative_ellipse)e.set_absolute_position(e.x,e.y);
             }
-            if(e.native_update_callback==2)strengthen_tsukasa_bullets(e);
             e.apply_hit_recoil(player_x,player_y);
             e.update_direction_animation(animation_dx);
             if(script_step)++e.age;
@@ -2519,6 +2699,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
                 if(!orinExtra&&(e.x < -240||e.x>240||e.y < -32||e.y>480))e.active=false;
                 if(e.vm&&e.vm->finished()&&(e.status_flags&0x80000u))e.active=false;
             }
+            // 50923f/509244 returns on viewport retirement before 509274
+            // dispatches the character callback from Enemy+5648.
+            if(e.active&&e.native_update_callback==2&&!birth_strengthening_visited)strengthen_tsukasa_bullets(e,reuse_birth_motion);
         }
         // 0x50920a initializes conversion, then 0x50925f advances it
         // after the same tick's displacement.

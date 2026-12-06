@@ -1,0 +1,11 @@
+{
+  "dll": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\d3d9-r104-b6-selected-cpu.dll",
+  "dllSha256": "845e631d0f2455f679575dd78535d7257aac1d2e5e1c471269600c8d36303b04",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r104-b6-selected-cpu.cpp",
+  "sourceSha256": "ee8d429be2d511a2fce449f5d8d52cb3cce2c5f16afd89224e551a30f3142bd3",
+  "baseSource": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r100-b4-selected-cpu.cpp",
+  "baseSourceSha256": "1d3d3ecf57b5546e6830a01c7818d482af3d201552788cfdd0ffb154d2285dbf",
+  "onlyChange": "detailedFrame logging selection only; generation0 frame0,7815..7817,11847..11849; generation1 12086..12100,13096..13108",
+  "readOnlyDiagnostic": true,
+  "gameLogicModified": false
+}

@@ -1,0 +1,12 @@
+{
+  "accepted": false,
+  "passed": 4,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "sourceAndHarnessFrozen": true,
+  "bookkeepingRecovery": true,
+  "old28Gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-all-old-regression-final-gate.json",
+  "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\results.json",
+  "githubPushAuthorized": false
+}

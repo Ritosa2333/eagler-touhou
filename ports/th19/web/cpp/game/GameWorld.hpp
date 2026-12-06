@@ -54,14 +54,19 @@ struct InfiniteLaser {
     }
     bool straight=false,aura_slowed=false;float straight_target=0;int offscreen_grace=30,straight_bounds_grace=3,change_sounds=0;StraightLaserChanges straight_changes;
     bool fragment=false,contact_fragment=false;float travelled=0,travel_cap=0;int cancel_lock=0;
+    std::optional<float> straight_birth_speed;
     LaserShooter source;int phase=3,clock=0,age=0;bool active=true;
     unsigned graze_clock=0;
+    int player_hit_frame=-1; // The Pending contact returns 1 before later invulnerability checks.
     struct ContactSpan {float x,y,length;};
     std::optional<ContactSpan> cut_contact;
     ContactSpan contact_span()const{return cut_contact.value_or(ContactSpan{x,y,length});}
     int motion_frame=-1;
     int split_registration_frame=-1;
     bool cancel_pending=false;
+    bool rectangle_clear_registered=false; // Native flags+18 bit1, published by the late manager.
+    bool early_circle_clear_registered=false; // CPU-born edge reflections enter circle queries before their first movement.
+    u8 contact_retire_cpu_visit=0; // 1: awaits final CPU visit; 2: awaits late retirement.
     bool fixed()const{return !straight&&!curved&&!fragment;}
     // 0x52b0e0 supplies the native hit rectangle only in phases 4 and 2.
     float collisionWidth()const{return width>=32?width-(width+16)/(straight?2.f:3.f):width*.5f;}
@@ -75,6 +80,9 @@ struct InfiniteLaser {
     // 0x549570 -> 0x4d44e0: circle against the rotated hit rectangle.
     // Side strips include equality; corner-circle boundaries are strict.
     bool hitsPlayer(float px,float py,float radius=3)const{
+        // Retired controllers keep their CPU rectangle until the manager visit,
+        // but the cancellation flag suppresses subsequent physical contact.
+        if(cancel_pending)return false;
         if(curved)return active&&curve.hits(px,py,radius,width,source.type,angle);
         const auto span=contact_span();
         if(!active||(phase!=4&&phase!=2)||span.length<=16||width<=(straight?3.f:0.f))return false;
@@ -94,18 +102,44 @@ struct InfiniteLaser {
         if(!straight||!c.reflecting)return result;
         const float dx=std::cos(angle),dy=std::sin(angle),hx=x+dx*length,hy=y+dy*length;
         bool crossed=false;
-        auto bounce=[&](bool hit,float t,float newAngle){
+        auto bounce=[&](bool hit,float t,float newAngle,float edge,bool vertical){
             if(!hit)return;crossed=true;if(c.reflect_edges&16)return;
             InfiniteLaser l;l.straight=true;l.phase=2;l.source=source;l.source.angle=newAngle;l.angle=newAngle;
-            l.x=x+dx*t;l.y=y+dy*t;l.source.x=l.x;l.source.y=l.y;l.source.offset=0;l.source.speed=c.reflect_speed;
+            // 0x4d38f0 leaves the origin unchanged when the finite ray
+            // segment never intersects this edge (for example a corner child
+            // born beyond it). Do not extrapolate backward to a false point.
+            l.x=x;l.y=y;
+            if(t>=0.f&&t<=length){
+                // 4d38f0 solves the two finite lines using their rounded
+                // endpoints, slope and intercept. A direction-ray quotient
+                // changes reflected origins enough to cross movement-grid ties.
+                const float ex=hx-x,ey=hy-y;
+                if(std::abs(ex)<.01f){
+                    if(!vertical)l.y=edge;
+                }else{
+                    const float slope=ey/ex;
+                    const float intercept=y-(ey*x)/ex;
+                    if(vertical){l.x=edge;l.y=slope*edge+intercept;}
+                    else{
+                        const float delta=edge-intercept;
+                        l.x=delta/slope;l.y=(delta*slope)/slope+intercept;
+                    }
+                }
+            }
+            l.source.x=l.x;l.source.y=l.y;l.source.offset=0;l.source.speed=c.reflect_speed;
             l.source.changes[c.reflect_slot].integers[0]=c.reflect_count;
             l.length=l.source.length;l.straight_target=l.source.max_length;l.width=l.source.width;
+            // 52eb88/52ecc5 write the reflected constructor record back
+            // into the parent before spawning the new controller. Its live
+            // motion continues unchanged, but later cuts copy this record.
+            source.x=l.x;source.y=l.y;source.angle=newAngle;source.offset=0;
+            straight_birth_speed=c.reflect_speed;
             l.travelled=l.straight_target<l.length?.01f:0;result.push_back(std::move(l));
         };
-        bounce((c.reflect_edges&1)&&hy<0&&std::abs(dy)>1e-7f,-y/dy,-angle);
-        bounce((c.reflect_edges&2)&&hy>448&&std::abs(dy)>1e-7f,(448-y)/dy,-angle);
-        bounce((c.reflect_edges&4)&&hx<-148&&std::abs(dx)>1e-7f,(-148-x)/dx,std::remainder(-angle-3.141592741f,6.283185482f));
-        bounce((c.reflect_edges&8)&&hx>148&&std::abs(dx)>1e-7f,(148-x)/dx,std::remainder(-angle-3.141592741f,6.283185482f));
+        bounce((c.reflect_edges&1)&&hy<0&&std::abs(dy)>1e-7f,-y/dy,-angle,0.f,false);
+        bounce((c.reflect_edges&2)&&hy>448&&std::abs(dy)>1e-7f,(448-y)/dy,-angle,448.f,false);
+        bounce((c.reflect_edges&4)&&hx<-148&&std::abs(dx)>1e-7f,(-148-x)/dx,std::remainder(-angle-3.141592741f,6.283185482f),-148.f,true);
+        bounce((c.reflect_edges&8)&&hx>148&&std::abs(dx)>1e-7f,(148-x)/dx,std::remainder(-angle-3.141592741f,6.283185482f),148.f,true);
         if(crossed){c.reflecting=false;++change_sounds;}
         return result;
     }
@@ -122,7 +156,10 @@ struct InfiniteLaser {
             }
             active=curve.tick(width,player_x,player_y);if(curve.dynamic&&!curve.nodes.empty())angle=curve.nodes.front().angle;return;}
         if(straight){ // 0x52e0c0: grow to target, then move; optional reach cap.
+            if(!straight_birth_speed)straight_birth_speed=source.speed;
             change_sounds+=straight_changes.tick(source.changes,source.speed,angle,straight_bounds_grace,cancel_lock,[&]{
+                // 0x4f9c7d and 0x51dfff each visit newly registered segments.
+                // Reflection is allowed on the first actual manager update.
                 auto children=reflections();
                 if(reflected)for(auto&child:children)reflected->push_back(std::move(child));
                 return !straight_changes.reflecting;
@@ -279,6 +316,7 @@ struct Enemy {
     bool arrival_slow_motion=false,arrival_aura_registered=false;
     u8 spawn_hold=0;
     bool extra_birth_motion=false;
+    bool extra_birth_strengthening_visited=false;
     bool extra_credit_birth=false; // Automatic EX keeps the prior area publication during registration.
     bool extra_birth_displacement_deferred=false;
     bool hold_after_birth_update=false;
@@ -310,6 +348,7 @@ struct Bullet {
     std::optional<std::array<float,2>> cancel_halfstep_origin;
     i32 sprite=0,kind=0;
     int color=0;bool reflected=false,scripted=false,motion_advanced=false,defer_animation_update=false;
+    float animation_clock_step=1.f;
     int age=0;u32 last_tsukasa_id=0; // Bullet+104c / +1070; preserved across morphs.
     BulletChanges changes;int change_sound=-1;
     BulletGraze graze;float graze_x=0,graze_y=0;u32 graze_tint=0;
@@ -366,7 +405,7 @@ public:
     const EclProgram& enemy_program() const {return *enemy_prog_;}
 
     Enemy& spawn_enemy(const std::string& sub_name,float x,float y,i32 life,i32 item,i32 score,
-                      const std::vector<const EclProgram*>* source_programs=nullptr);
+                      const std::vector<const EclProgram*>* source_programs=nullptr,u32 reserved_id=0);
     // 0x50d8a0/0x50d800: receiving world, sender program set, life200.
     bool receive_charge_attack(int tier,float x,float y,const std::vector<const EclProgram*>& source,bool defer_initial=false,bool automatic=false);
     void initialize_pending_charge_attacks(bool automatic_only=false);
@@ -390,7 +429,7 @@ public:
     u32 unused_bullet_slots() const {return unused_bullet_slots_;}
     void tick_graze(float px,float py,float player_radius=3,bool defer_rewards=false,bool invulnerable=false);
     struct ExtraFlight {
-        u32 id=0;int character=-1,age=0,duration=0,life=200,script=-1,birth_frame=-1;
+        u32 id=0,prepared_birth_id=0;int character=-1,age=0,duration=0,life=200,script=-1,birth_frame=-1;
         float x=0,y=0,source_x=0,source_y=0,tangent_start=0,tangent_end=0;
         bool arrival_registered=false,credit_birth=false;
         std::string sub,file;std::vector<const EclProgram*> programs;
@@ -490,8 +529,8 @@ public:
     int cancel_lasers_circle(float x,float y,float radius,bool respect_lock=true,bool registered_only=false,u32 before_owner=0,bool ecl_clear=false);
     void tick_death_chains();
     void tick_vs_death_chain_cancels();
-    void cancel_death_chain_bullets(const DeathChain& chain,float radius,int frame);
-    void finish_laser_graze(bool player_contacts,float player_radius);
+    void cancel_death_chain_bullets(const DeathChain& chain,float radius,int frame,int reflected_kind=-1);
+    void finish_laser_graze(bool player_contacts,float player_radius,bool invulnerable=false);
     void finish_bullet_graze(bool player_contacts,float player_radius,bool cancel_contacts=false,u32 shield_contact=0,const std::function<bool(Bullet&)>& contact={});
     void cancel_contact_bullet(Bullet& bullet);
     // Damage rectangles inherit status bits from the manager's last freed area.
@@ -545,7 +584,7 @@ public:
     std::vector<ScreenShakeRequest> screen_shake_events;
     std::vector<i32> sound_events;
     ChargeRegion charge_region;
-    void strengthen_tsukasa_bullets(const Enemy& e);
+    void strengthen_tsukasa_bullets(const Enemy& e,bool registered_origin=false,const std::function<bool(const Bullet&,int)>& prepare_filter={});
     void apply_bullet_changes(Bullet& bullet);
     // Active only while the enemy manager dispatches constructor contact callbacks.
     const std::function<int(Enemy&)>* constructor_contacts=nullptr;
@@ -556,11 +595,12 @@ public:
     void tick_spirit_meter();
     void advance_guarded_enemy_scripts(bool first_async_only=false,const ChargeRegion* visit_region=nullptr);
     void advance_discharge_scripts(bool birth_only=false);
+    void prepare_tsukasa_birth_strengthening(float x,float y,float width,float height,float angle);
     void prepare_sanae_extra_arrivals(float x,float y,float radius,bool result_phase=false);
     void resolve_marisa_extra_arrivals(u32 newer_than=0,bool result_phase=false,GameWorld* sender=nullptr,const std::function<bool(Enemy&)>& birth_clear={},const ChargeRegion* birth_region=nullptr);
     void register_native_extra_release();
     void register_marisa_extra_arrival(const std::string& sub,float x,float y,int life,
-                                       const std::vector<const EclProgram*>& source);
+                                       const std::vector<const EclProgram*>& source,u32 reserved_id=0);
 
     std::function<int(const Enemy&,float,float)> visit_enemy_contact;
     bool enemy_graze_enabled=false;

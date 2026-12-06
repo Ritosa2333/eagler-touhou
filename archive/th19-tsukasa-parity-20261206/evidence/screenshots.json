@@ -1,0 +1,772 @@
+[
+  {
+    "title": "当前r104 · 新B7种子1843172278 · 累计/轮内13171帧 · 左网页右原版 · 13172单帧类型差异CPU核验无玩法影响，前后帧恢复；全批同构建首跑玩法5/5，严格差异保留",
+    "url": "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13171.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13171.png"
+  },
+  {
+    "title": "当前r104 · 新B7种子1843172278 · 累计/轮内13172帧 · 左网页右原版 · 13172单帧类型差异CPU核验无玩法影响，前后帧恢复；全批同构建首跑玩法5/5，严格差异保留",
+    "url": "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13172.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13172.png"
+  },
+  {
+    "title": "当前r104 · 新B7种子1843172278 · 累计/轮内13173帧 · 左网页右原版 · 13172单帧类型差异CPU核验无玩法影响，前后帧恢复；全批同构建首跑玩法5/5，严格差异保留",
+    "url": "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13173.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13173.png"
+  },
+  {
+    "title": "当前r104 · B7种子224600815 · 累计120/轮内120帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-224600815-first-run-paired/frame-120.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-224600815-first-run-paired/frame-120.png"
+  },
+  {
+    "title": "当前r104 · B7种子224600815 · 累计33149/轮内6000帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-224600815-first-run-paired/frame-33149.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-224600815-first-run-paired/frame-33149.png"
+  },
+  {
+    "title": "当前r104 · B7种子1513782765 · 累计120/轮内120帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1513782765-first-run-paired/frame-120.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1513782765-first-run-paired/frame-120.png"
+  },
+  {
+    "title": "当前r104 · B7种子1513782765 · 累计33055/轮内18000帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1513782765-first-run-paired/frame-33055.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1513782765-first-run-paired/frame-33055.png"
+  },
+  {
+    "title": "当前r104 · B7种子1611903543 · 累计120/轮内120帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1611903543-first-run-paired/frame-120.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1611903543-first-run-paired/frame-120.png"
+  },
+  {
+    "title": "当前r104 · B7种子1611903543 · 累计32871/轮内6000帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1611903543-first-run-paired/frame-32871.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1611903543-first-run-paired/frame-32871.png"
+  },
+  {
+    "title": "当前r104 · B7种子1843172278 · 累计120/轮内120帧 · 左网页右原版 · 本组玩法PASS（原始单帧类型差异保留）；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1843172278-first-run-paired/frame-120.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1843172278-first-run-paired/frame-120.png"
+  },
+  {
+    "title": "当前r104 · B7种子1843172278 · 累计34778/轮内600帧 · 左网页右原版 · 本组玩法PASS（原始单帧类型差异保留）；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1843172278-first-run-paired/frame-34778.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1843172278-first-run-paired/frame-34778.png"
+  },
+  {
+    "title": "当前r104 · B7种子1233128789 · 累计120/轮内120帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1233128789-first-run-paired/frame-120.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1233128789-first-run-paired/frame-120.png"
+  },
+  {
+    "title": "当前r104 · B7种子1233128789 · 累计30840/轮内600帧 · 左网页右原版 · 本组PASS；每组完整36000帧判定另见原始结果",
+    "url": "/images/tsukasa-r104-b7-1233128789-first-run-paired/frame-30840.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b7-1233128789-first-run-paired/frame-30840.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内7815帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7815.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7815.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内7816帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7816.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7816.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内7817帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7817.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-7816-paired-cpu-review/frame-7817.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内11847帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11847.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11847.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内11848帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11848.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11848.png"
+  },
+  {
+    "title": "当前r104 · 新B6种子1432335760 · 累计/轮内11849帧 · 左网页右原版 · 7816/11848实际CPU核验通过；本组36000帧玩法通过，严格类型差异保留",
+    "url": "/images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11849.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b6-1432335760-11848-paired-cpu-review/frame-11849.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子1598699544 · 累计26964/轮内11559帧 · 左网页右原版 · 26965单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26964.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26964.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子1598699544 · 累计26965/轮内11560帧 · 左网页右原版 · 26965单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26965.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26965.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子1598699544 · 累计26966/轮内11561帧 · 左网页右原版 · 26965单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26966.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-1598699544-26965-paired-cpu-review/frame-26966.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子487337329 · 累计5104/轮内5104帧 · 左网页右原版 · 5105单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5104.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5104.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子487337329 · 累计5105/轮内5105帧 · 左网页右原版 · 5105单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5105.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5105.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子487337329 · 累计5106/轮内5106帧 · 左网页右原版 · 5105单帧类型微差：实际CPU几何一致或双方全部门槛排除；36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5106.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-487337329-5105-paired-cpu-review/frame-5106.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子296465585 · 累计27325/轮内13362帧 · 左网页右原版 · 27326单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27325.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27325.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子296465585 · 累计27326/轮内13363帧 · 左网页右原版 · 27326单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27326.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27326.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子296465585 · 累计27327/轮内13364帧 · 左网页右原版 · 27326单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27327.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-296465585-27326-paired-cpu-review/frame-27327.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计4427/轮内4427帧 · 左网页右原版 · 4428单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4427.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4427.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计4428/轮内4428帧 · 左网页右原版 · 4428单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4428.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4428.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计4429/轮内4429帧 · 左网页右原版 · 4428单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4429.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-4428-paired-cpu-review/frame-4429.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计12632/轮内12632帧 · 左网页右原版 · 12633单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12632.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12632.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计12633/轮内12633帧 · 左网页右原版 · 12633单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12633.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12633.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子2124477657 · 累计12634/轮内12634帧 · 左网页右原版 · 12633单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12634.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-2124477657-12633-paired-cpu-review/frame-12634.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子813914961 · 累计16784/轮内16784帧 · 左网页右原版 · 16785单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16784.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16784.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子813914961 · 累计16785/轮内16785帧 · 左网页右原版 · 16785单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16785.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16785.png"
+  },
+  {
+    "title": "当前r104独立复核 · B4种子813914961 · 累计16786/轮内16786帧 · 左网页右原版 · 16785单帧类型微差：实际CPU几何一致或双方全部门槛排除；完整36000帧玩法通过，严格差异保留",
+    "url": "/images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16786.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b4-813914961-16785-paired-cpu-review/frame-16786.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第三组 · 累计31075/第二轮16347帧 · 左网页右原版 · 31076同坐标类型微差，双方实际CPU全部候选排除，余量218像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31075.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31075.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第三组 · 累计31076/第二轮16348帧 · 左网页右原版 · 31076同坐标类型微差，双方实际CPU全部候选排除，余量218像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31076.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31076.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第三组 · 累计31077/第二轮16349帧 · 左网页右原版 · 31076同坐标类型微差，双方实际CPU全部候选排除，余量218像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31077.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-635223132-31076-paired-cpu-review/frame-31077.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第一组 · 累计/第一轮12375帧 · 左网页右原版 · 12376同坐标类型微差，双方实际CPU全部候选排除，余量197像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12375.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12375.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第一组 · 累计/第一轮12376帧 · 左网页右原版 · 12376同坐标类型微差，双方实际CPU全部候选排除，余量197像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12376.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12376.png"
+  },
+  {
+    "title": "当前r104独立复核 · B3第一组 · 累计/第一轮12377帧 · 左网页右原版 · 12376同坐标类型微差，双方实际CPU全部候选排除，余量197像素；36000帧玩法通过、严格差异保留",
+    "url": "/images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12377.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b3-1529216686-12376-paired-cpu-review/frame-12377.png"
+  },
+  {
+    "title": "当前r104独立复核 · B2第四组 · 累计/第一轮12836帧 · 左网页右原版 · 12837～12845方向/焦点输入在双方Pending状态不可生效，12845同帧转Dead；严格输入差异保留，36000帧玩法通过",
+    "url": "/images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12836.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12836.png"
+  },
+  {
+    "title": "当前r104独立复核 · B2第四组 · 累计/第一轮12837帧 · 左网页右原版 · 12837～12845方向/焦点输入在双方Pending状态不可生效，12845同帧转Dead；严格输入差异保留，36000帧玩法通过",
+    "url": "/images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12837.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12837.png"
+  },
+  {
+    "title": "当前r104独立复核 · B2第四组 · 累计/第一轮12845帧 · 左网页右原版 · 12837～12845方向/焦点输入在双方Pending状态不可生效，12845同帧转Dead；严格输入差异保留，36000帧玩法通过",
+    "url": "/images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12845.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b2-fourth12837-paired-input-review/frame-12845.png"
+  },
+  {
+    "title": "当前r104独立复核 · B1第二组 · 累计31057/第二轮12040帧 · 左网页右原版 · 31058单帧类型微差，实际CPU全部候选排除，安全余量112像素，完整36000帧玩法通过；严格差异保留",
+    "url": "/images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31057.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31057.png"
+  },
+  {
+    "title": "当前r104独立复核 · B1第二组 · 累计31058/第二轮12041帧 · 左网页右原版 · 31058单帧类型微差，实际CPU全部候选排除，安全余量112像素，完整36000帧玩法通过；严格差异保留",
+    "url": "/images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31058.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31058.png"
+  },
+  {
+    "title": "当前r104独立复核 · B1第二组 · 累计31059/第二轮12042帧 · 左网页右原版 · 31058单帧类型微差，实际CPU全部候选排除，安全余量112像素，完整36000帧玩法通过；严格差异保留",
+    "url": "/images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31059.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b1-second31058-paired-cpu-review/frame-31059.png"
+  },
+  {
+    "title": "当前r104独立复核 · B5第四组 · 累计31529/第二轮13199帧 · 左网页右原版 · 31530单帧类型微差，双方实际CPU全部候选排除，玩法36000帧通过；严格原始差异保留",
+    "url": "/images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png"
+  },
+  {
+    "title": "当前r104独立复核 · B5第四组 · 累计31530/第二轮13200帧 · 左网页右原版 · 31530单帧类型微差，双方实际CPU全部候选排除，玩法36000帧通过；严格原始差异保留",
+    "url": "/images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png"
+  },
+  {
+    "title": "当前r104独立复核 · B5第四组 · 累计31531/第二轮13201帧 · 左网页右原版 · 31530单帧类型微差，双方实际CPU全部候选排除，玩法36000帧通过；严格原始差异保留",
+    "url": "/images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计/第一轮12761帧 · 左网页右原版 · 副RNG分歧已消除，完整36000帧通过",
+    "url": "/images/tsukasa-r104-b5-third12762-fixed-pair/frame-12761.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12761.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计/第一轮12762帧 · 左网页右原版 · 副RNG分歧已消除，完整36000帧通过",
+    "url": "/images/tsukasa-r104-b5-third12762-fixed-pair/frame-12762.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12762.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计/第一轮12763帧 · 左网页右原版 · 副RNG分歧已消除，完整36000帧通过",
+    "url": "/images/tsukasa-r104-b5-third12762-fixed-pair/frame-12763.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third12762-fixed-pair/frame-12763.png"
+  },
+  {
+    "title": "历史r102修前 · B5第三组 · 累计/第一轮12761帧 · 左网页右原版 · 新反射激光漏圆清，副RNG首差12762",
+    "url": "/images/tsukasa-r102-b5-third12762-before-pair/frame-12761.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12761.png"
+  },
+  {
+    "title": "历史r102修前 · B5第三组 · 累计/第一轮12762帧 · 左网页右原版 · 新反射激光漏圆清，副RNG首差12762",
+    "url": "/images/tsukasa-r102-b5-third12762-before-pair/frame-12762.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12762.png"
+  },
+  {
+    "title": "历史r102修前 · B5第三组 · 累计/第一轮12763帧 · 左网页右原版 · 新反射激光漏圆清，副RNG首差12762",
+    "url": "/images/tsukasa-r102-b5-third12762-before-pair/frame-12763.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-third12762-before-pair/frame-12763.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计34459/第二轮15002帧 · 左网页右原版 · 玩法/RNG差异0，完整36000帧严格通过",
+    "url": "/images/tsukasa-r104-b5-third34460-fixed-pair/frame-34459.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34459.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计34460/第二轮15003帧 · 左网页右原版 · 玩法/RNG差异0，完整36000帧严格通过",
+    "url": "/images/tsukasa-r104-b5-third34460-fixed-pair/frame-34460.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34460.png"
+  },
+  {
+    "title": "当前r104修复后 · B5第三组 · 累计34461/第二轮15004帧 · 左网页右原版 · 玩法/RNG差异0，完整36000帧严格通过",
+    "url": "/images/tsukasa-r104-b5-third34460-fixed-pair/frame-34461.png",
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "historicalRepairEvidence": false,
+    "path": "images/tsukasa-r104-b5-third34460-fixed-pair/frame-34461.png"
+  },
+  {
+    "title": "历史r103第三组修前 · 累计34459/第二轮15002帧 · 左网页右原版 · 主副RNG首差34460、CPU首差34461，待修复",
+    "url": "/images/tsukasa-r103-b5-third34460-before-pair/frame-34459.png",
+    "wasmSha256": "76a82986b71e18be9191197a71750d2dc122a9b25215289ebce24a660b117c4f",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34459.png"
+  },
+  {
+    "title": "历史r103第三组修前 · 累计34460/第二轮15003帧 · 左网页右原版 · 主副RNG首差34460、CPU首差34461，待修复",
+    "url": "/images/tsukasa-r103-b5-third34460-before-pair/frame-34460.png",
+    "wasmSha256": "76a82986b71e18be9191197a71750d2dc122a9b25215289ebce24a660b117c4f",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34460.png"
+  },
+  {
+    "title": "历史r103第三组修前 · 累计34461/第二轮15004帧 · 左网页右原版 · 主副RNG首差34460、CPU首差34461，待修复",
+    "url": "/images/tsukasa-r103-b5-third34460-before-pair/frame-34461.png",
+    "wasmSha256": "76a82986b71e18be9191197a71750d2dc122a9b25215289ebce24a660b117c4f",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r103-b5-third34460-before-pair/frame-34461.png"
+  },
+  {
+    "title": "历史r102修复验证 · B5第一组 · 累计28159/第2轮12000帧 · 左网页右原版 · 首差27318已消除，完整36000帧玩法回归通过",
+    "url": "/images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28159.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28159.png"
+  },
+  {
+    "title": "历史r102修复验证 · B5第一组 · 累计28898/第3轮120帧 · 左网页右原版 · 首差27318已消除，完整36000帧玩法回归通过",
+    "url": "/images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28898.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-28898.png"
+  },
+  {
+    "title": "历史r102修复验证 · B5第一组 · 累计29078/第3轮300帧 · 左网页右原版 · 首差27318已消除，完整36000帧玩法回归通过",
+    "url": "/images/tsukasa-r102-b5-first-angle-fixed-pair/frame-29078.png",
+    "wasmSha256": "93920b3afb85b89287e53f0bf127fbf9d1ac8be87922b660ffd0384447288a8a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r102-b5-first-angle-fixed-pair/frame-29078.png"
+  },
+  {
+    "title": "历史r101修复验证 · B5第二组 · 累计30803/第三轮120帧 · 左网页右原版 · 首差29264已消除，完整36000帧回归通过（不是新五组首跑）",
+    "url": "/images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30803.png",
+    "wasmSha256": "35028334b64813abf9bde5dcbd78391eac9507ea339e677799da755f93e1a75d",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30803.png"
+  },
+  {
+    "title": "历史r101修复验证 · B5第二组 · 累计30983/第三轮300帧 · 左网页右原版 · 首差29264已消除，完整36000帧回归通过（不是新五组首跑）",
+    "url": "/images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30983.png",
+    "wasmSha256": "35028334b64813abf9bde5dcbd78391eac9507ea339e677799da755f93e1a75d",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-30983.png"
+  },
+  {
+    "title": "历史r101修复验证 · B5第二组 · 累计31133/第三轮450帧 · 左网页右原版 · 首差29264已消除，完整36000帧回归通过（不是新五组首跑）",
+    "url": "/images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-31133.png",
+    "wasmSha256": "35028334b64813abf9bde5dcbd78391eac9507ea339e677799da755f93e1a75d",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r101-b5-second-death-options-fixed-pair/frame-31133.png"
+  },
+  {
+    "title": "历史r100证据 · B5第四组独立玩法审核通过 · 累计31529/第2轮13199帧 · 左网页右原版 · 31530单帧类型变化已核实不影响CPU/碰撞/擦弹，严格差异数保留",
+    "url": "/images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31529.png"
+  },
+  {
+    "title": "历史r100证据 · B5第四组独立玩法审核通过 · 累计31530/第2轮13200帧 · 左网页右原版 · 31530单帧类型变化已核实不影响CPU/碰撞/擦弹，严格差异数保留",
+    "url": "/images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31530.png"
+  },
+  {
+    "title": "历史r100证据 · B5第四组独立玩法审核通过 · 累计31531/第2轮13201帧 · 左网页右原版 · 31530单帧类型变化已核实不影响CPU/碰撞/擦弹，严格差异数保留",
+    "url": "/images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b5-fourth-1448255763-31530-paired-cpu-review/frame-31531.png"
+  },
+  {
+    "title": "历史r100证据 · 全新B5第一组实质失败修前 · 首差27318帧 · 本图累计28159/第2轮12000帧 · 左网页右原版 · 持续输入/位置/RNG/敌弹分歧，未计通过",
+    "url": "/images/tsukasa-r100-b5-first27318-full-failure-pair/frame-28159.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b5-first27318-full-failure-pair/frame-28159.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计4427/第1轮4427帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4427.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4427.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计4428/第1轮4428帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4428.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4428.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计4429/第1轮4429帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4429.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-4428-paired-cpu-review/frame-4429.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计12632/第1轮12632帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12632.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12632.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计12633/第1轮12633帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12633.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12633.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子2124477657 · 累计12634/第1轮12634帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12634.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-2124477657-12633-paired-cpu-review/frame-12634.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子1598699544 · 累计26964/第2轮11559帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26964.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26964.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子1598699544 · 累计26965/第2轮11560帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26965.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26965.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子1598699544 · 累计26966/第2轮11561帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26966.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-1598699544-26965-paired-cpu-review/frame-26966.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子487337329 · 累计5104/第1轮5104帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5104.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5104.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子487337329 · 累计5105/第1轮5105帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5105.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5105.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4 · 种子487337329 · 累计5106/第1轮5106帧 · 左网页右原版 · 单帧类型差异的实际CPU几何或避让排除已核实，严格差异数保留",
+    "url": "/images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5106.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b4-487337329-5105-paired-cpu-review/frame-5106.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第三组 · 累计31075/第2轮16347帧 · 左网页右原版 · 单帧同坐标描述符差异已核实不影响碰撞、擦弹及实际CPU候选",
+    "url": "/images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31075.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31075.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第三组 · 累计31076/第2轮16348帧 · 左网页右原版 · 单帧同坐标描述符差异已核实不影响碰撞、擦弹及实际CPU候选",
+    "url": "/images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31076.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31076.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第三组 · 累计31077/第2轮16349帧 · 左网页右原版 · 单帧同坐标描述符差异已核实不影响碰撞、擦弹及实际CPU候选",
+    "url": "/images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31077.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-third31076-r100-paired-micro-review/frame-31077.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第一组 · 累计/第1轮12375帧 · 左网页右原版 · 12376单帧同坐标描述符差异，实际CPU范围与18个候选均不受影响已独立核实",
+    "url": "/images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12375.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12375.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第一组 · 累计/第1轮12376帧 · 左网页右原版 · 12376单帧同坐标描述符差异，实际CPU范围与18个候选均不受影响已独立核实",
+    "url": "/images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12376.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12376.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第一组 · 累计/第1轮12377帧 · 左网页右原版 · 12376单帧同坐标描述符差异，实际CPU范围与18个候选均不受影响已独立核实",
+    "url": "/images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12377.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-first12376-r100-paired-micro-review/frame-12377.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B2第四组 · 累计/第1轮12836帧 · 左网页右原版 · 12837–12845共9帧严格方向输入差异，中弹阶段实际禁用且全程玩法一致已独立核实",
+    "url": "/images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12836.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12836.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B2第四组 · 累计/第1轮12837帧 · 左网页右原版 · 12837–12845共9帧严格方向输入差异，中弹阶段实际禁用且全程玩法一致已独立核实",
+    "url": "/images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12837.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12837.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B2第四组 · 累计/第1轮12845帧 · 左网页右原版 · 12837–12845共9帧严格方向输入差异，中弹阶段实际禁用且全程玩法一致已独立核实",
+    "url": "/images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12845.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b2-fourth12837-paired-input-review/frame-12845.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B1第二组 · 累计31057/第2轮12040帧 · 左网页右原版 · 31058单帧同坐标描述符差异，当前构建CPU几何及全程玩法独立审核通过",
+    "url": "/images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31057.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31057.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B1第二组 · 累计31058/第2轮12041帧 · 左网页右原版 · 31058单帧同坐标描述符差异，当前构建CPU几何及全程玩法独立审核通过",
+    "url": "/images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31058.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31058.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B1第二组 · 累计31059/第2轮12042帧 · 左网页右原版 · 31058单帧同坐标描述符差异，当前构建CPU几何及全程玩法独立审核通过",
+    "url": "/images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31059.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-r100-b1-second31058-paired-micro-review/frame-31059.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第一组 · 累计27325/第2轮13362帧 · 左网页右原版 · 27326同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27325.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27325.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第一组 · 累计27326/第2轮13363帧 · 左网页右原版 · 27326同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27326.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27326.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第一组 · 累计27327/第2轮13364帧 · 左网页右原版 · 27326同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27327.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-first27326-r100-paired-micro-review/frame-27327.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第三组 · 累计/第1轮16784帧 · 左网页右原版 · 16785同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16784.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16784.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第三组 · 累计/第1轮16785帧 · 左网页右原版 · 16785同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16785.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16785.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B4第三组 · 累计/第1轮16786帧 · 左网页右原版 · 16785同坐标描述符1帧严格差异，实际碰撞/擦弹/CPU无影响已独立核实",
+    "url": "/images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16786.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b4-third16785-r100-paired-micro-review/frame-16786.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计13703/第1轮13703帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13703.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13703.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计13704/第1轮13704帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13704.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13704.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计13705/第1轮13705帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13705.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-13705.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计17036/第2轮84帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17036.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17036.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计17037/第2轮85帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17037.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17037.png"
+  },
+  {
+    "title": "历史r100证据 · 管牧典r100旧B3第二组修后 · 累计17038/第2轮86帧 · 左网页右原版 · 主RNG/输入/位置/敌弹超差0帧；副RNG15帧窗口已恢复并保留严格记录",
+    "url": "/images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17038.png",
+    "wasmSha256": "586b64556ce42efbe0583f57d4ef4d8cc8f525685be6accf0217fc5b235d414a",
+    "historicalRepairEvidence": true,
+    "path": "images/tsukasa-b3-second13704-diagnostic-r100-paired-after/frame-17038.png"
+  }
+]

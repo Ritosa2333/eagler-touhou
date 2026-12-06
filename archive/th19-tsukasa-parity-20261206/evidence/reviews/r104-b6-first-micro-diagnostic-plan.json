@@ -1,0 +1,129 @@
+{
+  "seed": 316812315,
+  "secondary": 957250090,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b6-20261205\\th19-web-EDYJ4W\\report.json",
+  "fullReportSha256": "2693dc1832dd8ae463d385df17dfcaddabaf7a4f26339546bcee34049654cc24",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\native-316812315\\present-kw8xsptl",
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b6-20261205\\th19-web-EDYJ4W",
+  "microReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\independent-micro-components-316812315.json",
+  "unhandledEntities": 44,
+  "unhandledFrames": [
+    31147,
+    31148,
+    31149,
+    31150,
+    31151,
+    31152,
+    31153,
+    31154,
+    31155,
+    31156,
+    31157,
+    31158,
+    31159,
+    32157,
+    32158,
+    32159,
+    32160,
+    32161,
+    32162,
+    32163,
+    32164,
+    32165,
+    32166,
+    32167
+  ],
+  "targetWindows": [
+    {
+      "firstContinuous": 31147,
+      "lastContinuous": 31159,
+      "nativeGeneration": 1,
+      "firstLocal": 12087,
+      "lastLocal": 12099,
+      "webThrough": 31179,
+      "cpuLocalWindow": [
+        12086,
+        12100
+      ],
+      "imageContinuous": [
+        31146,
+        31147,
+        31153,
+        31159,
+        31160
+      ]
+    },
+    {
+      "firstContinuous": 32157,
+      "lastContinuous": 32167,
+      "nativeGeneration": 1,
+      "firstLocal": 13097,
+      "lastLocal": 13107,
+      "webThrough": 32187,
+      "cpuLocalWindow": [
+        13096,
+        13108
+      ],
+      "imageContinuous": [
+        32156,
+        32157,
+        32162,
+        32167,
+        32168
+      ]
+    }
+  ],
+  "secondaryWindows": [
+    [
+      32371,
+      32380
+    ],
+    [
+      32382,
+      32384
+    ],
+    [
+      32386,
+      32421
+    ],
+    [
+      32424,
+      32433
+    ],
+    [
+      32435,
+      32462
+    ],
+    [
+      33144,
+      33218
+    ],
+    [
+      33220,
+      33225
+    ],
+    [
+      33229,
+      33230
+    ],
+    [
+      33232,
+      33257
+    ],
+    [
+      33653,
+      33665
+    ]
+  ],
+  "secondaryRecoversInsideRound": true,
+  "everyRoundAndPreviousBothRngExact": true,
+  "finalBothRngExact": true,
+  "remainingFailedChecks": [
+    "allMismatchEntitiesClassified"
+  ],
+  "physicalGrazeMarginMinimum": 95.90709029593759,
+  "next": "Finish all B6firstfullruns on same frozen source. If batch has substantive core failures prioritize fixing them; otherwise build read-only observer only these native generation/local windows, native prefixidentity against firstfullreport, currentWASM replayeachband separately andprove every raw descriptor via actual CPU geometry or both complete gates exclusion. Entireprefixmatch required; retainall55rawframes andsecondary strictdifferences; never forceRNG/wave/state. Do not count firstPASS before proof.",
+  "noProductOrHarnessChangesDuringBatch": true,
+  "createdAt": "2026-12-05T11:34:54.962803+00:00"
+}

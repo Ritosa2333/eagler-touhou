@@ -1,0 +1,152 @@
+{
+  "accepted": true,
+  "completedAt": "2026-12-05T12:56:50.140141+00:00",
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "catUpload": {
+    "pr": "https://github.com/Ritosa2333/eagler-touhou/pull/214",
+    "commit": "fc94801ae68f0ced02c78aa2383aabc79ad39d7c",
+    "comment": "https://github.com/Ritosa2333/eagler-touhou/pull/214#issuecomment-7374995623",
+    "author": "Idle233333 <132566532+Idle233333@users.noreply.github.com>",
+    "snapshotCountVerified": 106,
+    "docsChecked": 614,
+    "nextCharacter": 8,
+    "tsukasaPushAuthorized": false
+  },
+  "tsukasaCharacter": 8,
+  "mode": "Lunatic CPUvCPU 8vs8 no ability cards",
+  "defaultAccepted": true,
+  "oldRegressionAccepted": 28,
+  "freshBatch": "B7",
+  "freshFiveFirstAttemptGameplayPass": true,
+  "passed": 5,
+  "total": 5,
+  "framesPerSeed": 36000,
+  "totalSimulatedFramesPerEndpoint": 180000,
+  "sourceAndRuntimeAndHarnessHashesReverified": true,
+  "productOrComparisonChangesDuringBatch": false,
+  "rngWaveOrStateOverrides": false,
+  "matchingTolerance": 0.021,
+  "pixelOrStrictRawIdentityClaimed": false,
+  "baselineEvidence": [
+    {
+      "seed": 224600815,
+      "secondary": 2040288518,
+      "frames": 36000,
+      "nativeRounds": [
+        1,
+        2,
+        3
+      ],
+      "firstAttemptGameplayPass": true,
+      "rawOverToleranceFrames": 0,
+      "rawSecondaryDifference": {
+        "frame": 24445,
+        "web": 980034664,
+        "original": 327698686
+      },
+      "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-9d8tEV\\report.json",
+      "fullReportSha256": "eefd7e47efed5135af71ecdb566fd67eaad40c8ead690a1e4ca275d665ffcf36",
+      "nativeCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\native-coverage-224600815.json",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-micro-components-224600815.json"
+    },
+    {
+      "seed": 1513782765,
+      "secondary": 634553198,
+      "frames": 36000,
+      "nativeRounds": [
+        1,
+        2
+      ],
+      "firstAttemptGameplayPass": true,
+      "rawOverToleranceFrames": 0,
+      "rawSecondaryDifference": {
+        "frame": 13261,
+        "web": 1656821684,
+        "original": 862290731
+      },
+      "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-yaRqTc\\report.json",
+      "fullReportSha256": "6f86192bd87b493d5c4e19b2559aecb9014db60423c79d66f8e7ec6f093e073e",
+      "nativeCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\native-coverage-1513782765.json",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-micro-components-1513782765.json"
+    },
+    {
+      "seed": 1611903543,
+      "secondary": 477719789,
+      "frames": 36000,
+      "nativeRounds": [
+        1,
+        2,
+        3
+      ],
+      "firstAttemptGameplayPass": true,
+      "rawOverToleranceFrames": 0,
+      "rawSecondaryDifference": null,
+      "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-GraEHy\\report.json",
+      "fullReportSha256": "bf764a3c08083c0e66975b856ec59e36b38336599d3310c6be0e6b3108771280",
+      "nativeCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\native-coverage-1611903543.json",
+      "gameplayProof": null
+    },
+    {
+      "seed": 1843172278,
+      "secondary": 818866992,
+      "frames": 36000,
+      "nativeRounds": [
+        1,
+        2,
+        3
+      ],
+      "firstAttemptGameplayPass": true,
+      "rawOverToleranceFrames": 1,
+      "rawSecondaryDifference": {
+        "frame": 17556,
+        "web": 857434226,
+        "original": 774660552
+      },
+      "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-5nQr1U\\report.json",
+      "fullReportSha256": "0ba10f7416a32a09e1344307423cce86972a3e9a5b191cd66e6d76bf3b013061",
+      "nativeCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\native-coverage-1843172278.json",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-r104-cpu-descriptor-1843172278.json"
+    },
+    {
+      "seed": 1233128789,
+      "secondary": 834040287,
+      "frames": 36000,
+      "nativeRounds": [
+        1,
+        2,
+        3
+      ],
+      "firstAttemptGameplayPass": true,
+      "rawOverToleranceFrames": 1,
+      "rawSecondaryDifference": {
+        "frame": 12931,
+        "web": 502148152,
+        "original": 449275265
+      },
+      "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-vGcP4D\\report.json",
+      "fullReportSha256": "3d3a973beba7e9c4b390db77f98f9099a78a249660fd673b0c0f6205115650fa",
+      "nativeCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\native-coverage-1233128789.json",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-micro-components-1233128789.json"
+    }
+  ],
+  "independentDescriptorProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-r104-cpu-descriptor-1843172278.json",
+  "pairedScreenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\paired-first-run-screenshot-receipts.json",
+  "differenceScreenshots": [
+    "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13171.png",
+    "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13172.png",
+    "/images/tsukasa-r104-b7-1843172278-13172-paired-cpu-review/frame-13173.png"
+  ],
+  "b6StillUnaccepted": true,
+  "tsukasaGithubPushed": false,
+  "publicProgress": "http://38.22.95.250:18480/",
+  "publicApiVerifiedHttp": 200,
+  "publicApiVerifiedGameplayPassed": 5,
+  "publicApiVerifiedStrictPassed": 1,
+  "publicDifferenceImagesVerifiedHttp": [
+    200,
+    200,
+    200
+  ],
+  "publicVerificationAt": "2026-12-05T13:00:39.239882+00:00",
+  "screenshotsReviewed": "B7 five late-run same-frame pairs; mismatch13171/13172/13173 all viewed; B6 third7815/7816/7817 and11847/11848/11849 viewed. All source build labels and raw difference counts retained."
+}

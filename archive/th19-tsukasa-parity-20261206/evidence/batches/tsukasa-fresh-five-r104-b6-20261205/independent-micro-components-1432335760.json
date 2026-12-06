@@ -1,0 +1,441 @@
+{
+  "seed": 1432335760,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": false,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": false,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 1694,
+    "overToleranceFrames": 2,
+    "firstOverTolerance": {
+      "frame": 7816,
+      "side": 1,
+      "native": [
+        33,
+        1,
+        132.5777130126953,
+        239.24420166015625
+      ],
+      "web": [
+        33,
+        1,
+        129.1990509033203,
+        194.75868225097656
+      ],
+      "delta": 44.48551940917969
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 344.1846923828125,
+    "overToleranceFrameNumbers": [
+      7816,
+      11848
+    ]
+  },
+  "componentCounts": {
+    "unhandled": 14
+  },
+  "minimumActualGrazeMargin": 146.63709623431382,
+  "secondaryWindows": [],
+  "bulletWindows": [
+    [
+      7816,
+      7816
+    ],
+    [
+      11848,
+      11848
+    ]
+  ],
+  "roundBoundaries": [
+    12493,
+    27485
+  ],
+  "unhandled": [
+    {
+      "frame": 7816,
+      "side": 1,
+      "stream": "native",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        132.5777130126953,
+        239.24420166015625
+      ],
+      "actualGrazeMargin": 146.63709623431382,
+      "category": "unhandled"
+    },
+    {
+      "frame": 7816,
+      "side": 1,
+      "stream": "web",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        132.5777130126953,
+        239.24420166015625
+      ],
+      "actualGrazeMargin": 147.44805891752702,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -122.0932846069336,
+        167.9906463623047
+      ],
+      "actualGrazeMargin": 195.37171466015508,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -106.09912872314453,
+        171.65579223632812
+      ],
+      "actualGrazeMargin": 192.30040494519585,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -114.40283203125,
+        171.1614227294922
+      ],
+      "actualGrazeMargin": 192.35054402961455,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -128.00144958496094,
+        174.1529083251953
+      ],
+      "actualGrazeMargin": 189.26589549654014,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -103.46383666992188,
+        179.77593994140625
+      ],
+      "actualGrazeMargin": 184.41055949909816,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -116.2791519165039,
+        179.34915161132812
+      ],
+      "actualGrazeMargin": 184.10644508327607,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -116.2791519165039,
+        179.34915161132812
+      ],
+      "actualGrazeMargin": 184.22516618282455,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -103.46383666992188,
+        179.77593994140625
+      ],
+      "actualGrazeMargin": 184.52928059864664,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -128.00144958496094,
+        174.1529083251953
+      ],
+      "actualGrazeMargin": 189.38461659608862,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -114.40283203125,
+        171.1614227294922
+      ],
+      "actualGrazeMargin": 192.46926512916303,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -106.09912872314453,
+        171.65579223632812
+      ],
+      "actualGrazeMargin": 192.41912604474433,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -122.0932846069336,
+        167.9906463623047
+      ],
+      "actualGrazeMargin": 195.49043575970356,
+      "category": "unhandled"
+    }
+  ],
+  "edgeMismatch": [],
+  "details": [
+    {
+      "frame": 7816,
+      "side": 1,
+      "stream": "native",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        132.5777130126953,
+        239.24420166015625
+      ],
+      "actualGrazeMargin": 146.63709623431382,
+      "category": "unhandled"
+    },
+    {
+      "frame": 7816,
+      "side": 1,
+      "stream": "web",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        132.5777130126953,
+        239.24420166015625
+      ],
+      "actualGrazeMargin": 147.44805891752702,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -122.0932846069336,
+        167.9906463623047
+      ],
+      "actualGrazeMargin": 195.37171466015508,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -106.09912872314453,
+        171.65579223632812
+      ],
+      "actualGrazeMargin": 192.30040494519585,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 4,
+      "color": 10,
+      "position": [
+        -114.40283203125,
+        171.1614227294922
+      ],
+      "actualGrazeMargin": 192.35054402961455,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -128.00144958496094,
+        174.1529083251953
+      ],
+      "actualGrazeMargin": 189.26589549654014,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -103.46383666992188,
+        179.77593994140625
+      ],
+      "actualGrazeMargin": 184.41055949909816,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "native",
+      "kind": 31,
+      "color": 1,
+      "position": [
+        -116.2791519165039,
+        179.34915161132812
+      ],
+      "actualGrazeMargin": 184.10644508327607,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -116.2791519165039,
+        179.34915161132812
+      ],
+      "actualGrazeMargin": 184.22516618282455,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -103.46383666992188,
+        179.77593994140625
+      ],
+      "actualGrazeMargin": 184.52928059864664,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 9,
+      "color": 13,
+      "position": [
+        -128.00144958496094,
+        174.1529083251953
+      ],
+      "actualGrazeMargin": 189.38461659608862,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -114.40283203125,
+        171.1614227294922
+      ],
+      "actualGrazeMargin": 192.46926512916303,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -106.09912872314453,
+        171.65579223632812
+      ],
+      "actualGrazeMargin": 192.41912604474433,
+      "category": "unhandled"
+    },
+    {
+      "frame": 11848,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 10,
+      "position": [
+        -122.0932846069336,
+        167.9906463623047
+      ],
+      "actualGrazeMargin": 195.49043575970356,
+      "category": "unhandled"
+    }
+  ],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b6-20261205\\th19-web-RLBT3O\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-05T11:41:43.974439+00:00"
+}

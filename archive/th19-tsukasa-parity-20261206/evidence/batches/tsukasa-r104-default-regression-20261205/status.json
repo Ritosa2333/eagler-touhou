@@ -1,0 +1,55 @@
+[
+  {
+    "seed": 3058262,
+    "secondary": 424182232,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-default-20261203\\native-3058262\\present-k5gf1sq7",
+    "phase": "PASS",
+    "webPass": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-default-regression-20261205\\th19-web-vaLNlC",
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 28722,
+        "web": 2005657312,
+        "original": 42365819
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 3374,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.001190185546875,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "isolatedSecondaryFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 28722,
+        "web": 2005657312,
+        "original": 42365819
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-default-regression-20261205\\th19-web-vaLNlC\\report.json",
+      "regressionOnly": true,
+      "firstAttemptGameplayPass": false
+    },
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "noRuntimeOverrideOrFailure": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-default-regression-20261205\\independent-micro-components-3058262.json"
+  }
+]

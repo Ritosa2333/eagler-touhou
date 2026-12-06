@@ -1,0 +1,27 @@
+{
+  "passed": 4,
+  "total": 4,
+  "results": [
+    {
+      "test": "enemy-movement-angle",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "tsukasa-strengthening",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "world-limits",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "test": "straight-reflection-circle",
+      "exitCode": 0,
+      "passed": true
+    }
+  ],
+  "note": "提交前更新旧测试的成熟激光注册及实际manager夹具，产品冻结输入未改变"
+}

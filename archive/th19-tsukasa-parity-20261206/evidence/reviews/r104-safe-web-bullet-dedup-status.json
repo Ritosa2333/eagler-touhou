@@ -1,0 +1,11 @@
+{
+  "stage": "all-candidates-reviewed",
+  "pid": 12004,
+  "checked": 40,
+  "linked": 25,
+  "logicalDuplicateBytes": 1982360169,
+  "diskFreeBefore": 2280693760,
+  "diskFreeNow": 5123321856,
+  "noEvidenceOrPathsRemoved": true,
+  "time": "2026-12-05T11:26:41.784065+00:00"
+}

@@ -1,0 +1,1939 @@
+{
+  "seed": 316812315,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": false,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": false,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 3090,
+    "overToleranceFrames": 55,
+    "firstOverTolerance": {
+      "frame": 31147,
+      "side": 1,
+      "native": [
+        31,
+        1,
+        -112.53093719482422,
+        229.58526611328125
+      ],
+      "web": [
+        33,
+        1,
+        -123.80743408203125,
+        264.8931884765625
+      ]
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 297.80316162109375,
+    "overToleranceFrameNumbers": [
+      31147,
+      31148,
+      31149,
+      31150,
+      31151,
+      31152,
+      31153,
+      31154,
+      31155,
+      31156,
+      31157,
+      31158,
+      31159,
+      32157,
+      32158,
+      32159,
+      32160,
+      32161,
+      32162,
+      32163,
+      32164,
+      32165,
+      32166,
+      32167,
+      32168,
+      32169,
+      32170,
+      32171,
+      32172,
+      32173,
+      32174,
+      32175,
+      32176,
+      32177,
+      32178,
+      32179,
+      32180,
+      32181,
+      32182,
+      32183,
+      32184,
+      32185,
+      32186,
+      32187,
+      32188,
+      32189,
+      32190,
+      32191,
+      32192,
+      32193,
+      32194,
+      32195,
+      32196,
+      32197,
+      32198
+    ]
+  },
+  "componentCounts": {
+    "unhandled": 44,
+    "outbound-census": 48
+  },
+  "minimumActualGrazeMargin": 95.90709029593759,
+  "secondaryWindows": [
+    [
+      32371,
+      32380
+    ],
+    [
+      32382,
+      32384
+    ],
+    [
+      32386,
+      32421
+    ],
+    [
+      32424,
+      32433
+    ],
+    [
+      32435,
+      32462
+    ],
+    [
+      33144,
+      33218
+    ],
+    [
+      33220,
+      33225
+    ],
+    [
+      33229,
+      33230
+    ],
+    [
+      33232,
+      33257
+    ],
+    [
+      33653,
+      33665
+    ]
+  ],
+  "bulletWindows": [
+    [
+      31147,
+      31159
+    ],
+    [
+      32157,
+      32198
+    ]
+  ],
+  "roundBoundaries": [
+    19060,
+    33974
+  ],
+  "unhandled": [
+    {
+      "frame": 31147,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -123.80743408203125,
+        264.8931884765625
+      ],
+      "actualGrazeMargin": 131.70696596224565,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31147,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -123.80743408203125,
+        264.8931884765625
+      ],
+      "actualGrazeMargin": 130.89600327903244,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31148,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -125.0036392211914,
+        266.8341979980469
+      ],
+      "actualGrazeMargin": 126.75301758931231,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31148,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -125.0036392211914,
+        266.8341979980469
+      ],
+      "actualGrazeMargin": 125.94205490609912,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31149,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -126.19984436035156,
+        268.77520751953125
+      ],
+      "actualGrazeMargin": 121.80429883917607,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31149,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -126.19984436035156,
+        268.77520751953125
+      ],
+      "actualGrazeMargin": 120.99333615596288,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31150,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -127.39604949951172,
+        270.7162170410156
+      ],
+      "actualGrazeMargin": 116.8612928675473,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31150,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -127.39604949951172,
+        270.7162170410156
+      ],
+      "actualGrazeMargin": 116.05033018433411,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31151,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -128.59225463867188,
+        272.6572265625
+      ],
+      "actualGrazeMargin": 111.92454356815246,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31151,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -128.59225463867188,
+        272.6572265625
+      ],
+      "actualGrazeMargin": 111.11358088493927,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31152,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -129.78846740722656,
+        274.5982360839844
+      ],
+      "actualGrazeMargin": 106.99466925172037,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31152,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -129.78846740722656,
+        274.5982360839844
+      ],
+      "actualGrazeMargin": 106.18370656850718,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31153,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -130.98468017578125,
+        276.53924560546875
+      ],
+      "actualGrazeMargin": 105.10910501947303,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31153,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -130.98468017578125,
+        276.53924560546875
+      ],
+      "actualGrazeMargin": 104.29814233625984,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31154,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -132.18089294433594,
+        278.4802551269531
+      ],
+      "actualGrazeMargin": 103.46396469935065,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31154,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -132.18089294433594,
+        278.4802551269531
+      ],
+      "actualGrazeMargin": 102.65300201613746,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31155,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -133.37710571289062,
+        280.4212646484375
+      ],
+      "actualGrazeMargin": 102.06738147013535,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31155,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -133.37710571289062,
+        280.4212646484375
+      ],
+      "actualGrazeMargin": 101.25641878692215,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31156,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -134.5733184814453,
+        282.3622741699219
+      ],
+      "actualGrazeMargin": 100.92654950033462,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31156,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -134.5733184814453,
+        282.3622741699219
+      ],
+      "actualGrazeMargin": 100.11558681712143,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31157,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -135.76953125,
+        284.30328369140625
+      ],
+      "actualGrazeMargin": 100.04755252963825,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31157,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -135.76953125,
+        284.30328369140625
+      ],
+      "actualGrazeMargin": 99.23658984642506,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31158,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -136.9657440185547,
+        286.2442932128906
+      ],
+      "actualGrazeMargin": 96.71805297915078,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31158,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -136.9657440185547,
+        286.2442932128906
+      ],
+      "actualGrazeMargin": 95.90709029593759,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31159,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -138.16195678710938,
+        288.185302734375
+      ],
+      "actualGrazeMargin": 98.90563418221153,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31159,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -138.16195678710938,
+        288.185302734375
+      ],
+      "actualGrazeMargin": 98.09467149899834,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32157,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        143.77374267578125,
+        309.92364501953125
+      ],
+      "actualGrazeMargin": 141.57573313990378,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32157,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        143.77374267578125,
+        309.92364501953125
+      ],
+      "actualGrazeMargin": 140.7647704566906,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32158,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        144.625732421875,
+        312.1673278808594
+      ],
+      "actualGrazeMargin": 143.81384955217868,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32158,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        144.625732421875,
+        312.1673278808594
+      ],
+      "actualGrazeMargin": 143.0028868689655,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32159,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        145.47772216796875,
+        314.4110107421875
+      ],
+      "actualGrazeMargin": 145.25692094754868,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32159,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        145.47772216796875,
+        314.4110107421875
+      ],
+      "actualGrazeMargin": 144.44595826433547,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32160,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        146.3297119140625,
+        316.6546936035156
+      ],
+      "actualGrazeMargin": 146.7865455282497,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32160,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        146.3297119140625,
+        316.6546936035156
+      ],
+      "actualGrazeMargin": 145.97558284503648,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32161,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        147.18170166015625,
+        318.89837646484375
+      ],
+      "actualGrazeMargin": 148.4006571553918,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32161,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        147.18170166015625,
+        318.89837646484375
+      ],
+      "actualGrazeMargin": 147.5896944721786,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32162,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        148.03369140625,
+        321.1420593261719
+      ],
+      "actualGrazeMargin": 150.09714623268292,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32162,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        148.03369140625,
+        321.1420593261719
+      ],
+      "actualGrazeMargin": 149.28618354946974,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32163,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        148.88568115234375,
+        323.3857421875
+      ],
+      "actualGrazeMargin": 151.8738704897031,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32163,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        148.88568115234375,
+        323.3857421875
+      ],
+      "actualGrazeMargin": 151.06290780648993,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32164,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        149.7376708984375,
+        325.6294250488281
+      ],
+      "actualGrazeMargin": 152.9177025163479,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32165,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        150.58966064453125,
+        327.87310791015625
+      ],
+      "actualGrazeMargin": 154.84839008353234,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32166,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        151.441650390625,
+        330.1167907714844
+      ],
+      "actualGrazeMargin": 156.8527889550262,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32167,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        152.29364013671875,
+        332.3604736328125
+      ],
+      "actualGrazeMargin": 158.92872182383908,
+      "category": "unhandled"
+    }
+  ],
+  "edgeMismatch": [],
+  "details": [
+    {
+      "frame": 31147,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -123.80743408203125,
+        264.8931884765625
+      ],
+      "actualGrazeMargin": 131.70696596224565,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31147,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -123.80743408203125,
+        264.8931884765625
+      ],
+      "actualGrazeMargin": 130.89600327903244,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31148,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -125.0036392211914,
+        266.8341979980469
+      ],
+      "actualGrazeMargin": 126.75301758931231,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31148,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -125.0036392211914,
+        266.8341979980469
+      ],
+      "actualGrazeMargin": 125.94205490609912,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31149,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -126.19984436035156,
+        268.77520751953125
+      ],
+      "actualGrazeMargin": 121.80429883917607,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31149,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -126.19984436035156,
+        268.77520751953125
+      ],
+      "actualGrazeMargin": 120.99333615596288,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31150,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -127.39604949951172,
+        270.7162170410156
+      ],
+      "actualGrazeMargin": 116.8612928675473,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31150,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -127.39604949951172,
+        270.7162170410156
+      ],
+      "actualGrazeMargin": 116.05033018433411,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31151,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -128.59225463867188,
+        272.6572265625
+      ],
+      "actualGrazeMargin": 111.92454356815246,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31151,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -128.59225463867188,
+        272.6572265625
+      ],
+      "actualGrazeMargin": 111.11358088493927,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31152,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -129.78846740722656,
+        274.5982360839844
+      ],
+      "actualGrazeMargin": 106.99466925172037,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31152,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -129.78846740722656,
+        274.5982360839844
+      ],
+      "actualGrazeMargin": 106.18370656850718,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31153,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -130.98468017578125,
+        276.53924560546875
+      ],
+      "actualGrazeMargin": 105.10910501947303,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31153,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -130.98468017578125,
+        276.53924560546875
+      ],
+      "actualGrazeMargin": 104.29814233625984,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31154,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -132.18089294433594,
+        278.4802551269531
+      ],
+      "actualGrazeMargin": 103.46396469935065,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31154,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -132.18089294433594,
+        278.4802551269531
+      ],
+      "actualGrazeMargin": 102.65300201613746,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31155,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -133.37710571289062,
+        280.4212646484375
+      ],
+      "actualGrazeMargin": 102.06738147013535,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31155,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -133.37710571289062,
+        280.4212646484375
+      ],
+      "actualGrazeMargin": 101.25641878692215,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31156,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -134.5733184814453,
+        282.3622741699219
+      ],
+      "actualGrazeMargin": 100.92654950033462,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31156,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -134.5733184814453,
+        282.3622741699219
+      ],
+      "actualGrazeMargin": 100.11558681712143,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31157,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -135.76953125,
+        284.30328369140625
+      ],
+      "actualGrazeMargin": 100.04755252963825,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31157,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -135.76953125,
+        284.30328369140625
+      ],
+      "actualGrazeMargin": 99.23658984642506,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31158,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -136.9657440185547,
+        286.2442932128906
+      ],
+      "actualGrazeMargin": 96.71805297915078,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31158,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -136.9657440185547,
+        286.2442932128906
+      ],
+      "actualGrazeMargin": 95.90709029593759,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31159,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        -138.16195678710938,
+        288.185302734375
+      ],
+      "actualGrazeMargin": 98.90563418221153,
+      "category": "unhandled"
+    },
+    {
+      "frame": 31159,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        -138.16195678710938,
+        288.185302734375
+      ],
+      "actualGrazeMargin": 98.09467149899834,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32157,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        143.77374267578125,
+        309.92364501953125
+      ],
+      "actualGrazeMargin": 141.57573313990378,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32157,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        143.77374267578125,
+        309.92364501953125
+      ],
+      "actualGrazeMargin": 140.7647704566906,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32158,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        144.625732421875,
+        312.1673278808594
+      ],
+      "actualGrazeMargin": 143.81384955217868,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32158,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        144.625732421875,
+        312.1673278808594
+      ],
+      "actualGrazeMargin": 143.0028868689655,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32159,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        145.47772216796875,
+        314.4110107421875
+      ],
+      "actualGrazeMargin": 145.25692094754868,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32159,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        145.47772216796875,
+        314.4110107421875
+      ],
+      "actualGrazeMargin": 144.44595826433547,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32160,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        146.3297119140625,
+        316.6546936035156
+      ],
+      "actualGrazeMargin": 146.7865455282497,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32160,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        146.3297119140625,
+        316.6546936035156
+      ],
+      "actualGrazeMargin": 145.97558284503648,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32161,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        147.18170166015625,
+        318.89837646484375
+      ],
+      "actualGrazeMargin": 148.4006571553918,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32161,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        147.18170166015625,
+        318.89837646484375
+      ],
+      "actualGrazeMargin": 147.5896944721786,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32162,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        148.03369140625,
+        321.1420593261719
+      ],
+      "actualGrazeMargin": 150.09714623268292,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32162,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        148.03369140625,
+        321.1420593261719
+      ],
+      "actualGrazeMargin": 149.28618354946974,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32163,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        148.88568115234375,
+        323.3857421875
+      ],
+      "actualGrazeMargin": 151.8738704897031,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32163,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        148.88568115234375,
+        323.3857421875
+      ],
+      "actualGrazeMargin": 151.06290780648993,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32164,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        149.7376708984375,
+        325.6294250488281
+      ],
+      "actualGrazeMargin": 153.72866519956108,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32164,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        149.7376708984375,
+        325.6294250488281
+      ],
+      "actualGrazeMargin": 152.9177025163479,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32165,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        150.58966064453125,
+        327.87310791015625
+      ],
+      "actualGrazeMargin": 155.65935276674554,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32165,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        150.58966064453125,
+        327.87310791015625
+      ],
+      "actualGrazeMargin": 154.84839008353234,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32166,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        151.441650390625,
+        330.1167907714844
+      ],
+      "actualGrazeMargin": 157.66375163823938,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32166,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        151.441650390625,
+        330.1167907714844
+      ],
+      "actualGrazeMargin": 156.8527889550262,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32167,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        152.29364013671875,
+        332.3604736328125
+      ],
+      "actualGrazeMargin": 159.7396845070523,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32167,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        152.29364013671875,
+        332.3604736328125
+      ],
+      "actualGrazeMargin": 158.92872182383908,
+      "category": "unhandled"
+    },
+    {
+      "frame": 32168,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        153.1456298828125,
+        334.6041564941406
+      ],
+      "actualGrazeMargin": 159.97077935683643,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32168,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        153.1456298828125,
+        334.6041564941406
+      ],
+      "actualGrazeMargin": 159.15981667362323,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32169,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        153.99761962890625,
+        336.84783935546875
+      ],
+      "actualGrazeMargin": 163.2382420352866,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32169,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        153.99761962890625,
+        336.84783935546875
+      ],
+      "actualGrazeMargin": 162.42727935207338,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32170,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        154.849609375,
+        339.0915222167969
+      ],
+      "actualGrazeMargin": 166.59078684324578,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32170,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        154.849609375,
+        339.0915222167969
+      ],
+      "actualGrazeMargin": 165.77982416003258,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32171,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        155.70159912109375,
+        341.335205078125
+      ],
+      "actualGrazeMargin": 170.0244124198203,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32171,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        155.70159912109375,
+        341.335205078125
+      ],
+      "actualGrazeMargin": 169.21344973660712,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32172,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        156.5535888671875,
+        343.5788879394531
+      ],
+      "actualGrazeMargin": 173.53527644163273,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32172,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        156.5535888671875,
+        343.5788879394531
+      ],
+      "actualGrazeMargin": 172.72431375841956,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32173,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        157.40557861328125,
+        345.82257080078125
+      ],
+      "actualGrazeMargin": 177.11969704506447,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32173,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        157.40557861328125,
+        345.82257080078125
+      ],
+      "actualGrazeMargin": 176.3087343618513,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32174,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        158.257568359375,
+        348.0662536621094
+      ],
+      "actualGrazeMargin": 180.77415265807537,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32174,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        158.257568359375,
+        348.0662536621094
+      ],
+      "actualGrazeMargin": 179.96318997486216,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32175,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        159.10955810546875,
+        350.3099365234375
+      ],
+      "actualGrazeMargin": 184.49528050410964,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32175,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        159.10955810546875,
+        350.3099365234375
+      ],
+      "actualGrazeMargin": 183.68431782089647,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32176,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        159.9615478515625,
+        352.5536193847656
+      ],
+      "actualGrazeMargin": 188.2798740158196,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32176,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        159.9615478515625,
+        352.5536193847656
+      ],
+      "actualGrazeMargin": 187.4689113326064,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32177,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        160.81353759765625,
+        354.79730224609375
+      ],
+      "actualGrazeMargin": 192.1248793709246,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32177,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        160.81353759765625,
+        354.79730224609375
+      ],
+      "actualGrazeMargin": 191.31391668771138,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32178,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        161.66552734375,
+        357.0409851074219
+      ],
+      "actualGrazeMargin": 190.4407430157711,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32178,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        161.66552734375,
+        357.0409851074219
+      ],
+      "actualGrazeMargin": 189.6297803325579,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32179,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        162.51751708984375,
+        359.28466796875
+      ],
+      "actualGrazeMargin": 188.80328830654327,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32179,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        162.51751708984375,
+        359.28466796875
+      ],
+      "actualGrazeMargin": 187.9923256233301,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32180,
+      "side": 0,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        163.3695068359375,
+        361.5283508300781
+      ],
+      "actualGrazeMargin": 187.2135077648972,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32180,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        163.3695068359375,
+        361.5283508300781
+      ],
+      "actualGrazeMargin": 186.40254508168402,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32181,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        164.22149658203125,
+        363.77203369140625
+      ],
+      "actualGrazeMargin": 184.8614294286046,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32182,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        165.073486328125,
+        366.0157165527344
+      ],
+      "actualGrazeMargin": 183.36996542869443,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32183,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        165.92547607421875,
+        368.2593994140625
+      ],
+      "actualGrazeMargin": 184.67722834420903,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32184,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        166.7774658203125,
+        370.5030822753906
+      ],
+      "actualGrazeMargin": 186.05734684792068,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32185,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        167.62945556640625,
+        372.74676513671875
+      ],
+      "actualGrazeMargin": 187.50902158799616,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32186,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        168.4814453125,
+        374.9904479980469
+      ],
+      "actualGrazeMargin": 189.0309189615392,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32187,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        169.33343505859375,
+        377.234130859375
+      ],
+      "actualGrazeMargin": 190.62167618871393,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32188,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        170.1854248046875,
+        379.4778137207031
+      ],
+      "actualGrazeMargin": 192.27990624902017,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32189,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        171.03741455078125,
+        381.72149658203125
+      ],
+      "actualGrazeMargin": 194.00420265033296,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32190,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        171.889404296875,
+        383.9651794433594
+      ],
+      "actualGrazeMargin": 195.79314400564428,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32191,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        172.74139404296875,
+        386.2088623046875
+      ],
+      "actualGrazeMargin": 197.64529839673497,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32192,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        173.5933837890625,
+        388.4525451660156
+      ],
+      "actualGrazeMargin": 202.2596635445669,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32193,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        174.44537353515625,
+        390.69622802734375
+      ],
+      "actualGrazeMargin": 206.90298550507637,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32194,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        175.29736328125,
+        392.9399108886719
+      ],
+      "actualGrazeMargin": 211.57368996189672,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32195,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        176.14935302734375,
+        395.18359375
+      ],
+      "actualGrazeMargin": 216.2703063671102,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32196,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        177.0013427734375,
+        397.4272766113281
+      ],
+      "actualGrazeMargin": 220.9914602963987,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32197,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        177.85333251953125,
+        399.67095947265625
+      ],
+      "actualGrazeMargin": 225.73586638516826,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 32198,
+      "side": 0,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        178.705322265625,
+        401.9146423339844
+      ],
+      "actualGrazeMargin": 230.5023218061234,
+      "category": "outbound-census"
+    }
+  ],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b6-20261205\\th19-web-EDYJ4W\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-05T11:31:02.129860+00:00"
+}

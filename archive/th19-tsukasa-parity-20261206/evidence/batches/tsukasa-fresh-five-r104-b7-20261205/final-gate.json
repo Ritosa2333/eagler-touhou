@@ -1,0 +1,15 @@
+{
+  "accepted": true,
+  "passed": 5,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "sourceAndHarnessFrozen": true,
+  "old28Gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-all-old-regression-final-gate.json",
+  "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\results.json",
+  "githubPushAuthorized": false,
+  "independentEvidenceCompletedAt": "2026-12-05T12:56:50.140141+00:00",
+  "strictRawDifferencesRetained": true,
+  "gameplayPassNotPixelIdentical": true,
+  "independentDescriptorProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-r104-cpu-descriptor-1843172278.json"
+}

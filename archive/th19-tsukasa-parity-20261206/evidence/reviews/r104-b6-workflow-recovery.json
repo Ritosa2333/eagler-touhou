@@ -1,0 +1,44 @@
+{
+  "time": "2026-12-05T11:40:19.753066+00:00",
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "cause": "WinError5 transient atomic progress status replace, destination attributes32 not read-only; original supervisor terminated after native third began.",
+  "originalWorkflow": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\collect-and-check-r104-fresh-five-b6.py",
+  "originalWorkflowSha256": "242568e85d4dda2c04b6fef0929cdcd8e65f2ed8b5a8f11fb21891a7b4656c71",
+  "resumeDriver": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\resume-r104-fresh-b6-after-progress-lock.py",
+  "resumeDriverSha256": "b9f099454edcd70e6e8be8386db4c49d0d9fb7c63a4d64febf5003502441a15d",
+  "changeScope": "Only robust atomic bookkeeping retry and resume existing completed states/native capture; no simulation, observer, validation, comparison, seed or runtime source changes.",
+  "allOriginalFrozenHarnessManifestFilesUnchanged": true,
+  "allProductSourceAndRuntimeHashesUnchanged": true,
+  "firstTwoFullWebAttemptsPreserved": true,
+  "firstTwoReportsSha256": [
+    "2693dc1832dd8ae463d385df17dfcaddabaf7a4f26339546bcee34049654cc24",
+    "c527e6e99c7778b4dcf82d30519c95a5ddc5425277626e428144b63eaaff39ee"
+  ],
+  "thirdNativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\native-1432335760\\present-y8151g1x",
+  "thirdNativeCoverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\native-coverage-1432335760.json",
+  "thirdNativeNotRestarted": true,
+  "originalErrorLog": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-next-fresh-b6-retry2.worker.err",
+  "beforeStatusSnapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b6-20261205\\before-progress-write-recovery-status.json",
+  "sameFiveSeedPairs": [
+    [
+      316812315,
+      957250090
+    ],
+    [
+      77040615,
+      1549435413
+    ],
+    [
+      1432335760,
+      655696464
+    ],
+    [
+      757139192,
+      1166447741
+    ],
+    [
+      1045551672,
+      1776199305
+    ]
+  ]
+}

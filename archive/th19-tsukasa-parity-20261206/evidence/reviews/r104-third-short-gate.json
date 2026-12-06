@@ -1,0 +1,16 @@
+{
+  "accepted": true,
+  "checks": {
+    "full34490Coverage": true,
+    "bothRngEveryFrameExact": true,
+    "cpuPositionRoundEveryFrameExact": true,
+    "sameBuild": true,
+    "sameOriginalReference": true,
+    "noFailureOrOverride": true
+  },
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b5-third-regression-20261205\\th19-web-9NU5IF",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b5-third-regression-20261205\\th19-web-9NU5IF\\report.json",
+  "through": 34490,
+  "notFull36000Acceptance": true
+}

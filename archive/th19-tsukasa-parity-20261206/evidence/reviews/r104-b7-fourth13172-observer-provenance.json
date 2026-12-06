@@ -1,0 +1,13 @@
+{
+  "dll": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\d3d9-r104-b7-fourth13172.dll",
+  "dllSha256": "0a40a7f0f323bf81ff6e3c32a638b9f1f8018375679d3d42042a9043f1c5d1d5",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\observe-r104-b7-fourth13172.cpp",
+  "sourceSha256": "93ee0d6f6e71a47dcf349c86c369ea096aee06a6b63b9e916764eb9caedde6a1",
+  "baseSource": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\observe-seiran-original-readonly.cpp",
+  "baseSourceSha256": "2ce6669e0d495781218691df9aed4cd5292fa60c0d6229a28184bb0201faea56",
+  "onlyChange": "detailedFrame logging selection; only detailedFrame logging selection; generation0 13171..13173; frame0 baseline preserved; no game or rendering changes",
+  "readOnlyDiagnostic": true,
+  "gameLogicModified": false,
+  "base": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\observe-seiran-original-readonly.cpp",
+  "baseSha256": "2ce6669e0d495781218691df9aed4cd5292fa60c0d6229a28184bb0201faea56"
+}

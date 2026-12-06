@@ -1,0 +1,92 @@
+{
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "shortGate": {
+    "accepted": true,
+    "checks": {
+      "full34490Coverage": true,
+      "bothRngEveryFrameExact": true,
+      "cpuPositionRoundEveryFrameExact": true,
+      "sameBuild": true,
+      "sameOriginalReference": true,
+      "noFailureOrOverride": true
+    },
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b5-third-regression-20261205\\th19-web-9NU5IF",
+    "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b5-third-regression-20261205\\th19-web-9NU5IF\\report.json",
+    "through": 34490,
+    "notFull36000Acceptance": true
+  },
+  "targetHpChecks": [
+    {
+      "roundFrame": 14958,
+      "nativeHp": 156,
+      "r104Hp": 156,
+      "equal": true
+    },
+    {
+      "roundFrame": 14959,
+      "nativeHp": 156,
+      "r104Hp": 156,
+      "equal": true
+    },
+    {
+      "roundFrame": 14960,
+      "nativeHp": 150,
+      "r104Hp": 150,
+      "equal": true
+    },
+    {
+      "roundFrame": 14961,
+      "nativeHp": 150,
+      "r104Hp": 150,
+      "equal": true
+    },
+    {
+      "roundFrame": 14962,
+      "nativeHp": 150,
+      "r104Hp": 150,
+      "equal": true
+    },
+    {
+      "roundFrame": 14963,
+      "nativeHp": 144,
+      "r104Hp": 144,
+      "equal": true
+    },
+    {
+      "roundFrame": 14964,
+      "nativeHp": 138,
+      "r104Hp": 138,
+      "equal": true
+    },
+    {
+      "roundFrame": 14965,
+      "nativeHp": 132,
+      "r104Hp": 132,
+      "equal": true
+    },
+    {
+      "roundFrame": 14966,
+      "nativeHp": 123,
+      "r104Hp": 123,
+      "equal": true
+    },
+    {
+      "roundFrame": 14967,
+      "nativeHp": 114,
+      "r104Hp": 114,
+      "equal": true
+    },
+    {
+      "roundFrame": 14968,
+      "nativeHp": 105,
+      "r104Hp": 105,
+      "equal": true
+    }
+  ],
+  "accepted": true,
+  "noRngWaveStateOverwrite": true,
+  "notFull36000Acceptance": true,
+  "nativeReference": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r103-b5-third-health-native-20261205\\native-identity-878553167.json",
+  "currentWebTraceSha256": "bd336424f9a2a3602d3d290c208859b49b71cd682f6565212b6fee0cb79c25eb"
+}

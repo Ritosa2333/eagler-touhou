@@ -1,0 +1,18 @@
+{
+  "time": "2026-12-05T10:20:52.411634+00:00",
+  "file": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp",
+  "beforeSha256": "e2d4d6769431ec02f2dd237f834492381a1c49918bc8290b7e3b859971728609",
+  "afterSha256": "a47a4d680e6fcebd81456588765984a0436ecaecc7929538f335933ba211804b",
+  "nativeStrictIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r103-b5-third-area-query-native-20261205\\native-identity-878553167.json",
+  "nativeEvidence": "native-present shotRectangles and native-impact-detail frame14963: actual projectile and registered area Y470.671875 at age0; web Y472. Both use16x16 and target radius12. Prior interpretation of native float bits as472 was corrected by decoding.",
+  "firstPersistentHpDifference": {
+    "continuousFrame": 34421,
+    "roundFrame": 14964,
+    "nativeHp": 138,
+    "webHp": 144
+  },
+  "cause": "Tsukasa C1 used pre-respawn-movement player origin480; retail emitted after that tick movement at478.671875. Target [6.24,451.11] then misses two birth shots in web, net6HP; later death delayed2frames changes both RNG at34460.",
+  "fix": "Apply existing native post-respawn emitter sampling to character8 charged init0/update0 main rows; no option movement or geometry/tolerance changes.",
+  "rngOrWaveOrStateOverwrite": false,
+  "pending": "Rebuild r104; targeted prefix34490 then independent full36000; samebuild28 old references then freshfive."
+}

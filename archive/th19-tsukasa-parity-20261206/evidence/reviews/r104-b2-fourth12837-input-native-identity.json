@@ -1,0 +1,22 @@
+{
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-b2-fourth12837input-r95-v2-native-20261204\\native-2040366540\\present-85v_iu3w",
+  "reference": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r72-b2-20261204\\native-2040366540\\present-0jxyw7pj",
+  "referenceWebReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b2-regression-20261205\\th19-web-KRGERW\\report.json",
+  "through": 12870,
+  "frames": 12871,
+  "firstDifferences": {},
+  "gameplayFieldsExact": true,
+  "strictAllFieldsExact": true,
+  "fields": [
+    "clockBits",
+    "rng",
+    "playerPositionBits",
+    "playerControls",
+    "bulletPositions"
+  ],
+  "observerSha256": "5722a41b55e0a6538d4fd7bf006b13d254f219330f89bd87862bd8331c7ba9b4",
+  "referenceObserverSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "diagnosticOnly": true,
+  "webGameplayPass": false,
+  "method": "First Present per segment/frame, cumulative frame mapping from frozen full web report; no state changes"
+}

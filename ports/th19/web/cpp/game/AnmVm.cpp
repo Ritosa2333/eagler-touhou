@@ -24,7 +24,7 @@ u32 AnmVm::next_u32(){if(ip+4>stream_len)return 0;u32 v=u32(stream[ip])|(u32(str
 float AnmVm::next_f32(){u32 b=next_u32();float v;std::memcpy(&v,&b,4);return v;}
 
 void AnmVm::jump_to(i32 offset,i32 new_time){
-    if(offset>=0&&u32(offset)<stream_len){ip=u32(offset);time=new_time;}
+    if(offset>=0&&u32(offset)<stream_len){ip=u32(offset);time=new_time;clock_fraction=0;}
     else halted=true;
 }
 
@@ -191,7 +191,7 @@ void AnmVm::initialize_constructor(){
     constructor_initializing_=true;clock_after_execution=false;time=-1;
     tick();constructor_initializing_=false;finish_registration();
 }
-void AnmVm::tick(const AnmVm* parent,bool advance_children){
+void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step){
     if(traceOpeningRng&&global_scripts){
         int sid=-1;for(const auto& sc:*global_scripts)if(sc.second.stream==stream){sid=sc.first;break;}
         if(true)
@@ -199,8 +199,13 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children){
     }
 
     execution_parent_=parent;
+    const auto advance_clock=[&]{
+        clock_fraction+=clock_step;
+        const int whole=int(std::floor(clock_fraction));time+=whole;clock_fraction-=whole;
+    };
+
     if(!deleted){
-    if(!clock_after_execution)++time;
+    if(!clock_after_execution)advance_clock();
     advance_interp();                       // interp advances even while halted
     rot_x += angle_vel_x;                    // opcode 415 angle velocity (per frame)
     rot_y += angle_vel_y;
@@ -249,7 +254,7 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children){
         children.erase(std::remove_if(children.begin(),children.end(),[](const AnmVm& c){return c.deleted&&c.children.empty();}),children.end());
     }
     // 0x4c0ee8 advances standalone script clocks after executing instructions.
-    if(!deleted&&clock_after_execution)++time;
+    if(!deleted&&clock_after_execution&&(!halted||!stop_clock_when_halted))advance_clock();
     creation_registers_=false;
     defer_child_initialization=false;
     execution_parent_=nullptr;

@@ -1,0 +1,417 @@
+{
+  "seed": 2124477657,
+  "frame": 12633,
+  "descriptorComponentsAccepted": true,
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b4-regression-20261205\\th19-web-ramJrM\\report.json",
+  "checks": {
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "strictCompleteNativePrefixIdentity": true,
+    "entireSupplementPrefixMatchesFullGameplay": true,
+    "actualCurrentBulletDescriptorsMatchFullCapture": true,
+    "everyUnhandledDescriptorDirectlyVerifiedInRawTraces": true,
+    "actualRawCpuInputsAndPlayerPositionsIdentical": true,
+    "sameCpuPlayerRadius": true,
+    "everyObservedReplacementHasCpuGeometryIdentityOrBothGateExclusion": true,
+    "allOutsideActualCollisionAndGraze": true,
+    "allOtherFull36000Checks": true,
+    "noRuntimeOrWaveOverride": true
+  },
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b4-regression-20261205\\th19-web-ramJrM\\report.json",
+  "nativeIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b4-2124477657-12633-native-identity.json",
+  "windowReceipt": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b4-2124477657-12633-cpu-window.json",
+  "details": [
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 4,
+        "color": 10,
+        "position": [
+          133.50013732910156,
+          150.7378692626953
+        ],
+        "actualGrazeMargin": 305.00873372603127,
+        "category": "unhandled"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 1,
+        "color": 10,
+        "position": [
+          133.50013732910156,
+          150.7378692626953
+        ],
+        "actualGrazeMargin": 305.1274548255797,
+        "category": "unhandled"
+      },
+      "actualNativeCpuObject": [
+        1124433929,
+        1125563621,
+        1036831949,
+        3265573016,
+        1136829753,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1074364716,
+        1072113490,
+        1075419546,
+        0,
+        381439760,
+        9
+      ],
+      "actualWebCpuObject": [
+        133.500137,
+        150.737869,
+        0,
+        0,
+        0,
+        2.4000001,
+        2.14850903,
+        2.4000001,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 122613.15171429704,
+      "webRangeExpression": 122613.15171457692,
+      "all18CandidatesClearance": 314.42864575226446,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    },
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 4,
+        "color": 10,
+        "position": [
+          149.41458129882812,
+          154.7353973388672
+        ],
+        "actualGrazeMargin": 312.09918505550996,
+        "category": "outbound-census"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 1,
+        "color": 10,
+        "position": [
+          149.41458129882812,
+          154.7353973388672
+        ],
+        "actualGrazeMargin": 312.2179061550584,
+        "category": "outbound-census"
+      },
+      "actualNativeCpuObject": [
+        1125476898,
+        1125825603,
+        1036831949,
+        3265557527,
+        1137654553,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1069424073,
+        1072113490,
+        1075419546,
+        0,
+        381680984,
+        9
+      ],
+      "actualWebCpuObject": [
+        149.414581,
+        154.735397,
+        0,
+        0,
+        0,
+        2.4000001,
+        1.48528397,
+        2.4000001,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 127634.8393440496,
+      "webRangeExpression": 127634.83938705016,
+      "all18CandidatesClearance": 321.52682995706476,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    },
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 4,
+        "color": 10,
+        "position": [
+          141.1229248046875,
+          154.068115234375
+        ],
+        "actualGrazeMargin": 307.2386503587334,
+        "category": "unhandled"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 1,
+        "color": 10,
+        "position": [
+          141.1229248046875,
+          154.068115234375
+        ],
+        "actualGrazeMargin": 307.3573714582819,
+        "category": "unhandled"
+      },
+      "actualNativeCpuObject": [
+        1124933496,
+        1125781872,
+        1036831949,
+        1120511674,
+        1136067798,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1072205841,
+        1072113490,
+        1075419546,
+        0,
+        382184592,
+        9
+      ],
+      "actualWebCpuObject": [
+        141.122925,
+        154.068115,
+        0,
+        0,
+        0,
+        2.4000001,
+        1.81689656,
+        2.4000001,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 124183.15296290029,
+      "webRangeExpression": 124183.15317785581,
+      "all18CandidatesClearance": 316.6632135969113,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    },
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 31,
+        "color": 1,
+        "position": [
+          127.46505737304688,
+          156.7757110595703
+        ],
+        "actualGrazeMargin": 296.5280763817039,
+        "category": "unhandled"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 9,
+        "color": 13,
+        "position": [
+          127.46505737304688,
+          156.7757110595703
+        ],
+        "actualGrazeMargin": 296.64679748125235,
+        "category": "unhandled"
+      },
+      "actualNativeCpuObject": [
+        1124003356,
+        1125959317,
+        1036831949,
+        3272293568,
+        1137489846,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1074584330,
+        1072113490,
+        1078774989,
+        0,
+        382417352,
+        9
+      ],
+      "actualWebCpuObject": [
+        127.465057,
+        156.775711,
+        0,
+        0,
+        0,
+        2.4000001,
+        2.20086908,
+        3.20000005,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 116740.48708802414,
+      "webRangeExpression": 116740.48696161977,
+      "all18CandidatesClearance": 305.94734123436047,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    },
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 31,
+        "color": 1,
+        "position": [
+          151.8799591064453,
+          162.90859985351562
+        ],
+        "actualGrazeMargin": 307.6099903980518,
+        "category": "outbound-census"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 9,
+        "color": 13,
+        "position": [
+          151.8799591064453,
+          162.90859985351562
+        ],
+        "actualGrazeMargin": 307.7287114976003,
+        "category": "outbound-census"
+      },
+      "actualNativeCpuObject": [
+        1125638469,
+        1126361242,
+        1036831949,
+        3267670808,
+        1133280525,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1068984847,
+        1072113490,
+        1078774989,
+        0,
+        382430048,
+        9
+      ],
+      "actualWebCpuObject": [
+        151.879959,
+        162.9086,
+        0,
+        0,
+        0,
+        2.4000001,
+        1.43292415,
+        3.20000005,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 124444.3562421049,
+      "webRangeExpression": 124444.35611497771,
+      "all18CandidatesClearance": 317.04013908190944,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    },
+    {
+      "nativeDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "native",
+        "kind": 31,
+        "color": 1,
+        "position": [
+          139.0763397216797,
+          162.21493530273438
+        ],
+        "actualGrazeMargin": 299.6892223504973,
+        "category": "unhandled"
+      },
+      "webDescriptor": {
+        "frame": 12633,
+        "side": 0,
+        "stream": "web",
+        "kind": 9,
+        "color": 13,
+        "position": [
+          139.0763397216797,
+          162.21493530273438
+        ],
+        "actualGrazeMargin": 299.80794345004574,
+        "category": "unhandled"
+      },
+      "actualNativeCpuObject": [
+        1124799371,
+        1126315782,
+        1036831949,
+        3267288623,
+        1137376182,
+        1036831949,
+        2139095040,
+        2139095040,
+        1075419546,
+        1072205841,
+        1072113490,
+        1078774989,
+        0,
+        381537096,
+        9
+      ],
+      "actualWebCpuObject": [
+        139.07634,
+        162.214935,
+        0,
+        0,
+        0,
+        2.4000001,
+        1.81689656,
+        3.20000005,
+        1,
+        0
+      ],
+      "allRelevantCpuFloatBitsIdentical": true,
+      "nativePlainCircle": false,
+      "identicalPlainCircleGeometry": false,
+      "nativeRangeExpression": 118915.70461029514,
+      "webRangeExpression": 118915.70489365085,
+      "all18CandidatesClearance": 309.1155876420231,
+      "bothOutsideAllCpuGates": true,
+      "accepted": true
+    }
+  ],
+  "scope": "Only these actual single-frame same-coordinate replacements. Physical contact/graze excluded; ordinary-circle geometry is bit-identical, or both actual steering and all18 candidates exclude the objects. Full36000 gameplay and all round/final RNG independently retained. Fixed.021 matching, no runtime changes."
+}

@@ -1,0 +1,9 @@
+{
+  "pid": 10016,
+  "stage": "cache-cleanup-complete",
+  "beforeFree": 3314630656,
+  "nowFree": 8593985536,
+  "profilesRemoved": 240,
+  "allOriginalCaptureReportsAndImagesRetained": true,
+  "time": "2026-12-05T11:55:21.151127+00:00"
+}

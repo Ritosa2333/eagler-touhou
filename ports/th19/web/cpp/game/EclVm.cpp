@@ -387,8 +387,9 @@ bool EclVm::step_self(){
             case 23: case 24: {
                 double dur=id==24?double(param_f32(ins,0)):double(param_i32(ins,0));
                 if(dur<=0){ip_+=ins.size;continue;}
-                waiting_=true;wait_target_=time_+dur;wait_size_=ins.size;
-                return true;
+                // Native wait subtracts from the script clock. Later timestamped
+                // instructions still wait for their own time after this delay.
+                time_-=dur;ip_+=ins.size;continue;
             }
             case 40: {
                 const i32 bytes=ins.param_bytes>=4?param_i32(ins,0):0;

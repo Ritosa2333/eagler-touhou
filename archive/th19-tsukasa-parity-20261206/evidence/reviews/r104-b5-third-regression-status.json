@@ -1,0 +1,22 @@
+{
+  "stage": "r104-full36000-regression-reviewed",
+  "pid": 2492,
+  "updatedAt": "2026-12-05T10:27:09.308803+00:00",
+  "seed": 878553167,
+  "phase": "PASS",
+  "coreChecks": {
+    "fullCoverage": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionEveryFrameExact": true,
+    "roundEveryFrameExact": true,
+    "roundAndPriorBothRngExact": true,
+    "finalBothRngExact": true,
+    "noOverrideOrFailure": true,
+    "sameFrozenWasm": true,
+    "originalReferenceTraceUnchanged": true
+  },
+  "firstPrimary": null,
+  "firstCpu": null,
+  "folder": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b5-third-regression-20261205"
+}

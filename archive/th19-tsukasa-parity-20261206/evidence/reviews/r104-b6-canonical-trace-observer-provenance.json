@@ -1,0 +1,9 @@
+{
+  "dll": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\d3d9-seiran-original-readonly.dll",
+  "dllSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\observe-seiran-original-readonly.cpp",
+  "sourceSha256": "2ce6669e0d495781218691df9aed4cd5292fa60c0d6229a28184bb0201faea56",
+  "readOnlyDiagnostic": true,
+  "gameLogicModified": false,
+  "onlyChange": "None; use exact baseline observer DLL, change supported logging trace-window CLI only"
+}

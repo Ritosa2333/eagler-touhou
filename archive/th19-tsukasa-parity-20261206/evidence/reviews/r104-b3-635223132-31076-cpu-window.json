@@ -1,0 +1,18 @@
+{
+  "seed": 635223132,
+  "frame": 31076,
+  "roundFrame": 16348,
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b3-independent-cpu-20261205\\th19-web-2HAo50",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-b3-third31076-cpu-r95-v3-native-20261204\\native-635223132\\present-0jyrlsip",
+  "identity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b3-635223132-31076-native-identity.json",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b3-regression-20261205\\th19-web-DqO2q4\\report.json",
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "checks": {
+    "sameFrozenWasm": true,
+    "completeRequestedPrefix": true,
+    "entireSupplementPrefixMatchesFullGameplay": true,
+    "noFailureOrOverride": true
+  },
+  "pairedDirectory": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b3-635223132-31076-paired-cpu-review",
+  "stage": "paired-current-cpu-window-ready-for-independent-review"
+}

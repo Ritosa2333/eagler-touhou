@@ -8,6 +8,93 @@
 #include <cassert>
 #include <iostream>
 int main(){
+ // Retail 7781 retains a 31.73-unit remainder after trimming 16 from 47.73.
+ // Whole-sample rounding would retire it and miss the next frame's cancel.
+ {th19::GameWorld world;world.reward_mode=2;
+  th19::InfiniteLaser ray;ray.id=1;ray.straight=true;ray.phase=2;ray.age=40;ray.motion_frame=0;ray.rectangle_clear_registered=true;
+  ray.x=35.1585388f;ray.y=398.370148f;ray.angle=.667703032f;
+  ray.length=ray.straight_target=47.7299957f;ray.width=16;
+  world.lasers.push_back(ray);
+  assert(world.cancel_lasers_rect(-140,380,392.960022f,98.2400055f,2.9670589f)==1);
+  assert(world.lasers[0].active&&std::abs(world.lasers[0].length-31.7299957f)<.001f);
+ }
+
+ // Original Tsukasa 7732: the cancelled accelerated beam spawns a tail
+ // using its constructor heading/speed, rather than its current motion.
+ {th19::GameWorld world;world.reward_mode=2;
+  th19::InfiniteLaser ray;ray.id=1;ray.straight=true;ray.phase=2;
+  ray.x=-114.859375f;ray.y=355.49176f;ray.angle=1.21725273f;
+  ray.length=ray.straight_target=160;ray.width=16;ray.age=40;ray.motion_frame=0;ray.rectangle_clear_registered=true;
+  ray.source.angle=-1.21725273f;ray.source.speed=5.3f;
+  ray.straight_birth_speed=2.2f;
+  world.lasers.push_back(ray);
+  assert(world.cancel_lasers_rect(-140,429,111.936394f,27.9840984f,-1.30899704f)==1);
+  assert(world.lasers.size()==2);
+  const auto& tail=world.lasers.back();
+  assert(tail.angle==-1.21725273f&&tail.source.speed==2.2f&&tail.age==0);
+  assert(tail.length==128);
+ }
+
+ // Retail second corner route is already above the top edge. Its finite ray
+ // has no top-edge intersection, so 4d38f0 retains the reflection origin.
+ {th19::InfiniteLaser ray;ray.straight=true;ray.phase=2;
+  ray.x=-148;ray.y=-.433959961f;ray.angle=-.760997057f;
+  ray.length=24;ray.straight_target=160;ray.width=16;
+  ray.source.length=24;ray.source.max_length=160;ray.source.width=16;ray.source.speed=1;
+  auto& change=ray.source.changes[0];change.flags=0x40;
+  change.integers[0]=1;change.integers[1]=1;change.floats[0]=1;
+  std::vector<th19::InfiniteLaser> children;ray.tick(0,400,&children);
+  // tick is the first actual manager visit, so reflection is already published.
+  assert(children.size()==1&&children[0].x==ray.x&&children[0].y==ray.y);
+  assert(ray.source.angle==children[0].angle&&ray.straight_birth_speed==1.f);
+ }
+
+ // Retail Tsukasa corner reflection: a top-edge child born outside the left
+ // boundary clips to (-148,+0.434) on its first actual manager visit.
+ {th19::InfiniteLaser ray;ray.straight=true;ray.phase=2;
+  ray.x=-147.544312f;ray.y=0;ray.angle=2.38059568f;
+  ray.length=24;ray.straight_target=160;ray.width=16;
+  ray.source.length=24;ray.source.max_length=160;ray.source.width=16;ray.source.speed=1;
+  auto& change=ray.source.changes[0];change.flags=0x40;
+  change.integers[0]=1;change.integers[1]=4;change.floats[0]=1;
+  std::vector<th19::InfiniteLaser> children;ray.tick(0,400,&children);
+  // tick is the first actual manager visit, so reflection is already published.
+  assert(children.size()==1&&children[0].x==-148.f);
+  assert(std::abs(children[0].y-.43397522f)<.002f);
+ }
+
+ // Retail protected straight-laser overlap still permits positive Aura graze.
+ for(bool protectedContact:{false,true}){
+  th19::GameWorld world;world.reward_mode=2;world.player_x=80;world.player_y=100;
+  auto& region=world.charge_region;region.character=1;region.held=true;
+  region.x=80;region.radius=14;region.origin={80,100};
+  th19::InfiniteLaser laser;laser.id=1;laser.straight=true;laser.phase=2;
+  laser.x=0;laser.y=100;laser.length=160;laser.width=16;laser.age=5;
+  world.lasers.push_back(laser);world.finish_laser_graze(true,3,protectedContact);
+  assert(world.grazed_bullets==int(protectedContact));
+ }
+
+ // Retail pl08 BossCard1: wait(60) at time 0 precedes events at 30 and 90.
+ // Waiting must delay the script clock as well as the next instruction.
+ {th19::EclProgram program;program.subs.push_back({"WaitTimeline",0,68});
+  program.bytecode.resize(68);
+  auto header=[&](int offset,int time,int opcode,int size){
+   auto& b=program.bytecode;b[offset]=time;b[offset+4]=opcode;
+   b[offset+6]=size;b[offset+10]=255;
+  };
+  header(0,0,23,20);program.bytecode[16]=60;
+  header(20,30,0,16);header(36,90,0,16);header(52,90,10,16);
+  th19::EclVm vm;vm.attach_program(program);assert(vm.start("WaitTimeline"));
+  vm.step();assert(vm.current_time()==-60&&vm.instruction_offset()==20);
+  for(int i=0;i<89;++i)vm.step();
+  assert(vm.current_time()==29&&vm.instruction_offset()==20);
+  auto restored=vm;vm.step();restored.step();
+  assert(vm.current_time()==30&&vm.instruction_offset()==36);
+  assert(restored.current_time()==30&&restored.instruction_offset()==36);
+  for(int i=0;i<59;++i)vm.step();assert(!vm.finished());
+  vm.step();assert(vm.finished()&&!vm.error()&&vm.current_time()==90);
+ }
+
  // Retail Seiran seed1802985292 frame15277: protected overlap is contact 1,
  // not graze. Its extra jitter draws otherwise seed a different next round.
  {const auto oldPrimary=th19::AnmVm::random_checkpoint(true);
@@ -58,9 +145,9 @@ int main(){
   if(rectangle)world.cancel_lasers_region(cut,true,[](float x,float,float){return x>=48&&x<80;},contactCut?1u:0u);
   else world.cancel_lasers_region(cut);
   assert(world.lasers.size()==2);
-  world.battle_frame=11;world.finish_laser_graze(true,3);
+  world.battle_frame=11;world.finish_new_lasers();world.finish_laser_graze(true,3);
   assert(world.lasers[1].graze_clock==(contactCut?0u:1u));
-  if(contactCut){world.battle_frame=12;world.finish_laser_graze(true,3);assert(world.lasers[1].graze_clock==1);}
+  if(contactCut){world.battle_frame=12;world.finish_new_lasers();world.finish_laser_graze(true,3);assert(world.lasers[1].graze_clock==1);}
 
  }
  // Two clears may touch the same retiring controller before its next visit.
@@ -73,8 +160,9 @@ int main(){
   world.cancel_lasers_region([](float x,float){return x>=64&&x<96;});
   assert(world.lasers.size()==2);
   assert(world.lasers[0].cancel_pending&&!world.lasers[1].cancel_pending);
-  world.player_x=120;world.player_y=25;world.finish_laser_graze(true,3);
-  assert(world.lasers[1].graze_clock==1);
+  world.player_x=120;world.player_y=25;world.battle_frame=11;world.finish_new_lasers();world.finish_laser_graze(true,3);
+  // The late manager retires the cancelled parent; the child is now the sole controller.
+  assert(world.lasers.size()==1&&world.lasers[0].graze_clock==1);
  }
  {th19::PlayerDamage damage;damage.state=th19::PlayerDamage::Pending;damage.frame=2;
   damage.rescue();assert(damage.controllable()&&damage.frame==60);

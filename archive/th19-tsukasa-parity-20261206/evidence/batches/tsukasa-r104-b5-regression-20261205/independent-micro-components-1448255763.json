@@ -1,0 +1,112 @@
+{
+  "seed": 1448255763,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": false,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": false,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 3232,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 31530,
+      "side": 1,
+      "native": [
+        33,
+        1,
+        146.24644470214844,
+        294.91607666015625
+      ],
+      "web": [
+        33,
+        1,
+        151.20068359375,
+        191.16104125976562
+      ],
+      "delta": 103.75503540039062
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 147.7491455078125,
+    "overToleranceFrameNumbers": [
+      31530
+    ]
+  },
+  "componentCounts": {
+    "outbound-census": 1,
+    "unhandled": 1
+  },
+  "minimumActualGrazeMargin": 198.96536290164954,
+  "secondaryWindows": [],
+  "bulletWindows": [
+    [
+      31530,
+      31530
+    ]
+  ],
+  "roundBoundaries": [
+    18330,
+    32647
+  ],
+  "unhandled": [
+    {
+      "frame": 31530,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        151.20068359375,
+        191.16104125976562
+      ],
+      "actualGrazeMargin": 198.96536290164954,
+      "category": "unhandled"
+    }
+  ],
+  "edgeMismatch": [],
+  "details": [
+    {
+      "frame": 31530,
+      "side": 1,
+      "stream": "native",
+      "kind": 18,
+      "color": 1,
+      "position": [
+        151.20068359375,
+        191.16104125976562
+      ],
+      "actualGrazeMargin": 199.77632558486272,
+      "category": "outbound-census"
+    },
+    {
+      "frame": 31530,
+      "side": 1,
+      "stream": "web",
+      "kind": 33,
+      "color": 1,
+      "position": [
+        151.20068359375,
+        191.16104125976562
+      ],
+      "actualGrazeMargin": 198.96536290164954,
+      "category": "unhandled"
+    }
+  ],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b5-regression-20261205\\th19-web-NK0rIS\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-05T10:32:44.198986+00:00"
+}

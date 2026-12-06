@@ -25,8 +25,8 @@ struct ChargeRegion {
     Point rotated(float dx,float dy,float px,float py)const{return {px+dx*std::cos(angle)-dy*std::sin(angle),py+dx*std::sin(angle)+dy*std::cos(angle)};}
     void tick(int ch,bool down,float px,float py,float strength=100,
               float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
-        // Orin samples the attempted movement, including a clamped field edge.
-        const float dx=ch==7&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
+        // Orin and Tsukasa sample attempted movement, including a clamped field edge.
+        const float dx=(ch==7||ch==8)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;
@@ -63,6 +63,9 @@ struct ChargeRegion {
             if(ch==11)minor=1+(32*power-1)*nativeEase(4,float(age)/10);
             if(ch==18)minor=1+(64*power-1)*nativeEase(4,float(age)/20);
             if(ch==17){auto p=rotated(0,48,px,py);x=p.x;y=p.y;}
+            // Tsukasa 0x41e097 -> 0x4d4a00 publishes the zero-speed
+            // Aura origin on the native centi-grid before contact queries.
+            if(ch==8){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
             count=ch==9||ch==13||ch==15?3:1;centers[0]={x,y};
             if(ch==9){centers[0]=rotated(0,-96,px,py);centers[1]=rotated(64,-64,px,py);centers[2]=rotated(-64,-64,px,py);}
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on

@@ -1,0 +1,29 @@
+{
+  "seed": 487337329,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": true,
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b4-regression-20261205\\th19-web-IcVnsF\\report.json",
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true,
+    "allUnhandledWindowsProvenOnCurrentCpu": true,
+    "everyActualRawCpuDescriptorComponentAccepted": true
+  },
+  "components": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b4-487337329-5105-descriptor-proof.json"
+  ],
+  "strictMicroProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b4-regression-20261205\\independent-micro-components-487337329.json",
+  "scope": "All and only this seed current-frozen-build unmatched windows. Actual original/current raw CPU objects proven identical plain-circle geometry or both all gates exclude; fixed.021, full36000 gameplay/round RNG retained. Raw strict differences preserved."
+}

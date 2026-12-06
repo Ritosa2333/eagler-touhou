@@ -1,0 +1,12 @@
+{
+  "seed": 1375843850,
+  "frame": 31058,
+  "roundFrame": 12041,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-r104-b1-regression-20261205\\th19-web-ARd0bn\\report.json",
+  "supplement": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-b1-descriptor31058-r104-20261205\\th19-web-bQNdNy\\report.json",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-native-r55-b1-20261204\\native-1375843850\\present-nospr8xg",
+  "originalNativeGeometryIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-b1-second31058-native-identity.json",
+  "requiresIndependentAudit": true,
+  "fullPrefixExact": true
+}

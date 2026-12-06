@@ -1,0 +1,89 @@
+{
+  "seed": 1233128789,
+  "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 3513,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 12640,
+      "side": 0,
+      "native": [
+        33,
+        1,
+        93.32315063476562,
+        171.2327423095703
+      ],
+      "web": [
+        33,
+        1,
+        93.3230972290039,
+        310.5862731933594
+      ],
+      "delta": 139.35353088378906
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 139.35353088378906,
+    "overToleranceFrameNumbers": [
+      12640
+    ]
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      12931,
+      12939
+    ],
+    [
+      12941,
+      12945
+    ],
+    [
+      12947,
+      13066
+    ],
+    [
+      13069,
+      13073
+    ],
+    [
+      13075,
+      13079
+    ]
+  ],
+  "bulletWindows": [
+    [
+      12640,
+      12640
+    ]
+  ],
+  "roundBoundaries": [
+    14060,
+    30240
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-tsukasa-fresh-five-r104-b7-20261205\\th19-web-vGcP4D\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-05T12:49:55.252662+00:00"
+}
