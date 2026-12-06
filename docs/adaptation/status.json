@@ -5105,7 +5105,7 @@
       "game": "th143",
       "variant": "normal",
       "directory": "ports/th143",
-      "sourceDigest": "1881048368bdb97aad296fb955a8521a83c9905d45b4588a6a40afea862a4205",
+      "sourceDigest": "af2d86fbbb285b542b93635befb2fa6119720f0ca2f687ed31bb2ce59973f14d",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
       "translationUnits": 7,

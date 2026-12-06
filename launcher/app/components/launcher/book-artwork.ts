@@ -19,7 +19,7 @@ import th12 from './book-covers/th12.webp?url';
 import th128 from './book-covers/th128.webp?url';
 import th13 from './book-covers/th13.webp?url';
 import th14 from './book-covers/th14.webp?url';
-import th143 from '../../../docs/assets/game-covers/th143.png?url';
+import th143 from './book-covers/th143.webp?url';
 import th15 from './book-covers/th15.webp?url';
 import th16 from './book-covers/th16.webp?url';
 import th17 from './book-covers/th17.webp?url';
