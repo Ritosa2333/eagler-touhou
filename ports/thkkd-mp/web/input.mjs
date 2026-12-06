@@ -7,7 +7,13 @@ const scans = {
   KeyZ: 44, KeyX: 45, KeyC: 46, KeyV: 47, KeyB: 48, KeyN: 49, KeyM: 50, Space: 57, ArrowUp: 200, ArrowLeft: 203, ArrowRight: 205, ArrowDown: 208,
 };
 const defaultBindings = [1, 2, 3, 0, 5, 4, 11, 13, 6];
-const tapDistance = (x, y) => Math.hypot(x * 640, y * 480);
+const touchScales = () => {
+  const vw = globalThis.innerWidth, vh = globalThis.innerHeight;
+  if (!(vw > 0 && vh > 0)) return { x: 640, y: 480 };
+  const scale = Math.min(vw / 640, vh / 480);
+  return { x: vw / scale, y: vh / scale };
+};
+const tapDistance = (x, y, s = touchScales()) => Math.hypot(x * s.x, y * s.y);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const clampTarget = target => ({ x: clamp(target.x, 8, 376), y: clamp(target.y, 16, 432) });
 
@@ -165,6 +171,7 @@ export class Input {
       if (!['down', 'move', 'up'].includes(m.type) || !Number.isFinite(m.x) || !Number.isFinite(m.y) || !Number.isSafeInteger(m.id)) throw Error('触控坐标无效');
       if (this.options.touchEnabled !== true) return true;
       this.readPlayerFromWasm();
+      const s = touchScales();
       const old = this.pointers.get(m.id);
       if (m.type === 'down') {
         if (!this.pointers.size) { this.mpDeltaX = this.mpDeltaY = 0; this.mpCaptureActive = false; }
@@ -172,7 +179,7 @@ export class Input {
         this.pointers.set(m.id, { x: m.x, y: m.y, startX: m.x, startY: m.y, time: performance.now(), gesture: false, gameplay: this.isGameplay?.() === true });
         if (this.pointers.size > 1) for (const pointer of this.pointers.values()) pointer.multi = true;
         if (this.pointers.size === 1 && this.player) this.target = clampTarget(this.player);
-        if (this.options.doubleTapBombEnabled && this.isGameplay?.() && this.lastTap && performance.now() - this.lastTap.time < 280 && Math.hypot(m.x - this.lastTap.x, m.y - this.lastTap.y) < .08) this.pulse('KeyX');
+        if (this.options.doubleTapBombEnabled && this.isGameplay?.() && this.lastTap && performance.now() - this.lastTap.time < 280 && tapDistance(m.x - this.lastTap.x, m.y - this.lastTap.y, s) < 38.4) this.pulse('KeyX');
         this.lastTap = null;
       } else if (m.type === 'move' && old) {
         const speeds = this.speeds?.() || this.playerSpeeds;
@@ -180,18 +187,18 @@ export class Input {
         const slowScale = !unlimited && this.isSlowActive() && speeds?.fast > 0 && speeds?.slow > 0 ? speeds.slow / speeds.fast : 1;
         const gain = ((this.controls.touchSensitivity || this.options.touchSensitivity || 100) / 100) * slowScale;
         if (this.movesPlayer() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode)) {
-          this.mpDeltaX = (this.mpDeltaX || 0) + (m.x - old.x) * 640 * gain;
-          this.mpDeltaY = (this.mpDeltaY || 0) + (m.y - old.y) * 480 * gain;
+          this.mpDeltaX = (this.mpDeltaX || 0) + (m.x - old.x) * s.x * gain;
+          this.mpDeltaY = (this.mpDeltaY || 0) + (m.y - old.y) * s.y * gain;
         }
-        old.moved ||= tapDistance(m.x - old.startX, m.y - old.startY) > 8;
+        old.moved ||= tapDistance(m.x - old.startX, m.y - old.startY, s) > 8;
         if (this.movesPlayer() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode) && this.player) {
           if (!this.target || this.reanchorTouch) this.target = clampTarget(this.player);
           this.reanchorTouch = false;
-          this.target.x = clamp(this.target.x + (m.x - old.x) * 640 * gain, 8, 376);
-          this.target.y = clamp(this.target.y + (m.y - old.y) * 480 * gain, 16, 432);
+          this.target.x = clamp(this.target.x + (m.x - old.x) * s.x * gain, 8, 376);
+          this.target.y = clamp(this.target.y + (m.y - old.y) * s.y * gain, 16, 432);
         } else if (!this.movesPlayer() && !old.gesture && !old.multi) {
-          const dx = m.x - old.startX, dy = m.y - old.startY;
-          if (Math.hypot(dx, dy) > .075) {
+          const dx = (m.x - old.startX) * s.x, dy = (m.y - old.startY) * s.y;
+          if (Math.hypot(dx, dy) > 36) {
             this.pulse(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'ArrowRight' : 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp');
             old.gesture = true;
           }
@@ -200,11 +207,11 @@ export class Input {
         old.y = m.y;
       } else if (m.type === 'up' && old) {
         if (this.pointers.keys().next().value === m.id) { this.mpDeltaX = this.mpDeltaY = 0; this.mpCaptureActive = false; }
-        if (!this.isGameplay?.() && !old.moved && !old.gesture && tapDistance(m.x - old.startX, m.y - old.startY) <= 8) {
+        if (!this.isGameplay?.() && !old.moved && !old.gesture && tapDistance(m.x - old.startX, m.y - old.startY, s) <= 8) {
           if (old.multi) { if (!this.movesPlayer() && !this.menuBackSent) { this.pulse('KeyX'); this.menuBackSent = true; } }
           else this.pulse('KeyZ');
         }
-        this.lastTap = old.gameplay && this.isGameplay?.() && !old.moved && !old.gesture && performance.now() - old.time < 280 && tapDistance(m.x - old.startX, m.y - old.startY) <= 8
+        this.lastTap = old.gameplay && this.isGameplay?.() && !old.moved && !old.gesture && performance.now() - old.time < 280 && tapDistance(m.x - old.startX, m.y - old.startY, s) <= 8
           ? { x: m.x, y: m.y, time: performance.now() } : null;
         this.pointers.delete(m.id);
         if (!this.pointers.size) this.target = null;
