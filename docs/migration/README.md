@@ -17,6 +17,10 @@
 | [th17-eagler-20261030.json](th17-eagler-20261030.json) | TH17 开发交付选择性迁移与逐文件来源 |
 | [thsss-eagler-20261122.json](thsss-eagler-20261122.json) | thsss 导入身份与子树基点 |
 | [thsss-subtree-20261122.md](thsss-subtree-20261122.md) | thsss 子树继承与独立导出 |
+| [thkkd-file-import-20261126.md](thkkd-file-import-20261126.md) | thkkd 单机文件导入与来源基线 |
+| [thkkd-multiplayer-local.md](thkkd-multiplayer-local.md) | thkkd 多人派生与同步基线 |
+| [thkkd-eagler-20261206.json](thkkd-eagler-20261206.json) | thkkd 开发交付快照与逐文件来源清单 |
+| [thkkdmp-eagler-20261206.json](thkkdmp-eagler-20261206.json) | thkkdmp 联机开发交付快照与逐文件来源清单 |
 
 搬迁当时的验收原文见[旧文档去向表](../history/INDEX.md)。继续开发使用[工作区说明](../../WORKSPACE.md)与各组件开发指南。
 
