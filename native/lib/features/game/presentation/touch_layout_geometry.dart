@@ -83,7 +83,7 @@ TouchProfile responsiveTouchDefaults(TouchTemplate template, Size size) {
 }
 
 Rect touchUtilityBounds(Size size, bool magnifier) {
-  final length = 52.0 * (magnifier ? 3 : 2);
+  final length = 52.0 * (magnifier ? 2 : 1);
   final portrait = size.height > size.width;
   return Rect.fromLTWH(
     size.width - (portrait ? length + 8 : 60),

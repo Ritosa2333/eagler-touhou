@@ -93,9 +93,6 @@ class GameLaunchService {
       if (prepared == null || !isActive()) return null;
       touch = touch.withOptions(prepared);
     }
-    final showTouchHelp = await preferences.touch.interface.shouldShowHelp(
-      options.enabled(GameToggle.touchEnabled) && replayFile == null,
-    );
     final volumeBaseline = {
       for (final key in const ['bgmVolume', 'sfxVolume'])
         key: options.values[key],
@@ -105,7 +102,6 @@ class GameLaunchService {
       multiplayer: multiplayer,
       preferences: options.forLaunch(
         externalMidiEnabled: preferences.midi.enabled,
-        showTouchHelp: showTouchHelp,
       ),
       keyboardAliases: keyboard.active.aliases,
       gamepadMappings: gamepad,
@@ -127,9 +123,6 @@ class GameLaunchService {
         }
       },
     );
-    if (status == GameLaunchStatus.started && showTouchHelp) {
-      await preferences.touch.interface.markHelpSeen();
-    }
     if (status == GameLaunchStatus.started &&
         !multiplayer &&
         replayFile == null) {

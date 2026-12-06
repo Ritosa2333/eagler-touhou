@@ -37,8 +37,9 @@ void main() {
     final launches = <Map>[], saved = <Map<String, Object>>[];
     var recovered = true;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'recoverPreferences')
+      if (call.method == 'recoverPreferences') {
         return recovered ? {'bgmVolume': 35, 'initial_bgmVolume': 100} : {};
+      }
       if (call.method == 'launch') {
         launches.add(call.arguments as Map);
         return {
@@ -69,8 +70,9 @@ void main() {
   test('a newer launcher value wins over an older child receipt', () async {
     Map? snapshot;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'recoverPreferences')
+      if (call.method == 'recoverPreferences') {
         return {'bgmVolume': 35, 'initial_bgmVolume': 100};
+      }
       if (call.method == 'launch') {
         snapshot = call.arguments as Map;
         return {'started': true, 'fireEnabled': true};
@@ -107,11 +109,12 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
       if (call.method == 'recoverPreferences') return {};
-      if (call.method == 'launch')
+      if (call.method == 'launch') {
         throw PlatformException(
           code: 'game_failed',
           details: {'bgmVolume': 45, 'sfxVolume': 50, 'fireEnabled': true},
         );
+      }
       return null;
     });
     await expectLater(

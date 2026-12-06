@@ -898,7 +898,9 @@ void main() {
         ),
       );
 
-      await tap(find.text('横屏'));
+      tester.view.physicalSize = const Size(640, 320);
+      await tester.pumpAndSettle();
+      await tap(find.byKey(const PageStorageKey('touch-control-options')));
       final size = find.byKey(const ValueKey('按键大小'));
       await tester.ensureVisible(size);
       await tester.pumpAndSettle();
@@ -907,7 +909,7 @@ void main() {
         Offset(bounds.left + bounds.width * .75, bounds.center.dy),
       );
       await tester.pumpAndSettle();
-      await tap(find.widgetWithText(ChoiceChip, '200%'));
+      await tap(find.text('200%').last);
       await tap(find.text('退出'));
       expect(find.text('退出触控布局？'), findsOneWidget);
       await tap(find.text('继续编辑'));

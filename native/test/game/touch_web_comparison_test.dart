@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -23,7 +22,6 @@ void main() {
   late List<Game> games;
   setUpAll(() async {
     games = await Game.load();
-    await rootBundle.loadString('assets/touch_messages.json');
     if (output != null) {
       Directory(output).createSync(recursive: true);
       await loadFonts();
@@ -135,42 +133,9 @@ void main() {
           }),
         );
       }
-      if (size.width > size.height) {
-        await tester.drag(
-          find.text(strings.touchEditorTitle),
-          const Offset(-350, 0),
-        );
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.byTooltip(strings.help));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pumpAndSettle(
-        const Duration(milliseconds: 100),
-        EnginePhase.sendSemanticsUpdate,
-        const Duration(seconds: 5),
-      );
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      if (output != null) {
-        final name =
-            '${language.locale.toLanguageTag()}-${size.width.toInt()}x${size.height.toInt()}';
-        await save(tester, boundary, Directory(output), '$name-help');
-      }
-      await tester.tap(find.byIcon(Icons.close));
-      await tester.pumpAndSettle();
       // Save defaults through the real action before changing movement mode.
       await tap(find.widgetWithText(FilledButton, strings.touchEditorSave));
       expect((await prefs.touch.load('th10')).layouts, isNotEmpty);
-      if (size.width > size.height) {
-        await tester.drag(
-          find.text(strings.touchEditorTitle),
-          const Offset(350, 0),
-        );
-        await tester.pumpAndSettle();
-      }
       await tap(find.text(strings.touchEditorUnlimited).last);
       await tap(
         find.widgetWithText(MenuItemButton, strings.touchEditorJoystick),

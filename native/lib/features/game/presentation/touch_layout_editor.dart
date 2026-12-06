@@ -13,7 +13,7 @@ import 'package:touhouonline/features/game/presentation/touch_layout_preview.dar
 import 'package:touhouonline/features/game/presentation/touch_layout_geometry.dart';
 import 'package:touhouonline/features/game/presentation/touch_layout_workbench.dart';
 import 'package:touhouonline/features/game/presentation/touch_layout_fields.dart';
-import 'package:touhouonline/features/game/presentation/touch_help_dialog.dart';
+import 'package:touhouonline/features/game/presentation/touch_layout_utilities.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
 class TouchLayoutEditor extends StatefulWidget {
@@ -409,6 +409,14 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
 
   Widget _editor(BuildContext context, TouchOptions options) {
     final strings = context.strings;
+    final secondaryStyle = LauncherControl.style(context).copyWith(
+      foregroundColor: WidgetStatePropertyAll(
+        Theme.of(context).colorScheme.onSurface,
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12),
+      ),
+    );
     final visible = _visible(options);
     final selected = visible.contains(_selected)
         ? _selected!
@@ -467,7 +475,6 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                 onViewport: (delta) =>
                     _edit(_profile.moveViewport(_profile.viewportX + delta)),
                 utilities: TouchUtilityPreview(
-                  focusMode: options.focus,
                   magnifier: widget.magnifierEnabled,
                 ),
                 reserved: touchUtilityBounds(size, widget.magnifierEnabled),
@@ -529,6 +536,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                 body: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -539,6 +547,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                                 ? strings.touchEditorRotateLandscape
                                 : strings.touchEditorRotatePortrait,
                             child: OutlinedButton(
+                              style: secondaryStyle,
                               onPressed: _saving || _requestingRotation
                                   ? null
                                   : () => _rotateScreen(rotation),
@@ -550,11 +559,9 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                             ),
                           ),
                         OutlinedButton(
+                          style: secondaryStyle,
                           onPressed: _saving ? null : _resetDirection,
-                          child: Text(
-                            strings.touchEditorRestore,
-                            style: const TextStyle(fontSize: 13),
-                          ),
+                          child: Text(strings.touchEditorRestore),
                         ),
                       ],
                     ),
@@ -567,7 +574,10 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                         color: Color(0xffb0b0b9),
                       ),
                     ),
-                    const Divider(height: 24),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Divider(height: 1, thickness: 1),
+                    ),
                     TouchLayoutFields(
                       gameId: widget.game.id,
                       options: options,

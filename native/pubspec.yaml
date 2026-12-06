@@ -79,7 +79,6 @@ flutter:
     - assets/th09_local_inputs.json
     - assets/th09-portraits/
     - assets/touch_layout_catalog.json
-    - assets/touch_messages.json
     - assets/book-covers/
     - assets/quick-chat/
     - assets/launcher-wordmark-dark.png

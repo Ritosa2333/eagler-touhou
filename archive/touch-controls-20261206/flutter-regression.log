@@ -1,30 +1,31 @@
-00:00 +0: loading C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart
+00:00 +0: loading C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart
+00:00 +0: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: (setUpAll)
 00:00 +0: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: (setUpAll)
-00:00 +0: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +1: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +2: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +3: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +4: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +5: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +6: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +7: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +8: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +9: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +10: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +11: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +12: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +13: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +14: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +15: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +16: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +17: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:00 +18: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 simplifiedChinese
-00:05 +19: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
-00:07 +20: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
-00:07 +21: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 japanese
-00:09 +22: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: mobile-touch-layout-fighting-ja uses its language through settings and back
-00:10 +23: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 640.0 simplifiedChinese
-00:11 +24: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: mobile-narrow-touch-layout-en uses its language through settings and back
-00:12 +25: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: th06 editor rotates in place and returns orientation to Android
-00:14 +26: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: (tearDownAll)
-00:14 +26: All tests passed!
+00:00 +1: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: (setUpAll)
+00:00 +2: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: (setUpAll)
+00:00 +2: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +3: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +4: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +5: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +6: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +7: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +8: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +9: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +10: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +11: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +12: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +13: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +14: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +15: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +16: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +17: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:00 +18: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:04 +19: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:05 +20: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: desktop-touch-layout uses its language through settings and back
+00:05 +21: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 800.0 japanese
+00:06 +22: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: mobile-touch-layout-fighting-ja uses its language through settings and back
+00:07 +23: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_web_comparison_test.dart: th10 Web comparison 640.0 simplifiedChinese
+00:07 +24: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: mobile-narrow-touch-layout-en uses its language through settings and back
+00:09 +25: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: th06 editor rotates in place and returns orientation to Android
+00:11 +26: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/game/touch_layout_editor_test.dart: (tearDownAll)
+00:11 +26: All tests passed!

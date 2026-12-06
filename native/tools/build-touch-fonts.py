@@ -21,7 +21,7 @@ args.temp.mkdir(parents=True,exist_ok=True)
 for lang,message,arb in [('sc','zh-CN','zh'),('jp','ja','ja')]:
     texts='Touch ESC R BOMB Fire Focus Cheats & settings Reset (hold) (toggle) 0123456789%?'
     web=json.loads((root/f'launcher/messages/{message}.json').read_text(encoding='utf-8-sig'))
-    texts+=''.join(value for key,value in web.items() if key.startswith(('touch_','help_','player_','settings_')))
+    texts+=''.join(value for key,value in web.items() if key.startswith(('touch_','player_','settings_')))
     for file in (root/'native/lib/l10n').glob('launcher_*.arb'):
         if arb not in file.stem and 'en' not in file.stem:continue
         for key,value in json.loads(file.read_text(encoding='utf-8-sig')).items():
@@ -49,4 +49,4 @@ for lang,message,arb in [('sc','zh-CN','zh'),('jp','ja','ja')]:
         font['head'].created=font['head'].modified=3800000000
         target=out/f'touch-{lang}-{weight}.ttf';font.save(target)
         print(target.name,target.stat().st_size,len(font.getBestCmap()),flush=True)
-    (out/f'OFL-NotoSans{lang.upper()}.txt').write_bytes((root/f'launcher/public/assets/fonts/OFL-NotoSans{lang.upper()}.txt').read_bytes())
+    (out/f'OFL-NotoSans{lang.upper()}.txt').write_bytes((root/f'launcher/public/assets/fonts/OFL-NotoSans{lang.upper()}.txt').read_bytes().replace(b'\r\n',b'\n'))

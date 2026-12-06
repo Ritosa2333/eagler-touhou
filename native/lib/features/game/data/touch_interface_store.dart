@@ -8,7 +8,6 @@ class TouchInterfaceStore {
   TouchInterfaceStore(this.storage);
   final KeyValueStore storage;
   static const _windows = 'touch-editor-window.v1';
-  static const _help = 'touch-help-seen.v1';
   Future<Map<Orientation, Offset>> windows() async {
     final raw = await storage.getString(_windows);
     if (raw == null) return {};
@@ -41,7 +40,4 @@ class TouchInterfaceStore {
             item.key.name: {'x': item.value.dx, 'y': item.value.dy},
         }),
       );
-  Future<bool> shouldShowHelp(bool enabled) async =>
-      enabled && await storage.getString(_help) != '1';
-  Future<void> markHelpSeen() => storage.setString(_help, '1');
 }

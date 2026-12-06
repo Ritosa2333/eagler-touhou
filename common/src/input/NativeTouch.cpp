@@ -18,7 +18,7 @@
 namespace eagler::touch {
 namespace {
 using Json=nlohmann::json;
-enum Control {Focus,Fire,Bomb,Joystick,Escape,Restart,Function,Tracker,Practice,Zoom,Help,Settings,Rotate,Exit,Count};
+enum Control {Focus,Fire,Bomb,Joystick,Escape,Restart,Function,Tracker,Practice,Zoom,Settings,Rotate,Exit,Count};
 constexpr const char* names[]={"focus","fire","bomb","joystick","escape","restart","function","thpracTab","thpracMenu"};
 struct Box {float x=0,y=0,w=0,h=0,scale=1,priority=0;bool visible=false;
     bool Contains(float px,float py,float radius=12)const{
@@ -102,7 +102,7 @@ void Geometry(SDL_Window* window){
     for(auto c:{Focus,Fire,Bomb,Joystick,Restart})state.boxes[c].visible&=!state.replay&&!state.practiceOpen;
     state.boxes[Escape].visible&=!state.replay;
     float utilityOffset=0;
-    for(auto c:{Help,Rotate,Zoom,Settings}){
+    for(auto c:{Rotate,Zoom,Settings}){
         auto& b=state.boxes[c];b={std::max(sx+4,sx+sw-48-(height>width?utilityOffset:0)),sy+4+(height>width?0:utilityOffset),44,44,1,float(101+c),state.configured&&(c!=Zoom||state.magnifier)};
         if(b.visible)utilityOffset+=52;
     }
@@ -119,7 +119,6 @@ void Activate(Control control){
     if(control==Restart)Pulse('R');
     if(control==Practice)state.menu=!state.menu;
     if(control==Zoom){state.zoom=1;state.panX=state.panY=0;state.pinch={};Transform();}
-    if(control==Help)state.panels.ToggleHelp();
     if(control==Settings)state.panels.ToggleSettings();
     if(control==Rotate&&state.rotate)state.rotate();
     if(control==Exit){SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);}
@@ -194,9 +193,6 @@ void DrawButton(ImDrawList* list,Control control){
         list->AddCircleFilled(knob,radius,active?Color(231,214,239):Color(101,81,111),32);list->AddCircle(knob,radius,Color(255,255,255,23),32,scale);
     }else if(control==Practice)Text(list,b,Tr("作弊和高级设置","Cheats & settings","チートと詳細設定"),11*scale,fg);
     else if(control==Zoom)Text(list,b,Tr("复位","Reset","リセット"),12,fg);
-    else if(control==Help){
-        const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,9,fg,32,1.8f);Text(list,b,"?",15,fg);
-    }
     else if(control==Settings){
         const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,7,fg,24,1.8f);list->AddCircle(center,2.5f,fg,16,1.8f);
         for(int i=0;i<8;++i){const float a=i*3.14159265f/4;list->AddLine({center.x+8*std::cos(a),center.y+8*std::sin(a)},{center.x+11*std::cos(a),center.y+11*std::sin(a)},fg,3);}
@@ -224,19 +220,17 @@ bool Initialize(){
     // Font data and GL texture belong only to the touch context. Practice owns
     // its existing Unifont atlas and renderer independently.
     const auto& stem=state.fontPrefix;
-    ImFontConfig bodyConfig,buttonConfig,largeConfig;
+    ImFontConfig buttonConfig,largeConfig;
     // 1.82 FreeType selects NOMINAL sizing with Bitmap. The bundled Noto
     // outlines have no bitmap strikes. REAL_DIM otherwise shrinks CSS sizes.
-    bodyConfig.FontBuilderFlags=buttonConfig.FontBuilderFlags=largeConfig.FontBuilderFlags=ImGuiFreeTypeBuilderFlags_Bitmap;
+    buttonConfig.FontBuilderFlags=largeConfig.FontBuilderFlags=ImGuiFreeTypeBuilderFlags_Bitmap;
     buttonConfig.GlyphOffset.y=-.28f*14*state.density;
     largeConfig.GlyphOffset.y=-.28f*36*state.density;
-    io.FontDefault=io.Fonts->AddFontFromFileTTF((stem+"-400.ttf").c_str(),16*state.density,&bodyConfig,io.Fonts->GetGlyphRangesChineseFull());
     state.buttonFont=io.Fonts->AddFontFromFileTTF((stem+"-600.ttf").c_str(),14*state.density,&buttonConfig,io.Fonts->GetGlyphRangesChineseFull());
+    io.FontDefault=state.buttonFont;
     state.largeFont=io.Fonts->AddFontFromFileTTF((stem+"-700.ttf").c_str(),36*state.density,&largeConfig,io.Fonts->GetGlyphRangesDefault());
     io.FontGlobalScale=1/state.density;
     bool ok=io.FontDefault&&state.buttonFont&&state.largeFont&&ImGuiFreeType::BuildFontAtlas(io.Fonts,0);
-    // Glyphs use 16 CSS px; paragraph lines use 28 CSS px.
-    if(ok)io.FontDefault->FontSize=28*state.density;
     state.panels.labelFont=state.buttonFont;
     if(ok)ok=ImGui_ImplOpenGL3_Init("#version 300 es");
     state.gl=SDL_GL_GetCurrentContext();ImGui::SetCurrentContext(previous);
@@ -261,8 +255,7 @@ bool Configure(const char* path){
         state.controls.doubleTap=options.value("doubleTapBombEnabled",false);
         state.opacity=Number(options,"touchControlOpacity",100,20,100)/100;
         state.restart=options.value("restartButtonEnabled",false);state.thprac=options.value("thpracTouchControlsEnabled",false);
-        state.panels.locale=state.locale;state.panels.touchEnabled=state.controls.enabled;state.panels.focus=state.focusMode;
-        if(config.value("showHelp",false))state.panels.ToggleHelp();
+        state.panels.locale=state.locale;
         state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.controls.fire);};
         if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.controls.fire);
         for(const char* direction:{"portrait","landscape"})for(const char* name:names){const auto& item=state.profiles.at(direction).at("controls").at(name);if(!item.is_object())throw std::runtime_error("Missing touch placement");}
@@ -294,8 +287,6 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
             if(event.type==SDL_EVENT_KEY_DOWN){
                 if(key>=0&&key<SDL_SCANCODE_COUNT)state.suppressedKeys[key]=state.uiKeys[key]=state.uiPressed[key]=true;
                 if(event.key.key==SDLK_ESCAPE||event.key.key==SDLK_AC_BACK){state.panels.Close();state.uiKeys.fill(false);state.uiPressed.fill(false);}
-                else if(event.key.key==SDLK_UP||event.key.key==SDLK_PAGEUP)state.panels.Scroll(event.key.key==SDLK_UP?-40.f:-200.f);
-                else if(event.key.key==SDLK_DOWN||event.key.key==SDLK_PAGEDOWN)state.panels.Scroll(event.key.key==SDLK_DOWN?40.f:200.f);
             }
             return true;
         }
@@ -310,7 +301,7 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
         Cancel();return false;
     }
     if(event.type==SDL_EVENT_MOUSE_WHEEL&&state.panels.Open()){
-        state.panels.Scroll(event.wheel.y*(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?40.f:-40.f));return true;
+        return true;
     }
     const bool motion=event.type==SDL_EVENT_MOUSE_MOTION;
     const bool mouse=motion||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP;

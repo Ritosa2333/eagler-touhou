@@ -39,7 +39,7 @@
     },
     {
       "file": "flutter-preview-zh-800x360-editor.png",
-      "sha256": "eff0c3632e67c6f5a227f1803d087c41f23ab5ab42438f4349f31c398a2c53e4",
+      "sha256": "0a6cd56a0472702200d8c955ae416f82a8e264ce63265e8c2b82ce66da566fed",
       "language": "zh",
       "viewport": [
         800,
@@ -61,35 +61,13 @@
     },
     {
       "file": "flutter-preview-zh-800x360-joystick.png",
-      "sha256": "cd45037b9c7bfaa3ee41534da91bf241803f84100b8c4f86cf668528a5fba907",
+      "sha256": "d18d6530b0d7ea59c3e73d1738b05a6f1fff77f400a2dab51f9d649712b4e271",
       "language": "zh",
       "viewport": [
         800,
         360
       ],
       "state": "joystick",
-      "renderer": "flutter-preview"
-    },
-    {
-      "file": "web-zh-800x360-help.png",
-      "sha256": "5f45eac3e661113dd3c11ea81e83e4dbc164f058a6d6b6791ddf9fe54a1516fc",
-      "language": "zh",
-      "viewport": [
-        800,
-        360
-      ],
-      "state": "help",
-      "renderer": "web"
-    },
-    {
-      "file": "flutter-preview-zh-800x360-help.png",
-      "sha256": "64892e8777ff2e5fafd0ec6acf6722878d3c0dd9ebebb0a8ef13af343fed2153",
-      "language": "zh",
-      "viewport": [
-        800,
-        360
-      ],
-      "state": "help",
       "renderer": "flutter-preview"
     },
     {
@@ -105,7 +83,7 @@
     },
     {
       "file": "flutter-preview-en-360x800-editor.png",
-      "sha256": "50fb5c681a74ba53820bff79b3e093196d0767d3129e726015f4c9f9a0e71ab6",
+      "sha256": "5d9f646849c637916052b2d6a83a9ccd97cdd68bc4a732c1602b922c584bdfb1",
       "language": "en",
       "viewport": [
         360,
@@ -127,35 +105,13 @@
     },
     {
       "file": "flutter-preview-en-360x800-joystick.png",
-      "sha256": "7601a5b372469e322203248b6c4cd51fa9b6d22fae265be76fa22ba0dd1a20c1",
+      "sha256": "f08522c030d4c261db66bd40528ec24c1007ea3600b320a89eb6eae7cb30aa7d",
       "language": "en",
       "viewport": [
         360,
         800
       ],
       "state": "joystick",
-      "renderer": "flutter-preview"
-    },
-    {
-      "file": "web-en-360x800-help.png",
-      "sha256": "2c07e9fe61065b3cf6ed1c59359b1115bba3bf61d0a97eaeeedef27708cb2ca1",
-      "language": "en",
-      "viewport": [
-        360,
-        800
-      ],
-      "state": "help",
-      "renderer": "web"
-    },
-    {
-      "file": "flutter-preview-en-360x800-help.png",
-      "sha256": "070f0d74fe8204451a536da8ff1ee3a9cbea18c387c6b3b8bd18f48a14bd4036",
-      "language": "en",
-      "viewport": [
-        360,
-        800
-      ],
-      "state": "help",
       "renderer": "flutter-preview"
     },
     {
@@ -171,7 +127,7 @@
     },
     {
       "file": "flutter-preview-ja-800x360-editor.png",
-      "sha256": "7f7308eb2faacc6e93e0415e865f7acf94b5f6a112cbd8e7df408ac3822f3170",
+      "sha256": "e7bfd22745241618babe6baf7a18ac9c156733393fcff03dff755aa327e97a07",
       "language": "ja",
       "viewport": [
         800,
@@ -193,35 +149,13 @@
     },
     {
       "file": "flutter-preview-ja-800x360-joystick.png",
-      "sha256": "0d3785aed9329a4f5eebe6130837788c0efda6e14fb49c7d4e627ad80b43719d",
+      "sha256": "5e63cb1d7a81486e50b80d107430272378004c965d9c4311304d728df19afd41",
       "language": "ja",
       "viewport": [
         800,
         360
       ],
       "state": "joystick",
-      "renderer": "flutter-preview"
-    },
-    {
-      "file": "web-ja-800x360-help.png",
-      "sha256": "499fd1ba86c9c6ab7e542e45d8394db63684e9005ed0f6276aa0cbf826caccd9",
-      "language": "ja",
-      "viewport": [
-        800,
-        360
-      ],
-      "state": "help",
-      "renderer": "web"
-    },
-    {
-      "file": "flutter-preview-ja-800x360-help.png",
-      "sha256": "67fcdb2cbdc175c30942f086dcf35c74947776a2b801a2197e8482b0194fff44",
-      "language": "ja",
-      "viewport": [
-        800,
-        360
-      ],
-      "state": "help",
       "renderer": "flutter-preview"
     },
     {
@@ -237,7 +171,7 @@
     },
     {
       "file": "flutter-preview-zh-640x360-editor.png",
-      "sha256": "4731557bcac5ab4200f9acc6019115b162081db9394514c0bdfebb15d5c61c2a",
+      "sha256": "941aac5b7034a3dac6d1fc256bf42ac1406426fe90628a6476775c370d92c47e",
       "language": "zh",
       "viewport": [
         640,
@@ -259,35 +193,13 @@
     },
     {
       "file": "flutter-preview-zh-640x360-joystick.png",
-      "sha256": "f2496e212db809ed6962c56f8e50cc140e8694036d6bb93a595b474b602d28c5",
+      "sha256": "0aab760a2c7d67161e36133e1f074986c90e77cbcca5aab7b83e732474da5af8",
       "language": "zh",
       "viewport": [
         640,
         360
       ],
       "state": "joystick",
-      "renderer": "flutter-preview"
-    },
-    {
-      "file": "web-zh-640x360-help.png",
-      "sha256": "300283e167b05997fde9ae813927f9dacdd472449846c524107d4c6e16183b05",
-      "language": "zh",
-      "viewport": [
-        640,
-        360
-      ],
-      "state": "help",
-      "renderer": "web"
-    },
-    {
-      "file": "flutter-preview-zh-640x360-help.png",
-      "sha256": "ebe22d145fa1bc512e5416aa16d225bd55e44e399c7bf9638c231c9d2deb75ab",
-      "language": "zh",
-      "viewport": [
-        640,
-        360
-      ],
-      "state": "help",
       "renderer": "flutter-preview"
     }
   ]

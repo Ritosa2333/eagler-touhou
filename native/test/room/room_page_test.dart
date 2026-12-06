@@ -324,12 +324,20 @@ void main() {
       }
 
       Future<void> closeEditor() async {
-        for (final modal in [editor, gameSettings]) {
-          await _tap(
-            tester,
-            find.descendant(of: modal, matching: find.byType(BackButton)),
-          );
-        }
+        await _tap(
+          tester,
+          find.descendant(
+            of: editor,
+            matching: find.widgetWithText(
+              OutlinedButton,
+              strings.touchEditorExit,
+            ),
+          ),
+        );
+        await _tap(
+          tester,
+          find.descendant(of: gameSettings, matching: find.byType(BackButton)),
+        );
       }
 
       try {

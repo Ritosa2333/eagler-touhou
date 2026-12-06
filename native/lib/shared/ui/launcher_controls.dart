@@ -239,6 +239,7 @@ class LauncherSelect<T> extends StatefulWidget {
     required this.onChanged,
     this.expand = false,
     this.disabledValues = const {},
+    this.style,
   });
 
   final String label;
@@ -247,6 +248,7 @@ class LauncherSelect<T> extends StatefulWidget {
   final ValueChanged<T?>? onChanged;
   final bool expand;
   final Set<T> disabledValues;
+  final ButtonStyle? style;
 
   @override
   State<LauncherSelect<T>> createState() => _LauncherSelectState<T>();
@@ -276,7 +278,7 @@ class _LauncherSelectState<T> extends State<LauncherSelect<T>> {
         ? widget.value
         : choices.firstOrNull;
     final selected = widget.labels[widget.value] ?? widget.label;
-    final style = LauncherControl.style(context);
+    final style = widget.style ?? LauncherControl.style(context);
     return PageStorage(
       bucket: _menuStorage,
       child: MenuAnchor(

@@ -250,7 +250,7 @@ class _TouchLayoutFieldsState extends State<TouchLayoutFields> {
     ValueChanged<String> apply, {
     Set<String> disabled = const {},
   }) => Container(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.symmetric(vertical: 10),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: Color(0xff37383f))),
     ),
@@ -260,11 +260,34 @@ class _TouchLayoutFieldsState extends State<TouchLayoutFields> {
           width: 76,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              height: 1.5,
+            ),
           ),
         ),
         Expanded(
           child: LauncherSelect<String>(
+            style: LauncherControl.style(context).copyWith(
+              textStyle: WidgetStatePropertyAll(
+                LauncherControl.label(context).copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  height: 1.5,
+                ),
+              ),
+              foregroundColor: WidgetStatePropertyAll(
+                Theme.of(context).colorScheme.onSurface,
+              ),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 8),
+              ),
+              backgroundColor: const WidgetStatePropertyAll(Color(0xff17181b)),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
             label: label,
             value: value,
             labels: choices,

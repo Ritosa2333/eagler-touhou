@@ -1,6 +1,6 @@
 # th10 触控页面对照
 
-参照为 touhouonline.com 的实际页面与游戏，采用 Android 浏览器标识、DPR 1 和深色主题。移动不限速、按住低速、R、练习按钮与放大镜开启，控件不透明度 100%。摇杆图切为八向移动。原生排除浏览器全屏，编辑器保存后进入游戏验证。
+参照为 touhouonline.com 的实际页面与游戏，采用 Android 浏览器标识、DPR 1 和深色主题。移动不限速、按住低速、R、练习按钮与放大镜开启，控件不透明度 100%。摇杆图切为八向移动。原生不提供浏览器全屏与帮助弹窗，编辑器保存后进入游戏验证。
 
 | 场景 | Web | Flutter 编辑器 |
 | --- | --- | --- |
@@ -10,16 +10,16 @@
 | 中文 640×360 | [布局](web-zh-640x360-editor.png) | [布局](flutter-preview-zh-640x360-editor.png) |
 | 中文摇杆 | [布局](web-zh-800x360-joystick.png) | [布局](flutter-preview-zh-800x360-joystick.png) |
 | 英文摇杆 | [布局](web-en-360x800-joystick.png) | [布局](flutter-preview-en-360x800-joystick.png) |
-| 中文帮助 | [卡片](web-zh-800x360-help.png) | [卡片](flutter-preview-zh-800x360-help.png) |
-| 英文帮助 | [卡片](web-en-360x800-help.png) | [卡片](flutter-preview-en-360x800-help.png) |
 
-帮助对照检查卡片前景，底图分别来自实际游戏与编辑器。其余语言、视口及截图哈希见 [results.json](results.json)。完整组件位置、字体、颜色、边距、层级和帮助四节的滚动记录在 [web-components.zip](web-components.zip)。
+其余语言、视口及截图哈希见 [results.json](results.json)。组件位置、字体、颜色、边距、层级和移动模式记录在 [web-components.zip](web-components.zip)。
 
-thprac 实际游戏画面覆盖[折叠](web-practice-panels.png)、[作弊菜单](web-practice-cheats.png)、[高级设置](web-practice-advanced.png)及[帮助覆盖](web-practice-under-help.png)。
+thprac 实际游戏画面覆盖[折叠](web-practice-panels.png)、[作弊菜单](web-practice-cheats.png)及[高级设置](web-practice-advanced.png)。
 
 | 验证项 | 结果 |
 | --- | --- |
 | 编辑器、四组视口与语言、会话音量恢复、架构 | [26 项通过](flutter-regression.log) |
+| 旧编辑器与房间入口回归 | [4 项通过](migrated-touch-tests.log) |
+| 启动器全量回归 | [529 项通过、9 项跳过、6 项失败](flutter-suite.json)，6 项失败在导入前原始源码上也能复现 |
 | Web 实际移动与多指低速 | [状态轨迹](web-input-trace.json)：位置从 `(0,400)` 到 `(80,360)`，抬手后低速与临时输入清除 |
 | 正式 Android 宿主 | 已经资源导入、游戏启动与旋转实测，最新版字体、层级、完整手势、回收恢复和帧时待设备恢复连接后执行 |
 | 音乐与音量 | 既有启动器导入只落盘 DATA，OGG 导入与挂载待确定，听音验收待执行 |

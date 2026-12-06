@@ -1,0 +1,141 @@
+{
+  "scope": "arm64 release candidate; latest device runtime acceptance pending",
+  "source": "fb96839aafaa1f73d32d3c13ba2bc562024c088a",
+  "apk_sha256": "c7efe31b81f2597f872cf2ef60580703742246cb15c0db255b0311f91c0555ad",
+  "bytes": 55477577,
+  "built_at": "2026-12-06T02:20:28.197885+00:00",
+  "min_api": 24,
+  "target_api": 36,
+  "zip_alignment_16kb": true,
+  "missing_dependencies": [],
+  "libraries": {
+    "libSDL3.so": {
+      "bytes": 2243744,
+      "sha256": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+      "load_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libm.so",
+        "libOpenSLES.so",
+        "libdl.so",
+        "liblog.so",
+        "libandroid.so",
+        "libGLESv1_CM.so",
+        "libGLESv2.so",
+        "libc.so"
+      ]
+    },
+    "libapp.so": {
+      "bytes": 11535320,
+      "sha256": "786c74f70d88df891acfd7d181bb60f96416195f7483b2a38d243f2d7e58dfea",
+      "load_alignment": [
+        65536,
+        65536,
+        65536
+      ],
+      "needed": []
+    },
+    "libcnativeapi.so": {
+      "bytes": 1425024,
+      "sha256": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "load_alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libandroid.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    "libdartjni.so": {
+      "bytes": 131944,
+      "sha256": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "load_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    "libdatastore_shared_counter.so": {
+      "bytes": 7784,
+      "sha256": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "load_alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libm.so",
+        "libandroid.so",
+        "liblog.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    "libflutter.so": {
+      "bytes": 11346352,
+      "sha256": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "load_alignment": [
+        65536,
+        65536,
+        65536
+      ],
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "libm.so",
+        "libandroid.so",
+        "libEGL.so",
+        "libGLESv2.so",
+        "liblog.so",
+        "libjnigraphics.so"
+      ]
+    },
+    "libjingle_peerconnection_so.so": {
+      "bytes": 12266048,
+      "sha256": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "load_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libEGL.so",
+        "libdl.so",
+        "libm.so",
+        "liblog.so",
+        "libc.so"
+      ]
+    },
+    "libth10.so": {
+      "bytes": 5810384,
+      "sha256": "67909b304e77a966cfdce3ba4a1d5040a3be84eee5e10d1d0f79a3c26306b6df",
+      "load_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libSDL3.so",
+        "libGLESv3.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    }
+  }
+}

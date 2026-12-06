@@ -145,7 +145,7 @@ class NativeGameBridge(private val activity: Activity) {
             write(File(root, target), activity.assets.open(asset).use { it.readBytes() })
         }
         val loader = FlutterInjector.instance().flutterLoader()
-        for (language in listOf("sc", "jp")) for (weight in listOf(400,600,700)) {
+        for (language in listOf("sc", "jp")) for (weight in listOf(600,700)) {
             val key = loader.getLookupKeyForAsset("assets/fonts/touch-$language-$weight.ttf")
             write(File(root, "touch-$language-$weight.ttf"), activity.assets.open(key).use { it.readBytes() })
         }

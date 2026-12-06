@@ -129,14 +129,11 @@ class GamePreferences {
 
   final Map<String, Object> values;
 
-  GamePreferences forLaunch({
-    required bool externalMidiEnabled,
-    bool showTouchHelp = false,
-  }) => values.containsKey('externalMidiDeviceId') || showTouchHelp
+  GamePreferences forLaunch({required bool externalMidiEnabled}) =>
+      values.containsKey('externalMidiDeviceId')
       ? GamePreferences._(
           Map.unmodifiable({
             ...values,
-            if (showTouchHelp) 'showTouchHelp': true,
             'externalMidiEnabled':
                 externalMidiEnabled && values['music'] == 'midi',
           }),

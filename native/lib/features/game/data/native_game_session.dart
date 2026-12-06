@@ -48,7 +48,6 @@ class NativeGameSession {
         'touch': {
           'schema': 'eagler-touhou/native-touch/1',
           'fireEnabled': _fireEnabled,
-          'showHelp': preferences['showTouchHelp'] == true,
           'enabled': preferences['touchEnabled'] == true,
           'magnifierEnabled': preferences['magnifierEnabled'] == true,
           'locale': locale.startsWith('ja')
