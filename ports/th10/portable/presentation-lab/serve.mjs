@@ -22,8 +22,8 @@ const files=new Map([
 for(const name of ['controller-core.mjs','contracts.mjs','analyzer.mjs','report-core.mjs'])files.set('/common/testkit/presentation-lab/'+name,resolve(common,name));
 for(const name of ['browser-config.mjs','controller.mjs','adapter.mjs','owners.mjs','native-abi.mjs'])files.set(name==='browser-config.mjs'?'/lab-config.mjs':'/'+name,resolve(lab,name));
 for(const name of Object.keys(inventory))files.set('/runtime/'+name,resolve(config.runtimeRoot,name));
-const font=process.env.TH10_LAB_FONT||resolve(workspace,'th06-eagler/assets/msgothic.ttc');
-if(!existsSync(font))throw Error('Set TH10_LAB_FONT to a local MS Gothic font');
+const font=process.env.TH10_LAB_FONT||resolve(root,'../../common/fonts/msgothic.ttc');
+if(!existsSync(font))throw Error('Set TH10_LAB_FONT to a shared Ume Gothic font');
 files.set('/msgothic.ttc',font);
 const data=process.env.TH10_LAB_DATA||resolve(config.artifactRoot,'input/th10.dat');
 if(existsSync(data))files.set('/input/th10.dat',data);

@@ -1,11 +1,14 @@
+import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
+import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
-import {liveRuntimeEntryAuthorized, th075SplitAssetUrl} from './runtime-entry-authority';
+import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
 import {errorText} from './error-text';
 import {GameDataAcquisitionError} from './game-data-acquisition';
+import {isTh075Resources,openTh075ManagedResources} from '../../package/th075-resources.mjs';
 import {isHsobReplayPath, isReplayFilePath} from '../../src/launcher/replay-files.mts';
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
 /**
@@ -28,6 +31,8 @@ import {runtimeOggFileIds} from './game-music-selection';
 import { createRuntimeSessionOwner, type RuntimeSessionToken } from '../../src/launcher/runtime-session.mts';
 import { createManagedRuntimeGenerationLease } from '../../src/launcher/runtime-generation-lease.mts';
 import { managedRuntimeUrl, readManagedRuntimeData, readManagedRuntimeResource } from '../../src/launcher/runtime-preparation.mts';
+import {isLegacyPreloadPackage, readPreloadOriginalFiles} from '../../compat/preload-original-files.mjs';
+import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireTh128BasePackage, type Th128ManagedPackage, type Th128CloudLanguage} from '../../src/launcher/th128-managed-package.mts';
 import { prepareRuntimeLaunch } from '../../src/launcher/runtime-launch.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
 import {packageNetworkMetadata} from './preparation-network';
@@ -70,13 +75,15 @@ export interface RuntimeFrame {
   addEventListener(type: 'load', listener: EventListener): void;
   removeEventListener(type: 'load', listener: EventListener): void;
 }
-export interface ManagedDataRequest { game: string; generation: string; epoch: number; preferBlob?: boolean }
+export interface ManagedDataRequest { game: string; generation: string; epoch: number; preferBlob?: boolean; packageVersion?: string; th075Resources?: 1 }
+type ManagedDataReceipt = Awaited<ReturnType<typeof readManagedRuntimeData>> & {managedPackage?: Th128ManagedPackage; th075Resources?: Awaited<ReturnType<typeof openTh075ManagedResources>>};
 export interface RuntimeHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
-  __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => ReturnType<typeof readManagedRuntimeData>;
+  __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
+  __eaglerCaptureReplayV1?: (input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array})=>void;
 }
 export interface RuntimeLauncherControls {
   readonly restartButtonEnabled: boolean;
@@ -102,7 +109,8 @@ export interface RuntimePlan {
   generation: InstalledPackageGeneration | null;
   /** Exact original hosted emscripten-preload fallback, with no Package DATA. */
   directPreloadHost?: SiteManifest;
-  th075SplitAssets?: true;
+  th075ResourcesRemote?: boolean;
+  th128CloudLanguage?: Th128CloudLanguage;
   /** Optional resources acquired after native ready; never replaces loaded DATA. */
   resourceGeneration?: InstalledPackageGeneration;
   entry: string;
@@ -165,6 +173,7 @@ export interface RuntimeSnapshot {
   readonly roomReturnSupported?: boolean;
   readonly roomPreview?: boolean;
   readonly firstFrame: boolean;
+  readonly th128RoomPath?: RuntimeEventPayloads['first-frame']['th128RoomPath'];
   /** Main's nonfatal diagnostic watchdog is separate from caller-requested waits. */
   readonly firstFrameTimedOut: boolean;
   /** Epoch-scoped engine dry run; never a gameplay/save session. */
@@ -268,6 +277,17 @@ interface Waiter { token: RuntimeSessionToken; kind: 'ready' | 'first-frame'; re
 
 export function createRuntimeService(options: RuntimeServiceOptions) {
   const host = options.hostWindow ?? window as unknown as RuntimeHost;
+  const replayUploads=new Map<string,ReturnType<typeof createReplayUploads>>();
+  const replayQueue=(game:string)=>{let queue=replayUploads.get(game);if(!queue){queue=createReplayUploads(game);replayUploads.set(game,queue);}return queue;};
+  function captureReplay(input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array}){
+    const current=getInputContext();
+    if(input?.epoch!==current.epoch||input?.game!==current.game||!isCompetition(input.game))return;
+    replayQueue(input.game).capture(input.session,input.start,input.bytes);
+  }
+  function requestReplayUpload(grant:unknown):Promise<string|undefined>{
+    if(!grant||typeof grant!=='object'||!('game'in grant)||!isCompetition(grant.game))return Promise.resolve(undefined);
+    return replayQueue(String(grant.game)).request(grant);
+  }
   const frame = options.frame;
   const baseUrl = new URL(options.baseUrl, host.location.href).href;
   const origin = new URL(baseUrl).origin;
@@ -545,17 +565,44 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       } catch (error) { timers.clearTimeout(item.timer); pending.delete(request); reject(error); }
     });
   }
+  const th128Languages = new WeakMap<RuntimeSessionToken, Th128CloudLanguage>();
+  const th075Remote = new WeakMap<RuntimeSessionToken, boolean>();
+  const th128PreviewPrograms = new WeakMap<RuntimeSessionToken, string>();
   const provideData: NonNullable<RuntimeHost['__eaglerPrepareManagedRuntimeDataV1']> = async request => {
     const token = sessions.current();
     if (!token || request?.epoch !== token.id) throw new RuntimeSessionSupersededError();
     const generation = generations.resolve(request);
     const before = runtimeIdentity(token);
+    const packageRequested = request.packageVersion !== undefined;
+    const previewProgram = th128PreviewPrograms.get(token);
+    if (packageRequested && (request.packageVersion !== TH128_PACKAGE_VERSION || String(token.game) !== 'th128' ||
+        (token.runtimeVariant !== 'normal' && (!previewProgram || snapshot.codeGeneration !== previewProgram)) ||
+        new URL(before.runtime.location.href).searchParams.get('managedPackage') !== '1')) {
+      throw new RuntimeSessionSupersededError();
+    }
+    const checkPackageOwner = () => {
+      const after = runtimeIdentity(token);
+      if (after.runtime !== before.runtime || after.document !== before.document ||
+          generations.resolve({game: token.game, generation: generation.id}) !== generation) throw new RuntimeSessionSupersededError();
+    };
     try {
-      const result = await deps.readData(generation, {preferBlob: token.game === 'th14' && request.preferBlob === true});
+      if (packageRequested) return await provideTh128ManagedPackage({generation, epoch: token.id, checkCurrent: checkPackageOwner,
+        readData: deps.readData, readResource: deps.readResource, cloudLanguage: th128Languages.get(token)});
+      const result = await deps.readData(generation, {preferBlob: (token.game === 'th14' || token.game === 'th075') && request.preferBlob === true});
+      if (isTh075Resources(generation)) {
+        if (request.th075Resources !== 1) throw Error('Update the th075 Runtime to load independent resources');
+        const resources = await openTh075ManagedResources(generation,{readData:async()=>result,readResource:deps.readResource,
+          baseUrl,checkCurrent:checkPackageOwner,fetchImpl:(input,init)=>{
+            if(!th075Remote.get(token))throw Error('Missing th075 resource must be imported locally');
+            return network.resourceFetch(input,init,packageNetworkMetadata('th075',input,baseUrl,options.translate));
+          }});
+        checkPackageOwner();return {...result,th075Resources:resources};
+      }
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
       return result;
     } catch (error) {
+      if (packageRequested) checkPackageOwner();
       assertCurrent(token);
       // Surface failures directly to readiness; older shells only log rejection.
       const failure = new GameDataAcquisitionError(errorText(error), {cause: error});
@@ -604,8 +651,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       update({ ready: true, roomPreviewSupported: message.roomPreview === true, roomReturnSupported: message.roomReturn === true }); settle('ready');
     } else if (message.event === 'first-frame' && launchRequested &&
         (!snapshot.roomReturnSupported || message.launchSerial === roomLaunchSerial)) {
+      const preview = th128PreviewPrograms.has(token);
+      const path = message.th128RoomPath;
+      if (preview && (snapshot.firstFrame || !roomReturnContext || !snapshot.roomReturnSupported ||
+          (roomReturnContext.spectator ? path !== 'spectator-relay' : path !== 'rtc' && path !== 'relay'))) return;
       clearFirstFrameWatchdog();
-      update({ firstFrame: true, firstFrameTimedOut: false }); settle('first-frame');
+      update({ firstFrame: true, firstFrameTimedOut: false, ...(preview ? {th128RoomPath: path} : {}) }); settle('first-frame');
     } else if (message.event === 'runtime-info') {
       const { protocol: _protocol, game: _game, epoch: _epoch, event: _event, ...info } = message;
       // Reports are partial: an Adonis timing report must not erase renderer.
@@ -699,22 +750,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     emitLocalResourceProgress(token, generation, phase);
   }
   function executableResource(plan: RuntimePlan, id: string, source: string, target: string): boolean {
-    return id === 'game-data' || id === plan.generation?.descriptor.runtimeRequirement?.dataFile ||
+    return (PRODUCT_GAMES[plan.game].dataProvider !== 'original-files' &&
+      (id === 'game-data' || id === plan.generation?.descriptor.runtimeRequirement?.dataFile)) ||
       /\.(?:html|m?js|wasm)$/i.test(source) || /\.(?:html|m?js|wasm)$/i.test(target);
   }
   function usesResourceMessages(game: GameId): boolean {
     const product = PRODUCT_GAMES[game];
     return 'runtimeResourceTransport' in product && product.runtimeResourceTransport === 'resources';
   }
-  async function installResourceMessage(resource: {buffer: ArrayBuffer; path: string}, sha256: string | undefined, check: () => void) {
-    check();
-    const url = URL.createObjectURL(new Blob([resource.buffer]));
-    try {
+  let resourceMessageTail = Promise.resolve();
+  function installResourceMessage(resource: {buffer: ArrayBuffer; path: string}, sha256: string | undefined, check: () => void) {
+    const task = resourceMessageTail.then(async () => {
       check();
-      await send('resources', {resources: [{url, path: resource.path, bytes: resource.buffer.byteLength,
-        ...(sha256 ? {sha256: sha256.toLowerCase()} : {})}]}, options.timeouts?.configure ?? 120_000);
-      check();
-    } finally {URL.revokeObjectURL(url);}
+      const url = URL.createObjectURL(new Blob([resource.buffer]));
+      try {
+        check();
+        const digest = sha256?.toLowerCase() ?? await sha256Hex(resource.buffer); check();
+        await send('resources', {resources: [{url, path: resource.path, bytes: resource.buffer.byteLength,
+          sha256: digest}]}, options.timeouts?.configure ?? 120_000);
+        check();
+      } finally {URL.revokeObjectURL(url);}
+    });
+    resourceMessageTail = task.catch(() => {});
+    return task;
   }
   async function installResources(token: RuntimeSessionToken, plan: RuntimePlan, extensionGuard?: () => void, localProgress = true) {
     const generation = plan.resourceGeneration ?? plan.generation;
@@ -731,10 +789,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
     };
+    const legacyTargets=new Set<string>();
+    const legacy=isLegacyPreloadPackage(generation);
+    if (legacy) {
+      const overrides=new Map<string,Blob>(), primary=generation.descriptor.runtimeRequirement!.dataFile;
+      for (const id of generation.descriptor.base.files) {
+        const path=generation.descriptor.files[id]?.target;
+        if (id===primary || !/\.(dat|png)$/i.test(path)) continue;
+        const resource=await deps.readResource(generation,id);check();
+        if (resource) overrides.set(path,new Blob([resource.buffer]));
+      }
+      const loaded=await deps.readData(generation);check();
+      const decoded=await readPreloadOriginalFiles(plan.game,new Blob([loaded.buffer!]),overrides);check();
+      for (const [path,blob] of decoded) {
+        const buffer=await blob.arrayBuffer();check();
+        await installResourceMessage({path,buffer},undefined,check);
+        legacyTargets.add(path);
+      }
+    }
     const installOne = async (id: string) => {
       try {
         check();
         const declaration = generation.descriptor.files[id];
+        if (legacy && (id===generation.descriptor.runtimeRequirement?.dataFile || legacyTargets.has(declaration?.target))) return;
         if (!declaration || executableResource(plan, id, declaration.source, declaration.target)) throw new Error(`Not a managed Runtime resource: ${id}`);
         const resource = await deps.readResource(generation, id); check();
         if (!resource || resource.path !== declaration.target || ((extensionGuard || messages) && resource.buffer.byteLength <= 0) ||
@@ -830,8 +907,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const generation = structuredClone(input), ids = [...new Set(fileIds)];
     const guard = () => {
       assertCurrent(token); runtimeIdentity(token);
-      if (preparedPlan !== original || original.configure.music !== 'ogg' || closing || fileClosing || fileSession || !snapshot.launched ||
-          !['running', 'launching'].includes(snapshot.phase)) throw new RuntimeSessionSupersededError();
+      if (preparedPlan?.generation !== loadedGeneration || preparedPlan.configure.music !== 'ogg' || closing || fileClosing || fileSession ||
+          !(snapshot.launched && ['running', 'launching'].includes(snapshot.phase) ||
+            snapshot.roomPreview && ['prepared', 'configuring', 'launching'].includes(snapshot.phase))) throw new RuntimeSessionSupersededError();
     };
     try {
       guard();
@@ -874,19 +952,25 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (sessions.current() || closing || (fileClosing && fileOwner !== fileSession) || (fileSession && fileOwner !== fileSession)) throw new Error('Close the current Runtime before preparing another');
     if (!isGameId(input.game)) throw new Error('Invalid Runtime game');
     if (input.generation && (!input.generation.id || input.generation.game !== input.game || input.generation.descriptor.game !== input.game)) throw new Error('Invalid Runtime package generation');
-    const splitAssets = input.th075SplitAssets ? th075SplitAssetUrl(input, baseUrl) : null;
-    if (splitAssets && (input.generation || input.fileOnly || input.directPreloadHost))
-      throw new Error('TH075 split assets require a multiplayer room Runtime');
     if (!input.generation) {
-      if (!splitAssets) directPreloadRuntimeUrl(input, baseUrl);
+      directPreloadRuntimeUrl(input, baseUrl);
       if (input.resourceGeneration || input.resourceFileIds?.length || input.localOgg) throw new Error('Unmanaged preload cannot claim managed Package resources');
     }
     if (input.runtimeVariant !== 'normal' && input.runtimeVariant !== 'multiplayer') throw new Error('Invalid Runtime variant');
     const source = new URL(input.entry, baseUrl);
     if (source.origin !== origin) throw new Error('Runtime must share the Launcher origin');
-    if (input.generation && !input.publishedRuntime && !liveRuntimeEntryAuthorized(input, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
     // Isolate asynchronous preparation from caller mutation of the plan/config.
     let plan = structuredClone(input);
+    const th128PreviewGeneration = String(plan.game) === 'th128' && plan.runtimeVariant === 'multiplayer'
+      ? requireTh128MultiplayerPreview(plan, baseUrl) : null;
+    if (th128PreviewGeneration) {
+      if (plan.multiplayerProgram?.generation !== undefined && plan.multiplayerProgram.generation !== th128PreviewGeneration)
+        throw new Error('TH128 multiplayer agreed Runtime generation does not match the preview');
+      if (plan.configure.options?.netplayMode === 'lan')
+        requireTh128PreviewRoomGeneration(plan.configure.options.netplayUrl, th128PreviewGeneration, plan.runtimeHost);
+    }
+    if (plan.generation && !plan.publishedRuntime && !liveRuntimeEntryAuthorized(plan, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
+    if (String(plan.game) === 'th128') requireTh128BasePackage(plan.generation, plan.th128CloudLanguage);
     const ticket = ++operation;
     const assertOperation = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
     const product = PRODUCT_GAMES[plan.game];
@@ -904,6 +988,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         terminalLossEpoch = null;
         token = sessions.begin({ game: plan.game, runtimeVariant: plan.runtimeVariant,
           generationId: plan.generation?.id ?? null, revision: plan.generation?.descriptor.revision ?? null });
+        if (plan.th128CloudLanguage) th128Languages.set(token, plan.th128CloudLanguage);
+        if (plan.game === 'th075') th075Remote.set(token,plan.th075ResourcesRemote===true);
         if (checkOwner) {checkOwner.epoch = token.id; preflightEpoch = token.id;}
         update({ ...initialSnapshot(), fileOperationBusy: fileSession !== null, fileOnly: plan.fileOnly === true, phase: 'loading', game: plan.game, epoch: token.id,
           runtimeVariant: plan.runtimeVariant, multiplayerPreflight: !!checkOwner,
@@ -920,7 +1006,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           // cannot satisfy this owner's exact document/epoch binding.
           const offlineWorker = plan.localCatalogRuntime ? await options.worker : null;
           assertOperation(); assertCurrent(token);
-          if ((plan.generation || splitAssets) && (plan.publishedRuntime || plan.localCatalogRuntime || offlineWorker)) {
+          if (plan.generation && (plan.publishedRuntime || plan.localCatalogRuntime || offlineWorker)) {
             // Keep current main's complete-generation verification + idle-based
             // download helper. No replacement timeout or latest-file fallback.
             const progressToken = token;
@@ -930,7 +1016,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               exclude: excluded, worker: offlineWorker || options.worker,
               // Replay/file access remains usable offline. Room launches and
               // the short multiplayer check must finish current-code validation.
-              ...(plan.runtimeVariant === 'multiplayer' && !plan.fileOnly &&
+              ...(th128PreviewGeneration ? {requireCurrent: true, expectedGeneration: th128PreviewGeneration} :
+                plan.runtimeVariant === 'multiplayer' && !plan.fileOnly &&
                 (checkOwner || plan.multiplayerProgram || plan.configure.options?.netplayMode === 'lan') ? {
                   requireCurrent: true,
                   expectedGeneration: plan.multiplayerProgram?.generation ?? (plan.configure.options?.netplayMode === 'lan'
@@ -938,18 +1025,19 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
                     : undefined),
                 } : {}) });
             assertOperation(); assertCurrent(token);
+            if (th128PreviewGeneration) {
+              if (prepared.generation !== th128PreviewGeneration || new URL(prepared.url, baseUrl).href !== source.href)
+                throw new Error('TH128 multiplayer prepared Runtime generation does not match the preview');
+              th128PreviewPrograms.set(token, th128PreviewGeneration);
+            }
             entry = prepared.url; codeGeneration = prepared.generation;
             codeUpdate = prepared.checkForUpdate ? {epoch:token.id,check:prepared.checkForUpdate} : null;
           }
-          const url = splitAssets ? new URL(entry) : plan.generation
+          const url = plan.generation
             ? new URL(managedRuntimeUrl(entry, plan.generation, plan.runtimeVariant, baseUrl)) : directPreloadRuntimeUrl(plan, baseUrl);
-          if (splitAssets) {
-            url.searchParams.set('runtimeVariant', 'multiplayer');
-            url.searchParams.set('th075Assets', splitAssets.url.href);
-            url.searchParams.set('th075AssetsHash', splitAssets.sha256);
-          }
           if (url.origin !== origin) throw new Error('Runtime must share the Launcher origin');
           if (plan.game === 'hsob' && plan.fileOnly) url.searchParams.set('fileOnly', '1');
+          if (String(plan.game) === 'th128') url.searchParams.set('managedPackage', '1');
           url.searchParams.set(RUNTIME_EPOCH_QUERY_PARAMETER, String(token.id));
           update({ source: url.href, codeGeneration });
           const ready = waitFor('ready', token, options.timeouts?.ready ?? 120_000);
@@ -959,7 +1047,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           break;
         } catch (error) {
           assertOperation(); assertCurrent(token);
-          if (!codeGeneration || attempt === 2) throw error;
+          if (th128PreviewGeneration || !codeGeneration || attempt === 2) throw error;
           excluded.push(codeGeneration);
           replaceFrameLocation('about:blank', token);
           finishProgramTransfers(token.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(error);
@@ -979,13 +1067,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         const final = structuredClone(await onReady(token.id));
         assertOperation(); assertCurrent(token);
         if (final.game !== plan.game || final.runtimeVariant !== plan.runtimeVariant || final.entry !== plan.entry ||
-            final.publishedRuntime !== plan.publishedRuntime || final.th075SplitAssets !== plan.th075SplitAssets ||
+            final.publishedRuntime !== plan.publishedRuntime ||
             JSON.stringify(final.multiplayerProgram) !== JSON.stringify(plan.multiplayerProgram)) throw new Error('Ready continuation changed the Runtime identity');
         if (final.configure.options?.multiplayerPreflight && !checkOwner) throw new Error('Multiplayer preflight requires the game-check owner');
+        if (th128PreviewGeneration && final.configure.options?.netplayMode === 'lan')
+          requireTh128PreviewRoomGeneration(final.configure.options.netplayUrl, th128PreviewGeneration, plan.runtimeHost);
         const loaded = plan.generation;
         if (!loaded && final.generation) throw new Error('Ready continuation changed preload DATA ownership');
-        plan = {...final, generation: loaded, resourceGeneration: final.resourceGeneration ?? final.generation ?? undefined,
-          ...(splitAssets ? {runtimeHost: plan.runtimeHost} : {})};
+        plan = {...final, generation: loaded, resourceGeneration: final.resourceGeneration ?? final.generation ?? undefined};
       }
       if (plan.resourceGeneration) {
         const resources = plan.resourceGeneration, loaded = plan.generation;
@@ -1093,6 +1182,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (!token || token.id !== epoch || !plan || plan.fileOnly || plan.runtimeVariant !== 'multiplayer' ||
         snapshot.phase !== 'prepared' || snapshot.launched || launchRequested || closing || fileSession || fileClosing ||
         (!checkGame && (roomOptions.netplayMode !== 'lan' || !roomOptions.netplayUrl))) throw new RuntimeSessionSupersededError();
+    const previewProgram = th128PreviewPrograms.get(token);
+    if (previewProgram && !checkGame) requireTh128PreviewRoomGeneration(roomOptions.netplayUrl, previewProgram, plan.runtimeHost);
     roomMenuConfigure ??= structuredClone(plan.configure);
     const product = PRODUCT_GAMES[plan.game];
     const configure = checkGame ? {...roomMenuConfigure, options: {...roomMenuConfigure.options,
@@ -1135,7 +1226,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     const configure = roomMenuConfigure ?? {...plan.configure, options: Object.fromEntries(
       Object.entries(plan.configure.options ?? {}).filter(([name]) => !name.startsWith('netplay') && name !== 'multiplayerPreflight'))};
-    update({phase:'configuring',launched:false,spectator:false,roomPreview:true,firstFrame:false});
+    update({phase:'configuring',launched:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
     try {
       await send('configure', {music: configure.music, language: configure.language, options: configure.options,
         resources: [], runtimeResources: [], sharedResources: []}, options.timeouts?.configure ?? 120_000);
@@ -1164,7 +1255,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const plan = preparedPlan;
     if (!token || !plan || plan.fileOnly || snapshot.phase !== 'prepared' || closing || fileClosing || fileSession) throw new Error('Prepare the Runtime before launch');
     const product = PRODUCT_GAMES[plan.game];
-    const directory = 'runtimeFileLayout' in product && product.runtimeFileLayout === 'directory';
+    const directory = 'runtimeFileLayout' in product && product.runtimeFileLayout === 'directory' && !plan.directPreloadHost;
     const networked = plan.configure.options?.netplayMode === 'lan';
     // TH12 multiplayer acknowledges an empty replay viewer before it has a
     // replay to present. Inspect must be able to run before playback opens.
@@ -1178,14 +1269,15 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;
     update({ phase: 'launching' });
-    const presented = awaitFirstFrame && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? (directory || networked ? 122_000 : 14_000)) : null;
+    const resourceWait=isTh075Resources(plan.generation)?600_000:undefined;
+    const presented = awaitFirstFrame && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? resourceWait ?? (directory || networked ? 122_000 : 14_000)) : null;
     if (presented) void presented.catch(() => {});
     // Main app.mts4241–4289: networked launch has no local watchdog; ordinary
     // launch does not require a first-frame event to acknowledge running.
     if (networked || waitingForReplay) clearFirstFrameWatchdog();
-    else armFirstFrameWatchdog(token, directory ? 122_000 : 12_000);
+    else armFirstFrameWatchdog(token, resourceWait ?? (directory ? 122_000 : 12_000));
     try {
-      await send('launch', snapshot.roomReturnSupported ? {launchSerial:roomLaunchSerial} : {}, options.timeouts?.launch ?? (directory ? 120_000 : 15_000));
+      await send('launch', snapshot.roomReturnSupported ? {launchSerial:roomLaunchSerial} : {}, options.timeouts?.launch ?? resourceWait ?? (directory ? 120_000 : 15_000));
       assertCurrent(token);
       if (snapshot.roomReturnSupported && (serial !== roomLaunchSerial || !launchRequested)) throw new RuntimeSessionSupersededError();
       if (directory && !networked && !waitingForReplay && !snapshot.firstFrame) armFirstFrameWatchdog(token, 12_000);
@@ -1507,6 +1599,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     audioMix.detach();
     host.removeEventListener('message', onMessage); frame.removeEventListener('load', onLoad);
     if (host.__eaglerPrepareManagedRuntimeDataV1 === provideData) delete host.__eaglerPrepareManagedRuntimeDataV1;
+    if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
+    for(const queue of replayUploads.values())queue.close();
     if (host.__eaglerUploadTh09ReplayV1 === uploadTh09Replay) delete host.__eaglerUploadTh09ReplayV1;
     listeners.clear();
     eventListeners.clear();
@@ -1533,7 +1627,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     preflightEpoch = null;
     // Do not post input/sync or navigate a frame which its DOM owner destroyed.
     update({ phase: hadSession ? 'error' : snapshot.phase, ready: false, launched: false,
-      epoch: null, source: null, firstFrame: false, progress: null,
+      epoch: null, source: null, firstFrame: false, th128RoomPath: undefined, progress: null,
       saveUnavailable: hadSession || snapshot.saveUnavailable,
       error: snapshot.error ?? (hadSession ? failure.message : null),
       saveError: mayHaveUnsavedProgress ? failure.message : snapshot.saveError });
@@ -1542,8 +1636,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
+  host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
     setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },

@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/YomotsuHisami/eagler-touhou.git"
   },
-  "homepage": "https://touhou.vip/",
+  "homepage": "https://github.com/Ritosa2333/eagler-touhou",
   "bugs": {
     "url": "https://github.com/YomotsuHisami/eagler-touhou/issues"
   },
@@ -26,6 +26,8 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
+    "artwork:covers": "python scripts/prepare-host-artwork.py --book-covers",
+    "artwork:covers:check": "python scripts/prepare-host-artwork.py --book-covers --check",
     "dev": "bun --bun run dev:ui-rewrite",
     "build": "bun --bun run vendor && bun --bun run build:content && bun --bun run build:launcher",
     "typecheck": "bun --bun run typecheck:ui-rewrite && bun --bun run typecheck:ui-rewrite:tools",
@@ -106,6 +108,7 @@
     "test:app-shell-retirement:browser": "node tests/browser/test-app-shell-retirement.mjs",
     "test:options-viewport:browser": "node tests/browser/test-options-viewport.mjs",
     "test:workspace-viewport:browser": "node tests/browser/test-workspace-viewport.mjs",
+    "test:workspace-landscape-scroll:browser": "node tests/browser/test-workspace-landscape-scroll.mjs",
     "test:room-fullscreen-viewport:browser": "node tests/browser/test-room-fullscreen-viewport.mjs",
     "test:import-update:browser": "python tests/browser/test-import-update.py",
     "test:card-filter:browser": "python tests/test-card-filter-browser.py",
@@ -162,6 +165,7 @@
     "test:th09-spectator-continuity:browser": "node tests/browser/test-th09-spectator-continuity.mjs",
     "test:th09-spectator-directory:browser": "node tests/browser/test-th09-spectator-directory.mjs",
     "test:th09-spectator-panel:browser": "node tests/browser/test-th09-spectator-panel.mjs",
+    "test:mobile-spectator-fullscreen:browser": "node tests/browser/test-mobile-spectator-fullscreen.mjs",
     "test:th09-spectator-timeline:browser": "node tests/browser/test-th09-spectator-timeline.mjs",
     "test:th09-duel-card-browser:browser": "node tests/browser/test-th09-duel-card-browser.mjs",
     "test:th09-spectator-history": "node ../services/relay/tests/test-th09-spectator-history-relay.mjs",
@@ -204,8 +208,11 @@
     "test:career-hover:browser": "node tests/browser/test-career-thumbnail-hover.mjs",
     "test:page-transitions:browser": "node tests/browser/test-launcher-page-transitions.mjs",
     "test:return-paths:browser": "node tests/browser/test-launcher-return-paths.mjs",
-    "test:cross-document-transition:browser": "node tests/browser/test-cross-document-transition-opt-in.mjs",
+    "test:profile-replay-layout:browser": "node tests/browser/test-profile-replay-layout.mjs",
+    "test:book-layout:browser": "node tests/browser/test-book-layout.mjs",
+    "test:cross-document-transition:browser": "node tests/browser/test-cross-document-navigation.mjs",
     "test:lobby-hover:browser": "node tests/browser/test-lobby-hover.mjs",
+    "test:announcements:browser": "node tests/browser/test-announcements.mjs",
     "test:profile:browser": "node tests/browser/test-profile-display.mjs",
     "test:profile-motion:browser": "node tests/browser/test-profile-motion.mjs",
     "test:theme-layout:browser": "node tests/browser/test-theme-layout.mjs",
@@ -234,7 +241,6 @@
     "fumadocs-core": "16.17.9",
     "lucide-react": "1.65.0",
     "motion": "14.9.0",
-    "node-unrar-js": "2.0.2",
     "radix-ui": "1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

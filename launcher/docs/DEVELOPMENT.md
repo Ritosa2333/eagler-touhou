@@ -35,19 +35,6 @@ bun run dev
 
 页面内切换前后保持外层布局稳定，动画只作用于变化的内容区。真正进入子页时，以浏览器历史为准，并检查返回能否恢复原列表及焦点。参考 [Chrome 的页面栈](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/stack-drill-down)和[局部切换](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/scoped-component-transitions)。
 
-### th09mp 评分原型
-
-准备一份本地 JSON 快照。`as_of` 是快照时间，`games` 的每项是 `[玩家编号, 对手编号, 对局时间, 胜方座位]`，末尾可再加双方机体编号，缺失的机体用 `null`。时间用毫秒时间戳，胜方用 `0` 或 `1`，每条已确认的双账号对局录入一次。
-
-`profiles` 按玩家编号提供 `username`、`nickname` 和可选的公开头像缩略图 `avatar`。只导出允许公开战绩的资料。提供 `profiles` 时，榜单只列其中的玩家。
-
-```sh
-python -m pip install numpy
-python launcher/tools/th09-ratings.py snapshot.json
-```
-
-启动前端开发服务器，打开 `/ui-review.html?preview=th09-ratings`。最少局数默认 10，和交手组、定级状态一起决定榜单范围。搜索可在当前榜单中定位玩家，保留其名次。常用机体按有记录的对局次数列出前三个。窄屏默认显示名次、玩家和评分，展开一行查看完整战绩。原型入口只在开发服务器启用。
-
 ## 3. 构建并打包 TH10
 
 先按 [TH10 开发指南](../../ports/th10/docs/DEVELOPMENT.md)准备 SDK 和字体目录，再编译普通版：
@@ -60,6 +47,8 @@ EAGLER_FONT_ROOT=/absolute/path/to/th10-fonts node ports/th10/portable/package-e
 字体目录需要 `blend.bin` 和 `codepages.bin`。编译输出在 `ports/th10/web/artifacts/sdl3/`，打包输出在 `ports/th10/build-eagler/`。游戏数据在页面中从本地 DATA 包导入。
 
 查看配方时，在构建命令末尾加 `--dry-run`；构建记录位于 `artifacts/validation/source-builds/`。
+
+作品共用的 `common/formats/` 模块须在构建配方的 `sourceBuild.commonInputs` 登记。发布计划只重编声明使用该格式的作品；安装方式与音乐起播门槛属于启动器策略，不改变既有资源包。Host 与浏览器共同引用的格式通过 `src/contracts/` 纯导出和既有契约编译入口打包，不将越出前端目录的源码路径带入分发包。
 
 ## 4. 启动集成服务器
 
@@ -76,6 +65,16 @@ DATA、音乐和共用字体可位于工作树之外。服务器为清单明确�
 
 PowerShell 中先用 `$env:EAGLER_FONT_ROOT='C:\path\to\fonts'` 或 `$env:EAGLER_DEVELOPMENT_GAMES='th10'` 设置相应变量，再运行该行的 `node` 或 `npm` 命令。
 
+### 资源准备的公共入口
+
+安装窗口和游戏内导入最终交给 [`package-acquisition.ts`](../app/services/package-acquisition.ts)，共用已安装代际、共享字体和后台音乐任务。原版格式转换由 `src/launcher/retail-package.mjs` 分派，作品差异放在转换器与产品声明中。
+
+[`game-preparation.ts`](../app/services/game-preparation.ts) 负责启动编排和语言回退。音乐启动门槛统一由 `services/game-music-selection.ts` 的 `oggStartup` 判定，安装提示、启动下载及运行时挂载使用同一组曲目。默认等待排序后的前两首（只有一首则等待该首），产品可声明优先曲目与完整 OGG 要求；支持多人渐进音乐的声明仅豁免其多人入口。th09、th14 多人预载沿用完整曲目要求，在角色绑定前依据产品身份判定。DATA-only 可无 BGM 启动。房间标题呈现后，既有后台任务继续转换、下载并挂载余下曲目，开局复用该任务；后台进度只更新下载浮窗，房间保持就绪。主 `signal` 取消整次启动，`optionalDownloadSignal` 只跳过本次音乐与语言下载，随后按无 BGM、日文继续。必需资源仍须就绪；本次回退不改用户保存的偏好。慢速提示共用 `models/transfer.ts` 的 `isSlowDownload`，阈值为 500 KiB/s。
+
+房间缺少游戏时，`room-preparation.ts` 请求同一个安装窗口，等待安装结果后重新读取已提交代际，再准备多人程序。关闭安装窗口后留在房间，离房使本次等待失效。房间准备不另建资源库，也不自行启动游戏。对应检查与待覆盖项见[资源导入与启动验收](../tests/README.md#资源导入与启动验收)。
+
+单机、联机和录像共用安装窗口，直接选择所需资源，不再区分联机安装方式。th075 的各入口共用[逐文件资源](../package/README.md#th075-逐文件资源)，先安装索引和字体，再沿原生读取请求补齐资源。Runtime 通过 Host 读取 Package Store，旧 `th075MultiplayerAssets` 不再作为独立下载入口。有效的本地导入包优先使用本地资源，导入站点限制远程原版资源。
+
 ## 5. 增加作品或模式
 
 ```sh
@@ -83,20 +82,7 @@ node tools/workspace.mjs list
 node tools/workspace.mjs select th10 --variant=both
 ```
 
-`select` 会保留已有目录，并补齐所选作品的源码。多人版按相应源码目录的开发指南构建和打包。
-
-| 作品 | 普通版源码 | MP 源码 |
-| --- | --- | --- |
-| TH06 | `ports/th06` | `ports/th06` |
-| TH07 | `ports/th07` | `ports/th07` |
-| TH08 | `ports/th08` | `ports/th08-mp` |
-| TH09 | `ports/th09` | `ports/th09` |
-| TH10 | `ports/th10` | `ports/th10-mp` |
-| TH11 | `ports/th11` | `ports/th11-mp` |
-| TH15 | `ports/th15` | `ports/th15-mp` |
-| TH20 | `ports/th20` | — |
-
-目录来自 [`workspace.json`](../config/workspace.json)，构建模式来自 [`runtime-builds.json`](../config/runtime-builds.json)。TH06/07 的 SDL 子模块在各作指南中初始化。
+把 `th10` 换成要联调的作品编号。在[作品目录](../../ports/README.md)找到普通版或多人版的开发指南，按该指南准备依赖、构建和打包。
 
 th11 与 th11mp 均提供高刷新呈现设置，首次开放时默认关闭，用户主动开启后保存选择。两种入口共用 Product Catalog 的显示能力声明，高刷开关直接控制 Runtime 的显示限频，游戏逻辑保持 60 Hz。
 
@@ -110,6 +96,19 @@ bun run test
 ```
 
 游戏行为按本作 `ADAPTATION.md` 逐项验证。需要核心模块、服务或真实浏览器测试时，按[测试入口](../tests/README.md)准备其输入并运行对应命令。
+
+## th09mp 评分原型
+
+准备一份本地 JSON 快照。`as_of` 是快照时间，`games` 的每项是 `[玩家编号, 对手编号, 对局时间, 胜方座位]`，末尾可再加双方机体编号，缺失的机体用 `null`。时间用毫秒时间戳，胜方用 `0` 或 `1`，每条已确认的双账号对局录入一次。
+
+`profiles` 按玩家编号提供 `username`、`nickname` 和可选的公开头像缩略图 `avatar`。只导出允许公开战绩的资料。提供 `profiles` 时，榜单只列其中的玩家。
+
+```sh
+python -m pip install numpy
+python launcher/tools/th09-ratings.py snapshot.json
+```
+
+启动前端开发服务器，打开 `/ui-review.html?preview=th09-ratings`。最少局数默认 10，和交手组、定级状态一起决定榜单范围。搜索可在当前榜单中定位玩家，保留其名次。常用机体按有记录的对局次数列出前三个。窄屏默认显示名次、玩家和评分，展开一行查看完整战绩。原型入口只在开发服务器启用。
 
 播放器进入全屏即请求浏览器键盘锁，包含资源准备及 Runtime 初始化阶段。
 支持 Keyboard Lock 的浏览器将短按 Esc 交给游戏，长按 Esc 保留浏览器退出全屏行为；

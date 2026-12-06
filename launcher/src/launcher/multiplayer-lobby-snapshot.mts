@@ -1,3 +1,4 @@
+import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import { validTh15ChapterThreshold } from "./th15-chapter-reward.mjs";
 import {validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
@@ -54,6 +55,14 @@ export interface MultiplayerLobbySpectator {
   profile?: RoomAccountProfile;
 }
 
+const restartVoteStatuses = ['voting', 'countdown', 'rejected', 'expired', 'cancelled'] as const;
+export interface MultiplayerRestartVote {
+  id: string;
+  status: typeof restartVoteStatuses[number];
+  accepted: number[];
+  remainingMs: number;
+}
+
 export interface NormalizedMultiplayerLobbySnapshot {
   th19Rules?: number[];
   initialSpares?: number;
@@ -64,10 +73,13 @@ export interface NormalizedMultiplayerLobbySnapshot {
   disableCheatMovement: boolean;
   unrated?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;
+  randomCirnoPalette?: boolean;
+  freezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
   chapterThreshold?: number;
   prankMode?: boolean;
@@ -81,6 +93,9 @@ export interface NormalizedMultiplayerLobbySnapshot {
   predictionLimit: number;
   settingsVersion: number;
   phase: 'lobby' | 'starting' | 'running';
+  restartAvailable: boolean;
+  restartFrom?: number;
+  restartVote: MultiplayerRestartVote | null;
   gameplayRelayFallback: boolean;
   runtimeGeneration?: string;
   spectators: MultiplayerLobbySpectator[];
@@ -122,6 +137,8 @@ export function normalizeMultiplayerLobbySnapshot(
   const source = record(value);
   if(source?.ballCount!==undefined && ![1,2,3,4,6,8,9].includes(source.ballCount as number))return null;
   if(source?.disableFocus!==undefined&&typeof source.disableFocus!=='boolean')return null;
+  if(source?.randomCirnoPalette!==undefined&&typeof source.randomCirnoPalette!=='boolean')return null;
+  if(source?.freezeMotivationMultiplier!==undefined&&!validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier))return null;
   if(source?.showHitboxes!==undefined&&typeof source.showHitboxes!=='boolean')return null;
   if(source?.th19Rules!==undefined&&!validTh19VersusRules(source.th19Rules))return null;
   if(source&&(source.initialSpares!==undefined&&!validTh05InitialSpares(source.initialSpares)||source.initialBombs!==undefined&&!validTh05InitialBombs(source.initialBombs)))return null;
@@ -252,7 +269,10 @@ export function normalizeMultiplayerLobbySnapshot(
     disableCheatMovement: source.disableCheatMovement === true,
     ...(typeof source.unrated === 'boolean' ? {unrated: source.unrated} : {}),
     ...(source.disableLocalChargePriority !== undefined ? {disableLocalChargePriority: source.disableLocalChargePriority === true} : {}),
+    ...(source.reworkPoFV !== undefined ? {reworkPoFV: source.reworkPoFV === true} : {}),
     ...(source.challengeMode !== undefined ? { challengeMode: source.challengeMode === true } : {}),
+    ...(typeof source.randomCirnoPalette === 'boolean' ? {randomCirnoPalette:source.randomCirnoPalette} : {}),
+    ...(validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier)?{freezeMotivationMultiplier:source.freezeMotivationMultiplier}:{}),
     ...(typeof source.challengeKeepBullets === "boolean" ? { challengeKeepBullets: source.challengeMode === true && source.challengeKeepBullets } : {}),
     ...(source.ballCount !== undefined ? {ballCount:source.ballCount as number} : {}),
     ...(source.disableFocus !== undefined ? {disableFocus:source.disableFocus===true} : {}),
@@ -269,6 +289,11 @@ export function normalizeMultiplayerLobbySnapshot(
     predictionLimit,
     settingsVersion,
     phase,
+    restartAvailable: phase === 'running' && source.restartAvailable === true,
+    restartFrom: phase !== 'lobby' && typeof source.restartFrom === 'number' &&
+      Number.isSafeInteger(source.restartFrom) && source.restartFrom > 0 &&
+      source.restartFrom + 1 === source.startSerial ? source.restartFrom : undefined,
+    restartVote: phase === 'running' ? normalizeRestartVote(source.restartVote, playerCount) : null,
     // Relay-server capability mirror: only a deployment that enables the
     // gameplay relay fallback may select a relay route. Absent (older relay)
     // normalizes to false; runtime options only opt in on server truth.
@@ -286,6 +311,19 @@ export function normalizeMultiplayerLobbySnapshot(
     ...(timingChoice !== undefined ? {timingChoice} : {}),
     ...(typeof source.startedAt === 'number' && Number.isSafeInteger(source.startedAt) && source.startedAt > 0 ? {startedAt: source.startedAt} : {}),
   };
+}
+
+function normalizeRestartVote(value: unknown, playerCount: number): MultiplayerRestartVote | null {
+  const source = record(value);
+  if (!source || typeof source.id !== 'string' || !/^[0-9a-f-]{36}$/.test(source.id) ||
+      typeof source.status !== 'string' || !restartVoteStatuses.includes(source.status as MultiplayerRestartVote['status']) ||
+      typeof source.remainingMs !== 'number' || !Number.isInteger(source.remainingMs) ||
+      source.remainingMs < 0 || source.remainingMs > 20_000 ||
+      !Array.isArray(source.accepted) || source.accepted.length > playerCount ||
+      source.accepted.some(seat => !Number.isInteger(seat) || seat < 0 || seat >= playerCount) ||
+      new Set(source.accepted).size !== source.accepted.length) return null;
+  return {id: source.id, status: source.status as MultiplayerRestartVote['status'],
+    accepted: [...source.accepted], remainingMs: source.remainingMs};
 }
 
 function normalizeResourceProgress(value: unknown): MultiplayerResourceProgress | null {

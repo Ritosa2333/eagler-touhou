@@ -63,6 +63,7 @@ const hostRuntimeRoots = [
   "lib/browser-module-graph.mjs",
   "lib/build-profile.mjs",
   "lib/content-definition.mjs",
+  "lib/original-resource-update.mjs",
   "lib/frontend-manifest.mjs",
   "lib/host-config.mjs",
   "lib/client-services-build.mjs",
@@ -85,6 +86,7 @@ const hostRuntimeRoots = [
   "scripts/package-server.mjs",
   "scripts/prepare-host-artwork.py",
   "docs/assets/game-covers/thumbnails/th14.jpg",
+  ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.artwork?.bundledSource).filter(Boolean),
   ...preparedContentScripts,
   ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.preparedContent?.baseline).filter(Boolean),
   ...languagePreparationScripts,
@@ -114,9 +116,13 @@ const hostRuntimeRoots = [
   "assets/contracts/site-manifest.mjs",
   "assets/contracts/compat/host-manifest.mjs",
   "assets/contracts/product-catalog.mjs",
+  "assets/contracts/competition.mjs",
+  "assets/contracts/th075-content.mjs",
   "assets/contracts/release-catalog.mjs",
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",
+  "assets/contracts/runtime-fonts.mjs",
+  "assets/contracts/th03-story-languages.mjs",
 ];
 
 const hostRuntimeModules = await localModuleClosure({
@@ -129,6 +135,8 @@ const hostRuntimeModules = await localModuleClosure({
 const hostRuntimeFiles = [...new Set([...hostRuntimeRoots, ...hostRuntimeModules])];
 
 const mappedFiles = [
+  ["../common/fonts/msgothic.ttc", "shared/msgothic.ttc"],
+  ["../common/fonts/Umefont.LICENSE.html", "shared/Umefont.LICENSE.html"],
   ["config/eagler-touhou.config.example.json", "eagler-touhou.config.json"],
   ["host/bundle/package.json", "package.json"],
   ["host/bundle/package-lock.json", "package-lock.json"],

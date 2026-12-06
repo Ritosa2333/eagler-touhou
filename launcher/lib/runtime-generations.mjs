@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, posix } from "node:path";
 import { parse } from "acorn";
 import {
@@ -10,9 +10,13 @@ import {
   validateRuntimeManifest,
 } from "./contracts/runtime-generations.mjs";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import { createFileIdentityReader } from "./file-identity.mjs";
+import {renameAtomic} from './atomic-file.mjs';
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
+const fileIdentity = createFileIdentityReader();
+const portableSources = new Set();
 export const runtimeGenerationId = (entry, files) => hash(canonicalRuntimePayload(entry, files));
 
 async function ordinaryFile(path) {
@@ -25,6 +29,11 @@ async function ordinaryFile(path) {
  * Dynamic loaders still require browser conformance tests; this is not an
  * attempt to statically prove arbitrary JavaScript correct. */
 export function assertPortableRuntimeSources(files) {
+  // Only executable text and the set of available paths affect this check.
+  // Cache successful checks, not ASTs or binary payloads, within this process.
+  const identity = hash(JSON.stringify([...files].map(([name, bytes]) =>
+    [name, /\.(?:[cm]?js|html)$/i.test(name) ? hash(bytes) : null]).sort(([a], [b]) => a.localeCompare(b))));
+  if (portableSources.has(identity)) return;
   const names = new Set(files.keys());
   const base = new URL("https://runtime.invalid/frozen/");
   function reference(from, specifier, required = false) {
@@ -71,6 +80,8 @@ export function assertPortableRuntimeSources(files) {
       else if (!/\btype\s*=\s*["']?(?:application\/json|importmap)/i.test(match[1])) script(name, match[2]);
     }
   }
+  if (portableSources.size >= 128) portableSources.delete(portableSources.values().next().value);
+  portableSources.add(identity);
 }
 
 export async function verifyRuntimeGenerationDirectory(site, root, raw) {
@@ -82,8 +93,10 @@ export async function verifyRuntimeGenerationDirectory(site, root, raw) {
   const directory = resolve(site, runtimeGenerationBase(root, generation.generation));
   const sources = new Map();
   for (const file of generation.files) {
-    const bytes = await ordinaryFile(resolve(directory, file.path));
-    if (bytes.length !== file.bytes || hash(bytes) !== file.sha256) throw new Error(`Runtime generation file mismatch: ${root}${file.path}`);
+    const path = resolve(directory, file.path);
+    const bytes = /\.(?:[cm]?js|html)$/i.test(file.path) ? await ordinaryFile(path) : null;
+    const actual = bytes ? {bytes: bytes.length, sha256: hash(bytes)} : await fileIdentity(path);
+    if (actual.bytes !== file.bytes || actual.sha256 !== file.sha256) throw new Error(`Runtime generation file mismatch: ${root}${file.path}`);
     sources.set(file.path, bytes);
   }
   const sidecar = JSON.parse(await ordinaryFile(resolve(directory, RUNTIME_GENERATION_FILE)));
@@ -106,7 +119,7 @@ export async function verifyRuntimeGenerationDirectory(site, root, raw) {
 }
 
 /** Materialize final bytes once. A same-ID directory is verified, never overwritten. */
-export async function writeRuntimeGeneration({ site, root, entry, source, names, expected }) {
+export async function writeRuntimeGeneration({ site, root, entry, source, names, expected, linkLooseFiles = false }) {
   if (!isRuntimeRoot(root) || !isRuntimePath(entry) || !Array.isArray(names)) throw new Error("Invalid Runtime generation input");
   const sources = new Map();
   let total = 0;
@@ -137,13 +150,14 @@ export async function writeRuntimeGeneration({ site, root, entry, source, names,
   try {
     for (const [path, bytes] of sources) {
       await mkdir(dirname(resolve(temporary, path)), { recursive: true });
-      await writeFile(resolve(temporary, path), bytes, { flag: "wx" });
+      if (linkLooseFiles) await link(resolve(source, path), resolve(temporary, path));
+      else await writeFile(resolve(temporary, path), bytes, { flag: "wx" });
     }
     await writeFile(resolve(temporary, RUNTIME_GENERATION_FILE), json({
       schema: RUNTIME_GENERATION_SCHEMA, protocol: RUNTIME_PROTOCOL, root, ...generation,
     }));
     await mkdir(dirname(target), { recursive: true });
-    await rename(temporary, target);
+    await renameAtomic(temporary,target);
   } finally { await rm(temporary, { recursive: true, force: true }); }
   return generation;
 }
@@ -153,44 +167,51 @@ export async function readRuntimeManifest(site, { optional = false } = {}) {
   catch (error) { if (optional && error.code === "ENOENT") return null; throw error; }
 }
 
-async function preserveArchivedGenerations(site, previousSite, root) {
-  if (!previousSite || resolve(previousSite) === resolve(site)) return;
-  let entries;
-  try { entries = await readdir(resolve(previousSite, root), { withFileTypes: true }); }
-  catch (error) { if (error.code === "ENOENT") return; throw error; }
-  if (entries.length > 10000) throw new Error(`Too many retained Runtime generations: ${root}`);
-  for (const item of entries) {
-    if (!/^[a-f0-9]{64}$/.test(item.name)) continue;
-    if (!item.isDirectory()) throw new Error(`Runtime archive is not a directory: ${root}${item.name}`);
-    const source = resolve(previousSite, root, item.name);
-    const raw = JSON.parse(await readFile(resolve(source, RUNTIME_GENERATION_FILE), "utf8"));
-    const generation = await verifyRuntimeGenerationDirectory(previousSite, root, raw);
-    if (generation.generation !== item.name) throw new Error(`Runtime archive directory identity mismatch: ${root}`);
-    await writeRuntimeGeneration({ site, root, source, entry: generation.entry,
-      names: generation.files.map(file => file.path), expected: Object.fromEntries(generation.files.map(file => [file.path, file])) });
-  }
+async function preserveGeneration(site, previousSite, root, generation) {
+  try {
+    await lstat(resolve(site, runtimeGenerationBase(root, generation.generation)));
+    return await verifyRuntimeGenerationDirectory(site, root, generation);
+  } catch (error) {if (error.code !== "ENOENT") throw error;}
+  if (previousSite && resolve(previousSite) !== resolve(site)) {
+    const source = resolve(previousSite, runtimeGenerationBase(root, generation.generation));
+    await writeRuntimeGeneration({site, root, source, entry: generation.entry,
+      names: generation.files.map(file => file.path), expected: Object.fromEntries(generation.files.map(file => [file.path, file]))});
+  } else await verifyRuntimeGenerationDirectory(site, root, generation);
 }
 
-export async function publishRuntimeManifest(site, inputs, { previousSite = site } = {}) {
+async function pruneGenerations(site, manifest, directory = "runtime/") {
+  const keep = new Set(manifest.groups.flatMap(group => [group.current, ...group.previous]
+    .map(generation => runtimeGenerationBase(group.root, generation.generation))));
+  async function walk(prefix) {
+    let entries;
+    try {entries = await readdir(resolve(site, prefix), {withFileTypes: true});}
+    catch (error) {if (error.code === "ENOENT") return; throw error;}
+    for (const item of entries) {
+      const path = prefix + item.name + "/";
+      if (/^[a-f0-9]{64}$/.test(item.name) && isRuntimeRoot(prefix)) {
+        if (!item.isDirectory()) throw new Error(`Runtime archive is not a directory: ${path}`);
+        if (!keep.has(path)) await rm(resolve(site, path), {recursive: true});
+      } else if (item.isDirectory()) await walk(path);
+    }
+  }
+  await walk(directory);
+}
+
+export async function publishRuntimeManifest(site, inputs, { previousSite = site, verifyGenerations = true } = {}) {
+  if (!verifyGenerations && resolve(previousSite) !== resolve(site)) throw new Error("Verified Runtime reuse requires the same preparation directory");
   const old = await readRuntimeManifest(previousSite, { optional: true });
   const groups = [];
-  const currentRoots = new Set(inputs.map(group => group.root));
-  // Removing a game from the current catalog must not strand an older page
-  // already running it. Retain its immutable server URLs without advertising it.
-  for (const former of old?.groups || []) if (!currentRoots.has(former.root)) {
-    await preserveArchivedGenerations(site, previousSite, former.root);
-  }
   for (const { root, current, previous: suppliedPrevious = [] } of inputs) {
-    await verifyRuntimeGenerationDirectory(site, root, current);
-    await preserveArchivedGenerations(site, previousSite, root);
+    if (verifyGenerations) await verifyRuntimeGenerationDirectory(site, root, current);
     const former = old?.groups.find(group => group.root === root);
     const seen = new Set([current.generation]);
     const previous = [];
     for (const candidate of [...suppliedPrevious, ...(former ? [former.current, ...former.previous] : [])]) {
       if (seen.has(candidate.generation)) continue;
       seen.add(candidate.generation);
-      await verifyRuntimeGenerationDirectory(site, root, candidate);
-      if (previous.length < RUNTIME_CACHE_MAX_PREVIOUS) previous.push(candidate);
+      if (verifyGenerations) await preserveGeneration(site, previousSite, root, candidate);
+      previous.push(candidate);
+      if (previous.length === RUNTIME_CACHE_MAX_PREVIOUS) break;
     }
     groups.push({ root, current, previous });
   }
@@ -206,11 +227,12 @@ export async function publishRuntimeManifest(site, inputs, { previousSite = site
   await mkdir(dirname(temporary), { recursive: true });
   await writeFile(temporary, json(manifest));
   // The stable pointer changes only after every referenced generation exists.
-  await rename(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
+  await renameAtomic(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
+  await pruneGenerations(site, manifest);
   return manifest;
 }
 
-export async function freezeHostRuntimes(site, manifest, { previousSite = site } = {}) {
+export async function freezeHostRuntimes(site, manifest, { previousSite = site, linkLooseFiles = false } = {}) {
   const { runtimeFileNames } = await import("./runtime-release.mjs");
   const groups = [];
   const entries = new Map();
@@ -238,8 +260,8 @@ export async function freezeHostRuntimes(site, manifest, { previousSite = site }
         const source = resolve(site, root);
         const directory = PRODUCT_GAMES[game]?.runtimeFileLayout === "directory";
         const expected = directory ? JSON.parse(await readFile(resolve(source, "runtime-files.json"), "utf8")).files : null;
-        const names = directory ? runtimeFileNames(game, expected) : ["html", "js", "wasm"].map(extension => `${game}.${extension}`);
-        current = await writeRuntimeGeneration({ site, root, source, entry: `${game}.html`, names, expected });
+        const names = directory ? runtimeFileNames(game, expected, field === "multiplayerRuntime" ? "multiplayer" : "normal") : ["html", "js", "wasm"].map(extension => `${game}.${extension}`);
+        current = await writeRuntimeGeneration({ site, root, source, entry: `${game}.html`, names, expected, linkLooseFiles });
         // These are exact build-owned loose files, not other generations or data.
         for (const name of names) await rm(resolve(source, name));
         if (directory) await rm(resolve(source, "runtime-files.json"));
@@ -255,10 +277,13 @@ export async function freezeHostRuntimes(site, manifest, { previousSite = site }
   return publishRuntimeManifest(site, groups, { previousSite });
 }
 
-export async function verifyRuntimePublication(site, host) {
+export async function verifyRuntimePublication(site, host, {verifyGenerations = true} = {}) {
   const manifest = await readRuntimeManifest(site);
   for (const group of manifest.groups) {
-    for (const generation of [group.current, ...group.previous]) await verifyRuntimeGenerationDirectory(site, group.root, generation);
+    for (const generation of [group.current, ...group.previous]) {
+      if (runtimeGenerationId(generation.entry, generation.files) !== generation.generation) throw new Error(`Runtime generation identity mismatch: ${group.root}`);
+      if (verifyGenerations) await verifyRuntimeGenerationDirectory(site, group.root, generation);
+    }
   }
   if (host) {
     if (host.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) throw new Error("Site Manifest is missing its Runtime Manifest pointer");

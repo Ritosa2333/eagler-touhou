@@ -15,7 +15,7 @@ export function authoredSourcesPlugin(project) {
       readFileSync(args.path);
       return {contents: `export default ${JSON.stringify('https://fixture.invalid/'+basename(args.path))}`, loader: 'js'};
     });
-    context.onResolve({filter: /\.(?:webp|png|svg)\?url$/}, args => ({path: resolve(args.resolveDir, args.path.slice(0, -4)), namespace: 'fixture-asset-url'}));
+    context.onResolve({filter: /\.(?:webp|png|svg|jpe?g)\?url$/}, args => ({path: resolve(args.resolveDir, args.path.slice(0, -4)), namespace: 'fixture-asset-url'}));
     context.onLoad({filter: /.*/, namespace: 'fixture-asset-url'}, args => ({contents: readFileSync(args.path), loader: 'dataurl'}));
   }};
 }

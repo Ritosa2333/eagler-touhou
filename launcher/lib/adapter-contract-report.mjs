@@ -30,6 +30,7 @@ import {
   RUNTIME_PROTOCOL_EVENT_BEHAVIOR,
 } from "./contracts/runtime-protocol.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
+import { languagePackPreparation } from "./language-pack-preparation.mjs";
 import { runtimeAdapterProfile } from "./runtime-data-provider.mjs";
 
 export const ADAPTER_CONTRACT_REPORT_SCHEMA = "eagler-touhou/adapter-contract-report/1";
@@ -92,11 +93,13 @@ export function createAdapterContractReport(game) {
         mounts: product.package.musicMounts || {},
       }),
       originalContent: content.original || null,
-      hostPreparation: content.hostPreparation || null,
+      hostPreparation: content.hostPreparation ? Object.freeze({ ...content.hostPreparation,
+        ...(languagePackPreparation(game) ? { languagePack: languagePackPreparation(game) } : {}),
+      }) : null,
       activeFormatPreparation: Object.freeze({
         artwork: content.hostPreparation?.artwork?.kind || null,
         ogg: content.hostPreparation?.ogg?.kind || null,
-        languagePack: content.hostPreparation?.languagePack?.kind || null,
+        languagePack: languagePackPreparation(game)?.kind || null,
         dataAssets: content.hostPreparation?.dataAssets?.kind || null,
         preparedContent: content.hostPreparation?.preparedContent
           ? Object.freeze({

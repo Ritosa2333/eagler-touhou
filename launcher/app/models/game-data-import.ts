@@ -1,4 +1,5 @@
 import {downloadFailureDetail} from '../services/network-failure';
+import {originalGameFileAccept} from '../services/browser-ports';
 import {gameIdForProduct, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {createGameDataContinuation, gameDataContinuationMatches, type GameDataContinuation} from '../../src/launcher/launcher-lifecycle.mts';
 import type {Translate} from '../i18n';
@@ -51,6 +52,7 @@ export interface GameDataRoomImportHandle {
   resume(): Promise<void>;
 }
 export interface GameDataImportPorts {
+  openInstallation?(reason: string): void;
   pickFile(options: {accept: string}): Promise<ImportFile | null>;
   pickFiles?(options: {accept: string}): Promise<readonly ImportFile[]>;
   closePlayer(): Promise<boolean>;
@@ -127,6 +129,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
   function available() {return !disposed && !!attempt?.unlocked && !getContext().runtimeReady;}
   function openImport() {
     if (!available()) return;
+    if (ports.openInstallation) {attempt!.dialogDismissed=false;importOpen=true;presentationRevision++;ports.openInstallation(reason);publish();return;}
     attempt!.dialogDismissed = false; importOpen = true; presentationRevision++; publish();
   }
   function fallbackReason(value: string) {return isThkkd()?value+'\n'+t('package.thkkdImportHint'):t(getContext().importServer ? 'package.importServerOnly' : 'package.fallbackWaitOrImport', {reason: value});}
@@ -202,7 +205,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
     const roomImport = ports.roomPreparationForImport?.(attempt!.continuation) ?? null;
     const controller = automatic ? new AbortController() : null;
     conversion = controller;
-    busy = true; busyText = t(automatic ? 'package.originalConverting' : roomImport ? 'package.importingSimple' : 'package.importing');
+    busy = true; busyText = t(roomImport ? 'package.importingSimple' : 'package.importing');
     roomImport?.markImporting(); publish();
     try {
       const onProgress: NonNullable<Parameters<PackageAcquisition['importPackage']>[0]['onProgress']> = progress => {
@@ -303,7 +306,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
         ? ports.pickFiles ? await ports.pickFiles({accept:'.dxa,.zip,application/zip'})
           : [await ports.pickFile({accept:'.dxa,.zip,application/zip'})].filter((file):file is ImportFile=>file!==null)
         : originalFiles().length && ports.pickFiles
-        ? await ports.pickFiles({accept: '.dat,.data,.zip,.rar,.7z,.wav,.ogg,application/zip'})
+        ? await ports.pickFiles({accept: originalGameFileAccept})
         : [await ports.pickFile({accept: '.zip,.dat,application/zip'})].filter((file): file is ImportFile => file !== null);
       if (!disposed && attempt?.id === id) await importSelection(files);
     },

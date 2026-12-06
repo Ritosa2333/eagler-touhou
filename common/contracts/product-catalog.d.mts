@@ -127,6 +127,19 @@ export declare const PRODUCT_GAMES: Readonly<{
         replay: Readonly<{prefix: "Main_replay"; extensions: readonly ["dat"]}>;
         features: Readonly<{thprac: false; languages: false; focusHitbox: false}>;
     }>;
+    thsss: Readonly<{
+        testOnly: true; number: "SSS"; title: "東方夏夜祭"; subtitle: "Shining Shooting Star"; cardArtwork: "thsss-card.webp";
+        storage: Readonly<{saveRoot: "/savesthsss"; scoreFile: "Score.dat"; configFiles: readonly string[]}>;
+        runtime: "./runtime/thsss/thsss.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        requiredShared: readonly string[]; runtimeAssets: readonly string[];
+        musicCapabilities: Readonly<{midi: false}>; musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"}>;
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/sblzdddd/THSSS-WASM"}>;
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
+        replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
+        thpracRuntime: Readonly<{session: "native"}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
+    }>;
     th06: Readonly<{
         cardArtwork: "th06-card.webp";
         number: "06";
@@ -152,10 +165,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th06";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th06.data";
+            dataTarget: "/紅魔郷CM.DAT";
             musicSourceDirectories: Readonly<{
                 wav: "bgm";
                 ogg: "bgm";
@@ -238,10 +253,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th07";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th07.data";
+            dataTarget: "/th07.dat";
             musicSourceDirectories: Readonly<{
                 wav: ".";
                 ogg: "bgm-ogg";
@@ -315,7 +332,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         touchFire: Readonly<{mode:"held-key";labelKey:"touch.actionHold";key:Readonly<{code:"KeyZ";key:"z";keyCode:90}>}>;
         musicCapabilities: Readonly<{midi:false}>;
-        musicRuntime: Readonly<{localOggConfigureMode:"runtime-selection";requiresCompleteOgg:true}>;
+        musicRuntime: Readonly<{localOggConfigureMode:"runtime-selection";requiresCompleteOgg:true;progressiveMultiplayer:true;startupTracks:readonly ['sys00_op.ogg','00a.ogg']}>;
         support: Readonly<{highRefreshRate:false;sourceRepository:"https://github.com/Goan114/th075"}>;
         runtimeFileLayout: "directory"; requiredShared: readonly string[]; runtimeAssets: readonly string[]; dataProvider: "retail-memory";
         package: Readonly<{dataFileId:"game-data";dataTarget:"/th075.data";maxImportBytes:number;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
@@ -793,6 +810,24 @@ export declare const PRODUCT_GAMES: Readonly<{
             focusHitbox: false;
         }>;
     }>;
+    th128: Readonly<{
+        testOnly: true; importOnly: true;
+        number: "12.8"; title: "妖精大戦争"; subtitle: "東方三月精"; cardArtwork: "th128.jpg";
+        storage: Readonly<{saveRoot: "/savesth128"; scoreFile: "scoreth128.dat"; scoreReadOnly: true; configFiles: readonly string[]}>;
+        runtime: "./runtime/th128/th128.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html";
+        multiplayerRuntimeAssets: readonly string[];
+        multiplayer: Readonly<MultiplayerProductConfig & {gameplay: "cooperative"; titleRoomEntry: false; spectator: true; challengeMode: true}>;
+        requiredShared: readonly string[]; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/th128.dat"; musicSourceDirectories: Readonly<{ogg: "music/ogg"}>; musicMounts: Readonly<{ogg: "/music"}>}>;
+        musicCapabilities: Readonly<{midi: false}>;
+        musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"; requiresCompleteOgg: true}>;
+        localLanguageOptions: readonly Readonly<{id: "lang_zh-hans"; title: "简体中文"; pack: null}>[];
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: true}>;
+        replay: Readonly<{prefix: "th128"; slotPrefix: "th128_"; slots: 25; extensions: readonly ["rpy"]}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
+    }>;
     th13: Readonly<{
         testOnly: true;
         buildOptIn: true;
@@ -871,8 +906,6 @@ export declare const PRODUCT_GAMES: Readonly<{
     }>;
     th14: Readonly<{
         number: "14"; title: "東方輝針城"; subtitle: "Double Dealing Character"; cardArtwork: "th14-card.jpg";
-        testOnly: true;
-        buildOptIn: true;
         runtime: "./runtime/th14/th14.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory";
         storage: Readonly<{saveRoot: "/savesth14"; scoreFile: "scoreth14.dat"; configFiles: readonly string[]}>;
         runtimeAssets: readonly string[]; requiredShared: readonly string[];
@@ -892,6 +925,22 @@ export declare const PRODUCT_GAMES: Readonly<{
         thpracRuntime: Readonly<{session: "native"}>;
         thpracExtraFunctionKeys: readonly ["U"];
         features: Readonly<{thprac:true;languages:true;focusHitbox:false}>;
+    }>;
+    th143: Readonly<{
+        testOnly: true;
+        scoreMatrix: Readonly<{rowLabel: string; columns: readonly Readonly<{value: number; label: string}>[]; rows: readonly Readonly<{value: number; label: string; columns: readonly number[]}>[]}>;
+        number: "14.3"; title: "弾幕アマノジャク"; subtitle: "Impossible Spell Card"; cardArtwork: "th143-card.webp";
+        storage: Readonly<{saveRoot: "/savesth143"; scoreFile: "scoreth143.dat"; configFiles: readonly string[]}>;
+        runtime: "./runtime/th143/th143.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
+        requiredShared: readonly string[]; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/th143.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "music"}>; musicMounts: Readonly<{ogg: "/music"}>}>;
+        musicCapabilities: Readonly<{midi: false}>;
+        musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"; startupTracks: readonly string[]}>;
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: false}>;
+        replay: Readonly<{prefix: "th143"; slotPrefix: "th143_"; slots: 25; extensions: readonly ["rpy", "rpyx"]}>;
+        thpracRuntime: Readonly<{session: "native"}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th15: Readonly<{
         number: "15";
@@ -968,6 +1017,20 @@ export declare const PRODUCT_GAMES: Readonly<{
             languages: true;
             focusHitbox: false;
         }>;
+    }>;
+    th16: Readonly<{
+        testOnly: true; buildOptIn: true;
+        number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";
+        scoreLoadouts: readonly Readonly<Pick<MultiplayerLoadoutConfig, 'character' | 'shot' | 'labelKey'>>[];
+        storage: Readonly<{saveRoot:"/savesth16";scoreFile:"scoreth16.dat";configFiles:readonly string[]}>;
+        runtime:"./runtime/th16/th16.html";runtimeFileLayout:"directory";dataProvider:"retail-memory";
+        requiredShared:readonly string[];runtimeAssets:readonly string[];
+        musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:"runtime-selection"}>;
+        touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
+        support:Readonly<{highRefreshRate:false;sourceRepository:string;adaptationNotice:"early-test"}>;
+        package:Readonly<{dataFileId:"game-data";dataTarget:"/th16.dat";musicSourceDirectories:Readonly<{ogg:"bgm-ogg"}>;musicMounts:Readonly<{ogg:"/bgm-ogg"}>;rawDataImport:Readonly<{fileNames:readonly string[]}>}>;
+        replay:Readonly<{prefix:"th16"}>;
+        features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th17: Readonly<{
         number: "17";
@@ -1130,7 +1193,7 @@ export interface MultiplayerProductConfig {
     titleRoomEntry?: boolean;
     loadoutFields?: readonly Readonly<{labelKey: string; dependsOn?: readonly number[]}>[];
     titleKey: string;
-    gameplay: "cooperative" | "versus";
+    gameplay: "cooperative" | "versus" | "parallel";
     inGameSelection?: boolean;
     inGameCharacterSelection?: boolean;
     inputTiming?: Readonly<MultiplayerInputTimingConfig>;

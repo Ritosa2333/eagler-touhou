@@ -13,7 +13,7 @@ const project = fileURLToPath(new URL('../../', import.meta.url));
 let work, api;
 before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true});
-  work = await mkdtemp(resolve(project, '.cache/react-main-settings-policy-'));
+  work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-settings-policy-'));
   const outfile = resolve(work, 'model.mjs');
   await build({absWorkingDir: project, entryPoints: ['app/models/game-settings.ts'], outfile,
     bundle: true, platform: 'node', format: 'esm', logLevel: 'silent',
@@ -36,6 +36,19 @@ function fixture(productId = 'th06') {
   model.hydrate(context);
   return {model, context, changes, reset: () => api.settingsChangeResetsRuntime(changes.at(-1))};
 }
+
+test('recommended OGG can request preparation before tracks arrive and still needs WebAudio',()=>{
+  const {model,context}=fixture();
+  model.hydrate({...context,musicAvailability:{audio:true,midiAvailable:false,importServer:true,remoteOggAdvertised:false}});
+  model.setMusic('none');model.setMusic('ogg-stream');
+  assert.equal(model.getSnapshot().musicPreference,'none');
+  model.setMusic('ogg-stream',{prepare:true});
+  assert.equal(model.getSnapshot().musicPreference,'ogg-stream');
+  assert.equal(model.getSnapshot().musicPreferenceExplicit,true);
+  model.hydrate({...context,musicAvailability:{audio:false,midiAvailable:false,importServer:true,remoteOggAdvertised:false}});
+  model.setMusic('none');model.setMusic('ogg-stream',{prepare:true});
+  assert.equal(model.getSnapshot().musicPreference,'none');
+});
 
 test('game volume previews are live and committed levels belong to the game', () => {
   const values = new Map(), changes = [];
@@ -293,6 +306,33 @@ test('game version persists per game across SP/MP while language/options remain 
   model.setGameVersion('original');assert.equal(model.getSnapshot().language,'ja');
 });
 
+test('library version changes persist as one batch and only reload the selected work', () => {
+  const saved = new Map(), changes = [], notifications = [];
+  const storage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)};
+  const context = {...fixture().context, beautyInstalled: true};
+  const model = api.createGameSettingsModel({storage, onChange: change => changes.push(change)});
+  model.hydrate(context);
+  model.subscribe(() => notifications.push(model.getGameVersionsRevision()));
+
+  assert.deepEqual(model.setGameVersions(['th07', 'th075', 'th07'], 'beauty'), ['th07']);
+  assert.equal(model.getGameVersion('th07'), 'beauty');
+  assert.equal(model.getGameVersion('th075'), 'original');
+  assert.equal(model.getSnapshot().gameVersion, 'original');
+  assert.deepEqual(notifications, [1]);
+  assert.equal(changes.length, 1, 'changing an unselected version does not invalidate the current runtime');
+
+  assert.deepEqual(model.setGameVersions(['th06', 'th07', 'th08'], 'beauty'), ['th06', 'th08']);
+  assert.deepEqual(notifications, [1, 2]);
+  assert.equal(changes.at(-1).reason, 'game-version');
+  assert.equal(api.settingsChangeResetsRuntime(changes.at(-1)), true);
+  model.hydrate({...context, productId: 'th08'});
+  assert.equal(model.getSnapshot().gameVersion, 'beauty');
+  assert.equal(model.getGameVersion('th06'), 'beauty');
+  assert.deepEqual(model.setGameVersions(['th06', 'th07', 'th08'], 'original'), ['th06', 'th07', 'th08']);
+  model.hydrate({...context, productId: 'th07mp'});
+  assert.equal(model.getSnapshot().gameVersion, 'original');
+});
+
 test('single-player and multiplayer bind common options while keeping practice single-player only', () => {
   const saved = new Map(), storage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value)};
   saved.set('eagler-touhou-th06mp-share-singleplayer-settings-v1', '0');
@@ -325,4 +365,23 @@ test('TH01 defaults to joystick while preserving an existing movement choice', (
  model.hydrate({...context,productId:'th01'});assert.equal(model.getSnapshot().options.touchMovementMode,'joystick');
  model.setOption('touchMovementMode','touch');model.hydrate({...context,productId:'th01mp'});assert.equal(model.getSnapshot().options.touchMovementMode,'touch');
  const fresh=api.createGameSettingsModel({storage:null});fresh.hydrate({...context,productId:'th01mp'});assert.equal(fresh.getSnapshot().options.touchMovementMode,'joystick');
+});
+
+test('TH128 defaults to touch on mobile and respects a saved off switch', () => {
+  const key = 'eagler-touhou-game-options-v1-th128';
+  const values = new Map(), storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  const {context} = fixture('th128');
+  const model = api.createGameSettingsModel({storage});
+  model.hydrate(context);
+  assert.equal(model.getSnapshot().options.touchEnabled, false);
+  const mobile = {...context, mobile: true};
+  model.hydrate(mobile);
+  assert.equal(model.getSnapshot().options.touchEnabled, true);
+  values.set(key, JSON.stringify({options: {touchSensitivity: 200}}));
+  model.restoreHostPreferences(mobile);
+  assert.equal(model.getSnapshot().options.touchEnabled, true);
+  model.setOption('touchEnabled', false);
+  const reopened = api.createGameSettingsModel({storage});
+  reopened.hydrate(mobile);
+  assert.equal(reopened.getSnapshot().options.touchEnabled, false);
 });

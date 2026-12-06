@@ -11,6 +11,7 @@ import {
   BookOpen as ReaderIcon,
   Check as CheckIcon,
   PlaySquare,
+  Download,
   Code,
   FlaskConical,
   FileText,
@@ -20,8 +21,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { Button } from '../../ui/button';
-import { uiPortalHost } from '../../ui/portal';
-import { usePopupPadding } from '../../ui/use-popup-padding';
+import { ActionMenu, ActionMenuItem } from '../../ui/action-menu';
 import { useLocale } from '../../i18n';
 import { useCompactNavigation } from '../../navigation/navigation-motion';
 import { useSurfaceLayerState } from '../../navigation/surface-layer';
@@ -32,7 +32,6 @@ import { isTh09RatingPage } from '../documents/catalog';
 import { MastheadOverview, type MastheadSiteLink } from './MastheadOverview';
 import { useLocation } from 'react-router';
 import { AccountMenu } from './AccountMenu';
-import { MastheadTooltip } from './MastheadTooltip';
 import { NavigationIcon } from './NavigationIcon';
 import {SiteBottomNavigation} from './SiteNavigation';
 import {LauncherWordmark} from './LauncherWordmark';
@@ -41,7 +40,6 @@ import {launcherSectionHref, useLauncherSection} from './launcher-sections';
 import { UI_LOCALES, UI_LOCALE_LABELS, withUiLanguage } from '../../../src/launcher/i18n.mts';
 import { MULTIPLAYER_GUIDE_PATH } from '../../../lib/multiplayer-guide.mjs';
 import { accountsEnabled, uiReviewEnabled } from '../../release-features';
-import '../../ui/menu-motion.css';
 import {testFeaturesEnabled,reloadTestFeatures} from '../../../src/launcher/test-features.mts';
 
 export interface LauncherMastheadProps {
@@ -65,6 +63,7 @@ export interface LauncherMastheadProps {
   onToggleDiagnostics: () => void;
   onDonation: () => void;
   donationAvailable?: boolean;
+  onCommunity?: () => void;
   onFirstUse: () => void;
   /** The shared MainSelect, with the original uiLanguageSelect native props. */
   languageControl: ReactNode;
@@ -88,19 +87,16 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   useLayoutEffect(() => {
     if (!compact && overviewOpen) setOverviewOpen(false);
   }, [compact, overviewOpen, setOverviewOpen]);
-  const padding = usePopupPadding(interactive && menuOpen && !compact);
   const Link = interactive && !props.nativeLinks ? AppLink : 'a';
-  const trigger = useRef<HTMLButtonElement>(null),
-    language = useRef<HTMLDivElement>(null),
-    [host, setHost] = useState<HTMLElement>();
+  const language = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null),
     returnToLanguage = useRef(false),
-    replayAfterClose = useRef(false),
     [languagesOpen, setLanguagesOpen] = useState(false);
   const [developerOpen,setDeveloperOpen]=useState(false);
   const returnToDeveloper=useRef(false);
   const [testFeatures,setTestFeatures]=useState(false);
   useLayoutEffect(() => {if (interactive) setTestFeatures(testFeaturesEnabled(window));}, [interactive]);
+  const toggleTestFeatures = () => reloadTestFeatures(window, !testFeatures);
   const masthead = useRef<HTMLElement>(null);
   const mobileNavigation = !profileOpen && !props.replayActive && variant !== 'help' && (!section || section === 'home');
   const mobileHeader = mobileNavigation && variant === 'library' && section !== 'home';
@@ -148,7 +144,12 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     }
   }, [languagesOpen, developerOpen, menuOpen]);
   const lobbyHref = withUiLanguage(props.assetUrl('lobby.html'), locale);
+  const installsLink: MastheadSiteLink | undefined = section === 'installs' ? undefined : {
+    href: launcherSectionHref(props.launcherHref, 'installs'), icon: <Download aria-hidden="true"/>, label: t('downloadTasks.pageTitle'),
+  };
+  const desktopInstallsLink = variant === 'library' && !section && !profileOpen ? undefined : installsLink;
   const faqLink: MastheadSiteLink = {href: props.faqHref, icon: <NavigationIcon name="faq"/>, label: t('nav.faq')};
+  const feedbackLink: MastheadSiteLink = {href: 'https://feedback.touhouonline.com/', icon: <NavigationIcon name="feedback"/>, label: t('nav.feedback'), external: true};
   const helpLinks: MastheadSiteLink[] = [
     faqLink,
     {href: withUiLanguage(props.assetUrl(MULTIPLAYER_GUIDE_PATH.slice(1)), locale), icon: <NavigationIcon name="multiplayerGuide"/>, label: t('multiplayerGuide.title')},
@@ -162,14 +163,14 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     {href: withUiLanguage(props.assetUrl('terms.html'), locale), icon: <FileText aria-hidden="true"/>, label: t('document.terms')},
     {href: withUiLanguage(props.assetUrl('privacy.html'), locale), icon: <ShieldCheck aria-hidden="true"/>, label: t('nav.privacyPolicy')},
   ];
-  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external, policy}) => <DropdownMenu.Item key={href} asChild>
-    <a className="ui-menu-item" href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external, policy}) => <ActionMenuItem key={href} asChild>
+    <a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
       {icon}{label}
     </a>
-  </DropdownMenu.Item>);
-  const menuTrigger = <Button ref={trigger} variant="ghost" size="icon" className="masthead-action masthead-menu-toggle"
-    id="mastheadMenuToggle" aria-label={t('nav.more')} disabled={!interactive}>
-    <NavigationIcon name="menu"/>
+  </ActionMenuItem>);
+  const menuTrigger = <Button variant="ghost" size="icon" className="masthead-action masthead-text-action masthead-menu-toggle"
+    id="mastheadMenuToggle" aria-label={t(compact ? 'nav.settings' : 'nav.more')} disabled={!interactive}>
+    <NavigationIcon name="menu"/><span className="masthead-action-label">{t('nav.more')}</span>
   </Button>;
   return <>
     <header
@@ -191,7 +192,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
       <nav className="book-main-nav" aria-label={t('nav.main')}>
         <Link
           href={props.launcherHref}
-          title={t('nav.single')}
           aria-label={t('nav.single')}
           aria-current={currentPage === 'library' ? 'page' : undefined}
         >
@@ -201,7 +201,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         <Link
           className="book-lobby-link"
           href={lobbyHref}
-          title={t('nav.lobby')}
           aria-label={t('nav.lobby')}
           aria-current={currentPage === 'lobby' ? 'page' : undefined}
         >
@@ -220,73 +219,54 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         >
           {t('nav.oldSiteMigration')}
         </a>
-        <MastheadTooltip label={faqLink.label}>
-          <Button asChild variant="ghost" size="icon" className="masthead-action book-top-faq">
-            <a href={faqLink.href}>
-              <span className="sr-only">{faqLink.label}</span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <g className="book-faq-question">
-                  <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4" />
-                  <path d="M12 17h.01" />
-                </g>
-              </svg>
-            </a>
-          </Button>
-        </MastheadTooltip>
+        <ActionMenu label={t('nav.help')} open={interactive ? undefined : false} align="start" sideOffset={8}
+          minimumWidth={220} className="masthead-menu-panel" content={{id:'mastheadHelpPanel','aria-labelledby':'mastheadHelpToggle'}}
+          trigger={<Button variant="ghost" size="sm" className="masthead-action masthead-text-action masthead-help-toggle"
+              id="mastheadHelpToggle" aria-label={t('nav.help')} disabled={!interactive}>
+              <NavigationIcon name="faq"/><span className="masthead-action-label">{t('nav.help')}</span>
+            </Button>}>
+          {menuLinks([feedbackLink])}
+          <ActionMenuItem id="firstUseNoticeOpen" onAction={props.onFirstUse}>
+            <NavigationIcon name="firstUse"/>{t('nav.firstUseNotice')}
+          </ActionMenuItem>
+          {menuLinks([...helpLinks, ...handbookLink])}
+        </ActionMenu>
         {props.donationAvailable !== false && (
-          <MastheadTooltip label={t('nav.donate')}>
-            <Button variant="ghost" size="icon" className="masthead-action book-top-donation"
+          <Button variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-donation"
               aria-label={t('nav.donate')} onClick={props.onDonation} disabled={!interactive}>
-              <HeartIcon aria-hidden="true"/>
+              <span className="masthead-action-label">{t('nav.donate')}</span>
             </Button>
-          </MastheadTooltip>
         )}
-        <BookThemeToggle interactive={interactive} surfaces={themeSurfaces} tooltip />
+        <BookThemeToggle interactive={interactive} surfaces={themeSurfaces} textLabel={t('nav.theme')}/>
         {!compact && <div hidden ref={language}>
           {props.languageControl}
         </div>}
-        {compact ? <MastheadOverview host={props} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} helpLinks={helpLinks} statusLink={statusLink} aboutLinks={[...aboutLinks, ...handbookLink]} themeSurfaces={themeSurfaces}/> : <DropdownMenu.Root
-          modal={false}
-          open={interactive && menuOpen}
+        {compact ? <MastheadOverview host={props} developerSettings={{
+          diagnosticsEnabled:props.diagnosticsEnabled, onToggleDiagnostics:props.onToggleDiagnostics,
+          testFeatures, onToggleTestFeatures:toggleTestFeatures,
+        }} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <ActionMenu
+          trigger={menuTrigger} label={t('nav.more')} open={interactive && menuOpen}
+          align="start" sideOffset={8} minimumWidth={220} className="masthead-menu-panel"
           onOpenChange={(open) => {
             if (open) {
-              setHost(uiPortalHost(trigger.current));
               setLanguagesOpen(false);
               setDeveloperOpen(false);
             }
             onMenuOpenChange(open);
-          }}
-        >
-          <MastheadTooltip label={t('nav.more')}><DropdownMenu.Trigger asChild>{menuTrigger}</DropdownMenu.Trigger></MastheadTooltip>
-          <DropdownMenu.Portal container={host}>
-            <DropdownMenu.Content
-              ref={content}
-              className="ui-menu masthead-menu-panel ui-dropdown-motion"
-              id="mastheadMenuPanel"
-              align="end"
-              sideOffset={8}
-              collisionPadding={padding}
-              onCloseAutoFocus={(event) => {
-                if (!replayAfterClose.current) return;
-                replayAfterClose.current = false;
-                event.preventDefault();
-                trigger.current?.focus({preventScroll:true});
-                props.onReplay?.();
-              }}
-              onEscapeKeyDown={(event) => {
+          }} content={{ref:content, id:'mastheadMenuPanel','aria-labelledby':'mastheadMenuToggle',
+              onEscapeKeyDown: event => {
                 if (languagesOpen||developerOpen) {
                   event.preventDefault();
                   backToMenu();
                 }
-              }}
-              onKeyDown={(event) => {
+              },
+              onKeyDown: event => {
                 if ((languagesOpen||developerOpen) && event.key === 'ArrowLeft') {
                   event.preventDefault();
                   backToMenu();
                 }
-              }}
-            >
+              },
+            }}>
               {developerOpen ? <>
                 <DropdownMenu.Item className="ui-menu-item" onSelect={event=>{event.preventDefault();backToMenu();}}>
                   <ChevronLeft aria-hidden="true"/>{t('developer.options')}
@@ -297,7 +277,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   <ActivityLogIcon/>{t('diagnostics.toggle')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
                 <DropdownMenu.CheckboxItem className="ui-menu-item" id="betaFeaturesToggle" checked={testFeatures}
-                  onCheckedChange={enabled=>reloadTestFeatures(window,enabled===true)}>
+                  onCheckedChange={toggleTestFeatures}>
                   <FlaskConical/>{t('developer.betaFeatures')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
               </> : languagesOpen ? (
@@ -338,20 +318,20 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                 </>
               ) : (
                 <>
+                  {desktopInstallsLink && <DropdownMenu.Item asChild>
+                    <Link className="ui-menu-item" href={desktopInstallsLink.href} {...(props.nativeLinks ? {} : {rememberEntry:true})}>
+                      {desktopInstallsLink.icon}{desktopInstallsLink.label}
+                    </Link>
+                  </DropdownMenu.Item>}
                   {variant === 'lobby' && props.onReplay && <>
-                    <DropdownMenu.Item className="ui-menu-item" id="watchReplayButton" onSelect={() => {replayAfterClose.current = true;}}><PlaySquare aria-hidden="true"/>{t('lobby.watchReplay')}</DropdownMenu.Item>
+                    <ActionMenuItem id="watchReplayButton" onAction={props.onReplay}><PlaySquare aria-hidden="true"/>{t('lobby.watchReplay')}</ActionMenuItem>
                     <DropdownMenu.Separator className="ui-menu-separator" />
                   </>}
-                  <DropdownMenu.Group aria-label={t('nav.help')}>
-                    <DropdownMenu.Label className="masthead-menu-heading">{t('nav.help')}</DropdownMenu.Label>
-                    <DropdownMenu.Item className="ui-menu-item" id="firstUseNoticeOpen" onSelect={props.onFirstUse}>
-                      <NavigationIcon name="firstUse"/>{t('nav.firstUseNotice')}
-                    </DropdownMenu.Item>
-                    {menuLinks([...helpLinks, ...handbookLink])}
-                  </DropdownMenu.Group>
-                  <DropdownMenu.Separator className="ui-menu-separator" />
                   <DropdownMenu.Group aria-label={t('nav.site')}>
                     <DropdownMenu.Label className="masthead-menu-heading">{t('nav.site')}</DropdownMenu.Label>
+                    {props.onCommunity && <ActionMenuItem id="communityOpen" onAction={props.onCommunity}>
+                      <UsersRound aria-hidden="true"/>{t('nav.community')}
+                    </ActionMenuItem>}
                     {props.donationAvailable !== false && (
                       <DropdownMenu.Item className="ui-menu-item book-menu-donation" onSelect={props.onDonation}>
                         <HeartIcon aria-hidden="true" />
@@ -406,9 +386,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   </DropdownMenu.Group>
                 </>
               )}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>}
+        </ActionMenu>}
       </nav>
       {props.librarySearchRef && <div className="masthead-library-search" ref={props.librarySearchRef}/>}
       <div className="masthead-trailing">

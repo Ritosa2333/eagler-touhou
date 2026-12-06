@@ -155,7 +155,6 @@
     border-radius: 6px;
   }
   .masthead-menu-panel {
-    min-width: 220px;
     border-color: var(--kit-border);
     border-radius: 8px;
     background: var(--kit-popover);
@@ -287,7 +286,7 @@
   font: 500 12px / 1.4 var(--kit-font);
 }
 @media (max-width: 780px) {
-  .book-masthead .masthead-links > :is(.book-top-faq, .book-top-donation, .book-theme-toggle) {
+  .book-masthead .masthead-links > :is(.book-top-donation, .book-theme-toggle) {
     display: none;
   }
   .book-masthead .masthead-menu-toggle svg { transform: none; }
@@ -349,8 +348,8 @@
 .book-masthead .masthead-account-entry[aria-expanded="true"] {
   background: var(--kit-accent);
 }
-.account-avatar{display:inline-grid;place-items:center;width:var(--account-avatar-size,28px);height:var(--account-avatar-size,28px);flex:none;overflow:hidden;border-radius:var(--account-avatar-radius,50%);background:var(--kit-secondary)}
-.account-avatar>img{display:block;width:100%;height:100%;object-fit:cover}
+.account-avatar{position:relative;display:inline-grid;place-items:center;width:var(--account-avatar-size,28px);height:var(--account-avatar-size,28px);flex:none;overflow:hidden;border-radius:var(--account-avatar-radius,50%);background:var(--kit-secondary)}
+.account-avatar>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .account-avatar>.site-brand{display:block;width:100%;height:100%;max-width:none;aspect-ratio:1;overflow:hidden}
 .account-avatar>.site-brand img{display:block;width:312.5%;max-width:none;height:100%;object-fit:fill}
 .account-menu-panel{min-width:196px;max-width:calc(100vw - 20px)}
@@ -366,21 +365,8 @@
   .book-masthead .book-top-donation:is(:hover,:focus-visible):not(:disabled) > svg {animation: masthead-heartbeat 800ms ease-in-out both}
 }
 @keyframes masthead-heartbeat {0%, 100% {transform:scale(1)} 25% {transform:scale(1.18)} 45% {transform:scale(1)} 65% {transform:scale(1.12)}}
-.book-top-faq .book-faq-question {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-.book-top-faq:focus-visible .book-faq-question {animation: masthead-faq-hop 460ms ease-in-out}
-@media (hover: hover) and (pointer: fine) {
-  .book-top-faq:hover .book-faq-question {animation: masthead-faq-hop 460ms ease-in-out}
-}
-@keyframes masthead-faq-hop {
-  24% {transform: scaleY(.82)}
-  52% {transform: translateY(-2px) scaleY(1.08)}
-  76% {transform: scaleY(.94)}
-}
 .book-masthead .book-top-donation:active:not(:disabled) > svg {animation:none;transform:scale(.9)}
 @media (prefers-reduced-motion:reduce) {
-  :is(.book-faq-question, .book-top-donation > svg) {animation:none!important;transition:none;transform:none!important}
+  .book-top-donation > svg {animation:none!important;transition:none;transform:none!important}
 }
-.less-motion :is(.book-faq-question, .book-top-donation > svg) {animation:none!important;transition:none;transform:none!important}
+.less-motion .book-top-donation > svg {animation:none!important;transition:none;transform:none!important}

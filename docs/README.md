@@ -1,26 +1,26 @@
-# 文档
+# 开发与验收
 
-| 要做的事 | 阅读顺序 |
-| --- | --- |
-| 第一次贡献 | [参与开发](../CONTRIBUTING.md) → [选择组件](../WORKSPACE.md) |
-| 修改前端 | [启动器](../launcher/README.md) → [开发与单游戏联调](../launcher/docs/DEVELOPMENT.md) |
-| 修改游戏 | [游戏目录](../ports/README.md) → 本作开发指南 → 本作适配表 |
-| 适配新游戏 | [适配流程](adaptation/README.md) → 对应分项 → [验证记录](adaptation/record-template.md) |
-| 理解结构 | [启动器架构](../launcher/docs/ARCHITECTURE.md)、[联机](architecture/netplay.md)、[回滚](architecture/rollback.md)、[流式 Replay 旁观](architecture/spectator-replay.md) |
-| 部署站点 | [自托管](../launcher/docs/SELF_HOSTING.md) → [配置参考](../launcher/docs/SELF_HOSTING_REFERENCE.md) → [网页入口回退](architecture/site-recovery.md) |
-| 找旧结论 | [历史与迁移](history/README.md) → [旧文档去向](history/INDEX.md) |
+## 接入新作品
 
-## 适配分项
+```mermaid
+flowchart LR
+    original[原版游戏] --> port[重建与底层移植]
+    port -->|逻辑与画面对照通过| launcher[接入启动器]
+    launcher -->|单机适配验收通过| multiplayer[多人 Mod]
+```
 
-| 分项 | 内容 |
-| --- | --- |
-| [源码与构建](adaptation/build.md) | 源码归属、依赖、普通版与 MP、Runtime 产物 |
-| [启动与资源](adaptation/runtime.md) | 协议、启动阶段、资源、安装、退出 |
-| [输入与触控](adaptation/input.md) | 键盘、手柄、每种触控模式、菜单与生命周期 |
-| [画面与声音](adaptation/presentation.md) | 逻辑频率、高刷新率、插值、音效、OGG、MIDI |
-| [存档与 Replay](adaptation/storage.md) | 文件范围、持久化、原版与扩展回放 |
-| [语言与练习](adaptation/localization.md) | 翻译包、字体、thprac 和练习回放 |
-| [多人](adaptation/multiplayer.md) | 连接、时序、规则、Replay 与旁观 |
-| [验证与交付](adaptation/validation.md) | Demo、长回放、原版对照、结果记录 |
+1. **手上有原版游戏。** 重建单机版，用原版 Replay 对照逻辑和画面。[重建与底层移植](adaptation/reconstruction.md)
+2. **单机版已通过原版对照。** 从启动器安装并启动，验收本作的输入、存档、Replay 等适用功能。[接入启动器](adaptation/README.md)
+3. **单机版已通过启动器验收。** 接入合作或对战，验证开局同步、重开、Replay 和旁观。[制作多人 Mod](adaptation/multiplayer.md)
 
-[全部可读文档](INDEX.md)逐份列出路径、名称和用途。新建或移动文档后，执行 `npm run docs:index` 更新总表。
+## 维护已有作品
+
+- **修 Bug。** 用最短输入复现，修复后重跑原场景和受影响的适配项。[修复已知问题](adaptation/maintenance.md#修复已知问题)
+- **补功能。** 例如让游戏支持启动器改键，先查这一能力的接入和验收要求。[增加或补齐能力](adaptation/maintenance.md#增加或补齐能力)
+
+## 部署站点
+
+- **自己搭站。** 准备原作资源，从源码组装站点，按需启用联机服务。[自行托管](../launcher/docs/SELF_HOSTING.md)
+- **更新官方站。** 在测试站验收候选、确认回退路径，再切换线上版本。[正式站点部署](../launcher/docs/RELEASE.md)
+
+[全部文档](INDEX.md)

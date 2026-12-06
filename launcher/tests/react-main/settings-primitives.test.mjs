@@ -272,16 +272,17 @@ test('TH05 MP display controls track EoSD/ring dependencies and stay hidden for 
   assert.equal(env.document.querySelector('[id^="mpTh05"][id$="Toggle"]'), null);
 });
 
-test('TH03 solo focus and always-visible hitbox settings are independent',async()=>{
+test('TH03 solo hides gameplay switches but keeps the hitbox display setting',async()=>{
   const model=owners.createGameSettingsModel({storage:{getItem:()=>null,setItem(){}}});
   model.hydrate({productId:'th03',uiLocale:'en',languages:[{id:'ja',title:'Japanese'}],musicAvailability:{audio:true,midiAvailable:true,importServer:false,remoteOggAdvertised:false},webMidiAvailable:false,mobile:false});
   const midi=Object.freeze({enabled:false,granted:false,busy:false,supported:false,outputs:[],selectedId:'',hint:''});
   const unexpected=()=>{throw Error('Unexpected action');};
   const actions={confirm:unexpected,file:unexpected,showAppleNotice:unexpected,feedback(){},reportError:unexpected,externalMidi:{subscribe:()=>()=>{},getSnapshot:()=>midi,setEnabled:unexpected,selectOutput:unexpected}};
   await render(React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.SettingsBody,{model,actions,onOpenTouchLayout:unexpected})));
-  assert.equal(n('#th03FocusToggle').getAttribute('aria-checked'),'true');
+  assert.equal(env.document.querySelector('#th03FocusToggle'),null);
+  assert.equal(env.document.querySelector('#th03RapidFireToggle'),null);
   await act(()=>n('#mobileOptionsToggle').click());
   assert.equal(n('#alwaysHitboxToggle').getAttribute('aria-checked'),'false');
-  await act(()=>n('#th03FocusToggle').click());await act(()=>n('#alwaysHitboxToggle').click());
-  assert.equal(model.getSnapshot().options.th03FocusEnabled,false);assert.equal(model.getSnapshot().options.alwaysHitbox,true);
+  await act(()=>n('#alwaysHitboxToggle').click());
+  assert.equal(model.getSnapshot().options.alwaysHitbox,true);
 });

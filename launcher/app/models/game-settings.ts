@@ -93,9 +93,12 @@ export interface GameSettingsModel {
   previewSensitivity(value: number): void;
   commitPreferences(): void;
   restoreRoomSettings(saved: SettingsSnapshot): void;
-  setMusic(value: MusicMode): void;
+  setMusic(value: MusicMode, options?: {prepare?: boolean}): void;
   setLanguage(value: string): void;
   setGameVersion(value: GameVersion): void;
+  getGameVersion(game: GameId): GameVersion;
+  getGameVersionsRevision(): number;
+  setGameVersions(games: readonly GameId[], value: GameVersion): GameId[];
   setShareSingleplayerSettings(enabled: boolean): void;
   setReplayAutoSave(enabled: boolean): void;
   setDisclosure(name: keyof SettingsDisclosureState, open: boolean): void;
@@ -111,23 +114,50 @@ export function createGameSettingsModel({storage, onChange}: {
   const multiplayerPreferences = createMultiplayerPreferenceStore({storage});
   let snapshot: SettingsSnapshot | null = null;
   let revision = 0;
+  let gameVersionsRevision = 0;
   const disclosures: Partial<Record<'singleplayer' | 'multiplayer', SettingsDisclosureState>> = {};
   const practicePreferences = new Map<string, boolean>();
+  const notify = () => {for (const listener of listeners) listener();};
   function publish(next: Omit<SettingsSnapshot, 'revision'>, reason: SettingsChange['reason']) {
     const previous = snapshot;
+    if (previous?.gameId === next.gameId && previous.gameVersion !== next.gameVersion) gameVersionsRevision++;
     snapshot = Object.freeze({...next, options: Object.freeze({...next.options}), revision: ++revision});
-    for (const listener of listeners) listener();
+    notify();
     onChange?.({previous, current: snapshot, reason});
   }
   function required() {
     if (!snapshot) throw new Error('Settings have not been hydrated');
     return snapshot;
   }
+  function getGameVersion(game: GameId): GameVersion {
+    if (game === 'th075') return 'original';
+    return snapshot?.gameId === game ? snapshot.gameVersion : loadGameVersion(storage, game);
+  }
+  function setGameVersions(games: readonly GameId[], value: GameVersion): GameId[] {
+    const state = required();
+    if (!GAME_VERSIONS.includes(value)) return [];
+    const changed = [...new Set(games)].filter(game => getGameVersion(game) !== value &&
+      (value !== 'beauty' || game !== 'th075' && (game !== state.gameId || state.context.beautyInstalled !== false)));
+    if (!changed.length) return changed;
+    // Save the whole batch before notifying, so the selected game's regular
+    // version-change callback observes the same preferences as the library.
+    for (const game of changed) persistGameVersion(storage, game, value);
+    if (changed.includes(state.gameId)) publish({...state, gameVersion: value}, 'game-version');
+    else {gameVersionsRevision++; notify();}
+    return changed;
+  }
   function commitPreferences() {
     const state = required();
-    if (state.gameId !== 'th01') persistSharedTouchPreferences(storage, {...state.options});
+    if (state.gameId !== 'th01') {
+      const shared = {...state.options};
+      if (state.gameId === 'th128') {
+        shared.touchMovementMode = loadOrInitializeSharedTouchPreferences(storage, shared).touchMovementMode;
+      }
+      persistSharedTouchPreferences(storage, shared);
+    }
     persistStoredGamePreferences({storage, preferenceId: state.preferenceId,
-      preferences: {...state, options: {...state.options, thpracEnabled: state.multiplayer ? practicePreferences.get(state.gameId) ?? false : state.options.thpracEnabled}}, language: state.language});
+      preferences: {...state, music: state.gameId === 'th128' ? state.musicPreference : state.music,
+        options: {...state.options, thpracEnabled: state.multiplayer ? practicePreferences.get(state.gameId) ?? false : state.options.thpracEnabled}}, language: state.language});
     if (!state.multiplayer) practicePreferences.set(state.gameId, state.options.thpracEnabled);
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
@@ -141,12 +171,14 @@ export function createGameSettingsModel({storage, onChange}: {
       fallbackPreferenceId: multiplayer ? gameId : null,
       context: {uiLocale: context.uiLocale, touchEnabledByDefault: context.mobile, thpracAvailable: productFeatureAvailable(gameId, 'thprac', context.hostFeatures),
         webAudioAvailable: context.musicAvailability.audio,
+        ...(gameId === 'th128' ? {defaultTouchMovementMode: 'touch'} : {}),
         externalMidiAvailable: PRODUCT_GAMES[gameId].musicCapabilities.midi && context.webMidiAvailable}});
     const options = gameId === 'th01' ? {...normalized.options} :
       applySharedTouchPreferences(normalized.options, loadOrInitializeSharedTouchPreferences(storage, normalized.options));
     if (gameId === 'th01') {
       try {if (!storage?.getItem(gamePreferenceStorageKey(preferenceId))) options.touchMovementMode = 'joystick';} catch {}
     }
+    if (gameId === 'th128') options.touchMovementMode = normalized.options.touchMovementMode;
     const product=PRODUCT_GAMES[gameId];
     if('touchMovementModes' in product){
       if(!(product.touchMovementModes as readonly string[]).includes(options.touchMovementMode))options.touchMovementMode=product.touchMovementModes[0];
@@ -155,12 +187,16 @@ export function createGameSettingsModel({storage, onChange}: {
     practicePreferences.set(gameId, options.thpracEnabled);
     if (multiplayer) options.thpracEnabled = false;
     const savedLanguage = loadStoredLanguagePreference({storage, preferenceId, fallbackPreferenceId: multiplayer ? gameId : null});
+    const musicPreference = gameId === 'th128'
+      ? normalized.musicPreferenceExplicit && normalized.musicPreference === 'none' ? 'none' : 'ogg-full'
+      : normalized.musicPreference;
+    const languageLocale = gameId === 'th128' ? 'ja' : gameId === 'th13' && !savedLanguage ? 'zh-CN' : context.uiLocale;
     publish({context, gameId, preferenceId, multiplayer, shareSingleplayerSettings, disclosure: {...disclosure}, options,
       ...(['th09mp','th19mp'].includes(context.productId) ? {replayAutoSave: multiplayerPreferences.replayAutoSave(context.productId)} : {}),
-      music: resolveEffectiveMusicMode({...musicAvailabilityForContext(context), requested: normalized.musicPreference, explicit: normalized.musicPreferenceExplicit}),
-      musicPreference: normalized.musicPreference, musicPreferenceExplicit: normalized.musicPreferenceExplicit,
-      gameVersion: gameId === 'th075' ? 'original' : loadGameVersion(storage, gameId),
-      language: resolvePreferredGameLanguage(context.languages, savedLanguage, gameId === 'th13' && !savedLanguage ? 'zh-CN' : context.uiLocale)}, reason);
+      music: resolveEffectiveMusicMode({...musicAvailabilityForContext(context), requested: musicPreference, explicit: normalized.musicPreferenceExplicit}),
+      musicPreference, musicPreferenceExplicit: normalized.musicPreferenceExplicit,
+      gameVersion: gameId === 'th075' || gameId === 'th128' ? 'original' : loadGameVersion(storage, gameId),
+      language: resolvePreferredGameLanguage(context.languages, savedLanguage, languageLocale)}, reason);
   }
   return Object.freeze({
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};},
@@ -251,10 +287,19 @@ export function createGameSettingsModel({storage, onChange}: {
         language: saved.language, gameVersion: saved.gameVersion}, 'host-restore');
       commitPreferences();
     },
-    setMusic(value: MusicMode) {
+    setMusic(value: MusicMode, options?: {prepare?: boolean}) {
       const state = required(), availability = resolveMusicAvailability(state.context.musicAvailability);
+      if (state.gameId === 'th128') {
+        if (value === 'ogg-stream') value = 'ogg-full';
+        if (value !== 'ogg-full' && value !== 'none' || value === 'ogg-full' && !availability.audio) return;
+        publish({...state, music: value === 'ogg-full' && !availability.ogg ? 'none' : value,
+          musicPreference: value, musicPreferenceExplicit: true}, 'music');
+        commitPreferences();
+        return;
+      }
       if (value === 'ogg-akyu' && !musicAvailabilityForContext(state.context).musicSources.includes('akyu')) return;
-      if (value === 'midi' && !availability.midi || value.startsWith('ogg-') && !availability.ogg) return;
+      if (value === 'midi' && !availability.midi || value.startsWith('ogg-') &&
+          (!availability.audio || !availability.ogg && !options?.prepare)) return;
       publish({...state, music: value, musicPreference: value, musicPreferenceExplicit: true}, 'music'); commitPreferences();
     },
     setLanguage(value: string) {
@@ -263,13 +308,11 @@ export function createGameSettingsModel({storage, onChange}: {
       publish({...state, language: value}, 'language'); commitPreferences();
     },
     setGameVersion(value: GameVersion) {
-      const state = required();
-      if (value === 'beauty' && (state.gameId === 'th075' || state.context.beautyInstalled === false)) return;
-      if (!GAME_VERSIONS.includes(value) || state.gameVersion === value) return;
-      // Persist before publishing: metadata/import readers see the same selection.
-      persistGameVersion(storage, state.gameId, value);
-      publish({...state, gameVersion: value}, 'game-version');
+      setGameVersions([required().gameId], value);
     },
+    getGameVersion,
+    getGameVersionsRevision: () => gameVersionsRevision,
+    setGameVersions,
     setDisclosure(name: keyof SettingsDisclosureState, open: boolean) {
       const state = required();
       if (state.disclosure[name] === open) return;

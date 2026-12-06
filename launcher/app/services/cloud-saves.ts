@@ -18,7 +18,8 @@ const spellArchive = z.object({
     total:spellTally.optional(),
     loadouts:z.array(spellTally.extend({
       character:identity.character,shot:identity.shot,
-      difficulty:z.enum(['easy','normal','hard','lunatic','extra','phantasm','overdrive']),
+      difficulty:z.enum(['easy','normal','hard','lunatic','extra','phantasm','overdrive','last-word']),
+      activity:z.enum(['story','practice']).optional(),
     })).max(128).optional(),
   })).max(512),
 });
@@ -27,8 +28,13 @@ const statistics=z.object({game:z.custom<GameId>(value=>typeof value==='string'&
   loadouts:z.array(z.object({...identity,playtimeSeconds:time,playCount:count})).max(128),
   progress:z.array(z.object({...identity,difficulty:z.enum(['easy','normal','hard','lunatic','extra','phantasm','overdrive']),cleared:z.boolean().nullable(),oneCreditClear:z.boolean().nullable(),clearCount:count,playCount:count,bestScore:count,playtimeSeconds:time})).max(1024),
   spellCards:z.array(spellCard).max(141).optional(),
-  spellArchive:spellArchive.optional(),
-  warnings:z.array(z.string()).max(6)});
+  spellArchive:z.unknown().optional(),
+  warnings:z.array(z.string()).max(6)}).transform(value=>{
+    // Optional display statistics must not block access to the save files.
+    const archive=spellArchive.optional().safeParse(value.spellArchive);
+    return {...value,spellArchive:archive.success?archive.data:undefined,
+      warnings:archive.success?value.warnings:[...new Set([...value.warnings,'spell-archive-unavailable'])]};
+  });
 const productId=z.custom<string>(value=>typeof value==='string'&&isProductId(value));
 const fileInfo=z.object({name:z.string(),bytes:z.number().int().positive(),sha256:z.string().regex(/^[a-f0-9]{64}$/)});
 const snapshot=z.object({product:productId,revision:z.number().int().positive(),uploadedAt:z.string().datetime(),files:z.array(fileInfo).max(6),statistics});
@@ -43,8 +49,7 @@ export type SpellCardCapture=z.infer<typeof spellCard>;
 export type SpellArchive=z.infer<typeof spellArchive>;
 export type ProfileStatistics=z.infer<typeof profile>;
 export function supportsCloudSaveSync(product: string) {
-  // TH17 writes version 2 records, which the cloud parser rejects.
-  return isProductId(product) && product !== 'th17' && !isMultiplayerProductId(product);
+  return isProductId(product) && !isMultiplayerProductId(product);
 }
 export function cloudSaveFileName(allowed:readonly string[],name:string) {
   const normalized=name.normalize('NFC').toLowerCase();
@@ -52,7 +57,8 @@ export function cloudSaveFileName(allowed:readonly string[],name:string) {
   return matches.length===1?matches[0]:undefined;
 }
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S> {const result=schema.safeParse(value);if(!result.success)throw new AccountRequestError('ACCOUNT_RESPONSE_INVALID');return result.data;}
-export async function listCloudSaves(signal?:AbortSignal) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal}));}
+/** Display statistics may reuse a short-lived, account-scoped snapshot. */
+export async function listCloudSaves(signal?:AbortSignal,{fresh=true,owner}:{fresh?:boolean;owner?:string}={}) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal,fresh,cacheOwner:owner}));}
 export async function uploadCloudSave(product:string,revision:number,files:File[],signal?:AbortSignal) {
   const form=new FormData();form.append('baseRevision',String(revision));for(const file of files)form.append('files',file,file.name);
   return parse(snapshot,await accountRequest('v1/me/cloud-saves/'+product,form,{signal,timeoutMs:90_000}));

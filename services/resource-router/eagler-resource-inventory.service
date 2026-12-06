@@ -1,0 +1,9 @@
+[Unit]
+Description=Verify resources against authoritative publication
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/eagler-resource-publication/venv/bin/python /opt/eagler-resource-publication/publication.py node /etc/eagler-resource-node.json
+TimeoutStartSec=30min
+Nice=10

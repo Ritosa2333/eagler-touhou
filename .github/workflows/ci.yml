@@ -62,6 +62,8 @@ jobs:
           launcher
           common
           ports/th09/web/sdl-runtime
+          ports/th128/site
+          ports/th143/web
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
@@ -71,6 +73,11 @@ jobs:
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.13'
+    - run: python -m pip install -r requirements-ci.txt
+    - run: bun run artwork:covers:check
     - run: bun run lint
     - run: bun run i18n:check
     - run: bun run typecheck
@@ -79,9 +86,38 @@ jobs:
         tests/react-main/startup.test.mjs
         tests/react-main/player-keyboard.test.mjs
         tests/react-main/cloud-save-sync.test.mjs
+        tests/react-main/account-client.test.mjs
+        tests/react-main/hosted-mail-captcha.test.mjs
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
+        tests/react-main/game-data-picker.test.mjs
+        tests/react-main/book-library.test.mjs
+    - name: Verify room installation lifecycle
+      run: >-
+        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
+        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
+    - name: Verify installation policy and metadata revalidation
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-app-shell-worker-update-status.mjs
+        tests/test-retail-package.mjs
+        tests/test-thcrap-static-pack.mjs
+        tests/test-runtime-release.mjs
+    - name: Verify Runtime manifest publication
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish'
+    - name: Verify release change planning
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-runtime-source-plan.mjs
+    - name: Verify compiled maintainer contracts
+      run: >-
+        bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
+        tests/react-main/contracts-build.test.mjs
+    - name: Verify font resource publication
+      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:
       run:
         working-directory: launcher
@@ -94,8 +130,17 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
+    - run: python3 -m pip install PyYAML==6.0.3
+    - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
+    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: node --test tools/ports/runtime-targets.test.mjs
+    - run: node --test common/tests/runtime-font-policy-test.mjs
+    - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
+    - run: python3 -m pip install -r services/edge-home/requirements.txt
+    - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
+    - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}
@@ -260,3 +305,5 @@ jobs:
         node-version: 24
     - run: npm test
       working-directory: services/resource-router
+    - run: python3 -m pip install -r services/resource-router/requirements.txt
+    - run: python3 -m unittest discover -s services/resource-router -p 'test_publication.py'

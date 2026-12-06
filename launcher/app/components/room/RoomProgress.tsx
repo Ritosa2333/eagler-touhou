@@ -35,10 +35,11 @@ export function RoomProgress({state, service, transfer, showLabel = true}: {stat
   const label = t(spectatorLoading ? 'room.loadingSpectator' : status === 'ready' ? 'room.resourcesReady' :
     status === 'failed' ? 'room.resourcesUnavailable' : status === 'cancelled' ? 'room.resourcesCancelled' :
     status === 'importing' ? 'package.importingSimple' : progress?.stage === 'runtime' ? 'room.preparingRuntime' : 'room.preparingResources');
+  const title=status==='preparing'&&!spectatorLoading&&progress?.title?progress.title:label;
   const displayed = spectatorLoading ? {...progress!, status: 'preparing' as const, stage: 'runtime' as const, runtimePercent: null, percent: null} : progress;
   return <div className="mp-room-resource-progress" id="mpRoomResourceProgress" hidden={!state.room}
     data-status={spectatorLoading ? 'preparing' : status} title={progress?.error || ''}>
-    <span id="mpRoomResourceLabel" role="status" hidden={!showLabel}>{label}</span>
+    <span id="mpRoomResourceLabel" role="status" hidden={!showLabel}>{title}</span>
     <span id="mpRoomResourceAmount">{progress?.total ? roomMiB(progress.loaded) + ' / ' + roomMiB(progress.total) : ''}</span>
     <UiButton id="mpRoomResourceCancel" type="button" hidden={status !== 'preparing' || progress?.stage !== 'package'} onClick={service.cancelPreparation}>{t('room.cancelDownload')}</UiButton>
     <UiButton id="mpRoomResourceRetry" type="button" hidden={status !== 'failed' && status !== 'cancelled'} onClick={service.retryPreparation}>{t('room.retryDownload')}</UiButton>

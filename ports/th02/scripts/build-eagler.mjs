@@ -34,7 +34,7 @@ async function files(directory,prefix='') {
   }
   return result.sort();
 }
-const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs])].sort().filter(name=>name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
+const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs])].sort().filter(name=>(!args['skip-optional-music']||!/^bgm\/akyu\/\d{2}\.opus$/.test(name))&&name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
 const input=[]; for(const name of names) { const bytes=await readInput(name); input.push({path:name,bytes:bytes.length,sha256:sha(bytes)}); }
 const practiceManifest=JSON.parse(await readFile(resolve(web,'practice-assets.json'),'utf8'));
 for(const [language,spec] of Object.entries(practiceManifest.languages)){
@@ -42,7 +42,8 @@ for(const [language,spec] of Object.entries(practiceManifest.languages)){
   if(raw.length!==spec.size||sha(raw)!==spec.sha256)throw Error(`TH02 ${language} native practice overlay is stale; rebuild it with tools/build_practice_assets.py`);
 }
 if(args['print-package-inputs']) { console.log(JSON.stringify({game:'th02',kind:'managed-import',inputs:input})); process.exit(0); }
-const cache=resolve(port,'.cache');await mkdir(cache,{recursive:true});
+const destination=resolve(args['output-root']||port);await mkdir(destination,{recursive:true});
+const cache=resolve(destination,'.cache');await mkdir(cache,{recursive:true});
 const staging=await mkdtemp(resolve(cache,'build-')),output=resolve(staging,'build-eagler'),content=resolve(staging,'content');
 try {
 await mkdir(output,{recursive:true});await mkdir(content,{recursive:true});
@@ -93,22 +94,22 @@ const contentBytes=(await stat(resolve(content,'th02.data'))).size;
 const swaps=[];
 try {
   for(const name of ['build-eagler','content']){
-    const target=resolve(port,name),backup=resolve(staging,'previous-'+name);
+    const target=resolve(destination,name),backup=resolve(staging,'previous-'+name);
     let previous=false;
     try{await rename(target,backup);previous=true;}catch(error){if(error.code!=='ENOENT')throw error;}
-    const swap={target,backup,previous,installed:false};swaps.push(swap);
+    const swap={name,target,backup,previous,installed:false};swaps.push(swap);
     await rename(resolve(staging,name),target);swap.installed=true;
   }
 }catch(error){
   for(const swap of swaps.reverse()){
-    if(swap.installed)await rename(swap.target,resolve(staging,'failed-'+relative(port,swap.target)));
+    if(swap.installed)await rename(swap.target,resolve(staging,'failed-'+swap.name));
     if(swap.previous)await rename(swap.backup,swap.target);
   }
   throw error;
 }
-console.log(JSON.stringify({game:'th02',runtime:'ports/th02/build-eagler',data:'ports/th02/content/th02.data',runtimeFiles:Object.keys(identities).length,contentFiles:entries.length,contentBytes}));
+console.log(JSON.stringify({game:'th02',runtime:resolve(destination,'build-eagler'),data:resolve(destination,'content/th02.data'),runtimeFiles:Object.keys(identities).length,contentFiles:entries.length,contentBytes}));
 } finally {
-  // staging is created by mkdtemp directly inside this port's ignored cache.
+  // Staging belongs to this build's cache.
   if(dirname(staging)!==cache||!relative(cache,staging).startsWith('build-'))throw Error('Invalid build staging path');
   await rm(staging,{recursive:true,force:true});
 }

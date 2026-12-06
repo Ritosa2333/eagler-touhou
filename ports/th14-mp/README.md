@@ -8,7 +8,8 @@
 
 ```sh
 python ports/th14-mp/tools/th14-build-gles.py --common common --out /path/to/th14-mp-core
-node launcher/scripts/assemble-th14-runtime.mjs --template=/path/to/th14-template --core-build=/path/to/th14-mp-core --output=/path/to/th14-mp-runtime
+python ports/th14-mp/tools/th14-build-gles.py --common common --single-threaded --out /path/to/th14-mp-single
+node launcher/scripts/assemble-th14-runtime.mjs --template=/path/to/th14-template --core-build=/path/to/th14-mp-core --single-core=/path/to/th14-mp-single --output=/path/to/th14-mp-runtime
 ```
 
 多人核心需要已激活的 Emscripten SDK。运行包模板、原版数据格式及浏览器验证命令见[适配指南](../../docs/adaptation/th14.md)。

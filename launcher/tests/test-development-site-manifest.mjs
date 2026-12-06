@@ -68,6 +68,10 @@ for (const [game, entry] of Object.entries(manifest.games)) {
   assert.match(entry.gameData.layout, /^sha256-[a-f0-9]{64}$/i);
 }
 const multiplayerRuntimeOwners = {
+  th01: "../ports/th01/build-eagler/th01.html",
+  th02: "../ports/th02/build-eagler/th02.html",
+  th03: "../ports/th03/build-eagler/th03.html",
+  th04: "../ports/th04/build-eagler/th04.html",
   th05: "../ports/th05-mp/artifacts/runtime/th05.html",
   th06: "../ports/th06/build/web/multiplayer/th06.html",
   th07: "../ports/th07/build/web/multiplayer/th07.html",
@@ -77,14 +81,17 @@ const multiplayerRuntimeOwners = {
   th10: "../ports/th10-mp/build-eagler-multiplayer/th10.html",
   th11: "../ports/th11-mp/build-eagler-multiplayer/th11.html",
   th12: "../ports/th12-mp/build-eagler-multiplayer/th12.html",
+  th13: "../ports/th13-mp/build-eagler-multiplayer/th13.html",
+  th14: "../ports/th14-mp/build-eagler-multiplayer/th14.html",
   th15: "../ports/th15-mp/build-eagler-multiplayer/th15.html",
   th17: "../ports/th17-mp/build-eagler-multiplayer/th17.html",
   th19: "../ports/th19/build-eagler-multiplayer/th19.html",
 };
 const multiplayerGames = Object.keys(PRODUCT_GAMES).filter(game => PRODUCT_GAMES[game].multiplayerRuntime);
 assert.deepEqual(multiplayerGames, Object.keys(multiplayerRuntimeOwners), "every catalogued multiplayer game has a development Runtime owner");
+const multiplayerManifest = await createManifest({games: multiplayerGames});
 for (const [game, owner] of Object.entries(multiplayerRuntimeOwners)) {
-  const actual = manifest.games[game].multiplayerRuntime;
+  const actual = multiplayerManifest.games[game].multiplayerRuntime;
   assert.ok(actual, `${game}: development Site Manifest must expose a multiplayer entrance`);
   assert.equal(resolve(project, actual.split("?")[0]), resolve(project, owner),
     `${game}: development multiplayer Runtime must point to its owning port build`);
@@ -98,7 +105,7 @@ for (const [game, owner] of Object.entries({
 }
 // Prepared content outside the Launcher tree must still produce HTTP URLs,
 // rather than Windows drive schemes or Unix filesystem-root URLs.
-for (const game of ["th06", "th07", "th09", "th10", "th11", "th15", "th20"]) {
+for (const game of ["th06", "th07", "th09", "th10", "th11", "th15", "th16", "th20"]) {
   const contentRoot = join(root, game);
   const musicDirectory = ["th09", "th11", "th15"].includes(game) ? "music" : "bgm-ogg";
   await mkdir(join(contentRoot, musicDirectory), { recursive: true });

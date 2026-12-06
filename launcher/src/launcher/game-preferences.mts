@@ -23,7 +23,6 @@ export interface GameOptions {
   th05MultiplayerDisplay: Readonly<Th05MultiplayerDisplay>;
   th02RapidFire: boolean;
   th03RapidFire: boolean;
-  th03FocusEnabled: boolean;
   th03FocusPointEnabled: boolean;
   renderScale: 1 | 2 | null;
   th075NativeResolution: boolean;
@@ -56,7 +55,6 @@ export const DEFAULT_GAME_OPTIONS: Readonly<GameOptions> = Object.freeze({
   th05MultiplayerDisplay: DEFAULT_TH05_MULTIPLAYER_DISPLAY,
   th02RapidFire: true,
   th03RapidFire: true,
-  th03FocusEnabled: true,
   th03FocusPointEnabled: true,
   renderScale: null,
   th075NativeResolution: false,
@@ -204,6 +202,7 @@ export interface NormalizeGamePreferencesContext {
   touchEnabledByDefault?: boolean;
   thpracAvailable: boolean;
   webAudioAvailable: boolean;
+  defaultTouchMovementMode?: TouchMovementMode;
   // The remembered external MIDI output is only meaningful where the product
   // owns a MIDI music path and the browsing context exposes Web MIDI; a stored
   // device id must never survive into a place it cannot be used.
@@ -261,7 +260,7 @@ export function normalizeStoredGamePreferences(
     TOUCH_MOVEMENT_MODES.has(movementCandidate as TouchMovementMode)
     ? movementCandidate as TouchMovementMode
     : rawOptions?.unlimitedTouch === true ? "touch-unlimited"
-    : rawOptions?.unlimitedTouch === false ? "touch" : DEFAULT_GAME_OPTIONS.touchMovementMode;
+    : rawOptions?.unlimitedTouch === false ? "touch" : context.defaultTouchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode;
 
   const focusCandidate = rawOptions?.touchFocusMode;
   let focusMode: TouchFocusMode = typeof focusCandidate === "string" &&
@@ -279,7 +278,6 @@ export function normalizeStoredGamePreferences(
     th05MultiplayerDisplay: normalizeTh05MultiplayerDisplay(rawOptions?.th05MultiplayerDisplay),
     th02RapidFire: booleanOption(rawOptions, "th02RapidFire", DEFAULT_GAME_OPTIONS.th02RapidFire),
     th03RapidFire: booleanOption(rawOptions, "th03RapidFire", DEFAULT_GAME_OPTIONS.th03RapidFire),
-    th03FocusEnabled: booleanOption(rawOptions, "th03FocusEnabled", DEFAULT_GAME_OPTIONS.th03FocusEnabled),
     th03FocusPointEnabled: booleanOption(rawOptions, "th03FocusPointEnabled", DEFAULT_GAME_OPTIONS.th03FocusPointEnabled),
     renderScale: rawOptions?.renderScale === 1 || rawOptions?.renderScale === 2 ? rawOptions.renderScale : null,
     thpracEnabled: context.thpracAvailable && booleanOption(rawOptions, "thpracEnabled", /^zh(?:-|$)/i.test(context.uiLocale || "") || DEFAULT_GAME_OPTIONS.thpracEnabled),

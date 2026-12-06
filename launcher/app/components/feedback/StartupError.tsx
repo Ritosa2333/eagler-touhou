@@ -12,6 +12,10 @@ export function StartupError({model}: {model: StartupErrorModel}) {
   return <section className="startup-error" data-window-transition="" id="startupError" role="alertdialog" aria-modal="false" aria-labelledby="startupErrorTitle" aria-describedby="startupErrorText" hidden={!state.open} inert={!state.open}>
     <header><strong id="startupErrorTitle">{t('dialog.errorTitle')}</strong><UiButton variant="icon" className="startup-error-close" id="startupErrorClose" type="button" aria-label={t('dialog.closeError')} title={t('dialog.closeError')} onClick={model.close}>×</UiButton></header>
     {reason !== state.reason && <p className="startup-error-reason">{reason}</p>}
-    <pre className="startup-error-detail"><code id="startupErrorText">{state.detail}</code></pre><footer><UiButton className="startup-error-copy" id="startupErrorCopy" type="button" onClick={() => {void model.copy();}}>{t('dialog.copyError')}</UiButton></footer>
+    <pre className="startup-error-detail"><code id="startupErrorText">{state.detail}</code></pre><footer>
+      {state.report && <UiButton type="button" onClick={state.report.download}>{t('dialog.downloadErrorReport')}</UiButton>}
+      <UiButton className="startup-error-copy" id="startupErrorCopy" type="button" onClick={() => {void model.copy();}}>{t('dialog.copyError')}</UiButton>
+      {state.report?.feedback && <UiButton type="button" onClick={state.report.feedback}>{t('dialog.feedbackErrorReport')}</UiButton>}
+    </footer>
   </section>;
 }

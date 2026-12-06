@@ -64,6 +64,11 @@ void ghost_dialogue_cases(const std::vector<u8>& bytes){
         for(unsigned n=0;n<125;++n)step(*peer,in);
         std::vector<u8> msg={1,0,0,0,12,0,0,0,0,0,0,0};for(unsigned n=0;n<10;++n){const u8 wait[]={u8(n*2000),u8((n*2000)>>8),11,4,0x58,2,0,0};msg.insert(msg.end(),wait,wait+8);}msg.insert(msg.end(),{0,0,0,0});
         auto& ghost=*w.pilots[0];ghost.economy.lives=-1;check(ghost.game_over(false)&&w.dialogue->begin(msg,0),"ghost host and active native dialogue");auto& giver=*w.pilots[1];giver.economy.lives=3;put(*giver.player,0,400);put(*ghost.player,10,400);
+        for(int mode:{1,2,3}){
+            put(*giver.player,0,400);in[1].touch_mode=mode;in[1].touch_x=mode==3?.5f:40.f;in[1].touch_y=mode==3?0.f:400.f;
+            step(*peer,in);check(w.dialogue->active&&giver.player->motion.state.position.x>0,"dialogue keeps direct and analog movement for a live seat");
+        }
+        in={};put(*giver.player,0,400);put(*ghost.player,10,400);
         for(unsigned n=0;n<5;++n){ghost.ghost_clock=1;ghost.ghost_dx=ghost.ghost_dy=0;in[1].held=0;step(*peer,in);in[1].held=8;step(*peer,in);}
         check(w.dialogue->active&&!ghost.ghost&&giver.economy.lives==2,"five-Shift life rescue works during dialogue without ending it");
         in={};step(*peer,in);put(*giver.player,0,400);put(*ghost.player,10,400);giver.economy.power=giver.economy.max_power;ghost.economy.power=0;check(giver.power_changed()&&ghost.power_changed(),"dialogue Power transfer setup");const auto before=giver.economy.power;

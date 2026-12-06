@@ -41,7 +41,7 @@ bool EnemyManager::step_frame(const EnemyFrameSettings& settings){
         }else {TimelineActions actions(*this);if(timeline.step(timing,frame_step,u8(difficulty_mask),settings.dialogue,world.random,actions)<0)return false;}
     }
     alive=normal_alive=attack_alive=spirit_alive=0;priority_target=first_target=nullptr;
-    if(p.focus==0)focus_time.tick(timing);else focus_time.reset();
+    if(world.rework_pofv||p.focus==0)focus_time.tick(timing);else focus_time.reset();
     i32 collision_token=0;
     for(u32 index=0;index<capacity;++index){
         auto& e=enemies[index];auto& v=e.values;auto& s=e.status;auto& anim=e.animation.layers[0];

@@ -101,8 +101,9 @@ async function boot(settings){
  endingSignatures=endingMusicSignatures(extractOriginalPmd('th02',fat));endingMatches=[];
  const {emptyPc98Scores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('HUMAROKU/HUUHI.DAT'),emptyPc98Scores('th02'));
  if(await sha256(exe)!==entry.mainSha256)throw Error('TH02 主程序校验失败');
- const overlay=(await get('./native-pause-overlay.json')).languages[config.language];
- if(!overlay||overlay.sourceMainSha256!==entry.mainSha256||overlay.codeSegment!==patch.codeSegment||overlay.dataSegment!==patch.dataSegment)throw Error('TH02 联机暂停补丁版本不匹配');
+ const releaseOverlay=(await get('./native-pause-overlay.json')).languages[config.language];
+ const overlay=config.restartVote===true?{...releaseOverlay,...releaseOverlay?.vote}:releaseOverlay;
+ if(!overlay||config.restartVote===true&&!releaseOverlay?.vote||overlay.sourceMainSha256!==entry.mainSha256||overlay.codeSegment!==patch.codeSegment||overlay.dataSegment!==patch.dataSegment)throw Error('TH02 联机暂停补丁版本不匹配');
  patch.pauseRestartResult=overlay.restartResult;
  // Patch only this session's verified MAIN; shipped disks and art layouts stay pinned.
  const swap=await get('./state-swap-patch.json'),swapBase=patch.headerSize+patch.codeSegment*16;
@@ -297,14 +298,15 @@ function step(inputs,{frame=ticks,replay=false,offlineMask=0}={}){
   // The original pause routine publishes its confirmed quit result in MAIN's
   // shared quit byte. Do not treat MAIN -> MAINE ending ownership as an exit.
   const quitAt=previousMailbox-patch.entries.mailbox+(patch.dataSegment-patch.codeSegment)*16+0x2b97;
-  const exit=pausedBefore&&!nativePaused(m.HEAPU8,mailbox,patch)&&m.HEAPU8[quitAt]===1&&m.HEAPU8[previousMailbox-patch.entries.mailbox+patch.pauseRestartResult]!==2;
-  if(pausedBefore&&!nativePaused(m.HEAPU8,mailbox,patch)&&m.HEAPU8[previousMailbox-patch.entries.mailbox+patch.pauseRestartResult]===2){restartPhase=1;challenge?.reset();}
+  const pauseResult=pausedBefore&&!nativePaused(m.HEAPU8,mailbox,patch)?m.HEAPU8[previousMailbox-patch.entries.mailbox+patch.pauseRestartResult]:0;
+  const exit=pauseResult!==2&&pauseResult!==3&&pausedBefore&&!nativePaused(m.HEAPU8,mailbox,patch)&&m.HEAPU8[quitAt]===1;
+  if(pauseResult===2){restartPhase=1;challenge?.reset();}
   if(restartPhase===1&&mailbox<0)restartPhase=2;
   else if(restartPhase===2&&state())restartPhase=0;
   let music=mailbox>=0?readMusic():null;
   if(mailbox>=0)endingMatches=[];
   else if(gameplaySeen&&guestMemoryBase>=0&&ticks%30===0){const found=scanEndingMusic(m.HEAPU8,guestMemoryBase,endingSignatures,endingMatches);endingMatches=found.found;if(found.name)music={name:found.name,ax:0};}
-  effects.set(frame,{exit,music,sounds:mailbox>=0?readSfx():[]});if(!replay)pending=true;
+  effects.set(frame,{exit,restartVote:pauseResult===3,music,sounds:mailbox>=0?readSfx():[]});if(!replay)pending=true;
  }finally{m.netEndFrame();}
 }
 function capture(frame,restored=false){
@@ -335,6 +337,7 @@ function confirm(prefix){
   if(!effects.has(frame))throw Error('TH02 确认步缺少模拟结果');
   const effect=effects.get(frame);
   if(effect.exit)exit=true;
+  if(effect.restartVote&&!workerHost?.replayOnly){if(workerHost)workerHost.requestRestart();else (globalThis.__eaglerPC98Emit??globalThis.parent?.__eaglerPC98Emit)?.({event:'runtime-info',netplayRestartRequested:true});}
   emulator.module.netConfirm(frame+1,retained(frame+1));if(effect.music)confirmedMusic(effect.music);
   if(effect.sounds.length)sound=effect.sounds.at(-1);effects.delete(frame);
  }

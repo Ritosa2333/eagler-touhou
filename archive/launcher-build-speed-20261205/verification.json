@@ -1,0 +1,974 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Asia/Singapore",
+  "sourceRevision": "3613d0da34160aad26fc89027a3addd565988ffc",
+  "notes": [
+    "耗时来自GitHub Actions实际作业和步骤时间戳。单次测量受云主机和网络波动影响。",
+    "totalSeconds含工作流排队和准备，不含前置main CI。runtimeMatrixSeconds只计并行Runtime矩阵，不含服务器部署。",
+    "冷建关闭跨运行的产物、编译对象及SDK依赖缓存读取，作业内可复用刚生成的编译结果。",
+    "单作样本强制重建，未修改游戏逻辑。热缓存样本也没有改源码，不能当作任意单作功能改动的耗时保证。",
+    "th14冷建仍是瓶颈。4进程与2进程的四份Wasm摘要相同，最终使用通用的CPU和内存限额，最多4进程。",
+    "仅自动更新正常测试站，正式站手动晋升。"
+  ],
+  "resolvedTrialFailures": [
+    {
+      "run": 47396503228,
+      "reason": "服务器解包器只接受v1构建来源，已兼容v2并增加旧版与未知版本回归"
+    },
+    {
+      "run": 47399288110,
+      "reason": "测量脚本heredoc缩进错误，已修复并加入所有Bash步骤的解析检查"
+    },
+    {
+      "run": 47399904635,
+      "reason": "修正前的同一脚本错误，修正后已实际运行通过"
+    }
+  ],
+  "th14IdenticalWasmSha256": {
+    "normal-pthread": "5ac715a0c1d6a819bb3d684722e09d3bff49bdd7d5b9be33be432d76291e74ef",
+    "normal-single": "7be76763099e4b7625c3533dfe153a0f6a6c61bb5a306cce2252443e05b7e564",
+    "multiplayer-pthread": "4829aace3495992589ce1365177f03dc4130684c18c9359b66bc0b1f8e7235d6",
+    "multiplayer-single": "021dbec3e3883b633c1c9166d63dad763c47bd95b41bb4bf387c9240424b1360"
+  },
+  "warmTh09CompilerCache": {
+    "cacheable": 119,
+    "hits": 119,
+    "misses": 0,
+    "run": 47402415475
+  },
+  "samples": [
+    {
+      "run": 47379701051,
+      "scenario": "旧版全作冷建与发布",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47379701051",
+      "revision": "ca042e37ffedfb275add93babb7fa0e9c7740636",
+      "conclusion": "success",
+      "queuedSeconds": 9.0,
+      "activeSeconds": 1206.0,
+      "totalSeconds": 1215.0,
+      "runtimeMatrixSeconds": 775.0,
+      "rebuiltGames": 21,
+      "games": [
+        {
+          "game": "th01",
+          "jobSeconds": 82.0,
+          "rebuilt": true,
+          "buildStepSeconds": 62.0
+        },
+        {
+          "game": "th06",
+          "jobSeconds": 283.0,
+          "rebuilt": true,
+          "buildStepSeconds": 230.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 421.0,
+          "rebuilt": true,
+          "buildStepSeconds": 374.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 150.0,
+          "rebuilt": true,
+          "buildStepSeconds": 110.0
+        },
+        {
+          "game": "th15",
+          "jobSeconds": 775.0,
+          "rebuilt": true,
+          "buildStepSeconds": 748.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 429.0,
+          "rebuilt": true,
+          "buildStepSeconds": 385.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 468.0,
+          "rebuilt": true,
+          "buildStepSeconds": 423.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 240.0,
+          "rebuilt": true,
+          "buildStepSeconds": 206.0
+        },
+        {
+          "game": "th10",
+          "jobSeconds": 340.0,
+          "rebuilt": true,
+          "buildStepSeconds": 310.0
+        },
+        {
+          "game": "th128",
+          "jobSeconds": 300.0,
+          "rebuilt": true,
+          "buildStepSeconds": 264.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 267.0,
+          "rebuilt": true,
+          "buildStepSeconds": 223.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 321.0,
+          "rebuilt": true,
+          "buildStepSeconds": 279.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 389.0,
+          "rebuilt": true,
+          "buildStepSeconds": 357.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 457.0,
+          "rebuilt": true,
+          "buildStepSeconds": 424.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 206.0,
+          "rebuilt": true,
+          "buildStepSeconds": 174.0
+        },
+        {
+          "game": "th02",
+          "jobSeconds": 129.0,
+          "rebuilt": true,
+          "buildStepSeconds": 90.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 683.0,
+          "rebuilt": true,
+          "buildStepSeconds": 647.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 124.0,
+          "rebuilt": true,
+          "buildStepSeconds": 91.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 435.0,
+          "rebuilt": true,
+          "buildStepSeconds": 402.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 476.0,
+          "rebuilt": true,
+          "buildStepSeconds": 441.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 530.0,
+          "rebuilt": true,
+          "buildStepSeconds": 498.0
+        }
+      ]
+    },
+    {
+      "run": 47381443164,
+      "scenario": "旧版程序未变的后续发布",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47381443164",
+      "revision": "b8a614c10a3861525bf5f69c1dc0df0c96aba442",
+      "conclusion": "success",
+      "queuedSeconds": 642.0,
+      "activeSeconds": 478.0,
+      "totalSeconds": 1120.0,
+      "runtimeMatrixSeconds": 45.0,
+      "rebuiltGames": 0,
+      "games": [
+        {
+          "game": "th06",
+          "jobSeconds": 21.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 21.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 30.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 25.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th10",
+          "jobSeconds": 24.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 27.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th15",
+          "jobSeconds": 17.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 23.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 26.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 23.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 44.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 22.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th01",
+          "jobSeconds": 22.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th02",
+          "jobSeconds": 37.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 17.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th128",
+          "jobSeconds": 40.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 22.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 19.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 23.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 16.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 19.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        }
+      ]
+    },
+    {
+      "run": 47390298559,
+      "scenario": "旧版同版重跑",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47390298559",
+      "revision": "b8a614c10a3861525bf5f69c1dc0df0c96aba442",
+      "conclusion": "success",
+      "queuedSeconds": 3.0,
+      "activeSeconds": 160.0,
+      "totalSeconds": 163.0,
+      "runtimeMatrixSeconds": 39.0,
+      "rebuiltGames": 0,
+      "games": [
+        {
+          "game": "th10",
+          "jobSeconds": 24.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 23.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 35.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th06",
+          "jobSeconds": 21.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th02",
+          "jobSeconds": 34.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th01",
+          "jobSeconds": 21.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 25.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th15",
+          "jobSeconds": 17.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 21.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 28.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 28.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 17.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 17.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th128",
+          "jobSeconds": 20.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 38.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 18.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 19.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 26.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 29.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 25.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 33.0,
+          "rebuilt": false,
+          "buildStepSeconds": 0.0
+        }
+      ]
+    },
+    {
+      "run": 47396503228,
+      "scenario": "首轮优化 | 4进程冷建",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47396503228",
+      "revision": "02d12963bf6b5fc3baabb43ee434fb885724b599",
+      "conclusion": "failure",
+      "queuedSeconds": 4.0,
+      "activeSeconds": 711.0,
+      "totalSeconds": 715.0,
+      "runtimeMatrixSeconds": 627.0,
+      "rebuiltGames": 21,
+      "games": [
+        {
+          "game": "th128",
+          "jobSeconds": 429.0,
+          "rebuilt": true,
+          "buildStepSeconds": 382.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 109.0,
+          "rebuilt": true,
+          "buildStepSeconds": 57.0
+        },
+        {
+          "game": "th10",
+          "jobSeconds": 241.0,
+          "rebuilt": true,
+          "buildStepSeconds": 187.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 627.0,
+          "rebuilt": true,
+          "buildStepSeconds": 576.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 191.0,
+          "rebuilt": true,
+          "buildStepSeconds": 151.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 215.0,
+          "rebuilt": true,
+          "buildStepSeconds": 161.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 155.0,
+          "rebuilt": true,
+          "buildStepSeconds": 95.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 366.0,
+          "rebuilt": true,
+          "buildStepSeconds": 321.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 160.0,
+          "rebuilt": true,
+          "buildStepSeconds": 95.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 224.0,
+          "rebuilt": true,
+          "buildStepSeconds": 172.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 280.0,
+          "rebuilt": true,
+          "buildStepSeconds": 225.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 79.0,
+          "rebuilt": true,
+          "buildStepSeconds": 43.0
+        },
+        {
+          "game": "th01",
+          "jobSeconds": 73.0,
+          "rebuilt": true,
+          "buildStepSeconds": 42.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 272.0,
+          "rebuilt": true,
+          "buildStepSeconds": 183.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 191.0,
+          "rebuilt": true,
+          "buildStepSeconds": 129.0
+        },
+        {
+          "game": "th06",
+          "jobSeconds": 193.0,
+          "rebuilt": true,
+          "buildStepSeconds": 117.0
+        },
+        {
+          "game": "th15",
+          "jobSeconds": 330.0,
+          "rebuilt": true,
+          "buildStepSeconds": 273.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 392.0,
+          "rebuilt": true,
+          "buildStepSeconds": 351.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 499.0,
+          "rebuilt": true,
+          "buildStepSeconds": 453.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 137.0,
+          "rebuilt": true,
+          "buildStepSeconds": 72.0
+        },
+        {
+          "game": "th02",
+          "jobSeconds": 168.0,
+          "rebuilt": true,
+          "buildStepSeconds": 99.0
+        }
+      ]
+    },
+    {
+      "run": 47396636490,
+      "scenario": "单作th09冷建",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47396636490",
+      "revision": "02d12963bf6b5fc3baabb43ee434fb885724b599",
+      "conclusion": "success",
+      "queuedSeconds": 5.0,
+      "activeSeconds": 200.0,
+      "totalSeconds": 205.0,
+      "runtimeMatrixSeconds": 162.0,
+      "rebuiltGames": 1,
+      "games": [
+        {
+          "game": "th09",
+          "jobSeconds": 162.0,
+          "rebuilt": true,
+          "buildStepSeconds": 107.0
+        }
+      ]
+    },
+    {
+      "run": 47401421804,
+      "scenario": "最新候选 | 编译对象复用与完整站点验收",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47401421804",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 4.0,
+      "activeSeconds": 679.0,
+      "totalSeconds": 683.0,
+      "runtimeMatrixSeconds": 237.0,
+      "rebuiltGames": 21,
+      "games": [
+        {
+          "game": "th15",
+          "jobSeconds": 97.0,
+          "rebuilt": true,
+          "buildStepSeconds": 55.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 148.0,
+          "rebuilt": true,
+          "buildStepSeconds": 76.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 193.0,
+          "rebuilt": true,
+          "buildStepSeconds": 147.0
+        },
+        {
+          "game": "th02",
+          "jobSeconds": 220.0,
+          "rebuilt": true,
+          "buildStepSeconds": 176.0
+        },
+        {
+          "game": "th10",
+          "jobSeconds": 123.0,
+          "rebuilt": true,
+          "buildStepSeconds": 51.0
+        },
+        {
+          "game": "th06",
+          "jobSeconds": 96.0,
+          "rebuilt": true,
+          "buildStepSeconds": 45.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 70.0,
+          "rebuilt": true,
+          "buildStepSeconds": 28.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 181.0,
+          "rebuilt": true,
+          "buildStepSeconds": 112.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 101.0,
+          "rebuilt": true,
+          "buildStepSeconds": 33.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 59.0,
+          "rebuilt": true,
+          "buildStepSeconds": 16.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 76.0,
+          "rebuilt": true,
+          "buildStepSeconds": 29.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 164.0,
+          "rebuilt": true,
+          "buildStepSeconds": 117.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 74.0,
+          "rebuilt": true,
+          "buildStepSeconds": 11.0
+        },
+        {
+          "game": "th01",
+          "jobSeconds": 93.0,
+          "rebuilt": true,
+          "buildStepSeconds": 58.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 77.0,
+          "rebuilt": true,
+          "buildStepSeconds": 36.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 237.0,
+          "rebuilt": true,
+          "buildStepSeconds": 179.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 171.0,
+          "rebuilt": true,
+          "buildStepSeconds": 94.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 130.0,
+          "rebuilt": true,
+          "buildStepSeconds": 57.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 113.0,
+          "rebuilt": true,
+          "buildStepSeconds": 71.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 114.0,
+          "rebuilt": true,
+          "buildStepSeconds": 53.0
+        },
+        {
+          "game": "th128",
+          "jobSeconds": 158.0,
+          "rebuilt": true,
+          "buildStepSeconds": 108.0
+        }
+      ]
+    },
+    {
+      "run": 47401957759,
+      "scenario": "21作冷建复测 | th14为2进程",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47401957759",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 4.0,
+      "activeSeconds": 734.0,
+      "totalSeconds": 738.0,
+      "runtimeMatrixSeconds": 696.0,
+      "rebuiltGames": 21,
+      "games": [
+        {
+          "game": "th02",
+          "jobSeconds": 140.0,
+          "rebuilt": true,
+          "buildStepSeconds": 93.0
+        },
+        {
+          "game": "th07",
+          "jobSeconds": 190.0,
+          "rebuilt": true,
+          "buildStepSeconds": 148.0
+        },
+        {
+          "game": "th03",
+          "jobSeconds": 227.0,
+          "rebuilt": true,
+          "buildStepSeconds": 193.0
+        },
+        {
+          "game": "th20",
+          "jobSeconds": 352.0,
+          "rebuilt": true,
+          "buildStepSeconds": 313.0
+        },
+        {
+          "game": "th11",
+          "jobSeconds": 198.0,
+          "rebuilt": true,
+          "buildStepSeconds": 162.0
+        },
+        {
+          "game": "th12",
+          "jobSeconds": 308.0,
+          "rebuilt": true,
+          "buildStepSeconds": 266.0
+        },
+        {
+          "game": "th13",
+          "jobSeconds": 265.0,
+          "rebuilt": true,
+          "buildStepSeconds": 225.0
+        },
+        {
+          "game": "th14",
+          "jobSeconds": 696.0,
+          "rebuilt": true,
+          "buildStepSeconds": 656.0
+        },
+        {
+          "game": "th19",
+          "jobSeconds": 98.0,
+          "rebuilt": true,
+          "buildStepSeconds": 59.0
+        },
+        {
+          "game": "th01",
+          "jobSeconds": 76.0,
+          "rebuilt": true,
+          "buildStepSeconds": 29.0
+        },
+        {
+          "game": "th075",
+          "jobSeconds": 256.0,
+          "rebuilt": true,
+          "buildStepSeconds": 221.0
+        },
+        {
+          "game": "th05",
+          "jobSeconds": 116.0,
+          "rebuilt": true,
+          "buildStepSeconds": 71.0
+        },
+        {
+          "game": "th15",
+          "jobSeconds": 247.0,
+          "rebuilt": true,
+          "buildStepSeconds": 206.0
+        },
+        {
+          "game": "th128",
+          "jobSeconds": 328.0,
+          "rebuilt": true,
+          "buildStepSeconds": 280.0
+        },
+        {
+          "game": "th08",
+          "jobSeconds": 271.0,
+          "rebuilt": true,
+          "buildStepSeconds": 227.0
+        },
+        {
+          "game": "th10",
+          "jobSeconds": 201.0,
+          "rebuilt": true,
+          "buildStepSeconds": 154.0
+        },
+        {
+          "game": "th09",
+          "jobSeconds": 171.0,
+          "rebuilt": true,
+          "buildStepSeconds": 124.0
+        },
+        {
+          "game": "th06",
+          "jobSeconds": 192.0,
+          "rebuilt": true,
+          "buildStepSeconds": 139.0
+        },
+        {
+          "game": "th16",
+          "jobSeconds": 113.0,
+          "rebuilt": true,
+          "buildStepSeconds": 75.0
+        },
+        {
+          "game": "th04",
+          "jobSeconds": 157.0,
+          "rebuilt": true,
+          "buildStepSeconds": 113.0
+        },
+        {
+          "game": "th17",
+          "jobSeconds": 279.0,
+          "rebuilt": true,
+          "buildStepSeconds": 242.0
+        }
+      ]
+    },
+    {
+      "run": 47401639188,
+      "scenario": "th14编译对象缓存复用",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47401639188",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 5.0,
+      "activeSeconds": 340.0,
+      "totalSeconds": 345.0,
+      "runtimeMatrixSeconds": 279.0,
+      "rebuiltGames": 1,
+      "games": [
+        {
+          "game": "th14",
+          "jobSeconds": 279.0,
+          "rebuilt": true,
+          "buildStepSeconds": 225.0
+        }
+      ]
+    },
+    {
+      "run": 47402415475,
+      "scenario": "th09编译对象与SDK依赖缓存复用",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47402415475",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 5.0,
+      "activeSeconds": 105.0,
+      "totalSeconds": 110.0,
+      "runtimeMatrixSeconds": 62.0,
+      "rebuiltGames": 1,
+      "games": [
+        {
+          "game": "th09",
+          "jobSeconds": 62.0,
+          "rebuilt": true,
+          "buildStepSeconds": 18.0
+        }
+      ]
+    },
+    {
+      "run": 47402940951,
+      "scenario": "th14编译对象与SDK依赖缓存复用",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47402940951",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 4.0,
+      "activeSeconds": 240.0,
+      "totalSeconds": 244.0,
+      "runtimeMatrixSeconds": 193.0,
+      "rebuiltGames": 1,
+      "games": [
+        {
+          "game": "th14",
+          "jobSeconds": 193.0,
+          "rebuilt": true,
+          "buildStepSeconds": 146.0
+        }
+      ]
+    },
+    {
+      "run": 47403522378,
+      "scenario": "同版无变更快速结束",
+      "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47403522378",
+      "revision": "3613d0da34160aad26fc89027a3addd565988ffc",
+      "conclusion": "success",
+      "queuedSeconds": 5.0,
+      "activeSeconds": 20.0,
+      "totalSeconds": 25.0,
+      "runtimeMatrixSeconds": 0,
+      "rebuiltGames": 0,
+      "games": []
+    }
+  ]
+}

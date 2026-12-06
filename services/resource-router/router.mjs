@@ -84,9 +84,11 @@ export async function start(config) {
   async function refreshSite(host, state) {
     try {
       const names = (await readdir(state.pool.root)).filter(name => /^th\d+\.package\.json$/.test(name));
-      const manifest = state.pool.packageGames?.length || state.pool.languageGames?.length
-        ? JSON.parse(await readFile(`${state.pool.root}/site-manifest.json`, 'utf8')) : null;
-      for (const game of state.pool.packageGames ?? []) {
+      const manifest = await readFile(`${state.pool.root}/site-manifest.json`, 'utf8')
+        .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+      const packageGames = new Set([...(state.pool.packageGames ?? []),
+        ...Object.keys(manifest?.games ?? {}).filter(game => manifest.games[game].package)]);
+      for (const game of packageGames) {
         const descriptor = manifest.games[game]?.package?.descriptor;
         if (!/^th\d+(?:-[A-Za-z0-9-]+)?\.package\.json$/.test(descriptor ?? '')) {
           throw new Error(`Invalid active package descriptor for ${game}`);
@@ -99,13 +101,14 @@ export async function start(config) {
       const inventory = new Map();
       for (const [, descriptor] of descriptors) for (const file of Object.values(descriptor.files)) {
         const path = '/' + file.source.replace(/^\/+/, '');
+        if (/^\/assets\/fonts\/[A-Za-z0-9._-]+\.(?:ttc|ttf|otf)$/.test(path)) continue;
         if (!safePath(path)) throw new Error(`Unsafe package source: ${path}`);
         const previous = inventory.get(path);
         if (previous && previous.sha256 !== file.sha256) throw new Error(`Conflicting resource: ${path}`);
         inventory.set(path, file);
       }
-      if (state.pool.languageGames?.length) {
-        for (const game of state.pool.languageGames) {
+      if (manifest) {
+        for (const game of new Set([...(state.pool.languageGames ?? []), ...Object.keys(manifest.games)])) {
           for (const { pack } of manifest.games[game]?.languages ?? []) {
             if (!pack) continue;
             const path = '/' + pack.url.replace(/^\/+/, '');
@@ -121,6 +124,19 @@ export async function start(config) {
       const deployment = JSON.parse(await readFile(`${state.pool.root}/deployment.json`, 'utf8'));
       const fonts = deployment.files.filter(file => file.path.startsWith('runtime/') && file.path.includes('/fonts/') && safePath('/' + file.path));
       for (const file of fonts) inventory.set('/' + file.path, file);
+      if (state.pool.catalogFile) {
+        const catalog = JSON.parse(await readFile(state.pool.catalogFile, 'utf8'));
+        const release = JSON.parse(await readFile(`${state.pool.root}/release-manifest.json`, 'utf8'));
+        if (catalog.schema !== 'eagler-touhou/resource-publication/1' || catalog.releaseId !== release.releaseId ||
+            !catalog.files || typeof catalog.files !== 'object') throw new Error('Resource catalog does not match the active release');
+        for (const [path, file] of Object.entries(catalog.files)) {
+          if (!safePath(path) || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 ||
+              !/^[a-f0-9]{64}$/.test(file.sha256) || typeof file.original !== 'boolean') throw new Error(`Invalid catalog resource: ${path}`);
+          const previous = inventory.get(path);
+          if (previous && (previous.bytes !== file.bytes || previous.sha256 !== file.sha256)) throw new Error(`Conflicting resource: ${path}`);
+          inventory.set(path, file);
+        }
+      }
       const nodes = await Promise.all(state.pool.nodes.map(async node => {
         const paths = new Set();
         const errors = [];

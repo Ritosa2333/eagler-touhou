@@ -4,6 +4,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
+import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
 import {readUiHistoryText} from '../support/ui-history.mjs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
@@ -56,10 +57,13 @@ before(async () => {
   React = await import('react'); ({createRoot, hydrateRoot} = await import('react-dom/client')); ({renderToString} = await import('react-dom/server'));
   ({createMemoryRouter, createBrowserRouter, RouterProvider} = await import('react-router'));
   await mkdir(resolve(project, '.cache'), {recursive: true});
-  work = await mkdtemp(resolve(project, '.cache/react-main-browser-session-'));
+  work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-browser-session-'));
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
+    export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
+    export {createGameDownloads} from './app/models/game-downloads.ts';
+    export {prepareLoadingActivity} from './app/ui/loading-activity.tsx';
     export {getTestSession} from 'captured-browser-session';
     export {getSettingsRenderCount} from 'captured-settings-render';
     export {getAcquisitionOptions} from 'captured-acquisition';
@@ -92,7 +96,7 @@ before(async () => {
           : importer.endsWith('/BookGameStatistics.tsx') ? 'book-statistics-release-features' : undefined;
         return path ? {path, namespace:'session-edge'} : undefined;
       });
-      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|Th09ReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
+      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/cloud-save-sync$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-cloud-save-sync',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
@@ -137,6 +141,7 @@ before(async () => {
       ` : `
         import {readCurrentPackageGeneration as readCurrent, readPackageObject} from './package/package-store.mjs';
         export {readPackageObject};
+          export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
         export function readCurrentPackageGeneration(game) {const wait = gate?.(game); return wait ? Promise.resolve(wait).then(() => readCurrent(game)) : readCurrent(game);}
       `}));
@@ -218,8 +223,11 @@ function createNativeEndpoint(frame) {
       native.envelope = {protocol: 'eagler-touhou/1', game, epoch: Number(parsed.searchParams.get(api.RUNTIME_EPOCH_QUERY_PARAMETER))};
       if (owner.autoReady) queueMicrotask(async () => {
         if (parsed.searchParams.get('managedData') === '1') {
-          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch});
+          const managed = parsed.searchParams.get('managedPackage') === '1';
+          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch,
+            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {})});
           owner.dataReads.push([...new Uint8Array(data.buffer)]);
+          if (managed) owner.th128MusicRead = [...new Uint8Array((await data.managedPackage.readFile('music-00')).buffer)];
         }
         native.emit('ready');
       });
@@ -370,12 +378,49 @@ async function browserBack() {
       await new Promise(resolve => setTimeout(resolve, 10));
   });
 }
-async function start() {
-  await click('#launch');
-  assert.equal(node('#decisionDialog').open, true, 'main no-music warning gates launch');
+async function requestRuntimeStart() {
+  const session = api.getTestSession();
+  await React.act(async () => {void session.launch(session.settings.getSnapshot().context.productId).catch(session.reportError);});
+  await tick();
+}
+async function start({install = true} = {}) {
+  if (install) {
+    await until(() => !node('#launch').disabled, 'the selected game action is ready');
+    const label = key => api.translate(api.getTestSession().getSnapshot().locale, key);
+    if (node('#launchText').textContent === label('downloadTasks.acquire')) {
+      await click('#launch');
+      await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled,
+        'the explicit installation commits before the separate Start action', 5000);
+    }
+    await click('#launch');
+  } else {
+    // Acquisition races enter the existing runtime owner independently of the install queue UI.
+    await requestRuntimeStart();
+  }
+  await until(() => node('#decisionDialog').open, 'main no-music warning gates launch');
   assert.equal(playerOpen(), false, 'Player stays closed before original input/music confirmation');
   await click('#decisionConfirm');
 }
+
+test('music warning offers recommended settings and opens preparation when OGG is unavailable',async()=>{
+  env.window.AudioContext=class {};
+  try {
+  await mountBrowser({seedPackages:['th06']});
+  const session=api.getTestSession();
+  await until(()=>node('#launchText').textContent===api.translate(session.getSnapshot().locale,'action.start')&&!node('#launch').disabled,'installed game is ready');
+  await click('#launch');
+  await until(()=>node('#decisionDialog').open,'music warning');
+  assert.equal(node('#decisionSecondary').textContent,api.translate(session.getSnapshot().locale,'music.useRecommended'));
+  assert.equal(node('#decisionDialog').dataset.variant,'music-recommendation');
+  assert.equal(env.document.querySelector('.launch-actions-status'),null);
+  assert.ok(node('#launch .loading-activity[data-wordmark-only]'));
+  assert.equal(env.document.querySelector('#launch [data-loading-scene]'),null);
+  await click('#decisionSecondary');
+  await until(()=>!!session.getSnapshot().installationJob,'music preparation opens');
+  assert.equal(session.getSnapshot().installationJob.music,true);
+  assert.equal(session.getRuntime().getSnapshot().launched,false);
+  } finally {delete env.window.AudioContext;}
+});
 
 for (const {game, touchDevice, rail} of [
   {game: 'th13', touchDevice: false, rail: true},
@@ -411,7 +456,7 @@ for (const {game, touchDevice, rail} of [
 
 for (const exitScenario of ['success', 'error', 'error-on-exit', 'error-without-reason', 'success-with-error-code']) test(`actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native ${exitScenario} Exit preserve one frame`, async () => {
   const exitStatus=exitScenario.startsWith('success')?'success':'error';
-  const f = await mountBrowser(), frame = node('#gameFrame'), before = currentUrl();
+  const f = await mountBrowser({initial: '/?game=th06&keep=a%20b&lang=en'}), frame = node('#gameFrame'), before = currentUrl();
   await openGameSettingsGroup('mobileOptions');
   await start(); await until(() => commands().includes('launch'), 'actual Runtime issues launch');
   assert.equal(playerOpen(), true); assert.equal(node('#gameFrame'), frame); assert.equal(env.document.querySelectorAll('iframe').length, 1);
@@ -698,6 +743,155 @@ test('actual BrowserLauncher: Back waits for native sync; repeated Back does not
   await until(() => !playerOpen() && currentUrl() === previous, 'successful native sync returns to its options');
 });
 
+function th128MusicPackage(host) {
+  const body = Uint8Array.of(1, 2, 3), sha256 = createHash('sha256').update(body).digest('hex');
+  const files = {}, archive = {};
+  function add(id, target) {
+    const source = `fixture/${id}`;
+    files[id] = {source, target, sha256, bytes: body.length, revision: `${id}-music-test`};
+    archive[source] = body;
+  }
+  add('game-data', '/th128.dat');add('language-zh', '/__eagler/language/lang_zh-hans.zip');
+  const tracks = ['00', '01', '02', '05', '06', '07', '08', '09', '10', '11'];
+  for (const id of tracks) add(`music-${id}`, `/music/th128_${id}.ogg`);
+  archive['package.json'] = strToU8(JSON.stringify({schema: 'eagler-touhou/package/1', game: 'th128', revision: 'th128-music-test',
+    runtimeRequirement: {protocol: host.protocol, target: 'th128', dataFile: 'game-data', dataLayout: host.games.th128.gameData.layout},
+    files, base: {files: ['game-data']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
+      language: {type: 'language', entries: [{id: 'lang_zh-hans', file: 'language-zh'}]}}}));
+  return new NativeFile([zipSync(archive, {level: 0})], 'th128-test.zip', {type: 'application/zip'});
+}
+function th128ImportHost() {
+  const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
+  const sha256 = createHash('sha256').update(Uint8Array.of(1, 2, 3)).digest('hex');
+  const languageOptions = [{id: 'lang_zh-hans', title: '简体中文', pack: null}];
+  return {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-development', shared: {resourceMode: 'import', testBuild: true}, games: {th128: {
+    runtime: 'runtime/th128/th128.html', gameData: {path: 'th128.dat', bytes: 3, sha256, version: 'sha256-'+sha256, layout},
+    languageOptions, languages: [], features: {thprac: true}, music: {midi: {files: [], supported: false}, ogg: null},
+    offlineCompatibility: {schema: 'eagler-touhou/offline-game-pack/1',
+      runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: layout, versionSource: 'offline-pack'},
+      requiredShared: [], languages: {source: 'offline-pack', baseline: ['lang_zh-hans']}},
+  }}};
+}
+
+test('TH128 uses the shared install sheet for local and published DATA', async () => {
+  const host = th128ImportHost(), descriptor = 'th128.package.json';
+  Object.assign(host.shared, {resourceMode: 'hosted', vanillaFont: 'shared/msgothic.ttc', unicodeFont: 'shared/unifont.otf'});
+  host.games.th128.package = {revision: '0123456789abcdef', descriptor};
+  let revision = 'fedcba9876543210';
+  await mountBrowser({initial: '/en.html?game=th128&test', host, fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json({
+      schema: 'eagler-touhou/release-catalog/1', games: {th128: {revision, descriptor}},
+    });
+  }});
+  const session = api.getTestSession();
+  const acquire = api.translate('en','downloadTasks.acquire');
+  await until(() => node('#launchText').textContent === acquire && !node('#launch').disabled, 'shared acquisition action');
+  await click('#launch');
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared file picker');
+  const dataStatus = () => env.document.querySelector('.install-resource-required li .install-resource-status')?.textContent;
+  await until(() => dataStatus() === api.translate('en','installResources.importOnly'), 'mismatched package requires local files');
+  revision = host.games.th128.package.revision;
+  await React.act(async () => {await session.metadata.initialize();});
+  await until(() => dataStatus() === api.translate('en','installResources.downloadable'), 'matching package can download');
+  assert.equal(node('#launchText').textContent, acquire);
+});
+
+test('TH128 resumes its shared download after two tracks and reuses every completed file', async () => {
+  const host = th128ImportHost(), revision = '0123456789abcdef', pointer = {revision, descriptor:'th128.package.json'};
+  Object.assign(host.shared,{resourceMode:'hosted',vanillaFont:'shared/msgothic.ttc',unicodeFont:'shared/unifont.otf'});
+  host.games.th128.package = pointer;
+  const parsed = await api.parsePackageZip(th128MusicPackage(host));
+  const descriptor = structuredClone(parsed.descriptor), downloads = [];
+  descriptor.revision = revision;
+  const tracks = descriptor.components.ogg.files;
+  descriptor.files['language-en']={...descriptor.files['language-zh'],source:'fixture/language-en',target:'/__eagler/language/lang_en.zip'};
+  descriptor.components.language.entries.push({id:'lang_en',file:'language-en'});
+  const parts = new Map();
+  for (const [id,row] of Object.entries(descriptor.files)) {
+    const bytes = new TextEncoder().encode(id);
+    row.sha256 = createHash('sha256').update(bytes).digest('hex');
+    row.bytes = bytes.length;
+    parts.set('/'+row.source,{id,bytes});
+  }
+  let interrupt = true;
+  await mountBrowser({initial:'/en.html?game=th128&test',host,fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json({schema:'eagler-touhou/release-catalog/1',games:{th128:pointer}});
+    if (url.pathname.endsWith('/'+pointer.descriptor)) return Response.json(descriptor);
+    const part=parts.get(url.pathname);
+    if (part) {
+      downloads.push(part.id);
+      if (interrupt && part.id===tracks[2]) return new Response(null,{status:503});
+      return new Response(part.bytes);
+    }
+  }});
+  const session=api.getTestSession(), job={game:'th128',version:'original',music:true,languages:['lang_zh-hans']};
+  const download=()=>session.installation.download(job,{signal:new AbortController().signal,onTotals(){}},
+    session.acquisition.getPackageFetch('th128'));
+  await React.act(async()=>{
+    await assert.rejects(download);
+    const partial=(await session.acquisition.readCurrent('th128')).generation;
+    for (const id of ['game-data',...tracks.slice(0,2)]) assert.ok(partial.files[id]?.objectId,id);
+    assert.equal(partial.files[tracks[2]],undefined);
+    interrupt=false;
+    downloads.length=0;
+    await download();
+    assert.deepEqual(downloads,tracks.slice(2));
+    const complete=(await session.acquisition.readCurrent('th128')).generation;
+    for (const id of Object.keys(partial.files)) assert.equal(complete.files[id].objectId,partial.files[id].objectId);
+    downloads.length=0;
+    await download();
+    assert.deepEqual(downloads,[]);
+    job.languages=['lang_zh-hans','lang_en'];
+    await download();
+    assert.deepEqual(downloads,['language-en']);
+    const editions=(await session.acquisition.readCurrent('th128')).generation;
+    assert.equal(editions.files['language-zh'].objectId,complete.files['language-zh'].objectId);
+    assert.ok(editions.files['language-en'].objectId);
+  });
+});
+
+test('TH128 waits for metadata before enabling the same acquisition action as other games', async () => {
+  const f = await mountBrowser({initial: '/en.html?game=th128&test', host: th128ImportHost(), holdHost: 'launcher'});
+  const session = api.getTestSession();
+  let publication;
+  await React.act(async () => {publication=session.metadata.initialize();});
+  try {
+    assert.equal(node('#launch').disabled, true);
+    assert.equal(node('#launchText').textContent, api.translate('en','downloadTasks.acquire'));
+  } finally {
+    await React.act(async () => {f.releaseHost(); await publication;});
+  }
+  await click('#launch');
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'standard install sheet');
+});
+
+for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installed music when the settings hint is stale (${choice})`, async () => {
+  env.window.AudioContext = class {};
+  try {
+    const host = th128ImportHost();
+    const f = await mountBrowser({initial: '/?game=th128&test', host, seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey('th128'), JSON.stringify({music: choice, musicPreferenceExplicit: true}));
+    }});
+    const settings = api.getTestSession().settings;
+    assert.equal(settings.getSnapshot().gameId, 'th128');
+    assert.equal(settings.getSnapshot().musicPreference, choice);
+    await React.act(async () => {await api.installParsedPackageZip(await api.parsePackageZip(th128MusicPackage(host)));});
+    assert.equal(settings.getSnapshot().music, 'none', 'the display hint has not seen the installed package');
+    await React.act(async () => {await api.getTestSession().metadata.refreshInstalled('th128');});
+    await click('#launch');
+    if (choice === 'none') {
+      await until(() => node('#decisionDialog').open, 'the explicit no-music choice opens confirmation');
+      assert.equal(commands().includes('launch'), false);
+      await click('#decisionConfirm');
+    } else {
+      assert.equal(node('#decisionDialog').open, false, 'installed OGG must not show the no-music warning');
+    }
+    await until(() => commands().includes('launch'), 'TH128 starts with the chosen mode');
+    assert.equal(f.outbound.find(message => message.command === 'configure').music, choice === 'none' ? 'none' : 'ogg');
+    assert.deepEqual(f.th128MusicRead, [1, 2, 3]);
+  } finally {delete env.window.AudioContext;}
+});
+
 test('actual BrowserLauncher: in-game settings show volume and exit waits for a native save', async () => {
   const f = await mountBrowser();
   await start();
@@ -899,10 +1093,10 @@ test('actual BrowserLauncher: cold save export owns file-only preparation and re
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.rep'},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.trpy,.rep'},
 ];
 async function runningStorageImport({kind, game}) {
-  const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
+  const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }});
   await openGameSettingsGroup('fileOptions');
@@ -1020,7 +1214,7 @@ for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {
     await until(() => held, 'first queued import waits at the real acquisition storage read');
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(commands().includes('write'), false);
     if (phase === 'loading') f.autoReady = false;
-    await start(); await until(() => session.getRuntime().getSnapshot().phase === phase, 'newer accepted Start acquires its Runtime while old file preparation is outside native ownership');
+    await start({install:false}); await until(() => session.getRuntime().getSnapshot().phase === phase, 'newer accepted Start acquires its Runtime while old file preparation is outside native ownership');
     const running = session.getRuntime().getSnapshot(), beforeRelease = [...f.order], previous = currentUrl(), transfer = session.transfer.getSnapshot();
     assert.equal(running.launched, phase === 'running'); assert.equal(playerOpen(), true);
     f.autoReady = true; // Only subsequent navigations auto-ready; the held document still waits.
@@ -1120,7 +1314,7 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
   try {
     await React.act(async () => {imported = session.importFile('replay', new NativeFile([new Uint8Array([1])], 'th6_01.rpy'), 'th06').then(() => {outcome = 'success';}, error => {outcome = error.message;});});
     await until(() => held, 'old Replay import waits outside native ownership');
-    await start();
+    await start({install:false});
     await React.act(async () => {await edge.waitForRequest('th10');});
     await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'new Start owns real package acquisition');
     assert.equal(session.getRuntime().getSnapshot().epoch, null);
@@ -1160,10 +1354,10 @@ for (const startState of ['none', 'warning', 'accepted']) test(`actual BrowserLa
     await React.act(async () => {await edge.waitForRequest('th10', preparing);});
     await until(() => !node('#transferCancel').hidden, 'file task owns an actual cancellable package acquisition');
     if (newerStart) {
-      await start(); await React.act(async () => {await edge.waitForRequest('th11');});
+      await start({install:false}); await React.act(async () => {await edge.waitForRequest('th11');});
       await until(() => session.transfer.getSnapshot().label.startsWith('th11 '), 'new Start owns the visible network request');
     }
-    if (startState === 'warning') {await click('#launch'); assert.equal(node('#decisionDialog').open, true); await click('#decisionCancel');}
+    if (startState === 'warning') {await requestRuntimeStart(); await until(() => node('#decisionDialog').open, 'the runtime Start warning is visible'); await click('#decisionCancel');}
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(node('#transferCancel').hidden, false);
     const cancelledGame = newerStart ? 'th11' : 'th10';
     assert.equal(edge.requests.get(cancelledGame).released, false, 'the visible acquisition remains held until the actual Cancel click');
@@ -1192,7 +1386,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
       second = session.importFile('replay', new NativeFile([new Uint8Array([2])], 'th6_02.rpy'), 'th06').catch(error => error);
     });
     await until(() => calls === 1, 'first queued import waits before native ownership');
-    await start();
+    await start({install:false});
     await React.act(async () => {firstRead(); assert.equal(await first, undefined);});
     await until(() => calls === 2, 'second older import begins preparation during newer fullscreen wait');
     assert.equal(session.getRuntime().getSnapshot().epoch, null);
@@ -1201,7 +1395,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     await click('#transferCancel');
     await until(() => session.gameData.getSnapshot().attempt?.manual === true && !playerOpen(), 'cancelled newer Start owns manual-import recovery');
     const recovery = session.gameData.getSnapshot(), transfer = session.transfer.getSnapshot(), previous = currentUrl();
-    assert.equal(recovery.importOpen, true); assert.equal(node('#gameDataImportWindow').hidden, false);
+    assert.equal(recovery.importOpen, true); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     f.autoReady = false; await React.act(async () => {secondRead();});
     await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'second import still acquires its own file Runtime');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old onRuntimePlan cannot replace newer recovery with a direct-download attempt');
@@ -1209,7 +1403,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     assert.equal(commands().filter(command => command === 'write').length, 2, 'both original queued imports retain their successful native writes');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old native ready cannot clear the newer recovery window');
     assert.deepEqual(session.transfer.getSnapshot(), transfer, 'old work cannot reclaim cancellation or transfer presentation after launch flags clear');
-    assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(node('#transferCancel').hidden, !transfer.cancelVisible);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false); assert.equal(node('#transferCancel').hidden, !transfer.cancelVisible);
     assert.equal(currentUrl(), previous); assert.equal(playerOpen(), false); assert.equal(session.getRuntime().getSnapshot().epoch, null);
   } finally {firstRead(); secondRead(); fullscreen(); api.setPackageReadGate(null); edge.releaseAll();
     if (f.native && session.getRuntime().getSnapshot().phase === 'loading') f.native.emit('ready');
@@ -1227,7 +1421,7 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
   try {
     await React.act(async () => {imported = session.importFile('replay', new NativeFile([new Uint8Array([1])], 'th6_01.rpy'), 'th06').then(() => {outcome = 'success';}, error => {outcome = error;});});
     await until(() => held, 'file preparation paused before native ownership');
-    if (newerStart) {await start(); await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');}
+    if (newerStart) {await start({install:false}); await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'newer acquisition owns transfer');}
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
@@ -1274,25 +1468,53 @@ function fixtureDataLayout(game) {
     : `sha256-${'b'.repeat(64)}`;
 }
 
-function importPackageFile(game = 'th06') {
+function importPackageFile(game = 'th06', gameVersion) {
   const data = new Uint8Array([1, 2, 3]), hash = createHash('sha256').update(data).digest('hex');
   const dataTarget=api.PRODUCT_GAMES[game].package.dataTarget,dataSource=dataTarget.slice(1);
   const files = Object.fromEntries([['game-data', dataSource, dataTarget], ['font', 'msgothic.ttc', '/msgothic.ttc'], ['unicode', 'unifont.otf', '/unifont.otf']]
     .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: data.length, sha256: hash}]));
-  const descriptor = {schema: 'eagler-touhou/package/1', game, revision: 'synthetic-import-r1',
+  const descriptor = {schema: 'eagler-touhou/package/1', game, gameVersion, revision: 'synthetic-import-r1',
     runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'game-data', dataLayout: fixtureDataLayout(game)},
     files, base: {files: ['game-data', 'font', 'unicode']}, components: {}};
   const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), [dataSource]: data, 'msgothic.ttc': data, 'unifont.otf': data}, {level: 0});
   return new NativeFile([archive], `${game}.zip`, {type: 'application/zip'});
 }
+
+test('actual BrowserLauncher: downloads and add-ons lists local visual packs and shares game version preferences', async () => {
+  await mountBrowser({initial: '/en.html', host: subsetHost(['th06', 'th07', 'th08']), seedPackages: ['th08']});
+  const session = api.getTestSession();
+  assert.equal(env.document.querySelector('.game-install-shortcut'), null, 'no progress shortcut while idle');
+  await click('.book-sidebar-footer a[href*="section=installs"]');
+  await until(() => env.document.querySelector('.game-install-page .beauty-packs-empty'), 'empty visual packs section');
+  await React.act(async () => {
+    for (const game of ['th06', 'th07']) await session.acquisition.importPackage({game, file: importPackageFile(game, 'beauty')});
+  });
+  const packs = () => node('.game-install-page .beauty-packs');
+  const toggles = () => [...packs().querySelectorAll('[role="switch"]')].map(item => item.getAttribute('aria-checked'));
+  await until(() => packs().querySelectorAll('[role="switch"]').length === 2, 'only locally installed visual packs');
+  assert.deepEqual(toggles(), ['false', 'false']);
+  assert.equal(packs().textContent.includes('th08'), false, 'an installed original does not count as a visual pack');
+  await click('.beauty-packs-tools button:first-child');
+  assert.deepEqual(toggles(), ['true', 'true']);
+  assert.equal(session.settings.getGameVersion('th07'), 'beauty');
+  await click('.beauty-packs-list li:first-child [role="switch"]');
+  assert.deepEqual(toggles(), ['false', 'true']);
+  assert.equal(session.settings.getGameVersion('th06'), 'original');
+  await click('.beauty-packs-tools button:last-child');
+  assert.deepEqual(toggles(), ['false', 'false']);
+  assert.equal(session.settings.getGameVersion('th07'), 'original');
+});
+
 async function selectImport(file) {
-  await click('#transferImport');
-  const input = node('#fileInput'); assert.equal(input.accept, '.zip,.dat,application/zip');
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared installer is open');
+  await click('.game-install-dialog [data-install-action=import]');
+  const input = node('.game-install-dialog input[type=file]'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
   Object.defineProperty(input, 'files', {configurable: true, value: [file]});
-  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));}); await tick();
+  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
+  await until(() => !env.document.querySelector('.game-install-dialog') || !env.document.querySelector('.game-install-dialog [data-install-action=import]')?.disabled, 'shared import settles');
 }
 
-test('actual BrowserLauncher: an import-only title starts from a published package', async () => {
+test('actual BrowserLauncher: a published package is acquired before an explicit Start', async () => {
   const game = 'hsob';
   const {descriptor} = await api.parsePackageZip(importPackageFile(game));
   const host = subsetHost([game], {multiplayer: false});
@@ -1308,26 +1530,142 @@ test('actual BrowserLauncher: an import-only title starts from a published packa
     if (url.pathname.endsWith('/hsob.package.json')) return Response.json(descriptor);
     if (Object.values(descriptor.files).some(file => url.pathname === '/' + file.source)) return new Response(new Uint8Array([1, 2, 3]));
   }});
-  await until(() => node('#launchText').textContent === 'Start game', 'published resources enable Start');
+  await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'published resources enable Install game');
+  await click('#launch');
+  await until(() => node('#launchText').textContent === 'Start game', 'installed resources enable Start');
+  assert.equal(playerOpen(), false, 'acquiring resources does not open the player');
   await start();
   await until(() => commands().includes('launch'), 'published data launches without a manual import');
-  assert.equal(node('#gameDataImportWindow').hidden, true);
+  assert.equal(!env.document.querySelector('.game-install-dialog'), true);
   assert.ok(f.fetches.some(({url}) => url.endsWith('/hsob.package.json')));
   assert.deepEqual(f.dataReads, [[1, 2, 3]]);
 });
 
-test('actual BrowserLauncher: import-only Start → invalid file → valid canonical ZIP waits for another explicit Start', async () => {
+test('actual download shortcut: slow transfers reopen installation, threshold recovery clears it and new games stack', async () => {
+  await mountBrowser();
+  let run;
+  const downloads = api.createGameDownloads({download(_job, options) {run = options; return new Promise(() => {});}, onFailure:assert.fail});
+  const requested=[];
+  const router = createMemoryRouter([{path:'/', element:React.createElement(api.GameInstallShortcut, {downloads, assetUrl:path => path, onImport:job=>requested.push(job)})}], {initialEntries:['/']});
+  try {
+    await React.act(async () => {mounted.root.render(React.createElement(RouterProvider, {router})); downloads.enqueue({game:'th07', version:'original'});});
+    assert.equal(env.document.querySelector('.game-install-slow'), null, 'unknown speed does not claim a slow transfer');
+    const speed = async bytes => React.act(async () => run.onNetwork({active:[{kind:'game',phase:'receiving',loaded:bytes,total:1000000,startedAt:0,updatedAt:1000}]}));
+    await speed(499 * 1024);
+    await click('.game-install-slow button');
+    assert.equal(requested[0].game,'th07');
+    await speed(500 * 1024);
+    assert.equal(env.document.querySelector('.game-install-slow'), null, 'the exact threshold is not slow');
+    await speed(501 * 1024);
+    assert.equal(env.document.querySelector('.game-install-slow'), null);
+    await speed(140 * 1024);
+    assert.ok(node('.game-install-slow'));
+    await React.act(async () => {for (const game of ['th06','th08','th09']) downloads.enqueue({game,version:'original'});});
+    assert.equal(env.document.querySelectorAll('.game-install-queued-orb').length, 3, 'every new game gets its own animated cover');
+    assert.equal(node('.game-install-count').textContent, '+3');
+    await React.act(async () => {downloads.cancel('th06');});
+    assert.equal(node('.game-install-count').textContent, '+2');
+  } finally {downloads.dispose(); router.dispose();}
+});
+
+test('actual BrowserLauncher: the th08 manual import window opens the multi-file picker', async () => {
+  const host = developmentAcquisitionHost(['th08']);
+  host.shared.testBuild = false;
+  await mountBrowser({initial:'/?game=th08', host});
+  await React.act(async () => api.getTestSession().gameData.openManual());
+  await click('.game-install-dialog [data-install-action=import]');
+  const input = node('.game-install-dialog input[type=file]');
+  assert.equal(input.multiple, true, 'the production entry enables native multi-selection');
+  assert.match(input.accept, /\.dat/);
+  assert.match(input.accept, /\.ttc/);
+  assert.match(input.accept, /\.otf/);
+  assert.equal(env.document.querySelector('#gameDataImportInput'), null, 'there is only one real file selection path');
+  await React.act(async () => {input.dispatchEvent(new env.window.Event('cancel'));});
+});
+
+test('actual BrowserLauncher: iPhone game import opens without a stale file filter and survives cancellation', async t => {
+  const nav = env.window.navigator;
+  const previous = Object.getOwnPropertyDescriptor(nav, 'userAgent');
+  t.onTestFinished(() => {
+    if (previous) Object.defineProperty(nav, 'userAgent', previous);
+    else delete nav.userAgent;
+  });
+  Object.defineProperty(nav, 'userAgent', {configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+  await mountBrowser({initial:'/?game=th08', host:developmentAcquisitionHost(['th08']), touchDevice:true});
+  node('#fileInput').accept = '.rpy';
+  await React.act(async () => api.getTestSession().gameData.openManual());
+  const input = node('.game-install-dialog input[type=file]');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await click('.game-install-dialog [data-install-action=import]');
+    assert.equal(input.hasAttribute('accept'), false);
+    assert.equal(input.multiple, true);
+    await React.act(async () => {input.dispatchEvent(new env.window.Event('cancel'));});
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false);
+  }
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  await React.act(async () => api.getTestSession().requestInstallation({game:'th08', version:'original'}));
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'install dialog picker');
+  const installer = node('.game-install-dialog input[type=file]');
+  let opened;
+  installer.addEventListener('click', () => {
+    opened = {accept: installer.getAttribute('accept'), multiple: installer.multiple};
+  });
+  await click('.game-install-dialog [data-install-action=import]');
+  assert.deepEqual(opened, {accept: null, multiple: true});
+  await React.act(async () => installer.dispatchEvent(new env.window.Event('cancel')));
+  assert.equal(installer.isConnected, true);
+  await click('.game-install-dialog .ui-kit-dialog-close');
+});
+
+test('actual BrowserLauncher: th17 groups character names and labels animal spirits from the catalog', async () => {
+  await mountBrowser({initial:'/en.html?game=th17', host:developmentAcquisitionHost(['th17'])});
+  const matrix = node('.clear-matrix[data-clear-game="th17"]');
+  const names = [...matrix.querySelectorAll('.clear-loadout-text')].map(value => value.textContent);
+  assert.deepEqual(names, ['Reimu', 'Marisa', 'Youmu']);
+  for (const character of [0,1,2]) {
+    const branches = [...matrix.querySelectorAll(`tr[data-character="${character}"] small`)].map(value => value.textContent);
+    assert.deepEqual(branches, ['Wolf', 'Otter', 'Eagle']);
+  }
+});
+
+test('actual BrowserLauncher: failed installation explains the server error and keeps an entry for retry', async () => {
+  const game = 'hsob';
+  const {descriptor} = await api.parsePackageZip(importPackageFile(game));
+  const host = subsetHost([game], {multiplayer: false});
+  host.shared.testBuild = true;
+  host.games[game].gameData.path = PRODUCT_GAMES[game].package.dataTarget.slice(1);
+  host.games[game].offlineCompatibility = structuredClone(siteManifest('import').games.th06.offlineCompatibility);
+  host.games[game].offlineCompatibility.runtimeCompatibility.dataLayout = host.games[game].gameData.layout;
+  const catalog = {schema: 'eagler-touhou/release-catalog/1', games: {[game]: {revision: descriptor.revision, descriptor: 'hsob.package.json'}}};
+  await mountBrowser({initial: '/en.html?game=hsob&test', host, fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json(catalog);
+    if (url.pathname.endsWith('/hsob.package.json')) return Response.json(descriptor);
+    if (Object.values(descriptor.files).some(file=>url.pathname==='/'+file.source)) return new Response('Unavailable',{status:503});
+  }});
+  await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'installation is available');
+  await click('#launch');
+  await until(()=>env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled===false,'installation plan is ready');
+  await click('.game-install-dialog [data-install-action=download]');
+  await until(() => api.getTestSession().downloads.getSnapshot().failed.length === 1, 'the failure is recorded');
+  assert.match(node('.game-install-shortcut').textContent, /Failed/i);
+  await click('.game-install-shortcut');
+  assert.match(node('[data-download-failed="hsob"] p').textContent, /503/);
+  assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
+});
+
+test('actual BrowserLauncher: import-only installation → invalid file → valid canonical ZIP waits for an explicit Start', async () => {
   const f = await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
-  assert.equal(node('#launchText').textContent, 'Import game files');
-  await click('#launch'); await until(() => !node('#gameDataImportWindow').hidden, 'main import-required window opens');
+  await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'import-only installation is ready');
+  await click('#launch'); await until(() => !!env.document.querySelector('.game-install-dialog'), 'main import-required window opens');
   assert.equal(node('#decisionDialog').open, false); assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0);
   await selectImport(new NativeFile([], 'empty.zip'));
-  assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(node('#gameDataImportWindow').getAttribute('aria-busy'), 'false');
+  assert.equal(!env.document.querySelector('.game-install-dialog'), false); assert.equal(String(node('.game-install-dialog input[type=file]').disabled), 'false');
   await React.act(async () => {assert.equal((await api.readCurrentPackageGeneration('th06')).generation, null, 'invalid input cannot install a partial current generation');});
   await selectImport(importPackageFile());
-  await until(() => node('#gameDataImportWindow').hidden, 'valid canonical ZIP finishes installation and closes recovery');
+  await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row=>row.dataset.ready==='true'), 'valid canonical ZIP prepares every required resource');
+  await click('.game-install-dialog .ui-kit-dialog-close');
   assert.equal(commands().includes('launch'), false); assert.equal(playerOpen(), false);
-  assert.equal(f.navigations.length, 0); assert.equal(node('#gameDataImportWindow').hidden, true, api.getTestSession().gameData.getSnapshot().reason);
+  assert.equal(f.navigations.length, 0); assert.equal(!env.document.querySelector('.game-install-dialog'), true, api.getTestSession().gameData.getSnapshot().reason);
   await until(() => node('#launchText').textContent === 'Start game', 'install refreshes the primary button');
   await start(); await until(() => commands().includes('launch'), 'explicit Start launches the installed package');
   assert.equal(playerOpen(), true); assert.equal(node('#decisionDialog').open, false);
@@ -1421,7 +1759,7 @@ test('desktop book opens one inline game detail and keeps the library controls m
   await until(() => env.document.querySelector('.book-view-covers .book-card[data-book-card="th06"]'), 'desktop can switch back to covers');
 });
 
-test('mobile book opens full-page progress and settings with the original import and launch actions', async t => {
+test('mobile book opens full-page progress and settings with file management and launch actions', async t => {
   const matchMedia = env.window.matchMedia;
   t.onTestFinished(() => {env.window.matchMedia = matchMedia;});
   env.window.matchMedia = query => {
@@ -1452,9 +1790,9 @@ test('mobile book opens full-page progress and settings with the original import
   assert.equal(start.closest('[inert]'), null);
   assert.equal(importButton.closest('[inert]'), null);
   await click('#gamePackageImport');
-  await until(() => !node('#gameDataImportWindow').hidden, 'mobile detail opens the real import dialog');
-  await click('#gameDataImportClose');
-  await until(() => node('#gameDataImportWindow').hidden, 'import closes back to the detail');
+  await until(() => env.document.querySelector('.local-resource-manager'), 'mobile detail opens file management');
+  await click('.local-resource-manager .ui-kit-dialog-close');
+  await until(() => !env.document.querySelector('.local-resource-manager'), 'file management closes back to the detail');
   await click('#libraryBack');
   await until(() => !visibleOptions(), 'mobile detail closes back to the book');
   assert.equal(node('.game-library').hasAttribute('inert'), false);
@@ -1462,7 +1800,69 @@ test('mobile book opens full-page progress and settings with the original import
   await click(card);
   await click(`${actions} #launch`);
   await until(() => node('#decisionDialog').open, 'mobile detail starts the existing touch confirmation flow');
-  assert.match(node('#decisionTitle').textContent, /touch controls/i);
+  assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
+});
+
+test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
+  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
+  const session=api.getTestSession(), actions=[];
+  session.localFiles=async (_game,action)=>{actions.push(action);return [{path:'score.dat',size:12}];};
+  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:true,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:true});
+  session.installation.remove=async()=>{assert.fail('Back must not remove resources');};
+  const detailKey=f.router.state.location.key;
+  await click('#gamePackageImport');
+  const managerKey=f.router.state.location.key;
+  await click('.local-resource-manager .settings-navigation-row:nth-child(2)');
+  await until(()=>env.document.querySelector('.local-file-list li'),'files load');
+  const filesKey=f.router.state.location.key;
+  await click('.local-file-list button:last-child');
+  assert.equal(node('#localFileChangeDialog').open,true);
+  await back();
+  assert.equal(node('#localFileChangeDialog').open,false);
+  assert.equal(f.router.state.location.key,filesKey);
+  assert.equal(actions.includes('delete'),false,'Back never deletes a file');
+  await click('.local-resource-manager footer button');
+  assert.equal(node('#localFileChangeDialog').open,true);
+  await click('#localFileChangeCancel');
+  assert.equal(f.router.state.location.key,filesKey,'Cancel consumes its history entry');
+  await back();
+  assert.equal(f.router.state.location.key,managerKey);
+  node('.local-resource-manager .settings-navigation-row');
+  await click('.local-resource-manager .settings-navigation-row:first-child');
+  await until(()=>env.document.querySelector('.game-install-dialog'),'game resources open');
+  const resourcesKey=f.router.state.location.key;
+  await click('.install-remove-all button');
+  assert.equal(node('#removeLocalResourceDialog').open,true);
+  await back();
+  assert.equal(node('#removeLocalResourceDialog').open,false);
+  assert.equal(f.router.state.location.key,resourcesKey);
+  await back();
+  assert.equal(f.router.state.location.key,managerKey);
+  await back();
+  assert.equal(f.router.state.location.key,detailKey);
+  assert.equal(env.document.querySelector('.local-resource-manager'),null);
+  await click('#gamePackageImport');
+  await click('.local-resource-manager .settings-navigation-row:first-child');
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  assert.equal(f.router.state.location.key,detailKey,'Close skips the whole manager, including its child entry');
+});
+
+test('an import-only installation leads with import and closes without leaving the game', async () => {
+  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
+  const session=api.getTestSession();
+  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
+  const detailKey=f.router.state.location.key;
+  for(const close of ['back','button']) {
+    await React.act(async()=>session.requestInstallation({game:'th07',version:'original'}));
+    await until(()=>env.document.querySelector('.game-install-dialog'),'installation request opens');
+    assert.equal(node('.install-resource-actions button[data-ui-variant="primary"]').textContent.trim(),'导入');
+    assert.deepEqual([...env.document.querySelectorAll('.install-resource-actions button')].map(button=>button.textContent.trim()),['导入']);
+    assert.ok(node('.install-import-hint').textContent.includes('导入'));
+    if(close==='back')await back();else await click('.game-install-dialog .ui-kit-dialog-close');
+    await until(()=>!session.getSnapshot().installationJob,'request is dismissed');
+    assert.equal(f.router.state.location.key,detailKey);
+    assert.equal(env.document.querySelector('.game-install-dialog'),null);
+  }
 });
 
 test('book details read only current single-player cloud statistics and keep them across resize', async t => {
@@ -1537,6 +1937,43 @@ test('book details read only current single-player cloud statistics and keep the
   assert.equal(env.document.querySelector('[data-cloud-record="true"]'), null);
   node('[data-statistics-game="th06"] .clear-matrix[data-clear-game="th06"]');
   assert.equal(requests, 4, 'the guest view never reads private statistics');
+});
+
+for (const [game, character, shot, name, difficulty] of [
+  ['th16', 2, 'none', 'Aya', 'normal'], ['th17', 2, 1, 'Otter', 'lunatic'],
+]) test(`book details show ${game} local clears after a save import without an account`, async () => {
+  const host = developmentAcquisitionHost([game]);
+  host.shared.testBuild = true;
+  await mountBrowser({initial: '/en.html?game=' + game + '&test', host});
+  const matrix = `.clear-matrix[data-clear-game="${game}"]`;
+  const row = `${matrix} [data-character="${character}"][data-shot="${shot}"]`;
+  const cell = rank => `${row} [data-difficulty="${rank}"] [data-status]`;
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'unread', 'empty save is unread');
+  const root = '/saves' + game;
+  await React.act(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = env.window.indexedDB.open(root, 21);
+      request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const bytes = windowsScoreFile(game);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      tx.objectStore('FILE_DATA').put({mode: 0o100666, timestamp: 1, contents: bytes},
+        root + (game === 'th16' ? '/jp' : '') + '/score' + game + '.dat');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    env.window.dispatchEvent(new env.window.CustomEvent('local-score-change', {detail: game}));
+  });
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'cleared', 'local score is loaded');
+  assert.match(node(row).textContent, new RegExp(name, 'i'));
+  assert.match(node(cell(difficulty)).getAttribute('title'), /421,002/);
+  assert.equal(node(cell('extra')).dataset.status, 'one-credit');
+  assert.equal(node(cell('easy')).dataset.status, 'uncleared');
+  assert.equal(node(cell('hard')).dataset.status, 'not-attempted');
 });
 
 test('book details reuse the profile matrix and keep TH15 mode records separate', async () => {
@@ -1698,9 +2135,12 @@ test('actual BrowserLauncher: canonical installed hint preserves session-only la
   await React.act(async () => {const language = node('#languageSelect'); language.value = 'en'; language.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
   await click('#focusHitboxToggle');
   assert.equal(node('#languageSelect').value, 'en'); assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
-  await click('#gamePackageImport'); await until(() => !node('#gameDataImportWindow').hidden, 'manual canonical import window opens');
+  await click('#gamePackageImport');
+  await click('.local-resource-manager .settings-navigation-row');
+  await until(() => !!env.document.querySelector('.game-install-dialog'), 'resource manager opens the shared installation view');
   await selectImport(importPackageFile());
-  await until(() => node('#gameDataImportWindow').hidden, 'manual import completes without launch');
+  await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row=>row.dataset.ready==='true'), 'manual import prepares the resources');
+  await click('.game-install-dialog .ui-kit-dialog-close');
   await React.act(async () => {assert.equal((await api.readCurrentPackageGeneration('th06')).generation.descriptor.revision, 'synthetic-import-r1');});
   await tick();
   assert.equal(node('#languageSelect').value, 'en'); assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
@@ -1932,7 +2372,7 @@ for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: 
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   const frame = node('#gameFrame');
-  await click('#launch');
+  await requestRuntimeStart();
   assert.equal(node('#decisionDialog').open, true); assert.equal(playerOpen(), false);
   let releaseFullscreen;
   if (boundary === 'fullscreen') {
@@ -1963,7 +2403,7 @@ test('actual BrowserLauncher: Host fallback checks cloud saves for the game that
   }});
   f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
   try {
-    await click('#launch');
+    await requestRuntimeStart();
     assert.equal(node('#decisionDialog').open, true);
     await click('#decisionConfirm');
     await until(() => f.order.includes('fullscreen-enter'), 'Player waits for fullscreen');
@@ -1982,12 +2422,12 @@ test('actual BrowserLauncher: Host fallback checks cloud saves for the game that
 test('actual BrowserLauncher: late Host fallback before Start uses the current music warning without a touch warning', async () => {
   env.window.AudioContext = class {};
   try {
-    const f = await mountBrowser({initial: '/?game=th07', holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
+    const f = await mountBrowser({initial: '/?game=th07&lang=en', holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'midi', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
       storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
     }});
     await click('#gameSettingsOpen');
-    await click('#advancedOptions .options-group-head');
+    await openGameSettingsGroup('advancedOptions');
     assert.equal(node('#musicSelect').value, 'midi');
     await acceptHeldHost(f);
     assert.equal(node('#musicSelect').value, 'none');
@@ -2028,7 +2468,7 @@ test('actual BrowserLauncher: the game strip supports single and multiple filter
 });
 
 // A direct game query seeds the common filter before or after Launcher Host resolves.
-for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: lobby guide links to the overview across Host timing (${timing})`, async () => {
+for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: directory filters and the masthead guide across Host timing (${timing})`, async () => {
   const f = await mountBrowser({initial: '/lobby.html?game=th07mp&keep=a%20b', holdHost: timing === 'after-directory' ? 'launcher' : true, host: subsetHost(['th06', 'th07'])});
   if (timing === 'after-directory') await until(() => env.document.querySelector('[data-lobby-icon="th07mp"][aria-pressed="true"]'), 'actual directory views TH07 before Launcher Host');
   await React.act(async () => {f.releaseHost();}); await tick();
@@ -2036,8 +2476,7 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/site-manifest.json')).length, 2);
   assert.equal(node('#lobbyOptionsDialog').open, false, 'the directory filter is not an instruction to open game settings');
-  const guidePath = () => new URL(node('#lobbyGuideOpen').href).pathname;
-  assert.equal(guidePath(), '/docs/multiplayer');
+  assert.equal(env.document.querySelector('.lobby-support-links a[href*="/docs/multiplayer"]'), null);
   assert.equal(new URL(currentUrl(), env.window.location.href).searchParams.get('game'), 'th07mp');
   assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
   await click('.book-lobby-all');
@@ -2046,12 +2485,13 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th07mp', 'row selects that product');
   assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'game options are not opened from the directory card');
-  assert.equal(guidePath(), '/docs/multiplayer');
   await click('.book-lobby-all');
   await click('[data-lobby-icon="th06mp"]');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'viewing another game does not open settings');
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'true');
-  assert.equal(guidePath(), '/docs/multiplayer');
+  await click('#mastheadMenuToggle');
+  const guide = node('#mastheadMenuPanel a[href*="/docs/multiplayer"]');
+  assert.equal(new URL(guide.href).pathname, '/docs/multiplayer');
   assert.equal(env.document.querySelector('#mpGuideDialog'), null);
 });
 
@@ -2079,7 +2519,7 @@ test('actual BrowserLauncher: delayed automatic first-use cannot open or mark se
   await React.act(async () => {f.releaseFirstUse();}); await tick(); await tick();
   assert.equal(node('#firstUseNoticeDialog').open, false, 'retired Launcher request cannot open a modal on the directory');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), null, 'unshown content is not marked seen');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen');
   await until(() => node('#firstUseNoticeDialog').open, 'manual directory help still opens the already-loaded content');
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
@@ -2103,7 +2543,7 @@ test('actual BrowserLauncher: unseen first-use resumes automatically on library 
   assert.equal(f.storage.getItem('eagler-touhou-first-use-notice-seen-v1'), '1');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
   await click('#firstUseNoticeClose'); await until(() => !node('#firstUseNoticeDialog').open, 'closing consumes only the notice entry');
-  await click('#mastheadMenuToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
+  await click('#mastheadHelpToggle'); await click('#firstUseNoticeOpen'); await until(() => node('#firstUseNoticeDialog').open, 'manual reopening still works after automatic presentation');
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/content/FIRST_USE_NOTICE.html')).length, 1);
 });
 
@@ -2123,54 +2563,163 @@ test('actual BrowserLauncher hydrates shared static cards into one live session 
   assert.equal(env.document.querySelectorAll('#mastheadMenuToggle').length, 1);
 });
 
-for (const locale of ['en', 'zh-CN']) test(`actual BrowserLauncher: room Cancel/Retry owns manual recovery and preserves ${locale} main copy`, async () => {
-  const releases = [];
-  api.setPackageReadGate(() => new Promise(resolve => {releases.push(resolve);}));
+for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: joining a room with no game opens installation and handles ${outcome}`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  host.shared.gameDataFallback = {url: 'https://downloads.invalid/package.zip', hint: 'original hint'};
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true,
-    seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
+  const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true});
   const session = api.getTestSession();
-  await React.act(async () => {session.setLocale(locale);});
-  await until(() => releases.length === 1 && !node('#mpRoomResourceCancel').hidden, 'canonical room preparation waits on its first Package Store read');
-  assert.equal(session.room.service.getSnapshot().preparation.stage,'package','checking the Package Store must not claim DATA was acquired');
-  assert.equal(node('#mpRoomLoadingFill').style.width,'0%');
-  assert.notEqual(node('#mpRoomResourceTrack').getAttribute('aria-valuenow'),'100');
-  await click('#mpRoomResourceCancel');
-  // Pinned app6824 calls beginManualGamePackageImport's cancelled-download
-  // default (app3377 / i18n346–347), not the generic Import button's intro.
-  const reason = locale === 'en'
-    ? 'Game-data download from the server was cancelled.\nChoose a local game package to import. If the server provides a fallback download address, you can also use Open link to get the package.'
-    : '已取消从服务器下载游戏资源。\n请选择本地游戏包导入；如果服务器提供了备用下载地址，也可以点击「打开链接」取得游戏包。';
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'cancelled');
-  assert.equal(session.gameData.getSnapshot().attempt.continuation.kind, 'install-only');
-  await click('#transferDownload'); assert.equal(node('#gameDataLinkWindow').hidden, false);
-  const retryStates = [], unsubscribe = session.room.service.subscribe(() => {
-    if (session.room.service.getSnapshot().preparation?.status === 'preparing') retryStates.push(session.gameData.getSnapshot().attempt);
+  await until(() => env.document.querySelector('.game-install-dialog'), 'room opens the standard installer');
+  assert.equal(session.getSnapshot().installationJob.game, 'th06');
+  assert.equal(env.document.querySelector('#gameDataImportWindow'), null, 'room uses the shared installer exclusively');
+  assert.equal(session.room.service.getSnapshot().preparation.stage, 'package');
+  if (outcome === 'install') {
+    const input = node('.game-install-dialog input[type=file]');
+    Object.defineProperty(input, 'files', {configurable:true, value:[importPackageFile()]});
+    await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles:true}));});
+    await until(() => !env.document.querySelector('.game-install-dialog'), 'committed import returns to the room');
+  } else await click('.game-install-dialog .ui-kit-dialog-close');
+  const status = outcome === 'install' ? 'ready' : 'cancelled';
+  await until(() => session.room.service.getSnapshot().preparation?.status === status, 'room handles closed installation');
+  assert.equal(commands().includes('launch'), false);
+  if (outcome === 'dismiss') {
+    await click('#mpRoomResourceRetry');
+    await until(() => env.document.querySelector('.game-install-dialog'), 'Retry reopens installation');
+    await React.act(async () => {session.room.service.leave();});
+    await until(() => !session.getSnapshot().installationJob, 'leaving closes the owned installer');
+    assert.deepEqual(f.navigations, []);
+  }
+});
+
+test('actual BrowserLauncher: the first room acknowledgement preserves installation and Back dismisses only the installer', async () => {
+  const host=siteManifest('import'); host.shared.netplayRelay='wss://relay.invalid/socket';
+  const invite=api.encodeRoomInvite({g:'th06mp',r:'1234',f:true,a:'create',p:2,d:1,v:'private'});
+  const f=await mountBrowser({initial:`/?j=${invite}`,host,socketBoundary:true,actualHistory:true,mobileDevice:true});
+  const session=api.getTestSession();
+  await until(()=>env.document.querySelector('.game-install-dialog') && f.router.state.location.state?.launcherLocalLayers,'installation owns a Back entry');
+  const dialog=node('.game-install-dialog'), job=session.getSnapshot().installationJob, before=currentUrl();
+  const socket=f.sockets[0], clientId=new URL(socket.url).searchParams.get('lobby');
+  await React.act(async()=>{socket.open();socket.message({type:'state',room:{code:'1234',phase:'lobby',playerCount:2,difficulty:1,
+    seats:[{clientId,name:'Host',ready:false,loadout:0},null],spectators:[]}});});
+  await until(()=>currentUrl()!==before,'first room state settles the create invite');
+  assert.equal(node('.game-install-dialog'),dialog);
+  assert.equal(session.getSnapshot().installationJob,job);
+  assert.equal(session.room.service.getSnapshot().preparation.status,'preparing');
+  await back();
+  await until(()=>session.room.service.getSnapshot().preparation?.status==='cancelled','Back cancels only preparation');
+  assert.equal(env.document.querySelector('.game-install-dialog'),null);
+  assert.equal(session.room.service.getSnapshot().room.code,'1234');
+});
+
+test('actual BrowserLauncher: importing after directory Create closes installation without leaving the room', async () => {
+  const host=siteManifest('import');host.shared.netplayRelay='wss://relay.invalid/socket';
+  const f=await mountBrowser({initial:'/lobby.html',host,socketBoundary:true,directoryTransport:true,actualHistory:true});
+  const session=api.getTestSession();
+  let parentMarker;
+  const stopHistory=f.router.subscribe(state=>{if(state.location.state?.launcherPageHistory?.page==='room' && !state.location.state?.launcherLocalLayers)
+    parentMarker=state.location.state?.eaglerTouhouMpRoom;});
+  await until(()=>f.sockets.some(socket=>new URL(socket.url).searchParams.has('directory')),'directory connects');
+  const directorySocket=f.sockets.findLast(socket=>new URL(socket.url).searchParams.has('directory'));
+  await React.act(async()=>{directorySocket.open();directorySocket.message({type:'directory',version:1,product:'',rooms:[],total:0});});
+  await click('#createButton');
+  await React.act(async()=>session.directory.updateForm({product:'th06mp',visibility:'private'}));
+  await click('#submitRoom');
+  await until(()=>f.sockets.some(socket=>new URL(socket.url).searchParams.has('lobby')),'Create connects to the room');
+  const socket=f.sockets.findLast(socket=>new URL(socket.url).searchParams.has('lobby'));
+  const code=session.room.service.getSnapshot().room.code,clientId=new URL(socket.url).searchParams.get('lobby');
+  await until(()=>!!env.document.querySelector('.game-install-dialog') && f.router.state.location.state?.launcherLocalLayers,'installer owns its history before the first room acknowledgement');
+  await React.act(async()=>{socket.open();socket.message({type:'state',room:{code,phase:'lobby',playerCount:2,difficulty:1,
+    seats:[{clientId,name:'Host',ready:false,loadout:0},null],spectators:[]}});});
+  await until(()=>!!env.document.querySelector('.game-install-dialog'),'room asks for installation');
+  stopHistory();
+  // The real first acknowledgement can replace the parent while the install
+  // PUSH is queued with its earlier state. Reproduce that marker-only mismatch.
+  const location=f.router.state.location,state={...location.state};
+  if(parentMarker)delete state.eaglerTouhouMpRoom;else state.eaglerTouhouMpRoom=code;
+  await React.act(async()=>{await f.router.navigate({pathname:location.pathname,search:location.search,hash:location.hash},{replace:true,state});});
+  const installationJob=session.getSnapshot().installationJob,progress=[];
+  const stopProgress=session.room.service.subscribe(()=>{
+    const value=session.room.service.getSnapshot().preparation;
+    if(value?.stage==='package'&&value.percent!=null)progress.push(value.percent);
   });
-  await click('#mpRoomResourceRetry');
-  await until(() => releases.length === 2, 'accepted Retry starts a new canonical preparation');
-  unsubscribe(); assert.ok(retryStates.length); assert.ok(retryStates.every(attempt => attempt === null), 'main6830 clears recovery before publishing the replacement preparation');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  assert.equal(node('#gameDataImportWindow').hidden, true); assert.equal(node('#gameDataLinkWindow').hidden, true);
-  await React.act(async () => {releases[0]();}); await tick();
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'preparing', 'old cancelled read cannot settle the replacement');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  await React.act(async () => {session.gameData.openManual();});
-  const manual = session.gameData.getSnapshot().attempt;
-  await React.act(async () => {session.room.service.retryPreparation();});
-  assert.deepEqual(session.gameData.getSnapshot().attempt, manual, 'ineligible Retry while preparing cannot clear a valid manual window');
-  assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(releases.length, 2);
-  await click('#mpRoomResourceCancel');
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  await React.act(async () => {session.gameData.beginManual({kind: 'launch'});});
-  const launchAttempt = session.gameData.getSnapshot().attempt;
-  await click('#mpRoomResourceRetry'); await until(() => releases.length === 3, 'second accepted Retry starts its own preparation');
-  assert.deepEqual(session.gameData.getSnapshot().attempt, launchAttempt, 'main6830 does not clear a launch continuation');
-  assert.equal(node('#gameDataImportWindow').hidden, false);
-  assert.deepEqual(f.navigations, [], 'resource preparation never launches or replaces Runtime');
-  await React.act(async () => {session.room.service.leave(); for (const release of releases) release();});
+  const input=node('.game-install-dialog input[type=file]');
+  Object.defineProperty(input,'files',{configurable:true,value:[importPackageFile()]});
+  await React.act(async()=>{input.dispatchEvent(new env.window.Event('change',{bubbles:true}));});
+  await until(()=>!env.document.querySelector('.game-install-dialog'),'successful import closes installation');
+  stopProgress();assert.ok(progress.some(value=>value>0),'import counts reach the owning room while the installer is open');
+  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready' || !session.room.service.getSnapshot().room,'preparation settles');
+  assert.equal(session.room.service.getSnapshot().room?.code,code,'successful import preserves membership');
+  assert.equal(node('#mpRoomCode').textContent,code);
+  const preparation=session.room.service.getSnapshot().preparation;
+  session.reportInstallationProgress(installationJob,{stage:'package',message:'stale import',completed:1,total:2});
+  assert.equal(session.room.service.getSnapshot().preparation,preparation,'a completed import cannot overwrite the prepared room');
+});
+
+for(const outcome of ['retry','retry after required data','skip optional','cancel','leave'])test(`actual BrowserLauncher: room installation keeps visible download progress and handles ${outcome}`,async()=>{
+  const host=siteManifest();host.shared.netplayRelay='wss://relay.invalid/socket';
+  await mountBrowser({initial:'/en.html?game=th06',host,socketBoundary:true});
+  const session=api.getTestSession(),attempts=[];
+  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:true}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
+  session.installation.download=async(job,run)=>{
+    await new Promise((resolve,reject)=>{
+      attempts.push({run,resolve,reject});
+      run.signal.addEventListener('abort',()=>reject(run.signal.reason),{once:true});
+    });
+    await session.acquisition.importPackage({game:job.game,file:importPackageFile()});
+    run.onRequiredReady();
+  };
+  await React.act(async()=>{session.room.service.enterRoom('th06mp','1234',true);});
+  await until(()=>!!env.document.querySelector('[data-install-action="download"]:not([disabled])'),'room installer is actionable');
+  await click('[data-install-action="download"]');
+  await until(()=>attempts.length===1 && !node('#transfer').hidden,'room transfer is visible before the first byte');
+  assert.ok(!session.getSnapshot().roomReloadPending,'initial installation preferences require no room reload');
+  assert.equal(session.room.service.getSnapshot().preparation.status,'preparing');
+  const {run}=attempts[0];
+  await React.act(async()=>{
+    const bytes=1024*1024;
+    run.onTotals({totalBytes:bytes,completedBytes:0,completed:0,total:1});
+    const task={id:'room-data',kind:'data',phase:'receiving',title:'Game data',label:'test.data',loaded:bytes/2,total:bytes,startedAt:0,updatedAt:1000};
+    run.onNetwork({active:[task],count:1,loaded:task.loaded,total:task.total});
+  });
+  await until(()=>node('#transfer .transfer-bar').getAttribute('aria-valuenow')==='50','transfer shows the data total and received bytes');
+  assert.equal(node('#transferCancel').hidden,false);
+  assert.equal(node('#transferAmount').textContent,'0.5 MiB / 1.0 MiB');
+  if(outcome==='cancel')await click('#transferCancel');
+  else if(outcome==='leave')await React.act(async()=>{session.room.service.leave();});
+  else{
+    if(outcome==='retry after required data'||outcome==='skip optional')await React.act(async()=>{
+      await session.acquisition.importPackage({game:'th06',file:importPackageFile()});
+      run.onRequiredReady();
+    });
+    if(outcome==='skip optional'){
+      await React.act(async()=>{run.onNetwork({active:[{id:'lang',kind:'language',phase:'receiving',title:'Language',label:'lang_zh-hans.zip',
+        loaded:512*1024,total:2*1024*1024,startedAt:0,updatedAt:4000}],count:1,loaded:512*1024,total:2*1024*1024});});
+      await until(()=>!!env.document.querySelector('#transfer .transfer-meta button'),'optional download can be skipped after the base commits');
+      assert.equal(node('#transferAmount').textContent,'0.5 MiB / 2.0 MiB');
+      await click('#transfer .transfer-meta button');
+      await until(()=>run.signal.aborted && session.room.service.getSnapshot().preparation?.status==='ready','skip releases download and prepares this room');
+      assert.equal(session.room.service.getSnapshot().room.code,'1234');
+      assert.equal(attempts.length,1);
+      return;
+    }
+    await React.act(async()=>{attempts[0].reject(new Error('fixture connection failed'));});
+    await until(()=>session.room.service.getSnapshot().preparation?.status==='failed','failed download becomes retryable');
+    assert.match(session.room.service.getSnapshot().preparation.error,/fixture connection failed/);
+    await click('#mpRoomResourceRetry');
+    if(outcome==='retry'){
+      await until(()=>!!env.document.querySelector('[data-install-action="download"]:not([disabled])'),'retry opens the installer');
+      await click('[data-install-action="download"]');
+      await until(()=>attempts.length===2,'retry owns a fresh download');
+      await React.act(async()=>{attempts[1].resolve();});
+    }
+    await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','successful retry prepares the same room');
+    assert.equal(session.room.service.getSnapshot().room.code,'1234');
+    assert.equal(commands().includes('launch'),false);
+    return;
+  }
+  await until(()=>run.signal.aborted && !session.downloads.getSnapshot().active,'room-owned download drains after cancellation');
+  if(outcome==='cancel'){
+    assert.equal(session.room.service.getSnapshot().preparation.status,'cancelled');
+    assert.equal(session.room.service.getSnapshot().room.code,'1234');
+  } else assert.equal(session.room.service.getSnapshot().room,null);
 });
 
 let pinnedRoomImportSource;
@@ -2192,7 +2741,7 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
     if (status === 'preparing' || status === 'cancelled') {
       const pending = new Promise(resolve => {releaseRead = resolve;});
       api.setPackageReadGate(() => ++reads === 1 ? pending : null);
-    }
+    } else if (status === 'failed') api.setPackageReadGate(() => {if (++reads === 1) throw Error('Package store unavailable');});
     const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
     const f = await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: status === 'ready' ? ['th06'] : []});
     const session = api.getTestSession();
@@ -2223,10 +2772,10 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
         assert.equal(session.room.service.getSnapshot().preparation.status, eligible ? 'cancelled' : status);
         assert.equal(node('#status').textContent, 'Game package imported; the game is ready to start');
       }
-      assert.equal(session.gameData.getSnapshot().attempt, null); assert.equal(node('#gameDataImportWindow').hidden, true);
+      assert.equal(session.gameData.getSnapshot().attempt, null); assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     } else {
-      assert.equal(session.gameData.getSnapshot().busy, false); assert.equal(node('#gameDataImportWindow').hidden, false);
-      assert.match(node('#gameDataImportReason').textContent, /ZIP/);
+      assert.equal(session.gameData.getSnapshot().busy, false); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
+      assert.match(api.getTestSession().gameData.getSnapshot().reason, /ZIP/);
       assert.equal(session.room.service.getSnapshot().preparation.status, eligible ? 'cancelled' : status);
     }
     if (!eligible && !(status === 'ready' && outcome === 'success')) {
@@ -2242,8 +2791,9 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
 
 for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-room import rejects ${kind ?? 'absent'} continuation as a room resume handle`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  let reads=0; api.setPackageReadGate(() => {if (++reads===1) throw Error('Package store unavailable');});
   await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true});
-  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation fails without a local or published package');
+  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation reports a store failure');
   assert.equal(pinnedRoomImportEligible('failed', kind), false);
   await React.act(async () => {if (kind) session.gameData.beginManual({kind}); else {session.gameData.beginDirectDownload(); session.gameData.unlock('slow');}});
   let importing;
@@ -2254,7 +2804,7 @@ for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-r
   });
   await React.act(async () => {await importing;});
   assert.equal(session.room.service.getSnapshot().preparation.status, 'failed');
-  assert.equal(node('#gameDataImportWindow').hidden, false);
+  assert.equal(!env.document.querySelector('.game-install-dialog'), false);
   await React.act(async () => {session.room.service.leave();});
 });
 
@@ -2307,11 +2857,11 @@ for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct
     assert.equal(session.gameData.getSnapshot().attempt.id, attempt.id);
     assert.equal(expected.length, locale === 'zh-CN' ? 1 : 0, 'pinned oracle records the original wording-dependent recovery');
     assert.equal(session.gameData.getSnapshot().attempt.unlocked, true);
-    assert.equal(node('#gameDataImportWindow').hidden, false);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     assert.equal(session.startupError.getSnapshot().open, true); assert.match(node('#startupErrorText').textContent, new RegExp(message));
     assert.equal(node('#playerStatus').textContent, message);
     assert.ok(events.indexOf('import') >= 0 && events.indexOf('import') < events.indexOf('startup'));
-    assert.equal(node('#gameDataImportReason').textContent, locale === 'zh-CN'
+    assert.equal(api.getTestSession().gameData.getSnapshot().reason, locale === 'zh-CN'
       ? '游戏运行组件加载已超时。\n你可以继续等待；如果当前下载太慢，也可以点击「打开链接」取得游戏包后导入。手动导入的本地版本不会被服务器自动替换，只有你主动选择更新时才会更新。'
       : 'The game Runtime load timed out.\nYou can keep waiting. If the current download is too slow, use Open link to get and import the package. A manually imported local version is not replaced automatically; it changes only when you explicitly update it.');
     await click('#startupErrorClose'); f.autoReady = true;
@@ -2330,12 +2880,12 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
     await React.act(async () => {session.setLocale('zh-CN');}); await start();
     await until(() => timers.live(120_000).length === 1, 'real direct Runtime ready wait');
     await React.act(async () => {f.native.emit('transfer', {kind: 'game', loaded: 1, total: 100}); timers.fire(timers.live(20_000)[0]);});
-    assert.equal(node('#gameDataImportWindow').hidden, false); const originalReason = node('#gameDataImportReason').textContent;
-    await click('#gameDataImportClose'); assert.equal(node('#gameDataImportWindow').hidden, true);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false); const originalReason = api.getTestSession().gameData.getSnapshot().reason;
+    await click('.game-install-dialog .ui-kit-dialog-close'); assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     await React.act(async () => {timers.fire(timers.live(120_000)[0]);}); await tick();
     assert.equal(session.gameData.getSnapshot().attempt.unlocked, true); assert.equal(session.gameData.getSnapshot().attempt.dialogDismissed, true);
-    assert.equal(node('#gameDataImportWindow').hidden, true); assert.notEqual(node('#gameDataImportReason').textContent, originalReason);
-    assert.match(node('#gameDataImportReason').textContent, /^游戏运行组件加载已超时。/);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), true); assert.notEqual(api.getTestSession().gameData.getSnapshot().reason, originalReason);
+    assert.match(api.getTestSession().gameData.getSnapshot().reason, /^游戏运行组件加载已超时。/);
     assert.equal(session.startupError.getSnapshot().open, true);
   } finally {timers.restore();}
 });
@@ -2352,7 +2902,7 @@ for (const scenario of ['managed timeout', 'native error', 'native timeout prose
       await React.act(async () => {timers.fire(timers.live(120_000)[0]); closing = session.requestRuntimeClose(); await closing;});
     } else await React.act(async () => {timers.fire(timers.live(120_000)[0]);});
     await tick();
-    assert.equal(node('#gameDataImportWindow').hidden, true);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     assert.notEqual(session.gameData.getSnapshot().attempt?.unlocked, true);
     assert.equal(session.startupError.getSnapshot().open, scenario !== 'closed timeout');
     if (scenario === 'closed timeout') {
@@ -2772,7 +3322,7 @@ test('touch coordinate changes do not rebuild unchanged launcher settings', asyn
 });
 
 test('lobby masthead Replay opens the selected multiplayer workspace without creating membership', async () => {
-  const {session, f} = await liveActualDirectory(), directoryBefore = session.directory.getSnapshot();
+  const {session, f, directorySocket} = await liveActualDirectory(), directoryBefore = session.directory.getSnapshot();
   await click('#mastheadMenuToggle');
   const replayItem = node('#watchReplayButton');
   assert.equal(replayItem.getAttribute('role'),'menuitem');
@@ -2780,12 +3330,16 @@ test('lobby masthead Replay opens the selected multiplayer workspace without cre
   await click('#watchReplayButton');
   await until(() => !!env.document.querySelector('.replay-file-browser'), 'independent Replay workspace opens');
   assert.equal(session.getReplays().getSnapshot().productId, 'th06mp');
-  assert.equal(session.directory.getSnapshot(), directoryBefore, 'opening Replay preserves the live directory snapshot');
+  assert.equal(session.directory.getSnapshot().rooms, directoryBefore.rooms, 'opening Replay preserves the room list');
+  assert.equal(session.directory.getSnapshot().leaving, true, 'hidden directory stops its live subscription');
+  assert.equal(directorySocket.readyState, 3);
   assert.equal(session.room.service.getSnapshot().room, null);
   assert.equal(f.sockets.some(socket => new URL(socket.url).searchParams.has('lobby')), false);
   await until(() => session.getRuntime().getSnapshot().launched, 'standalone viewer prepares its Replay engine');
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.replayViewer, true);
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.netplayMode, undefined);
+  await click('.replay-workspace-header .replay-back');
+  await until(() => !session.directory.getSnapshot().leaving, 'returning to the lobby resumes its directory');
 });
 
 test('offline lobby masthead Replay opens the selected multiplayer workspace and preserves the lobby', async () => {
@@ -2801,7 +3355,8 @@ test('offline lobby masthead Replay opens the selected multiplayer workspace and
   await click('#watchReplayButton');
   await until(() => !!env.document.querySelector('.replay-file-browser'), 'Replay workspace opens while the directory is offline');
   assert.equal(session.getReplays().getSnapshot().productId, 'th06mp');
-  assert.equal(session.directory.getSnapshot(), directoryBefore, 'opening Replay preserves the offline directory snapshot');
+  assert.equal(session.directory.getSnapshot().rooms, directoryBefore.rooms, 'opening Replay preserves the offline room list');
+  assert.equal(session.directory.getSnapshot().leaving, true);
   assert.equal(session.directory.getSnapshot().selectedProduct, 'th06mp');
   assert.equal(session.room.service.getSnapshot().room, null);
   assert.equal(f.sockets.some(socket => new URL(socket.url).searchParams.has('lobby')), false);
@@ -2831,7 +3386,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     const session = api.getTestSession(), frame = node('#gameFrame');
     let initialPlayback;
     await React.act(async () => {
-      initialPlayback = session.accessTh09MatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
+      initialPlayback = session.accessMatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
       void initialPlayback.catch(session.reportError);
     });
     await until(() => !!env.document.querySelector('.replay-archive-set summary'), 'archive opens for the profile being watched');
@@ -2847,7 +3402,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     await until(() => !!set.querySelector('li button'), 'only the expanded set loads its files');
     assert.equal(calls.at(-1), `v1/th09/duels/${second}/replays`);
     await React.act(async () => {set.querySelector('li button').click();});
-    await until(() => session.getSnapshot().th09Replay?.duelId === second, 'choosing the second set starts playback');
+    await until(() => session.getSnapshot().competitionReplay?.duelId === second, 'choosing the second set starts playback');
     assert.equal(node('#gameFrame'), frame);
     assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
     assert.equal(f.outbound.findLast(message => message.command === 'playback').path, `th09-${second}-1-50.rpyx`);
@@ -3005,11 +3560,13 @@ test('Replay Options close during native preload cancels once and the next Back 
   assert.equal(session.getSnapshot().playerOpen, true);
   assert.equal(session.getSnapshot().replayViewer, true);
   assert.equal(session.getRuntime().getSnapshot().ready, false);
+  assert.equal(node('#player .game-viewport .loading-activity').dataset.loadingContext, 'solo');
 
   await click('.replay-workspace-header .replay-back');
   await until(() => !env.document.querySelector('.replay-file-browser') && !session.getSnapshot().replayViewer &&
     f.router.state.location.state.launcherSurfaceEntry?.surface === 'options', 'closing the loading manager returns to its Options carrier');
   assert.equal(f.router.state.location.state.launcherSurfaceEntry.parentKey, parentKey);
+  assert.equal(env.document.querySelector('#player .game-viewport .loading-activity'), null);
   assertReplayPreloadRetired(session, f);
 
   await click('[data-book-category="all"]');
@@ -3102,7 +3659,7 @@ test('room settings reload overlay is viewport-scoped and requires an explicit r
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06']});
   const session = api.getTestSession();
-  await until(() => !!session.room.service.getSnapshot().room, 'room entered');
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room resources already prepared');
   const saved = session.settings.getSnapshot();
   await React.act(async () => {session.settings.setOption('alwaysHitbox', !saved.options.alwaysHitbox);});
   await until(() => !!env.document.querySelector('.room-resource-reload'), 'reload overlay');
@@ -3314,7 +3871,8 @@ test(`room Leave retires the ${mobileDevice?'mobile':'desktop'} ${game} ${specta
 for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
  test(`actual BrowserLauncher: ${mobileDevice ? 'mobile' : 'desktop'} ${game} spectator return retains its Runtime and settles each launch cover`, async t => {
   const originalAgent=env.window.navigator.userAgent; t.onTestFinished(()=>Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:originalAgent}));
-  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? 'Mozilla/5.0 Android Mobile' : 'Mozilla/5.0 Desktop'});
+  const androidEdge=mobileDevice && game==='th09';
+  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice ? `Mozilla/5.0 Android Mobile${androidEdge?' EdgA/142.0':''}` : 'Mozilla/5.0 Desktop'});
   const orientation=Object.getOwnPropertyDescriptor(env.window.screen,'orientation'),locks=[];
   if(mobileDevice){
    Object.defineProperty(env.window.screen,'orientation',{configurable:true,value:{type:'portrait-primary',async lock(value){locks.push(value);},unlock(){},addEventListener(){},removeEventListener(){}}});
@@ -3343,6 +3901,7 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    assert.equal(f.native.options.netplaySpectator,true);
    assert.equal(f.order.filter(value=>value==='fullscreen-enter').length,fullscreenRequests,'spectating never requests fullscreen automatically');
    assert.equal(node('#player').classList.contains('room-workspace'),true,'the running spectator remains in the room player');
+   assert.equal(node('.room-workspace-preparation .loading-activity').dataset.loadingContext, 'multiplayer');
    assert.equal(env.document.querySelector('#touchHud'),null,'spectating has no gameplay touch buttons');
    assert.equal(env.document.querySelector('#touchEscape'),null);
    assert.equal(env.document.querySelector('#touchHelpOpen'),null);
@@ -3404,8 +3963,11 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    }
    const frame=node('#gameFrame'),returns=f.outbound.filter(m=>m.command==='return-room').length;
    const route=f.router.state.location;
+   const orientationRequests=locks.length;
    await click('.room-workspace-fullscreen');
    assert.equal(f.fullscreen,node('#player'));
+   if(androidEdge) assert.deepEqual(locks.slice(orientationRequests),['landscape'],'Android Edge requests landscape on playback fullscreen entry');
+   else assert.ok(!locks.slice(orientationRequests).includes('landscape'),'other browsers keep their original fullscreen orientation');
    assert.equal(node('#player').classList.contains('room-workspace'),false);
    assert.equal(env.document.querySelector('#mpRoomView'),null,'fullscreen never renders a room page over the game');
    assert.equal(env.document.querySelector('#touchHud'),null,'spectator fullscreen never mounts gameplay buttons');
@@ -3413,7 +3975,12 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    assert.ok(node('#playbackExit'));
    if(game!=='th09'){
     assert.ok(node('#cooperativeSpectatorTimeline'),'normal spectator timeline remains available in fullscreen');
-    assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'seek, pause and live controls start expanded');
+    assert.equal(node('#cooperativeSpectatorDetails').hidden,mobileDevice,'mobile fullscreen keeps the existing compact timeline');
+    if(mobileDevice){
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+     assert.equal(node('#cooperativeSpectatorDetails').hidden,false,'compact controls can still be expanded');
+     await click('#cooperativeSpectatorTimeline .spectator-toggle');
+    }
     if(game==='th075'&&attempt===0)assert.equal(node('.spectator-score-value').textContent,'<2 : 1>');
    }
    if(mobileDevice){
@@ -3452,19 +4019,30 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
  });
 }
 
-for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,false]) test(`actual BrowserLauncher: ${mobileDevice?'mobile':'desktop'} player fullscreen returns to the live room picture (${nativeFullscreen?'browser fullscreen':'blocked then retried'})`,async t=>{
+async function assertTh09TouchActions(outbound){
+ const send=(id,type)=>React.act(async()=>node(id).dispatchEvent(new env.window.PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:7})));
+ for(const id of ['#touchFire','#touchFocus']){
+  await send(id,'pointerdown');assert.equal(node(id).getAttribute('aria-pressed'),'true');
+  await send(id,'pointerup');assert.equal(node(id).getAttribute('aria-pressed'),'false');
+ }
+ const bombSerial=()=>outbound.findLast(message=>message.command==='touch-controls')?.bombSerial??0;
+ const before=bombSerial();await send('#touchBomb','pointerdown');assert.equal(bombSerial(),before+1);
+}
+
+for (const game of ['th06','th09']) for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,false]) test(`actual BrowserLauncher: ${game} ${mobileDevice?'mobile':'desktop'} player fullscreen returns to the live room picture (${nativeFullscreen?'browser fullscreen':'blocked then retried'})`,async t=>{
  const request=env.window.HTMLElement.prototype.requestFullscreen;
  t.onTestFinished(()=>{env.window.HTMLElement.prototype.requestFullscreen=request;});
  if(!nativeFullscreen)env.window.HTMLElement.prototype.requestFullscreen=async()=>{throw new env.window.DOMException('Fullscreen unavailable','NotSupportedError');};
  const agent=env.window.navigator.userAgent;t.onTestFinished(()=>Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:agent}));
  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice?'Mozilla/5.0 Android Mobile':'Mozilla/5.0 Desktop'});
- const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],seedStorage(storage){
-  storage.values.set(api.gamePreferenceStorageKey('th06mp'),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
+ const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const tabletTouch=game==='th09'&&mobileDevice;
+ const f=await mountBrowser({initial:`/?game=${product}&mpRoom=1234`,host,socketBoundary:true,seedPackages:[game],touchDevice:tabletTouch,mobileDevice,seedStorage(storage){
+  storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
- const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,predictionLimit:8,startSerial:2,
+ const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
  await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,room});});
@@ -3478,7 +4056,7 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
  }
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};
  f.native.__eaglerNetplayTransport='relay';
- f.native[api.multiplayerConfigForProduct('th06mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
+ f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await React.act(async()=>f.native.emit('first-frame'));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'player first frame and gameplay path settled');
  assert.ok(f.fullscreen === (nativeFullscreen ? node('#player') : null), 'Start fullscreen state: ' + JSON.stringify({element: f.fullscreen?.id, classes: node('#player').className, expanded: session.getSnapshot().roomPlayerExpanded, events: f.order.filter(event => event.startsWith('fullscreen'))}));
@@ -3495,7 +4073,11 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
  assert.equal(node('.room-workspace-preparation').hidden,true);
  assert.ok(!env.document.querySelector('#fullscreenToggle'), 'The room picture uses the room fullscreen action');
  assert.ok(node('.room-workspace-fullscreen'));
- assert.equal(node('#player').classList.contains('pc98-room-touch-active'), false);
+ assert.equal(node('#player').dataset.roomTouch, tabletTouch ? 'th09' : undefined);
+ if(tabletTouch){
+  assert.equal(node('#player').classList.contains('touch-enabled'),true,'the live touch preference survives the Player class change');
+  await assertTh09TouchActions(f.outbound);
+ }
  assert.equal(frame.hasAttribute('inert'),false,'embedded Runtime stays active for native spectator initialization');
  assert.equal(frame.tabIndex,-1);
  assert.equal(frame.contentDocument.dispatchEvent(new env.window.KeyboardEvent('keyup',{code:'KeyZ',bubbles:true,cancelable:true})),true,'embedded Runtime can still clear synthetic keyboard transitions');
@@ -3540,10 +4122,33 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
  }
 });
 
+test('TH09 solo keeps tablet touch controls and the same game frame after fullscreen exit',async()=>{
+ const f=await mountBrowser({initial:'/?game=th09',host:developmentAcquisitionHost(['th09']),seedPackages:['th09'],
+  mobileDevice:true,touchDevice:true,seedStorage(storage){
+   storage.values.set(api.gamePreferenceStorageKey('th09'),JSON.stringify({music:'none',options:{touchEnabled:true,touchFocusMode:'hold-button'}}));
+  }});
+ const session=api.getTestSession();
+ await until(()=>node('#launchText').textContent===api.translate(session.getSnapshot().locale,'action.start')&&!node('#launch').disabled,'installed TH09 is ready to start');
+ await click('#launch');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>session.getRuntime().getSnapshot().launched,'TH09 solo launched',15_000);
+ assert.equal(f.fullscreen,node('#player'));
+ const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch;
+ await React.act(async()=>env.document.exitFullscreen());
+ assert.ok(node('#player').classList.contains('touch-enabled'));
+ assert.equal(node('#player').hasAttribute('data-room-touch'),false);
+ for(const id of ['#touchFire','#touchBomb','#touchFocus'])assert.equal(node(id).hidden,false);
+ await assertTh09TouchActions(f.outbound);
+ assert.equal(node('#gameFrame'),frame);
+ assert.equal(session.getRuntime().getSnapshot().epoch,epoch);
+});
+
 for (const device of [
-  {name: 'iPhone', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15', standalone: true},
-  {name: 'iPad desktop user agent', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', standalone: false},
-]) test(`Apple PWA on ${device.name} keeps multiplayer playable in viewport fullscreen`, async t => {
+  {name: 'iPhone PWA', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15', standalone: 'navigator'},
+  {name: 'iPad PWA with desktop user agent', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', standalone: 'media'},
+  {name: 'iPhone Safari without element fullscreen', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15'},
+  {name: 'iPad Safari rejecting fullscreen after system exit', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', nativeExit: true},
+]) test(`Apple room fullscreen on ${device.name} keeps the same running multiplayer game`, async t => {
   const {navigator, HTMLElement, matchMedia} = env.window;
   const agent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
   const requestFullscreen = HTMLElement.prototype.requestFullscreen;
@@ -3555,14 +4160,18 @@ for (const device of [
     HTMLElement.prototype.requestFullscreen = requestFullscreen;
   });
   Object.defineProperty(navigator, 'userAgent', {configurable: true, value: device.agent});
-  if (device.standalone) Object.defineProperty(navigator, 'standalone', {configurable: true, value: true});
-  else env.window.matchMedia = query => query === '(display-mode: standalone)'
+  if (device.standalone === 'navigator') Object.defineProperty(navigator, 'standalone', {configurable: true, value: true});
+  if (device.standalone === 'media') env.window.matchMedia = query => query === '(display-mode: standalone)'
     ? {...matchMedia(query), matches: true}
     : matchMedia(query);
-  HTMLElement.prototype.requestFullscreen = device.standalone ? undefined : async () => {
-    fullscreenRequests++;
-    throw new env.window.DOMException('Fullscreen unavailable', 'NotSupportedError');
-  };
+  HTMLElement.prototype.requestFullscreen = undefined;
+  if (device.nativeExit || device.standalone === 'media') {
+    HTMLElement.prototype.requestFullscreen = async function (options) {
+      fullscreenRequests++;
+      if (device.nativeExit && fullscreenRequests === 1) return requestFullscreen.call(this, options);
+      throw new env.window.DOMException('Fullscreen unavailable', 'NotSupportedError');
+    };
+  }
 
   const host = developmentAcquisitionHost(['th06']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
@@ -3600,28 +4209,41 @@ for (const device of [
   assertExpanded();
   const ownsFullscreenEntry = () => Boolean(f.router.state.location.state?.launcherRoomFullscreen);
   await until(ownsFullscreenEntry, 'match start adds the fullscreen history entry');
-  await React.act(async () => env.document.dispatchEvent(new env.window.Event('webkitfullscreenchange')));
-  assertExpanded();
-  await click('#fullscreenToggle');
+  if (device.nativeExit) {
+    assert.equal(f.fullscreen, node('#player'));
+    await React.act(async () => env.document.exitFullscreen());
+  } else {
+    assert.equal(f.fullscreen, null);
+    await React.act(async () => env.document.dispatchEvent(new env.window.Event('webkitfullscreenchange')));
+    assertExpanded();
+    await click('#fullscreenToggle');
+  }
   await until(() => !ownsFullscreenEntry(), 'leaving fullscreen settles room navigation');
   assert.ok(node('#player').classList.contains('room-workspace'));
   assert.equal(frame.tabIndex, -1);
   await click('.room-workspace-fullscreen');
   assertExpanded();
+  assert.equal(f.fullscreen, null, 'the room remains fullscreen in the page when WebKit cannot enter native fullscreen');
   await until(ownsFullscreenEntry, 'manual fullscreen adds its own history entry');
   await browserBack();
   await until(() => node('#player').classList.contains('room-workspace'), 'Back returns to the live room');
+  await until(() => !ownsFullscreenEntry(), 'Back removes the fullscreen history entry');
+  await click('.room-workspace-fullscreen');
+  assertExpanded();
+  await click('#fullscreenToggle');
+  await until(() => !ownsFullscreenEntry(), 'the fullscreen button exits the second entry');
+  assert.ok(node('#player').classList.contains('room-workspace'));
   assert.equal(node('#gameFrame'), frame);
   assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
   assert.equal(session.getRuntime().getSnapshot().launched, true);
   assert.equal(f.outbound.filter(m => m.command === 'return-room').length, 0);
-  assert.equal(fullscreenRequests, 0);
+  assert.equal(fullscreenRequests, device.nativeExit ? 3 : 0);
 });
 
 for(const presented of [true,false])test(`room ready requires native game menu presentation (${presented?'presented':'rejected'})`,async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'join',s:true});
- const f=await mountBrowser({initial:'/?j='+invite,host,autoReady:false,socketBoundary:true,seedPackages:['th09']});
+ const f=await mountBrowser({initial:'/?j='+invite+'&lang=en',host,autoReady:false,socketBoundary:true,seedPackages:['th09']});
  const session=api.getTestSession();
  await until(()=>!!f.native?.envelope,'native program loading',15_000);f.holdRoomPreview=true;
  await React.act(async()=>f.native.emit('ready',{roomPreview:true}));
@@ -3637,26 +4259,109 @@ for(const presented of [true,false])test(`room ready requires native game menu p
  else assert.notEqual(node('#mpRoomResourceLabel').textContent,'Game loaded');
 });
 
-test('room resources can become ready when the Runtime has no native lobby preview',async()=>{
+test('room loading stays visible until the initial roster sync when resources are already ready',async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'join',s:true});
  const f=await mountBrowser({initial:'/?j='+invite,host,autoReady:false,socketBoundary:true,seedPackages:['th09']});
  const session=api.getTestSession();
  await until(()=>!!f.native?.envelope,'native program loading',15_000);
+ const loader=node('.room-workspace-preparation .loading-activity');
+ assert.equal(loader.dataset.loadingContext,'multiplayer');
+ assert.ok(loader.querySelector('[data-loading-scene]'));
+ assert.ok(loader.querySelector('.loading-activity-tip span').textContent);
  f.holdRoomPreview=true;
  await React.act(async()=>f.native.emit('ready'));
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','prepared without a title preview');
  assert.equal(session.getRuntime().getSnapshot().phase,'prepared');
  assert.equal(f.outbound.some(message=>message.command==='prepare-room'),false);
+ assert.equal(node('.room-workspace-preparation .loading-activity'),loader);
+ const waiting=session.room.service.getSnapshot().room;
+ assert.equal(waiting.synced,false);
+ assert.equal(node('#mpRoomConnection').textContent,api.translate(session.getSnapshot().locale,
+  waiting.connection === 'reconnecting' ? 'multiplayer.reconnecting' : 'multiplayer.connectingRoom'));
+ const socket=f.sockets.at(-1);
+ await React.act(async()=>socket.open());
+ assert.equal(node('#mpRoomConnection').textContent,api.translate(session.getSnapshot().locale,'multiplayer.syncingMembers'));
+ await React.act(async()=>socket.message({type:'state',room:{
+  code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,startSerial:0,seats:[null,null],spectators:[],
+ }}));
+ assert.equal(session.room.service.getSnapshot().room.synced,true);
+ assert.equal(loader.isConnected,false,'the initial room snapshot removes the animation');
 });
 
 test('ordinary game loading reports success only after its first frame',async()=>{
  const f=await mountBrowser(),session=api.getTestSession();
+ const ready = api.translate(session.getSnapshot().locale,'runtime.readyStatus');
  await start();await until(()=>session.getRuntime().getSnapshot().launched,'game acknowledged launch');
  assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
- assert.doesNotMatch(node('#playerStatus').textContent,/^(Ready|Running)$/);
+ assert.notEqual(node('#playerStatus').textContent,ready);
+ const cover = node('#player .player-loading-cover');
+ assert.ok(cover.querySelector('[data-loading-scene]'));
+ assert.ok([...cover.querySelectorAll('.loading-scene-portrait')].some(image=>image.getAttribute('src')));
+ assert.ok(cover.querySelector('.loading-activity-tip span')?.textContent);
  await React.act(async()=>f.native.emit('first-frame'));
- assert.equal(session.getRuntime().getSnapshot().firstFrame,true);assert.equal(node('#playerStatus').textContent,'Ready');
+ assert.equal(session.getRuntime().getSnapshot().firstFrame,true);assert.equal(node('#playerStatus').textContent,ready);
+ assert.equal(cover.isConnected,false,'the loader leaves when a real frame arrives');
+});
+
+test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+ const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const f=await mountBrowser({initial:'/?game=th09',host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
+  for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
+ }});
+ const session=api.getTestSession();
+ await until(()=>node('#launchText').textContent===api.translate(session.getSnapshot().locale,'action.start')&&!node('#launch').disabled,'installed TH09 is ready to start');
+ await click('#launch');
+ await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'ordinary TH09 startup');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>session.getRuntime().getSnapshot().launched,'ordinary TH09 title launched');
+ await React.act(async()=>{
+  f.native.emit('first-frame');f.native.emit('network-request');
+  session.titleNetwork.setCode('1234');session.titleNetwork.join();
+ });
+ await until(()=>f.sockets.length>0,'title room opened');
+ const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
+ const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:0,
+  seats:[{clientId:localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[]};
+ await React.act(async()=>{socket.open();socket.message({type:'state',room});});
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
+ await React.act(async()=>socket.message({type:'start',serial:2,room:{...room,phase:'running',startSerial:2}}));
+ await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','title room starts swapping Runtime');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>session.getRuntime().getSnapshot().launched&&session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','multiplayer Runtime launched');
+ assert.equal(session.getSnapshot().roomLaunchStage,'runtime');
+ const cover=node('#player .player-loading-cover');
+ assert.equal(cover.querySelector('.loading-activity').dataset.loadingContext,'multiplayer');
+ assert.ok(cover.querySelector('[data-loading-scene]'));
+ await React.act(async()=>f.native.emit('first-frame'));
+ await until(()=>session.getSnapshot().roomLaunchStage==='path','first frame still waits for gameplay transport');
+ assert.equal(cover.isConnected,true);
+ f.native.Module={eaglerOptions:{netplayMode:'lan'}};
+ f.native.__eaglerNetplayTransport='relay';
+ f.native[api.multiplayerConfigForProduct('th09mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
+ await until(()=>session.getSnapshot().roomLaunchStage===null,'transport ready uncovers the game');
+ assert.equal(cover.isConnected,false);
+});
+
+test('room game check shows the shared activity until its first frame',async()=>{
+ const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06']});
+ const session=api.getTestSession();
+ const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
+ await React.act(async()=>{socket.open();socket.message({type:'state',room:{
+  code:'1234',playerCount:2,difficulty:1,phase:'lobby',inputDelay:0,predictionLimit:8,startSerial:0,
+  seats:[{clientId:localId,name:'A',loadout:0,ready:false},null],spectators:[],
+ }});});
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room menu prepared',15_000);
+ let check;
+ await React.act(async()=>{check=session.room.service.checkGame();});
+ await until(()=>session.getRuntime().getSnapshot().launched,'check game launched');
+ const loader=node('.room-workspace-preparation .loading-activity');
+ assert.equal(loader.dataset.loadingContext,'multiplayer');
+ assert.ok(loader.querySelector('[data-loading-scene]'));
+ assert.ok(loader.querySelector('.loading-activity-status').textContent.startsWith(api.translate(session.getSnapshot().locale,'multiplayer.checkingGame').replace(/…$/, '')));
+ await React.act(async()=>{f.native.emit('first-frame');await check;});
+ assert.equal(loader.isConnected,false);
 });
 
 test('an existing native menu without a room preload record survives role changes and Ready',async()=>{
@@ -3919,6 +4624,20 @@ test('actual BrowserLauncher: room loading renders authenticated Runtime byte pr
  assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
 });
 
+test('th075 room opens the shared installer directly despite a saved legacy resource mode',async()=>{
+ const host=developmentAcquisitionHost(['th075']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ host.games.th075.th075MultiplayerAssets={path:'assets/th075mp/'+'a'.repeat(64)+'.json',sha256:'a'.repeat(64)};
+ await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,
+   seedStorage:storage=>storage.values.set('eagler-touhou-th075mp-resource-mode-v1','lazy')});
+ await until(()=>env.document.querySelector('.install-resource-required'),'shared resource installer');
+ assert.ok(node('[data-install-action="import"]'));
+ assert.ok(node('[data-install-action="download"]'));
+ assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
+ assert.equal(env.document.querySelector('[data-install-action="normal"]'),null);
+ assert.equal(env.document.querySelector('button[aria-label="Installation mode"]'),null);
+ assert.notEqual(api.getTestSession().room.service.getSnapshot().preparation?.status,'ready','the legacy preference cannot skip installation');
+});
+
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
  const host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
  const f=await mountBrowser({initial:'/?game='+game+'mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();
@@ -3946,3 +4665,63 @@ test('actual BrowserLauncher: save choice runs after native preparation and befo
  const order=api.getCloudSaveEvents().map(event=>event.type);
  assert.ok(order.indexOf('beforeStart')<order.indexOf('started'));
 });
+
+
+test('game settings open all sections by default and remember manual collapse', async () => {
+  await mountBrowser({initial:'/?game=th06&lang=en'});
+  await click('#gameSettingsOpen');
+  const settings='.book-game-detail-settings';
+  for (const selector of ['#displayOptions .options-group-head','.input-settings-heading','#mobileOptionsToggle','#audioOptions .options-group-head','#fileOptions .options-group-head','#advancedOptions .options-group-head']) {
+    assert.equal(node(settings+' '+selector).getAttribute('aria-expanded'),'true',selector);
+  }
+  await click(settings+' #fileOptions .options-group-head');
+  assert.equal(node(settings+' #fileOptions .options-group-head').getAttribute('aria-expanded'),'false');
+  await click('.book-game-settings-back');
+  await click('#gameSettingsOpen');
+  assert.equal(node(settings+' #fileOptions .options-group-head').getAttribute('aria-expanded'),'false');
+});
+
+ test('loading artwork has readable fallback while assets stall and recovers after load',async()=>{
+  const element=env.document.createElement('div');
+  element.innerHTML='<strong class="loading-activity-status"><span class="sr-only">Loading</span><img src="https://assets.invalid/slow.svg"></strong>';
+  env.document.body.append(element);
+  const image=element.querySelector('img'), label=element.querySelector('span');
+  Object.defineProperty(image,'complete',{value:false,configurable:true});
+  Object.defineProperty(image,'naturalWidth',{value:128,configurable:true});
+  image.decode=()=>Promise.resolve();
+  const dispose=api.prepareLoadingActivity(element);
+  try {
+    await new Promise(resolve=>setTimeout(resolve,2100));
+    assert.equal(element.dataset.assetsReady,'fallback');
+    assert.equal(label.classList.contains('sr-only'),false);
+    image.dispatchEvent(new env.window.Event('load'));await tick();
+    assert.equal(element.dataset.assetsReady,'true');
+    assert.equal(label.classList.contains('sr-only'),true);
+  } finally {dispose();element.remove();}
+ });
+
+ test('loading artwork keeps its status when an asset fails',async()=>{
+  const element=env.document.createElement('div');
+  element.innerHTML='<strong class="loading-activity-status"><span class="sr-only">Loading</span><img src="https://assets.invalid/missing.svg"></strong>';
+  env.document.body.append(element);
+  const image=element.querySelector('img');
+  Object.defineProperty(image,'complete',{value:true});
+  Object.defineProperty(image,'naturalWidth',{value:0});
+  const dispose=api.prepareLoadingActivity(element);await tick();
+  assert.equal(element.dataset.assetsReady,'fallback');
+  assert.equal(element.querySelector('span').classList.contains('sr-only'),false);
+  dispose();element.remove();
+ });
+
+ test('loading artwork waits for every decode and ignores disposal',async()=>{
+  const element=env.document.createElement('div');env.document.body.append(element);
+  const images=[0,1].map(i=>{const image=env.document.createElement('img');image.src='https://assets.invalid/'+i;Object.defineProperty(image,'complete',{value:false,configurable:true});Object.defineProperty(image,'naturalWidth',{value:128});element.append(image);return image;});
+  let release;images[0].decode=()=>Promise.resolve();images[1].decode=()=>new Promise(resolve=>{release=resolve;});
+  const dispose=api.prepareLoadingActivity(element);
+  images[0].dispatchEvent(new env.window.Event('load'));await tick();assert.equal(element.dataset.assetsReady,'false');
+  images[1].dispatchEvent(new env.window.Event('load'));await tick();assert.equal(element.dataset.assetsReady,'false');
+  release();await tick();assert.equal(element.dataset.assetsReady,'true');dispose();
+  element.dataset.assetsReady='false';let settle;Object.defineProperty(images[0],'complete',{value:true,configurable:true});
+  images[0].decode=()=>new Promise(resolve=>{settle=resolve;});const cancel=api.prepareLoadingActivity(element);cancel();settle();await tick();assert.equal(element.dataset.assetsReady,'false');
+  element.remove();
+ });

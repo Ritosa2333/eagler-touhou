@@ -8,6 +8,29 @@
     }
   },
   "games": {
+    "th16": {
+      "builder": "prebuilt",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "portable/build.mjs"
+        ],
+        "commonInputs": [
+          "third_party/imgui/imgui.h",
+          "include/eagler/thprac/PracticeNavigation.hpp"
+        ]
+      },
+      "workspaceRepository": "th16",
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": true,
+            "thprac": true
+          },
+          "cache": {}
+        }
+      }
+    },
     "th05": {
       "builder": "prebuilt",
       "sourceBuild": {
@@ -208,6 +231,11 @@
       "workspaceRepository": "th075",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": [
+          "formats/th075-content.mjs",
+          "formats/th075-content.d.mts",
+          "tools/cp932.mjs"
+        ],
         "build": [
           "web/scripts/build-sdl.mjs",
           "--release",
@@ -434,6 +462,34 @@
         }
       }
     },
+    "th128": {
+      "builder": "prebuilt",
+      "workspaceRepository": "th128",
+      "sourceBuild": {
+        "kind": "managed-import",
+        "build": [
+          "tools/package-launcher-runtime.mjs"
+        ],
+        "commonMarker": "contracts/product-catalog.mjs"
+      },
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
+        },
+        "multiplayer": {
+          "workspaceRepository": "th128mp",
+          "features": {
+            "thcrap": false,
+            "thprac": false
+          },
+          "cache": {}
+        }
+      }
+    },
     "th13": {
       "builder": "prebuilt",
       "sourceBuild": {
@@ -479,6 +535,9 @@
       "workspaceRepository": "th17",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": [
+          "tools/cp932.mjs"
+        ],
         "build": [
           "web/scripts/build-sdl-application.mjs",
           "--release"
@@ -650,6 +709,52 @@
           "scripts/build-eagler.mjs"
         ],
         "commonMarker": "browser/directory-keyboard.mjs"
+      }
+    },
+    "thsss": {
+      "builder": "prebuilt",
+      "workspaceRepository": "thsss",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "scripts/build-eagler.mjs"
+        ]
+      },
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
+        }
+      }
+    },
+    "th143": {
+      "builder": "prebuilt",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "tools/build-eagler.mjs"
+        ],
+        "commonMarker": "browser/directory-keyboard.mjs",
+        "commonInputs": [
+          "browser/directory-keyboard.mjs",
+          "browser/keyboard-input-bridge.mjs",
+          "browser/keyboard-owners.mjs",
+          "browser/direct-input-bridge.mjs",
+          "browser/local-replay.mjs"
+        ]
+      },
+      "workspaceRepository": "th143",
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
+        }
       }
     },
     "thkkd": {

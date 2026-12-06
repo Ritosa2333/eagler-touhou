@@ -9,7 +9,7 @@ const REPLAY_MAX_STEPS=4,REPLAY_BUDGET_MS=6,CONFIRMED_REPLAY_BUDGET_MS=16;
 const metrics={captureMs:0,captures:0,stepMs:0,steps:0,replaySteps:0,restoreMs:0,restores:0,confirmMs:0,confirmations:0,hashMs:0,hashes:0,presentMs:0,presentations:0,bitmapMs:0,bitmaps:0,nativeMs:0,nativeSteps:0,nativeMaxMs:0,statusMs:0,queueMs:0,commands:0};
 const slowSteps=[];let detailAt=-Infinity,lastGameAt=-Infinity,lastGameStep=-6;
 function timed(kind,count,action){const at=performance.now();try{return action();}finally{metrics[kind]+=performance.now()-at;metrics[count]++;}}
-globalThis.th02WorkerHost={canvas:new OffscreenCanvas(640,400),audioContext,
+globalThis.th02WorkerHost={requestRestart:()=>send({type:'restart-vote'}),canvas:new OffscreenCanvas(640,400),audioContext,
  captureAudioState:()=>({music:replayMusic.capture()}),
  restoreAudioState(saved){const events=replayMusic.restore(saved?.music);send({type:'replay-audio-reset',events});},
  recordNative(costMs,frame,replay){metrics.nativeMs+=costMs;metrics.nativeSteps++;metrics.nativeMaxMs=Math.max(metrics.nativeMaxMs,costMs);if(costMs>30){slowSteps.push({frame,replay,costMs});if(slowSteps.length>120)slowSteps.shift();}},

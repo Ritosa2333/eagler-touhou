@@ -16,7 +16,7 @@ const project = fileURLToPath(new URL('../../', import.meta.url));
 let work, owner;
 before(async () => {
   await mkdir(resolve(project, '.cache'), { recursive: true });
-  work = await mkdtemp(resolve(project, '.cache/room-owners-'));
+  work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/room-owners-'));
   const file = resolve(work, 'owners.mjs');
   await build({
     absWorkingDir: project,
@@ -35,6 +35,8 @@ before(async () => {
     export {createMultiplayerRoomSessionStore,multiplayerRoomSessionStorageKey} from './src/launcher/multiplayer-room-session.mts';
     export {createMultiplayerPreferenceStore} from './src/launcher/multiplayer-preferences.mts';
     export {encodeRoomInvite,decodeRoomInvite} from './src/launcher/room-invite.mts';
+    export {buildMultiplayerRuntimeOptions} from './src/launcher/multiplayer-runtime-options.mts';
+    export {buildMultiplayerLobbyRelayUrl} from './src/launcher/multiplayer-relay-url.mts';
   `,
     },
     outfile: file,
@@ -415,6 +417,19 @@ function roomFixture(extra = {}) {
   const service = owner.createMultiplayerRoom(ports);
   return { service, ports, clock, sockets, events, decisions, settings, ...storage };
 }
+test('th09 missing charge settings use native rules and preserve an explicit opt-in', () => {
+  for(const [value,expected] of [[undefined,true],[false,false],[true,true]]){
+    const setting=value===undefined?{}:{disableLocalChargePriority:value};
+    const runtime=owner.buildMultiplayerRuntimeOptions({url:'wss://relay.invalid/?room=th09mp-1234',player:0,playerCount:2,seed:1,difficulty:1,loadouts:[{character:0,shot:0},{character:1,shot:0}],...setting},PRODUCT_GAMES.th09.multiplayer);
+    assert.equal(runtime.netplayDisableLocalChargePriority,expected);
+    const relay=owner.buildMultiplayerLobbyRelayUrl('wss://relay.invalid/',{product:'th09mp',roomCode:'1234',clientId:'client123456',intent:'create',...setting});
+    assert.equal(new URL(relay.url).searchParams.get('disableLocalChargePriority'),expected?'1':'0');
+    const store=owner.createMultiplayerRoomSessionStore({storage:stores().session});
+    store.save('th09mp',{room:{code:'1234',playerCount:2,difficulty:1,created:true,...setting},seat:0,ready:false,spectatorRequested:false,roomSettingsOpen:false});
+    assert.equal(store.load({product:'th09mp',roomCode:'1234',playerCounts:[2],difficulties:['0','1']}).room.disableLocalChargePriority,expected);
+  }
+});
+
 test('directory TH09 creation keeps original charging when the saved room is restored', async () => {
   const published = manifest();
   published.games.th09 = {
@@ -440,32 +455,38 @@ test('directory TH09 creation keeps original charging when the saved room is res
     directory.service.dispose();
   }
 });
-test('room creation ignores legacy room names from storage and the relay', async () => {
+test('room name draft stays out of the invite and is submitted once after host seating', async () => {
   const directory = await liveDirectory();
   const room = roomFixture({sessions:directory.sessions,identity:directory.identity});
   try {
     directory.sockets[0].message(directoryState({roomNames:true}));
     assert.equal(directory.service.prepareForm('create'),true);
+    directory.service.updateForm({roomName:'弹'.repeat(11)});
+    assert.equal(directory.service.submitForm(),'unavailable');
+    const text = '速通练习';
+    directory.service.updateForm({roomName:text});
     assert.equal(directory.service.submitForm(),'close');
     directory.service.formDidClose();
     const invite = directory.navigation[0];
-    const sessionKey = owner.multiplayerRoomSessionStorageKey('th06mp');
-    const draft = JSON.parse(directory.session.getItem(sessionKey));
-    assert.ok(draft.room.code);
-    directory.session.setItem(sessionKey,JSON.stringify({...draft,initialRoomName:'速通练习'}));
+    const token = new URL(invite).searchParams.get('j');
+    assert.ok(!Buffer.from(token,'base64url').toString().includes(text));
     assert.equal(room.service.restoreInvite(invite),true);
     const socket = room.sockets[0], id = directory.identity.lobbyClientId('th06mp');
     socket.open();
-    const code = draft.room.code;
-    socket.message({type:'state',roomNames:true,room:roomState(id,{code,seats:[null,null]})});
-    socket.message({type:'state',room:roomState(id,{code,roomName:'速通练习'})});
-    const state = room.service.getSnapshot();
-    assert.equal(state.seat,0);
-    assert.equal(state.room.roomName,undefined);
-    assert.equal(JSON.parse(directory.session.getItem(sessionKey)).initialRoomName,undefined);
-    socket.message({type:'room-name-status',status:'approved'});
-    assert.equal(room.service.getSnapshot(),state);
-    assert.equal(socket.sent.some(message=>message.type==='set-room-name'),false);
+    const messages=()=>socket.sent.filter(m=>m.type==='set-room-name');
+    socket.message({type:'state',roomNames:true,room:roomState(id,{seats:[null,null]})});
+    assert.deepEqual(messages(),[]);
+    socket.message({type:'state',room:roomState(id)});
+    const saved = directory.sessions.load({product:'th06mp',roomCode:room.service.getSnapshot().room.code,playerCounts:[2],difficulties:[0]});
+    assert.ok(saved);
+    assert.equal(saved.initialRoomName,undefined);
+    socket.message({type:'state',room:roomState(id)});
+    assert.deepEqual(messages(),[{type:'set-room-name',roomName:text}]);
+    socket.message({type:'room-name-status',status:'reviewing'});
+    assert.equal(room.service.getSnapshot().roomNameStatus,'reviewing');
+    assert.equal(room.service.getSnapshot().room.roomName,null);
+    socket.message({type:'state',room:roomState(id,{roomName:text})});
+    assert.equal(room.service.getSnapshot().room.roomName,text);
   } finally {
     room.service.dispose();
     directory.service.dispose();
@@ -1362,6 +1383,10 @@ function preparationFixture({
   };
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: async context => {
+      events.push(['sheet']);
+      if (!noCatalog) await acquisition.installPublished('th06', {addComponents: [], signal: context.signal});
+    },
     metadataReady: async () => {
       events.push(['metadata']);
     },
@@ -1398,6 +1423,26 @@ function preparationFixture({
     emit: (snapshot) => onChange(snapshot),
   };
 }
+
+for(const mode of ['split','missing-index','import','local'])test(`th075 room resource source is shared with native preparation (${mode})`,async()=>{
+  const controller=new AbortController(),events=[];
+  let generation=mode==='local'?{game:'th075'}:null;
+  const host={shared:{resourceMode:mode==='import'?'import':'external',runtimeManifest:'runtime-manifest.json'},games:{th075:{
+    multiplayerRuntime:'runtime/th075/mp.html',
+    ...(mode==='missing-index'?{}:{th075MultiplayerAssets:{path:'assets/th075mp/index.json',sha256:hash}}),
+  }}};
+  const service=owner.createRoomPreparation({
+    acquisition:{getMetadata:()=>({siteManifest:host}),getGameVersion:()=> 'original',
+      readCurrent:async()=>({generation,installation:generation?{source:'local'}:null}),refreshInstalled:async()=>{},
+      fetchImpl:async()=>assert.fail('preparation gate cannot download full game data')},
+    requestInstallation:async()=>{events.push('install');generation={game:'th075'};},metadataReady:async()=>{},
+    activeWorker:async()=>null,baseUrl:'https://launcher.invalid/',translate:key=>key,
+    dependencies:{prepareRuntime:async()=>{events.push('program');return {generation:hash};}},
+  });
+  const result=await service.prepare({product:'th075mp',signal:controller.signal,isCurrent:()=>true},()=>{});
+  assert.equal(result.runtimeGeneration,hash);
+  assert.deepEqual(events,mode==='local'?['program']:['install','program']);
+});
 
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {
   const fixture = preparationFixture({ installed: false });
@@ -1480,6 +1525,7 @@ test('fresh development room installs declared DATA through canonical acquisitio
   });
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: context => acquisition.acquire({productId: context.product, gameVersion: 'original', music: 'none', language: 'ja', signal: context.signal}),
     metadataReady: async () => {},
     baseUrl: 'https://launcher.invalid/',
     translate: (key) => key,
@@ -1563,15 +1609,15 @@ test('room preparation classifies install errors while preserving original cance
   const fixture = preparationFixture({ installed: false, installError: failure });
   await assert.rejects(
     fixture.service.prepare(fixture.context, fixture.report),
-    (error) => error.gameDataAcquisition === true && error.cause === failure,
+    (error) => error === failure,
   );
   const cancelled = { name: 'AbortError', message: 'cancel' };
   const aborted = preparationFixture({ installed: false, installError: cancelled });
   await assert.rejects(aborted.service.prepare(aborted.context, aborted.report), (error) => error === cancelled);
   const missing = preparationFixture({ installed: false, noCatalog: true });
-  await assert.rejects(missing.service.prepare(missing.context, missing.report), /package.releaseNotReadyNoLocal/);
+  await assert.rejects(missing.service.prepare(missing.context, missing.report), {name: 'AbortError'});
   assert.equal(
-    missing.events.some(([kind]) => kind === 'metadata'),
+    missing.events.some(([kind]) => kind === 'sheet'),
     true,
   );
   assert.equal(
@@ -1942,7 +1988,7 @@ test('TH09 spectator invite joins without seating and waits for authoritative sp
 for(const product of spectatorProducts)
 test(`${product} resumes an admitted spectator launch after explicit resource recovery`,async()=>{
  let installed=false;
- const f=roomFixture({testBuild:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
+ const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
  f.service.enterRoom(product,'1234',false);await flush();const socket=f.sockets[0];socket.open();
  const timing=multiplayerInputTimingPolicy(multiplayerConfigForProduct(product));
  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,
@@ -2118,7 +2164,7 @@ test('TH09 directory admits full and starting rooms before spectator history is 
 });
 
 for(const product of spectatorProducts.filter(product=>!multiplayerConfigForProduct(product).inGameSelection))test(`Directory observer intent never auto-reserves a player seat: ${product}`,async()=>{
-  const f=roomFixture({testBuild:()=>true});
+  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true});
   assert.equal(f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true}),product),true);
   await flush();const socket=f.sockets.at(-1);socket.open();
   socket.message({type:'state',room:roomState('other_host',{seats:[{clientId:'other_host',name:'A',loadout:0,ready:true},{clientId:'other_guest',name:'B',loadout:1,ready:true}]})});

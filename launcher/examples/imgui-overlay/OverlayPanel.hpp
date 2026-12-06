@@ -513,6 +513,7 @@ private:
     bool rollback = true;
     bool autoDelay = true;
     bool disableCharge = false;
+    bool reworkPoFV = false;
     bool unrated = false;
     bool swarm = false;
     bool preferTurn = false;
@@ -774,6 +775,7 @@ private:
             settings = !settings;
             if (settings) {
                 privateRoom = stringField(info, "visibility") == "private";
+                reworkPoFV = field(info, "reworkPoFV", false);
                 disableCharge = field(info, "disableLocalChargePriority", false);
                 unrated = field(info, "unrated", false);
             }
@@ -795,10 +797,12 @@ private:
         if (host && ImGui::CollapsingHeader("对战规则")) {
             ImGui::Checkbox("私人房间", &privateRoom);
             ImGui::Checkbox("关闭本地优先蓄力", &disableCharge);
+            ImGui::Checkbox("平衡补丁（ReworkPoFV）", &reworkPoFV);
             ImGui::Checkbox("休闲对战", &unrated);
             if (ImGui::Button("应用规则"))
-                send({{"type", "settings"}, {"visibility", privateRoom ? "private" : "public"},
-                      {"disableLocalChargePriority", disableCharge}, {"unrated", unrated}});
+                send({{"type", "settings"}, {"playerCount", 2}, {"difficulty", field(info, "difficulty", 1)},
+                      {"visibility", privateRoom ? "private" : "public"},
+                      {"disableLocalChargePriority", disableCharge}, {"reworkPoFV", reworkPoFV}, {"unrated", unrated}});
             if (ImGui::Checkbox("回滚", &rollback) || (!rollback && ImGui::Checkbox("自动输入延迟", &autoDelay)))
                 timingSettings();
             if (!rollback && !autoDelay &&

@@ -68,9 +68,9 @@ async function mount({locale = 'zh-CN', saved = null, testBuild = true, strict =
   const updates = new Set(), events = new Set(), storageEvents = new Set();
   const hostFrames = new Map(), childFrames = new Map(), intervals = new Map(), writes = [];
   const subscriptions = {active: 0, added: 0, removed: 0, notifications: 0};
-  let serial = 0, time = 0, frameLimit60 = false, state = {epoch: 1, launched: false, firstFrame: false};
+  let serial = 0, time = 0, frameLimit60 = false, state = {epoch: 1, launched: false, firstFrame: false, source: 'https://runtime.invalid/game.html'};
   const documentIdentity = {};
-  const child = {requestAnimationFrame(fn) {childFrames.set(++serial, fn); return serial;}, cancelAnimationFrame(id) {childFrames.delete(id);}};
+  const child = {location: {href: state.source}, document: documentIdentity, requestAnimationFrame(fn) {childFrames.set(++serial, fn); return serial;}, cancelAnimationFrame(id) {childFrames.delete(id);}};
   const window = {
     requestAnimationFrame(fn) {hostFrames.set(++serial, fn); return serial;}, cancelAnimationFrame(id) {hostFrames.delete(id);},
     setInterval(fn, delay) {intervals.set(++serial, {fn, delay}); return serial;}, clearInterval(id) {intervals.delete(id);},

@@ -20,51 +20,56 @@ import {accountsEnabled} from '../../release-features';
 import { RoomElapsed } from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import {bookGameArtwork} from '../launcher/book-artwork';
-import {Th09RatingText} from '../room/Th09RatingText';
-import {Th09RatingCardsContext, type Th09Rating, type Th09RatingCards} from '../../services/th09-ratings';
+import {RatingText} from '../room/RatingText';
+import {RatingCardsContext, emptyRatingCards, type Rating, type RatingCards, type GameRatings} from '../../services/ratings';
+import {CompetitionContext} from '../../models/competition-context';
+import {competitiveGameForProduct,ratingGameForProduct,type CompetitiveGame} from '../../models/competitive-games';
+import {directoryRoomDifficulty} from './directory-room-filter';
 import './directory-room-list.css';
 
 export interface DirectoryRoomRowsProps {
   snapshot: DirectorySnapshot;
   service: LobbyDirectoryService;
-  assetUrl(path: string): string;
   /** Rows created during main's first visual gate permanently skip arrival motion. */
   initialRows?: boolean;
   arrivals?: ReadonlySet<string>;
   exiting?: ReadonlySet<string>;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
-  cards?: Th09RatingCards;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
+  cards?: RatingCards;
+  ratingsByGame?:Partial<Record<CompetitiveGame,GameRatings>>;
 }
 /** Original public/lobby.html165–177 row template + lobby.mts260–347 renderer. */
 export function DirectoryRoomRows({
   snapshot,
   service,
-  assetUrl,
   initialRows = false,
   arrivals,
   exiting,
   ratings,
   myRating,
   cards,
+  ratingsByGame,
 }: DirectoryRoomRowsProps) {
   return (
     <>
-      {snapshot.visibleRooms.map((room) => (
-        <Th09RatingCardsContext.Provider key={`${room.product}-${room.code}`} value={room.product === 'th09mp' ? cards : undefined}>
+      {snapshot.visibleRooms.map((room) => {
+        const game=competitiveGameForProduct(room.product)??'th09',rated=ratingGameForProduct(room.product);
+        const view=rated?ratingsByGame?.[rated]:undefined;
+        return (
+        <CompetitionContext.Provider key={`${room.product}-${room.code}`} value={game}><RatingCardsContext.Provider value={view?.cards??(rated==='th09'?cards:emptyRatingCards)}>
           <RoomRow
             room={room}
             snapshot={snapshot}
             service={service}
-            ratings={ratings}
-            myRating={myRating}
-            assetUrl={assetUrl}
+            ratings={view?.players??(rated==='th09'?ratings:undefined)}
+            myRating={view?.mine??(rated==='th09'?myRating:undefined)}
             initial={initialRows}
             arriving={arrivals?.has(`${room.product}-${room.code}`) ?? false}
             exiting={exiting?.has(`${room.product}-${room.code}`) ?? false}
           />
-        </Th09RatingCardsContext.Provider>
-      ))}
+        </RatingCardsContext.Provider></CompetitionContext.Provider>
+      );})}
     </>
   );
 }
@@ -72,7 +77,6 @@ function RoomRow({
   room,
   snapshot,
   service,
-  assetUrl,
   initial,
   arriving,
   exiting,
@@ -82,18 +86,18 @@ function RoomRow({
   room: DirectoryRoom;
   snapshot: DirectorySnapshot;
   service: LobbyDirectoryService;
-  assetUrl(path: string): string;
   initial: boolean;
   arriving: boolean;
   exiting: boolean;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
 }) {
   const { t, locale } = useLocale(),
     initiallyHiddenMotion = useRef(initial).current;
   const [coverFailed, setCoverFailed] = useState(false);
-  const meta = PRODUCT_GAMES[gameIdForProduct(room.product)];
-  const artwork = bookGameArtwork(gameIdForProduct(room.product)) ?? ('cardArtwork' in meta && meta.cardArtwork ? assetUrl(`assets/${meta.cardArtwork}`) : undefined);
+  const gameId = gameIdForProduct(room.product);
+  const meta = PRODUCT_GAMES[gameId];
+  const artwork = bookGameArtwork(gameId);
   const title = meta.title;
   const policy = multiplayerConfigForProduct(room.product)!;
   const duel = room.product === 'th03mp' || room.product === 'th075mp' || room.product === 'th09mp' || room.product === 'th19mp';
@@ -113,15 +117,17 @@ function RoomRow({
     const compact = abbreviate(value);
     return compact.length <= 4 ? compact : value.toExponential(0).replace('e+', 'e');
   };
-  const duelRecords = room.product === 'th09mp' && accountsEnabled ? room.seats.slice(0, 2).map((seat, side) => {
+  const ratingGame=ratingGameForProduct(room.product);
+  const duelRecords = ratingGame && accountsEnabled ? room.seats.slice(0, 2).map((seat, side) => {
     if (!seat) return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side} aria-hidden="true"><span>&nbsp;</span></span>;
     const profile = seat.profile;
     return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side}>
-      <span><Th09RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.th09?.games}/></span>
+      <span><RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.competitions?.[ratingGame]?.games??(ratingGame==='th09'?profile?.th09?.games:undefined)}/></span>
     </span>;
   }) : [];
   const minutes = Math.max(...room.seats.map(seat => seat?.stats?.minutes ?? 0), 0);
-  const difficulty = policy.inGameSelection && room.product !== 'th03mp' ? '' : policy.difficulties[room.difficulty];
+  const difficulty = directoryRoomDifficulty(room);
+  const customName = room.roomName && <bdi>{room.roomName}</bdi>;
   const state = directoryRoomState(room);
   const waitingSince = policy.gameplay === 'versus' && state === 'recruiting' ? room.createdAt : undefined;
   const [now, setNow] = useState(Date.now);
@@ -159,13 +165,17 @@ function RoomRow({
             alt=""
             loading="lazy"
             decoding="async"
-            hidden={!artwork || coverFailed}
+            hidden={coverFailed}
             onError={() => setCoverFailed(true)}
           />
-          {(!artwork || coverFailed) && <span className="lobby-cover-number">{meta.number}</span>}
+          {coverFailed && <span className="lobby-cover-number">{meta.number}</span>}
         </span>
         <div className="lobby-room-title">
-          <h2><span className="lobby-work-name" title={title}>{title}</span>{difficulty && <span className="lobby-difficulty" data-difficulty={difficulty.toLowerCase()}>{difficulty}</span>}</h2>
+          <h2>
+            <span className="lobby-work-name" title={title}>{title}</span>
+            {difficulty && <span className="lobby-difficulty" data-difficulty={difficulty.toLowerCase()}>{difficulty}</span>}
+            {customName && <span className="lobby-room-name" data-placement="heading" title={room.roomName ?? undefined}>{customName}</span>}
+          </h2>
           <div className="lobby-room-meta">
             <span className="lobby-room-code">#{room.code}</span>
             <span className="lobby-room-state" data-state={state} title={statusLabel}>
@@ -192,7 +202,8 @@ function RoomRow({
         </div>
       </div>
       <div className="lobby-room-rules">
-        {!room.disableCheatMovement && !room.challengeMode && !room.unrated && !(room.product === 'th01mp' && (room.ballCount ?? 2) !== 2) && !(room.product === 'th02mp' && room.disableFocus === true) ? <span className="lobby-room-rules-standard">{t('directory.regularRules')}</span> :
+        {customName && <span className="lobby-room-name" data-placement="rules">{customName}</span>}
+        {!room.disableCheatMovement && !room.challengeMode && !room.unrated && !(room.product === 'th01mp' && (room.ballCount ?? 2) !== 2) && !(room.product === 'th02mp' && room.disableFocus === true) ? (!room.roomName && <span className="lobby-room-rules-standard">{t('directory.regularRules')}</span>) :
           [room.disableCheatMovement ? t('lobby.noCheat') : '', room.challengeMode ? t('room.challengeMode') : '', room.unrated ? t('room.unrated') : '', room.product === 'th01mp' && (room.ballCount ?? 2) !== 2 ? t('room.th01SpecialBalls',{count:room.ballCount ?? 2}) : '', room.product === 'th02mp' && room.disableFocus === true ? t('room.th02SpecialFocus') : ''].filter(Boolean).map(rule => <span key={rule}>{rule}</span>)}
       </div>
       <fieldset className="lobby-party" aria-label={count}>

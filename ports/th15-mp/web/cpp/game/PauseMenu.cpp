@@ -1,3 +1,4 @@
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "PauseMenu.hpp"
 namespace th15 {
 bool PauseMenu::check(bool ok,const char* reason){if(!ok&&error.empty())error=reason;return ok;}
@@ -60,9 +61,9 @@ bool PauseMenu::update(u32 pressed,u32 repeated){
    case 1:for(i32 script:{122,131,139,141,143})if(!child(script,6))return false;phase(!progress.transition&&state.screen==PauseScreen::Pause?7:16);break;
    case 2:for(i32 script:{123,132,144})if(!child(script,6))return false;phase(state.screen==PauseScreen::Pause?9:10);break;
    case 3:if(!child(124,6)||!child(133,6))return false;phase(14);break;
-   case 4:for(i32 script:{125,134,140,142,145})if(!child(script,6))return false;phase(!progress.transition&&state.screen==PauseScreen::Pause?7:16);break;
+   case 4:if(Netplay::RequestRoomRestart())break;for(i32 script:{125,134,140,142,145})if(!child(script,6))return false;phase(!progress.transition&&state.screen==PauseScreen::Pause?7:16);break;
   }state.age.set(0);}
-  if(!state.retry_controls){if((pressed&0x200000)&&(!state.multiplayer||state.screen==PauseScreen::Pause)){if(!sound(7)||!child(125,6)||!interrupt(state.snapshot_animation,1))return false;menu.select(4);phase(16);}if(pressed&0x100){if(!close())return false;menu.select(state.multiplayer&&state.screen!=PauseScreen::Pause?1:0);phase(16);break;}}
+  if(!state.retry_controls){if((pressed&0x200000)&&(!state.multiplayer||state.screen==PauseScreen::Pause)&&!Netplay::RequestRoomRestart()){if(!sound(7)||!child(125,6)||!interrupt(state.snapshot_animation,1))return false;menu.select(4);phase(16);}if(pressed&0x100){if(!close())return false;menu.select(state.multiplayer&&state.screen!=PauseScreen::Pause?1:0);phase(16);break;}}
   if(pressed&0x10000){if(!sound(7)||!child(122,6))return false;menu.select(1);phase(16);}break;
  case 7:case 9:
   if(age<20)break;if(age==20){menu.push();menu.count=2;menu.wrapping=true;menu.select(1);if(!interrupt(state.menu_animation,14))return false;}

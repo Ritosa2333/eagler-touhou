@@ -13,6 +13,7 @@ struct BackgroundResources {const char* animation;const char* model;};
 const CharacterResources* character_resources(u32 character)noexcept;
 const BackgroundResources* background_resources(u32 background)noexcept;
 struct ResourceReader {virtual ~ResourceReader()=default;virtual bool read(const char* name,std::vector<u8>&)=0;
+    virtual bool read_original(const char* name,std::vector<u8>& bytes){return read(name,bytes);}
     // Returns pending, ready, or failure without exposing platform jobs to game logic.
     virtual i32 prepare(const char*){return 1;}virtual void cancel_prepare(){}};
 struct TextureAllocation {u32 handle=0,width=0,height=0;};
@@ -43,6 +44,7 @@ public:
     bool load_match(i32 background,const i32 characters[2],const bool alternate[2],bool extra_portraits);
     AnmLoaded* animation(AnimationFile);
     bool read(const char* name,std::vector<u8>& bytes){return reader.read(name,bytes);}
+    bool read_original(const char* name,std::vector<u8>& bytes){return reader.read_original(name,bytes);}
     bool start(AnimationFile,AnmVm&,i32 script,bool reset_position=true);
     bool sprite(AnimationFile,AnmVm&,i32 index);
     bool advance(AnmVm& vm){return executor.execute(vm);}

@@ -2,10 +2,10 @@ import {test} from 'vitest';
 import assert from "node:assert/strict";
 import {
   HOST_RUNTIME_FEATURE_IDS,
-  PRODUCT_GAMES,
+  PRODUCT_GAMES as allProductGames,
   PRODUCT_FEATURE_IDS,
   PRODUCT_FEATURE_POLICY,
-  PRODUCT_IDS,
+  PRODUCT_IDS as allProductIds,
   DEFAULT_MULTIPLAYER_PRODUCT_ID,
   DEFAULT_PRODUCT_ID,
   createLocalProductManifest,
@@ -17,7 +17,47 @@ import {
   productFeatureAvailable,
   productEnabledForBuild,
 } from "../lib/contracts/product-catalog.mjs";
-import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { PRODUCT_CONTENT as allProductContent } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
+
+const PRODUCT_IDS = allProductIds.filter(id => id !== 'th16');
+const {th16, ...PRODUCT_GAMES} = allProductGames;
+const {th16: th16Content, ...PRODUCT_CONTENT} = allProductContent;
+
+test("TH16 product registration", () => {
+  const start = allProductIds.indexOf('th15');
+  assert.deepEqual(allProductIds.slice(start, start + 3), ['th15', 'th16', 'th17']);
+  assert.equal(productEnabledForBuild('th16'), false);
+  assert.equal(productEnabledForBuild('th16', true), true);
+  assert.equal(th16.support.highRefreshRate, false);
+  assert.ok(th16Content.original.files.includes('th16.dat'));
+});
+
+test("TH143 shared product registration", () => {
+  const product = allProductGames.th143;
+  const content = allProductContent.th143;
+  assert.equal(product.testOnly, true);
+  assert.equal(productEnabledForBuild('th143'), false);
+  assert.equal(productEnabledForBuild('th143', false), false);
+  assert.equal(productEnabledForBuild('th143', true), true);
+  assert.equal(product.package.dataTarget, '/th143.dat');
+  assert.deepEqual(product.package.rawDataImport.fileNames, ['th143.dat']);
+  assert.equal(product.storage.saveRoot, '/savesth143');
+  assert.equal(product.storage.scoreFile, 'scoreth143.dat');
+  assert.deepEqual(product.replay.extensions, ['rpy', 'rpyx']);
+  assert.equal(product.scoreMatrix.rows.length, 10);
+  assert.equal(product.scoreMatrix.rows.reduce((sum, row) => sum + row.columns.length, 0), 75);
+  assert.deepEqual(content.original.oggSourceFiles, ['thbgm.dat']);
+  assert.equal(content.music.ogg.files.length, 10);
+  assert.equal(content.hostPreparation.dataAssets.source, 'th143.dat');
+  assert.ok(content.hostPreparation.preparedContent.script);
+  assert.ok(product.runtimeAssets.includes('shared/directory-keyboard.mjs'));
+  assert.ok(Array.isArray(product.requiredShared));
+  assert.deepEqual(product.features, {thprac: true, languages: false, focusHitbox: false});
+  assert.equal(product.support.highRefreshRate, false);
+  assert.equal(product.support.sourceRepository, 'https://github.com/Idle233333/eagler-touhou');
+});
+
 
 test("product catalog", async () => {
 /** L3/module. Preconditions: static product policy only. Mutations: none.
@@ -40,7 +80,7 @@ assert.deepEqual(
   ["ja", "lang_zh-hans", "lang_zh-hant", "lang_en", "lang_de", "lang_ru"],
 );
 
-assert.deepEqual(PRODUCT_IDS, ["thkkd", "th01", "th02", "th03", "th04", "th05", "hsob", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th13", "th14", "th15", "th17", "th19", "th20", "thkkdmp", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
+assert.deepEqual(PRODUCT_IDS, ["thkkd", "th01", "th02", "th03", "th04", "th05", "hsob", "thsss", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th128", "th13", "th14", "th143", "th15", "th17", "th19", "th20", "thkkdmp", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th128mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
 assert.equal(gameIdForProduct("thkkdmp"), "thkkd");
 assert.equal(multiplayerProductIdForGame("thkkd"), "thkkdmp");
 assert.equal(PRODUCT_GAMES.thkkd.multiplayerRuntime, "./runtime/thkkd/multiplayer/thkkd.html");
@@ -144,9 +184,9 @@ assert.deepEqual(PRODUCT_CONTENT.thkkd.original.files, ['dat.dxa', 'bgm.dxa']);
 assert.equal(PRODUCT_GAMES.thkkd.importOnly, true);
 assert.equal(PRODUCT_GAMES.thkkd.buildOptIn, true);
 assert.equal(productEnabledForBuild('thkkd'), true, 'import-only games remain visible in the library');
-for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
+for (const [game, product] of Object.entries(allProductGames)) {
   if (product.importOnly) continue;
-  const content = PRODUCT_CONTENT[game];
+  const content = allProductContent[game];
   if (product.cardPresentation) {
     const card = product.cardPresentation;
     assert.ok(Number.isFinite(card.positionPercent) && card.positionPercent >= 0 && card.positionPercent <= 100,
@@ -174,8 +214,8 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
   // Language-capable products either declare the thcrap host compiler or state
   // that language support is runtime-only (static packs installed by the shell).
-  if (content.hostPreparation?.languagePack) {
-    const preparation = content.hostPreparation.languagePack;
+  const preparation = languagePackPreparation(game);
+  if (preparation) {
     assert.ok(["thcrap-runtime-compiler", "retail-overlay-compiler"].includes(preparation.kind),
       `${game}: unknown language preparation kind`);
     if (preparation.kind === "thcrap-runtime-compiler") {
@@ -196,7 +236,6 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     if (prepared.script) {
       assert.match(prepared.script, /^scripts\/[A-Za-z0-9][A-Za-z0-9._/-]*$/);
     } else if (!product.buildOptIn) {
-      assert.equal(game, "th05", `${game}: prepared-only content needs an explicit complete input contract`);
       const music = content.music.ogg;
       const expectedMarkers = [
         product.package.dataTarget.replace(/^\/+/, ""),
@@ -259,7 +298,7 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     assert.equal(typeof directory, "string");
     assert.ok(directory === "." || /^[A-Za-z0-9_.-]+$/.test(directory));
   }
-  assert.match(product.replay?.prefix || "", /^th\d+$/);
+  assert.match(product.replay?.prefix || "", /^th(?:\d+|SSS)$/);
   if (product.multiplayerRuntime) {
     assert.ok(product.multiplayer);
     assert.match(product.multiplayer.titleKey, /^game\.title\.[A-Za-z0-9_-]+$/,
@@ -296,20 +335,20 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     assert.ok(Array.isArray(product.runtimeAssets) && product.runtimeAssets.length > 0);
     assert.ok(Array.isArray(product.requiredShared));
     assert.ok(product.runtimeAssets.includes(`${game}.html`));
-    assert.ok(product.runtimeAssets.includes("directory-keyboard.mjs") ||
+    assert.ok(product.runtimeAssets.some(asset => asset.split("/").at(-1) === "directory-keyboard.mjs") ||
       (product.runtimeAssets.includes("managed-shell.mjs") && product.runtimeResourceTransport === "resources"),
       `${game}: directory Runtime must publish a declared keyboard owner`);
     assert.equal(new Set(product.runtimeAssets).size, product.runtimeAssets.length);
   }
   if (!product.buildOptIn) {
-    assert.equal(typeof PRODUCT_CONTENT[game].hostPreparation?.artwork?.kind, "string",
+    assert.equal(typeof allProductContent[game].hostPreparation?.artwork?.kind, "string",
       `${game}: host artwork preparation must be declared as a format recipe`);
   }
 }
 console.log("Product catalog policy: PASS");
 
-for (const id of PRODUCT_IDS) {
-  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "th13", "th13mp", "th14", "th14mp", "th19", "th19mp", "th20"].includes(id);
+for (const id of allProductIds) {
+  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thsss", "th13", "th13mp", "th128", "th128mp", "th143", "th16", "th19", "th19mp", "th20"].includes(id);
   assert.equal(productEnabledForBuild(id), visible);
   assert.equal(productEnabledForBuild(id, false), visible);
   assert.equal(productEnabledForBuild(id, true), true, "Test builds include every registered product");
@@ -318,7 +357,7 @@ assert.notEqual(PRODUCT_GAMES.th17.testOnly, true);
 assert.equal(PRODUCT_GAMES.th19.testOnly, true);
 assert.equal(productEnabledForBuild("th99", true), false);
 
-assert.deepEqual(Object.fromEntries(Object.entries(PRODUCT_GAMES).map(([id, product]) => [id, product.support.highRefreshRate])), {thkkd: true, th01: false, th02: false, th03: false, th04: false, th05: false, hsob: false, th06: true, th07: true, th075: false, th08: true, th09: true, th10: true, th11: true, th12: true, th13: false, th14: false, th15: true, th17: false, th19: false, th20: false}, "high-refresh UI must follow the catalog capability");
+assert.deepEqual(Object.fromEntries(Object.entries(PRODUCT_GAMES).map(([id, product]) => [id, product.support.highRefreshRate])), {thkkd: true, th01: false, th02: false, th03: false, th04: false, th05: false, hsob: false, thsss: true, th06: true, th07: true, th075: false, th08: true, th09: true, th10: true, th11: true, th12: true, th128: true, th13: false, th14: false, th143: false, th15: true, th17: false, th19: false, th20: false}, "high-refresh UI must follow the catalog capability");
 assert.equal(PRODUCT_GAMES.th15.features.languages,true);
 assert.equal(PRODUCT_GAMES.th15.features.thprac,true);
 assert.ok(PRODUCT_GAMES.th15.requiredShared.includes('/unifont.otf'));

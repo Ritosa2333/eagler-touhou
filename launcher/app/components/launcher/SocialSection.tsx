@@ -1,19 +1,23 @@
-import {createContext, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
-import {Link, useLocation} from 'react-router';
-import {ArrowLeft, UserRound, UsersRound} from 'lucide-react';
+import {createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
+import {Link, useLocation, useNavigate} from 'react-router';
+import {ArrowLeft, Search, UserRound, UsersRound} from 'lucide-react';
 import {accountRequest} from '../../services/account-client';
-import {PublicAccountAvatar} from './AccountAvatar';
+import {AccountAvatar} from './AccountAvatar';
 import {BookButton} from './BookButton';
 import {ProfilePanelLoading} from './ProfileLoading';
 import {AppLink} from './AppLink';
 import {useLocale} from '../../i18n';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {getProfileStatistics} from '../../services/cloud-saves';
+import {searchPlayers, type SearchPlayer} from '../../services/player-search';
+import {usePublicProfile} from '../../services/public-profile';
 import type {GameId} from '../../../src/contracts/product-catalog.mts';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
+import {Dialog, DialogContent, DialogTitle, DialogTrigger} from '../../ui/dialog';
+import {Input} from '../../ui/input';
 import {IdentityMetadata} from './AccountIdentity';
 
-type SocialUser = {username: string; nickname: string; country?: string};
+type SocialUser = SearchPlayer;
 type SocialSnapshot = {visible: boolean; following: boolean | null; friends: SocialUser[]; followers: SocialUser[]; followingUsers: SocialUser[]; followerCount?: number; followingCount?: number; friendCount?: number};
 type LoadState = {loading: boolean; data?: SocialSnapshot; error?: string};
 
@@ -78,6 +82,7 @@ const socialTabs = ['friends','followers','following'] as const;
 type SocialTab = typeof socialTabs[number];
 const socialLabels = {friends:'profile.tab.friends', followers:'profile.followers', following:'profile.following'} as const;
 const socialEmpty = {friends:'profile.friends.empty', followers:'profile.followers.empty', following:'profile.following.empty'} as const;
+const playerSearchParam = 'playerSearch';
 
 export function profileSocialTab(search: string, hash: string): SocialTab | undefined {
   const tab = new URLSearchParams(search).get('social');
@@ -87,6 +92,7 @@ export function profileSocialTab(search: string, hash: string): SocialTab | unde
 
 function socialSearch(search: string, tab?: SocialTab) {
   const query = new URLSearchParams(search);
+  query.delete(playerSearchParam);
   if (tab) query.set('social', tab);
   else query.delete('social');
   return query.size ? '?' + query : '';
@@ -102,7 +108,10 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
     <AppLink className="profile-social-back" href={location.pathname + socialSearch(location.search)} replace returnToEntry>
       <ArrowLeft aria-hidden="true" />{t('action.back')}
     </AppLink>
-    <h1 id="profile-social-title">{t('profile.social.heading')}</h1>
+    <header className="profile-social-heading">
+      <h1 id="profile-social-title">{t('profile.social.heading')}</h1>
+      {tab === 'friends' && <PlayerSearch/>}
+    </header>
     <nav className="profile-section-nav profile-social-tabs" aria-label={t('profile.social.heading')}>
       {socialTabs.map(item => <Link key={item} to={{pathname:location.pathname, search:socialSearch(location.search,item)}}
         state={location.state} replace aria-current={tab === item ? 'page' : undefined}>{t(socialLabels[item])}</Link>)}
@@ -111,14 +120,84 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
     {state.loading && <ProfilePanelLoading/>}
     {ready && !ready.visible && <div className="profile-empty"><p>{t('profile.socialPrivate')}</p></div>}
     {ready && ready.visible && !rows.length && <div className="profile-empty"><p>{t(socialEmpty[tab])}</p></div>}
-    {ready && ready.visible && rows.length > 0 && <div className="profile-social-users">{rows.map(user => <div className="profile-social-user" key={user.username}>
-      <PublicAccountAvatar className="profile-social-avatar" loading="lazy" fallback={<UserRound strokeWidth={1.5}/>} username={user.username}/>
-      <div><AppLink href={'/u/' + encodeURIComponent(user.username) + socialSearch(location.search)} rememberEntry><strong>{user.nickname}</strong></AppLink><IdentityMetadata username={user.username} country={user.country}/></div>
-    </div>)}</div>}
+    {ready && ready.visible && rows.length > 0 && <div className="profile-social-users">{rows.map(user =>
+      <SocialUserRow key={user.username} user={user} search={location.search}/>)}</div>}
   </section>;
 }
 
-export function SocialCounts({username, href}: {username: string; href?: string}) {
+function SocialUserRow({user, search, searchResult}: {user: SocialUser; search: string; searchResult?: boolean}) {
+  const avatarElement = useRef<HTMLSpanElement>(null);
+  const profile = usePublicProfile(user.username, avatarElement);
+  const href = '/u/' + encodeURIComponent(user.username) + socialSearch(search);
+  const avatar = <span ref={avatarElement} className="profile-social-avatar"><AccountAvatar key={user.username} loading="lazy"
+    src={profile?.media?.avatar || profile?.details?.avatar} fallback={<UserRound strokeWidth={1.5}/>}/></span>;
+  if (searchResult) return <AppLink className="profile-social-user" href={href} rememberEntry>
+    {avatar}<div><strong>{user.nickname}</strong><small>@{user.username}</small></div>
+  </AppLink>;
+  return <div className="profile-social-user">
+    {avatar}<div><AppLink href={href} rememberEntry><strong>{user.nickname}</strong></AppLink>
+      <IdentityMetadata username={user.username} country={user.country || profile?.regionCode || profile?.countryCode}/>
+    </div>
+  </div>;
+}
+
+function PlayerSearch() {
+  const {t} = useLocale(), location = useLocation(), navigate = useNavigate();
+  const query = new URLSearchParams(location.search);
+  const term = query.get(playerSearchParam);
+  function show(value: string | null) {
+    if (value === null) query.delete(playerSearchParam);
+    else query.set(playerSearchParam, value);
+    void navigate({pathname: location.pathname, search: query.toString(), hash: location.hash},
+      {replace: true, state: location.state, preventScrollReset: true});
+  }
+  return <Dialog open={term !== null} onOpenChange={open => show(open ? '' : null)}>
+    <DialogTrigger asChild><BookButton variant="action" size="sm" className="profile-player-search-trigger" type="button"
+      aria-label={t('profile.playerSearch.title')}>
+      <Search aria-hidden="true"/><span>{t('profile.playerSearch.title')}</span>
+    </BookButton></DialogTrigger>
+    <DialogContent className="profile-player-search" aria-describedby={undefined}>
+      <DialogTitle>{t('profile.playerSearch.title')}</DialogTitle>
+      {term !== null && <PlayerSearchForm term={term} search={location.search} onSearch={show}/>}
+    </DialogContent>
+  </Dialog>;
+}
+
+function PlayerSearchForm({term, search, onSearch}: {term: string; search: string; onSearch(value: string): void}) {
+  const {t} = useLocale();
+  const [draft, setDraft] = useState(term);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{term: string; attempt: number; players: SocialUser[] | null}>();
+  useEffect(() => {
+    if (!term.trim()) return;
+    const controller = new AbortController();
+    void searchPlayers(term, controller.signal).then(players => {
+      if (!controller.signal.aborted) setResult({term, attempt, players});
+    }, () => {
+      if (!controller.signal.aborted) setResult({term, attempt, players: null});
+    });
+    return () => controller.abort();
+  }, [term, attempt]);
+  const current = result?.term === term && result.attempt === attempt ? result : undefined;
+  return <>
+    <form className="profile-player-search-form" onSubmit={event => {
+      event.preventDefault();
+      const query = draft.trim();
+      if (query === term) setAttempt(value => value + 1);
+      else onSearch(query);
+    }}>
+      <Input type="search" maxLength={64} value={draft} onChange={event => setDraft(event.currentTarget.value)}
+        placeholder={t('profile.playerSearch.placeholder')} aria-label={t('profile.playerSearch.placeholder')} autoComplete="off"/>
+      <BookButton variant="action" size="icon" type="submit" disabled={!draft.trim()} aria-label={t('profile.playerSearch.title')}><Search aria-hidden="true"/></BookButton>
+    </form>
+    {term.trim() && (!current ? <p role="status">{t('messages.loading')}</p> : !current.players ? <p role="alert">{t('account.requestFailed')}</p>
+      : current.players.length ? <div className="profile-player-search-results">{current.players.map(user =>
+        <SocialUserRow key={user.username} user={user} search={search} searchResult/>)}</div>
+      : <p role="status">{t('profile.playerSearch.empty')}</p>)}
+  </>;
+}
+
+export function SocialCounts({username, href, compact = false}: {username: string; href?: string; compact?: boolean}) {
   const {t, locale} = useLocale();
   const location = useLocation();
   const [state] = useSocial(username);
@@ -130,8 +209,8 @@ export function SocialCounts({username, href}: {username: string; href?: string}
     ['followers', data.followerCount, 'profile.followers'],
     ['friends', data.friendCount, 'profile.tab.friends'],
   ] as const;
-  return <div className="launcher-social-counts">
-    {counts.map(([tab, count, label]) => <AppLink key={tab} href={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
+  return <div className={compact ? 'profile-social-counts' : 'launcher-social-counts'}>
+    {(compact ? counts.slice(0, 2) : counts).map(([tab, count, label]) => <AppLink key={tab} href={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
       <strong>{count == null ? '—' : numbers.format(count)}</strong><span>{t(label)}</span>
     </AppLink>)}
   </div>;
@@ -188,7 +267,7 @@ export function SocialFollowControl({username}: {username: string}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const following = state.data?.following;
-  if (state.loading && !state.data) return <span aria-hidden="true"/>;
+  if (state.loading && !state.data) return null;
   if (following === null) return <BookButton variant="action" size="sm" asChild>
     <AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
   </BookButton>;

@@ -16,5 +16,7 @@ export function replayStorageLocation(product: ProductId, language = 'ja') {
   const game = gameIdForProduct(product), mp = isMultiplayerProductId(product);
   const database = PRODUCT_GAMES[game].storage.saveRoot + (mp ? (['th06', 'th07', 'th08', 'th10', 'thkkd'].includes(game) ? '-multiplayer' : 'mp') : '');
   const root = game === 'th12' ? PRODUCT_GAMES[game].storage.saveRoot : database;
-  return {game, database, root: root + (game === 'th10' || game === 'th20' ? (language === 'lang_zh-hans' ? '/chs' : '/jp') : ''), ...replayFilePolicy(product)};
+  const localized = game === 'th10' || game === 'th16' || game === 'th20';
+  const directory = language === 'lang_zh-hans' ? '/chs' : '/jp';
+  return {game, database, root: localized ? root + directory : root, ...replayFilePolicy(product)};
 }

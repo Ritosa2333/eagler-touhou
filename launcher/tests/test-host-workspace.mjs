@@ -20,6 +20,13 @@ assert.equal(layout.importPackages, join(root, "dist", "import"));
 await writeSyntheticRuntimeRelease(layout.runtimeRelease);
 for (const game of HOST_WORKSPACE_GAMES) await mkdir(layout.games[game], { recursive: true });
 const put = async path => { await mkdir(join(path, ".."), { recursive: true }); await writeFile(path, Buffer.from([1])); };
+const singleRoot = join(root, 'single-game');
+const single = hostWorkspacePaths(singleRoot, 'th07');
+await writeSyntheticRuntimeRelease(single.runtimeRelease, {requiredGames: ['th07']});
+for (const name of PRODUCT_CONTENT.th07.original.files) await put(join(single.games.th07, name));
+assert.deepEqual(Object.keys((await inspectHostWorkspace(singleRoot, {games: 'th07', music: 'midi'})).games), ['th07']);
+await assert.rejects(() => inspectHostWorkspace(singleRoot, {music: 'midi'}), /every default game/);
+await assert.rejects(() => inspectHostWorkspace(singleRoot, {games: 'th06', music: 'midi'}), /requested games/);
 for (const game of HOST_WORKSPACE_GAMES) {
   for (const name of PRODUCT_CONTENT[game].original.files) await put(join(layout.games[game], name));
 }
@@ -46,6 +53,9 @@ for (const marker of th11Alternative.markerFiles) await put(join(layout.games.th
 await assert.rejects(() => inspectHostWorkspace(root), /TH12 OGG source thbgm\.dat not found/);
 const th12Alternative = PRODUCT_CONTENT.th12.original.preparedAlternative;
 for (const marker of th12Alternative.markerFiles) await put(join(layout.games.th12, th12Alternative.directory, marker));
+await assert.rejects(() => inspectHostWorkspace(root), /TH14 OGG source thbgm\.dat not found/);
+const th14Alternative = PRODUCT_CONTENT.th14.original.preparedAlternative;
+for (const marker of th14Alternative.markerFiles) await put(join(layout.games.th14, th14Alternative.directory, marker));
 await assert.rejects(() => inspectHostWorkspace(root), /TH15 OGG source thbgm\.dat not found/);
 const th15Alternative = PRODUCT_CONTENT.th15.original.preparedAlternative;
 for (const marker of th15Alternative.markerFiles) await put(join(layout.games.th15, th15Alternative.directory, marker));

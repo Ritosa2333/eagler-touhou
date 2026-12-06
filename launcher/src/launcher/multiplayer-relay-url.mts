@@ -14,6 +14,7 @@ const relayRoleParams = Object.freeze([
   "disableCheatMovement",
   "unrated",
   "disableLocalChargePriority",
+  "reworkPoFV",
   "disableFocus",
   "showHitboxes",
   "ballCount",
@@ -25,6 +26,7 @@ const relayRoleParams = Object.freeze([
   "prankMode",
   "difficulty",
   "runtimeGeneration",
+  "restartVote",
 ]);
 
 export interface MultiplayerLobbyRelayUrl {
@@ -63,7 +65,7 @@ export function multiplayerTransportRoomId(product: string, roomCode: string): s
 
 export function buildMultiplayerLobbyRelayUrl(
   baseUrl: string,
-  { product, roomCode, clientId, memberId, intent, visibility, disableCheatMovement, unrated, disableLocalChargePriority, disableFocus, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; clientId: string; memberId?: string; intent?: string; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; disableFocus?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
+  { product, roomCode, clientId, memberId, intent, visibility, disableCheatMovement, unrated, disableLocalChargePriority, reworkPoFV, disableFocus, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; clientId: string; memberId?: string; intent?: string; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; reworkPoFV?: boolean; disableFocus?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
 ): MultiplayerLobbyRelayUrl {
   const url = relayUrl(baseUrl);
   clearRelayRole(url);
@@ -76,7 +78,8 @@ export function buildMultiplayerLobbyRelayUrl(
     url.searchParams.set("visibility", visibility === "private" ? "private" : "public");
     url.searchParams.set("disableCheatMovement", disableCheatMovement ? "1" : "0");
     if (product === 'th09mp' && unrated) url.searchParams.set('unrated', '1');
-    if(product === 'th09mp')url.searchParams.set('disableLocalChargePriority',disableLocalChargePriority?'1':'0');
+    if(product === 'th09mp' && reworkPoFV === true)url.searchParams.set('reworkPoFV','1');
+    if(product === 'th09mp')url.searchParams.set('disableLocalChargePriority',disableLocalChargePriority!==false?'1':'0');
     if(product === 'th01mp')url.searchParams.set('ballCount',String(ballCount ?? 2));
     if(product === 'th02mp'||product === 'th04mp'){url.searchParams.set('initialSpares',String(initialSpares??2));url.searchParams.set('initialBombs',String(initialBombs??2));}
     if(product === 'th02mp'||product === 'th03mp')url.searchParams.set('disableFocus',product === 'th03mp' ? (disableFocus!==false?'1':'0') : (disableFocus===true?'1':'0'));
@@ -109,6 +112,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role,
     memberId,
     runtimeGeneration,
+    restartVote,
   }: {
     product: string;
     roomCode: string;
@@ -116,6 +120,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role: MultiplayerGameplayRelayRole;
     memberId?: string;
     runtimeGeneration?: string;
+    restartVote?: boolean;
   },
 ): string {
   const url = relayUrl(baseUrl);
@@ -123,6 +128,7 @@ export function buildMultiplayerGameplayRelayUrl(
   url.searchParams.set("room", multiplayerTransportRoomId(product, roomCode));
   url.searchParams.set("run", String(Math.max(0, Math.trunc(Number(runId) || 0))));
   if (memberId) url.searchParams.set("member", memberId);
+  if (restartVote) url.searchParams.set("restartVote", "1");
   if (runtimeGeneration) {
     if (!/^[a-f0-9]{64}$/.test(runtimeGeneration)) throw new TypeError('invalid Runtime generation');
     url.searchParams.set('runtimeGeneration', runtimeGeneration);

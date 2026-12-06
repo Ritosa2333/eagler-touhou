@@ -21,7 +21,15 @@
 
 共享代码读取产品声明中的 provider、布局与功能字段；游戏编号用于选择对应的产品记录。产品 capability 由 `PRODUCT_GAMES` 声明；`content-definition.mjs` 中的 `hostPreparation` 描述内容构建配方。
 
+`original-files` 程序通过共用文件系统接口挂载原版 DAT。`runtimeRequirement.dataFiles` 登记全部原版资源，下载权限、完整性、安装状态和卸载均按这组文件处理。程序构建不读取游戏档案，额外图片和字体单独提供。旧 `.data` 包及 IndexedDB 安装由兼容读取器处理，迁移使用 Package Store 的代数切换和并发条件，写入失败时从旧对象挂载。
+
 多音源作品通过 `musicRuntime.sources` 声明可选来源。启动器同时在偏好恢复、资源准备与 `configure.options.musicSource` 中使用该声明；当前 th05 的原版与幺乐团专辑都通过 OGG 资源路径加载。其他作品不接受未声明的专辑选项。
+
+单机与多人共用资源安装入口，界面展示实际可导入、下载的资源内容。按需读取由作品的资源实现处理，不再声明或保存独立的联机安装方式。房间检查必需资源的已安装状态，缺少时打开同一个安装窗口，安装完成后继续准备程序。
+
+正常安装与导入共用 Package Store。可同时支持两种方式的产品以有效的本地导入包为先，不因公开包的发布代数不同而强制更新。玩法兼容性由内容身份核对，不能将独立生成的导入代数当成服务器旧版本。
+
+`musicRuntime.progressiveMultiplayer` 允许多人入口使用共用 OGG 起播门槛，`startupTracks` 声明必须优先准备的曲目。房间原生标题呈现后即可继续后台准备音乐，开局沿用同一资源会话。后续曲目缺失时的处理由 Runtime 实现，不能通过等待整套音乐掩盖未支持的渐进加载。
 
 th05 的练习菜单由原生程序维护，声明 `thpracRuntime.session: "native"`，通过 `configure.options.thpracEnabled` 启用。它不使用 `integrations/thprac.mjs` 的 Windows 作品参数会话；两者的支持范围分别核对。
 

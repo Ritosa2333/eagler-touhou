@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {acceptTh09MatchStats as accept,bindTh09Duel,reconcileTh09Duel,th09PlayerStats as stats} from '../src/th09-room-stats.mjs';
+import {acceptMatchStats as accept,bindDuel,reconcileDuel,playerStats as stats} from '../src/competition-room-stats.mjs';
 
 function start(room, ids = ['host', 'guest'], players = null) {
   room.lobby.seats = ids.map(clientId => ({clientId}));
   const run = {lobbyClientIds: ids};
-  bindTh09Duel(room, run, players);
+  bindDuel(room, run, players);
   return run;
 }
 
@@ -33,10 +33,10 @@ test('whole-match wins and minutes accumulate for the same opponents and reset w
   assert.deepEqual(stats(room,'host'),{wins:1,losses:1,minutes:3});
   assert.equal(accept(room,run,'host',report(8000,{start:12000,winner:0})),false);
   room.lobby.seats[1] = null;
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   assert.deepEqual(stats(room,'host'),{wins:0,losses:0,minutes:0});
   const replacement = start(room,['host','new']);
-  assert.notEqual(run.th09Duel.id,replacement.th09Duel.id);
+  assert.notEqual(run.competitionDuel.id,replacement.competitionDuel.id);
   assert.equal(accept(room,replacement,'host',{serial:2,start:0,frames:3600,winner:0}),true);
   assert.deepEqual(stats(room,'host'),{wins:1,losses:0,minutes:1});
   assert.deepEqual(stats(room,'new'),{wins:0,losses:1,minutes:1});
@@ -53,7 +53,7 @@ test('partial minutes survive character changes and duplicate progress is not co
   assert.equal(stats(room,'host').minutes,0);
   room.lobby.startSerial=2;
   const next=start(room);
-  assert.equal(next.th09Duel.id,run.th09Duel.id);
+  assert.equal(next.competitionDuel.id,run.competitionDuel.id);
   assert.equal(accept(room,next,'host',{serial:2,start:0,frames:1800}),true);
   assert.equal(stats(room,'host').minutes,1);
   assert.equal(stats(room,'guest').minutes,1);
@@ -72,7 +72,7 @@ test('account history needs the same final report from both admitted seats, in e
   accept(room,run,'spectator',result,record);
   assert.deepEqual(recorded,[]);
   accept(room,run,'guest',result,record);
-  assert.deepEqual(recorded,[{duelId:run.th09Duel.id,roundId:'1:0',startedAt:run.th09Duel.startedAt,players,winner:0,frames:4000}]);
+  assert.deepEqual(recorded,[{duelId:run.competitionDuel.id,roundId:'1:0',startedAt:run.competitionDuel.startedAt,players,winner:0,frames:4000}]);
   accept(room,run,'guest',result,record);
   accept(room,run,'host',result,record);
   const second = {...result,start:5000,winner:1};
@@ -84,10 +84,10 @@ test('account history needs the same final report from both admitted seats, in e
   accept(room,run,'host',disputed,record);
   assert.equal(recorded.length,2);
   room.lobby.seats[1]=null;
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   room.lobby.startSerial++;
   const rematch=start(room,['host','guest'],players);
-  assert.notEqual(rematch.th09Duel.id,run.th09Duel.id);
+  assert.notEqual(rematch.competitionDuel.id,run.competitionDuel.id);
   assert.deepEqual(stats(room,'host'),{wins:0,losses:0,minutes:0});
 });
 
@@ -115,7 +115,7 @@ test('TH075 reports continue the same room duel and never create rated records',
   start(room,['host','guest'],null);
   assert.deepEqual(stats(room,'host'),{wins:1,losses:1,minutes:2});
   room.lobby.seats[1]=null;
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   assert.deepEqual(stats(room,'host'),{wins:0,losses:0,minutes:0});
 });
 

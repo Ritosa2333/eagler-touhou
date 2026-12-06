@@ -222,6 +222,32 @@ export async function putPackageObject(value, {
   return id;
 }
 
+/** Normalize outside the transaction so Blob reads cannot expire it. */
+export async function putPackageObjects(values, { indexedDBFactory } = {}) {
+  const records = [];
+  for (const value of values) records.push(await normalizePackageBinary(value));
+  if (!records.length) return [];
+  const ids = records.map(() => randomObjectId());
+  await withPackageDb(async db => {
+    const transaction = db.transaction([PACKAGE_OBJECTS], "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(PACKAGE_OBJECTS);
+    const requests = [];
+    try {
+      for (let index = 0; index < records.length; index++) {
+        requests.push(requestResult(store.put(records[index], ids[index])));
+      }
+      await Promise.all([...requests, done]);
+    } catch (error) {
+      // A synchronous clone failure must also roll back earlier queued puts.
+      try { transaction.abort(); } catch {}
+      await Promise.allSettled([...requests, done]);
+      throw error;
+    }
+  }, indexedDBFactory);
+  return ids;
+}
+
 export async function readPackageObject(objectId, { indexedDBFactory } = {}) {
   if (typeof objectId !== "string" || !objectId) return null;
   return withPackageDb(async db => {
@@ -231,6 +257,39 @@ export async function readPackageObject(objectId, { indexedDBFactory } = {}) {
     await done;
     return normalizeStoredPackageObject(value);
   }, indexedDBFactory);
+}
+
+/** Cache bytes and their owning generation atomically, including active leases. */
+export async function putPackageResourceObjects(game, generationId, values, {indexedDBFactory} = {}) {
+  const key = generationKey(game,generationId), records = [];
+  for (const {fileId,value} of values) {
+    const record = await normalizePackageBinary(value);
+    record.sha256 = await sha256Hex(record.data || record.blob);
+    records.push({fileId,record,objectId:`obj-${record.sha256}`});
+  }
+  if (!records.length) return new Map();
+  return withPackageDb(async db => {
+    const transaction = db.transaction([PACKAGE_OBJECTS,PACKAGE_GENERATIONS], 'readwrite'), done = transactionDone(transaction);
+    const generations = transaction.objectStore(PACKAGE_GENERATIONS), objects = transaction.objectStore(PACKAGE_OBJECTS);
+    try {
+      const generation = await requestResult(generations.get(key));
+      if (game !== 'th075' || generation?.descriptor?.runtimeRequirement?.th075Resources !== 1) throw Error('Resource cache owner is unavailable');
+      // Validate the complete batch before queuing any object writes.
+      for (const {fileId,record} of records) {
+        const file = generation.descriptor.files[fileId];
+        if (!file || file.sha256 !== record.sha256 || file.bytes !== record.bytes) throw Error('Resource cache declaration mismatch');
+      }
+      for (const {record,objectId} of records) {
+        objects.put(record,objectId);
+      }
+      await done;
+      return new Map(records.map(({fileId,objectId})=>[fileId,objectId]));
+    } catch (error) {
+      try {transaction.abort();} catch {}
+      await done.catch(()=>{});
+      throw error;
+    }
+  },indexedDBFactory);
 }
 
 export async function readVerifiedPackageObjectBySha256(sha256, bytes, { indexedDBFactory } = {}) {
@@ -254,13 +313,45 @@ export async function readVerifiedPackageObjectBySha256(sha256, bytes, { indexed
 
 export async function packageObjectMatches(object, bytes, sha256) {
   if (!object || (bytes != null && (object.data?.byteLength ?? object.blob.size) !== Number(bytes))) return false;
+  sha256 ??= object.sha256;
   if (!sha256) return true;
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256)) return false;
   try {
     return await sha256Hex(object.data || object.blob) === sha256.toLowerCase();
   } catch (error) {
     if (error?.name === "NotReadableError" || error?.name === "NotFoundError") return false;
     throw error;
   }
+}
+
+export async function verifyPackageObject(objectId, bytes, sha256) {
+  return packageObjectMatches(await readPackageObject(objectId), bytes, sha256);
+}
+
+/** Scope to one launch's progressive installation. The caller supplies only
+ * generations verified at launch or just committed by the checked installer.
+ * Objects are immutable; still check their keys for browser eviction. */
+export function reuseVerifiedPackageObjects(generation) {
+  const verified = new Map();
+  const identity = (bytes, sha256) => JSON.stringify([bytes ?? null, sha256?.toLowerCase() ?? null]);
+  function remember(next) {
+    for (const [id, ref] of Object.entries(next.files)) {
+      const file = next.descriptor.files[id];
+      if (file && ref?.objectId && ref.revision === file.revision) {
+        verified.set(ref.objectId, identity(file.bytes, file.sha256));
+      }
+    }
+  }
+  remember(generation);
+  return {
+    remember,
+    async verify(objectId, bytes, sha256) {
+      if (verified.get(objectId) === identity(bytes, sha256)) {
+        return (await readPackageObjectKeys([objectId])).has(objectId);
+      }
+      return verifyPackageObject(objectId, bytes, sha256);
+    },
+  };
 }
 
 export async function attestPackageObjectSha256(objectId, sha256, bytes, { indexedDBFactory } = {}) {
@@ -432,52 +523,41 @@ export async function attachPendingPackageObject(game, generationId, fileId, obj
   }, indexedDBFactory);
 }
 
-export async function putPendingPackageObject(game, generationId, fileId, value, {
-  type = value?.type || "application/octet-stream",
-  sha256 = null,
-  objectId = null,
-  operationId,
-  gameVersion = "original",
-  indexedDBFactory,
-} = {}) {
-  const slot = packageInstallationKey(game, gameVersion);
-  const key = generationKey(game, generationId);
+export async function putPendingPackageObject(game,generationId,fileId,value,options={}) {
+  const stored=await putPendingPackageObjects(game,generationId,[{fileId,value,type:options.type,sha256:options.sha256,objectId:options.objectId}],options);
+  return {objectId:stored.objectIds.get(fileId),generation:stored.generation};
+}
+
+export async function putPendingPackageObjects(game,generationId,values,{operationId,gameVersion='original',indexedDBFactory}={}) {
+  const slot=packageInstallationKey(game,gameVersion),key=generationKey(game,generationId);
   assertOperationId(operationId);
-  const id = objectId || randomObjectId();
-  if (typeof id !== "string" || !/^obj-[a-z0-9-]{16,}$/i.test(id)) throw new Error("invalid package object id");
-  const object = await normalizePackageBinary(value, type);
-  if (sha256) object.sha256 = normalizeSha256(sha256);
-  return withPackageDb(async db => {
-    // Persist bytes and their generation reference in one transaction so GC
-    // can never observe a newly written object without its owning reference.
-    const transaction = db.transaction([PACKAGE_INSTALLATIONS, PACKAGE_OBJECTS, PACKAGE_GENERATIONS], "readwrite");
-    const done = transactionDone(transaction);
-    const installs = transaction.objectStore(PACKAGE_INSTALLATIONS);
-    const objects = transaction.objectStore(PACKAGE_OBJECTS);
-    const generations = transaction.objectStore(PACKAGE_GENERATIONS);
-    const [installation, generation] = await Promise.all([
-      requestResult(installs.get(slot)),
-      requestResult(generations.get(key)),
-    ]);
-    if (installation?.pendingGeneration !== generationId || installation.pendingOperationId !== operationId) {
-      throw new Error("pending generation ownership changed");
+  const records=[],seen=new Set();
+  for(const {fileId,value,type,sha256,objectId} of values) {
+    if(seen.has(fileId))throw Error('duplicate pending generation file');seen.add(fileId);
+    const id=objectId||randomObjectId(),object=await normalizePackageBinary(value,type);
+    if(typeof id!=='string'||!/^obj-[a-z0-9-]{16,}$/i.test(id))throw Error('invalid package object id');
+    if(sha256)object.sha256=normalizeSha256(sha256);
+    records.push({fileId,id,object});
+  }
+  return withPackageDb(async db=>{
+    const transaction=db.transaction([PACKAGE_INSTALLATIONS,PACKAGE_OBJECTS,PACKAGE_GENERATIONS],'readwrite'),done=transactionDone(transaction);
+    const installs=transaction.objectStore(PACKAGE_INSTALLATIONS),objects=transaction.objectStore(PACKAGE_OBJECTS),generations=transaction.objectStore(PACKAGE_GENERATIONS);
+    try {
+      const [installation,generation]=await Promise.all([requestResult(installs.get(slot)),requestResult(generations.get(key))]);
+      if(installation?.pendingGeneration!==generationId||installation.pendingOperationId!==operationId)throw Error('pending generation ownership changed');
+      for(const {fileId} of records)if(!generation?.descriptor?.files||!Object.hasOwn(generation.descriptor.files,fileId))throw Error('unknown pending generation file');
+      generation.files={...generation.files};
+      for(const {fileId,id,object} of records) {
+        objects.put(object,id);
+        generation.files[fileId]={objectId:id,revision:generation.descriptor.files[fileId].revision,...(object.data instanceof ArrayBuffer?{storageMode:'arraybuffer'}:{})};
+      }
+      generations.put(generation,key);await done;
+      return {objectIds:new Map(records.map(({fileId,id})=>[fileId,id])),generation};
+    } catch(error) {
+      try{transaction.abort();}catch{}
+      await done.catch(()=>{});throw error;
     }
-    if (!generation?.descriptor?.files || !Object.hasOwn(generation.descriptor.files, fileId)) {
-      throw new Error("unknown pending generation file");
-    }
-    objects.put(object, id);
-    generation.files = {
-      ...generation.files,
-      [fileId]: {
-        objectId: id,
-        revision: generation.descriptor.files[fileId].revision,
-        ...(object.data instanceof ArrayBuffer ? { storageMode: "arraybuffer" } : {}),
-      },
-    };
-    generations.put(generation, key);
-    await done;
-    return { objectId: id, generation };
-  }, indexedDBFactory);
+  },indexedDBFactory);
 }
 
 export async function commitPendingPackageGeneration(game, generationId, { operationId, source = null, expectedGenerationId, gameVersion = "original", indexedDBFactory } = {}) {
@@ -587,6 +667,17 @@ export async function releasePackageGeneration(leaseId, { indexedDBFactory } = {
   }, indexedDBFactory);
 }
 
+export async function uninstallPackage(game, {gameVersion = 'original', expectedGenerationId, indexedDBFactory} = {}) {
+  return withPackageDb(async db => {
+    const transaction=db.transaction(PACKAGE_INSTALLATIONS,'readwrite'),done=transactionDone(transaction);
+    const store=transaction.objectStore(PACKAGE_INSTALLATIONS),slot=packageInstallationKey(game,gameVersion);
+    const current=await requestResult(store.get(slot));
+    if (current?.pendingGeneration || current?.currentGeneration !== expectedGenerationId) throw Error('Package installation changed');
+    store.delete(slot);
+    await done;
+  },indexedDBFactory);
+}
+
 export async function garbageCollectPackageStore({ indexedDBFactory, now = Date.now(), leaseStaleMs = LEASE_STALE_MS } = {}) {
   return withPackageDb(async db => {
     const transaction = db.transaction([PACKAGE_INSTALLATIONS, PACKAGE_GENERATIONS, PACKAGE_OBJECTS, PACKAGE_LEASES], "readwrite");
@@ -626,6 +717,13 @@ export async function garbageCollectPackageStore({ indexedDBFactory, now = Date.
         continue;
       }
       for (const ref of Object.values(generation.files || {})) if (ref?.objectId) liveObjects.add(ref.objectId);
+      // Optional small resources are named by their declared digest. A live
+      // index owns matching cached objects without claiming they were installed.
+      if (generation.descriptor?.runtimeRequirement?.th075Resources === 1) {
+        for (const file of Object.values(generation.descriptor.files)) {
+          if (/^[a-f0-9]{64}$/.test(file.sha256 || '')) liveObjects.add(`obj-${file.sha256}`);
+        }
+      }
     }
     let objectsDeleted = 0;
     for (const objectId of allObjectKeys) {

@@ -76,6 +76,18 @@ async function previousFixture(run, {mountPath = '/review/'} = {}) {
   }, {mountPath});
 }
 
+test('frontend artifacts accept declared Host icons at their mount but reject missing browser modules', async () => {
+  await fixture(async ({directory, put, html}) => {
+    await put('index.html', html.replace('</head>', '<link rel="apple-touch-icon" href="/review/assets/pwa/apple-touch-icon.png"></head>'));
+    const artifact = await readReactFrontendArtifact({directory});
+    assert.equal(artifact.packageFiles.includes('assets/pwa/apple-touch-icon.png'), false, 'the Host owns the final icon');
+    await put('index.html', html.replace('</head>', '<script src="/review/assets/pwa/apple-touch-icon.png"></script></head>'));
+    await assert.rejects(readReactFrontendArtifact({directory}), /absent from Vite graph/);
+    await put('index.html', html.replace('</head>', '<link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png"></head>'));
+    await assert.rejects(readReactFrontendArtifact({directory}), /escapes its graph\/mount/);
+  });
+});
+
 test('launcher refresh blocks a candidate without the published PC-98 catalog', async () => {
   await fixture(async ({work, directory, metadata, put}) => {
     const site = resolve(work, 'site');
@@ -337,7 +349,7 @@ test('on-demand encoder is published without App Shell precaching', async () => 
 test('packaged artifact reader uses operator parsers without compiler or React dependencies', async () => {
   await fixture(async ({work, directory}) => {
     const operator = resolve(work, 'operator');
-    for (const file of ['react-frontend-artifact.mjs', 'browser-module-graph.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs']) {
+    for (const file of ['react-frontend-artifact.mjs', 'browser-module-graph.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs', 'private-frontend-assets.mjs']) {
       await mkdir(resolve(operator, 'lib'), {recursive: true}); await cp(resolve('lib', file), resolve(operator, 'lib', file));
     }
     await mkdir(resolve(operator, 'node_modules'), {recursive: true});
@@ -355,7 +367,7 @@ test('packaged artifact reader uses operator parsers without compiler or React d
 test('operator selector loads before any npm dependencies are installed', async () => {
   await fixture(async ({work}) => {
     const operator = resolve(work, 'before-install'); await mkdir(resolve(operator, 'lib'), {recursive: true});
-    for (const file of ['react-frontend-artifact.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs']) await cp(resolve('lib', file), resolve(operator, 'lib', file));
+    for (const file of ['react-frontend-artifact.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs', 'private-frontend-assets.mjs']) await cp(resolve('lib', file), resolve(operator, 'lib', file));
     const script = `import {reactFrontendArtifactDirectory} from './lib/react-frontend-artifact.mjs'; console.log(JSON.stringify({selection:"react", root:reactFrontendArtifactDirectory({project:process.cwd(),environment:{}})}));`;
     const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], {cwd: operator, encoding: 'utf8'}));
     assert.deepEqual(result, {selection: 'react', root: operator});
@@ -379,3 +391,15 @@ test('shared static/dynamic CSS accepts the Router empty fragment while other su
     await assert.rejects(readReactFrontendArtifact({directory}),/absent from Vite graph/);
   });
 });
+
+ test('SVG preload fragments select a view without becoming separate offline files',async()=>{
+  await fixture(async({directory,put,html})=>{
+   const url='/review/assets/launcher-loading.svg#still';
+   await put('en.html',html.replace('</head>',`<link rel="preload" as="image" href="${url}"></head>`));
+   const result=await readReactFrontendArtifact({directory});
+   assert.ok(result.shellFiles.includes('assets/launcher-loading.svg'));
+   assert.equal(result.shellFiles.some(path=>path.includes('#')),false);
+   await put('en.html',html.replace('</head>','<link rel="preload" as="image" href="/review/assets/unowned.svg#still"></head>'));
+   await assert.rejects(readReactFrontendArtifact({directory}),/absent from Vite graph/);
+  });
+ });

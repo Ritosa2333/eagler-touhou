@@ -3,7 +3,7 @@
 namespace th09 {
 bool EclSpecial::redirect_bullets(EclVm& vm){
     if(!vm.values.world||!vm.values.field)return false;
-    for(u32 other=0;other<2;++other){
+    for(u32 other=0;other<(vm.values.world->rework_pofv?1u:2u);++other){
         const i32 side=other?1-vm.values.field->side:vm.values.field->side;
         u32 count=0;Bullet* bullets=actions.bullets(side,count);if(!bullets)return false;
         for(u32 n=0;n<count;++n){

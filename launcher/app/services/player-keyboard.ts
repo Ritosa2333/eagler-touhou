@@ -22,6 +22,7 @@ export interface PlayerKeyboardOptions {
   document: EventTarget & { readonly visibilityState: string };
   frame: EventTarget & { focus(options?: FocusOptions): void; readonly contentWindow: { focus(): void } | null };
   playerOpen(): boolean;
+  roomPauseShortcut?(event: HostedKeyboardEvent, down: boolean): boolean;
   /** Original Element.closest(input,select,textarea,button,dialog,[role=dialog]). */
   launcherOwnsTarget(target: EventTarget | null): boolean;
   releaseHeldTouchFire(): void;
@@ -220,6 +221,11 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
       return;
     }
     if (options.shortcutsOnly) return;
+    if (options.roomPauseShortcut?.(event,event.type==='keydown')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (chatFocused && options.chatOwnsTarget?.(event.target)) return;
     const context = options.runtime.getInputContext();
     if (!context.launched || !options.playerOpen() || !options.frame.contentWindow) {
@@ -227,7 +233,8 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
       return;
     }
     if (mapping && keyboardInputBridge(context)) {
-      if (event.type === 'keydown' && event.isComposing) return;
+      const direction = /^Arrow(?:Up|Down|Left|Right)$/.test(event.code && event.code !== 'Unidentified' ? event.code : event.key);
+      if (event.type === 'keydown' && event.isComposing && !direction) return;
       if (options.launcherOwnsTarget(event.target) && event.type === 'keydown') return;
       if (!mapping.recognizes(event) || (event.type === 'keydown' && (event.altKey || event.metaKey))) return;
       if (
@@ -309,6 +316,11 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
         event.stopImmediatePropagation();
         return;
       }
+      if (options.roomPauseShortcut?.(event,event.type==='keydown')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (event.type === 'keydown' && event.code === 'Enter' && event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -351,6 +363,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
           if (clearing || !sameNativeContext(next, options.runtime.getMidiEventContext()) || !options.playerOpen())
             return [];
           if (source === 'physical' && consumeChatKey(event, down)) return [];
+          if (source === 'physical' && options.roomPauseShortcut?.(event,down)) return [];
           if (
             source === 'physical' &&
             event.code === 'Enter' &&

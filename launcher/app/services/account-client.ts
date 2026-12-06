@@ -14,15 +14,34 @@ function configuredAccountOrigins() {
   return edgeOrigin === `https://api.${domain}` && directOrigin === `https://direct-api.${domain}`
     ? {edge: edgeOrigin, direct: directOrigin} : null;
 }
-type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean};
-type AccountReady = {origin: string; region?: AccountRegion; mailCaptcha: boolean};
+type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean; cacheOwner?: string};
+type AccountReady = {origin: string; region?: AccountRegion; captchaAppId?: string};
 type SharedRead<T> = {controller: AbortController; result: Promise<T>; waiters: number};
 const activeRequests = new Set<AbortController>();
 const readiness = new Map<string, SharedRead<AccountReady | null>>();
 const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
+const privateReads = new Map<string, SharedRead<unknown>>();
+let cloudSaveListing: {value: unknown; until: number} | undefined;
+let cloudSaveOwner: string | undefined;
+const cloudSaveListingMaxAge = 30_000;
+type PublicProfileEntry = {value: unknown; fetchedAt: number; until: number};
+const publicProfileCache = new Map<string, PublicProfileEntry>();
+const publicProfileMaxAge = 30_000;
+const profileSnapshotMaxAge = 600_000;
+const publicProfileCacheSize = 128;
+const publicProfileMediaPath = /^v1\/profiles\/([a-z0-9._-]+)(?:\?media=urls)?$/i;
+const profileSnapshotChanged = 'account-profile-snapshot';
+const profileSnapshotStorage = 'public-profile-snapshots-v1';
+let profileSnapshotsLoaded = false;
+let profileSnapshotWritePending = false;
 const readinessTtlMs = 30_000;
 const cancelRead = () => new DOMException('Request cancelled', 'AbortError');
+
+function invalidateCloudSaveListing() {
+  privateReads.delete('v1/me/cloud-saves');
+  cloudSaveListing = undefined;
+}
 
 function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return Promise.reject(cancelRead());
@@ -61,6 +80,9 @@ function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (
 }
 
 export function cancelAccountRequests() {
+  privateReads.clear();
+  cloudSaveListing = undefined;
+  cloudSaveOwner = undefined;
   for (const controller of activeRequests) controller.abort();
 }
 
@@ -78,6 +100,14 @@ export function mailCaptchaError(cause: unknown) {
   if (!(cause instanceof AccountRequestError)) return;
   if (cause.code === 'CAPTCHA_INVALID') return 'account.captchaInvalid' as const;
   if (cause.code === 'CAPTCHA_UNAVAILABLE') return 'account.captchaUnavailable' as const;
+}
+
+export function accountInputError(cause: unknown) {
+  if (!(cause instanceof AccountRequestError)) return;
+  if (cause.code === 'WEAK_PASSWORD') return 'account.passwordWeak' as const;
+  if (cause.code === 'PASSWORD_TOO_SHORT') return 'account.passwordLength' as const;
+  if (cause.code === 'PASSWORD_TOO_LONG') return 'account.passwordTooLong' as const;
+  if (cause.code === 'DISPOSABLE_EMAIL') return 'account.disposableEmail' as const;
 }
 
 function accountErrorCode(value: unknown) {
@@ -104,7 +134,7 @@ async function probeAccountOrigin(origin: string, signal: AbortSignal): Promise<
     if (data?.ready !== true) return null;
     const region = response.headers.get('X-Eagler-Account-Route');
     return {origin, region: region === 'direct' || region === 'edge' ? region : undefined,
-      mailCaptcha: data.mailCaptcha === true};
+      captchaAppId: typeof data.captchaAppId === 'string' && data.captchaAppId.trim() ? data.captchaAppId : undefined};
   } catch {
     return null;
   } finally {
@@ -162,16 +192,139 @@ async function selectAccountEndpoint(signal?: AbortSignal) {
   return (await edgeReady) ?? (await siteReady) ?? accountReady('', signal);
 }
 
+function profileMediaKey(path: string, query?: string) {
+  const username = publicProfileMediaPath.exec(path)?.[1];
+  return username && (path.endsWith('?media=urls') && !query || query === 'media=urls' && !path.includes('?'))
+    ? username.toLowerCase() : undefined;
+}
+
+export function cachedPublicProfile<T>(username: string): T | undefined {
+  loadProfileSnapshots();
+  return publicProfileCache.get(username.toLowerCase())?.value as T | undefined;
+}
+
+function loadProfileSnapshots() {
+  if (profileSnapshotsLoaded || typeof window === 'undefined') return;
+  profileSnapshotsLoaded = true;
+  try {
+    const entries: unknown = JSON.parse(sessionStorage.getItem(profileSnapshotStorage) || '[]');
+    if (!Array.isArray(entries)) return;
+    for (const [key, entry] of entries.slice(-publicProfileCacheSize)) {
+      if (typeof key !== 'string' || !entry?.value || typeof entry.value !== 'object' ||
+          !Number.isFinite(entry.fetchedAt) || Date.now() - entry.fetchedAt > profileSnapshotMaxAge) continue;
+      // Render the saved profile immediately, then validate it on this page.
+      publicProfileCache.set(key, {value: entry.value, fetchedAt: entry.fetchedAt, until: 0});
+    }
+  } catch {}
+}
+
+function persistProfileSnapshots() {
+  if (profileSnapshotWritePending) return;
+  profileSnapshotWritePending = true;
+  queueMicrotask(() => {
+    profileSnapshotWritePending = false;
+    try {
+      const entries = [...publicProfileCache].filter(([, entry]) => Date.now() - entry.fetchedAt <= profileSnapshotMaxAge &&
+        JSON.stringify(entry.value).length <= 12_288);
+      sessionStorage.setItem(profileSnapshotStorage, JSON.stringify(entries));
+    } catch {}
+  });
+}
+
+export function subscribePublicProfile(username: string, update: () => void) {
+  const key = username.toLowerCase();
+  const listener = (event: Event) => {if ((event as CustomEvent<string>).detail === key) update();};
+  window.addEventListener(profileSnapshotChanged, listener);
+  return () => window.removeEventListener(profileSnapshotChanged, listener);
+}
+
+function publishProfileSnapshot(key: string, value: unknown) {
+  publicProfileCache.delete(key);
+  if (value !== undefined) {
+    if (publicProfileCache.size >= publicProfileCacheSize) {
+      const oldest = publicProfileCache.keys().next().value;
+      if (oldest !== undefined) publicProfileCache.delete(oldest);
+    }
+    const fetchedAt = Date.now();
+    publicProfileCache.set(key, {value, fetchedAt, until: fetchedAt + publicProfileMaxAge});
+  }
+  persistProfileSnapshots();
+  window.dispatchEvent(new CustomEvent(profileSnapshotChanged, {detail: key}));
+}
+
+export const publicProfileChanged = 'account-profile-change';
+
+export function notifyPublicProfileChange(username: string, broadcast = true) {
+  const key = username.toLowerCase();
+  const entry = publicProfileCache.get(key);
+  if (entry) entry.until = 0;
+  publicProfiles.get(key)?.controller.abort();
+  publicProfiles.delete(key);
+  window.dispatchEvent(new CustomEvent(publicProfileChanged, {detail: key}));
+  if (broadcast) {
+    try {localStorage.setItem(publicProfileChanged, JSON.stringify({username: key, time: Date.now()}));} catch {}
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if (event.key !== publicProfileChanged || !event.newValue) return;
+  try {
+    const {username} = JSON.parse(event.newValue);
+    if (typeof username === 'string') notifyPublicProfileChange(username, false);
+  } catch {}
+});
+
 export async function accountRequest<T = unknown>(path: string, body?: Record<string, unknown> | FormData, options: RequestOptions = {}): Promise<T> {
   const profileQuery = options.query?.toString();
   const publicProfile = body === undefined && (!profileQuery || profileQuery === 'media=urls') &&
-    !options.responseType && /^v1\/profiles\/[a-z0-9._-]+(?:\?media=urls)?$/i.test(path);
+    !options.responseType && publicProfileMediaPath.test(path);
+  const mediaKey = publicProfile ? profileMediaKey(path, profileQuery) : undefined;
+  if (mediaKey) {
+    loadProfileSnapshots();
+    const cached = publicProfileCache.get(mediaKey);
+    if (!options.signal?.aborted && !options.fresh && cached && cached.until > Date.now()) return cached.value as T;
+    return sharedRead(publicProfiles, mediaKey, async signal => {
+      try {
+        const value = await sendAccountRequest(path, undefined, {...options, signal, anonymous:true});
+        if (typeof window !== 'undefined' && !signal.aborted) publishProfileSnapshot(mediaKey, value);
+        return value;
+      } catch (cause) {
+        if (typeof window !== 'undefined' && !signal.aborted && cause instanceof AccountRequestError && cause.status === 404)
+          publishProfileSnapshot(mediaKey, undefined);
+        throw cause;
+      }
+    }, options.signal) as Promise<T>;
+  }
   if (publicProfile && !options.fresh) {
     const key = path.toLowerCase() + (profileQuery ? '?' + profileQuery : '');
     return sharedRead(publicProfiles, key, signal => sendAccountRequest(path, undefined,
       {...options, signal, anonymous:true}), options.signal) as Promise<T>;
   }
-  const anonymous = body === undefined && (publicProfile || options.anonymous);
+  const cloudSaveWrite = body !== undefined && path.startsWith('v1/me/cloud-saves/');
+  if (cloudSaveWrite) invalidateCloudSaveListing();
+  if (body === undefined && path === 'v1/me/cloud-saves' && !options.query && !options.responseType && !options.anonymous) {
+    if (options.cacheOwner && options.cacheOwner !== cloudSaveOwner) {
+      invalidateCloudSaveListing();
+      cloudSaveOwner = options.cacheOwner;
+    }
+    if (!options.signal?.aborted && options.fresh === false && cloudSaveListing && cloudSaveListing.until > Date.now())
+      return cloudSaveListing.value as T;
+    return sharedRead(privateReads, path, async signal => {
+      const value = await performAccountRequest(path, undefined, {...options, signal});
+      if (!signal.aborted && privateReads.get(path)?.controller.signal === signal)
+        cloudSaveListing = {value, until: Date.now() + cloudSaveListingMaxAge};
+      return value;
+    }, options.signal) as Promise<T>;
+  }
+  try {
+    return await performAccountRequest<T>(path, body, {...options, anonymous: body === undefined && (publicProfile || options.anonymous)});
+  } finally {
+    if (cloudSaveWrite) invalidateCloudSaveListing();
+  }
+}
+
+async function performAccountRequest<T>(path: string, body: Record<string, unknown> | FormData | undefined, options: RequestOptions): Promise<T> {
+  const anonymous = body === undefined && options.anonymous;
   const controller = new AbortController();
   const abort = () => controller.abort();
   options.signal?.addEventListener('abort', abort, {once: true});
@@ -202,11 +355,12 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
   const endpoint = await selectAccountEndpoint(options.signal);
   if (options.signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
   if (!endpoint) throw new AccountRequestError('ACCOUNT_API_UNAVAILABLE');
-  const {origin, mailCaptcha} = endpoint;
-  if (options.emailCaptcha && mailCaptcha) {
+  const {origin, captchaAppId} = endpoint;
+  if (options.emailCaptcha) {
+    if (!captchaAppId) throw new AccountRequestError('CAPTCHA_UNAVAILABLE');
     if (!body || body instanceof FormData) throw new AccountRequestError('ACCOUNT_REQUEST_FAILED');
     try {
-      const captchaToken = await openMailCaptcha(origin, options.signal);
+      const captchaToken = await openMailCaptcha(captchaAppId, options.signal);
       body = {...body, captchaToken};
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;

@@ -28,6 +28,8 @@ import { BookGameStatistics, useBookGameStatistics } from './components/launcher
 import { GameFriends, SocialProvider } from './components/launcher/SocialSection';
 import { LobbySurface, type LobbySurfaceProps } from './components/launcher/LobbySurface';
 import { ProfileLoading } from './components/launcher/ProfileLoading';
+import { AccountPageLoading } from './components/launcher/AccountPageLoading';
+import { LoadingCover } from './ui/loading-activity';
 import { OptionsPanel } from './components/launcher/OptionsPanel';
 import { OptionsBackdrop } from './components/launcher/OptionsBackdrop';
 import { LobbyOptionsHost } from './components/launcher/LobbyOptionsHost';
@@ -37,13 +39,14 @@ import type { LibraryProduct } from './components/launcher/products';
 import { SettingsBody } from './components/settings/SettingsBody';
 import type { SettingsActions, TouchEditorNativePorts } from './components/settings/types';
 import type { GameSettingsModel, SettingsContext, SettingsDisclosureState } from './models/game-settings';
-import type { WatchTh09Replay } from './models/th09-replay-archive';
+import type { WatchMatchReplay } from './models/competition-replay-archive';
 import type { SitePreferencesModel } from './models/site-preferences';
 import type { DecisionStore } from './models/decisions';
 import type { TouchLayoutModel } from './models/touch-layout';
 import { SurfaceNavigationProvider, useSurfaceNavigation } from './navigation/surface-navigation';
 import { useSurfaceLayerState } from './navigation/surface-layer';
-import { useCompactNavigation, useNavigationPageMotion } from './navigation/navigation-motion';
+import { useCompactNavigation, usePageEntrance } from './navigation/navigation-motion';
+import { launcherPageContent } from './navigation/page-entrance';
 import { useStoreSelector, shallowEqual } from './shared/react-store';
 import { accountsEnabled } from './release-features';
 import type {LocalSaveReader} from './services/local-save-storage';
@@ -66,7 +69,7 @@ export interface LauncherHost {
   desktopLibraryDetails?: boolean;
   readLocalSaves?:LocalSaveReader;
   cloudSync?:CloudSaveSync|null;
-  watchTh09Replay?: WatchTh09Replay;
+  watchMatchReplay?: WatchMatchReplay;
   locale: UiLocale;
   lessMotion?: boolean;
   products: readonly LibraryProduct[];
@@ -85,6 +88,8 @@ export interface LauncherHost {
   lobbyHref: string;
   masthead: ReactNode;
   librarySearchTarget?: HTMLElement | null;
+  installsPage?: ReactNode;
+  installProgress?: ReactNode;
   launcherPreferences?: LauncherPreferencesProps;
   lobby: LobbyPresentation;
   renderLobby?(props: LobbySurfaceProps): ReactNode;
@@ -102,6 +107,8 @@ export interface LauncherHost {
   replayWorkspace?: boolean;
   roomWorkspace?: boolean;
   roomGameplayKeyboard?: boolean;
+  gameplayTouchOpacity?: number;
+  gameplayTouchJoystick?: boolean;
   roomPlayerExpanded?: boolean;
   runtimeLaunched?: boolean;
   titleOverlayOpen?: boolean;
@@ -161,17 +168,13 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const accountPage = accountsEnabled && /\/login\.html\/?$/.test(pathname);
   const profilePage = accountsEnabled && /^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname);
   const page = section ?? (accountPage ? 'account' : profilePage ? 'profile' : navigation.context);
-  const libraryOrLobby = page === 'library' || page === 'lobby';
-  const contentSelector = page === 'library' ? '.book-content' : page === 'lobby' ? '.lobby-rooms-column' :
-    page === 'profile' ? '.profile-wrap' : undefined;
   const compact = useCompactNavigation();
-  const pageSurface = useNavigationPageMotion(accountPage || profilePage ? pathname : page, {
+  const pageSurface = usePageEntrance(accountPage || profilePage ? pathname : page, {
     reduced: host.lessMotion === true,
-    contentSelector,
-    railSelector: !compact && libraryOrLobby ? '.book-sidebar nav' : undefined,
+    contentSelector: launcherPageContent[page],
   });
   const showLibrary = !accountPage && !profilePage && !section && navigation.context === 'library';
-  const keepLibrary = primary === 'home' || primary === 'lobby';
+  const keepLibrary = primary === 'home' || primary === 'lobby' || section === 'installs';
   const [libraryVisited, setLibraryVisited] = useState(showLibrary);
   useEffect(() => {
     if (showLibrary) setLibraryVisited(true);
@@ -219,8 +222,10 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const mobileProduct = fullPage && (optionsOpen || presence.open) && !presence.product?.multiplayer ? presence.product : undefined;
   const detailProduct = inlineProduct ?? mobileProduct;
   const [detailSettingsOpen, setDetailSettingsOpen] = useSurfaceLayerState<boolean>('game-detail-settings', false);
-  const gameStatistics = useBookGameStatistics(detailProduct?.gameId);
+  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeLaunched === true,
+    settings?.gameId === detailProduct?.gameId ? settings?.language : undefined);
   const save = gameStatistics?.status === 'ready' ? gameStatistics.save : undefined;
+  const playtime = gameStatistics?.status === 'ready' ? gameStatistics.statistics?.playtimeSeconds : undefined;
   const statistics = detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
   const friends = detailProduct && gameStatistics?.owner && (!compact || gameStatistics.status !== 'loading') ? (
     <SocialProvider key={gameStatistics.owner} username={gameStatistics.owner} includeLists list="friends">
@@ -337,7 +342,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       fullPage={fullPage && !presence.product.multiplayer}
       page={mobileProduct && <MobileGameDetail key={mobileProduct.id} product={mobileProduct} cover={bookArtwork(mobileProduct)}
         actions={settings?.context.productId === mobileProduct.id ? host.optionsActions : undefined}
-        statistics={statistics} friends={friends} playtime={save?.statistics.playtimeSeconds} saved={!!save}
+        statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
         settings={detailSettingsOpen} setSettings={setDetailSettingsOpen} onBack={navigation.closeSurface}>
         {settings?.context.productId === mobileProduct.id && settingsBody}
       </MobileGameDetail>}
@@ -347,7 +352,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
     </OptionsPanel>
   );
   const editor = playerElement && navigation.surface === 'touch' && settings && (
-    <Suspense><TouchLayoutEditor
+    <Suspense fallback={<LoadingCover assetUrl={host.assetUrl} status={translate(host.locale, 'player.loading')} context="solo" wordmarkOnly/>}><TouchLayoutEditor
       playerElement={playerElement}
       model={host.touchLayout}
       settings={host.settings}
@@ -398,11 +403,13 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         data-page={page}
       >
         {accountPage ? (
-          <Suspense fallback={<main className="account-page" aria-busy="true"/>}><AccountPage /></Suspense>
+          <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
         ) : profilePage ? (
-          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchTh09Replay={host.watchTh09Replay}/></Suspense>
-        ) : section === 'announcements' || section === 'messages' ? (
+          <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchMatchReplay={host.watchMatchReplay}/></Suspense>
+        ) : section === 'announcements' || section === 'messages' || section === 'replies' ? (
           <MessageCenter section={section} homeHref={host.assetUrl(localeHome(host.locale))} assetUrl={host.assetUrl}/>
+        ) : section === 'installs' ? (
+          host.installsPage
         ) : !showHome && navigation.context === 'lobby' ? (
           host.renderLobby ? (
             host.renderLobby(lobbyProps)
@@ -416,6 +423,8 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         {(showLibrary || keepLibrary && libraryVisited) && <Activity mode={showLibrary ? 'visible' : 'hidden'}>
           <LibrarySurface
             products={host.products}
+            homeHref={host.assetUrl(localeHome(host.locale))}
+            installProgress={host.installProgress}
             selectedProduct={preview}
             openedProduct={inlineProduct?.id ?? presence.openedProduct}
             onSelect={setPreview}
@@ -432,7 +441,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
                 onBack={navigation.closeSurface}
                 active={navigation.surface === 'options' && !host.runtimeOpen && !host.runtimeLaunched && !host.replayWorkspace}
                 actions={settings?.context.productId === inlineProduct.id ? host.optionsActions : undefined}
-                statistics={statistics} friends={friends} playtime={save?.statistics.playtimeSeconds} saved={!!save}
+                statistics={statistics} friends={friends} playtime={playtime} saved={!!save}
                 settings={detailSettingsOpen} setSettings={setDetailSettingsOpen}
               >
                 {settings?.context.productId === inlineProduct.id && settingsBody}
@@ -454,6 +463,9 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       <PlayerSurface
         roomWorkspace={roomWorkspace}
         roomGameplayKeyboard={host.roomGameplayKeyboard}
+        gameplayTouchOpacity={navigation.surface === 'touch' || host.replayWorkspace
+          ? undefined : host.gameplayTouchOpacity}
+        gameplayTouchJoystick={host.gameplayTouchJoystick}
         replayWorkspace={host.replayWorkspace}
         preview={host.bootTouchPreview}
         previewImage={host.bootTouchPreviewImage}

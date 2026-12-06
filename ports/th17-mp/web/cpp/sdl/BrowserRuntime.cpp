@@ -19,13 +19,16 @@
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
 #include "../multiplayer/StageEntry.hpp"
+#if TH17_ROOM_BENCHMARK
+#include "../multiplayer/TouchPredictionBudget.hpp"
+#endif
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/input/LocalPlayerCue.hpp>
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
 #include <eagler/netplay/SpectatorStageView.hpp>
 #include <eagler/replay/Workspace.hpp>
 #endif
-EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
+EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented,double submitted), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented,submitted); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
 EM_JS(int, th17_host_has_focus, (), {
  try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
@@ -57,7 +60,7 @@ struct RoomPhaseTimer {
 };
 struct RoomRuntime final : multiplayer::World {
 #if TH17_ROOM_BENCHMARK
- using Status=std::array<u32,54>;
+ using Status=std::array<u32,55>;
 #else
  using Status=std::array<u32,44>;
 #endif
@@ -109,7 +112,13 @@ struct RoomRuntime final : multiplayer::World {
  u32 benchmark_input_frame=0;
  u32 benchmark_ghost_seat=3;
  i32 benchmark_story_stage=0;
+ bool benchmark_scripted_extra=true;
+ u32 benchmark_cancel_frame=Netplay::INVALID_FRAME;
+ u32 benchmark_cancel_end=0,benchmark_cancel_minimum=0;
+ bool benchmark_cancelled=false;
  std::array<u32,4> benchmark_history{};
+ multiplayer::TouchPredictionBudget touch_budget;
+ std::array<u32,4> touch_budget_stats{};
 #endif
 
  RoomRuntime(){for(auto& frame:history)frame.image.use_buffer_pool(snapshot_buffers);}
@@ -161,6 +170,15 @@ struct RoomRuntime final : multiplayer::World {
   return now+cost+1<std::max(refresh_deadline,refresh_start+3);
  }
  bool blocked() const override{return app->room_barrier;}
+#if TH17_ROOM_BENCHMARK
+ bool reserve_touch_prediction() override{
+  using Decision=multiplayer::TouchPredictionBudget::Decision;
+  const auto decision=app->graphics.backend.presentation_pending()?Decision::Deadline:
+      touch_budget.reserve(emscripten_get_now(),refresh_deadline,tick_cost_ms+2.);
+  ++touch_budget_stats[static_cast<u32>(decision)];
+  return decision==Decision::Predict;
+ }
+#endif
  bool capture(u32 frame) override{
   const RoomPhaseTimer timing{Capture};
   if(!app->graphics.logical_drawing&&!app->graphics.backend.presentation_pending())
@@ -171,6 +189,9 @@ struct RoomRuntime final : multiplayer::World {
   // Keep it until the corrected simulation consumes that frame.
   if(restored_checkpoint==frame)return true;
   clear_image(saved);saved.has_image=true;saved.image.save(main_input);
+#if TH17_ROOM_BENCHMARK
+  if(benchmark_cancel_minimum)saved.image.save(benchmark_cancelled);
+#endif
   const double begin=trace?emscripten_get_now():0;
   const bool ok=app->save_rollback(saved.image);
   if(trace){++capture_count;capture_us+=u32((emscripten_get_now()-begin)*1000);}
@@ -290,8 +311,33 @@ struct RoomRuntime final : multiplayer::World {
   }
   const auto bosses_before=app->scene()?app->scene()->battle.enemy_world.boss_ids:std::array<u32,3>{};
 #if TH17_ROOM_BENCHMARK
+  u32 cancelled=0;
   if(auto* scene=app->scene();scene&&(scene->battle.stage==7||benchmark_story_stage)){
    for(u32 seat=0;seat<scene->battle.pilot_count();++seat)scene->battle.pilot(seat).life.invulnerability.set(2);
+  }
+  if(!benchmark_cancelled&&number>=benchmark_cancel_frame&&number<=benchmark_cancel_end){
+   if(auto* scene=app->scene();scene&&scene->active()){
+    auto& bullets=*scene->battle.bullet_scene;
+    u32 active=0;
+    bullets.manager.each_occupied([&](u32 index){
+     const auto phase=bullets.manager.state(index)->phase;
+     active+=phase!=0&&phase!=3&&phase!=4;
+     return true;
+    });
+    if(active>=benchmark_cancel_minimum){
+     if(!bullets.cancel_all(0)){
+      app->room_sounds=nullptr;
+      return app->fail(bullets.error);
+     }
+     cancelled=active;
+     // Exact-frame fixtures are restored and run again at the same frame.
+     // Windowed fixtures carry this flag in each speculative image.
+     benchmark_cancelled=benchmark_cancel_minimum!=0;
+    }
+   }else if(!benchmark_cancel_minimum){
+    app->room_sounds=nullptr;
+    return app->fail("Cancellation fixture needs an active stage");
+   }
   }
   if(number==800&&benchmark_ghost_seat<setup.seats){
    auto* scene=app->scene();
@@ -328,6 +374,9 @@ struct RoomRuntime final : multiplayer::World {
   if(barrier==number)barrier=Netplay::INVALID_FRAME;
   if(trace){
    output.snapshot=status(number+1);
+#if TH17_ROOM_BENCHMARK
+   output.snapshot[54]=cancelled;
+#endif
    if(logical)++logical_draws;
   }
   if(previous_draw_mode&&logical){
@@ -356,7 +405,7 @@ struct RoomRuntime final : multiplayer::World {
  bool capture_physical(u32 held,const PlayerTouch& touch){
   Netplay::FrameInput sample(u16(held&0x3fbu));
 #if TH17_ROOM_BENCHMARK
-  if(setup.difficulty==4){
+  if(setup.difficulty==4&&benchmark_scripted_extra){
    // Use the physical capture index so real network pacing and corrections
    // do not change the input sequence between benchmark builds.
    const u32 n=benchmark_input_frame++;
@@ -383,7 +432,19 @@ struct RoomRuntime final : multiplayer::World {
   if(spectator||playing_replay)return advance_playback(advance);
   if(local_results)return true;
   if(!session.flush_inputs(now_ms))return app->fail(session.error());
+#if TH17_ROOM_BENCHMARK
+  const bool repairing=touch_budget_stats[0]&&session.repair_pending();
+#endif
   const auto result=terminal?multiplayer::Session::Tick::Waiting:session.tick(*this,advance);
+#if TH17_ROOM_BENCHMARK
+  if(repairing){
+   const double now=emscripten_get_now();
+   if(now>refresh_deadline){
+    touch_budget.repair_overran(now);
+    ++touch_budget_stats[3];
+   }
+  }
+#endif
   if(trace&&result==multiplayer::Session::Tick::Waiting&&session.repair_pending())++replay_slices;
   if(result==multiplayer::Session::Tick::Failed)return app->fail(session.error());
   if(discarded_images&&!session.repair_pending()){
@@ -612,7 +673,7 @@ void queue_early_room_capture(double next_tick){
      room->session.repair_pending()||!room->session.can_capture_early())return;
   if(!sample_and_tick(capture_time,true)){
    running=false;
-   th17_browser_frame(0,0,0,0);
+   th17_browser_frame(0,0,0,0,0);
   }
  },reinterpret_cast<void*>(token),int(std::max(1.,next_tick-now-8.)));
 }
@@ -751,6 +812,34 @@ EMSCRIPTEN_KEEPALIVE int th17_room_fixture_ghost(unsigned seat){
  room->benchmark_ghost_seat=seat;
  return 1;
 }
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_live_extra(){
+ using namespace th17::sdl;
+ if(!room||room->setup.difficulty!=4||room->entered)return 0;
+ room->benchmark_scripted_extra=false;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_at(unsigned frame){
+ using namespace th17::sdl;
+ if(!room||!frame||room->entered)return 0;
+ room->benchmark_cancel_frame=room->benchmark_cancel_end=frame;
+ room->benchmark_cancel_minimum=0;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_between(unsigned first,unsigned last,unsigned minimum){
+ using namespace th17::sdl;
+ if(!room||room->entered||!first||last<first||last==Netplay::INVALID_FRAME||
+    !minimum||minimum>th17::BulletManager::capacity)return 0;
+ room->benchmark_cancel_frame=first;
+ room->benchmark_cancel_end=last;
+ room->benchmark_cancel_minimum=minimum;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_predict_touch(unsigned first,unsigned end,int budgeted){
+ using namespace th17::sdl;
+ if(!room||room->entered||!room->setup.rollback||first>=end)return 0;
+ room->session.benchmark_predict_touch_between(first,end,budgeted!=0);
+ return 1;
+}
 #endif
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_wait_state(){
  using namespace th17::sdl;
@@ -759,7 +848,8 @@ EMSCRIPTEN_KEEPALIVE unsigned th17_room_wait_state(){
  return (room->session.repair_pending()?1u:0u)|
         (room->barrier==room->session.next_frame()?2u:0u)|
         (!app->can_rollback()?4u:0u)|
-        (scene&&scene->battle.dialogue_present()?8u:0u);
+        (scene&&scene->battle.dialogue_present()?8u:0u)|
+        (room->session.touch_wait_pending()?16u:0u);
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_input_frontiers(){
  using namespace th17::sdl;
@@ -785,9 +875,19 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_load(){
 #if TH17_ROOM_BENCHMARK
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_benchmark_story_status_size(){return th17::sdl::RoomRuntime::Status{}.size();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_draw(){return th17::sdl::room_benchmark_draw.data();}
+EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_renderer(){
+ using namespace th17::sdl;
+ static std::array<unsigned,2> value{};
+ value=app?std::array<unsigned,2>{app->graphics.backend.stats.calls,app->graphics.backend.stats.batches}:std::array<unsigned,2>{};
+ return value.data();
+}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_history(){
  static const std::array<unsigned,4> empty{};
  return th17::sdl::room?th17::sdl::room->benchmark_history.data():empty.data();
+}
+EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_touch_budget(){
+ static const std::array<unsigned,4> empty{};
+ return th17::sdl::room?th17::sdl::room->touch_budget_stats.data():empty.data();
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_memory(){
  using namespace th17::sdl;
@@ -903,11 +1003,16 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #endif
   if(ok&&completed)ok=ThpracUi::render(*app);
   bool presented;
+  double submitted=0;
   {
 #if TH17_MULTIPLAYER
    const RoomPhaseTimer timing{Canvas};
 #endif
-   presented=app->graphics.backend.commit();app->graphics.backend.defer=false;
+   presented=app->graphics.backend.commit();
+#if TH17_ROOM_BENCHMARK
+   if(presented)submitted=emscripten_get_now();
+#endif
+   app->graphics.backend.defer=false;
   }
   {
 #if TH17_MULTIPLAYER
@@ -920,7 +1025,7 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
   if(ok&&completed)queue_early_room_capture(time+(period-cadence.debt)*1000);
 #endif
   if(ok&&presented)++presentation_frames;const double elapsed=time-presentation_start;if(elapsed>=1000){presentation_fps=float(presentation_frames*1000./elapsed);presentation_start=time;presentation_frames=0;}
-  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented);
+  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented,submitted);
   if(!ok||app->exiting)running=false;return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
 }

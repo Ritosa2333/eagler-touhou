@@ -18,6 +18,14 @@
 - 配置 `EAGLER_NETPLAY_STATUS_PORT` 时，核对本机 `GET /status` 随入座、旁观和离开更新；标准发布包已包含该接口，无需额外注入模块。端口占用或配置无效会使服务启动失败。
 - 双端分别验证直连和 TURN 能进入 `route=rtc`。连接失败时两端收到 `route=failed` 并回到等待室。
 
+## 独立审核服务
+
+Relay 配置 `NICKNAME_BRIDGE_SECRET` 后，将游客昵称与房间名审核交给独立 HTTP 服务。安装发布包中的 [`eagler-nickname-api.service`](eagler-nickname-api.service)，按实际发布目录修改工作目录和启动路径。将 [`nickname-api.env.example`](nickname-api.env.example) 复制到 `/etc/eagler-touhou/nickname-api.env`，配置审核服务密钥和数据库路径。环境文件放在静态站点之外，限制读取权限；Relay 环境只需相同的桥接凭据和端口。
+
+先启用审核服务，再启动使用桥接的 Relay。同一份游客数据库由审核服务独占，实例不重复启动。服务始终绑定 `127.0.0.1`，`NICKNAME_BRIDGE_PORT` 默认是 18411；反向代理不公开该端口。
+
+部署后核对监听进程、两端端口及凭据，并通过 Relay 实际使用的连接配置请求 `POST /room-name`，请求体为 `{"address":"<客户端IP>","name":"<房间名>"}`。普通名称应按审核策略处理，链接样本应被拒绝，错误凭据返回 403。服务调用通过后，再从公网浏览器创建或修改房间名，确认大厅更新；接口样本结果与浏览器流程分别记录。
+
 ## 对战链路
 
 默认由 WebRTC 承载玩家输入，ICE 在可用的直连与 TURN 候选间选择。Relay 负责房间、信令与旁观。`EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=0` 阻止服务在 WebRTC 失败时选择 WebSocket 对战链路；新 Runtime 也默认拒绝该回退。切换已有站点时，应配套发布包含新客户端策略的全部多人 Runtime，并验证失败后的等待室恢复。

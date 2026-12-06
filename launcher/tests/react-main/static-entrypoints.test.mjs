@@ -5,13 +5,31 @@ import {mkdtemp, mkdir, writeFile, readFile, rm, stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {hasUiReviewEntry, REACT_DOCUMENTS, uiReviewEnabled} from '../../lib/frontend-static-manifest.mjs';
 import {resolveReleaseFeatures} from '../../app/release-features.ts';
-import {finalizeOriginalEntrypoints} from '../../scripts/ui-rewrite/static-entrypoints.ts';
+import {finalizeOriginalEntrypoints, preloadInitialSurface} from '../../scripts/ui-rewrite/static-entrypoints.ts';
 
 const flatFiles = [
   'en.html', 'ja.html', 'lobby.html', 'profile.html', 'login.html', 'faq.html', 'about.html',
   'guide.html', 'multiplayer.html', 'terms.html', 'privacy.html', 'ratings.html',
 ];
 const html = '<script>window.__reactRouterContext = {}; window.__reactRouterRouteModules = {};</script>';
+
+for (const mount of ['/', '/nested/']) test(`SPA fallback preloads its required route module at ${mount}`, async () => {
+  const root = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || '.cache', 'initial-preload-'));
+  try {
+    await mkdir(resolve(root, '.vite'));
+    await writeFile(resolve(root, '.vite/manifest.json'), JSON.stringify({route: {
+      src: 'app/routes/surface.tsx?__react-router-build-client-route', file: 'assets/surface-hash.js',
+    }}));
+    await writeFile(resolve(root, 'index.html'), '<html><head></head><body>' + html + '</body></html>');
+    await preloadInitialSurface(root, mount);
+    await preloadInitialSurface(root, mount);
+    const result = await readFile(resolve(root, 'index.html'), 'utf8');
+    assert.equal(result.match(/rel="modulepreload"/g)?.length, 1);
+    assert.ok(result.includes(`href="${mount}assets/surface-hash.js"`));
+    assert.ok(result.indexOf('modulepreload') < result.indexOf('</head>'));
+    assert.ok(result.includes(html), 'hydration data stays intact');
+  } finally {await rm(root, {recursive: true, force: true});}
+});
 
 async function prerender(root, path, body = html + path) {
   const directory = resolve(root, path);

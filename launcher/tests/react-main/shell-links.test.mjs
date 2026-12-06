@@ -12,7 +12,7 @@ const here=dirname(fileURLToPath(import.meta.url)),project=resolve(here,'../..')
 let env,React,createRoot,hydrateRoot,renderToString,owners,buildDirectory,root;
 before(async()=>{
  env=installMountedDom(); React=await import(pathToFileURL(require.resolve('react'))); ({createRoot,hydrateRoot}=await import(pathToFileURL(require.resolve('react-dom/client'))));({renderToString}=await import(pathToFileURL(require.resolve('react-dom/server'))));
- buildDirectory=await mkdtemp(resolve(here,'shell-links-build-'));
+ buildDirectory=await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || here,'shell-links-build-'));
  await require('esbuild').build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
  export * from './app/components/launcher/OptionsPanel.tsx';
  export * from './app/components/launcher/LauncherMasthead.tsx';
@@ -74,8 +74,29 @@ test('Original hidden legacy online fold preserves readiness, retained normalize
  await React.act(async()=>update('missing'));await React.act(async()=>update('ready'));assert.equal(head.getAttribute('aria-expanded'),'true');assert.equal(input.value,'12345678');assert.equal(fold.hidden,true);
 });
 function Masthead({variant='lobby',assetUrl=x=>x,launcherHref='/en.html',faqHref='faq.html',aboutHref='about.html',...props}){const[open,setOpen]=React.useState(false);return el(owners.LauncherMasthead,{...props,variant,assetUrl,launcherHref,faqHref,aboutHref,menuOpen:open,onMenuOpenChange:setOpen,lessMotion:false,onToggleMotion(){},diagnosticsEnabled:false,onToggleDiagnostics(){},onDonation(){},onFirstUse(){},languageControl:el(owners.MainSelect,{id:'uiLanguageSelect',className:'option-select ui-language-select','data-trigger-i18n':'ui.language.menu',value:'en',onChange(){}},el('option',{value:'zh-CN'},'简体中文'),el('option',{value:'en'},'English'),el('option',{value:'ja'},'日本語'))});}
-test('Lobby launcher back keeps original anchor and uses Router, standalone docs remain native',async()=>{await mount(el(Masthead));assert.equal(n('#launcherLink').getAttribute('href'),'/en.html');assert.equal(n('a[href="faq.html"]').getAttribute('data-discover'),null);await click('#launcherLink');assert.equal(n('#address').textContent,'/en.html');});
-async function openMasthead() {await React.act(async()=>{const trigger=n('#mastheadMenuToggle');trigger.focus();trigger.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));});await vi.waitFor(async()=>{await React.act(async()=>{await new Promise(resolve=>env.window.requestAnimationFrame(resolve));});assert.ok(env.document.querySelector('#mastheadMenuPanel'));});}
+test('the shared Help menu puts feedback first, then help documents',async()=>{
+ await mount(el(Masthead,{variant:'help',nativeLinks:true}),{initialEntries:['/faq.html?lang=en']});
+ assert.equal(env.document.querySelector('.masthead-links a[href="https://feedback.touhouonline.com/"]'),null);
+ await openMenu('#mastheadHelpToggle','#mastheadHelpPanel');
+ const panel=n('#mastheadHelpPanel'), items=[...panel.querySelectorAll('[role="menuitem"]')];
+ assert.deepEqual(items.map(item=>item.getAttribute('href') ?? item.id),[
+  'https://feedback.touhouonline.com/','firstUseNoticeOpen','faq.html','docs/multiplayer?lang=en','ui-review.html?lang=en',
+ ]);
+ const [feedback,,,,handbook]=items;
+ assert.equal(feedback.textContent,'Feedback');
+ assert.equal(feedback.getAttribute('href'),'https://feedback.touhouonline.com/');
+ assert.equal(feedback.target,'_blank');
+ assert.equal(feedback.rel,'noopener noreferrer');
+ assert.equal(handbook.target,'_blank');
+ assert.equal(handbook.rel,'noopener noreferrer');
+ const icons=[...panel.querySelectorAll('svg')];
+ assert.equal(new Set(icons.map(icon=>icon.innerHTML)).size,items.length);
+ await React.act(async()=>panel.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+ await vi.waitFor(()=>assert.equal(env.document.activeElement,n('#mastheadHelpToggle')));
+});
+test('Lobby launcher back keeps original anchor and uses Router, standalone docs remain native',async()=>{await mount(el(Masthead));assert.equal(n('#launcherLink').getAttribute('href'),'/en.html');await openMenu('#mastheadHelpToggle','#mastheadHelpPanel');assert.equal(n('a[href="faq.html"]').getAttribute('data-discover'),null);await click('#launcherLink');assert.equal(n('#address').textContent,'/en.html');});
+async function openMenu(toggle, panel) {await React.act(async()=>{const trigger=n(toggle);trigger.focus();trigger.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));});await vi.waitFor(async()=>{await React.act(async()=>{await new Promise(resolve=>env.window.requestAnimationFrame(resolve));});assert.ok(env.document.querySelector(panel));});}
+const openMasthead=()=>openMenu('#mastheadMenuToggle','#mastheadMenuPanel');
 test('Radix masthead menu opens by keyboard and Escape restores its trigger',async()=>{
  await mount(el(Masthead));await openMasthead();assert.equal(n('#mastheadMenuPanel').getAttribute('role'),'menu');
  await React.act(async()=>n('#mastheadMenuPanel').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
@@ -159,13 +180,11 @@ test('production enables accounts by default and supports an explicit opt-out', 
 });
 
 
-test('the masthead groups help, site actions, settings and information',async()=>{
+test('Settings retains site actions, settings and information without duplicating Help',async()=>{
  await mount(el(Masthead));await openMasthead();
  assert.equal(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en','nav.account')+'"]'),null);
- for(const key of ['nav.help','nav.site','nav.settings','nav.aboutSite'])assert.ok(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en',key)+'"]'));
- const link=n('#mastheadMenuPanel a[href="ui-review.html?lang=en"]');
- assert.equal(link.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.help'));
- assert.equal(link.getAttribute('target'),'_blank');assert.equal(link.getAttribute('rel'),'noopener noreferrer');
+ for(const key of ['nav.site','nav.settings','nav.aboutSite'])assert.ok(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en',key)+'"]'));
+ assert.equal(n('#mastheadMenuPanel').querySelector('#firstUseNoticeOpen,a[href="faq.html"],a[href^="docs/multiplayer"],a[href^="ui-review.html"],a[href^="https://feedback.touhouonline.com/"]'),null);
  const privacy=n('#mastheadMenuPanel a[href="privacy.html?lang=en"]');
  assert.equal(privacy.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
  assert.equal(privacy.textContent.trim(),owners.translate('en','nav.privacyPolicy'));
@@ -175,10 +194,7 @@ test('the masthead groups help, site actions, settings and information',async()=
  assert.equal(n('.book-menu-donation').closest('[role="group"]'),status.closest('[role="group"]'));
  assert.equal(n('.masthead-language-trigger').closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.settings'));
  assert.equal(n('.masthead-developer-trigger').closest('[role="group"]'),n('.masthead-language-trigger').closest('[role="group"]'));
- assert.deepEqual([...n('#mastheadMenuPanel').querySelectorAll('.masthead-menu-heading')].map(x=>x.textContent),['Help','Site','Settings','About this site']);
- const icons=[...link.closest('[role="group"]').querySelectorAll('svg')];
- assert.equal(icons.length,4);
- assert.equal(new Set(icons.map(icon=>icon.innerHTML)).size,icons.length);
+ assert.deepEqual([...n('#mastheadMenuPanel').querySelectorAll('.masthead-menu-heading')].map(x=>x.textContent),['Site','Settings','About this site']);
 });
 
 test('scroll visibility handles nested panes independently and releases its timers on unmount',async()=>{

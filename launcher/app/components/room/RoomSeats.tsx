@@ -11,15 +11,16 @@ import {RoomActionMenu} from './RoomActionMenu';
 import {ParticipantAvatar} from './ParticipantAvatar';
 import {animateSurface, animateUiFrames, type SurfaceAnimation} from '../../ui/surface-motion';
 import type { RoomNetworkPresentation, RoomPanelKind, RoomViewContext } from './types';
-import type {Th09Rating} from '../../services/th09-ratings';
-import {Th09RatingText} from './Th09RatingText';
+import type {Rating} from '../../services/ratings';
+import {ratingGameForProduct} from '../../models/competitive-games';
+import {RatingText} from './RatingText';
 export interface RoomSeatsProps {
   state: RoomOwnerSnapshot;
   service: Pick<MultiplayerRoomService, 'takeSeat' | 'movePlayerToSpectator' | 'removePlayer' | 'getSnapshot'>;
   network: Pick<RoomNetworkPresentation, 'metric'>;
   context: RoomViewContext;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
   openPanel(kind: RoomPanelKind, trigger: HTMLElement, peerId?: string): void;
 }
 export function RoomSeats(props: RoomSeatsProps) {
@@ -115,7 +116,7 @@ function RoomSeat({
               ? 100
               : state.preparation.status === 'preparing' && state.preparation.total
                 ? Math.round(((state.preparation.loaded || 0) / state.preparation.total) * 100)
-                : null,
+                : state.preparation.percent,
         }
       : seat?.resource;
   const resourceLabel = !resource
@@ -128,14 +129,17 @@ function RoomSeat({
           ? t('room.resourcesCancelled')
           : resource.status === 'importing'
             ? t('package.importingSimple')
-            : resource.stage === 'runtime'
-              ? t('room.preparingRuntime')
-              : resource.percent == null
-                ? t('room.preparingResources')
-                : t('room.peerDownloading', { percent: resource.percent });
+            : state.seat === index && state.preparation?.title && !state.preparation.total
+              ? state.preparation.title
+              : resource.stage === 'runtime'
+                ? t('room.preparingRuntime')
+                : resource.percent == null
+                  ? t('room.preparingResources')
+                  : t('room.peerDownloading', { percent: resource.percent });
   const resourceStopped = resource?.status === 'failed' || resource?.status === 'cancelled';
   const duel = state.product === 'th09mp';
-  const ratingProfile = duel && accountsEnabled && !resourceStopped ? seat?.profile : undefined;
+  const ratingGame=ratingGameForProduct(state.product);
+  const ratingProfile = !!ratingGame && accountsEnabled && !resourceStopped ? seat?.profile : undefined;
   const caption = resourceStopped ? resourceLabel : [duel ? '' : seatLabel, controlLabel && `(${controlLabel})`].filter(Boolean).join(' ');
   const resourceReady = !resourceStopped && (resource?.status === 'ready' || seat?.ready === true);
   const canManage = index > 0 && ready && owner && room.phase === 'lobby' && !!seat;
@@ -230,7 +234,7 @@ function RoomSeat({
           {name}
           <span className="mp-seat-details">
             <span className="mp-seat-loadout" hidden={!caption && !ratingProfile} title={caption || undefined} role={resourceStopped ? 'status' : undefined}>
-              {ratingProfile ? <><Th09RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.th09?.games}/>{caption && ` ${caption}`}</> : caption}
+              {ratingProfile ? <><RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.competitions?.[ratingGame!] ?.games??(ratingGame==='th09'?ratingProfile.th09?.games:undefined)}/>{caption && ` ${caption}`}</> : caption}
             </span>
             {!resourceStopped && <span className="sr-only" role="status">{status}</span>}
           </span>

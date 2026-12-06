@@ -1,0 +1,608 @@
+name: Release Launcher and changed games
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      benchmark:
+        description: 'Measure a cold Runtime rebuild without deploying'
+        type: choice
+        default: none
+        options: [none, single, all]
+      benchmark_game:
+        description: 'Game for the single Runtime benchmark'
+        type: string
+        default: th09
+      benchmark_compiler_cache:
+        description: 'Reuse compiler objects during a benchmark, but still rebuild the Runtime'
+        type: boolean
+        default: false
+      import_game:
+        description: 'Maintenance: add an import-only beta or its multiplayer Runtime'
+        required: false
+        type: string
+      candidate_commit:
+        description: 'Reviewed main commit for an import-only addition'
+        required: false
+        type: string
+      base_release:
+        description: 'Verified production release ID for an import-only addition'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+  LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
+
+jobs:
+  plan:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: launcher-test
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CI_REVISION: ${{ github.event.workflow_run.head_sha }}
+      CI_RUN: ${{ github.event.workflow_run.id }}
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      ci_run: ${{ steps.source.outputs.ci_run }}
+      needed: ${{ steps.plan.outputs.needed }}
+      games: ${{ steps.plan.outputs.games }}
+      base_release: ${{ steps.plan.outputs.base_release }}
+    steps:
+      - name: Pin the successful main CI run
+        id: source
+        run: |
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [[ $revision =~ ^[a-f0-9]{40}$ ]]
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            CI_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" \
+              --jq "[.workflow_runs[] | select(.event == \"push\" and .head_branch == \"main\" and .head_sha == \"$revision\" and .conclusion == \"success\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\")] | .[0].id // empty")
+          elif [[ $revision != "$CI_REVISION" ]]; then
+            echo 'Main has advanced. Its own CI run will trigger the release.'
+            exit 0
+          fi
+          if [[ ! $CI_RUN =~ ^[0-9]+$ ]]; then
+            echo '::error::No successful main push CI run was found for the current revision.'
+            exit 1
+          fi
+          printf 'revision=%s\nci_run=%s\n' "$revision" "$CI_RUN" >> "$GITHUB_OUTPUT"
+      - name: Skip an already verified revision
+        id: current
+        if: steps.source.outputs.revision != '' && (inputs.benchmark == '' || inputs.benchmark == 'none')
+        env:
+          REVISION: ${{ steps.source.outputs.revision }}
+          DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.LAUNCHER_DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
+          TEST_DEPLOY_HOST: ${{ vars.LAUNCHER_TEST_DEPLOY_HOST }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+        run: |
+          umask 077
+          [[ "$TEST_ORIGIN" == https://test.touhouonline.com && -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]
+          key="$RUNNER_TEMP/launcher-status-key"
+          known="$RUNNER_TEMP/launcher-status-hosts"
+          trap 'rm -f "$key" "$known"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
+          if status=$(ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known" "root@$DEPLOY_HOST" candidate); then
+            if jq -e --arg revision "$REVISION" '.revision == $revision and .mode == "combined-stage" and
+              (.releaseId | test("^sha256-[a-f0-9]{64}$")) and .productionBase == .production.releaseId' <<< "$status" >/dev/null; then
+              echo 'unchanged=true' >> "$GITHUB_OUTPUT"
+              printf 'Already verified on the normal test site. No build or publication required.\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
+        with:
+          ref: ${{ steps.source.outputs.revision }}
+          sparse-checkout: |
+            launcher
+            common/contracts
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
+        with:
+          node-version: 24
+      - name: Plan against the actual production release
+        id: plan
+        if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
+        env:
+          REVISION: ${{ steps.source.outputs.revision }}
+          IMPORT_GAME: ${{ inputs.import_game }}
+          REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
+          REVIEWED_BASE: ${{ inputs.base_release }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+          BENCHMARK: ${{ inputs.benchmark || 'none' }}
+          BENCHMARK_GAME: ${{ inputs.benchmark_game || 'th09' }}
+        run: |
+          set -o pipefail
+          : "${LAUNCHER_PRODUCTION_ORIGIN:?Configure the production Launcher origin}"
+          base=$(curl -fsS --proto '=https' --compressed --retry 2 --connect-timeout 10 --max-time 45 \
+            "${LAUNCHER_PRODUCTION_ORIGIN%/}/release-manifest.json")
+          revision=$(jq -er '(.sources.launcher // .sources["eagler-touhou"]).revision' <<< "$base")
+          release=$(jq -er '.releaseId' <<< "$base")
+          [[ $release =~ ^sha256-[a-f0-9]{64}$ ]]
+          if [[ $revision == "$REVISION" && $BENCHMARK == none ]]; then
+            echo 'The validated source is already in production.'
+            exit 0
+          fi
+          site="$RUNNER_TEMP/production-site-manifest.json"
+          curl -fsS --proto '=https' --compressed --retry 2 --max-time 45 \
+            "${LAUNCHER_PRODUCTION_ORIGIN%/}/site-manifest.json" -o "$site"
+          printf '%s' "$base" > "$RUNNER_TEMP/base-release.json"
+          selection=()
+          if [[ -n "$IMPORT_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_GAME" =~ ^[a-z0-9]+$ ]]
+            [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
+            selection+=("$IMPORT_GAME")
+          fi
+          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
+            jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
+          games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
+          if [[ $BENCHMARK != none ]]; then
+            games=$(node launcher/scripts/build-runtime-candidate.mjs --list)
+            if [[ $BENCHMARK == single ]]; then
+              [[ $BENCHMARK_GAME =~ ^[a-z0-9]+$ ]]
+              jq -e --arg game "$BENCHMARK_GAME" 'index($game) != null' <<< "$games" >/dev/null
+              games=$(jq -cn --arg game "$BENCHMARK_GAME" '[$game]')
+            fi
+            # Force real source builds even if these titles have no source diff.
+            node --input-type=module - "$RUNNER_TEMP/release-plan.json" "$games" <<'JS'
+          import {readFileSync, writeFileSync} from 'node:fs';
+          const [path, games] = process.argv.slice(2), plan = JSON.parse(readFileSync(path));
+          plan.updates = JSON.parse(games).map(game => ({game, rebuild:true, resources:false, newGame:false}));
+          writeFileSync(path, JSON.stringify(plan));
+          JS
+          fi
+          if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
+             git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml; then
+            echo 'No Launcher or game changes require publication.'
+            exit 0
+          fi
+          echo 'needed=true' >> "$GITHUB_OUTPUT"
+          printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
+          printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
+          if ! jq -e '.removedGames == [] and all(.updates[]; .rebuild and (.newGame == false) and ((.resources == false) or (.game == "th075") or (.game == "th06") or (.game == "th07")))' \
+            "$RUNNER_TEMP/release-plan.json" >/dev/null; then
+            echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
+            exit 1
+          fi
+          missing=$(node launcher/scripts/build-runtime-candidate.mjs --missing "$RUNNER_TEMP/release-plan.json")
+          if [[ $missing != '[]' ]]; then
+            echo "::error::These games require a verified CI packaging recipe: $missing"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.plan.outputs.needed == 'true' }}
+        with:
+          name: launcher-candidate-plan
+          path: ${{ runner.temp }}/release-plan.json
+          if-no-files-found: error
+
+  frontend:
+    concurrency:
+      group: launcher-frontend
+      cancel-in-progress: true
+    needs: plan
+    if: needs.plan.outputs.needed == 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_ACCOUNTS_ENABLED: 'true'
+      REVISION: ${{ needs.plan.outputs.revision }}
+      VITE_FEEDBACK_INBOX_ENABLED: ${{ vars.FEEDBACK_INBOX_ENABLED }}
+      VITE_ACCOUNT_EDGE_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_EDGE_ORIGIN }}
+      VITE_ACCOUNT_DIRECT_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_DIRECT_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          sparse-checkout: |
+            launcher
+            common
+            docs
+            tools
+            ports/th09/web/sdl-runtime
+            ports/th128/site
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: launcher/.bun-version
+      - name: Build and pack the frontend once
+        working-directory: launcher
+        run: |
+          : "${VITE_ACCOUNT_EDGE_ORIGIN:?Configure the public account edge origin}"
+          : "${VITE_ACCOUNT_DIRECT_ORIGIN:?Configure the public account direct origin}"
+          export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
+          bun run install:locked
+          node scripts/write-self-host-provenance.mjs --output="$RUNNER_TEMP/launcher-source-provenance.json"
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/node_modules"
+          bun --bun run build
+          test -s "$EAGLER_REACT_BUILD_DIRECTORY/client/.vite/react-app-shell-graph.json"
+          git rev-parse HEAD > "$EAGLER_REACT_BUILD_DIRECTORY/source-revision"
+          tar -czf "$RUNNER_TEMP/launcher-frontend.tar.gz" -C "$EAGLER_REACT_BUILD_DIRECTORY" client source-revision
+          node scripts/package-frontend-publisher.mjs "$RUNNER_TEMP/publisher/bundle" "$RUNNER_TEMP/launcher-source-provenance.json"
+          tar -czf "$RUNNER_TEMP/launcher-source.tar.gz" -C "$RUNNER_TEMP/publisher" bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-frontend
+          path: ${{ runner.temp }}/launcher-frontend.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-source
+          path: ${{ runner.temp }}/launcher-source.tar.gz
+          if-no-files-found: error
+
+  runtime:
+    concurrency:
+      group: launcher-runtime-${{ matrix.game }}-${{ inputs.benchmark != '' && inputs.benchmark != 'none' && github.run_id || 'latest' }}
+      cancel-in-progress: true
+    env:
+      EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
+      EAGLER_BUILD_JOBS: auto
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 256M
+      EM_COMPILER_WRAPPER: ccache
+    needs: plan
+    if: needs.plan.outputs.needed == 'true' && needs.plan.outputs.games != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ contains(fromJSON('["th01","th02","th03","th04"]'), matrix.game) && 50 || 35 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.plan.outputs.games) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          sparse-checkout: |
+            launcher
+            common
+            ports/${{ matrix.game }}
+            ports/${{ matrix.game }}-mp
+            tools
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: launcher/.bun-version
+      - run: bun run install:locked
+        working-directory: launcher
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher-candidate-plan
+          path: ${{ runner.temp }}/runtime-plan
+      - name: Identify the game build inputs
+        id: inputs
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          key=$(node launcher/scripts/build-runtime-candidate.mjs --cache-key . "$GAME" "$RUNNER_TEMP/runtime-plan/release-plan.json")
+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
+          printf 'CCACHE_DIR=%s/compiler-cache\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        id: runtime-cache
+        if: inputs.benchmark == '' || inputs.benchmark == 'none'
+        with:
+          key: ${{ runner.os }}-${{ steps.inputs.outputs.key }}
+          path: |
+            ${{ runner.temp }}/game/release
+            ${{ runner.temp }}/game/build-origin.json
+      - uses: actions/cache@v4
+        if: steps.runtime-cache.outputs.cache-hit != 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)
+        with:
+          path: ${{ runner.temp }}/compiler-cache
+          key: compiler-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.key }}
+          restore-keys: compiler-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-
+      - name: Install the Runtime toolchain
+        id: toolchain
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        env:
+          GAME: ${{ matrix.game }}
+          EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
+        run: |
+          if ! command -v ccache >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ccache
+          fi
+          ccache --zero-stats
+          plan="$RUNNER_TEMP/runtime-plan/release-plan.json"
+          if [[ $GAME == th02 || $GAME == th04 ]]; then
+            rustup target add wasm32-unknown-unknown
+            sudo apt-get update -qq
+            sudo apt-get install -y nasm
+          fi
+          if [[ $GAME =~ ^th0[124]$ ]]; then
+            exit 0
+          fi
+          if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then
+            exit 0
+          fi
+          git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo 'installed=true' >> "$GITHUB_OUTPUT"
+          if [[ $GAME == th06 || $GAME == th07 ]]; then
+            git submodule update --init --depth 1 -- "ports/$GAME/vendored/SDL" "ports/$GAME/vendored/SDL_image" "ports/$GAME/vendored/SDL_ttf"
+            git -C "ports/$GAME/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
+          fi
+      - uses: actions/cache@v4
+        if: steps.toolchain.outputs.installed == 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)
+        with:
+          path: ${{ runner.temp }}/emsdk/upstream/emscripten/cache
+          key: emscripten-ports-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.key }}
+          restore-keys: emscripten-ports-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-
+      - name: Build and verify the selected game Runtime
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        env:
+          GAME: ${{ matrix.game }}
+          PRODUCTION_BASE_RELEASE_ID: ${{ needs.plan.outputs.base_release }}
+        run: |
+          output="$RUNNER_TEMP/game"
+          node launcher/scripts/build-runtime-candidate.mjs . "$GAME" "$output" "$RUNNER_TEMP/emsdk" \
+            "$RUNNER_TEMP/runtime-plan/release-plan.json"
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify and package the compiled or cached Runtime
+        env:
+          GAME: ${{ matrix.game }}
+          INPUT_KEY: ${{ steps.inputs.outputs.key }}
+          CACHE_HIT: ${{ steps.runtime-cache.outputs.cache-hit }}
+        run: |
+          output="$RUNNER_TEMP/game"
+          jq -e --arg key "$INPUT_KEY" '.key == $key and (.revision | test("^[a-f0-9]{40}$"))' "$output/build-origin.json"
+          node --input-type=module -e 'import {verifyRuntimeRelease} from "./launcher/lib/runtime-release.mjs"; await verifyRuntimeRelease(process.argv[1],{requiredGames:[process.env.GAME]});' "$output/release"
+          git rev-parse HEAD > "$output/source-revision"
+          tar -czf "$RUNNER_TEMP/runtime.tar.gz" -C "$output" release source-revision build-origin.json
+          printf 'Runtime %s | reused unchanged build: %s\n' "$GAME" "${CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.game }}
+          path: ${{ runner.temp }}/runtime.tar.gz
+          if-no-files-found: error
+
+  candidate:
+    needs: [plan, frontend, runtime]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.frontend.result == 'success' && (needs.runtime.result == 'success' || needs.runtime.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      REVISION: ${{ needs.plan.outputs.revision }}
+      GAMES: ${{ needs.plan.outputs.games }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/parts
+      - name: Seal the separately uploaded frontend and Runtime archives
+        run: |
+          set -o pipefail
+          parts="$RUNNER_TEMP/parts"
+          output="$RUNNER_TEMP/candidate/parts"
+          mkdir -p "$output"
+          tar -xzf "$parts/launcher-source/launcher-source.tar.gz" -C "$RUNNER_TEMP/candidate"
+          test "$(jq -r '.launcherSource.revision' "$RUNNER_TEMP/candidate/bundle/launcher/self-host-provenance.json")" = "$REVISION"
+          cp "$parts/launcher-candidate-plan/release-plan.json" "$output/release-plan.json"
+          cp "$parts/launcher-frontend/launcher-frontend.tar.gz" "$output/launcher-frontend.tar.gz"
+          test "$(tar -xOzf "$output/launcher-frontend.tar.gz" source-revision)" = "$REVISION"
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            cp "$parts/runtime-$game/runtime.tar.gz" "$output/runtime-$game.tar.gz"
+            test "$(tar -xOzf "$output/runtime-$game.tar.gz" source-revision)" = "$REVISION"
+          done < <(jq -r '.[]' <<< "$GAMES")
+          mkdir -p "$RUNNER_TEMP/seal"
+          (cd "$output" && sha256sum release-plan.json ./*.tar.gz) > "$RUNNER_TEMP/seal/SHA256SUMS"
+          (cd "$parts/launcher-source" && sha256sum launcher-source.tar.gz) > "$RUNNER_TEMP/seal/publisher.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-candidate
+          path: ${{ runner.temp }}/seal
+          if-no-files-found: error
+
+  test-site:
+    concurrency:
+      group: launcher-release
+      cancel-in-progress: false
+    needs: [plan, candidate]
+    if: ${{ !cancelled() && needs.candidate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: launcher-test
+      url: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+    env:
+      REVISION: ${{ needs.plan.outputs.revision }}
+      CI_RUN: ${{ needs.plan.outputs.ci_run }}
+      GAMES: ${{ needs.plan.outputs.games }}
+    outputs:
+      release_id: ${{ steps.stage.outputs.release_id }}
+    steps:
+      - name: Check that main still selects this candidate
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ $latest == "$REVISION" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'A newer main revision will publish its own candidate.'
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.fresh.outputs.current == 'true'
+        with:
+          path: ${{ runner.temp }}/test-artifacts
+      - name: Verify each release archive against the sealed candidate
+        if: steps.fresh.outputs.current == 'true'
+        run: |
+          set -o pipefail
+          [[ $REVISION =~ ^[a-f0-9]{40}$ ]]
+          artifacts="$RUNNER_TEMP/test-artifacts"
+          transfer="$RUNNER_TEMP/test-candidate"
+          mkdir -p "$transfer/parts"
+          (cd "$artifacts/launcher-source" && sha256sum -c "$artifacts/launcher-candidate/publisher.sha256")
+          tar -xzf "$artifacts/launcher-source/launcher-source.tar.gz" -C "$transfer"
+          cp "$artifacts/launcher-candidate/SHA256SUMS" "$transfer/parts/"
+          cp "$artifacts/launcher-candidate-plan/release-plan.json" "$transfer/parts/"
+          cp "$artifacts/launcher-frontend/launcher-frontend.tar.gz" "$transfer/parts/"
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            cp "$artifacts/runtime-$game/runtime.tar.gz" "$transfer/parts/runtime-$game.tar.gz"
+          done < <(jq -r '.[]' <<< "$GAMES")
+          jq -e --arg revision "$REVISION" '.launcherSource | .revision == $revision and .dirty == false' \
+            "$transfer/bundle/launcher/self-host-provenance.json"
+          (cd "$transfer/parts" && sha256sum -c SHA256SUMS)
+          python3 - "$transfer" "$artifacts/launcher-source/launcher-source.tar.gz" <<'PY'
+          import sys
+          import tarfile
+          from pathlib import Path
+
+          limit = 15 * 1024 * 1024
+          transfer, publisher = map(Path, sys.argv[1:])
+          frontend = transfer / 'parts' / 'launcher-frontend.tar.gz'
+          for path in [publisher, *transfer.rglob('*')]:
+              maximum = 128 * 1024 * 1024 if path.parent == transfer / 'parts' and path.name.startswith('runtime-') and path.name.endswith('.tar.gz') else limit
+              if path.is_file() and path != frontend and path.stat().st_size > maximum:
+                  raise SystemExit(f'{path.name} exceeds the candidate size limit')
+          for path in [publisher, *sorted((transfer / 'parts').glob('*.tar.gz'))]:
+              with tarfile.open(path) as archive:
+                  for member in archive:
+                      maximum = 32 * 1024 * 1024 if path.name.startswith('runtime-') and member.name.startswith('release/runtime/') and member.name.endswith('.wasm') else limit
+                      if member.isfile() and member.size > maximum:
+                          raise SystemExit(f'{path.name}: {member.name} exceeds the candidate size limit')
+          PY
+      - name: Verify the candidate on the test site
+        id: stage
+        if: steps.fresh.outputs.current == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.LAUNCHER_DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
+          TEST_DEPLOY_HOST: ${{ vars.LAUNCHER_TEST_DEPLOY_HOST }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+        run: |
+          set -o pipefail
+          umask 077
+          [[ "$TEST_ORIGIN" == https://test.touhouonline.com ]] || {
+            echo '::error::Automatic deployment is limited to the normal test site.'
+            exit 1
+          }
+          : "${TEST_DEPLOY_HOST:?Configure the authorized CI host for the test origin}"
+          if [[ "$DEPLOY_HOST" != "$TEST_DEPLOY_HOST" ]]; then
+            echo '::error::The test deployment key is configured for a different host.'
+            exit 1
+          fi
+          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
+          key="$RUNNER_TEMP/launcher-key"
+          known_hosts="$RUNNER_TEMP/launcher-known-hosts"
+          trap 'rm -f "$key" "$known_hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          for attempt in 1 2 3; do
+            if tar -czf - -C "$RUNNER_TEMP/test-candidate" bundle parts | \
+              ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
+              "root@$DEPLOY_HOST" "stage-combined $REVISION $CI_RUN" \
+              | tee "$RUNNER_TEMP/launcher-stage.log"; then
+              break
+            else
+              result=$?
+              if [[ $result != 255 || $attempt == 3 ]]; then exit "$result"; fi
+              echo 'SSH interrupted. Reconnecting with the same sealed candidate.'
+              sleep 10
+            fi
+          done
+          sed -n 's/^LAUNCHER_RELEASE_RECORD=//p' "$RUNNER_TEMP/launcher-stage.log" > "$RUNNER_TEMP/launcher-release.json"
+          release_id=$(jq -er --arg revision "$REVISION" 'select(.revision == $revision and .mode == "combined-stage" and
+            (.frontendDigest | type == "string") and (.runtimeDigest | type == "string") and
+            (.verifiedAt | type == "string")) | .releaseId | select(test("^sha256-[0-9a-f]{64}$"))' "$RUNNER_TEMP/launcher-release.json")
+          [[ $release_id =~ ^sha256-[a-f0-9]{64}$ ]]
+          printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.fresh.outputs.current == 'true'
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            launcher/scripts/verify-published-runtime.mjs
+      - uses: actions/setup-node@v4
+        if: steps.fresh.outputs.current == 'true'
+        with:
+          node-version: 24
+      - name: Check public game entries against the tested Runtime releases
+        if: steps.fresh.outputs.current == 'true' && needs.plan.outputs.games != '[]'
+        env:
+          GAMES: ${{ needs.plan.outputs.games }}
+        run: |
+          manifests=()
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            root="$RUNNER_TEMP/test-artifacts/runtime-$game"
+            tar -xOzf "$root/runtime.tar.gz" release/runtime-release.json > "$root/runtime-release.json"
+            jq -e --arg game "$game" '.schema == "eagler-touhou/runtime-release/2" and (.games | keys == [$game])' "$root/runtime-release.json"
+            manifests+=("$root/runtime-release.json")
+          done < <(jq -r '.[]' <<< "$GAMES")
+          node launcher/scripts/verify-published-runtime.mjs "${{ vars.LAUNCHER_TEST_ORIGIN }}" "${manifests[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.fresh.outputs.current == 'true'
+        with:
+          name: launcher-test-release
+          path: ${{ runner.temp }}/launcher-release.json
+          if-no-files-found: error
+          retention-days: 30
+
+  report:
+    needs: [plan, frontend, runtime, candidate, test-site]
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      REVISION: ${{ needs.plan.outputs.revision }}
+      CI_RUN: ${{ needs.plan.outputs.ci_run }}
+      PLAN: ${{ needs.plan.result }}
+      FRONTEND: ${{ needs.frontend.result }}
+      RUNTIME: ${{ needs.runtime.result }}
+      CANDIDATE: ${{ needs.candidate.result }}
+      TEST: ${{ needs.test-site.result }}
+      TEST_RELEASE: ${{ needs.test-site.outputs.release_id }}
+    steps:
+      - name: Summarize release and recovery
+        run: |
+          {
+            printf '## Launcher release\n\n'
+            if [[ -n $CI_RUN ]]; then
+              printf '[Main CI](%s/%s/actions/runs/%s) for `%s`\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN" "$REVISION"
+            fi
+            printf '| Plan | Frontend | Runtime | Candidate | Test | Production |\n'
+            printf '| --- | --- | --- | --- | --- | --- |\n'
+            printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "Manual only"
+            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private api repository with this release ID.\n\n' "$TEST_RELEASE"; fi
+            printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
+          } >> "$GITHUB_STEP_SUMMARY"

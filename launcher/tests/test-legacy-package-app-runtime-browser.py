@@ -37,7 +37,9 @@ def main() -> int:
           select.dispatchEvent(new Event('change', { bubbles: true }));
         }""")
         page.locator("#gamePackageImport").click()
-        page.locator("#gameDataImportInput").set_input_files(package_zip)
+        with page.expect_file_chooser() as chooser:
+            page.locator("#transferImport").click()
+        chooser.value.set_files(package_zip)
         page.wait_for_function("""() =>
           document.getElementById('playerStatus')?.textContent === '运行中' &&
           window.__legacyFirstFrame === true

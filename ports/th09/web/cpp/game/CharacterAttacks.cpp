@@ -39,7 +39,7 @@ template<class State=TravelAttackState> bool initialize_travel(AttackActor& a,Ch
     }else {
         t.target.x=float(s.random.signed_unit())*(s.geometry[a.source_side].width*.5f-8.f);
         if(kind==TravelDestination::bottom)t.target.y=448;
-        else if(kind==TravelDestination::lyrica)t.target.y=float(s.random.range(200))+128.f;
+        else if(kind==TravelDestination::lyrica)t.target.y=float(s.random.range(s.rework_pofv?100.f:200.f))+128.f;
         else if(kind==TravelDestination::merlin)t.target.y=float(s.random.range(128))+32.f;
         else if(kind==TravelDestination::lunasa)t.target.y=float(s.random.range(128))+200.f;
         else if(kind==TravelDestination::komachi)t.target.y=float(s.random.range(144))+32.f;
@@ -126,8 +126,8 @@ bool update_sakuya_collision(AttackActor& a,AttackServices& services){
         advance_trail(a,t);const auto parent=t.parent?static_cast<SakuyaAttackState*>(t.parent->state.get()):nullptr;
         if(!parent||parent->phase!=0)interrupt_trail(a,t);
         else if(a.time.current>=30){
-            a.position={t.velocity.x+a.position.x,t.velocity.y+a.position.y,t.velocity.z+a.position.z};s.collide_player(a.destination_side,a.position,12);
-            for(u32 i=1;i<5;++i)s.collide_player(a.destination_side,t.history[i*6],12);
+            a.position={t.velocity.x+a.position.x,t.velocity.y+a.position.y,t.velocity.z+a.position.z};const float radius=s.rework_pofv?4.f:12.f;s.collide_player(a.destination_side,a.position,radius);
+            for(u32 i=1;i<5;++i)s.collide_player(a.destination_side,t.history[i*6],radius);
             if(trail_outside(parent->history[24]))return true;
         }
     }else if(t.phase==1&&a.time.current>=15)return true;return false;

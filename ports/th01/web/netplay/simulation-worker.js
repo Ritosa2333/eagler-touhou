@@ -72,14 +72,14 @@ onmessage=({data})=>{
         // The worker's heap is fixed. Recycle confirmed/discarded buffers
         // instead of allocating a new 4 MiB backing store on each prediction.
         const memory=snapshotPool.pop()??new Uint8Array(heap.length);memory.set(heap);
-        snapshots.set(data.frame,{memory,previous:simulation.previous.slice(),resultFrames:simulation.resultFrames});
+        snapshots.set(data.frame,{memory,previous:simulation.previous.slice(),resultFrames:simulation.resultFrames,pauseWait:simulation.pauseWait});
       }
-      simulation.step(data.inputs);result={...summary(),audio:audio()};
+      const restartVote=simulation.step(data.inputs);result={...summary(),audio:audio(),restartVote};
       const revision=core.th_get(110,0);
       if(revision!==scoreRevision){scoreRevision=revision;result.scores=new Uint8Array(core.memory.buffer,core.th_score_data(),core.th_score_size()).slice();}
     }else if(data.type==='restore'){
       const saved=snapshots.get(data.frame);if(!saved)throw Error('回滚快照已过期');
-      heap.set(saved.memory);simulation.frame=data.frame;simulation.previous=saved.previous.slice();simulation.resultFrames=saved.resultFrames;
+      heap.set(saved.memory);simulation.frame=data.frame;simulation.previous=saved.previous.slice();simulation.resultFrames=saved.resultFrames;simulation.pauseWait=saved.pauseWait;
       releaseSnapshots(at=>at>=data.frame);
       renderGeneration++;renderFrame=-1;scoreRevision=core.th_get(110,0);result={...summary(),audio:audio()};
     }else if(data.type==='confirm'){

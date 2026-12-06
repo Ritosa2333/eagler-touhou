@@ -1,12 +1,14 @@
 import {Popover} from 'radix-ui';
 import {Mail, Megaphone} from 'lucide-react';
 import {useLocale} from '../../i18n';
-import {useInboxSummary, useMessageIdentity, usePublishedAnnouncements, type PublishedAnnouncement} from '../../services/launcher-messages';
+import {feedbackInboxEnabled} from '../../release-features';
+import {markFeedbackRepliesRead, useFeedbackUnread, usePublishedUpdates} from '../../services/feedback-inbox';
+import {useInboxSummary, useMessageIdentity} from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {uiPortalHost} from '../../ui/portal';
 import {AppLink} from './AppLink';
 import {AnnouncementTimeline, useAnnouncementUnread} from './AnnouncementTimeline';
-import {launcherSectionHref, type MessageSection} from './launcher-sections';
+import {launcherSectionHref} from './launcher-sections';
 import {MastheadTooltip} from './MastheadTooltip';
 import './message-center.css';
 
@@ -16,28 +18,34 @@ export function MastheadInbox({compact, interactive, homeHref, assetUrl, nativeL
   const {t} = useLocale();
   const {state} = useMessageIdentity(interactive);
   const username = state.status === 'member' ? state.user.username : undefined;
-  const feed = usePublishedAnnouncements(username, interactive);
+  const updates = usePublishedUpdates(interactive && state.status === 'member');
+  const replies = useFeedbackUnread(username);
   const messages = useInboxSummary(username);
-  const unread = useAnnouncementUnread(feed?.items);
+  const published = updates.items;
+  const unread = useAnnouncementUnread(published);
+  if (state.status !== 'member') return null;
   const useAppLink = !nativeLinks && interactive;
   const Link = useAppLink ? AppLink : 'a';
   const entryLink = useAppLink ? {rememberEntry:true} : {};
   const items = [
     {id: 'announcements' as const, Icon: Megaphone, label: t('announcements.title'), count: unread, heading: t('announcements.latest')},
-    {id: 'messages' as const, Icon: Mail, label: t('messages.private'), count: messages ?? 0, heading: t('messages.private')},
+    {id: 'messages' as const, Icon: Mail, label: t(feedbackInboxEnabled ? 'messages.center' : 'messages.private'), count: (messages ?? 0) + (replies ?? 0),
+      heading: t('messages.private')},
   ];
   return <nav className="masthead-inbox" aria-label={t('messages.center')}>
     {items.map(({id, Icon, label, count, heading}) => {
-      const href = launcherSectionHref(homeHref, id);
+      const href = launcherSectionHref(homeHref, compact && id === 'messages' && (replies ?? 0) > 0 && !messages ? 'replies' : id);
       const contents = <><Icon aria-hidden="true"/>{count > 0 && <small aria-hidden="true">{count}</small>}</>;
       const accessible = count ? `${label} (${count})` : label;
       return compact || !interactive
-        ? <Button key={id} asChild className="masthead-action masthead-inbox-action" variant="ghost" size="icon">
+        ? <Button key={id} asChild className="masthead-action masthead-inbox-action" variant="ghost" size={compact ? 'icon' : 'icon-sm'}>
           <Link href={href} {...entryLink} aria-label={accessible} data-unread={count > 0}>{contents}</Link>
         </Button>
-        : <Popover.Root key={id}>
+        : <Popover.Root key={id} onOpenChange={open => {
+          if (open && id === 'messages' && (replies ?? 0) > 0) void markFeedbackRepliesRead().catch(() => {});
+        }}>
           <MastheadTooltip label={label}><Popover.Trigger asChild>
-            <Button variant="ghost" size="icon" className="masthead-action masthead-inbox-action"
+            <Button variant="ghost" size={compact ? 'icon' : 'icon-sm'} className="masthead-action masthead-inbox-action"
               aria-label={accessible} data-unread={count > 0}>{contents}</Button>
           </Popover.Trigger></MastheadTooltip>
           <Popover.Portal container={uiPortalHost()}>
@@ -46,18 +54,17 @@ export function MastheadInbox({compact, interactive, homeHref, assetUrl, nativeL
               <header><strong>{heading}</strong><Popover.Close asChild>
                 <Link href={href} {...entryLink} className="masthead-inbox-all">{t('messages.viewAll')}</Link>
               </Popover.Close></header>
-              <InboxPreview section={id} assetUrl={assetUrl} published={feed?.items} unread={messages}/>
+              {id === 'announcements' ? <AnnouncementTimeline recent assetUrl={assetUrl} published={published}/> : <>
+                <p className="masthead-inbox-empty">{messages === undefined ? t('messages.viewInbox') : t('messages.unread', {count: messages})}</p>
+                {feedbackInboxEnabled && <Popover.Close asChild>
+                  <Link href={launcherSectionHref(homeHref, 'replies')} {...entryLink} className="masthead-inbox-all masthead-replies-link">
+                    {t('feedback.replies')}{(replies ?? 0) > 0 && <small>{t('messages.unread', {count: replies ?? 0})}</small>}
+                  </Link>
+                </Popover.Close>}
+              </>}
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>;
     })}
   </nav>;
-}
-
-function InboxPreview({section, assetUrl, published, unread}: {
-  section: MessageSection; assetUrl: (path: string) => string; published?: PublishedAnnouncement[]; unread?: number;
-}) {
-  const {t} = useLocale();
-  return section === 'announcements' ? <AnnouncementTimeline recent assetUrl={assetUrl} published={published}/> :
-    <p className="masthead-inbox-empty">{unread === undefined ? t('messages.viewInbox') : t('messages.unread', {count: unread})}</p>;
 }

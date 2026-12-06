@@ -27,7 +27,7 @@ bool EnemyManager::run_script(EclVm& enemy){
     EclExecutor executor(timing,frame_step,difficulty_mask,bindings);if(!executor.step(enemy))return false;
     enemy.movement.update_velocity(enemy,timing,frame_step);
     if(player&&(enemy.values.flags&0x1c0)){
-        if(!(enemy.values.flags&0x1000)&&player->focus&&CharacterCapture::contains(field.character,field.player,enemy.values.position,player->capture)){
+        if(!(enemy.values.flags&0x1000)&&player->focus&&CharacterCapture::contains(field.character,field.player,enemy.values.position,player->capture,world.rework_pofv)){
             enemy.values.flags|=0x1000;
             if(!bindings.animations||!bindings.animations->start_animation(enemy,0,false,i32((enemy.values.flags&0x1c0)>>6)+0x16))return false;
             enemy.animation.left=-1;

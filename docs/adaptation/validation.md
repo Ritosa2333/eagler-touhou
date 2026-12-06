@@ -49,7 +49,7 @@
 | <a id="verify-05"></a>VERIFY-05 · 单独维护原版基准 | 在单独的基准维护流程从原版重新采集。 | 新基准附来源与审核记录。 |
 | <a id="verify-06"></a>VERIFY-06 · 逐逻辑帧比较 | 比较同输入的逐帧状态，并注入一个已知差异验证报告。 | 报告首个差异帧及字段；帧序列完整对齐。 |
 | <a id="verify-07"></a>VERIFY-07 · 诊断构建与正常构建 | 比较正常构建与诊断构建的编译选项和观察接口。 | 观察器只读，正常游戏沿用自己的 Demo 和输入流程。 |
-| <a id="verify-08"></a>VERIFY-08 · 本作状态映射与结束条件 | 核对本作状态字段、样本选择和完成条件。 | 本作维护这些映射，共用工具负责采集格式与比较。 |
+| <a id="verify-08"></a>VERIFY-08 · 本作状态映射与结束条件 | 核对本作状态字段、样本选择和完成条件。作品可以声明权威对照的起点。thsss 的起点是 Splash fadeout 之后的起始页，加载段不参与逐帧对齐。 | 本作维护这些映射，共用工具负责采集格式与比较。 |
 
 ## 记录
 
@@ -63,11 +63,13 @@
 
 桌面 Runtime 验收使用 `node tools/ports/runtime-browser.mjs --manifest=/absolute/private-inputs.json --output=/absolute/results`。输入清单逐项声明 `id`、`game`、`variant`、`runtime`、`entry` 和私有 DATA 路径 `data`，共用字体放在 `shared` 字段。命令核对打包清单、启动正式 Runtime，记录协议握手、首帧、文件命令、实际按键、窗口尺寸与截图。每个场景保留独立结果，作品和模式分别执行。多人房间与实际设备使用对应专项验收入口。
 
-该入口默认执行普通版，可用 `--game=th08` 选择单作。记录包含暂停与重开前后状态、已同步用户文件的刷新恢复、旧代请求拒绝及当前驱动身份。条目中的 `complete` 表示是否覆盖该编号的完整操作；分项截图与状态用于复核具体行为。
+该入口默认执行普通版，可用 `--game=th08` 选择单作。复核时，把 `report.json` 里的程序及 DATA 哈希同候选清单或实际文件的 `Get-FileHash`（Linux 用 `sha256sum`）结果比对。没有程序清单时，报告只记录输入里明确列出的文件。再核对分项动作、结果和 `complete`，确认该编号的操作是否全部覆盖。
 
 真实多人房间可运行 `npm run ports:rooms -- --url=http://127.0.0.1:8130/ --game=th11 --players=2 --route=rtc --output=/absolute/results`。驱动通过产品卡片、建房、入座、准备和开局控件进入本作 Runtime，记录实际通道、席位、原生帧推进与截图。`--route=relay` 验证 Relay 路径，`--players=3` 选择本作支持的三人场景。失败记录保留当前界面、房间状态和资源请求，便于区分前端准备与原生运行阶段。
 
-导入模式通过 `--packages=/absolute/packages.json` 提供作品到本地 ZIP 的映射，驱动使用房间设置中的导入按钮和文件选择器安装。ZIP 由 `package-server.mjs` 和 `package-offline-game.mjs` 生成，测试配置与私有游戏内容放在本地证据目录。
+`report.json` 为每个席位记录实际加载的程序和 DATA。程序使用不可变代际的文件清单，开发目录使用浏览器收到的文件哈希。普通 DATA 记录启动时供给游戏的字节数和 SHA-256，th075 的分片 DATA 记录实际加载的索引 SHA-256。显式指定作品与不支持的人数（如 `--game=th09 --players=3`）或找不到可执行场景时，命令失败并写入失败报告。
+
+导入模式通过 `--packages=/absolute/packages.json` 提供作品到本地 ZIP 的映射。驱动从首次入房的安装弹窗打开文件选择器。ZIP 由 `package-server.mjs` 和 `package-offline-game.mjs` 生成，测试配置与私有游戏内容放在本地证据目录。
 
 多人命令加 `--disconnect` 后关闭一个实际客户端，检查另一端收到离开通知并停止推进。截图同时保存启动器界面与原生画布，驱动源码和哈希随结果保存。
 

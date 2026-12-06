@@ -14,7 +14,7 @@ export function DonationDialog({assetUrl, onArtworkUnavailable, closeDurationMs,
   return <InformationalDialog {...props} id="donationDialog" titleId="donationTitle" closeId="donationClose"
     title={t('donation.title')} closeLabel={t('donation.close')} presentation={informationalDialogPresentation.artwork} immediateClose={closeDurationMs === 0}>
     {({closeImmediately}) =>
-      <div className="donation-image-wrap"><p className="donation-scan-hint">{t('donation.scan')}</p><img id="donationImage" src={assetUrl('assets/donation.webp')} alt={t('donation.image')} decoding="async" onError={() => {closeImmediately(); onArtworkUnavailable();}}/></div>
+      <div className="donation-image-wrap"><p className="donation-scan-hint">{t('donation.scan')}</p><img id="donationImage" src={assetUrl('assets/donation.webp')} alt={t('donation.image')} loading="lazy" decoding="async" onError={() => {closeImmediately(); onArtworkUnavailable();}}/></div>
     }
   </InformationalDialog>;
 }

@@ -1,8 +1,26 @@
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset } from "./frontend-static-manifest.mjs";
+import { STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset, isHostSiteArtworkLink } from "./frontend-static-manifest.mjs";
 import { REACT_APP_SHELL_META, normalizeReactMountPath, validateReactAppShellDeployment } from "./react-app-shell-deployment.mjs";
+import {PRIVATE_FRONTEND_ASSETS} from "./private-frontend-assets.mjs";
+
+/** Inherit only files outside the frontend overlay's write set. */
+export function frontendReuseIdentities(release, artifacts, directories) {
+  const changed = new Set([
+    ...artifacts.flatMap(artifact => artifact.packageFiles),
+    ...PRIVATE_FRONTEND_ASSETS.map(asset => asset.target),
+    "site-manifest.json", "host-manifest.json", "runtime-manifest.json", "app-shell-sw.js",
+    "deployment.json", "release-manifest.json", "checksums.txt",
+  ]);
+  const identities = new Map();
+  for (const file of release.files) {
+    if (changed.has(file.path) || file.path.startsWith("runtime/") && file.path.endsWith(".html")) continue;
+    const identity = Object.freeze({bytes: file.bytes, sha256: file.sha256});
+    for (const directory of directories) identities.set(resolve(directory, file.path), identity);
+  }
+  return identities;
+}
 
 export const REACT_ARTIFACT_METADATA_FILES = Object.freeze([".vite/manifest.json", ".vite/react-app-shell-graph.json"]);
 export function portableReactValidationMetadata(metadata, sourceRoot) {
@@ -14,9 +32,12 @@ export function portableReactValidationMetadata(metadata, sourceRoot) {
   return visit(metadata);
 }
 // React Router marks CSS shared by static and dynamic imports with an empty
-// fragment. Preserve the published URL; graph ownership checks the real file.
+// fragment. SVG fragments select a view/state within the same asset. Preserve
+// published URLs while checking graph ownership against the real file.
 export function reactDocumentAssetUrl(url, tag) {
-  return tag === 'link' && url.endsWith('.css#') ? url.slice(0, -1) : url;
+  if (tag !== 'link') return url;
+  if (/\.svg#[A-Za-z_][A-Za-z0-9_:-]*$/.test(url)) return url.slice(0, url.indexOf('#'));
+  return url.endsWith('.css#') ? url.slice(0, -1) : url;
 }
 const compatibilityEntries = STATIC_FRONTEND_PACKAGE_FILES.filter(path => path.startsWith("legacy/"));
 const retiredEntryStyles = new Set(["lobby.css", "touch-guide.css"]);
@@ -82,9 +103,9 @@ function documentTags(html, parse) {
  * publicationFiles is only for reading a previous, independently hash-verified
  * release during replacement. Its graph owns that release's document set;
  * selected/new artifacts always use the current canonical static inventory.
- * @param {{directory: string, metadata?: {manifest: Record<string, any>, graph: any} | null, expectedMountPath?: string, publicationFiles?: string[]}} options
+ * @param {{directory: string, metadata?: {manifest: Record<string, any>, graph: any} | null, expectedMountPath?: string, publicationFiles?: string[], verifyBrowserModules?: boolean}} options
  */
-export async function readReactFrontendArtifact({directory, metadata = null, expectedMountPath = undefined, publicationFiles = undefined}) {
+export async function readReactFrontendArtifact({directory, metadata = null, expectedMountPath = undefined, publicationFiles = undefined, verifyBrowserModules = true}) {
   // Operator entrypoints may inspect selection before npm ci. Keep parser
   // dependencies behind the actual prebuilt-artifact read, after setup.
   const [{parse}, {browserModuleClosure}] = await Promise.all([import("parse5"), import("./browser-module-graph.mjs")]);
@@ -163,6 +184,7 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
       if (!url || !url.includes("/assets/")) continue;
       if (!url.startsWith(mountPath + "assets/")) throw new Error(`React document asset escapes its graph/mount: ${url}`);
       const relative = reactDocumentAssetUrl(url, tag).slice(mountPath.length);
+      if (!publication && tag === 'link' && isHostSiteArtworkLink(attributes.rel, relative)) continue;
       if (/^assets\/manifest-[a-f0-9]+\.js$/.test(relative)) {generated.add(relative); entrypoints.add(relative);}
       if (!generated.has(relative) && !(tag === 'link' && staticFiles.has(relative))) throw new Error(`React document asset is absent from Vite graph: ${url}`);
       if (entrypoints.has(relative)) referencedEntry = true;
@@ -175,9 +197,13 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
   if (publication) for (const path of generated) if (!publication.has(path) || (!isOnDemandFrontendAsset(path) && !shellFiles.includes(path))) throw new Error(`Previous Vite output is absent from its publication graph: ${path}`);
   // Vite owns dynamic-expression imports used by React Router; every concrete
   // emitted module import must still stay inside that declared output graph.
-  const generatedModules = await browserModuleClosure({root, entries: [...generated].filter(path => /\.m?js$/.test(path)), resolveFile, allowDynamicImports: true});
+  const generatedModules = verifyBrowserModules
+    ? await browserModuleClosure({root, entries: [...generated].filter(path => /\.m?js$/.test(path)), resolveFile, allowDynamicImports: true})
+    : [...generated].filter(path => /\.m?js$/.test(path));
   if (generatedModules.some(path => !generated.has(path))) throw new Error("React browser module import is absent from the Vite publication graph");
-  const compatibility = publication ? [] : await browserModuleClosure({root, entries: compatibilityEntries, resolveFile});
+  const compatibility = publication ? [] : verifyBrowserModules
+    ? await browserModuleClosure({root, entries: compatibilityEntries, resolveFile})
+    : graph.shellFiles.filter(path => /^legacy\/.*\.m?js$/.test(path));
   if (compatibility.some(path => !path.startsWith("legacy/"))) throw new Error("React compatibility module escapes its bounded legacy publication");
   const packageFiles = publication ? [...new Set([...shellFiles, ...[...generated].filter(isOnDemandFrontendAsset)])].sort()
     : [...new Set([...STATIC_FRONTEND_PACKAGE_FILES, ...previewFiles, ...generated, ...compatibility])].sort();
@@ -193,4 +219,41 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
       return resolveFile(path);
     },
   });
+}
+
+export async function assertReactFrontendSyntax(artifact, sharedFontMounts = []) {
+  const {parse} = await import("acorn");
+  // React's document is hydrated, so its inert entry belongs to emitted JSX,
+  // not static index markup. Inspect syntax rather than executing UI code or
+  // accepting a copied legacy app.js as proof of the selected implementation.
+  const constants = new Set();
+  let inertMigrationEntry = false;
+  const constant = node => node?.type === "Literal" ? node.value
+    : node?.type === "TemplateLiteral" && node.expressions.length === 0 ? node.quasis[0].value.cooked : undefined;
+  const member = node => node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier"
+    ? `${node.object.name}.${node.property.name}` : null;
+  function visit(node) {
+    if (!node || typeof node !== "object") return;
+    const value = constant(node);
+    if (typeof value === "string") constants.add(value);
+    if (node.type === "CallExpression" && constant(node.arguments[0]) === "a" && node.arguments[1]?.type === "ObjectExpression") {
+      const properties = new Map(node.arguments[1].properties.filter(item => item.type === "Property" && !item.computed)
+        .map(item => [item.key.name ?? constant(item.key), item.value]));
+      const href = properties.get("href"), hidden = properties.get("hidden"), policy = properties.get("data-policy");
+      if (constant(properties.get("id")) === "originMigrationOpen" && href?.type === "LogicalExpression" && href.operator === "??" &&
+          constant(href.right) === "migrate.html" && member(href.left) && hidden?.type === "UnaryExpression" && hidden.operator === "!" &&
+          member(hidden.argument) === member(href.left) && policy?.type === "ConditionalExpression" &&
+          constant(policy.consequent) === "host-manifest-origin-migration-policy/1" && member(policy.test) &&
+          policy.alternate?.type === "UnaryExpression" && policy.alternate.operator === "void") inertMigrationEntry = true;
+    }
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) child.forEach(visit);
+      else if (child && typeof child === "object") visit(child);
+    }
+  }
+  for (const path of artifact.browserModules.filter(path => !path.startsWith("legacy/"))) {
+    visit(parse(await readFile(artifact.resolveSource(path), "utf8"), {ecmaVersion: "latest", sourceType: "module"}));
+  }
+  if (!inertMigrationEntry) throw new Error("React UI is missing its inert Site Manifest governed origin migration entry");
+  for (const mount of sharedFontMounts) if (!constants.has(mount)) throw new Error(`host shared font target mismatch: ${mount}`);
 }

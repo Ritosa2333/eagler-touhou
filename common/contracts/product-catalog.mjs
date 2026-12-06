@@ -260,6 +260,47 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "Main_replay", extensions: Object.freeze(["dat"]) }),
         features: Object.freeze({ thprac: false, languages: false, focusHitbox: false }),
     }),
+    thsss: Object.freeze({
+        testOnly: true,
+        runtimeResourceTransport: "resources",
+        cardArtwork: "thsss-card.webp",
+        number: "SSS",
+        title: "東方夏夜祭",
+        subtitle: "Shining Shooting Star",
+        storage: Object.freeze({
+            saveRoot: "/savesthsss",
+            scoreFile: "Score.dat",
+            configFiles: Object.freeze(["Setting.INI"]),
+        }),
+        runtime: "./runtime/thsss/thsss.html",
+        musicCapabilities: Object.freeze({ midi: false }),
+        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection" }),
+        touchFire: TOGGLE_TOUCH_FIRE,
+        support: Object.freeze({
+            highRefreshRate: true,
+            sourceRepository: "https://github.com/sblzdddd/THSSS-WASM",
+        }),
+        runtimeFileLayout: "directory",
+        requiredShared: Object.freeze([]),
+        runtimeAssets: Object.freeze([
+            "thsss.html",
+            "shell.mjs",
+            "manifest.json",
+            "THSSS.Browser.wasm",
+            "directory-keyboard.mjs",
+        ]),
+        dataProvider: "retail-memory",
+        package: Object.freeze({
+            dataFileId: "game-data",
+            dataTarget: "/thsss.dat",
+            rawDataImport: Object.freeze({fileNames: Object.freeze(["thsss.dat"])}),
+            musicSourceDirectories: Object.freeze({ ogg: "BGM" }),
+            musicMounts: Object.freeze({ ogg: "/BGM" }),
+        }),
+        replay: Object.freeze({ prefix: "thSSS", extensions: Object.freeze(["rpy", "trpy"]) }),
+        thpracRuntime: Object.freeze({ session: "native" }),
+        features: Object.freeze({ thprac: true, languages: false, focusHitbox: false }),
+    }),
     th06: Object.freeze({
         cardArtwork: "th06-card.webp",
         number: "06",
@@ -277,10 +318,12 @@ export const PRODUCT_GAMES = Object.freeze({
         support: Object.freeze({ highRefreshRate: true,
             sourceRepository: "https://github.com/YomotsuHisami/th06",
         }),
-        dataProvider: "emscripten-preload",
+        runtimeFileLayout: "directory",
+        runtimeAssets: Object.freeze(["th06.html", "th06.js", "th06.wasm", "manifest.json"]),
+        dataProvider: "original-files",
         package: Object.freeze({
             dataFileId: "game-data",
-            dataTarget: "/th06.data",
+            dataTarget: "/紅魔郷CM.DAT",
             musicSourceDirectories: Object.freeze({ wav: "bgm", ogg: "bgm" }),
             musicMounts: Object.freeze({ wav: "/bgm", ogg: "/bgm" }),
         }),
@@ -323,10 +366,12 @@ export const PRODUCT_GAMES = Object.freeze({
         support: Object.freeze({ highRefreshRate: true,
             sourceRepository: "https://github.com/YomotsuHisami/th07",
         }),
-        dataProvider: "emscripten-preload",
+        runtimeFileLayout: "directory",
+        runtimeAssets: Object.freeze(["th07.html", "th07.js", "th07.wasm", "manifest.json"]),
+        dataProvider: "original-files",
         package: Object.freeze({
             dataFileId: "game-data",
-            dataTarget: "/th07.data",
+            dataTarget: "/th07.dat",
             musicSourceDirectories: Object.freeze({ wav: ".", ogg: "bgm-ogg" }),
             musicMounts: Object.freeze({ wav: "/", ogg: "/bgm-ogg" }),
         }),
@@ -358,12 +403,12 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         touchFire: Object.freeze({mode:"held-key",labelKey:"touch.actionHold",key:Object.freeze({code:"KeyZ",key:"z",keyCode:90})}),
         musicCapabilities: Object.freeze({midi:false}),
-        musicRuntime: Object.freeze({localOggConfigureMode:"runtime-selection",requiresCompleteOgg:true}),
+        musicRuntime: Object.freeze({localOggConfigureMode:"runtime-selection",requiresCompleteOgg:true,progressiveMultiplayer:true,startupTracks:Object.freeze(['sys00_op.ogg','00a.ogg'])}),
         support: Object.freeze({highRefreshRate:false,sourceRepository:"https://github.com/Goan114/th075"}),
-        runtimeFileLayout: "directory", requiredShared: Object.freeze([]),
-        runtimeAssets: Object.freeze(["th075.html","manifest.json","shell.mjs","managed.css","keyboard.mjs","directory-keyboard.mjs","display.mjs","content-bundle.mjs","save-sync.mjs","th075.mjs","th075.wasm"]),
+        runtimeFileLayout: "directory", requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
+        runtimeAssets: Object.freeze(["th075.html","manifest.json","shell.mjs","managed.css","keyboard.mjs","directory-keyboard.mjs","display.mjs","content-bundle.mjs","save-sync.mjs","th075.mjs","th075.wasm","fonts/cp932.bin"]),
         dataProvider: "retail-memory",
-        package: Object.freeze({dataFileId:"game-data",dataTarget:"/th075.data",maxImportBytes:512 * 1024 * 1024,
+        package: Object.freeze({dataFileId:"game-data",dataTarget:"/th075.resources.json",maxImportBytes:512 * 1024 * 1024,
             musicSourceDirectories:Object.freeze({ogg:"music"}),musicMounts:Object.freeze({ogg:"/music"})}),
         replay: Object.freeze({prefix:"th075",extensions:Object.freeze(["rep"]),naming:"filename"}),
         multiplayerRuntime: "./runtime/th075/multiplayer/th075.html",
@@ -624,6 +669,34 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
+    th128: Object.freeze({
+        testOnly: true, importOnly: true,
+        scoreLoadouts: Object.freeze(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Extra'].map((label, character) => Object.freeze({character, shot: 0, label}))),
+        number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
+        storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
+        runtime: "./runtime/th128/th128.html", runtimeFileLayout: "directory", runtimeFileTree: true,
+        runtimeAssets: Object.freeze(["th128.html", "manifest.json", "import-entry.mjs", "play.mjs", "play.css",
+            "runtime/build.json", "runtime/launcher-session.mjs", "runtime/managed-dat-owner.mjs", "runtime/dat-ogg-provider.mjs"]),
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html",
+        multiplayerRuntimeAssets: Object.freeze(["th128.html", "manifest.json", "runtime/program.json", "ports/th128-mp/runtime/managed-room.mjs",
+            "ports/th128/site/runtime/launcher-session.mjs", "ports/th128/site/runtime/managed-dat-owner.mjs"]),
+        multiplayer: Object.freeze({
+            titleKey: 'game.title.th128mp', gameplay: 'cooperative',
+            playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
+            peerTransportGlobal: '__th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
+            challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
+        }),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
+        package: Object.freeze({dataFileId: "game-data", dataTarget: "/th128.dat",
+            musicSourceDirectories: Object.freeze({ogg: "music/ogg"}), musicMounts: Object.freeze({ogg: "/music"})}),
+        musicCapabilities: Object.freeze({midi: false}),
+        musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection", startupTracks: Object.freeze(["th128_07.ogg", "th128_00.ogg"])}),
+        localLanguageOptions: Object.freeze([Object.freeze({id: "lang_zh-hans", title: "简体中文", pack: null})]),
+        touchFire: TOGGLE_TOUCH_FIRE, support: Object.freeze({highRefreshRate: true}),
+        replay: Object.freeze({prefix: "th128", slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"])}),
+        features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
+    }),
     th13: Object.freeze({
         testOnly: true,
         buildOptIn: true,
@@ -682,8 +755,6 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th14: Object.freeze({
-        testOnly: true,
-        buildOptIn: true,
         number: "14",
         title: "東方輝針城",
         subtitle: "Double Dealing Character",
@@ -702,7 +773,7 @@ export const PRODUCT_GAMES = Object.freeze({
             sourceRepository: "https://github.com/AdingApkgg/thp",
         }),
         runtimeFileLayout: "directory",
-        requiredShared: Object.freeze([]),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
         runtimeAssets: Object.freeze([
             "th14.html", "manifest.json", "shell.mjs", "managed.css",
             "keyboard.mjs", "directory-keyboard.mjs", "eagler-host.mjs",
@@ -729,6 +800,29 @@ export const PRODUCT_GAMES = Object.freeze({
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
+    }),
+    th143: Object.freeze({
+        testOnly: true,
+        scoreMatrix: Object.freeze({rowLabel: "Day", columns: Object.freeze(Array.from({length: 10}, (_, value) => Object.freeze({value, label: String(value + 1)}))), rows: Object.freeze([6,6,7,7,8,8,8,7,8,10].map((count, value) => Object.freeze({value, label: String(value + 1), columns: Object.freeze(Array.from({length: count}, (_, scene) => scene))})))}),
+        number: "14.3", title: "弾幕アマノジャク", subtitle: "Impossible Spell Card",
+        cardArtwork: "th143-card.webp",
+        storage: Object.freeze({saveRoot: "/savesth143", scoreFile: "scoreth143.dat", configFiles: Object.freeze(["th143.cfg"])}),
+        runtime: "./runtime/th143/th143.html", runtimeFileLayout: "directory", runtimeFileTree: true,
+        runtimeAssets: Object.freeze(["th143.html", "manifest.json", "shell.mjs", "main.js", "runtime.mjs", "runtime.wasm", "shared/directory-keyboard.mjs"]),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
+        dataProvider: "retail-memory", runtimeResourceTransport: "resources",
+        package: Object.freeze({
+            dataFileId: "game-data", dataTarget: "/th143.dat",
+            rawDataImport: Object.freeze({fileNames: Object.freeze(["th143.dat"])}),
+            musicSourceDirectories: Object.freeze({ogg: "music"}), musicMounts: Object.freeze({ogg: "/music"}),
+        }),
+        musicCapabilities: Object.freeze({midi: false}),
+        musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection", startupTracks: Object.freeze(["th143_01.ogg", "th143_02.ogg"])}),
+        touchFire: TOGGLE_TOUCH_FIRE,
+        support: Object.freeze({highRefreshRate: false, sourceRepository: "https://github.com/Idle233333/eagler-touhou"}),
+        replay: Object.freeze({prefix: "th143", slotPrefix: "th143_", slots: 25, extensions: Object.freeze(["rpy", "rpyx"])}),
+        thpracRuntime: Object.freeze({session: "native"}),
+        features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th15: Object.freeze({
         number: "15",
@@ -785,6 +879,56 @@ export const PRODUCT_GAMES = Object.freeze({
             spectator: true,
             titleRoomEntry: false,
         }),
+        features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
+    }),
+    th16: Object.freeze({
+        testOnly: true,
+        buildOptIn: true,
+        number: "16",
+        title: "東方天空璋",
+        subtitle: "Hidden Star in Four Seasons",
+        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+            Object.freeze({character, shot: 0, labelKey}))),
+        storage: Object.freeze({
+            saveRoot: "/savesth16",
+            scoreFile: "scoreth16.dat",
+            configFiles: Object.freeze(["th16.cfg"]),
+        }),
+        runtime: "./runtime/th16/th16.html",
+        musicCapabilities: Object.freeze({ midi: false }),
+        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection" }),
+        touchFire: TOGGLE_TOUCH_FIRE,
+        support: Object.freeze({
+            highRefreshRate: false,
+            sourceRepository: "https://github.com/Ritosa2333/eagler-touhou",
+            adaptationNotice: "early-test",
+        }),
+        runtimeFileLayout: "directory",
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
+        runtimeAssets: Object.freeze([
+            "th16.html",
+            "manifest.json",
+            "shell.mjs",
+            "directory-keyboard.mjs",
+            "eagler-host.mjs",
+            "th16-sdl.mjs",
+            "th16-sdl.wasm",
+            "resources.json",
+        ]),
+        dataProvider: "retail-memory",
+        package: Object.freeze({
+            dataFileId: "game-data",
+            dataTarget: "/th16.dat",
+            // TH16's BGM is the /bgm-ogg OGG set decoded by the Runtime (thbgm.fmt
+            // order; the last track keeps its original th128_08 name).
+            musicSourceDirectories: Object.freeze({ ogg: "bgm-ogg" }),
+            musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
+            rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
+        }),
+        replay: Object.freeze({ prefix: "th16" }),
+        thpracRuntime: Object.freeze({session: "native"}),
+        thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th17: Object.freeze({
@@ -916,7 +1060,7 @@ export function productRequiresImport(gameId) {
 }
 
 export function productEnabledForBuild(productId, testBuild = false) {
-    if (!isProductId(productId))
+    if (!PRODUCT_IDS.includes(productId))
         return false;
     const game = PRODUCT_GAMES[gameIdForProduct(productId)];
     if ("hidden" in game && game.hidden)
@@ -934,7 +1078,7 @@ export function gameIdForProduct(productId) {
 }
 export function multiplayerProductIdForGame(gameId) {
     const productId = `${gameId}mp`;
-    return isMultiplayerProductId(productId) ? productId : null;
+    return Object.hasOwn(multiplayerProductGames, productId) ? productId : null;
 }
 export function multiplayerConfigForProduct(productId) {
     const gameId = gameIdForProduct(productId);
@@ -965,7 +1109,8 @@ export function createLocalProductManifest() {
         games: Object.fromEntries(productGameEntries.map(([game, product]) => [game, {
                 ...product,
                 music: { midi: product.musicCapabilities.midi ? { files: [] } : { files: [], supported: false } },
-                languageOptions: [{ id: "ja", title: "日本語(原版)", pack: null }],
+                languageOptions: 'localLanguageOptions' in product ? product.localLanguageOptions.map(option => ({...option}))
+                    : [{ id: "ja", title: "日本語(原版)", pack: null }],
             }])),
     };
 }

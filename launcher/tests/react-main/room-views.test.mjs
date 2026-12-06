@@ -24,12 +24,14 @@ before(async () => {
     export * from './app/components/room/index.ts';
     export * from './app/components/room/RoomMusic.tsx';
     export * from './app/components/room/RoomPanel.tsx';
+    export * from './app/components/room/RoomRestartVote.tsx';
     export * from './app/components/room/presentation.ts';
     export * from './app/components/launcher/OptionsPanel.tsx';
     export * from './app/components/launcher/products.ts';
     export * from './app/components/settings/SettingsBody.tsx';
     export * from './app/models/game-settings.ts';
     export * from './app/services/multiplayer-room.ts';
+    export * from './app/session/room-pause-vote.ts';
     export * from './app/models/decisions.ts';
     export * from './app/i18n.tsx';
     export * from './src/contracts/product-catalog.mts';
@@ -40,7 +42,7 @@ before(async () => {
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', outfile: resolve(work, 'actual.mjs'), logLevel: 'silent',
   plugins: [{name: 'installed-deps-authored-mts', setup(ctx) {
     ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
-    ctx.onResolve({filter: /\.webp\?url$/}, args => ({path: args.path, namespace: 'artwork'}));
+    ctx.onResolve({filter: /\.(?:png|webp|svg)\?url$/}, args => ({path: args.path, namespace: 'artwork'}));
     ctx.onLoad({filter: /.*/, namespace: 'artwork'}, args => ({contents: `export default ${JSON.stringify(args.path)}`}));
     ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
   }}]}); owners = await import(pathToFileURL(resolve(work, 'actual.mjs')));
@@ -99,6 +101,7 @@ function fixture({product = 'th06mp', locale = 'en', created = true, checkGame =
   const settings = {touchMovementMode: 'joystick', touchEnabled: false, mobileDevice: false, iceServers: []}, network = syntheticNetwork();
   const service = owners.createMultiplayerRoom({identity, sessions: owners.createMultiplayerRoomSessionStore({storage: session}), preferences: owners.createMultiplayerPreferenceStore({storage: persistent}), decisions,
     memberId: () => 'synthetic-member', createSocket: url => {const socket = new Socket(url); sockets.push(socket); return socket;}, relayUrl: () => 'wss://relay.invalid/socket',
+    th128LocalRoomAvailable: () => true,
     settings: () => settings, setMovementMode: value => {settings.touchMovementMode = value;}, translate: (key, params) => t(locale, key, params), notify: message => events.push(['notify', message]),
     prepareResources: (context, report) => {const task = deferred(); preparations.push({context, report, ...task}); return task.promise;},
     preparationFailed: error => events.push(['prepare-error', error]), beginManualImport: context => events.push(['import', context]),
@@ -139,7 +142,7 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   const directory=fixture({product:'th09mp'});
   await act(() => assert.equal(directory.service.restoreInvite('https://launcher.invalid/?game=th09mp&mpRoom=1234&lobbyAction=create'), true));
   assert.equal(directory.socket.url.searchParams.get('disableLocalChargePriority'),'1');
-  const f=await fixture({product:'th09mp',locale:'zh-CN'}).live({disableLocalChargePriority:true});
+  const f=await fixture({product:'th09mp',locale:'zh-CN'}).live();
   assert.equal(f.socket.url.searchParams.get('disableLocalChargePriority'),'1');
   assert.equal(f.socket.sent.find(m=>m.type==='settings').disableLocalChargePriority,true);
   await mountRoom(f,{panel:{kind:'game'}});
@@ -148,6 +151,13 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.getAttribute('aria-label'),'回滚不吞蓄力条');
   assert.equal(n('#mpLocalChargeReplayHint').textContent,'默认使用原版蓄力逻辑。开启后优先采用本机蓄力进度，录像会额外保存蓄力数据。');
   assert.equal(f.service.runtimeOptions().netplayDisableLocalChargePriority,true);
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'false');
+  assert.equal('netplayReworkPoFV' in f.service.runtimeOptions(),false);
+  await click('#mpReworkPoFV');
+  assert.equal(f.socket.sent.findLast(m=>m.type==='settings').reworkPoFV,true);
+  await f.receive({disableLocalChargePriority:true,reworkPoFV:true});
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'true');
+  assert.equal(f.service.runtimeOptions().netplayReworkPoFV,true);
   await click('#mpLocalChargePriority');
   assert.equal(f.socket.sent.findLast(m=>m.type==='settings').disableLocalChargePriority,false);
   await f.receive({disableLocalChargePriority:false,phase:'running'});
@@ -156,6 +166,8 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.disabled,true);
   const sent=f.socket.sent.length;await act(()=>f.service.setRoomSettings({disableLocalChargePriority:true}));assert.equal(f.socket.sent.length,sent);
   const other=await fixture({product:'th07mp'}).live();const {m}=await mountRoom(other,{panel:{kind:'game'}});
+  assert.equal(all('#mpReworkPoFV',m.container).length,0);
+  assert.equal('netplayReworkPoFV' in other.service.runtimeOptions(),false);
   assert.equal(all('#mpLocalChargePriority',m.container).length,0);
   assert.equal('netplayDisableLocalChargePriority' in other.service.runtimeOptions(),false);
 });
@@ -394,7 +406,7 @@ test('Room header and panel triggers reach required host edges with original cod
 });
 
 test('Real join, stand, spectator, loadout and become-host button ports retain relay authority', async () => {
-  const f = await fixture({created: false}).live({seats: [null, null]}), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
+  const f = await fixture({product:'th02mp', created: false}).live({seats: [null, null]}), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
   await click('[data-mp-seat="1"] .mp-seat-drop button'); assert.equal(f.socket.sent.at(-1).type, 'take-seat'); assert.equal(f.socket.sent.at(-1).seat, 1);
   assert.equal(f.service.getSnapshot().seat, null, 'Seating waits for relay snapshot');
   await f.receive({seats: [null, {clientId: f.id, name: 'A', loadout: 0}]});
@@ -409,33 +421,83 @@ test('Real join, stand, spectator, loadout and become-host button ports retain r
   await click('#mpLoadoutPrev'); assert.equal(f.service.getSnapshot().preferredLoadout, 0);
 });
 
-test('TH17 and TH075 use separate loadout fields with relay indices', async () => {
-  for (const product of ['th17mp', 'th075mp']) {
+test('TH11 and TH17 cycle separate loadout fields without changing their relay indices', async () => {
+  for (const [product, next, labels] of [['th11mp', 5, ['[A] 紫', '[C] 文', '[C] 荷取']], ['th17mp', 8, ['狼灵', '鹰灵', '鹰灵']]]) {
     const f = await fixture({product, locale: 'zh-CN'}).live(), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
-    const config = owners.multiplayerConfigForProduct(product);
-    const change = (index, value) => act(() => {
-      const select = n('#mpLoadoutField'+index);
-      select.value = String(value);
-      select.dispatchEvent(new env.window.Event('change', {bubbles:true}));
-    });
-    assert.equal(all('.mp-loadout-fields select').length, product === 'th17mp' ? 2 : 3);
+    assert.equal(all('.mp-loadout-fields button').length, 4);
+    assert.equal(all('.mp-loadout-fields select').length, 0);
     assert.equal(all('#mpLoadoutPrevSeat, #mpLoadoutNextSeat').length, 0);
     const acknowledge = async loadout => {
       assert.deepEqual(f.socket.sent.at(-1), {type: 'set-loadout', loadout});
-      assert.equal(n('#mpLoadoutField0').disabled, true);
+      assert.equal(n('#mpLoadoutField0Prev').disabled, true);
       await f.receive({seats: [{clientId: f.id, name: 'A', loadout}, null]});
-      assert.equal(n('#mpLoadoutField0').disabled, false);
+      assert.equal(n('#mpLoadoutField0Prev').disabled, false);
     };
-    await change(1, 2);
+    assert.equal(n('#mpLoadoutField1').textContent, labels[0]);
+    await click('#mpLoadoutField1Prev');
     await acknowledge(2);
-    await change(0, 2);
-    const next = product === 'th17mp' ? 8 : 20;
+    assert.equal(n('#mpLoadoutField1').textContent, labels[1]);
+    await click('#mpLoadoutField0Prev');
     await acknowledge(next);
-    assert.equal(n('#mpLoadoutField1').value, '2');
-    const label = config.loadouts[next].selection[1].labelKey;
-    assert.equal(n('#mpLoadoutField1 option:checked').textContent, t('zh-CN', label));
+    assert.equal(n('#mpLoadoutField1').textContent, labels[2]);
+    if (product === 'th11mp') assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, /^魔理沙 C(?: |$)/);
+    await click('#mpLoadoutField0Next');
+    await acknowledge(2);
     await m.unmount();
   }
+});
+
+const shotTypeGames = {
+  th04mp: [['诱导', '广范围'], ['贯通激光', '速射']],
+  th06mp: [['诱导', '前方集中'], ['魔法导弹', '激光']],
+  th07mp: [['诱导', '前方集中'], ['魔法导弹', '激光'], ['锁定飞刀', '广角飞刀']],
+  th10mp: [['诱导', '前方集中', '封印'], ['高威力', '贯通激光', '固定子机']],
+  th12mp: [['前方集中', '诱导'], ['贯通激光', '广范围'], ['诱导蛇弹', '炸裂蛙弹']],
+  th14mp: [['妖器御币', '封魔针'], ['妖器火焰', '魔法星弹'], ['炸裂飞刀', '直射飞刀']],
+};
+for (const [product, characters] of Object.entries(shotTypeGames)) {
+  test(`${product}: lettered room picker keeps the short roster labels and original relay indices`, async () => {
+    const f = await fixture({product, locale:'zh-CN'}).live();
+    await mountRoom(f, {panel:{kind:'personal'}});
+    const config = owners.multiplayerConfigForProduct(product);
+    const panelTitle = n('#mpLoadoutField1Label');
+    assert.equal(panelTitle.textContent, '机体类型');
+    const guides = new Set();
+    for (let index = 0; index < config.loadouts.length; index++) {
+      const {character, shot, labelKey} = config.loadouts[index];
+      await f.receive({seats: [{clientId:f.id, name:'Alice', loadout:index}, null]});
+      const letter = 'ABC'[shot];
+      assert.equal(n('#mpLoadoutField1').textContent, `[${letter}] ${characters[character][shot]}`);
+      assert.match(n('#mpLoadoutField0 img').getAttribute('src'), new RegExp(product.slice(0,4) + '-'));
+      assert.ok(n('[data-mp-seat="0"] .mp-seat-loadout').textContent.startsWith(t('zh-CN', labelKey)));
+      assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, new RegExp(' ' + letter + '(?: |$)'));
+      guides.add(n('.mp-loadout-fields + .room-loadout-guide p').textContent);
+    }
+    assert.equal(guides.size, config.loadouts.length);
+    const last = config.loadouts.at(-1);
+    await click('#mpLoadoutField1Next');
+    assert.deepEqual(f.socket.sent.at(-1), {type:'set-loadout', loadout:config.loadouts.findIndex(item => item.character === last.character)});
+  });
+}
+
+test('TH17 character and spirit guides update independently', async () => {
+  const f = await fixture({product:'th17mp', locale:'zh-CN'}).live();
+  await mountRoom(f, {panel:{kind:'personal'}});
+  const notes = () => all('.room-loadout-guide-copy p').map(node => node.textContent);
+  const [reimu, wolf] = notes();
+  assert.match(reimu, /灵梦.*封魔针/);
+  assert.match(wolf, /狼灵.*低速/);
+  await click('#mpLoadoutField1Next');
+  await f.receive({seats:[{clientId:f.id, name:'Alice', loadout:1}, null]});
+  const [sameReimu, otter] = notes();
+  assert.equal(sameReimu, reimu);
+  assert.match(otter, /水獭灵.*消弹/);
+  await click('#mpLoadoutField0Prev');
+  await f.receive({seats:[{clientId:f.id, name:'Alice', loadout:7}, null]});
+  const [youmu, sameOtter] = notes();
+  assert.match(youmu, /妖梦.*斩击/);
+  assert.equal(sameOtter, otter);
+  assert.match(n('#mpLoadoutField0 img').getAttribute('src'), /th17-youmu/);
 });
 
 test('Room settings remain synchronized while owner and phase change', async () => {
@@ -478,7 +540,7 @@ test('Ready/start gates use synchronized occupied seats and check-game calls rea
   await f.receive(); await click('#mpCheckGame'); assert.equal(f.service.getSnapshot().checkBusy, true); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpCheckGame').textContent, t('en', 'multiplayer.checkingGame'));
   await act(() => checked.resolve()); assert.equal(f.events.filter(([kind]) => kind === 'check').length, 1); assert.equal(f.service.getSnapshot().checkBusy, false);
   await m.update({context: {...defaultContext, th09NetworkOverlayOpen: true}}); assert.equal(n('#mpCheckGame').hidden, true);
-  await act(() => f.socket.close(1006)); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpStandUp').disabled, false); assert.equal(n('#mpLoadoutNextSeat').disabled, false);
+  await act(() => f.socket.close(1006)); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpStandUp').disabled, false); assert.equal(n('#mpLoadoutField1Next').disabled, true);
 });
 
 test('Seat/spectator removal calls real danger decisions and rejects a departed stale target', async () => {
@@ -630,6 +692,92 @@ test('seated players may enter the spectator lounge before start, never during a
   await f.receive({phase:'running'});
   assert.equal(n('#mpSpectatorJoin').hidden, true);
   const count = f.socket.sent.length; await act(() => f.service.spectate()); assert.equal(f.socket.sent.length, count);
+});
+
+test('the pause shortcut uses the current vote handler and releases held keys when the runtime changes', async () => {
+  const actions = [];
+  const runtime = {postInput: (kind, input) => {actions.push([kind, input.code]); return false;}};
+  function PauseHarness(options) {
+    const pause = owners.useRoomPauseVote(options);
+    return React.createElement('output', null, pause.open ? 'paused' : 'playing');
+  }
+  const m = await mount(PauseHarness, {runtime, epoch: 1, serial: 1, enabled: true, canVote: true,
+    requestVote: () => actions.push('old vote')});
+  async function shortcut(code, down = true) {
+    const event = new env.window.CustomEvent(owners.roomPauseShortcut, {cancelable: true,
+      detail: {event: new env.window.KeyboardEvent(down ? 'keydown' : 'keyup', {code}), down}});
+    await act(() => env.window.dispatchEvent(event));
+    return event.defaultPrevented;
+  }
+
+  assert.equal(await shortcut('Escape'), true);
+  assert.equal(n('output').textContent, 'paused');
+  await m.update({requestVote: () => actions.push('current vote')});
+  assert.equal(await shortcut('KeyR'), true);
+  assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
+
+  await m.update({epoch: 2, serial: 2});
+  assert.equal(n('output').textContent, 'playing');
+  assert.equal(await shortcut('KeyR', false), false);
+  assert.equal(await shortcut('KeyR'), false);
+  assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
+});
+
+test('the room opens a restart vote, submits consent, and launches the authorized successor once', async () => {
+  const f = await fixture().live();
+  const seats = [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}];
+  const state = {playerCount: 2, difficulty: 1, inputDelay: 0, seats, phase: 'starting', startSerial: 1};
+  const send = message => act(() => f.socket.emit('message', {data: JSON.stringify(message)}));
+  await act(() => f.preparations[0].resolve());
+  await send({type: 'state', roomDirectory: {version: 1, restartVote: true}, room: state});
+  assert.equal(f.events.filter(([type]) => type === 'launch').length, 1);
+  f.runtimeState.launched = true;
+  const running = {...state, phase: 'running', restartAvailable: true};
+  await send({type: 'state', room: running});
+  await mountRoom(f, {context: {...defaultContext, launched: true, previewReady: true}});
+  await click('[aria-label="Request a restart"]');
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-request', serial: 1});
+  const vote = {id: 'b5fb122b-6d20-4e6f-a43a-62d381ee52b5', status: 'voting', accepted: [], remainingMs: 20_000};
+  await send({type: 'state', room: {...running, restartVote: vote}});
+  const options = {vote, deadline: Date.now() + vote.remainingMs, playerCount: 2, localSeat: 0, canVote: true,
+    onRequest: () => f.service.requestRestart(),
+    onVote: (accept, id) => f.service.requestRestart(accept, 1, id)};
+  const overlay = await mount(owners.RoomRestartVote, options);
+  await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Agree').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: vote.id, accept: true});
+  const rejected = {...vote, status: 'rejected', remainingMs: 5000};
+  await send({type: 'state', room: {...running, restartVote: rejected}});
+  await overlay.update({vote: rejected});
+  await act(() => overlay.container.querySelector('button').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-request', serial: 1});
+  const requests = () => f.socket.sent.filter(message => message.type === 'restart-request').length;
+  const sentDuringResult = requests();
+  await send({type: 'state', room: {...running, restartVote: rejected}});
+  assert.equal(requests(), sentDuringResult);
+  await send({type: 'state', room: running});
+  await send({type: 'state', room: running});
+  assert.equal(requests(), sentDuringResult + 1);
+  const next = {...vote, id: '02c84dfc-0deb-4a62-a100-3fa49931eb00'};
+  await send({type: 'state', room: {...running, restartVote: next}});
+  const count = f.socket.sent.length;
+  f.service.requestRestart(false, 1, vote.id);
+  assert.equal(f.socket.sent.length, count);
+  await overlay.update({vote: next});
+  await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Decline').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: next.id, accept: false});
+  await overlay.update({localSeat: null});
+  assert.equal(overlay.container.querySelectorAll('button').length, 0);
+
+  const start = {type: 'start', serial: 2, room: {...state, startSerial: 2, restartFrom: 1}};
+  await send(start);
+  await send(start);
+  const launches = f.events.filter(([type]) => type === 'launch');
+  assert.equal(launches.length, 2);
+  assert.equal(launches[1][1].restarting, true);
+  const url = new URL(launches[1][1].runtimeOptions.netplayUrl);
+  assert.equal(url.searchParams.get('run'), '2');
+  assert.equal(url.searchParams.get('restartVote'), '1');
+  assert.equal(f.service.getSnapshot().room.restartVote, null);
 });
 
 for (const product of ['th12mp', 'th15mp']) test(`${product} defaults to rollback and permits pure delay`, async () => {

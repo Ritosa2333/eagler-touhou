@@ -13,12 +13,19 @@ export interface TouchNativeScreen {
   orientation?: {type?: string; lock?(orientation: string): Promise<void>; unlock?(): void};
 }
 export interface TouchNativeController extends TouchEditorNativePorts {
+  enterFullscreen(element: HTMLElement, orientation?: TouchLayoutOrientation): Promise<boolean>;
   isFullscreen(): boolean;
   /** User Player toggle/close also exits an inherited document-root fullscreen. */
   exitPlayerFullscreen(): Promise<void>;
   probeOrientation(): Promise<void>;
   dispose(): Promise<void>;
 }
+
+export function playbackFullscreenOrientation(userAgent: string): TouchLayoutOrientation | undefined {
+  // Android Edge can enter fullscreen in portrait before rotating the Player.
+  return /\bAndroid\b/i.test(userAgent) && /\bEdgA\//i.test(userAgent) ? 'landscape' : undefined;
+}
+
 /** The document host supplies native objects after hydration. This adapter
  * owns only fullscreen it acquired for its editor, never history or keyboard. */
 export function createTouchNativePorts({document: documentLike, screen: screenLike, mobile, translate}: {
@@ -33,6 +40,13 @@ export function createTouchNativePorts({document: documentLike, screen: screenLi
   const current = () => documentLike.fullscreenElement || documentLike.webkitFullscreenElement || null;
   const isFullscreen = () => (!!target && current() === target) || current() === documentLike.documentElement;
   const canSwitchOrientation = () => !disposed && mobile && typeof screenLike.orientation?.lock === 'function' && !unsupported;
+  async function lockOrientation(orientation: string) {
+    try {await screenLike.orientation!.lock!(orientation); checked = true;}
+    catch (error) {
+      if (error && typeof error === 'object' && 'name' in error && error.name === 'NotSupportedError') unsupported = true;
+      throw error;
+    }
+  }
   async function exitBrowserFullscreen() {
     let resolveExit!: () => void;
     const exited = new Promise<void>(resolve => {resolveExit = resolve;});
@@ -67,12 +81,15 @@ export function createTouchNativePorts({document: documentLike, screen: screenLi
     owned = null;
     if (isFullscreen()) await exitBrowserFullscreen();
   }
-  async function enterFullscreen(element: HTMLElement): Promise<boolean> {
+  async function enterFullscreen(element: HTMLElement, orientation?: TouchLayoutOrientation): Promise<boolean> {
     if (disposed) throw new Error(translate('fullscreen.unsupported'));
     target = element as FullscreenElement;
     if (isFullscreen()) return owned === target;
     if (entering) return entering;
     const requestTarget = target;
+    const lockOnEnter = orientation && !pendingOrientation && canSwitchOrientation() &&
+      !screenLike.orientation?.type?.startsWith(orientation) ? orientation : undefined;
+    if (lockOnEnter) pendingOrientation = true;
     entering = (async () => {
       if (current()) await exitBrowserFullscreen();
       if (typeof requestTarget.requestFullscreen === 'function') await requestTarget.requestFullscreen({navigationUI: 'hide'});
@@ -80,19 +97,19 @@ export function createTouchNativePorts({document: documentLike, screen: screenLi
       else throw new Error(translate('fullscreen.unsupported'));
       if (current() === requestTarget) owned = requestTarget;
       if (disposed) {await exitFullscreen(); return false;}
-      return owned === requestTarget;
+      // Some Android policies deny orientation lock while allowing fullscreen.
+      if (lockOnEnter && owned === requestTarget) await lockOrientation(lockOnEnter).catch(() => {});
+      return owned === requestTarget && current() === requestTarget;
     })();
-    try {return await entering;} finally {entering = null;}
+    try {return await entering;} finally {entering = null; if (lockOnEnter) pendingOrientation = false;}
   }
   async function probeOrientation() {
     if (!canSwitchOrientation() || checked || pendingOrientation || !isFullscreen()) return;
     pendingOrientation = true;
     try {
-      await screenLike.orientation!.lock!(screenLike.orientation!.type || 'landscape');
-      screenLike.orientation!.unlock?.(); checked = true;
-    } catch (error) {
-      if (error && typeof error === 'object' && 'name' in error && error.name === 'NotSupportedError') unsupported = true;
-    } finally {pendingOrientation = false;}
+      await lockOrientation(screenLike.orientation!.type || 'landscape');
+      screenLike.orientation!.unlock?.();
+    } catch {} finally {pendingOrientation = false;}
   }
   return Object.freeze({
     enterFullscreen, exitFullscreen, exitPlayerFullscreen, isFullscreen, canSwitchOrientation, probeOrientation,
@@ -102,10 +119,7 @@ export function createTouchNativePorts({document: documentLike, screen: screenLi
       try {
         if (!target) throw new Error(translate('touch.previewUnavailable'));
         if (!isFullscreen()) await enterFullscreen(target);
-        await screenLike.orientation!.lock!(orientation); checked = true;
-      } catch (error) {
-        if (error && typeof error === 'object' && 'name' in error && error.name === 'NotSupportedError') unsupported = true;
-        throw error;
+        await lockOrientation(orientation);
       } finally {pendingOrientation = false;}
     },
     async dispose() {disposed = true; await exitFullscreen(); target = null;},
