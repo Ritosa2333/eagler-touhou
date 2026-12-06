@@ -7,7 +7,7 @@ import {TH13_DATA_LAYOUT, TH13_DATA_MAGIC, TH13_DATA_SCHEMA} from '../../lib/th1
 import {th075ResourcePackage} from '../../package/th075-resources.mjs';
 
 const MiB = 1024 * 1024;
-const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 export function supportsRetailImport(game) {

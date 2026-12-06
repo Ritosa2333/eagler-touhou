@@ -22,7 +22,7 @@ export async function readLocalManagedFiles(product:ProductId,language:string,fa
       let problem:unknown;
       const collect=(key:string,entry:IdBfsEntry|undefined)=>{
         if(!entry || !key.startsWith(root+'/') || (entry.mode&0xf000)!==0x8000)return;
-        const relative=key.slice(root.length+1);if(relative.toLowerCase().endsWith('.rpy'))return;
+        const relative=key.slice(root.length+1);if(/\.rpyx?$/i.test(relative))return;
         const bytes=idbfsBytes(entry.contents);if(!bytes)throw Error('Invalid local file contents');
         if(files.length>=4096 || path && bytes.length>64*1024*1024)throw Error('Local file exceeds the size limit');
         files.push({path:relative,size:bytes.length,...(path?{bytes}:{} )});

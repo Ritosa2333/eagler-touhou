@@ -1,0 +1,14 @@
+{
+  "nativeScoreSha256": "182ea311cd6e911c4e965cea45798b5d24df8b939e10e22322d63e0aaabed9d4",
+  "scoreRoundtrip": true,
+  "scoreScenes": 75,
+  "replay": {
+    "file": "th143_13.rpy",
+    "sha256": "23746ed88d61acd842ede51406e8233d8bb5f59630b2367a3a172a9ca35662dc",
+    "day": 3,
+    "scene": 4,
+    "frames": 1662,
+    "pass": true
+  },
+  "baselineWasmSha256": "efa761a487229a7e2494dc30209bdfb217d04e75ca4a4fca71a2b85396f07a89"
+}
