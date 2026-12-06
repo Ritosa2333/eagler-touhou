@@ -6529,7 +6529,7 @@
       "game": "thkkd",
       "variant": "multiplayer",
       "directory": "ports/thkkd-mp",
-      "sourceDigest": "9b1e7b40a637aedcf83094bc9d21411740ce99798089d0a86a478c9cc9f4500d",
+      "sourceDigest": "ed8eea5ae3fbdd8970d102195ad16e5ca3823a03b97f8e99956953b55c68c93f",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
       "translationUnits": 11,
