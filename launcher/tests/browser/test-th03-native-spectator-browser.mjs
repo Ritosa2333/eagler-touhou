@@ -13,6 +13,17 @@ import {verifyPc98IceRestart} from './verify-pc98-ice-restart.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
 assert(['th01','th02','th03','th04'].includes(game),'ROOM_RUNTIME_GAME must be a multiplayer title');
 const forceRelay=game==='th03'&&process.env.TH03_TEST_RELAY==='1';
+const turnLab=game==='th03'&&process.env.TH03_TEST_TURN_LAB?JSON.parse(process.env.TH03_TEST_TURN_LAB):null;
+const twoPages=process.env.TH03_TEST_TWO_PAGES==='1';
+const liveWindow=process.env.TH03_TEST_LIVE_WINDOW?JSON.parse(process.env.TH03_TEST_LIVE_WINDOW):null;
+if(liveWindow)assert(twoPages,'live comparison uses two independent player pages');
+if(twoPages)assert(turnLab,'two-page TH03 comparison requires measured TURN');
+if(turnLab){
+  assert(!forceRelay&&!process.env.TH03_TEST_RTC_JITTER&&!process.env.TH03_TEST_NETWORK_DELAY_MS&&!process.env.TH03_TEST_NETWORK_JITTER_MS,
+    'TURN latency test must not also wrap input sends or use WebSocket fallback');
+  assert(turnLab.servers.length===2&&Number.isFinite(turnLab.targetRttMs)&&turnLab.targetRttMs>0&&
+    Number.isFinite(turnLab.rttToleranceMs)&&turnLab.rttToleranceMs>0);
+}
 const profileNative=game==='th03'&&process.env.TH03_TEST_PROFILE==='1';
 const peerPoseTest=game==='th03'?process.env.TH03_TEST_PEER_POSES:undefined;
 const spectatorMotion=game==='th03'&&process.env.TH03_TEST_SPECTATOR_MOTION==='1';
@@ -21,7 +32,7 @@ const testShot=game==='th03'&&process.env.TH03_TEST_EARLY_SHOT==='1';
 const testSpectatorAudio=game==='th03'&&process.env.TH03_TEST_SPECTATOR_AUDIO==='1';
 const pauseLocales=game==='th03'&&process.env.TH03_TEST_PAUSE_LOCALES==='1';
 const cpuThrottle=Number(process.env.TH03_TEST_CPU_THROTTLE??1);
-const lateJoin=process.env.PC98_TEST_INPUT_ONLY_LATE==='1'||process.env.PC98_TEST_LATE_JOIN==='1';
+const lateJoin=twoPages||process.env.PC98_TEST_INPUT_ONLY_LATE==='1'||process.env.PC98_TEST_LATE_JOIN==='1';
 const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
 const spectatorCanvas=game==='th03'?'#canvas':'body > canvas:last-of-type';
 const replayRequests=[];
@@ -104,24 +115,116 @@ if(process.env.PC98_TEST_DISABLE_FOCUS==='1'){
   instrumentedRuntime=Buffer.from(source.replace(marker,marker+`
  if(mailbox>=0&&state()&&(config.focusEnabled!==false||m.HEAPU8[mailbox+patch.focus.enabledOffset]!==0))throw Error('TH02 disabled focus did not reach native game');`));
 }
-let relayLog='',browser,page;
-const clients=[],errors=[],relay=spawn(process.execPath,['services/relay/src/netplay-relay.mjs'],{
+let relayLog='',browser,page,liveOptions,liveRound=1,liveStarted=0,liveRequested=0;
+const pages=[],clients=[],errors=[],relay=spawn(process.execPath,['services/relay/src/netplay-relay.mjs'],{
   cwd:resolve('..'),windowsHide:true,env:{...process.env,...(forceRelay?{EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1'}:{}),EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE:'1'},stdio:['ignore','pipe','pipe']});
 relay.stdout.on('data',b=>relayLog+=b);relay.stderr.on('data',b=>relayLog+=b);
 async function wait(check,label,timeout=90000){const until=Date.now()+timeout;while(Date.now()<until){if(await check())return;await new Promise(r=>setTimeout(r,30));}throw Error(label+' timed out\n'+relayLog);}
-const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#111;display:flex}iframe{width:640px;height:480px;border:0}</style><script>
+const html=`<!doctype html><meta charset="utf-8">${liveWindow?`<title>${liveWindow.title}</title>`:''}<style>body{margin:0;background:#111;display:flex}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>{const buffer=await(await fetch('/data')).arrayBuffer();return{buffer,bytes:buffer.byteLength};};
 addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1')events.push(e.data)});
 window.addRuntime=n=>{const f=document.createElement('iframe');f.id='p'+n;f.src='/runtime/${game}.html?hosted=1&managedData=1&runtimeVariant=multiplayer&runtimeEpoch='+(n+1);document.body.append(f);};
 window.rpc=(n,command,fields={})=>new Promise((ok,no)=>{const f=document.querySelector('#p'+n),request=crypto.randomUUID(),timer=setTimeout(()=>{removeEventListener('message',recv);no(Error(command+' timeout'));},90000);function recv(e){if(e.source===f.contentWindow&&e.data?.event==='exit'){clearTimeout(timer);removeEventListener('message',recv);no(Error('Native exit: '+e.data.status));return;}if(e.source===f.contentWindow&&e.data?.request===request){clearTimeout(timer);removeEventListener('message',recv);e.data.ok?ok(e.data):no(Error(e.data.error));}}addEventListener('message',recv);f.contentWindow.postMessage({protocol:'eagler-touhou/1',game:'${game}',epoch:n+1,request,command,...fields},location.origin);});</script>`;
+async function driveLiveMatch(seat){
+  const {managedAPI}=await import('/runtime/managed-native-room.mjs');
+  const origin=managedAPI.health().presentedFrame,started=performance.now();
+  const keys=[['ArrowUp',38],['ArrowRight',39],['ArrowDown',40],['ArrowLeft',37]];
+  const directions=[[0],[0,1],[1],[1,2],[2],[2,3],[3],[3,0]];
+  const set=([code,keyCode],down)=>window.__eaglerPC98Input.key({code,key:code,keyCode,down});
+  let movement=-1,charge=-1,confirm=-1;
+  function drive(now){
+    const state=managedAPI.health();
+    if(state.scene===9){
+      if(confirm!==-1){set(['KeyZ',90],false);confirm=-1;}
+      const step=Math.max(0,Math.floor((state.presentedFrame-origin)/6));
+      if(step!==movement){
+        const side=step%8,clockwise=(Math.floor(step/32)+seat)%2===0;
+        const held=directions[clockwise?side:7-side];
+        keys.forEach((key,index)=>set(key,held.includes(index)));movement=step;
+      }
+      const next=Math.floor((now-started)/2400)%2;
+      if(next!==charge){set(['ShiftLeft',16],next===0);charge=next;}
+    }else{
+      if(movement!==-1){keys.forEach(key=>set(key,false));set(['ShiftLeft',16],false);movement=charge=-1;}
+      const next=Math.floor((now-started)/350)%2;
+      if(next!==confirm){set(['KeyZ',90],next===0);confirm=next;}
+    }
+    requestAnimationFrame(drive);
+  }
+  requestAnimationFrame(drive);
+}
 const server=createServer(async(req,res)=>{try{
-  const path=new URL(req.url,'http://localhost').pathname;
+  const {pathname:path,searchParams}=new URL(req.url,'http://localhost');
+  const requestedRound=Number(searchParams.get('round')??1);
   if(/\/api\/replay(?:\/|$)/.test(path))replayRequests.push(path);
+  if(liveWindow&&path==='/compare'){
+    res.setHeader('content-type','text/html; charset=utf-8');
+    res.end(`<!doctype html><meta charset="utf-8"><title>TH03 · 实时对照</title><style>body{background:#111;color:#eee;font:16px system-ui;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}section{text-align:center}iframe{height:min(calc(100vh - 46px),38vw);width:100%;border:0}p{margin:8px}</style><section><p></p><iframe></iframe></section><section><p></p><iframe></iframe></section><script>
+    const panels=[...document.querySelectorAll('iframe')];
+    const origins=[location.origin,'http://127.0.0.1:${liveWindow.peerPort}'];
+    const captions=${JSON.stringify(liveWindow.captions??['改前 · 150 ± 50 ms','改后 · 150 ± 50 ms'])};
+    document.querySelectorAll('section p').forEach((label,i)=>label.textContent=captions[i]);
+    let round=${liveRound-1}, timer, active;
+    function next(){
+      clearTimeout(timer);round++;active=new Set();
+      panels.forEach((panel,i)=>panel.src=origins[i]+'/live-view?round='+round);
+      timer=setTimeout(next,40000);
+    }
+    addEventListener('message',event=>{
+      const seat=panels.findIndex((panel,i)=>event.source===panel.contentWindow&&event.origin===origins[i]);
+      if(seat<0||event.data?.th03LiveRound!==round)return;
+      if(event.data.state==='battle'){
+        active.add(seat);
+        if(active.size===2){clearTimeout(timer);timer=setTimeout(next,28000);}
+      }else if(event.data.state==='end'&&active.size===2){clearTimeout(timer);timer=setTimeout(next,700);}
+    });
+    next();</script>`);return;
+  }
+  if(liveWindow&&path==='/live-options'){
+    res.setHeader('content-type','application/json');res.setHeader('cache-control','no-store');
+    res.end(JSON.stringify(requestedRound===liveRound?liveOptions??null:null));return;
+  }
+  if(liveWindow&&path==='/live-start'&&req.method==='POST'&&requestedRound===liveRound){liveStarted=requestedRound;res.writeHead(204).end();return;}
+  if(liveWindow&&path==='/live-view'){
+    liveRequested=Math.max(liveRequested,requestedRound);
+    res.setHeader('content-type','text/html; charset=utf-8');
+    res.end(html+`<style>iframe{width:100vw;height:100vh}</style><script>
+    const round=${requestedRound};
+    const query='?round='+round;
+    const announce=state=>parent.postMessage({th03LiveRound:round,state},'http://127.0.0.1:${liveWindow.viewPort}');
+    let battle=false;
+    addEventListener('message',event=>{
+      if(event.source!==document.querySelector('#p0')?.contentWindow||event.origin!==location.origin)return;
+      const match=event.data?.match;
+      if(Number.isInteger(match?.winner)){announce('end');return;}
+      if(match&&!battle){battle=true;announce('battle');}
+    });
+    addEventListener('DOMContentLoaded',async()=>{
+      addRuntime(0);
+      let options;
+      while(!(options=await(await fetch('/live-options'+query)).json())||!events.some(e=>e.event==='ready'))await new Promise(r=>setTimeout(r,100));
+      await rpc(0,'configure',{music:'none',options,resources:[],runtimeResources:[],sharedResources:[]});
+      await fetch('/live-start'+query,{method:'POST'});
+      await rpc(0,'launch',{launchSerial:1});
+      const frame=document.querySelector('#p0').contentWindow;
+      await frame.th03LiveDrive(0);
+    });</script>`);return;
+  }
   if(path==='/'){res.setHeader('content-type','text/html');res.end(html);return;}
   if(path==='/data'){res.end(data);return;}
   if(fonts.has(path)){res.end(fonts.get(path));return;}
   if(!path.startsWith('/runtime/'))throw Error('route');
   const file=resolve(runtime,path.slice(9));if(!file.startsWith(runtime+sep))throw Error('path');
+  if(liveWindow&&path==='/runtime/th03.html'){
+    res.setHeader('content-type','text/html');
+    const source=await readFile(file,'utf8');
+    res.end(source.replace('<head>',`<head><script>
+      const seat=Number(new URL(location.href).searchParams.get('runtimeEpoch'))-1;
+      const Original=globalThis.RTCPeerConnection;
+      globalThis.RTCPeerConnection=class extends Original {constructor(options){super({...options,iceServers:[${JSON.stringify(turnLab.servers)}[seat]],iceTransportPolicy:'relay'});}};
+      globalThis.th03LiveDrive=${driveLiveMatch.toString()};
+    </script>`));return;
+  }
   if(profiledRoom&&path==='/runtime/managed-native-room.mjs'){res.setHeader('content-type','text/javascript');res.end(profiledRoom);return;}
   res.setHeader('content-type',({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.wasm':'application/wasm','.json':'application/json','.css':'text/css'})[extname(file)]||'application/octet-stream');if(instrumentedRuntime&&path==='/runtime/netplay/runtime.js'){res.end(instrumentedRuntime);return;}
   if(instrumentedRuntime&&game==='th02'&&path==='/runtime/netplay/runtime.json'){const manifest=JSON.parse(await readFile(file,'utf8'));manifest.assets['netplay/runtime.js']=createHash('sha256').update(instrumentedRuntime).digest('hex');res.end(JSON.stringify(manifest));return;}
@@ -129,7 +232,7 @@ const server=createServer(async(req,res)=>{try{
   if(process.env.PC98_TEST_LATE_FRAME==='1'&&path==='/runtime/netplay/managed-runtime.js'){const source=await readFile(file,'utf8');if(!source.includes('return sync;'))throw Error('test runtime hook missing');res.end(source.replace('return sync;','globalThis.testManagedRuntime=sync;return sync;'));return;}
   res.end(await readFile(file));
 }catch{res.writeHead(404).end();}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
+await new Promise(r=>server.listen(liveWindow?.port??0,'127.0.0.1',r));
 function send(client,message,predicate){return new Promise((ok,no)=>{const timer=setTimeout(()=>{cleanup();no(Error('Relay timeout '+JSON.stringify(message)));},15000);
   function receive(e){const m=JSON.parse(e.data);if(m.type==='error'){cleanup();no(Error(m.error));}else if(predicate(m)){cleanup();ok(m);}}
   function cleanup(){clearTimeout(timer);client.removeEventListener('message',receive);}
@@ -139,27 +242,62 @@ const playerFrame=()=>{
   if(typeof globalThis.__eaglerNetplayLanFrame==='number')return globalThis.__eaglerNetplayLanFrame;
   const c=globalThis.Module;return c?._th09_rollback_info?c.HEAPU32[(c._th09_rollback_info()>>>2)+1]:0;
 };
-try{
+scenario: try{
   await wait(()=>/listening ws:\/\/127.0.0.1:(\d+)/.test(relayLog),'Relay startup');
-  const port=/listening ws:\/\/127.0.0.1:(\d+)/.exec(relayLog)[1],room=game+'mp-1234';
-  for(let actor=0;actor<(lateJoin?2:3);actor++){
+  const port=/listening ws:\/\/127.0.0.1:(\d+)/.exec(relayLog)[1];
+  let room=game+'mp-1234';
+  async function seatClients(){for(let actor=0;actor<(lateJoin?2:3);actor++){
     const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_'+actor,member:'retention_member_'+actor,intent:actor?'join':'create',players:'2',difficulty:'1'}));clients.push(client);
     client.addEventListener('message',e=>{const message=JSON.parse(e.data);if(message.room)client.retentionRoom=message.room;});
     await send(client,null,m=>m.type==='state');
     await send(client,actor<2?{type:'take-seat',seat:actor,loadout:0}:{type:'spectate'},m=>actor<2?!!m.room?.seats[actor]:m.room?.spectators?.some(s=>s.clientId==='retention_client_2'));
+  }}
+  await seatClients();
+  const executablePath=await findChromiumExecutable();
+  const args=['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'];
+  const origin='http://127.0.0.1:'+server.address().port;
+  browser=await puppeteer.launch({executablePath,headless:true,args});
+  async function openPage(actor){
+    const client=twoPages?await (await browser.createBrowserContext()).newPage():await browser.newPage();
+    pages.push(client);
+    client.on('pageerror',e=>errors.push(e.message));
+    if(cpuThrottle!==1)await client.emulateCPUThrottling(cpuThrottle);
+    if(forceRelay)await client.evaluateOnNewDocument(()=>Object.defineProperty(globalThis,'RTCPeerConnection',{value:undefined,configurable:true}));
+    if(turnLab&&!liveWindow)await client.evaluateOnNewDocument(servers=>{
+    const seat=Number(new URL(location.href).searchParams.get('runtimeEpoch'))-1;
+    if(!Number.isInteger(seat)||seat<0||seat>1)return;
+    const Original=globalThis.RTCPeerConnection;
+    globalThis.RTCPeerConnection=class extends Original {
+      constructor(configuration){super({...configuration,iceServers:[servers[seat]],iceTransportPolicy:'relay'});}
+    };
+    },turnLab.servers);
+    client.on('dialog',dialog=>{errors.push(dialog.message());void dialog.dismiss();});
+    client.on('console',m=>console.log('Runtime:',m.text()));
+    await client.setViewport({width:twoPages?640:1920,height:twoPages?480:540});
+    await client.goto(origin+(twoPages?'/?player='+actor:''));
+    await client.evaluate(actors=>{for(const n of actors)addRuntime(n);},twoPages?[actor]:[0,1,2]);
+    await client.waitForFunction(count=>events.filter(e=>e.event==='ready').length===count,{timeout:120000},twoPages?1:3);
+    return client;
   }
-  browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
-  page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
-  if(cpuThrottle!==1)await page.emulateCPUThrottling(cpuThrottle);
-  if(forceRelay)await page.evaluateOnNewDocument(()=>Object.defineProperty(globalThis,'RTCPeerConnection',{value:undefined,configurable:true}));
-  page.on('dialog',dialog=>{errors.push(dialog.message());void dialog.dismiss();});
-  page.on('console',m=>console.log('Runtime:',m.text()));
-  await page.setViewport({width:1920,height:540});await page.goto('http://127.0.0.1:'+server.address().port);
-  await page.evaluate(()=>{for(let n=0;n<3;n++)addRuntime(n);});
-  await page.waitForFunction(()=>events.filter(e=>e.event==='ready').length===3,{timeout:120000});
-  const frames=()=>[1,2,3].map(epoch=>page.frames().find(f=>new URL(f.url()).searchParams.get('runtimeEpoch')===String(epoch)));
-  for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
-  const start=await send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
+  page=await openPage(liveWindow?1:0);
+  if(twoPages&&!liveWindow){
+    await openPage(1);
+    const targets=await Promise.all(pages.map(async client=>{
+      const session=await client.createCDPSession();
+      try{const {targetInfo}=await session.send('Target.getTargetInfo');return {targetId:targetInfo.targetId,contextId:targetInfo.browserContextId,url:targetInfo.url};}
+      finally{await session.detach();}
+    }));
+    assert.equal(new Set(targets.map(item=>item.targetId)).size,2);
+    assert.equal(new Set(targets.map(item=>item.contextId)).size,2);
+    console.log('TH03_TWO_BROWSER_PAGES',JSON.stringify({runtime,targets}));
+  }
+  const pageFor=actor=>twoPages&&!liveWindow?pages[actor]:page;
+  const frames=()=>Array.from({length:twoPages?2:3},(_,actor)=>pageFor(actor).frames().find(f=>new URL(f.url()).searchParams.get('runtimeEpoch')===String(actor+1)));
+  async function startRoom(){
+    for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
+    return send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
+  }
+  const start=await startRoom();
   let run=start.serial,roles=[0,1,null];
   const options=actor=>({touchEnabled:process.env.PC98_TOUCH_INPUT==='1',touchMovementMode:'touch-unlimited',touchSensitivity:150,netplayMode:'lan',netplayShowHitboxes:game==='th03'&&actor!==2,netplayChallengeMode:process.env.PC98_TEST_CHALLENGE==='1',netplayDisableFocus:process.env.PC98_TEST_DISABLE_FOCUS==='1',netplayUrl:'ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,run:String(run),member:'retention_member_'+actor,...roles[actor]===null?{spectator:'retention_client_'+actor}:{player:String(roles[actor])}}),netplayPlayer:roles[actor]??0,netplayPlayerCount:2,netplaySeed:1234,netplayDifficulty:game==='th03'?3:1,netplayLoadouts:[{character:0,shot:0},{character:0,shot:1}],netplayInputDelay:0,netplayInputDelayAuto:false,netplayAdonisMode:timing.rollback?0:1,netplayPredictionLimit:timing.predictionLimit,netplaySpectator:roles[actor]===null,netplaySpectatorId:roles[actor]===null?'retention_client_'+actor:'',netplaySpectatorCount:1,netplaySpectatorTimeline:true});
   const configure=async(actor,serial)=>{
@@ -168,13 +306,47 @@ try{
       {language:'lang_zh-hans'},
       {language:'lang_zh-hant'},
     ][actor]:{};
-    await page.evaluate(async({actor,options,language,music})=>rpc(actor,'configure',{music,options,language,resources:[],runtimeResources:[],sharedResources:[]}),
+    await pageFor(actor).evaluate(async({actor,options,language,music})=>rpc(actor,'configure',{music,options,language,resources:[],runtimeResources:[],sharedResources:[]}),
       {actor,options:{...options(actor),...locale.options},language:locale.language,music:testSpectatorAudio&&actor===2?'ogg':'none'});
     // Give the running native title several ticks between protocol commands.
     // Configuration must not initialize or connect the upcoming run early.
     await new Promise(r=>setTimeout(r,500));
-    await page.evaluate(({actor,serial})=>rpc(actor,'launch',{launchSerial:serial}),{actor,serial});
+    await pageFor(actor).evaluate(({actor,serial})=>rpc(actor,'launch',{launchSerial:serial}),{actor,serial});
   };
+  if(liveWindow){
+    console.log('TH03_LIVE_READY',JSON.stringify({title:liveWindow.title,origin}));
+    for(;;){
+      liveOptions={...options(0),netplayShowHitboxes:false};
+      await wait(()=>liveStarted===liveRound,'live browser opens',1200000);
+      const peer=frames()[1];
+      const battle=(async()=>{
+        await configure(1,1);
+        await peer.evaluate(()=>globalThis.th03LiveDrive(1));
+        await wait(async()=>await peer.evaluate(async()=>{
+          const {managedAPI}=await import('./managed-native-room.mjs');
+          const route=globalThis.__th03PeerTransport?.peers.values().next().value?.pc;
+          return managedAPI.health().scene===9&&route?.connectionState==='connected';
+        }),'live browser enters battle',32000);
+        console.log('TH03_LIVE_BATTLE',JSON.stringify(await peer.evaluate(async round=>{
+          const pc=globalThis.__th03PeerTransport.peers.values().next().value.pc,stats=await pc.getStats();
+          const pair=stats.get([...stats.values()].find(row=>row.selectedCandidatePairId).selectedCandidatePairId);
+          return {round,rttMs:pair.currentRoundTripTime*1000,bytesSent:pair.bytesSent,bytesReceived:pair.bytesReceived};
+        },liveRound)));
+      })().catch(error=>console.log('TH03_LIVE_RETRY',error.message));
+      await battle;
+      // The comparison document requests both next rounds together. Retire the
+      // old runtime and room before accepting the next player's connection.
+      await wait(()=>liveRequested>liveRound,'request next live round',1200000);
+      liveRound++;
+      liveOptions=null;
+      await page.goto(origin+'/?player=1');
+      await page.evaluate(()=>addRuntime(1));
+      await page.waitForFunction(()=>events.some(event=>event.event==='ready'));
+      for(const client of clients.splice(0))client.close();
+      room=game+'mp-'+String(1234+liveRound);
+      await seatClients();run=(await startRoom()).serial;
+    }
+  }
   await Promise.all([configure(0,1),configure(1,1)]);
   if(testStart){
     assert.ok(['rtc','relay'].includes(await frames()[1].evaluate(()=>globalThis.th03RouteDuringLoad)),'the route opens before the slower player loads its native core');
@@ -185,15 +357,39 @@ try{
     if(process.env.PC98_TOUCH_INPUT==='1'){
       await page.evaluate(()=>{let button=document.getElementById('focus-out');if(!button){button=document.createElement('button');button.id='focus-out';button.textContent='focus';document.body.append(button);}button.focus();});
       for(const type of ['down','up']){await page.evaluate(({actor,type})=>rpc(actor,'direct-touch',{type,id:1,x:.5,y:.5}),{actor,type});await new Promise(r=>setTimeout(r,250));}
-    }else for(const down of [true,false]){await page.evaluate(({actor,down})=>rpc(actor,'keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,down}),{actor,down});await new Promise(r=>setTimeout(r,250));}
+    }else for(const down of [true,false]){await pageFor(actor).evaluate(({actor,down})=>rpc(actor,'keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,down}),{actor,down});await new Promise(r=>setTimeout(r,250));}
   }
   if(game==='th02'||game==='th04')await page.evaluate(()=>Promise.all([0,1].map(n=>rpc(n,'keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,down:true}))));
   await wait(async()=>{const values=await Promise.all(frames().slice(0,2).map(f=>f.evaluate(playerFrame)));return values.every(v=>v>120);},'native players advancing');
   if(game!=='th03')assert.deepEqual(await Promise.all(frames().slice(0,2).map(f=>f.evaluate(game=>globalThis[game+'Replay']?.active,game))),[true,false],'only the host keeps the live viewer history');
   if(process.env.PC98_TEST_RTC_RESTART==='1')await verifyPc98IceRestart(game,frames().slice(0,2),playerFrame,wait);
   let spectatorStarted=false;
+  async function measureTurn(){
+    const route=await Promise.all(frames().slice(0,2).map(frame=>frame.evaluate(async()=>{
+      const [peer]=globalThis.__th03PeerTransport.peers.values();
+      const stats=await peer.pc.getStats();
+      const transport=[...stats.values()].find(row=>row.selectedCandidatePairId);
+      const pair=transport&&stats.get(transport.selectedCandidatePairId);
+      const local=pair&&stats.get(pair.localCandidateId),remote=pair&&stats.get(pair.remoteCandidateId);
+      const endpoint=candidate=>candidate?.address&&candidate.port?`${candidate.address}:${candidate.port}`:null;
+      return {path:globalThis.__eaglerNetplayPath,connection:peer.pc.connectionState,local:local?.candidateType,remote:remote?.candidateType,
+        localEndpoint:endpoint(local),remoteEndpoint:endpoint(remote),
+        relayProtocol:local?.relayProtocol,rttMs:pair?.currentRoundTripTime*1000,bytesSent:pair?.bytesSent,bytesReceived:pair?.bytesReceived};
+    })));
+    for(const [seat,row] of route.entries()){
+      assert.equal(row.path,'rtc',JSON.stringify(row));assert.equal(row.connection,'connected',JSON.stringify(row));
+      // Under jitter Chromium can nominate a peer-reflexive candidate on the
+      // same TURN allocation. Its local stats retain the TURN relay protocol.
+      const other=route[1-seat];
+      assert.equal(row.relayProtocol,'udp',JSON.stringify(row));
+      const matches=(a,b)=>a===null||b===null||a===b; // Chromium redacts some reflexive addresses.
+      assert.ok(row.local==='relay'||row.local==='prflx'&&matches(row.localEndpoint,other.remoteEndpoint),JSON.stringify(row));
+      assert.ok(row.remote==='relay'||row.remote==='prflx'&&matches(row.remoteEndpoint,other.localEndpoint)&&other.relayProtocol==='udp',JSON.stringify(row));
+    }
+    return route;
+  }
   // Exercise local input after a network delay has had time to fill the queue.
-  if(game==='th03' && process.env.TH03_TEST_INPUT_LATENCY==='1'){
+  if(game==='th03' && (turnLab||process.env.TH03_TEST_INPUT_LATENCY==='1')){
     await wait(async()=>(await Promise.all(frames().slice(0,2).map(f=>f.evaluate(()=>globalThis.th03SyncState?.phase===1)))).every(Boolean),'battle',30000);
     if(!lateJoin){
       await configure(2,1);spectatorStarted=true;
@@ -212,7 +408,7 @@ try{
     const proofHold=Number(process.env.TH03_TEST_PROOF_HOLD_MS??0);
     assert(!proofHold||rawRtc,'proof delay requires separate RTC lanes');
     if(forceRelay)for(const frame of frames().slice(0,2))assert.equal(await frame.evaluate(()=>globalThis.__eaglerNetplayPath),'relay');
-    if(!forceRelay)for(const [seat,frame] of frames().slice(0,2).entries())await frame.evaluate(({ms,jitter,rawRtc,seat,proofHold})=>{
+    if(!forceRelay&&!turnLab)for(const [seat,frame] of frames().slice(0,2).entries())await frame.evaluate(({ms,jitter,rawRtc,seat,proofHold})=>{
       const peer=[...globalThis.__th03PeerTransport.peers.values()][0];
       globalThis.th03HeldProofs=0;
       for(const channel of rawRtc?[peer.rtc.fast,peer.rtc.control]:[peer.channel]){
@@ -295,7 +491,7 @@ try{
       if(globalThis.th03NativeProfile)for(const values of Object.values(globalThis.th03NativeProfile))values.length=0;
       const now=performance.now();
       const stats=globalThis.th03FrameTiming={last:now,lastProgress:now,lastDraw:now,lastPresentedAt:now,presented:health.presentedFrame,skipped:0,backward:0,frame:health.gameFrame,draw:health.frames,gaps:[],canvasGaps:[],presentGaps:[],progressGaps:[],chargeGaps:[],releaseAt:-Infinity,running:true,peakUnconfirmed:0,atPredictionLimit:0,battleSamples:0,missedDrawOpportunities:0,stalls:[]};
-      stats.tick=api.pacing?.()?.paintTicks;stats.misses={};stats.gapTrace=[];stats.longFrameGaps=[];
+      stats.tick=api.pacing?.()?.paintTicks;stats.misses={};stats.confirmationStalls={};stats.gapTrace=[];stats.longFrameGaps=[];
       let direction=false,charge=true;
       window.__eaglerPC98Input.key({code:'ShiftLeft',key:'Shift',keyCode:16,down:true});
       if(peerPoseTest){
@@ -325,7 +521,10 @@ try{
         if(pacing){
           const reason=pacing.paintTicks===stats.tick?'not-due':pacing.paintStall??(presented?'presented':'draw-pending');
           stats.tick=pacing.paintTicks;
-          if(!presented&&state.scene===9&&!state.paused)stats.misses[reason]=(stats.misses[reason]??0)+1;
+          if(!presented&&state.scene===9&&!state.paused){
+            stats.misses[reason]=(stats.misses[reason]??0)+1;
+            if(pacing.confirmationStall)stats.confirmationStalls[pacing.confirmationStall]=(stats.confirmationStalls[pacing.confirmationStall]??0)+1;
+          }
           stats.gapTrace.push({reason,refreshMs:Math.round(refreshGap*10)/10,unconfirmed,recoveryFrames:pacing.recoveryFrames});
           if(presented){
             const gap=now-stats.lastPresentedAt;
@@ -367,7 +566,21 @@ try{
     },{seat,peerPoseTest})));
     const sampleMs=Number(process.env.TH03_TEST_SAMPLE_MS??8000);
     assert(Number.isSafeInteger(sampleMs)&&sampleMs>=1000&&sampleMs<=120000,'invalid TH03 sampling duration');
-    await new Promise(resolve=>setTimeout(resolve,sampleMs));
+    if(turnLab){
+      const readings=[],until=performance.now()+sampleMs;
+      do {readings.push(await measureTurn());await new Promise(resolve=>setTimeout(resolve,500));}while(performance.now()<until);
+      const stats=[0,1].map(seat=>{
+        const rows=readings.map(reading=>reading[seat]),first=rows[0],last=rows.at(-1);
+        const times=rows.map(row=>row.rttMs).filter(Number.isFinite).sort((a,b)=>a-b);
+        return {seat,protocol:first.relayProtocol,localKinds:[...new Set(rows.map(row=>row.local))],remoteKinds:[...new Set(rows.map(row=>row.remote))],min:times[0],median:times[Math.floor(times.length/2)],max:times.at(-1),
+          bytesSent:last.bytesSent-first.bytesSent,bytesReceived:last.bytesReceived-first.bytesReceived};
+      });
+      console.log('TH03_TURN_RTT',JSON.stringify({targetRttMs:turnLab.targetRttMs,rttToleranceMs:turnLab.rttToleranceMs,stats}));
+      for(const row of stats){
+        assert(row.bytesSent>0&&row.bytesReceived>0,'selected TURN pair must carry traffic in both directions');
+        assert(Math.abs(row.median-turnLab.targetRttMs)<=turnLab.rttToleranceMs,'measured TURN RTT outside the target band');
+      }
+    }else await new Promise(resolve=>setTimeout(resolve,sampleMs));
     if(spectatorMotion){
       const motion=await frames()[2].evaluate(()=>{const stats=globalThis.th03SpectatorMotion;stats.done=true;return stats;});
       console.log('TH03_SPECTATOR_MOTION',JSON.stringify(motion));
@@ -415,17 +628,36 @@ try{
           stepsOverEightPx:distances.filter(px=>px>8).length,correctionSamples:correctionDistances.length,
           maxCorrectionStepPx:Math.max(0,...correctionDistances),reversals,clockwise,counterclockwise};
       }
-      return {seconds,simulationFps:(stats.frame-before.frame)/seconds,drawFps:(health.frames-before.draw)/seconds,rollbacks:health.rollbacks-before.rollbacks,
+      return {seconds,simulationFps:(stats.frame-before.frame)/seconds,drawFps:(health.frames-before.draw)/seconds,
+        uniquePresentedFps:stats.presentGaps.length/seconds,rollbacks:health.rollbacks-before.rollbacks,
         browserRefreshGapsMs:summary(stats.gaps),canvasGapsMs:summary(stats.canvasGaps),presentedFrameGapsMs:summary(stats.presentGaps),skippedPresentedFrames:stats.skipped,backwardPresentedFrames:stats.backward,gameProgressGapsMs:summary(stats.progressGaps),chargeReleaseGapsMs:summary(stats.chargeGaps),
         tailWithoutProgressMs:performance.now()-stats.lastProgress,tailWithoutDrawMs:performance.now()-stats.lastDraw,
         battleSamples:stats.battleSamples,missedDrawOpportunities:stats.missedDrawOpportunities,peakUnconfirmed:stats.peakUnconfirmed,atPredictionLimit:stats.atPredictionLimit,
         worstGameStalls:stats.stalls.sort((a,b)=>b.gap-a.gap).slice(0,5),missedPresentationReasons:stats.misses,
+        confirmationStalls:stats.confirmationStalls,transport:(await import('./managed-native-room.mjs')).managedAPI.pacing?.()?.transport,
         longFrameGapCount:stats.longFrameGaps.length,worstPresentationGaps:stats.longFrameGaps.sort((a,b)=>b.gap-a.gap).slice(0,5),
         native,opponentPose};
     },start[index])));
     const heldProofs=proofHold?await frames()[1].evaluate(()=>globalThis.th03HeldProofs):0;
     if(proofHold)assert(heldProofs>0,'at least one reliable proof was delayed');
-    console.log('TH03_INPUT_LATENCY',JSON.stringify({oneWayDelayMs:delay,jitterMs:jitter,rawRtc,forceRelay,proofHoldMs:proofHold,heldProofs,sampleMs,samples,rates}));
+    if(turnLab)console.log('TH03_TURN_PACING',JSON.stringify({targetRttMs:turnLab.targetRttMs,sampleMs,rates}));
+    else console.log('TH03_INPUT_LATENCY',JSON.stringify({oneWayDelayMs:delay,jitterMs:jitter,rawRtc,forceRelay,proofHoldMs:proofHold,heldProofs,sampleMs,samples,rates}));
+    if(twoPages){
+      assert.deepEqual(errors,[]);
+      const runtimeErrors=(await Promise.all(pages.map(client=>client.evaluate(()=>events.filter(e=>e.event==='error'))))).flat();
+      assert.deepEqual(runtimeErrors,[]);
+      for(const rate of rates){
+        assert(rate.opponentPose.clockwise>=2&&rate.opponentPose.counterclockwise>=2,'both directions must be exercised');
+        assert.equal(rate.skippedPresentedFrames,0);assert.equal(rate.backwardPresentedFrames,0);
+      }
+      const screenshots=process.env.TH03_TEST_TWO_PAGES_ARTIFACTS;
+      if(screenshots){
+        const directory=resolve(screenshots);await mkdir(directory,{recursive:true});
+        for(const [actor,client] of pages.entries())await client.screenshot({path:resolve(directory,`player-${actor+1}.png`)});
+      }
+      console.log('PASS TH03 measured TURN with two separate player pages');
+      break scenario;
+    }
     if(peerPoseTest==='buffered')for(const rate of rates){
       assert.ok(rate.opponentPose.clockwise>=2&&rate.opponentPose.counterclockwise>=2,'both directions must trace multiple complete circles');
       assert.ok(rate.opponentPose.paintedSamples>=100&&rate.opponentPose.correctionSamples>=8,'test must show the opponent across repeated rollbacks');
@@ -664,4 +896,4 @@ try{
   assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='error')),[]);
   console.log('PASS PC98 real managed players and spectator',JSON.stringify(await page.evaluate(()=>events.filter(e=>e.epoch===3&&e.spectatorPlayback).at(-1))));
   }
-}finally{if(page){console.log('QA errors',JSON.stringify(await page.evaluate(()=>events.filter(e=>e.event==='error'))));console.log('QA tail',JSON.stringify(await page.evaluate(()=>events.filter(e=>e.epoch===3).slice(-6))));console.log('QA relay',relayLog);console.log('QA game',JSON.stringify(await Promise.all(page.frames().filter(f=>f.url().includes('runtimeEpoch=')).map(f=>f.evaluate(()=>({state:globalThis.th03SyncState||null,replayError:globalThis.th03Replay?.error||globalThis.th02Replay?.error||globalThis.th04Replay?.error||'',replayEnd:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.snapshot()?.end||null,recorderEnded:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.ended??null,pointError:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.pointError||'',replayPoints:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.snapshot()?.points?.map(p=>({frame:p.frame,scene:p.scene}))||[]}))))));}for(const c of clients)c.close();await browser?.close();await new Promise(r=>server.close(r));relay.kill();}
+}finally{if(page&&!page.isClosed()){console.log('QA errors',JSON.stringify(await page.evaluate(()=>events.filter(e=>e.event==='error'))));console.log('QA tail',JSON.stringify(await page.evaluate(()=>events.filter(e=>e.epoch===3).slice(-6))));console.log('QA relay',relayLog);console.log('QA game',JSON.stringify(await Promise.all(page.frames().filter(f=>f.url().includes('runtimeEpoch=')).map(f=>f.evaluate(()=>({state:globalThis.th03SyncState||null,replayError:globalThis.th03Replay?.error||globalThis.th02Replay?.error||globalThis.th04Replay?.error||'',replayEnd:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.snapshot()?.end||null,recorderEnded:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.ended??null,pointError:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.pointError||'',replayPoints:(globalThis.th03Replay||globalThis.th02Replay||globalThis.th04Replay)?.snapshot()?.points?.map(p=>({frame:p.frame,scene:p.scene}))||[]}))))));}for(const c of clients)c.close();await browser?.close();await new Promise(r=>server.close(r));relay.kill();}
