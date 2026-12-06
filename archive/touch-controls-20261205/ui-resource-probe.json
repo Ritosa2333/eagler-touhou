@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-05",
+  "device": "TYH212U Android 11 arm64 Mali-G57",
+  "scope": "static-nine-controls over native SurfaceView; one resident launcher Flutter engine plus independent game-like process",
+  "game_core_included": false,
+  "rendering": "Flutter 3.50.1 Release/AOT; default Impeller Vulkan, transparent FlutterTextureView",
+  "build": {
+    "gradle": "9.5.0",
+    "agp": "9.3.1",
+    "jdk": "21",
+    "abi": "arm64-v8a"
+  },
+  "workload": "baseline, Canvas, Flutter, Flutter, Canvas, baseline; app force-stopped before each trial; two observations per mode",
+  "pss_scope": "sum of parent launcher and game-like child; includes proportional sharing of native code pages",
+  "cpu_tick_hz": 100,
+  "groups": {
+    "baseline": {
+      "total_pss_kib": [
+        80237,
+        77952
+      ],
+      "parent_pss_kib": [
+        63530,
+        61263
+      ],
+      "game_pss_kib": [
+        16707,
+        16689
+      ],
+      "game_threads": [
+        26,
+        25
+      ],
+      "after_back_game_pss_kib": [
+        17053,
+        16963
+      ],
+      "engine_constructor_us": [
+        null,
+        null
+      ],
+      "idle_cpu_ticks": [
+        2,
+        1
+      ],
+      "idle_sample_seconds": [
+        3.3005235000746325,
+        3.2025911000091583
+      ],
+      "activity_total_ms": [
+        163,
+        174
+      ]
+    },
+    "canvas": {
+      "total_pss_kib": [
+        78393,
+        78344
+      ],
+      "parent_pss_kib": [
+        61544,
+        61478
+      ],
+      "game_pss_kib": [
+        16849,
+        16866
+      ],
+      "game_threads": [
+        25,
+        25
+      ],
+      "after_back_game_pss_kib": [
+        17103,
+        17193
+      ],
+      "engine_constructor_us": [
+        null,
+        null
+      ],
+      "idle_cpu_ticks": [
+        2,
+        1
+      ],
+      "idle_sample_seconds": [
+        3.255321800010279,
+        3.221388299949467
+      ],
+      "activity_total_ms": [
+        195,
+        172
+      ]
+    },
+    "flutter": {
+      "total_pss_kib": [
+        101085,
+        101246
+      ],
+      "parent_pss_kib": [
+        49518,
+        49875
+      ],
+      "game_pss_kib": [
+        51567,
+        51371
+      ],
+      "game_threads": [
+        48,
+        48
+      ],
+      "after_back_game_pss_kib": [
+        39820,
+        39708
+      ],
+      "engine_constructor_us": [
+        35983,
+        38741
+      ],
+      "idle_cpu_ticks": [
+        1,
+        1
+      ],
+      "idle_sample_seconds": [
+        3.221763200010173,
+        3.228012099978514
+      ],
+      "activity_total_ms": [
+        270,
+        270
+      ]
+    }
+  },
+  "mean_total_pss_delta_flutter_kib": 22071.0,
+  "mean_game_pss_delta_canvas_kib": 159.5,
+  "pixel_checks": [
+    {
+      "xy": [
+        450,
+        200
+      ],
+      "canvas_rgb": [
+        56,
+        113,
+        147
+      ],
+      "flutter_rgb": [
+        56,
+        113,
+        147
+      ]
+    },
+    {
+      "xy": [
+        1200,
+        500
+      ],
+      "canvas_rgb": [
+        16,
+        32,
+        49
+      ],
+      "flutter_rgb": [
+        16,
+        32,
+        49
+      ]
+    }
+  ],
+  "lifecycle": "All six Back operations returned to the launcher. Game-like process can stay cached after Activity finishes.",
+  "initial_probe": "Initial incomplete manual FlutterView lifecycle produced black output; excluded from measured comparison. Moving Dart start to onStart, forwarding window focus and restoring Surface producers yielded visible controls.",
+  "not_measured": [
+    "real SDL game workload",
+    "continuous animation/dynamic text",
+    "multi-touch and native input bridge latency",
+    "long-session resource recovery"
+  ],
+  "apk_sha256": "5d464d2eccc8e4ebe470b5f29852d5a360063138e17027cc250df1355ad8507e",
+  "bundle": {
+    "name": "ui-resource-probe.zip",
+    "sha256": "c3238809d6d771cf9c3273476c93a1bd7e3b521c51f2e05f7f9116748a59247a",
+    "bytes": 37139
+  }
+}

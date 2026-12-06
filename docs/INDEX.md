@@ -1,6 +1,6 @@
 # 文档总表
 
-共 872 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 917 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -409,6 +409,7 @@
 | 作品源码文档 | [ports/thsss/docs/touch-th06.plan.md](../ports/thsss/docs/touch-th06.plan.md) | THSSS 触控对标 th06 |
 | 作品源码文档 | [ports/thsss/docs/x87-native-math.md](../ports/thsss/docs/x87-native-math.md) | Native x87 math in the browser port |
 | 公共库 | [common/README.md](../common/README.md) | common/ |
+| 公共库 | [common/android/README.md](../common/android/README.md) | Android 游戏宿主 |
 | 公共库 | [common/browser/README.md](../common/browser/README.md) | 浏览器共享模块 |
 | 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
 | 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
@@ -500,7 +501,9 @@
 | 迁移记录 | [docs/migration/th17-subtree-20261106.md](migration/th17-subtree-20261106.md) | TH17 普通版与多人版目录历史 |
 | 迁移记录 | [docs/migration/thsss-subtree-20261122.md](migration/thsss-subtree-20261122.md) | thsss 独立源码与子树维护 |
 | 历史记录 | [archive/README.md](../archive/README.md) | 历史记录 |
+| 历史记录 | [archive/android-adb-20261205/README.md](../archive/android-adb-20261205/README.md) | Android 11 USB 调试诊断 |
 | 历史记录 | [archive/android-bluetooth-arrows-20261127/README.md](../archive/android-bluetooth-arrows-20261127/README.md) | 外接键盘方向键与输入法标记 |
+| 历史记录 | [archive/android-presentation-20261205/README.md](../archive/android-presentation-20261205/README.md) | Android 呈现路径核对 |
 | 历史记录 | [archive/download-policy-20261201/README.md](../archive/download-policy-20261201/README.md) | 下载提示与入口策略校验 |
 | 历史记录 | [archive/hk-mirror-relay-20261028/deployment.md](../archive/hk-mirror-relay-20261028/deployment.md) | 香港镜像与统一 Relay 入口 ｜ 2026-10-28 |
 | 历史记录 | [archive/main-refresh-20261028/README.md](../archive/main-refresh-20261028/README.md) | 主线发布与镜像一致性 |
@@ -693,6 +696,8 @@
 | 历史记录 | [archive/th19-tsukasa-strengthening-20261106/README.md](../archive/th19-tsukasa-strengthening-20261106/README.md) | 管牧典 EX 弹幕强化 |
 | 历史记录 | [archive/th19-versus-settings-20261105/README.md](../archive/th19-versus-settings-20261105/README.md) | TH19 专属输入与对局设置验收 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
+| 历史记录 | [archive/touch-controls-20261205/README.md](../archive/touch-controls-20261205/README.md) | 触控布局与运行时控件核对 |
+| 历史记录 | [archive/touch-controls-20261206/README.md](../archive/touch-controls-20261206/README.md) | th10 触控页面对照 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
 | 历史记录 | [archive/windows-native-main-alignment-20261129/README.md](../archive/windows-native-main-alignment-20261129/README.md) | Windows 原生 ｜ 主线对齐复测 |
 | 历史记录 | [docs/history/INDEX.md](history/INDEX.md) | 旧文档去向 |
@@ -705,11 +710,14 @@
 | 历史记录 | [ports/th15/web/CHANGELOG.txt](../ports/th15/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
+| 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
 | 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
+| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
 | 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/pc98/pmd-player/LICENSE](../common/pc98/pmd-player/LICENSE) | LICENSE |
 | 许可证与声明 | [common/pc98/pmd-player/NOTICE](../common/pc98/pmd-player/NOTICE) | NOTICE |
 | 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
+| 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/content/FIRST_USE_NOTICE.md](../launcher/content/FIRST_USE_NOTICE.md) | 首次使用须知 |
@@ -729,6 +737,9 @@
 | 许可证与声明 | [launcher/public/vendor/react-easy-crop.LICENSE](../launcher/public/vendor/react-easy-crop.LICENSE) | react easy crop |
 | 许可证与声明 | [launcher/public/vendor/uzip.LICENSE](../launcher/public/vendor/uzip.LICENSE) | uzip |
 | 许可证与声明 | [launcher/public/vendor/webaudio-tinysynth.LICENSE](../launcher/public/vendor/webaudio-tinysynth.LICENSE) | webaudio tinysynth |
+| 许可证与声明 | [native/assets/fonts/OFL-NotoSansJP.txt](../native/assets/fonts/OFL-NotoSansJP.txt) | Google Inc. |
+| 许可证与声明 | [native/assets/fonts/OFL-NotoSansSC.txt](../native/assets/fonts/OFL-NotoSansSC.txt) | Google Inc. |
+| 许可证与声明 | [native/licenses/ThScoreFileConverter.txt](../native/licenses/ThScoreFileConverter.txt) | ThScoreFileConverter |
 | 许可证与声明 | [ports/th01/web/room-ui-assets/LICENSE.txt](../ports/th01/web/room-ui-assets/LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th02/NOTICE-runtime.md](../ports/th02/NOTICE-runtime.md) | DOSBox-X / js-dos runtime for TH02 |
 | 许可证与声明 | [ports/th02/web/room-ui-assets/LICENSE.txt](../ports/th02/web/room-ui-assets/LICENSE.txt) | MIT License |
@@ -869,6 +880,7 @@
 | 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
 | 协作约定 | [AGENTS.md](../AGENTS.md) | 主仓库合并：房间选项与观战 |
 | 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
+| 协作约定 | [native/AGENTS.md](../native/AGENTS.md) | Flutter 界面修改 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
 | 协作约定 | [ports/th16/AGENTS.md](../ports/th16/AGENTS.md) | th16 端口局部入口 |
@@ -878,3 +890,36 @@
 | 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
 | 项目文档 | [docs/pc98-server-build.md](pc98-server-build.md) | TH01–TH04 服务器构建 |
 | 项目文档 | [docs/th075-thcrap.md](th075-thcrap.md) | th075 语言资源准备 |
+| 其他说明 | [native/README.md](../native/README.md) | 东方 Online Flutter 启动器 |
+| 其他说明 | [native/archive/performance-20261128/report.md](../native/archive/performance-20261128/report.md) | Windows 启动器性能验收 ｜ 2026-11-28 |
+| 其他说明 | [native/archive/performance-audit-20261128/report.md](../native/archive/performance-audit-20261128/report.md) | 启动器性能开销排查 ｜ 2026-11-28 |
+| 其他说明 | [native/archive/web-only/README.md](../native/archive/web-only/README.md) | 已归档 ｜ 不再维护 |
+| 其他说明 | [native/archive/web-only/assets/documents/privacy.en.md](../native/archive/web-only/assets/documents/privacy.en.md) | Privacy Policy |
+| 其他说明 | [native/archive/web-only/assets/documents/privacy.ja.md](../native/archive/web-only/assets/documents/privacy.ja.md) | プライバシーポリシー |
+| 其他说明 | [native/archive/web-only/assets/documents/privacy.zh-CN.md](../native/archive/web-only/assets/documents/privacy.zh-CN.md) | 隐私条款 |
+| 其他说明 | [native/archive/web-only/assets/documents/terms.en.md](../native/archive/web-only/assets/documents/terms.en.md) | Terms of Service |
+| 其他说明 | [native/archive/web-only/assets/documents/terms.ja.md](../native/archive/web-only/assets/documents/terms.ja.md) | 利用規約 |
+| 其他说明 | [native/archive/web-only/assets/documents/terms.zh-CN.md](../native/archive/web-only/assets/documents/terms.zh-CN.md) | 服务条款 |
+| 其他说明 | [native/archive/web-only/docs/account.md](../native/archive/web-only/docs/account.md) | 历史规格 ｜ 已停止原生维护 |
+| 其他说明 | [native/archive/web-only/docs/profile.md](../native/archive/web-only/docs/profile.md) | 历史规格 ｜ 已停止原生维护 |
+| 其他说明 | [native/archive/web-only/docs/site-content.md](../native/archive/web-only/docs/site-content.md) | 已归档 ｜ 不再维护 |
+| 其他说明 | [native/assets/fonts/README.md](../native/assets/fonts/README.md) | 触控字体 |
+| 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
+| 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |
+| 其他说明 | [native/docs/appearance.md](../native/docs/appearance.md) | 主题与背景 |
+| 其他说明 | [native/docs/architecture-proposal.md](../native/docs/architecture-proposal.md) | 原生启动器架构提案 |
+| 其他说明 | [native/docs/architecture.md](../native/docs/architecture.md) | 原生启动器架构 |
+| 其他说明 | [native/docs/baseline.md](../native/docs/baseline.md) | 网页启动器迁移基准 |
+| 其他说明 | [native/docs/cloud-saves.md](../native/docs/cloud-saves.md) | 云存档 |
+| 其他说明 | [native/docs/comparison.md](../native/docs/comparison.md) | 网页、Pencil 与 Flutter 对照 |
+| 其他说明 | [native/docs/evidence/current/README.md](../native/docs/evidence/current/README.md) | 截图采集登记 |
+| 其他说明 | [native/docs/game.md](../native/docs/game.md) | 游戏详情、通关进度与单作设置 |
+| 其他说明 | [native/docs/inbox.md](../native/docs/inbox.md) | 消息中心 |
+| 其他说明 | [native/docs/library.md](../native/docs/library.md) | 书架与主导航 |
+| 其他说明 | [native/docs/lobby.md](../native/docs/lobby.md) | 联机大厅 |
+| 其他说明 | [native/docs/platforms.md](../native/docs/platforms.md) | 平台启动与原生边界 |
+| 其他说明 | [native/docs/profile.md](../native/docs/profile.md) | 个人主页和账号内容使用网页 |
+| 其他说明 | [native/docs/room.md](../native/docs/room.md) | 联机房间 |
+| 其他说明 | [native/docs/site-content.md](../native/docs/site-content.md) | 站点入口与网页 |
+| 其他说明 | [native/docs/th09-ratings.md](../native/docs/th09-ratings.md) | 花映塚评分与对局 |
+| 其他说明 | [native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md](../native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md) | Launch Screen Assets |

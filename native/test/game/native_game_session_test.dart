@@ -1,0 +1,128 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/data/touch_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('touhouonline/native-game');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late TouchConfiguration touch;
+  setUpAll(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    touch = await TouchPreferenceStore(KeyValueStore()).load('th10');
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  Future<bool> launch({
+    int music = 100,
+    Future<void> Function(Map<String, Object>)? save,
+  }) => NativeGameSession().launch(
+    dataPath: '/data/user/0/com.touhouonline.touhouonline/files/th10.data',
+    userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
+    replayPath: null,
+    preferences: {'bgmVolume': music, 'sfxVolume': 100, 'touchEnabled': true},
+    keyboard: {},
+    touch: touch,
+    locale: 'zh-CN',
+    density: 3,
+    onPreferencesChanged: save,
+  );
+
+  test('restores committed volume after parent death, preserving App-lived fire choice', () async {
+    final launches = <Map>[], saved = <Map<String, Object>>[];
+    var recovered = true;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'recoverPreferences')
+        return recovered ? {'bgmVolume': 35, 'initial_bgmVolume': 100} : {};
+      if (call.method == 'launch') {
+        launches.add(call.arguments as Map);
+        return {
+          'started': true,
+          'bgmVolume': 35,
+          'sfxVolume': 100,
+          'fireEnabled': !recovered,
+        };
+      }
+      return null;
+    });
+    expect(
+      await launch(
+        save: (values) async {
+          saved.add(values);
+        },
+      ),
+      isTrue,
+    );
+    expect((launches.first['preferences'] as Map)['bgmVolume'], 35);
+    expect(saved.first, {'bgmVolume': 35});
+    expect((launches.first['touch'] as Map)['fireEnabled'], isTrue);
+    recovered = false;
+    expect(await launch(music: 35), isTrue);
+    expect((launches.last['touch'] as Map)['fireEnabled'], isFalse);
+  });
+
+  test('a newer launcher value wins over an older child receipt', () async {
+    Map? snapshot;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'recoverPreferences')
+        return {'bgmVolume': 35, 'initial_bgmVolume': 100};
+      if (call.method == 'launch') {
+        snapshot = call.arguments as Map;
+        return {'started': true, 'fireEnabled': true};
+      }
+      return null;
+    });
+    expect(await launch(music: 60), isTrue);
+    expect((snapshot!['preferences'] as Map)['bgmVolume'], 60);
+  });
+
+  test(
+    'a failed preference write leaves the recovery receipt unacknowledged',
+    () async {
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return {'bgmVolume': 35, 'initial_bgmVolume': 100};
+      });
+      await expectLater(
+        launch(
+          save: (_) async {
+            throw StateError('disk full');
+          },
+        ),
+        throwsStateError,
+      );
+      expect(calls, ['recoverPreferences']);
+    },
+  );
+
+  test('a failed game exit still returns committed preferences before reporting failure', () async {
+    Map<String, Object>? saved;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'recoverPreferences') return {};
+      if (call.method == 'launch')
+        throw PlatformException(
+          code: 'game_failed',
+          details: {'bgmVolume': 45, 'sfxVolume': 50, 'fireEnabled': true},
+        );
+      return null;
+    });
+    await expectLater(
+      launch(
+        save: (values) async {
+          saved = values;
+        },
+      ),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(saved, {'bgmVolume': 45, 'sfxVolume': 50});
+    expect(calls.last, 'completePreferences');
+  });
+}

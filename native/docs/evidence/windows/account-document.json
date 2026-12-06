@@ -1,0 +1,195 @@
+{
+  "checkedAtUtc": "2026-11-28T11:09:46.857261+00:00",
+  "requirements": [
+    "AUTH-WEB-01",
+    "AUTH-WEB-02",
+    "AUTH-WEB-03",
+    "AUTH-WEB-05",
+    "AUTH-WEB-06"
+  ],
+  "input": "Production public login and registration documents | guest | zh-CN | Windows WebView2 | requested outer widths 1280,390,320 | no fields filled or submitted",
+  "source": {
+    "integration_test/account_window_test.dart": "9b8cf88be0848f5ea55fa23ae43bde540b2a1be50a5640468e99e6546fe9a37b",
+    "lib/account_web_page.dart": "f0c446a50281b00cd516da0e09713e38e00cf7789cc3a0ed899c98efcf1be14a",
+    "lib/desktop_window.dart": "1a12a1dba16ad4f00d3b423a8bf085b6c3326ac2a7ffc40035aa7ad0fa8bd676"
+  },
+  "scope": "Historical Windows Release integration at the recorded package and source hashes; public document screenshots keep their original verification scope",
+  "testAotSha256": "1f2e1fba85dd1b481a24f32b512c93277edb87f2c2f20013bd4b9f41ea4992ed",
+  "ordinaryPackageSha256": "b13e7a464c1a99aad882603b768be222395e582b85d2b2bbe868d13a3bf609d1",
+  "validation": {
+    "windowsIntegration": 2,
+    "publicDocumentCases": 6,
+    "documents": [
+      {
+        "mode": "register",
+        "windowWidth": 1280.0,
+        "bootReady": true,
+        "contentWidth": 1255,
+        "fields": [
+          "username",
+          "nickname",
+          "email",
+          "password",
+          "confirmation"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "注册 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?mode=register&lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 1265,
+        "imageWidth": 1898,
+        "imageHeight": 1068
+      },
+      {
+        "mode": "register",
+        "windowWidth": 390.0,
+        "bootReady": true,
+        "contentWidth": 365,
+        "fields": [
+          "username",
+          "nickname",
+          "email",
+          "password",
+          "confirmation"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "注册 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?mode=register&lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 375,
+        "imageWidth": 563,
+        "imageHeight": 1068
+      },
+      {
+        "mode": "register",
+        "windowWidth": 320.0,
+        "bootReady": true,
+        "contentWidth": 295,
+        "fields": [
+          "username",
+          "nickname",
+          "email",
+          "password",
+          "confirmation"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "注册 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?mode=register&lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 305,
+        "imageWidth": 458,
+        "imageHeight": 1068
+      },
+      {
+        "mode": "login",
+        "windowWidth": 1280.0,
+        "bootReady": true,
+        "contentWidth": 1255,
+        "fields": [
+          "identity",
+          "password"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "登录 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 1265,
+        "imageWidth": 1898,
+        "imageHeight": 1068
+      },
+      {
+        "mode": "login",
+        "windowWidth": 390.0,
+        "bootReady": true,
+        "contentWidth": 365,
+        "fields": [
+          "identity",
+          "password"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "登录 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 375,
+        "imageWidth": 563,
+        "imageHeight": 1068
+      },
+      {
+        "mode": "login",
+        "windowWidth": 320.0,
+        "bootReady": true,
+        "contentWidth": 295,
+        "fields": [
+          "identity",
+          "password"
+        ],
+        "fonts": "loaded",
+        "language": "zh-CN",
+        "ready": "complete",
+        "title": "登录 - TouhouOnline",
+        "url": "https://touhouonline.com/login.html?lang=zh-CN",
+        "viewportHeight": 712,
+        "viewportWidth": 305,
+        "imageWidth": 458,
+        "imageHeight": 1068
+      }
+    ],
+    "privacyPopupSameWebView": true,
+    "spaHistoryEvent": true
+  },
+  "screenshots": [
+    {
+      "file": "evidence/windows/webview-account-register-1280.png",
+      "sha256": "f4140595d2e0b3f358ede616d1629dffcefb5d50d2d6c7862368bd2327460e62",
+      "width": 1898,
+      "height": 1068
+    },
+    {
+      "file": "evidence/windows/webview-account-register-390.png",
+      "sha256": "75f5fb5cb1aaff8bd8abf8e2a9027336d601e3848cc83f7caf7b43a0f94e70bf",
+      "width": 563,
+      "height": 1068
+    },
+    {
+      "file": "evidence/windows/webview-account-register-320.png",
+      "sha256": "c213bfa171dff508a866bc191ecad586b222d0bbec71fa35cb3e409fa565d817",
+      "width": 458,
+      "height": 1068
+    },
+    {
+      "file": "evidence/windows/webview-account-login-1280.png",
+      "sha256": "6c3e2212fcfd4ac457a0cea655a1b3e10ca2795825138ad2c1cf5e6baa081806",
+      "width": 1898,
+      "height": 1068
+    },
+    {
+      "file": "evidence/windows/webview-account-login-390.png",
+      "sha256": "3133127ec1cb4dd9a64e3746cfc6dbef16a6598f94866e1271ec54b73f2da9cf",
+      "width": 563,
+      "height": 1068
+    },
+    {
+      "file": "evidence/windows/webview-account-login-320.png",
+      "sha256": "a5fa802122dd59bfdd534de36658834be7ef9e7ba004f7e0211176d434e0b556",
+      "width": 458,
+      "height": 1068
+    }
+  ],
+  "limitations": [
+    "Foreground ordinary EXE manual operation and performance",
+    "Credentialed login/logout, file upload and crop",
+    "Other OS and devices",
+    "User visual acceptance"
+  ],
+  "currentContainerVerification": "../../../archive/performance-audit-20261128/account-cookie-reuse-summary.json"
+}

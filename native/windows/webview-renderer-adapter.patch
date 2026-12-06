@@ -1,0 +1,150 @@
+--- a/custom_platform_view/graphics_context.h
++++ b/custom_platform_view/graphics_context.h
+@@ -11,7 +11,7 @@
+ {
+   class GraphicsContext {
+   public:
+-    GraphicsContext(rx::RoHelper* rohelper);
++    GraphicsContext(rx::RoHelper* rohelper, IDXGIAdapter* adapter);
+ 
+     inline bool IsValid() const { return valid_; }
+ 
+--- a/custom_platform_view/graphics_context.cc
++++ b/custom_platform_view/graphics_context.cc
+@@ -5,9 +5,9 @@
+ 
+ namespace flutter_inappwebview_plugin
+ {
+-  GraphicsContext::GraphicsContext(rx::RoHelper* rohelper) : rohelper_(rohelper)
++  GraphicsContext::GraphicsContext(rx::RoHelper* rohelper, IDXGIAdapter* adapter) : rohelper_(rohelper)
+   {
+-    device_ = CreateD3DDevice();
++    device_ = CreateD3DDevice(adapter);
+     if (!device_) {
+       return;
+     }
+--- a/custom_platform_view/util/d3dutil.h
++++ b/custom_platform_view/util/d3dutil.h
+@@ -5,7 +5,7 @@
+ #include <winrt/Windows.System.h>
+ 
+ inline auto CreateD3DDevice(D3D_DRIVER_TYPE const type,
+-                            winrt::com_ptr<ID3D11Device>& device) {
++                            winrt::com_ptr<ID3D11Device>& device, IDXGIAdapter* adapter = nullptr) {
+   WINRT_ASSERT(!device);
+ 
+   UINT flags =
+@@ -15,13 +15,13 @@
+   //	flags |= D3D11_CREATE_DEVICE_DEBUG;
+   //#endif
+ 
+-  return D3D11CreateDevice(nullptr, type, nullptr, flags, nullptr, 0,
++  return D3D11CreateDevice(adapter, adapter ? D3D_DRIVER_TYPE_UNKNOWN : type, nullptr, flags, nullptr, 0,
+                            D3D11_SDK_VERSION, device.put(), nullptr, nullptr);
+ }
+ 
+-inline auto CreateD3DDevice() {
++inline auto CreateD3DDevice(IDXGIAdapter* adapter) {
+   winrt::com_ptr<ID3D11Device> device;
+-  HRESULT hr = CreateD3DDevice(D3D_DRIVER_TYPE_HARDWARE, device);
++  HRESULT hr = CreateD3DDevice(D3D_DRIVER_TYPE_HARDWARE, device, adapter);
+ 
+   if (DXGI_ERROR_UNSUPPORTED == hr) {
+     CreateD3DDevice(D3D_DRIVER_TYPE_WARP, device);
+--- a/in_app_webview/in_app_webview_manager.cpp
++++ b/in_app_webview/in_app_webview_manager.cpp
+@@ -23,33 +23,32 @@
+   {
+     if (!rohelper_) {
+       rohelper_ = std::make_unique<rx::RoHelper>(RO_INIT_SINGLETHREADED);
+-
+-      if (rohelper_->WinRtAvailable()) {
++    }
++    if (rohelper_->WinRtAvailable()) {
++      if (!dispatcher_queue_controller_) {
+         DispatcherQueueOptions options{ sizeof(DispatcherQueueOptions),
+                                        DQTYPE_THREAD_CURRENT, DQTAT_COM_STA };
+-
+         if (FAILED(rohelper_->CreateDispatcherQueueController(
+           options, dispatcher_queue_controller_.put()))) {
+           std::cerr << "Creating DispatcherQueueController failed." << std::endl;
+           return;
+         }
+-
+-        if (!isGraphicsCaptureSessionSupported()) {
+-          std::cerr << "Windows::Graphics::Capture::GraphicsCaptureSession is not "
+-            "supported."
+-            << std::endl;
+-          return;
+-        }
+-
+-        graphics_context_ = std::make_unique<GraphicsContext>(rohelper_.get());
++      }
++      if (!isGraphicsCaptureSessionSupported()) {
++        std::cerr << "Windows::Graphics::Capture::GraphicsCaptureSession is not supported." << std::endl;
++        return;
++      }
++      winrt::com_ptr<IDXGIAdapter> rendering_adapter;
++      plugin->registrar->GetGraphicsAdapter(rendering_adapter.put());
++      graphics_context_ = std::make_unique<GraphicsContext>(rohelper_.get(), rendering_adapter.get());
++      if (!compositor_) {
+         compositor_ = graphics_context_->CreateCompositor();
+         if (compositor_) {
+-          // fix for KernelBase.dll RaiseFailFastException
+-          // when app is closing 
++          // Preserve the upstream compositor shutdown workaround.
+           compositor_->AddRef();
+         }
+-        valid_ = graphics_context_->IsValid();
+-      }
++      }
++      valid_ = graphics_context_->IsValid();
+     }
+ 
+     windowClass_.lpszClassName = CustomPlatformView::CLASS_NAME;
+--- a/in_app_webview/in_app_webview_manager.h
++++ b/in_app_webview/in_app_webview_manager.h
+@@ -55,10 +55,10 @@
+     inline static std::shared_ptr<rx::RoHelper> rohelper_ = nullptr;
+     inline static winrt::com_ptr<ABI::Windows::System::IDispatcherQueueController>
+       dispatcher_queue_controller_;
+-    inline static std::unique_ptr<GraphicsContext> graphics_context_ = nullptr;
++    std::unique_ptr<GraphicsContext> graphics_context_ = nullptr;
+     inline static winrt::com_ptr<ABI::Windows::UI::Composition::ICompositor> compositor_;
+     WNDCLASS windowClass_ = {};
+-    inline static bool valid_ = false;
++    bool valid_ = false;
+   };
+ }
+ #endif //FLUTTER_INAPPWEBVIEW_PLUGIN_IN_APP_WEBVIEW_MANAGER_H_
+\ No newline at end of file
+--- a/flutter_inappwebview_windows_plugin.cpp
++++ b/flutter_inappwebview_windows_plugin.cpp
+@@ -48,10 +48,10 @@
+     if (registrar) {
+       registrar->UnregisterTopLevelWindowProcDelegate(window_proc_id);
+     }
+-    webViewEnvironmentManager = nullptr;
+-    inAppWebViewManager = nullptr;
+     inAppBrowserManager = nullptr;
+     headlessInAppWebViewManager = nullptr;
++    inAppWebViewManager = nullptr;
++    webViewEnvironmentManager = nullptr;
+     cookieManager = nullptr;
+     platformUtil = nullptr;
+   }
+--- a/custom_platform_view/texture_bridge.cc
++++ b/custom_platform_view/texture_bridge.cc
+@@ -109,6 +109,12 @@
+       assert(closable);
+       closable->Close();
+       capture_session_ = nullptr;
++      auto pool_closable =
++        frame_pool_.try_as<ABI::Windows::Foundation::IClosable>();
++      assert(pool_closable);
++      pool_closable->Close();
++      frame_pool_ = nullptr;
++      last_frame_ = nullptr;
+     }
+   }
+ 

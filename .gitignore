@@ -20,3 +20,7 @@
 *.pdb
 *.dmp
 ports/th13-mp/build-eagler-multiplayer/
+
+# macOS metadata
+.DS_Store
+**/.DS_Store

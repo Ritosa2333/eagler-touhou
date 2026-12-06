@@ -1,0 +1,120 @@
+diff --git a/ports/th10-mp/portable/sdl/Renderer.cpp b/ports/th10-mp/portable/sdl/Renderer.cpp
+index 2946d8497a9..debf5f85ca2 100644
+--- a/ports/th10-mp/portable/sdl/Renderer.cpp
++++ b/ports/th10-mp/portable/sdl/Renderer.cpp
+@@ -1,5 +1,8 @@
+ #include <eagler/wasm/Export.hpp>
+ #include "Renderer.hpp"
++#ifdef __ANDROID__
++#include <eagler/presentation/SdlGameViewport.hpp>
++#endif
+ #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+ #include <eagler/presentation/SdlLinkedGles.hpp>
+ #endif
+@@ -75,8 +78,15 @@ bool Renderer::initialize(){
+  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
+  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
+- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
++#ifdef __ANDROID__
++ window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL|SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY);
++#else
++ window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);
++#endif
++ if(!window){failure=SDL_GetError();return false;}
++#ifndef __ANDROID__
+  SDL_SetWindowSize(window,640,480);
++#endif
+  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+ #ifndef __EMSCRIPTEN__
+  if(!eagler::presentation::DisableSwapSynchronization()){
+@@ -366,7 +376,15 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);boundTexture=~0u;return texture;
+ }
+ void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
+-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
++bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
++#ifdef __ANDROID__
++ const auto viewport=eagler::presentation::SdlGameViewport(window);
++ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
++ glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.y+(flip_present_y?0:viewport.height),viewport.x+viewport.width,viewport.y+(flip_present_y?viewport.height:0),GL_COLOR_BUFFER_BIT,GL_LINEAR);
++ drawState=DrawStateCache{};
++#else
++ glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
++#endif
+ #ifdef __EMSCRIPTEN__
+  SDL_GL_SwapWindow(window);
+ #else
+diff --git a/ports/th10-mp/web/cpp/sdl/GameHost.cpp b/ports/th10-mp/web/cpp/sdl/GameHost.cpp
+index 96eba639c25..c04b4a69a44 100644
+--- a/ports/th10-mp/web/cpp/sdl/GameHost.cpp
++++ b/ports/th10-mp/web/cpp/sdl/GameHost.cpp
+@@ -6,6 +6,9 @@
+ #include "ThpracUi.hpp"
+ #include "../game/PracticeConfig.hpp"
+ #include <SDL3/SDL.h>
++#ifdef __ANDROID__
++#include <eagler/presentation/SdlGameViewport.hpp>
++#endif
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
+ #else
+@@ -89,6 +92,10 @@ struct Key {
+ };
+ #include "../../../portable/input/KeyboardMap.inc"
+ touhou::input::TouchController gestures;
++#ifdef __ANDROID__
++std::set<int> android_fingers;
++u32 android_bomb=0;
++#endif
+ #ifdef TH_ENABLE_THPRAC
+ eagler::thprac::PracticePointer practice_pointers;
+ #endif
+@@ -104,6 +111,9 @@ touhou::input::TouchState touch_state(){touhou::input::TouchState s;if(!session|
+     s.context=raw[0];s.instance=raw[1];s.ready=raw[2];s.x=values[0];s.y=values[1];s.fast=values[2];s.slow=values[3];s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;}
+ World* touch_world(){return session&&session->app?session->app->world:nullptr;}
+ void cancel(){if(auto* world=touch_world()){world->motion.touch_cancel(world->state.game.stage);world->motion.target(0,0,0);}gestures.cancel_transient();
++#ifdef __ANDROID__
++    android_fingers.clear();gestures.fire=false;
++#endif
+ #ifdef TH_ENABLE_THPRAC
+     practice_pointers.reset();
+     ThpracUi::cancel_pointer();
+@@ -112,6 +122,16 @@ void cancel(){if(auto* world=touch_world()){world->motion.touch_cancel(world->st
+ void key(InputSnapshot& s,u32 scan,u32 vk){s.scan_keys[scan]=128;s.virtual_keys[vk]=128;if(vk>=160&&vk<=165)s.virtual_keys[16+(vk-160)/2]=128;}
+ void sync_touch_context(const touhou::input::TouchState& state){const int previous=gestures.current_context();if(previous!=state.context&&(previous==1||previous==2)&&state.context!=1&&state.context!=2)if(auto* world=touch_world())world->motion.touch_cancel(world->state.game.stage);}
+ void touch(int type,int id,float x,float y){
++#ifdef __ANDROID__
++    const auto viewport=eagler::presentation::SdlGameViewport(SDL_GL_GetCurrentWindow());
++    x=viewport.TouchX(x);y=viewport.TouchY(y);
++    if(type==0)android_fingers.insert(id);
++    if(type==2)android_fingers.erase(id);
++    const bool bomb=type==0&&x>1.f;
++    if(bomb)++android_bomb;
++    gestures.controls(!android_fingers.empty(),false,android_bomb,0,0,0);
++    if(bomb)return;
++#endif
+     bool begin=false;float begin_x=0,begin_y=0;
+ #ifdef TH_ENABLE_THPRAC
+     using Route=eagler::thprac::PracticePointer::TouchRoute;
+@@ -140,6 +160,10 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
+         }
+         if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
+             for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
++#ifdef __ANDROID__
++        if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat)
++            for(auto& key:keyboard_map)if(key.vk==27)key.pressed=true;
++#endif
+ #endif
+ #ifdef TH_ENABLE_THPRAC
+         ThpracUi::process_event(event);
+@@ -248,6 +272,9 @@ EXPORT("sdl_room_preview_ready") u32 sdl_room_preview_ready(Application* app){
+ EXPORT("sdl_game_open") Application* sdl_game_open(u32 chinese,u32 seed){
+     sdl_keys_clear();
+     gestures.begin_session();
++#ifdef __ANDROID__
++    android_fingers.clear();android_bomb=0;gestures.two_finger=true;
++#endif
+     for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);
+     close_controllers();SDL_InitSubSystem(SDL_INIT_GAMEPAD);int controller_count=0;auto* ids=SDL_GetGamepads(&controller_count);for(int i=0;i<controller_count;i++)add_controller(ids[i]);SDL_free(ids);
+     session=std::make_unique<Session>();auto& s=*session;sdl_files_root(chinese||th10_save_language_chinese());u32 rng[]{seed,0};std::memcpy(&s.random,rng,8);std::memcpy(&s.visual,rng,8);

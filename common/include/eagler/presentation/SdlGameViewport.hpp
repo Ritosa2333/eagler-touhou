@@ -1,0 +1,30 @@
+#pragma once
+
+#include <SDL3/SDL_video.h>
+#include <algorithm>
+
+namespace eagler::presentation {
+
+struct NativeViewportTransform {float offsetX=0,scale=1,panX=0,panY=0;};
+inline NativeViewportTransform nativeViewport;
+
+// The GL destination and normalized touch coordinates use the same 4:3 fit.
+struct GameViewport {
+    int x=0,y=0,width=640,height=480,drawableWidth=640,drawableHeight=480;
+    float TouchX(float value)const {return (value*drawableWidth-x)/width;}
+    float TouchY(float value)const {return (value*drawableHeight-y)/height;}
+};
+
+inline GameViewport SdlGameViewport(SDL_Window* window)
+{
+    int width=0,height=0;
+    if(!window||!SDL_GetWindowSizeInPixels(window,&width,&height)||width<=0||height<=0)return {};
+    const int fittedWidth=std::max(1,std::min(width,height*4/3));
+    const int fittedHeight=std::max(1,fittedWidth*3/4);
+    const auto t=nativeViewport;
+    return {int((width-fittedWidth)/2*t.scale+width*t.offsetX+t.panX),
+        int((height-fittedHeight)/2*t.scale+t.panY),
+        std::max(1,int(fittedWidth*t.scale)),std::max(1,int(fittedHeight*t.scale)),width,height};
+}
+
+} // namespace eagler::presentation

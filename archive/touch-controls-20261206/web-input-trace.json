@@ -1,0 +1,532 @@
+{
+  "url": "https://touhouonline.com/?game=th10&lang=zh-CN",
+  "viewport": [
+    800,
+    360
+  ],
+  "notes": "Normal UI selects music none. Fire is toggled with Enter on its button because headless Chromium tap creates detail=0 click after pointerdown and the Web handler toggles twice. Movement uses trusted CDP touchscreen input. Runtime exports are read only.",
+  "samples": [
+    {
+      "action": "entry-0",
+      "time": 1796520635.6184075,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-1",
+      "time": 1796520636.4195,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-2",
+      "time": 1796520637.1541011,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-3",
+      "time": 1796520637.9054866,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-4",
+      "time": 1796520638.5888302,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-5",
+      "time": 1796520639.2374,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-6",
+      "time": 1796520639.9098403,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-7",
+      "time": 1796520640.6163697,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-8",
+      "time": 1796520641.3298802,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-9",
+      "time": 1796520642.0149696,
+      "status": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "context": [
+        0,
+        0,
+        0
+      ],
+      "player": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "entry-10",
+      "time": 1796520642.7070765,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "gameplay-ready",
+      "time": 1796520643.7756963,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "before-fire-toggle-0",
+      "time": 1796520643.8260612,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "before-fire-toggle-1",
+      "time": 1796520644.7236497,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "fire-off",
+      "time": 1796520644.746042,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "hold-focus-two-pointers",
+      "time": 1796520645.587838,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        1,
+        0,
+        1,
+        4
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        0,
+        400,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "move-with-focus",
+      "time": 1796520646.3068275,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        1,
+        0,
+        1,
+        4
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        80,
+        360,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    },
+    {
+      "action": "released",
+      "time": 1796520646.9469154,
+      "status": [
+        7,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "context": [
+        1,
+        73691576,
+        1
+      ],
+      "player": [
+        80,
+        360,
+        4.5,
+        2,
+        1
+      ],
+      "memory": "ArrayBuffer"
+    }
+  ]
+}

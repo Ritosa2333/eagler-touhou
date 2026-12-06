@@ -1,0 +1,45 @@
+--------- beginning of system
+--------- beginning of main
+         1735692858.983  6744  6744 I adbd    : UsbFfs: offline
+         1735692858.983  6744  6744 I adbd    : Calling send_auth_request...
+         1735692858.987  6744  6744 I adbd    : adbd_auth: loading keys from /data/misc/adb/adb_keys
+         1735692858.989  6744  6744 E adbd    : Invalid base64 key
+         1735692858.989  6744  6744 I adbd    : Calling send_auth_request...
+         1735692858.989  6744  6744 I adbd    : prompting user to authorize key
+         1735692858.989  6744  6744 I adbd    : adbd_auth: sending prompt with id 1
+         1735692858.989  6744  6744 I adbd    : adbd_auth: prompting user for adb authentication
+         1735692858.989  6744  6747 I adbd    : adbd_auth: marking framework writable
+         1735692858.991  6744  6744 I adbd    : prompting user to authorize key
+         1735692858.991  6744  6744 I adbd    : adbd_auth: sending prompt with id 2
+         1735692858.991  6744  6744 I adbd    : adbd_auth: prompt currently pending, skipping
+         1735693462.463  1164  1164 D UsbDeviceManager: chargingReceiver chargePlug = 2
+         1735693462.463  1164  1289 D UsbDeviceManager: handleMessage msg.what = 9
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mConnected: true
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mCurrentFunctions: 0
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mSourcePower: false
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mHostConnected: false
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mSinkPower: false
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - mUsbCharging: true
+         1735693462.463  1164  1289 D UsbDeviceManager: updateUsbNotification - id = 32, mUsbNotificationId 32
+         1735693758.704  6744  6747 I adbd    : adbd_auth: received packet: OK
+         1735693758.704  1164  1289 D AdbDebuggingManager: Logging key <public-key-redacted> <host-comment-redacted>, state = 2, alwaysAllow = false, lastConnectionTime = 1735692858990, authWindow = 0
+         1735693758.704  6744  6747 I adbd    : adb client 1 authorized
+         1735693758.704  6744  6747 I adbd    : adbd_auth: prompting user for adb authentication
+         1735693758.704  6744  6747 I adbd    : adbd_auth: marking framework writable
+         1735693758.705  6744  6744 E adbd    : authorization received, but auth id doesn't match, ignoring (expected 2, got 1)
+         1735693758.705  1164  6745 D AdbDebuggingManager: Received public key: <public-key-redacted> <host-comment-redacted>
+         1735693758.705  1164  1289 D AdbDebuggingManager: Logging key <public-key-redacted> <host-comment-redacted>, state = 1, alwaysAllow = false, lastConnectionTime = 1735692858990, authWindow = 0
+         1735693759.369  1164  1289 D AdbDebuggingManager: Logging key <public-key-redacted> <host-comment-redacted>, state = 2, alwaysAllow = false, lastConnectionTime = 1735692858990, authWindow = 0
+         1735693759.369  6744  6747 I adbd    : adbd_auth: received packet: OK
+         1735693759.369  6744  6747 I adbd    : adb client 2 authorized
+         1735693759.369  6744  6747 I adbd    : adbd_auth: no prompts to send
+         1735693759.369  6744  6744 I adbd    : adb client authorized
+         1735693840.064  1164  1164 D UsbDeviceManager: chargingReceiver chargePlug = 2
+         1735693840.064  1164  1289 D UsbDeviceManager: handleMessage msg.what = 9
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mConnected: true
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mCurrentFunctions: 0
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mSourcePower: false
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mHostConnected: false
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mSinkPower: false
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - mUsbCharging: true
+         1735693840.064  1164  1289 D UsbDeviceManager: updateUsbNotification - id = 32, mUsbNotificationId 32

@@ -1,0 +1,294 @@
+{
+  "scope": "th10 normal | actual Web references and Flutter editor previews | latest Android touch hardware acceptance pending",
+  "web": {
+    "url": "https://touhouonline.com/?game=th10",
+    "runtime": "0361a3b200f1e7a5de9f9fdc78672e3a422b9e41fa443b479eb22b138a97d008",
+    "renderer": "headless Chromium with Pixel 7 Android user agent, DPR 1; SwiftShader for actual game rendering",
+    "music": "none; normal confirmation dialog accepted"
+  },
+  "flutter": {
+    "version": "3.50.1",
+    "tests": 26,
+    "result": "passed",
+    "scope": "editor, geometry at four viewport/language combinations, session preference recovery, architecture"
+  },
+  "android": {
+    "device": "TYH212U ARES Android 11 arm64",
+    "status": "offline; latest candidate not installed",
+    "accepted_earlier": "launcher resource import, th10 start, portrait/landscape transition",
+    "remaining": [
+      "latest font/color/layer review",
+      "all movement modes and gestures",
+      "keyboard/mouse and slider cancellation",
+      "repeated launch and parent process recovery",
+      "production replay equivalence and gameplay frame times",
+      "BGM mounting and audible volume validation"
+    ]
+  },
+  "screenshots": [
+    {
+      "file": "web-zh-800x360-editor.png",
+      "sha256": "4636bb0a6510c05cf888881e94bdc3d061cdd38d4a63715558975227843fa89b",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "editor",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-800x360-editor.png",
+      "sha256": "eff0c3632e67c6f5a227f1803d087c41f23ab5ab42438f4349f31c398a2c53e4",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "editor",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-zh-800x360-joystick.png",
+      "sha256": "be0c9c34810c92d0b9d331c6d543079a7bc9a2b62557479e646e6ad8bff4c404",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-800x360-joystick.png",
+      "sha256": "cd45037b9c7bfaa3ee41534da91bf241803f84100b8c4f86cf668528a5fba907",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-zh-800x360-help.png",
+      "sha256": "5f45eac3e661113dd3c11ea81e83e4dbc164f058a6d6b6791ddf9fe54a1516fc",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "help",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-800x360-help.png",
+      "sha256": "64892e8777ff2e5fafd0ec6acf6722878d3c0dd9ebebb0a8ef13af343fed2153",
+      "language": "zh",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "help",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-en-360x800-editor.png",
+      "sha256": "87a616ed1025642f31c79cfa37ca2e4fe8e8c08ede7de3ed656493c9adf8c12a",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "editor",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-en-360x800-editor.png",
+      "sha256": "50fb5c681a74ba53820bff79b3e093196d0767d3129e726015f4c9f9a0e71ab6",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "editor",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-en-360x800-joystick.png",
+      "sha256": "ea8fab301b321eb7c57c04ddd89b32ffb0ba58edfc2e10c7ac26fa4a7a8f956f",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "joystick",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-en-360x800-joystick.png",
+      "sha256": "7601a5b372469e322203248b6c4cd51fa9b6d22fae265be76fa22ba0dd1a20c1",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "joystick",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-en-360x800-help.png",
+      "sha256": "2c07e9fe61065b3cf6ed1c59359b1115bba3bf61d0a97eaeeedef27708cb2ca1",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "help",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-en-360x800-help.png",
+      "sha256": "070f0d74fe8204451a536da8ff1ee3a9cbea18c387c6b3b8bd18f48a14bd4036",
+      "language": "en",
+      "viewport": [
+        360,
+        800
+      ],
+      "state": "help",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-ja-800x360-editor.png",
+      "sha256": "f06732c57a254051d055b9f3a456f2e1de9f48baf3eb6ef43e749d42cfadbaef",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "editor",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-ja-800x360-editor.png",
+      "sha256": "7f7308eb2faacc6e93e0415e865f7acf94b5f6a112cbd8e7df408ac3822f3170",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "editor",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-ja-800x360-joystick.png",
+      "sha256": "95d136ca5c832b1a808d3b3271c45a2679628356b6ffcc69a1ba5bdb79ca98c9",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-ja-800x360-joystick.png",
+      "sha256": "0d3785aed9329a4f5eebe6130837788c0efda6e14fb49c7d4e627ad80b43719d",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-ja-800x360-help.png",
+      "sha256": "499fd1ba86c9c6ab7e542e45d8394db63684e9005ed0f6276aa0cbf826caccd9",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "help",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-ja-800x360-help.png",
+      "sha256": "67fcdb2cbdc175c30942f086dcf35c74947776a2b801a2197e8482b0194fff44",
+      "language": "ja",
+      "viewport": [
+        800,
+        360
+      ],
+      "state": "help",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-zh-640x360-editor.png",
+      "sha256": "cf4f1bc8f15789771c606dccfec72974f9a38e4bd3540ed1687c74858a951007",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "editor",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-640x360-editor.png",
+      "sha256": "4731557bcac5ab4200f9acc6019115b162081db9394514c0bdfebb15d5c61c2a",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "editor",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-zh-640x360-joystick.png",
+      "sha256": "9f78c79ff80b32cd9fa11fa52b9bafc3cc9acba05a891dc3b51a8123fa0b6854",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-640x360-joystick.png",
+      "sha256": "f2496e212db809ed6962c56f8e50cc140e8694036d6bb93a595b474b602d28c5",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "joystick",
+      "renderer": "flutter-preview"
+    },
+    {
+      "file": "web-zh-640x360-help.png",
+      "sha256": "300283e167b05997fde9ae813927f9dacdd472449846c524107d4c6e16183b05",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "help",
+      "renderer": "web"
+    },
+    {
+      "file": "flutter-preview-zh-640x360-help.png",
+      "sha256": "ebe22d145fa1bc512e5416aa16d225bd55e44e399c7bf9638c231c9d2deb75ab",
+      "language": "zh",
+      "viewport": [
+        640,
+        360
+      ],
+      "state": "help",
+      "renderer": "flutter-preview"
+    }
+  ]
+}

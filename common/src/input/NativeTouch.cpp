@@ -1,0 +1,389 @@
+#include <eagler/input/NativeTouch.hpp>
+#include "TouchPanels.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
+#include <imgui.h>
+#include <imgui_freetype.h>
+#include <imgui_impl_opengl3.h>
+#include <nlohmann/json.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <string>
+#include <tuple>
+#include <vector>
+
+namespace eagler::touch {
+namespace {
+using Json=nlohmann::json;
+enum Control {Focus,Fire,Bomb,Joystick,Escape,Restart,Function,Tracker,Practice,Zoom,Help,Settings,Rotate,Exit,Count};
+constexpr const char* names[]={"focus","fire","bomb","joystick","escape","restart","function","thpracTab","thpracMenu"};
+struct Box {float x=0,y=0,w=0,h=0,scale=1,priority=0;bool visible=false;
+    bool Contains(float px,float py,float radius=12)const{
+        if(!visible||px<x||py<y||px>=x+w||py>=y+h)return false;
+        radius=std::min({radius,w/2,h/2});
+        const float dx=px-std::clamp(px,x+radius,x+w-radius),dy=py-std::clamp(py,y+radius,y+h-radius);
+        return dx*dx+dy*dy<=radius*radius;
+    }};
+struct Contact {int id;Control control;float x,y;};
+using ContactKey=std::tuple<bool,Uint64,Uint64>;
+struct Pinch {bool active=false;ContactKey a{},b{};float distance=1,scale=1,x=0,y=0;};
+struct State {
+    Controls controls;
+    Json profiles;
+    std::array<Box,Count> boxes{};
+    std::map<ContactKey,Contact> contacts;
+    TouchPanels panels;
+    void (*preferences)(int,int,bool)=nullptr;
+    void (*rotate)()=nullptr;
+    std::array<Uint64,256> pulses{};
+    std::array<bool,SDL_SCANCODE_COUNT> suppressedKeys{};
+    std::array<bool,SDL_SCANCODE_COUNT> uiKeys{},uiPressed{};
+    ImGuiContext* context=nullptr;
+    SDL_GLContext gl=nullptr;
+    ImFont* buttonFont=nullptr;
+    ImFont* largeFont=nullptr;
+    std::string fontPrefix,focusMode="hold-button";
+    bool failed=false,configured=false,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
+    int locale=0,nextId=1,width=0,height=0;
+    float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
+    Uint64 lastFrame=0;
+    Pinch pinch;
+} state;
+const char* Tr(const char* zh,const char* en,const char* ja){return state.locale==1?en:state.locale==2?ja:zh;}
+float Number(const Json& j,const char* key,float fallback,float minimum,float maximum){
+    const auto i=j.find(key);if(i==j.end()||!i->is_number())return fallback;
+    const float value=i->get<float>();return std::isfinite(value)?std::clamp(value,minimum,maximum):fallback;
+}
+void Transform(){presentation::nativeViewport={state.viewportX,state.zoom,state.panX*state.density,state.panY*state.density};}
+void Geometry(SDL_Window* window){
+    int pixelsW=0,pixelsH=0;if(!window||!SDL_GetWindowSizeInPixels(window,&pixelsW,&pixelsH))return;
+    const float width=pixelsW/state.density,height=pixelsH/state.density;
+    if(state.width&&((pixelsW!=state.width)||(pixelsH!=state.height))){Cancel();state.zoom=1;state.panX=state.panY=0;}
+    const bool resized=state.width!=pixelsW||state.height!=pixelsH;
+    state.width=pixelsW;state.height=pixelsH;
+    if(!state.profiles.is_object())return;
+    const auto& profile=state.profiles.at(width>height?"landscape":"portrait");
+    SDL_Rect safePixels{};SDL_GetWindowSafeArea(window,&safePixels);
+    if(resized)SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
+    const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
+    const float sw=std::max(1.f,width-sx-std::max(8.f,(pixelsW-safePixels.x-safePixels.w)/state.density));
+    const float sh=std::max(1.f,height-sy-std::max(8.f,(pixelsH-safePixels.y-safePixels.h)/state.density));
+    const auto& controls=profile.at("controls");
+    for(int i=0;i<9;++i){
+        const auto& item=controls.at(names[i]);auto& b=state.boxes[i];
+        const float responsive=i==Joystick?(width<=760?112.f:128.f):i==Restart?(width<=760?40.f:42.f):0;
+        const float bw=responsive?responsive:Number(item,"width",44,1,500),bh=responsive?responsive:Number(item,"height",44,1,500);
+        b.scale=std::min({Number(item,"scale",1,.6f,3),std::max(1.f,sw-12)/bw,std::max(1.f,sh-12)/bh});
+        b.w=bw*b.scale;b.h=bh*b.scale;
+        b.x=sx+std::clamp(Number(item,"x",.5f,0,1)*sw,b.w/2+6,std::max(b.w/2+6,sw-b.w/2-6))-b.w/2;
+        b.y=sy+std::clamp(Number(item,"y",.5f,0,1)*sh,b.h/2+6,std::max(b.h/2+6,sh-b.h/2-6))-b.h/2;
+        b.priority=Number(item,"priority",float(i),0,100);
+        b.visible=state.controls.enabled;
+    }
+    if(!profile.value("custom",false)){
+        const bool portrait=height>width;const float left=portrait?8.f:56.f;
+        const auto place=[&](Control c,float x,float y,float w,float h){auto& b=state.boxes[c];b.x=x;b.y=y;b.w=w;b.h=h;};
+        place(Focus,left,portrait?height-176:height/2-28,136,56);
+        place(Fire,left,portrait?height-244:height/2-96,64,60);
+        place(Bomb,left,portrait?height-112:height/2+36,96,96);
+        const float stick=width<=760?112:128,edge=width<=760?10:18;
+        place(Joystick,edge,height-edge-stick,stick,stick);
+        place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);
+        place(Practice,width-(portrait?96:106),height/2-50,portrait?88:96,32);
+    }
+    state.boxes[Focus].visible&=state.focusMode!="two-finger";
+    state.boxes[Joystick].visible&=state.controls.mode>=2;
+    state.boxes[Restart].visible&=state.restart;
+    state.boxes[Function].visible=state.boxes[Tracker].visible=false; // th10 has no function action; Web hides Tab.
+    state.boxes[Practice].visible&=state.thprac&&state.practice&&!state.gameReplay&&!state.replay&&!state.practiceOpen;
+    for(auto c:{Focus,Fire,Bomb,Joystick,Restart})state.boxes[c].visible&=!state.replay&&!state.practiceOpen;
+    state.boxes[Escape].visible&=!state.replay;
+    float utilityOffset=0;
+    for(auto c:{Help,Rotate,Zoom,Settings}){
+        auto& b=state.boxes[c];b={std::max(sx+4,sx+sw-48-(height>width?utilityOffset:0)),sy+4+(height>width?0:utilityOffset),44,44,1,float(101+c),state.configured&&(c!=Zoom||state.magnifier)};
+        if(b.visible)utilityOffset+=52;
+    }
+    state.panels.anchorPosition={state.boxes[Settings].x,state.boxes[Settings].y};state.panels.anchorSize={44,44};
+    state.boxes[Exit]={12,12,44,44,1,120,state.configured&&state.replay};
+    state.viewportX=Number(profile.value("viewport",Json::object()),"x",0,-.5f,.5f);Transform();
+}
+void Pulse(int key){state.pulses[key]=SDL_GetTicks()+70;}
+void Activate(Control control){
+    if(control==Fire)state.controls.fire=!state.controls.fire;
+    if(control==Focus)state.controls.focus=state.focusMode=="toggle-button"?!state.controls.focus:true;
+    if(control==Bomb)++state.controls.bomb;
+    if(control==Escape){if(state.practiceOpen)Pulse(27);else ++state.controls.escape;}
+    if(control==Restart)Pulse('R');
+    if(control==Practice)state.menu=!state.menu;
+    if(control==Zoom){state.zoom=1;state.panX=state.panY=0;state.pinch={};Transform();}
+    if(control==Help)state.panels.ToggleHelp();
+    if(control==Settings)state.panels.ToggleSettings();
+    if(control==Rotate&&state.rotate)state.rotate();
+    if(control==Exit){SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);}
+    if(control==Fire&&state.preferences)state.preferences(state.panels.music,state.panels.effects,state.controls.fire);
+    if(state.panels.Open()){
+        state.uiKeys.fill(false);state.uiPressed.fill(false);
+        const auto* keys=SDL_GetKeyboardState(nullptr);for(int i=0;i<SDL_SCANCODE_COUNT;++i)state.suppressedKeys[i]=state.suppressedKeys[i]||keys[i];
+        state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};
+        for(auto& entry:state.contacts)if(entry.second.control==Count)entry.second.control=Function;
+    }
+}
+void Stick(const Contact& contact){
+    const auto b=state.boxes[Joystick];const float travel=std::min(b.w,b.h)*.34f;
+    float x=(contact.x-b.x-b.w/2)/travel,y=(contact.y-b.y-b.h/2)/travel;
+    const float distance=std::hypot(x,y),magnitude=std::clamp((distance-.16f)/.84f,0.f,1.f);
+    state.controls.joystickX=distance>0?std::floor(x/distance*magnitude*32767+.5f):0;
+    state.controls.joystickY=distance>0?std::floor(y/distance*magnitude*32767+.5f):0;
+}
+void BeginPinch(){
+    if(!state.magnifier){state.pinch={};return;}
+    std::vector<std::pair<ContactKey,Contact>> direct;
+    for(const auto& item:state.contacts)if(item.second.control==Count&&!std::get<0>(item.first))direct.push_back(item);
+    std::stable_sort(direct.begin(),direct.end(),[](const auto& a,const auto& b){return a.second.id<b.second.id;});
+    if(direct.size()<2){state.pinch={};return;}
+    const auto a=direct[0],b=direct[1];const float x=(a.second.x+b.second.x)/2,y=(a.second.y+b.second.y)/2;
+    state.pinch={true,a.first,b.first,std::max(1.f,std::hypot(a.second.x-b.second.x,a.second.y-b.second.y)),state.zoom,
+        (x-state.panX-state.viewportX*state.width/state.density)/state.zoom,(y-state.panY)/state.zoom};
+}
+void ZoomMove(){
+    const auto& pinch=state.pinch;if(!pinch.active)return;
+    const auto a=state.contacts.find(pinch.a),b=state.contacts.find(pinch.b);if(a==state.contacts.end()||b==state.contacts.end())return;
+    const auto x=a->second,y=b->second;
+    state.zoom=std::clamp(pinch.scale*std::hypot(x.x-y.x,x.y-y.y)/pinch.distance,1.f,3.f);
+    const float width=state.width/state.density,height=state.height/state.density;
+    state.panX=std::clamp((x.x+y.x)/2-state.viewportX*width-pinch.x*state.zoom,width-width*state.zoom,0.f);
+    state.panY=std::clamp((x.y+y.y)/2-pinch.y*state.zoom,height-height*state.zoom,0.f);Transform();
+}
+
+void Text(ImDrawList* list,const Box& box,const char* text,float size,ImU32 color,float dy=0,float asciiTracking=0,ImFont* font=nullptr){
+    if(!font)font=state.buttonFont;auto measured=font->CalcTextSizeA(size,FLT_MAX,0,text);
+    if(asciiTracking)measured.x+=std::strlen(text)*asciiTracking;
+    ImVec2 pos{box.x+(box.w-measured.x)/2,box.y+(box.h-measured.y)/2+dy};
+    if(!asciiTracking)list->AddText(font,size,pos,color,text);
+    else for(const char* c=text;*c;++c){list->AddText(font,size,pos,color,c,c+1);pos.x+=font->CalcTextSizeA(size,FLT_MAX,0,c,c+1).x+asciiTracking;}
+}
+void DrawButton(ImDrawList* list,Control control){
+    const auto b=state.boxes[control];if(!b.visible)return;
+    const float opacity=state.controls.enabled&&!state.replay?state.opacity:1;
+    const auto Color=[opacity](int r,int g,int b,int a=255){return IM_COL32(r,g,b,int(a*opacity));};
+    const bool on=(control==Fire&&state.controls.fire)||(control==Focus&&state.controls.focus)||(control==Practice&&state.menu);
+    const auto fg=on?Color(50,36,61):Color(232,230,232);
+    const auto bg=control==Joystick?Color(42,34,50,179):on?Color(231,214,239):Color(24,24,27,209);
+    const ImVec2 start{b.x,b.y},end{b.x+b.w,b.y+b.h};const float rounding=control==Bomb||control==Joystick?std::min(b.w,b.h)/2:12*b.scale;
+    list->AddRectFilled(start,end,bg,rounding);list->AddRect(start,end,control==Joystick?Color(218,193,232,36):Color(255,255,255,18),rounding,0,b.scale);
+    const float scale=b.scale;
+    if(control==Bomb){Text(list,b,"B",24*scale,fg,-4.333f*scale,0,state.largeFont);Text(list,b,"BOMB",8*scale,fg,14.5f*scale,.96f*scale);}
+    else if(control==Focus){
+        const char* title=Tr("低速","Focus","低速");const char* mode=state.focusMode=="toggle-button"?Tr("（切换）","(toggle)","（切替）"):Tr("（按住）","(hold)","（長押し）");
+        auto* font=state.buttonFont;const auto titleSize=font->CalcTextSizeA(18*scale,FLT_MAX,0,title),modeSize=font->CalcTextSizeA(10*scale,FLT_MAX,0,mode);
+        const float x=b.x+(b.w-titleSize.x-modeSize.x-scale)/2,y=b.y+(b.h-titleSize.y)/2;
+        list->AddText(font,18*scale,{x,y},fg,title);list->AddText(font,10*scale,{x+titleSize.x+scale,y+8*scale},fg,mode);
+    }else if(control==Fire){Text(list,b,Tr("开火","Fire","ショット"),17*scale,fg,-7.5f*scale);Text(list,b,Tr("（切换）","(toggle)","（切替）"),10*scale,fg,12.3f*scale);}
+    else if(control==Joystick){
+        const ImVec2 center{b.x+b.w/2,b.y+b.h/2};list->AddCircle(center,std::min(b.w,b.h)*.36f,Color(231,214,239,51),48,scale);
+        ImVec2 knob=center;bool active=false;
+        for(const auto& item:state.contacts)if(item.second.control==Joystick){
+            const float dx=item.second.x-center.x,dy=item.second.y-center.y,distance=std::hypot(dx,dy),travel=std::min(b.w,b.h)*.34f;
+            const float ratio=distance>travel?travel/distance:1;knob={center.x+dx*ratio,center.y+dy*ratio};active=true;break;
+        }
+        const float radius=(state.width/state.density<=760?22:24)*scale;
+        if(active)list->AddCircleFilled(knob,radius+5*scale,Color(231,214,239,32),32);
+        list->AddCircleFilled(knob,radius,active?Color(231,214,239):Color(101,81,111),32);list->AddCircle(knob,radius,Color(255,255,255,23),32,scale);
+    }else if(control==Practice)Text(list,b,Tr("作弊和高级设置","Cheats & settings","チートと詳細設定"),11*scale,fg);
+    else if(control==Zoom)Text(list,b,Tr("复位","Reset","リセット"),12,fg);
+    else if(control==Help){
+        const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,9,fg,32,1.8f);Text(list,b,"?",15,fg);
+    }
+    else if(control==Settings){
+        const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,7,fg,24,1.8f);list->AddCircle(center,2.5f,fg,16,1.8f);
+        for(int i=0;i<8;++i){const float a=i*3.14159265f/4;list->AddLine({center.x+8*std::cos(a),center.y+8*std::sin(a)},{center.x+11*std::cos(a),center.y+11*std::sin(a)},fg,3);}
+    }
+    else if(control==Rotate){
+        const ImVec2 center{b.x+22,b.y+22};list->PathArcTo(center,9,-2.5f,2.1f,24);list->PathStroke(fg,false,1.8f);
+        list->AddLine({b.x+12,b.y+14},{b.x+12,b.y+21},fg,1.8f);list->AddLine({b.x+12,b.y+14},{b.x+19,b.y+14},fg,1.8f);
+    }
+    else if(control==Exit){
+        list->AddRect({b.x+12,b.y+14},{b.x+22,b.y+30},fg,2,0,1.8f);list->AddLine({b.x+20,b.y+22},{b.x+32,b.y+22},fg,1.8f);
+        list->AddLine({b.x+27,b.y+17},{b.x+32,b.y+22},fg,1.8f);list->AddLine({b.x+27,b.y+27},{b.x+32,b.y+22},fg,1.8f);
+    }
+    else Text(list,b,control==Escape?"ESC":"R",12,fg);
+}
+bool Initialize(){
+    auto* previous=ImGui::GetCurrentContext();state.context=ImGui::CreateContext();ImGui::SetCurrentContext(state.context);
+    auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;
+    io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
+    constexpr SDL_Scancode keys[]={SDL_SCANCODE_TAB,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,
+        SDL_SCANCODE_PAGEUP,SDL_SCANCODE_PAGEDOWN,SDL_SCANCODE_HOME,SDL_SCANCODE_END,SDL_SCANCODE_INSERT,SDL_SCANCODE_DELETE,
+        SDL_SCANCODE_BACKSPACE,SDL_SCANCODE_SPACE,SDL_SCANCODE_RETURN,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_KP_ENTER,
+        SDL_SCANCODE_A,SDL_SCANCODE_C,SDL_SCANCODE_V,SDL_SCANCODE_X,SDL_SCANCODE_Y,SDL_SCANCODE_Z};
+    static_assert(std::size(keys)==ImGuiKey_COUNT);
+    for(int i=0;i<ImGuiKey_COUNT;++i)io.KeyMap[i]=keys[i];
+    // Font data and GL texture belong only to the touch context. Practice owns
+    // its existing Unifont atlas and renderer independently.
+    const auto& stem=state.fontPrefix;
+    ImFontConfig bodyConfig,buttonConfig,largeConfig;
+    // 1.82 FreeType selects NOMINAL sizing with Bitmap. The bundled Noto
+    // outlines have no bitmap strikes. REAL_DIM otherwise shrinks CSS sizes.
+    bodyConfig.FontBuilderFlags=buttonConfig.FontBuilderFlags=largeConfig.FontBuilderFlags=ImGuiFreeTypeBuilderFlags_Bitmap;
+    buttonConfig.GlyphOffset.y=-.28f*14*state.density;
+    largeConfig.GlyphOffset.y=-.28f*36*state.density;
+    io.FontDefault=io.Fonts->AddFontFromFileTTF((stem+"-400.ttf").c_str(),16*state.density,&bodyConfig,io.Fonts->GetGlyphRangesChineseFull());
+    state.buttonFont=io.Fonts->AddFontFromFileTTF((stem+"-600.ttf").c_str(),14*state.density,&buttonConfig,io.Fonts->GetGlyphRangesChineseFull());
+    state.largeFont=io.Fonts->AddFontFromFileTTF((stem+"-700.ttf").c_str(),36*state.density,&largeConfig,io.Fonts->GetGlyphRangesDefault());
+    io.FontGlobalScale=1/state.density;
+    bool ok=io.FontDefault&&state.buttonFont&&state.largeFont&&ImGuiFreeType::BuildFontAtlas(io.Fonts,0);
+    // Glyphs use 16 CSS px; paragraph lines use 28 CSS px.
+    if(ok)io.FontDefault->FontSize=28*state.density;
+    state.panels.labelFont=state.buttonFont;
+    if(ok)ok=ImGui_ImplOpenGL3_Init("#version 300 es");
+    state.gl=SDL_GL_GetCurrentContext();ImGui::SetCurrentContext(previous);
+    if(!ok){state.failed=true;SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);ImGui::DestroyContext(state.context);state.context=nullptr;SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot initialize touch font or renderer");}
+    return ok;
+}
+}
+bool Configure(const char* path){
+    if(!path||!*path)return true;
+    try{
+        std::ifstream input(path);const auto config=Json::parse(input);
+        if(config.at("schema")!="eagler-touhou/native-touch/1")throw std::runtime_error("Unsupported touch configuration");
+        state.profiles=config.at("profiles");state.fontPrefix=config.at("fontPrefix").get<std::string>();state.configured=true;
+        state.panels.music=int(Number(config,"bgmVolume",100,0,100));state.panels.effects=int(Number(config,"sfxVolume",100,0,100));
+        state.locale=int(Number(config,"locale",0,0,2));state.density=Number(config,"density",1,1,8);
+        const auto& options=config.at("options");const auto movement=options.value("touchMovementMode",std::string("touch-unlimited"));
+        state.controls.enabled=config.value("enabled",true);state.magnifier=config.value("magnifierEnabled",false);state.controls.fire=config.value("fireEnabled",true);
+        state.controls.mode=movement=="joystick-free"?3:movement=="joystick"?2:movement=="touch-unlimited"?1:0;
+        state.focusMode=options.value("touchFocusMode",std::string("hold-button"));
+        state.controls.twoFinger=state.controls.mode<2&&state.focusMode=="two-finger";
+        state.controls.sensitivity=Number(options,"touchSensitivity",150,100,300)/100;
+        state.controls.doubleTap=options.value("doubleTapBombEnabled",false);
+        state.opacity=Number(options,"touchControlOpacity",100,20,100)/100;
+        state.restart=options.value("restartButtonEnabled",false);state.thprac=options.value("thpracTouchControlsEnabled",false);
+        state.panels.locale=state.locale;state.panels.touchEnabled=state.controls.enabled;state.panels.focus=state.focusMode;
+        if(config.value("showHelp",false))state.panels.ToggleHelp();
+        state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.controls.fire);};
+        if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.controls.fire);
+        for(const char* direction:{"portrait","landscape"})for(const char* name:names){const auto& item=state.profiles.at(direction).at("controls").at(name);if(!item.is_object())throw std::runtime_error("Missing touch placement");}
+        return true;
+    }catch(const std::exception& error){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
+}
+void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
+bool SetGameState(bool replay,bool practice,bool practiceOpen){
+    const bool changed=state.gameReplay!=replay||state.practiceOpen!=practiceOpen;
+    if(changed){
+        if(state.panels.Open()){
+            state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
+        }else Cancel();
+    }
+    state.gameReplay=replay;state.panels.replay=state.replay;state.practice=practice;state.practiceOpen=practiceOpen;
+    return changed;
+}
+void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),void (*rotate)()){state.preferences=preferences;state.panels.preview=preview;state.rotate=rotate;}
+bool CapturesInput(){return state.panels.Open();}
+bool ProcessEvent(const SDL_Event& event,Pointer pointer){
+    if(!state.configured)return false;
+    if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP){
+        const auto key=event.key.scancode;
+        if(key>=0&&key<SDL_SCANCODE_COUNT&&state.suppressedKeys[key]){
+            if(event.type==SDL_EVENT_KEY_UP)state.suppressedKeys[key]=state.uiKeys[key]=false;
+            return true;
+        }
+        if(state.panels.Open()){
+            if(event.type==SDL_EVENT_KEY_DOWN){
+                if(key>=0&&key<SDL_SCANCODE_COUNT)state.suppressedKeys[key]=state.uiKeys[key]=state.uiPressed[key]=true;
+                if(event.key.key==SDLK_ESCAPE||event.key.key==SDLK_AC_BACK){state.panels.Close();state.uiKeys.fill(false);state.uiPressed.fill(false);}
+                else if(event.key.key==SDLK_UP||event.key.key==SDLK_PAGEUP)state.panels.Scroll(event.key.key==SDLK_UP?-40.f:-200.f);
+                else if(event.key.key==SDLK_DOWN||event.key.key==SDLK_PAGEDOWN)state.panels.Scroll(event.key.key==SDLK_DOWN?40.f:200.f);
+            }
+            return true;
+        }
+    }
+    if(state.replay&&!state.panels.Open()&&event.type==SDL_EVENT_KEY_DOWN&&(event.key.key==SDLK_ESCAPE||event.key.key==SDLK_AC_BACK)){
+        SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);return true;
+    }
+    if((event.type==SDL_EVENT_MOUSE_MOTION&&(event.motion.which==SDL_TOUCH_MOUSEID||event.motion.which==SDL_PEN_MOUSEID))||
+       ((event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)&&(event.button.which==SDL_TOUCH_MOUSEID||event.button.which==SDL_PEN_MOUSEID)))return true;
+    if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND){
+        if(event.type!=SDL_EVENT_FINGER_CANCELED)state.suppressedKeys.fill(false);
+        Cancel();return false;
+    }
+    if(event.type==SDL_EVENT_MOUSE_WHEEL&&state.panels.Open()){
+        state.panels.Scroll(event.wheel.y*(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?40.f:-40.f));return true;
+    }
+    const bool motion=event.type==SDL_EVENT_MOUSE_MOTION;
+    const bool mouse=motion||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP;
+    if(!mouse&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_MOTION&&event.type!=SDL_EVENT_FINGER_UP)return false;
+    if(mouse&&!motion&&event.button.button!=SDL_BUTTON_LEFT)return state.panels.Open();
+    if(!mouse&&event.tfinger.touchID==SDL_MOUSE_TOUCHID)return true;
+    auto* window=SDL_GetWindowFromID(mouse?(motion?event.motion.windowID:event.button.windowID):event.tfinger.windowID);
+    if(!window)return false;Geometry(window);
+    int windowW=1,windowH=1;if(mouse)SDL_GetWindowSize(window,&windowW,&windowH);
+    const float nx=mouse?(motion?event.motion.x:event.button.x)/std::max(1,windowW):event.tfinger.x;
+    const float ny=mouse?(motion?event.motion.y:event.button.y)/std::max(1,windowH):event.tfinger.y;
+    const ContactKey key{mouse,mouse?(motion?event.motion.which:event.button.which):event.tfinger.touchID,mouse?0:event.tfinger.fingerID};
+    const float x=nx*state.width/state.density,y=ny*state.height/state.density;
+    const int type=event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN?0:event.type==SDL_EVENT_FINGER_UP||event.type==SDL_EVENT_MOUSE_BUTTON_UP?2:1;
+    auto found=state.contacts.find(key);
+    if(type==0){
+        if(found!=state.contacts.end())return true;
+        if(state.panels.Open()){
+            const int id=state.nextId++;state.contacts.emplace(key,Contact{id,Function,x,y});state.panels.Pointer(type,id,x,y);return true;
+        }
+        Control owner=Count;float priority=-1;
+        for(int i=0;i<Count;++i)if(state.boxes[i].Contains(x,y,i==Bomb||i==Joystick?std::min(state.boxes[i].w,state.boxes[i].h)/2:12*state.boxes[i].scale)&&state.boxes[i].priority>=priority){owner=Control(i);priority=state.boxes[i].priority;}
+        if(mouse&&owner==Count)return false;
+        if(owner==Joystick)for(const auto& item:state.contacts)if(item.second.control==Joystick)owner=Function; // No action for a second stick owner.
+        found=state.contacts.emplace(key,Contact{state.nextId++,owner,x,y}).first;
+        if(owner!=Count)Activate(owner);else BeginPinch();
+    }
+    if(found==state.contacts.end())return !mouse;
+    auto& contact=found->second;contact.x=x;contact.y=y;
+    if(contact.control==Joystick){if(type==2)state.controls.joystickX=state.controls.joystickY=0;else Stick(contact);}
+    if(contact.control==Function&&state.panels.Open())state.panels.Pointer(type,contact.id,x,y);
+    if(contact.control==Count&&!state.panels.Open()){
+        const auto viewport=presentation::SdlGameViewport(window);
+        if(type==1)ZoomMove();
+        if(state.controls.enabled&&!state.replay&&pointer)pointer(type,contact.id,viewport.TouchX(nx),viewport.TouchY(ny));
+    }
+    if(type==2){
+        const auto owner=contact.control;state.contacts.erase(found);
+        if(owner==Focus&&state.focusMode=="hold-button"){
+            state.controls.focus=false;for(const auto& item:state.contacts)state.controls.focus|=item.second.control==Focus;
+        }
+        BeginPinch();
+    }
+    return true;
+}
+bool Healthy(){return !state.failed;}
+Controls Sample(){auto controls=state.controls;if(state.replay||CapturesInput()){controls.enabled=false;controls.fire=controls.focus=false;controls.joystickX=controls.joystickY=0;}return controls;}
+bool KeyDown(int key){return key>=0&&key<256&&state.pulses[key]>SDL_GetTicks();}
+bool KeyAllowed(SDL_Scancode key){return key<0||key>=SDL_SCANCODE_COUNT||!state.suppressedKeys[key];}
+bool PracticePanelsVisible(){return PracticePanelsEnabled()&&state.menu;}
+bool PracticePanelsEnabled(){return state.controls.enabled&&state.thprac&&state.practice&&!state.gameReplay&&!state.replay;}
+void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.panels.Cancel();}
+void Render(SDL_Window* window){
+    if(!state.configured||state.failed)return;Geometry(window);
+    if(!state.context&&!Initialize())return;
+    auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);
+    auto& io=ImGui::GetIO();io.DisplaySize={state.width/state.density,state.height/state.density};io.DisplayFramebufferScale={state.density,state.density};
+    if(!state.panels.Open()){state.uiKeys.fill(false);state.uiPressed.fill(false);}
+    static_assert(sizeof(io.KeysDown)/sizeof(io.KeysDown[0])==SDL_SCANCODE_COUNT);
+    for(int i=0;i<SDL_SCANCODE_COUNT;++i)io.KeysDown[i]=state.uiKeys[i]||state.uiPressed[i];
+    state.uiPressed.fill(false);
+    io.KeyCtrl=io.KeysDown[SDL_SCANCODE_LCTRL]||io.KeysDown[SDL_SCANCODE_RCTRL];io.KeyShift=io.KeysDown[SDL_SCANCODE_LSHIFT]||io.KeysDown[SDL_SCANCODE_RSHIFT];
+    io.KeyAlt=io.KeysDown[SDL_SCANCODE_LALT]||io.KeysDown[SDL_SCANCODE_RALT];io.KeySuper=io.KeysDown[SDL_SCANCODE_LGUI]||io.KeysDown[SDL_SCANCODE_RGUI];
+    const auto now=SDL_GetTicksNS();io.DeltaTime=state.lastFrame?std::clamp(float(now-state.lastFrame)/1e9f,.000001f,.1f):1.f/60;state.lastFrame=now;
+    state.panels.FrameInput();ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();auto* list=ImGui::GetBackgroundDrawList();
+    std::array<int,Count> order{};for(int i=0;i<Count;++i)order[i]=i;
+    std::stable_sort(order.begin(),order.end(),[](int a,int b){return state.boxes[a].priority<state.boxes[b].priority;});
+    for(int i:order)DrawButton(list,Control(i));
+    state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+    ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());ImGui::SetCurrentContext(previous);
+}
+void Shutdown(){
+    if(state.context){auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);if(state.gl==SDL_GL_GetCurrentContext())ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext(state.context);ImGui::SetCurrentContext(previous==state.context?nullptr:previous);state.context=nullptr;}
+    Cancel();
+}
+}
