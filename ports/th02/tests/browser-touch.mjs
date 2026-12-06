@@ -1,6 +1,13 @@
 export async function enableTouch(page,{alwaysHitbox=true,mode='touch-unlimited',music,language='lang_en'}={}){
   await page.evaluateOnNewDocument(({alwaysHitbox,mode,music,language})=>{
-    if(window!==window.top)return;
+    if(window!==window.top){
+      const present=OffscreenCanvasRenderingContext2D.prototype.putImageData;
+      OffscreenCanvasRenderingContext2D.prototype.putImageData=function(data,...args){
+        if(data.width===640&&data.height===400)window.nativeTouchPixels=data.data;
+        return present.call(this,data,...args);
+      };
+      return;
+    }
     localStorage.setItem('eagler-touhou-game-options-v1-th02',JSON.stringify({
       options:{touchEnabled:true,alwaysHitbox},...(music?{music,musicPreferenceExplicit:true}:{}),
     }));
@@ -57,13 +64,15 @@ export function hitboxPoints(){
   const copy=document.createElement('canvas');copy.width=640;copy.height=400;
   const ctx=copy.getContext('2d');ctx.imageSmoothingEnabled=false;
   ctx.drawImage(canvas,0,0,640,400);
-  const data=ctx.getImageData(0,0,640,400).data;
+  const visible=ctx.getImageData(0,0,640,400).data;
+  const data=window.nativeTouchPixels;
   const rgb=i=>(data[i]<<16)|(data[i+1]<<8)|data[i+2];
   const points=[];
   for(let y=33;y<376;++y)for(let x=37;x<415;++x){
     const i=(y*640+x)*4;
     if(rgb(i)===0xffffff&&rgb(i-4)===0xffd9dc&&rgb(i-8)===0xff697d&&
-        rgb(i+4)===0xffd9dc&&rgb(i+8)===0xff697d)points.push({x,y});
+        rgb(i+4)===0xffd9dc&&rgb(i+8)===0xff697d&&
+        visible[i]>=245&&visible[i+1]>=185&&visible[i+2]>=185)points.push({x,y});
   }
   return points;
 }

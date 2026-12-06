@@ -40,6 +40,7 @@ SoEW Native 自有代码按 [GPL-3.0-only](native-solo/LICENSE) 分发，保留�
 ```powershell
 $env:PC98_LAUNCHER_URL='http://127.0.0.1:18320/'
 node ports/th02/tests/launcher-native-browser.mjs
+node ports/th02/tests/pixel-scale-browser.mjs
 node ports/th02/tests/launcher-native-room-browser.mjs
 node ports/th02/tests/launcher-native-browser.mjs --touch
 node ports/th02/tests/launcher-native-browser.mjs --touch-menus

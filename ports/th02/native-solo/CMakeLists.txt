@@ -115,6 +115,7 @@ if(EMSCRIPTEN)
     configure_file("web/full.mjs" "full.mjs" COPYONLY)
     configure_file("web/audio.mjs" "audio.mjs" COPYONLY)
     configure_file("web/glyph-cells.mjs" "glyph-cells.mjs" COPYONLY)
+    configure_file("web/pixel-scale.mjs" "pixel-scale.mjs" COPYONLY)
     return()
 endif()
 

@@ -9,7 +9,7 @@ export const nativeNotices=['LICENSE','LICENSE-MIT-ORIGINAL','NOTICE'];
 export async function stageNativeSolo({build,output,port,runtime,addData,addMusic}) {
   const native=resolve(output,'native');
   await mkdir(native,{recursive:true});
-  for(const name of ['soew-full.mjs','soew-full.wasm','full.mjs','audio.mjs','glyph-cells.mjs','clock.mjs',...nativeNotices.map(name=>name+'.txt')]) {
+  for(const name of ['soew-full.mjs','soew-full.wasm','full.mjs','audio.mjs','glyph-cells.mjs','pixel-scale.mjs','clock.mjs',...nativeNotices.map(name=>name+'.txt')]) {
     const source=name.endsWith('.txt')?resolve(port,'native-solo',name.slice(0,-4)):
       name.startsWith('soew-')?resolve(build,name):resolve(port,'native-solo/web',name);
     await writeFile(resolve(native,name),await readFile(source));

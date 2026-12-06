@@ -1,5 +1,6 @@
 import createModule from './soew-full.mjs';
 import {glyphCells} from './glyph-cells.mjs';
+import {pixelScale} from './pixel-scale.mjs';
 import {createPcmOutput,createTrackSelection} from './audio.mjs';
 
 const shiftJis = new TextDecoder('shift_jis', {fatal: true});
@@ -29,6 +30,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     settings={},audioLevels=()=>[1,1],touchMotion=()=>0,dialogueFastForward=()=>false,
 } = {}) {
     const screen = canvas.getContext('2d', {alpha: false});
+    const scalePixels = pixelScale(screen);
+    const playfield = [32,16,416,384];
     const framebuffer = new OffscreenCanvas(640,400);
     const framePixels = framebuffer.getContext('2d',{alpha:false});
     const textSurface = document.createElement('canvas');
@@ -60,10 +63,15 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         const scale = window.devicePixelRatio;
         const rect = canvas.getBoundingClientRect();
         const w = Math.round(rect.width*scale), h = Math.round(rect.height*scale);
+        if (!w || !h) return;
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
-        screen.imageSmoothingEnabled = false;
-        screen.drawImage(framebuffer,0,0,w,h);
+        if (wasm?._soew_full_input_scene(-1,-1) === 1) {
+            scalePixels(framebuffer,w,h,playfield);
+        } else {
+            screen.imageSmoothingEnabled = false;
+            screen.drawImage(framebuffer,0,0,w,h);
+        }
     }
     const resize = new ResizeObserver(drawScreen);
     function fontStyle(face,size,bold) {
