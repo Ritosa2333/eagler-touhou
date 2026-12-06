@@ -31,7 +31,7 @@ function sessionFor(resources){return {metadata:{getSnapshot:()=>({phase:'ready'
  settings:{getSnapshot:()=>({gameId:'th07',language:'ja',context:{musicAvailability:{midiAvailable:false}}}),setMusic(){},setLanguage(){}},
  acquisition:{originalFileNames:()=>['th07.dat'],getOriginalMusicTask:()=>null},
  installation:{plan:async()=>resources,importFiles:async()=>{}},downloads:{getSnapshot:()=>({active:null,pending:[]})},
- getRuntime:()=>null,completeInstallation:()=>false,enqueueInstallation:()=>true,feedback:{toast(){}}};}
+ getRuntime:()=>null,completeInstallation:()=>false,enqueueInstallation:()=>true,reportInstallationProgress(){},feedback:{toast(){}}};}
 
 for(const [ready,downloadable]of [[true,true],[false,true],[false,false]])test(`shared installer always offers the existing game acquisition link (${ready}/${downloadable})`,async()=>{
  const session=sessionFor(plan(ready,downloadable));await mount(el(api.GameInstallDialog,{session,job:{game:'th07',version:'original'},onClose(){}}));

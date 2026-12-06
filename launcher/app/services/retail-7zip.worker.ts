@@ -21,7 +21,8 @@ function parseListing(listing: string): ArchiveEntry[] {
     return [{
       path, size: Number(fields.get('Size')), encrypted: fields.get('Encrypted') === '+',
       directory: fields.get('Folder') === '+' || attributes.startsWith('D'),
-      link: fields.has('Symbolic Link') || fields.has('Hard Link') || /(?:^|\s)l[rwx-]{9}/.test(attributes),
+      link: ['Symbolic Link', 'Hard Link', 'Copy Link'].some(key => !!fields.get(key)?.trim()) ||
+        /(?:^|\s)l[rwx-]{9}/.test(attributes),
     }];
   });
 }

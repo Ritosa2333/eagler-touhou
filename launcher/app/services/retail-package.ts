@@ -104,7 +104,21 @@ export async function convertRetailPackage(options: {
   const encoder = retailEncoder();
   let inputs: RetailInput[] | undefined;
   try {
-    inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
+    const limits = retailArchiveLimits(options.game);
+    const password = options.archivePassword ?? '';
+    let damagedSoundtrack: Error | undefined;
+    try {
+      inputs = await expandRetailInputs(options.inputs, limits, password, options.signal);
+    } catch (error) {
+      if (options.game !== 'th07' || !options.onPackage || !(error instanceof Error) ||
+          !error.message.split(/\r?\n/).every(line => /^(?:ERROR:\s*)?(?:Data Error|CRC Failed)\s*:\s*(?:.*[/\\])?thbgm\.dat$/i.test(line))) throw error;
+      // Validate the original DATA independently before publishing it. The
+      // progressive import can then report the soundtrack error on its own.
+      damagedSoundtrack = error;
+      delete limits['thbgm.dat'];
+      inputs = await expandRetailInputs(options.inputs, limits, password, options.signal);
+      if (!inputs.some(input => input.name.toLowerCase() === 'th07.dat')) throw error;
+    }
     let reuseResource: Parameters<typeof createRetailPackage>[0]['reuseResource'];
     if(options.game==='th075'&&globalThis.indexedDB){
       const {generation}=await readCurrentPackageGeneration('th075');
@@ -118,7 +132,9 @@ export async function convertRetailPackage(options: {
         };
       }
     }
-    return await createRetailPackage({...options, inputs, ...encoder,reuseResource});
+    const result = await createRetailPackage({...options, inputs, ...encoder,reuseResource});
+    if (damagedSoundtrack) throw damagedSoundtrack;
+    return result;
   } finally {
     encoder.dispose();
     if (inputs) await releaseRetailInputs(inputs);
