@@ -11,6 +11,7 @@
 #include <algorithm>
 #ifdef __ANDROID__
 #include <atomic>
+#include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -44,6 +45,7 @@ int eagler_replay_step(u32);
 void sdl_audio_pump();
 void sdl_master_volume(float,float);
 void application_touch_display(Application*,int);
+void application_touch_state(Application*,u32*);
 void sdl_loop_pause(u32);
 void sdl_keys_clear();
 const char* eagler_replay_error();
@@ -173,25 +175,37 @@ bool closed(){
     return false;
 }
 
-struct GraphicsSample {u32 texture_upload,readback,vertex_upload,batches,compiles,resamples,generic_batches;};
+struct GraphicsSample {u32 texture_upload,readback,vertex_upload,batches,compiles,resamples,generic_batches,presentations;};
 GraphicsSample graphics_since(const touhou::sdl::Statistics& before){
     const auto& after=*sdl_stats();
     return {after.uploadBytes-before.uploadBytes,after.readBytes-before.readBytes,
         after.vertexUploadBytes-before.vertexUploadBytes,after.batches-before.batches,
         after.programCompiles-before.programCompiles,after.resamples-before.resamples,
-        after.genericBatches-before.genericBatches};
+        after.genericBatches-before.genericBatches,after.presentations-before.presentations};
 }
-struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;GraphicsSample graphics;};
+struct InputSample {float player_x=0,player_y=0,scale=1,pan_x=0,pan_y=0;bool focus=false;};
+InputSample input_sample(Application& app){
+    u32 state[8]{};application_touch_state(&app,state);
+    InputSample sample;std::memcpy(&sample.player_x,state+3,sizeof(float));std::memcpy(&sample.player_y,state+4,sizeof(float));
+    sample.focus=app.input.snapshot.virtual_keys[16]!=0;
+#ifdef __ANDROID__
+    const auto viewport=eagler::presentation::nativeViewport;
+    sample.scale=viewport.scale;sample.pan_x=viewport.panX;sample.pan_y=viewport.panY;
+#endif
+    return sample;
+}
+struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;GraphicsSample graphics;InputSample input;};
 
 bool write_frame_times(const std::vector<FrameSample>& times){
     if(options.frame_times.empty())return true;
     if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay,options.archive,options.content/"game/th10.dat"}))return false;
     std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
-    file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls,texture_upload_bytes,readback_bytes,vertex_upload_bytes,draw_batches,program_compiles,resamples,generic_batches\n";
+    file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls,texture_upload_bytes,readback_bytes,vertex_upload_bytes,draw_batches,program_compiles,resamples,generic_batches,presentations,player_x,player_y,viewport_scale,viewport_pan_x,viewport_pan_y,focus\n";
     for(std::size_t i=0;i<times.size();++i){
-        const auto& s=times[i];const auto& g=s.graphics;
+        const auto& s=times[i];const auto& g=s.graphics;const auto& input=s.input;
         file<<i+1<<','<<s.stage<<','<<s.frame<<','<<s.stage_frame<<','<<s.work<<','<<s.gameplay<<','<<s.interval<<','<<s.score<<','<<s.rng<<','<<s.rng_calls
-            <<','<<g.texture_upload<<','<<g.readback<<','<<g.vertex_upload<<','<<g.batches<<','<<g.compiles<<','<<g.resamples<<','<<g.generic_batches<<'\n';
+            <<','<<g.texture_upload<<','<<g.readback<<','<<g.vertex_upload<<','<<g.batches<<','<<g.compiles<<','<<g.resamples<<','<<g.generic_batches<<','<<g.presentations
+            <<','<<input.player_x<<','<<input.player_y<<','<<input.scale<<','<<input.pan_x<<','<<input.pan_y<<','<<input.focus<<'\n';
     }
     file.close();return bool(file);
 }
@@ -268,7 +282,7 @@ int run_replay(Application& app){
         }
         if(!options.frame_times.empty()){
             const bool active=already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage;
-            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls,graphics_since(graphics)});
+            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls,graphics_since(graphics),input_sample(app)});
             previous=before;
         }
         if(!ok){
@@ -380,7 +394,7 @@ int main(int argc,char** argv){
 #ifdef __ANDROID__
                 active=active&&!android_lifecycle.paused;
 #endif
-                times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls,graphics_since(graphics)});
+                times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls,graphics_since(graphics),input_sample(*app)});
                 previous=before;
                 if(times.size()==1000000)SDL_Log("Frame recording reached its sample limit");
             }
