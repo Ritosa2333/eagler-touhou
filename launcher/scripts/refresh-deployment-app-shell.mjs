@@ -133,7 +133,16 @@ async function inventoryTree(directory, {sidecars = false, retainedOnly = resolv
     const path = prefix + item.name;
     if (retainedOnly && !retainedPath(item.isDirectory() ? `${path}/${RUNTIME_GENERATION_FILE}` : path)) {
       if (item.isDirectory()) {
-        const descriptor = JSON.parse(await readFile(resolve(directory, item.name, RUNTIME_GENERATION_FILE), "utf8"));
+        const archive = resolve(directory, item.name);
+        let descriptor;
+        try {descriptor = JSON.parse(await readFile(resolve(archive, RUNTIME_GENERATION_FILE), "utf8"));}
+        catch (error) {
+          // File-based cleanup of older publications can leave empty folders.
+          // Only an entirely empty, unreferenced tree can omit its descriptor.
+          if (error.code !== "ENOENT" || (await readdir(archive, {recursive: true, withFileTypes: true}))
+            .some(entry => !entry.isDirectory())) throw error;
+          continue;
+        }
         if (descriptor.generation !== item.name) throw new Error(`Runtime archive directory identity mismatch: ${path}`);
       }
       continue;

@@ -1,6 +1,6 @@
 # 文档总表
 
-共 860 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 877 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -61,6 +61,7 @@
 | 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | 东方神灵庙（th13）多人版移植（th13-mp） |
 | 作品入口 | [ports/th13/README.md](../ports/th13/README.md) | 东方神灵庙（th13）移植 |
 | 作品入口 | [ports/th14-mp/README.md](../ports/th14-mp/README.md) | TH14 多人版 |
+| 作品入口 | [ports/th143/README.md](../ports/th143/README.md) | 弾幕アマノジャク（TH143） |
 | 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 TH15 多人版 |
 | 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
 | 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | 東方天空璋 TH16 |
@@ -93,6 +94,7 @@
 | 作品适配表 | [ports/th128/ADAPTATION.md](../ports/th128/ADAPTATION.md) | th128 适配检查 |
 | 作品适配表 | [ports/th13-mp/ADAPTATION.md](../ports/th13-mp/ADAPTATION.md) | th13 MP 适配检查 |
 | 作品适配表 | [ports/th13/ADAPTATION.md](../ports/th13/ADAPTATION.md) | th13 适配检查 |
+| 作品适配表 | [ports/th143/ADAPTATION.md](../ports/th143/ADAPTATION.md) | th143 适配检查 |
 | 作品适配表 | [ports/th15-mp/ADAPTATION.md](../ports/th15-mp/ADAPTATION.md) | th15 MP 适配检查 |
 | 作品适配表 | [ports/th15/ADAPTATION.md](../ports/th15/ADAPTATION.md) | th15 适配检查 |
 | 作品适配表 | [ports/th16/ADAPTATION.md](../ports/th16/ADAPTATION.md) | th16 适配检查 |
@@ -497,6 +499,7 @@
 | 迁移记录 | [docs/migration/th12-subtree-20261024.md](migration/th12-subtree-20261024.md) | th12 子树继承 ｜ 上游同源历史 |
 | 迁移记录 | [docs/migration/th13-subtree-20261028.md](migration/th13-subtree-20261028.md) | th13 独立源码与子树维护 |
 | 迁移记录 | [docs/migration/th13mp-derivation-20261108.md](migration/th13mp-derivation-20261108.md) | th13-mp 目录来源登记（仓内派生） |
+| 迁移记录 | [docs/migration/th143.md](migration/th143.md) | TH143 移植 |
 | 迁移记录 | [docs/migration/th17-subtree-20261106.md](migration/th17-subtree-20261106.md) | TH17 普通版与多人版目录历史 |
 | 迁移记录 | [docs/migration/thsss-subtree-20261122.md](migration/thsss-subtree-20261122.md) | thsss 独立源码与子树维护 |
 | 历史记录 | [archive/README.md](../archive/README.md) | 历史记录 |
@@ -516,6 +519,7 @@
 | 历史记录 | [archive/shared-competition-20261204/README.md](../archive/shared-competition-20261204/README.md) | 共用评分与 th075 回放验收 |
 | 历史记录 | [archive/shared-input-audio-20261030/README.md](../archive/shared-input-audio-20261030/README.md) | 全作触点与音效核对 ｜ 2026-10-30 |
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
+| 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
 | 历史记录 | [archive/th05-battle-20261102/README.md](../archive/th05-battle-20261102/README.md) | TH05 多人战斗与双 Boss 转场 |
 | 历史记录 | [archive/th05-boss-demo-20261101/README.md](../archive/th05-boss-demo-20261101/README.md) | TH05 Boss 小图合批与待机演示 |
 | 历史记录 | [archive/th05-dialogue-20261102/README.md](../archive/th05-dialogue-20261102/README.md) | TH05 多人对话与切面同步 |
@@ -592,6 +596,7 @@
 | 历史记录 | [archive/th13-refactor-baseline-20261124/README.md](../archive/th13-refactor-baseline-20261124/README.md) | th13 / th13-mp 重构基线（2026-11-24） |
 | 历史记录 | [archive/th13-scoredat-youmu-20261123/README.md](../archive/th13-scoredat-youmu-20261123/README.md) | TH13 scoreth13.dat 四角色 + 合计列原版直调验证 |
 | 历史记录 | [archive/th14-rollback-20261114/README.md](../archive/th14-rollback-20261114/README.md) | TH14 多人延迟输入验证 |
+| 历史记录 | [archive/th143-integration-20261206/README.md](../archive/th143-integration-20261206/README.md) | TH143 共享启动器集成验证 |
 | 历史记录 | [archive/th15-bomb-snapshot-memory-20261028/README.md](../archive/th15-bomb-snapshot-memory-20261028/README.md) | TH15 多人放雷快照内存峰值 |
 | 历史记录 | [archive/th15-boss-transfer-20261027/README.md](../archive/th15-boss-transfer-20261027/README.md) | TH15 多人：共享碎片与 Boss 入场输入 |
 | 历史记录 | [archive/th15-input-latency-20261105/README.md](../archive/th15-input-latency-20261105/README.md) | th15 MP 输入时序 |
@@ -842,6 +847,9 @@
 | 许可证与声明 | [ports/th13/web/cpp/game/THPRAC-LICENSE.txt](../ports/th13/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14-mp/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE](../ports/th14/runtimes/th12/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th143/web/licenses/freetype-FTL.txt](../ports/th143/web/licenses/freetype-FTL.txt) | The FreeType Project LICENSE |
+| 许可证与声明 | [ports/th143/web/licenses/imgui-MIT.txt](../ports/th143/web/licenses/imgui-MIT.txt) | The MIT License (MIT) |
+| 许可证与声明 | [ports/th143/web/licenses/thprac-MIT.txt](../ports/th143/web/licenses/thprac-MIT.txt) | MIT License |
 | 许可证与声明 | [ports/th15-mp/LICENSE](../ports/th15-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th15-mp/portable/browser/LICENSE.eagler-common](../ports/th15-mp/portable/browser/LICENSE.eagler-common) | LICENSE |
 | 许可证与声明 | [ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |

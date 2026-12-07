@@ -61,8 +61,10 @@ jobs:
         sparse-checkout: |
           launcher
           common
+          docs
           ports/th09/web/sdl-runtime
           ports/th128/site
+          ports/th143/web
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
@@ -114,6 +116,11 @@ jobs:
       run: >-
         bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/contracts-build.test.mjs
+    - name: Verify immutable Runtime refresh
+      run: >-
+        bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
+        tests/react-main/refresh-react-artifact.test.mjs
+        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:

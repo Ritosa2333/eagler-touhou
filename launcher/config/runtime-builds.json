@@ -705,6 +705,33 @@
           "cache": {}
         }
       }
+    },
+    "th143": {
+      "builder": "prebuilt",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "tools/build-eagler.mjs"
+        ],
+        "commonMarker": "browser/directory-keyboard.mjs",
+        "commonInputs": [
+          "browser/directory-keyboard.mjs",
+          "browser/keyboard-input-bridge.mjs",
+          "browser/keyboard-owners.mjs",
+          "browser/direct-input-bridge.mjs",
+          "browser/local-replay.mjs"
+        ]
+      },
+      "workspaceRepository": "th143",
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
+        }
+      }
     }
   }
 }

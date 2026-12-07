@@ -13,7 +13,8 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
   const compare=frame=>{if(!proofs.has(frame)||!remoteProofs.has(frame))return;if(proofs.get(frame)!==remoteProofs.get(frame))throw Error(`双方游戏状态不同步（第 ${frame} 帧）`);proofs.delete(frame);remoteProofs.delete(frame);};
   const freeSlots=Array.from({length:NATIVE_ROLLBACK_SLOTS},(_,i)=>NATIVE_ROLLBACK_SLOTS-1-i);let captures=0,restores=0,correction=Infinity;
-  let replayThrough=0,scheduled=false;
+  let replayThrough=0,scheduled=false,paintTicks=0,paintStall,confirmationStall;
+  const batchInputs=channel.batchInputs?.bind(channel)??(run=>run());
   let peerCursor=-1;
   engine._th03_classic_peer_seat?.(1-seat);
   let highWater=-1;
@@ -175,6 +176,10 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   channel.oninputbatch=receive;
   channel.onclose=()=>{if(running)fail(Error('另一位玩家已断开'));};
   return {tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
+    return batchInputs(forwardTick);
+  },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get pacing(){return {paintTicks,paintStall,confirmationStall,recoveryFrames:Math.max(0,replayThrough-sync.frame),transport:channel.transportStats};},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
+  function forwardTick(){
+    paintTicks++;
     const recovering=sync.frame<replayThrough;
     const frontier=Math.max(sync.frame,replayThrough);
     const frontierOnly=recovering||(canPredict()&&engine._th03_classic_surrender_allowed());
@@ -187,7 +192,11 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     // An already queued recovery does not take away the paint's forward tick.
     // The correction barrier above keeps this speculative tick out of the tape.
     const advanced=!replayThrough&&sync.advance(canPredict());
+    paintStall=advanced?undefined:replayThrough?'recovery':sync.stall;
+    confirmationStall=paintStall==='prediction-window'?
+      !sync.remote.has(sync.confirmed)?'input':sync.confirmed>=correction?'correction':
+      needsCharge(sync.confirmed)&&!remoteCharge.get(sync.confirmed)?'charge':undefined:undefined;
     if(correction!==Infinity)scheduleDrain();
     return !inBattleScene()||advanced;
-  },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
+  }
 }

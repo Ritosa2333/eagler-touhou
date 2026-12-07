@@ -7,7 +7,7 @@ export class NativeRollback {
   constructor({seat,send,capture,restore,release=()=>{},step,confirm,canConfirm=()=>true,onCaptureUnavailable=()=>false,onError=()=>{},maxPrediction=6}) {
     if(![0,1].includes(seat)||!Number.isInteger(maxPrediction)||maxPrediction<1||maxPrediction>NATIVE_ROLLBACK_SLOTS)throw Error('Invalid rollback configuration');
     Object.assign(this,{seat,send,capture,restore,release,step,confirm,canConfirm,onCaptureUnavailable,onError,maxPrediction});
-    this.frame=0;this.confirmed=0;this.nextLocal=0;this.local=new Map();this.remote=new Map();this.used=new Map();this.snapshots=new Map();this.closed=false;this.rollbacks=0;this.blocked=false;
+    this.frame=0;this.confirmed=0;this.nextLocal=0;this.local=new Map();this.remote=new Map();this.used=new Map();this.snapshots=new Map();this.closed=false;this.rollbacks=0;this.blocked=false;this.stall=undefined;
   }
   enqueue(input) {
     if(this.closed||this.nextLocal-this.confirmed>=NATIVE_INPUT_AHEAD)return false;
@@ -25,16 +25,19 @@ export class NativeRollback {
   }
   advance(allowPrediction) {
     const frame=this.frame;
-    if(frame-this.confirmed>=this.maxPrediction)return false;
-    if(!this.local.has(frame)||(!this.remote.has(frame)&&!allowPrediction)||(this.blocked&&this.confirmed<frame))return false;
+    this.stall=undefined;
+    if(frame-this.confirmed>=this.maxPrediction){this.stall='prediction-window';return false;}
+    if(!this.local.has(frame)){this.stall='local-input';return false;}
+    if(!this.remote.has(frame)&&!allowPrediction){this.stall='remote-input';return false;}
+    if(this.blocked&&this.confirmed<frame){this.stall='boundary';return false;}
     const remote=this.remote.has(frame)?this.remote.get(frame):this.predict(frame);
     const predicted=!this.remote.has(frame), speculative=predicted||frame>this.confirmed||!this.canConfirm(frame);
-    if(speculative){const snapshot=this.capture();if(snapshot==null){if(frame===this.confirmed&&this.remote.has(frame)&&this.onCaptureUnavailable(frame))return this.advance(false);return false;}this.snapshots.set(frame,snapshot);}
+    if(speculative){const snapshot=this.capture();if(snapshot==null){if(frame===this.confirmed&&this.remote.has(frame)&&this.onCaptureUnavailable(frame))return this.advance(false);this.stall='snapshot-boundary';return false;}this.snapshots.set(frame,snapshot);}
     const pair=this.seat===0?[this.local.get(frame),remote]:[remote,this.local.get(frame)];
     this.used.set(frame,remote);
     if(this.step(pair,frame,speculative)===false){
       if(!speculative)throw Error('Confirmed frame failed');
-      const snapshot=this.snapshots.get(frame);this.restore(snapshot,frame);this.release(snapshot);this.snapshots.delete(frame);this.used.delete(frame);this.blocked=true;return false;
+      const snapshot=this.snapshots.get(frame);this.restore(snapshot,frame);this.release(snapshot);this.snapshots.delete(frame);this.used.delete(frame);this.blocked=true;this.stall='boundary';return false;
     }
     this.frame++;this.blocked=false;
     this.flush();return true;

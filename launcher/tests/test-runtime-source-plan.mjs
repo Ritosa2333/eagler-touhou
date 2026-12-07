@@ -137,8 +137,9 @@ test("release planning separates publication changes from game compilation", asy
       package: {musicMounts: {ogg: '/music'}}};
     const alignment = {features: {languages: false}, runtime: './runtime/th10/th10.html',
       multiplayerRuntime: './runtime/th10/multiplayer/th10.html'};
+    const products={th08:product,th10:alignment,th03:{testOnly:true}};
     const putProduct = () => put("common/contracts/product-catalog.mjs",
-      `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product, th10: alignment,th03:{testOnly:true}})};`);
+      `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify(products)};`);
     await putProduct();
     await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT={th08:{files:['original']},th10:{files:['original']}};`);
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
@@ -159,7 +160,7 @@ test("release planning separates publication changes from game compilation", asy
     await put('deployed-site.json', JSON.stringify({games}));
     await put('deployed-release.json', JSON.stringify({files: Object.values(games).flatMap(entry =>
       Object.values(entry).map(path => ({path})))}));
-    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head,
+    const plan = (head, from=base) => JSON.parse(execFileSync(process.execPath, [script, from, head,
       resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')], {
       encoding: "utf8", env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
@@ -202,6 +203,26 @@ test("release planning separates publication changes from game compilation", asy
     product.package.musicMounts.ogg = '/music';await putProduct();
     await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT={th08:{files:['original']},th10:{files:['new']}};`);
     assert.deepEqual(plan(commit()).updates.filter(update=>update.resources).map(update=>update.game),['th10']);
+    const nextConfig=JSON.parse(git('show','HEAD:launcher/config/runtime-builds.json'));
+    nextConfig.games.th143={workspaceRepository:'port',variants:{normal:{}}};
+    await put('launcher/config/runtime-builds.json',JSON.stringify(nextConfig));
+    products.th143={testOnly:true,importOnly:true,localLanguageOptions:[{id:'ja',pack:null}],features:{languages:false},
+      runtime:'./runtime/th143/th143.html',package:{dataTarget:'/th143.dat'}};
+    await putProduct();
+    const importContent={th08:{files:['original']},th10:{files:['new']},
+      th143:{dataLayout:'layout',importIdentity:{bytes:4,sha256:'a'.repeat(64)}}};
+    await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT=${JSON.stringify(importContent)};`);
+    const firstPublication=plan(commit()).updates.find(update=>update.game==='th143');
+    assert.deepEqual(firstPublication,{game:'th143',rebuild:true,resources:false,testOnly:true,newGame:true,managedImport:true},
+      'a declared import-only beta can publish its first program with the changed existing games');
+    games.th143={runtime:'runtime/th143/current/th143.html'};
+    await put('deployed-site.json',JSON.stringify({games}));
+    await put('deployed-release.json',JSON.stringify({files:Object.values(games).flatMap(entry=>Object.values(entry).map(path=>({path})))}));
+    const publishedImport=commit();
+    importContent.th143.importIdentity.sha256='b'.repeat(64);
+    await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT=${JSON.stringify(importContent)};`);
+    assert.equal(plan(commit(),publishedImport).updates.find(update=>update.game==='th143').resources,true,
+      'changing an already published import identity still requires a resource migration');
     const th03Base = git("rev-parse","HEAD");
     const th03Only = head => JSON.parse(execFileSync(process.execPath, [script, th03Base, head], {encoding: "utf8"})).updates
       .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));

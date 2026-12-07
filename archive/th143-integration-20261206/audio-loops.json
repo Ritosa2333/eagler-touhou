@@ -1,0 +1,74 @@
+{
+  "tracks": [
+    {
+      "file": "th143_01.ogg",
+      "frames": 5238704,
+      "loopStart": 722896,
+      "parts": 118,
+      "pass": true
+    },
+    {
+      "file": "th143_02.ogg",
+      "frames": 5590112,
+      "loopStart": 640128,
+      "parts": 126,
+      "pass": true
+    },
+    {
+      "file": "th143_05.ogg",
+      "frames": 4043360,
+      "loopStart": 338957,
+      "parts": 91,
+      "pass": true
+    },
+    {
+      "file": "th143_06.ogg",
+      "frames": 5623576,
+      "loopStart": 611140,
+      "parts": 127,
+      "pass": true
+    },
+    {
+      "file": "th143_07.ogg",
+      "frames": 8773210,
+      "loopStart": 199376,
+      "parts": 197,
+      "pass": true
+    },
+    {
+      "file": "th14_03.ogg",
+      "frames": 3951616,
+      "loopStart": 103520,
+      "parts": 89,
+      "pass": true
+    },
+    {
+      "file": "th14_12.ogg",
+      "frames": 5788116,
+      "loopStart": 231504,
+      "parts": 131,
+      "pass": true
+    },
+    {
+      "file": "th14_10.ogg",
+      "frames": 6343824,
+      "loopStart": 1347640,
+      "parts": 143,
+      "pass": true
+    },
+    {
+      "file": "th125_06.ogg",
+      "frames": 3806088,
+      "loopStart": 530088,
+      "parts": 86,
+      "pass": true
+    },
+    {
+      "file": "th128_08.ogg",
+      "frames": 1685296,
+      "loopStart": 469810,
+      "parts": 38,
+      "pass": true
+    }
+  ]
+}

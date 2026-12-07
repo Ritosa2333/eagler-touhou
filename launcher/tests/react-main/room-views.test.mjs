@@ -723,6 +723,26 @@ test('the pause shortcut uses the current vote handler and releases held keys wh
   assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
 });
 
+test('TH09 rooms leave restart to the game even when their Relay offers restart votes', async () => {
+  const f = await fixture({product: 'th09mp'}).live();
+  const room = {playerCount: 2, difficulty: 1, inputDelay: 0, phase: 'running', startSerial: 1,
+    seats: [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}],
+    restartAvailable: true,
+    restartVote: {id: 'b5fb122b-6d20-4e6f-a43a-62d381ee52b5', status: 'voting', accepted: [], remainingMs: 20_000}};
+  await act(() => f.socket.emit('message', {data: JSON.stringify({
+    type: 'state', roomDirectory: {version: 1, restartVote: true}, room})}));
+  f.runtimeState.launched = true;
+  assert.equal(f.service.getSnapshot().room.restartAvailable, false);
+  assert.equal(f.service.getSnapshot().room.restartVote, null);
+  assert.equal(new URL(f.service.runtimeOptions().netplayUrl).searchParams.has('restartVote'), false);
+  const sent = f.socket.sent.length;
+  f.service.requestRestart();
+  f.service.requestRestart(true, 1, room.restartVote.id);
+  assert.equal(f.socket.sent.length, sent);
+  const {m} = await mountRoom(f, {context: {...defaultContext, launched: true, previewReady: true}});
+  assert.equal(m.container.querySelector('[aria-label="Request a restart"]'), null);
+});
+
 test('the room opens a restart vote, submits consent, and launches the authorized successor once', async () => {
   const f = await fixture().live();
   const seats = [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}];
