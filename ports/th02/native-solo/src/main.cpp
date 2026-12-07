@@ -1191,7 +1191,18 @@ struct App {
     bool display_frames_active=false;
     bool paced_paint_due=false;
     unsigned display_retraces=1;
+#ifdef __EMSCRIPTEN__
+    unsigned retrace_fraction=0;
+    std::uint64_t confirmed_scroll_us=0;
+#endif
     soew::LockedGameClock locked_clock;
+    unsigned presentation_phase(unsigned pace,unsigned num=1,unsigned den=1)const{
+#ifdef __EMSCRIPTEN__
+        return locked_clock.display_phase(pace,soew::scroll_subpixels,retrace_fraction,num,den);
+#else
+        return locked_clock.subframe(pace,soew::scroll_subpixels,num,den);
+#endif
+    }
     HostTimingSample locked_timing{};
     soew::LogicRate logic_rate;
     AudioPreview audio;
@@ -1701,7 +1712,7 @@ bool advance_title_demo(HWND hwnd,App &app,std::uint64_t now){
         const auto *scene=demo.controller.scene();
         const auto pace=scene?scene->presentation_slowdown():1;
         const auto steps=app.display_frames_active?app.locked_clock.advance(pace,1,1,app.display_retraces):demo.clock.advance(now,true,pace);
-        if(app.display_frames_active)demo.scroll_phase=soew::display_subframe(demo.scroll_phase,app.locked_clock.subframe(pace,soew::scroll_subpixels),steps);
+        if(app.display_frames_active)demo.scroll_phase=soew::display_subframe(demo.scroll_phase,app.presentation_phase(pace),steps);
         const HostPerf::Span span(steps&&scene?app.host_perf.get():nullptr,HostPerf::Metric::Simulation);
         const auto played=demo.controller.played_ticks();
         for(unsigned i=0;i<steps&&demo.controller.phase()==phase;++i){
@@ -3903,7 +3914,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     base_steps=app->locked_clock.advance(pace,speed_num,speed_den,app->display_retraces);timing=app->locked_timing;
                 }else base_steps=app->stage_clock.advance(now,stage_active,pace,(timing_active||app->host_perf)?&timing:nullptr,speed_num,speed_den);
                 if(app->display_frames_active&&stage_active)
-                    app->scroll_phase=soew::display_subframe(app->scroll_phase,app->locked_clock.subframe(pace,soew::scroll_subpixels,speed_num,speed_den),base_steps);
+                    app->scroll_phase=soew::display_subframe(app->scroll_phase,app->presentation_phase(pace,speed_num,speed_den),base_steps);
                 if(app->fast_retry_left&&app->practice_session&&!app->replay_playback){
                     app->fast_retry_left-=std::min(app->fast_retry_left,base_steps);
                     if(!app->fast_retry_left)begin_practice(*app,app->practice_session->recipe,true);
@@ -4755,13 +4766,13 @@ struct HostDisplay {
     }
     bool present_if_due(HWND hwnd,App &app,std::uint64_t now){
 #ifdef __EMSCRIPTEN__
-        app.display_retraces=app.confirmed_coop?unsigned(cadence.consume(now)):cadence.consume_browser(now);
-        if(!app.display_retraces)return false;
+        app.display_retraces=cadence.consume_browser(now);
+        app.retrace_fraction=cadence.browser_subframe(now,soew::scroll_subpixels);
 #else
         if(!cadence.consume(now))return false;
 #endif
         const auto elapsed_ms=last_frame_us?now/1000-last_frame_us/1000:0;
-        const auto lost_ms=cadence.late_us>=cadence.period_numerator()/cadence.rate/2?cadence.late_us/1000:0;
+        const auto lost_ms=app.display_retraces&&cadence.late_us>=cadence.period_numerator()/cadence.rate/2?cadence.late_us/1000:0;
         app.locked_timing={elapsed_ms,std::min(elapsed_ms,lost_ms)};
         last_frame_us=now;
         app.paced_paint_due=true;
@@ -4777,6 +4788,11 @@ void run_window_loop(HWND hwnd,App &app){
     browser_frame_callback([](HWND window,void *state)->double{
         static HostDisplay display;
         auto &app=*static_cast<App *>(state);
+        if(app.confirmed_coop&&!app.confirmed_coop->paused&&app.confirmed_scroll_us){
+            const auto elapsed=std::min(host_us()-app.confirmed_scroll_us,soew::pc98_elapsed_ms(1)*1000);
+            app.scroll_phase=unsigned(std::min<std::uint64_t>(soew::scroll_subpixels,
+                elapsed*soew::pc98_refresh_num*soew::scroll_subpixels/(1'000'000ull*soew::pc98_refresh_den)));
+        }
         display.update(window,app);
         if(!app.display_frames_active){
             SendMessageW(window,WM_TIMER,2,0);
@@ -4899,6 +4915,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_start_confirmed_coop(int count,int
     if(rules>31||(rules&24)==16||lang<0||lang>3||seat< -1||seat>=count||music< -1||music>3)return 0;
     auto &app=browser_app;
     app.coop_view_seat=seat<0?std::nullopt:std::optional<unsigned>(seat);
+    app.confirmed_scroll_us=0;
     auto &run=app.confirmed_coop.emplace();
     run.seed=seed;run.focus=(rules&1)!=0;run.autofire=(rules&2)!=0;run.restrict_speed=(rules&4)!=0;run.challenge=(rules&8)!=0;
     run.challenge_keep_bullets=(rules&16)!=0;
@@ -4934,9 +4951,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_confirmed_step(unsigned frame,doub
     try{
         const auto dialogue_before=static_dialogue_paint(app);
         auto &run=*app.confirmed_coop;
+        const auto stage=app.stage_scene->stage;
+        const auto scroll=app.stage_scene->scroll;
         const auto step=run.step(*app.stage_scene,*app.replay_session,frame,{std::uint64_t(p1),std::uint64_t(p2),std::uint64_t(p3)});
         if(step.status==soew::ReplayStepStatus::Failed||!step.consumed_tick)
             throw std::runtime_error(step.error.empty()?"TH02 confirmed update did not advance":step.error);
+        if(app.stage_scene->stage!=stage||app.stage_scene->scroll.cycle!=scroll.cycle)
+            app.confirmed_scroll_us=host_us();
         if(!dialogue_before||dialogue_before!=static_dialogue_paint(app))InvalidateRect(browser_hwnd,nullptr,FALSE);
         return run.finished?2:1;
     }catch(const std::exception &error){std::cerr<<"Confirmed co-op: "<<error.what()<<'\n';return 0;}

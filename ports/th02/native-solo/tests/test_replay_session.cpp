@@ -692,6 +692,7 @@ void animated_backgrounds(const fs::path &root){
         s.enable_midboss();s.runtime.scroll.progress=116;
         s.tick(0);check_both(s);check(sharp[at(96,200)]==0);
         s.tick(0);check_both(s);check(sharp[at(96,200)]==0xb09090);
+        s.render(next,true,true,128);check(next[at(96,200)]==smooth[at(96,200)]);
         for(unsigned i=2;i<550;++i)s.tick(0);
         check_both(s);check(sharp[at(96,200)]==0xb0b0d0);
     }
@@ -715,6 +716,8 @@ void animated_backgrounds(const fs::path &root){
         check(sharp[at(64,64)]==0x4c0000);
         const auto ring=enemy_vector(49,48);
         check(sharp[at(224+ring[0],200+ring[1])]==0xffffff);
+        s.render(next,true,true,128);
+        check(next[at(64,64)]==0x4c0000&&next[at(224+ring[0],200+ring[1])]==0xffffff);
         for(unsigned i=248;i<400;++i)s.tick(0);
         check_both(s);check(sharp[at(64,64)]==0x006400);
     }
@@ -735,6 +738,8 @@ void animated_backgrounds(const fs::path &root){
             s.rendered_page=1;s.render(next);
             s.render(smooth,true,true);
             check(sharp==next&&sharp[at(176,160)]==value&&smooth[at(176,160)]==value);
+            s.render(next,true,true,128);
+            check(std::abs(int(next[at(176,160)]&255)-int(value&255))<=6);
         }
         s.reduced_effects=true;s.render(sharp);check(sharp[at(176,160)]==0);
     }
@@ -920,6 +925,8 @@ void paced_background_positions(){
     for(unsigned y=15;y<bottom;++y){
         source[y*640+32]=y%2?0xff8040:0;
         source[y*640+33]=y<200?0u:0xffffffu;
+        source[y*640+34]=y==200?0xffffffu:0u;
+        source[y*640+35]=y<200&&y%2?0xff8040:0;
     }
     unsigned previous_edge=0;
     for(unsigned lag=0;lag<=2*scroll_subpixels;lag+=8){
@@ -928,11 +935,23 @@ void paced_background_positions(){
         // The nyquist stripes no longer fade in and out in subpixel motion.
         for(unsigned y=16;y<384;++y)check(pixels[y*640+32]==0x7f4020);
         for(unsigned y:{15u,384u,385u,386u,387u})check(pixels[y*640+32]==0);
+        if(lag%scroll_subpixels==0){
+            const auto row=200-lag/scroll_subpixels;
+            check(pixels[(row-1)*640+33]==0x0f0f0f);
+            check(pixels[row*640+33]==0xefefef);
+            check(pixels[(row-1)*640+34]==0x0f0f0f);
+            check(pixels[row*640+34]==0xdfdfdf);
+            check(pixels[(row+1)*640+34]==0x0f0f0f);
+        }
         unsigned edge=0;
         for(unsigned y=195;y<205;++y)edge+=pixels[y*640+33]&255;
         check(!lag||edge>previous_edge);
         previous_edge=edge;
     }
+    auto last_subpixel=source,next_row=source;
+    filter_stage_background(last_subpixel,scroll_subpixels-1,bottom);
+    filter_stage_background(next_row,scroll_subpixels,bottom);
+    check(last_subpixel==next_row);
 }
 
 void measured_frame_rate(){
@@ -987,6 +1006,29 @@ void original_gameplay_lock(){
     const auto browser_stall=cadence.deadline()+150'000;
     check(cadence.consume_browser(browser_stall)==3&&cadence.late_us>0);
     check(!cadence.consume_browser(browser_stall)&&cadence.deadline()>browser_stall);
+
+    // 56.423 Hz remains the game clock, even when the next repaint has no
+    // tick due. A scrolling background still moves on every refresh.
+    for(unsigned hz:{60u,120u,144u})for(unsigned pace:{1u,2u})for(int stage:{0,2,3}){
+        cadence.reset(start);full={};full_ticks=0;
+        StageScroll scroll(stage);
+        unsigned previous=0,empty=0;
+        for(unsigned paint=0;paint<=hz*3;++paint){
+            const auto now=start+paint*1'000'000ull/hz;
+            const auto count=cadence.consume_browser(now);
+            const auto steps=full.advance(pace,1,1,count);
+            full_ticks+=steps;empty+=steps==0;
+            for(unsigned n=0;n<steps;++n)scroll.finish_tick(90);
+            const auto phase=full.display_phase(pace,scroll_subpixels,cadence.browser_subframe(now,scroll_subpixels));
+            const auto position=scroll.display_pixels*scroll_subpixels-background_scroll_lag(scroll,phase);
+            if(previous){
+                const double movement=double(pc98_refresh_num)*scroll_subpixels*scroll.speed/(pc98_refresh_den*hz*pace*scroll.interval);
+                check(position>previous&&std::abs(double(position-previous)-movement)<=2);
+            }
+            previous=position;
+        }
+        check(full_ticks==170/pace&&empty>0);
+    }
 }
 
 void interpolated_gameplay(const fs::path &root){

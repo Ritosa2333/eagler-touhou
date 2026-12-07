@@ -1,6 +1,6 @@
 // Preserve the source pixel grid at integer scales. At fractional scales,
-// interpolate only between already expanded pixels, so thin edges change
-// coverage instead of alternating between two whole-pixel widths.
+// expand past the destination first. Linear filtering then covers at most
+// one screen pixel at an edge, instead of softening an entire source pixel.
 export function pixelScale(screen) {
     const expanded = new OffscreenCanvas(1,1);
     const pixels = expanded.getContext('2d',{alpha:false});
@@ -12,26 +12,30 @@ export function pixelScale(screen) {
             screen.drawImage(source,0,0,width,height);
             if (exact) return;
         }
-        if (area) {
-            const [left,top,right,bottom] = area;
-            const x = Math.round(left*width/sw), y = Math.round(top*height/sh);
+        const [left,top,right,bottom] = area ?? [0,0,sw,sh];
+        const xScale=width/sw,yScale=height/sh;
+        const sx0=Math.max(0,left-1),sy0=Math.max(0,top-1);
+        const sx1=Math.min(sw,right+1),sy1=Math.min(sh,bottom+1);
+        const cropWidth=sx1-sx0,cropHeight=sy1-sy0;
+        const x=Math.round(left*xScale),y=Math.round(top*yScale);
+        if(area){
             screen.save();
             screen.beginPath();
-            screen.rect(x,y,Math.round(right*width/sw)-x,Math.round(bottom*height/sh)-y);
+            screen.rect(x,y,Math.round(right*xScale)-x,Math.round(bottom*yScale)-y);
             screen.clip();
         }
-        const w = sw * Math.max(1,Math.floor(width/sw));
-        const h = sh * Math.max(1,Math.floor(height/sh));
-        if (w !== sw || h !== sh) {
+        const w = cropWidth * Math.ceil(xScale), h = cropHeight * Math.ceil(yScale);
+        screen.imageSmoothingEnabled = true;
+        screen.imageSmoothingQuality = 'low';
+        if (w === cropWidth && h === cropHeight) {
+            screen.drawImage(source,0,0,width,height);
+        } else {
             if (expanded.width !== w) expanded.width = w;
             if (expanded.height !== h) expanded.height = h;
             pixels.imageSmoothingEnabled = false;
-            pixels.drawImage(source,0,0,w,h);
-            source = expanded;
+            pixels.drawImage(source,sx0,sy0,cropWidth,cropHeight,0,0,w,h);
+            screen.drawImage(expanded,sx0*xScale,sy0*yScale,cropWidth*xScale,cropHeight*yScale);
         }
-        screen.imageSmoothingEnabled = true;
-        screen.imageSmoothingQuality = 'low';
-        screen.drawImage(source,0,0,width,height);
         if (area) screen.restore();
     };
 }

@@ -39,7 +39,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const picker = document.createElement('input');
     picker.type = 'file';
     picker.accept = '.rep';
-    let wasm, cells, lastError, image, stopped = false, timer, frames = 0;
+    let wasm, cells, lastError, image, stopped = false, paint, timer, frames = 0;
     const listeners = new AbortController();
     const listen = (target,type,fn,options) => target.addEventListener(type,fn,{...options,signal:listeners.signal});
     let audio, audioPaused = false, playbackPaused = false, roomPaused = false;
@@ -238,8 +238,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     function stop() {
         if (stopped) return;
         stopped = true;
-        if(confirmedCoop)clearTimeout(timer);
-        else cancelAnimationFrame(timer);
+        cancelAnimationFrame(paint);
+        clearTimeout(timer);
         resize.disconnect();
         listeners.abort();
         music.select(null);
@@ -359,7 +359,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
                 Math.round(x*framebuffer.width/640),Math.round(y*framebuffer.height/400),0);
         },
         pausePlayback(value){if(playbackPaused!==value){playbackPaused=value;if(!value)syncMusic();updateAudioPause();}},
-        present:frame,
+        present:present,
         health:() => ({frames,gameFrame:(confirmedCoop?wasm._soew_full_coop_frame():wasm._soew_full_logic_frames())>>>0,audio:{state:audio?.state ?? 'suspended',
             musicTrack:wantedTrack,playing:music.playing&&(!confirmedCoop||confirmedCoop.music===3||pcm.playing)&&
                 !roomPaused&&!playbackPaused&&!audioPaused&&audio?.state==='running',
@@ -374,17 +374,23 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         },
         hash: () => wasm._soew_full_confirmed_hash() >>> 0,
     };
-    function frame() {
+    function present() {
         if (stopped) return;
+        if(!confirmedCoop||manualFrames)beforeFrame?.(player);
+        wasm._soew_host_frame();
+        if (!stopped&&!manualFrames)paint=requestAnimationFrame(present);
+    }
+    // Confirmed input keeps its own clock even when the display stops
+    // requesting frames. Visible rendering follows the browser compositor.
+    function pollConfirmed() {
+        if(stopped)return;
         beforeFrame?.(player);
-        const wait = wasm._soew_host_frame();
-        if (!stopped && !manualFrames) {
-            // Mobile browsers defer timers while dispatching touch input.
-            timer = confirmedCoop ? setTimeout(frame,Math.ceil(wait)) : requestAnimationFrame(frame);
-        }
+        if(document.hidden&&!stopped)wasm._soew_host_frame();
+        if(!stopped)timer=setTimeout(pollConfirmed,8);
     }
     resize.observe(canvas);
     focus();
-    frame();
+    present();
+    if(confirmedCoop&&!manualFrames)pollConfirmed();
     return player;
 }

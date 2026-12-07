@@ -85,7 +85,8 @@ try{
     EAGLER_DEVELOPMENT_GAMES:'th02',EAGLER_TOUHOU_NETPLAY_RELAY:`ws://127.0.0.1:${relayPort}`,
   });
   let ready=false;
-  for(let i=0;i<30&&!ready;++i){
+  const deadline=Date.now()+20000;
+  while(!ready&&Date.now()<deadline){
     ready=await fetch(base).then(r=>r.ok,()=>false);
     if(!ready)await sleep(200);
   }

@@ -40,6 +40,10 @@ struct DisplayCadence {
         frame=due;
         return static_cast<unsigned>(std::min<std::uint64_t>(elapsed,3));
     }
+    unsigned browser_subframe(std::uint64_t now_us,unsigned scale)const{
+        const auto period=period_numerator();
+        return unsigned(((now_us-origin_us)*rate%period)*scale/period);
+    }
 };
 
 // At native speed each rendered retrace provides at most one logic step,
@@ -55,6 +59,9 @@ struct LockedGameClock {
     }
     unsigned subframe(unsigned slowdown,unsigned scale,unsigned num=1,unsigned den=1)const{
         return slowdown==1&&num==den?scale:unsigned(std::min<std::uint64_t>(scale,retraces*scale/(std::uint64_t(slowdown)*den)));
+    }
+    unsigned display_phase(unsigned slowdown,unsigned scale,unsigned fraction,unsigned num=1,unsigned den=1)const{
+        return unsigned(std::min<std::uint64_t>(scale,(retraces*scale+std::uint64_t(fraction)*num)/(std::uint64_t(slowdown)*den)));
     }
 };
 

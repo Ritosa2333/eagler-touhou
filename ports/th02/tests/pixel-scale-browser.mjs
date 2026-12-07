@@ -13,6 +13,25 @@ try {
         const {pixelScale} = await import(url);
         const source = new OffscreenCanvas(640,400);
         const ink = source.getContext('2d',{alpha:false});
+        function edgeWidth(width,height){
+            const canvas=new OffscreenCanvas(width,height);
+            const screen=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+            const draw=pixelScale(screen);
+            const mixed=data=>data.filter((p,i)=>i%4===0&&p>0&&p<255).length;
+            let horizontal=0,vertical=0;
+            for(let edge=100;edge<120;++edge){
+                ink.clearRect(0,0,640,400);
+                ink.fillStyle='#fff';
+                ink.fillRect(edge,0,640-edge,400);
+                draw(source,width,height,[32,16,416,384]);
+                horizontal=Math.max(horizontal,mixed(screen.getImageData(Math.round(edge*width/640)-4,Math.floor(height/2),9,1).data));
+                ink.clearRect(0,0,640,400);
+                ink.fillRect(0,edge,640,400-edge);
+                draw(source,width,height,[32,16,416,384]);
+                vertical=Math.max(vertical,mixed(screen.getImageData(Math.floor(width/2),Math.round(edge*height/400)-4,1,9).data));
+            }
+            return {width,height,horizontal,vertical};
+        }
         function measure(height,filtered) {
             const canvas = new OffscreenCanvas(640,height);
             const screen = canvas.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -44,13 +63,16 @@ try {
             const span = values => Math.max(...values)-Math.min(...values);
             return {height,filtered,nearest:span(baseline),scaled:span(scaled)};
         }
-        return [300,400,680,800,1080].flatMap(h=>[false,true].map(filtered=>measure(h,filtered)));
+        return {scroll:[300,400,640,680,800,1080].flatMap(h=>[false,true].map(filtered=>measure(h,filtered))),
+            edges:[[880,550],[1024,640],[1280,800],[1728,1080]].map(([w,h])=>edgeWidth(w,h))};
     },`data:text/javascript;base64,${module.toString('base64')}`);
-    console.table(results);
-    for (const {height,filtered,nearest,scaled} of results) {
+    console.table(results.scroll);
+    console.table(results.edges);
+    for (const {height,filtered,nearest,scaled} of results.scroll) {
         if (height%400===0) assert.equal(scaled,0);
         else assert(scaled<nearest/2,JSON.stringify({height,filtered,nearest,scaled}));
     }
+    for(const edge of results.edges)assert(edge.horizontal<=1&&edge.vertical<=1,JSON.stringify(edge));
 } finally {
     await browser.close();
 }

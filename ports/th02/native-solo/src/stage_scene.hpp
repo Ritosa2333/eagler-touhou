@@ -59,22 +59,35 @@ struct Stage5RoadFade {
 inline void filter_stage_background(std::span<std::uint32_t> pixels,unsigned lag,int terrain_bottom){
     const int whole=int(lag/scroll_subpixels);
     const unsigned phase=(lag%scroll_subpixels+2)/4;
-    // Combine a fixed [1 2 1]/4 vertical filter with fractional scroll.
-    // Without the prefilter, one-pixel stripes disappear at half a pixel
-    // and return at integer positions, modulating contrast as the map moves.
-    const unsigned wa=64-phase,wb=128-phase,wc=64+phase,wd=phase;
+    // Keep seven eighths of an ordinary texel at integer positions.
+    // Exact one-row alternation still needs the stronger filter: otherwise
+    // its contrast pulses as it passes through the half-pixel positions.
+    const unsigned next_near=(phase+2)/4,prior_near=16-next_near;
+    const unsigned prior_center=224-(13*phase+2)/4,next_center=240-prior_center;
     constexpr unsigned rb=0x00ff00ff,green=0x0000ff00;
     const auto raw=[&](int y){return pixels.data()+std::min(y,terrain_bottom-1)*640+32;};
     std::array<std::uint32_t,384> previous;
     if(!whole)std::copy_n(raw(15),384,previous.begin());
     for(int y=16;y<384;++y){
         auto *out=raw(y);
-        const auto *a=whole?raw(y+whole-1):previous.data(),*b=raw(y+whole),*c=raw(y+whole+1),*d=raw(y+whole+2);
+        const auto *a=whole?raw(y+whole-1):previous.data(),*b=raw(y+whole),*c=raw(y+whole+1),
+                   *d=raw(y+whole+2),*e=raw(y+whole+3);
         for(int x=0;x<384;++x){
             const auto ca=a[x],cb=b[x],cc=c[x],cd=d[x];
             if(!whole)previous[x]=cb;
-            out[x]=((((ca&rb)*wa+(cb&rb)*wb+(cc&rb)*wc+(cd&rb)*wd)>>8)&rb)|
-                   ((((ca&green)*wa+(cb&green)*wb+(cc&green)*wc+(cd&green)*wd)>>8)&green);
+            const bool strong_b=ca==cc&&cb==cd,strong_c=cb==cd&&cc==e[x];
+            if(strong_b&&strong_c){
+                // The four taps reduce to equal coverage of the two colors.
+                out[x]=(ca&cb)+(((ca^cb)&0x00fefefe)>>1);
+            }else{
+                // Select the strength for each source texel before blending,
+                // so a moving edge cannot jump at the next integer row.
+                const unsigned s0=strong_b?64-phase-prior_near:0,s1=strong_c?phase-next_near:0;
+                const unsigned wa=prior_near+s0,wb=prior_center-2*s0+s1,
+                               wc=next_center+s0-2*s1,wd=next_near+s1;
+                out[x]=((((ca&rb)*wa+(cb&rb)*wb+(cc&rb)*wc+(cd&rb)*wd)>>8)&rb)|
+                       ((((ca&green)*wa+(cb&green)*wb+(cc&green)*wc+(cd&green)*wd)>>8)&green);
+            }
         }
     }
     std::fill_n(raw(15),384,0u);

@@ -1633,7 +1633,7 @@ private:
         const bool filter_terrain=smooth_background&&scroll_terrain;
         const unsigned lag=filter_terrain?background_scroll_lag(scroll,motion.phase):0;
         const int terrain_top=filter_terrain?15:16;
-        const int terrain_bottom=filter_terrain?384+std::min(1+scroll_sample_rows(lag),int(scroll.display_pixels)):384;
+        const int terrain_bottom=filter_terrain?384+std::min(2+scroll_sample_rows(lag),int(scroll.display_pixels)):384;
         const unsigned anim_phase=motion.previous?motion.phase:motion_subpixels;
         const bool weather_frame=story_weather&&stage<=1;
         auto road_palette=ambient_.palette(background.palette,reduced_effects);
