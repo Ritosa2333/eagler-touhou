@@ -3,8 +3,8 @@ $ErrorActionPreference='Stop'
 $repository=Resolve-Path (Join-Path $PSScriptRoot '../../..')
 Push-Location $repository
 try {
-  # 联机包同时分发单机 Runtime；必须从当前单机源码重新生成，不能复用可能过期的 runtime。
-  node ports/thkkd/scripts/build-eagler.mjs
+  if($SkipCompile){node ports/thkkd/scripts/build-eagler.mjs --package-only}
+  else {node ports/thkkd/scripts/build-eagler.mjs}
   if($LASTEXITCODE){throw '单机 WASM 构建失败'}
   if($SkipCompile){node ports/thkkd-mp/scripts/build-eagler.mjs --package-only}
   else {node ports/thkkd-mp/scripts/build-eagler.mjs}
