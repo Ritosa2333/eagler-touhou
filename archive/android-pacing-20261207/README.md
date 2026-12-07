@@ -68,7 +68,38 @@ arm64 APK 约 2.13 MiB，外置数据、音乐和字体已传入 TYH212U 并逐�
 | osu! / osu-framework `fe47c276c0e9`，SDL3 | [#6682](https://github.com/ppy/osu-framework/pull/6682) 已修正仅桌面显式设置交换间隔的限制。[共用时钟](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework/Timing/ThrottledFrameClock.cs)累计补偿睡眠误差；[帧率配置](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework/Platform/GameHost.cs#L1331)支持刷新率的 2/4/8 倍及无上限选项；[Android 交换](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework.Android/AndroidGameHost.cs#L53)在交换前设置当前呈现时间戳，只有开启同步时才另等显示信号。 |
 | DDNet `abddbb127675`，SDL2 | 有正式 [Android 构建入口](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/docs/BUILDING-android.md)。[默认配置](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/shared/config_variables.h#L432)关闭同步，客户端更新与渲染限制默认均为 0，即不主动限频。启用限制时，[主循环](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/client/client.cpp#L3460)分别维护更新和绘制截止时间，网络可提前唤醒等待。它不是每帧睡一个刷新周期的模型。 |
 
-现有固定截止时间已经补偿累积睡眠漂移。下一步对照重点是 Android 呈现时间戳、队列等待与渲染目标频率；不能仅凭其他项目的选项承诺本机流畅度。高于屏幕频率渲染会增加负载，需要结合功耗取舍，当前未采用。游戏 60 Hz 与联机时钟继续独立验收。
+现有固定截止时间已经补偿累积睡眠漂移。呈现时间戳的单变量结果见下节，队列等待与渲染目标频率继续定位。高于屏幕频率渲染会增加负载，需要结合功耗取舍，当前未采用。游戏 60 Hz 与联机时钟继续独立验收。
+
+### 呈现时间戳对照
+
+沿 osu! Android 路径，在交换前调用 `eglPresentationTimeANDROID`，只增加一个文件的 23 行。使用 `CLOCK_MONOTONIC` 绝对纳秒，符合 [EGL 时间域约定](https://registry.khronos.org/EGL/extensions/ANDROID/EGL_ANDROID_presentation_time.txt)。交换间隔为 0，软件呈现目标为 90 Hz，游戏逻辑为 60 Hz；预测、Java 入口和 SDL 不变。APK 内容变化为游戏库及签名，其他条目逐字节一致。
+
+TYH212U Android 11 横屏，从正常入口播放同一第四关演示和种子，按 A、B、B、A 顺序各采集约 22 秒，统计末约 20 秒。A 为已有无同步软件节拍包，B 增加时间戳。屏幕周期均为 11.111 ms，电池温度为 22.4～22.7°C。
+
+| 顺序 | 有效相邻显示间隔 | P99 / 最大 ms | 超过周期 1.25 倍的间隔 |
+| --- | --- | --- | --- |
+| 1 A | 1644 | 22.27 / 33.38 | 149 |
+| 2 B | 1670 | 22.26 / 33.38 | 126 |
+| 3 B | 1655 | 22.26 / 33.36 | 138 |
+| 4 A | 1665 | 22.28 / 33.36 | 129 |
+
+时间戳调用成功，两组长间隔计数范围重叠，P99 均约 22.26 ms；单加时间戳不足以解决本机 90 Hz 卡顿，不替换正式节拍策略。B 三次前后台恢复保持同一进程，恢复后绘制正常。arm64 APK 为 2,235,315 字节，SHA-256 为 `b73e9d5dbfb0d8556a87fa358d692a0428870c72d699c338d49ee9544fc149d5`，已重新安装到该手机。
+
+本次统计来自 SurfaceFlinger 的已知显示时间，未对齐具体逻辑游标，不能作为完整丢帧率或物理触控延迟。60 Hz、RMX5080、完整录像和功耗未由本轮覆盖；熄屏导致的启动超时未纳入采样。[增量及完整源码补丁、构建身份、四轮原始记录与恢复截图](upstream-th07-android-presentation-time.zip)
+
+### osu! 官方 Android 版实测
+
+TYH212U 安装未经修改的 [osu! 2026.1117.0-lazer 官方 APK](https://github.com/ppy/osu/releases/tag/2026.1117.0-lazer)，安装哈希与发布方一致。通过游戏导入入口载入官方附带曲包《Tear Rain》的 Insane 难度，开启 Autoplay。配置为默认 `FrameSync = Limit2x`，即两倍刷新率限频的无同步路径。运行日志确认 SDL 3.5.0 `ea7a2da`、GLES 3.2、Mali-G57。
+
+每段采集约 22 秒，统计末约 20 秒的 SurfaceFlinger 已知显示时间。三段处于同一谱面的不同位置；第一段屏幕为 90 Hz，后两段系统已切为 60 Hz，按各段实际周期统计。
+
+| 谱面采样 | 实际屏幕 Hz | 有效相邻显示间隔 | P99 / 最大 ms | 超过周期 1.25 倍的间隔 |
+| --- | --- | --- | --- | --- |
+| 1 | 90 | 1798 | 11.20 / 11.38 | 0 |
+| 2 | 60 | 1200 | 16.74 / 16.90 | 0 |
+| 3 | 60 | 1200 | 16.75 / 16.94 | 0 |
+
+这台设备在上述 SDL3、GLES 与无同步配置下可以平稳呈现游戏画面。与 th07 的差异包含两倍限频、SDL 版本及游戏负载，不能据此单独认定收益来自倍频，更不能用界面配置证明驱动的底层交换状态。本轮未测物理触控延迟或功耗。[安装身份、配置、谱面哈希、截图与原始显示记录](osu-android-pacing.zip)
 
 ## 原版显示路径对照
 
