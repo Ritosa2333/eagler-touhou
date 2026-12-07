@@ -2,7 +2,7 @@
 #include "core/stages/ExBossLateTimelineEngine.hpp"
 namespace kaikeidou { namespace ex_boss_late_timeline_detail {
 inline void Engine::phase20(){
-    if(player.word(0x2c)){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
+    if(multiplayer::any_bombing(player)){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
     if(t.frame==100){
         const auto initialize=[&](std::uint32_t slot,std::uint32_t kind){auto& item=items.items[slot];item.word(0,1);item.word(0x10,0);item.word(8,kind);item.word(4,0);item.word(0xc,0);item.quad(0x18,enemy().quad(0x38));if(compare(m.i(0),m.q(item.quad(0x18)))>0)item.quad(0x18,0);else if(compare(m.c(0x6d1cb0),m.q(item.quad(0x18)))<0)item.quad(0x18,constant(0x6d1cb0));item.quad(0x20,enemy().quad(0x40));};
         for(unsigned i=0;i<3;++i){const auto base=m.store(m.mul(random.real_number(constant(0x6d1c60),precision),m.c(0x6d1950)));

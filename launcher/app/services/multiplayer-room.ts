@@ -836,6 +836,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           // Older relay admission can race the player's stream startup. TH09
           // supports late join, so retain the seat and retry this same run.
           retrySpectatorAdmission();
+        } else if (message.code === 'runtime-version' && product === 'thkkdmp') {
+          ports.notify(ports.translate('multiplayer.runtimeVersionMismatch'));
+          resourcesChanged();
         } else if (message.code === 'movement-policy') {
           const seat = Number(message.seat);
           if (room) room.disableCheatMovement = true;
@@ -1204,6 +1207,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (ready) {
       await prepareResources(true);
       if (!current(ownedEpoch) || state.preparation?.status !== 'ready') return;
+      if (product === 'thkkdmp' && !preparedRuntimeGeneration) {
+        ports.notify(ports.translate('multiplayer.runtimeCheckFailed'));
+        return;
+      }
       if (preparedRuntimeGeneration && !runtimeVersionsSupported) {
         ports.notify(ports.translate('multiplayer.runtimeRelayUpgrade'));
         return;
@@ -1410,6 +1417,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function runtimeOptions(): MultiplayerRuntimeOptions {
     if (!room || !product || pendingLoadout)
       throw new Error(ports.translate('multiplayer.roomStateInvalid'));
+    if (product === 'thkkdmp' && !preparedRuntimeGeneration)
+      throw new Error(ports.translate('multiplayer.runtimeCheckFailed'));
     if (preparedRuntimeGeneration && (!runtimeVersionsSupported || !room.runtimeGeneration))
       throw new Error(ports.translate('multiplayer.runtimeCheckFailed'));
     if (preparedRuntimeGeneration && preparedRuntimeGeneration !== room.runtimeGeneration)

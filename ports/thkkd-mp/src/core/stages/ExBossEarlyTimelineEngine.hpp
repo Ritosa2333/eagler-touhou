@@ -1,4 +1,5 @@
 #pragma once
+#include "multiplayer/FrameHooks.hpp"
 #include "core/stages/ExBossEarlyTimelineServices.hpp"
 #include "core/stages/ExBossEarlyTimelineArithmetic.hpp"
 #include "core/stages/ExBossEarlyTimelineEmission.hpp"

@@ -2,7 +2,7 @@
 #include "core/stages/ExBossMiddleTimelineEngine.hpp"
 namespace kaikeidou { namespace ex_boss_middle_timeline_detail {
 inline void Engine::phase14(){
-    if(player.word(0x2c)){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
+    if(multiplayer::any_bombing(player)){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
     if(character==0)phase14_reimu();else if(character==1)phase14_marisa();else phase14_sanae();
 }
 inline void Engine::phase14_reimu(){

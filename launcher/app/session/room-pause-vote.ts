@@ -38,8 +38,8 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
     paused.current = null;
     setVisible(false);
     const {runtime, epoch} = latest.current;
-    sendPauseToggle(runtime, epoch);
     document.getElementById('gameFrame')?.focus({preventScroll: true});
+    sendPauseToggle(runtime, epoch);
   }, [matches]);
 
   const {runtime, epoch, enabled} = options;

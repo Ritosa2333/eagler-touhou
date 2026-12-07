@@ -5,7 +5,7 @@ import {SpectatorSession} from './spectator-session.mjs';
 const invalid=0xffffffff;
 export class NetworkSession {
   constructor(simulation){this.simulation=simulation;this.core=simulation.core;this.started=false;this.correctingTo=0;this.rollbackCount=0;this.maxRollback=0;this.resimulated=0;}
-  check(value){if(value<0)throw Error(this.core.UTF8ToString(this.core._thkkd_net_error()));return value;}
+  check(value){if(value<0){const message=this.core.UTF8ToString(this.core._thkkd_net_error());throw Error(message==='Peer gameplay contracts differ'?'联机程序版本或开局参数不一致，请返回房间，更新程序后双方重新准备。':message);}return value;}
   words(pointer,count){return [...this.core.HEAPU32.subarray(pointer>>>2,(pointer>>>2)+count)];}
   status(){const v=this.words(this.core._thkkd_net_status(),14);return {ready:!!v[0],delay:v[1],last:v[2],confirmed:v[3],rollback:v[4],captured:v[5],sent:v[6],received:v[7],repairs:v[8],mode:v[9],calibrating:!!v[10],finishing:!!v[11],retired:!!v[12],disconnected:!!v[13],route:this.core.UTF8ToString(this.core._thkkd_net_route()),rollbacks:this.rollbackCount,maxRollback:this.maxRollback,resimulated:this.resimulated};}
   async connect({url,sessionId,local=0,mode='rollback',delay=0,automatic=true,allowWebsocketFallback=false,spectatorId=null,...options}){

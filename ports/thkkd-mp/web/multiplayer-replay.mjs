@@ -1,6 +1,6 @@
 import {normalizeInput,packInput,unpackInput} from './multiplayer-input.mjs';
 const magic=new TextEncoder().encode('THKKDMP1');
-export const MULTIPLAYER_REPLAY_VERSION='0.13';
+export const MULTIPLAYER_REPLAY_VERSION='0.14';
 export const MAX_REPLAY_FRAMES=60*60*60*6;
 const sha256K=new Uint32Array([
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,

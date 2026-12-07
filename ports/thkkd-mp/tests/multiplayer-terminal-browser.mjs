@@ -98,7 +98,7 @@ try{
     assert.equal(await active[0].evaluate(()=>__thkkdPeerTransport?.disconnected),false,'终局后同伴退出不弹出联机连接窗口');
     await saveNew(active[0],{failFirst:true});
     const saved=await inspect(active[0],'replay/mp-A.thkkdmpr');
-    assert.equal(saved.exit.status,'success');assert.equal(saved.version,'0.13');assert.equal(saved.ending,'complete');assert.equal(saved.result,'ending');assert.equal(saved.count,savePeers[0].frames);assert.equal(saved.players,2);assert.equal(saved.difficulty,1);
+    assert.equal(saved.exit.status,'success');assert.equal(saved.version,'0.14');assert.equal(saved.ending,'complete');assert.equal(saved.result,'ending');assert.equal(saved.count,savePeers[0].frames);assert.equal(saved.players,2);assert.equal(saved.difficulty,1);
     const row=await active[0].evaluate(()=>{const ui=__thkkdRuntime.platform.multiplayerReplay;ui.invalidate();return ui.row(0);});
     const fields=row.split('\t');assert.equal(fields[1],'1');assert.equal(fields[3],'2P');assert.equal(fields[4],'R1 M2');assert.equal(fields[5],'Normal');assert.equal(fields[7],'CLEAR');
     report.saveFlow={ending:true,pages:flows[0].pagesSeen.length,nativePrompt:true,nativeList:true,nativeName:true,noDialog:true,otherPlayerExited:true,path:'replay/mp-A.thkkdmpr',version:saved.version,count:saved.count,result:saved.result,listRow:fields.slice(2).join(' '),status:'passed'};console.log(JSON.stringify(report.saveFlow));
