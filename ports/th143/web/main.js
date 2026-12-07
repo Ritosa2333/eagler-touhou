@@ -1,21 +1,21 @@
-import {ScenePreviewStore} from './scene-preview-store.mjs?v=20261205hermite40';
-import {attachThprac} from './thprac.mjs?v=20261205hermite40';
-import {OriginalResources} from './resources.mjs?v=20261205hermite40';
+import {ScenePreviewStore} from './scene-preview-store.mjs?v=20261207tracking41';
+import {attachThprac} from './thprac.mjs?v=20261207tracking41';
+import {OriginalResources} from './resources.mjs?v=20261207tracking41';
 import {OriginalAudio} from './ogg-audio.mjs';
 import {HostFiles,LauncherReplays,savePath} from './host-files.mjs';
 import {readMotion,createTouchInput} from './host-motion.mjs';
 import {OriginalSoundEffects} from './sound-effects.mjs';
-import {createRenderer} from './renderer.mjs?v=20261205hermite40';
+import {createRenderer} from './renderer.mjs?v=20261207tracking41';
 import {bankList} from './original-code.mjs';
 import {readScene,installScene,sceneIdentity} from './scene-loader.mjs';
 import {SceneRecords} from './scene-records.mjs';
 import {ProgressStore} from './progress-store.mjs';
 import {ScoreStore} from './score-store.mjs';
 import {decodeReplay} from './replay-codec.mjs';
-import {ReplayTiming,replaySpeed} from './replay-timing.mjs?v=20261205hermite40';
-import {MenuDirectionRepeat} from './menu-input.mjs?v=20261205hermite40';
-import {createStageBackground} from './stage-background.js?v=20261205hermite40';
-import createBoot from './runtime.mjs?v=20261205hermite40';
+import {ReplayTiming,replaySpeed} from './replay-timing.mjs?v=20261207tracking41';
+import {MenuDirectionRepeat} from './menu-input.mjs?v=20261207tracking41';
+import {createStageBackground} from './stage-background.js?v=20261207tracking41';
+import createBoot from './runtime.mjs?v=20261207tracking41';
 const canvas=document.querySelector('#game'),renderer=createRenderer(canvas);
 const resources=new OriginalResources();
 const files=new HostFiles();
@@ -168,7 +168,7 @@ async function startStage(s,overrideReplay=null){
 }
 async function boot(dataUrl){
  await files.open();scoreStore=new ScoreStore(recordStorage);if(files.rows.has('scoreth143.dat'))scoreStore.import(files.read('scoreth143.dat'));records=new SceneRecords(scoreStore,(...args)=>scoreStore.trackRecord(...args));progress=new ProgressStore(scoreStore);
- status.textContent='正在初始化运行时';message.textContent='';const wasmResponse=await fetch('./runtime.wasm?v=20261205hermite40',{cache:'no-cache'});if(!wasmResponse.ok)throw Error('运行时载入失败：HTTP '+wasmResponse.status);const wasmBinary=new Uint8Array(await wasmResponse.arrayBuffer());runtime=await createBoot({wasmBinary,locateFile:name=>`./${name}?v=20261205hermite40`});
+ status.textContent='正在初始化运行时';message.textContent='';const wasmResponse=await fetch('./runtime.wasm?v=20261207tracking41',{cache:'no-cache'});if(!wasmResponse.ok)throw Error('运行时载入失败：HTTP '+wasmResponse.status);const wasmBinary=new Uint8Array(await wasmResponse.arrayBuffer());runtime=await createBoot({wasmBinary,locateFile:name=>`./${name}?v=20261207tracking41`});
  runtime._stage_seed(Date.now()&65535);records.publish(runtime);progress.restore(runtime);const replayOpening=openReplays();
  const metadata=await resources.open(dataUrl);menus=metadata;audio.music=menus.music;canvas.dataset.archive='th143.dat';canvas.dataset.archiveEntries=String(metadata.entries);for(const d of metadata.declarations)runtime._boot_declaration(d.day,d.width,d.lineCount);
  total=bankList.filter(b=>b.slot<7||b.slot===17||b.slot===18||b.slot===19||b.slot===29).length;loaded=0;
