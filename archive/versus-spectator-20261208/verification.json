@@ -1,6 +1,13 @@
 {
   "scope": "Local native builds and isolated two-player browser sessions with a receive-only spectator",
   "baseCommit": "4637149f852944700efd6c3fd27b19934aa157e9",
+  "surrenderRecovery": {
+    "seed": 1947,
+    "baselineFailure": "boundary_unavailable at surrender transition frame 1 (zero-based)",
+    "speculativeCorrections": 480,
+    "surrenderBoundaryCorrections": 2,
+    "matchingStateRecordingAndPixels": true
+  },
   "unitTests": {
     "passed": 116,
     "failed": 0

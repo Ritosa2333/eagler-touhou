@@ -808,6 +808,14 @@ replace('src/app/main/main_process.cpp',
 replace('src/app/main/main_process.cpp',
         '\tif(!rollback_boundary_available()) {\n\t\treturn std::unexpected(MainProcessRollbackError{',
         '\tif(!rollback_boundary_available() && !th03_semantic_boundary) {\n\t\treturn std::unexpected(MainProcessRollbackError{')
+replace('src/app/main/main_process.cpp',
+        '\tconst auto recovery = capture_rollback(recovery_scratch);',
+        '''\t// The target is already validated. A transactional recovery copy may
+\t// contain the unfinished presenter state that caused this rewind.
+\tconst auto boundary = th03_semantic_boundary;
+\tth03_semantic_boundary = 1;
+\tconst auto recovery = capture_rollback(recovery_scratch);
+\tth03_semantic_boundary = boundary;''')
 replace('src/app/main/main_process_driver.cpp',
         "\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);",
         "\tif(th03_semantic_speculative && stepped->status != StepStatus::running && (stepped->status != StepStatus::phase_transition || context_before == InputContext::pause || (operations_.deferred_frame_pending && operations_.deferred_frame_pending(operations_.context)))) { th03_semantic_boundary = 1; return MainProcessDriverTick{}; }\n\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);")
