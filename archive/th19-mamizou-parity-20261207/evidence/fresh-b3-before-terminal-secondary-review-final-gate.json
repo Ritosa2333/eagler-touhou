@@ -1,0 +1,11 @@
+{
+  "accepted": false,
+  "passed": 4,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "sourceAndHarnessFrozen": true,
+  "inheritedOld28Gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old28-final-gate.json",
+  "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\results.json",
+  "githubPushAuthorized": false
+}

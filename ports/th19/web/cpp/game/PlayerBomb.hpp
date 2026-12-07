@@ -98,6 +98,13 @@ struct PlayerBomb {
     y=std::floor((y-1.f)*100.f)/100.f;
     angle=std::remainder(angle+.0872664626f,6.283185307179586f);
    }
+   // Mamizou 41f008/41f010 snaps the base before 41f141 subtracts 0.1.
+   // Keep single-precision grid updates, including a stationary negative X.
+   if(ch==9){
+    x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;
+    // 41f008 precedes the clock gate; terminal callbacks skip 41f141 and areas.
+    if(frame+1>=duration){++frame;return;}
+   }
    if(ch==9||ch==10)y-=.1f;
    const float start=ch>=9?24.f:1.f;
    const float t=nativeEase(ch==4?1:4,float(frame+1)/((ch==7||ch==8)?20:duration));

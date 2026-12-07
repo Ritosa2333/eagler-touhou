@@ -1,0 +1,326 @@
+[
+  {
+    "seed": 497275048,
+    "secondary": 129383512,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-497275048\\present-driy5fpk",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-LO9Fa0",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 14946,
+        "web": 789147978,
+        "original": 999974707
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-LO9Fa0\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          14946,
+          14946
+        ],
+        [
+          14956,
+          14956
+        ],
+        [
+          14966,
+          14966
+        ],
+        [
+          14976,
+          14976
+        ],
+        [
+          20978,
+          20978
+        ],
+        [
+          20988,
+          20988
+        ],
+        [
+          20998,
+          20998
+        ],
+        [
+          21008,
+          21008
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-497275048.json"
+  },
+  {
+    "seed": 501419466,
+    "secondary": 160022558,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-501419466\\present-5j_yhi8n",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-CZVZGR",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 18579,
+        "web": 1310930885,
+        "original": 1449209477
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35997,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-CZVZGR\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          18579,
+          18579
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-501419466.json"
+  },
+  {
+    "seed": 1719629631,
+    "secondary": 660310798,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1719629631\\present-e9a3yf0a",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-dOe3mM",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 1242,
+        "web": 104564862,
+        "original": 1313565924
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-dOe3mM\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          1242,
+          1242
+        ],
+        [
+          18853,
+          18857
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1719629631.json"
+  },
+  {
+    "seed": 1454063187,
+    "secondary": 554588017,
+    "phase": "FAIL",
+    "webPass": false,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1454063187\\present-_r5bf3le",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": false,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 15935,
+        "web": 1433166912,
+        "original": 1391110116
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": {
+        "frame": 15935,
+        "web": 1433166912,
+        "original": 1391110116
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": false
+    }
+  },
+  {
+    "seed": 1353215461,
+    "secondary": 1787956061,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1353215461\\present-g_te20zt",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-O2iFEF",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 27832,
+        "web": 1161941258,
+        "original": 478148638
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-O2iFEF\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          27832,
+          27832
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1353215461.json"
+  }
+]

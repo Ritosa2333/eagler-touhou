@@ -1,0 +1,102 @@
+{
+  "seed": 1454063187,
+  "secondary": 554588017,
+  "acceptedAsNonSubstantive": true,
+  "gameplayAligned": true,
+  "terminalSecondaryOnlyAccepted": true,
+  "checks": {
+    "firstActualFull36000Complete": true,
+    "firstActualGameplayAllExact": true,
+    "originalStrictFailedTailRetained": true,
+    "originalAllEarlierSecondaryWindowsRecoverInsideTheirRound": true,
+    "onlyUnacceptedMicroConditionIsFinalSecondaryRecovery": true,
+    "strictEntireNative36000PrefixIdentity": true,
+    "sourceRuntimeAndOriginalHarnessFrozen": true,
+    "sameFrozenWasm": true,
+    "full40000Coverage": true,
+    "onlyTwoPreciselyIdentifiedRenderFlagPrefixDifferences": true,
+    "renderFlagExportIsOnlyRoundAnnouncementVmPresence": true,
+    "primaryExactAll40000": true,
+    "cpuAndPlayerAndClockExactAll40000": true,
+    "allOriginalNonfinalRoundBoundariesBothRngExact": true,
+    "nativeExeHashBoundToOriginal": true,
+    "nativeTraceHashBound": true,
+    "nativeBranchOpcodesDirectlyDecodedFromSameExe": true,
+    "nativeFinalVsMsgFlagStarts33998AndRemains": true,
+    "webReachedThirdWinAndSameFinalTransition": true,
+    "finalDialogueWaitsForManualConfirmation": true,
+    "nextRoundPredicateClosed": true,
+    "noFourthNativeWaveTable": true,
+    "webWaveTableAndRoundNeverAdvanceAfterFinal": true,
+    "noNativeThreatBulletsAfterFinal": true,
+    "noWebThreatBulletsAfterFinal": true,
+    "resultControllersRemainStopped": true,
+    "fixed021AndFullDeclaredBulletCoverage": true,
+    "all40000EnemyBulletsStrictlyExact": true,
+    "noRuntimeOrWaveOrRngOverride": true
+  },
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json",
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "baseFirstRunReportSha256": "0128fb5bf180bf6809c5c3072694f0803d1a4013b386b8c787cd88527aab1a71",
+  "extendedReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fourth-extension\\th19-web-pKgHEJ\\report.json",
+  "extendedReportSha256": "bce3010f7db81a3a86a53e69fcea51143aef6d394193eaf2c5571e5095407ccb",
+  "originalNativePrefixIdentity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\native-prefix-identity-through36000.json",
+  "nativeExeMechanismObservations": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\terminal-mechanism-observations.json",
+  "nativeMechanismSha256": "4ae7aa62801a43ba707ca0c9f9400b3f16bfa97b12cb6d471b861ccec4a6ac5f",
+  "extendedBulletAudit": {
+    "framesCompared": 39998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "originalSecondaryWindow": [
+    33679,
+    36000
+  ],
+  "nativeAndWebFinalMsgFrame": 33998,
+  "exactSimulationPrefixWithTwoRawPresentationDifferences": [
+    {
+      "frame": 10522,
+      "changes": {
+        "announcement": [
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "frame": 18678,
+      "changes": {
+        "announcement": [
+          false,
+          true
+        ]
+      }
+    }
+  ],
+  "fullRawPrefixExactlyEqual": false,
+  "terminalSecondaryRecoveryObserved": false,
+  "strictRawFinalRngRetained": {
+    "web": [
+      2014470623,
+      1810132649
+    ],
+    "native": [
+      2014470623,
+      418497531
+    ]
+  },
+  "visualEvidence": {
+    "image": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\paired-terminal-36541\\frame-36541.png",
+    "sha256": "d6d14610cd44be52683e518a20904e849663a783ff9b8b952d87a0348f51d7cb",
+    "review": "Actual same-frame final VS victory dialogue and portraits on both sides visually inspected; secondary discrepancy explicitly visible in header; gameplay fields match"
+  },
+  "scope": "Only this first-run final-result secondary tail. All active-round secondary windows must recover; nonfinal wave-table boundaries remain exactly equal. Same original EXE final-result flag and decoded MSG/nonfinal-loading branches, current wins reaching target, fixed final wave table, frozen final-dialogue confirmation state, and full40000 gameplay/bullet continuation establish no subsequent wave reseed in this completed fixture match. No change to product, random streams, state, wave tables or.021 tolerance. Two additional replay-prefix announcement-pointer booleans are recorded explicitly as render observations; every other first36000 sample field is exact. This does not grant a general exemption to secondary drift in ongoing rounds.",
+  "rawFailedTailProofRetained": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-secondary-tail-1454063187.json",
+  "sourceAndHarnessChangeDuringBatch": false,
+  "firstFull36000CaptureNotReplaced": true,
+  "verifiedAt": "2026-12-07T00:55:42.131014+00:00"
+}

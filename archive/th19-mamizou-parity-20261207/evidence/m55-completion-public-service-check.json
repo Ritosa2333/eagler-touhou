@@ -1,0 +1,13 @@
+{
+  "url": "http://38.22.95.250:18480/",
+  "directHttpStatus": 200,
+  "passed": 5,
+  "total": 5,
+  "terminalScreenshotStatus": 200,
+  "terminalScreenshotBytes": 2050646,
+  "proxyHttpRequestReturned502ButDirectEndpointWorks": true,
+  "pr214Head": "40cfec6d312b0a1b1b9d156c078cb81a6be18c58",
+  "tsukasaAuthor": "Idle233333",
+  "tsukasaAttributionContainsCodex": false,
+  "mamizouPushPerformed": false
+}

@@ -32,6 +32,13 @@ struct ApplicationCheckpoint {
  decltype(g_confirm_delay) saved_g_confirm_delay;
  decltype(g_cancel_delay) saved_g_cancel_delay;
  decltype(g_vs_match) saved_g_vs_match;
+ decltype(g_vs_dialogue_active) saved_g_vs_dialogue_active;
+ decltype(g_story_playback) saved_g_story_playback;
+ decltype(g_dialogue_portraits) saved_g_dialogue_portraits;
+ decltype(g_dialogue_bubble) saved_g_dialogue_bubble;
+ decltype(g_dialogue_name) saved_g_dialogue_name;
+ decltype(g_dialogue_name_scripts) saved_g_dialogue_name_scripts;
+
  decltype(g_battle_timeout) saved_g_battle_timeout;
  decltype(g_vs_scene_rng) saved_g_vs_scene_rng;
  decltype(g_vs_scene_side) saved_g_vs_scene_side;
@@ -229,7 +236,7 @@ struct ApplicationCheckpoint {
   rb_assign(saved_g_alpha_scale,g_alpha_scale);
   rb_assign(saved_g_confirm_delay,g_confirm_delay);
   rb_assign(saved_g_cancel_delay,g_cancel_delay);
-  rb_assign(saved_g_vs_match,g_vs_match);
+  rb_assign(saved_g_vs_match,g_vs_match);rb_assign(saved_g_vs_dialogue_active,g_vs_dialogue_active);rb_assign(saved_g_story_playback,g_story_playback);rb_assign(saved_g_dialogue_portraits,g_dialogue_portraits);rb_assign(saved_g_dialogue_bubble,g_dialogue_bubble);rb_assign(saved_g_dialogue_name,g_dialogue_name);rb_assign(saved_g_dialogue_name_scripts,g_dialogue_name_scripts);
   rb_assign(saved_g_battle_timeout,g_battle_timeout);
   rb_assign(saved_g_vs_scene_rng,g_vs_scene_rng);
   rb_assign(saved_g_vs_scene_side,g_vs_scene_side);
@@ -427,7 +434,7 @@ struct ApplicationCheckpoint {
   rb_assign(g_alpha_scale,saved_g_alpha_scale);
   rb_assign(g_confirm_delay,saved_g_confirm_delay);
   rb_assign(g_cancel_delay,saved_g_cancel_delay);
-  rb_assign(g_vs_match,saved_g_vs_match);
+  rb_assign(g_vs_match,saved_g_vs_match);rb_assign(g_vs_dialogue_active,saved_g_vs_dialogue_active);rb_assign(g_story_playback,saved_g_story_playback);rb_assign(g_dialogue_portraits,saved_g_dialogue_portraits);rb_assign(g_dialogue_bubble,saved_g_dialogue_bubble);rb_assign(g_dialogue_name,saved_g_dialogue_name);rb_assign(g_dialogue_name_scripts,saved_g_dialogue_name_scripts);
   rb_assign(g_battle_timeout,saved_g_battle_timeout);
   rb_assign(g_vs_scene_rng,saved_g_vs_scene_rng);
   rb_assign(g_vs_scene_side,saved_g_vs_scene_side);

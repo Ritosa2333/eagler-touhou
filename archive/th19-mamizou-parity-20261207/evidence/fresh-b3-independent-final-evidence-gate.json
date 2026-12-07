@@ -1,0 +1,325 @@
+{
+  "accepted": true,
+  "character": 9,
+  "characterName": "Mamizou Futatsuiwa",
+  "passed": 5,
+  "total": 5,
+  "framesPerCase": 36000,
+  "totalGameplayFrames": 180000,
+  "sameFrozenBuildFirstAttemptGameplay": true,
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "oldReferenceGate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old34-final-gate.json",
+  "oldReferencePassed": 34,
+  "allSourceRuntimeAndHarnessHashesRechecked": true,
+  "allTenSeedsIndependentlyUnused": true,
+  "allNativeTraceHashesAndFixtureBytesRechecked": true,
+  "allPairedSourceAndPublicImageHashesRechecked": true,
+  "fixedBulletTolerance": 0.021,
+  "nativeMinimumAvailableRamBytes": 4274262016,
+  "rngOrWaveOrStateOverwrite": false,
+  "rawStrictDifferencesAndPublicationPhasesPreserved": true,
+  "githubPushAuthorized": false,
+  "receipts": [
+    {
+      "seed": 497275048,
+      "secondary": 129383512,
+      "nativeAttempt": 1,
+      "nativeCaptureStop": {
+        "stopAfterTicks": 36130,
+        "lastContinuousFrame": 36221,
+        "exitedBeforeDeadline": false,
+        "processExitCode": 1,
+        "protocol": "capture-native.py intentionally terminates a live original process after requested accumulated ticks; Windows termination code1 retained"
+      },
+      "firstWebFull36000GameplayPass": true,
+      "naturalRounds": 3,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-LO9Fa0\\report.json",
+      "reportSha256": "b58c4ac31f0adc9a405cc784d1d3fcf1eb4d435bd630d725e9ae7f9840e5977e",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-497275048\\present-driy5fpk",
+      "nativeTraceSha256": "0b16172736520c85da16f39542cecff9580a9315b2120c7d207726130d100ce5",
+      "webBulletsSha256": "d1231fe0c630124fa2699ebdaa4fa84c8bb03ae86b9e298df3d117e5b8157a4e",
+      "coverageProofSha256": "38b86234254912dcfae3eaea839b1c638d6c484b486f64b60304819ac4bf0f9a",
+      "rawSecondaryDifference": {
+        "frame": 14946,
+        "web": 789147978,
+        "original": 999974707
+      },
+      "rawCpuDifference": null,
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "proofs": [
+        {
+          "kind": "independentGameplayReview",
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-497275048.json",
+          "sha256": "d85391ddef7059a3f7a2d663044a21f5ec7c45ca1b3fc3baf62c2e463d758c74"
+        }
+      ],
+      "images": [
+        {
+          "frame": 6000,
+          "round": 1,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-497275048\\frame-6000.png",
+          "sha256": "55fac0eecc46c3fbdbd6aaadce303646673183123559516d05cdf70521070dc7"
+        },
+        {
+          "frame": 35342,
+          "round": 3,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-497275048\\frame-35342.png",
+          "sha256": "290f7edae41919934c637c4bdc51c8c5d90b0729ec69f42aeb561aa369a877b1"
+        }
+      ],
+      "rawPhaseAtImagePublication": "FAIL",
+      "finalGameplayPhase": "PASS"
+    },
+    {
+      "seed": 501419466,
+      "secondary": 160022558,
+      "nativeAttempt": 1,
+      "nativeCaptureStop": {
+        "stopAfterTicks": 36130,
+        "lastContinuousFrame": 36155,
+        "exitedBeforeDeadline": false,
+        "processExitCode": 1,
+        "protocol": "capture-native.py intentionally terminates a live original process after requested accumulated ticks; Windows termination code1 retained"
+      },
+      "firstWebFull36000GameplayPass": true,
+      "naturalRounds": 4,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-CZVZGR\\report.json",
+      "reportSha256": "614f25edead7b4ddea6dce3bf330e34dbbdf5074e7af5a444c798a8c9c425374",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-501419466\\present-5j_yhi8n",
+      "nativeTraceSha256": "0110503fc6d067cb3d6da0675239248d165a5f315c5708e45e58f789afdeb03e",
+      "webBulletsSha256": "2f08d25d23a9de453ccfd51c3fd8b490894aa3e55354834bd3b869b9a1d9ddcf",
+      "coverageProofSha256": "ebce5cd85b6734149bbaf1ac268588c71e9b9f17ab8c2dc3a0566270d4f68679",
+      "rawSecondaryDifference": {
+        "frame": 18579,
+        "web": 1310930885,
+        "original": 1449209477
+      },
+      "rawCpuDifference": null,
+      "rawBulletAudit": {
+        "framesCompared": 35997,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "proofs": [
+        {
+          "kind": "independentGameplayReview",
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-501419466.json",
+          "sha256": "2b597d2fc4b4f9fe5aef8b04f41f2a57f76c6edaa9dc77c1d71fe483ca9939ad"
+        }
+      ],
+      "images": [
+        {
+          "frame": 6000,
+          "round": 1,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-501419466\\frame-6000.png",
+          "sha256": "0e01e5c6c8535990baa03bf2a8724fccf7da096459f294fa400da143c83a1dbd"
+        },
+        {
+          "frame": 35909,
+          "round": 4,
+          "roundFrame": 600,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-501419466\\frame-35909.png",
+          "sha256": "4414e9b7c352be961b048626a2b99e3c6cad276c25de6ba5bf301cc8ac29dc9a"
+        }
+      ],
+      "rawPhaseAtImagePublication": "PASS",
+      "finalGameplayPhase": "PASS"
+    },
+    {
+      "seed": 1719629631,
+      "secondary": 660310798,
+      "nativeAttempt": 1,
+      "nativeCaptureStop": {
+        "stopAfterTicks": 36130,
+        "lastContinuousFrame": 36167,
+        "exitedBeforeDeadline": false,
+        "processExitCode": 1,
+        "protocol": "capture-native.py intentionally terminates a live original process after requested accumulated ticks; Windows termination code1 retained"
+      },
+      "firstWebFull36000GameplayPass": true,
+      "naturalRounds": 3,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-dOe3mM\\report.json",
+      "reportSha256": "4db34fd9644255ade2f83d842abaec6659486e1eb65283043337fdb05b527956",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1719629631\\present-e9a3yf0a",
+      "nativeTraceSha256": "89ba373dc4254deb9dde7faf235757c8a0166831d33a42ccd5e712f4520f3880",
+      "webBulletsSha256": "f0c6caedbe23d14fdb07edc0fffe0cdf9bbf8f28b7d7f24b1c0c2d2cb4769d30",
+      "coverageProofSha256": "c1a6909db38f4a9d3797f4890a71f6d0780020659419e85134bef9a40370fe1c",
+      "rawSecondaryDifference": {
+        "frame": 1242,
+        "web": 104564862,
+        "original": 1313565924
+      },
+      "rawCpuDifference": null,
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "proofs": [
+        {
+          "kind": "independentGameplayReview",
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1719629631.json",
+          "sha256": "7a040d2f813e75cd3f0e4213fd7cec8cb8caf8208e4f5b467763014709108e54"
+        }
+      ],
+      "images": [
+        {
+          "frame": 6000,
+          "round": 1,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1719629631\\frame-6000.png",
+          "sha256": "cd5bc5c558fa303944ae2a30d5517e83386baf13ebd4a5016b9117f37eacacdf"
+        },
+        {
+          "frame": 32996,
+          "round": 3,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1719629631\\frame-32996.png",
+          "sha256": "664ecb57088cff261268cb13072b18fa7e2f17131ea628dfab6669f89b7c8765"
+        }
+      ],
+      "rawPhaseAtImagePublication": "PASS",
+      "finalGameplayPhase": "PASS"
+    },
+    {
+      "seed": 1454063187,
+      "secondary": 554588017,
+      "nativeAttempt": 1,
+      "nativeCaptureStop": {
+        "stopAfterTicks": 36130,
+        "lastContinuousFrame": 36182,
+        "exitedBeforeDeadline": false,
+        "processExitCode": 1,
+        "protocol": "capture-native.py intentionally terminates a live original process after requested accumulated ticks; Windows termination code1 retained"
+      },
+      "firstWebFull36000GameplayPass": true,
+      "naturalRounds": 3,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json",
+      "reportSha256": "0128fb5bf180bf6809c5c3072694f0803d1a4013b386b8c787cd88527aab1a71",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1454063187\\present-_r5bf3le",
+      "nativeTraceSha256": "a526fbf883c2227856f2fab0c0f528e28b4738e7dfd84cb2b570b13d6848876c",
+      "webBulletsSha256": "ae6de74b9183b663918a062049247fa134d91cec7b7caee72b08a326dc0008f6",
+      "coverageProofSha256": "f1b6500570798c65566fdae38ecbc420b501b517c5c51a384553efe6dbdcfb9a",
+      "rawSecondaryDifference": {
+        "frame": 15935,
+        "web": 1433166912,
+        "original": 1391110116
+      },
+      "rawCpuDifference": null,
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "proofs": [
+        {
+          "kind": "independentGameplayReview",
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-terminal-secondary-1454063187.json",
+          "sha256": "388a38d4303937da71ef0b5cab049c5b22bdf178b69dbece632112b16e161dd2"
+        }
+      ],
+      "images": [
+        {
+          "frame": 6000,
+          "round": 1,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1454063187\\frame-6000.png",
+          "sha256": "40443850656a853ed6123f42c360a39234e788b52e922e0ed1ce45ec42960be8"
+        },
+        {
+          "frame": 30541,
+          "round": 3,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1454063187\\frame-30541.png",
+          "sha256": "2cd97a7f135006469f7e845d568ffff65f293538fed4f6087d5c869c8be7f816"
+        }
+      ],
+      "rawPhaseAtImagePublication": "FAIL",
+      "finalGameplayPhase": "PASS"
+    },
+    {
+      "seed": 1353215461,
+      "secondary": 1787956061,
+      "nativeAttempt": 1,
+      "nativeCaptureStop": {
+        "stopAfterTicks": 36130,
+        "lastContinuousFrame": 36152,
+        "exitedBeforeDeadline": false,
+        "processExitCode": 1,
+        "protocol": "capture-native.py intentionally terminates a live original process after requested accumulated ticks; Windows termination code1 retained"
+      },
+      "firstWebFull36000GameplayPass": true,
+      "naturalRounds": 3,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-O2iFEF\\report.json",
+      "reportSha256": "b13dc562011ff957dc8c4550b17bfcc1d84935c25e53cbe20a2942d6527e14a1",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1353215461\\present-g_te20zt",
+      "nativeTraceSha256": "1005751c00171b151b32153e687e43a294fbabc588769208b50abed655187060",
+      "webBulletsSha256": "78de857e7b1c8e3789a47a3056c974134edcab4f7750c2fdc180caced96ec5fe",
+      "coverageProofSha256": "629f2925ea5253f2650bd10c260db773db394b77add5f6fd47736e0402f0c6b2",
+      "rawSecondaryDifference": {
+        "frame": 27832,
+        "web": 1161941258,
+        "original": 478148638
+      },
+      "rawCpuDifference": null,
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "proofs": [
+        {
+          "kind": "independentGameplayReview",
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1353215461.json",
+          "sha256": "a42dc957aaec8e08e3985f1d44a4077cfa9378c9b4755bc87dcf712407d96789"
+        }
+      ],
+      "images": [
+        {
+          "frame": 6000,
+          "round": 1,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1353215461\\frame-6000.png",
+          "sha256": "7288e49de91f73ff9e6d85494d251b4d7e80b7179b478f25c2781661c99570c2"
+        },
+        {
+          "frame": 32933,
+          "round": 3,
+          "roundFrame": 6000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\mamizou-m55-b3-fresh-1353215461\\frame-32933.png",
+          "sha256": "4401b00883aacc9279387e020bd8de1f28699a89bb8edf003e46ea7278df1d16"
+        }
+      ],
+      "rawPhaseAtImagePublication": "PASS",
+      "finalGameplayPhase": "PASS"
+    }
+  ],
+  "verifiedAt": "2026-12-07T01:04:54.290055+00:00"
+}

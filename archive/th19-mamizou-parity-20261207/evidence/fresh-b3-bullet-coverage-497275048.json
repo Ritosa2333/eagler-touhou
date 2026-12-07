@@ -1,0 +1,35 @@
+{
+  "seed": 497275048,
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-LO9Fa0",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-497275048\\present-driy5fpk",
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true
+  },
+  "roundZeroFrames": [
+    0,
+    11831,
+    23342
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "runtimeOrHarnessModified": false,
+  "time": "2026-12-07T00:11:46.219913+00:00"
+}

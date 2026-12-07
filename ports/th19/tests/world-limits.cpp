@@ -8,6 +8,18 @@
 #include <cassert>
 #include <iostream>
 int main(){
+ // Native terminal11551: MSG pulls the dead-side charge point at full speed,
+ // while Dead still forbids awarding the nearby item to the player.
+ {th19::GameWorld world;world.pickup_speed=5;
+  th19::Pickup p;p.active=true;p.type=9;p.state=4;
+  p.x=-1.47179794f;p.y=991.599182f;p.speed=5.f/3.f;world.pickups.push_back(p);
+  world.tick_pickups(0,999,true,false,false);
+  assert(world.pickups.size()==1&&world.pickups[0].state==3);
+  assert(std::abs(world.pickups[0].x-(-.496547818f))<.0003f);
+  assert(std::abs(world.pickups[0].y-996.503174f)<.0003f);
+  assert(world.collected==0&&world.pending_energy==0);
+ }
+
  // Retail 7781 retains a 31.73-unit remainder after trimming 16 from 47.73.
  // Whole-sample rounding would retire it and miss the next frame's cancel.
  {th19::GameWorld world;world.reward_mode=2;
@@ -303,6 +315,27 @@ int main(){
   assert(world.lasers[0].curve.nodes.size()==30);
   assert(world.bullet_cancels.size()==1);
   assert(std::abs(world.bullet_cancels[0].y-364)<.001f);
+ }
+ // Original Mamizou second round10322 keeps an x=-289 spawning bullet
+ // through both manager passes; the fourth update can still cancel it.
+ for(bool clearDuringGrace:{false,true}){
+  th19::GameWorld world;world.reward_mode=2;
+  std::unordered_map<th19::i32,std::array<float,2>> sizes{{2,{8,8}}};
+  world.bullet_sprite_sizes=&sizes;
+  auto& b=world.spawn_bullet();b.scripted=true;b.state=2;b.kind=13;b.color=10;
+  b.sprite=2;b.x=-289.f;b.y=-22.3099995f;b.vy=1.52499998f;
+  for(int frame=0;frame<4;++frame){
+   world.advance_vs_projectiles();world.tick_wave(false,{},true);
+   assert(world.bullets.size()==1&&world.bullets.front().state==2&&
+          "VS birth grace survives both manager passes");
+  }
+  if(clearDuringGrace)assert(world.cancel_bullets_circle(0,400,640)==1);
+  else{
+   world.advance_vs_projectiles();world.tick_wave(false,{},true);
+   assert(world.bullets.size()==1);
+   world.advance_vs_projectiles();world.tick_wave(false,{},true);
+   assert(world.bullets.empty());
+  }
  }
  // Bounds retire a contact-canceled slot before its pending ANM dispatch.
  // Its replacement retains the unconsumed interrupt and spawn-release value.

@@ -1,0 +1,419 @@
+{
+  "accepted": true,
+  "passed": 34,
+  "total": 34,
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "receipts": [
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 3058262,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-y0D78d",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-y0D78d\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-micro-components-3058262.json",
+          "sha256": "d2f01cf2705bb9a3c11373c2bf380ea36b970af3bd16745b36669043152b18b9"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 611080574,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-3ot6XF",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-3ot6XF\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-micro-components-611080574.json",
+          "sha256": "ec1d9286656b4c292345252a11754c49f3f1357c4a8c9b49d6efe7b8f0cc3053"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 143810990,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-YyJ8jc",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-YyJ8jc\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-micro-components-143810990.json",
+          "sha256": "c3f794967f9ded0026588d9feffd67fd492a4293ce502e1c89c0d81494c93dca"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 493894758,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-bcbqO4",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-bcbqO4\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-micro-components-493894758.json",
+          "sha256": "17e7b387f3a271066401c1dd9a84c30f7fd8007e73ec57d18eca0ac469a9816b"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 379488184,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-fp8H9A",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-fp8H9A\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-micro-components-379488184.json",
+          "sha256": "5a3bb8b3195857c37bb91e5672425688c00b7dd122509935589ce918f3906c46"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207",
+      "seed": 68890551,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-2RUHuJ",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-six-regression\\th19-web-2RUHuJ\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-default-and-b1-regression-20261207\\independent-secondary-tail-68890551.json",
+          "sha256": "7c8cf2d7a8d3e99bf40f76b9f6e28e2c1e2d3cd5920ed893c956278f2f603c59"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-default-20261207",
+      "seed": 3058262,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-default\\th19-web-CdvKkH",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-default\\th19-web-CdvKkH\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-default-20261207\\independent-micro-components-3058262.json",
+          "sha256": "8614b20c305e751ae789e00a38691fd1a138a1df98df33168874c8e9708b55f7"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-shared-orin-20261207",
+      "seed": 3058262,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-shared-orin\\th19-web-U0Chfn",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-shared-orin\\th19-web-U0Chfn\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-shared-orin-20261207\\independent-micro-components-3058262.json",
+          "sha256": "c2cf1e493bb68daddb1ef7b9f73b0edb08585e8ca4a12cfe3cf34eb9ea163a23"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-shared-orin-20261207",
+      "seed": 1810621166,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-shared-orin\\th19-web-d8QEDV",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-shared-orin\\th19-web-d8QEDV\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-shared-orin-20261207\\independent-micro-components-1810621166.json",
+          "sha256": "00617b63729877a8ac75814abc100b62393755c8adc21a6837e8d5c7f37bd7f1"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207",
+      "seed": 1790613728,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-CjWxfl",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-CjWxfl\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207\\independent-micro-components-1790613728.json",
+          "sha256": "b24be2a11dbe2e3434b4fd76a4be4e854aff26edb048a7f5e171cd58131b31f9"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207",
+      "seed": 1375843850,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-Ps5OmK",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-Ps5OmK\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old28-b1-second-1375843850-31058-descriptor-proof.json",
+          "sha256": "a94a6c5b5a4ea83e31b717b0a4587934d9943d3f9aee1be9fd129cd6f826e617"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207",
+      "seed": 296515481,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-ieLVCE",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-ieLVCE\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207\\independent-micro-components-296515481.json",
+          "sha256": "bbd7d531b7bdf5769148b2f6c301798430a1472843e521ddfb7d80aa59ca7d82"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207",
+      "seed": 1016279886,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-useh1u",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-useh1u\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207\\independent-micro-components-1016279886.json",
+          "sha256": "a17dbc590ff45722a5fb1cbfd079d80cdfcd2b20d827e2079187bf06a1955009"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207",
+      "seed": 896507461,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-mXwZuB",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b1\\th19-web-mXwZuB\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207\\independent-micro-components-896507461.json",
+          "sha256": "d3b7d7d8e43998b5096b9d2331d298ca8f7573ad03db6ce772766db4780056c2"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207",
+      "seed": 1702675907,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-rkmJkQ",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-rkmJkQ\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\independent-micro-components-1702675907.json",
+          "sha256": "73d64b60e431a95c1d0bbfbbf70cfe426074f93f23911cf930461dcd5c75ee7c"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207",
+      "seed": 1780788158,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-mckBqc",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-mckBqc\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\independent-micro-components-1780788158.json",
+          "sha256": "77130ec628beeb22b0a16d17019538887a1aff8e2fbb94f43e7f9a2326114035"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207",
+      "seed": 441868093,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-aaFLo8",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-aaFLo8\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\independent-micro-components-441868093.json",
+          "sha256": "83bc819ff8ea0eea9be6785cc512e19d86d7900f9250286753866983c08bdf75"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207",
+      "seed": 2040366540,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-xY6KfP",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-xY6KfP\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\independent-m55-old28-inoperative-input-2040366540.json",
+          "sha256": "bf9a6a93afeff397cb39890ebd39d1419beac17ada2fcb8bd259c94745725eff"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207",
+      "seed": 303584975,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-cUAD6d",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b2\\th19-web-cUAD6d\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\independent-micro-components-303584975.json",
+          "sha256": "61ac7b0dc8568ae69279e3574a2582d7838e52aab3f8c5a66803a84f426c1f22"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207",
+      "seed": 1529216686,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-nzzU9N",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-nzzU9N\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\independent-m55-old28-cpu-descriptor-1529216686.json",
+          "sha256": "e9b14b8bd59b7f5b448989a12f0871c369d6dc3dda39589f540af4ad5d5b12ec"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207",
+      "seed": 1696071113,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-FSUJKU",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-FSUJKU\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\independent-micro-components-1696071113.json",
+          "sha256": "c1c56577971bc5acdcd369762ab08e92864d3fca44e7562d8af619d03b954909"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207",
+      "seed": 635223132,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-W8hT0G",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-W8hT0G\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\independent-m55-old28-cpu-descriptor-635223132.json",
+          "sha256": "961a0562977c777cc9a46fe93e217d6a824d11f84dbf2906562ad8d4218f92ed"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207",
+      "seed": 210537707,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-CKfgwf",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-CKfgwf\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\independent-micro-components-210537707.json",
+          "sha256": "34bdb3e91dc406d6079fe6ef7c19f7c2c969b873254e2a00719cec58187f96e7"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207",
+      "seed": 2113712179,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-tceH6c",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b3\\th19-web-tceH6c\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\independent-micro-components-2113712179.json",
+          "sha256": "f9b3a4dea2610717cee83add304654e7b964efe80abcfb0b30724c4ec51301c2"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207",
+      "seed": 296465585,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-Bdi0zj",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-Bdi0zj\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\independent-m55-old28-cpu-descriptor-296465585.json",
+          "sha256": "cdbb560e0751ea52f7f940012d4d1532504a5a60617a1388030107ce363e181b"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207",
+      "seed": 2124477657,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-EEJrXV",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-EEJrXV\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\independent-m55-old28-cpu-descriptor-2124477657.json",
+          "sha256": "dcd9fa8dfbdf0288adc4df6e730ec342c60bfc67a4a12b54cd3e6ef48df289b6"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207",
+      "seed": 813914961,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-L5wpXW",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-L5wpXW\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\independent-m55-old28-cpu-descriptor-813914961.json",
+          "sha256": "57222946c139464d05c7b17edae84a6fde378cf4ebb323bbb5882ed0896a0210"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207",
+      "seed": 1598699544,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-oLGMtv",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-oLGMtv\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\independent-m55-old28-cpu-descriptor-1598699544.json",
+          "sha256": "04742a8a107c73cd45e7b71cbf4ef87ebee2bd1ceba2a47810574aae417f672e"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207",
+      "seed": 487337329,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-Zld1Jk",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b4\\th19-web-Zld1Jk\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\independent-m55-old28-cpu-descriptor-487337329.json",
+          "sha256": "b9fb3a3ec32a217dae13db745e4a34338d6dad318ce28bba49889fe507012fb3"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207",
+      "seed": 549768857,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-FkUY6d",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-FkUY6d\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207\\independent-micro-components-549768857.json",
+          "sha256": "0b174d81d5292a314f1fbe01689937cc8226a0738d46327c90e4195f1e7a9aa6"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207",
+      "seed": 1056399520,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-okCvHp",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-okCvHp\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207\\independent-micro-components-1056399520.json",
+          "sha256": "74a91e4ef2bb993ede9e4164d1068dc81c67eb30c2ee03e98191c85330fd8ea0"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207",
+      "seed": 878553167,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-OEf1l4",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-OEf1l4\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207\\independent-micro-components-878553167.json",
+          "sha256": "a02ef909b010d48111767096a4d9a462e3a65cb92f153dcb57ce83143aeb79a1"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207",
+      "seed": 1448255763,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-WF6Sh0",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-WF6Sh0\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old28-b5-fourth-1448255763-31530-descriptor-proof.json",
+          "sha256": "a939dbd8637dc04b363aa525dc132c15bef65a85c1f000524617f222bb1715f7"
+        }
+      ]
+    },
+    {
+      "batch": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207",
+      "seed": 937553350,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-qaLy3u",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-old28-b5\\th19-web-qaLy3u\\report.json",
+      "proofs": [
+        {
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207\\independent-micro-components-937553350.json",
+          "sha256": "687776d9c0c734d8457c66b6c2db91a9b8b24f089b1d284333642fd3db521bfe"
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-12-07T00:07:36.211482+00:00"
+}

@@ -1,0 +1,9 @@
+{
+  "base": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web.mjs",
+  "baseSha256": "268d69ccc6654ac3e6432ab94be8ee92038290080f5ead73d2409566eda84629",
+  "diagnostic": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web-m55-b3-fourth-terminal-extension-diagnostic.mjs",
+  "diagnosticSha256": "cd27a779934b0d2aebbe880660b464caa33654f1a26790b728b9cf59d72f0af0",
+  "onlyChange": "Read-only action5 VS state and title/dialogue state console logging after readState at selected frames; original harness untouched",
+  "gameplayStateWrites": false,
+  "rngOrWaveOverride": false
+}

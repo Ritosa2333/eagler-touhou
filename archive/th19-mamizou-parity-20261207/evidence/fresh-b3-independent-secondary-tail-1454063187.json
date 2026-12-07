@@ -1,0 +1,44 @@
+{
+  "seed": 1454063187,
+  "acceptedAsNonSubstantive": false,
+  "checks": {
+    "original36000PrefixExactlyReproduced": true,
+    "sourceAndHarnessStillFrozen": true,
+    "sameFrozenWasm": true,
+    "fullLookaheadSampleCoverage": true,
+    "primaryExactThroughoutLookahead": true,
+    "cpuExactThroughoutLookahead": true,
+    "positionExactThroughoutLookahead": true,
+    "roundClockExactThroughoutLookahead": true,
+    "originalLastWindowRecoveredBeforeAnyRoundChange": false,
+    "allEarlierWindowsAlreadyProvedHarmless": true,
+    "exactDeclaredBulletFrameSets": true,
+    "noNewUnclassifiedBulletDifferences": true,
+    "fixedTolerance": true,
+    "noOverrideOrBrowserFailure": true
+  },
+  "baseReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json",
+  "extendedReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m51-secondary-tail\\th19-web-g3Vtgo\\report.json",
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "requestedGameplayFrames": 36000,
+  "lookaheadThrough": 36120,
+  "originalFinalSecondaryWindow": [
+    33679,
+    36000
+  ],
+  "firstRecoveryFrame": null,
+  "extendedBulletAudit": {
+    "framesCompared": 36118,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "originalStrictReportsUnchanged": true,
+  "productOrRngOrWaveOrStateModified": false,
+  "freshFirstRunEvidenceNotReplaced": true,
+  "scope": "Bounded read-only same-build continuation review only. Original36000 prefix must reproduce exactly. Final secondary window must recover in the same round; primary,CPU,positions and geometry remain exact or previously independently classified throughout. Original raw final RNG mismatch retained.",
+  "time": "2026-12-07T00:25:00.350877+00:00"
+}

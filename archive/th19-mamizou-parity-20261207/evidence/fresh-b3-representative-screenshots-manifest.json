@@ -1,0 +1,51 @@
+{
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "published": {
+    "497275048": {
+      "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\paired-497275048\\pairs.json",
+      "frames": [
+        6000,
+        35342
+      ],
+      "phaseAtPublication": "FAIL",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-LO9Fa0\\report.json"
+    },
+    "501419466": {
+      "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\paired-501419466\\pairs.json",
+      "frames": [
+        6000,
+        35909
+      ],
+      "phaseAtPublication": "PASS",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-CZVZGR\\report.json"
+    },
+    "1719629631": {
+      "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\paired-1719629631\\pairs.json",
+      "frames": [
+        6000,
+        32996
+      ],
+      "phaseAtPublication": "PASS",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-dOe3mM\\report.json"
+    },
+    "1454063187": {
+      "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\paired-1454063187\\pairs.json",
+      "frames": [
+        6000,
+        30541
+      ],
+      "phaseAtPublication": "FAIL",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json"
+    },
+    "1353215461": {
+      "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\paired-1353215461\\pairs.json",
+      "frames": [
+        6000,
+        32933
+      ],
+      "phaseAtPublication": "PASS",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-O2iFEF\\report.json"
+    }
+  },
+  "updatedAt": "2026-12-07T00:28:51.261343+00:00"
+}

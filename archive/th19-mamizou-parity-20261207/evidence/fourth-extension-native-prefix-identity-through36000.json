@@ -1,0 +1,22 @@
+{
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\native\\present-cz4qdzux",
+  "reference": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\native-1454063187\\present-_r5bf3le",
+  "referenceWebReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\mamizou-capture-live-20261207-m55-b3-fresh-five\\th19-web-oWDXVZ\\report.json",
+  "through": 36000,
+  "frames": 36001,
+  "firstDifferences": {},
+  "gameplayFieldsExact": true,
+  "strictAllFieldsExact": true,
+  "fields": [
+    "clockBits",
+    "rng",
+    "playerPositionBits",
+    "playerControls",
+    "bulletPositions"
+  ],
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "referenceObserverSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "diagnosticOnly": true,
+  "webGameplayPass": false,
+  "method": "First Present per segment/frame, cumulative frame mapping from frozen full web report; no state changes"
+}

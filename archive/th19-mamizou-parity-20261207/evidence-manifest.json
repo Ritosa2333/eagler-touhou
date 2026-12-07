@@ -1,0 +1,213 @@
+{
+  "character": 9,
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "freshFiveGameplayFirstPass": true,
+  "passed": 5,
+  "total": 5,
+  "framesPerCase": 36000,
+  "oldReferencePassed": 34,
+  "records": [
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-source-freeze.json",
+      "copy": "evidence\\m55-source-freeze.json",
+      "sha256": "ba043b679c712b21c412d58f22839d4920d131df4181f894a8a0187d2c15cfd8"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old34-final-gate.json",
+      "copy": "evidence\\m55-old34-final-gate.json",
+      "sha256": "a0af55da49ea84e9365b16596bdd3b721436a9fd653b905f000660f4ff506fef"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-old28-final-gate.json",
+      "copy": "evidence\\m55-old28-final-gate.json",
+      "sha256": "e522c75d806fb8a9efb44de1def98abc3b7ddcd5a0e0a94aa6ed24386f639a4a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-terminal-first-gameplay-gate.json",
+      "copy": "evidence\\m55-terminal-first-gameplay-gate.json",
+      "sha256": "9060593c52c86f35a5888002d37e4568d648320e7c5d7883c2d3190ad9c7c564"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-world-limits-result.json",
+      "copy": "evidence\\m55-world-limits-result.json",
+      "sha256": "67b3a05a405a26bac8c02f919d3fb842e0de0d3a1c719815eb060407c6c3eb28"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-completion-public-service-check.json",
+      "copy": "evidence\\m55-completion-public-service-check.json",
+      "sha256": "ce3fa700e387a6e46eb13308878efae3eb41b55507ae7614e1349baaade5ff8c"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\m55-b3-fourth-extension-harness-provenance.json",
+      "copy": "evidence\\m55-b3-fourth-extension-harness-provenance.json",
+      "sha256": "bf1b09528183ecd9b847fc9550dcb1395d4617adc1ce5f7584ceb93a5dc6213d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\plan.json",
+      "copy": "evidence\\fresh-b3-plan.json",
+      "sha256": "2cb72d4f315fd8d4bff4626bace2dcadb19ae6f6f642c933fc96d8258492fb0f"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\results.json",
+      "copy": "evidence\\fresh-b3-results.json",
+      "sha256": "e33eca99063c7c34c46d04a702736654b7b7876669f500d75a1335bc6c7ae140"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\final-gate.json",
+      "copy": "evidence\\fresh-b3-final-gate.json",
+      "sha256": "2c1d2cabbb5dd523a7a0e3ec9ad0cda4fd798b75b8e47aa952eba91703b58fe9"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-final-evidence-gate.json",
+      "copy": "evidence\\fresh-b3-independent-final-evidence-gate.json",
+      "sha256": "750197849a76404d05ad3a6671c446002d5adae82ecdc8ebc81834c89a1760eb"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\unused-seed-provenance.json",
+      "copy": "evidence\\fresh-b3-unused-seed-provenance.json",
+      "sha256": "e6e8412f82ebcce6cc11d56f0bc407f8deb4c301afa1a75f966e63769d52acc7"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\representative-screenshots-manifest.json",
+      "copy": "evidence\\fresh-b3-representative-screenshots-manifest.json",
+      "sha256": "1535d419d76ba1617832c5c0abd77034cb779446a882e176d445c3dbeef00600"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\terminal-secondary-review-original-snapshots.json",
+      "copy": "evidence\\fresh-b3-terminal-secondary-review-original-snapshots.json",
+      "sha256": "f05ff3ac0c2ea21b4b0bb369e7786afc257deecf7e97528f5ac2eff331f1f9bb"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-status.json",
+      "copy": "evidence\\fresh-b3-before-terminal-secondary-review-status.json",
+      "sha256": "0efc7539a1c7b8e9cd76800cd5491e3bf34053449799b28f5a41fc1cf34b71cd"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-results.json",
+      "copy": "evidence\\fresh-b3-before-terminal-secondary-review-results.json",
+      "sha256": "795b2cc5132e4f46cf77ed80983e7c5387567832bba40cba6836b8a2b43eeb81"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-final-gate.json",
+      "copy": "evidence\\fresh-b3-before-terminal-secondary-review-final-gate.json",
+      "sha256": "4e13fb5cc6fcdb54d36936d0cd2ee6a22923beb4cc790eaabb5d2b0c7dac5580"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-terminal-secondary-1454063187.json",
+      "copy": "evidence\\fresh-b3-independent-terminal-secondary-1454063187.json",
+      "sha256": "388a38d4303937da71ef0b5cab049c5b22bdf178b69dbece632112b16e161dd2"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-secondary-tail-1454063187.json",
+      "copy": "evidence\\fresh-b3-independent-secondary-tail-1454063187.json",
+      "sha256": "3d40dd8f7854487b606a8f911f374bc89772580a4555d25c844f81bf453d70ec"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-bullet-coverage-497275048.json",
+      "copy": "evidence\\fresh-b3-bullet-coverage-497275048.json",
+      "sha256": "38b86234254912dcfae3eaea839b1c638d6c484b486f64b60304819ac4bf0f9a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-497275048.json",
+      "copy": "evidence\\fresh-b3-original-micro-components-497275048.json",
+      "sha256": "d85391ddef7059a3f7a2d663044a21f5ec7c45ca1b3fc3baf62c2e463d758c74"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-bullet-coverage-501419466.json",
+      "copy": "evidence\\fresh-b3-bullet-coverage-501419466.json",
+      "sha256": "ebce5cd85b6734149bbaf1ac268588c71e9b9f17ab8c2dc3a0566270d4f68679"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-501419466.json",
+      "copy": "evidence\\fresh-b3-original-micro-components-501419466.json",
+      "sha256": "2b597d2fc4b4f9fe5aef8b04f41f2a57f76c6edaa9dc77c1d71fe483ca9939ad"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-bullet-coverage-1719629631.json",
+      "copy": "evidence\\fresh-b3-bullet-coverage-1719629631.json",
+      "sha256": "c1a6909db38f4a9d3797f4890a71f6d0780020659419e85134bef9a40370fe1c"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1719629631.json",
+      "copy": "evidence\\fresh-b3-original-micro-components-1719629631.json",
+      "sha256": "7a040d2f813e75cd3f0e4213fd7cec8cb8caf8208e4f5b467763014709108e54"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-bullet-coverage-1454063187.json",
+      "copy": "evidence\\fresh-b3-bullet-coverage-1454063187.json",
+      "sha256": "f1b6500570798c65566fdae38ecbc420b501b517c5c51a384553efe6dbdcfb9a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1454063187.json",
+      "copy": "evidence\\fresh-b3-original-micro-components-1454063187.json",
+      "sha256": "62d3d3dec534b97370fb712ba016f142184b10d0dac9b349bbbd2100722177d7"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-bullet-coverage-1353215461.json",
+      "copy": "evidence\\fresh-b3-bullet-coverage-1353215461.json",
+      "sha256": "629f2925ea5253f2650bd10c260db773db394b77add5f6fd47736e0402f0c6b2"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\independent-micro-components-1353215461.json",
+      "copy": "evidence\\fresh-b3-original-micro-components-1353215461.json",
+      "sha256": "a42dc957aaec8e08e3985f1d44a4077cfa9378c9b4755bc87dcf712407d96789"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\native-prefix-identity-through36000.json",
+      "copy": "evidence\\fourth-extension-native-prefix-identity-through36000.json",
+      "sha256": "bb2ea41b748d582e3393e1dc6d92187702582ea006fb7fe3679de52ddf49f555"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\terminal-mechanism-observations.json",
+      "copy": "evidence\\fourth-extension-terminal-mechanism-observations.json",
+      "sha256": "4ae7aa62801a43ba707ca0c9f9400b3f16bfa97b12cb6d471b861ccec4a6ac5f"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fourth-terminal-extension-20261207\\bullet-audit-through40000.json",
+      "copy": "evidence\\fourth-extension-bullet-audit-through40000.json",
+      "sha256": "87f2dd5a0c55d2c846a7cc3ae54691a57897040d4a58e02aaf5f06a47c900e85"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\verify-m55-b3-final-evidence.py",
+      "copy": "evidence\\scripts\\verify-m55-b3-final-evidence.py",
+      "sha256": "5195d1d895d5dd6577524188f5fac49234e80eae2e4b99aa9372122fc94fa672"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-m55-b3-fourth-terminal-secondary-scope.py",
+      "copy": "evidence\\scripts\\audit-m55-b3-fourth-terminal-secondary-scope.py",
+      "sha256": "4dfda0b83e3ee989fa6a149462a2c30440fea5512608676e9a65e6116ad087f4"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\capture-m55-b3-fourth-native-extension.py",
+      "copy": "evidence\\scripts\\capture-m55-b3-fourth-native-extension.py",
+      "sha256": "980b01767a31a4876ba85f8cdb72f1fcdf1de8fcbc9b7d47210273c9c96f174d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\run-m55-b3-fourth-web-extension.py",
+      "copy": "evidence\\scripts\\run-m55-b3-fourth-web-extension.py",
+      "sha256": "db5edce394c50e64279cb8ec40a8631e7b5c1b8fd0e624c9eee3037d00d4fe1f"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web-m55-b3-fourth-terminal-extension-diagnostic.mjs",
+      "copy": "evidence\\scripts\\check-web-m55-b3-fourth-terminal-extension-diagnostic.mjs",
+      "sha256": "cd27a779934b0d2aebbe880660b464caa33654f1a26790b728b9cf59d72f0af0"
+    },
+    {
+      "copy": "README.md",
+      "sha256": "6f5fef1b9e9817318df950904575809ee8dcba37e54c893e210c5326eb03945d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\completion-tsukasa-upload-audit.json",
+      "copy": "evidence\\completion-tsukasa-upload-audit.json",
+      "sha256": "0a59009ad4e9eea2e1e1439e393670b1cd3769e256a0f4be1d8f0a190647533e"
+    },
+    {
+      "copy": "completion-audit.json",
+      "sha256": "12af45eed92b2400fd81d8b2a0d41a23a054e356fb9b89107bfd6b2fd252fdf5"
+    }
+  ],
+  "rawEvidenceOriginalPathsPreserved": true,
+  "gameResourcesCopied": false,
+  "pushPerformed": false,
+  "createdAt": "2026-12-07T01:11:21.555265+00:00"
+}

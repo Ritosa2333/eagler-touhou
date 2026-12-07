@@ -25,8 +25,8 @@ struct ChargeRegion {
     Point rotated(float dx,float dy,float px,float py)const{return {px+dx*std::cos(angle)-dy*std::sin(angle),py+dx*std::sin(angle)+dy*std::cos(angle)};}
     void tick(int ch,bool down,float px,float py,float strength=100,
               float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
-        // Orin and Tsukasa sample attempted movement, including a clamped field edge.
-        const float dx=(ch==7||ch==8)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
+        // Orin, Tsukasa and Mamizou sample attempted movement, including a clamped field edge.
+        const float dx=(ch==7||ch==8||ch==9)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;

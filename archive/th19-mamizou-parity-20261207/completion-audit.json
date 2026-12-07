@@ -1,0 +1,36 @@
+{
+  "achieved": true,
+  "character": 9,
+  "frozenWasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "defaultSeedPassed": {
+    "primary": 3058262,
+    "secondary": 424182232,
+    "frames": 36000
+  },
+  "currentBuildOldReferencesPassed": 34,
+  "newUnusedFirstGameplayPassed": 5,
+  "framesPerSeed": 36000,
+  "totalNewGameplayFrames": 180000,
+  "fullEnemyBulletStrictDifferenceFrames": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "terminalOnlySecondaryReviewRetained": true,
+  "originalFourOfFiveAndFailedTailPreserved": true,
+  "allNativeAndScreenshotHashesVerified": true,
+  "allRequiredSourceRuntimeAndHarnessFrozen": true,
+  "nativeMinimumAvailableRamBytes": 4274262016,
+  "allNewOutputsOnD": true,
+  "computerUseInvoked": false,
+  "subagentsSpawned": false,
+  "tsukasaPR214UploadedCommit": "40cfec6d312b0a1b1b9d156c078cb81a6be18c58",
+  "tsukasaCommitAuthor": "Idle233333",
+  "mamizouCommitOrPushPerformed": false,
+  "publicProgressUrl": "http://38.22.95.250:18480/",
+  "publicDirectHttpStatus": 200,
+  "localReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-mamizou-parity-20261207\\README.md",
+  "time": "2026-12-07T01:17:43.652005+00:00"
+}

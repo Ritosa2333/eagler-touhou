@@ -134,6 +134,13 @@ bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector
             if(lasers[i].curved)lasers[i].motion_frame=battle_frame+1;
         for(size_t i=first;i<enemies.size();++i){
             auto& actor=enemies[i];
+            // Mamizou ExtraAttack publishes its stationary (0,160) controller
+            // during construction; CPU must not read that placement as motion.
+            if(i==first&&charge_region.character==9&&actor.vm&&
+               std::string_view(actor.vm->current_sub_name())=="ExtraAttack"){
+                actor.previous_x=actor.x;actor.previous_y=actor.y;
+                actor.combined_dx=actor.combined_dy=0.f;
+            }
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
@@ -178,6 +185,13 @@ void GameWorld::initialize_pending_charge_attacks(bool automatic_only){
         for(size_t i=first;i<enemies.size();++i){
             if(i!=first&&i<children)continue;
             auto& actor=enemies[i];
+            // Mamizou ExtraAttack publishes its stationary (0,160) controller
+            // during construction; CPU must not read that placement as motion.
+            if(i==first&&charge_region.character==9&&actor.vm&&
+               std::string_view(actor.vm->current_sub_name())=="ExtraAttack"){
+                actor.previous_x=actor.x;actor.previous_y=actor.y;
+                actor.combined_dx=actor.combined_dy=0.f;
+            }
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
@@ -232,6 +246,12 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
     }else if(reward_mode==2&&character==8){
         // 0x41e250 samples a 70..129-clock flight before both primary tangents.
+        AnmVm::rand_integer(true);
+        f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
+        f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
+        f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
+    }else if(reward_mode==2&&character==9){
+        // 0x41fe50: primary low-word flight duration, then 41ffa0/420016 tangents.
         AnmVm::rand_integer(true);
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
@@ -306,6 +326,19 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
             const float ty=AnmVm::rand_unit(true)*200.f+160.f;
             if(result_phase){++native_extra_sequence;++sent;continue;}
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==9){
+            // 0x4204f0 chooses the animal, then its edge and destination using
+            // the primary stream before virtual dispatch constructs its flight.
+            const unsigned variant=AnmVm::rand_integer(true)%3u;
+            float tx,ty;
+            if(variant==2){tx=AnmVm::rand_unit(true)*148.f;ty=0.f;}
+            else{
+                tx=(AnmVm::rand_integer(true)&1u)?148.f:-148.f;
+                const float offset=AnmVm::rand_unit(true)*128.f;
+                ty=variant==0?target.player_y-offset:128.f+offset;
+            }
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,int(variant),source))break;
         }else if(reward_mode==2&&character==7){
             // 0x41d2ca/41d346 sample the destination before virtual ExtraInf construction.
             const float tx=AnmVm::rand_signed_unit(132.f,true);
@@ -368,7 +401,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
         }
         if(character==14)target.sound_events.push_back(44);
         auto&flight=target.extra_flights.back();flight.credit_birth=true;flight.source_x=attack_credit_x;flight.source_y=attack_credit_y;
-        if(character!=0&&character!=1&&character!=8&&!(reward_mode==2&&(character==2||character==3||character==4)))native_extra_reservations.push_back(flight.duration+240);
+        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4)))native_extra_reservations.push_back(flight.duration+240);
         ++native_extra_sequence;++sent;
     }
     for(auto&t:native_extra_reservations)if(t>0&&--t==0)--native_extra_reserved_count;
@@ -1810,6 +1843,16 @@ void GameWorld::advance_guarded_enemy_scripts(bool first_async_only,const Charge
     for(size_t i=enemies.size();i>0;--i){
         auto& enemy=enemies[i-1];
         const auto& activeRegion=visit_region&&!enemy.extra_credit_birth?*visit_region:charge_region;
+        if(!first_async_only&&enemy.active&&enemy.spawn_hold==2&&enemy.vm&&
+           std::string_view(enemy.vm->current_sub_name()).rfind("BossCard1_at",0)==0&&
+           std::find(enemy.animation_files.begin(),enemy.animation_files.end(),"pl09b.anm")!=enemy.animation_files.end()&&
+           !enemy.script_advanced_before_cpu&&!(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame)){
+            // 0x4f9df5 visits the first guarded Mamizou boss-child async
+            // before CPU RNG; the later held visit reuses that ECL update.
+            enemy.vm->step();
+            enemies[i-1].script_advanced_before_cpu=true;
+            continue;
+        }
         if(!enemy.active||enemy.spawn_hold||(result_pause_id&&enemy.id<=result_pause_id&&battle_frame>=result_pause_frame))continue;
         // A registered wolf's deferred async context first runs on the next
         // manager visit, before CPU RNG, even while its arrival motion is held.
@@ -1912,8 +1955,39 @@ void GameWorld::advance_guarded_enemy_scripts(bool first_async_only,const Charge
         }
         if(enemy.attack_entry!=Enemy::AttackEntry::StepScript&&enemy.arrival_motion!=Enemy::ArrivalMotion::Hold)continue;
         enemy.attack_entry=Enemy::AttackEntry::None;
-        enemy.arrival_motion=Enemy::ArrivalMotion::HoldScriptUpdated;
+        const std::string_view guardedSub=enemy.vm?enemy.vm->current_sub_name():"";
+        // Mamizou's first async runs early, but its ordinary motion visit
+        // still advances the acceleration clock on that same frame.
+        const bool mamizouExtra=guardedSub=="ExAttackW"||guardedSub=="ExAttackO"||guardedSub=="ExAttackE";
+        enemy.arrival_motion=mamizouExtra?Enemy::ArrivalMotion::Normal:Enemy::ArrivalMotion::HoldScriptUpdated;
         step_enemy_script(enemy);
+        if(mamizouExtra){
+            auto& arrival=enemies[i-1];
+            arrival.script_advanced_before_cpu=true;
+            // First post-registration displacement precedes CPU collection.
+            // Preview clocks; the later visit commits them and reuses position.
+            float angle=arrival.angle,speed=arrival.speed;
+            auto turn=arrival.turn,acceleration=arrival.accelerate;
+            turn.advance(angle);acceleration.advance(speed);
+            angle=nativeMovementAngle(angle);
+            const float vx=float(std::cos(double(angle))*double(speed));
+            const float vy=float(std::sin(double(angle))*double(speed));
+            arrival.previous_x=arrival.x;arrival.previous_y=arrival.y;
+            // The guarded visit shares ordinary-enemy Aura slowdown with
+            // the later motion pass. Scalar clocks still advance at full rate.
+            const bool slowed=!(arrival.status_flags&0x700000u)&&arrival.sprite>=0&&
+                !(arrival.flags&0x20u)&&activeRegion.slows(arrival.x,arrival.y,arrival.hitbox_w*.5f);
+            const float movement=reward_mode==2&&slowed?.5f:1.f;
+            arrival.set_absolute_position(snapEnemyCoordinate(arrival.absolute_x()+vx*movement),
+                                          snapEnemyCoordinate(arrival.absolute_y()+vy*movement));
+            // CPUInf sees the separately rounded combined record. Preserve
+            // the once-rounded absolute motion origin for the later visit.
+            arrival.x=snapEnemyCoordinate(arrival.x);
+            arrival.y=snapEnemyCoordinate(arrival.y);
+            arrival.combined_dx=arrival.x-arrival.previous_x;
+            arrival.combined_dy=arrival.y-arrival.previous_y;
+            arrival.extra_birth_motion=true;
+        }
         // A deferred Orin arrival leaving Aura completes its guarded motion
         // before CPU perception. Preserve the separate absolute position:
         // the combined contact coordinate has already undergone another grid round.
@@ -2171,12 +2245,28 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
         if(traceOpeningRng&&battle_frame>=28510&&battle_frame<=28530)std::printf("ENEMYDBG {\"event\":\"extra-arrival-pending-input\",\"frame\":%d,\"flight\":%u,\"character\":%d,\"age\":%d,\"duration\":%d,\"registered\":%d,\"newerThan\":%u,\"position\":[%.9g,%.9g],\"source\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.character,flight.age,flight.duration,int(flight.arrival_registered),newer_than,flight.x,flight.y,flight.source_x,flight.source_y);
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
             const size_t actorIndex=enemies.size();
             register_marisa_extra_arrival(flight.sub,flight.x,flight.y,flight.life,flight.programs,flight.prepared_birth_id);
+
+            if(flight.character==9){
+                // 0x50c012 initializes ExAttackO at arrival945; its next ECL
+                // visit (including ExAttackFunc's random delay) is946.
+                auto& actor=enemies[actorIndex];
+                // 50c012 retains the once-rounded absolute flight destination.
+                // The registered combined coordinate has its own second grid
+                // round; feeding that back into motion changes CPU velocity.
+                actor.absolute_base_x=snapEnemyCoordinate(flight.x);
+                actor.absolute_base_y=snapEnemyCoordinate(flight.y);
+                actor.previous_x=actor.x;actor.previous_y=actor.y;
+                actor.combined_dx=actor.combined_dy=0.f;
+                actor.spawn_hold=1;
+                // Native's first post-birth async visit precedes the bullet pass.
+                enemies[actorIndex].attack_entry=Enemy::AttackEntry::StepScript;
+            }
 
             // EX arrival visits player contact before the shared counter-flight callback.
             const auto visit_birth_contact=[&](Enemy& actor,bool combined_contact=false)->int{
@@ -2189,6 +2279,9 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 actor.extra_birth_graze_visited=true;
                 return contact;
             };
+            // Mamizou ExtraInf visits player contact synchronously at arrival,
+            // before older enemies can draw their next ExAttackFunc delay.
+            if(flight.character==9)visit_birth_contact(enemies[actorIndex]);
             if(flight.character==4||flight.character==5||flight.character==6){
                 sound_events.push_back(62);
                 auto& actor=enemies[actorIndex];
@@ -2288,7 +2381,9 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 }
             }
         }
-        if(sender&&(flight.character!=3||flight.credit_birth))sender->register_native_extra_release();
+        // Ran and Mamizou C2 flights do not reserve an ExtraInf slot.
+        // Only their credit flights install the post-arrival release timer.
+        if(sender&&((flight.character!=3&&flight.character!=9)||flight.credit_birth))sender->register_native_extra_release();
         ++extra_arrivals;
         flight.age=flight.duration+1;
     }
@@ -2300,13 +2395,13 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran/Orin ECL arrivals register after this frame's native flight pass.
             // 0x419e4f attack-credit flights register before it and tick at birth.
             // Keep these phases distinct even when the target world ticks later.
-            if((f.character!=3&&f.character!=7&&f.character!=8)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
+            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
             continue;
         }
         // Orin 0x41cf3a checks the flight timer before 0x41d00c advances it.
@@ -2354,7 +2449,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         if(reward_mode==2&&b.animation.stream&&b.animation.deleted){retire_bullet(b);continue;}
         if(reward_mode!=2&&b.native_timer>0)--b.native_timer;
         ++b.age;
-        if(!b.changes.preserves_bounds()&&(b.x < -220||b.x>220||b.y < -80||b.y>520))retire_bullet(b);
+        // VS already applied the native sprite bounds and five-update grace
+        // above. The story-mode fallback must not bypass that birth grace.
+        if(reward_mode!=2&&!b.changes.preserves_bounds()&&(b.x < -220||b.x>220||b.y < -80||b.y>520))retire_bullet(b);
         else b.motion_advanced=false;
     }
     advance_lasers(LaserPass::Remaining,battle_frame);
@@ -2457,7 +2554,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // VS accounts for the prepass displacement on the birth tick.
             // Advance ECL once on the first held tick, as 0x4f9df5 does.
             if(--spirit.spawn_hold==1&&reward_mode==2&&spirit.vm&&
-               spirit.attack_entry!=Enemy::AttackEntry::RetireController)spirit.vm->step();
+               spirit.attack_entry!=Enemy::AttackEntry::RetireController&&!spirit.script_advanced_before_cpu)spirit.vm->step();
+            enemies[i].script_advanced_before_cpu=false;
             // The first held visit runs ECL and callback 0x4fbff0; the
             // second visit only clears the constructor guard (0x509268).
             if(enemies[i].spawn_hold==1&&enemies[i].active&&enemies[i].native_update_callback==2&&!birth_strengthening_visited)
@@ -2632,7 +2730,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             // Keep that record separate from the combined-position round below.
             const bool roundedOrinBirth=reuse_birth_motion&&
                 (std::find(e.animation_files.begin(),e.animation_files.end(),"pl07b.anm")!=e.animation_files.end()||
-                 std::find(e.animation_files.begin(),e.animation_files.end(),"pl08b.anm")!=e.animation_files.end());
+                 std::find(e.animation_files.begin(),e.animation_files.end(),"pl08b.anm")!=e.animation_files.end()||
+                 std::find(e.animation_files.begin(),e.animation_files.end(),"pl09b.anm")!=e.animation_files.end());
             if(!roundedOrinBirth){e.x=snapEnemyCoordinate(e.x);e.y=snapEnemyCoordinate(e.y);}
             if(e.relative_ellipse){
                 e.relative_phase=std::remainder(e.relative_phase+e.relative_omega*motion_step,6.28318530718f);

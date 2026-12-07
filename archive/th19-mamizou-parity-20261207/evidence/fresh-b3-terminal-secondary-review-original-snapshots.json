@@ -1,0 +1,22 @@
+[
+  {
+    "original": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\status.json",
+    "snapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-status.json",
+    "sha256": "0efc7539a1c7b8e9cd76800cd5491e3bf34053449799b28f5a41fc1cf34b71cd"
+  },
+  {
+    "original": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\results.json",
+    "snapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-results.json",
+    "sha256": "795b2cc5132e4f46cf77ed80983e7c5387567832bba40cba6836b8a2b43eeb81"
+  },
+  {
+    "original": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\final-gate.json",
+    "snapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-final-gate.json",
+    "sha256": "4e13fb5cc6fcdb54d36936d0cd2ee6a22923beb4cc790eaabb5d2b0c7dac5580"
+  },
+  {
+    "original": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\repair.json",
+    "snapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-b3-fresh-five-20261207\\before-terminal-secondary-review-repair.json",
+    "sha256": "fd4aa1f011d7f798d17b0f07bab08d1358943f9f38005db7b303b58fec89bbb4"
+  }
+]

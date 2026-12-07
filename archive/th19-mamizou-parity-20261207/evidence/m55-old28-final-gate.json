@@ -1,0 +1,28 @@
+{
+  "accepted": true,
+  "passed": 28,
+  "total": 28,
+  "groups": [
+    "default",
+    "shared-orin",
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5"
+  ],
+  "wasmSha256": "518065e4dd496a4614b6938e99652ef043a6a372fa165c4ec50ca0d39fc50189",
+  "sourceAndAllHarnessesFrozen": true,
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "evidence": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-default-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-shared-orin-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b1-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b2-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b3-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b4-20261207\\results.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-m55-old28-b5-20261207\\results.json"
+  ],
+  "updatedAt": "2026-12-07T00:07:36.210249+00:00"
+}

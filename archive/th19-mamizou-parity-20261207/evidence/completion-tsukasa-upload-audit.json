@@ -1,0 +1,81 @@
+{
+  "pr": 214,
+  "remoteHeadPreviouslyVerified": "40cfec6d312b0a1b1b9d156c078cb81a6be18c58",
+  "exactLocalGitObject": "40cfec6d312b0a1b1b9d156c078cb81a6be18c58",
+  "b7FinalGate": {
+    "accepted": true,
+    "passed": 5,
+    "total": 5,
+    "freshFiveFirstAttempt": true,
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "sourceAndHarnessFrozen": true,
+    "old28Gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-tools-20261203\\r104-all-old-regression-final-gate.json",
+    "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\results.json",
+    "githubPushAuthorized": false,
+    "independentEvidenceCompletedAt": "2026-12-05T12:56:50.140141+00:00",
+    "strictRawDifferencesRetained": true,
+    "gameplayPassNotPixelIdentical": true,
+    "independentDescriptorProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-fresh-five-r104-b7-20261205\\independent-r104-cpu-descriptor-1843172278.json"
+  },
+  "old28FinalGate": {
+    "accepted": true,
+    "passed": 28,
+    "total": 28,
+    "wasmSha256": "5cffa8473922111c9f0d01cc51428f476fa3feab0da7a55f65e2c39ee1d74b3b",
+    "evidence": [
+      {
+        "group": "b5",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b5-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b5-regression-20261205\\results.json",
+        "passed": 5,
+        "total": 5
+      },
+      {
+        "group": "default",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-default-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-default-regression-20261205\\results.json",
+        "passed": 1,
+        "total": 1
+      },
+      {
+        "group": "shared-orin",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-shared-orin-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-shared-orin-regression-20261205\\results.json",
+        "passed": 2,
+        "total": 2
+      },
+      {
+        "group": "b1",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b1-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b1-regression-20261205\\results.json",
+        "passed": 5,
+        "total": 5
+      },
+      {
+        "group": "b2",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b2-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b2-regression-20261205\\results.json",
+        "passed": 5,
+        "total": 5
+      },
+      {
+        "group": "b3",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b3-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b3-regression-20261205\\results.json",
+        "passed": 5,
+        "total": 5
+      },
+      {
+        "group": "b4",
+        "gate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b4-regression-20261205\\regression-final-gate.json",
+        "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\tsukasa-r104-b4-regression-20261205\\results.json",
+        "passed": 5,
+        "total": 5
+      }
+    ],
+    "sameFrozenSource": true
+  },
+  "author": "Idle233333",
+  "chineseDescriptionPresent": true,
+  "noNewMamizouPush": true
+}
