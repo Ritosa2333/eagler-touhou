@@ -50,6 +50,26 @@ arm64 APK 约 2.13 MiB，外置数据、音乐和字体已传入 TYH212U 并逐�
 
 早先候选的一面样本与原版四面样本不作匹配对照。60 帧探索样本 P99 为 33.34 ms，也未通过稳定性验收。本轮不将 Windows 的收益直接推广到 Android；软件截止时间可共用，系统显示队列仍需单独定位。候选还包含预测改动，原版对照不能隔离单个因素，更没有测得物理触控延迟。RMX5080、完整录像、联机和长期功耗待验收。[源码、构建身份、截图与原始显示记录](upstream-th07-android-pacing.zip)
 
+### SDL 与现有游戏参考
+
+截至 2026-12-07，相关报告说明这些链路存在共性问题，但尚不能认定本次实验命中同一个 SDL 缺陷。
+
+| 上游记录 | 状态与适用范围 |
+| --- | --- |
+| [SDL #14657](https://github.com/libsdl-org/SDL/issues/14657) | 已关闭。报告明确设间隔 0 仍约 60 FPS、恢复后超过 100 FPS。维护者要求在上下文创建后设置一次，可能存在设备差异。 |
+| [SDL #14014](https://github.com/libsdl-org/SDL/issues/14014) / [#14642](https://github.com/libsdl-org/SDL/issues/14642) | 已关闭。EGL 默认值与启动、恢复状态不一致。所用 SDL 源码已在创建 EGL 上下文时显式设 0，不能把旧报告直接当成本次根因。 |
+| [SDL #10160](https://github.com/libsdl-org/SDL/issues/10160) | 统一帧调度子系统仍为开放提案，讨论固定步、外推、刷新率误差和低延迟等待。 |
+| [SDL PR #16903](https://github.com/libsdl-org/SDL/pull/16903) | 2026-12-05 提交，尚未合并。尝试以 Android 原生 Choreographer 驱动 SDLMain 回调，仍有旧 API 和事件唤醒设计待定。 |
+
+核对了实际 Android 路径的两个项目：
+
+| 项目 | 无同步路径与可参考内容 |
+| --- | --- |
+| osu! / osu-framework `fe47c276c0e9`，SDL3 | [#6682](https://github.com/ppy/osu-framework/pull/6682) 已修正仅桌面显式设置交换间隔的限制。[共用时钟](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework/Timing/ThrottledFrameClock.cs)累计补偿睡眠误差；[帧率配置](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework/Platform/GameHost.cs#L1331)支持刷新率的 2/4/8 倍及无上限选项；[Android 交换](https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework.Android/AndroidGameHost.cs#L53)在交换前设置当前呈现时间戳，只有开启同步时才另等显示信号。 |
+| DDNet `abddbb127675`，SDL2 | 有正式 [Android 构建入口](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/docs/BUILDING-android.md)。[默认配置](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/shared/config_variables.h#L432)关闭同步，客户端更新与渲染限制默认均为 0，即不主动限频。启用限制时，[主循环](https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/client/client.cpp#L3460)分别维护更新和绘制截止时间，网络可提前唤醒等待。它不是每帧睡一个刷新周期的模型。 |
+
+现有固定截止时间已经补偿累积睡眠漂移。下一步对照重点是 Android 呈现时间戳、队列等待与渲染目标频率；不能仅凭其他项目的选项承诺本机流畅度。高于屏幕频率渲染会增加负载，需要结合功耗取舍，当前未采用。游戏 60 Hz 与联机时钟继续独立验收。
+
 ## 原版显示路径对照
 
 这份 th07 与当前 th10 Android 同为 SDL 3.4.12、GLES，均先画离屏目标再缩放到窗口。Flutter 不在 th10 游戏进程中绘制。
