@@ -10,9 +10,11 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 import {verifyPc98IceRestart} from './verify-pc98-ice-restart.mjs';
+import {installTh03RoomOptionsProbe,verifyTh03RoomOptions,verifyTh03RoomOptionsAtStart} from './verify-th03-room-options.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
 assert(['th01','th02','th03','th04'].includes(game),'ROOM_RUNTIME_GAME must be a multiplayer title');
 const forceRelay=game==='th03'&&process.env.TH03_TEST_RELAY==='1';
+const roomOptions=game==='th03'&&process.env.TH03_TEST_ROOM_OPTIONS==='1';
 const turnLab=game==='th03'&&process.env.TH03_TEST_TURN_LAB?JSON.parse(process.env.TH03_TEST_TURN_LAB):null;
 const twoPages=process.env.TH03_TEST_TWO_PAGES==='1';
 const liveWindow=process.env.TH03_TEST_LIVE_WINDOW?JSON.parse(process.env.TH03_TEST_LIVE_WINDOW):null;
@@ -37,7 +39,7 @@ const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
 const spectatorCanvas=game==='th03'?'#canvas':'body > canvas:last-of-type';
 const replayRequests=[];
 for(const key of ['ROOM_RUNTIME_ROOT','ROOM_RUNTIME_DATA'])assert(process.env[key],key+' is required');
-const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve('.cache/native-room-retention',game);
+const runtime=resolve(process.env.ROOM_RUNTIME_ROOT),out=resolve(process.env.ROOM_RUNTIME_OUTPUT??'.cache/native-room-retention',game);
 await mkdir(out,{recursive:true});
 const data=await readFile(process.env.ROOM_RUNTIME_DATA),fonts=new Map();
 let profiledRoom;
@@ -261,6 +263,7 @@ scenario: try{
     const client=twoPages?await (await browser.createBrowserContext()).newPage():await browser.newPage();
     pages.push(client);
     client.on('pageerror',e=>errors.push(e.message));
+    if(roomOptions)await client.evaluateOnNewDocument(installTh03RoomOptionsProbe);
     if(cpuThrottle!==1)await client.emulateCPUThrottling(cpuThrottle);
     if(forceRelay)await client.evaluateOnNewDocument(()=>Object.defineProperty(globalThis,'RTCPeerConnection',{value:undefined,configurable:true}));
     if(turnLab&&!liveWindow)await client.evaluateOnNewDocument(servers=>{
@@ -293,6 +296,7 @@ scenario: try{
   }
   const pageFor=actor=>twoPages&&!liveWindow?pages[actor]:page;
   const frames=()=>Array.from({length:twoPages?2:3},(_,actor)=>pageFor(actor).frames().find(f=>new URL(f.url()).searchParams.get('runtimeEpoch')===String(actor+1)));
+  const waitingOptions=roomOptions?await verifyTh03RoomOptions(page,frames):null;
   async function startRoom(){
     for(let actor=0;actor<2;actor++)await send(clients[actor],{type:'set-ready',ready:true},m=>m.room?.seats[actor]?.ready);
     return send(clients[0],{type:'start',inputDelay:0,adonisMode:timing.rollback?0:1,predictionLimit:timing.predictionLimit},m=>m.type==='start');
@@ -361,6 +365,7 @@ scenario: try{
   }
   if(game==='th02'||game==='th04')await page.evaluate(()=>Promise.all([0,1].map(n=>rpc(n,'keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,down:true}))));
   await wait(async()=>{const values=await Promise.all(frames().slice(0,2).map(f=>f.evaluate(playerFrame)));return values.every(v=>v>120);},'native players advancing');
+  if(waitingOptions)await verifyTh03RoomOptionsAtStart(frames,waitingOptions);
   if(game!=='th03')assert.deepEqual(await Promise.all(frames().slice(0,2).map(f=>f.evaluate(game=>globalThis[game+'Replay']?.active,game))),[true,false],'only the host keeps the live viewer history');
   if(process.env.PC98_TEST_RTC_RESTART==='1')await verifyPc98IceRestart(game,frames().slice(0,2),playerFrame,wait);
   let spectatorStarted=false;

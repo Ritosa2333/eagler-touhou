@@ -1,5 +1,5 @@
 import {setRoomRules} from './native-room-rules.mjs';
-import {createNativeMusic} from './native-music-player.mjs';
+import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
 import {createManagedTransport} from './managed-transport.mjs';
 import {createNativeMatch} from './native-match.mjs';
 import {createRollbackMatch} from './native-match-rollback.mjs';
@@ -58,8 +58,8 @@ function draw(){
 }
 function toAudioBuffer(src){
  const n=src.length/2,buf=audio.createBuffer(2,n,48000);
- const left=buf.getChannelData(0),right=buf.getChannelData(1);
- for(let i=0;i<n;i++){left[i]=src[i*2]/2147483648;right[i]=src[i*2+1]/2147483648;}
+ const left=buf.getChannelData(0),right=buf.getChannelData(1),volume=engine._th03_classic_master_volume()/100;
+ for(let i=0;i<n;i++){left[i]=src[i*2]/2147483648*volume;right[i]=src[i*2+1]/2147483648*volume;}
  return buf;
 }
 function play(saved){
@@ -106,6 +106,10 @@ function installContent(target,files){
   const parts=path.split('/');let dir='/content';
   for(const part of parts.slice(0,-1)){dir+='/'+part;if(!dirs.has(dir)){target.FS.mkdir(dir);dirs.add(dir);}}
   target.FS.writeFile('/content/'+path,bytes);
+ }
+ for(const name of ['PODD.CFG','YUME.CFG']){
+  const bytes=globalThis.__eaglerPC98Files.memory.get(name);
+  if(bytes)target.FS.writeFile('/user/'+name,bytes);
  }
 }
 async function prepareEngine(signal){
@@ -192,6 +196,8 @@ export const managedAPI={
   const [native]=await Promise.all([prepareEngine(signal),inbox.opened]);signal.throwIfAborted();engine=native;
   bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);
   setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);
+  bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
+  bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
   bootToSelection(engine,bgm);
   const input=globalThis.__eaglerPC98Input;
   input.menuPointer=menuPointer;

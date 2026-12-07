@@ -10,6 +10,8 @@
 
 [自动检查结果与源码身份](../../docs/adaptation/status.json) · `npm run ports:check -- --game=th03 --variant=both`
 
+[房间等待设置验证](../../archive/th03-room-options-20261207/README.md)覆盖固定 Wasm 构建的标题菜单输入、联机配置保存、双人开局及观战控制。
+
 ## 源码与构建
 
 | 编号 | 检查项 | normal | multiplayer | 记录 |

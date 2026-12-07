@@ -118,7 +118,9 @@ unsigned th03_classic_master_volume() { return master_volume; }
 unsigned th03_classic_music_volume() { return music_volume; }
 void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
 int th03_classic_create_mode(bool versus) {
+	if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
 	hosts = {};
 	th03::eagler_visual::reset();
