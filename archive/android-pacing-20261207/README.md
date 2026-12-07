@@ -155,6 +155,16 @@ th07 原路径在同一帧内向同一缓冲存储连续追加批次。以同包
 
 复算运行解压目录中的 `python analyze.py`。分析只接受同一次 SurfaceFlinger 查询内相邻的有效时间戳，未知项断开区间，避免把查询缺口计作卡顿；旧采集脚本的摘要保留供核对，以 `analysis.json` 的严格相邻统计为准。长间隔阈值为实际显示周期的 1.25 倍。未覆盖 RMX5080、完整录像、联机、功耗及物理输入延迟。
 
+#### Swappy 模式与低延迟候选
+
+[Android 官方帧调度方案](https://developer.android.com/games/sdk/frame-pacing/)同时使用显示时钟、目标呈现时间和 GPU 同步栅栏，协调短帧、长帧及队列积压。单独增加当前时间戳、提高提交频率或等待显示回调不能替代完整调度。osu! 固定版的无同步路径采用[两倍限频](https://github.com/ppy/osu-framework/blob/2026.1117.0/osu.Framework/Platform/GameHost.cs#L1362)、[睡眠误差补偿](https://github.com/ppy/osu-framework/blob/2026.1117.0/osu.Framework/Timing/ThrottledFrameClock.cs#L62)和[交换前当前时间戳](https://github.com/ppy/osu-framework/blob/2026.1117.0/osu.Framework.Android/AndroidGameHost.cs#L60)。这些实现与已有实测支持其调度组合具有更大余量，各项对延迟与流畅度的贡献需分开验证。
+
+此前把 `auto_interval=false`、`auto_pipeline=true` 描述为自动流水线选择不准确。[锁定 SDK 对应源码](https://android.googlesource.com/platform/frameworks/opt/gamesdk/+/f81f888fe11e9540dd580edf5993232172ed3cbe/games-frame-pacing/common/SwappyCommon.cpp)在关闭自动交换周期时强制使用流水线；更新入口也直接返回，不会进入非流水线选择。已核对官方 2.1.3 AAR 的 arm64 静态库指令，行为一致。核对身份和指令位于[原因对照记录](android-cause.zip)的 `solutions/`，这次核对未运行新的游戏候选。
+
+低延迟候选优先验证 SDK 的自动周期与自动流水线共同开启，观察是否实际进入非流水线模式，并核对目标帧率。自动周期可能降低呈现频率，不能用降帧代替目标帧率验收。原生窗口绑定与表面恢复沿[官方接入要求](https://developer.android.com/games/sdk/frame-pacing/opengl/add-functions#setting_the_anativewindow)核对，正式采用前对照实际输入响应与功耗。
+
+Android 候选继续以 SDL3、GLES3 与低输入延迟为目标。交换间隔 0 为当前交付约束，同步呈现可进入隔离对照；比较输入到达、逻辑首次响应及对应画面实际呈现，报告差值和测量精度。软件时间戳不包含面板发光时间，显示间隔平稳也不能单独证明输入延迟。尚未取得同步呈现无额外输入延迟的证据。
+
 ## 原版显示路径对照
 
 这份 th07 与当前 th10 Android 同为 SDL 3.4.12、GLES，均先画离屏目标再缩放到窗口。Flutter 不在 th10 游戏进程中绘制。
@@ -197,7 +207,7 @@ TYH212U | Android 11 | arm64 | 2400×1080 | 屏幕支持 60/90 Hz。每轮从正
 
 交换路径使用 [Swappy 官方 EGL 接口](https://developer.android.com/games/sdk/frame-pacing/opengl/add-functions)，无需 SDL 私有补丁。检查 SDL 3.4.22 与开发分支也没有得到通用交换回调，升级不解决该接口问题。SDL 持有窗口、上下文和事件生命周期，渲染线程先处理事件，再查询当前 EGL 绘制表面，恢复后重置调度。EGL 规定仍绑定线程的表面延迟到解绑后销毁；正常前后台与旋转已在实机验证。[SDL Android 实现](https://github.com/libsdl-org/SDL/blob/release-3.4.22/src/video/android/SDL_androidgl.c) | [EGL 表面生命周期](https://github.com/KhronosGroup/EGL-Registry/blob/main/sdk/docs/man/xhtml/eglDestroySurface.html)
 
-Swappy 固定目标 60 帧，关闭自动降低帧率，采用 SDK 自动流水线选择。它参考系统刷新信号和 GPU 完成情况调度，属于已授权的显示协调实验。SDL 交换间隔与 EGL 配置最小值仍核验为 0。窗口属性声明等待责任，宿主等待器在 Swappy 活跃时让出，避免双重限帧。全速录像、关闭 60 帧限制、SDK 初始化失败或 EGL 实现不匹配时沿现有路径。共用 `FrameCadence` 与回放选关规则未改。
+Swappy 固定目标 60 帧，关闭自动降低帧率，实际采用 SDK 流水线模式，模式核对见[低延迟候选](#swappy-模式与低延迟候选)。它参考系统刷新信号和 GPU 完成情况调度，属于已授权的显示协调实验。SDL 交换间隔与 EGL 配置最小值仍核验为 0。窗口属性声明等待责任，宿主等待器在 Swappy 活跃时让出，避免双重限帧。全速录像、关闭 60 帧限制、SDK 初始化失败或 EGL 实现不匹配时沿现有路径。共用 `FrameCadence` 与回放选关规则未改。
 
 主动调度等待单列为 `pacing_wait_ns`，从 `work_ns` 扣除；其他交换阻塞仍算工作。呈现诊断新增回调起点，进入后台结束采集，避免跨 EGL 表面拼接。普通启动不采集。以本机同段有效记录估算，回调起点到显示的中位数约 30.38→33.18 ms，P99 约 39.23→41.34 ms；两组覆盖率不同，这些是软件代理量，不能推出触摸到发光延迟的变化。正式策略需结合实际触控与功耗决定。
 
