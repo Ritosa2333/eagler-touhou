@@ -650,7 +650,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
-    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
+    if (game !== 'th13' && game !== 'thkkd') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const current = (await readCurrent(game)).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());

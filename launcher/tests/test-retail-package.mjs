@@ -654,3 +654,30 @@ test('music readiness uses one barrier for progressive imports and complete runt
   assert.equal(result.music,'ogg-stream');
   assert.deepEqual(installed,['track-0','track-1','track-2']);
 });
+
+test('thkkd original import resolves directly and persists installed generation in IndexedDB', async () => {
+  await withFontAcquisition(async ({acquisition}) => {
+    const {thkkdPackage} = await import('../src/launcher/thkkd-original.mjs');
+    const expected = await thkkdPackage(new Blob([new TextEncoder().encode('THKKD1\0\0test')]));
+    vi.doMock('../app/services/thkkd-original', () => ({
+      importThkkdOriginal: async (_inputs, {onTrack}) => {
+        onTrack?.({name: '资源校验完成', completed: 1, total: 1});
+        return expected;
+      },
+    }));
+    try {
+      const files = [new File(['dat'], 'dat.dxa'), new File(['bgm'], 'bgm.dxa')];
+      const generation = await acquisition.importFiles('thkkd', files);
+      assert.equal(generation.descriptor.revision, expected.descriptor.revision);
+      const stored = await readCurrentPackageGeneration('thkkd');
+      assert.equal(stored.generation?.id, generation.id);
+      assert.ok(stored.generation?.files['game-data']?.objectId);
+      const service = createGameInstallation({acquisition, baseUrl: 'https://launcher.invalid/', translate: key => key});
+      const plan = await service.plan('thkkd', 'original');
+      assert.equal(plan.dataReady, true);
+      assert.ok(plan.required.every(resource => resource.ready));
+    } finally {
+      vi.doUnmock('../app/services/thkkd-original');
+    }
+  }, 'import', true);
+});

@@ -14,6 +14,17 @@ try{
       ensure(Math.abs(Math.hypot(dx,dy)-speed)<.0001,'自由摇杆遵循九机体高速／低速');rows.push({selection,slow,speed,dx,dy});
     }
     start(4);s.step(lane(0,4,20,-10));for(let i=0;i<12;i++)s.step(lane(0,3));ensure(Math.abs(real(1,0x90)-212)<.0001&&Math.abs(real(1,0x98)-374)<.0001,'限速拖动消费完整增量后停止');
+    for(const unlimited of [false,true]){
+      start(4);s.step(lane(0,4,-500,0,unlimited));for(let i=0;i<50;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x90)-8)<.0001,'左墙边界贴边停止');
+      s.step(lane(0,3,-200,-12,unlimited));const wallY=real(1,0x98);s.step(lane(0,3,10,0,unlimited));for(let i=0;i<6;i++)s.step(lane(0,3,0,0,unlimited));
+      ensure(Math.abs(real(1,0x90)-18)<.0001,'贴左墙溢出后反向移动无死区');ensure(wallY<384,'贴墙纵向移动不被水平溢出拖慢');
+      start(4);s.step(lane(0,4,500,0,unlimited));for(let i=0;i<50;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x90)-376)<.0001,'右墙边界贴边停止');
+      s.step(lane(0,3,-10,0,unlimited));for(let i=0;i<6;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x90)-366)<.0001,'贴右墙溢出后反向移动无死区');
+      start(4);s.step(lane(0,4,0,-600,unlimited));for(let i=0;i<90;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x98)-16)<.0001,'上墙边界贴边停止');
+      s.step(lane(0,3,0,10,unlimited));for(let i=0;i<6;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x98)-26)<.0001,'贴上墙溢出后反向移动无死区');
+      start(4);s.step(lane(0,4,0,600,unlimited));for(let i=0;i<20;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x98)-432)<.0001,'下墙边界贴边停止');
+      s.step(lane(0,3,0,-10,unlimited));for(let i=0;i<6;i++)s.step(lane(0,3,0,0,unlimited));ensure(Math.abs(real(1,0x98)-422)<.0001,'贴下墙溢出后反向移动无死区');
+    }
     start(4);s.check(c._thkkd_test_mp_player(1,2,2,200,1,1000,192,300));s.step(lane(0,4,300));ensure(c._thkkd_mp_info(1,7)===1,'进入原生死亡复活路径');
     let entry=0;while(real(1,0x98)>432&&entry<300){s.step(lane(0,3));entry++;}ensure(entry>0&&entry<300,'原生复活入场');const x=real(1,0x90);for(let i=0;i<8;i++)s.step(lane(0,3));ensure(real(1,0x90)===x,'入场后清除死亡前待移动距离');
     s.step(lane(0,3,12));for(let i=0;i<5;i++)s.step(lane(0,3));ensure(Math.abs(real(1,0x90)-(x+12))<.0001,'同一触点继续移动');

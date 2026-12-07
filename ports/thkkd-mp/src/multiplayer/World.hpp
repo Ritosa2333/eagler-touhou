@@ -141,6 +141,7 @@ private:
         const double ox=real(old_x),oy=real(old_y),x=real(memory_.quad(0xa8cdf8)),y=real(memory_.quad(0xa8ce00));
         if(outcome.dead_return||oy>432||y>432){touch.Set(0,0);return;}
         const double speed=real(memory_.quad(outcome.input.slow&&!(outcome.input.slow>>31)?0xa8ce28:0xa8ce18));
+        if(touch.active)touch.Set(float(std::clamp(ox+double(touch.x),8.,376.)-ox),float(std::clamp(oy+double(touch.y),16.,432.)-oy));
         double dx=touch.x,dy=touch.y;
         if(input.analogMode==Netplay::AnalogMode::Joystick){const auto length=std::hypot(input.x,input.y);const auto scale=length>.12?speed*std::min(1.,double(length))/length:0.;dx=input.x*scale;dy=input.y*scale;}
         dx+=x-ox;dy+=y-oy;const auto length=std::hypot(dx,dy);
@@ -163,7 +164,11 @@ private:
             if(ay>ax*kTan22_5){set_dir(3,2,my>0.0);}
         }
         memory_.reconcile();
-        if(touch.active)touch.Consume(float(real(nx)-ox),float(real(ny)-oy));
+        if(touch.active){
+            touch.Consume(float(real(nx)-x),float(real(ny)-y));
+            const double rx=real(nx),ry=real(ny);
+            touch.Set(float(std::clamp(rx+double(touch.x),8.,376.)-rx),float(std::clamp(ry+double(touch.y),16.,432.)-ry));
+        }
     }
     static unsigned graze_oxygen_threshold(unsigned difficulty,unsigned count){
         constexpr std::array<unsigned,6> base{{6,8,10,12,10,12}};
