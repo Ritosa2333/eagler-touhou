@@ -1205,6 +1205,30 @@ export class BROMultiplayer {
   }
 
   /**
+   * 审计#15：「到场席位」= 本端 + 已收到 loadout 的远端 + 已发过输入的远端。
+   * 缺席席位（尚未加入 / 断线未摘除 / relay 少注册）的 confirmedAt 停在
+   * startFrame-1=0，若计入 min 会把确认前沿钉死，STALL/输出提交/看门狗全废。
+   * 不看 remoteReady（它只表示"准备好进关"，不代表席位已发输入）。
+   */
+  _confirmedSeats() {
+    if (!this.mesh) return null; // 1v1：只有两端，缺席风险由对端存在性保证，保持全部席位语义
+    const seats = [this.player];
+    for (let p = 0; p < this.maxPlayers; p++) {
+      if (p === this.player) continue;
+      if (this.roster[p] != null || (this.stats && this.stats.lastRemoteFrame >= 0 && this.remoteReady[p])) {
+        seats.push(p);
+      }
+    }
+    return seats;
+  }
+
+  /** 到场席位的连续确认前沿；无网/1v1 回退到全部席位（兼容旧单测）。 */
+  _confirmedThroughActive() {
+    const seats = this._confirmedSeats();
+    return seats ? this.buffer.confirmedThrough(seats) : this.buffer.confirmedThroughAllRemotes();
+  }
+
+  /**
    * 3N：各类帧前沿快照，对齐 eagler rollback.md 的分工：
    * 本地采样 / 模拟 / 远端实际 / 预测 / 输出提交，各自独立，不互相冒充。
    */
@@ -1214,7 +1238,7 @@ export class BROMultiplayer {
       ? this.lastCollect.frame : this.clock.playFrame(this.stats.frames);
     const netTiming = (this.net && typeof this.net.getTiming === 'function')
       ? this.net.getTiming() : {};
-    const confirmedAll = this.buffer.confirmedThroughAllRemotes();
+    const confirmedAll = this._confirmedThroughActive();
     return {
       localSample: this.stats.frames | 0,
       simulated: playFrame,
@@ -1243,7 +1267,7 @@ export class BROMultiplayer {
     if (!(this.stats && this.stats.recv > 0)) return false; // 对端还没发过输入 → 不门控
     const playFrame = this.lastCollect
       ? this.lastCollect.frame : this.clock.playFrame(wallFrame | 0);
-    const confirmedAll = this.buffer.confirmedThroughAllRemotes();
+    const confirmedAll = this._confirmedThroughActive();
     if (confirmedAll < 0) return false;                    // 还没确认任何帧 → 让它先跑起来
     const distance = playFrame - confirmedAll;
     return distance > sg.maxFrames;
@@ -1274,7 +1298,7 @@ export class BROMultiplayer {
       this._disarmWatchdog();
       return;
     }
-    const confirmed = this.buffer.confirmedThroughAllRemotes();
+    const confirmed = this._confirmedThroughActive();
     if (confirmed < 0) { this._disarmWatchdog(); return; }
     const now = Date.now();
     if (!w.armed) {
@@ -1458,8 +1482,9 @@ export class BROMultiplayer {
     if (this.digestSync) this.sampleDigest(col.frame);
     // 3K：保存点与摘要一致（输入已写回、引擎尚未推进），便于同帧校验。
     this.rollback.save(col.frame);
-    // 3N：不可逆输出只提交到「所有席位确认 ∧ 已模拟」水位，其余留待确认。
-    this.output.commitThrough(this.buffer.confirmedThroughAllRemotes(), col.frame);
+    // 3N：不可逆输出只提交到「到场席位确认 ∧ 已模拟」水位，其余留待确认。
+    // 缺席席位不参与——否则它的 0 哨兵会把输出提交永久钉死、240 帧后静默丢弃。
+    this.output.commitThrough(this._confirmedThroughActive(), col.frame);
     this.output.trim(col.frame);
 
     this.stats.frames++;
@@ -1942,7 +1967,8 @@ export class BROMultiplayer {
         // 本地手感优先（对齐 eagler 输入确认前沿）：DIGEST 只做「远端状态检测」，
         // 默认绝不因分叉触发本地回滚。reactToDivergence 关闭时连回滚队列都不入，
         // 避免无谓累积/future 缓冲/requeue 的死开销；诊断 UI 的 divergence 统计
-        // 仍照常工作，只是不再牵动本地引擎。仅显式开启时才喂给回滚决策。
+        // 仍照常工作（见下方 getDivergence 分支），只是不再牵动本地引擎。
+        // 仅显式开启 reactToDivergence 时才把分叉帧喂给回滚决策（调试/对照用）。
         if (this.reactToDivergence) {
           const localRaw = Number(this.call('BRO_net_local_digest', f));
           if (localRaw >= 0 && h !== (localRaw >>> 0) && !this._divergenceAttempted.has(f)) {

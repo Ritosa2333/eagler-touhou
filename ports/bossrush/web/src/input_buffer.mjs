@@ -176,6 +176,24 @@ export class InputBuffer {
   }
 
   /**
+   * 只看「到场席位」的连续确认前沿（审计#15）。
+   * 缺席席位的 confirmedAt 停在 startFrame-1（BRO 是 0，而非 -1），
+   * 若把它算进 min 会把前沿钉死 → STALL 停帧 / 输出永不提交 / 看门狗误报。
+   * 传 seats（到场席位集合）时只统计这些席位；空集合返回 -1，
+   * 让调用方的「还没确认任何帧」守卫能生效。默认仍按全部席位，兼容旧调用。
+   */
+  confirmedThrough(seats) {
+    if (!seats || typeof seats.length !== 'number') return this.confirmedThroughAllRemotes();
+    let min = Infinity;
+    for (let i = 0; i < seats.length; i++) {
+      const p = seats[i] | 0;
+      if (p < 0 || p >= this.players) continue;
+      min = Math.min(min, this.confirmed(p));
+    }
+    return min === Infinity ? -1 : min;
+  }
+
+  /**
    * 3N：本端输入被所有远端 ACK 的前沿（对齐 eagler
    * `AcknowledgedLocalThroughAllRemotes()` 的本端视角）。ACK 由 NetPeer 提供。
    */

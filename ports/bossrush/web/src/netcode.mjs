@@ -978,6 +978,15 @@ export class NetPeer {
       const p = unpackInput(ev.data);
       if (!p) { this.stats.dropped++; return; }
       if (p.type === MSG.INPUT) {
+        // 审计#15：席位归属校验。单帧 INPUT 之前只验帧号、不验 player，
+        // 与 INPUT_BATCH(:949-952) 不一致。伪造 player 会污染 InputBuffer
+        // 的其它席位 history → digest 分叉；在 1v1 还会推远 stats.lastFrame /
+        // 开局栅栏（openGate startFrame）。放宽到「非本端且在合法范围内」，
+        // 与 batch 的容错语义一致；mesh 下 remotePlayer 精确，改用严格校验。
+        if (p.player === this.player || p.player < 0 ||
+            (this.maxPlayers > 0 && p.player >= this.maxPlayers)) {
+          this.stats.dropped++; return;
+        }
         // G1：单帧输入同样要做未来帧上界，挡住畸形帧号清空 InputBuffer。
         if (p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             p.frame > MAX_ABS_FRAME) { this.stats.dropped++; return; }
