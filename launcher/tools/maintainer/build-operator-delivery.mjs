@@ -85,8 +85,6 @@ try {
   await copyFile(profilePath, resolve(candidate, "operator-profile.json"));
   await copyFile(resolve(formalRelease, "verification-report.json"), resolve(candidate, "verification-report.json"));
 
-  await copyFile(resolve(assets, "nginx.migration-window.conf.example"),
-    resolve(candidate, "services/nginx/nginx.migration-window.conf.example"));
   await copyFile(resolve(assets, "nginx.final-https.conf.example"),
     resolve(candidate, "services/nginx/nginx.final-https.conf.example"));
   await copyFile(resolve(project, "../services/relay/deploy/relay.env.example"), resolve(candidate, "services/relay/relay.env.example"));

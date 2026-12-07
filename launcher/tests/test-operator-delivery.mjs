@@ -24,7 +24,6 @@ const manifest = {
   shared: {
     resourceMode: "hosted",
     gameDataFallback: { url: "https://example.invalid/games" },
-    originMigration: { mode: "http-to-https" },
   },
   games: Object.fromEntries(Object.entries(profile.games).map(([game, expected]) => [game, {
     features: { thprac: expected.thprac },

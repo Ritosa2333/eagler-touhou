@@ -203,13 +203,10 @@ describe('React refresh stages and verifies a coherent artifact before replacing
     });
     const invalid = resolve(temporary, 'structurally-invalid-artifact');
     await cp(resolve(nextBuild, 'client'), resolve(invalid, 'client'), { recursive: true });
-    for (const entry of await readdir(resolve(invalid, 'client/assets')))
-      if (entry.endsWith('.js')) {
-        const path = resolve(invalid, 'client/assets', entry),
-          contents = await readFile(path, 'utf8');
-        if (contents.includes('originMigrationOpen'))
-          await writeFile(path, contents.replaceAll('originMigrationOpen', 'missingMigrationOpen'));
-      }
+    const entry = (await readdir(resolve(invalid, 'client/assets'))).find(path => path.endsWith('.js'));
+    assert.ok(entry);
+    const path = resolve(invalid, 'client/assets', entry);
+    await writeFile(path, (await readFile(path, 'utf8')) + '\nvoid (\n');
     const preload = resolve(temporary, 'fail-final-rename.mjs');
     await writeFile(
       preload,
@@ -603,7 +600,7 @@ describe('React refresh stages and verifies a coherent artifact before replacing
     await rejectsUntouched('candidate verifier failure preserves the complete original deployment', plain, {
       flags: ['--frontend'],
       extra: selected(invalid),
-      expected: /React UI is missing its inert Site Manifest governed origin migration entry/,
+      expected: /Unexpected token/,
     });
   });
   test('failed candidate rename restores every original deployment byte', async () => {

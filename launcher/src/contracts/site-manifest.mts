@@ -104,7 +104,6 @@ export interface SiteManifestShared {
   netplayRelayFallbacks?: string[];
   netplayTelemetry?: string;
   gameDataFallback?: { url: string; hint?: string; [key: string]: unknown };
-  originMigration?: { mode: "http-to-https" };
   [key: string]: unknown;
 }
 
@@ -295,14 +294,6 @@ function validOptionalUrl(value: unknown, protocols: ReadonlySet<string>): value
   catch { return false; }
 }
 
-function validOriginMigration(value: unknown): value is SiteManifestShared["originMigration"] {
-  return value == null || (isRecord(value) && value.mode === "http-to-https");
-}
-
-export function siteOriginMigrationAvailable(manifest: Pick<SiteManifest, "shared">, protocol: string): boolean {
-  return protocol === "https:" && manifest.shared.originMigration?.mode === "http-to-https";
-}
-
 export function validateSiteManifest(value: unknown): SiteManifest {
   if (!isRecord(value) || value.schema !== SITE_MANIFEST_SCHEMA || value.protocol !== HOST_PROTOCOL ||
       typeof value.profile !== "string" || !value.profile || !isRecord(value.shared) || !isRecord(value.games)) {
@@ -342,9 +333,6 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   if (!validOptionalUrl(value.shared.netplayTelemetry, new Set(["http:", "https:"]))) {
     throw new Error("invalid Site Manifest netplayTelemetry");
-  }
-  if (!validOriginMigration(value.shared.originMigration)) {
-    throw new Error("invalid Site Manifest originMigration");
   }
   if (value.shared.runtimeManifest != null && value.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) {
     throw new Error("invalid Site Manifest Runtime pointer");

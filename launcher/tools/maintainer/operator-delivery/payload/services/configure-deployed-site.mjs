@@ -55,23 +55,14 @@ for (const argument of process.argv.slice(2)) {
   if (!argument.startsWith("--") || index < 3) throw new Error(`invalid argument: ${argument}`);
   options[argument.slice(2, index)] = argument.slice(index + 1);
 }
-const allowedKeys = new Set(["site", "relay", "origin-migration"]);
-if (!options.site || Object.keys(options).some(key => !allowedKeys.has(key)) ||
-    (!options.relay && !options["origin-migration"])) {
-  throw new Error("usage: node services/configure-deployed-site.mjs --site=DEPLOYED_SITE " +
-    "[--relay=wss://HOST/eagler-netplay/] [--origin-migration=enable|disable]");
+const allowedKeys = new Set(["site", "relay"]);
+if (!options.site || !options.relay || Object.keys(options).some(key => !allowedKeys.has(key))) {
+  throw new Error("usage: node services/configure-deployed-site.mjs --site=DEPLOYED_SITE --relay=wss://HOST/eagler-netplay/");
 }
 
-let relay = null;
-if (options.relay) {
-  relay = new URL(options.relay);
-  if (!['wss:', 'ws:'].includes(relay.protocol) || relay.username || relay.password || relay.hash) {
-    throw new Error("relay must be a plain ws:// or wss:// URL without credentials or fragment");
-  }
-}
-const originMigration = options["origin-migration"] || null;
-if (originMigration && !["enable", "disable"].includes(originMigration)) {
-  throw new Error("origin-migration must be enable or disable");
+const relay = new URL(options.relay);
+if (!["wss:", "ws:"].includes(relay.protocol) || relay.username || relay.password || relay.hash) {
+  throw new Error("relay must be a plain ws:// or wss:// URL without credentials or fragment");
 }
 
 const manifestPath = resolve(options.site, "site-manifest.json");
@@ -79,12 +70,9 @@ const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 if (manifest?.schema !== "eagler-touhou/site-manifest/1" || manifest?.shared?.resourceMode !== "hosted") {
   throw new Error("target is not an Eagler Touhou Hosted site");
 }
-if (relay) manifest.shared.netplayRelay = relay.href;
-if (originMigration === "enable") manifest.shared.originMigration = { mode: "http-to-https" };
-if (originMigration === "disable") delete manifest.shared.originMigration;
+manifest.shared.netplayRelay = relay.href;
 const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 await writeFile(manifestPath, manifestBytes);
 const releaseId = await refreshReleaseIntegrity(resolve(options.site), manifestBytes);
-if (relay) console.log(`Configured deployed Relay: ${relay.href}`);
-if (originMigration) console.log(`Origin migration: ${originMigration}`);
+console.log(`Configured deployed Relay: ${relay.href}`);
 console.log(`Release integrity refreshed: ${releaseId}`);

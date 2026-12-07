@@ -431,6 +431,8 @@ if (th128OriginalPackage) {
   hostManifest = validateSiteManifest(hostManifest);
 }
 
+if (refreshFrontend) delete hostManifest.shared.originMigration;
+
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.
 if (reuseRuntime) await publishRuntimeManifest(appRoot, runtimeManifest.groups, {verifyGenerations: false});

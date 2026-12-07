@@ -107,7 +107,9 @@ if (!reactFrontend.appShell) {
     throw new Error("disabled React App Shell must publish its canonical retirement worker");
   }
 } else if (!deployment.files.some(item => item.path === "app-shell-sw.js")) throw new Error("App Shell Service Worker missing from deployment");
-if (!deployment.files.some(item => item.path === "migrate.html")) throw new Error("origin migration page missing from deployment");
+if (deployment.files.some(item => /(?:^|\/)migrate\.html$/i.test(item.path))) {
+  throw new Error("Retired migration page found in deployment");
+}
 if (!deployment.files.some(item => item.path === "about.html")) throw new Error("about page missing from deployment");
 if (!deployment.files.some(item => item.path === "faq.html")) throw new Error("FAQ page missing from deployment");
 if (!deployment.files.some(item => item.path === "content/FIRST_USE_NOTICE.html")) throw new Error("content/FIRST_USE_NOTICE.html missing from deployment");
@@ -191,18 +193,6 @@ const actualPaths = new Set((await walk(root))
 for (const path of actualPaths) if (!inventoryPaths.has(path)) throw new Error(`file missing from inventory: ${path}`);
 for (const path of inventoryPaths) if (!actualPaths.has(path)) throw new Error(`inventory file missing: ${path}`);
 
-const migrationHtml = await readFile(resolve(root, "migrate.html"), "utf8");
-if (!migrationHtml.includes('const PROTOCOL = "eagler-touhou/origin-migration/1";') ||
-    !migrationHtml.includes('source.protocol = "http:";') ||
-    !migrationHtml.includes('openHttp.onclick = () => {') ||
-    !migrationHtml.includes('location.href = sourceLink.href;') ||
-    !migrationHtml.includes('pageTitle.textContent = heading;')) {
-  throw new Error("origin migration page is missing the HTTPS -> HTTP migration entry contract");
-}
-if (/<script\b[^>]+src=/i.test(migrationHtml) || /<link\b[^>]+stylesheet/i.test(migrationHtml)) {
-  throw new Error("origin migration page must remain self-contained");
-}
-
 async function verifyHtmlReferences(relativeHtmlPath) {
   const htmlPath = resolve(root, relativeHtmlPath);
   const document = parseHtml(await readFile(htmlPath, "utf8"));
@@ -234,7 +224,7 @@ async function verifyHtmlReferences(relativeHtmlPath) {
       if (!info.isFile() && !info.isDirectory()) throw new Error(`invalid HTML resource: ${relativeHtmlPath} -> ${value}`);
   }
 }
-const htmlPaths = ["index.html", "migrate.html", "about.html", "faq.html", "en.html"];
+const htmlPaths = ["index.html", "about.html", "faq.html", "en.html"];
 for (const game of verifiedBase ? [] : gameIds) {
   const entry = games.games[game];
   for (const runtime of [entry.runtime, entry.multiplayerRuntime].filter(Boolean)) {

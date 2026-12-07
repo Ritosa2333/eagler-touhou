@@ -56,8 +56,8 @@ assert.equal(isRepositoryAppShellInput("app.js"), false);
 assert.equal(isRepositoryAppShellInput("runtime/th07/th07.js"), false);
 assert.equal(FRONTEND_PACKAGE_FILES.includes("app-shell-sw.js"), false,
   "generated Service Worker must never be a repository-owned frontend source file");
-assert.equal(FRONTEND_PACKAGE_FILES.includes("migrate.html"), true,
-  "origin migration must remain a published browser document");
+assert.equal(FRONTEND_PACKAGE_FILES.includes("migrate.html"), false,
+  "retired origin migration must not be published");
 assert.equal(APP_SHELL_FILES.includes("migrate.html"), false,
   "origin migration must bypass the App Shell cache");
 assert.equal(FRONTEND_PACKAGE_FILES.includes("legacy-mount-retirement-sw.js"), true,

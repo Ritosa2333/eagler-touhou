@@ -32,7 +32,7 @@ export function mainAssets(): Plugin {
         }
         // publicDir is disabled: serve the same explicit static asset inventory
         // in development that closeBundle copies into the production artifact.
-        if (['migrate.html', 'compatibility.html', 'compatibility.en.html', 'compatibility.ja.html'].includes(asset)) {
+        if (['compatibility.html', 'compatibility.en.html', 'compatibility.ja.html'].includes(asset)) {
           res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');res.end(readFileSync(resolve(root,'public',asset)));return;
         }
         if (/^(assets|content|vendor)\//.test(asset) && STATIC_FRONTEND_PACKAGE_FILES.includes(asset)) {

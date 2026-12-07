@@ -15,7 +15,7 @@ beforeAll(async () => {
   work = await mkdtemp(resolve(project, '.cache/content-build-')); source = resolve(work, 'source');
   for (const path of ['scripts/build-content-pages.mjs', 'lib/atomic-file.mjs', 'lib/build-lock.mjs', 'lib/build-lock-host.mjs', 'lib/node-runtime.mjs', 'lib/localized-compatibility.mjs', 'lib/site-brand.mjs',
     'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'content/FIRST_USE_NOTICE.md', 'content/MULTIPLAYER.md', 'content/PRIVACY_POLICY.md', 'docs/FAQ.md',
-    'public/compatibility.html', 'content/ABOUT.html', 'public/migrate.html', 'public/assets/brand/face-F02B.svg', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
+    'public/compatibility.html', 'content/ABOUT.html', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
     await mkdir(dirname(resolve(source, path)), {recursive: true}); await cp(resolve(project, path), resolve(source, path));
   }
   await symlink(resolve(project, 'node_modules'), resolve(source, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -36,7 +36,7 @@ test('Vite consumers share the canonical compiler call and can rebuild after it 
 
 test('cold content generation coordinates concurrent callers and leaves unchanged outputs untouched', async () => {
   await build();
-  const paths = ['content/FIRST_USE_NOTICE.html', 'content/MULTIPLAYER.html', 'compatibility.en.html', 'compatibility.ja.html', 'migrate.html'];
+  const paths = ['content/FIRST_USE_NOTICE.html', 'content/MULTIPLAYER.html', 'compatibility.en.html', 'compatibility.ja.html'];
   const before = await Promise.all(paths.map(async path => {const target = resolve(source, 'public', path); return [await readFile(target, 'utf8'), (await stat(target)).mtimeMs];}));
   await Promise.all([build(), build(), build('--check'), build()]);
   for (let index = 0; index < paths.length; index++) {
@@ -44,19 +44,6 @@ test('cold content generation coordinates concurrent callers and leaves unchange
     assert.equal(await readFile(target, 'utf8'), before[index][0]); assert.equal((await stat(target)).mtimeMs, before[index][1]);
   }
   const release=await acquireBuildLock(resolve(source,'.cache/content-pages.lock'),{timeout:100});await release();
-});
-test('migration brand fallback normalizes SVG line endings before base64 encoding', async () => {
-  const svgPath = resolve(source, 'public/assets/brand/face-F02B.svg'), migrationPath = resolve(source, 'public/migrate.html');
-  const svg = (await readFile(svgPath, 'utf8')).replace(/\r\n?/g, '\n');
-  await writeFile(svgPath, svg.replace(/\n/g, '\r\n'));
-  await build();
-  const generated = await readFile(migrationPath, 'utf8');
-  const fallback = generated.match(/src="data:image\/svg\+xml;base64,([^"]+)"/)?.[1];
-  assert.ok(fallback, 'Migration page should embed the fallback brand SVG');
-  assert.equal(Buffer.from(fallback, 'base64').toString('utf8'), svg);
-  await writeFile(svgPath, svg);
-  await build('--check');
-  assert.equal(await readFile(migrationPath, 'utf8'), generated);
 });
 test('failed content checks preserve the actual file and release ownership for a retry', async () => {
   const path = resolve(source, 'public/content/FIRST_USE_NOTICE.html'), stale = await readFile(path, 'utf8') + '\n<!-- stale fixture -->';
@@ -79,7 +66,7 @@ test('one authored FAQ update supplies the shared message without generating a s
 });
 
 test('standalone document generation supplies the theme ownership marker for every entry', async () => {
-  const paths = ['compatibility.html', 'migrate.html'];
+  const paths = ['compatibility.html'];
   for (const file of paths) {
     const path = resolve(source, 'public', file);
     await writeFile(path, (await readFile(path, 'utf8')).replace(/\s*<meta name="darkreader-lock">/g, ''));

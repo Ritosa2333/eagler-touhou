@@ -143,9 +143,8 @@ if (externalRecoveryRequest) {
     ? Object.keys(requested).sort()
     : [];
   if (externalRecoveryRequest.schema !== "eagler-touhou/external-recovery-request/1" ||
-      requestedKeys.join(",") !== "netplayRelay,originMigration,testBuild" ||
+      requestedKeys.join(",") !== "netplayRelay,testBuild" ||
       typeof requested.netplayRelay !== "string" ||
-      typeof requested.originMigration !== "string" ||
       !["0", "1"].includes(requested.testBuild)) {
     throw new Error(`invalid External recovery context: ${externalRecoveryContextPath}`);
   }
@@ -569,13 +568,6 @@ function resolveRecoveryRelay(value, inherited) {
   return url.href;
 }
 
-function resolveRecoveryOriginMigration(value, inherited) {
-  if (value === "inherit") return inherited || null;
-  if (["none", "disable"].includes(value)) return null;
-  if (value === "http-to-https") return { mode: "http-to-https" };
-  throw new Error("External recovery originMigration request must be inherit, none/disable, or http-to-https");
-}
-
 await mkdir(temporaryRoot, { recursive: true });
 await rm(staging, { recursive: true, force: true });
 try {
@@ -631,9 +623,7 @@ if (externalRecoveryRequest) {
   }
   const requested = externalRecoveryRequest.requestedOverrides;
   const expectedRelay = resolveRecoveryRelay(requested.netplayRelay, manifest.shared.netplayRelay);
-  const expectedOriginMigration = resolveRecoveryOriginMigration(requested.originMigration, manifest.shared.originMigration);
   if ((serverNetplayRelay || null) !== expectedRelay ||
-      !isDeepStrictEqual(configuredFeatures?.originMigration || null, expectedOriginMigration) ||
       (args["test-build"] || "0") !== requested.testBuild) {
     throw new Error("External recovery requested overrides do not match the effective packaging inputs");
   }
@@ -646,7 +636,6 @@ if (externalRecoveryRequest) {
     requestedOverrides: requested,
     effectiveDeployment: {
       netplayRelay: expectedRelay,
-      originMigration: expectedOriginMigration,
       testBuild,
     },
   };
@@ -664,9 +653,6 @@ manifest.shared = {
   } : {}),
   ...(serverNetplayRelay ? { netplayRelay: serverNetplayRelay } : {}),
   ...(serverGameDataFallback ? { gameDataFallback: serverGameDataFallback } : {}),
-  ...(configuredFeatures?.originMigration != null
-    ? { originMigration: configuredFeatures.originMigration }
-    : {}),
 };
 if (serverResourceMode === RESOURCE_MODE_IMPORT) {
   for (const entry of Object.values(manifest.games)) {

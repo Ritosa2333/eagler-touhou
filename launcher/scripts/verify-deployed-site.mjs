@@ -140,33 +140,14 @@ for (const [path, result] of results) if (parseRuntimeGenerationPath(path)) {
 const releaseCatalogResult = results.get(RELEASE_CATALOG_FILE);
 const hostManifestResult = results.get(SITE_MANIFEST_FILE);
 const legacyGamePackResult = results.get("legacy/legacy-game-pack.mjs");
-const migrationResult = results.get("migrate.html");
 const indexResult = results.get("index.html");
 const appShellWorkerResult = results.get("app-shell-sw.js");
 if (!indexResult) failures.push("index.html: unavailable");
-else if (!/id="originMigrationOpen"[^>]+href="migrate\.html"[^>]+hidden/.test(new TextDecoder().decode(indexResult.bytes))) {
-  failures.push("index.html: inert origin migration entry missing");
-}
 if (deployment.frontend?.kind !== 'react') failures.push('deployment must declare the current React frontend');
 if (indexResult && !new TextDecoder().decode(indexResult.bytes).includes('window.__reactRouterContext')) failures.push('index.html: React hydration entry missing');
-const uiModules=[...results].filter(([path])=>path.startsWith('assets/')&&/\.(?:js|mjs)$/.test(path));
-if (!uiModules.some(([,result])=>new TextDecoder().decode(result.bytes).includes('host-manifest-origin-migration-policy/1'))) failures.push('React frontend: migration entry policy missing');
-if (!migrationResult) failures.push("migrate.html: unavailable");
-else {
-  const migrationHtml = new TextDecoder().decode(migrationResult.bytes);
-  if (!/^text\/html\b/i.test(migrationResult.contentType)) failures.push(`migrate.html: invalid MIME ${migrationResult.contentType || "missing"}`);
-  if (!/(?:no-cache|no-store|max-age=0|must-revalidate)/i.test(migrationResult.cacheControl)) failures.push(`migrate.html: must be revalidated (${migrationResult.cacheControl || "missing"})`);
-  if (!migrationHtml.includes('const PROTOCOL = "eagler-touhou/origin-migration/1";') ||
-      !migrationHtml.includes('source.protocol = "http:";') ||
-      !migrationHtml.includes('function prepareSourceLink()') ||
-      !migrationHtml.includes('source.searchParams.set("handoff", token);') ||
-      !migrationHtml.includes('location.href = sourceLink.href;')) {
-    failures.push("migrate.html: HTTPS -> HTTP migration entry contract missing");
-  }
-  if (/<script\b[^>]+src=/i.test(migrationHtml) || /<link\b[^>]+stylesheet/i.test(migrationHtml)) {
-    failures.push("migrate.html: migration page is not self-contained");
-  }
-}
+const retiredPage = await fetch(new URL("migrate.html", base), { cache: "no-store", redirect: "manual" });
+if (![404, 410].includes(retiredPage.status)) failures.push("migrate.html: expected 404 or 410, got " + retiredPage.status);
+await retiredPage.body?.cancel();
 if (!legacyGamePackResult) failures.push("legacy/legacy-game-pack.mjs: unavailable");
 else if (!/^(?:text|application)\/javascript\b/i.test(legacyGamePackResult.contentType)) {
   failures.push(`legacy/legacy-game-pack.mjs: invalid module MIME ${legacyGamePackResult.contentType || "missing"}`);

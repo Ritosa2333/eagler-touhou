@@ -136,7 +136,6 @@ try {
       thprac: !!sourceManifest.games[game].features?.thprac,
     }])),
     ...(sourceManifest.shared.netplayRelay ? { netplayRelay: sourceManifest.shared.netplayRelay } : {}),
-    ...(sourceManifest.shared.originMigration ? { originMigration: sourceManifest.shared.originMigration } : {}),
   }, null, 2)}\n`);
   await run(process.execPath, [
     resolve(project, "scripts/package-server.mjs"),

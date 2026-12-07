@@ -147,7 +147,7 @@ test('publication derives complete static, Vite and compatibility closures separ
     assert.equal(artifact.kind, 'react'); assert.equal(artifact.appShell, null);
     for (const path of [...STATIC_FRONTEND_PACKAGE_FILES, 'legacy/chunks/shared.mjs', 'assets/lazy-abcd.js', 'assets/manifest-abcd.js']) assert.ok(artifact.packageFiles.includes(path), path);
     for (const path of ['migrate.html', 'legacy/chunks/shared.mjs', 'lobby.css', 'touch-guide.css']) assert.equal(artifact.shellFiles.includes(path), false, path);
-    assert.equal(artifact.packageFiles.includes('app.js'), false);
+    for (const path of ['app.js', 'migrate.html']) assert.equal(artifact.packageFiles.includes(path), false, path);
     assert.equal(artifact.packageFiles.some(path => path.startsWith('.vite/')), false);
     assert.equal(artifact.resolveSource('legacy/chunks/shared.mjs'), resolve(directory, 'legacy/chunks/shared.mjs'));
     for (const path of ['private.txt', 'app.js', '.vite/manifest.json', '../client/index.html']) assert.throws(() => artifact.resolveSource(path), /unknown React/);

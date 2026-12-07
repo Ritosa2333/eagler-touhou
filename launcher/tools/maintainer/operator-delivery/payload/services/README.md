@@ -33,13 +33,3 @@ node services/configure-deployed-site.mjs --site=/var/www/eagler-touhou --relay=
 ## 2. TURN
 
 需要中继穿透时安装 coturn，填写 `services/turn/turn.env.example`，用包内 renderer 生成配置。coturn 与 Relay 使用相同共享密钥；防火墙与云安全组开放所选监听端口和中继端口范围。
-
-## 3. 结束 HTTP 数据迁移
-
-浏览器数据迁移完成后运行：
-
-```sh
-node services/configure-deployed-site.mjs --site=/var/www/eagler-touhou --origin-migration=disable
-```
-
-切换最终 HTTPS/HSTS 示例，检查配置，再运行 `services/verify/` 中对应验证器。

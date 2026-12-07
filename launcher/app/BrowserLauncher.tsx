@@ -12,7 +12,6 @@ import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-re
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
 import {hasBundledGameData, installedGamePlayable} from './services/metadata';
-import {siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {LauncherApplication, type LauncherHost} from './LauncherApplication';
 import {createBrowserSession, type BrowserSession, type BrowserSessionSnapshot} from './session/browser-session';
 import {useStoreSelector, shallowEqual} from './shared/react-store';
@@ -208,7 +207,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
 }) {
   const navigation = useSurfaceNavigation(), {locale} = useLocale();
   const prefs = useSyncExternalStore(session.preferences.subscribe, session.preferences.getSnapshot, session.preferences.getSnapshot);
-  const metadata = useSyncExternalStore(session.metadata.subscribe, session.metadata.getSnapshot, session.metadata.getSnapshot);
   const diagnostics = session.getDiagnostics();
   const diagnosticsEnabled = useSyncExternalStore(
     diagnostics?.subscribe ?? emptySubscribe,
@@ -221,7 +219,7 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     librarySearchRef={librarySearchRef}
     replayActive={navigation.infoDialogOpen('replayDialog')}
     onReplay={() => {const product = navigation.context === 'lobby' ? session.directory.getSnapshot().selectedProduct || session.directory.getSnapshot().products[0] || 'th06mp' : navigation.productId ?? session.settings.getSnapshot()?.context.productId ?? session.metadata.getSnapshot().products[0]; if (product) void session.openReplayViewer(product).catch(session.reportError);}}
-    faqHref={withUiLanguage(url('faq.html'),locale)} aboutHref={withUiLanguage(url('about.html'),locale)} migrationPolicyKnown={metadata.siteManifest !== null} migrationHref={metadata.siteManifest && siteOriginMigrationAvailable(metadata.siteManifest, window.location.protocol) ? url('migrate.html') : undefined}
+    faqHref={withUiLanguage(url('faq.html'),locale)} aboutHref={withUiLanguage(url('about.html'),locale)}
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
     diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
