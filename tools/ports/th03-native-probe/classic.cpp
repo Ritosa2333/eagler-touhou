@@ -11,7 +11,6 @@
 
 #include "th03/app/classic/classic_audio_session.hpp"
 #include "th03/app/classic/classic_runner.hpp"
-#include "th03/app/runtime/host_surface.hpp"
 #include "th03/eagler_story_text.hpp"
 #include "th03/eagler_match_ui.hpp"
 #include "th03/eagler_options.hpp"
@@ -33,7 +32,7 @@ namespace {
 std::unique_ptr<th03::app::ClassicRunner> runner;
 std::unique_ptr<th03::app::ClassicAudioSession> audio;
 std::vector<th03::present::ComposedPixel> pixels(th03::present::graphics_page_pixels);
-std::array<std::byte, 640U * 400U * 4U> rgba{};
+std::array<std::uint32_t, th03::present::graphics_page_pixels> rgba{};
 std::vector<th03::audio::PmdCanonicalStereoSample> samples;
 std::vector<th03::audio::PmdCanonicalStereoSample> shot_samples;
 std::vector<std::byte> replay_bytes;
@@ -57,6 +56,32 @@ struct HostSnapshot {
 	th03::eagler_visual::Checkpoint compositor;
 };
 std::array<HostSnapshot,16> hosts{};
+
+constexpr std::uint32_t rgba_word(unsigned r, unsigned g, unsigned b) noexcept {
+	return 0xff000000U | (b << 16) | (g << 8) | r;
+}
+
+// The Wasm canvas has one fixed RGBA layout. The runner has already composed
+// the source surface; resolve its graphics and fixed TRAM colors in one pass.
+void canvas_rgba(const th03::present::SourceSurface &surface) noexcept {
+	constexpr auto text = [] {
+		std::array<std::uint32_t, 8> colors{};
+		for(unsigned i = 0; i < colors.size(); ++i)
+			colors[i] = rgba_word(i & 2 ? 255 : 0, i & 4 ? 255 : 0, i & 1 ? 255 : 0);
+		return colors;
+	}();
+	std::array<std::uint32_t, 16> graphics{};
+	for(std::size_t i = 0; i < graphics.size(); ++i) {
+		const auto color = surface.graphics_palette.colors[i];
+		graphics[i] = rgba_word(color.r * 17U, color.g * 17U, color.b * 17U);
+	}
+	for(std::size_t i = 0; i < rgba.size(); ++i) {
+		const auto pixel = surface.pixels[i];
+		rgba[i] = pixel.layer == th03::present::ComposedPixelLayer::graphics ?
+			graphics[pixel.value] : text[pixel.value];
+	}
+}
+
 bool apply_audio(th03::app::ClassicAudioCommand command) {
 	using enum th03::app::ClassicAudioCommandType;
 	if(command.type == dispatch_effect) command.cue = th03::app::ClassicMusicCue::none;
@@ -93,7 +118,9 @@ unsigned th03_classic_master_volume() { return master_volume; }
 unsigned th03_classic_music_volume() { return music_volume; }
 void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
 int th03_classic_create_mode(bool versus) {
+	if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
 	hosts = {};
 	th03::eagler_visual::reset();
@@ -221,9 +248,11 @@ EMSCRIPTEN_KEEPALIVE int th03_classic_peer_shown() {
 EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_present(int phase) {
 	if(!runner) return nullptr;
 	auto surface = runner->compose_shown_surface(std::span<th03::present::ComposedPixel, th03::present::graphics_page_pixels>(pixels.data(), pixels.size()));
-	if(!surface || !th03::app::source_surface_to_host_rgba(*surface, {.bytes = rgba, .pitch_bytes = 640U * 4U})) return nullptr;
-	th03::eagler_visual::render(*surface, rgba, std::clamp(phase, 0, 256));
-	return rgba.data();
+	if(!surface) return nullptr;
+	canvas_rgba(*surface);
+	const auto bytes = std::as_writable_bytes(std::span{rgba});
+	th03::eagler_visual::render(*surface, bytes, std::clamp(phase, 0, 256));
+	return bytes.data();
 }
 const std::byte* th03_classic_pixels() { return th03_classic_present(256); }
 unsigned th03_classic_match_serial() { return th03_match_serial; }

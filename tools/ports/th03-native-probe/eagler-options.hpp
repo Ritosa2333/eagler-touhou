@@ -3,6 +3,7 @@
 #include "th03/app/classic/persistence/classic_config.hpp"
 
 namespace th03::eagler_options {
+inline bool room_preview = false;
 inline bool rapid_fire = true;
 inline bool focus_movement = true;
 inline bool smooth_motion = false;
