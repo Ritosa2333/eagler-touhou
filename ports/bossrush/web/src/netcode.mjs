@@ -1039,13 +1039,30 @@ export class NetPeer {
         this._gateCbs.forEach((cb) => cb(this.lastGate, p.player, p.keys));
       } else if (p.type === MSG.POS) {
         const pos = unpackPos(ev.data);
-        if (!pos) { this.stats.dropped++; return; }
+        // 审计#15 续：与单帧 INPUT(:986-992) 对称的入口校验。POS 直接写远端代理
+        // 坐标，回环/越席/未来帧包会污染对端实体位置与统计水位；flags bit0 是
+        // packPos 恒置的 valid 位，无效包不该被采信。
+        if (!pos || pos.player === this.player || pos.player < 0 ||
+            (this.maxPlayers > 0 && pos.player >= this.maxPlayers) ||
+            !(pos.flags & 1) ||
+            pos.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            pos.frame > MAX_ABS_FRAME) {
+          this.stats.dropped++; return;
+        }
         this.lastPos = pos;
         this._rememberControl('pos', { frame: pos.frame, x: pos.x, y: pos.y });
         this._posCbs.forEach((cb) => cb(pos.frame, pos.player, pos.x, pos.y));
       } else if (p.type === MSG.DIGEST) {
         const dg = unpackDigest(ev.data);
-        if (!dg) { this.stats.dropped++; return; }
+        // 同上：DIGEST  feeds _remoteDigests/分叉诊断，回环/越席/未来帧/无效 flags
+        // 会让对账表里出现本端或伪造帧的假摘要。
+        if (!dg || dg.player === this.player || dg.player < 0 ||
+            (this.maxPlayers > 0 && dg.player >= this.maxPlayers) ||
+            !(dg.flags & 1) ||
+            dg.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            dg.frame > MAX_ABS_FRAME) {
+          this.stats.dropped++; return;
+        }
         this._rememberControl('digest', { frame: dg.frame, hash: dg.hash, objCount: dg.objCount });
         this._digestCbs.forEach((cb) => cb(dg.frame, dg.player, dg.hash, dg.objCount));
       } else if (p.type === MSG.SEED && this.role === 'client') {
