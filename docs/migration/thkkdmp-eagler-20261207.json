@@ -21,8 +21,8 @@
     {
       "source": "ADAPTATION.md",
       "destination": "ports/thkkd-mp/ADAPTATION.md",
-      "bytes": 21754,
-      "sha256": "b6f94aa8df265b0401248705b311aca35daf25232ccd12c9f1f7f2492dac2a64"
+      "bytes": 21965,
+      "sha256": "43812d925ade508eac6a05833466c81663e0c87234f84ff17e40e546d59e8e4f"
     },
     {
       "source": "README.md",
@@ -51,8 +51,8 @@
     {
       "source": "docs/DEVELOPMENT.md",
       "destination": "ports/thkkd-mp/docs/DEVELOPMENT.md",
-      "bytes": 17186,
-      "sha256": "088833ec392220627b032753990e532805daf16a1eb894bbdfdbd4bfca8abefc"
+      "bytes": 18287,
+      "sha256": "bf72dad3fa6ba5088846d678685686112c0725745dbfb0e80d531ce8d7cbd536"
     },
     {
       "source": "docs/LOCAL_RUN.md",
@@ -3681,8 +3681,8 @@
     {
       "source": "src/multiplayer/Network.cpp",
       "destination": "ports/thkkd-mp/src/multiplayer/Network.cpp",
-      "bytes": 10879,
-      "sha256": "1818ac955ef7189bfbff2b2c91adc1b25962e38622b7581853aecb1fbf71e8ec"
+      "bytes": 11277,
+      "sha256": "0a3cf3a0429e37826460476a87942a6b3866682f5b024c74b4d40a0f98b1020b"
     },
     {
       "source": "src/multiplayer/Rules.generated.hpp",
@@ -3693,8 +3693,8 @@
     {
       "source": "src/multiplayer/Spectator.hpp",
       "destination": "ports/thkkd-mp/src/multiplayer/Spectator.hpp",
-      "bytes": 9354,
-      "sha256": "bcb30a78ebeca7ccddf5d6df8733da3e0559f80a12f4184b7ddcfad5b8f5487c"
+      "bytes": 9537,
+      "sha256": "4e88a7edee2de6fbf1cbbd509d887c8eddeff9d633d4de478f5cd397ff411da0"
     },
     {
       "source": "src/multiplayer/World.hpp",
@@ -3921,8 +3921,8 @@
     {
       "source": "tests/launcher-room-browser.mjs",
       "destination": "ports/thkkd-mp/tests/launcher-room-browser.mjs",
-      "bytes": 21783,
-      "sha256": "2b61f006b8608dba19877ee76ce85a1e723ca32981ad495dd1ffe8f372391f11"
+      "bytes": 27205,
+      "sha256": "9234de01149b235c39ff94f2477942348a6375e5f3ada79bf025433b4a223b11"
     },
     {
       "source": "tests/launcher-smoke.mjs",
@@ -4041,8 +4041,8 @@
     {
       "source": "tests/network-admission-browser.mjs",
       "destination": "ports/thkkd-mp/tests/network-admission-browser.mjs",
-      "bytes": 2424,
-      "sha256": "1edbeed250363033cd40c7021087a4c23f025b776f2db262e0e36618417def52"
+      "bytes": 2616,
+      "sha256": "66fe623ac1a3b0d7e78f97aeea3286f0b932af15087315efde822ad94a2082ca"
     },
     {
       "source": "tests/network-browser.mjs",
@@ -4605,14 +4605,14 @@
     {
       "source": "web/shell.mjs",
       "destination": "ports/thkkd-mp/web/shell.mjs",
-      "bytes": 35596,
-      "sha256": "a67051e4667f908683bc14f0498b17adae891f00f640cd119f845e9a65adf475"
+      "bytes": 35632,
+      "sha256": "68b6b7233c4839a8e11dfb3a3f13e6bbc1e94c6d5d1dd98e77707e7dac6bb58e"
     },
     {
       "source": "web/spectator-session.mjs",
       "destination": "ports/thkkd-mp/web/spectator-session.mjs",
-      "bytes": 3963,
-      "sha256": "94a8ca817e82d5de45a80ce8fc594399762a2c3100bd06257c1fcce75bb19f47"
+      "bytes": 4084,
+      "sha256": "b7d521ae2a009c354583c87eb912f336a15b8825366265c3acbdf68497328eb9"
     },
     {
       "source": "web/text.mjs",
@@ -4635,6 +4635,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkdmp-development-20261207/FILE-SHA256.json",
-    "sha256": "e656080a1b15dd145526a3c7eb7376a866368155cb9a2fa80eb15504f68c8fa8"
+    "sha256": "a24134662123512037774ba6d8e12c879ce6e68dee0100016235c272f3cdba98"
   }
 }
