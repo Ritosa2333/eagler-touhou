@@ -878,8 +878,8 @@ replace('src/app/classic/op/classic_op_session_backend.cpp',
         '\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(',
         '\t\tth03_active_vs_backend = this;\n\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
-        '\t\treturn {};\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError>\n\tcreate_direct_vs_selection(GameInit resident)',
-        '\t\tif(vs_terminal && (vs_terminal->terminal.winner == 0 || vs_terminal->terminal.winner == 1)) { th03_match_winner = vs_terminal->terminal.winner; ++th03_match_serial; }\n\t\treturn {};\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError>\n\tcreate_direct_vs_selection(GameInit resident)')
+        '\t\treturn *vs_terminal;\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError> restart_vs_stage(',
+        '\t\tif(vs_terminal->terminal.route == 2U && (vs_terminal->terminal.winner == 0 || vs_terminal->terminal.winner == 1)) { th03_match_winner = vs_terminal->terminal.winner; ++th03_match_serial; }\n\t\treturn *vs_terminal;\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError> restart_vs_stage(')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'std::expected<detail::ClassicOpSessionProductionBackend, ClassicOpSessionError>\ndetail::create_classic_op_session_production_backend(',
         '''struct Th03SemanticSnapshot {

@@ -55,6 +55,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Node visual test failed' }
 $uiPath = if ($Ui) { (Resolve-Path -LiteralPath $Ui).Path } else { Join-Path $obj 'PODDUI' }
 & node (Join-Path $PSScriptRoot 'reduced-flash-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
 if ($LASTEXITCODE -ne 0) { throw 'TH03 reduced flash and audio test failed' }
+& node (Join-Path $PSScriptRoot 'match-result-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
+if ($LASTEXITCODE -ne 0) { throw 'TH03 native match result timing test failed' }
 & node (Join-Path $PSScriptRoot 'rollback-visual-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
 if ($LASTEXITCODE -ne 0) { throw 'TH03 rollback presentation test failed' }
 & node (Join-Path $PSScriptRoot 'visual-browser-test.cjs') $buildPath $Content $Chrome
