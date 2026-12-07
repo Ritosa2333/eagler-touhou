@@ -240,7 +240,6 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
         setup_ = setup;
         spectator_frames_.clear();
         stage_playback_.Clear();
-        stage_view_.Clear();
         stage_received_ = false;
         receive_frame_ = 0;
         spectator_deadline_ms_ = now_ms + 90'000;
