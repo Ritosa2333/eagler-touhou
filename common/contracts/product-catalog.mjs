@@ -780,7 +780,8 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th143: Object.freeze({
-        testOnly: true,
+        testOnly: true, importOnly: true,
+        localLanguageOptions: Object.freeze([Object.freeze({id: 'ja', title: '日本語', pack: null})]),
         scoreMatrix: Object.freeze({rowLabel: "Day", columns: Object.freeze(Array.from({length: 10}, (_, value) => Object.freeze({value, label: String(value + 1)}))), rows: Object.freeze([6,6,7,7,8,8,8,7,8,10].map((count, value) => Object.freeze({value, label: String(value + 1), columns: Object.freeze(Array.from({length: count}, (_, scene) => scene))})))}),
         number: "14.3", title: "弾幕アマノジャク", subtitle: "Impossible Spell Card",
         cardArtwork: "th143-card.webp",

@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
+import { createPublicationHostSeed,createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { normalizeProductSelection } from "../lib/product-selection.mjs";
 
@@ -14,6 +14,12 @@ test("publication host seed", async () => {
 
 
 const seed = createPublicationHostSeed("web-release-test");
+const th143=createImportOnlyGameEntry('th143','runtime/th143/generation/th143.html',{thprac:true});
+assert.equal(th143.gameData.path,'th143.dat');
+assert.equal(th143.gameData.bytes,65492098);
+assert.equal(th143.gameData.sha256,'71b4b7025d8e0a949423fec16970433bbb1deea4ef0641808bde153822d69918');
+assert.deepEqual(th143.languageOptions,[{id:'ja',title:'日本語',pack:null}]);
+assert.equal(th143.package,undefined,'first import publication has no downloadable original-game package');
 assert.equal(seed.profile, "web-release-test");
 assert.deepEqual(Object.keys(seed.games), Object.keys(PRODUCT_CONTENT));
 assert.ok(normalizeProductSelection().includes("th14"));

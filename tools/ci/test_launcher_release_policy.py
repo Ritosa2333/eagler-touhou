@@ -1,6 +1,8 @@
 """Automatic publication must stop at the normal test site."""
 
 from pathlib import Path
+import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -14,6 +16,23 @@ ROOT = Path(__file__).resolve().parents[2]
 class LauncherReleasePolicy(unittest.TestCase):
     def workflow(self):
         return yaml.load((ROOT / ".github/workflows/launcher-deploy.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_first_program_publication_only_accepts_import_only_test_titles(self):
+        jq = shutil.which("jq")
+        if not jq:
+            self.skipTest("jq is required to execute the publication scope filter")
+        step = next(step for step in self.workflow()["jobs"]["plan"]["steps"] if step.get("id") == "plan")
+        expression = re.search(r"if ! jq -e '([^']+)'", step["run"])[1]
+        def accepted(**overrides):
+            update = dict(game="th143", rebuild=True, resources=False, newGame=True, managedImport=True, testOnly=True)
+            update.update(overrides)
+            return subprocess.run([jq, "-e", expression], input=json.dumps(dict(removedGames=[], updates=[update])),
+                                  text=True, capture_output=True).returncode == 0
+        self.assertTrue(accepted())
+        self.assertTrue(accepted(game="th03", newGame=False, managedImport=False))
+        for invalid in [dict(resources=True), dict(managedImport=False), dict(testOnly=False), dict(rebuild=False)]:
+            with self.subTest(invalid=invalid):
+                self.assertFalse(accepted(**invalid))
 
     def test_every_bash_step_parses_before_a_cloud_build_is_started(self):
         bash = shutil.which("bash")

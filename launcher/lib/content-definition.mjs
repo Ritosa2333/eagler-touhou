@@ -447,6 +447,7 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
   th143: Object.freeze({
+    importIdentity: Object.freeze({bytes: 65492098, sha256: '71b4b7025d8e0a949423fec16970433bbb1deea4ef0641808bde153822d69918'}),
     original: Object.freeze({files: Object.freeze(["th143.dat"]), oggSourceFiles: Object.freeze(["thbgm.dat"])}),
     dataLayout: TH143_DATA_LAYOUT,
     music: Object.freeze({ogg: Object.freeze({mount: "/music", files: TH143_MUSIC_FILES})}),
