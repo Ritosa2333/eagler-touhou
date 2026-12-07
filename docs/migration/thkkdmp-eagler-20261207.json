@@ -3699,8 +3699,8 @@
     {
       "source": "src/multiplayer/World.hpp",
       "destination": "ports/thkkd-mp/src/multiplayer/World.hpp",
-      "bytes": 25943,
-      "sha256": "b2e5c3c4e2083cfc70ba99437789da5d18b7ac7062124a1659ed350758364ec2"
+      "bytes": 26278,
+      "sha256": "de6aaa6106fbf626345b0b6196c3f10db98b79569c773d924641d64ccdaab315"
     },
     {
       "source": "src/netplay/NetplayProtocolConfig.hpp",
@@ -4023,8 +4023,8 @@
     {
       "source": "tests/multiplayer-touch-boundary-browser.mjs",
       "destination": "ports/thkkd-mp/tests/multiplayer-touch-boundary-browser.mjs",
-      "bytes": 3641,
-      "sha256": "03fc005b7a9fe5769293832f296e524b5faeca830eb7ea7e05b5d1e65e6fbe29"
+      "bytes": 5215,
+      "sha256": "57569945c87f41e56bcdd66e3df137c5ab2007065a0ad7b6d73d79009d52bd12"
     },
     {
       "source": "tests/multiplayer-touch-browser.mjs",
@@ -4635,6 +4635,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkdmp-development-20261207/FILE-SHA256.json",
-    "sha256": "b455943b006926c777c6ef9b56b46b611491987e5f1c6d1ea3949884eb417d2f"
+    "sha256": "e656080a1b15dd145526a3c7eb7376a866368155cb9a2fa80eb15504f68c8fa8"
   }
 }
