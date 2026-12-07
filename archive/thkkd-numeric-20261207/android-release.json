@@ -1,0 +1,20 @@
+{
+  "versionName": "1.0.1",
+  "versionCode": 2,
+  "bytes": 12535878,
+  "sha256": "b1eebcc67d8f464758cfe63bd43d4c55fd056856cefc0f499098d1b9fd609f11",
+  "certificateSha256": "a02d93b0abb03d99736558fd13821c635646786a6919fc8e86ece7cc1c9a57a2",
+  "sourceCommit": "e83b2ff",
+  "debugWithoutSigning": "passed",
+  "releaseWithoutSigning": "refused",
+  "debugBuild": "passed",
+  "releaseBuild": "passed",
+  "upgradeInstall": "passed",
+  "coldStartMs": 769,
+  "abi": "arm64-v8a",
+  "assets": [
+    "assets/X87-LICENSE.txt",
+    "assets/fonts/unifont.otf",
+    "assets/x87-source.json"
+  ]
+}

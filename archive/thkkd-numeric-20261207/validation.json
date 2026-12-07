@@ -1,0 +1,263 @@
+{
+  "schema": "thkkd/core-validation/1",
+  "date": "2026-12-07",
+  "coreSourceCommit": "fcbd864e61c6f6ed82109c0caea2a312c653c14b",
+  "runtimes": {
+    "normal": {
+      "buildId": "f456e60adc4724c7eef613d73d76e4168ec89381ad727723da5549f6237f960b",
+      "wasm": {
+        "bytes": 5786316,
+        "sha256": "84ff0aad6148ec856c45ad8d2d72ef01b88f6c3b400436093694b16b829d6acc"
+      }
+    },
+    "multiplayer": {
+      "buildId": "e6a0c9940db738788e3b307414447234fddffdae09b8d1c4b77fb70cdbe135b5",
+      "wasm": {
+        "bytes": 6006304,
+        "sha256": "138b6ad2bf8c874ccdade1c8dc2f53f997216081604710bc37e898b5e8542df0"
+      }
+    }
+  },
+  "fixedCases": {
+    "native": 60,
+    "wasm": 60,
+    "result": "passed"
+  },
+  "replays": {
+    "result": "passed",
+    "passed": 45,
+    "totalFramesMatched": 4289518,
+    "totalCheckpointsMatched": 8444
+  },
+  "numeric": {
+    "seed": "0x20261207",
+    "cases": 311500,
+    "record_bytes": 32,
+    "result_bytes": 24,
+    "input_sha256": "ed458d8cfe4db4a7da7e8cceef7fd7c644f89ec9fd5bd052ab37c94499349d09",
+    "native_sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+    "exit": 0,
+    "wasm_sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+    "wasm_exit": 0,
+    "wasm_matches_native": true,
+    "android": {
+      "abi": "arm64-v8a",
+      "runtime": "MuMu Android 15, NativeBridge",
+      "cases": 311500,
+      "sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+      "matches_native": true,
+      "library_sha256": "23176ee7c366ef4bc79ee00497268eb74d99ab116bdc2d6002b2934e38d4e201"
+    }
+  },
+  "cooperativeReplays": [
+    {
+      "file": "thkkd-mp-ai-0.13-L-3p-reimu.thkkdmpr",
+      "frames": 92847,
+      "sha256": "bcdef2d87b84b0a15e53948c01bd568f9b381e085d734806a90b58a89b30aeda",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 3,
+        "seed": 54321,
+        "selections": [
+          0,
+          4,
+          8
+        ],
+        "challenge": false
+      },
+      "result": "ending",
+      "seconds": 527.465,
+      "threePeersByteExact": true
+    },
+    {
+      "file": "thkkd-mp-ai-0.13-L-3p-marisa.thkkdmpr",
+      "frames": 91352,
+      "sha256": "b4cb0ac2c849a4097acc2dd0149e1c41931a350f5a071c95e845179cc68335d8",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 3,
+        "seed": 54321,
+        "selections": [
+          4,
+          8,
+          0
+        ],
+        "challenge": false
+      },
+      "result": "ending",
+      "seconds": 523.303,
+      "threePeersByteExact": true
+    },
+    {
+      "file": "thkkd-mp-ai-0.13-L-3p-sanae.thkkdmpr",
+      "frames": 91971,
+      "sha256": "0058d434b94c4bbe7a31e3e3551cdb8f099d615b02254e61b566ae9930ce83b6",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 3,
+        "seed": 54321,
+        "selections": [
+          8,
+          0,
+          4
+        ],
+        "challenge": false
+      },
+      "result": "ending",
+      "seconds": 546.9,
+      "threePeersByteExact": true
+    },
+    {
+      "file": "thkkd-mp-ai-0.13-EX-3p-reimu.thkkdmpr",
+      "frames": 48530,
+      "sha256": "4a6bbbbc09e86397eb72efeba56bb145d7e0c7abe540901efad3526fd2ac3586",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 4,
+        "seed": 54321,
+        "selections": [
+          0,
+          4,
+          8
+        ],
+        "challenge": false
+      },
+      "result": "extra-clear",
+      "seconds": 435.156,
+      "threePeersByteExact": true
+    },
+    {
+      "file": "thkkd-mp-ai-0.13-EX-3p-marisa.thkkdmpr",
+      "frames": 46622,
+      "sha256": "5a165e84bcb6f6d5a3095707915d001d9b158fee81649047bba71bf7d883e3d1",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 4,
+        "seed": 54321,
+        "selections": [
+          4,
+          8,
+          0
+        ],
+        "challenge": false
+      },
+      "result": "extra-clear",
+      "seconds": 399.008,
+      "threePeersByteExact": true
+    },
+    {
+      "file": "thkkd-mp-ai-0.13-EX-3p-sanae.thkkdmpr",
+      "frames": 48638,
+      "sha256": "9fafc326be7de950cb22540b78eb778a27980c52371b1c38b917b2e79637aad3",
+      "session": {
+        "count": 3,
+        "host": 0,
+        "difficulty": 4,
+        "seed": 54321,
+        "selections": [
+          8,
+          0,
+          4
+        ],
+        "challenge": false
+      },
+      "result": "extra-clear",
+      "seconds": 415.538,
+      "threePeersByteExact": true
+    }
+  ],
+  "performance": {
+    "runtimeSha256": [
+      "a0dcf5c7c3a790115f4af31859881ed1b0879d29e55d028ac6ada3053f885d94",
+      "84ff0aad6148ec856c45ad8d2d72ef01b88f6c3b400436093694b16b829d6acc"
+    ],
+    "scope": "Same full E_MB_1 replay, no render/hash/snapshot, alternating runtimes, 3 runs each",
+    "rows": [
+      {
+        "version": "r21",
+        "steps": 100009,
+        "seconds": 55.3024342,
+        "stepsPerSecond": 1808.4014102945218
+      },
+      {
+        "version": "current",
+        "steps": 100009,
+        "seconds": 59.52394909999999,
+        "stepsPerSecond": 1680.1472602562926
+      },
+      {
+        "version": "r21",
+        "steps": 100009,
+        "seconds": 74.77323840000001,
+        "stepsPerSecond": 1337.497240189078
+      },
+      {
+        "version": "current",
+        "steps": 100009,
+        "seconds": 75.65507120000001,
+        "stepsPerSecond": 1321.9074202655695
+      },
+      {
+        "version": "r21",
+        "steps": 100009,
+        "seconds": 49.29836670000002,
+        "stepsPerSecond": 2028.6473304195688
+      },
+      {
+        "version": "current",
+        "steps": 100009,
+        "seconds": 48.495326,
+        "stepsPerSecond": 2062.239977518658
+      }
+    ],
+    "medianStepsPerSecond": {
+      "r21": 1808.4014102945218,
+      "current": 1680.1472602562926
+    },
+    "relativeTimeChange": 0.07633506483155839
+  },
+  "androidRelease": {
+    "versionName": "1.0.1",
+    "versionCode": 2,
+    "bytes": 12535878,
+    "sha256": "b1eebcc67d8f464758cfe63bd43d4c55fd056856cefc0f499098d1b9fd609f11",
+    "certificateSha256": "a02d93b0abb03d99736558fd13821c635646786a6919fc8e86ece7cc1c9a57a2",
+    "sourceCommit": "e83b2ff",
+    "debugWithoutSigning": "passed",
+    "releaseWithoutSigning": "refused",
+    "debugBuild": "passed",
+    "releaseBuild": "passed",
+    "upgradeInstall": "passed",
+    "coldStartMs": 769,
+    "abi": "arm64-v8a",
+    "assets": [
+      "assets/X87-LICENSE.txt",
+      "assets/fonts/unifont.otf",
+      "assets/x87-source.json"
+    ]
+  },
+  "standalone": {
+    "omniverseCases": 48,
+    "result": "passed",
+    "indexedMemoryTest": {
+      "result": "failed",
+      "baselineCommit": "4e2bf35",
+      "baselineSameFailure": true,
+      "message": "memory difference at operation 3 expected= actual=fault:4272:4:1",
+      "scope": "unchanged platform memory mapping; excluded from core numeric change"
+    }
+  },
+  "portChecks": {
+    "multiplayer": "9/9 passed",
+    "normal": "9/10; existing th143 presentation list mismatch"
+  },
+  "unitTests": {
+    "passed": 58,
+    "failed": 0
+  }
+}

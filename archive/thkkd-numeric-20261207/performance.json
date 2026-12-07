@@ -1,0 +1,50 @@
+{
+  "runtimeSha256": [
+    "a0dcf5c7c3a790115f4af31859881ed1b0879d29e55d028ac6ada3053f885d94",
+    "84ff0aad6148ec856c45ad8d2d72ef01b88f6c3b400436093694b16b829d6acc"
+  ],
+  "scope": "Same full E_MB_1 replay, no render/hash/snapshot, alternating runtimes, 3 runs each",
+  "rows": [
+    {
+      "version": "r21",
+      "steps": 100009,
+      "seconds": 55.3024342,
+      "stepsPerSecond": 1808.4014102945218
+    },
+    {
+      "version": "current",
+      "steps": 100009,
+      "seconds": 59.52394909999999,
+      "stepsPerSecond": 1680.1472602562926
+    },
+    {
+      "version": "r21",
+      "steps": 100009,
+      "seconds": 74.77323840000001,
+      "stepsPerSecond": 1337.497240189078
+    },
+    {
+      "version": "current",
+      "steps": 100009,
+      "seconds": 75.65507120000001,
+      "stepsPerSecond": 1321.9074202655695
+    },
+    {
+      "version": "r21",
+      "steps": 100009,
+      "seconds": 49.29836670000002,
+      "stepsPerSecond": 2028.6473304195688
+    },
+    {
+      "version": "current",
+      "steps": 100009,
+      "seconds": 48.495326,
+      "stepsPerSecond": 2062.239977518658
+    }
+  ],
+  "medianStepsPerSecond": {
+    "r21": 1808.4014102945218,
+    "current": 1680.1472602562926
+  },
+  "relativeTimeChange": 0.07633506483155839
+}

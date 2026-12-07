@@ -1,0 +1,122 @@
+[
+  {
+    "file": "thkkd-mp-ai-0.13-L-3p-reimu.thkkdmpr",
+    "frames": 92847,
+    "sha256": "bcdef2d87b84b0a15e53948c01bd568f9b381e085d734806a90b58a89b30aeda",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 3,
+      "seed": 54321,
+      "selections": [
+        0,
+        4,
+        8
+      ],
+      "challenge": false
+    },
+    "result": "ending",
+    "seconds": 527.465,
+    "threePeersByteExact": true
+  },
+  {
+    "file": "thkkd-mp-ai-0.13-L-3p-marisa.thkkdmpr",
+    "frames": 91352,
+    "sha256": "b4cb0ac2c849a4097acc2dd0149e1c41931a350f5a071c95e845179cc68335d8",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 3,
+      "seed": 54321,
+      "selections": [
+        4,
+        8,
+        0
+      ],
+      "challenge": false
+    },
+    "result": "ending",
+    "seconds": 523.303,
+    "threePeersByteExact": true
+  },
+  {
+    "file": "thkkd-mp-ai-0.13-L-3p-sanae.thkkdmpr",
+    "frames": 91971,
+    "sha256": "0058d434b94c4bbe7a31e3e3551cdb8f099d615b02254e61b566ae9930ce83b6",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 3,
+      "seed": 54321,
+      "selections": [
+        8,
+        0,
+        4
+      ],
+      "challenge": false
+    },
+    "result": "ending",
+    "seconds": 546.9,
+    "threePeersByteExact": true
+  },
+  {
+    "file": "thkkd-mp-ai-0.13-EX-3p-reimu.thkkdmpr",
+    "frames": 48530,
+    "sha256": "4a6bbbbc09e86397eb72efeba56bb145d7e0c7abe540901efad3526fd2ac3586",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 4,
+      "seed": 54321,
+      "selections": [
+        0,
+        4,
+        8
+      ],
+      "challenge": false
+    },
+    "result": "extra-clear",
+    "seconds": 435.156,
+    "threePeersByteExact": true
+  },
+  {
+    "file": "thkkd-mp-ai-0.13-EX-3p-marisa.thkkdmpr",
+    "frames": 46622,
+    "sha256": "5a165e84bcb6f6d5a3095707915d001d9b158fee81649047bba71bf7d883e3d1",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 4,
+      "seed": 54321,
+      "selections": [
+        4,
+        8,
+        0
+      ],
+      "challenge": false
+    },
+    "result": "extra-clear",
+    "seconds": 399.008,
+    "threePeersByteExact": true
+  },
+  {
+    "file": "thkkd-mp-ai-0.13-EX-3p-sanae.thkkdmpr",
+    "frames": 48638,
+    "sha256": "9fafc326be7de950cb22540b78eb778a27980c52371b1c38b917b2e79637aad3",
+    "session": {
+      "count": 3,
+      "host": 0,
+      "difficulty": 4,
+      "seed": 54321,
+      "selections": [
+        8,
+        0,
+        4
+      ],
+      "challenge": false
+    },
+    "result": "extra-clear",
+    "seconds": 415.538,
+    "threePeersByteExact": true
+  }
+]

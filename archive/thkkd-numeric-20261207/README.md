@@ -30,3 +30,5 @@
 固定用例的 [Windows 原生结果](native-60.json)与 [WASM 结果](wasm-60.json)均为 60/60。联机验证包括[十二帧回滚](rollback.json)、[模拟输入回滚](rollback-analog.json)、[录像与定位](multiplayer-replay.json)和[旁观八组合](spectator.json)。多人录像版本为 `0.13`，旧版本原件保留在本地历史目录。
 
 构建、原程序采样和双端比较采用独立副本与独立浏览器。正式 Runtime 不包含数学诊断和重复比对。旧单机分支及其工作树不参与本次构建和验证。
+
+[合作通关样例](cooperative-replays.json)记录六份新生成的 0.13 三人 L/EX 录像；三端字节完全一致。[性能对照](performance.json)采用同一完整 E_MB_1 录像、交替三次的无绘图核心执行，记录各次结果及中位数；构建任务同时运行，耗时存在调度波动。[Android Release](android-release.json)记录同证书升级安装和冷启动结果。

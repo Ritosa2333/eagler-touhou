@@ -1,0 +1,4220 @@
+{
+  "schema": "eagler-touhou/source-snapshot/1",
+  "game": "thkkd",
+  "source": "THKKD-local-development-20261207",
+  "sourceCommit": null,
+  "sourceKind": "development-delivery-without-git",
+  "destination": "ports/thkkd",
+  "files": [
+    {
+      "source": ".gitattributes",
+      "destination": "ports/thkkd/.gitattributes",
+      "bytes": 71,
+      "sha256": "3ced682a91522ac55a9788d696cf1c2a57890582db61f63fff62a0f27fd67486"
+    },
+    {
+      "source": ".gitignore",
+      "destination": "ports/thkkd/.gitignore",
+      "bytes": 342,
+      "sha256": "47c5461e69a5a7d4f3930e76d19dad375cc44851b40a48abc58b7dd430c7304a"
+    },
+    {
+      "source": "ADAPTATION.md",
+      "destination": "ports/thkkd/ADAPTATION.md",
+      "bytes": 21803,
+      "sha256": "438dd3ef55e118e1d82aae7621f20e33d8dad91c64af7d912d910246fa65cde8"
+    },
+    {
+      "source": "README.md",
+      "destination": "ports/thkkd/README.md",
+      "bytes": 3217,
+      "sha256": "668a47f53778b57e85bf5323d1962c31260756c6fabab8630ef47a2890af74d7"
+    },
+    {
+      "source": "THIRD_PARTY.md",
+      "destination": "ports/thkkd/THIRD_PARTY.md",
+      "bytes": 2333,
+      "sha256": "ff28d1cb60c15c50e45c442883173f6cf6ce94b5bb7113f05e6f4c59e0e95d0d"
+    },
+    {
+      "source": "artwork/cover.jpg",
+      "destination": "ports/thkkd/artwork/cover.jpg",
+      "bytes": 221568,
+      "sha256": "36f0ad92cf976bd9187fb8b02395b5dea1da422671584e2da9abe26cdba24a84"
+    },
+    {
+      "source": "data-reference.json",
+      "destination": "ports/thkkd/data-reference.json",
+      "bytes": 311,
+      "sha256": "2dc73dc95899286b3b75ef7a7bb576d3f6c4264c62b440c8aea99ade8231f555"
+    },
+    {
+      "source": "docs/DEVELOPMENT.md",
+      "destination": "ports/thkkd/docs/DEVELOPMENT.md",
+      "bytes": 13380,
+      "sha256": "cae3f9b2684b2df5c3d4d77006f1ae4de297fb71d351b1f858601cc06d45ea24"
+    },
+    {
+      "source": "docs/PERFORMANCE.md",
+      "destination": "ports/thkkd/docs/PERFORMANCE.md",
+      "bytes": 4925,
+      "sha256": "43023e4c2862c2323ee0af43cd2abe9191d0f5f70fd18c498a53c03aea2a37d4"
+    },
+    {
+      "source": "docs/RENDERING.md",
+      "destination": "ports/thkkd/docs/RENDERING.md",
+      "bytes": 5313,
+      "sha256": "88775ce52e5534192c6481396f6fe4c1617fd53683d1357d6d78ab3ac9a8976e"
+    },
+    {
+      "source": "docs/architecture.md",
+      "destination": "ports/thkkd/docs/architecture.md",
+      "bytes": 4428,
+      "sha256": "ea76a182d32ae7546e824aa014219467a0c56bc7e2fdde1b0727a1481bca8d4b"
+    },
+    {
+      "source": "docs/packaging.md",
+      "destination": "ports/thkkd/docs/packaging.md",
+      "bytes": 1623,
+      "sha256": "ca90de169363389a3c82eaa5d22ed666a28408985b541307a255ba7a661095dd"
+    },
+    {
+      "source": "scripts/build-eagler.mjs",
+      "destination": "ports/thkkd/scripts/build-eagler.mjs",
+      "bytes": 8426,
+      "sha256": "91c5d3ffbe922024e22398414d94fefd4baed62d1132c5c938977deb812ee77e"
+    },
+    {
+      "source": "scripts/build-site.ps1",
+      "destination": "ports/thkkd/scripts/build-site.ps1",
+      "bytes": 1315,
+      "sha256": "b525a2bc6ee7eebb524f77d5d3baa0a7a70029c76ba511291ed1e92845f633ae"
+    },
+    {
+      "source": "scripts/compare-browser-replays.py",
+      "destination": "ports/thkkd/scripts/compare-browser-replays.py",
+      "bytes": 3060,
+      "sha256": "0fdcec54e22b5e8c9713206e9b148b1abe5d075c1b0bce8d1a0fcf02170f1b3c"
+    },
+    {
+      "source": "scripts/compare-rendering.py",
+      "destination": "ports/thkkd/scripts/compare-rendering.py",
+      "bytes": 6907,
+      "sha256": "850862af932d6386ead37385dc25017cfca86ccf4abaeef26a42626538998ff0"
+    },
+    {
+      "source": "scripts/local-launch.mjs",
+      "destination": "ports/thkkd/scripts/local-launch.mjs",
+      "bytes": 1248,
+      "sha256": "9b0381f46543395dcacd62f27598e8579dd7912afd24237fa755d85ed99d2274"
+    },
+    {
+      "source": "scripts/prepare-assets.py",
+      "destination": "ports/thkkd/scripts/prepare-assets.py",
+      "bytes": 4894,
+      "sha256": "4e841ede3dce2c44f93a1feed1b68f5390c7ab96bde3bbbf41755a1bc6537352"
+    },
+    {
+      "source": "scripts/prepare-import-site.mjs",
+      "destination": "ports/thkkd/scripts/prepare-import-site.mjs",
+      "bytes": 1307,
+      "sha256": "dfe11f9d644c132cc91bcb765056a0aa95f5e69716cd6e914851a6bc74bd5fb2"
+    },
+    {
+      "source": "scripts/prepare-site-inputs.py",
+      "destination": "ports/thkkd/scripts/prepare-site-inputs.py",
+      "bytes": 1485,
+      "sha256": "1874940e351c1fcba4164b58ff37916aa1620eca71b0fb9eaf3626c534f8fb56"
+    },
+    {
+      "source": "scripts/release-policy.py",
+      "destination": "ports/thkkd/scripts/release-policy.py",
+      "bytes": 3384,
+      "sha256": "031b2dd6b75dc218f42f9ac531a012bbbb7bb650fff408bbc33e9dcaced95180"
+    },
+    {
+      "source": "scripts/release-web.py",
+      "destination": "ports/thkkd/scripts/release-web.py",
+      "bytes": 11407,
+      "sha256": "5fa47ae72e56a1c689ae3310652cda9408cd87a1a23c113defc2f5cce9d1b3e1"
+    },
+    {
+      "source": "scripts/replay-reference.py",
+      "destination": "ports/thkkd/scripts/replay-reference.py",
+      "bytes": 7002,
+      "sha256": "6472a460d8f867458b1a2b6de5454635bfc93eaa65769df9756aa050b3f44785"
+    },
+    {
+      "source": "scripts/serve-runtime.py",
+      "destination": "ports/thkkd/scripts/serve-runtime.py",
+      "bytes": 1019,
+      "sha256": "f7029822e1e31f0962cd5e7e69f91a6b8d34cffb28000f5d6c04d1f4675b34a5"
+    },
+    {
+      "source": "scripts/summarize-profile.py",
+      "destination": "ports/thkkd/scripts/summarize-profile.py",
+      "bytes": 2109,
+      "sha256": "1a0cffa24480d32aa61129a9fe70d5c1a46d534c12710d18dc3507127fc66d66"
+    },
+    {
+      "source": "scripts/test-indexed-memory.py",
+      "destination": "ports/thkkd/scripts/test-indexed-memory.py",
+      "bytes": 1001,
+      "sha256": "1fe7e3450c793b6c726525f6cb81629be7fa8d8fd1bca1b9982bf0c9d4429d37"
+    },
+    {
+      "source": "scripts/test-omniverse-clear.py",
+      "destination": "ports/thkkd/scripts/test-omniverse-clear.py",
+      "bytes": 1131,
+      "sha256": "3c72912439ae8ac88da2bdb722070647dd4ef03f66474b5b7bfb2f0a8534d60f"
+    },
+    {
+      "source": "scripts/verify-wasm.py",
+      "destination": "ports/thkkd/scripts/verify-wasm.py",
+      "bytes": 6778,
+      "sha256": "0811e263a66d73cdfd994dfc044ac4de93da108952fd76820237559569b66702"
+    },
+    {
+      "source": "scripts/web-requirements.txt",
+      "destination": "ports/thkkd/scripts/web-requirements.txt",
+      "bytes": 15,
+      "sha256": "ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07"
+    },
+    {
+      "source": "src/GamePlatformServices.hpp",
+      "destination": "ports/thkkd/src/GamePlatformServices.hpp",
+      "bytes": 6652,
+      "sha256": "b287cba244fd9ee198b57575ba1f7a7bad45282cac2fade6bd4c073a67e5ed9c"
+    },
+    {
+      "source": "src/GameState.hpp",
+      "destination": "ports/thkkd/src/GameState.hpp",
+      "bytes": 1416,
+      "sha256": "8b71d4e6e81e9d3a4ac56631d54eb9ff9f5d3981ad277a1f8cad8b0cdf049df7"
+    },
+    {
+      "source": "src/core/entities/BasicProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/BasicProjectileBehavior.hpp",
+      "bytes": 970,
+      "sha256": "bd83b0dc99a92071828582096a4f8fdc1cb47a4871a1274804c347e9f99ccc29"
+    },
+    {
+      "source": "src/core/entities/BossAllocation.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossAllocation.hpp",
+      "bytes": 1646,
+      "sha256": "b39a86fdeed3407cdf1f90e206f601e3a061bc90a022609bda27753c2b33a4f5"
+    },
+    {
+      "source": "src/core/entities/BossAllocationContext.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossAllocationContext.hpp",
+      "bytes": 406,
+      "sha256": "0b66c654eda629eee9989ddc5b97b7109bffb34d99b4fe218ee0137c964e6336"
+    },
+    {
+      "source": "src/core/entities/BossEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossEnemyBehavior.hpp",
+      "bytes": 8204,
+      "sha256": "99d7b53df13fb32178f86dd6c0ea0e15b0eeb0db36234301343e7c5b4f39004d"
+    },
+    {
+      "source": "src/core/entities/BossPhase.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossPhase.hpp",
+      "bytes": 3975,
+      "sha256": "e7189e30edf77632a22926ac0f932a476bbcb8b5e3e2a5bf818a3604b012c3c5"
+    },
+    {
+      "source": "src/core/entities/BossPhaseContext.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossPhaseContext.hpp",
+      "bytes": 692,
+      "sha256": "078da3a3a4ea315a59943cf540113ced6f4f1fc705bbf3a3e03753b39cb0d60d"
+    },
+    {
+      "source": "src/core/entities/BossPhaseMath.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossPhaseMath.hpp",
+      "bytes": 2405,
+      "sha256": "fe79c0b5f837de6e6efb23cde7f47d2fde388887fb81d7a8bfe3c8920378d93c"
+    },
+    {
+      "source": "src/core/entities/BossPresentation.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossPresentation.hpp",
+      "bytes": 4355,
+      "sha256": "3b6ad9ea713f42119379c856324c868ff4a3309e903f05906ae9b6cb60198526"
+    },
+    {
+      "source": "src/core/entities/BossPresentationContext.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossPresentationContext.hpp",
+      "bytes": 870,
+      "sha256": "5caf80fbb52c8b54a6a083db2599b51116d0b1d5ddf4716b077f0c467d7ccf84"
+    },
+    {
+      "source": "src/core/entities/BossProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossProjectileBehavior.hpp",
+      "bytes": 3470,
+      "sha256": "f5f42e00e1787fe3a2d8505183492119390040e20d0fe9ec37fec05952a55706"
+    },
+    {
+      "source": "src/core/entities/BossSprite.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossSprite.hpp",
+      "bytes": 4529,
+      "sha256": "ebe7db51a962a54f7b6791f2fd1aa7f0476d9d3b5d7f4ce0df4d579918d00b64"
+    },
+    {
+      "source": "src/core/entities/BossSpriteServices.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossSpriteServices.hpp",
+      "bytes": 594,
+      "sha256": "39aefc10ef3c9d30f1463a9108064c6c9f0c4242c57bc1d996012d8add9da3f3"
+    },
+    {
+      "source": "src/core/entities/BossStageContext.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossStageContext.hpp",
+      "bytes": 953,
+      "sha256": "262a26acf4ebdea96cd1d5040ed296b1f1248d3824e886835f8c23cd7853d6bd"
+    },
+    {
+      "source": "src/core/entities/BossTimer.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossTimer.hpp",
+      "bytes": 2211,
+      "sha256": "480acad5332a0a627f141805c100301b184dc50136933be8274b81636d54ecc6"
+    },
+    {
+      "source": "src/core/entities/BossVisualUpdate.hpp",
+      "destination": "ports/thkkd/src/core/entities/BossVisualUpdate.hpp",
+      "bytes": 2260,
+      "sha256": "8fb5a895d54cf10e87e3c02fa2ad6cde581b65948ae5004b73117b51403e34b4"
+    },
+    {
+      "source": "src/core/entities/EnemyBossNextBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyBossNextBehavior.hpp",
+      "bytes": 3512,
+      "sha256": "3ef80f97f2e7e697b61e44f08a80d07e3b3a0d982f3eefd47df5a82f6ffefb26"
+    },
+    {
+      "source": "src/core/entities/EnemyDamage.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyDamage.hpp",
+      "bytes": 1429,
+      "sha256": "70d3c8d7466deab8baa71cf8ea4b5513226ea8802f28059453ee0a88030df263"
+    },
+    {
+      "source": "src/core/entities/EnemyDeath.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyDeath.hpp",
+      "bytes": 13999,
+      "sha256": "9fa5aa1383520efa658c66d96c0b7a40923117bcb954eeaf9c243ed3cc9d0d6e"
+    },
+    {
+      "source": "src/core/entities/EnemyDeathContext.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyDeathContext.hpp",
+      "bytes": 547,
+      "sha256": "114a17849fdbf787b205dd268cb93bb0fc4e8b3759a7ef06a8c7b92c77df82f3"
+    },
+    {
+      "source": "src/core/entities/EnemyEighthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyEighthBehavior.hpp",
+      "bytes": 2373,
+      "sha256": "5cdbc2d2afab180f694e614f81040d39a9eec9fbf91b4df2db3ff8b87bf86355"
+    },
+    {
+      "source": "src/core/entities/EnemyEleventhBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyEleventhBehavior.hpp",
+      "bytes": 2478,
+      "sha256": "44122d4d085e48a1a43d3edca064470562c06f72976b8a01b615899e2ede1f19"
+    },
+    {
+      "source": "src/core/entities/EnemyFifthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyFifthBehavior.hpp",
+      "bytes": 1259,
+      "sha256": "431ad1793f27ea72cf9ef25d89616d77a07e974c3973c9d97560fb85f5d02740"
+    },
+    {
+      "source": "src/core/entities/EnemyFourthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyFourthBehavior.hpp",
+      "bytes": 3085,
+      "sha256": "50c7f12843bc5e8ee43ac58b4ad3c5c8f7ab0502ef8a174f5a252d6fbb9c74e5"
+    },
+    {
+      "source": "src/core/entities/EnemyLaterBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyLaterBehavior.hpp",
+      "bytes": 5398,
+      "sha256": "20f66a8a824a7c7fa63443c53c6871db3f4fbd0469791fdbd2a296e5750f9fad"
+    },
+    {
+      "source": "src/core/entities/EnemyNinthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyNinthBehavior.hpp",
+      "bytes": 2678,
+      "sha256": "9c247c9a6d8b45c0d713f603dc9308f59c00315db4d012b604bea9ab4c90494f"
+    },
+    {
+      "source": "src/core/entities/EnemyOpeningBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyOpeningBehavior.hpp",
+      "bytes": 4204,
+      "sha256": "0cf7a5c4f8fa13dc15b0a5048d54c8f1dc3e403134a7adfe0d1920b413a07c2a"
+    },
+    {
+      "source": "src/core/entities/EnemyPool.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyPool.hpp",
+      "bytes": 834,
+      "sha256": "fa0588b6c98a7de2c978a438373ffcdbb9452aa9e8b9ac2c5942dd523ba30d4d"
+    },
+    {
+      "source": "src/core/entities/EnemySecondBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemySecondBehavior.hpp",
+      "bytes": 2694,
+      "sha256": "a5571f2af328ed0deed4db94d53acf229d5347199744b3802efd1a94263d9b78"
+    },
+    {
+      "source": "src/core/entities/EnemySeventhBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemySeventhBehavior.hpp",
+      "bytes": 2304,
+      "sha256": "75152a633c0b613212e675ea44ec898981fb0a3c23078bfb9b922c4b90f0c757"
+    },
+    {
+      "source": "src/core/entities/EnemySixthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemySixthBehavior.hpp",
+      "bytes": 2854,
+      "sha256": "ae74bad46f052388365173d52c85060d97561da7ebcaddeabce30666cd478d3b"
+    },
+    {
+      "source": "src/core/entities/EnemyTenthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyTenthBehavior.hpp",
+      "bytes": 1613,
+      "sha256": "37150ed6c299fa8d3caef65210eb5d589fa095c6462be67ca9f1b2311d4545a6"
+    },
+    {
+      "source": "src/core/entities/EnemyThirdBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyThirdBehavior.hpp",
+      "bytes": 2797,
+      "sha256": "98d750a7509384c84a7db4f83a0ac6e2c02051a7c4b4397ce549376c28cc1a26"
+    },
+    {
+      "source": "src/core/entities/EnemyThirteenthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyThirteenthBehavior.hpp",
+      "bytes": 2672,
+      "sha256": "9a1e82695b8cdd01298e1ab395087c70463caaba3e214550f730e654d96c5780"
+    },
+    {
+      "source": "src/core/entities/EnemyTwelfthBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/EnemyTwelfthBehavior.hpp",
+      "bytes": 2733,
+      "sha256": "da89018b9255ac39104c22139bf4500bec2b168cec0a8a4d1e5f17857c0aca0d"
+    },
+    {
+      "source": "src/core/entities/FinalBossProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/FinalBossProjectileBehavior.hpp",
+      "bytes": 8490,
+      "sha256": "e91ed0953ec63c388882516341a08ccf06f8f19c8d1aac44f859af07d5f3a01e"
+    },
+    {
+      "source": "src/core/entities/LaterProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/LaterProjectileBehavior.hpp",
+      "bytes": 2250,
+      "sha256": "92a9de9bfdea1842dc83dffc7755a33c0d4163ee14d37ae9c3207fc707b73629"
+    },
+    {
+      "source": "src/core/entities/ProjectileCollisionRadii.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectileCollisionRadii.hpp",
+      "bytes": 2434,
+      "sha256": "cda843c7706f4b11fcc95450075d7a32d1857bbd14f70f99b0b95dce33a99df8"
+    },
+    {
+      "source": "src/core/entities/ProjectileEmitter.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectileEmitter.hpp",
+      "bytes": 2568,
+      "sha256": "90d6cf8274002c5d1b281c9f8eddb163395e688cf437519c5719a6774632f2f2"
+    },
+    {
+      "source": "src/core/entities/ProjectileMotionBehavior.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectileMotionBehavior.hpp",
+      "bytes": 3380,
+      "sha256": "26490d60a2bceab4613808799f4a11500162e407504b2f5bba3705dfa28c76a5"
+    },
+    {
+      "source": "src/core/entities/ProjectilePattern.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectilePattern.hpp",
+      "bytes": 3952,
+      "sha256": "dac127957eded02ccd744bb0c2c36e488638d26760445679ec46bc96bcfc7846"
+    },
+    {
+      "source": "src/core/entities/ProjectilePool.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectilePool.hpp",
+      "bytes": 5379,
+      "sha256": "9dd9ebf25c44602d0276c12f599cdee03be376a7365aeaca9d80877142cc4f15"
+    },
+    {
+      "source": "src/core/entities/ProjectilePresentation.hpp",
+      "destination": "ports/thkkd/src/core/entities/ProjectilePresentation.hpp",
+      "bytes": 1673,
+      "sha256": "fe5527f60f52dc64525ed6edc30ef059dbe71f81d963f946ebea24851358b2dd"
+    },
+    {
+      "source": "src/core/frontend/EndingCredits.hpp",
+      "destination": "ports/thkkd/src/core/frontend/EndingCredits.hpp",
+      "bytes": 7028,
+      "sha256": "33935a6d3f899ab50ace59265b1664a20e13155ce55d7266c652b91fd9470d5d"
+    },
+    {
+      "source": "src/core/frontend/EndingCreditsAssets.hpp",
+      "destination": "ports/thkkd/src/core/frontend/EndingCreditsAssets.hpp",
+      "bytes": 650,
+      "sha256": "deceee2d946b0460622368809132b1ecce22ad03d399eac480f24d9672930382"
+    },
+    {
+      "source": "src/core/frontend/EndingCreditsPageData.hpp",
+      "destination": "ports/thkkd/src/core/frontend/EndingCreditsPageData.hpp",
+      "bytes": 61723,
+      "sha256": "5933d5091bb5425c08e41406df10f1276ef0c362c8a9bd5e378dda3432c5eecb"
+    },
+    {
+      "source": "src/core/frontend/EndingCreditsRuntime.hpp",
+      "destination": "ports/thkkd/src/core/frontend/EndingCreditsRuntime.hpp",
+      "bytes": 9019,
+      "sha256": "3d3efda8ecbccdae6c95829f854da5f15a213f7fd8b19dfafd1938f3d2c389ec"
+    },
+    {
+      "source": "src/core/frontend/EndingFadePresentation.hpp",
+      "destination": "ports/thkkd/src/core/frontend/EndingFadePresentation.hpp",
+      "bytes": 934,
+      "sha256": "2af050d096700db7751bc8f0a9637e903b9fad8f56f309c5afb512f791addda4"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrap.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrap.hpp",
+      "bytes": 3659,
+      "sha256": "eec79b9c69d784533c83c1f9cb095ab959225c5af6a2e284cec984701b41e975"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrapBindings.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrapBindings.hpp",
+      "bytes": 2897,
+      "sha256": "9021e40d3b21dbad77d6324d90dbf8ad4597ab4855d5863193ead274745d7220"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrapConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrapConstants.hpp",
+      "bytes": 54262,
+      "sha256": "3ab33f357648f64a55291cc6a48a656acecbc1436d5b1a3a5a8cc4a47739ca74"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrapContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrapContext.hpp",
+      "bytes": 1000,
+      "sha256": "99ca03ea73962b3c3812cf2e561d86c4986db619cacb610eb1ae71246ea658b2"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrapPlatform.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrapPlatform.hpp",
+      "bytes": 1105,
+      "sha256": "c9a58d4bbc09b55ea3c21868fa28f71fb9be2911d9dc073d7057b5b2a8b12b99"
+    },
+    {
+      "source": "src/core/frontend/MenuBootstrapRuntime.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuBootstrapRuntime.hpp",
+      "bytes": 7726,
+      "sha256": "a65af49db4b4ed599c5cbd211a8b6fb6600b86e00a9e22b1af0466de4cd07497"
+    },
+    {
+      "source": "src/core/frontend/MenuCharacterPractice.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuCharacterPractice.hpp",
+      "bytes": 5765,
+      "sha256": "0d68bcdff9ad66aa7709af2a22ab0a259c5457530b0ff461037c593757df9935"
+    },
+    {
+      "source": "src/core/frontend/MenuCharacterPracticeConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuCharacterPracticeConstants.hpp",
+      "bytes": 8200,
+      "sha256": "fcd41a5b5adcd3faf27c936484d65275a20e2dd0dc5dbdad55c80b6aadd44347"
+    },
+    {
+      "source": "src/core/frontend/MenuCharacterPracticeContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuCharacterPracticeContext.hpp",
+      "bytes": 607,
+      "sha256": "e23fc47d76fd950b8dca4c78bdd21e865d2fb99b648e3e5005369415258ef8fe"
+    },
+    {
+      "source": "src/core/frontend/MenuCharacterPracticePresentation.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuCharacterPracticePresentation.hpp",
+      "bytes": 6608,
+      "sha256": "5d45d743929a996b95faebe8623fe29a57aa3aefc7d01d0c74a0c51be0ad84e4"
+    },
+    {
+      "source": "src/core/frontend/MenuCharacterPracticeServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuCharacterPracticeServices.hpp",
+      "bytes": 446,
+      "sha256": "ebd1cf89a27d4a5554013296c92103450a2b8165b9facf18f1a56e7ffe1e715f"
+    },
+    {
+      "source": "src/core/frontend/MenuDifficulty.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuDifficulty.hpp",
+      "bytes": 1961,
+      "sha256": "4c4cc63c98a69d5f09ae8adbc4709fcc7cd0caacd105f63e4bd10b438e8ea203"
+    },
+    {
+      "source": "src/core/frontend/MenuExtraConfirm.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuExtraConfirm.hpp",
+      "bytes": 1392,
+      "sha256": "a9a1cc3cbf098fc5036cae77f2d150ede8c61eec9f8bd1de574fe7210cef3201"
+    },
+    {
+      "source": "src/core/frontend/MenuKeyConfig.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuKeyConfig.hpp",
+      "bytes": 2080,
+      "sha256": "87ad87a471b1b7f6e6a6453d9d31c03a20b7771d4e85164bf91c8e353cd1bee2"
+    },
+    {
+      "source": "src/core/frontend/MenuKeyConfigContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuKeyConfigContext.hpp",
+      "bytes": 335,
+      "sha256": "31a5d6265ef27fc77d44761a24981ad96c418ad2986548c03612a5d49ba6a09a"
+    },
+    {
+      "source": "src/core/frontend/MenuMusic.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuMusic.hpp",
+      "bytes": 3140,
+      "sha256": "6cd0c5994b7dd2746af6357938db1167a3ed14dae4d2cacee42640d5413a510d"
+    },
+    {
+      "source": "src/core/frontend/MenuMusicArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuMusicArithmetic.hpp",
+      "bytes": 1232,
+      "sha256": "70db65c2f461ff7d5046875ee9112486933eadf8c14af6a76c11ae3882d01b83"
+    },
+    {
+      "source": "src/core/frontend/MenuMusicConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuMusicConstants.hpp",
+      "bytes": 2217,
+      "sha256": "152f1d9024202b9feb977788725065edd5660aa3f57374a8795fc92e29a4e5ee"
+    },
+    {
+      "source": "src/core/frontend/MenuMusicContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuMusicContext.hpp",
+      "bytes": 637,
+      "sha256": "5b8fa61a6dcbb2432e7ad10caeb2fff73e0abacf713a2e4eaee2ceb601263a40"
+    },
+    {
+      "source": "src/core/frontend/MenuMusicServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuMusicServices.hpp",
+      "bytes": 609,
+      "sha256": "9450007ef534345476a1cc5d598b08cf91dd934007c9d6411ce6bdb4c8055ee1"
+    },
+    {
+      "source": "src/core/frontend/MenuOmniverseConfirm.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuOmniverseConfirm.hpp",
+      "bytes": 634,
+      "sha256": "63f07283d9de63ee8d4a5badedc649c96cbef08b4771a8c9209bbdefa25bccbf"
+    },
+    {
+      "source": "src/core/frontend/MenuOptions.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuOptions.hpp",
+      "bytes": 4619,
+      "sha256": "365a8568947d2f62eae68a235e1178fd3f0d0b207995bbbeee1b5bc23d9a2220"
+    },
+    {
+      "source": "src/core/frontend/MenuOptionsConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuOptionsConstants.hpp",
+      "bytes": 1867,
+      "sha256": "3463475b93eb73fc9df67cee50e44d058e7c2571b6ecc34eb16935dde6f4b3e6"
+    },
+    {
+      "source": "src/core/frontend/MenuOptionsContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuOptionsContext.hpp",
+      "bytes": 615,
+      "sha256": "a449fac1bae64a5dd20eada4cec6b797c6463d96c2349dc59b3699c44f1c1386"
+    },
+    {
+      "source": "src/core/frontend/MenuOptionsServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuOptionsServices.hpp",
+      "bytes": 492,
+      "sha256": "fead247c3c259a9a9dc9737ca671c5b50b54ff75ad2ee26acbc67ce9781bde06"
+    },
+    {
+      "source": "src/core/frontend/MenuPresentation.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuPresentation.hpp",
+      "bytes": 10998,
+      "sha256": "46fa7fbb28585f147ae5bdd7767f4853d2494d48809f1ef3a01921900e6b932e"
+    },
+    {
+      "source": "src/core/frontend/MenuPresentationConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuPresentationConstants.hpp",
+      "bytes": 2005,
+      "sha256": "6b30d424f386874c39df151a18c4747a5e280d632f38dcccd4e0412b645efbaf"
+    },
+    {
+      "source": "src/core/frontend/MenuPresentationContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuPresentationContext.hpp",
+      "bytes": 580,
+      "sha256": "25411c730174e4ba55e641d2b47456adfcddf3a18de15b08d4e7d4afce95739a"
+    },
+    {
+      "source": "src/core/frontend/MenuPresentationServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuPresentationServices.hpp",
+      "bytes": 1038,
+      "sha256": "0de22ffb934a94f986daac8df88f62743baa3a3ca573f2225ffeb5f7eed1ad50"
+    },
+    {
+      "source": "src/core/frontend/MenuReplay.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplay.hpp",
+      "bytes": 9169,
+      "sha256": "674073c0b7786c372dc6f13402195acf69164d4e9dbd9aa869fa9a629b824436"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayBindings.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayBindings.hpp",
+      "bytes": 1600,
+      "sha256": "b5b829d416abadd8829006ea699f4cf7d08762d39ee643da78dbfe8691efb0a7"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayFormat.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayFormat.hpp",
+      "bytes": 3721,
+      "sha256": "81bdf657e391b5122546ac94010e004fef29dc8abb25fa136183f3ff112e787f"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayFormatWrapper.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayFormatWrapper.hpp",
+      "bytes": 2925,
+      "sha256": "1827378095cafd303e341be80a9fc2ca5db02e32832374fc5a4216d13aafdf3d"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayInitialData.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayInitialData.hpp",
+      "bytes": 16926,
+      "sha256": "3007913b328548e9e7f1c1fb9d0105df49a2c8727f5ddbdcf6809c81d7bca347"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayRuntime.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayRuntime.hpp",
+      "bytes": 4650,
+      "sha256": "f98783222b84b1c5030b358378b39cae21a5cf6708a3445c977d6c919757216c"
+    },
+    {
+      "source": "src/core/frontend/MenuReplayServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuReplayServices.hpp",
+      "bytes": 2202,
+      "sha256": "aa4fcdd4a152c2802dfba062826fcf5c061721e504c2b07b7039664b38a29fd3"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneBindings.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneBindings.hpp",
+      "bytes": 2370,
+      "sha256": "ddbf1a5f0ad99aefab7690ad623705e6f4fff1cc9c3221fa40f3e51d3fa29e43"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneConstants.hpp",
+      "bytes": 896,
+      "sha256": "bb22999aa1c070aaf25e931ef1c2d49d2822e24a64d0b2a0367ffba8a559cb16"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneInput.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneInput.hpp",
+      "bytes": 2261,
+      "sha256": "0458a1d75d95f6d1adcd284eea38bc6cb497e7c19d629edaed17b79fd95c58eb"
+    },
+    {
+      "source": "src/core/frontend/MenuScenePeripheral.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuScenePeripheral.hpp",
+      "bytes": 1217,
+      "sha256": "fb91e3e7f27d232ad6f1d30e55078af63bb102b582afaf9dcc424c99d244dea4"
+    },
+    {
+      "source": "src/core/frontend/MenuScenePlatform.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuScenePlatform.hpp",
+      "bytes": 3177,
+      "sha256": "e7b9e08e1b3f43d85dd27cf70c56df3c24b7c862c701a7e157ed18d599737e9b"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneReplayInputLeaf.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneReplayInputLeaf.hpp",
+      "bytes": 2151,
+      "sha256": "95f7674022bcb1bb234af882196dc280c76b9b3840f4f53c263bf5d928aa1e8f"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneRuntime.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneRuntime.hpp",
+      "bytes": 1126,
+      "sha256": "a0fb3b35d3518788ba80b0e33553b5e19f8f60f7b20f6734e40a4bd184c3ccc9"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneRuntimeContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneRuntimeContext.hpp",
+      "bytes": 1167,
+      "sha256": "e9bc2afa4d42ad397daa950eb28994960f1f0034ce6da5388daf78bef562f064"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneRuntimeImpl.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneRuntimeImpl.hpp",
+      "bytes": 26401,
+      "sha256": "2b07e03a8a2b48ab791a7a8ecb03704f90a36f594b303551f038f0e351a94f2e"
+    },
+    {
+      "source": "src/core/frontend/MenuSceneWorld.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuSceneWorld.hpp",
+      "bytes": 2034,
+      "sha256": "59138a097a5ab7a6fc5ce251ce729d772bad0f61bac2c0734cc616cfed0a668e"
+    },
+    {
+      "source": "src/core/frontend/MenuStart.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuStart.hpp",
+      "bytes": 4167,
+      "sha256": "94954ef0046a4b3d6b172713969ca269975212577d5a96df81c544c8dd5bb930"
+    },
+    {
+      "source": "src/core/frontend/MenuStartConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuStartConstants.hpp",
+      "bytes": 2598,
+      "sha256": "7b3380462ea55f912b81293e64bdac45b9ce28360cc707c909f2885202faa085"
+    },
+    {
+      "source": "src/core/frontend/MenuStartContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuStartContext.hpp",
+      "bytes": 1328,
+      "sha256": "c4d8bcf5ca6449d79f1ac380ef779d81748424690a3b09720ed4df95561043e9"
+    },
+    {
+      "source": "src/core/frontend/MenuStartInitialization.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuStartInitialization.hpp",
+      "bytes": 5546,
+      "sha256": "56afaad7484dbb70389dc943afd204d17b826f9160116194d7c709685c9c3243"
+    },
+    {
+      "source": "src/core/frontend/MenuStartServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuStartServices.hpp",
+      "bytes": 1283,
+      "sha256": "8cab6b5c60c52212aeed8db93f80bc69ab205f5ba9d0c2ca5ddfe2d8c2314b24"
+    },
+    {
+      "source": "src/core/frontend/MenuTitleReturn.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuTitleReturn.hpp",
+      "bytes": 4853,
+      "sha256": "ab9f92f2beba18475f04e5903a05f1ba72ae2c85fab8e0cd078e26f9e0afec37"
+    },
+    {
+      "source": "src/core/frontend/MenuTitleReturnConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuTitleReturnConstants.hpp",
+      "bytes": 3732,
+      "sha256": "3d33c2ff14a25582f4a374d2ee6b78236b5a568465f06ea4d92c396b378d8866"
+    },
+    {
+      "source": "src/core/frontend/MenuTitleReturnContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuTitleReturnContext.hpp",
+      "bytes": 689,
+      "sha256": "a92a3bafe63d06c99216eca4dea53631baefe4ad471bdbbfe7c309728d57c1b1"
+    },
+    {
+      "source": "src/core/frontend/MenuTitleReturnServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuTitleReturnServices.hpp",
+      "bytes": 312,
+      "sha256": "62a3ed40a072a7d84942974abcd27f5b8980add193a6cebbe7d11418bf744198"
+    },
+    {
+      "source": "src/core/frontend/MenuUnlock.hpp",
+      "destination": "ports/thkkd/src/core/frontend/MenuUnlock.hpp",
+      "bytes": 2370,
+      "sha256": "c6eee08eb16f69dadb138dac41f60e455af249d77ec0ebeec65c573381fa0a0a"
+    },
+    {
+      "source": "src/core/frontend/PauseGameover.hpp",
+      "destination": "ports/thkkd/src/core/frontend/PauseGameover.hpp",
+      "bytes": 6597,
+      "sha256": "046494c5d187440b894e469f3494a3ea278749f6f00ad88819c6fbbaacb3b9ec"
+    },
+    {
+      "source": "src/core/frontend/PauseGameoverConstants.hpp",
+      "destination": "ports/thkkd/src/core/frontend/PauseGameoverConstants.hpp",
+      "bytes": 1301,
+      "sha256": "65ab19c10c62ef16246a8aae6098787c34b4055f7d78abb2b387b4ee009c9ea2"
+    },
+    {
+      "source": "src/core/frontend/PauseGameoverContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/PauseGameoverContext.hpp",
+      "bytes": 389,
+      "sha256": "62e065f20536d4e0624e3a1ff0b54fbda1bacaeb06502bbc8f4ea333705fd40a"
+    },
+    {
+      "source": "src/core/frontend/PauseGameoverRuntime.hpp",
+      "destination": "ports/thkkd/src/core/frontend/PauseGameoverRuntime.hpp",
+      "bytes": 11087,
+      "sha256": "8b6730a01439f3b0f4358de21ac855adb4707c7106ffa0af169bbde1e71fcf82"
+    },
+    {
+      "source": "src/core/frontend/PauseGameoverServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/PauseGameoverServices.hpp",
+      "bytes": 1198,
+      "sha256": "9f89aed8473d97387cae6ee0eabdac77407748baea7c5a4a654fbdab6c8baf82"
+    },
+    {
+      "source": "src/core/frontend/Replay.hpp",
+      "destination": "ports/thkkd/src/core/frontend/Replay.hpp",
+      "bytes": 3839,
+      "sha256": "1b9e2ecb50ecee3176b8d916f8c93e799fe58a791cceb84460c633eea0db57ea"
+    },
+    {
+      "source": "src/core/frontend/ReplayFailureContinuation.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayFailureContinuation.hpp",
+      "bytes": 16973,
+      "sha256": "a10014ead08cb375f5c858c946ab8de8807ededb7f1b756bc9a1cb5986cabb60"
+    },
+    {
+      "source": "src/core/frontend/ReplayFailureContinuationContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayFailureContinuationContext.hpp",
+      "bytes": 989,
+      "sha256": "0268958718bf535c94ac11ec1fb2f38bc15a447b354600e7cc77189911c083d8"
+    },
+    {
+      "source": "src/core/frontend/ReplayGameplayInput.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayGameplayInput.hpp",
+      "bytes": 5176,
+      "sha256": "f979d25ba4e1649a402782edeb9df00feb4260206c9a51dc63b8042a4bea6c90"
+    },
+    {
+      "source": "src/core/frontend/ReplayGameplayInputCounterAdapter.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayGameplayInputCounterAdapter.hpp",
+      "bytes": 1600,
+      "sha256": "64dcc061dae90d45840aeab0d406e56a2ae2f6b6c77de375212219f39289a242"
+    },
+    {
+      "source": "src/core/frontend/ReplayPauseEntry.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayPauseEntry.hpp",
+      "bytes": 1234,
+      "sha256": "cc2c1fe76f037b84aa187691b5c9576e3a9fbbfdbe17cf19659a54aac32b67e8"
+    },
+    {
+      "source": "src/core/frontend/ReplayPauseEntryContext.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayPauseEntryContext.hpp",
+      "bytes": 584,
+      "sha256": "2d64cdc01c4a9452de65823abf6bb0e98eda0cf4b8f5692eaeb36f4cd2b92270"
+    },
+    {
+      "source": "src/core/frontend/ReplayPauseEntryServices.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayPauseEntryServices.hpp",
+      "bytes": 431,
+      "sha256": "2bbebb90a7dfb31c20b79269dfcc8143b7a93ea9d3f2bb62b21fba348b7658f2"
+    },
+    {
+      "source": "src/core/frontend/ReplayPresentationFrame.hpp",
+      "destination": "ports/thkkd/src/core/frontend/ReplayPresentationFrame.hpp",
+      "bytes": 3007,
+      "sha256": "e5f2cedc48a8bbf233e07197d9ed9d258a3f4a62e3a188ceb005e65e4b404b95"
+    },
+    {
+      "source": "src/core/frontend/SaveData.hpp",
+      "destination": "ports/thkkd/src/core/frontend/SaveData.hpp",
+      "bytes": 4136,
+      "sha256": "3ba41310fbf6d914cf3365dcbd3295f42b58fba765feaedddfdfc9668aeb1819"
+    },
+    {
+      "source": "src/core/math/BinaryFloat.hpp",
+      "destination": "ports/thkkd/src/core/math/BinaryFloat.hpp",
+      "bytes": 7766,
+      "sha256": "ef53d3a9339e5a16f016a0dc855c445a02608bb70ad607cd2b2f63b06ba5ec85"
+    },
+    {
+      "source": "src/core/math/BinaryFloat32.hpp",
+      "destination": "ports/thkkd/src/core/math/BinaryFloat32.hpp",
+      "bytes": 1898,
+      "sha256": "c9e2c1ccf0d88c55aef7cd9aca629db7323c412ca8702ee5ddabf00533e057cd"
+    },
+    {
+      "source": "src/core/math/CrtSse2Trig.hpp",
+      "destination": "ports/thkkd/src/core/math/CrtSse2Trig.hpp",
+      "bytes": 4914,
+      "sha256": "45d077e6cb868fdcd37bd1302f9429854aef6ce424ac3d146d58dfd2712fbf9d"
+    },
+    {
+      "source": "src/core/math/CrtTrigTables.hpp",
+      "destination": "ports/thkkd/src/core/math/CrtTrigTables.hpp",
+      "bytes": 13590,
+      "sha256": "4b457acce74387d55f11299785d45986c140b0ec0a4e3a2700c5787472c3878c"
+    },
+    {
+      "source": "src/core/math/FiniteDivide.hpp",
+      "destination": "ports/thkkd/src/core/math/FiniteDivide.hpp",
+      "bytes": 1435,
+      "sha256": "dc971b5e2a261cd291a0654278adbeafa7c40b6d96739d948d960ede0006b547"
+    },
+    {
+      "source": "src/core/math/FiniteSqrt.hpp",
+      "destination": "ports/thkkd/src/core/math/FiniteSqrt.hpp",
+      "bytes": 1721,
+      "sha256": "dba9a6eaede1f0966ca2f78ae29cecebcd07d8d061020c9ab92e96eba659edbb"
+    },
+    {
+      "source": "src/core/math/GameAtan2.hpp",
+      "destination": "ports/thkkd/src/core/math/GameAtan2.hpp",
+      "bytes": 867,
+      "sha256": "6f5b2d15ab1ade5a18850475d7bc3000b7f5a91ece12e407d4aae6efe2761dfc"
+    },
+    {
+      "source": "src/core/math/GameMath.hpp",
+      "destination": "ports/thkkd/src/core/math/GameMath.hpp",
+      "bytes": 1095,
+      "sha256": "2f6f18b2ef431e4f7fd8587afe33405ecf4002af48ff621d2a1bbd60fdb2bd4e"
+    },
+    {
+      "source": "src/core/math/OriginalFpu.hpp",
+      "destination": "ports/thkkd/src/core/math/OriginalFpu.hpp",
+      "bytes": 1658,
+      "sha256": "752e57888000af4875cf023b68d9136000cf250bf9adecf57c4c15e77160a9ea"
+    },
+    {
+      "source": "src/core/math/Random.hpp",
+      "destination": "ports/thkkd/src/core/math/Random.hpp",
+      "bytes": 1866,
+      "sha256": "47c14121193f91bf739a7cc8f15b3e18141290bc0383beef449ea7ca1a14cf43"
+    },
+    {
+      "source": "src/core/math/RandomTable.hpp",
+      "destination": "ports/thkkd/src/core/math/RandomTable.hpp",
+      "bytes": 6519,
+      "sha256": "1203685f928c291347818bcf86ba10d6258d13766e4d90ecdb082d7d7746263a"
+    },
+    {
+      "source": "src/core/math/x87/.gitattributes",
+      "destination": "ports/thkkd/src/core/math/x87/.gitattributes",
+      "bytes": 26,
+      "sha256": "9e19c26d9f95e0d55fd3bc40e6fae8151f564e4b5ee611aed490818949f982f6"
+    },
+    {
+      "source": "src/core/math/x87/Software.inc",
+      "destination": "ports/thkkd/src/core/math/x87/Software.inc",
+      "bytes": 280330,
+      "sha256": "f130344fd56aa938cea1fcf93e56863940f2327b4b78c780d366ce126082acb1"
+    },
+    {
+      "source": "src/core/player/ItemDrop.hpp",
+      "destination": "ports/thkkd/src/core/player/ItemDrop.hpp",
+      "bytes": 2832,
+      "sha256": "a6c32588137683b19e776788dbb7e0525e0d18d4c0b8884834e1d658c8ae63d2"
+    },
+    {
+      "source": "src/core/player/ItemMotion.hpp",
+      "destination": "ports/thkkd/src/core/player/ItemMotion.hpp",
+      "bytes": 5505,
+      "sha256": "2d23f0586746181e4647177281f5862364b1cd3754d11199843ebabaa526a106"
+    },
+    {
+      "source": "src/core/player/ItemPickup.hpp",
+      "destination": "ports/thkkd/src/core/player/ItemPickup.hpp",
+      "bytes": 7123,
+      "sha256": "c402bf01e037d04aadedeccbfa8d5f8237287099e16a9e52adbf312794dd732e"
+    },
+    {
+      "source": "src/core/player/ItemPool.hpp",
+      "destination": "ports/thkkd/src/core/player/ItemPool.hpp",
+      "bytes": 501,
+      "sha256": "b8a5829b548bbff88aecd7d2185132e059208405961f22afc0594012ec0e0d35"
+    },
+    {
+      "source": "src/core/player/OptionsMotion.hpp",
+      "destination": "ports/thkkd/src/core/player/OptionsMotion.hpp",
+      "bytes": 8431,
+      "sha256": "4c0c738ae14a109d60f8db32220c4d2c51eb3348b06e083d26a07fec2db7285e"
+    },
+    {
+      "source": "src/core/player/OptionsPool.hpp",
+      "destination": "ports/thkkd/src/core/player/OptionsPool.hpp",
+      "bytes": 322,
+      "sha256": "dbd4c211894a1f07905b9d42af01a8e9d3b798821e557a49108bcbe5153f7d74"
+    },
+    {
+      "source": "src/core/player/PlayerBomb.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerBomb.hpp",
+      "bytes": 10606,
+      "sha256": "9278236386be3b99f13b9985790a9d5c8c819f178568cc90ba5d6034b6798c03"
+    },
+    {
+      "source": "src/core/player/PlayerBombContext.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerBombContext.hpp",
+      "bytes": 263,
+      "sha256": "8b9b27ee047c8672c6229035c2072f0e2024a4a734fd6411629a58aa31f61614"
+    },
+    {
+      "source": "src/core/player/PlayerBombHit.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerBombHit.hpp",
+      "bytes": 5188,
+      "sha256": "5cca8b325384f252a33c17afae53da23ee0d6ac98bafe14b648a839de672873d"
+    },
+    {
+      "source": "src/core/player/PlayerBombHitServices.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerBombHitServices.hpp",
+      "bytes": 291,
+      "sha256": "cd58baf6a2e3b4783202b8a6966d70e58124f69689e6c508223e696432e7d078"
+    },
+    {
+      "source": "src/core/player/PlayerBombPool.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerBombPool.hpp",
+      "bytes": 406,
+      "sha256": "94e75be248bae58c5b9061a85803c8c35e334c2ad7cdee80ca44c106cec6642f"
+    },
+    {
+      "source": "src/core/player/PlayerCollision.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerCollision.hpp",
+      "bytes": 5167,
+      "sha256": "95b0f15d7c4e695211426bfedb3171ec254378c8821a9229f27fa01f25485014"
+    },
+    {
+      "source": "src/core/player/PlayerLifecycle.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerLifecycle.hpp",
+      "bytes": 4704,
+      "sha256": "10a82441a8a32fd1c08cbf3d856146d580683ce08f545714b03adc6a36ceaa96"
+    },
+    {
+      "source": "src/core/player/PlayerMovement.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerMovement.hpp",
+      "bytes": 2507,
+      "sha256": "5d16530b3c8b7b88ce65b78e63b0df7afde9f8e07790ee2a192eb380b3da1531"
+    },
+    {
+      "source": "src/core/player/PlayerOptions.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerOptions.hpp",
+      "bytes": 5229,
+      "sha256": "379da59a1208c165dafbf805615e357958a8a495de62551e262ddade2678bfec"
+    },
+    {
+      "source": "src/core/player/PlayerShotEnemyView.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotEnemyView.hpp",
+      "bytes": 1449,
+      "sha256": "bdf7b8bffe764892dd22bed3374273c430d7d7fd6d31096da047a0ebb839da26"
+    },
+    {
+      "source": "src/core/player/PlayerShotFire.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotFire.hpp",
+      "bytes": 13545,
+      "sha256": "06172a05327e4b3f6d2cdb35f59236d89bd93a161f7faa312133b7516bab3796"
+    },
+    {
+      "source": "src/core/player/PlayerShotFireContext.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotFireContext.hpp",
+      "bytes": 547,
+      "sha256": "c35170ecf5ed5815c34d22ec412924297d7c1368cbbe2e2166734a477339fd4d"
+    },
+    {
+      "source": "src/core/player/PlayerShotHit.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotHit.hpp",
+      "bytes": 10891,
+      "sha256": "c689d3268475d8b56a2f3b3a4f1ce7752731dbaaba93d442c02c792cefb1768e"
+    },
+    {
+      "source": "src/core/player/PlayerShotHitLiveModeServices.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotHitLiveModeServices.hpp",
+      "bytes": 661,
+      "sha256": "63c252f1ce05feb5d761847a8f3f21e38afa5f5203599ef4965f027673da9122"
+    },
+    {
+      "source": "src/core/player/PlayerShotPools.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotPools.hpp",
+      "bytes": 302,
+      "sha256": "35dd6f57221eb0e5afa950c7563f769e868693cc944b3fc64d169e31bedd266e"
+    },
+    {
+      "source": "src/core/player/PlayerShotUpdate.hpp",
+      "destination": "ports/thkkd/src/core/player/PlayerShotUpdate.hpp",
+      "bytes": 7578,
+      "sha256": "d1502763e401ebe229fa5edec6ba4ff66d1174568827ec3310b42e2dea9211c8"
+    },
+    {
+      "source": "src/core/runtime/ApplicationStartupContext.hpp",
+      "destination": "ports/thkkd/src/core/runtime/ApplicationStartupContext.hpp",
+      "bytes": 1636,
+      "sha256": "9b00c71f58eafd5ac7842bc2df819cf16f6fe1f79486c0d2c4d474cf85c294a5"
+    },
+    {
+      "source": "src/core/runtime/ApplicationStartupProgram.hpp",
+      "destination": "ports/thkkd/src/core/runtime/ApplicationStartupProgram.hpp",
+      "bytes": 19167,
+      "sha256": "c1f1d13783885531557baaf935f69f3d083b294c5aa8cd45ec272bc26f958ad3"
+    },
+    {
+      "source": "src/core/runtime/ApplicationStartupRuntime.hpp",
+      "destination": "ports/thkkd/src/core/runtime/ApplicationStartupRuntime.hpp",
+      "bytes": 9042,
+      "sha256": "d1396d44442637d3496a2bbfa3573ae43b27672fd6d4850b2bd14da4788823e5"
+    },
+    {
+      "source": "src/core/runtime/CombinedGameHost.hpp",
+      "destination": "ports/thkkd/src/core/runtime/CombinedGameHost.hpp",
+      "bytes": 4411,
+      "sha256": "34b3529912e08ea11c33f791b9ad69565b4a3713a838c92f5c07920fa6abadf6"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntry.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntry.hpp",
+      "bytes": 7330,
+      "sha256": "9856c534d2c38d79f8c1a7e782f8280b08d3d5d9bb4275707fadb2a0357a5461"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryBindings.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryBindings.hpp",
+      "bytes": 9454,
+      "sha256": "1299265fafcb2d8b031de5979d873d1352fb0b275b2811b2884e3ddc0f76ef3f"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryConstants.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryConstants.hpp",
+      "bytes": 1927,
+      "sha256": "92f43e7e2fca8ce29f9f89355478e1b0bf5ab0b149cb145699bb24241533bdf7"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryContext.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryContext.hpp",
+      "bytes": 4442,
+      "sha256": "14172d272f1881ef1c26b3b6aaacd2c6e665578c0dfe95bc7c95e7e28d2ddefb"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryInitialization.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryInitialization.hpp",
+      "bytes": 6274,
+      "sha256": "d297ac7f2f46eba1e4040ec89ce829a4214f916fbe41883624a5c49393479de3"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryMemory.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryMemory.hpp",
+      "bytes": 7856,
+      "sha256": "3c8fe905b988bb5105e53c8ad78e8253257e24e83db64616f5e2d2cb62a2c0c1"
+    },
+    {
+      "source": "src/core/runtime/GameStartEntryServices.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameStartEntryServices.hpp",
+      "bytes": 765,
+      "sha256": "4fba584eb572a476d31b43f06c1af4cc985eb9c6695b670e11f20565857644b9"
+    },
+    {
+      "source": "src/core/runtime/GameplayFrame.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayFrame.hpp",
+      "bytes": 51399,
+      "sha256": "54ff2108858c494f171f4684a1c5e943b34fdcaf932dbcc2f97809cb7dbac69d"
+    },
+    {
+      "source": "src/core/runtime/GameplayFrameRuntime.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayFrameRuntime.hpp",
+      "bytes": 3592,
+      "sha256": "8b19c861c4daac009e5a8e86c09214cc133f072ace062d925451af881c003b18"
+    },
+    {
+      "source": "src/core/runtime/GameplayFrameWorldView.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayFrameWorldView.hpp",
+      "bytes": 2350,
+      "sha256": "cf0a04f52eabb7ea7baf5f2e0731f574d0afe9a98021029fa04486f3f8e67ed0"
+    },
+    {
+      "source": "src/core/runtime/GameplayHostContext.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHostContext.hpp",
+      "bytes": 7051,
+      "sha256": "80ede30455b5d44895cd6654c7417527c170d7916634ee04ac1a20dd79a683d7"
+    },
+    {
+      "source": "src/core/runtime/GameplayHostPlatform.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHostPlatform.hpp",
+      "bytes": 6522,
+      "sha256": "f9e7698428918261d0cd795ab1c861f0b309238d7e27512956316cef46b98bd4"
+    },
+    {
+      "source": "src/core/runtime/GameplayHostServices.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHostServices.hpp",
+      "bytes": 11923,
+      "sha256": "e871aee4c7273bf1b6a97849c88470c807cc09a5c9a3749ff1cc9e0f33a28aea"
+    },
+    {
+      "source": "src/core/runtime/GameplayHudTailContext.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHudTailContext.hpp",
+      "bytes": 897,
+      "sha256": "5a39c4cda17d754ac4f964e38fd5331551c7fd2ea3b91a9f7f65dd75ac1ed76c"
+    },
+    {
+      "source": "src/core/runtime/GameplayHudTailProgram.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHudTailProgram.hpp",
+      "bytes": 74034,
+      "sha256": "3f58431a522f2294bf6496c5e987d361f5431d81eb288a33a824ac6e5c675cc4"
+    },
+    {
+      "source": "src/core/runtime/GameplayHudTailRuntime.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayHudTailRuntime.hpp",
+      "bytes": 12608,
+      "sha256": "2981109c61227a5d6866e38e2e344d41101044dd18aacb96826e898e2db71e6d"
+    },
+    {
+      "source": "src/core/runtime/GameplayPresentationDispatch.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayPresentationDispatch.hpp",
+      "bytes": 2621,
+      "sha256": "f99e6af750949fdf61d40fdef2b912ffa33a8629fc0d0f45b9619d0864717416"
+    },
+    {
+      "source": "src/core/runtime/GameplayPresentationDispatchContext.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayPresentationDispatchContext.hpp",
+      "bytes": 596,
+      "sha256": "4151d58f006dc243cd55f740b41fc7875f54ff027650236a74848cf6caf4b6f6"
+    },
+    {
+      "source": "src/core/runtime/GameplayPresentationDispatchServices.hpp",
+      "destination": "ports/thkkd/src/core/runtime/GameplayPresentationDispatchServices.hpp",
+      "bytes": 1204,
+      "sha256": "2569fe3137886aae5e683c5eaf462749893f2dda8a4ffdac6abc9630c0f18064"
+    },
+    {
+      "source": "src/core/runtime/OuterSceneBindings.hpp",
+      "destination": "ports/thkkd/src/core/runtime/OuterSceneBindings.hpp",
+      "bytes": 2283,
+      "sha256": "13bd81d51c578a54169a2ef9547df1534a9ec5c8a6a28c3e5b54423328a59b65"
+    },
+    {
+      "source": "src/core/runtime/OuterSceneFrame.hpp",
+      "destination": "ports/thkkd/src/core/runtime/OuterSceneFrame.hpp",
+      "bytes": 6606,
+      "sha256": "cba7e77a73a34a8d3ab4f3769035fbcf7ec5bead3305bbe7869259460ddddf38"
+    },
+    {
+      "source": "src/core/runtime/OuterSceneRuntime.hpp",
+      "destination": "ports/thkkd/src/core/runtime/OuterSceneRuntime.hpp",
+      "bytes": 15371,
+      "sha256": "8497f90eebb91940593260a21e265ee9f6b99fe300d901c987b6d5078e1fba54"
+    },
+    {
+      "source": "src/core/runtime/OuterSceneServices.hpp",
+      "destination": "ports/thkkd/src/core/runtime/OuterSceneServices.hpp",
+      "bytes": 1031,
+      "sha256": "5c62c352559fc62a9a48215c7ed819d04ba89eef089a22b3622c65f66d2593b2"
+    },
+    {
+      "source": "src/core/shared/BackgroundMesh.hpp",
+      "destination": "ports/thkkd/src/core/shared/BackgroundMesh.hpp",
+      "bytes": 2892,
+      "sha256": "36e00f2aa26b2011cd46060982df75cc12f9451a48bc7e84acccf54291237a93"
+    },
+    {
+      "source": "src/core/shared/BackgroundMeshPresentation.hpp",
+      "destination": "ports/thkkd/src/core/shared/BackgroundMeshPresentation.hpp",
+      "bytes": 6334,
+      "sha256": "2795ff4282adec774973dc1cdd984b3abfc4fb685e37e89b0b82cba0bcb6a5a5"
+    },
+    {
+      "source": "src/core/shared/BackgroundMeshPresentationServices.hpp",
+      "destination": "ports/thkkd/src/core/shared/BackgroundMeshPresentationServices.hpp",
+      "bytes": 469,
+      "sha256": "704d494449b421769ecf7327742188b542cfa4fc5209458eab95bcba55571290"
+    },
+    {
+      "source": "src/core/shared/BackgroundMoviePause.hpp",
+      "destination": "ports/thkkd/src/core/shared/BackgroundMoviePause.hpp",
+      "bytes": 556,
+      "sha256": "d17f9ba5d6094d518e7330b665b8172610271e3d570c4e21668c0d2d41b6f17f"
+    },
+    {
+      "source": "src/core/shared/BackgroundViewport.hpp",
+      "destination": "ports/thkkd/src/core/shared/BackgroundViewport.hpp",
+      "bytes": 1341,
+      "sha256": "7caa1cc47aca5949c7c8069d020cdcef7253d76f4ab0ac9b68f9fc3da133f8e1"
+    },
+    {
+      "source": "src/core/shared/CeilToInt32.hpp",
+      "destination": "ports/thkkd/src/core/shared/CeilToInt32.hpp",
+      "bytes": 388,
+      "sha256": "3d63caef51b6b84977eef8ae77636e0373028d969621543a45a4e384f40bceeb"
+    },
+    {
+      "source": "src/core/shared/CircleCollision.hpp",
+      "destination": "ports/thkkd/src/core/shared/CircleCollision.hpp",
+      "bytes": 1273,
+      "sha256": "778227d84699b38d831982e1dce166ff17c987ca4fde54b7f242ac798e43ce22"
+    },
+    {
+      "source": "src/core/shared/DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/shared/DialogueConstants.hpp",
+      "bytes": 11901,
+      "sha256": "a0e2f39cf650c0e53b244d08a8f7a2e76199b6aa85accf9123d4201b5c3b3cdc"
+    },
+    {
+      "source": "src/core/shared/DialogueContext.hpp",
+      "destination": "ports/thkkd/src/core/shared/DialogueContext.hpp",
+      "bytes": 1471,
+      "sha256": "561cd8c443ae90ace6904a87b856315e8a34558e5864bbcf2d5c4a6167258165"
+    },
+    {
+      "source": "src/core/shared/DialogueState.hpp",
+      "destination": "ports/thkkd/src/core/shared/DialogueState.hpp",
+      "bytes": 1156,
+      "sha256": "1eba5a21e3aa6859d4f23a8770779f15634bb67451c4e5446d6913bf3236478e"
+    },
+    {
+      "source": "src/core/shared/EffectPool.hpp",
+      "destination": "ports/thkkd/src/core/shared/EffectPool.hpp",
+      "bytes": 1102,
+      "sha256": "e922f026bc151bde85fa073eee0dfaad37ea057a3f600862e961d8ff1c77799a"
+    },
+    {
+      "source": "src/core/shared/EffectUpdate.hpp",
+      "destination": "ports/thkkd/src/core/shared/EffectUpdate.hpp",
+      "bytes": 2124,
+      "sha256": "0e802db68d4a35a7d0d597e99eac33f8575b46f242c0e38c184769ba43e59f25"
+    },
+    {
+      "source": "src/core/shared/FinalProjectileConstants.hpp",
+      "destination": "ports/thkkd/src/core/shared/FinalProjectileConstants.hpp",
+      "bytes": 1825,
+      "sha256": "4e9619ea0b88892c04034c408f192c77a44cf7cd0e42cfb7201bc54d171b9d29"
+    },
+    {
+      "source": "src/core/shared/FinalProjectileRecord.hpp",
+      "destination": "ports/thkkd/src/core/shared/FinalProjectileRecord.hpp",
+      "bytes": 1946,
+      "sha256": "5ae47ba2569d7abbc93e7c18816c8e8d0061d53a5ea29240511acf6b1c42f532"
+    },
+    {
+      "source": "src/core/shared/FloorToInt32.hpp",
+      "destination": "ports/thkkd/src/core/shared/FloorToInt32.hpp",
+      "bytes": 1011,
+      "sha256": "f9257315999c836be9538f17135d02aab23fbe48399e5a768fe16087d7d6078a"
+    },
+    {
+      "source": "src/core/shared/GameColor.hpp",
+      "destination": "ports/thkkd/src/core/shared/GameColor.hpp",
+      "bytes": 484,
+      "sha256": "e736ce5233a3dabe520f5c7fca12edf189e5167c65188a823e70c91342b4eec2"
+    },
+    {
+      "source": "src/core/shared/MusicPresentation.hpp",
+      "destination": "ports/thkkd/src/core/shared/MusicPresentation.hpp",
+      "bytes": 2475,
+      "sha256": "454be7a23ce044e23c26418b22ceeb5431ea7cbe34766d3db6b78b18d23c4df7"
+    },
+    {
+      "source": "src/core/shared/MusicPresentationArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/shared/MusicPresentationArithmetic.hpp",
+      "bytes": 1063,
+      "sha256": "712244bef91d1abab3dcd4ebf43520d632b6211459c3a3b366d313294dad72e9"
+    },
+    {
+      "source": "src/core/shared/MusicPresentationConstants.hpp",
+      "destination": "ports/thkkd/src/core/shared/MusicPresentationConstants.hpp",
+      "bytes": 2659,
+      "sha256": "579ffe3c5b6b3d87d0fbd92366678cca9b30593f63510025e8231f6a2c750088"
+    },
+    {
+      "source": "src/core/shared/MusicPresentationContext.hpp",
+      "destination": "ports/thkkd/src/core/shared/MusicPresentationContext.hpp",
+      "bytes": 363,
+      "sha256": "9a7a46dee2c82ff5f68e879fa9785decf97df36e09f81eae8419245f4a6686a9"
+    },
+    {
+      "source": "src/core/shared/MusicPresentationServices.hpp",
+      "destination": "ports/thkkd/src/core/shared/MusicPresentationServices.hpp",
+      "bytes": 754,
+      "sha256": "c0591d1aa90150dfd511c3be2e8697135fd46fbaffe5fd6eaec1804538d16f3b"
+    },
+    {
+      "source": "src/core/shared/ObjectRecord.hpp",
+      "destination": "ports/thkkd/src/core/shared/ObjectRecord.hpp",
+      "bytes": 1045,
+      "sha256": "ddc6a85a71160642c438919053f3388c9855f8e0e955513b958999d5bf2d42ca"
+    },
+    {
+      "source": "src/core/shared/PolygonCircleCollision.hpp",
+      "destination": "ports/thkkd/src/core/shared/PolygonCircleCollision.hpp",
+      "bytes": 4047,
+      "sha256": "0dbce9218140d1edf10ba3602a1228bc1898df20a01d52295d27baee79cde6ab"
+    },
+    {
+      "source": "src/core/shared/SpellRecordsView.hpp",
+      "destination": "ports/thkkd/src/core/shared/SpellRecordsView.hpp",
+      "bytes": 823,
+      "sha256": "ad2a153e8a9fcf38537811dabe5b30c7f4445ce460b2cfa3c10ff1d1037ad3a2"
+    },
+    {
+      "source": "src/core/shared/ThrowGuard.hpp",
+      "destination": "ports/thkkd/src/core/shared/ThrowGuard.hpp",
+      "bytes": 137,
+      "sha256": "5ebd734673b2edd2d835a103092e7954e839a2347fff550cb2869b0b787e1847"
+    },
+    {
+      "source": "src/core/shared/replayfileruntime.hpp",
+      "destination": "ports/thkkd/src/core/shared/replayfileruntime.hpp",
+      "bytes": 2259,
+      "sha256": "8dcfd5d2d8389af79e2dfb76c2823c8a1cc9ff0f396c2d5ee82bda3bafd952a1"
+    },
+    {
+      "source": "src/core/stages/ExBossControlProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlProjectiles.hpp",
+      "bytes": 4192,
+      "sha256": "7be8f79c83b92016ff5788c278fccf535662f2a3cc6e4760429169c16b48b3a1"
+    },
+    {
+      "source": "src/core/stages/ExBossControlProjectilesArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlProjectilesArithmetic.hpp",
+      "bytes": 2519,
+      "sha256": "48bbe6f61ca82aa7978b610a3c00cc9d6427f66298f9a96a09f5ca16785c900a"
+    },
+    {
+      "source": "src/core/stages/ExBossControlProjectilesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlProjectilesConstants.hpp",
+      "bytes": 981,
+      "sha256": "34e6218fda24b7c9929b59bb1c9c2f0245e2d396e6580609a7df7f1fee6ef5b9"
+    },
+    {
+      "source": "src/core/stages/ExBossControlProjectilesRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlProjectilesRecords.hpp",
+      "bytes": 2375,
+      "sha256": "6d818ad68b197d644f6d73a20cb6940501f1a67f7ee6a46a8a27804d5ad24657"
+    },
+    {
+      "source": "src/core/stages/ExBossControlRuntimeServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlRuntimeServices.hpp",
+      "bytes": 728,
+      "sha256": "edd745c66f80d80bebd4032507adf6190ed0cc2d531bf3df65809d61ff9bf48b"
+    },
+    {
+      "source": "src/core/stages/ExBossControlServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossControlServices.hpp",
+      "bytes": 272,
+      "sha256": "b15fb28f363f2a9b4406c178ba686ed48e4e0e393baffe9e2e93bfd5d2adb4e1"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyFinal.hpp",
+      "bytes": 9733,
+      "sha256": "47a31e39b7a1c43437e92827006afc7c50a9090af37c4b9fe8ddc632221ef9b9"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyFinalArithmetic.hpp",
+      "bytes": 2498,
+      "sha256": "23a192cd0cabdbd184f06d171583be4fd0656185ec6e518cc49fef2aa7cf9fd7"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyFinalConstants.hpp",
+      "bytes": 2389,
+      "sha256": "4d10154d229162e8b667bed28e383badd45f42703cbbdf88b6ebc8b4aa9d9427"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyFinalEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyFinalEmitter.hpp",
+      "bytes": 499,
+      "sha256": "b59321ecd72d70b40da4be212cfa7f9d635ecca9fd2d8f0d08cf6970c8550ff7"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyFinalRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyFinalRecords.hpp",
+      "bytes": 3011,
+      "sha256": "702af16deefb50f76efe81f27ac50b5295df9966ab1433ef706229d9099ab5bd"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimeline.hpp",
+      "bytes": 1779,
+      "sha256": "b32832ec4ba8ec86e1e2eb2b218a928099a4ba5b479ea359d78e816b48f9328c"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineArithmetic.hpp",
+      "bytes": 1289,
+      "sha256": "d46a9cb36aec85e2c9353cbc8ca05d91cb5db68bc9ac523f2759d3437ce01f4e"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineConstants.hpp",
+      "bytes": 6038,
+      "sha256": "455e6f658bb8e026b5820ca1be0d38bc053d936d18961f236632745814fd7355"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineEmission.hpp",
+      "bytes": 412,
+      "sha256": "f8655ed040a1828c081903a69444459b4ccba4cf5a1a08095d3429c2ccf0aca6"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineEngine.hpp",
+      "bytes": 6254,
+      "sha256": "47b9dba8762abbffa706f2aa0ab917c8398a7d59ffc34854d5d63a90a647d4b7"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineNormals.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineNormals.hpp",
+      "bytes": 2706,
+      "sha256": "8c5dc1a57bfecdb4b5fa2cfd27f6c4b1943b359b55d3ab870cbee14343958cee"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase2.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase2.hpp",
+      "bytes": 528,
+      "sha256": "65357b622dcdefd87d398ba7b8e6452d44a567486175b6bb74fef5061344e345"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase2Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase2Marisa.hpp",
+      "bytes": 5655,
+      "sha256": "9812aabb7fca94b36556f502d93648ad90be645861ab8ad4a182f502c4148fbe"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase2Reimu.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase2Reimu.hpp",
+      "bytes": 3292,
+      "sha256": "a707d4de666d018dfe5e07292317e2180035366709db07a55b2d50272bdaf1ab"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase2Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase2Sanae.hpp",
+      "bytes": 2503,
+      "sha256": "d73df01764839d01566dc8e2fd133e5dd3036375932b05fe691c9b7beda36e63"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase4.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase4.hpp",
+      "bytes": 528,
+      "sha256": "e3d263719c50c5d7ccf11831385e7be6affa892979d984cbc7b299d1663a1e03"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase4Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase4Marisa.hpp",
+      "bytes": 1930,
+      "sha256": "4e2d0c86c01a5a42ee555e89f9674f4b429f094287f6701d2d3c76d13ab64c89"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase4Reimu.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase4Reimu.hpp",
+      "bytes": 2983,
+      "sha256": "4bcf16cb5958abf74e07785af88783b05430f5f749eafb6859ae1435b4277814"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase4Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase4Sanae.hpp",
+      "bytes": 2732,
+      "sha256": "8fabe6488abb6224df0989457ec648a7122961467ae8a2638d239ee461442144"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase6.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase6.hpp",
+      "bytes": 528,
+      "sha256": "9b9343a0a3ce571846dd20a29f1f5928bccf5455cc08c240888ea6749721a93a"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase6Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase6Marisa.hpp",
+      "bytes": 2281,
+      "sha256": "05a4321fe1025d3f8aef377c63a8d5a992190a9c5ba5bc0a1b336b4b234bef02"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase6Reimu.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase6Reimu.hpp",
+      "bytes": 877,
+      "sha256": "f6a8b767ca104a9fea4106f3f73e465610499c71b110b7623da25192fd2a46ea"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase6Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase6Sanae.hpp",
+      "bytes": 3941,
+      "sha256": "51868656b1dd1e0d2ebe51209673f3e9c9edf5c754556e7ae897909740dfb75f"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase7.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase7.hpp",
+      "bytes": 1846,
+      "sha256": "bcb5c1409e9d4ca3de8e4a3b7a5ed52dbd75b3c26f8b6969e940b700bae17767"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelinePhase8.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelinePhase8.hpp",
+      "bytes": 1224,
+      "sha256": "b7b35a0b45fb68c876d4c5cd9002896701332ff040bf04704aba81874cbe46d2"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineRuntimeServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineRuntimeServices.hpp",
+      "bytes": 1384,
+      "sha256": "c702e576a8c7f884a9ccfb59604a578666ca68fcd1e1c0cdc26790830cc7a537"
+    },
+    {
+      "source": "src/core/stages/ExBossEarlyTimelineServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEarlyTimelineServices.hpp",
+      "bytes": 642,
+      "sha256": "e556520f8e119ca3fb3a11e553e10c54a5905fb6997f5c7f4b1d9b5cca45a6a1"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemies.hpp",
+      "bytes": 5079,
+      "sha256": "f88f16a8f8335e8e602d4e465e0e571df4232ed0511e48e1c804b5ef31e48e67"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemiesArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemiesArithmetic.hpp",
+      "bytes": 2448,
+      "sha256": "ccdca8570115ebdfb6f607c144dd5a469ae0e96f1067d8ae4f604d9759428657"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemiesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemiesConstants.hpp",
+      "bytes": 1284,
+      "sha256": "c7cd1441a0e69c54b2a5ee98e437f4552f328ad0a1551456c9bc618a3e7b50a2"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemiesEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemiesEmitter.hpp",
+      "bytes": 486,
+      "sha256": "16bff931585aebb7d76cd317ed409557abce0c6891da7b574beb9e6fcd5a2215"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemiesRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemiesRecords.hpp",
+      "bytes": 2315,
+      "sha256": "c668da835a3c2fb5e08df8aa1d6ceb5998aa73f0fde4d2aec3943cd88c74e9cf"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemyRecord.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemyRecord.hpp",
+      "bytes": 1485,
+      "sha256": "0a6af1e50dc45777219a18de5f26ba78e18d035bdb138b076c0f61c4f20cbbe3"
+    },
+    {
+      "source": "src/core/stages/ExBossEnemyServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossEnemyServices.hpp",
+      "bytes": 184,
+      "sha256": "e2f6f66fd762644e29f693c5b35f40b7218ef7f88488107c2a5659b8458e0d14"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavy.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavy.hpp",
+      "bytes": 1026,
+      "sha256": "295583028c00d30c99c52964d2594eb2e545cf45f9de9c363ed6e50570076482"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavy170.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavy170.hpp",
+      "bytes": 5385,
+      "sha256": "ec572817bfc27b313e59c7cbceb4dcc259b463da74eb2236aa6ac7aa1e5e0f54"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavy171.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavy171.hpp",
+      "bytes": 5804,
+      "sha256": "ddbb117ca3491c2d22beb21964afa01839fafd41f3c165385b7132195a2b8c4f"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyArithmetic.hpp",
+      "bytes": 1759,
+      "sha256": "a446ead4f8ca7edb2b1b209b3221c5e5a6f8350b36a452d048254e601d638bcd"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyChildren.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyChildren.hpp",
+      "bytes": 1766,
+      "sha256": "9fcb76ad043cbe3c0db90bbc4f129fa301822edb27cb041f540ab0a2d492e06c"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyConstants.hpp",
+      "bytes": 2462,
+      "sha256": "d6aaa322cbab45f431cfe92d66b1e9346422a23397ece023b6aa1b7fa743f2e4"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyEngine.hpp",
+      "bytes": 2316,
+      "sha256": "7ce98f1c2dd604b7bd340d34ce7e82a067f7034e7cb42c63cdd72e749fc68400"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyRuntimeServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyRuntimeServices.hpp",
+      "bytes": 1230,
+      "sha256": "a36cca8d516fefdf000a5e7a178263995419e9b7bad2d49c0f32dbb1e2d1f57e"
+    },
+    {
+      "source": "src/core/stages/ExBossHeavyServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossHeavyServices.hpp",
+      "bytes": 388,
+      "sha256": "efb8b9ce50e1d715e918b9dc269f899301b5c5e0b133bd49efd7c2ccc814d996"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOther.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOther.hpp",
+      "bytes": 1731,
+      "sha256": "17b724dd97d83937a6be9c3f1eb3ce289eb62c2413059719fadc1320ee2b141a"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOther182.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOther182.hpp",
+      "bytes": 1071,
+      "sha256": "cb96d9200831bd4489118dd43bf4d87c4687691e8fbe1e9127cfceef930d0202"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherArithmetic.hpp",
+      "bytes": 1150,
+      "sha256": "5a775f27f2e2bc468731551391c3eb3db6399bc9b0388132bfac8402e007aff6"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherConstants.hpp",
+      "bytes": 2827,
+      "sha256": "cfde1b11eff81d6783e14b3dc91cd6b35ecdc2fed4ad1ae62a4af0466b71240b"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherEmission.hpp",
+      "bytes": 413,
+      "sha256": "5f5933920ea43956b73ee750b1c9da188ca29458ab6beed6ba79b3d010fe9195"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherEngine.hpp",
+      "bytes": 2914,
+      "sha256": "8fcf13a4518a595bf98dde69d9b3e45d080a5773cea62f3ee42f290c1a5472df"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherInterpolation.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherInterpolation.hpp",
+      "bytes": 2840,
+      "sha256": "b05b82911b98b59b7e287ad252e8e735a07b7ab13b24aa0fd15879229c340151"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherMotion.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherMotion.hpp",
+      "bytes": 2742,
+      "sha256": "477978d247bd5792e47be815c143ed6d6f019c197716889355acc96408a803dd"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherOrbit.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherOrbit.hpp",
+      "bytes": 1685,
+      "sha256": "3da55b16cfd9d4811d38eb31b5e11edcae89ed1edcf0d0c7a6893342ac54cabe"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherSpawn.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherSpawn.hpp",
+      "bytes": 3476,
+      "sha256": "3e5ff3ca5679cc67ebd7c56a2a60b9e72260f936931f907f873e8e0082e410bc"
+    },
+    {
+      "source": "src/core/stages/ExBossLateOtherTransport.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateOtherTransport.hpp",
+      "bytes": 2473,
+      "sha256": "d52aa3934256f0a9edc83b07b8ed971944377eed23185fcaf79aaf9c560f4bca"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimeline.hpp",
+      "bytes": 2533,
+      "sha256": "703bd8448426354fff015ad7f99220d0db7b8b3bceeb2b8dab3c6077a3754d31"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineArithmetic.hpp",
+      "bytes": 1902,
+      "sha256": "22f2c3dbe8c48b9e1311863060c2754279a17a7d9242f62454b6ce138c2ab4fc"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineClosing.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineClosing.hpp",
+      "bytes": 3370,
+      "sha256": "e73a94047069594f1bb6aaa1c059970def0fcaa6b8fdce09f08115e3e7652487"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineColor.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineColor.hpp",
+      "bytes": 351,
+      "sha256": "ecbdce0483b2b6864f3369f01aa35dd1c7cdc2dd88e466c0f45b09350380869a"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineConstants.hpp",
+      "bytes": 8753,
+      "sha256": "44edc2397000357e1a1fbfe2cbc3066a48bd4cb75c38de825ddcbdda2b21856c"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineEmission.hpp",
+      "bytes": 411,
+      "sha256": "a86153cdf1d09bb43a4a4026c7a0149faa6d266c6b0431c0d4f57e0beb2a12ab"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineEnemyView.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineEnemyView.hpp",
+      "bytes": 1520,
+      "sha256": "68d464f79b179bf3a4ce5b8dd7840e00000727713a1d6a64c96ac025c3354859"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineEngine.hpp",
+      "bytes": 6066,
+      "sha256": "37454b6bb4df30a16f77491c838a7cfc1cf0c4dea64aa591459cbff7ddeeed8c"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase16.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase16.hpp",
+      "bytes": 6072,
+      "sha256": "0fff613a6e6ffd5b7a9f5294709dd54ac33c0a9a7d6087d58f1573b58bc7e7fe"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase16Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase16Marisa.hpp",
+      "bytes": 6138,
+      "sha256": "2e76886c031352e8a6a1de44faee0318b4fd2e2d61e41fa072c2563c8dbe6ffe"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase16Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase16Sanae.hpp",
+      "bytes": 3764,
+      "sha256": "02d368b38e7f8ce00dd8380ce1ad6129a78415be4a2b48f54462e5e42d9ce893"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase16SanaeFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase16SanaeFinal.hpp",
+      "bytes": 3295,
+      "sha256": "15b0e7dc2e3c9f98a7926e4a88a4fa6f0e15f7d4644c92e9689bcb55c008990d"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase16SanaeMoves.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase16SanaeMoves.hpp",
+      "bytes": 1666,
+      "sha256": "0026d0d487bc92420c5f40a70e71a2f4f32e5051775e2c5d65d1f2c93c9cf9d6"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase17.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase17.hpp",
+      "bytes": 3079,
+      "sha256": "64a8e70af88acd97ee91c9b924b81c840a350ca8b2ecad6b79a9de5f7b85941a"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase17Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase17Marisa.hpp",
+      "bytes": 3269,
+      "sha256": "af65c75f6483064804c93f0ae755423dd653ee3ca0df2b78c2ce1719b335b72f"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase17Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase17Sanae.hpp",
+      "bytes": 4114,
+      "sha256": "6cf139b1efd6d569b83a721f369487c748814d2666d13091bc1f010686bbfcd9"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase18.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase18.hpp",
+      "bytes": 2264,
+      "sha256": "e1974632a012fe28323d6aa1c160aea648c1c78d2e4f81ef9cd6a23861fcfe28"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase19.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase19.hpp",
+      "bytes": 6370,
+      "sha256": "fa47f9293167081b767eb229a60a59999000c52d079d73e1d34017d7a91bf2c3"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase20.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase20.hpp",
+      "bytes": 2317,
+      "sha256": "5335f7207f69afa621b2b770973cba95a1ef80a4536bae35fb553d75849b9fe3"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase20Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase20Marisa.hpp",
+      "bytes": 2532,
+      "sha256": "3867838ebad36ce9c8ce16190c1d1b430a5ff62f6a64c59b9e02f27f3cc4f4bf"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase20Reimu.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase20Reimu.hpp",
+      "bytes": 3435,
+      "sha256": "62844dcc5c4640a12839214adb97a899671356c713eb11b21ec802dc8ac80b7a"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelinePhase20Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelinePhase20Sanae.hpp",
+      "bytes": 3708,
+      "sha256": "643af382fd8218425d97b4f0ecf3424e927589ccdd8c60b48449e7a49cd1bb82"
+    },
+    {
+      "source": "src/core/stages/ExBossLateTimelineServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossLateTimelineServices.hpp",
+      "bytes": 900,
+      "sha256": "3c4cd61469017f1f6ae38804809a9193c1587520db3c300a05d59bdd8dfa1986"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleFinal.hpp",
+      "bytes": 8002,
+      "sha256": "5134ee4c01bbfb6945396014e3f2629d0d498177cebf7d2df4ebbdc906f58aa0"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleFinalArithmetic.hpp",
+      "bytes": 2781,
+      "sha256": "877760070f99c5059da779f54a34bc7910a6fbc905f3fb2e9f47c091cb034bb5"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleFinalConstants.hpp",
+      "bytes": 1986,
+      "sha256": "ffd475e1659722bfd7396229ab28a076609dbb1c292618974eda4029322b28f3"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleFinalEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleFinalEmitter.hpp",
+      "bytes": 491,
+      "sha256": "5b020875d3d5e9230172a035c2a47dcc659ac3ceaf39bc3124606f62304fcf93"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleFinalRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleFinalRecords.hpp",
+      "bytes": 3272,
+      "sha256": "e7f34a9c946fc0415641a1fb9c2aca21e33c451360e0df7f640b4b8a3f2f7073"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleProjectile.hpp",
+      "bytes": 5861,
+      "sha256": "cbbc2f9d315b71c95b691ed3d35fd1282337234819343b3a484b4b1664c8ac4d"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleProjectileArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleProjectileArithmetic.hpp",
+      "bytes": 2336,
+      "sha256": "bd7e8321b9f59ad9886d3292460daf56fc444eec930887176ec91b1c0a06af9a"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleProjectileConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleProjectileConstants.hpp",
+      "bytes": 1664,
+      "sha256": "8274a87e10676a3126cce5efc1244d58fa6d510475840c072020871f99425193"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleProjectileEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleProjectileEmitter.hpp",
+      "bytes": 496,
+      "sha256": "cfc10211445c430f4659dfd340cdb593b1a228e343d738131979c48713953170"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleProjectileRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleProjectileRecords.hpp",
+      "bytes": 2931,
+      "sha256": "53453fa833e5cc07b01a1bfa87e99b719bcf48261400ddacd770f7d5fcf3d7e7"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimeline.hpp",
+      "bytes": 1858,
+      "sha256": "42c07765c7a385ef272df551ad923dfce3a55c1376096ef999d83a480a25f90c"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineArithmetic.hpp",
+      "bytes": 1408,
+      "sha256": "19a854cdd481a4c31abb056e01e19cd60c0cc036153741e143d9f1b7e4f5bbb0"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineColoredEffect.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineColoredEffect.hpp",
+      "bytes": 1776,
+      "sha256": "2a06321a4e7051f2ed2f2de090c4404ca766bca79358b3253db938644d599d47"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineConstants.hpp",
+      "bytes": 8196,
+      "sha256": "89dd85f231cde64e8c3bf806ef804f13bd8fac5fe3f1bbaa10b67d175285283d"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineEmission.hpp",
+      "bytes": 413,
+      "sha256": "47db057a2ec82701904818669d764e4b41b1a6718a82bb86e75b780c44ac6d7c"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineEngine.hpp",
+      "bytes": 5469,
+      "sha256": "1e2b3aa6e7bf7d3d90103b67e5dc562dd50761587d2b8fa4092b446da8d3a1c7"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineGrid.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineGrid.hpp",
+      "bytes": 1443,
+      "sha256": "395ce7b06642d4b9cefaced89389c287b0d8704d6d342ea7d340d9872ecf40b0"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase10.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase10.hpp",
+      "bytes": 1418,
+      "sha256": "5f64e8e2ef4ece7191e30c213a1e4109f7b6f4bb77478ddb9091d6dccbe9e0d4"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase11.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase11.hpp",
+      "bytes": 3381,
+      "sha256": "d924116cfa04791af996b5563e4d5e8f9fae5cf291c7a324a2336dd2723aee70"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase11Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase11Marisa.hpp",
+      "bytes": 4418,
+      "sha256": "9321721374b7a01522409e7cbd36bade93938fb6eaecdb6704124d3e951eef89"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase11Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase11Sanae.hpp",
+      "bytes": 3668,
+      "sha256": "c0eeff08c6e6d6b21692ef9f213169148977c408887ce0ed5f2830ba5f6afe9c"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase12.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase12.hpp",
+      "bytes": 2046,
+      "sha256": "51677048d39c2bec405c33aa9bb491be1dff31ba97942aaf59c96eba680712e1"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase13.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase13.hpp",
+      "bytes": 3729,
+      "sha256": "cb73d79b8a99b1b96349e44f2883181e7754cb3c50b5754cecd9ac282f746a16"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase14.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase14.hpp",
+      "bytes": 7730,
+      "sha256": "1508de5a3913409200be8f522f7c6f0ab433ad54fd0726bf89dc37db373969a7"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase15.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase15.hpp",
+      "bytes": 2939,
+      "sha256": "6672f63a2e4c87ab282ab9d45c0f0a5f7ba6f2ac8c71b3305ce96368db141a62"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelinePhase9.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelinePhase9.hpp",
+      "bytes": 8566,
+      "sha256": "417a25e43111c2f82adf502cff698ea5c47bab5d57446e4893915b441bde0e97"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineRuntimeServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineRuntimeServices.hpp",
+      "bytes": 1420,
+      "sha256": "57d00ff106afe5fca53c568abe6291e0fd78f30024ece233f86b7ca35fa5d94a"
+    },
+    {
+      "source": "src/core/stages/ExBossMiddleTimelineServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossMiddleTimelineServices.hpp",
+      "bytes": 304,
+      "sha256": "4c785c2e91c2aae16b269692e70e3c6354ab36ae3a064ed461e5201bb640839b"
+    },
+    {
+      "source": "src/core/stages/ExBossOpeningProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossOpeningProjectile.hpp",
+      "bytes": 2189,
+      "sha256": "e128a51ca33331c68dbc25043dc9c9d95ef889b5f223734a0f0b97084e242ce7"
+    },
+    {
+      "source": "src/core/stages/ExBossOpeningProjectileArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossOpeningProjectileArithmetic.hpp",
+      "bytes": 993,
+      "sha256": "f67661248f0d6684cb2901ddb50bb8a5dfc2da4a10407f0802b8197393a1a918"
+    },
+    {
+      "source": "src/core/stages/ExBossOpeningProjectileConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossOpeningProjectileConstants.hpp",
+      "bytes": 421,
+      "sha256": "8e7fd87a566bc84862393aa6a75447a992c9b620036fb150c7bc92103271b12d"
+    },
+    {
+      "source": "src/core/stages/ExBossOpeningProjectileRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExBossOpeningProjectileRecords.hpp",
+      "bytes": 1293,
+      "sha256": "20518d2ae41c0e8a970e1ac93446263604ed4ff4f81302bcc08e20bc6b3463d5"
+    },
+    {
+      "source": "src/core/stages/ExDialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExDialogue.hpp",
+      "bytes": 8709,
+      "sha256": "8fa68dbd810275b498df16e45fb74554768c33e7880e5b8a8f307cb3332f7b00"
+    },
+    {
+      "source": "src/core/stages/ExDialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExDialogueConstants.hpp",
+      "bytes": 82469,
+      "sha256": "8e7839b42a3e908d9fc3b85bb95803283fd9be63a6c0ca8573156592034dd42c"
+    },
+    {
+      "source": "src/core/stages/ExFirstArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstArithmetic.hpp",
+      "bytes": 2388,
+      "sha256": "be2a6ee3eea6c113960783228fa1c6746d0b8b16365cad105835f4e9999a7c43"
+    },
+    {
+      "source": "src/core/stages/ExFirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstConstants.hpp",
+      "bytes": 4022,
+      "sha256": "42bf5dff9e5d6c21bd4056f4ec4b63ac1df398614382f4e42b2f8f2d23813657"
+    },
+    {
+      "source": "src/core/stages/ExFirstEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstEmitter.hpp",
+      "bytes": 479,
+      "sha256": "46447d4ac72f9af284a4d05bf42e530c1a2319cf151bfc61b03b2b1a735d0532"
+    },
+    {
+      "source": "src/core/stages/ExFirstEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstEnemies.hpp",
+      "bytes": 6482,
+      "sha256": "a74d874bbd78fadedfe6fa9971c562f47909a03287876ef236e91a300b32e93e"
+    },
+    {
+      "source": "src/core/stages/ExFirstProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstProjectiles.hpp",
+      "bytes": 1104,
+      "sha256": "2bf0d7971e6a649dae0185e1fed230831fe211079a59ff3bf4d701db334a0496"
+    },
+    {
+      "source": "src/core/stages/ExFirstRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstRecords.hpp",
+      "bytes": 1731,
+      "sha256": "3eb3b3bca6f64118a24cdc67688dce798cd11a41a7afe3b08c2c07e38c0a1c80"
+    },
+    {
+      "source": "src/core/stages/ExFirstServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstServices.hpp",
+      "bytes": 612,
+      "sha256": "47ba6ac0908de2f352322c64501f9625585e1190e9c737df4ab52dbe2c92aa9c"
+    },
+    {
+      "source": "src/core/stages/ExFirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExFirstTimeline.hpp",
+      "bytes": 5822,
+      "sha256": "e436645e0678e98503643d93fc0fec065bd48f31bb22b1f5b7b968a2edcedf37"
+    },
+    {
+      "source": "src/core/stages/ExMidbossArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExMidbossArithmetic.hpp",
+      "bytes": 947,
+      "sha256": "42a21c77228737d8658793cfa1c892d3a284d1387dfd21d36489f4a3f68049e8"
+    },
+    {
+      "source": "src/core/stages/ExMidbossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExMidbossConstants.hpp",
+      "bytes": 2887,
+      "sha256": "66c7f928937dd7e6e144a2ab117c0d1a5e987b98d983a69119b9d6e95b85036e"
+    },
+    {
+      "source": "src/core/stages/ExMidbossEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExMidbossEmission.hpp",
+      "bytes": 406,
+      "sha256": "e6f4c19bf27eb5dd2e26ecd6765db4908346a2817fb3a40c5edf0de1a04e0466"
+    },
+    {
+      "source": "src/core/stages/ExMidbossProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExMidbossProjectile.hpp",
+      "bytes": 5686,
+      "sha256": "ea8c44bd0088ad1855be8708e52a230084a9e03c555c90d17b2a26056b6bcbd5"
+    },
+    {
+      "source": "src/core/stages/ExMidbossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExMidbossTimeline.hpp",
+      "bytes": 6264,
+      "sha256": "a11acc903781d5490d9277eacaf39b78e29b5b0610631a948eeeed671fd358c8"
+    },
+    {
+      "source": "src/core/stages/ExThirdArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdArithmetic.hpp",
+      "bytes": 2242,
+      "sha256": "bd4e5b6637b701f9a68b9d51538e5b09feb723fd47fa95e5d42fea6de6f6f958"
+    },
+    {
+      "source": "src/core/stages/ExThirdConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdConstants.hpp",
+      "bytes": 3617,
+      "sha256": "f0582cb2280b295bbcd6199bc05f9e4505f158ea03a36d91132f7663fd45c0f0"
+    },
+    {
+      "source": "src/core/stages/ExThirdEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdEmitter.hpp",
+      "bytes": 479,
+      "sha256": "662aa0863af583d71ecb92833a8c469484e291647fd89c2b80beedc7b34b7a00"
+    },
+    {
+      "source": "src/core/stages/ExThirdEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdEnemies.hpp",
+      "bytes": 7620,
+      "sha256": "73d170e02c79074de8aded8ee5857e3a0749697aa33e772e6d59fb96db3b3c13"
+    },
+    {
+      "source": "src/core/stages/ExThirdProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdProjectiles.hpp",
+      "bytes": 3854,
+      "sha256": "bfbd607514b4015698250e977f80ace4efeae5f5e79cc5c4db81471041abda20"
+    },
+    {
+      "source": "src/core/stages/ExThirdRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdRecords.hpp",
+      "bytes": 2280,
+      "sha256": "61093aa5493d8ae033d763595f87824bf61ec7e80b58e2393c14ef3744342e4c"
+    },
+    {
+      "source": "src/core/stages/ExThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/ExThirdTimeline.hpp",
+      "bytes": 4582,
+      "sha256": "a8c4547bc3840045f9e89e861a09de4e3d8a619f37139452e7229896380765cf"
+    },
+    {
+      "source": "src/core/stages/OmniverseAcos.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseAcos.hpp",
+      "bytes": 8412,
+      "sha256": "ec8c320e62ab7bdbcb7270b1843c05f70e4717175d657b6d8327057f8c7bfffd"
+    },
+    {
+      "source": "src/core/stages/OmniverseAcosConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseAcosConstants.hpp",
+      "bytes": 17727,
+      "sha256": "cde358ad2533ced22edaeab445bab5068b3c5dab88f3bc13aa755be63df6bf0b"
+    },
+    {
+      "source": "src/core/stages/OmniverseAcosRuntime.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseAcosRuntime.hpp",
+      "bytes": 405,
+      "sha256": "241294c5346db6df9aa1922d07b1ff7314401251c7cd195ff8545af7c71d79c6"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorArithmetic.hpp",
+      "bytes": 6864,
+      "sha256": "c9c361c7ce77757a02fd463ab90e1e1bdeee9066f45891a2e44e86b2306d5402"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorCollision.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorCollision.hpp",
+      "bytes": 398,
+      "sha256": "df027cc0e29f715d3d43a01bc9444f7f15af2480ea0250e26c8d89a8d6b7892f"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorConstants.hpp",
+      "bytes": 6873,
+      "sha256": "250cff39b51fea028bba63ef7adac20ff734811c72968cc961642b3b5aa446a9"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorContext.hpp",
+      "bytes": 606,
+      "sha256": "b93fdbbf9f4ce368fd6b61d3625b63efc272a5f233527b88eb6ed9bc4e3d9b8e"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorEmitter.hpp",
+      "bytes": 403,
+      "sha256": "9f4182bc0be833a17d17fe9e9aed7da9bdd1a2e8e6ec721030f6e0208e02e20e"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorEngine.hpp",
+      "bytes": 3623,
+      "sha256": "6586e007270e4662470997a40dd09b8f715ed6202e63ffbdfafc4ad9c3c00f77"
+    },
+    {
+      "source": "src/core/stages/OmniverseBehaviorRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseBehaviorRecords.hpp",
+      "bytes": 2175,
+      "sha256": "aaac85366d75455f7fe54adc73e7e3317406d9ffd9daf054187d1b65101a7a82"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemies.hpp",
+      "bytes": 1115,
+      "sha256": "44c42645d8d3f70d6dfd9e8b4e3ea65b98a70bc572548f98c624cd8c6246f073"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemyBounce.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemyBounce.hpp",
+      "bytes": 1413,
+      "sha256": "5005740a183f17bfe71eb2b4da407f9cab91edd5131111dc8a6e56a32488ed61"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemyEmitters.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemyEmitters.hpp",
+      "bytes": 1954,
+      "sha256": "dadcc5d666b5e5f1a9cf78d60d1ac14265b643227b7754b4843cd59418154864"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemySimple.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemySimple.hpp",
+      "bytes": 791,
+      "sha256": "15facc5bba3012fb4683d5b635906c09645fbe18829384bab1d2d42e03888068"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemyTargets.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemyTargets.hpp",
+      "bytes": 1800,
+      "sha256": "c77fdb3d7ce2ba268b44b0da2079f732d213fab2e28d544a78c1bcc04d5973e2"
+    },
+    {
+      "source": "src/core/stages/OmniverseEnemyWaves.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseEnemyWaves.hpp",
+      "bytes": 2209,
+      "sha256": "4608ef9e6d523e421b8826f6a799eb30d3724d1798e71b79a9a39106987e16d5"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileBounce.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileBounce.hpp",
+      "bytes": 2067,
+      "sha256": "57276be1af1e345ebe27fa58c9409c0d8e3bdae6adee73083e7b5719f00d5f07"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileChains.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileChains.hpp",
+      "bytes": 1872,
+      "sha256": "e93658cfaf1af05ce0feb2ef7e2be56c115246fc5d08a14084b29ec3385cdc5a"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileEarly.hpp",
+      "bytes": 3209,
+      "sha256": "26beec7ca06a756b6e8baab884ca49e79e9b9c32934c92e72cd01a4060210659"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileMotion.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileMotion.hpp",
+      "bytes": 3240,
+      "sha256": "2044aeee6d12dcb33bf19b90e2b3a0937de07fb002d8b8047de8fa11b59cfef2"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileRingClosing.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileRingClosing.hpp",
+      "bytes": 2601,
+      "sha256": "a6e2ce4a72c66eb42667ac5cac203a44993e83175632a78c068c59fef9f41e75"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileRingOpening.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileRingOpening.hpp",
+      "bytes": 4118,
+      "sha256": "53e3d1455e198580362835fe29a5afaaa81df1183f3dfa1ac172f58ca1f0c84d"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileSimple.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileSimple.hpp",
+      "bytes": 4290,
+      "sha256": "b8a22b5c5aafb6738d7d974eba92a1f3700dc0539cf242fd58fead403a9b685f"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileSpawners.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileSpawners.hpp",
+      "bytes": 3468,
+      "sha256": "86a0f872cc91690ecf77c2bb5369219cddb9e0611f2b737c18bb0233a9294fa5"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectileTargeting.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectileTargeting.hpp",
+      "bytes": 1575,
+      "sha256": "e3cf1dd86d7de0b7f29913820c822e677d52b295fd610c52b0c8f6020eaab826"
+    },
+    {
+      "source": "src/core/stages/OmniverseProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseProjectiles.hpp",
+      "bytes": 1523,
+      "sha256": "868d03b8a6212d056fc147e2581f93ee645a2f2f89de74ed4df7629a74d86af9"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimeline.hpp",
+      "bytes": 1799,
+      "sha256": "6f06de17eef5e391093ffdbdb935617f38c9dc41c643f4d2d3795a638de02cae"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineArithmetic.hpp",
+      "bytes": 6108,
+      "sha256": "0406f965a1d7c3c4e898225d33fa9124ccd1d9aa24ebea8f4561873b755ca941"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineClosing.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineClosing.hpp",
+      "bytes": 2515,
+      "sha256": "53c5d13ed1e6d18801229de7fa9dd62c6ccf6f2ed4b7f4f6458adeca7df632f8"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineConstants.hpp",
+      "bytes": 10765,
+      "sha256": "ba783d8edc3267bee51465d9c87306b9e043a0f724f482d45f1f2d0e04c753a2"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineEmitter.hpp",
+      "bytes": 403,
+      "sha256": "fa12daae2e2023553f5f5a1a22aebd5a7bb08df559816d3693dde6ee73583505"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineEngine.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineEngine.hpp",
+      "bytes": 3776,
+      "sha256": "361ea1cbd10f3a1bb9a5ccc2bc28de4e4afd5e47e5e6682836dea8ffc87afc81"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart012.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart012.hpp",
+      "bytes": 2625,
+      "sha256": "5a9015fa5dd136beff5f036421953b78d5cdcf23e5eaff1f1b202a1bf71fd24e"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart3.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart3.hpp",
+      "bytes": 2488,
+      "sha256": "bcf02a6bc4288f07592f038a7c8fb57171bf17852dedbe30b8dba022bccaca3d"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart4.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart4.hpp",
+      "bytes": 2759,
+      "sha256": "dc6683dafffca3e01004405fe8f427e8c67b9f7a7d155e6ed08a000e259a9a94"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart5.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart5.hpp",
+      "bytes": 2875,
+      "sha256": "96e63362337f4e74f2facfedc998c3e6e740227bb77c4f5baa42649cf21af670"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart5Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart5Marisa.hpp",
+      "bytes": 4284,
+      "sha256": "63ccb821380e1260ca6288563e80dd63949c208748035f103b3cd7806a36960e"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart5Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart5Sanae.hpp",
+      "bytes": 3992,
+      "sha256": "ac9087fa590025c3c9fed1a1eed580d61f3e447795529cee1950b3aa3eb8f157"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart6.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart6.hpp",
+      "bytes": 817,
+      "sha256": "e2766a2a3e930993508e7ceeb51f470fb81ece5b9e3dae958586c08544e48a70"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart6GeometryEvents.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart6GeometryEvents.hpp",
+      "bytes": 5149,
+      "sha256": "0a6f7a7478adf7c3a9fd1b02186230b6f7a40b60ea7855d4420f72d985845d5e"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart6Marisa.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart6Marisa.hpp",
+      "bytes": 3512,
+      "sha256": "d1669db99b48e3605c368535ebf53ff114532282693278bb46a3d55489bb5875"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart6Reimu.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart6Reimu.hpp",
+      "bytes": 6456,
+      "sha256": "960a7067d9ddaf7b20dd2026d067cf87ad101e9a3a891fc2e9a50ba98b0dd176"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart6Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart6Sanae.hpp",
+      "bytes": 2409,
+      "sha256": "6dab5bff74d8e87b27824f66f71c1f5c238404fd63e26f15a4d303cbe2c29ce2"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart7.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart7.hpp",
+      "bytes": 3175,
+      "sha256": "38250f44e1663e4e3095f0f616f2226804cb62583626c6685292c597fab317bb"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart7Opacity.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart7Opacity.hpp",
+      "bytes": 4330,
+      "sha256": "5fa6375c1e21f189d3e910c06287f9916b40d0e4afd758d8938936cab3a9ef20"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelinePart7Sanae.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelinePart7Sanae.hpp",
+      "bytes": 2961,
+      "sha256": "1d4b66972bd00436fb3b3796d32b5eeccd763a506fb31f1f46c4c126cc25f5f0"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineState.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineState.hpp",
+      "bytes": 2147,
+      "sha256": "b8bca8cd107295f89255f600bbf7c1d6e76e73923e695bb5105d252c62849806"
+    },
+    {
+      "source": "src/core/stages/OmniverseTimelineView.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseTimelineView.hpp",
+      "bytes": 2139,
+      "sha256": "fa1b86d0ddee47366d741ddb69a3f3905498f32aa671afbec6029f916f182c9e"
+    },
+    {
+      "source": "src/core/stages/OmniverseWorldRuntimeServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/OmniverseWorldRuntimeServices.hpp",
+      "bytes": 2718,
+      "sha256": "c334218690a0d9542bdf8f4661cb7e9dcf29695f63c881e63c71a1efbcaa7513"
+    },
+    {
+      "source": "src/core/stages/Stage1BossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1BossConstants.hpp",
+      "bytes": 4486,
+      "sha256": "b86f971170e26c2af485e7dd6c6d13f50076c2a479172eb3303c6d9b69cf7ef5"
+    },
+    {
+      "source": "src/core/stages/Stage1BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1BossTimeline.hpp",
+      "bytes": 17685,
+      "sha256": "d4e580959e79da2395ded883fac238cafbe72b45647483e0aa40b8430b457284"
+    },
+    {
+      "source": "src/core/stages/Stage1Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1Dialogue.hpp",
+      "bytes": 12969,
+      "sha256": "3c9a456ece126461d86bcb8df634e14b52b512a01fe20f25d2a90411ab4fa236"
+    },
+    {
+      "source": "src/core/stages/Stage1SecondTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1SecondTimeline.hpp",
+      "bytes": 9138,
+      "sha256": "63d477c0e0a4614662969ec92fbcdfb485663f283e3488bd24383feeba139abf"
+    },
+    {
+      "source": "src/core/stages/Stage1ThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1ThirdTimeline.hpp",
+      "bytes": 4990,
+      "sha256": "09d760edfc01043527e45671c87e64d4dd7ea4902e5eb8075f3a2ee854aba806"
+    },
+    {
+      "source": "src/core/stages/Stage1Timeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage1Timeline.hpp",
+      "bytes": 7153,
+      "sha256": "6a041c7155da881a976c4104639be7a940e3de4845cb3c9f7534eaf6f86c60a3"
+    },
+    {
+      "source": "src/core/stages/Stage2BossArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossArithmetic.hpp",
+      "bytes": 492,
+      "sha256": "a981c2a01f2f5389f78c23f7d597cffdd878d4dadcde18daa6bbee809be11fbc"
+    },
+    {
+      "source": "src/core/stages/Stage2BossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossConstants.hpp",
+      "bytes": 3651,
+      "sha256": "00269ea9265eddd654248c261adeaacf361a189b92160caca4de8c74d9a71c9c"
+    },
+    {
+      "source": "src/core/stages/Stage2BossDependenciesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossDependenciesConstants.hpp",
+      "bytes": 4916,
+      "sha256": "d0c2fc69e1c71aea3cda75357b15d8fa33ba5a6ed32178e7a8d534c49f5ac4ab"
+    },
+    {
+      "source": "src/core/stages/Stage2BossEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossEnemyBehavior.hpp",
+      "bytes": 17833,
+      "sha256": "52254387d3c073bb60ead0d3208e4498a0e1f15e9c202d21f7d431173f38b372"
+    },
+    {
+      "source": "src/core/stages/Stage2BossMath.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossMath.hpp",
+      "bytes": 938,
+      "sha256": "f592b85b831913b4a9c8af3a4e9941826b85ee8564891ba9db2e41aa1a143853"
+    },
+    {
+      "source": "src/core/stages/Stage2BossOpeningMath.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossOpeningMath.hpp",
+      "bytes": 1013,
+      "sha256": "43b5cb8fd5382c0df25a84ccfd83a8e2384e9322c05c23f72936becf759a43a2"
+    },
+    {
+      "source": "src/core/stages/Stage2BossProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossProjectileBehavior.hpp",
+      "bytes": 8372,
+      "sha256": "c3a574faea97a262609f65f2aa8528b7ef1a19461bcf001014f2421b5cd010f8"
+    },
+    {
+      "source": "src/core/stages/Stage2BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2BossTimeline.hpp",
+      "bytes": 7960,
+      "sha256": "4bb056ea5f1211f00e2e9d28cd3f599a8b004c3aa635f7f85ce58f1a1db9e1f3"
+    },
+    {
+      "source": "src/core/stages/Stage2Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2Dialogue.hpp",
+      "bytes": 4162,
+      "sha256": "7b705ef8d8fe5c9054bc5aa941f749c8eb04d69067068f425d658470dd80c1a7"
+    },
+    {
+      "source": "src/core/stages/Stage2DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2DialogueConstants.hpp",
+      "bytes": 11136,
+      "sha256": "d20c4de7fd78637199625cdfb1617dcf48d7acd5066d7d29e035b9705d4457d5"
+    },
+    {
+      "source": "src/core/stages/Stage2EnemyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2EnemyArithmetic.hpp",
+      "bytes": 1268,
+      "sha256": "491e1f9889f9a1876c6861b91db32738191a23718e8e314d74dde20dd775fda1"
+    },
+    {
+      "source": "src/core/stages/Stage2EnemyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2EnemyConstants.hpp",
+      "bytes": 1733,
+      "sha256": "cf86e5feb4f534162f3cc1724e5d4c2fd9da189401658bd03fb0854971d66412"
+    },
+    {
+      "source": "src/core/stages/Stage2FirstArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2FirstArithmetic.hpp",
+      "bytes": 490,
+      "sha256": "e37dcf5a84a33e26f6764fad0eccf945660fe148bf6b9044ef88e7c394253459"
+    },
+    {
+      "source": "src/core/stages/Stage2FirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2FirstConstants.hpp",
+      "bytes": 785,
+      "sha256": "ddbd4914b6e905fbc8ac2f6fdd2c730852acedd1d934d4dd63c3cf71825e0ccf"
+    },
+    {
+      "source": "src/core/stages/Stage2FirstEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2FirstEnemyBehavior.hpp",
+      "bytes": 7147,
+      "sha256": "bd9a13a69a8cf09c6ae100e1adc98e6dba55f41d7a9ebd955091ff21d9c4098a"
+    },
+    {
+      "source": "src/core/stages/Stage2FirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2FirstTimeline.hpp",
+      "bytes": 3968,
+      "sha256": "b3fd128ebc78c66c1b09ff5403a7c89678a63bca79ef573b4315b98d65644e5b"
+    },
+    {
+      "source": "src/core/stages/Stage2MidbossArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2MidbossArithmetic.hpp",
+      "bytes": 1202,
+      "sha256": "b1f6c9cb39ae74a6948abf8e640daf79c3d9ad04dad827f821cefba554e7440e"
+    },
+    {
+      "source": "src/core/stages/Stage2MidbossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2MidbossConstants.hpp",
+      "bytes": 1205,
+      "sha256": "bedbe90618f23a7e0f136a46664f5fb35ef34bb6f84a54dabc27c585eba46483"
+    },
+    {
+      "source": "src/core/stages/Stage2MidbossEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2MidbossEnemyBehavior.hpp",
+      "bytes": 3174,
+      "sha256": "20b664800f221bf6f949a99af6258113a28200c8b257d4e5c6ab2872d20b1ceb"
+    },
+    {
+      "source": "src/core/stages/Stage2MidbossProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2MidbossProjectileBehavior.hpp",
+      "bytes": 3954,
+      "sha256": "fa3fe718a4260f8940da945fdf628ca4da3b21ebf085530663fa86c93b65c900"
+    },
+    {
+      "source": "src/core/stages/Stage2SecondTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2SecondTimeline.hpp",
+      "bytes": 7472,
+      "sha256": "b3e6d60c16f778416e30f73d58c1766ad97a1e1d64a8daaa77e62005bdccb9eb"
+    },
+    {
+      "source": "src/core/stages/Stage2ThirdDependenciesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2ThirdDependenciesConstants.hpp",
+      "bytes": 2148,
+      "sha256": "61adac3d109eeab471dbe259f4fd09b1d982d66cf4616cae2a3326d6828bfa6f"
+    },
+    {
+      "source": "src/core/stages/Stage2ThirdEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2ThirdEnemyBehavior.hpp",
+      "bytes": 7659,
+      "sha256": "80feab90737d117b76b8a08a45231131ba0dcec19de63a980d9d48af3cfe9c2a"
+    },
+    {
+      "source": "src/core/stages/Stage2ThirdProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2ThirdProjectileBehavior.hpp",
+      "bytes": 2384,
+      "sha256": "3ba32dffea537316880b5f0bd9cf32dd3c28609c9c65d2e69df25745b940d3cd"
+    },
+    {
+      "source": "src/core/stages/Stage2ThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage2ThirdTimeline.hpp",
+      "bytes": 3622,
+      "sha256": "fed659997e2e70f1796222c6a087f0806eba9dd56790961dbf14f7234b7a4cbd"
+    },
+    {
+      "source": "src/core/stages/Stage3BossEarlyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossEarlyArithmetic.hpp",
+      "bytes": 1032,
+      "sha256": "3ea7db56161871b3e7091165e6e44a691a7a08a5f966fa1a2fd6b8be0d1a7ff6"
+    },
+    {
+      "source": "src/core/stages/Stage3BossEarlyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossEarlyConstants.hpp",
+      "bytes": 1521,
+      "sha256": "b4d3534f617938c180250ce26ddd20ce6aca36140a1d38035c23c2c49f0f7036"
+    },
+    {
+      "source": "src/core/stages/Stage3BossEnemyEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossEnemyEarly.hpp",
+      "bytes": 4349,
+      "sha256": "d105b43ba84500722e3a8d81d389df11547027d9c3be24860b67428f85bc91ed"
+    },
+    {
+      "source": "src/core/stages/Stage3BossEnemyFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossEnemyFinal.hpp",
+      "bytes": 6524,
+      "sha256": "83ed3d224447c656f4b197d48488f4198f93256d6c4b2777f7f95624760ecfb6"
+    },
+    {
+      "source": "src/core/stages/Stage3BossFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossFinalArithmetic.hpp",
+      "bytes": 3047,
+      "sha256": "581b33116fb1f618d89ad47f7c014338cb04b114bf6a63c97fc7a9ccec902db9"
+    },
+    {
+      "source": "src/core/stages/Stage3BossFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossFinalConstants.hpp",
+      "bytes": 2665,
+      "sha256": "d1560ee9a4953dac6d4ed681e6fbfb01e4d810b1589e2055384d3f8a52e21a0e"
+    },
+    {
+      "source": "src/core/stages/Stage3BossProjectileEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossProjectileEarly.hpp",
+      "bytes": 2217,
+      "sha256": "70ec720bfd6014b5b96edcb42c461aa7c4b64571081a629ddfd04e381f4f9847"
+    },
+    {
+      "source": "src/core/stages/Stage3BossProjectileFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossProjectileFinal.hpp",
+      "bytes": 4788,
+      "sha256": "f8b2a18c46827db067d88fa95c77754e5bc53ab4f6853a395e7581d569651c34"
+    },
+    {
+      "source": "src/core/stages/Stage3BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossTimeline.hpp",
+      "bytes": 15515,
+      "sha256": "7d64a5f0db3a678386991ce5ab5c45b1fb7b36a1710bd68d631bdf245491eaa6"
+    },
+    {
+      "source": "src/core/stages/Stage3BossTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossTimelineArithmetic.hpp",
+      "bytes": 2265,
+      "sha256": "49732832b1adef2b59ea1b5a43f5bd38cccf8d695f1abe9411d6bd8dbdcae61e"
+    },
+    {
+      "source": "src/core/stages/Stage3BossTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossTimelineConstants.hpp",
+      "bytes": 5336,
+      "sha256": "17a1eae8a61696c19cc16d978500c07ed873227c6a38da89c74c14e3ec3359f9"
+    },
+    {
+      "source": "src/core/stages/Stage3BossTimelineContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3BossTimelineContext.hpp",
+      "bytes": 375,
+      "sha256": "27ae869436ee5c037429d8e1b179118839631f9912180428c0884769c2261976"
+    },
+    {
+      "source": "src/core/stages/Stage3Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3Dialogue.hpp",
+      "bytes": 1900,
+      "sha256": "144d7e53ffaff916ffa90ed53d57fa088e7f62dd2046af3a6d369637adb549ea"
+    },
+    {
+      "source": "src/core/stages/Stage3DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3DialogueConstants.hpp",
+      "bytes": 14828,
+      "sha256": "9064ca56d3b53e81788330fb2d328b64a681d911d86d2fb62956a771e9cc8313"
+    },
+    {
+      "source": "src/core/stages/Stage3EnemyEarlyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3EnemyEarlyArithmetic.hpp",
+      "bytes": 1172,
+      "sha256": "c53d6ffb00f1b9bf428bc9ffa037c66b064565c8a505e0b178f8d529c7c1055c"
+    },
+    {
+      "source": "src/core/stages/Stage3EnemyEarlyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3EnemyEarlyConstants.hpp",
+      "bytes": 1661,
+      "sha256": "8e49a9de830f9ad4db84afde5373738a8c53fa606d4c9d35923332b54b8a01bc"
+    },
+    {
+      "source": "src/core/stages/Stage3EnemyLateArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3EnemyLateArithmetic.hpp",
+      "bytes": 1355,
+      "sha256": "fae02c6bc22069e4432574e4c6f0bf59fbd1614da00c09891eedc212610e19e9"
+    },
+    {
+      "source": "src/core/stages/Stage3EnemyLateConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3EnemyLateConstants.hpp",
+      "bytes": 1565,
+      "sha256": "4859aaeebeabd4a27ed85b12e989966a3027b25985e40e3f6d4cb5d55ca6233b"
+    },
+    {
+      "source": "src/core/stages/Stage3FirstArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3FirstArithmetic.hpp",
+      "bytes": 517,
+      "sha256": "6c4086366d58c7874b12e426289d5c747e578aa9a248339eb9fe093b6fb34e0f"
+    },
+    {
+      "source": "src/core/stages/Stage3FirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3FirstConstants.hpp",
+      "bytes": 1970,
+      "sha256": "d5e501538ac7b6a0f8a56f412b343b3e10509a5baf1a69e6f6e66c28dac8626e"
+    },
+    {
+      "source": "src/core/stages/Stage3FirstEnemyEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3FirstEnemyEarly.hpp",
+      "bytes": 5338,
+      "sha256": "f797bd6f95d42fd8721b3207e8dac5517a5d5918f6562e6c957041510539f726"
+    },
+    {
+      "source": "src/core/stages/Stage3FirstEnemyLate.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3FirstEnemyLate.hpp",
+      "bytes": 6226,
+      "sha256": "80accbe71418404bb042fa5ef0764c3ee01fad2f2cbae3cf8f3f938177df04b6"
+    },
+    {
+      "source": "src/core/stages/Stage3FirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3FirstTimeline.hpp",
+      "bytes": 7271,
+      "sha256": "51a5f4d298723f94b252a2b7d16e3419ed11ce398a0c9799cf96d172741b548a"
+    },
+    {
+      "source": "src/core/stages/Stage3InitialMath.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3InitialMath.hpp",
+      "bytes": 460,
+      "sha256": "058d57e6ee64c326025969c95517e1c6759d7767f955c6620e5cf09ace6a6e7f"
+    },
+    {
+      "source": "src/core/stages/Stage3MidbossDependenciesArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3MidbossDependenciesArithmetic.hpp",
+      "bytes": 843,
+      "sha256": "f1f0b957c2463063c3533cf97f066523561891ea24d3a25095de8db4cbfa0151"
+    },
+    {
+      "source": "src/core/stages/Stage3MidbossDependenciesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3MidbossDependenciesConstants.hpp",
+      "bytes": 2714,
+      "sha256": "708144fcbe844cd6be8e12f7571fd2fdffde1d2bd5d3d2eb5cb394c10f8c730a"
+    },
+    {
+      "source": "src/core/stages/Stage3MidbossDialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3MidbossDialogue.hpp",
+      "bytes": 1339,
+      "sha256": "64426dd88f7537b32189a2a58a9f8a8a9beea9666782bcd6e509bd18832ca0a4"
+    },
+    {
+      "source": "src/core/stages/Stage3MidbossEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3MidbossEnemyBehavior.hpp",
+      "bytes": 4910,
+      "sha256": "cc3a1871571ba01a54ed211ee4fd98c5c72b24128c2aeba86e13cb67c7ce7611"
+    },
+    {
+      "source": "src/core/stages/Stage3MidbossProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3MidbossProjectileBehavior.hpp",
+      "bytes": 6086,
+      "sha256": "4267e6373002cf335b2642637785eccbf729d39a7f599a3d92e14298a3c8ce59"
+    },
+    {
+      "source": "src/core/stages/Stage3SecondConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3SecondConstants.hpp",
+      "bytes": 1316,
+      "sha256": "7c8587410627f9c25d01dda926d201587b46992a9d8fe865b0651059126dfc41"
+    },
+    {
+      "source": "src/core/stages/Stage3SecondTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3SecondTimeline.hpp",
+      "bytes": 3606,
+      "sha256": "f60800b077b45fc4ba66b93c4c6888700363e65ba2ccffb0e823c24a86d193e3"
+    },
+    {
+      "source": "src/core/stages/Stage3ThirdConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3ThirdConstants.hpp",
+      "bytes": 1304,
+      "sha256": "420d428bed96fec259e042fb931314949dce0fe783da728d39534a1cab2c721f"
+    },
+    {
+      "source": "src/core/stages/Stage3ThirdEnemyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3ThirdEnemyArithmetic.hpp",
+      "bytes": 1172,
+      "sha256": "b25bd180f201f2be1fc981f2b4ceeca953710c1bc2b8c24baf7f6c2f69c8108b"
+    },
+    {
+      "source": "src/core/stages/Stage3ThirdEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3ThirdEnemyBehavior.hpp",
+      "bytes": 4364,
+      "sha256": "0664bd0d3dbe0c40227d3ad419cdfc4d37ee6f3e584459fc230b4c7ea4521aed"
+    },
+    {
+      "source": "src/core/stages/Stage3ThirdEnemyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3ThirdEnemyConstants.hpp",
+      "bytes": 1488,
+      "sha256": "a31ca1797eb58495c38159b7e3e80c6ab397972819d318d282b763ae292746c2"
+    },
+    {
+      "source": "src/core/stages/Stage3ThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage3ThirdTimeline.hpp",
+      "bytes": 3896,
+      "sha256": "b24bf72106874dcfe38d0597b1e9773e908d77353c76dd4e45fbd8f7e99b0de7"
+    },
+    {
+      "source": "src/core/stages/Stage4BossEarlyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossEarlyArithmetic.hpp",
+      "bytes": 2595,
+      "sha256": "d8068b54183aaf3420431ed91a1277063aa7fbcf90e254f7a841f225793c6bf0"
+    },
+    {
+      "source": "src/core/stages/Stage4BossEarlyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossEarlyConstants.hpp",
+      "bytes": 1917,
+      "sha256": "099e8f5a5252daf45676fd167582be6578a2ff1f5ccabd3dee9fc74399ab4349"
+    },
+    {
+      "source": "src/core/stages/Stage4BossEnemyEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossEnemyEarly.hpp",
+      "bytes": 5087,
+      "sha256": "3bb5e1ee81f7568f96be6dfed00a7c153648a19d10218f503eba204aa79c3df0"
+    },
+    {
+      "source": "src/core/stages/Stage4BossEnemyFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossEnemyFinal.hpp",
+      "bytes": 1546,
+      "sha256": "d8b942003c7ada7e4e4d34b5031f706e4ca77ed409a5e8738cfaf400cc40c0ff"
+    },
+    {
+      "source": "src/core/stages/Stage4BossFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossFinalArithmetic.hpp",
+      "bytes": 3496,
+      "sha256": "a7b96201e9308a97f9199a06afdd0080d8c95460657782a3ad56598797cd016a"
+    },
+    {
+      "source": "src/core/stages/Stage4BossFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossFinalConstants.hpp",
+      "bytes": 2407,
+      "sha256": "b4bafd9dfa02179ff4bef9a14753bff642570673e1fd8c8ecd5e381e48036197"
+    },
+    {
+      "source": "src/core/stages/Stage4BossProjectileEarly.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossProjectileEarly.hpp",
+      "bytes": 4458,
+      "sha256": "4335d30ef311b3230e23df5fb1b39677c76c2e14b436bdf0979b0d639401f229"
+    },
+    {
+      "source": "src/core/stages/Stage4BossProjectileFinal.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossProjectileFinal.hpp",
+      "bytes": 10541,
+      "sha256": "898228540f0210b8c92e3fe57f4345e338b67618e79b061933fa16e53a74d964"
+    },
+    {
+      "source": "src/core/stages/Stage4BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossTimeline.hpp",
+      "bytes": 22254,
+      "sha256": "bfbb6623901826a780d13fb45de7ecd8fe1b5295bed9d83bfb2744af29a1e263"
+    },
+    {
+      "source": "src/core/stages/Stage4BossTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossTimelineArithmetic.hpp",
+      "bytes": 4112,
+      "sha256": "379315d05786e1c9f7d3446c3e73deb62af606573a61ddbadf4e4481f323c7a8"
+    },
+    {
+      "source": "src/core/stages/Stage4BossTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4BossTimelineConstants.hpp",
+      "bytes": 7900,
+      "sha256": "0b1f693f493e742537ba83cad8a271da5466e4559b53021b600c176fb4702ae1"
+    },
+    {
+      "source": "src/core/stages/Stage4Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4Dialogue.hpp",
+      "bytes": 2750,
+      "sha256": "3864e7ffef46dec32927139f8b7cd67daad98f67a044d3abe03635185e962f5d"
+    },
+    {
+      "source": "src/core/stages/Stage4DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4DialogueConstants.hpp",
+      "bytes": 27823,
+      "sha256": "ffd63d08160d5457d63af1f78beba2aa69ae2b66d2180fce75df241867a6312d"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstConstants.hpp",
+      "bytes": 2420,
+      "sha256": "b07ba76a08af5b226bb715c444efd06f5c6ece24d5b06e1fe0e83874ef7765ed"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstDependenciesArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstDependenciesArithmetic.hpp",
+      "bytes": 1642,
+      "sha256": "fd22f16279443557db2600e69f1b325a72f1a8f7b1227ae91d14da7cc239933a"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstDependenciesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstDependenciesConstants.hpp",
+      "bytes": 2673,
+      "sha256": "d02b7ef19f7fdc77131d36b04150a3bd30c380fea80f9025ec5f5d106ac6c846"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstEnemyBehavior.hpp",
+      "bytes": 6639,
+      "sha256": "d8c79b2bea4c89972f88a7d8412c4e30bc4ec47039423eae8c35fb16729e96ce"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstProjectileBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstProjectileBehavior.hpp",
+      "bytes": 1518,
+      "sha256": "a24528684eed51a6fc345e216cfe4d2ad9fe5ed4ce6a296d1a208f2fa6aecf31"
+    },
+    {
+      "source": "src/core/stages/Stage4FirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4FirstTimeline.hpp",
+      "bytes": 6774,
+      "sha256": "c5f1e77c1b9b89b6a7f0e28ac1af0f40b76822ce75878f3b2f0aa0d33440c7a6"
+    },
+    {
+      "source": "src/core/stages/Stage4MidbossArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4MidbossArithmetic.hpp",
+      "bytes": 1217,
+      "sha256": "3151f4ff86ee576a0e46a92e44ef55608444e1bbf0a04bbbd143c02083970ea8"
+    },
+    {
+      "source": "src/core/stages/Stage4MidbossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4MidbossConstants.hpp",
+      "bytes": 1217,
+      "sha256": "754f691a9b80d6a8804b3319ea776f08f25d2832db5a81fa831245b73e38acda"
+    },
+    {
+      "source": "src/core/stages/Stage4MidbossEnemy.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4MidbossEnemy.hpp",
+      "bytes": 2428,
+      "sha256": "9f48024236e024be27feedec4b42af8324dad3fefb642d4cfebec2df9cbb0c47"
+    },
+    {
+      "source": "src/core/stages/Stage4MidbossProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4MidbossProjectile.hpp",
+      "bytes": 717,
+      "sha256": "4e98d0de7a16b3342ce296106235a5da1b271a64e7c78fa66ff7f14bcf6ccb35"
+    },
+    {
+      "source": "src/core/stages/Stage4MidbossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4MidbossTimeline.hpp",
+      "bytes": 4023,
+      "sha256": "02817835887b175ccb06b3a02aea4c2c4c86d1023b22ea3ff788d121efd30371"
+    },
+    {
+      "source": "src/core/stages/Stage4PatternContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4PatternContext.hpp",
+      "bytes": 247,
+      "sha256": "bc1a8a0b0b0bc1f91695d8163a280de6fdb873f54e012d82c45965a408bc633d"
+    },
+    {
+      "source": "src/core/stages/Stage4ThirdArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4ThirdArithmetic.hpp",
+      "bytes": 1617,
+      "sha256": "4eed4c36d6a93519277aa96b1824986c5ff17d41164c805cf56aa2db0869da32"
+    },
+    {
+      "source": "src/core/stages/Stage4ThirdConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4ThirdConstants.hpp",
+      "bytes": 1704,
+      "sha256": "d8fbb3c9b50a5d4a74d80adcb260d83c02fc2389d91c211829c9475e501962e6"
+    },
+    {
+      "source": "src/core/stages/Stage4ThirdEnemyBehavior.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4ThirdEnemyBehavior.hpp",
+      "bytes": 4297,
+      "sha256": "4f4ae3cae8646d2c120a4546b9672b814cc88fbc07fc497ad4215182b01d1c3c"
+    },
+    {
+      "source": "src/core/stages/Stage4ThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage4ThirdTimeline.hpp",
+      "bytes": 3544,
+      "sha256": "047989aa76d05e4ed8e6359056ca5113dd163590eba7e99d39ec9d472e4e876f"
+    },
+    {
+      "source": "src/core/stages/Stage5BossEarlyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossEarlyArithmetic.hpp",
+      "bytes": 1387,
+      "sha256": "d024d1d67e895e150d6ceccc4dbeddb840302c6f29d02b0c5dcc69930f5da323"
+    },
+    {
+      "source": "src/core/stages/Stage5BossEarlyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossEarlyConstants.hpp",
+      "bytes": 2944,
+      "sha256": "113b15bfbda972fb5dcf5705bc19e3b1d338fb95bb7e25fe566b81890aa14e73"
+    },
+    {
+      "source": "src/core/stages/Stage5BossEarlyEnemy.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossEarlyEnemy.hpp",
+      "bytes": 2752,
+      "sha256": "6d16f515b8f15b2e7d341fbd426bc38c5651acaaf4d7c2e2948f391d9448c881"
+    },
+    {
+      "source": "src/core/stages/Stage5BossEarlyEnemyPhases.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossEarlyEnemyPhases.hpp",
+      "bytes": 9875,
+      "sha256": "e5f173a993497f3ae0a2f18b4cad732db0a44404453f982fe1162027c9b04296"
+    },
+    {
+      "source": "src/core/stages/Stage5BossEarlyProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossEarlyProjectile.hpp",
+      "bytes": 5838,
+      "sha256": "3d110c99d034615ba496aa33b5c693a859086c6091185ebf99474e7f34d679e8"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalArithmetic.hpp",
+      "bytes": 2813,
+      "sha256": "28d7b1b6e6bc648408b5886b65e28c06f480302200b4bed457faebe6e0e1d0ed"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalConstants.hpp",
+      "bytes": 4582,
+      "sha256": "0f14dd55be451b4900075bda9c54a56c262f2bdfba131de1a49a05b6727c2b76"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalEmitter.hpp",
+      "bytes": 488,
+      "sha256": "c30ac0fdc75d40a8d2f4587e14d1931e47aa249878ee35641b525a919f88f1f4"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalEnemies.hpp",
+      "bytes": 9712,
+      "sha256": "848f9f6b6b926b9fea75b3a545f9f9088dea0640b497b375223aa019b2f9451d"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalProjectiles.hpp",
+      "bytes": 1829,
+      "sha256": "64289fc00a754ec287223b0c1b27aafe674b37f4f3f6c8d606433fdc15e15ddb"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalRecords.hpp",
+      "bytes": 1748,
+      "sha256": "468e7df566dd3cc3440e7d71323cb6152aaecad3b8315cb8d72ee73f973dbee7"
+    },
+    {
+      "source": "src/core/stages/Stage5BossFinalSecondary.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossFinalSecondary.hpp",
+      "bytes": 3808,
+      "sha256": "4cd62147840f925b5a418cf6af6ed7fdf2f26950d274473af62738e0a6bad2e9"
+    },
+    {
+      "source": "src/core/stages/Stage5BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossTimeline.hpp",
+      "bytes": 27299,
+      "sha256": "d5e3dcff53cdf4475ccb356fd4d0ca184d1788f0ba229cba7c2a68664b7d957c"
+    },
+    {
+      "source": "src/core/stages/Stage5BossTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossTimelineArithmetic.hpp",
+      "bytes": 3801,
+      "sha256": "0afeb5bc0afbbc56bd53dabcd8461982a4198529ce4ce3667188b01cbb591a94"
+    },
+    {
+      "source": "src/core/stages/Stage5BossTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossTimelineConstants.hpp",
+      "bytes": 7814,
+      "sha256": "5fc117d2cc390812f87f197cd58addff5493af3815d30d4dc628c7ca401c6361"
+    },
+    {
+      "source": "src/core/stages/Stage5BossTimelineSecondaryContact.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5BossTimelineSecondaryContact.hpp",
+      "bytes": 1138,
+      "sha256": "cf2ae54c1e79ceb4ec7e915b62ccca58a35fa6d52592b3a9974495806ed84327"
+    },
+    {
+      "source": "src/core/stages/Stage5Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5Dialogue.hpp",
+      "bytes": 2991,
+      "sha256": "2f3383619049c1972f2d0b7cfbbd5bbac256dc309907d87b71ef5e29b01d707b"
+    },
+    {
+      "source": "src/core/stages/Stage5DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5DialogueConstants.hpp",
+      "bytes": 37162,
+      "sha256": "5369917464e5ad2cacde843fd7cf3756a41349a9008ac29376a76e2c09237f21"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstArithmetic.hpp",
+      "bytes": 1833,
+      "sha256": "822999e8a9fc77c6b2e8082e8e33aacaf3cb79687008d8886529a167a6cd199f"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstConstants.hpp",
+      "bytes": 2501,
+      "sha256": "4fbd3a1b40828e69911084df05819885ed3ea924afe086629e683280a0383cb3"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstEmitter.hpp",
+      "bytes": 483,
+      "sha256": "5bc6bf7183abe0067f43c4b78f9f66cac08761997a7d19caccdfb1d27163c257"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstEnemies.hpp",
+      "bytes": 5300,
+      "sha256": "38076177bf82b3120bc4fa44099ea2c4c597a9af05d540104678956787b8d31d"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstProjectiles.hpp",
+      "bytes": 2189,
+      "sha256": "ae53abe34487da6a07af937bd161518dc47edac16b71592b3e10f7d04f28e245"
+    },
+    {
+      "source": "src/core/stages/Stage5FirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5FirstTimeline.hpp",
+      "bytes": 5607,
+      "sha256": "fbe616e030568481b1e9f1c56dd69c2c50a812160e061d64c332c2741802f002"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossDependenciesArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossDependenciesArithmetic.hpp",
+      "bytes": 1398,
+      "sha256": "d1d6c792bdef8d953175da0cc70be30d0d0a46457e03a1f9e9174bdaa3302f5d"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossDependenciesConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossDependenciesConstants.hpp",
+      "bytes": 5335,
+      "sha256": "67d2b7b1f5a173cefd381411760aa16e299f3857a938f38efca354e57479b29c"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossEnemy.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossEnemy.hpp",
+      "bytes": 3811,
+      "sha256": "4a7f47b2f1f7147101db06ecebea4cccf5576ab28f93d9d5674832c6baf693e0"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossProjectile.hpp",
+      "bytes": 2341,
+      "sha256": "06f22510bd33de97cbbffea23dc76be443b7ef5cc750c8a81fb1d39d7f690ad5"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossTimeline.hpp",
+      "bytes": 4781,
+      "sha256": "594bf35d8c3673479fcb725f1f87a1080539cf8b4214c368c150864783a29420"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossTimelineArithmetic.hpp",
+      "bytes": 1020,
+      "sha256": "a253288d33bd345f6042a584d459580f1101d5f7576b3bbc9b82c3e69d898742"
+    },
+    {
+      "source": "src/core/stages/Stage5MidbossTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5MidbossTimelineConstants.hpp",
+      "bytes": 2202,
+      "sha256": "e37e5a54432846848e5f1403be3d4f0e4ae7f1e8c2aa115c6d41b6b46fdf36b4"
+    },
+    {
+      "source": "src/core/stages/Stage5ThirdArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5ThirdArithmetic.hpp",
+      "bytes": 1882,
+      "sha256": "49b5f797cf445d9072814e9aa73e73e2c53878b3639a08d9617a57c9cca009f9"
+    },
+    {
+      "source": "src/core/stages/Stage5ThirdConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5ThirdConstants.hpp",
+      "bytes": 1784,
+      "sha256": "ab70cb480bc14a9bde27f29a924275482d7df4224a81f4094561971b0d9bca62"
+    },
+    {
+      "source": "src/core/stages/Stage5ThirdEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5ThirdEmitter.hpp",
+      "bytes": 483,
+      "sha256": "e9178c574c62daaa2f9ce72fb27186eeaa49042847dfce3db929e60cc26545e4"
+    },
+    {
+      "source": "src/core/stages/Stage5ThirdEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5ThirdEnemies.hpp",
+      "bytes": 3894,
+      "sha256": "0193c6e3350cdbaf0177bb8255b0bb37a637f2bab4d4121c4c11f2ea23d5f17e"
+    },
+    {
+      "source": "src/core/stages/Stage5ThirdTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage5ThirdTimeline.hpp",
+      "bytes": 3773,
+      "sha256": "8b6be33958b493af4057d0a3c5368c305e900a75e6f9b66cf6447dcc583f1884"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyArithmetic.hpp",
+      "bytes": 3234,
+      "sha256": "fcc7801b2c56edeedd0a10c91a02ceb7a46ea053ee0efd48ae7c36a621ca75dd"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyConstants.hpp",
+      "bytes": 2512,
+      "sha256": "88f9c156fe5048f03ab3857048f1a1686336fdefced05308439b779b0692a3a2"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyEmitter.hpp",
+      "bytes": 488,
+      "sha256": "a11b52e315fc309db7feb2e2f145e59bd228a982360236b547743d5166586bcf"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyEnemies.hpp",
+      "bytes": 5080,
+      "sha256": "80fd7dd5935bd1c6e9113b3c5d9019b4fb2418b4c888a290d9b875b8c66e87ee"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyProjectiles.hpp",
+      "bytes": 7616,
+      "sha256": "23ff8397e9ed842168157bcfe19d065267c96bf86fc9bf2f2f1a6cb88ac175db"
+    },
+    {
+      "source": "src/core/stages/Stage6BossEarlyRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossEarlyRecords.hpp",
+      "bytes": 1758,
+      "sha256": "f29764e1b085ca79dbc51f3e6ddf22b8bb7d352e593312f9a0034867796cb077"
+    },
+    {
+      "source": "src/core/stages/Stage6BossFinalArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossFinalArithmetic.hpp",
+      "bytes": 2560,
+      "sha256": "83b01564fbeb7bae91aa4aa0e7be616b4e04434da2125823fd503f25d8a5edd1"
+    },
+    {
+      "source": "src/core/stages/Stage6BossFinalConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossFinalConstants.hpp",
+      "bytes": 1163,
+      "sha256": "d1b875b97862587cec92ad55065a33d48847f2e58ec48d3adb28e690d5910190"
+    },
+    {
+      "source": "src/core/stages/Stage6BossFinalEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossFinalEmission.hpp",
+      "bytes": 407,
+      "sha256": "bbe014911e9005d801d65f0f218a04c94fc3925d4083f3b09c490926960110f7"
+    },
+    {
+      "source": "src/core/stages/Stage6BossFinalEnemy.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossFinalEnemy.hpp",
+      "bytes": 2502,
+      "sha256": "8f0dcf7567fd2697b6ab3b4a1cbe632de1992f7d13873bfc9853f6515220a9e6"
+    },
+    {
+      "source": "src/core/stages/Stage6BossFinalProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossFinalProjectile.hpp",
+      "bytes": 4046,
+      "sha256": "4cd9df09a584f7e1cd920320e4e43d74869a04afdf3edbb6072714add0c3258a"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimeline.hpp",
+      "bytes": 37393,
+      "sha256": "2e9f4e27626669e6630ae55a96cddfc12a3f72b7e77b7650aba0d4c016927b7e"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimelineArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimelineArithmetic.hpp",
+      "bytes": 4658,
+      "sha256": "d4f5114638e95830044a9495938d20df33ae33e0ba635950d58ffe96b0eceb46"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimelineColoredEffect.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimelineColoredEffect.hpp",
+      "bytes": 1158,
+      "sha256": "3c90d9ffa5f3ebde77726def56406a15d2b45f45825e22285e2a0e264be52be6"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimelineConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimelineConstants.hpp",
+      "bytes": 11947,
+      "sha256": "fd351c01eba3f182c65d2eea433f2ff375854aa8d9abfae3921c2ba8bd748970"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimelineEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimelineEmitter.hpp",
+      "bytes": 499,
+      "sha256": "58e3350df3d68b765cf98ff604cafa571fa98e570d106415c7f3842c416b6725"
+    },
+    {
+      "source": "src/core/stages/Stage6BossTimelineServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6BossTimelineServices.hpp",
+      "bytes": 377,
+      "sha256": "2e0dfab63ee96186baf0e482c5fa240f0b5768e6285d99d8cbbc2b206fe96cb9"
+    },
+    {
+      "source": "src/core/stages/Stage6Dialogue.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6Dialogue.hpp",
+      "bytes": 2547,
+      "sha256": "2514d584f3c839e2609833c788feaf3c33fd3c9e6ef66644a5c55928570652ac"
+    },
+    {
+      "source": "src/core/stages/Stage6DialogueConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6DialogueConstants.hpp",
+      "bytes": 30735,
+      "sha256": "ca0d52cced3ff6ef6ef6fc3b471b3d427fe086127275ad4c4e9642a0de49677d"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstArithmetic.hpp",
+      "bytes": 2259,
+      "sha256": "fb108eda9afd24d99e8ffc76b108e345154d4bd899e6419149b3bd69416d2b76"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstConstants.hpp",
+      "bytes": 3131,
+      "sha256": "e94165f1294f080e3db68cce8ccd195415018a241ffcce3f72cc46bb67a90d86"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstEmitter.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstEmitter.hpp",
+      "bytes": 483,
+      "sha256": "d35d105c6056c952c060295018957b9381aade91f5fc7ef04e679844896638e8"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstEnemies.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstEnemies.hpp",
+      "bytes": 5076,
+      "sha256": "0f7d2a4af265588addc84c4360fecd518fdc9d4bbfcdb9e5b1203a2bc769a61a"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstProjectiles.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstProjectiles.hpp",
+      "bytes": 1310,
+      "sha256": "e13e7d56461c9883907dad218769939a50c4da6bed2ff02491f18331433283b3"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstRecords.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstRecords.hpp",
+      "bytes": 1743,
+      "sha256": "82d1ace5be9d5a7bf845cd9e651e8a087434556763c2497707b9195472cbdb3a"
+    },
+    {
+      "source": "src/core/stages/Stage6FirstTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6FirstTimeline.hpp",
+      "bytes": 4265,
+      "sha256": "447181c5ce226674e65218d6df0e1062c173e3d008170889fb0a83c824d43481"
+    },
+    {
+      "source": "src/core/stages/Stage6Float3Rotation.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6Float3Rotation.hpp",
+      "bytes": 2169,
+      "sha256": "67e199ed13113a926356327f3376c1f64dacfdf0b2322b318810fed840ce8785"
+    },
+    {
+      "source": "src/core/stages/Stage6Float3RotationMath.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6Float3RotationMath.hpp",
+      "bytes": 1016,
+      "sha256": "4700d0563b0a9a3bd464f71c21c61dd7b92b454bad32badf78b011b0e78df160"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossArithmetic.hpp",
+      "bytes": 2543,
+      "sha256": "b6b5d5da3d9b6d4679ef4df84c98b2775dbbb250689447295bb4923af3c2eab7"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossConstants.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossConstants.hpp",
+      "bytes": 4721,
+      "sha256": "c3fbf9f9794052554f3affad978f15a0ff5ecf9b336dfcdcdac20268ba2241be"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossEmission.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossEmission.hpp",
+      "bytes": 404,
+      "sha256": "51643d37c4406b99b18c845f9aadca87cd45983dd8407c6cc4b41a7fa0d341c7"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossEnemy.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossEnemy.hpp",
+      "bytes": 7196,
+      "sha256": "211c4239b8b419e6a6f72bd84583b426e4f917dad60d431391d95f88d8c310e5"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossProjectile.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossProjectile.hpp",
+      "bytes": 3111,
+      "sha256": "21cc03d4ba48e7d776caad2f6d5269442103c496bff35788d23e427c82fdbb00"
+    },
+    {
+      "source": "src/core/stages/Stage6MidbossTimeline.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6MidbossTimeline.hpp",
+      "bytes": 8547,
+      "sha256": "833433602c8f8bc66da0144a27eb68404cbebeecb6f8975b39dcff5f9a508a95"
+    },
+    {
+      "source": "src/core/stages/Stage6RuntimeContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/Stage6RuntimeContext.hpp",
+      "bytes": 615,
+      "sha256": "56035653c98f00feb70eb669cf397f798cb0e5b7337f9771b1a6019e5e5adce6"
+    },
+    {
+      "source": "src/core/stages/StageBackground.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageBackground.hpp",
+      "bytes": 5860,
+      "sha256": "5c9394aba5105e93f037a3ea3d0dec8ce2eb8ed47727bcb60d0a0582c572cb29"
+    },
+    {
+      "source": "src/core/stages/StageBackgroundServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageBackgroundServices.hpp",
+      "bytes": 404,
+      "sha256": "05a18e9ca2a8aafd6c3849763d8333eb06a4b9cd4d7f0d80fa445694092ae33a"
+    },
+    {
+      "source": "src/core/stages/StageBossServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageBossServices.hpp",
+      "bytes": 468,
+      "sha256": "24de66d0c1c923880899d514e72a5345cae867fd4351c93e216d3cf26d7137ea"
+    },
+    {
+      "source": "src/core/stages/StageClear.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageClear.hpp",
+      "bytes": 1055,
+      "sha256": "2788bdb157bb56f720158e68751eb819d38ce82b8cbf2a0e6bc8ba0b047eaddf"
+    },
+    {
+      "source": "src/core/stages/StageClearContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageClearContext.hpp",
+      "bytes": 429,
+      "sha256": "f2fe278250f52983584b863fe178c965e01082efb2448c17307b3678c8f687f7"
+    },
+    {
+      "source": "src/core/stages/StageClearPresentation.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageClearPresentation.hpp",
+      "bytes": 307,
+      "sha256": "981ab68fec75ca98f91087fbdf8e6f254e6f6e3a36e9d8e66e7b090019841a54"
+    },
+    {
+      "source": "src/core/stages/StagePatternContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/StagePatternContext.hpp",
+      "bytes": 481,
+      "sha256": "782481f040393a4651e4652d0eb0ce2ec73e80f1dd335c4eb46177592a5c502d"
+    },
+    {
+      "source": "src/core/stages/StageResourceContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageResourceContext.hpp",
+      "bytes": 1110,
+      "sha256": "1c92bdac59ca1e635d333587b5dcfa931e45792e7db79b66e70c975d1bfb41a7"
+    },
+    {
+      "source": "src/core/stages/StageResources.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageResources.hpp",
+      "bytes": 7665,
+      "sha256": "8cab4d15967531466cd3e5f670c779e5789f47193dcc09a708af0f469cb9ca41"
+    },
+    {
+      "source": "src/core/stages/StageTitleArithmetic.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageTitleArithmetic.hpp",
+      "bytes": 327,
+      "sha256": "c8906368eee5d955fc33dd2081400d820208b80c656d82f51103314f9b7c71f9"
+    },
+    {
+      "source": "src/core/stages/StageTitleContext.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageTitleContext.hpp",
+      "bytes": 256,
+      "sha256": "c1c9f250a650ec3cb4169578e405f002e7a96bb27e2985affd96e4d0246bbd0c"
+    },
+    {
+      "source": "src/core/stages/StageTitlePresentation.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageTitlePresentation.hpp",
+      "bytes": 2547,
+      "sha256": "071d616fac499c796fd24a04e38409a0f1786bcc41ebe4c73f1b39342db31ec6"
+    },
+    {
+      "source": "src/core/stages/StageTitlePresentationServices.hpp",
+      "destination": "ports/thkkd/src/core/stages/StageTitlePresentationServices.hpp",
+      "bytes": 608,
+      "sha256": "e8293cb8644a902ce2fa9c6b0744097c93c914c8c5874feeab1c22fcaefeecd3"
+    },
+    {
+      "source": "src/platform/web/DirectInput.hpp",
+      "destination": "ports/thkkd/src/platform/web/DirectInput.hpp",
+      "bytes": 5758,
+      "sha256": "6fddeaaa6210247e6e7df60e33d0815f8959ffb9c138d15a7a94489a5e157d3d"
+    },
+    {
+      "source": "src/platform/web/IndexedGameMemory.hpp",
+      "destination": "ports/thkkd/src/platform/web/IndexedGameMemory.hpp",
+      "bytes": 10836,
+      "sha256": "b6975de88b113737cfda40e318efc38ecdb16b9e27c192ebd19f84cf72653ec0"
+    },
+    {
+      "source": "src/platform/web/Main.cpp",
+      "destination": "ports/thkkd/src/platform/web/Main.cpp",
+      "bytes": 5527,
+      "sha256": "611a724d56050b123a39b3a256cff6d8be74437b75b5b37a7c714ea5c1ee3f6d"
+    },
+    {
+      "source": "src/platform/web/NativeDisplayData.cpp",
+      "destination": "ports/thkkd/src/platform/web/NativeDisplayData.cpp",
+      "bytes": 2378751,
+      "sha256": "c4989caa7b20fa052860227cc38e770a650e332ef359b455bae933cfcad496e2"
+    },
+    {
+      "source": "src/platform/web/NativeDisplayRuntime.hpp",
+      "destination": "ports/thkkd/src/platform/web/NativeDisplayRuntime.hpp",
+      "bytes": 18303,
+      "sha256": "077ec613cd4e08135c5132278179631ecc0a8a5bcc077f45c717d54429baa91d"
+    },
+    {
+      "source": "src/platform/web/NativeHotRender.hpp",
+      "destination": "ports/thkkd/src/platform/web/NativeHotRender.hpp",
+      "bytes": 10746,
+      "sha256": "268b0c9362a2d400be9af164029ae36b31e71f4b3a3770c39a71e1d6fc37fd5e"
+    },
+    {
+      "source": "src/platform/web/NativeRenderDialogue.cpp",
+      "destination": "ports/thkkd/src/platform/web/NativeRenderDialogue.cpp",
+      "bytes": 898482,
+      "sha256": "a937a5a3308247390f2268718c731a2184b4555f845f005972acdb9e8d33c745"
+    },
+    {
+      "source": "src/platform/web/NativeRenderLowered.cpp",
+      "destination": "ports/thkkd/src/platform/web/NativeRenderLowered.cpp",
+      "bytes": 799913,
+      "sha256": "d871e4cb977647371b8dfed76846867dcdcc9d75b467e5ba836504da527bdd1c"
+    },
+    {
+      "source": "src/platform/web/RenderQueue.hpp",
+      "destination": "ports/thkkd/src/platform/web/RenderQueue.hpp",
+      "bytes": 21238,
+      "sha256": "8adbaf966907542a93b09730b9e150d50fb11b60b97d3c9f41082f3a6c1c6c9f"
+    },
+    {
+      "source": "src/platform/web/WebHost.cpp",
+      "destination": "ports/thkkd/src/platform/web/WebHost.cpp",
+      "bytes": 29376,
+      "sha256": "052c3016a7bc85946fa4c4e195ff467a0f129eb40feddf2b5444fcaa3bbed6bf"
+    },
+    {
+      "source": "src/platform/web/WebHost.hpp",
+      "destination": "ports/thkkd/src/platform/web/WebHost.hpp",
+      "bytes": 2415,
+      "sha256": "ca16cea0923f30f6894524607f0a51175f182e600802450a6351641bd1a95e72"
+    },
+    {
+      "source": "src/platform/web/WebMemory.hpp",
+      "destination": "ports/thkkd/src/platform/web/WebMemory.hpp",
+      "bytes": 497,
+      "sha256": "07ab7b778190d399f1f6c61032d92e2cb952ddd4f2208d90df1e718cdcd9c7bf"
+    },
+    {
+      "source": "src/platform/web/WebMovement.hpp",
+      "destination": "ports/thkkd/src/platform/web/WebMovement.hpp",
+      "bytes": 3044,
+      "sha256": "783e858f5127b520b9ccd64f6b49987ab93634912bb8100111ec09e5710e83a4"
+    },
+    {
+      "source": "tests/audio-adaptation-browser.mjs",
+      "destination": "ports/thkkd/tests/audio-adaptation-browser.mjs",
+      "bytes": 5516,
+      "sha256": "08ec10ea822fce4491277f2dfe6dfda44d039a63fc5f324e359e62f7afd57d34"
+    },
+    {
+      "source": "tests/audio-lifecycle-browser.mjs",
+      "destination": "ports/thkkd/tests/audio-lifecycle-browser.mjs",
+      "bytes": 7123,
+      "sha256": "6647e968e4889ad4192ed7af68a1d4038d562133f9ea0e4d764bb34e2f85c2b6"
+    },
+    {
+      "source": "tests/browser-smoke.mjs",
+      "destination": "ports/thkkd/tests/browser-smoke.mjs",
+      "bytes": 3597,
+      "sha256": "43a29a65570c0b01ea801554fc005333762fee3e4bd3bd6a90585dad13808f0b"
+    },
+    {
+      "source": "tests/characters-browser.mjs",
+      "destination": "ports/thkkd/tests/characters-browser.mjs",
+      "bytes": 3251,
+      "sha256": "420f46b3ecfe0ff62417037f8b19eba1bc4092910b7a54aa5158ae59cd32dbd5"
+    },
+    {
+      "source": "tests/compat/io.h",
+      "destination": "ports/thkkd/tests/compat/io.h",
+      "bytes": 223,
+      "sha256": "31d394fac28e4dd260757b4670b460699700e7a18c5b45a07d541491570cbff7"
+    },
+    {
+      "source": "tests/cpu-performance-browser.mjs",
+      "destination": "ports/thkkd/tests/cpu-performance-browser.mjs",
+      "bytes": 9179,
+      "sha256": "542cd558ebfc329c568e259c353ae4bc47a115357cca67f6fc44c697703c2a72"
+    },
+    {
+      "source": "tests/dialogue-browser.mjs",
+      "destination": "ports/thkkd/tests/dialogue-browser.mjs",
+      "bytes": 5762,
+      "sha256": "48010e58d69c709f44b1b60a01207976c084f3e3874474ac9116ea353c42f660"
+    },
+    {
+      "source": "tests/extensions.test.mjs",
+      "destination": "ports/thkkd/tests/extensions.test.mjs",
+      "bytes": 15317,
+      "sha256": "25d429de4111fd15752021f48180939657171f97478b824ff3234d75bbc2eb9e"
+    },
+    {
+      "source": "tests/features-browser.mjs",
+      "destination": "ports/thkkd/tests/features-browser.mjs",
+      "bytes": 7741,
+      "sha256": "568606d68e19024f9381ae7fe02eb1045211ced3c797d45e5bad381d59e50fa7"
+    },
+    {
+      "source": "tests/files-ui-browser.mjs",
+      "destination": "ports/thkkd/tests/files-ui-browser.mjs",
+      "bytes": 9523,
+      "sha256": "5dce48db84b04991c16693b787ea34848a54352d9a8910b3deef21e395dd74d8"
+    },
+    {
+      "source": "tests/fixtures/rendering.json",
+      "destination": "ports/thkkd/tests/fixtures/rendering.json",
+      "bytes": 4534,
+      "sha256": "647d1b8812935d40da0e6b58ea1525636c917479fd6e220ccbe5681345137827"
+    },
+    {
+      "source": "tests/flow-browser.mjs",
+      "destination": "ports/thkkd/tests/flow-browser.mjs",
+      "bytes": 10356,
+      "sha256": "aa4725d08b4f163e9dbb6b3e23e5b1e5d04d8df5aab6a3e9987d2ead37c30a8c"
+    },
+    {
+      "source": "tests/font-coverage.py",
+      "destination": "ports/thkkd/tests/font-coverage.py",
+      "bytes": 2577,
+      "sha256": "4676c401cd43e5200e482398bfe54b2654425ea60ac790c504d5983ca8fb8ebe"
+    },
+    {
+      "source": "tests/font-requirements.txt",
+      "destination": "ports/thkkd/tests/font-requirements.txt",
+      "bytes": 32,
+      "sha256": "0e7fe1aaabe92b901eb85f88ee9b2febf61fa96ccf13da0e469084d0c13181a6"
+    },
+    {
+      "source": "tests/high-refresh.test.mjs",
+      "destination": "ports/thkkd/tests/high-refresh.test.mjs",
+      "bytes": 1681,
+      "sha256": "c6e04a7c8ce5c1d4b57fa6bf1a3d31538fbeb649ad05788ea4c7d1d4a2542604"
+    },
+    {
+      "source": "tests/input-adaptation-browser.mjs",
+      "destination": "ports/thkkd/tests/input-adaptation-browser.mjs",
+      "bytes": 11527,
+      "sha256": "ed1d3ffae754c20afb5a75931a181c5e564c904aa2287e8aa6f4e46be2d4b368"
+    },
+    {
+      "source": "tests/installed-resource-browser.mjs",
+      "destination": "ports/thkkd/tests/installed-resource-browser.mjs",
+      "bytes": 2322,
+      "sha256": "42d4a3e4ddfc76553ae855f4e12fdfcf3832f2350b243aa0e3e9350f0b61e18a"
+    },
+    {
+      "source": "tests/launcher-controls-browser.mjs",
+      "destination": "ports/thkkd/tests/launcher-controls-browser.mjs",
+      "bytes": 9425,
+      "sha256": "d63c028be958421f764db1c5c0ee57f7039231e4fb50a9f81a85094e62e3702b"
+    },
+    {
+      "source": "tests/launcher-smoke.mjs",
+      "destination": "ports/thkkd/tests/launcher-smoke.mjs",
+      "bytes": 4147,
+      "sha256": "be93851b41c8844138cb3b10eebdecfb5c8c6861c963b44053cbc58f5b351d2b"
+    },
+    {
+      "source": "tests/media-browser.mjs",
+      "destination": "ports/thkkd/tests/media-browser.mjs",
+      "bytes": 6439,
+      "sha256": "33278d1d992434172a221f6bc41f3fdacd8521c234058ef8e7822c98164caceb"
+    },
+    {
+      "source": "tests/normal-cadence-browser.mjs",
+      "destination": "ports/thkkd/tests/normal-cadence-browser.mjs",
+      "bytes": 6345,
+      "sha256": "60ad0b43579749dd0d5b170477cbb0a1bfde42a48333f3767b4f9d3fdeb9f2bc"
+    },
+    {
+      "source": "tests/offline-browser.mjs",
+      "destination": "ports/thkkd/tests/offline-browser.mjs",
+      "bytes": 3961,
+      "sha256": "500a7055589e8c8918b73a0fcf1a070cd8a057848a50898ce889f1fb8c598bda"
+    },
+    {
+      "source": "tests/original-import-browser.mjs",
+      "destination": "ports/thkkd/tests/original-import-browser.mjs",
+      "bytes": 8337,
+      "sha256": "5ac71e291902debeb6a9bc2f9d13ee42a5f974b631aa7839310f8532001c2919"
+    },
+    {
+      "source": "tests/package-adaptation-browser.mjs",
+      "destination": "ports/thkkd/tests/package-adaptation-browser.mjs",
+      "bytes": 5463,
+      "sha256": "680d81c077c8f0557e3f0b5f49afceb455ce27850717b19375d0af27f2829a95"
+    },
+    {
+      "source": "tests/performance-browser.mjs",
+      "destination": "ports/thkkd/tests/performance-browser.mjs",
+      "bytes": 3928,
+      "sha256": "3e5f682f023c01f5d953fc0cfa0cf86b88d7d3bfc96672b2b96c278cc8a22df7"
+    },
+    {
+      "source": "tests/playback-cadence-browser.mjs",
+      "destination": "ports/thkkd/tests/playback-cadence-browser.mjs",
+      "bytes": 2752,
+      "sha256": "2b799ae4cfd320dfb236149be593cc68ca476847e17b627c870b83e95f659d46"
+    },
+    {
+      "source": "tests/presentation-adaptation-browser.mjs",
+      "destination": "ports/thkkd/tests/presentation-adaptation-browser.mjs",
+      "bytes": 10262,
+      "sha256": "2a441bec07aab12f4b91a46e4ed757e79a0f8780b35b5fce3a0866afcd33cc65"
+    },
+    {
+      "source": "tests/presentation-probe-browser.mjs",
+      "destination": "ports/thkkd/tests/presentation-probe-browser.mjs",
+      "bytes": 6529,
+      "sha256": "ffa80f01cc5d9540047a5a3a6e9c05860e0d2487a678bf13c03d2556daf49d25"
+    },
+    {
+      "source": "tests/production-driver.mjs",
+      "destination": "ports/thkkd/tests/production-driver.mjs",
+      "bytes": 9167,
+      "sha256": "f944988f43c151635e14dd80489db7041c1825f6066a66bbee47d6cf13460a11"
+    },
+    {
+      "source": "tests/profile-browser.mjs",
+      "destination": "ports/thkkd/tests/profile-browser.mjs",
+      "bytes": 3699,
+      "sha256": "52ca83a17a5c7bac629bdadda8b163bd42e3c1e5bb39e92ab31816f269b1a83b"
+    },
+    {
+      "source": "tests/progress-browser.mjs",
+      "destination": "ports/thkkd/tests/progress-browser.mjs",
+      "bytes": 3368,
+      "sha256": "26279f9f4e5b103790101359117728b2a810c8b54377cb1f33803007b25b5888"
+    },
+    {
+      "source": "tests/quality-browser.mjs",
+      "destination": "ports/thkkd/tests/quality-browser.mjs",
+      "bytes": 4392,
+      "sha256": "85fc4326dde6ae457d333995cc3c276e68dbcd1506a2eee60a1562f191dbbc45"
+    },
+    {
+      "source": "tests/rendering-browser.mjs",
+      "destination": "ports/thkkd/tests/rendering-browser.mjs",
+      "bytes": 7679,
+      "sha256": "3d01fb843903f3f9a21ce1ede3e10339ea0b172cffb2b020c661bad822dade87"
+    },
+    {
+      "source": "tests/rendering-corpus-browser.mjs",
+      "destination": "ports/thkkd/tests/rendering-corpus-browser.mjs",
+      "bytes": 3518,
+      "sha256": "f5d89c6e66c1f0aa73b7505ac5bf89440e2e3d882db41ff7e3be6542cdf06d92"
+    },
+    {
+      "source": "tests/replay-browser.mjs",
+      "destination": "ports/thkkd/tests/replay-browser.mjs",
+      "bytes": 3251,
+      "sha256": "f152045e75e5295be603977fc02c35a020fa198d1bbf3f5a324823c04c6e1b3b"
+    },
+    {
+      "source": "tests/replay-completion-browser.mjs",
+      "destination": "ports/thkkd/tests/replay-completion-browser.mjs",
+      "bytes": 6038,
+      "sha256": "4e8b5f6cdb41f52c9500b3d78b41d1b41e9d3e1d69d4f1c24225886ccdbfad9e"
+    },
+    {
+      "source": "tests/replay-corpus.mjs",
+      "destination": "ports/thkkd/tests/replay-corpus.mjs",
+      "bytes": 1334,
+      "sha256": "1eff5d57991f2ed5a3f24ece547d875577885f6a71c6e568e7ffdc3ff05c311d"
+    },
+    {
+      "source": "tests/replay-entry-browser.mjs",
+      "destination": "ports/thkkd/tests/replay-entry-browser.mjs",
+      "bytes": 11116,
+      "sha256": "c455b6bace9c7234b899c2fc445a1948fcd8f0972d955e217e84a68580a3a659"
+    },
+    {
+      "source": "tests/replay-fixture.mjs",
+      "destination": "ports/thkkd/tests/replay-fixture.mjs",
+      "bytes": 889,
+      "sha256": "f016185df4f51a6b9bf00c2058ce35074a004050a9f08eb30f1459a15414390f"
+    },
+    {
+      "source": "tests/replay-regression-browser.mjs",
+      "destination": "ports/thkkd/tests/replay-regression-browser.mjs",
+      "bytes": 5106,
+      "sha256": "960f611559904aef67625b8f530a21090028fc371b46bc3d70ebb4eb29efef8e"
+    },
+    {
+      "source": "tests/stages-browser.mjs",
+      "destination": "ports/thkkd/tests/stages-browser.mjs",
+      "bytes": 2770,
+      "sha256": "85457c19ef4ba33d2524a1f831b975ad3b37492720be5275cc6f690a07f50e0c"
+    },
+    {
+      "source": "tests/storage-browser.mjs",
+      "destination": "ports/thkkd/tests/storage-browser.mjs",
+      "bytes": 2166,
+      "sha256": "b413b6eb68fcbe7fcf3906bc9266bd942baeed13aafff0bb4d4f2ba5df699ca8"
+    },
+    {
+      "source": "tests/support/ActionWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/ActionWorldProbeState.hpp",
+      "bytes": 998,
+      "sha256": "702ffdfcba9861493f79cd663a30726f9fc08554efdfb6b1ea5ca3785492d14a"
+    },
+    {
+      "source": "tests/support/BossWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/BossWorldProbeState.hpp",
+      "bytes": 3960,
+      "sha256": "2edb4833ba329b852a75a2e8af4762370c5a48bdbe3da0f3cd98b026d0213cfb"
+    },
+    {
+      "source": "tests/support/EmitterTestHarness.hpp",
+      "destination": "ports/thkkd/tests/support/EmitterTestHarness.hpp",
+      "bytes": 4386,
+      "sha256": "e00ad71d23b8b024e12cfc24b1d080cd8c1aad569519cf2389bc452bbf101e61"
+    },
+    {
+      "source": "tests/support/ExBossLateTimelineProbeServices.hpp",
+      "destination": "ports/thkkd/tests/support/ExBossLateTimelineProbeServices.hpp",
+      "bytes": 2279,
+      "sha256": "f0f3be43c32dc59250d28570c4a44b2364aa3c78e48752b8808c95441f428feb"
+    },
+    {
+      "source": "tests/support/ExDrawingWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/ExDrawingWorldProbeState.hpp",
+      "bytes": 3612,
+      "sha256": "c71c55011161a7d7c6fbc6b30044f683cd9991690c2fc31880f9f6c0104af5f1"
+    },
+    {
+      "source": "tests/support/ExReplayTailWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/ExReplayTailWorldProbeState.hpp",
+      "bytes": 3542,
+      "sha256": "60aa5c795e2450bcf29aaf705dc39e4bf80cf39beb65ecf4893a587360c3d928"
+    },
+    {
+      "source": "tests/support/ExTitleProbeServices.hpp",
+      "destination": "ports/thkkd/tests/support/ExTitleProbeServices.hpp",
+      "bytes": 2409,
+      "sha256": "e9f8f1b6cb0459b127ee990485e6b065bc2fa917ff1b7d0d7e595d2381f2881b"
+    },
+    {
+      "source": "tests/support/ExTitleWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/ExTitleWorldProbeState.hpp",
+      "bytes": 5291,
+      "sha256": "a7f22806e6ea483481ed2cca84f31fd5109a8641b10c832208630d8e4e59dbdf"
+    },
+    {
+      "source": "tests/support/GameplayPresentationProbeServices.hpp",
+      "destination": "ports/thkkd/tests/support/GameplayPresentationProbeServices.hpp",
+      "bytes": 1420,
+      "sha256": "4bae1a58fb6b9b61c41f48ae640b2c4a8b374888c9335088d90e3287dc55cb9f"
+    },
+    {
+      "source": "tests/support/GameplayReplayTailProbe.hpp",
+      "destination": "ports/thkkd/tests/support/GameplayReplayTailProbe.hpp",
+      "bytes": 1813,
+      "sha256": "a1e3798607ad86821ed307fd02fdca56e7374d5e7cd6f4ba55dfa9bbdb5838eb"
+    },
+    {
+      "source": "tests/support/OmniverseDrawingWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/OmniverseDrawingWorldProbeState.hpp",
+      "bytes": 3411,
+      "sha256": "cb47496d5506bea509b9efe098501155e603ff62845a7a640587bdb614552792"
+    },
+    {
+      "source": "tests/support/PresentationWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/PresentationWorldProbeState.hpp",
+      "bytes": 8951,
+      "sha256": "22358889caa10be151d6192418b55fe6a9571c2de4e9115b3496535b8194af11"
+    },
+    {
+      "source": "tests/support/ReplayFileRuntime.hpp",
+      "destination": "ports/thkkd/tests/support/ReplayFileRuntime.hpp",
+      "bytes": 2259,
+      "sha256": "8dcfd5d2d8389af79e2dfb76c2823c8a1cc9ff0f396c2d5ee82bda3bafd952a1"
+    },
+    {
+      "source": "tests/support/ReplayPauseProbeServices.hpp",
+      "destination": "ports/thkkd/tests/support/ReplayPauseProbeServices.hpp",
+      "bytes": 3216,
+      "sha256": "57c2784d362e6eb87ee895faed37ae224c879416b226dac54ef97edfce3eeee2"
+    },
+    {
+      "source": "tests/support/ResourceWorldProbeState.hpp",
+      "destination": "ports/thkkd/tests/support/ResourceWorldProbeState.hpp",
+      "bytes": 3435,
+      "sha256": "3068c902ad5b0659fabab277ccb88bb0d002aa44192307db922e52c5e46a3555"
+    },
+    {
+      "source": "tests/support/indexed_memory.cpp",
+      "destination": "ports/thkkd/tests/support/indexed_memory.cpp",
+      "bytes": 5978,
+      "sha256": "d4e630b2b6ac08718207624701e93afc2da5147a819ca0a7f1102672606325ec"
+    },
+    {
+      "source": "tests/support/numeric_probe.cpp",
+      "destination": "ports/thkkd/tests/support/numeric_probe.cpp",
+      "bytes": 3548,
+      "sha256": "6cddf26c42c16d54d3f5b6ddde0a9ba194df09547b05a6829027350c8b2bbdf2"
+    },
+    {
+      "source": "tests/support/omniverse_clear.cpp",
+      "destination": "ports/thkkd/tests/support/omniverse_clear.cpp",
+      "bytes": 2723,
+      "sha256": "75a7a4f1c9579ebcc3e2c381fbbcc10be6bb615299d84838627fdc5bf189f863"
+    },
+    {
+      "source": "tests/support/opening_probe.cpp",
+      "destination": "ports/thkkd/tests/support/opening_probe.cpp",
+      "bytes": 65212,
+      "sha256": "6a08cb63d3805836df71eeeb6aae49ba31f7b272e3284eb7fe5f7728c94d9c81"
+    },
+    {
+      "source": "tests/support/presentation_probe.cpp",
+      "destination": "ports/thkkd/tests/support/presentation_probe.cpp",
+      "bytes": 875,
+      "sha256": "8d9ce2b602ab95c3df79d5851c9a7e882c320b705ad35f6368bcdcecefbfb0e1"
+    },
+    {
+      "source": "tests/system-browser.mjs",
+      "destination": "ports/thkkd/tests/system-browser.mjs",
+      "bytes": 9433,
+      "sha256": "0343f9fa676443a777bd158ef2467f7a05e471e2c524fa58f82e7fdc9993c021"
+    },
+    {
+      "source": "tests/test_release_source_inventory.py",
+      "destination": "ports/thkkd/tests/test_release_source_inventory.py",
+      "bytes": 2284,
+      "sha256": "8ada6a0ccc395237770c577a34150b54f6416a3ca958495737b67907fcc69e34"
+    },
+    {
+      "source": "tests/test_replay_reference.py",
+      "destination": "ports/thkkd/tests/test_replay_reference.py",
+      "bytes": 2934,
+      "sha256": "d010970a73f9a0696c3898f4f184b402eef887875a2d544d4fee0f5d1ca61545"
+    },
+    {
+      "source": "tests/upgrade-offline-browser.mjs",
+      "destination": "ports/thkkd/tests/upgrade-offline-browser.mjs",
+      "bytes": 6116,
+      "sha256": "ca838529e7fc8d1a5968b714c176f7b4da76e063c61afcf407deafedaa997dbb"
+    },
+    {
+      "source": "tests/video-compare.py",
+      "destination": "ports/thkkd/tests/video-compare.py",
+      "bytes": 6354,
+      "sha256": "93cab2be0a1b2b15844dde1ec45ac2d9436956ea51c469b97cc440a6af0f58a8"
+    },
+    {
+      "source": "tests/video-transcode-browser.mjs",
+      "destination": "ports/thkkd/tests/video-transcode-browser.mjs",
+      "bytes": 10297,
+      "sha256": "60d794290f2ee46f42e06a69df3e34082445044d3e7e22195be67ede8cf66014"
+    },
+    {
+      "source": "third_party/FFmpeg-WASM-LICENSE.txt",
+      "destination": "ports/thkkd/third_party/FFmpeg-WASM-LICENSE.txt",
+      "bytes": 1066,
+      "sha256": "3e123e29517d76504ffce77b3f8e2ccffd4712493f27694b0aba3e376676459f"
+    },
+    {
+      "source": "third_party/GARbro-LICENSE.txt",
+      "destination": "ports/thkkd/third_party/GARbro-LICENSE.txt",
+      "bytes": 1405,
+      "sha256": "b6733cc5b16a1de1ee9f0211b92a8eee4405d22f7a1a498520a8b121ef404d0d"
+    },
+    {
+      "source": "third_party/OFL-Unifont.txt",
+      "destination": "ports/thkkd/third_party/OFL-Unifont.txt",
+      "bytes": 4591,
+      "sha256": "b135fab712684e6b1b26f890f51c22bf80cb34453da26a4013407dde5a049102"
+    },
+    {
+      "source": "third_party/UPNG-LICENSE.txt",
+      "destination": "ports/thkkd/third_party/UPNG-LICENSE.txt",
+      "bytes": 1065,
+      "sha256": "c1fb8861eca211bf5aea574358aba7039396c0c1824c2a1477cc126d398efd89"
+    },
+    {
+      "source": "third_party/X87-LICENSE.txt",
+      "destination": "ports/thkkd/third_party/X87-LICENSE.txt",
+      "bytes": 2985,
+      "sha256": "a719b23633bf1a73d3d917c1b2f56f0facb1aebb669bff7813b8daac7ae34876"
+    },
+    {
+      "source": "third_party/unifont.woff2",
+      "destination": "ports/thkkd/third_party/unifont.woff2",
+      "bytes": 868640,
+      "sha256": "ad43885da7413712cf3fc354a72f6ea1fd65fbdc84441ba54f2373d853bcb3d5"
+    },
+    {
+      "source": "third_party/x87-source.json",
+      "destination": "ports/thkkd/third_party/x87-source.json",
+      "bytes": 2290,
+      "sha256": "fc50b8e9b8405b43ec069883b26160a44f24a07b818b2528f0af84d81fb5e270"
+    },
+    {
+      "source": "web/display.mjs",
+      "destination": "ports/thkkd/web/display.mjs",
+      "bytes": 1380,
+      "sha256": "44a85c5502c92c5631ce36276891c8347de17972ff7a2b878c1f2418273e7018"
+    },
+    {
+      "source": "web/input.mjs",
+      "destination": "ports/thkkd/web/input.mjs",
+      "bytes": 13551,
+      "sha256": "f6044ce7782089b4f8d000d5c52268d2a9444c283d377abce4600a62634e5178"
+    },
+    {
+      "source": "web/platform.mjs",
+      "destination": "ports/thkkd/web/platform.mjs",
+      "bytes": 19226,
+      "sha256": "8529f10ca9bd9ed27f3307209313e2002e2ef0be47bce33600eec9245a2d02b7"
+    },
+    {
+      "source": "web/presentation-clock.mjs",
+      "destination": "ports/thkkd/web/presentation-clock.mjs",
+      "bytes": 1245,
+      "sha256": "9c89529d7cca5a7dfea9fa04081a98ff46091bffbe7503f3dc84ccf98be4351b"
+    },
+    {
+      "source": "web/presentation-stats.mjs",
+      "destination": "ports/thkkd/web/presentation-stats.mjs",
+      "bytes": 455,
+      "sha256": "bf5fb23857b0d719b7fb6b8da64c5dd93f408c7b09cddd321795cce78bccf47f"
+    },
+    {
+      "source": "web/renderer.mjs",
+      "destination": "ports/thkkd/web/renderer.mjs",
+      "bytes": 17900,
+      "sha256": "b596e779a45522342ba6ca97f5a298059e0cfd5e482af31f355ff36fa59175e1"
+    },
+    {
+      "source": "web/replay.mjs",
+      "destination": "ports/thkkd/web/replay.mjs",
+      "bytes": 4110,
+      "sha256": "8e8cd79321407b3dd13451e03e6f851b54df0dca1954929146892eecdf7be950"
+    },
+    {
+      "source": "web/shell.mjs",
+      "destination": "ports/thkkd/web/shell.mjs",
+      "bytes": 17205,
+      "sha256": "0bb1e7377019721ff8a17a9866cd6f9fd5f8883e15ff76ca415145214174db6b"
+    },
+    {
+      "source": "web/text.mjs",
+      "destination": "ports/thkkd/web/text.mjs",
+      "bytes": 12793,
+      "sha256": "3dd45003a6f1fc5594d8da64bdf19f0255477dc9559de681fd12175fe71eb5c5"
+    },
+    {
+      "source": "web/thkkd.html",
+      "destination": "ports/thkkd/web/thkkd.html",
+      "bytes": 1228,
+      "sha256": "cf6972e7bf182aeaf50827f56eafd8eee53d8127025571ed7cf225567f4dd8bb"
+    }
+  ],
+  "sourceManifest": {
+    "path": "archive/thkkd-development-20261207/FILE-SHA256.json",
+    "sha256": "202469d26ac93daf59d787b617ab80b7176ff890719cbdbb7667ecfa67fecb78"
+  }
+}
