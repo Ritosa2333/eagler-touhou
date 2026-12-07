@@ -1,0 +1,108 @@
+{
+  "source_base": "a4bd78f7a54",
+  "abi": "arm64-v8a",
+  "swap_interval": 0,
+  "hardware_validation": "pending; device disconnected",
+  "signature_scheme": "v2",
+  "signer_certificate_sha256": "7efe5e47e61adcde84fb79224bca75917e7d44dcb19367ab482a51fe224c8c9d",
+  "same_signer_as_previous_device_build": true,
+  "apks": [
+    {
+      "variant": "baseline",
+      "filename": "th10-60-baseline.apk",
+      "bytes": 56523679,
+      "sha256": "f73bf0512616b976f703ffb655c0841b2d82ee62c8c1911523df2bb7a68be5a3",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "d99be725b492fe4a5b40f61f7bf2820341d2c95b5ec1286675c2786dc49660c9"
+      },
+      "changed_libraries_from_baseline": [],
+      "force_game_60": true
+    },
+    {
+      "variant": "deadline",
+      "filename": "th10-60-deadline.apk",
+      "bytes": 56524375,
+      "sha256": "8590633a610d5ce03cd0e54e19f09cd5014477853c678543f9a1b2e236c505a9",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "c900c2c7cdbb7573935aa26bf17cafce93df173a04d7fe5bf8a3da487c261a34"
+      },
+      "changed_libraries_from_baseline": [
+        "lib/arm64-v8a/libth10.so"
+      ],
+      "force_game_60": true
+    },
+    {
+      "variant": "display-callbacks",
+      "filename": "th10-60-display-callbacks.apk",
+      "bytes": 56524359,
+      "sha256": "4a7711257affdb681075105d7726a9d44f6eaf53888884334f823554a4fd02f0",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "7abc7bc5f63f13f440759f79306811a641923aad530b7532f14db2a34a910ab1"
+      },
+      "changed_libraries_from_baseline": [
+        "lib/arm64-v8a/libth10.so"
+      ],
+      "force_game_60": true
+    },
+    {
+      "variant": "production",
+      "filename": "th10-production.apk",
+      "bytes": 56523679,
+      "sha256": "c03245fe469718ad3535e7b4a8aa68f816e994898759ecc0bfcfc3b9286ca7d4",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "d99be725b492fe4a5b40f61f7bf2820341d2c95b5ec1286675c2786dc49660c9"
+      },
+      "changed_libraries_from_baseline": [],
+      "force_game_60": false
+    }
+  ],
+  "experiment_game_fps": 60
+}

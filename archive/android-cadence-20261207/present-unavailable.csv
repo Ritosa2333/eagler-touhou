@@ -1,0 +1,4 @@
+# clock=CLOCK_MONOTONIC
+# status=extension_unavailable
+swap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status
+1,0,1,1,1,100,200,-1,-1,-1,1,0

@@ -269,6 +269,10 @@ int run_replay(Application& app){
         if(!options.frame_times.empty())graphics=*sdl_stats();
         const auto before=SDL_GetTicksNS();
         const bool ok=eagler_replay_step(0);
+#ifdef __ANDROID__
+        touhou::sdl::current()->trace_context(app.state.game.stage,app.state.game.stage_frames,
+                                            already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage);
+#endif
         sdl_audio_pump();
         if(!graphics_ok())return 1;
         const auto work=SDL_GetTicksNS()-before;
@@ -367,6 +371,16 @@ int main(int argc,char** argv){
         return 1;
     }
     application_touch_display(app,options.always_hitbox?1:0);
+#ifdef __ANDROID__
+    if(!options.frame_times.empty()) {
+        auto path=options.frame_times;path+=".present.csv";
+        if(eagler::io::OutputAliasesInput(path,{options.replay,options.archive,options.content/"game/th10.dat"})) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Presentation trace refers to an input file");
+            sdl_game_close();SDL_Quit();return 1;
+        }
+        touhou::sdl::current()->begin_present_trace(path.string());
+    }
+#endif
 #ifdef TH_ENABLE_THPRAC
     practice_enable(app,options.practice);
 #endif
@@ -388,6 +402,10 @@ int main(int argc,char** argv){
             const auto before=recording?SDL_GetTicksNS():0;const auto stage=app->state.game.stage;
             const bool was_playing=recording&&active_gameplay(*app);
             const bool alive=sdl_desktop_frame();
+#ifdef __ANDROID__
+            touhou::sdl::current()->trace_context(app->state.game.stage,app->state.game.stage_frames,
+                                                was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
+#endif
             const auto work=recording?SDL_GetTicksNS()-before:0;
             if(recording){
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;

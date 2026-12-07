@@ -16,4 +16,6 @@ Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 �
 
 录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。
 
+th10 启用 `frameTimes` 或 `--frame-times FILE` 时，额外写入 `FILE.present.csv`，记录同一单调时钟下的交换调用、GPU 完成、合成锁存和显示扫描开始时间。后者依赖 `EGL_ANDROID_get_frame_timestamps`，不支持、未返回及查询失败分别记录。采集到 120 秒或 30,000 次交换后停止，由后台线程写出，正常关闭时补写；普通启动不采集。[节拍候选与分析](../../archive/android-cadence-20261207/README.md)
+
 实际验收与限制见[原生架构](../../docs/architecture/native-platforms-details.md#触控布局与运行时输入)。

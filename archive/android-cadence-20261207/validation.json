@@ -1,0 +1,145 @@
+{
+  "source_base": "a4bd78f7a54",
+  "hardware_validation": "pending; no ADB device connected",
+  "cadence_synthetic": [
+    {
+      "case": "ideal_60",
+      "callbacks": 3600,
+      "ticks": 3600,
+      "empty_callbacks": 0,
+      "seconds": 60.0
+    },
+    {
+      "case": "alternating_15_67_17_67_ms",
+      "callbacks": 3600,
+      "ticks": 1800,
+      "empty_callbacks": 1800,
+      "seconds": 60.0
+    }
+  ],
+  "pacer_synthetic": {
+    "baseline": [
+      {
+        "rate": 60,
+        "callbacks": 3600,
+        "actual_clock_ticks": 3403,
+        "scheduled_clock_ticks": 3599
+      },
+      {
+        "rate": 120,
+        "callbacks": 3600,
+        "actual_clock_ticks": 1806,
+        "scheduled_clock_ticks": 1805
+      }
+    ],
+    "deadline": [
+      {
+        "rate": 60,
+        "callbacks": 3600,
+        "actual_clock_ticks": 3599,
+        "scheduled_clock_ticks": 3599
+      },
+      {
+        "rate": 120,
+        "callbacks": 3600,
+        "actual_clock_ticks": 1799,
+        "scheduled_clock_ticks": 1799
+      },
+      {
+        "case": "long_stall_and_refresh_change",
+        "passed": true
+      }
+    ]
+  },
+  "trace_mock_checks": {
+    "passed": true,
+    "checks": [
+      "frame_id_zero",
+      "empty_callback_ownership",
+      "idempotent_finish",
+      "disable_timestamp_collection",
+      "unavailable_extension",
+      "query_failure"
+    ],
+    "stdout": "Trace ownership, empty callbacks, unavailable timestamps and query failures passed"
+  },
+  "ordered_timestamps": {
+    "sha256": "b1007505db40cc05df2efda0b4753201d45ae32e60a2f6e1a2eb1078be40b2fe",
+    "metadata": {
+      "clock": "CLOCK_MONOTONIC",
+      "status": "present_timestamp_supported"
+    },
+    "rows": 9,
+    "target_fps": 60,
+    "actual_present_evidence": true,
+    "present_intervals": {
+      "samples": 3,
+      "p50_ms": 16.666667,
+      "p95_ms": 31.666667299999997,
+      "p99_ms": 33.00000066,
+      "max_ms": 33.333334
+    },
+    "swap_call": {
+      "samples": 6,
+      "p50_ms": 2.0,
+      "p95_ms": 2.0,
+      "p99_ms": 2.0,
+      "max_ms": 2.0
+    },
+    "same_logical_cursor_pairs": 1,
+    "pending_present_times": 1,
+    "invalid_present_times": 0,
+    "missing_present_times": 0,
+    "query_or_clock_errors": 1,
+    "long_gap_threshold_ms": 20.833333333333332,
+    "long_gap_count": 1,
+    "longest_gaps": [
+      {
+        "swap_index": 3,
+        "stage": 1,
+        "previous_stage_frame": 2,
+        "stage_frame": 3,
+        "present_gap_ms": 33.333334
+      }
+    ]
+  },
+  "unsupported_timestamps": {
+    "sha256": "e1f66485cc3ace4f16924f09cea7e901817687ecc9055b852b657e1ef431951f",
+    "metadata": {
+      "clock": "CLOCK_MONOTONIC",
+      "status": "extension_unavailable"
+    },
+    "rows": 1,
+    "target_fps": 60,
+    "actual_present_evidence": false,
+    "present_intervals": {
+      "samples": 0
+    },
+    "swap_call": {
+      "samples": 0
+    },
+    "same_logical_cursor_pairs": 0,
+    "pending_present_times": 0,
+    "invalid_present_times": 1,
+    "missing_present_times": 0,
+    "query_or_clock_errors": 0,
+    "long_gap_threshold_ms": 20.833333333333332,
+    "long_gap_count": 0,
+    "longest_gaps": []
+  },
+  "recorded_gameplay": {
+    "limited-frames.csv": {
+      "sha256": "ecccaec77418fa54089e3eb52575d48612ef7ec8ebaa7a5d033c15b8c2dbf715",
+      "adjacent_cursor_deltas": {
+        "1": 1017
+      }
+    },
+    "unlimited-frames.csv": {
+      "sha256": "18f239c090dcecc52c0d95a084a04d78afde8d78640144468665908d484e3076",
+      "adjacent_cursor_deltas": {
+        "0": 4576,
+        "1": 4643
+      }
+    }
+  }
+}
