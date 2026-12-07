@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import {createPortal} from 'react-dom';
-import { gameIdForProduct, isMultiplayerProductId } from '../../src/contracts/product-catalog.mts';
+import { gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct } from '../../src/contracts/product-catalog.mts';
 import { multiplayerGuidePath } from '../../lib/multiplayer-guide.mjs';
 import { withUiLanguage } from '../../src/launcher/i18n.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
@@ -52,7 +52,7 @@ export function RoomComposition({
   // The transformed viewport sits underneath the player's touch input surface.
   const usePlayerLayer = !workspaceVisible || workspace?.inlineTouch;
   const voteHost = usePlayerLayer ? workspace?.host : workspace?.stage.querySelector('.game-viewport');
-  const restartRoom = room.product !== 'th09mp' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
+  const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay !== 'versus' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
     !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
