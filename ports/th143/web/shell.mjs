@@ -1,4 +1,4 @@
-import {game} from './main.js';
+import {game} from './main.js?v=20261207tracking41';
 import {createBrowserKeyboard} from './shared/directory-keyboard.mjs';
 import {createDirectInputBridge} from './shared/direct-input-bridge.mjs';
 import {createLocalReplay} from './shared/local-replay.mjs';

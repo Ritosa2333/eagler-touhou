@@ -105,7 +105,7 @@ static void run(Thread&t){int budget=100000;while(t.alive&&budget-->0){Context&c
  case 82:{float angle=a[0];while(angle>pi)angle-=tau;while(angle<-pi)angle+=tau;set(c,int(i.args[0]),angle,true);break;}
  case 84:c.stack.push_back(-float(pop(c)));break;
  case 87:set(c,int(i.args[0]),float(std::atan2(double(float(a[4]-a[2])),double(float(a[3]-a[1])))),true);break;
- case 89:{float d=float(a[1])-float(a[2]);if(d>pi)d-=tau;else if(d<-pi)d+=tau;set(c,int(i.args[0]),d,true);break;}
+ case 89:{float from=float(a[1]),to=float(a[2]),d=to-from;if(d>pi)d=to-float(from+tau);else if(from-to>pi)d=to-float(from-tau);set(c,int(i.args[0]),d,true);break;}
  // 00488b65 / 00488c25 writes the start value immediately. The thread's
  // epilogue advances it after all instructions for this tick have run.
  case 91:case 92:{int n=int(a[0]);if(n<0||n>=8){fail(i.op);break;}float from=a[4],to=a[5],ta=a[6],tb=a[7];c.interpolationTarget[n]=int(i.args[1]);set(c,c.interpolationTarget[n],from,true);begin(c.interpolation[n],int(a[2]),int(a[3]),&from,&to,1,i.op==92?&ta:nullptr,i.op==92?&tb:nullptr);break;}
@@ -119,7 +119,7 @@ static void run(Thread&t){int budget=100000;while(t.alive&&budget-->0){Context&c
  case 315:case 320:case 322:case 323:case 328:case 329:case 330:case 332:case 336:enemyAnimationInstruction(i.op,a);break;
  case 319:{int slot=int(a[0]);if(slot>=0&&slot<24&&bossAnims[slot]>=0)vms[bossAnims[slot]].rot=a[1];break;}
  case 318:animation(0,enemy().baseAnimation);flags&=~0x100000;enemy().animationDirection=0;enemy().currentAnimation=enemy().baseAnimation;break;
- case 401:{enemyLinearMode();enemy().curves[0].active=false;float old[2]{enemy().absoluteX,enemy().absoluteY},target[2]{a[2]>-999999?float(a[2]):enemy().absoluteX,a[3]>-999999?float(a[3]):enemy().absoluteY};begin(enemyPosition,int(a[0]),int(a[1]),old,target,2);break;}
+ case 401:{enemy().curves[0].active=false;if(a[0]<1){enemyPosition.active=false;break;}enemyLinearMode();float old[2]{enemy().absoluteX,enemy().absoluteY},target[2]{a[2]>-999999?float(a[2]):enemy().absoluteX,a[3]>-999999?float(a[3]):enemy().absoluteY};begin(enemyPosition,int(a[0]),int(a[1]),old,target,2);break;}
  case 400:if(c.entity){enemyLinearMode();if(a[0]>-999999)enemy().absoluteX=a[0];if(a[1]>-999999)enemy().absoluteY=a[1];status.bx=enemy().absoluteX+enemy().rx;status.by=enemy().absoluteY+enemy().ry;enemyConstrainPosition();}break;
  // 00421e40 -> 0042ba60 normalizes assigned PosVel angles before interpolation.
  case 404:enemyLinearMode();if(a[0]>-999999)moveAngle=normalizeAngle(float(a[0]));if(a[1]>-999999)moveSpeed=a[1];break;
@@ -145,7 +145,7 @@ static void run(Thread&t){int budget=100000;while(t.alive&&budget-->0){Context&c
  case 420:case 421:case 422:case 423:case 425:case 426:case 427:enemyMovementInstruction(i.op,a);break;
  case 800:{for(int n=0;n<int(enemies.size());n++)if(enemies[n].alive&&enemies[n].id==int(a[0])&&int(a[0])){for(auto&other:threads)if(other.c.entity==n)other.alive=false;thread(int(a[1]),n);break;}break;}
  case 801:{for(auto&e:enemies)if(e.alive&&e.id==int(a[2])&&int(a[2])){set(c,int(i.args[0]),e.x+e.rx,true);set(c,int(i.args[1]),e.y+e.ry,true);break;}break;}
- case 436:{enemyLinearMode();enemy().curves[0].active=false;float old[2]{status.bx,status.by},target[2]{status.bx+float(a[2]),status.by+float(a[3])};begin(enemyPosition,int(a[0]),int(a[1]),old,target,2);break;}
+ case 436:{enemy().curves[0].active=false;if(a[0]<1){enemyPosition.active=false;break;}enemyLinearMode();float old[2]{status.bx,status.by},target[2]{status.bx+float(a[2]),status.by+float(a[3])};begin(enemyPosition,int(a[0]),int(a[1]),old,target,2);break;}
  case 440:enemyLinearMode();if(a[0]>-999999)moveAngle=normalizeAngle(float(a[0]));enemy().angleTween.active=false;break;
  case 444:enemyLinearMode();if(a[0]>-999999)moveSpeed=a[0];enemy().speedTween.active=false;break;
  case 441:{if(a[0]>=1)enemyLinearMode();if(a[0]<1){enemy().angleTween.active=false;break;}float from=moveAngle,to=a[2]<=-999999?moveAngle:float(a[2]);if(int(a[1])!=7&&std::abs(from-to)>=pi){if(to<=from)to+=tau;else from+=tau;}begin(enemy().angleTween,int(a[0]),int(a[1]),&from,&to,1);break;}
