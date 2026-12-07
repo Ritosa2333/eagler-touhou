@@ -6,6 +6,19 @@ th10 普通版经 Flutter 启动器运行，Swappy 2.1.3 实验改善了 Android
 
 按实际游玩需求另编译上游 ReallyPortable th07 原版作为手感对照，来源为 `some100/th07` 的 `reallyportable` 分支 `ae2b19cb7d08`。游戏、SDL 与 Android 入口源码未改，沿上游显示和触控默认值，包括请求垂直同步；构建选择 arm64、Release 和官方外置资源模式。[构建身份](upstream-th07.json)
 
+## 原版显示路径对照
+
+这份 th07 与当前 th10 Android 同为 SDL 3.4.12、GLES，均先画离屏目标再缩放到窗口。Flutter 不在 th10 游戏进程中绘制。
+
+| 环节 | 上游 th07 原版 | 当前 th10 Android |
+| --- | --- | --- |
+| 提交节拍 | 先请求自适应垂直同步 -1，失败再请求普通同步 1 | 核验交换间隔 0，默认由宿主软件等待；显式启用的 Swappy 实验接管 60 帧等待 |
+| 逾期逻辑 | 累积实际时间，可在一次渲染前补做多个 60 Hz 步 | 共用节拍每次回调最多做一步，跨过的其他时间槽被消费 |
+| 高刷画面 | 默认在前后逻辑状态间插值，每次 Render 提交画面 | 检测回调频率并准备高刷状态，满足条件时向前外推，其余回调可能没有提交 |
+| 最终上屏 | 采样离屏纹理绘制全屏三角形，再交 SDL 交换 | glBlitFramebuffer 缩放到窗口，绘制 ImGui 触控后交换 |
+
+上游依据为 [GLES 呈现](https://github.com/some100/th07/blob/ae2b19cb7d082d111b7562cbf0c803db78da4d12/src/graphics/Gles.cpp#L196)和[固定步进](https://github.com/some100/th07/blob/ae2b19cb7d082d111b7562cbf0c803db78da4d12/src/GameWindow.cpp#L97)。th10 依据为[宿主等待器](../../common/include/eagler/presentation/SdlPresentationPacer.hpp)、[共用回调](../../ports/th10/web/cpp/sdl/ApplicationHost.cpp)和[最终提交](../../ports/th10/portable/sdl/Renderer.cpp)。垂直同步是主要策略差异之一，这些源码差异尚不能确定横屏卡顿各自的贡献；不同作品的负载也需区分。
+
 ## 设备与结果
 
 TYH212U | Android 11 | arm64 | 2400×1080 | 屏幕支持 60/90 Hz。每轮从正常入口启动，不输入玩法动作，由标题循环播放已有 `demo/demo1.rpy`。连续采样 65 秒，统计第四关游标 300～2400，标题、加载及采样后的界面操作另计。
