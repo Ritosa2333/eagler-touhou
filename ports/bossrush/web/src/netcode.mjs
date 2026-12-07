@@ -1105,25 +1105,47 @@ export class NetPeer {
         this._onRouteControl(t.text).catch((e) => console.error('[net] route control', e));
       } else if (p.type === MSG.SESSION) {
         // 对齐 eagler SessionGate：Hello/Ready/propose/accept/commit 走 JSON。
+        // Round5：这条通道还承载 boss-clear（强制对端 boss 结算），
+        // 与 INPUT/DIGEST 一样必须校验归属——本端回环/越席/非对象负载都丢，
+        // 否则异常 peer 发一条伪造 boss-clear 就能秒杀对端 boss。
         const t = unpackText(ev.data);
-        if (!t) { this.stats.dropped++; return; }
+        const seat = t ? t.player : p.player;
+        if (!t || p.frame > 4096 || seat === this.player || seat < 0 ||
+            (this.maxPlayers > 0 && seat >= this.maxPlayers)) {
+          this.stats.dropped++; return;
+        }
         let msg = null;
         try { msg = JSON.parse(t.text); } catch { this.stats.dropped++; return; }
+        if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { this.stats.dropped++; return; }
         this._session = msg;
         this._rememberControl('session', msg);
-        this._sessionCbs.forEach((cb) => cb(msg, p.player));
+        this._sessionCbs.forEach((cb) => cb(msg, seat));
       } else if (p.type === MSG.PAUSE || p.type === MSG.RESUME) {
         // 对齐 eagler net-pause：对端暂停/恢复是本端停帧步进的唯一依据。
+        // Round5：此前零校验，伪造/回环 PAUSE 能停对端帧、未来帧毒化暂停快照。
+        // 与单帧 INPUT 用同一套「非本端 + 合法席位 + 帧上界」。
+        if (p.player === this.player || p.player < 0 ||
+            (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
+            p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            p.frame > MAX_ABS_FRAME) {
+          this.stats.dropped++; return;
+        }
         this.paused = p.type === MSG.PAUSE;
         this._rememberControl('pause', { paused: this.paused, frame: p.frame });
         this._pauseCbs.forEach((cb) => cb(this.paused, p.frame, p.player));
       } else if (p.type === MSG.PACING) {
         // 对齐 eagler AdonisPhase：对端 16 帧窗口样本（28B ADP 编码）走 JSON base64。
+        // Round5：会话归属校验（帧号字段装的是 payload 长度，故不查帧上界）。
         const t = unpackText(ev.data);
-        if (!t) { this.stats.dropped++; return; }
+        const seat = t ? t.player : p.player;
+        if (!t || p.frame > 4096 || seat === this.player || seat < 0 ||
+            (this.maxPlayers > 0 && seat >= this.maxPlayers)) {
+          this.stats.dropped++; return;
+        }
         let sample = null;
         try { sample = JSON.parse(t.text); } catch { this.stats.dropped++; return; }
-        this._pacingCbs.forEach((cb) => cb(sample, p.player));
+        if (!sample || typeof sample !== 'object' || Array.isArray(sample)) { this.stats.dropped++; return; }
+        this._pacingCbs.forEach((cb) => cb(sample, seat));
       }
     };
     ch.onclose = () => {
