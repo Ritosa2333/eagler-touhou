@@ -172,7 +172,7 @@
 
 ## 运行验收记录
 
-房间刷新、资源恢复与旁观初始化见[房间恢复验收](../../archive/thkkd-multiplayer-recovery-20261207/README.md)，当前流程见[开发指南](docs/DEVELOPMENT.md#对局中玩家断开)。
+房间当前接入与编译记录见[房间集成](../../archive/thkkd-multiplayer-room-integration-20261207/README.md)，流程见[开发指南](docs/DEVELOPMENT.md#对局中玩家断开)。mpr24 的测试范围见[历史验收](../../archive/thkkd-multiplayer-recovery-20261207/README.md)。
 
 79 号弹幕边界、软件 x87 数值恢复及跨平台逐位验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)。
 

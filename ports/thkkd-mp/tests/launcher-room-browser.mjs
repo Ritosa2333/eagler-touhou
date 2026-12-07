@@ -88,7 +88,9 @@ try{
     }
     await step('玩家掉线超过宽限后刷新自动恢复角色',async()=>{
       const phone=pages[1],location=phone.url();await attach(phone);await phone.goto('about:blank');await new Promise(resolve=>setTimeout(resolve,Number(parameters['offline-ms']||14000)));await phone.goto(location,{waitUntil:'networkidle0'});await phone.waitForSelector('#mpRoomCode',{visible:true,timeout:60000});
-      report.restored=await service(phone);if(flags.has('--manual-recovery'))await service(phone,'spectate');report.recovered=await viewing(phone,'returning player spectator');
+      report.restored=await service(phone);
+      if(report.restored.seat!=null){assert.equal(report.restored.seat,1);assert.equal(report.restored.spectatorRequested,false);return;}
+      if(flags.has('--manual-recovery'))await service(phone,'spectate');report.recovered=await viewing(phone,'returning player spectator');
       assert.equal(await runtime(pages[0]).evaluate(()=>__thkkdRuntime.network.finishSpectators()),true);
       await phone.waitForFunction(()=>document.querySelector('#gameFrame')?.contentWindow?.__thkkdRuntime?.network.spectator?.status().ended,{timeout:30000});
       const frame=runtime(phone);await frame.evaluate(async()=>{const r=__thkkdRuntime,run=JSON.parse(r.core.UTF8ToString(r.core._thkkd_sv_state())).run;await r.command({command:'spectator-playback',run,action:'pause'});await r.command({command:'spectator-playback',run,action:'seek',frame:900});});

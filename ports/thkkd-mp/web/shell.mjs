@@ -21,6 +21,7 @@ const saveRoot = '/savesthkkd-multiplayer', identity = { protocol, game, epoch, 
 let core, platform, configured = false, launched = false, roomOwned = false, roomPreview = false, stopping = false, first = false, options = { limitPresentationTo60: true, touchEnabled: false }, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
 let networkTimer = 0, networkLast = 0, spectatorBridge, spectatorSaveButton, localEffectFrame = 0, disconnecting = false, stopPromise;
 let liveDisconnect = false;
+let resourceBuffer, resourceTask;
 const mpSampleKeys = new Uint8Array(256);
 
 // 共享 BrowserPeerTransport 已在 __thkkdPeerTransport 暴露真实通道状态；这里只补充启动器读取的帧号与输入模式。
@@ -339,6 +340,42 @@ function networkTick() {
   } catch (error) { if (__thkkdRuntime.network?.localResults) { console.error(error); return; } void disconnected(error); }
 }
 
+async function initializeTitle() {
+  if (!resourceTask) resourceTask = (async () => {
+    let percent = -1;
+    emit('transfer', { mode: 'runtime', loaded: 0, total: resourceBuffer.byteLength });
+    await platform.load(resourceBuffer, value => {
+      const next = Math.floor(value * 100);
+      if (next === percent) return;
+      percent = next;
+      loading.textContent = `正在准备東方海恵堂资源 ${percent}%`;
+      emit('transfer', { mode: 'runtime', loaded: Math.round(value * resourceBuffer.byteLength), total: resourceBuffer.byteLength });
+    });
+    resourceBuffer = null;
+    await document.fonts.load('16px "Thkkd Unifont"'); await document.fonts.ready;
+  })();
+  await resourceTask;
+}
+async function prepareRoom() {
+  if (launched || options.replayViewer) throw Error('房间预览需要未启动的多人标题页');
+  if (roomPreview) return { presented: true };
+  await initializeTitle();
+  const limit60 = options.limitPresentationTo60 !== false;
+  platform.renderer.setSmoothing(!limit60);
+  core._thkkd_set_high_refresh(limit60 ? 0 : 1);
+  if (core._thkkd_word(0xa8ce58) !== 10 && core._thkkd_start() < 0) throw Error(nativeError());
+  input.clear(); lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
+  if (document.hidden) await platform.suspend();
+  else void platform.resume().catch(fatal);
+  roomPreview = true;
+  raf = requestAnimationFrame(previewFrame);
+  const deadline = performance.now() + 60000;
+  do {
+    if (stopping || errorBox.textContent || performance.now() > deadline) throw Error(errorBox.textContent || '房间标题初始化未完成');
+    await new Promise(requestAnimationFrame);
+  } while (core._thkkd_word(0xa8ce58) !== 10);
+  return { presented: true };
+}
 async function command(m) {
   if (stopping && ['configure', 'launch'].includes(m.command)) await stopPromise;
   if (input.command(m)) return {};
@@ -359,6 +396,7 @@ async function command(m) {
   case 'launch':
     if (!configured) throw Error('请先配置游戏');
     if (launched) throw Error('游戏已经运行');
+    await initializeTitle();
     cancelAnimationFrame(raf); raf = 0; roomPreview = false;
     input.clear(); input.resetRecording(); presentationClock.reset(); liveDisconnect = false; disconnecting = false; netplayState.active = false; globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
     if (options.netplayMode === 'lan') { core.eaglerOptions = { ...options }; await __thkkdRuntime.network.connect(await roomOptions(options)); }
@@ -375,24 +413,10 @@ async function command(m) {
       document.body.append(spectatorSaveButton);
     }
     raf = requestAnimationFrame(frame); emit('runtime-info', { renderer: 'WebGL2 Instanced / C++ NativeDisplay', architecture: protocol, version: 'thkkd-multiplayer-1' }); return {};
-  case 'prepare-room': {
+  case 'prepare-room':
     roomOwned = true;
-    if (launched) throw Error('房间预览启动状态无效');
-    cancelAnimationFrame(raf); raf = 0; roomPreview = false;
-    loading.textContent = '';
-    const limit60 = options.limitPresentationTo60 !== false;
-    platform.renderer.setSmoothing(!limit60);
-    core._thkkd_set_high_refresh(limit60 ? 0 : 1);
-    if (core._thkkd_word(0xa8ce58) !== 10) {
-      if (core._thkkd_start() < 0) throw Error(nativeError());
-    }
-    input.clear(); lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
-    if (document.hidden) await platform.suspend();
-    else void platform.resume().catch(fatal);
-    roomPreview = true;
-    raf = requestAnimationFrame(previewFrame);
-    return { presented: true };
-  }
+    if (options.netplayMode === 'lan') throw Error('房间预览需要未启动的多人标题页');
+    return prepareRoom();
   case 'list': return { files: listFiles() };
   case 'read': return { bytes: Array.from(core.FS.readFile(saveRoot + '/' + path(m.path))) };
   case 'write': { const name = path(m.path); if (!Array.isArray(m.bytes) && !(m.bytes instanceof Uint8Array)) throw Error('文件内容无效'); if (m.bytes.length > 64 * 1024 * 1024 || Array.from(m.bytes).some(n => !Number.isInteger(n) || n < 0 || n > 255)) throw Error('文件内容无效'); const full = saveRoot + '/' + name; core.FS.mkdirTree(full.slice(0, full.lastIndexOf('/'))); core.FS.writeFile(full, Uint8Array.from(m.bytes)); await sync(false); return {}; }
@@ -418,14 +442,8 @@ async function command(m) {
       loading.textContent = '';
       first = false;
       if (!options.replayViewer) {
-        const limit60 = options.limitPresentationTo60 !== false;
-        platform.renderer.setSmoothing(!limit60);
-        core._thkkd_set_high_refresh(limit60 ? 0 : 1);
-        if (core._thkkd_start() < 0) throw Error(nativeError());
-        if (document.hidden) await platform.suspend();
-        else void platform.resume().catch(fatal);
-        roomPreview = true; lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
-        raf = requestAnimationFrame(previewFrame);
+        stopping = false;
+        await prepareRoom();
       } else {
         await platform.suspend();
       }
@@ -470,12 +488,9 @@ const initialized = (async () => {
     savedQueue = savedQueue.then(() => sync(false)).catch(fatal);
   };
   core.FS.mkdirTree(saveRoot); core.FS.mount(core.IDBFS, {}, saveRoot); await sync(true); core.FS.mkdirTree(saveRoot + '/replay');
-  let buffer;
-  if (parent !== window && typeof parent.__eaglerPrepareManagedRuntimeDataV1 === 'function') buffer = (await parent.__eaglerPrepareManagedRuntimeDataV1({ game, generation: query.get('gameGeneration'), epoch })).buffer;
-  else if (query.get('standalone') === '1') { const response = await fetch(query.get('data') || './thkkd.data'); if (!response.ok) throw Error('DATA 加载失败'); buffer = await response.arrayBuffer(); }
+  if (parent !== window && typeof parent.__eaglerPrepareManagedRuntimeDataV1 === 'function') resourceBuffer = (await parent.__eaglerPrepareManagedRuntimeDataV1({ game, generation: query.get('gameGeneration'), epoch })).buffer;
+  else if (query.get('standalone') === '1') { const response = await fetch(query.get('data') || './thkkd.data'); if (!response.ok) throw Error('DATA 加载失败'); resourceBuffer = await response.arrayBuffer(); }
   else throw Error('请从 eagler-touhou 启动東方海恵堂');
-  await platform.load(buffer, value => loading.textContent = `正在准备東方海恵堂资源 ${Math.round(value * 100)}%`);
-  await document.fonts.load('16px "Thkkd Unifont"'); await document.fonts.ready;
   const simulation = new MultiplayerSimulation(core, platform);
   globalThis.__thkkdRuntime = { core, platform, input, command, stop, simulation, network: new NetworkSession(simulation), status: () => ({ launched, stopping, first, logicFrames, displayFrames }) };
   __thkkdRuntime.network.onComplete = completeMultiplayer;

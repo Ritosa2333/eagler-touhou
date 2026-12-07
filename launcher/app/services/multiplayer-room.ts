@@ -210,7 +210,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let launchedSpectatorSerial = 0,
     spectatorResumeSerial = 0;
   let resourceRetrySpectatorSerial = 0;
-  let restorePlayer = false;
   let appliedStartSerial = 0;
   let pendingRestartSerial = 0;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
@@ -786,18 +785,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           setRoomName(name);
         }
         reportRoomReturn();
-        if (restorePlayer && room?.synced) {
-          restorePlayer = false;
-          if (room.phase === 'running' && !ports.isLaunched()) {
-            autoSeat = false;
-            if (send({type:'spectate',name:state.displayName,recover:true,serial:state.startSerial})) {
-              state.seat = null;
-              state.ready = false;
-              state.spectatorRequested = true;
-              publish();
-            }
-          }
-        }
         if (reconnecting && state.seat == null && state.spectatorRequested &&
             (spectatorFollowsRestart() || product === 'th075mp' &&
              !room?.spectators?.some(spectator => spectator.clientId === clientId))) {
@@ -912,7 +899,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('error', () => {});
   }
   function resetRoom() {
-    restorePlayer = false;
     initialRoomName = undefined;
     state.roomNames = false;
     state.roomNameStatus = null;
@@ -974,10 +960,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetRoom();
     hydrateProduct(restoredProduct);
     stopped = false;
-    intent = invite.a || '';
+    intent = invite.a || 'join';
     state.fromDirectory = invite.f === true;
     const spectatorEntry = intent === 'join' && invite.s === true;
-    autoSeat = state.fromDirectory && intent === 'join' && !spectatorEntry;
+    autoSeat = intent === 'join' && !spectatorEntry && (state.fromDirectory || saved?.seat != null);
     const created = state.fromDirectory && intent === 'create';
     initialRoomName = created ? saved?.initialRoomName : undefined;
     const requestedCount = invite.p;
@@ -1013,8 +999,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.seat = spectatorEntry ? null : (saved?.seat ?? (created ? 0 : null));
     state.ready = !!saved?.ready;
     state.spectatorRequested = spectatorEntry || !!saved?.spectatorRequested;
-    restorePlayer = restoredProduct === 'thkkdmp' && !spectatorEntry && saved?.seat != null;
-    if (restorePlayer) autoSeat = true;
     state.roomSettingsOpen = !!saved?.roomSettingsOpen;
     state.timingChoice = 'auto';
     state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && config.inputTiming?.rollbackDefault !== false;

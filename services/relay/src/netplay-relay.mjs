@@ -2305,18 +2305,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
 
     if (message.type === 'spectate') {
-      const run = room.runs.get(String(room.lobby.startSerial));
-      const recovering = room.id.startsWith('thkkdmp-') && message.recover === true &&
-        message.serial === room.lobby.startSerial && room.lobby.phase === 'running' &&
-        run?.lobbyClientIds?.includes(clientId) && run.memberIds.get(clientId) === memberId;
-      if (room.lobby.phase !== 'lobby' && lobbySeatOf(room, clientId) >= 0 && !recovering) {
+      if (room.lobby.phase !== 'lobby' && lobbySeatOf(room, clientId) >= 0) {
         sendLobby(socket, { type: 'error', error: '对局中的玩家不能切换为观众' });
         return;
-      }
-      if (recovering) {
-        releaseMemberTransports(roomId, clientId);
-        run.returnedLobbyClients.add(clientId);
-        if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
       }
       const seatChanged = clearLobbySeat(room, clientId);
       const spectatorChanged = !room.lobby.spectators.has(clientId);

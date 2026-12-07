@@ -1,6 +1,6 @@
 # 文档总表
 
-共 936 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 937 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -725,6 +725,7 @@
 | 历史记录 | [archive/thkkd-multiplayer-recovery-20261207/README.md](../archive/thkkd-multiplayer-recovery-20261207/README.md) | 海恵堂房间恢复与旁观验收 |
 | 历史记录 | [archive/thkkd-multiplayer-refinement-20261127/README.md](../archive/thkkd-multiplayer-refinement-20261127/README.md) | 東方海恵堂联机 mp-r2 验收 |
 | 历史记录 | [archive/thkkd-multiplayer-replay-version-20261129/README.md](../archive/thkkd-multiplayer-replay-version-20261129/README.md) | 海惠堂联机 Replay 版本 0.4 验收（2026-11-29） |
+| 历史记录 | [archive/thkkd-multiplayer-room-integration-20261207/README.md](../archive/thkkd-multiplayer-room-integration-20261207/README.md) | 海恵堂公共房间流程接入 |
 | 历史记录 | [archive/thkkd-multiplayer-rollback-20261127/README.md](../archive/thkkd-multiplayer-rollback-20261127/README.md) | 海恵堂多人回滚与录像验收 |
 | 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/README.md](../archive/thkkd-multiplayer-terminal-save-20261129/README.md) | 海恵堂联机终局收尾与原生录像保存验收（2026-11-29） |
 | 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md](../archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md) | 测试清单（源码验收，未重新打包） |

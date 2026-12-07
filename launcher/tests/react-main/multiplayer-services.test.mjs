@@ -967,7 +967,7 @@ test('a reconnect snapshot recovers a missed player start exactly once', async (
   f.service.dispose();
 });
 
-for (const expired of [false,true]) test(`THkkd refreshed player recovers as observer in a running game, expired=${expired}`, async () => {
+for (const expired of [false,true]) test(`THkkd refreshed room follows shared seat selection, expired=${expired}`, async () => {
   const f=roomFixture();
   f.sessions.save('thkkdmp',{room:{code:'4321',playerCount:2,difficulty:1,created:false},seat:1,ready:true,spectatorRequested:false});
   f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:'thkkdmp',r:'4321'}));await flush();
@@ -975,11 +975,14 @@ for (const expired of [false,true]) test(`THkkd refreshed player recovers as obs
   const seats=[{clientId:'host',name:'A',loadout:0,ready:true},expired?null:{clientId:id,name:'B',loadout:7,ready:true}];
   const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,seats,runLoadouts:[0,7]});
   socket.message({type:'state',room});await flush();
-  assert.equal(socket.sent.filter(m=>m.type==='spectate'&&m.recover===true&&m.serial===4).length,1);
+  assert.equal(socket.sent.filter(m=>m.type==='spectate').length,expired?1:0);
+  assert.equal(f.service.getSnapshot().seat,expired?null:1);
   assert.equal(f.events.filter(e=>e[0]==='launch').length,0);
-  socket.message({type:'spectator-start',serial:4,room:{...room,seats:[seats[0],null],spectators:[{clientId:id,name:'B'}]}});await flush();
-  assert.equal(f.events.filter(e=>e[0]==='launch').length,1);
-  assert.equal(f.events.find(e=>e[0]==='launch')[1].runtimeOptions.netplaySpectator,true);
+  if(expired){
+    socket.message({type:'spectator-start',serial:4,room:{...room,seats:[seats[0],null],spectators:[{clientId:id,name:'B'}]}});await flush();
+    assert.equal(f.events.filter(e=>e[0]==='launch').length,1);
+    assert.equal(f.events.find(e=>e[0]==='launch')[1].runtimeOptions.netplaySpectator,true);
+  }
   f.service.dispose();
 });
 
