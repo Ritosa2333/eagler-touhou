@@ -30,7 +30,6 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/relay/server/spectator-frame.mjs",
   "services/turn/render-coturn-config.cjs",
   "services/turn/turn.env.example",
-  "services/verify/verify-origin-cutover.mjs",
   "services/verify/verify-hsts-cutover.mjs",
   "services/verify/verify-public-relay-fallback.mjs",
   "services/verify/verify-public-targeted-relay.mjs",

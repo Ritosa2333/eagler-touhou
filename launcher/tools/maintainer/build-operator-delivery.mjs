@@ -94,7 +94,6 @@ try {
   const mappings = [
     ["../services/turn/render-coturn-config.cjs", "services/turn/render-coturn-config.cjs"],
     ["../services/turn/turn.env.example", "services/turn/turn.env.example"],
-    ["scripts/verify-origin-cutover.mjs", "services/verify/verify-origin-cutover.mjs"],
     ["scripts/verify-hsts-cutover.mjs", "services/verify/verify-hsts-cutover.mjs"],
     ["tools/maintainer/verify-public-relay-fallback.mjs", "services/verify/verify-public-relay-fallback.mjs"],
     ["tools/maintainer/verify-public-targeted-relay.mjs", "services/verify/verify-public-targeted-relay.mjs"],
