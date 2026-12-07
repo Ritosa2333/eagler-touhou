@@ -104,6 +104,7 @@ export interface NormalizedMultiplayerLobbySnapshot {
   swarmSelected?: boolean;
   startupRoutes?: StartupRoute[];
   seats: Array<MultiplayerLobbySeat | null>;
+  runLoadouts?: number[];
   localSeat: number | null;
   localSpectator: boolean;
 }
@@ -200,6 +201,9 @@ export function normalizeMultiplayerLobbySnapshot(
       ? rawLimit
       : policy.predictionLimit;
   const normalizedLoadoutCount = normalizedNonNegativeLimit(loadouts.length);
+  if (source.runLoadouts !== undefined && (!Array.isArray(source.runLoadouts) ||
+      source.runLoadouts.length !== playerCount || source.runLoadouts.some(value =>
+        !Number.isInteger(value) || value < 0 || value >= normalizedLoadoutCount))) return null;
   const settingsVersion = Math.max(1, Math.trunc(Number(source.settingsVersion) || 1));
 
   const spectators: MultiplayerLobbySpectator[] = Array.isArray(source.spectators)
@@ -259,6 +263,7 @@ export function normalizeMultiplayerLobbySnapshot(
 
   return {
     playerCount,
+    ...(Array.isArray(source.runLoadouts) ? {runLoadouts: [...source.runLoadouts] as number[]} : {}),
     ...(source.th19Rules!==undefined?{th19Rules:[...source.th19Rules as number[]]}:{}),
     ...(source.initialSpares!==undefined?{initialSpares:source.initialSpares as number}:{}),
     ...(source.initialBombs!==undefined?{initialBombs:source.initialBombs as number}:{}),

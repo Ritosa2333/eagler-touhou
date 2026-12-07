@@ -107,6 +107,7 @@ export interface MultiplayerRoomState {
   created: boolean;
   connection?: MultiplayerConnectionState;
   seats?: NormalizedMultiplayerLobbySnapshot['seats'] | null;
+  runLoadouts?: NormalizedMultiplayerLobbySnapshot['runLoadouts'];
   spectators?: NormalizedMultiplayerLobbySnapshot['spectators'];
   spectatorCount?: number;
   spectatorTimeline?: boolean;

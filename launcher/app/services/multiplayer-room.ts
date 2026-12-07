@@ -210,6 +210,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let launchedSpectatorSerial = 0,
     spectatorResumeSerial = 0;
   let resourceRetrySpectatorSerial = 0;
+  let restorePlayer = false;
   let appliedStartSerial = 0;
   let pendingRestartSerial = 0;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
@@ -544,6 +545,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       predictionReserve: normalized.predictionReserve ?? 2,
       timing: normalized.timing ?? null,
       runtimeGeneration: normalized.runtimeGeneration,
+      runLoadouts: normalized.runLoadouts,
       swarmSelected: normalized.swarmSelected,
       startupRoutes: normalized.startupRoutes,
       adonisMode: normalized.adonisMode ?? 0,
@@ -784,6 +786,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           setRoomName(name);
         }
         reportRoomReturn();
+        if (restorePlayer && room?.synced) {
+          restorePlayer = false;
+          if (room.phase === 'running' && !ports.isLaunched()) {
+            autoSeat = false;
+            if (send({type:'spectate',name:state.displayName,recover:true,serial:state.startSerial})) {
+              state.seat = null;
+              state.ready = false;
+              state.spectatorRequested = true;
+              publish();
+            }
+          }
+        }
         if (reconnecting && state.seat == null && state.spectatorRequested &&
             (spectatorFollowsRestart() || product === 'th075mp' &&
              !room?.spectators?.some(spectator => spectator.clientId === clientId))) {
@@ -898,6 +912,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('error', () => {});
   }
   function resetRoom() {
+    restorePlayer = false;
     initialRoomName = undefined;
     state.roomNames = false;
     state.roomNameStatus = null;
@@ -998,6 +1013,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.seat = spectatorEntry ? null : (saved?.seat ?? (created ? 0 : null));
     state.ready = !!saved?.ready;
     state.spectatorRequested = spectatorEntry || !!saved?.spectatorRequested;
+    restorePlayer = restoredProduct === 'thkkdmp' && !spectatorEntry && saved?.seat != null;
+    if (restorePlayer) autoSeat = true;
     state.roomSettingsOpen = !!saved?.roomSettingsOpen;
     state.timingChoice = 'auto';
     state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && config.inputTiming?.rollbackDefault !== false;
@@ -1434,7 +1451,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     });
     const defaults = primary.length ? primary : [0];
     const loadouts = Array.from({ length: 3 }, (_, index) => {
-      const choice = room!.seats?.[index]?.loadout ?? defaults[index % defaults.length] ?? 0;
+      const choice = (product === 'thkkdmp' && room!.phase !== 'lobby' ? room!.runLoadouts?.[index] : undefined) ?? room!.seats?.[index]?.loadout ?? defaults[index % defaults.length] ?? 0;
       const loadout =
         config.loadouts[normalizePreferredLoadout(choice, config.loadouts.length)] ??
         config.loadouts[0];
@@ -1646,16 +1663,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   function retryPreparation() {
     if (!room || !['cancelled', 'failed'].includes(state.preparation?.status || '')) return;
-    const owned = context(), spectatorSerial = resourceRetrySpectatorSerial;
     ports.beforePreparationRetry?.();
     preparation = null;
-    void prepareResources().then(() => {
-      if (!owned.isCurrent() || !spectatorSerial || resourceRetrySpectatorSerial !== spectatorSerial ||
-          state.startSerial !== spectatorSerial || !state.spectatorRequested || state.seat != null ||
-          room?.phase === 'lobby' || state.preparation?.status !== 'ready' || state.launchBusy || ports.isLaunched()) return;
-      resourceRetrySpectatorSerial = 0;
-      void launch();
-    });
+    const owned = context();
+    void prepareResources().then(() => {if (owned.isCurrent()) resumePreparedSpectator();});
+  }
+  function resumePreparedSpectator() {
+    if (!resourceRetrySpectatorSerial || state.startSerial !== resourceRetrySpectatorSerial ||
+        !state.spectatorRequested || state.seat != null || !room || room.phase === 'lobby' ||
+        state.preparation?.status !== 'ready' || state.launchBusy || ports.isLaunched()) return;
+    resourceRetrySpectatorSerial = 0;
+    void launch();
   }
   function resourcesChanged() {
     if (!room || ports.isLaunched() || settingsReloadPending) return;
@@ -1665,7 +1683,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.ready = false;
     send({type: 'resources-changed'});
     if (state.seat != null) send({type: 'set-ready', ready: false, ...input()});
-    void prepareResources();
+    void prepareResources().then(resumePreparedSpectator);
   }
   /** Replay/file ownership may temporarily use the sole iframe without leaving
    * membership. This pause is not a download failure or a manual-import intent. */
@@ -1690,7 +1708,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (importing) reportProgress({ ...state.preparation, status: 'importing' });
     else {
       preparation = null;
-      void prepareResources();
+      void prepareResources().then(resumePreparedSpectator);
     }
   }
   function movePlayerToSpectator(index: number, targetClientId: string) {

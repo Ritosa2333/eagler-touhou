@@ -7,7 +7,7 @@ export class SpectatorSession {
   restore(bytes,frame){
     if(frame!==0)throw Error('旁观回放需要完整开局输入根');const header=validateReplayHeader(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
     const expected={...this.network.options,selections:this.network.options.selections.slice(0,this.network.options.count)};
-    if(JSON.stringify(header.session)!==JSON.stringify(expected))throw Error('旁观初始状态与房间不同');
+    if(['count','host','difficulty','seed','challenge'].some(key=>header.session[key]!==expected[key])||header.session.selections.some((value,index)=>value!==expected.selections[index]))throw Error('旁观初始状态与房间不同');
     const timing=header.network;if(!timing||timing.contractHash!==this.network.contractHash||timing.mode!==this.network.mode||!Number.isInteger(timing.delay)||timing.delay<0||timing.delay>9)throw Error('旁观开局契约不同');
     let abi=this.network.abi;if(timing.mode==='delay')abi=(abi^(0x41440000|256|(timing.delay<<4)))>>>0;if(abi!==this.status().abi)throw Error('旁观协议身份不同');
     this.header=header;this.ready=false;this.restores++;this.simulation.platform.setSeeking(true);this.simulation.start(header.session,{readOnly:true});

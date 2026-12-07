@@ -172,6 +172,8 @@
 
 ## 运行验收记录
 
+房间刷新、资源恢复与旁观初始化见[房间恢复验收](../../archive/thkkd-multiplayer-recovery-20261207/README.md)，当前流程见[开发指南](docs/DEVELOPMENT.md#对局中玩家断开)。
+
 79 号弹幕边界、软件 x87 数值恢复及跨平台逐位验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)。
 
 [本轮多人核心记录](../../archive/thkkd-multiplayer-core-20261127/README.md)覆盖独立构建、322 条合作模块断言、两／三人九机体 18 组真实帧及绘制身份检查、三人 1800 帧实际战斗，以及六份单机长录像完整播放。多人 HUD、本机标记与队友透明度已完成本轮画面检查。

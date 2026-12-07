@@ -16,7 +16,8 @@ try{
     },{url:room.urls[local],local,kind})));
     await Promise.all(pages.map(page=>page.waitForFunction(()=>__admissionError!==null,{timeout:45000,polling:50})));
     const rows=await Promise.all(pages.map(page=>page.evaluate(()=>({error:__admissionError,started:__thkkdRuntime.network.started,status:__thkkdRuntime.network.status()}))));
-    for(const row of rows){assert.equal(row.started,false);assert.equal(row.status.captured,0);assert.ok(row.error.length>0);}
+    for(const row of rows){assert.equal(row.started,false);assert.equal(row.status.captured,0);assert.ok(row.error.length>0);assert.doesNotMatch(row.error,/Aborted|RuntimeError|unreachable/);}
+    for(const page of pages)assert.ok(Number.isInteger(await page.evaluate(()=>__thkkdRuntime.core._thkkd_word(0xa8ce58))));
     report.rows.push({kind,peers:rows,result:'passed'});console.log(JSON.stringify(report.rows.at(-1)));
     await Promise.all(pages.map(page=>page.evaluate(()=>{clearInterval(__admissionTimer);__thkkdRuntime.network.close();})));
   }

@@ -365,7 +365,7 @@ async function command(m) {
     else if (core._thkkd_start() < 0) throw Error(nativeError());
     core._thkkd_mp_set_local_results(0);
     core._thkkd_set_always_hitbox(options.alwaysHitbox ? 1 : 0);
-    await platform.resume(); launchSerial = m.launchSerial; launched = true; first = false; lastTime = null; accumulator = 1000 / 60; healthTime = performance.now(); logicFrames = 0; displayFrames = 0;
+    void platform.resume().catch(fatal); launchSerial = m.launchSerial; launched = true; first = false; lastTime = null; accumulator = 1000 / 60; healthTime = performance.now(); logicFrames = 0; displayFrames = 0;
     if (__thkkdRuntime.network.connected) { networkLast = performance.now(); networkTimer = setInterval(networkTick, 8); }
     publishNetplay();
     if (__thkkdRuntime.network.spectator) {
@@ -388,7 +388,7 @@ async function command(m) {
     }
     input.clear(); lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
     if (document.hidden) await platform.suspend();
-    else await platform.resume();
+    else void platform.resume().catch(fatal);
     roomPreview = true;
     raf = requestAnimationFrame(previewFrame);
     return { presented: true };
@@ -423,7 +423,7 @@ async function command(m) {
         core._thkkd_set_high_refresh(limit60 ? 0 : 1);
         if (core._thkkd_start() < 0) throw Error(nativeError());
         if (document.hidden) await platform.suspend();
-        else await platform.resume();
+        else void platform.resume().catch(fatal);
         roomPreview = true; lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
         raf = requestAnimationFrame(previewFrame);
       } else {

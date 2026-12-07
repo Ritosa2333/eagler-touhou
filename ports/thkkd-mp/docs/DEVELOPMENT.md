@@ -43,6 +43,12 @@ powershell -ExecutionPolicy Bypass -File ports/thkkd-mp/scripts/build-site.ps1
 
 验收脚本 `network-disconnect-browser.mjs` 检查两种通道下断线画面冻结、不自动生成录像、连接视图字段和旁观中断；`launcher-room-browser.mjs --spectator --disconnect` 检查启动器连接窗口的标题、暂停画面、返回房间按钮和不出现错误 Toast。
 
+刷新后的页面在大厅恢复原席位；对局已经运行时，以原房间成员身份请求旁观恢复，Relay 核对当前局次与成员归属后释放旧玩家通道，并登记该玩家已经退回房间。大厅席位会随离线宽限释放，本局机体配置由 Relay 在开局保存为 `runLoadouts`，旁观 Runtime 使用这份配置初始化。资源导入与重试只接续当前局次已经获准的旁观启动。
+
+房间预览、启动与返回房间不等待浏览器的音频解锁，后续键盘或触控交互恢复声音。网络与旁观边界通过返回值传递错误；正式构建关闭 C++ 异常时，契约冲突、超时和错误输入仍能返回明确原因并保留 Runtime。
+
+`launcher-room-browser.mjs --recovery --site=<站点> --relay-port=0` 验证无资源观众导入、离线超过宽限后刷新和同帧摘要；增加 `--player-only --offline-ms=500` 检查宽限内刷新。测试站点清单始终指向本次创建的临时 Relay。执行记录见[房间恢复验收](../../../archive/thkkd-multiplayer-recovery-20261207/README.md)。
+
 ## 验收入口
 
 ```powershell

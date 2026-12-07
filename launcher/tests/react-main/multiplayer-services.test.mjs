@@ -967,6 +967,22 @@ test('a reconnect snapshot recovers a missed player start exactly once', async (
   f.service.dispose();
 });
 
+for (const expired of [false,true]) test(`THkkd refreshed player recovers as observer in a running game, expired=${expired}`, async () => {
+  const f=roomFixture();
+  f.sessions.save('thkkdmp',{room:{code:'4321',playerCount:2,difficulty:1,created:false},seat:1,ready:true,spectatorRequested:false});
+  f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:'thkkdmp',r:'4321'}));await flush();
+  const id=f.identity.lobbyClientId('thkkdmp'),socket=f.sockets[0];socket.open();
+  const seats=[{clientId:'host',name:'A',loadout:0,ready:true},expired?null:{clientId:id,name:'B',loadout:7,ready:true}];
+  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,seats,runLoadouts:[0,7]});
+  socket.message({type:'state',room});await flush();
+  assert.equal(socket.sent.filter(m=>m.type==='spectate'&&m.recover===true&&m.serial===4).length,1);
+  assert.equal(f.events.filter(e=>e[0]==='launch').length,0);
+  socket.message({type:'spectator-start',serial:4,room:{...room,seats:[seats[0],null],spectators:[{clientId:id,name:'B'}]}});await flush();
+  assert.equal(f.events.filter(e=>e[0]==='launch').length,1);
+  assert.equal(f.events.find(e=>e[0]==='launch')[1].runtimeOptions.netplaySpectator,true);
+  f.service.dispose();
+});
+
 test('room snapshots do not start a lobby, an already running round or an unadmitted spectator', async () => {
   for (const phase of ['lobby', 'running', 'playing']) {
     const f = await joinedRoom(),
@@ -2032,6 +2048,34 @@ test('spectator resource recovery requires a pending authorized launch and curre
     assert.equal(f.events.filter((e) => e[0] === 'launch').length, 0, mode);
     f.service.dispose();
   }
+});
+
+test('THkkd observer uses the run loadouts after a player seat expires', async () => {
+  const f = roomFixture();
+  f.service.enterRoom('thkkdmp', '1234', false);
+  await flush();
+  const socket = f.sockets[0];socket.open();
+  const room = roomState('host', {phase:'running', spectatorTimeline:true, startSerial:4,
+    runLoadouts:[2,7], seats:[{clientId:'host',name:'A',loadout:2,ready:true},null]});
+  socket.message({type:'state',room});f.service.spectate();
+  socket.message({type:'spectator-start',serial:4,room});await flush();
+  assert.deepEqual(f.events.find(e=>e[0]==='launch')[1].runtimeOptions.netplayLoadouts.slice(0,2),
+    [{character:0,shot:2},{character:2,shot:1}]);
+  f.service.dispose();
+});
+
+test('THkkd admitted observer resumes after a cancelled preparation is replaced by manual import', async () => {
+  let installed=false;
+  const f=roomFixture({prepareResources:async context=>{
+    if(!installed)await new Promise((resolve,reject)=>context.signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true}));
+  }});
+  f.service.enterRoom('thkkdmp','1234',false);await flush();const socket=f.sockets[0];socket.open();
+  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4});
+  socket.message({type:'state',room});f.service.spectate();socket.message({type:'spectator-start',serial:4,room});await flush();
+  f.service.cancelPreparation();f.service.setImporting(true);await flush();
+  installed=true;f.service.setImporting(false);await flush();
+  assert.equal(f.events.filter(e=>e[0]==='launch').length,1);
+  f.service.dispose();
 });
 
 test('an in-flight spectator resource retry cannot launch after role departure or owner disposal', async () => {

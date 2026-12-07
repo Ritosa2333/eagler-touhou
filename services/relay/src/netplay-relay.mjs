@@ -1564,6 +1564,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.initialInputDelay = room.lobby.inputDelay;
   run.restartFrom = restartFrom;
   run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
+  if (room.id.startsWith('thkkdmp-')) run.loadouts = activeSeats.map(entry => entry.loadout);
   const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
   run.playerCount = room.lobby.playerCount;
   run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
@@ -1767,6 +1768,7 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    ...(run?.loadouts ? {runLoadouts: [...run.loadouts]} : {}),
     restartAvailable,
     ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
     ...(vote ? {restartVote: {
@@ -2303,9 +2305,18 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
 
     if (message.type === 'spectate') {
-      if (room.lobby.phase !== 'lobby' && lobbySeatOf(room, clientId) >= 0) {
+      const run = room.runs.get(String(room.lobby.startSerial));
+      const recovering = room.id.startsWith('thkkdmp-') && message.recover === true &&
+        message.serial === room.lobby.startSerial && room.lobby.phase === 'running' &&
+        run?.lobbyClientIds?.includes(clientId) && run.memberIds.get(clientId) === memberId;
+      if (room.lobby.phase !== 'lobby' && lobbySeatOf(room, clientId) >= 0 && !recovering) {
         sendLobby(socket, { type: 'error', error: '对局中的玩家不能切换为观众' });
         return;
+      }
+      if (recovering) {
+        releaseMemberTransports(roomId, clientId);
+        run.returnedLobbyClients.add(clientId);
+        if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
       }
       const seatChanged = clearLobbySeat(room, clientId);
       const spectatorChanged = !room.lobby.spectators.has(clientId);

@@ -1,5 +1,4 @@
 #pragma once
-#include "core/shared/ThrowGuard.hpp"
 #include "InputFrame.hpp"
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
 #include <eagler/netplay/SpectatorStagePlayback.hpp>
@@ -7,7 +6,6 @@
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include <emscripten.h>
-#include <stdexcept>
 
 EM_JS(int,thkkd_spectator_restore,(const unsigned char* bytes,unsigned size,unsigned frame),{
     return Module.thkkdSpectator.restore(HEAPU8.slice(bytes,bytes+size),frame)?1:0;
@@ -29,14 +27,14 @@ class SpectatorBridge {
     bool publishing_=false,viewer_=false,ended_=false,reconnecting_=false,was_paused_=false,was_live_=true,interrupted_=false;
     unsigned previous_position_=0,reconnects_=0,recorded_=0;
     bool send(const std::vector<std::uint8_t>& packet){return wire_.SendSpectator(packet.data(),packet.size());}
-    static void require(bool okay,const char* text){if(!okay)THKKD_THROW((std::runtime_error(text)));}
+    bool require(bool okay,const char* text){if(!okay)error_=text;return okay;}
 public:
     explicit SpectatorBridge(Netplay::BrowserPeerTransport& wire):wire_(wire){}
     void Clear(){publisher_={};playback_.Clear();view_.Clear();initializer_.clear();incoming_.clear();exported_.clear();header_.clear();error_.clear();publishing_=viewer_=ended_=reconnecting_=interrupted_=false;recorded_=reconnects_=previous_position_=0;was_paused_=false;was_live_=true;expected_={};}
-    void BeginPublisher(const Netplay::SessionConfig& config,const std::uint8_t* data,unsigned size){
-        require(size&&size<=Netplay::SpectatorStageMaxStateBytes&&config.localPlayer==0,"旁观发布开局参数无效");
-        expected_=config;initializer_.assign(data,data+size);require(publisher_.Reset('K',config.playerCount,config.sessionId,config.gameplayAbi),"旁观发布参数无效");
-        wire_.BeginSpectatorSession(config.sessionId,config.seed);publishing_=true;
+    bool BeginPublisher(const Netplay::SessionConfig& config,const std::uint8_t* data,unsigned size){
+        if(!require(size&&size<=Netplay::SpectatorStageMaxStateBytes&&config.localPlayer==0,"旁观发布开局参数无效"))return false;
+        expected_=config;initializer_.assign(data,data+size);if(!require(publisher_.Reset('K',config.playerCount,config.sessionId,config.gameplayAbi),"旁观发布参数无效"))return false;
+        wire_.BeginSpectatorSession(config.sessionId,config.seed);publishing_=true;return true;
     }
     bool Record(unsigned frame,unsigned stage,unsigned boss,const std::array<Netplay::FrameInput,3>& values){
         if(!publishing_||!error_.empty())return false;
@@ -54,44 +52,45 @@ public:
         }
     }
     bool Finish(unsigned frame){if(!publishing_||ended_)return ended_;if(!publisher_.Finish(frame,[&](const auto& packet){return send(packet);}))return false;ended_=true;wire_.StopSpectators(true);return true;}
-    void BeginViewer(const char* url,const char* id,const Netplay::SessionConfig& config){
-        expected_=config;viewer_=true;require(wire_.ConnectSpectator(url,id,config.playerCount,true),"旁观通道创建失败");
+    bool BeginViewer(const char* url,const char* id,const Netplay::SessionConfig& config){
+        expected_=config;viewer_=true;return require(wire_.ConnectSpectator(url,id,config.playerCount,true),"旁观通道创建失败");
     }
-    void Pump(){
+    bool Pump(){
         std::uint64_t session;std::uint32_t seed;
         if(wire_.TakeSpectatorSession(&session,&seed)){
-            require(session==expected_.sessionId&&seed==expected_.seed,"旁观会话与房间参数不同");
+            if(!require(session==expected_.sessionId&&seed==expected_.seed,"旁观会话与房间参数不同"))return false;
             if(playback_.Ready()){reconnecting_=true;was_paused_=playback_.Paused();was_live_=playback_.Following();previous_position_=playback_.Position();++reconnects_;}
             playback_.Clear();header_.clear();
         }
         for(unsigned n=0;n<8192&&wire_.Poll(&incoming_);++n){
             if(Netplay::IsSpectatorStageEvent(incoming_.data(),incoming_.size())){
-                Netplay::SpectatorStageEvent event;require(Netplay::DecodeSpectatorStageEvent(incoming_.data(),incoming_.size(),&event),"旁观事件格式无效");
-                require(event.game=='K'&&event.sessionId==expected_.sessionId&&event.playerCount==expected_.playerCount,"旁观事件身份无效");
-                if(event.kind==Netplay::SpectatorEventKind::Checkpoint){require(event.schema==1,"旁观开局版本无效");if(playback_.History().Segments().empty())require(event.frame==0,"旁观缺少开局输入根");}
-                require(playback_.Receive(event),"旁观事件顺序无效");
+                Netplay::SpectatorStageEvent event;if(!require(Netplay::DecodeSpectatorStageEvent(incoming_.data(),incoming_.size(),&event),"旁观事件格式无效"))return false;
+                if(!require(event.game=='K'&&event.sessionId==expected_.sessionId&&event.playerCount==expected_.playerCount,"旁观事件身份无效"))return false;
+                if(event.kind==Netplay::SpectatorEventKind::Checkpoint){if(!require(event.schema==1,"旁观开局版本无效"))return false;if(playback_.History().Segments().empty()&&!require(event.frame==0,"旁观缺少开局输入根"))return false;}
+                if(!require(playback_.Receive(event),"旁观事件顺序无效"))return false;
                 if(event.kind==Netplay::SpectatorEventKind::Bootstrap){
                     if(reconnecting_&&was_paused_){playback_.Control(Playback::Action::Pause);playback_.Control(Playback::Action::Seek,std::min(previous_position_,playback_.Edge()));}
                     else playback_.Control(reconnecting_&&!was_live_?Playback::Action::Seek:Playback::Action::Live,std::min(previous_position_,playback_.Edge()));
                     reconnecting_=false;
                 }
             }else{
-                Netplay::SpectatorFramePacket packet;require(Netplay::DecodeSpectatorFramePacket(incoming_.data(),incoming_.size(),&packet),"旁观输入格式无效");
-                for(unsigned i=0;i<packet.playerCount;++i)require(valid_input(packet.inputs[i]),"旁观席位输入无效");
-                require(playback_.Receive(packet),"旁观输入缺帧或重复");
+                Netplay::SpectatorFramePacket packet;if(!require(Netplay::DecodeSpectatorFramePacket(incoming_.data(),incoming_.size(),&packet),"旁观输入格式无效"))return false;
+                for(unsigned i=0;i<packet.playerCount;++i)if(!require(valid_input(packet.inputs[i]),"旁观席位输入无效"))return false;
+                if(!require(playback_.Receive(packet),"旁观输入缺帧或重复"))return false;
             }
         }
         if(!playback_.History().Ended()&&wire_.Failed()){
-            require(playback_.Ready(),wire_.LastError().c_str());
+            if(!require(playback_.Ready(),wire_.LastError().c_str()))return false;
             // 永久断线后封闭本地已收到的连续前缀，保留独立的中断标志。
             const auto& history=playback_.History();auto end=history.Segments().back().checkpoint;
             end.kind=Netplay::SpectatorEventKind::End;end.frame=history.Received();end.serial=history.Serial()+1;end.state.clear();
-            require(playback_.Receive(end),"旁观中断前缀封闭失败");interrupted_=true;error_=wire_.LastError();
+            if(!require(playback_.Receive(end),"旁观中断前缀封闭失败"))return false;interrupted_=true;error_=wire_.LastError();
         }
+        return true;
     }
-    void Step(unsigned budget){
+    bool Step(unsigned budget){
         const auto deadline=emscripten_get_now()+6;
-        require(playback_.Step([](const auto& checkpoint){return thkkd_spectator_restore(checkpoint.state.data(),unsigned(checkpoint.state.size()),checkpoint.frame)!=0;},
+        return require(playback_.Step([](const auto& checkpoint){return thkkd_spectator_restore(checkpoint.state.data(),unsigned(checkpoint.state.size()),checkpoint.frame)!=0;},
             [](const auto& packet,bool seeking){std::array<unsigned,9> held{};for(unsigned i=0;i<packet.playerCount;++i)pack_input(packet.inputs[i],held.data()+i*3);return thkkd_spectator_tick(held.data(),packet.playerCount,packet.frame,seeking)!=0;},
             [&]{return emscripten_get_now()>=deadline;},std::min(budget,4096u)),"旁观回放执行失败");
     }

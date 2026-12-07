@@ -96,3 +96,40 @@ for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains a player afte
   else game[1].ws.terminate();
   await host.wait(m => m.type === 'state' && m.room?.seats[1] === null, 'departed player seat cleared');
 });
+
+test('THkkd refresh retires its old player transport and retains immutable run loadouts', async t => {
+  const port=(await until(()=>/listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(log),'relay startup'))[1];
+  const room='thkkdmp-7133',players=['thkkd_host','thkkd_guest'],members=['thkkd_host_member','thkkd_guest_member'];
+  function connect(query){
+    const ws=new WebSocket(`ws://127.0.0.1:${port}/?${new URLSearchParams({room,...query})}`),messages=[];
+    t.after(()=>ws.terminate());ws.on('message',(data,binary)=>{if(!binary)messages.push(JSON.parse(String(data)));});
+    return {ws,messages,send:value=>ws.send(JSON.stringify(value)),wait:(check,label)=>until(()=>messages.find(check),label)};
+  }
+  const lobby=players.map((lobby,i)=>connect({lobby,member:members[i]}));
+  await Promise.all(lobby.map(c=>c.wait(m=>m.type==='state','lobby joined')));
+  for(const [seat,c]of lobby.entries()){
+    c.send({type:'take-seat',seat,loadout:[2,7][seat]});
+    await c.wait(m=>m.room?.seats[seat]?.clientId===players[seat],'seated');
+  }
+  for(const c of lobby)c.send({type:'set-ready',ready:true});
+  await lobby[0].wait(m=>m.room?.seats.slice(0,2).every(s=>s?.ready),'ready');lobby[0].send({type:'start'});
+  const {serial,room:started}=await lobby[0].wait(m=>m.type==='start','started');assert.deepEqual(started.runLoadouts,[2,7]);
+  const game=players.map((_,player)=>connect({run:String(serial),players:'2',player:String(player),member:members[player]}));
+  const signals=players.map((_,player)=>connect({run:String(serial),players:'2',player:String(player),member:members[player],signal:'1'}));
+  await Promise.all(signals.map(c=>c.wait(m=>m.type==='peers','signals joined')));
+  for(const c of signals)c.send({type:'rtc-failed'});
+  await Promise.all(game.map(c=>c.wait(m=>m.type==='route'&&m.mode==='relay','route selected')));
+  await lobby[0].wait(m=>m.room?.phase==='running','running');
+  for(const message of [{type:'spectate'},{type:'spectate',recover:true,serial:serial+1}]){
+    lobby[1].messages.length=0;lobby[1].send(message);
+    await lobby[1].wait(m=>m.type==='error'&&m.error==='对局中的玩家不能切换为观众','active player remains protected');
+  }
+  lobby[1].messages.length=0;lobby[1].send({type:'spectate',recover:true,serial});
+  const admitted=await lobby[1].wait(m=>m.type==='spectator-waiting','recovered observer');
+  assert.equal(admitted.room.seats[1],null);assert.deepEqual(admitted.room.runLoadouts,[2,7]);
+  assert.ok(admitted.room.spectators.some(s=>s.clientId===players[1]));
+  await until(()=>game[1].ws.readyState===WebSocket.CLOSED&&signals[1].ws.readyState===WebSocket.CLOSED,'old transports retired');
+  lobby[0].messages.length=0;lobby[0].send({type:'run-returned',serial});
+  const returned=await lobby[0].wait(m=>m.room?.phase==='lobby','remaining player returns');
+  assert.equal(returned.room.runLoadouts,undefined);
+});
