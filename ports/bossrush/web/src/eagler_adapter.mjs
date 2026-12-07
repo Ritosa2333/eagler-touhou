@@ -106,14 +106,33 @@ const EAGLER_BOSS_PROBE_CODE = [
   'end)())',
 ].join('\n');
 
-/** 强制把本端存活 boss 的 hp 置 0：下一帧 checkHP→object.Kill→完整结算。 */
+/**
+ * 强制结算本端存活 boss。__WANT_ID__ 由 _applyBossClearNow 注入（Lua 字符串字面量）。
+ * 关键：直接 object.Kill(b) 而非裸置 hp=0 —— 走的是正常击破同一条链
+ * （object.Kill → C 侧 class[6] → boss:kill → _bosssys:kill → 完整结算），
+ * 且不受 is_combat 门槛限制（checkHP 只在 is_combat 时跑，开场/阶段间置 hp 无效）。
+ * 按 id 精确匹配，避免多 boss 同屏（如 TH11 10a7+10b7）误杀无关 boss；
+ * 精确不到才退回原行为（杀所有存活 combat boss），保证状态差异大时仍能解开卡死。
+ * cannot_kill 的剧情护盾 boss 跳过（本就不该被强杀，结算链也走 else Preserve）。
+ */
 const EAGLER_BOSS_KILL_CODE = [
   'return (function()',
-  '  local n = 0',
+  '  local wantId = __WANT_ID__',
+  '  local candidates = {}',
   '  for _, b in ipairs(boss_group or {}) do',
-  '    if b and b.IsBoss and b.is_combat and b.hp and b.hp > 0 and not b.killed then',
-  '      b.hp = 0',
-  '      n = n + 1',
+  '    if b and b.IsBoss and not b.killed and (b.hp == nil or b.hp > 0) and not b.cannot_kill then',
+  '      candidates[#candidates + 1] = b',
+  '    end',
+  '  end',
+  '  local n = 0',
+  '  for _, b in ipairs(candidates) do',
+  '    if wantId ~= "" and tostring(b.name or b.title or "") == wantId then',
+  '      object.Kill(b); n = n + 1',
+  '    end',
+  '  end',
+  '  if n == 0 then',
+  '    for _, b in ipairs(candidates) do',
+  '      if b.is_combat then object.Kill(b); n = n + 1 end',
   '    end',
   '  end',
   '  return tostring(n)',
@@ -756,6 +775,7 @@ export class EaglerRuntimeAdapter {
     this.matchArmed = false;
     this.launchCount = 0;
     this.reportedMenuReturn = false;
+    this._resetBossClearState();
     this.firstFrameSerial = null;
     this.bootPromise = null;
     this.frameTimer = null;
@@ -1010,6 +1030,7 @@ export class EaglerRuntimeAdapter {
           this.multiStarted = false;
           this.matchArmed = false;
           this.netplayWiring = null;
+          this._resetBossClearState();
           this._forceMenu();
         }
         // 最佳努力等原生主菜单：等不到也回 presented=true —— 这时玩家看到的是
@@ -1126,6 +1147,7 @@ export class EaglerRuntimeAdapter {
     this.previewMode = false;
     this.roomPreviewed = true;
     this.netplayWiring = null;
+    this._resetBossClearState();
     try { this.multi?.reset?.(); } catch { /* 门面已失效不影响上报 */ }
     this._emit('exit', { status: 'success', code: 0, returnToMenu: true });
     return true;
@@ -1145,6 +1167,7 @@ export class EaglerRuntimeAdapter {
       if (typeof multi.reset === 'function') multi.reset();
       this.multiStarted = false;
       this.matchArmed = false;
+      this._resetBossClearState();
       this.applyNetplaySlots();
       // 重开一局同样要重新对齐起跑帧（reset 会关掉上一局的栅栏）。
       // _gateOpenWired 只在首局绑定一次，input 监听在整个 multi 生命周期有效。
@@ -1317,12 +1340,13 @@ export class EaglerRuntimeAdapter {
         });
       }
       // boss 击破跨端收敛：任一端 boss 已结算（hp<=0 / killed）即向对端广播，
-      // 对端若还有同场存活 boss，就直接把它 hp 置 0，让下一帧 checkHP 触发
-      // object.Kill → boss:kill → 完整结算，解开 main_stage 的 while IsValid(b)。
+      // 对端若还有同场存活 boss，就直接 object.Kill 它，走正常击破同一条结算链，
+      // 解开 main_stage 的 while IsValid(b)。
       // 这是逻辑事件而非输入，走 Session 可靠有序通道，且不受 SessionGate 握手影响。
-      this._bossClearState = { sent: false, received: false, stage: '', id: '', at: 0, lastBosses: [], pending: null };
-      if (typeof multi.on === 'function') {
-        multi.on('boss-clear', (info) => this._onBossClear(info));
+      this._resetBossClearState();
+      if (typeof multi.on === 'function' && !this._bossClearListener) {
+        this._bossClearListener = (info) => this._onBossClear(info);
+        multi.on('boss-clear', this._bossClearListener);
       }
       if (typeof multi.startSessionGate === 'function') {
         const npC = this.netplay || {};
@@ -1594,10 +1618,23 @@ export class EaglerRuntimeAdapter {
     multi.setLocalPaused(paused, frame | 0);
   }
 
+  /** 重开一局/返回菜单时复用：清空 boss-clear 收敛状态。 */
+  _resetBossClearState() {
+    this._bossClearState = {
+      sent: false, received: false, stage: '', id: '', at: 0,
+      lastBosses: [], pending: null,
+    };
+    this._bossClearFrame = 0;
+  }
+
   /**
-   * boss 击破跨端收敛（本地侧）：探测 boss_group 里是否出现已结算的战斗 boss，
-   * 一旦本端击破就广播给对端。用「上一轮仍在战斗的 boss 本轮消失」兜住
+   * boss 击破跨端收敛（本地侧）：探测 boss_group 里是否出现已结算的 boss，
+   * 一旦本端击破就广播给对端。用「上一轮仍存活的 boss 本轮消失」兜住
    * object.Kill → system:del 把 boss 从 boss_group 移除导致的探测竞态。
+   *
+   * 关键修正：live/dead 不再限定 is_combat —— boss 生成后到符卡开始有一段
+   * is_combat=false 的窗口（boss_system.lua:87/954），BossRush 关卡 task.Wait
+   * 可达数百帧，若此时收到对端 clear 必须用「存活但非战斗」的 boss 也能结算。
    * 只发一次/每场 boss；新 boss 出现后自动复位，允许下一场再发。
    */
   _pollBossClear(multi, frame) {
@@ -1613,20 +1650,23 @@ export class EaglerRuntimeAdapter {
       const data = JSON.parse(String(raw));
       const bosses = Array.isArray(data.bosses) ? data.bosses : [];
       const stageName = String(data.stage || '');
-      const live = bosses.filter((b) => b && b.combat && !b.killed && Number(b.hp) > 0);
-      const dead = bosses.filter((b) => b && b.combat && (b.killed || Number(b.hp) <= 0));
+      // 不再限定 combat：boss 生成后到符卡开始 is_combat=false，仍属存活待结算。
+      const live = bosses.filter((b) => b && !b.killed && Number(b.hp) > 0);
+      const dead = bosses.filter((b) => b && (b.killed || Number(b.hp) <= 0));
       const liveNames = live.map((b) => String(b.name || ''));
 
       // 收到对端击破但当时本端 boss 还没生成：等它出现立即强制结算。
-      // 超时（约 90 帧）丢弃，避免把后续无关战斗误杀。
+      // 超时放宽到 600 帧（>10 秒，覆盖 main_stage 数百帧的 task.Wait 开场窗口），
+      // 且超时同时清 sent，避免残留标记让本场后续真正的击破无法广播。
       if (st.pending) {
         if (liveNames.length) {
           this._applyBossClearNow(st.pending);
           st.pending = null;
           st.sent = true; // 已结算，防止本端探测到死亡后回环广播
           this._emit('runtime-info', { netplay: this._netplaySummary() });
-        } else if ((frame | 0) - (st.pending.frame | 0) > 90) {
+        } else if ((frame | 0) - (st.pending.frame | 0) > 600) {
           st.pending = null;
+          st.sent = false;
         }
       }
 
@@ -1652,12 +1692,18 @@ export class EaglerRuntimeAdapter {
     } catch { /* 探测失败不致命，下一轮再试 */ }
   }
 
-  /** 收到对端 boss-clear：把本端仍在战斗的 boss hp 置 0，走正常 checkHP→Kill 结算。 */
+  /**
+   * 收到对端 boss-clear：按 id 精确强制结算本端对应 boss。
+   * 注入 __WANT_ID__ 为 Lua 字符串字面量（拒绝含引号/控制字符的异常 id）。
+   */
   _applyBossClearNow(info) {
     if (typeof this.ccall !== 'function') return 0;
     let n = 0;
     try {
-      const raw = this.ccall('bro_eval', 'string', ['string'], [EAGLER_BOSS_KILL_CODE]);
+      const wantId = String(info && info.id || '');
+      const safe = /^[A-Za-z0-9_.\-]*$/.test(wantId) ? wantId : '';
+      const code = EAGLER_BOSS_KILL_CODE.replace('__WANT_ID__', JSON.stringify(safe));
+      const raw = this.ccall('bro_eval', 'string', ['string'], [code]);
       n = Number(raw) || 0;
     } catch { n = 0; }
     return n;
