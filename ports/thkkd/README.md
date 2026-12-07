@@ -42,4 +42,4 @@ Omniverse 录像在游戏内 Replay 菜单和网页录像工作台中，均按�
 
 ## 源码与依赖
 
-游戏逻辑在 `src/core`，显示计算在 `src/render`，浏览器后台在 `src/platform/web` 与 `web`；构建入口位于 `scripts`。字体、解包和媒体转换组件见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+游戏逻辑在 `src/core`，显示计算在 `src/platform/web`，浏览器后台在 `web`；构建入口位于 `scripts`。字体、解包和媒体转换组件见 [THIRD_PARTY.md](THIRD_PARTY.md)。

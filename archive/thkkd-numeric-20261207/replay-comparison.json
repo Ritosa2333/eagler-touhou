@@ -1,0 +1,1182 @@
+{
+  "schema": "thkkd/web-vs-original-batch-compare/2",
+  "result": "passed",
+  "total": 45,
+  "passed": 45,
+  "failed": 0,
+  "totalFramesMatched": 4289518,
+  "totalCheckpointsMatched": 8444,
+  "items": [
+    {
+      "id": "E_RA_1",
+      "result": "passed",
+      "count": 101116,
+      "checkpoints": 199,
+      "framesSha256": "510289b48c86530383de495ed8ba11437661d27a4e4ee1c6338069167ca276f6",
+      "r18Sec": 68.68,
+      "origSec": 180.7,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_RB_1",
+      "result": "passed",
+      "count": 100664,
+      "checkpoints": 198,
+      "framesSha256": "73264bd72257118cd3b0ff951dab776c517a9463c32fa3cb54a4b1d9f53da9f3",
+      "r18Sec": 71.51,
+      "origSec": 190.08,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_RC_1",
+      "result": "passed",
+      "count": 102760,
+      "checkpoints": 202,
+      "framesSha256": "939e1f8ca5a293e2af9ecea32e3dec8c77fd83ec38b4b2e0bfce364615fb7812",
+      "r18Sec": 67.45,
+      "origSec": 181.99,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_MA_1",
+      "result": "passed",
+      "count": 105019,
+      "checkpoints": 207,
+      "framesSha256": "a43f490b6de595e757bfc992d7102424c03fdd24c15829fcb86346d806d33803",
+      "r18Sec": 70.37,
+      "origSec": 187.15,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_MB_1",
+      "result": "passed",
+      "count": 100010,
+      "checkpoints": 197,
+      "framesSha256": "9c610c77fd408a4fa768c38c09eb279a0f23e92c2510016203206e6e35dfbbcf",
+      "r18Sec": 74.56,
+      "origSec": 192.25,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_MC_1",
+      "result": "passed",
+      "count": 106105,
+      "checkpoints": 209,
+      "framesSha256": "b79e4fd1461b39119727d1132da2dec08f7977833d0698b729150a3d1af2b80d",
+      "r18Sec": 72.94,
+      "origSec": 189.29,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_SA_1",
+      "result": "passed",
+      "count": 99382,
+      "checkpoints": 196,
+      "framesSha256": "3fa4a6ef26c8d9824f15fb999a859686a19efecbd31f3fd5efd3c9144ec912a3",
+      "r18Sec": 60.9,
+      "origSec": 171.9,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_SB_1",
+      "result": "passed",
+      "count": 120752,
+      "checkpoints": 237,
+      "framesSha256": "273af0a88cdddb7bb5dca575f5688ef4d00f6653c233d24753c7a04b42b16dc0",
+      "r18Sec": 72.29,
+      "origSec": 440.69,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "E_SC_1",
+      "result": "passed",
+      "count": 112351,
+      "checkpoints": 221,
+      "framesSha256": "16f931952df94c6582a4a8ebbcfd3d1e5700f062ff25bd34c42b9f13907a86e1",
+      "r18Sec": 65.49,
+      "origSec": 177.16,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_RA_1",
+      "result": "passed",
+      "count": 98144,
+      "checkpoints": 193,
+      "framesSha256": "047b551c5cd80e0c3be23186572f9ad2b9b9da41a07d0830bb18989125c86114",
+      "r18Sec": 62.79,
+      "origSec": 166.27,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_RB_1",
+      "result": "passed",
+      "count": 100182,
+      "checkpoints": 197,
+      "framesSha256": "2e48d7ff3138c1ec73c6e31d46507c259c3e01817be750326ce71a3bce0ce569",
+      "r18Sec": 65.55,
+      "origSec": 167.76,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_RC_1",
+      "result": "passed",
+      "count": 99970,
+      "checkpoints": 197,
+      "framesSha256": "065a55950ec475dbe7ad2b912383ebe40907e465e058aff0c852e4f4fbbae395",
+      "r18Sec": 62.73,
+      "origSec": 168.42,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_MA_1",
+      "result": "passed",
+      "count": 102772,
+      "checkpoints": 202,
+      "framesSha256": "be8cc68f74ae8d31f6557ad6e0c66067a8ee37e243f915a3cf7e9a4a0a170172",
+      "r18Sec": 64.47,
+      "origSec": 155.23,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_MB_1",
+      "result": "passed",
+      "count": 96654,
+      "checkpoints": 190,
+      "framesSha256": "16533d225138fb4b86e470026d1e16c167114891948f84a08cad68d84fb210d0",
+      "r18Sec": 68.19,
+      "origSec": 155.69,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_MC_1",
+      "result": "passed",
+      "count": 104911,
+      "checkpoints": 206,
+      "framesSha256": "f33a81e95e0d3ae49d7ffb26718b6ab792c81974e257f08e1977271ca8c67241",
+      "r18Sec": 67.33,
+      "origSec": 154.74,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_SA_1",
+      "result": "passed",
+      "count": 96646,
+      "checkpoints": 190,
+      "framesSha256": "47b96681beb09e3114257e70315e7f35820cd276a7d714f5f5085f85229da3c8",
+      "r18Sec": 64.05,
+      "origSec": 152.46,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_SB_1",
+      "result": "passed",
+      "count": 115580,
+      "checkpoints": 227,
+      "framesSha256": "b36aca081426b544aa0aeb89285490edca4d8d05f9d95454ce6e6f430d91452c",
+      "r18Sec": 72.88,
+      "origSec": 364.63,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "N_SC_1",
+      "result": "passed",
+      "count": 111007,
+      "checkpoints": 218,
+      "framesSha256": "e3f9a74ecb94dde7206e78654ad46e1ccf827c8d87e0c5739ba691960ef1052f",
+      "r18Sec": 69.56,
+      "origSec": 109.22,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_RA_1",
+      "result": "passed",
+      "count": 99118,
+      "checkpoints": 195,
+      "framesSha256": "7e0bd10827914a2645d44a9614d81aadcdd3bc1d61cb9ce258d8126eaba372b0",
+      "r18Sec": 64.77,
+      "origSec": 105.77,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_RB_1",
+      "result": "passed",
+      "count": 99920,
+      "checkpoints": 197,
+      "framesSha256": "c24c0f4014997ee41a05f39c5244e42c721dfe5880512192a6df303df42da218",
+      "r18Sec": 66.18,
+      "origSec": 108.8,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_RC_1",
+      "result": "passed",
+      "count": 99859,
+      "checkpoints": 197,
+      "framesSha256": "3b5013c80e01c1ec2154d933b8b9f90da2c8bfc6a7750c6b25a486dd82565556",
+      "r18Sec": 63.08,
+      "origSec": 105.03,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_MA_1",
+      "result": "passed",
+      "count": 100553,
+      "checkpoints": 198,
+      "framesSha256": "6b61d0359f486f2d1e6099c4377a351ad2af7db8d03de943faf896226a777453",
+      "r18Sec": 65.61,
+      "origSec": 91.56,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_MB_1",
+      "result": "passed",
+      "count": 95595,
+      "checkpoints": 188,
+      "framesSha256": "29b58ce07e9a46545d0618a9e446afd18a47825b2e30a867a35793b504c5dcf7",
+      "r18Sec": 70.43,
+      "origSec": 90.83,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_MC_1",
+      "result": "passed",
+      "count": 104752,
+      "checkpoints": 206,
+      "framesSha256": "9ab650005c96c4ffdcc7baeed2e9976a98d0db61d30391d946cfb358babc1667",
+      "r18Sec": 69.69,
+      "origSec": 93.9,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_SA_1",
+      "result": "passed",
+      "count": 98938,
+      "checkpoints": 195,
+      "framesSha256": "9b941317d44cdc4c67ea82abac10e647412f4d7b894d2bbd462acfb9ea54466a",
+      "r18Sec": 71.46,
+      "origSec": 107.08,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_SB_1",
+      "result": "passed",
+      "count": 117646,
+      "checkpoints": 231,
+      "framesSha256": "32c01853081465ef81aa934fd627bb8c6c2ab4422969b575926d8e11d76fe5ea",
+      "r18Sec": 83.84,
+      "origSec": 327.56,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "H_SC_1",
+      "result": "passed",
+      "count": 110336,
+      "checkpoints": 217,
+      "framesSha256": "e6ec18d0816e38da5b168a713e1a009296dcd99ded80af655085af4d80679f5f",
+      "r18Sec": 75.35,
+      "origSec": 94.46,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_RA_1",
+      "result": "passed",
+      "count": 110405,
+      "checkpoints": 217,
+      "framesSha256": "6c63efc84f8cf0ee5f697e3650dc76b4f6f03a295433c6c3e7e42bac56100b71",
+      "r18Sec": 82.72,
+      "origSec": 105.83,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_RB_1",
+      "result": "passed",
+      "count": 104698,
+      "checkpoints": 206,
+      "framesSha256": "05ab64e2e0cb909427b1249b25ac6db90df3c4d100ebc3621306103718fc4fad",
+      "r18Sec": 81.65,
+      "origSec": 99.28,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_RC_1",
+      "result": "passed",
+      "count": 106115,
+      "checkpoints": 209,
+      "framesSha256": "8aac2da42c48c294ece2b1dd4a9cd6b845c4c70af8da2ccf8751ee888e4c6630",
+      "r18Sec": 79,
+      "origSec": 96.34,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_MA_1",
+      "result": "passed",
+      "count": 104045,
+      "checkpoints": 205,
+      "framesSha256": "c05b51db3366e07b233eeaa3183ed32e008851778f6cd6367d4aa5ed1b4aec78",
+      "r18Sec": 81.76,
+      "origSec": 92.58,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_MB_1",
+      "result": "passed",
+      "count": 97232,
+      "checkpoints": 191,
+      "framesSha256": "59f990b6d936507d28dd5eb8e1fbbbf5e5aa90533f67418049cbdabd6e94caa9",
+      "r18Sec": 81.86,
+      "origSec": 81.97,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_MC_1",
+      "result": "passed",
+      "count": 106194,
+      "checkpoints": 209,
+      "framesSha256": "82b85e7018bec63318c0af5764c29d6c14c675e1b10040f659cdf5cd60f4a30c",
+      "r18Sec": 78.67,
+      "origSec": 89.96,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_SA_1",
+      "result": "passed",
+      "count": 111797,
+      "checkpoints": 220,
+      "framesSha256": "41d1661d57e70be7a58aabe08f28bf1191305e5572b091b780e3a3faf880e4ba",
+      "r18Sec": 86.28,
+      "origSec": 131.6,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_SB_1",
+      "result": "passed",
+      "count": 120910,
+      "checkpoints": 238,
+      "framesSha256": "27e76f78e432e632fe0d2b02d02cdcb5ba6ef15c9f851edc84fdf610274398f7",
+      "r18Sec": 84.86,
+      "origSec": 311.29,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "L_SC_1",
+      "result": "passed",
+      "count": 118142,
+      "checkpoints": 232,
+      "framesSha256": "2ca01c63d0fb2e3b1e95da713beadea83db4fc67b2313e5ae8f14421811bfacc",
+      "r18Sec": 79.17,
+      "origSec": 97.82,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_RA_1",
+      "result": "passed",
+      "count": 54002,
+      "checkpoints": 107,
+      "framesSha256": "10845e1717ffc2c0ef9e4c37ba6ea0f21009af2c117d76722628f1cce08324d9",
+      "r18Sec": 30.1,
+      "origSec": 57.06,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_RB_1",
+      "result": "passed",
+      "count": 54434,
+      "checkpoints": 108,
+      "framesSha256": "fae68be0adb77bee76a1284072898840b0c2f497ee492f9ecc154fc353c8d423",
+      "r18Sec": 28.25,
+      "origSec": 55.42,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_RC_1",
+      "result": "passed",
+      "count": 55166,
+      "checkpoints": 109,
+      "framesSha256": "3efb8e7621f7d6c0282244d95d69e182f50de88fb42d054efd805ace76e9a614",
+      "r18Sec": 25.32,
+      "origSec": 55.58,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_MA_1",
+      "result": "passed",
+      "count": 56318,
+      "checkpoints": 111,
+      "framesSha256": "da00ee05ec7e9bf3ebd93b33c590379d3c552d74b60def786707e47b1fab5328",
+      "r18Sec": 26.36,
+      "origSec": 54.75,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_MB_1",
+      "result": "passed",
+      "count": 54062,
+      "checkpoints": 107,
+      "framesSha256": "fe8bce12e652d5a9e8a3b6e2ef44ced3620245299a56ca6834a154b2c959909b",
+      "r18Sec": 29.61,
+      "origSec": 52.72,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_MC_1",
+      "result": "passed",
+      "count": 55202,
+      "checkpoints": 109,
+      "framesSha256": "41c540cb2e450457ed5a11f4abe22914d4b425fb7315171a40fdc22fbb2f8758",
+      "r18Sec": 25.48,
+      "origSec": 52.67,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_SA_1",
+      "result": "passed",
+      "count": 56942,
+      "checkpoints": 113,
+      "framesSha256": "af466aaf537c58caf2dda7f7049d09e7fcb07e81a0885329acbf5616b4900742",
+      "r18Sec": 29.86,
+      "origSec": 54.26,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_SB_1",
+      "result": "passed",
+      "count": 64358,
+      "checkpoints": 127,
+      "framesSha256": "4ea4a3b16e5a918ebf71e09ed6ba6eab22cac124dd00cdb0dab53794b9c2b74f",
+      "r18Sec": 34.47,
+      "origSec": 119.77,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    },
+    {
+      "id": "EX_SC_1",
+      "result": "passed",
+      "count": 58754,
+      "checkpoints": 116,
+      "framesSha256": "c123f64664d0c516bced86dc9d25eadc1d3338e9791762a45070f29b74382540",
+      "r18Sec": 26.28,
+      "origSec": 47.73,
+      "firstDifference": null,
+      "inactivePoolDifferences": [],
+      "identity": {
+        "web": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c90a4bfe10e386ebe7e604309a68fb7e3b6bbedd22f7466eaa9c565f1a3d92cb",
+          "runtime": "45c6b8a7dbd6b364c8dbf222ac1deb432cdc7953683e76bcdbf78e59c1b8b268"
+        },
+        "original": {
+          "schema": "thkkd/core-snapshot/2",
+          "layout": "f88b870493f31aa1ccfc2c3127970431bed2fb7f492a17bf9a1be63ad47b0a19",
+          "extractor": "c19734a880282d33775854a17a9b1157297e051a504d78bf64a49a20bf04d4ce",
+          "reference": "ca568f1974946671dbba5a5be100a294d853d483dd0a05dccbea079930f00d6d",
+          "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+        }
+      }
+    }
+  ],
+  "inactivePoolDifferenceCount": 0
+}

@@ -4,7 +4,9 @@
 
 ## 数值与状态
 
-游戏计算沿用 24 位有效数规则、字段别名、随机顺序与写入顺序。`WebMemory.hpp` 和 `IndexedGameMemory.hpp` 为原地址访问提供索引，跨区间访问继续遵守原有边界和别名行为。数学、随机数、状态布局或调度调整时运行相关原版录像回归。
+`GameMath` 返回原调用方继续使用的有效数。`BinaryFloat.hpp`、`BinaryFloat32.hpp`、`FiniteDivide.hpp` 与 `FiniteSqrt.hpp` 以整数实现原精度和最近偶数舍入；常规角度的 `sin/cos` 沿用 CRT SSE2 查表路径，FPATAN 与大角度 FSIN/FCOS 使用 `OriginalFpu.hpp` 的软件 x87 内核。内部舍入、象限调整和扩展精度写回按原程序执行，浮点编译固定关闭 fast-math 与 FMA 融合。第三方版本和许可见 [依赖说明](../THIRD_PARTY.md)。
+
+游戏计算遵循原程序的 24/53/64 位有效数、字段别名、随机顺序与写入顺序。`WebMemory.hpp` 和 `IndexedGameMemory.hpp` 为原地址访问提供索引，跨区间访问继续遵守原有边界和别名行为。数学、随机数、状态布局或调度调整时运行相关原版录像回归。
 
 `src/platform/web/NativeDisplayRuntime.hpp`、`NativeDisplayData.cpp`、`NativeRenderLowered.cpp` 与 `NativeRenderDialogue.cpp` 保存弹型、机体武器、Bomb 与剧情显示分支的只读数据并由原生 C++ 渲染路径直接读取。
 

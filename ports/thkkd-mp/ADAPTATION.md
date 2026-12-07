@@ -172,6 +172,8 @@
 
 ## 运行验收记录
 
+79 号弹幕边界、软件 x87 数值恢复及跨平台逐位验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)。
+
 [本轮多人核心记录](../../archive/thkkd-multiplayer-core-20261127/README.md)覆盖独立构建、322 条合作模块断言、两／三人九机体 18 组真实帧及绘制身份检查、三人 1800 帧实际战斗，以及六份单机长录像完整播放。多人 HUD、本机标记与队友透明度已完成本轮画面检查。
 
-完整规则边界、阶段与重开、定向资源交付、网络时序、状态回滚、多人 Replay、旁观和四组 AI 自然通关继续按 T15～T19 验收。多人 Replay 当前使用联机版本 `0.10`，文件不再保存构建号，播放只接受相同版本；版本只在游戏逻辑、机制或数值变化时递增，并同步更新启动器录像测试。T19 当前使用双／三人 Lunatic 六面与 EX 四组，记录见[联机热路径与 T19 验收](../../archive/thkkd-multiplayer-performance-20261128/README.md)。规则和入口见[联机规则](docs/MULTIPLAYER_RULES.md)与[开发指南](docs/DEVELOPMENT.md)。
+完整规则边界、阶段与重开、定向资源交付、网络时序、状态回滚、多人 Replay、旁观和四组 AI 自然通关继续按 T15～T19 验收。多人 Replay 当前使用联机版本 `0.13`，文件不再保存构建号，播放只接受相同版本；版本只在游戏逻辑、机制或数值变化时递增，并同步更新启动器录像测试。T19 当前使用双／三人 Lunatic 六面与 EX 四组，记录见[联机热路径与 T19 验收](../../archive/thkkd-multiplayer-performance-20261128/README.md)。规则和入口见[联机规则](docs/MULTIPLAYER_RULES.md)与[开发指南](docs/DEVELOPMENT.md)。

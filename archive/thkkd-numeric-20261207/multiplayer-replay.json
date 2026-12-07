@@ -1,0 +1,72 @@
+{
+  "category": "T17",
+  "rows": [
+    {
+      "count": 2,
+      "difficulty": 1,
+      "frames": 600,
+      "sha256": "99372a8d4e148949e9a0adb14970e53e835d2a70cd0d68ca2e1cc5102dd8b45f",
+      "bytes": 2836,
+      "path": "replay/test-2-1.thkkdmpr",
+      "terminalDigest": "a0e1f80780c2ff13d65efc710207dba1e1d4210f05cb413e22caa731faf1fd87",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 2,
+      "difficulty": 4,
+      "frames": 600,
+      "sha256": "fc9ce718adbf436630954fcfac91ad3f941634e81829892740d3567250cfe5a9",
+      "bytes": 2835,
+      "path": "replay/test-2-4.thkkdmpr",
+      "terminalDigest": "5d97c91becfc1a14d4eb509077e491ccddf5a974fa863fcbd207a180b459e252",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 3,
+      "difficulty": 1,
+      "frames": 600,
+      "sha256": "636951940ddebe813db32df40641471ce32ade0d46f472209faf04dc8e849038",
+      "bytes": 4072,
+      "path": "replay/test-3-1.thkkdmpr",
+      "terminalDigest": "54d6a7c64a8e0af4cf6f491b7f4624d94bceb91e6694225ab434db537c1e648a",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 3,
+      "difficulty": 4,
+      "frames": 600,
+      "sha256": "0b5ab7bd0b5051ccce1e8deebf480ac46412939bcc27446199ddca3742c1aadd",
+      "bytes": 4071,
+      "path": "replay/test-3-4.thkkdmpr",
+      "terminalDigest": "8375264aba52f64eea1541a223bb34deeb35b8aaf0843649e47c2125f0ef2756",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    }
+  ],
+  "runtimeControls": {
+    "reloadPersisted": true,
+    "pauseStops": true,
+    "seekToEnd": true
+  },
+  "result": "passed",
+  "errors": []
+}

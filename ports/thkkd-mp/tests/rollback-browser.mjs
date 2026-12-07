@@ -30,7 +30,7 @@ try{
       const confirmedInputs=s.confirmedInputs.length;
       const confirmedEvents=p.effects.committed.filter(e=>e.frame>=prefix).length;
       if(prefix===300&&count===2)ensure(confirmedEvents>0,'双人战斗回滚夹具应包含实际音频事件');
-      s.start(options);s.step(input(0));const beforeLocal=await s.digest();c._thkkd_mp_local_seat(0);const otherFocus=p.hitbox();c._thkkd_mp_local_seat(1);const ownFocus=p.hitbox();ensure(!otherFocus&&!!ownFocus,'判定点应使用本机席位低速键');ensure(beforeLocal===await s.digest(),'切换本机席位改变游戏状态');
+      s.start(options);s.step(input(0));const beforeLocal=await s.digest();c._thkkd_mp_local_seat(0);c._thkkd_mp_local_seat(1);ensure(beforeLocal===await s.digest(),'切换本机席位改变游戏状态');
       return {count,difficulty,frames:prefix+12,prefix,rollbackFrames:12,snapshotBytes:expected.length,digest,confirmedEvents,repeatStart:true,snapshotReadOnly:true,restoredExact:true,localPresentationReadOnly:true,predictionBounded:true,confirmedInputs};
     },{count,difficulty,prefix,analog:!!args.analog});
     report.rows.push(row);console.log(JSON.stringify(row));

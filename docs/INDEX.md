@@ -1,6 +1,6 @@
 # 文档总表
 
-共 931 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 934 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -728,6 +728,7 @@
 | 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/README.md](../archive/thkkd-multiplayer-terminal-save-20261129/README.md) | 海恵堂联机终局收尾与原生录像保存验收（2026-11-29） |
 | 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md](../archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md) | 测试清单（源码验收，未重新打包） |
 | 历史记录 | [archive/thkkd-native-render-20261202/README.md](../archive/thkkd-native-render-20261202/README.md) | 海惠堂单机原生渲染、录像格式与移动端触控验证 · 2026-12-02 |
+| 历史记录 | [archive/thkkd-numeric-20261207/README.md](../archive/thkkd-numeric-20261207/README.md) | 核心数值逐位验收 |
 | 历史记录 | [archive/thkkd-original-import-20261126/CHANGES.md](../archive/thkkd-original-import-20261126/CHANGES.md) | 原版资源导入改动文件 |
 | 历史记录 | [archive/thkkd-original-import-20261126/README.md](../archive/thkkd-original-import-20261126/README.md) | 海惠堂原版资源导入 |
 | 历史记录 | [archive/thkkd-performance-20261126/README.md](../archive/thkkd-performance-20261126/README.md) | 海惠堂 Web 性能与完整录像验收 |
@@ -918,10 +919,12 @@
 | 许可证与声明 | [ports/thkkd-mp/third_party/GARbro-LICENSE.txt](../ports/thkkd-mp/third_party/GARbro-LICENSE.txt) | DXA 格式与压缩算法参考 |
 | 许可证与声明 | [ports/thkkd-mp/third_party/OFL-Unifont.txt](../ports/thkkd-mp/third_party/OFL-Unifont.txt) | OFL Unifont |
 | 许可证与声明 | [ports/thkkd-mp/third_party/UPNG-LICENSE.txt](../ports/thkkd-mp/third_party/UPNG-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/thkkd-mp/third_party/X87-LICENSE.txt](../ports/thkkd-mp/third_party/X87-LICENSE.txt) | License for Berkeley SoftFloat Release 3e |
 | 许可证与声明 | [ports/thkkd/third_party/FFmpeg-WASM-LICENSE.txt](../ports/thkkd/third_party/FFmpeg-WASM-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/thkkd/third_party/GARbro-LICENSE.txt](../ports/thkkd/third_party/GARbro-LICENSE.txt) | DXA 格式与压缩算法参考 |
 | 许可证与声明 | [ports/thkkd/third_party/OFL-Unifont.txt](../ports/thkkd/third_party/OFL-Unifont.txt) | OFL Unifont |
 | 许可证与声明 | [ports/thkkd/third_party/UPNG-LICENSE.txt](../ports/thkkd/third_party/UPNG-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/thkkd/third_party/X87-LICENSE.txt](../ports/thkkd/third_party/X87-LICENSE.txt) | License for Berkeley SoftFloat Release 3e |
 | 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
 | 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |

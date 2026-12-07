@@ -13,7 +13,7 @@ powershell -ExecutionPolicy Bypass -File ports/thkkd/scripts/build-site.ps1
 node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 ```
 
-打开 `http://127.0.0.1:8174/`。构建结果位于 `build` 和 `runtime`；`build-site.ps1 -SkipCompile` 复用已编译 WASM 并刷新浏览器代码。只构建游戏程序可运行 `node ports/thkkd/scripts/build-eagler.mjs`。编译固定使用 `-fno-fast-math -ffp-contract=off` 和原 24 位有效数规则。
+打开 `http://127.0.0.1:8174/`。构建结果位于 `build` 和 `runtime`；`build-site.ps1 -SkipCompile` 复用已编译 WASM 并刷新浏览器代码。只构建游戏程序可运行 `node ports/thkkd/scripts/build-eagler.mjs`。编译固定使用 `-fno-fast-math -ffp-contract=off` 和原 24/53/64 位有效数规则。
 
 本作按需参与构建，站点脚本显式选择 `thkkd` 并使用 `--test-build=1` 组装验证站点，游戏 Runtime 模式为 `normal`。默认全作品发布流程沿用已有游戏清单。
 
@@ -87,3 +87,5 @@ node tools/ports/check.mjs --game=thkkd --variant=normal
 `original-import-browser.mjs --controlled=1 --interrupt=1` 额外覆盖 Service Worker 接管后的 Blob Worker、转换中刷新重试、视频播放、安装后刷新和离线复用。视频内核改动运行此专项、六份长录像、适配模块与项目接口检查；参考[单机转码验收](../../../archive/thkkd-video-core-20261127/README.md)。
 
 `installed-resource-browser.mjs --url=测试站点 --profile=旧版测试配置副本 --reference=<基线目录>` 检查沿用旧版已安装 DATA、启动当前 Runtime、刷新和转码 Worker 按需加载；测试配置使用独立副本。
+
+核心数值的逐位探针位于 `ports/thkkd/tests/support/numeric_probe.cpp`，二进制协议与原程序、Windows、WASM、Android 对照身份见[数值验收](../../../archive/thkkd-numeric-20261207/README.md)。

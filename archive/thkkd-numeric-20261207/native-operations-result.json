@@ -1,0 +1,18 @@
+[
+  {
+    "exe": "东方海惠堂rep系统版1.5.exe",
+    "exit": 0,
+    "bytes": 7476000,
+    "mismatches": 0,
+    "by_operation": {},
+    "samples": []
+  },
+  {
+    "exe": "东方海惠堂.exe",
+    "exit": 0,
+    "bytes": 7476000,
+    "mismatches": 0,
+    "by_operation": {},
+    "samples": []
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "seed": "0x4b4b4441",
+  "pairs": 50767,
+  "cases_per_exe": 456903,
+  "results": [
+    {
+      "exe": "东方海惠堂rep系统版1.5.exe",
+      "exit": 0,
+      "output": "SUMMARY 456903 0 0\n",
+      "seconds": 2.5164880752563477
+    },
+    {
+      "exe": "东方海惠堂.exe",
+      "exit": 0,
+      "output": "SUMMARY 456903 0 0\n",
+      "seconds": 1.8178627490997314
+    }
+  ]
+}

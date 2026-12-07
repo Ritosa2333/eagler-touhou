@@ -1,0 +1,17 @@
+{
+  "seed": 20261207,
+  "domain": "finite |x| < 90112, all exponent ranges and CRT tiny-value boundaries",
+  "pairs": 90201,
+  "results": [
+    {
+      "exe": "东方海惠堂rep系统版1.5.exe",
+      "exit": 0,
+      "output": "SUMMARY 541206 0\n"
+    },
+    {
+      "exe": "东方海惠堂.exe",
+      "exit": 0,
+      "output": "SUMMARY 541206 0\n"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "seed": "0x53494e434f53",
+  "pairs": 49997,
+  "cases_per_exe": 299982,
+  "results": [
+    {
+      "exe": "东方海惠堂rep系统版1.5.exe",
+      "exit": 0,
+      "seconds": 1.2346016999999847,
+      "output": "SUMMARY 299982 0 0\n"
+    },
+    {
+      "exe": "东方海惠堂.exe",
+      "exit": 0,
+      "output": "SUMMARY 299982 0 0\n",
+      "launch_attempts": 4
+    }
+  ]
+}

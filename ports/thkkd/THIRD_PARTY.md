@@ -9,3 +9,5 @@
 DXA v3/v4 的默认密钥、索引与 LZ 压缩布局参考 [GARbro 的 DxLib 实现](https://github.com/morkt/GARbro/tree/master/ArcFormats/DxLib)。morkt 的 MIT 署名与许可全文保存在 `third_party/GARbro-LICENSE.txt`。
 
 本地历史资源对照脚本 `scripts/prepare-assets.py` 使用 Pillow 13.0.0 与命令行 FFmpeg，供已有测试数据复用。网页导入使用上述浏览器转换器；原版档案和本机原始素材保持原字节与修改时间。
+
+软件 x87 数值内核采用 Bochs 的 FPATAN、FSIN、FCOS 与 SoftFloat 子集，只使用可移植整数运算。固定版本、输入文件及适配后摘要见 [`third_party/x87-source.json`](third_party/x87-source.json)，BSD 与 Bochs 许可全文见 [`third_party/X87-LICENSE.txt`](third_party/X87-LICENSE.txt)。

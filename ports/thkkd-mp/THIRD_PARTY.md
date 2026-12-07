@@ -15,3 +15,5 @@ DXA v3/v4 的默认密钥、索引与 LZ 压缩布局参考 [GARbro 的 DxLib �
 ## AI 测试依赖
 
 `tests/vendor/avoidance-ai` 保留 Tweet-META/eagler-touhou-AI 提交 `cf4329de355ea53766ed84ee9950c518fd53f775` 的 C++ 规划器和浏览器适配器，采用 [MIT 许可](tests/vendor/avoidance-ai/LICENSE)。逐文件来源和 SHA-256 见 [SOURCE.json](tests/vendor/avoidance-ai/SOURCE.json)。依赖只用于测试构建，通过普通席位按键驱动游戏。
+
+软件 x87 数值内核采用 Bochs 的 FPATAN、FSIN、FCOS 与 SoftFloat 子集，只使用可移植整数运算。固定版本、输入文件及适配后摘要见 [`third_party/x87-source.json`](third_party/x87-source.json)，BSD 与 Bochs 许可全文见 [`third_party/X87-LICENSE.txt`](third_party/X87-LICENSE.txt)。

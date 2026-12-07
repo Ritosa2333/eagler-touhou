@@ -1,0 +1,20 @@
+{
+  "seed": "0x20261207",
+  "cases": 311500,
+  "record_bytes": 32,
+  "result_bytes": 24,
+  "input_sha256": "ed458d8cfe4db4a7da7e8cceef7fd7c644f89ec9fd5bd052ab37c94499349d09",
+  "native_sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+  "exit": 0,
+  "wasm_sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+  "wasm_exit": 0,
+  "wasm_matches_native": true,
+  "android": {
+    "abi": "arm64-v8a",
+    "runtime": "MuMu Android 15, NativeBridge",
+    "cases": 311500,
+    "sha256": "3f903072c7af23dfa4e3fe3a69f762ac8440ad47d1724171363e45d132f5e56c",
+    "matches_native": true,
+    "library_sha256": "23176ee7c366ef4bc79ee00497268eb74d99ab116bdc2d6002b2934e38d4e201"
+  }
+}
