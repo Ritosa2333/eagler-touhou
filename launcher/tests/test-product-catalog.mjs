@@ -334,7 +334,7 @@ for (const [game, product] of Object.entries(allProductGames)) {
 console.log("Product catalog policy: PASS");
 
 for (const id of allProductIds) {
-  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thsss", "th13", "th13mp", "th128", "th128mp", "th143", "th16", "th19", "th19mp", "th20"].includes(id);
+  const visible = !["th01", "th02", "th04", "th01mp", "th02mp", "th04mp", "hsob", "thsss", "th13", "th13mp", "th128", "th128mp", "th143", "th16", "th19", "th19mp", "th20"].includes(id);
   assert.equal(productEnabledForBuild(id), visible);
   assert.equal(productEnabledForBuild(id, false), visible);
   assert.equal(productEnabledForBuild(id, true), true, "Test builds include every registered product");

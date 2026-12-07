@@ -723,8 +723,8 @@ test('the pause shortcut uses the current vote handler and releases held keys wh
   assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
 });
 
-test('TH09 rooms leave restart to the game even when their Relay offers restart votes', async () => {
-  const f = await fixture({product: 'th09mp'}).live();
+for (const product of ['th03mp', 'th075mp', 'th09mp', 'th19mp']) test(product+' rooms hide restart votes when their Relay offers them', async () => {
+  const f = await fixture({product}).live();
   const room = {playerCount: 2, difficulty: 1, inputDelay: 0, phase: 'running', startSerial: 1,
     seats: [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}],
     restartAvailable: true,
