@@ -1,0 +1,55 @@
+{
+  "full-extra": {
+    "input": "th10_ud1b2a.rpy",
+    "stage": 7,
+    "unpaced": true,
+    "swapInterval": 0,
+    "swappy": "OFF",
+    "rows": 39114,
+    "stateFields": [
+      "stage",
+      "replay_frame",
+      "stage_frame",
+      "score",
+      "rng",
+      "rng_calls"
+    ],
+    "matchesReference": true,
+    "finalState": {
+      "stage": "7",
+      "replay_frame": "0",
+      "stage_frame": "39112",
+      "score": "864641590",
+      "rng": "22639",
+      "rng_calls": "85466"
+    },
+    "apkSha256": "ce8405ad5355d02ce6b48c560f7bdf513fbae45bfb2bbc0bee14d2884f39643f",
+    "framesSha256": "2b1c477b265264c83b1e7aa1418ef2106cbd31d26efd29eea183077af6b33e86",
+    "referenceSha256": "1518bfa104c89e23d7b0905f473641e4b170c16bfe87d6cee9b889b817c28ead",
+    "normalExit": true,
+    "hostSeconds": 169.85593040000094
+  },
+  "normal-launch": {
+    "ordinaryLauncher": true,
+    "instrumentation": false,
+    "frameCapture": false,
+    "defaultMode": 15,
+    "requestedHz": 60,
+    "swapInterval": 0,
+    "swappy": "OFF",
+    "actions": [
+      "home/named recents card resume, actual resumed activity and same PID",
+      "home/named recents card resume, actual resumed activity and same PID",
+      "home/named recents card resume, actual resumed activity and same PID"
+    ],
+    "normalExit": true,
+    "restoredTimingCount": 2,
+    "postResumeActualDisplay": {
+      "samples": 1199,
+      "knownLongIntervals": 1,
+      "p50Ms": 16.658769,
+      "maxMs": 33.29977
+    },
+    "apkSha256": "ce8405ad5355d02ce6b48c560f7bdf513fbae45bfb2bbc0bee14d2884f39643f"
+  }
+}

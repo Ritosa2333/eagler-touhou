@@ -1,0 +1,14 @@
+{
+  "ro.product.model": "TYH212U",
+  "ro.build.version.release": "11",
+  "ro.build.version.sdk": "30",
+  "ro.build.fingerprint": "ChinaTelecom/TYH212U/ARES:11/RP1A.201005.001/1746447600:user/release-keys",
+  "ro.product.cpu.abi": "arm64-v8a",
+  "gles": [
+    "GLES: ARM, Mali-G57, OpenGL ES 3.2 v1.r32p0-01eac0.572b4dcc804270a237f63ba48df951d7"
+  ],
+  "measurementDisplayModesHz": [
+    60,
+    90
+  ]
+}

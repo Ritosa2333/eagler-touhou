@@ -1,0 +1,280 @@
+[
+  {
+    "baseCommit": "d1b34596c0e1e1fa4eed5a14e8bf566582f381c2",
+    "selector": "JNI activity getter; direct-sync bypasses SDK and uses SDL swap interval 1; ordinary modes unchanged",
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=ON",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-swappy-mode.apk",
+        "bytes": 56673943,
+        "sha256": "93be97aeb7c2a8c1263d1383152f9d04c94b875b54d181cace5fd0c52aa5b531"
+      },
+      {
+        "file": "th10-swappy-mode-test.apk",
+        "bytes": 10004,
+        "sha256": "ddd720476d531992a6f78c3bc19ea729e6405e60235dc7d36b9f37d399e1e045"
+      }
+    ],
+    "version": "system-baseline",
+    "runtimeMode": "off",
+    "swapInterval": 0,
+    "patchArchive": "../android-pacing-20261207/th10-swappy-modes.zip!experiment.patch"
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56530839,
+        "sha256": "789d6fd959dbe3bd6bfd85351f26470a1bf0faa6e7211cf1c17a35c3169c187c"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10000,
+        "sha256": "d8269529866259c3e0105f66894a3b9fe046525f487601672715d8b0918f9fdb"
+      }
+    ],
+    "version": "v1",
+    "patch": "controls.zip!experiment-v1.patch",
+    "patchSha256": "29d804ccd56712fd8fbb3a7b9fb453bf0a27bfbda999e138b3560f2c7cf70d31",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56533367,
+        "sha256": "47a18a91cc2b013603c57b1506e6daebcab6aab3b4fe0ad0302eb36d20a3713e"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "v2",
+    "patch": "controls.zip!experiment-v2.patch",
+    "patchSha256": "37ac83b56087f3174d57043fb948850d605bbf8eecc9d553440613b1c6f30314",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56533847,
+        "sha256": "a8324df96889d07dd391151a3351d90a138399795343958e0a061444a848855c"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "v3",
+    "patch": "controls.zip!experiment-v3.patch",
+    "patchSha256": "fd65e0521a43add0997157848877ff819a20bd04a4967fdcfba798ab7d0f8485",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56533927,
+        "sha256": "dc662902bd6a88c1ae439dac734a9964daceb54888c6763c210f6802c6d10ca7"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "v4",
+    "patch": "controls.zip!experiment-v4.patch",
+    "patchSha256": "f45efc592f44dc74b645651e8a177c2c18a8bc6136f4963412e701007ac8ca5f",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56534007,
+        "sha256": "16655c3aa3eeba2d85b713ee222156c315ed21be2388bdf4371615992f0a74c6"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "v5",
+    "patch": "controls.zip!experiment-v5.patch",
+    "patchSha256": "8840d8b1c75bf481d73c3207f08002d4da3033d32939df31d3b81bce204c03d4",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56534087,
+        "sha256": "32d4aa8da30f3c792c39817f0b595f2c9edee13d231ca4a2fd0e269222edaa57"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "v6",
+    "patch": "controls.zip!experiment-v6.patch",
+    "patchSha256": "9db8c4d0360339ba7c586c524f02a1f761319f59aee6a892d367397e284e9a52",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56534087,
+        "sha256": "9501b7e80c55d917a4ff922e95d247c7d125c1f6fc372033117be8bc968537e5"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "candidate",
+    "patch": "controls.zip!experiment-candidate.patch",
+    "patchSha256": "fbe9fdb8a6a965982761f94eb0fb81936661dd895c0a4a7fa2890d8a3d37fc12",
+    "patchBaseCheck": true
+  },
+  {
+    "baseCommit": "740fe166612333e6ba05c6151591052ecf346273",
+    "swappy": "OFF",
+    "swapInterval": 0,
+    "buildCommand": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "-PeaglerAndroidSwappy=OFF",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "artifacts": [
+      {
+        "file": "th10-zero-interval-experiment.apk",
+        "bytes": 56535015,
+        "sha256": "ce8405ad5355d02ce6b48c560f7bdf513fbae45bfb2bbc0bee14d2884f39643f"
+      },
+      {
+        "file": "th10-zero-interval-test.apk",
+        "bytes": 10036,
+        "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+      }
+    ],
+    "version": "candidate-final",
+    "patch": "experiment.patch",
+    "patchSha256": "c5283b9f3ca700adb211c1bc28fca60dd47581442984d5fbfc7b92a407cf0613",
+    "patchBaseCheck": true
+  }
+]
