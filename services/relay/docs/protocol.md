@@ -82,7 +82,7 @@ th09 按当前局保存完整 Replay 前缀，原生开局头到达时释放上�
 
 - `common/contracts/` 是静态产品和协议规则的唯一来源；Relay 不依赖 Launcher UI。
 - `Origin` 与客户端自报的昵称或 ID 不作为身份凭据。服务端按成员、角色、来源地址和消息类型检查连接。
-- TURN 凭据通过服务端短期签名生成，Relay 与 coturn 使用同一共享密钥。
+- TURN 凭据通过服务端短期签名生成，Relay 与 coturn 使用同一共享密钥。独立网络诊断仅返回 STUN 地址并支持 WebSocket 延迟测量。
 
 本服务源码见 [`../src/netplay-relay.mjs`](../src/netplay-relay.mjs)，部署见 [`../deploy/README.md`](../deploy/README.md)。
 
