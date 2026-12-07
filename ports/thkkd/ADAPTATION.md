@@ -172,7 +172,7 @@
 
 ## 运行验收记录
 
-79 号弹幕边界、软件 x87 数值恢复及跨平台逐位验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)。
+79 号弹幕边界、软件 x87 数值恢复及跨平台逐位验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)。公共展示门禁 `normal-presentation`（`DISPLAY-01`～`03`）因上游 [test-presentation-contract-coverage.mjs](../../launcher/tests/test-presentation-contract-coverage.mjs) 尚未登记 `th143` 而报错，不涉及本作源码；本作高刷与扩展合同测试（`tests/high-refresh.test.mjs`、`tests/extensions.test.mjs`）已通过。
 
 当前基线在网页端完成原生 C++ 直接渲染、决死窗口低速位写入、局域网非安全上下文与移动端 Boss 战小字修复、.rpy 扩展移动统一格式及移动端三项触控交互修复，并通过 45 份 AI 原生录像（E/N/H/L/EX）与原程序的双端逐帧全量一致性对照；详细改动与数值校验结果见[原生渲染、录像与触控验证](../../archive/thkkd-native-render-20261202/README.md)。前序 Omniverse 录像选关、高刷新率与早期网页单机功能验收分别见[录像选关验收](../../archive/thkkd-replay-entry-20261127/README.md)、[高刷验收](../../archive/thkkd-high-refresh-20261127/README.md)与[适配验收](../../archive/thkkd-adaptation-20261127/README.md)。测试使用独立站点、专用浏览器数据与隔离原程序副本，原版资源由实际双 DXA 导入。
 
@@ -190,4 +190,4 @@
 
 本作没有标题待机自动播放的内置 Demo；VERIFY-01 按产品范围标为不适用。资源通过本地导入安装，PACKAGE-04 的在线安装部分不适用。原生 Practice 与 Omniverse 保留在游戏菜单；PRACTICE-01～08 对应启动器 thprac 扩展接口。原作 Practice 返回后游戏内 Replay 沿用满残满雷的行为按既定要求保留。
 
-详情页从浏览器内 	h_kaikeidou01.dat 读取九种机体、五种难度的通关进度，区分续关通关和不续关通关。读取和刷新保留原存档字节。Omniverse 成功结算先同步关卡场景，再按原生流程进入保存录像询问；三角色、八挑战的普通游玩及录像返回共 48 个用例通过。
+详情页从浏览器内 `th_kaikeidou01.dat` 读取九种机体、五种难度的通关进度，区分续关通关和不续关通关。读取和刷新保留原存档字节。Omniverse 成功结算先同步关卡场景，再按原生流程进入保存录像询问；三角色、八挑战的普通游玩及录像返回共 48 个用例通过。

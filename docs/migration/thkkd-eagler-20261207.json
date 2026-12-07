@@ -21,8 +21,8 @@
     {
       "source": "ADAPTATION.md",
       "destination": "ports/thkkd/ADAPTATION.md",
-      "bytes": 21803,
-      "sha256": "438dd3ef55e118e1d82aae7621f20e33d8dad91c64af7d912d910246fa65cde8"
+      "bytes": 22151,
+      "sha256": "f98de23ed8cbaf6352c605ec9d26ce8af868108f78f0cdc3531c70891fcc816f"
     },
     {
       "source": "README.md",
@@ -57,14 +57,14 @@
     {
       "source": "docs/PERFORMANCE.md",
       "destination": "ports/thkkd/docs/PERFORMANCE.md",
-      "bytes": 4925,
-      "sha256": "43023e4c2862c2323ee0af43cd2abe9191d0f5f70fd18c498a53c03aea2a37d4"
+      "bytes": 4945,
+      "sha256": "cc384bd5ebc9869d5384096b0b53a9a5263bef03385d842b848c11c11cea27b3"
     },
     {
       "source": "docs/RENDERING.md",
       "destination": "ports/thkkd/docs/RENDERING.md",
-      "bytes": 5313,
-      "sha256": "88775ce52e5534192c6481396f6fe4c1617fd53683d1357d6d78ab3ac9a8976e"
+      "bytes": 5336,
+      "sha256": "cfdd47d0b8bdcd7a49e0c3e2286d97e430e9e819b718236633d8b36eaeefcc23"
     },
     {
       "source": "docs/architecture.md",
@@ -4215,6 +4215,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkd-development-20261207/FILE-SHA256.json",
-    "sha256": "202469d26ac93daf59d787b617ab80b7176ff890719cbdbb7667ecfa67fecb78"
+    "sha256": "8c59da5f941cd70711368438494a625e2811104f4668466dfb0a992f3fd67dd0"
   }
 }

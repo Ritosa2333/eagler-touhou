@@ -10,4 +10,4 @@
 
 多人核心使用同一世界逐席位更新，公共网络通道提供纯延迟与十二帧回滚，确认输入写入独立多人录像。恢复状态同时覆盖音视频和文件提交，录像支持暂停、定位与本地持久化。旁观支持中途加入、时间轴定位、回到直播、断线重入和完整录像保存。双人／三人 Lunatic 六面及 EX 四组自然通关、正式 Runtime 重播和房间再次开局已完成[阶段验收](../../archive/thkkd-multiplayer-playability-20261127/README.md)。滑动与自由摇杆的坐标输入随确认帧传输，并随世界状态一起恢复。可携带网站与 Relay 的启动方法见[本地运行](docs/LOCAL_RUN.md)，验收范围见[适配表](ADAPTATION.md)。
 
-mp-r2 接收普通版 `21c9eac7` 的专用视频内核，转码 WASM 为 2,691,835 字节。战斗右侧沿用原版信息种类、字体和黄蓝星星，逐席位显示残机、Bomb 与 Power；连续海底底图为多组库存留出空间。AI 测试采用不同站位和规划权重，四份 Normal 六面／EX 样例由当前构建重新录制。本轮实测与复用范围见[mp-r2验收](../../archive/thkkd-multiplayer-refinement-20261127/README.md)，上轮完整核心与网络矩阵见[mp-r1验收](../../archive/thkkd-multiplayer-delivery-20261127/README.md)。
+视频转码与普通版及启动器共用专用 FFmpeg WebAssembly 内核，多人战斗右侧 HUD 沿用原版信息种类、字体和黄蓝星星并采用连续海底底图 `web/hud-background.png`；当前核心已完成原生 C++ 直接渲染、WebGL2 实例化绘制、软件 x87 超越函数恢复与 79 号弹幕边界修复，多人录像版本为 `0.13`。数值与跨平台验收见[核心数值验收](../../archive/thkkd-numeric-20261207/README.md)，早期阶段记录见[mp-r2验收](../../archive/thkkd-multiplayer-refinement-20261127/README.md)与[mp-r1验收](../../archive/thkkd-multiplayer-delivery-20261127/README.md)。

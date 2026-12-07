@@ -10,7 +10,7 @@
 
 别名关系使用连续存储。未变化的连续段通过 `memcmp` 核对，变化段按原字节顺序处理；冲突、重复封存、中途失败及随机数游标同步沿用原语义。每次写入继续接纳全部别名状态，保持回调与直接字段写入的兼容行为。
 
-固定 Emscripten 6.0.9、正式构建 `-O3 -fno-exceptions -fno-rtti`（`NativeRenderDialogue.cpp` 编译选项为 `-O1`，`--probe` 为 `-O2 -fexceptions`），全系列保留 `-fno-fast-math -ffp-contract=off` 和原 24 位有效数计算。测试入口同时编译原映射与 Web 映射，对同一物理缓冲区逐操作恢复前态，比较返回值、全部写入、异常及随机数游标。
+固定 Emscripten 6.0.9、正式构建 `-O3 -fno-exceptions -fno-rtti`（`NativeRenderDialogue.cpp` 编译选项为 `-O1`，`--probe` 为 `-O2 -fexceptions`），全系列保留 `-fno-fast-math -ffp-contract=off` 和原 24/53/64 位有效数及软件 x87 计算。测试入口同时编译原映射与 Web 映射，对同一物理缓冲区逐操作恢复前态，比较返回值、全部写入、异常及随机数游标。
 
 ## 呈现缓冲
 

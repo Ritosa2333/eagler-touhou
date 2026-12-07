@@ -97,7 +97,7 @@ th11 的高刷与回滚验收见[高刷记录](../ports/th11/docs/records/2026-1
 
 网页单机接入六面、EX、Omniverse、九种机体、原版与扩展 Replay；网页联机（`thkkdmp`）提供两至三人六面与 EX 合作，使用同一世界与十二帧回滚、多人 Replay 及中途旁观，共享启动器的键盘、手柄、触控、存档和离线资源功能。游戏逻辑保持 60 Hz，支持额外画面呈现。
 
-[单机开发](../ports/thkkd/docs/DEVELOPMENT.md) · [单机适配](../ports/thkkd/ADAPTATION.md) · [多人开发](../ports/thkkd-mp/docs/DEVELOPMENT.md) · [多人适配](../ports/thkkd-mp/ADAPTATION.md) · [单机来源](migration/thkkd-eagler-20261207.json) · [联机来源](migration/thkkdmp-eagler-20261207.json) · [接入验证](../archive/thkkd-import-20261126/README.md)
+[单机开发](../ports/thkkd/docs/DEVELOPMENT.md) · [单机适配](../ports/thkkd/ADAPTATION.md) · [多人开发](../ports/thkkd-mp/docs/DEVELOPMENT.md) · [多人适配](../ports/thkkd-mp/ADAPTATION.md) · [单机来源](migration/thkkd-eagler-20261207.json) · [联机来源](migration/thkkdmp-eagler-20261207.json) · [核心数值验收](../archive/thkkd-numeric-20261207/README.md) · [接入验证](../archive/thkkd-import-20261126/README.md)
 
 ## 能力表样例
 
