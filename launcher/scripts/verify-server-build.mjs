@@ -256,7 +256,7 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
       if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
       files = metadata.files;
     }
-    for (const name of runtimeFileNames(game, files, variant)) {
+    for (const name of runtimeFileNames(game, files, variant, {published: true})) {
       const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
       if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
     }
