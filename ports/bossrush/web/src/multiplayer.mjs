@@ -754,6 +754,15 @@ export class BROMultiplayer {
     if (this.net && typeof this.net.sendSession === 'function') this.net.sendSession(msg);
   }
 
+  /**
+   * boss 击破跨端收敛：本机 boss 已死时广播，让对端强制结算其 boss。
+   * 纯游戏逻辑事件，走可靠有序的 SESSION DC 通道，不依赖 SessionGate 握手状态。
+   * stage/id 仅作日志与幂等去重，对端不强制校验，避免 stage 名取不到时失效。
+   */
+  sendBossClear(stage, id) {
+    this._sendSession({ kind: 'boss-clear', stage: String(stage || ''), id: String(id || ''), at: Date.now() });
+  }
+
   /** 发起会话握手：广播本端契约，等双方 Ready 后由 host 提交 D/P commit。 */
   startSessionGate(contract) {
     const sg = this.sessionGate;
@@ -767,8 +776,16 @@ export class BROMultiplayer {
   }
 
   _onSessionMessage(msg, who) {
+    if (!msg || typeof msg !== 'object') return;
+    // boss 击破跨端收敛：这是游戏逻辑事件，不依赖 SessionGate 是否握手完成。
+    // 任一端击破 boss 后广播，对端据此强制结算自己的 boss，避免两端 HP 分叉
+    // 导致一端卡在 `while IsValid(b) do task.Wait() end` 永久等待。
+    if (msg.kind === 'boss-clear') {
+      this.emit('boss-clear', { stage: String(msg.stage || ''), id: String(msg.id || ''), from: who });
+      return;
+    }
     const sg = this.sessionGate;
-    if (!sg.enabled || !msg || typeof msg !== 'object') return;
+    if (!sg.enabled) return;
     const phase = String(msg.phase || '');
     if (phase === 'hello') {
       if (!this._contractMatches(msg.contract)) {
@@ -1883,7 +1900,9 @@ export class BROMultiplayer {
     // ---- SessionGate 握手（对齐 eagler Hello/Ready + 双向契约校验） ----
     if (typeof this.net.onSession === 'function') {
       this.net.onSession((msg, who) => {
-        if (!this.sessionGate.enabled || !msg || typeof msg !== 'object') return;
+        if (!msg || typeof msg !== 'object') return;
+        // boss-clear 是游戏逻辑事件，必须穿过 SessionGate enabled 守卫。
+        if (msg.kind !== 'boss-clear' && !this.sessionGate.enabled) return;
         this._onSessionMessage(msg, who);
       });
     }

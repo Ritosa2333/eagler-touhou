@@ -79,6 +79,47 @@ export const RUNTIME_PROTOCOL_OPTIONAL_EVENTS = Object.freeze([
   'player-debug', 'network-request', 'room-menu',
 ]);
 
+/**
+ * boss 击破跨端收敛的 Lua 探针（bro_eval 调用，纯读，返回 JSON）。
+ * boss_group 是连续数组（boss_system.lua:284 用 #boss_group/table.remove 维护），
+ * 只认 IsBoss + is_combat 的真 boss，避免把清理弹幕/UI 误判成 boss。
+ * hp<=0 或 killed 视为已结算；stage 名提供身份/日志上下文。
+ */
+const EAGLER_BOSS_PROBE_CODE = [
+  'return cjson.encode((function()',
+  '  local bosses = {}',
+  '  for _, b in ipairs(boss_group or {}) do',
+  '    if b and b.IsBoss then',
+  '      bosses[#bosses + 1] = {',
+  '        name = tostring(b.name or b.title or ""),',
+  '        hp = tonumber(b.hp) or 0,',
+  '        combat = b.is_combat == true,',
+  '        killed = b.killed == true,',
+  '      }',
+  '    end',
+  '  end',
+  '  local stageName = ""',
+  '  if stage and stage.current_stage then',
+  '    stageName = tostring(stage.current_stage.stage_name or "")',
+  '  end',
+  '  return { bosses = bosses, stage = stageName }',
+  'end)())',
+].join('\n');
+
+/** 强制把本端存活 boss 的 hp 置 0：下一帧 checkHP→object.Kill→完整结算。 */
+const EAGLER_BOSS_KILL_CODE = [
+  'return (function()',
+  '  local n = 0',
+  '  for _, b in ipairs(boss_group or {}) do',
+  '    if b and b.IsBoss and b.is_combat and b.hp and b.hp > 0 and not b.killed then',
+  '      b.hp = 0',
+  '      n = n + 1',
+  '    end',
+  '  end',
+  '  return tostring(n)',
+  'end)()',
+].join('\n');
+
 /** 命令阶段（官方 RuntimeCommandPhase），用于门禁：configure/list/read/write 在 live 前。 */
 export const COMMAND_PHASE = Object.freeze({
   'configure': 'prelaunch', 'resources': 'ready', 'keyboard': 'live',
@@ -1134,10 +1175,12 @@ export class EaglerRuntimeAdapter {
       iceServers: Array.isArray(n.iceServers) ? n.iceServers : [],
       preferTurn: n.preferTurn === true,
       // 3BF：正式房间默认 arm 轻量回滚。
-      // 对齐 eagler：联机只走「远端输入驱动真身」一条权威路径，POS 位置广播
-      // 在真身存在时会早退丢弃（multiplayer.lua:481/503），是冗余且易误导的
-      // 第二路径——正式房间默认关闭。远端位置一律由本端用远端输入确定性模拟得出。
-      posSync: n.posSync === true,          // 默认关闭；显式 true 才启用（调试用）
+      // 本地手感优先（对齐 eagler NetplayCore:101-113/561-562）：联机一致性靠
+      // 输入确认前沿，远端位置由本端用远端输入确定性模拟得出。
+      // POS 只纠正远端槽位（setPlayerTarget 真身早退，绝不写真身权威坐标），
+      // 是抑制远端玩家漂移的兜底。两个入口默认值必须一致：_cmdConfigure 默认
+      // 开启，这里也必须默认开启，否则多工厂/无 configure 路径漏掉纠正而漂移。
+      posSync: n.posSync !== false,         // 默认开启；显式 false 关闭（与 _configure 一致）
       rollback: n.rollback !== false,
       // 架构级根治（对齐 eagler）：eagler 没有全状态 DIGEST 比对，回滚只由
       // **远端输入预测失配** 触发（StoreRemoteInput:241-250）。BRO 的 DIGEST 覆盖
@@ -1272,6 +1315,14 @@ export class EaglerRuntimeAdapter {
             });
           }
         });
+      }
+      // boss 击破跨端收敛：任一端 boss 已结算（hp<=0 / killed）即向对端广播，
+      // 对端若还有同场存活 boss，就直接把它 hp 置 0，让下一帧 checkHP 触发
+      // object.Kill → boss:kill → 完整结算，解开 main_stage 的 while IsValid(b)。
+      // 这是逻辑事件而非输入，走 Session 可靠有序通道，且不受 SessionGate 握手影响。
+      this._bossClearState = { sent: false, received: false, stage: '', id: '', at: 0, lastBosses: [], pending: null };
+      if (typeof multi.on === 'function') {
+        multi.on('boss-clear', (info) => this._onBossClear(info));
       }
       if (typeof multi.startSessionGate === 'function') {
         const npC = this.netplay || {};
@@ -1507,7 +1558,10 @@ export class EaglerRuntimeAdapter {
     }
     // 暂停同步：每帧探测本机 Lua pause_menu 状态变化，广播 PAUSE/RESUME 给对端
     // （ESC 是纯 Lua 本地行为、不进 KEY_BIT，必须从 Lua 侧读状态再走网络）。
+    this._bossClearFrame = frame | 0;
     this._pollLocalPause(multi, frame);
+    // boss 击破跨端收敛：本端击破→广播；收到对端击破→本端强制结算。
+    this._pollBossClear(multi, frame);
     let advanced = false;
     const advance = () => {
       advanced = true;
@@ -1540,6 +1594,92 @@ export class EaglerRuntimeAdapter {
     multi.setLocalPaused(paused, frame | 0);
   }
 
+  /**
+   * boss 击破跨端收敛（本地侧）：探测 boss_group 里是否出现已结算的战斗 boss，
+   * 一旦本端击破就广播给对端。用「上一轮仍在战斗的 boss 本轮消失」兜住
+   * object.Kill → system:del 把 boss 从 boss_group 移除导致的探测竞态。
+   * 只发一次/每场 boss；新 boss 出现后自动复位，允许下一场再发。
+   */
+  _pollBossClear(multi, frame) {
+    if (!multi || typeof multi.sendBossClear !== 'function') return;
+    if (typeof this.ccall !== 'function') return;
+    if ((frame | 0) % 6 !== 0) return;
+    const st = this._bossClearState;
+    if (!st) return;
+    let raw;
+    try {
+      raw = this.ccall('bro_eval', 'string', ['string'], [EAGLER_BOSS_PROBE_CODE]);
+      if (!raw) return;
+      const data = JSON.parse(String(raw));
+      const bosses = Array.isArray(data.bosses) ? data.bosses : [];
+      const stageName = String(data.stage || '');
+      const live = bosses.filter((b) => b && b.combat && !b.killed && Number(b.hp) > 0);
+      const dead = bosses.filter((b) => b && b.combat && (b.killed || Number(b.hp) <= 0));
+      const liveNames = live.map((b) => String(b.name || ''));
+
+      // 收到对端击破但当时本端 boss 还没生成：等它出现立即强制结算。
+      // 超时（约 90 帧）丢弃，避免把后续无关战斗误杀。
+      if (st.pending) {
+        if (liveNames.length) {
+          this._applyBossClearNow(st.pending);
+          st.pending = null;
+          st.sent = true; // 已结算，防止本端探测到死亡后回环广播
+          this._emit('runtime-info', { netplay: this._netplaySummary() });
+        } else if ((frame | 0) - (st.pending.frame | 0) > 90) {
+          st.pending = null;
+        }
+      }
+
+      // 新一场战斗（出现存活 boss 且场上无待结算 boss）→ 复位发送标记。
+      // 不按名字判断：BossRush 里同一个 boss 可能连续出现两次。
+      if (st.sent && !st.pending && liveNames.length && !dead.length) {
+        st.sent = false;
+        st.lastBosses = [];
+      }
+
+      if (!st.sent && (dead.length || (st.lastBosses.length && !liveNames.length))) {
+        const target = dead[0];
+        const id = target ? String(target.name || '') : String(st.lastBosses[0] || '');
+        multi.sendBossClear(stageName || st.stage, id);
+        st.sent = true;
+        st.stage = stageName || st.stage;
+        st.id = id;
+        st.at = Date.now();
+        this._emit('runtime-info', { netplay: this._netplaySummary() });
+      }
+      st.lastBosses = liveNames;
+      st.stage = stageName || st.stage;
+    } catch { /* 探测失败不致命，下一轮再试 */ }
+  }
+
+  /** 收到对端 boss-clear：把本端仍在战斗的 boss hp 置 0，走正常 checkHP→Kill 结算。 */
+  _applyBossClearNow(info) {
+    if (typeof this.ccall !== 'function') return 0;
+    let n = 0;
+    try {
+      const raw = this.ccall('bro_eval', 'string', ['string'], [EAGLER_BOSS_KILL_CODE]);
+      n = Number(raw) || 0;
+    } catch { n = 0; }
+    return n;
+  }
+
+  /** Session 层 boss-clear 事件回调。 */
+  _onBossClear(info) {
+    const st = this._bossClearState;
+    if (!st) return;
+    const stageName = String(info && info.stage || '');
+    const id = String(info && info.id || '');
+    st.received = true;
+    st.stage = stageName || st.stage;
+    st.id = id || st.id;
+    st.at = Date.now();
+    // 标记已处理：应用强制结算后本端也会探测到 boss 死亡，标记 sent 防止回环广播。
+    st.sent = true;
+    st.pending = { stage: stageName, id, frame: this._bossClearFrame || 0 };
+    this._applyBossClearNow(st.pending);
+    this._emit('runtime-info', { netplay: this._netplaySummary() });
+  }
+
   _netplaySummary() {
     const multi = this.multi;
     const np = this.netplay || {};
@@ -1566,6 +1706,12 @@ export class EaglerRuntimeAdapter {
         totalStalls: multi.stallGate.totalStalls | 0,
       } : null,
       delayProbe: this.netplayDelayProbe || null,
+      bossClear: this._bossClearState ? {
+        sent: !!this._bossClearState.sent,
+        received: !!this._bossClearState.received,
+        stage: this._bossClearState.stage || '',
+        id: this._bossClearState.id || '',
+      } : null,
       wiring: this.netplayWiring || null,
       connectError: this.netplayConnectError || null,
       error: this.netplayFrameError || null,
