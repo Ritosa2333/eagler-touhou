@@ -125,6 +125,9 @@ bool Renderer::initialize(){
  warming=false;set_current(this);return true;
 }
 Renderer::~Renderer(){
+#ifdef __ANDROID__
+ if(present_trace)present_trace->finish();
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Shutdown();
 #endif
@@ -336,7 +339,14 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
 #ifdef __EMSCRIPTEN__
  SDL_GL_SwapWindow(window);
 #else
- if(!SDL_GL_SwapWindow(window)){
+#ifdef __ANDROID__
+ if(present_trace)present_trace->before_swap();
+#endif
+ const bool swapped=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+ if(present_trace)present_trace->after_swap(swapped);
+#endif
+ if(!swapped){
   failure=SDL_GetError();
   return false;
  }

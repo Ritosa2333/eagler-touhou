@@ -8,6 +8,10 @@
 #include <map>
 #include <vector>
 #include <string>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidPresentTrace.hpp>
+#include <memory>
+#endif
 
 struct ImDrawData;
 
@@ -43,9 +47,16 @@ public:
     u32 create_imgui_texture(int width,int height,const u8* rgba);
     void release_imgui_texture(u32 texture);
     bool flip_present_y=false;
+#ifdef __ANDROID__
+    void begin_present_trace(const std::string& path){present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(window,path);}
+    void trace_context(u32 stage,u32 tick,bool gameplay){if(present_trace)present_trace->context(stage,tick,gameplay);}
+#endif
     const char* error()const{return failure.c_str();}
     int version;Resolve resolve;void* owner;
 private:
+#ifdef __ANDROID__
+    std::unique_ptr<eagler::presentation::AndroidPresentTrace> present_trace;
+#endif
     struct GPU {GLuint texture=0,framebuffer=0;u32 version=~0u;bool rendered=false;GLuint attached=~0u;std::array<GLint,4> sampler{};};
     struct Depth {GLuint buffer=0;bool stencil=false;};
     struct Uniform {GLint location=-1;std::array<float,16> value{};int count=-1;};
