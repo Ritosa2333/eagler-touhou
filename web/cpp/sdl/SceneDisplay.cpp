@@ -32,11 +32,16 @@ bool SceneDisplay::draw(double logical_seconds){
         ~DrawTimer(){++room_benchmark_draw[index];room_benchmark_draw[index+1]+=u32((SDL_GetTicksNS()-start)/1000);}
     } timer{graphics.logical_drawing?2u:0u};
 #endif
-    struct LogicalDraw {
+    struct DrawScope {
         AnmRenderer& renderer;
-        ~LogicalDraw(){renderer.logical_only=false;}
-    } logical{renderer};
+        ~DrawScope(){renderer.logical_only=false;renderer.opening_roaring_fill=nullptr;}
+    } draw_scope{renderer};
     renderer.logical_only=graphics.logical_drawing;
+    if(renderer.spectator_view&&!renderer.logical_only){
+        const auto* fill=animations.registry.find(scene.battle.items->roaring.visuals.inner_timer);
+        // The original fill fades in its two colors over the first 40 ticks.
+        if(fill&&fill->age.current<40)renderer.opening_roaring_fill=fill;
+    }
     if(!error.empty()||!compositor||!game)return false;if(!graphics.select_target(nullptr,0))return fail(graphics.error);
     if(outgoing_background){
         const bool hold=scene.controller->waiting_for_stage_clear();

@@ -955,6 +955,17 @@ void logical_animation_draw(){
     renderer.flush();
     require(device.first_color>>24==255,"local alpha is unchanged");
 
+    AnmVm gauge;
+    gauge.visual.flags=(20u<<25)|3;
+    gauge.visual.sprite_size={112.f,8.f};
+    gauge.visual.color=0x19ff4040;
+    require(renderer.draw(gauge)==0&&device.first_color==0x19ff4040,"player gauge keeps original fade");
+    renderer.opening_roaring_fill=&gauge;
+    require(renderer.draw(gauge)==0&&device.first_color==0x80ff4040,"spectator gauge is readable during startup");
+    require(gauge.visual.color==0x19ff4040&&gauge.visual.sprite_size.x==112.f,"presentation leaves the gauge state intact");
+    gauge.visual.color=0xc8ff4040;
+    require(renderer.draw(gauge)==0&&device.first_color==0xc8ff4040,"spectator gauge keeps higher animation alpha");
+
     presented.hud_viewer=0;
     presented.pilot_effect=true;
     presented.visual.flags|=9<<5;
