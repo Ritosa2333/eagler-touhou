@@ -77,6 +77,19 @@ function freeze(value) {
   return value;
 }
 
+export function* htmlResourceReferences(node) {
+  const attributes = node.attrs ?? [];
+  const legacyPlaceholder = node.tagName === "a" &&
+    attributes.some(({name, value}) => name === "id" && value === "originMigrationOpen") &&
+    attributes.some(({name}) => name === "hidden");
+  for (const {name, value} of attributes) {
+    if (name === "href" && legacyPlaceholder && value === "migrate.html") continue;
+    if (name === "src" || name === "href") yield value;
+  }
+  for (const child of node.childNodes ?? []) yield* htmlResourceReferences(child);
+  if (node.content) yield* htmlResourceReferences(node.content);
+}
+
 // Match the existing build's HTML parser; comments and script text cannot
 // masquerade as entrypoints or App Shell configuration.
 function documentTags(html, parse) {

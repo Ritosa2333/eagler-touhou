@@ -29,7 +29,7 @@ import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-
 import { hostArtworkFiles } from "../lib/host-artwork.mjs";
 import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
 import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
-import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, htmlResourceReferences, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
@@ -196,16 +196,9 @@ for (const path of inventoryPaths) if (!actualPaths.has(path)) throw new Error(`
 async function verifyHtmlReferences(relativeHtmlPath) {
   const htmlPath = resolve(root, relativeHtmlPath);
   const document = parseHtml(await readFile(htmlPath, "utf8"));
-  function* references(node) {
-    for (const attribute of node.attrs || []) {
-      if (attribute.name === "src" || attribute.name === "href") yield attribute.value;
-    }
-    for (const child of node.childNodes || []) yield* references(child);
-    if (node.content) yield* references(node.content);
-  }
   // Parse real attributes: React hydration payloads can contain escaped markup
   // and inline code containing src/href, neither of which loads a resource.
-  for (const value of references(document)) {
+  for (const value of htmlResourceReferences(document)) {
       if (!value || /^(?:data:|https?:|mailto:|#)/i.test(value)) continue;
       const pathname = value.split(/[?#]/, 1)[0];
       if (!pathname) continue;

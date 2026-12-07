@@ -2,6 +2,7 @@ import { RUNTIME_MANIFEST_FILE, RUNTIME_GENERATION_FILE, RUNTIME_GENERATION_SCHE
   validateRuntimeManifest, canonicalRuntimePayload, parseRuntimeGenerationPath, runtimeGenerationBase } from "../lib/contracts/runtime-generations.mjs";
 import { createHash } from "node:crypto";
 import { parse as parseHtml } from "parse5";
+import { htmlResourceReferences } from "../lib/react-frontend-artifact.mjs";
 import { validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
@@ -376,12 +377,6 @@ else {
 }
 }
 
-
-function* htmlResourceReferences(node) {
-  for (const {name, value} of node.attrs ?? []) if (name === "src" || name === "href") yield value;
-  for (const child of node.childNodes ?? []) yield* htmlResourceReferences(child);
-  if (node.content) yield* htmlResourceReferences(node.content);
-}
 
 for (const htmlPath of ["index.html", "about.html"]) {
   const htmlResult = results.get(htmlPath);
