@@ -7,7 +7,8 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
   const url=new URL(options.netplayUrl),room=url.searchParams.get('room'),run=url.searchParams.get('run');
   if(!room||!run)throw Error('观战房间身份无效');
   const viewer=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-  const channel=channelFactory(`pc98-room-${game}-${room}-${run}`),rows=[],matches=createPc98MatchIndex(game);
+  const channel=channelFactory(`pc98-room-${game}-${room}-${run}`),rows=[];
+  let matches=createPc98MatchIndex(game),pendingSession=false;
   const abort=new AbortController();
   let header,identity,replica,available=0,minFrame=0,end=null,points=[],closed=false,busy=false,booting=false,paused=false,following=true,target=null,generation=0,timer=null,pullTimer=null,frames=0;
   let last=performance.now(),lastPresent=0,budget=0;
@@ -16,8 +17,17 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
   const fail=error=>{stop();onError(error);};
   function stop(){if(closed)return;closed=true;abort.abort();clearTimeout(timer);clearInterval(pullTimer);channel.close();replica?.stop();}
   function pull(){if(!closed)channel.postMessage({type:'pull',viewer,first:rows.length});}
+  function resetSession(){
+    pendingSession=false;generation++;replica?.stop();replica=null;rows.length=0;matches=createPc98MatchIndex(game);
+    header=identity=undefined;available=minFrame=frames=budget=0;end=null;points=[];target=null;
+    catching=delayed=liveEstablished=false;catchSince=0;last=performance.now();clearTimeout(timer);
+    onEvent({type:'waiting'});pull();
+  }
+  function nextSession(latest=false){if(!channel.nextSession?.(latest))return false;resetSession();pendingSession=channel.pendingSessions>0;return true;}
+  channel.onreset=()=>{if(!closed)pendingSession=true;};
   async function pump(){
-    if(closed||busy||!replica)return;busy=true;
+    if(closed||busy||!replica)return;
+    if(pendingSession&&!paused&&end&&replica.frame===end.frame&&nextSession())return;busy=true;
     const owner=replica;let nextDelay=8;
     try{
       const now=performance.now(),tick=header.tickMs;budget=Math.min(8,budget+(now-last)/tick);last=now;
@@ -83,7 +93,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
   return {stop,pause(value){paused=!!value;following=!paused;target=null;last=performance.now();},
     seek(frame){if(!Number.isInteger(frame)||frame<minFrame||frame>rows.length)throw Error('观战位置无效');following=false;paused=true;target=frame;catching=true;
       if(!replica||frame<replica.frame){generation++;replica?.stop();replica=null;void boot();}},
-    live(){following=true;paused=false;const delay=orderedLive||['02','04'].includes(game)?liveDelay(header?.tickMs||1000/60):0;target=Math.max(minFrame,rows.length-delay);delayed=false;catchSince=0;catching=true;if(replica&&target<=replica.frame)target=null;},
+    live(){following=true;paused=false;if(pendingSession&&nextSession(true))return;const delay=orderedLive||['02','04'].includes(game)?liveDelay(header?.tickMs||1000/60):0;target=Math.max(minFrame,rows.length-delay);delayed=false;catchSince=0;catching=true;if(replica&&target<=replica.frame)target=null;},
     get frame(){return replica?.frame??minFrame;},get min(){return minFrame;},get executed(){return replica?.executed??0;},get received(){return rows.length;},get frames(){return frames;},
     get nodes(){return matches.nodes.filter(node=>node.frame>=minFrame-1).map(node=>node.frame<minFrame?{...node,frame:minFrame}:node);},get paused(){return paused;},get following(){return following;},get catching(){return catching;},get seeking(){return target!==null||!replica||!frames||paused&&busy;},get target(){return target??(following?rows.length:this.frame);},get ended(){return !!end&&replica?.frame===end.frame;}};
 }

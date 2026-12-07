@@ -10,7 +10,7 @@ import {drawHitPoint,showHitPoint} from './native-hit-point.mjs';
 import {decodeReplay} from './native-replay.mjs';
 import {createRoomRecorder} from './native-room-recorder.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
-import {createConfirmedDriver} from './native-confirmed-driver.mjs';
+import {createConfirmedDriver,createConfirmedReplica} from './native-confirmed-driver.mjs';
 import {validChargeSample} from './native-charge-history.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
@@ -129,23 +129,34 @@ export function bootToSelection(engine,bgm){
  if(result!==0||engine._th03_classic_scene()!==3)throw Error('原生选人界面启动失败：'+result);
 }
 
-function spectatorReport(){if(!viewer)return;const position=viewer.frame,received=viewer.received;
+function waitForMatch(){
+ const ctx=canvas().getContext('2d',{alpha:false});ctx.fillStyle='#000';ctx.fillRect(0,0,640,400);
+ ctx.fillStyle='#ddd';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText(displayLanguage.locale==='en'?'Waiting for the match':'等待对战开始',320,200);
+}
+function openMatchHeader(target,initial){
+ const bytes=Uint8Array.from(atob(initial),c=>c.charCodeAt(0)),pointer=target._malloc(bytes.length);
+ if(!pointer)throw Error('观战初始化内存不足');
+ try{target.HEAPU8.set(bytes,pointer);if(target._th03_classic_open_match_header(pointer,bytes.length)!==1)throw Error('观战开局初始化失败');}
+ finally{target._free(pointer);}
+}
+function spectatorReport(){if(!viewer)return;if(viewer.ended&&viewer.following)waitForMatch();const position=viewer.frame,received=viewer.received;
  globalThis.__eaglerPC98Emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,edge:received,target:viewer.target,paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
 }
 async function startSpectator(options,music){bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',outputEnabled:false,readTrack:readMusicTrack});
  const url=new URL(options.netplayUrl);run='pc98_03_'+url.searchParams.get('run');revision=0;
  viewer=createLocalSpectator({game:'03',options,smoothPresentation:true,orderedLive:true,
   stable:JSON.stringify,
-  validateHeader(h){if(!h||h.game!=='03'||h.players!==2||h.spectatorInputOnly!==true||h.version!==1||h.tickMs!==1000*9328/526315||typeof h.focus!=='boolean'||h.showHitboxes!==undefined&&typeof h.showHitboxes!=='boolean'||h.difficulty!==undefined&&(!Number.isInteger(h.difficulty)||h.difficulty<0||h.difficulty>3)||h.seed!==undefined&&(!Number.isInteger(h.seed)||h.seed<0||h.seed>0xffffffff))throw Error('观战开局数据无效');},
-  validateRow(row){if(!row||!Array.isArray(row.inputs)||row.inputs.length!==2||row.inputs.some(v=>!Number.isSafeInteger(v)||v<0||v>MAX_INPUT)||row.charge!==undefined&&(!Array.isArray(row.charge)||row.charge.length!==2||row.charge.some(sample=>!validChargeSample(sample)))||![0,1,2].includes(row.scene)||!Number.isInteger(row.round)||row.round< -1||row.round>255||row.scene!==1&&row.round!==-1)throw Error('观战输入无效');},
+  validateHeader(h){if(!h||h.game!=='03'||h.players!==2||h.spectatorInputOnly!==true||h.nativeMatch!==true||typeof h.initial!=='string'||h.initial.length>16000||h.version!==1||h.tickMs!==1000*9328/526315||typeof h.focus!=='boolean'||h.showHitboxes!==undefined&&typeof h.showHitboxes!=='boolean'||h.difficulty!==undefined&&(!Number.isInteger(h.difficulty)||h.difficulty<0||h.difficulty>3)||h.seed!==undefined&&(!Number.isInteger(h.seed)||h.seed<0||h.seed>0xffffffff))throw Error('观战开局数据无效');},
+  validateRow(row){if(!row||!Array.isArray(row.inputs)||row.inputs.length!==2||row.inputs.some(v=>!Number.isSafeInteger(v)||v<0||v>MAX_INPUT)||row.charge!==undefined&&(!Array.isArray(row.charge)||row.charge.length!==2||row.charge.some(sample=>!validChargeSample(sample)))||![0,1].includes(row.scene)||!Number.isInteger(row.round)||row.round< -1||row.round>255||row.scene!==1&&row.round!==-1)throw Error('观战输入无效');},
   channelFactory:()=>{const channel=createPc98SpectatorChannel(options,report);globalThis.__th03PeerTransport={peers:new Map(),get relay(){return channel.relay;}};return channel;},
   async createReplica(header,{onFrame,signal}){roomHitboxes=header.showHitboxes===true;roomRules={difficulty:header.difficulty??1,seed:header.seed??0};
    const native=await (preload??prepareEngine(signal));preload=null;signal.throwIfAborted();
-   engine=native;setRoomRules(engine,header.difficulty,header.seed);engine._th03_classic_external_music(1);if(engine._th03_classic_create_versus()!==1)throw Error('原生游戏启动失败');bootToSelection(engine,bgm);
-   const driver=createConfirmedDriver(engine,{focus:header.focus,restartVote:header.restartVote===true});
+   engine=native;setRoomRules(engine,header.difficulty,header.seed);engine._th03_classic_external_music(1);openMatchHeader(engine,header.initial);
+   bgm.commands(native.HEAPU8.slice(native._th03_classic_audio_commands(),native._th03_classic_audio_commands()+native._th03_classic_audio_command_count()*4));
+   const driver=createConfirmedReplica(engine,{focus:header.focus,restartVote:header.restartVote===true});
    spectatorPause=driver.pause;
    function advance(row){
-    const stepped=driver.step(row.inputs,row.charge),audible=viewer.following&&!viewer.catching;
+    const stepped=driver.step(row),audible=viewer.following&&!viewer.catching;
     // Follow BGM state during silent catch-up: its one-shot stage cue may
     // already be behind the viewer by the time live presentation begins.
     if(!audible)bgm.setOutputEnabled(false);
@@ -165,7 +176,8 @@ async function startSpectator(options,music){bgm=createNativeMusic({onError:erro
     // Keep the next confirmed tick from replacing this one before it is drawn.
     return new Promise(resolve=>{spectatorPaint=()=>{spectatorPaint=undefined;resolve();};});
    },stop(){native._th03_classic_destroy();if(engine===native){spectatorPaint?.();spectatorPause=undefined;engine=undefined;}}};
-  },onError:report});
+  },onHeader(header){run='pc98_03_'+header.match;revision=0;},onEvent(event){if(event.type==='waiting')waitForMatch();},onError:report});
+ waitForMatch();
  const loadSignal=roomLoad.signal;
  let preload=prepareEngine(loadSignal);
  void preload.catch(error=>{if(!loadSignal.aborted)report(error);});
@@ -204,8 +216,34 @@ export const managedAPI={
   const sessionURL=new URL(options.netplayUrl),session=sessionURL.searchParams.get('room')+'/'+sessionURL.searchParams.get('run');
   const restartVote=sessionURL.searchParams.get('restartVote')==='1';
   const recorder=roomRecorder=createRoomRecorder({restartVote,onSaved:({bytes,match})=>{if(match)parent.__eaglerCaptureReplayV1?.({game:'th03',session,start:match.start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});},focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
-  const rows=[];let replaySerial=0,reportedSerial=0,matchStart=-1,matchCharacters,pendingReplayMatch,awaitingSelection=false;const tape={get length(){return rows.length;},slice(a,b){return rows.slice(a,b);},row(i){return rows[i];}};
-  if(seat===0)publisher=createPc98SpectatorPublisher({game:'03',players:2,version:1,spectatorInputOnly:true,...(restartVote?{restartVote:true}:{}),tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,difficulty:options.netplayDifficulty??1,seed:options.netplaySeed??0},tape,()=>globalThis.__th03PeerTransport?.relay,report);
+  let replaySerial=0,reportedSerial=0,matchStart=-1,matchCharacters,pendingReplayMatch,awaitingSelection=false;
+  let spectatorMatch,publication=Promise.resolve(),spectatorGeneration=0,spectatorBetween=false,spectatorFailed=false;
+  function failSpectators(error){
+   spectatorFailed=true;publisher?.stop();publisher=undefined;
+   if(spectatorMatch)spectatorMatch.rows.length=0;spectatorMatch=undefined;
+   const socket=globalThis.__th03PeerTransport?.relay;
+   try{if(socket?.readyState===1)socket.send(new Uint8Array([0xe8,0x53,0x54,0x4f,0x50,1]));}catch{}
+   console.warn('观战发布：',error);
+  }
+  function finishSpectatorMatch(){
+   const own=spectatorMatch;if(!own)return;own.end=true;spectatorMatch=undefined;spectatorBetween=true;
+   publication=publication.then(async()=>{if(own.publisher){const ended=await own.publisher.seal(2000);own.publisher.stop();if(!ended)throw Error('观战尾帧发布超时');}}).catch(failSpectators);
+  }
+  function beginSpectatorMatch(){
+   const size=engine._th03_classic_match_header();if(!size||size>12000)throw Error('观战开局数据无效');
+   const at=engine._th03_classic_match_header_data(),bytes=engine.HEAPU8.subarray(at,at+size);
+   let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+   const id=crypto.randomUUID().replaceAll('-','').slice(0,16),generation=spectatorGeneration++;
+   const own=spectatorMatch={rows:[],end:false};
+   const tape={get length(){return own.rows.length;},get end(){return own.end;},slice:(a,b)=>own.rows.slice(a,b),row:i=>own.rows[i]};
+   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),...(restartVote?{restartVote:true}:{}),tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
+   publication=publication.then(()=>{
+    if(stopped||signal.aborted||spectatorFailed)return;
+    const socket=globalThis.__th03PeerTransport?.relay;if(socket?.readyState!==1)throw Error('观战上传连接未就绪');
+    socket.send(JSON.stringify({type:'spectator-session',session:id,seed:options.netplaySeed??0,generation,match:true}));
+    publisher=own.publisher=createPc98SpectatorPublisher(header,tape,()=>globalThis.__th03PeerTransport?.relay,failSpectators);
+   }).catch(failSpectators);
+  }
   const rollback=options.netplayAdonisMode===0,factory=rollback?createRollbackMatch:createNativeMatch;
   const onShot=rollback?prepareShot(engine):undefined;
   const confirmedAudio=rollback?queueConfirmedAudio(commands=>{bgm.commands(commands);play(synthesizeConfirmedAudio(native,commands));},{onError:report}):undefined;
@@ -213,7 +251,7 @@ export const managedAPI={
    onConfirmedInput(frame,inputs,meta){
     if(meta?.restartRequested)globalThis.__eaglerPC98Emit({event:'runtime-info',netplayRestartRequested:true});
     recorder.append(inputs,meta?.charge);
-    if(meta?.scene===3)awaitingSelection=false;
+    if(meta?.scene===3){awaitingSelection=false;if(seat===0)finishSpectatorMatch();spectatorBetween=false;}
     if(matchStart<0&&!awaitingSelection&&meta?.scene===9){matchStart=frame;matchCharacters=meta.characters;}
     const serial=engine._th03_classic_replay_serial(),completed=matchStart>=0&&meta?.serial>reportedSerial&&(meta.winner===0||meta.winner===1);
     if(completed){const result={version:1,game:'th03',start:matchStart,frames:frame+1-matchStart,winner:meta.winner,characters:matchCharacters};
@@ -222,8 +260,15 @@ export const managedAPI={
     }else if(seat===0&&matchStart>=0&&(frame-matchStart)%3385===0)globalThis.__eaglerPC98Emit({event:'runtime-info',match:{version:1,game:'th03',start:matchStart,frames:frame+1-matchStart}});
     if(serial>replaySerial){replaySerial=serial;recorder.save(engine,pendingReplayMatch);pendingReplayMatch=undefined;}
     if(seat!==0)return;
-    if(rows.length<216000&&frame!==rows.length)throw Error('确认历史无效');
-    if(rows.length<216000){rows.push({inputs,...(meta?.charge?{charge:meta.charge}:{}),scene:meta?.scene===3?2:meta?.scene===9?1:0,round:meta?.scene===9?meta.round:-1});publisher?.kick();}else{publisher?.stop();publisher=undefined;}
+    if(!spectatorFailed&&!spectatorBetween&&!spectatorMatch&&meta?.scene===9&&meta.native&&meta.replaySamples>0){
+     try{beginSpectatorMatch();}catch(error){console.warn('观战发布：',error);spectatorBetween=true;}
+    }
+    if(spectatorMatch&&meta?.scene!==3){
+     const rows=spectatorMatch.rows;
+     if(rows.length<216000){rows.push({inputs,native:meta.native,appliedInputs:meta.appliedInputs,surrender:meta.surrender,...(meta.charge?{charge:meta.charge}:{}),scene:meta.scene===9?1:0,round:meta.scene===9?meta.round:-1});spectatorMatch.publisher?.kick();}
+     else failSpectators(Error('观战历史已达上限'));
+    }
+    if(completed)finishSpectatorMatch();
    },
    onFrame(_frame,pcm,commands){bgm?.commands(commands);play(pcm);},onError:report}));
   starting=false;if(stopped)throw Error('连接已关闭');

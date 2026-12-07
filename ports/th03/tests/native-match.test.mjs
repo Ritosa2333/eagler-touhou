@@ -4,6 +4,27 @@ import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
+import {createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
+
+test('spectator uses normalized confirmed inputs independently of the room autofire clock',()=>{
+ const calls=[];
+ const replica=createConfirmedReplica({
+  _th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,
+  _th03_classic_surrender:(...args)=>calls.push(['surrender',...args]),
+  _th03_classic_touch:(...args)=>calls.push(['touch',...args]),
+  _th03_classic_assist_pair:(...args)=>calls.push(['focus',...args]),
+  _th03_classic_charge_enable:value=>calls.push(['charge',value]),
+  _th03_classic_step_pair:(...args)=>{calls.push(['step',...args]);return 0;},
+ });
+ replica.step({inputs:[512,0],native:[0,32,0,0],appliedInputs:[512,0]});
+ assert.deepEqual(calls.at(-1),['step',0,32,0,0],'accepted native lanes take precedence over raw autofire input');
+ const before=calls.length;replica.step({inputs:[128,0],native:null});
+ assert.equal(calls.length,before,'a confirmed pause tick does not advance the native game');
+ replica.step({inputs:[0,0],native:[0,0,0,0],appliedInputs:[0,0],surrender:[1,true]});
+ assert.ok(calls.some(row=>row[0]==='surrender'&&row[1]===1&&row[2]===true));
+ assert.equal(replica.frame,3);
+ assert.throws(()=>replica.step({inputs:[0,0],native:[64,0,0,0],appliedInputs:[0,0]}),/原生确认输入/);
+});
 
 test('Japanese pause glyph keeps the strokes in 背 separate',()=>{
  const menu=createVersusPause(),rows=[];menu.advance([128,0],9,true);

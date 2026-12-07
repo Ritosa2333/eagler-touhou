@@ -34,12 +34,11 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   const snapshot=()=>{const slot=freeSlots.pop();if(slot===undefined)throw Error('原生回滚历史已满');if(!engine._th03_classic_capture(slot)){freeSlots.push(slot);return null;}captures++;return {slot,fire:fire.map(item=>({...item.state})),pause:pause.capture()};};
   const release=s=>{engine._th03_classic_release_visual?.(s.slot);freeSlots.push(s.slot);};
   const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;fire.forEach((item,i)=>item.state={...s.fire[i]});pause.restore(s.pause);};
-  const sync=new NativeRollback({seat,send:text=>channel.send(text),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
+  const sync=new NativeRollback({seat,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&(128|2048))),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
     // Scene transitions may consult the native music clock (e.g. WIN).
     if(!speculative&&engine._th03_classic_scene()!==9)confirmedAudio?.flush();
     const recordedInputs=[...inputs];
     const chargeFrame=needsCharge(frame);
-    if(speculative&&(pause.state.owner!==null||(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&128))))return false;
     const menu=pause.advance(inputs,engine._th03_classic_scene(),engine._th03_classic_surrender_allowed());
     if(menu.paused){peerCursor=-1;fire.forEach(f=>f.reset());outputs.set(frame,{restartRequested:menu.restartRequested&&menu.seat===seat,lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
     if(menu.resumed){fire.forEach(f=>f.reset());if(menu.result>1)engine._th03_classic_surrender(menu.seat,menu.result===3);inputs=[0,0];}
@@ -86,7 +85,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       for(let at=0;at<commands.length;at+=4)if(ownsShot(commands,at,seat)&&onShot(frame))earlyShots.set(frame,1+(earlyShots.get(frame)??0));
     }
     highWater=Math.max(highWater,frame);
-    outputs.set(frame,{commands,proof,lanes,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
+    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
     lastProgress=now();
   },confirm(frame){
     const output=outputs.get(frame);outputs.delete(frame);
@@ -96,7 +95,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
     earlyShots.delete(frame);
     if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}
-    onConfirmedInput(frame,output.inputs,{charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
+    onConfirmedInput(frame,output.inputs,{native:output.native??null,appliedInputs:output.appliedInputs,surrender:output.surrender,charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
     if(confirmedAudio){if(commands)confirmedAudio.push(commands);}
     else onFrame(frame,synthesizeConfirmedAudio(engine,commands),commands);
   }});

@@ -35,7 +35,7 @@ async function sameContent(a,b){
  for(const name of generated)if(!(await readFile(join(a,name))).equals(await readFile(join(b,name))))return false;
  return true;
 }
-const cache=resolve(port,'.cache');await mkdir(cache,{recursive:true});const stage=await mkdtemp(resolve(cache,'native-build-')),output=resolve(stage,'build-eagler'),content=resolve(stage,'content');
+const cache=resolve(args['output-root']||port,'.cache');await mkdir(cache,{recursive:true});const stage=await mkdtemp(resolve(cache,'native-build-')),output=resolve(stage,'build-eagler'),content=resolve(stage,'content');
 try{
  await mkdir(output,{recursive:true});await mkdir(content,{recursive:true});
  const runtime=[];

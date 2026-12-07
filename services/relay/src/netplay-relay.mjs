@@ -802,7 +802,8 @@ function sendSpectatorReplayFile(socket,run){
 }
 
 function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
-  if (!Object.hasOwn(COOPERATIVE_SPECTATOR_MARKERS, roomId.split('-')[0]) ||
+  const match=roomId.startsWith('th03mp-')&&message.match===true;
+  if ((!match&&!Object.hasOwn(COOPERATIVE_SPECTATOR_MARKERS, roomId.split('-')[0])) ||
       typeof message.session !== 'string' || !/^[a-f0-9]{16}$/.test(message.session) || /^0+$/.test(message.session) ||
       !Number.isInteger(message.seed) || message.seed < 0 || message.seed > 65535 ||
       !Number.isSafeInteger(message.generation) || message.generation < 0) return false;
@@ -810,7 +811,8 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if (previous && message.generation === previous.generation)
     return message.session === previous.session && message.seed === previous.seed;
   if (message.generation !== (previous ? previous.generation + 1 : 0) || previous?.session === message.session) return false;
-  run.spectatorSession = {type: 'spectator-session', session: message.session, seed: message.seed, generation: message.generation};
+  run.spectatorSession = {type: 'spectator-session', session: message.session, seed: message.seed, generation: message.generation,...(match?{match:true}:{})};
+  if(match)run.spectatorPc98=null;
   run.spectatorNativeReplay = new SpectatorReplayTransfer(message.session);
   run.spectatorStages = null; run.spectatorStageTiming = null;
   run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
@@ -819,6 +821,10 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorGraceTimer = null;
   for (const socket of run.spectatorClients.values()) {
+    if(match&&socket.spectatorReplaying&&!socket.spectatorSnapshotPending){
+      (socket.spectatorQueuedPc98??=[]).push({metadata:run.spectatorSession});
+      continue;
+    }
     if (socket.spectatorReplayTimer) clearTimeout(socket.spectatorReplayTimer);
     socket.spectatorReplayEpoch = (socket.spectatorReplayEpoch || 0) + 1;
     socket.spectatorReplayTimer = null; socket.spectatorReplaying = false; socket.spectatorQueuedStages = [];
@@ -850,7 +856,7 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
     if (kind === 'duplicate-timing') return true;
     run.spectatorStages = stream;
     run.spectatorTimeline = true;
-    run.spectatorAdmissionOpen = !stream.ended;
+    run.spectatorAdmissionOpen = !stream.ended && !stream.waiting;
     run.spectatorComplete = stream.ended;
     run.spectatorHistory = stream.history;
     run.spectatorHistoryBytes = stream.bytes;
@@ -870,12 +876,12 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
         if (queue.length > 32 || queue.reduce((sum, rows) => sum + rows.reduce((n, row) => n + row.length, 0), 0) > 16 * 1024 * 1024)
           target.close(1013, 'spectator stage history too slow');
       }
-    if (first || stream.ended) { broadcastLobby(room); roomDirectory.changed(); }
+    if (first || stream.ended || kind === 'segment-end' || kind === 'checkpoint') { broadcastLobby(room); roomDirectory.changed(); }
     if (kind === 'checkpoint' && run.spectatorAdmissionOpen && !run.ended &&
         room.lobby.phase !== 'lobby' && String(room.lobby.startSerial) === runId)
       for (const id of room.lobby.spectators.keys()) {
         const lobby = room.lobbyClients.get(id);
-        if (!lobby || run.lobbyClientIds?.includes(id)) continue;
+        if (!lobby || run.spectatorClients.has(id) || run.lobbyClientIds?.includes(id)) continue;
         const memberId = roomDirectory.memberIdFor(roomId, id);
         if (!memberId) continue;
         run.admittedSpectators.add(id);
@@ -3026,6 +3032,7 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
     // Ordered bounded replay, then live delivery. Live packets remain in the
     // same retained tape until the replay cursor catches its append frontier.
     socket.spectatorReplaying = true;
+    const pc98Replay=!!run.spectatorPc98;
     const replayEpoch = socket.spectatorReplayEpoch || 0;
     if(run.spectatorPc98){socket.spectatorQueuedPc98=[];socket.spectatorQueuedPc98Bytes=0;}
     let index = 0,
@@ -3061,9 +3068,9 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         if (!sendSpectatorPayload(socket, pc98Bootstrap, roomId, runId, spectatorId)) return;
         pc98Bootstrap = null;
       }
-      if (index >= history.length && run.spectatorPc98 && socket.spectatorQueuedPc98?.length){
+      if (index >= history.length && pc98Replay && socket.spectatorQueuedPc98?.length){
         history=socket.spectatorQueuedPc98.splice(0);socket.spectatorQueuedPc98Bytes=0;index=0;
-      } else if (index >= history.length && history !== run.spectatorHistory && !run.spectatorPc98) {
+      } else if (index >= history.length && history !== run.spectatorHistory && !pc98Replay) {
         history = run.spectatorStages ? socket.spectatorQueuedStages?.shift() : run.spectatorHistory;
         if (!history) {socket.close(1011, 'spectator stage history gap'); return;}
         index = 0;
@@ -3074,11 +3081,12 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         socket.spectatorReplaying = false;
         return;
       }
-      if (run.spectatorStages || run.spectatorPc98 || run.th075Spectator) {
+      if (run.spectatorStages || pc98Replay || run.th075Spectator) {
         // Keep packets individually decodable and yield after a bounded burst,
         // rather than waiting for a timer between every checkpoint chunk.
         for (let sent = 0; sent < 64 && history[index] && socket.bufferedAmount <= 64 * 1024; ++sent)
-          if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
+          if(history[index].metadata){sendSignal(socket,history[index++].metadata);}
+          else if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
         socket.spectatorReplayTimer = setTimeout(replay, 0);
         return;
       }
@@ -3403,9 +3411,15 @@ server.on('connection', (socket, request) => {
       if (run.spectatorStopped) return;
       if (player !== 0 || run.clients.get(player) !== socket) return;
       const payload = incoming.subarray(1);
+      if (acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload)) return;
       if (acceptTh075SpectatorPayload(roomId, runId, room, run, payload)) return;
       if(pc98Lane&&payload.length>=4&&payload[0]===0x50&&payload[1]===0x39&&payload[2]===0x38&&payload[3]===0x53){
         try{
+          if(payload[5]===1&&run.spectatorSession?.match){
+            const header=JSON.parse(Buffer.from(payload.subarray(16)).toString('utf8'));
+            if(header.game!=='03'||header.nativeMatch!==true||header.match!==run.spectatorSession.session||typeof header.initial!=='string'||header.initial.length>16000)
+              throw Error('invalid PC98 match initializer');
+          }
           const first=!run.spectatorPc98,stream=run.spectatorPc98||new Pc98SpectatorRelay(run.playerCount,{matchInitializers:/^th0[234]mp-/.test(roomId)}),kind=stream.accept(payload);
           if(run.spectatorGraceTimer){clearTimeout(run.spectatorGraceTimer);run.spectatorGraceTimer=null;}
           run.spectatorPc98=stream;run.spectatorTimeline=true;run.spectatorAdmissionOpen=!stream.ended&&!stream.pendingMatch;run.spectatorComplete=stream.ended;
@@ -3415,13 +3429,15 @@ server.on('connection', (socket, request) => {
               if(target.spectatorSnapshotPending)continue;
               target.spectatorQueuedPc98Bytes=(target.spectatorQueuedPc98Bytes||0)+payload.length;
               if(target.spectatorQueuedPc98Bytes>128*1024*1024){target.close(1008,'spectator history too slow');continue;}
-              (target.spectatorQueuedPc98??=[]).push(Buffer.from(payload));continue;
+              (target.spectatorQueuedPc98??=[]).push(Buffer.from(payload));
+              if(first)target.spectatorQueuedPc98.push(stream.bootstrap());
+              continue;
             }
             if(sendSpectatorPayload(target,payload,roomId,runId,id)&&first)sendSpectatorPayload(target,stream.bootstrap(),roomId,runId,id);
           }
           if(first||kind===3||kind===6||kind===7){broadcastLobby(room);roomDirectory.changed();}
           if((first||kind===6)&&run.spectatorAdmissionOpen&&room.lobby.phase!=='lobby'&&String(room.lobby.startSerial)===runId)for(const id of room.lobby.spectators.keys()){
-            const lobby=room.lobbyClients.get(id);if(!lobby)continue;
+            const lobby=room.lobbyClients.get(id);if(!lobby||run.spectatorClients.has(id))continue;
             if(!first&&run.admittedSpectators.has(id))continue;
             run.admittedSpectators.add(id);run.memberIds.set(id,roomDirectory.memberIdFor(roomId,id));
             sendLobby(lobby,{type:'spectator-start',serial:room.lobby.startSerial,room:lobbySnapshot(room)});
@@ -3430,7 +3446,6 @@ server.on('connection', (socket, request) => {
         return;
       }
       if(acceptTh19SpectatorPayload(roomId,runId,room,run,payload))return;
-      if (acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload)) return;
       if (!run.spectatorAdmissionOpen && run.spectatorClients.size === 0 && !run.spectatorHistoryUnavailable) return;
       const th09Stream = roomId.startsWith('th09mp-') && run.playerCount === 2;
       const ending =

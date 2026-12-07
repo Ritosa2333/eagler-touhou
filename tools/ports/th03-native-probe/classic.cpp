@@ -17,6 +17,7 @@
 #include "th03/eagler_visual.hpp"
 #include "th03/app/new_classic/persistence/new_classic_settings_store.hpp"
 #include "th03/formats/v14.hpp"
+extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
 
 extern "C" { extern int th03_assist_focus, th03_assist_focus_p2, th03_assist_x, th03_assist_y, th03_assist_x2, th03_assist_y2, th03_netplay_paused; extern unsigned th03_assist_seen; }
 extern "C" { extern int th03_touch_active[2], th03_touch_unlimited[2], th03_touch_x[2], th03_touch_y[2]; }
@@ -36,6 +37,7 @@ std::array<std::uint32_t, th03::present::graphics_page_pixels> rgba{};
 std::vector<th03::audio::PmdCanonicalStereoSample> samples;
 std::vector<th03::audio::PmdCanonicalStereoSample> shot_samples;
 std::vector<std::byte> replay_bytes;
+std::vector<std::byte> match_header;
 unsigned replay_serial = 0;
 std::array<th03::app::ClassicAudioCommand,64> frame_commands{};
 static_assert(sizeof(th03::app::ClassicAudioCommand) == 4);
@@ -119,7 +121,7 @@ unsigned th03_classic_music_volume() { return music_volume; }
 void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
-int th03_classic_create_mode(bool versus) {
+int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullptr) {
 	if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
 	hosts = {};
@@ -134,6 +136,7 @@ int th03_classic_create_mode(bool versus) {
 	th03_surrender_request = th03_surrender_allowed = 0;
 	th03::app::ClassicRunnerRequest request{};
 	request.th03_direct_versus = versus;
+    if(checkpoint)request.th03_initial_match=*checkpoint;
 	if(versus) request.seed = th03_room_seed;
 	request.content.data_root = "/content";
 	request.content.main_executable = "/content/MAIN.EXE";
@@ -179,6 +182,7 @@ int th03_classic_create_mode(bool versus) {
 	auto created = th03::app::ClassicRunner::load(std::move(request));
 	if(!created) return -1000 - static_cast<int>(created.error().code)*100 - static_cast<int>(created.error().detail_code);
 	runner = std::move(*created);
+    if(checkpoint)scene=9;
 	auto sound = th03::app::ClassicAudioSession::create({.data_root = "/content", .tick_rate = th03::app::pc98_24khz_nominal_tick_rate, .effects_follow_bgm = false, .music_volume_percent = static_cast<std::uint8_t>(music_external ? 0 : 100)});
 	if(!sound) { runner.reset(); return -200 - static_cast<int>(sound.error().code); }
 	audio = std::move(*sound);
@@ -260,6 +264,25 @@ int th03_classic_match_winner() { return th03_match_winner; }
 unsigned th03_classic_replay_serial() { return replay_serial; }
 const std::byte* th03_classic_replay_data() { return replay_bytes.data(); }
 unsigned th03_classic_replay_size() { return static_cast<unsigned>(replay_bytes.size()); }
+EMSCRIPTEN_KEEPALIVE unsigned th03_classic_match_header(){
+    match_header.clear();const auto* source=th03_semantic_match_recording();
+    if(!source||!source->metadata||!source->session.sample_count||source->checkpoints.empty())return 0;
+    auto document=*source;document.checkpoints.resize(1);document.expected_round_splits.clear();
+    std::erase_if(document.session.records,[](const auto& record){
+        const auto* input=std::get_if<th03::replay::InputSample>(&record);return !input||input->frame_index!=0;
+    });
+    document.session.sample_count=1;document.metadata->sample_count=1;document.metadata->final_frame_count=1;
+    auto bytes=th03::formats::write_v14_replay(document);
+    if(!bytes||!th03::formats::parse_v14_replay(*bytes))return 0;
+    match_header=std::move(*bytes);return static_cast<unsigned>(match_header.size());
+}
+EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_match_header_data(){return match_header.data();}
+EMSCRIPTEN_KEEPALIVE int th03_classic_open_match_header(const std::byte* bytes,unsigned size){
+    if(!bytes||!size||size>16384)return 0;
+    auto document=th03::formats::parse_v14_replay(std::span<const std::byte>(bytes,size));
+    if(!document||!document->metadata||document->metadata->game_mode!=th03::game_mode::vs_1p_2p||document->checkpoints.empty())return 0;
+    return th03_classic_create_mode(true,&document->checkpoints[0].init);
+}
 const void* th03_classic_audio() { return samples.data(); }
 int th03_classic_audio_frames() { return static_cast<int>(samples.size()); }
 void th03_classic_defer_audio() { deferred_audio = true; }

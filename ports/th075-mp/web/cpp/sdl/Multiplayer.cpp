@@ -1,5 +1,8 @@
 #if TH075_MULTIPLAYER
 #include <eagler/netplay/RoomRestartVote.hpp>
+#include <eagler/netplay/SpectatorStagePublisher.hpp>
+#include <eagler/netplay/SpectatorStagePlayback.hpp>
+#include <eagler/netplay/SpectatorStageScalars.hpp>
 #include "Multiplayer.hpp"
 #include "Application.hpp"
 #include "RollbackState.hpp"
@@ -17,11 +20,10 @@ namespace {
 Netplay::BrowserPeerTransport transport;
 std::unique_ptr<th075::multiplayer::DelaySession> session;
 Netplay::SessionConfig contract;
-std::deque<std::array<u16,2>> spectatorFrames;
-constexpr u32 spectatorHistoryLimit=216000;
-constexpr u32 noSeek=Netplay::INVALID_FRAME;
-u32 spectatorFirst=0,spectatorTarget=noSeek;
-bool spectatorPaused=false,spectatorFollowing=true,spectatorCatching=true,spectatorEnded=false,spectatorEndSent=false;
+Netplay::SpectatorStagePublisher spectatorPublisher;
+Netplay::SpectatorStagePlayback spectatorPlayback{Netplay::SpectatorStagePlayback::RestoreMode::Stage,true};
+u32 spectatorFrame=0,spectatorSourceStart=0,spectatorSegmentStart=0,spectatorStage=0;
+bool spectatorMatchActive=false,spectatorEndSent=false;
 std::array<ControlCounts,2> counts;
 std::array<i32,2> cancel{};
 std::array<u32,64> status{};
@@ -30,15 +32,15 @@ u32 seed=0,frame=0,restarts=0,first=0,other=0,firstCards=0,otherCards=0,difficul
 u32 completedMatches=0;
 constexpr u32 unsetFrame=Netplay::INVALID_FRAME;
 std::array<u32,5> matchReport{unsetFrame,0,0}; // Start, confirmed frame count, winner + 1.
-u32 savedReplays=0,matchRound=0,spectatorMatch=0;
+u32 savedReplays=0,spectatorRound=0,spectatorCurrentMatch=0;
 std::vector<std::array<u32,3>> spectatorMarks;
 bool inGameSelection=false;
 bool enabled=false,spectator=false,restartPending=false,finishing=false,finished=false,saved=false;
 bool timingSent=false,timingReceived=false,spectatorStopped=false;
 bool connectionEnded=false;
-u32 receivedFrame=0;
+
 std::string failure;
-std::vector<u8> timingBytes,output;
+std::vector<u8> timingBytes;
 std::deque<std::vector<u8>> spectatorOutput;
 u64 finishAt=0,lastCaptureAt=0;
 std::array<u32,8> confirmedActors{};u32 confirmedReplayFrame=0;
@@ -48,14 +50,14 @@ struct History {
  u32 frame,digestBefore,digestAfter;std::array<ControlCounts,2> counts;std::array<i32,2> cancel;
  std::unique_ptr<RollbackState> state;std::vector<Application::RollbackSound> sounds;
  u32 replayFrame=0;std::array<u32,8> actors{};
- bool startsMatch=false,startsRound=false;
+ bool startsMatch=false,startsSpectator=false,endsSpectator=false,restarted=false;
+ std::vector<u8> initializer;
 };
 std::deque<History> history;
 th075::multiplayer::RollbackAudio<Application::RollbackSound> rollbackAudio;
 void play_sound(const Application::RollbackSound& sound){if(sound.character)app->audio.character_sound(sound.side,sound.id);else app->audio.sound(sound.id);}
 void stop_sound(const Application::RollbackSound& sound){app->audio.stop_sound(sound.character?u8(sound.side+1):0,sound.id);}
 
-u64 integer(const u8* p,unsigned n){u64 v=0;for(unsigned i=0;i<n;++i)v|=u64(p[i])<<(8*i);return v;}
 void put(std::vector<u8>& b,u64 v,unsigned n){for(unsigned i=0;i<n;++i)b.push_back(u8(v>>(i*8)));}
 bool fail(const char* text){failure=text;if(app)app->error=failure;return false;}
 bool save_match_replay(){
@@ -63,6 +65,36 @@ bool save_match_replay(){
     if(!app->save_multiplayer_replay())return false;
     saved=true;++savedReplays;
     return true;
+}
+template<class Codec> bool match_choices(Codec& codec,GameSelection& selected,SelectionSettings& settings){
+ return codec.Values(selected.mode,selected.activePlayer,selected.background,selected.difficulty)&&
+  codec.Array(selected.character)&&codec.Array(selected.firstSpell)&&codec.Array(selected.secondSpell)&&
+  codec.Array(selected.alternatePalette)&&codec.Array(settings.handicap)&&codec.Array(settings.easyCommands);
+}
+std::vector<u8> match_initializer(){
+ Netplay::SpectatorScalars::Writer out;
+ out.Values(frame,app->frame,app->now,app->scene_started_at(),restarts,completedMatches,app->multiplayer_load_seed());
+ match_choices(out,app->selection,app->playerSettings);
+ for(unsigned side=0;side<2;++side)out.Values(counts[side].horizontal,counts[side].vertical,cancel[side]),out.Array(counts[side].buttons);
+ return out.Good()?out.Bytes():std::vector<u8>{};
+}
+bool restore_match(const Netplay::SpectatorStageEvent& event){
+ if(event.schema!=1||event.game!='P'||event.sessionId!=contract.sessionId||event.gameplayAbi!=contract.gameplayAbi||event.playerCount!=2)return false;
+ Netplay::SpectatorScalars::Reader in(event.state);
+ u32 source,appFrame,now,sceneStart,restartCount,completed,loadSeed;GameSelection selected;SelectionSettings settings;
+ std::array<ControlCounts,2> initialCounts{};std::array<i32,2> initialCancel{};
+ if(!in.Values(source,appFrame,now,sceneStart,restartCount,completed,loadSeed)||!match_choices(in,selected,settings))return false;
+ for(unsigned side=0;side<2;++side)if(!in.Values(initialCounts[side].horizontal,initialCounts[side].vertical,initialCancel[side])||!in.Array(initialCounts[side].buttons))return false;
+ if(!in.Done()||selected.mode!=GameMode::VersusCpu||selected.activePlayer>1||selected.difficulty>3)return false;
+ for(unsigned side=0;side<2;++side)if(selected.character[side]>10||selected.firstSpell[side]>2||selected.secondSpell[side]>2||selected.alternatePalette[side]>1||settings.handicap[side]>4||settings.easyCommands[side]>1)return false;
+ BackgroundKind background;if(!choose_background(selected.background,true,background))return false;
+ app->spectatorReplica=true;app->selection=selected;app->playerSettings=settings;
+ if(!app->start_multiplayer_battle(loadSeed))return false;
+ app->restore_multiplayer_clock(appFrame,now,sceneStart);
+ counts=initialCounts;cancel=initialCancel;restarts=restartCount;completedMatches=completed;
+ spectatorRound=0;spectatorCurrentMatch=event.stage;
+ spectatorSourceStart=source;spectatorSegmentStart=event.frame;frame=source;
+ digest=0;finished=finishing=false;return true;
 }
 u32 world_digest(){
     u32 hash=2166136261u;
@@ -125,8 +157,8 @@ void publish_timing(){
     put(timingBytes,EM_ASM_INT({return !!Module.eaglerOptions?.netplayInputDelayAuto;}),4);
     put(timingBytes,std::min(a.received,b.received),4);
     timingSent=true;
-    spectatorOutput.push_back({'E','P','T','S',1,1});
-    spectatorOutput.push_back(timingBytes);
+    transport.BeginSpectatorSession(contract.sessionId,seed);
+    if(!spectatorPublisher.Reset('P',2,contract.sessionId,contract.gameplayAbi))stop_spectators();
 }
 void upload(){
     if(spectator||contract.localPlayer||spectatorStopped)return;
@@ -138,52 +170,28 @@ void upload(){
     }
     if(spectatorOutput.size()>4096)stop_spectators();
     if(finishing&&!spectatorStopped&&!spectatorEndSent&&spectatorOutput.empty()){
-        constexpr u8 end[]{'E','P','T','S',1,2};
-        spectatorEndSent=transport.SendSpectator(end,sizeof(end));
+        spectatorEndSent=spectatorPublisher.Finish(spectatorFrame,[&](const auto& bytes){return transport.SendSpectator(bytes.data(),bytes.size());});
     }
 }
 bool receive_spectator(){
-    std::vector<u8> bytes;
-    for(unsigned n=0;n<256&&transport.Poll(&bytes);++n){
-        if(bytes.size()==12&&std::memcmp(bytes.data(),"EPTS\1\3",6)==0){
-            const u32 at=u32(integer(bytes.data()+6,4)),round=u32(integer(bytes.data()+10,2));
-            if(!timingReceived||!at||at!=receivedFrame||round>255||
-                (!spectatorMarks.empty()&&at<=spectatorMarks.back()[0])||(round&&!spectatorMatch))
-                return fail("Invalid TH075 spectator timeline marker");
-            if(!round)++spectatorMatch;
-            if(spectatorMarks.size()==512)spectatorMarks.erase(spectatorMarks.begin());
-            spectatorMarks.push_back({at,round,spectatorMatch});
-            continue;
-        }
-        if(bytes.size()==6&&bytes[0]=='E'&&bytes[1]=='P'&&bytes[2]=='T'&&bytes[3]=='S'&&bytes[4]==1&&bytes[5]==2){
-            spectatorEnded=true;continue;
-        }
-        if(bytes.size()==40&&bytes[0]=='E'&&bytes[1]=='P'&&bytes[2]=='T'&&bytes[3]=='M'){
-            if(bytes[4]!=1||(bytes[5]>1)||bytes[6]>9||(bytes[5]==1?bytes[7]!=0:bytes[7]<1||bytes[7]>8||bytes[6]!=0)||integer(bytes.data()+12,4)!=seed||integer(bytes.data()+16,8)!=contract.sessionId)
-                return fail("Invalid TH075 spectator timing contract");
-            const auto full=integer(bytes.data()+8,4),rtt=integer(bytes.data()+24,4),lost=integer(bytes.data()+28,4),automatic=integer(bytes.data()+32,4),samples=integer(bytes.data()+36,4);
-            if(!rtt||rtt>1'000'000||lost>72||automatic>1||samples<96||samples>120||
-               full!=std::max<u64>(1,((rtt/2)*60+999'999)/1'000'000)||(automatic&&(bytes[5]!=1||bytes[6]!=full)))
-                return fail("Invalid TH075 spectator measurement");
-            if(timingReceived&&timingBytes!=bytes)return fail("Conflicting TH075 spectator timing");
-            timingBytes=bytes;timingReceived=true;continue;
-        }
-        Netplay::SpectatorFramePacket p;
-        if(!timingReceived||!Netplay::DecodeSpectatorFramePacket(bytes.data(),bytes.size(),&p)||p.sessionId!=contract.sessionId||
-           p.gameplayAbi!=contract.gameplayAbi||p.playerCount!=2)return fail("Invalid TH075 spectator frame");
-        if(p.frame<receivedFrame)continue;
-        if(p.frame!=receivedFrame||!th075::multiplayer::DelaySession::Valid(p.inputs[0])||!th075::multiplayer::DelaySession::Valid(p.inputs[1]))
-            return fail("TH075 spectator input gap");
-        if(spectatorFrames.size()>=spectatorHistoryLimit){
-            // Continuous playback can outlive the rewind window. Once frame
-            // zero is discarded, do not offer a rewind we cannot reconstruct.
-            if(frame==spectatorFirst)return fail("TH075 spectator history limit reached");
-            spectatorFrames.pop_front();++spectatorFirst;
-        }
-        spectatorFrames.push_back({p.inputs[0].buttons,p.inputs[1].buttons});++receivedFrame;
-        if(spectatorFollowing&&receivedFrame-frame>120)spectatorCatching=true;
-    }
-    return true;
+ std::vector<u8> bytes;
+ for(unsigned n=0;n<256&&transport.Poll(&bytes);++n){
+  Netplay::SpectatorStageEvent event;
+  if(Netplay::DecodeSpectatorStageEvent(bytes.data(),bytes.size(),&event)){
+   if(event.game!='P'||event.sessionId!=contract.sessionId||event.gameplayAbi!=contract.gameplayAbi||event.playerCount!=2||!spectatorPlayback.Receive(event))return fail("Invalid TH075 spectator match boundary");
+   timingReceived=true;
+   if(event.kind==Netplay::SpectatorEventKind::Checkpoint){
+    if(spectatorMarks.size()==512)spectatorMarks.erase(spectatorMarks.begin());
+    spectatorMarks.push_back({event.frame,0,event.stage});
+   }
+  }else{
+   Netplay::SpectatorFramePacket packet;
+   if(!Netplay::DecodeSpectatorFramePacket(bytes.data(),bytes.size(),&packet)||
+    !th075::multiplayer::DelaySession::Valid(packet.inputs[0])||!th075::multiplayer::DelaySession::Valid(packet.inputs[1])||
+    ((packet.inputs[0].buttons|packet.inputs[1].buttons)&1024)||!spectatorPlayback.Receive(packet))return fail("Invalid TH075 spectator confirmed input");
+  }
+ }
+ return true;
 }
 bool play(const std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& inputs){
     BattleSystemInput input;
@@ -200,6 +208,7 @@ bool play(const std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS>& inputs){
     if(frame%60==0)digest=world_digest();return true;
 }
 }
+bool advance_spectator(double started,unsigned budget);
 bool active(){return enabled;}
 void set_battle_load_deadline(unsigned timeoutMs){
     EM_ASM({
@@ -221,7 +230,8 @@ bool pump(double us){
         if(!receive_spectator())return false;
         // Drain an already received terminal backlog; an exhausted broken
         // spectator stream must fail explicitly instead of freezing forever.
-        if((transport.Failed()||transport.Disconnected())&&frame>=receivedFrame&&!finished&&!spectatorEnded)
+        if((transport.Failed()||transport.Disconnected())&&spectatorPlayback.History().Waiting())finished=true;
+        if((transport.Failed()||transport.Disconnected())&&spectatorPlayback.Position()>=spectatorPlayback.History().Received()&&!finished&&!spectatorPlayback.History().Ended())
             return fail(transport.LastError().empty()?"TH075 spectator stream disconnected":transport.LastError().c_str());
     }
     else{
@@ -247,15 +257,25 @@ bool retire(){
         if(h.frame%60==0){confirmedCheckpoint=h.frame;confirmedDigest=h.digestAfter;}
         confirmedReplayFrame=h.replayFrame;confirmedActors=h.actors;
         rollbackAudio.Confirm(h.frame);
-        if(!contract.localPlayer&&!spectatorStopped){Netplay::SpectatorFramePacket p;p.sessionId=contract.sessionId;p.gameplayAbi=contract.gameplayAbi;p.frame=h.frame;p.playerCount=2;p.inputs=inputs;
-            if(Netplay::EncodeSpectatorFramePacket(p,&output))spectatorOutput.push_back(output);}
-        if(h.startsMatch){
-            matchReport={h.frame+1,0,0,app->selection.character[0],app->selection.character[1]};matchRound=0;saved=false;
+        if(!contract.localPlayer&&!spectatorStopped){
+            const auto send=[&](const auto& bytes){if(spectatorOutput.size()>=4096)return false;spectatorOutput.push_back(bytes);return true;};
+            if(h.restarted&&spectatorMatchActive){
+                if(!spectatorPublisher.FinishSegment(send))stop_spectators();
+                spectatorMatchActive=false;
+            }
+            if(h.startsSpectator){++spectatorStage;spectatorMatchActive=true;}
+            if(spectatorMatchActive){
+                Netplay::SpectatorStagePublisher::Frame row;row.frame=spectatorFrame;row.stage=spectatorStage;
+                row.inputs=inputs;row.hasInputs=true;
+                if(h.startsSpectator){row.schema=1;row.initializer=std::move(h.initializer);}
+                if(!spectatorPublisher.Record(std::move(row))||!spectatorPublisher.Publish(spectatorFrame,spectatorFrame,
+                    [](u32,auto&){return false;},send))stop_spectators();
+                ++spectatorFrame;
+                if(h.endsSpectator){if(!spectatorPublisher.FinishSegment(send))stop_spectators();spectatorMatchActive=false;}
+            }
         }
-        if(h.startsRound)++matchRound;
-        if(!contract.localPlayer&&!spectatorStopped&&(h.startsMatch||(h.startsRound&&matchRound<=255))){
-            std::vector<u8> mark{'E','P','T','S',1,3};
-            put(mark,h.frame+1,4);put(mark,matchRound,2);spectatorOutput.push_back(std::move(mark));
+        if(h.startsMatch){
+            matchReport={h.frame+1,0,0,app->selection.character[0],app->selection.character[1]};saved=false;
         }
         if(matchReport[0]!=unsetFrame&&!matchReport[2])matchReport[1]=h.frame+1-matchReport[0];
         history.pop_front();
@@ -266,31 +286,26 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
     advanced=false;
     std::array<Netplay::FrameInput,Netplay::MAX_PLAYERS> inputs{};Netplay::FrameDecision decision;
     bool speculative=false;
-    if(spectator){
-        if(frame>=receivedFrame)return true;
-        const auto& buttons=spectatorFrames[frame-spectatorFirst];
-        inputs[0].buttons=buttons[0];inputs[1].buttons=buttons[1];
-    }
-    else{
-        if(!session->Ready())return true;
-        if(session->NeedsCapture())return fail("TH075 simulation attempted uncaptured physical input");
-        decision=session->Prepare();if(!decision.canAdvance)return true;inputs=decision.inputs;
-        speculative=!session->InputConfirmed(frame);
-        // Lifecycle and menu actions never run against an unconfirmed past.
-        if(speculative&&(!app->rollback_predictable()||((inputs[0].buttons|inputs[1].buttons)&0x700)))return true;
-    }
+    if(!session->Ready())return true;
+    if(session->NeedsCapture())return fail("TH075 simulation attempted uncaptured physical input");
+    decision=session->Prepare();if(!decision.canAdvance)return true;inputs=decision.inputs;
+    speculative=!session->InputConfirmed(frame);
+    if(speculative&&(!app->rollback_predictable()||((inputs[0].buttons|inputs[1].buttons)&0x700)))return true;
     History h{frame,digest,digest,counts,cancel,nullptr,{}};
     if(speculative){h.state=app->capture_rollback();if(!h.state)return fail("TH075 rollback capture unavailable");}
-    app->rollbackSounds.clear();app->collectRollbackSound=spectator?resimulation:session->Rollback();
+    app->rollbackSounds.clear();app->collectRollbackSound=session->Rollback();
     // Keep the render-side battle state advancing on catch-up ticks without
     // issuing GPU commands for frames the browser cannot present. Confirmed
     // lifecycle actions still need the framebuffer for transitions.
-    const bool skipDraw=!drawForward&&(spectator||session->Rollback())&&
+    const bool skipDraw=!drawForward&&session->Rollback()&&
         app->rollback_predictable()&&!((inputs[0].buttons|inputs[1].buttons)&0x700);
-    app->rollbackResimulating=resimulation;app->graphics.suppress((resimulation&&!spectator)||skipDraw);
+    app->rollbackResimulating=resimulation;app->graphics.suppress(resimulation||skipDraw);
     const bool wasBattle=app->current_scene()==0&&app->battle;
     const auto beforePhase=wasBattle?app->battle->simulation.rules.phase:BattlePhase::Intro;
     const bool restarted=wasBattle&&((inputs[0].buttons|inputs[1].buttons)&1024);
+    const u32 beforeReplay=wasBattle?app->battle->timing.replayFrame:0;
+    if(wasBattle&&!beforeReplay&&!restarted)h.initializer=match_initializer();
+    h.restarted=restarted;
     const bool played=play(inputs);
     app->graphics.suppress(false);app->rollbackResimulating=false;app->collectRollbackSound=false;
     if(!played)return false;
@@ -300,17 +315,18 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
         if(!app->restore_rollback(*h.state))return fail("TH075 lifecycle restore failed");
         counts=h.counts;cancel=h.cancel;digest=h.digestBefore;app->rollbackSounds.clear();return true;
     }
-    if(spectator){if(frame%60==0){confirmedCheckpoint=frame;confirmedDigest=digest;}}
-    else{
+    {
         h.digestAfter=digest;
         if(app->battle){
             const auto phase=app->battle->simulation.rules.phase;
             h.startsMatch=inGameSelection&&app->current_scene()==0&&(!wasBattle||restarted);
-            h.startsRound=inGameSelection&&wasBattle&&!restarted&&phase==BattlePhase::Active&&
-                (beforePhase==BattlePhase::Intro||beforePhase==BattlePhase::RoundRecovery);
             h.replayFrame=app->battle->timing.replayFrame;
+            h.startsSpectator=wasBattle&&!restarted&&!beforeReplay&&h.replayFrame>0;
+
+            if(!h.startsSpectator)h.initializer.clear();
             for(unsigned side=0;side<2;++side){const auto& a=app->battle->simulation.characters[side]->actor;std::memcpy(&h.actors[side*4],&a.motion.x,4);std::memcpy(&h.actors[side*4+1],&a.motion.y,4);h.actors[side*4+2]=u32(a.combat.health);h.actors[side*4+3]=u32(a.animation.cursor.action);}
         }
+        h.endsSpectator=wasBattle&&(app->multiplayer_complete()||(app->battle&&beforePhase!=BattlePhase::VictoryText&&app->battle->simulation.rules.phase==BattlePhase::VictoryText));
         h.sounds=std::move(app->rollbackSounds);history.push_back(std::move(h));
         if(session->Rollback())rollbackAudio.Submit(frame,history.back().sounds,play_sound);
         if(!session->Complete(decision))return fail(session->Error());
@@ -323,9 +339,9 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
             }
         }
     }
-    ++frame;advanced=true;if(resimulation&&!spectator)++resimulated;
-    if(!spectator&&!retire())return false;
-    if(inGameSelection&&!spectator&&matchReport[0]!=unsetFrame&&!matchReport[2]&&app->battle&&
+    ++frame;advanced=true;if(resimulation)++resimulated;
+    if(!retire())return false;
+    if(inGameSelection&&matchReport[0]!=unsetFrame&&!matchReport[2]&&app->battle&&
         app->battle->simulation.rules.phase==BattlePhase::VictoryText&&history.empty()){
         if(!save_match_replay())return false;
         matchReport[2]=app->battle->simulation.rules.winner+1;
@@ -338,14 +354,19 @@ bool advance_one(double us,bool resimulation,bool drawForward,bool& advanced){
             ++completedMatches;
             return app->prepare_multiplayer_selection(seed+completedMatches,u8(difficulty));
         }
-        finishing=true;if(spectator){finished=true;spectatorEnded=true;}
+        finishing=true;
         if(!save_match_replay())return false;
     }
     return true;
 }
 bool step(double us,bool drawForward,bool& forwardAdvanced){
     forwardAdvanced=false;
-    if(spectator&&spectatorPaused)return true;
+    if(spectator){
+        const double started=emscripten_get_now();
+        const auto before=spectatorPlayback.Position();
+        if(!advance_spectator(started,1))return false;
+        forwardAdvanced=spectatorPlayback.Position()!=before;return true;
+    }
     if(!enabled||finished||finishing||connectionEnded||(!spectator&&transport.Disconnected()))return true;
     // Hold the first post-load frame until the same confirmed transition
     // has loaded on both peers. Spectators follow the published input stream.
@@ -375,7 +396,7 @@ bool step(double us,bool drawForward,bool& forwardAdvanced){
         resimTarget=std::max(resimTarget,frame);frame=first;counts=at->counts;cancel=at->cancel;digest=at->digestBefore;
         rollbackAudio.Begin(first);history.erase(at,history.end());++rollbackCount;
     }
-    if(!spectator&&!retire())return false;
+    if(!retire())return false;
     const double reconcileStarted=emscripten_get_now();
     for(unsigned n=0;n<9&&frame<resimTarget;++n){
         // A slow endpoint must yield to browser input/network/audio between
@@ -390,41 +411,40 @@ bool step(double us,bool drawForward,bool& forwardAdvanced){
     remember_state();return true;
 }
 
-bool spectator_fast_forward(){
-    return spectator&&(spectatorTarget!=noSeek||(!spectatorPaused&&!finished&&spectatorFollowing&&spectatorCatching&&receivedFrame-frame>3));
-}
+bool spectator_fast_forward(){return spectator&&spectatorPlayback.FastForwarding();}
 
-bool advance_spectator(double started){
-    if(spectatorTarget!=noSeek&&spectatorTarget<frame){
-        const bool prepared=inGameSelection?app->prepare_multiplayer_selection(seed,u8(difficulty)):
-            app->prepare_multiplayer(seed,u8(first),u8(other),u8(firstCards),u8(otherCards),u8(difficulty));
-        if(!prepared)return false;
-        frame=restarts=digest=completedMatches=0;counts={};cancel={};finished=finishing=false;
-        confirmedCheckpoint=Netplay::INVALID_FRAME;confirmedDigest=0;
-        if(spectatorTarget==0){
-            // A seek to the opening frame has no simulation tick to draw it.
-            // Preserve render-side state so viewing it cannot change later ticks.
-            const auto opening=app->capture_rollback();
-            app->render_scene();app->present_scene();
-            if(!inGameSelection&&(!opening||!app->restore_rollback(*opening)))return fail("TH075 spectator opening restore failed");
-        }
+bool advance_spectator(double started,unsigned budget){
+ const bool reconstructing=spectatorPlayback.FastForwarding()||!spectatorPlayback.Initialized();
+ if(!spectatorPlayback.Step(restore_match,[&](const Netplay::SpectatorFramePacket& packet,bool seeking){
+    frame=spectatorSourceStart+packet.frame-spectatorSegmentStart;
+    app->collectRollbackSound=seeking;app->graphics.suppress(seeking);
+    const auto before=app->battle->simulation.rules.phase;
+    const bool ok=play(packet.inputs);app->graphics.suppress(false);app->collectRollbackSound=false;app->rollbackSounds.clear();
+    if(ok&&app->battle->simulation.rules.phase==BattlePhase::Active&&(before==BattlePhase::Intro||before==BattlePhase::RoundRecovery)){
+        const auto mark=std::array<u32,3>{packet.frame+1,++spectatorRound,spectatorCurrentMatch};
+        const auto at=std::lower_bound(spectatorMarks.begin(),spectatorMarks.end(),mark,[](const auto& a,const auto& b){return a[0]<b[0];});
+        if(at==spectatorMarks.end()||(*at)[0]!=mark[0])spectatorMarks.insert(at,mark);
+        if(spectatorMarks.size()>512)spectatorMarks.erase(spectatorMarks.begin());
     }
-    const u32 target=spectatorTarget==noSeek?receivedFrame:spectatorTarget;
-    for(unsigned n=0;n<24&&!finished&&frame<target;++n){
-        if(n&&emscripten_get_now()-started>=6.)break;
-        bool advanced=false;
-        if(!advance_one(started*1000,true,n==0||frame+1==target,advanced))return false;
-        if(!advanced)break;
-    }
-    if(frame>=target||finished)spectatorTarget=noSeek;
-    if(receivedFrame-frame<=3)spectatorCatching=false;
-    remember_state();return true;
+    if(frame%60==0){confirmedCheckpoint=frame;confirmedDigest=digest;}
+    if(app->battle){confirmedReplayFrame=app->battle->timing.replayFrame;for(unsigned side=0;side<2;++side){const auto& actor=app->battle->simulation.characters[side]->actor;std::memcpy(&confirmedActors[side*4],&actor.motion.x,4);std::memcpy(&confirmedActors[side*4+1],&actor.motion.y,4);confirmedActors[side*4+2]=u32(actor.combat.health);confirmedActors[side*4+3]=u32(actor.animation.cursor.action);}}
+    ++frame;return ok;
+ },[&]{return emscripten_get_now()-started>=6.;},budget))return fail("TH075 spectator match reconstruction failed");
+ if(reconstructing&&!spectatorPlayback.FastForwarding()&&spectatorPlayback.Initialized()){
+    const auto state=app->capture_rollback();
+    if(!state)return fail("TH075 spectator presentation unavailable");
+    app->render_scene();app->present_scene();
+    if(!app->restore_rollback(*state))return fail("TH075 spectator presentation restore failed");
+ }
+ spectatorPlayback.DiscardPlayedMatches();
+ remember_state();return true;
 }
+bool advance_spectator(double started){return advance_spectator(started,24);}
 
 void update_spectator_audio(){
-    if(!spectator)return;
-    const bool mute=spectatorPaused||spectator_fast_forward();
-    if(bool(app->audio.statistics()[3])!=mute)app->audio.suspend(mute);
+ if(!spectator)return;
+ const bool mute=spectatorPlayback.Paused()||spectatorPlayback.FastForwarding();
+ if(bool(app->audio.statistics()[3])!=mute)app->audio.suspend(mute);
 }
 void render(){} // A missing peer frame must not re-run BattleScene::render's camera update.
 }
@@ -453,10 +473,11 @@ EMSCRIPTEN_KEEPALIVE int th075_mp_begin(const char* url,const char* spectatorId,
     th075::sdl::multiplayer::seed=seed;th075::sdl::multiplayer::first=first;th075::sdl::multiplayer::other=other;
     firstCards=a;otherCards=b;th075::sdl::multiplayer::difficulty=difficulty;
     inGameSelection=EM_ASM_INT({return Module.eaglerOptions?.netplayInGameSelection===true;});
-    frame=restarts=receivedFrame=digest=completedMatches=rollbackCount=resimulated=resimTarget=0;history.clear();rollbackAudio.Reset();confirmedCheckpoint=Netplay::INVALID_FRAME;confirmedDigest=confirmedReplayFrame=0;confirmedActors={};finishAt=lastCaptureAt=0;enabled=true;restartPending=finishing=finished=saved=timingSent=timingReceived=spectatorStopped=connectionEnded=false;
-    failure.clear();counts={};cancel={};spectatorFrames.clear();spectatorOutput.clear();timingBytes.clear();
-    matchReport={unsetFrame,0,0};savedReplays=matchRound=spectatorMatch=0;spectatorMarks.clear();
-    spectatorFirst=0;spectatorTarget=noSeek;spectatorPaused=spectatorEnded=spectatorEndSent=false;spectatorFollowing=spectatorCatching=true;
+    frame=restarts=digest=completedMatches=rollbackCount=resimulated=resimTarget=0;history.clear();rollbackAudio.Reset();confirmedCheckpoint=Netplay::INVALID_FRAME;confirmedDigest=confirmedReplayFrame=0;confirmedActors={};finishAt=lastCaptureAt=0;enabled=true;restartPending=finishing=finished=saved=timingSent=timingReceived=spectatorStopped=connectionEnded=false;
+    failure.clear();counts={};cancel={};spectatorPlayback.Clear();spectatorOutput.clear();timingBytes.clear();
+    matchReport={unsetFrame,0,0};savedReplays=spectatorRound=spectatorCurrentMatch=0;spectatorMarks.clear();
+    spectatorFrame=spectatorSourceStart=spectatorSegmentStart=spectatorStage=0;spectatorMatchActive=spectatorEndSent=false;
+    if(th075::sdl::app)th075::sdl::app->spectatorReplica=spectator;
     if(!spectator){session=std::make_unique<th075::multiplayer::DelaySession>(transport);if(!session->Begin(contract,std::uint64_t(emscripten_get_now()*1000),automatic?Netplay::AdonisStartup::Automatic:delay,mode,limit))return 0;}
     remember_state();return 1;
 }
@@ -496,30 +517,28 @@ EMSCRIPTEN_KEEPALIVE const char* th075_mp_saved_replay_path(){return th075::sdl:
 EMSCRIPTEN_KEEPALIVE unsigned th075_mp_saved_replays(){return th075::sdl::multiplayer::savedReplays;}
 EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_match_report(){return th075::sdl::multiplayer::matchReport.data();}
 EMSCRIPTEN_KEEPALIVE const void* th075_mp_playback_marks(){return th075::sdl::multiplayer::spectatorMarks.data();}
-EMSCRIPTEN_KEEPALIVE const unsigned char* th075_mp_timing(){using namespace th075::sdl::multiplayer;return timingReceived?timingBytes.data():nullptr;}
+EMSCRIPTEN_KEEPALIVE const unsigned char* th075_mp_timing(){using namespace th075::sdl::multiplayer;return timingBytes.size()==40?timingBytes.data():nullptr;}
 EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_playback_state(){
     using namespace th075::sdl::multiplayer;
-    static unsigned report[9];
+    static unsigned report[10];
     if(!enabled||!spectator||!timingReceived)return nullptr;
-    report[0]=spectatorFirst?frame:0;report[1]=frame;report[2]=receivedFrame;
-    report[3]=spectatorTarget==noSeek?(spectatorFollowing?receivedFrame:frame):spectatorTarget;
-    report[4]=spectatorPaused;report[5]=spectator_fast_forward();
-    report[6]=unsigned(spectatorFollowing)|(unsigned(spectatorEnded)<<1);
+    const auto& segments=spectatorPlayback.History().Segments();
+    report[0]=segments.empty()?0:segments.front().checkpoint.frame;report[1]=spectatorPlayback.Position();report[2]=spectatorPlayback.History().Received();
+    report[3]=spectatorPlayback.Seeking()?spectatorPlayback.Target():spectatorPlayback.Following()?spectatorPlayback.Edge():spectatorPlayback.Position();
+    report[4]=spectatorPlayback.Paused();report[5]=spectatorPlayback.Seeking();
+    report[6]=unsigned(spectatorPlayback.Following())|(unsigned(spectatorPlayback.History().Ended()||spectatorPlayback.History().Waiting())<<1);
     report[7]=unsigned(spectatorMarks.size());report[8]=spectatorMarks.empty()?0:spectatorMarks.back()[0];
+    report[9]=spectatorPlayback.Edge();
     return report;
 }
 EMSCRIPTEN_KEEPALIVE int th075_mp_playback(unsigned action,unsigned target){
     using namespace th075::sdl::multiplayer;
     if(!enabled||!spectator||!timingReceived)return 0;
-    switch(action){
-    case 0:spectatorPaused=true;spectatorFollowing=false;return 1;
-    case 1:spectatorPaused=false;return 1;
-    case 2:
-        if(target>receivedFrame||(spectatorFirst&&target<frame))return 0;
-        spectatorFollowing=false;spectatorTarget=target;return 1;
-    case 3:spectatorFollowing=spectatorCatching=true;spectatorPaused=false;spectatorTarget=noSeek;return 1;
-    default:return 0;
-    }
+    using Action=Netplay::SpectatorStagePlayback::Action;
+    if(action>3)return 0;
+    constexpr Action actions[]{Action::Pause,Action::Play,Action::Seek,Action::Live};
+    return spectatorPlayback.Control(actions[action],target);
+
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_calibration(){
     using namespace th075::sdl::multiplayer;calibration.fill(0);calibration[0]=1;if(!session)return calibration.data();
@@ -536,6 +555,6 @@ EMSCRIPTEN_KEEPALIVE int th075_mp_save_replay(){using namespace th075::sdl::mult
     if(!history.empty()){const auto& h=history.front();if(!h.state||!th075::sdl::app->restore_rollback(*h.state)||!session->Rewind(h.frame))return 0;frame=h.frame;counts=h.counts;cancel=h.cancel;digest=h.digestBefore;history.clear();}
     return save_match_replay();}
 EMSCRIPTEN_KEEPALIVE int th075_mp_replay_viewer(){return th075::sdl::app&&th075::sdl::app->show_replays();}
-EMSCRIPTEN_KEEPALIVE void th075_mp_end(){using namespace th075::sdl::multiplayer;enabled=false;set_battle_load_deadline(0);history.clear();session.reset();transport.Close();spectatorFrames.clear();spectatorOutput.clear();}
+EMSCRIPTEN_KEEPALIVE void th075_mp_end(){using namespace th075::sdl::multiplayer;enabled=false;set_battle_load_deadline(0);history.clear();session.reset();transport.Close();spectatorPlayback.Clear();spectatorOutput.clear();}
 }
 #endif

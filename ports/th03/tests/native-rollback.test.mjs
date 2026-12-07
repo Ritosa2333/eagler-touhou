@@ -4,6 +4,17 @@ import {NativeRollback,NATIVE_ROLLBACK_SLOTS} from '../web/native-rollback.mjs';
 import {packTouch,unpackTouch} from '../web/touch-input.js';
 import {NativeChargeHistory} from '../web/native-charge-history.mjs';
 
+test('confirmation-only menu actions wait before taking or restoring a native snapshot',()=>{
+ let ready=false,steps=0,captures=0,restores=0;
+ const net=new NativeRollback({seat:0,send(){},capture(){captures++;return {};},restore(){restores++;},
+  canConfirm:()=>ready,canSpeculate:()=>false,step(){steps++;}});
+ net.receive(JSON.stringify({type:'native-rollback-input',frame:0,input:2051}));
+ assert.equal(net.submit(0,true),false);
+ assert.equal(net.stall,'boundary');assert.equal(captures,0);assert.equal(restores,0);assert.equal(steps,0);
+ ready=true;assert.equal(net.advance(false),true);
+ assert.equal(net.confirmed,1);assert.equal(steps,1);assert.equal(captures,0);assert.equal(restores,0);
+});
+
 test('charge records gate confirmation and late corrections rewind',()=>{
  let state=0;const charges=new NativeChargeHistory(),confirmed=[];
  const predicted=[0,0,-1,0],actual=[1024,0,-1,4];

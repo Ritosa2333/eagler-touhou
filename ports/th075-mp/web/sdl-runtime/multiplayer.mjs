@@ -47,7 +47,7 @@ export class Multiplayer {
     const [a,b]=o.netplayLoadouts;
     const inGameSelection=o.netplayInGameSelection===true;
     const prepareArgs=inGameSelection?[o.netplaySeed,o.netplayDifficulty]:[o.netplaySeed,a.character,b.character,a.shot,b.shot,o.netplayDifficulty];
-    const prepared=await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
+    const prepared=spectator?1:await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
     if(!prepared)throw Error(core.UTF8ToString(core._th075_error())||'TH075 multiplayer preparation failed');
     const content=typeof core.th075ContentIdentity==='function'?await core.th075ContentIdentity():core.th075ContentIdentity;
     if(typeof content!=='string'||!content)throw Error('Missing TH075 content identity');
@@ -82,13 +82,13 @@ export class Multiplayer {
   reportPlayback(){
     const at=this.core._th075_mp_playback_state();
     if(!at)return;
-    const values=this.core.HEAPU32.subarray(at/4,at/4+9);
+    const values=this.core.HEAPU32.subarray(at/4,at/4+10);
     // An open relay and an empty timeline precede the first confirmed frame.
     if(!this.playbackRevision&&values[1]===0&&!(values[6]&2))return;
     const signature=values.join(',');
     if(signature===this.lastPlayback)return;
     this.lastPlayback=signature;
-    const [min,position,received,target,paused,seeking,flags,count,lastMarker]=values;
+    const [min,position,received,target,paused,seeking,flags,count,lastMarker,liveEdge]=values;
     if (this.markerFrame!==lastMarker||this.markerMinimum!==min) {
       const start=this.core._th075_mp_playback_marks()/4,nodes=[];
       for(let i=0;i<count;i++){
@@ -97,13 +97,10 @@ export class Multiplayer {
       }
       this.nodes=nodes;this.markerFrame=lastMarker;this.markerMinimum=min;
     }
-    // A manual rewind rebuilds from room history. Keep the current match's
-    // bounds and clock anchored to the requested frame during that rebuild.
-    const cursor=seeking&&!(flags&1)?target:position;
-    const match=this.nodes.findLast(node=>node.kind==='match'&&node.frame<=cursor);
-    const nextMatch=this.nodes.find(node=>node.kind==='match'&&node.frame>cursor);
-    const matchMin=match?.frame??min;
-    const edge=nextMatch?nextMatch.frame-1:received;
+    // The retained prefix belongs to the currently installed match.
+    const matchMin=min;
+    const nextMatch=this.nodes.find(node=>node.kind==='match'&&node.frame>min);
+    const edge=Math.min(liveEdge,nextMatch?.frame??liveEdge);
     this.emit('runtime-info',{spectatorPlayback:{version:1,run:this.playbackRun,
       revision:++this.playbackRevision,min:matchMin,position:Math.max(matchMin,position),
       received,edge,target:Math.max(matchMin,target),paused:!!paused,seeking:!!seeking,
