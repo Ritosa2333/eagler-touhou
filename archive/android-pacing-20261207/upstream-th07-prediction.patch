@@ -1,0 +1,148 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 70e2538..598d412 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -8,5 +8,5 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+ 
+ option(TH_EXTERNAL_ASSETS "Do not bundle assets (on platforms that bundle them) and use the user/executable directories instead" OFF)
+-option(TH_INTERP_FRAMERATE "Interpolate frames on higher framerate at the cost of some input latency" ON)
++option(TH_INTERP_FRAMERATE "Predict high-refresh visuals up to one logic frame ahead" ON)
+ 
+ set(SOURCES
+diff --git a/README.md b/README.md
+index d02b67d..9e7f2bb 100644
+--- a/README.md
++++ b/README.md
+@@ -11,5 +11,5 @@ Compared to the portable branch, this branch:
+ - macOS/iOS support
+ - Android support
+-- High framerate support
++- High framerate support with current-frame motion prediction bounded to one logic frame
+ 
+ This is a (sometimes) drop-in replacement for the original Touhou 7 binary that plays identically to the original, but is more portable to other platforms outside of Windows. There are a few bugs/incompatibilities though, namely:
+diff --git a/src/GameWindow.cpp b/src/GameWindow.cpp
+index af9dc4b..4b577b6 100644
+--- a/src/GameWindow.cpp
++++ b/src/GameWindow.cpp
+@@ -114,5 +114,5 @@ RenderResult GameWindow::Render()
+ 
+ #ifdef TH_INTERP_FRAMERATE
+-    g_RenderAlpha = std::clamp((f32)(this->accumulator / targetDt), 0.0f, 1.0f);
++    g_RenderAlpha = 1.0f + std::clamp((f32)(this->accumulator / targetDt), 0.0f, 1.0f);
+     if (g_GameManager.isInPauseMenu || g_GameManager.isInRetryMenu)
+     {
+@@ -130,5 +130,5 @@ RenderResult GameWindow::Render()
+     {
+         g_AnmManager->offset =
+-            g_AnmManager->prevShakeOffset.Lerp(g_AnmManager->shakeOffset, g_RenderAlpha);
++            g_AnmManager->prevShakeOffset.Lerp(g_AnmManager->shakeOffset, std::min(g_RenderAlpha, 1.0f));
+     }
+     g_Chain.RunDrawChain();
+@@ -180,4 +180,8 @@ ZunResult GameWindow::CreateGameWindow()
+     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+ 
++#if defined(_WIN32) && !defined(USING_GL)
++    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
++#endif
++
+     if (!SDL_Init(SDL_INIT_VIDEO))
+     {
+diff --git a/src/Gui.cpp b/src/Gui.cpp
+index 9c244d4..f620a3e 100644
+--- a/src/Gui.cpp
++++ b/src/Gui.cpp
+@@ -1,4 +1,5 @@
+ #include "Gui.hpp"
+ 
++#include <algorithm>
+ #include <cstdio>
+ 
+@@ -1693,5 +1694,5 @@ void Gui::DrawStageElements()
+ 
+     u32 interpBossHealthBarAlpha =
+-        (u32)utils::Lerp(this->prevBossHealthBarAlpha, this->bossHealthBarAlpha, g_RenderAlpha);
++        (u32)std::clamp(utils::Lerp(this->prevBossHealthBarAlpha, this->bossHealthBarAlpha, g_RenderAlpha), 0.f, 255.f);
+     f32 interpBossHealthBarEased =
+         utils::Lerp(this->prevBossHealthBarEased, this->bossHealthBarEased, g_RenderAlpha);
+diff --git a/src/MainMenu.cpp b/src/MainMenu.cpp
+index 2274417..25ab25c 100644
+--- a/src/MainMenu.cpp
++++ b/src/MainMenu.cpp
+@@ -1839,5 +1839,5 @@ u32 MainMenu::OnUpdateSelectReplay()
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", i + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 replayFile = (ReplayFile *)FileSystem::OpenFile(replayPath.c_str(), 1);
+                 if (!replayFile)
+diff --git a/src/ResultScreen.cpp b/src/ResultScreen.cpp
+index 7be2ace..5efa4be 100644
+--- a/src/ResultScreen.cpp
++++ b/src/ResultScreen.cpp
+@@ -1378,5 +1378,5 @@ ZunResult ResultScreen::HandleReplaySaveKeyboard()
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", i + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 replayFile = (ReplayFile *)FileSystem::OpenFile(replayPath.c_str(), 1);
+                 if (!replayFile)
+@@ -1529,5 +1529,5 @@ ZunResult ResultScreen::HandleReplaySaveKeyboard()
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", this->chosenReplayIdx + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 ReplayManager::SaveReplay(replayPath.c_str(), this->replayName);
+                 this->frameTimer = 0;
+diff --git a/src/ScreenEffect.cpp b/src/ScreenEffect.cpp
+index 9b140fe..8d26dee 100644
+--- a/src/ScreenEffect.cpp
++++ b/src/ScreenEffect.cpp
+@@ -1,3 +1,4 @@
+ #include "ScreenEffect.hpp"
++#include <algorithm>
+ 
+ #include "AnmManager.hpp"
+@@ -139,5 +140,5 @@ u32 ScreenEffect::OnDrawFullScreenColor(ScreenEffect *arg)
+     g_Supervisor.gfxDevice->SetViewport(g_Supervisor.viewport);
+ 
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | arg->args[0]);
+     return 1;
+@@ -173,5 +174,5 @@ u32 ScreenEffect::OnDrawPlayAreaColor(ScreenEffect *arg)
+     rect.bottom = 464.0f;
+ 
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | arg->args[0]);
+     return 1;
+@@ -216,5 +217,5 @@ u32 ScreenEffect::OnDrawPlayAreaPulseColor(ScreenEffect *arg)
+     rect.right = 416.0f;
+     rect.bottom = 464.0f;
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | (arg->args[1] & 0xffffff));
+     return 1;
+diff --git a/src/ZunColor.hpp b/src/ZunColor.hpp
+index 5093ed3..4cc2289 100644
+--- a/src/ZunColor.hpp
++++ b/src/ZunColor.hpp
+@@ -2,4 +2,5 @@
+ 
+ #include "inttypes.hpp"
++#include <algorithm>
+ 
+ union ZunColor {
+@@ -17,8 +18,8 @@ union ZunColor {
+     {
+         ZunColor res;
+-        res.bytes.r = (u8)(a.bytes.r + (b.bytes.r - a.bytes.r) * t);
+-        res.bytes.g = (u8)(a.bytes.g + (b.bytes.g - a.bytes.g) * t);
+-        res.bytes.b = (u8)(a.bytes.b + (b.bytes.b - a.bytes.b) * t);
+-        res.bytes.a = (u8)(a.bytes.a + (b.bytes.a - a.bytes.a) * t);
++        res.bytes.r = (u8)std::clamp(a.bytes.r + (b.bytes.r - a.bytes.r) * t, 0.f, 255.f);
++        res.bytes.g = (u8)std::clamp(a.bytes.g + (b.bytes.g - a.bytes.g) * t, 0.f, 255.f);
++        res.bytes.b = (u8)std::clamp(a.bytes.b + (b.bytes.b - a.bytes.b) * t, 0.f, 255.f);
++        res.bytes.a = (u8)std::clamp(a.bytes.a + (b.bytes.a - a.bytes.a) * t, 0.f, 255.f);
+         return res;
+     }

@@ -6,6 +6,8 @@ th10 普通版经 Flutter 启动器运行，Swappy 2.1.3 实验改善了 Android
 
 按实际游玩需求另编译上游 ReallyPortable th07 原版作为手感对照，来源为 `some100/th07` 的 `reallyportable` 分支 `ae2b19cb7d08`。游戏、SDL 与 Android 入口源码未改，沿上游显示和触控默认值，包括请求垂直同步；构建选择 arm64、Release 和官方外置资源模式。[构建身份](upstream-th07.json)
 
+同一上游版本另提供 Windows x64 预测试用版，移植 #155 的一帧内外推与颜色、震屏保护，补齐三处 Windows 录像路径转换及 GLES 上下文选择。沿用上游同步呈现策略。正常入口在独立后台桌面运行约 30 秒，进入弹幕演示并正常退出，未干扰用户桌面；高刷手感和长期稳定性待试玩。[构建身份](upstream-th07-windows.json) | [完整源码补丁](upstream-th07-prediction.patch) | [截图与启动记录](upstream-th07-windows-evidence.zip)
+
 ## 原版显示路径对照
 
 这份 th07 与当前 th10 Android 同为 SDL 3.4.12、GLES，均先画离屏目标再缩放到窗口。Flutter 不在 th10 游戏进程中绘制。
