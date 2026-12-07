@@ -22,7 +22,7 @@ const newDialogSession = () => `${Date.now().toString(36)}-${++dialogSessionSequ
 export type Surface = 'library' | 'options' | 'touch' | 'room';
 export type SurfaceContext = 'library' | 'lobby';
 export type DirectoryFormMode = 'create' | 'join';
-export const INFORMATION_DIALOG_IDS = ['mpGuideDialog', 'firstUseNoticeDialog', 'donationDialog', 'appleRefreshDialog', 'replayDialog', 'lobbyNetworkDialog', 'gameDataImportDialog'] as const;
+export const INFORMATION_DIALOG_IDS = ['mpGuideDialog', 'firstUseNoticeDialog', 'donationDialog', 'communityDialog', 'appleRefreshDialog', 'replayDialog', 'lobbyNetworkDialog', 'gameDataImportDialog'] as const;
 export type InformationDialogId = typeof INFORMATION_DIALOG_IDS[number];
 export interface SurfaceAddress {
   surface: Surface;

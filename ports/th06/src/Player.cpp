@@ -926,7 +926,7 @@ static void DrawEaglerHitbox(const Player *player, const ZunVec3 &center)
     if (!initialized && !unavailable)
     {
         const ZunResult result = g_AnmManager->LoadTexture(
-            TEXTURE_SLOT, "eagler-hitbox.png", TEX_FMT_A8R8G8B8, 0x00000000, true);
+            TEXTURE_SLOT, "hitbox.png", TEX_FMT_A8R8G8B8, 0x00000000, true);
         if (result != ZUN_SUCCESS)
         {
             unavailable = true;

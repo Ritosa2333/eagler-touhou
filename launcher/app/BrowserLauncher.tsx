@@ -25,6 +25,7 @@ import {NetworkDiagnosticsDialog, type NetworkDiagnosticsHandle} from './compone
 import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
+import {CommunityDialog} from './components/notices/CommunityDialog';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
@@ -131,7 +132,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
-    lobby: {masthead, guideHref: null, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
+    lobby: {masthead, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
     renderLobby: props => <Directory session={session} {...props} active={!replayWorkspace && props.interactive !== false} network={network} networkRunning={networkRunning}/>,
     overlays: <SessionOverlays session={session} firstUse={firstUse} assetUrl={assetUrl} onDonationUnavailable={() => setDonationAvailable(false)} network={network} onNetworkRunning={setNetworkRunning}/>,
   };
@@ -224,6 +225,7 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
     diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
+    onCommunity={() => navigation.openInfoDialog('communityDialog')}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;
 }
 function LanguageControl({session, id}: {session: BrowserSession; id?: string}) {
@@ -245,7 +247,6 @@ function ServerStatusNote({session}: {session: BrowserSession}) {
 }
 function Directory({session, network, active, ...props}: LobbySurfaceProps & {session: BrowserSession; active: boolean; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
   const navigation = useSurfaceNavigation();
-  const {locale} = useLocale();
   const location = useLocation();
   const routeViewingProduct = useMemo(() => {
     const product = new URLSearchParams(location.search).get('game') || '';
@@ -287,7 +288,7 @@ function Directory({session, network, active, ...props}: LobbySurfaceProps & {se
       if (ids.length) next.searchParams.set('games', ids.join(','));
       navigation.navigateAddress(routerDestination(next.href, session.baseUrl));
     }}
-    assetUrl={path => new URL(path, session.baseUrl).href} guideHref={withUiLanguage(new URL(multiplayerGuidePath().slice(1), session.baseUrl).href, locale)}
+    assetUrl={path => new URL(path, session.baseUrl).href}
     onNetwork={() => {navigation.openInfoDialog('lobbyNetworkDialog'); void network.current?.run();}}
     onReplay={() => {void session.openReplayViewer(directory.selectedProduct || directory.products[0] || 'th06mp').catch(session.reportError);}}
     onOpenForm={mode => {if (session.directory.prepareForm(mode)) navigation.openDirectoryForm(mode);}}/>;
@@ -395,6 +396,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
       completionContext={{locationKey: location.key, parentKey: navigation.directoryFormParentKey, href: location.pathname + location.search + location.hash}}/>}
     <FirstUseNotice ref={firstUse} open={navigation.infoDialogOpen('firstUseNoticeDialog')} onCloseRequest={() => navigation.closeInfoDialog('firstUseNoticeDialog')} onOpenRequest={() => navigation.openInfoDialog('firstUseNoticeDialog')} storage={session.storage} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={libraryDocument}/>
     <DonationDialog open={navigation.infoDialogOpen('donationDialog')} onCloseRequest={() => navigation.closeInfoDialog('donationDialog')} closeDurationMs={navigation.context === 'lobby' ? 0 : 220} assetUrl={assetUrl} onArtworkUnavailable={onDonationUnavailable}/>
+    <CommunityDialog open={navigation.infoDialogOpen('communityDialog')} onCloseRequest={() => navigation.closeInfoDialog('communityDialog')}/>
     <AppleRefreshDialog open={navigation.infoDialogOpen('appleRefreshDialog')} onCloseRequest={() => navigation.closeInfoDialog('appleRefreshDialog')}/>
     {installationJob && <RequestedGameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob}/>}
 

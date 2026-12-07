@@ -177,6 +177,7 @@ i32 joy_button(i32);
 NetworkInput network;
 multiplayer::RollbackSession rollback(th09_shared_transport());
 bool rollback_active=false,network_selection=false;
+bool rollback_budget_yield=false;
 bool local_charge_priority=false;
 bool room_rework_pofv=false;
 u32 room_gameplay_abi(u32 abi){return room_rework_pofv ? abi^0x52504601u : abi;}
@@ -243,11 +244,22 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     MotionCapture motionCapture{graphics};
     GamePresentation presentation{motionCapture,resources,*this};InGameMenus menus{resources,*this};
     bool motionEnabled=false,motionPending=false;
+#if TH09_DEVELOPMENT_HARNESS
+    bool c2_stress=false;
+    bool c2_stress_movement=false;
+    i32 c2_stress_stage=-1;
+    u32 c2_stress_frames=0;
+    std::array<float,2> c2_stress_release{};
+    std::array<bool,2> c2_stress_pending{};
+    std::array<u32,2> c2_stress_casts{};
+    std::array<u32,2> c2_stress_last_cast{},c2_stress_max_interval{};
+#endif
     double fps_sample_start=-1.;
     u32 fps_sample_frames=0;
     char fps_label[24]{};
 #ifdef __EMSCRIPTEN__
-    double displayPeriod=0.,motionBase=-1.,motionCost=0.;
+    u32 fps_last_frame=0;
+    double displayPeriod=0.,motionBase=-1.,motionCost=0.,replayRefresh=-1.;
     float lastMotionPhase=0.;
     unsigned fastCallbacks=0,extraPresentations=0;
     std::array<ShipExtrapolation,2> shipMotion;
@@ -257,7 +269,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         for(auto& ship:shipMotion)ship.reset();
     }
     void reset_motion(){
-        invalidate_motion();displayPeriod=0.;fastCallbacks=0;motionCost=0.;
+        invalidate_motion();displayPeriod=0.;fastCallbacks=0;motionCost=0.;replayRefresh=-1.;
     }
     void observe_refresh(double interval){
         // Require stable foreground refresh with spare callbacks between ticks.
@@ -344,6 +356,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
             out.Vector(title->animations);out.Text(title->error);
         }else if(!out.Save(*session))return false;
         out.Fields(device,left_device,right_device,paused,over,complete,frames,shake,pending_action,requested_transition,mode,difficulty,game_flags,continues,capture_enabled);
+#if TH09_DEVELOPMENT_HARNESS
+        out.Fields(c2_stress,c2_stress_movement,c2_stress_stage,c2_stress_frames,c2_stress_release,c2_stress_pending,c2_stress_casts,c2_stress_last_cast,c2_stress_max_interval);
+#endif
         out.Text(error);
         // Records and wall clocks are committed output, outside rollback.
         out.Fields(menus.pause,menus.game_over,menus.match_end,presentation.offsets,presentation.active_field,presentation.stage_state);
@@ -408,6 +423,12 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     }
     bool start(){
         TH09_PERF_SCOPE(start_cost,StartMatch);
+#if TH09_DEVELOPMENT_HARNESS
+        if(c2_stress&&c2_stress_stage>=0)configuration.selection.selector=c2_stress_stage;
+#endif
+#ifdef __EMSCRIPTEN__
+        fps_sample_start=-1.;
+#endif
         invalidate_motion();
         presentation.renderer.flush();presentation.world=nullptr;world=nullptr;session.reset();executor.invalid=false;
         session=std::make_unique<GameSession>(state,resources,executor,presentation,*this,records);
@@ -420,7 +441,11 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
             meta.versus=u8(settings.versus==4?0:settings.versus);for(i32 side=0;side<2;++side){meta.health[side]=u8(configuration.health[side]);meta.alternate[side]=configuration.alternate[side];meta.configuration[0xb4+side]=configuration.automatic_focus[side];}meta.configuration[0xac]=u8(configuration.starting_extra_lives);
             const auto now=std::time(nullptr);char date[10]="--/--/--";if(const auto* local=std::localtime(&now))std::strftime(date,sizeof(date),"%y/%m/%d",local);ok=session->begin(configuration,meta,date);}
         if(!ok){error=session->error;return false;}world=session->world.get();presentation.world=world;
-        if(!presentation.ascii.initialize()){error="ASCII initialization failed";return false;}paused=over=complete=false;menus.pause={};menus.game_over={};menus.match_end={};requested_transition=-1;return true;
+        if(!presentation.ascii.initialize()){error="ASCII initialization failed";return false;}
+#ifdef __EMSCRIPTEN__
+        {TH09_PERF_SCOPE(warm_cost,FontWarm);if(!fonts.prewarm_battle(resources,*world->battle)){error="Spell banner warmup failed: "+fonts.error;return false;}}
+#endif
+        paused=over=complete=false;menus.pause={};menus.game_over={};menus.match_end={};requested_transition=-1;return true;
     }
     bool render_text(AnmVm& a,const char* s,u32 color,u32 shadow,bool centered=false)override{if(motionEnabled)motionCapture.invalidate();TH09_PERF_SCOPE(text_cost,TextRender);if(!fonts.text(a,s,color,shadow,centered)){error=fonts.error;return false;}return true;}
     bool replay_view_silent=false;
@@ -559,6 +584,30 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         const double cost_begin=now_ms();
 #endif
         if(in_title)return tick_title(left,right,keys,render);if(!session||!world||!error.empty())return false;
+#if TH09_DEVELOPMENT_HARNESS
+        if(c2_stress){
+            state.rank=world->rules.progress.maximum_rank;
+            for(u32 side=0;side<2;++side){
+                if((c2_stress_frames+side*60)%120==119)c2_stress_pending[side]=true;
+                const bool release=c2_stress_pending[side];
+                auto& player=*world->battle->fields[side].player;
+                player.life.input_controller=0;
+                player.control.player_state=3;player.control.protection.reset(120);
+                player.control.available=400;
+                player.control.charge=release?200.f:std::min(player.control.charge,299.f-player.resource.charge_speed);
+                // The fixture owns charging in both native and local-priority
+                // modes. Otherwise the accepted owner's shadow overwrites the
+                // forced C2 charge and eventually releases a different level.
+                if(session->charge_frames[side].owner)
+                    session->charge_frames[side].owner->accept(player.control);
+                if(release)c2_stress_release[side]=player.control.charge;
+                world->configuration.controllers[side]=0;
+            }
+            left=(c2_stress_movement?(left&~1u):0u)|(c2_stress_pending[0]?0u:1u);
+            right=(c2_stress_movement?(right&~1u):0u)|(c2_stress_pending[1]?0u:1u);keys=left|right;
+            ++c2_stress_frames;
+        }
+#endif
         TH09_PERF_SCOPE(update_cost,Update);
         if(!afterRestart){
         update_clocks();device.update(keys);mode=world->rules.mode;difficulty=world->configuration.selection.difficulty;game_flags=world->battle->state.flags;continues=session->continues;
@@ -570,6 +619,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
             if(recording_frame&&recording_frame->captured){error="Speculative menu resource action";return false;}
             const auto action=InGameAction(pending_action);pending_action=-1;
             if(action==InGameAction::retry||action==InGameAction::replay_retry||action==InGameAction::restart_extra){
+#ifdef __EMSCRIPTEN__
+                fps_sample_start=-1.;
+#endif
                 if(network.active){const auto begin=match_initializer(false);
                     if(recording_frame){recording_frame->begin=begin;recording_frame->hasBegin=true;}
                     else {th09_network_replay_boundary(network.frame()-1,-1);if(network.side==0)th09_network_spectator_begin(network.frame()-1,&begin,spectator_begin_bytes);}}
@@ -581,11 +633,30 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         }
         if(!paused&&!over&&!complete){presentation.renderer.flush();if(!session->update(left,right,keys)){error=session->error;return false;}world=session->world.get();presentation.world=world;}
         over=session->phase==SessionPhase::game_over;complete=session->phase==SessionPhase::match_complete;
+#if TH09_DEVELOPMENT_HARNESS
+        if(c2_stress)for(u32 side=0;side<2;++side){
+            const auto& control=world->battle->fields[side].player->control;
+            if(c2_stress_pending[side]&&control.charge==0&&
+               (control.protection.current==64||control.protection.current==128)){
+                error="C2 fixture released a different attack level";return false;
+            }
+            // release() gives C2 48 protection ticks, C3 64 and C4 128.
+            // Charge reaching zero alone can also mean a deferred/no-op sample.
+            if(c2_stress_pending[side]&&control.charge==0&&control.protection.current==48){
+                if(c2_stress_casts[side])c2_stress_max_interval[side]=std::max(c2_stress_max_interval[side],c2_stress_frames-c2_stress_last_cast[side]);
+                c2_stress_last_cast[side]=c2_stress_frames;
+                c2_stress_pending[side]=false;++c2_stress_casts[side];
+            }
+        }
+#endif
         if(session->phase==SessionPhase::finished)return return_title(!session->is_replay);
         requested_transition=world->transition_pending?100+i32(world->transition):-1;
         TH09_PERF_STOP(update_cost);
 #if TH09_DEVELOPMENT_HARNESS
         const double cost_draw=now_ms();probe_tick_cost[0]=cost_draw-cost_begin;
+#endif
+#ifdef __EMSCRIPTEN__
+        sample_frame_rate();
 #endif
         if(rollback_active){
             graphics.skipSubmission=!render;presentation.renderer.omit_sprite_geometry=!render;
@@ -606,19 +677,49 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         {TH09_PERF_SCOPE(warm_cost,WarmResources);session->warm_resources();}
         ++frames;return error.empty();
     }
+#ifdef __EMSCRIPTEN__
+    void sample_frame_rate(){
+        // Seeking executes logical ticks off the real-time clock. Start a new
+        // gameplay sample afterwards instead of reporting seek throughput.
+        if(replay_view_silent){fps_sample_start=-1.;return;}
+        if(in_title||!world||session->phase!=SessionPhase::match||!(world->battle->state.flags&4u)){
+            fps_sample_start=-1.;
+            return;
+        }
+        const double now=now_ms();
+        if(fps_sample_start<0.||(!network.active&&session->frames<fps_last_frame)){
+            fps_sample_start=now;
+            fps_sample_frames=0;
+            fps_label[0]='\0';
+            fps_last_frame=session->frames;
+        }else{
+            // Historical resimulation must not advance the logical FPS frontier.
+            if(session->frames>fps_last_frame){
+                fps_sample_frames+=session->frames-fps_last_frame;
+                fps_last_frame=session->frames;
+            }
+            const double elapsed=now-fps_sample_start;
+            if(elapsed>=500.){
+                std::snprintf(fps_label,sizeof(fps_label),"%.2ffps",fps_sample_frames*1000./elapsed);
+                fps_sample_start=now;
+                fps_sample_frames=0;
+            }
+        }
+    }
+#endif
     void queue_frame_rate(bool presenting){
         if(in_title||!world||session->phase!=SessionPhase::match||!(world->battle->state.flags&4u)){
             fps_sample_start=-1.;
             return;
         }
         if(!presenting)return;
+#ifndef __EMSCRIPTEN__
         const double now=now_ms();
         if(fps_sample_start<0.){
             fps_sample_start=now;
             fps_sample_frames=0;
             fps_label[0]='\0';
         }else{
-            // Count game frames only. Midpoint presents reuse the HUD.
             ++fps_sample_frames;
             const double elapsed=now-fps_sample_start;
             if(elapsed>=500.){
@@ -627,6 +728,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
                 fps_sample_frames=0;
             }
         }
+#endif
         auto& ascii=presentation.ascii;
         const auto color=ascii.color;
         const auto scale=ascii.scale;
@@ -708,8 +810,15 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
 };
 std::unique_ptr<Application> probe;std::string failure;
 bool running=false,suspended=false,room_preview=false;u32 loop_epoch=0;double previous_frame=-1;multiplayer::FrameSchedule cadence;
+#ifdef __EMSCRIPTEN__
+multiplayer::PresentationWatchdog presentation_watchdog;
+#if TH09_DEVELOPMENT_HARNESS
+u32 loop_fallback_callbacks=0;
+u32 loop_budget_yields=0;
+#endif
+#endif
 multiplayer::RecoverySchedule recovery_schedule;
-u32 recovery_callbacks=0,recovery_ticks=0,recovery_last_us=0;
+u32 recovery_callbacks=0,recovery_ticks=0,recovery_last_us=0,recovery_peak_us=0;
 bool deferred_recovery_active(){
     return recovery_schedule.Enabled()&&running&&!suspended&&rollback_active&&network.active&&
         rollback.Ready()&&rollback.Mode()==Netplay::AdonisMode::Rollback&&probe&&!probe->in_title&&
@@ -842,11 +951,11 @@ TH09_EXPORT("th09_local_charge_priority") u32 th09_local_charge_priority(u32 ena
 }
 TH09_EXPORT("th09_rollback_recovery_mode") u32 th09_rollback_recovery_mode(u32 after){
     if(after>1||running||rollback_active)return 0;
-    recovery_schedule.Configure(after!=0);recovery_callbacks=recovery_ticks=recovery_last_us=0;return 1;
+    recovery_schedule.Configure(after!=0);recovery_callbacks=recovery_ticks=recovery_last_us=recovery_peak_us=0;return 1;
 }
 TH09_EXPORT("th09_rollback_recovery_info") const u32* th09_rollback_recovery_info(){
-    static u32 data[5];data[0]=1;data[1]=recovery_schedule.Enabled();data[2]=recovery_callbacks;
-    data[3]=recovery_ticks;data[4]=recovery_last_us;return data;
+    static u32 data[6];data[0]=2;data[1]=recovery_schedule.Enabled();data[2]=recovery_callbacks;
+    data[3]=recovery_ticks;data[4]=recovery_last_us;data[5]=recovery_peak_us;return data;
 }
 TH09_EXPORT("th09_game_open") u32 th09_game_open(u32 seed){
     TH09_PERF_SCOPE(open_cost,GameOpen);
@@ -1120,6 +1229,7 @@ bool publish_rollback_outputs(){
 }
 u32 rollback_tick(u32 render,bool recoveryOnly=false,bool forceRecovery=false){
     TH09_PERF_SCOPE(rollback_cost,RollbackTick);
+    rollback_budget_yield=false;bool budgetLimited=false;
     // Recovery and transport work consume the same callback budget as replay.
     const double start=now_ms();
     bool deferOrdinaryInput=true;
@@ -1175,7 +1285,11 @@ u32 rollback_tick(u32 render,bool recoveryOnly=false,bool forceRecovery=false){
         TH09_PERF_SCOPE(restore_cost,Restore);
         rollback_catchup=std::max(rollback_catchup,rollback.Frame());
         probe->presentation.renderer.flush();probe->graphics.backend.flush();
-        for(u32 f=rollback.Frame();f-->correction;){auto& saved=rollback_frames[f%rollback_frames.size()];if(saved.number!=f||!saved.captured||!saved.state||!saved.state->Restore()){probe->error="Rollback world restore failed";return 0;}TH09_PERF_COUNT(RestoredCheckpoints,1);saved.sounds.clear();}
+        std::array<multiplayer::WorldState*,rollback_frames.size()> restoring{};std::size_t count=0;
+        for(u32 f=rollback.Frame();f-->correction;){auto& saved=rollback_frames[f%rollback_frames.size()];if(saved.number!=f||!saved.captured||!saved.state||count==restoring.size()){probe->error="Rollback world restore failed";return 0;}restoring[count++]=saved.state.get();}
+        if(!multiplayer::WorldState::RestoreAll(restoring.data(),count)){probe->error="Rollback world restore failed";return 0;}
+        TH09_PERF_COUNT(RestoredCheckpoints,count);
+        for(u32 f=rollback.Frame();f-->correction;)rollback_frames[f%rollback_frames.size()].sounds.clear();
         if(!rollback.Restored(correction)){probe->error=rollback.Error();return 0;}
     }
     // One callback starts at most eight recovery ticks. Its caller also has a
@@ -1234,7 +1348,12 @@ u32 rollback_tick(u32 render,bool recoveryOnly=false,bool forceRecovery=false){
         // Repaint the completed old frontier on its existing replay tick.
         // This also runs from post-Present recovery while the next tick waits
         // for input. Intermediate restored frames never reach the screen.
-        const bool refresh=(!final&&f+1==rollback_catchup&&!probe->in_title&&(render||recoveryOnly));
+        bool refresh=(!final&&f+1==rollback_catchup&&!probe->in_title&&(render||recoveryOnly));
+#ifdef __EMSCRIPTEN__
+        // Post-present recovery shares the timer path's no-GPU policy during
+        // a compositor outage. Semantic Draw and reconciliation still run.
+        if(refresh&&recoveryOnly&&presentation_watchdog.Due(now_ms()))refresh=false;
+#endif
         const bool paint=(render&&final)||refresh;
         TH09_PERF_COUNT(ForwardTicks,final?1:0);TH09_PERF_COUNT(ReplayTicks,final?0:1);TH09_PERF_COUNT(SpeculativeTicks,speculative?1:0);
         const bool wasComplete=probe->complete;
@@ -1309,15 +1428,23 @@ u32 rollback_tick(u32 render,bool recoveryOnly=false,bool forceRecovery=false){
         // in this same call. Release reconciled output before slot reuse.
         if(!publish_rollback_outputs())return 0;
         if(final||!network.active)break;
-        if(now_ms()-start>=8)break;
+        if(now_ms()-start>=8){budgetLimited=true;break;}
     }
     if(!publish_rollback_outputs())return 0;
     probe->audio.update();probe->audio.pump();
-    return (recoveryOnly?rollback.Frame()<rollback_catchup:rollback.Frame()<=rollback_catchup)?2:1;
+    const bool pending=recoveryOnly?rollback.Frame()<rollback_catchup:rollback.Frame()<=rollback_catchup;
+    rollback_budget_yield=pending&&budgetLimited&&!recoveryOnly;
+#if defined(__EMSCRIPTEN__) && TH09_DEVELOPMENT_HARNESS
+    if(rollback_budget_yield)++loop_budget_yields;
+#endif
+    return pending?2:1;
 }
 void queue_rollback_recovery(){
 #ifdef __EMSCRIPTEN__
     if(!deferred_recovery_active())return;
+    // Receive callbacks already pump transport and wake newly found corrections.
+    // An idle display callback needs no second timer just to poll it again.
+    if(rollback.RollbackFrame()==Netplay::INVALID_FRAME&&rollback.Frame()>=rollback_catchup)return;
     const auto ticket=recovery_schedule.Schedule(loop_epoch);if(!ticket)return;
     // A timer returns control to the browser after this RAF's GL submission.
     // This is an opportunity to present, not a physical-display acknowledgement.
@@ -1328,6 +1455,7 @@ void queue_rollback_recovery(){
         const auto ok=rollback_tick(0,true);
         ++recovery_callbacks;recovery_ticks+=rollback.Resimulated()-before;
         recovery_last_us=u32((now_ms()-begin)*1000);
+        recovery_peak_us=std::max(recovery_peak_us,recovery_last_us);
         if(!ok){running=false;probe->audio.suspend(true);th09_browser_frame(0,now_ms()-begin);}
     },reinterpret_cast<void*>(uintptr_t(ticket)),0);
 #endif
@@ -1342,13 +1470,25 @@ TH09_EXPORT("th09_rollback_wake") void th09_rollback_wake(){
         return;
     }
     if(rollback.RollbackFrame()==Netplay::INVALID_FRAME&&!rollback.Prepare().canAdvance)return;
-    const double begin=now_ms();const auto ok=rollback_tick(1);
-    if(ok==2)cadence.blocked(true);
+    const double begin=now_ms();
+    u32 render=1;
+#ifdef __EMSCRIPTEN__
+    render=!presentation_watchdog.Due(begin);
+    if(!render)probe->invalidate_motion();
+#endif
+    const auto ok=rollback_tick(render);
+    if(ok==2){
+        if(rollback_budget_yield){
+            cadence.exhausted(0,1);
+            // Discard the preceding network wait, but retain this CPU slice.
+            previous_frame=begin;
+        }else cadence.blocked(true);
+    }
     else{
         cadence.complete();
-        // The stalled interval earned no catch-up debt. Resume from the wake,
-        // keeping only the fractional clock credit retained by blocked().
-        previous_frame=now_ms();
+        // Discard the preceding network wait, not the CPU time spent finishing
+        // this due tick. The next callback accounts time from the wake's start.
+        previous_frame=begin;
     }
     probe->audio.pump();if(ok)queue_rollback_recovery();
     if(!ok){running=false;probe->audio.suspend(true);}
@@ -1452,17 +1592,38 @@ TH09_EXPORT("th09_motion_smoothing") void th09_motion_smoothing(u32 enabled){
 TH09_EXPORT("th09_probe_extra_presentations") u32 th09_probe_extra_presentations(){
     return probe?probe->extraPresentations:0;
 }
+TH09_EXPORT("th09_probe_loop_fallbacks") u32 th09_probe_loop_fallbacks(){return loop_fallback_callbacks;}
+TH09_EXPORT("th09_probe_budget_yields") u32 th09_probe_budget_yields(){return loop_budget_yields;}
 #endif
 
 #endif
-TH09_EXPORT("th09_loop_pause") void th09_loop_pause(u32 on){recovery_schedule.Cancel();suspended=on!=0;previous_frame=-1;cadence.reset();clear_inputs();if(probe){probe->reset_motion();probe->clock_pause(suspended);probe->audio.suspend(suspended);}}
+TH09_EXPORT("th09_loop_pause") void th09_loop_pause(u32 on){
+    recovery_schedule.Cancel();suspended=on!=0;previous_frame=-1;cadence.reset();clear_inputs();
+#ifdef __EMSCRIPTEN__
+    presentation_watchdog.Observe(now_ms());
+#endif
+    if(probe){probe->reset_motion();probe->clock_pause(suspended);probe->audio.suspend(suspended);}
+}
 TH09_EXPORT("th09_loop_stop") void th09_loop_stop(){recovery_schedule.Cancel();running=false;++loop_epoch;if(probe){probe->clock_pause(true);probe->audio.suspend(true);}}
-static bool run_frame(double time, u32 epoch){
+static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(!running||epoch!=loop_epoch)return false;
     TH09_PERF_SCOPE(callback_cost,FrameCallback);
     const double begin=now_ms(),delta=multiplayer::FrameSchedule::elapsed(time,previous_frame);
+#ifdef __EMSCRIPTEN__
+    if(displayCallback)presentation_watchdog.Observe(begin);
+#endif
     if(suspended||!probe){cadence.reset();return true;}
+#ifdef __EMSCRIPTEN__
+    if(displayCallback&&probe->motionEnabled)probe->observe_refresh(delta*1000.);
+#endif
     const bool active=rollback_active&&network.active;
+    bool renderTicks=true;
+#ifdef __EMSCRIPTEN__
+    // Rollback's non-rendering tick retains semantic Draw and its barriers.
+    // A compositor outage must not turn timer progress into more GL pressure.
+    renderTicks=displayCallback||!active;
+    if(!renderTicks)probe->invalidate_motion();
+#endif
     // A pending due tick ignores new wall-time credit. Keep phase advice
     // queued until the scheduler can actually apply it to a future tick;
     // consuming it on a retry would silently discard the correction.
@@ -1478,58 +1639,58 @@ static bool run_frame(double time, u32 epoch){
         // its current result before that exit instead of waiting for a
         // later due tick that may never run. Historical resimulation is
         // still filtered by rollback_tick's catch-up frontier.
-        ok=th09_game_tick(rollback_active||n+1==ticks);if(ok==2){cadence.blocked(rollback_active&&network.active);break;}
+        ok=th09_game_tick(renderTicks&&(rollback_active||n+1==ticks));if(ok==2){
+            if(active&&rollback_budget_yield)cadence.exhausted(n,ticks);
+            else cadence.blocked(rollback_active&&network.active);
+            break;
+        }
         cadence.complete();
         if(rollback_active&&now_ms()-begin>=10){
-            // Drop overdue work only when due ticks were left unfinished.
-            // A costly but completed callback must keep its fractional
-            // clock remainder, otherwise recovery itself slows the game.
+            // Return unfinished due ticks to the bounded clock ledger.
+            // Budgeting CPU work must not discard simulation time.
             cadence.exhausted(n+1,ticks);break;
         }
     }
+#ifdef __EMSCRIPTEN__
+    if(displayCallback&&ok&&probe->motionEnabled){
+        if(ticks&&ok==1){
+            if(probe->motionBase<0.&&probe->motionCapture.ready())probe->motionBase=time;
+        }else present_extrapolated(time,begin);
+    }
+#endif
     probe->audio.pump();if(ok)queue_rollback_recovery();TH09_PERF_STOP(callback_cost);th09_browser_frame(ok,now_ms()-begin);if(!ok){running=false;probe->audio.suspend(true);}return running;
 }
 TH09_EXPORT("th09_loop_start") void th09_loop_start(){
     if(!probe||running)return;running=true;suspended=false;previous_frame=-1;cadence.reset();probe->reset_motion();probe->clock_pause(false);probe->audio.suspend(false);
 #ifdef __EMSCRIPTEN__
-    emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-        if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
-        TH09_PERF_SCOPE(callback_cost,FrameCallback);
-        const double begin=emscripten_get_now(),delta=multiplayer::FrameSchedule::elapsed(time,previous_frame);
-        if(suspended||!probe){cadence.reset();return EM_TRUE;}
-        if(probe->motionEnabled)probe->observe_refresh(delta*1000.);
-        const bool active=rollback_active&&network.active;
-        // A pending due tick ignores new wall-time credit. Keep phase advice
-        // queued until the scheduler can actually apply it to a future tick;
-        // consuming it on a retry would silently discard the correction.
-        const auto elapsed=active&&!cadence.retry_pending()?rollback.PacedElapsedMs(delta*1000)/1000/rollback.IntervalScale():delta;
-        const auto ticks=cadence.advance(elapsed,active);u32 ok=1;
-        if(spectator_mode&&ticks){
-            // Flatten the old four outer ticks x four inner steps. One shared
-            // 6-step/8ms start budget owns this callback; pending inputs remain.
-            ok=spectator_tick(1,ticks);
-            if(ok==2)cadence.blocked(false);else cadence.complete();
-        }else for(u32 n=0;n<ticks&&ok;++n){
-            // A netplay tick can exhaust the callback budget by itself. Draw
-            // its current result before that exit instead of waiting for a
-            // later due tick that may never run. Historical resimulation is
-            // still filtered by rollback_tick's catch-up frontier.
-            ok=th09_game_tick(rollback_active||n+1==ticks);if(ok==2){cadence.blocked(rollback_active&&network.active);break;}
-            cadence.complete();
-            if(rollback_active&&emscripten_get_now()-begin>=10){
-                // Drop overdue work only when due ticks were left unfinished.
-                // A costly but completed callback must keep its fractional
-                // clock remainder, otherwise recovery itself slows the game.
-                cadence.exhausted(n+1,ticks);break;
-            }
-        }
-        if(ok&&probe->motionEnabled){
-            if(ticks&&ok==1){
-                if(probe->motionBase<0.&&probe->motionCapture.ready())probe->motionBase=time;
-            }else present_extrapolated(time,begin);
-        }
-        probe->audio.pump();if(ok)queue_rollback_recovery();TH09_PERF_STOP(callback_cost);th09_browser_frame(ok,emscripten_get_now()-begin);if(!ok){running=false;probe->audio.suspend(true);}return running?EM_TRUE:EM_FALSE;
-    },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+    // A new real-time clock must not inherit manual stepping or pause samples.
+    probe->fps_sample_start=-1.;probe->fps_label[0]='\0';
+    const auto epoch=++loop_epoch;
+    presentation_watchdog.Observe(now_ms());
+#if TH09_DEVELOPMENT_HARNESS
+    loop_fallback_callbacks=0;
+    loop_budget_yields=0;
+#endif
+    emscripten_set_timeout_loop([](double,void* token)->bool{
+        const auto epoch=u32(uintptr_t(token));
+        if(!running||epoch!=loop_epoch)return false;
+        // Only this path has semantic Draw without GPU submission. Other
+        // schedulers retain their own presentation and lifecycle ownership.
+        if(suspended||!probe||!rollback_active||!network.active)return true;
+        const double now=now_ms();
+        if(!presentation_watchdog.Due(now))return true;
+        EmscriptenVisibilityChangeEvent visibility{};
+        if(emscripten_get_visibility_status(&visibility)==EMSCRIPTEN_RESULT_SUCCESS&&visibility.hidden)return true;
+        // The same cadence owns timer and rAF credit. A stalled compositor
+        // must not stop physical input capture, audio or confirmed progress.
+#if TH09_DEVELOPMENT_HARNESS
+        ++loop_fallback_callbacks;
+#endif
+        return run_frame(now,epoch);
+    },1000./60.,reinterpret_cast<void*>(uintptr_t(epoch)));
+    emscripten_request_animation_frame_loop([](double time,void* token)->EM_BOOL{
+        return run_frame(time,u32(uintptr_t(token)),true)?EM_TRUE:EM_FALSE;
+    },reinterpret_cast<void*>(uintptr_t(epoch)));
 #else
     ++loop_epoch;
 #endif
@@ -1657,8 +1818,62 @@ TH09_EXPORT("th09_probe_load") const u32* th09_probe_load(){
     data[14]=sizeof(probe->presentation.ascii.queue);data[15]=sizeof(probe->world->huds[0]->animations);data[16]=sizeof(Bullet);data[17]=f.bullets->pool.size();
     return data;
 }
+TH09_EXPORT("th09_probe_c2_stress") u32 th09_probe_c2_stress(u32 enabled){
+    if(!probe||network.active||spectator_mode||enabled>2)return 0;
+    if(!probe->in_title&&(!probe->world||probe->world->rules.mode!=GameMode::versus))return 0;
+    if(!probe->in_title)for(u32 side=0;side<2;++side){
+        probe->world->battle->fields[side].player->life.input_controller=0;
+        probe->world->configuration.controllers[side]=0;
+        probe->world->configuration.automatic_focus[side]=false;
+        probe->world->battle->state.automatic_focus[side]=false;
+    }
+    probe->c2_stress=enabled!=0;probe->c2_stress_movement=enabled==2;probe->c2_stress_frames=0;probe->c2_stress_release={};
+    probe->c2_stress_pending={};probe->c2_stress_casts={};probe->c2_stress_last_cast={};probe->c2_stress_max_interval={};return 1;
+}
+TH09_EXPORT("th09_probe_c2_stress_info") const float* th09_probe_c2_stress_info(){
+    static float data[20]{};if(!probe||!probe->world)return data;
+    data[0]=float(probe->c2_stress_frames);data[1]=float(probe->state.rank);
+    for(u32 side=0;side<2;++side){const auto& field=probe->world->battle->fields[side];
+        data[2+side]=float(field.spells);data[4+side]=float(field.bosses);
+        data[6+side]=probe->c2_stress_release[side];data[8+side]=float(field.player->motion.health);
+        data[10+side]=field.player->control.available;
+        data[12+side]=float(probe->c2_stress_casts[side]);
+        data[16+side]=float(probe->c2_stress_last_cast[side]);data[18+side]=float(probe->c2_stress_max_interval[side]);
+    }data[14]=float(probe->world->configuration.selection.selector);data[15]=float(probe->world->configuration.selection.background);return data;
+}
+TH09_EXPORT("th09_probe_c2_stage") u32 th09_probe_c2_stage(i32 selector){
+    if(!probe||network.active||spectator_mode||selector<0||selector>=16)return 0;
+    probe->c2_stress_stage=selector;
+    if(probe->in_title)return 1; // Configure the next resource-owning match start.
+    probe->configuration.selection.selector=selector;probe->state.random={0x7531,0,0};
+    if(!probe->start())return 0;
+    return u32(probe->world->configuration.selection.background)+1;
+}
+TH09_EXPORT("th09_probe_motion_present") u32 th09_probe_motion_present(float phase){
+    return probe&&probe->motionCapture.present(std::array<Vec2,2>{},phase);
+}
 TH09_EXPORT("th09_probe_draw_mode") void th09_probe_draw_mode(u32 full){probe_full_sprite_geometry=full!=0;}
 std::unique_ptr<multiplayer::WorldState> test_checkpoint;
+std::array<std::unique_ptr<multiplayer::WorldState>,8> test_checkpoint_slots;
+TH09_EXPORT("th09_probe_checkpoint_slot") u32 th09_probe_checkpoint_slot(u32 slot,u32 dense){
+    if(!probe||!probe->session||slot>=test_checkpoint_slots.size())return 0;
+    auto& state=test_checkpoint_slots[slot];if(!state)state=std::make_unique<multiplayer::WorldState>();state->sparse=!dense;
+    if(!probe->checkpoint(*state))return 0;probe->graphics.checkpoint=state.get();return state->Bytes();
+}
+TH09_EXPORT("th09_probe_seal_slot") u32 th09_probe_seal_slot(u32 slot){
+    if(!probe||slot>=test_checkpoint_slots.size()||!test_checkpoint_slots[slot])return 0;
+    probe->graphics.checkpoint=nullptr;auto& state=*test_checkpoint_slots[slot];return state.Seal()?state.Bytes():0;
+}
+TH09_EXPORT("th09_probe_restore_slot") u32 th09_probe_restore_slot(u32 slot){
+    if(!probe||slot>=test_checkpoint_slots.size()||!test_checkpoint_slots[slot])return 0;
+    probe->graphics.checkpoint=nullptr;return test_checkpoint_slots[slot]->Restore();
+}
+TH09_EXPORT("th09_probe_restore_slots") u32 th09_probe_restore_slots(u32 count){
+    if(!probe||count>test_checkpoint_slots.size())return 0;
+    std::array<multiplayer::WorldState*,8> states{};
+    for(u32 i=0;i<count;++i)states[i]=test_checkpoint_slots[count-i-1].get();
+    probe->graphics.checkpoint=nullptr;return multiplayer::WorldState::RestoreAll(states.data(),count);
+}
 TH09_EXPORT("th09_probe_checkpoint") u32 th09_probe_checkpoint(u32 dense){
     if(!probe||!probe->session)return 0;if(!test_checkpoint)test_checkpoint=std::make_unique<multiplayer::WorldState>();test_checkpoint->sparse=!dense;
     if(!probe->checkpoint(*test_checkpoint))return 0;probe->graphics.checkpoint=test_checkpoint.get();return test_checkpoint->Bytes();
@@ -1911,6 +2126,19 @@ TH09_EXPORT("th09_replay_view_step") u32 th09_replay_view_step(u32 render){
     const bool prior=rollback_active;rollback_active=true;
     const auto ok=probe->tick_inputs(0,0,0,render!=0);rollback_active=prior;return ok;
 }
+#ifdef __EMSCRIPTEN__
+TH09_EXPORT("th09_replay_view_present") void th09_replay_view_present(double time,double began,double untilNextTick){
+    if(!probe||running||probe->in_title||!probe->world||!probe->session||!probe->session->is_replay||
+       probe->replay_view_silent||!probe->motionEnabled)return;
+    if(time>probe->replayRefresh){
+        const auto delta=multiplayer::FrameSchedule::elapsed(time,probe->replayRefresh);
+        probe->observe_refresh(delta*1000.);
+    }
+    if(untilNextTick<=std::max(1.5,probe->motionCost+1.))return;
+    if(probe->motionBase<0.&&probe->motionCapture.ready()){probe->motionBase=time;return;}
+    present_extrapolated(time,began);
+}
+#endif
 TH09_EXPORT("th09_replay_view_silent") void th09_replay_view_silent(u32 on){if(probe)probe->replay_view_silent=on!=0;}
 TH09_EXPORT("th09_import_buffer") u8* th09_import_buffer(u32 size){if(!probe||size>16*1024*1024)return nullptr;probe->import_bytes.resize(size);return probe->import_bytes.data();}
 TH09_EXPORT("th09_import_file") u32 th09_import_file(u32 kind,u32 size){return probe&&probe->import_file(kind,size);}
@@ -1918,7 +2146,7 @@ TH09_EXPORT("th09_save_snapshot") u32 th09_save_snapshot(){if(!probe)return 0;pr
 TH09_EXPORT("th09_audio_pump") void th09_audio_pump(){if(probe)probe->audio.pump();}
 TH09_EXPORT("th09_suspend") void th09_suspend(u32 on){if(probe)probe->audio.suspend(on!=0);}
 #if TH09_DEVELOPMENT_HARNESS
-TH09_EXPORT("th09_probe_close") void th09_probe_close(){th09_loop_stop();close_controllers();clear_inputs();probe.reset();}
+TH09_EXPORT("th09_probe_close") void th09_probe_close(){th09_loop_stop();close_controllers();clear_inputs();test_checkpoint.reset();for(auto& state:test_checkpoint_slots)state.reset();probe.reset();}
 #endif
 }
 
@@ -2300,7 +2528,7 @@ int run_desktop() {
                 }
                 if (!th09_adonis_configure(mode) ||
                     !th09_rework_pofv(start.value("netplayReworkPoFV",false)) ||
-                    !th09_local_charge_priority(!start.value("netplayDisableLocalChargePriority",false)))
+                    !th09_local_charge_priority(!start.value("netplayDisableLocalChargePriority",true)))
                     throw std::runtime_error("Could not configure match timing");
                 if (!(selection ? th09_network_selection_begin(seed,side,low,high,abi,inputDelay,reserve)
                         : mode ? th09_measured_begin(seed,side,difficulty,left,right,low,high,abi,inputDelay,reserve)

@@ -2,7 +2,7 @@ export interface ReplayStageDescription {id: number; label?: string; score: numb
 export interface ReplayDescription {
   name: string; date?: string; timestamp?: number; score?: number; slowdown?: number;
   character: number; characters?: number[]; shot?: number; difficulty: number; lastStage?: number;
-  spell?: string; spellName?: string; mode?: string; stages: ReplayStageDescription[];
+  spell?: string; spellName?: string; mode?: string; loadout?: string; stages: ReplayStageDescription[];
 }
 
 /** Only native, validated metadata may select a playable stage. */
@@ -30,7 +30,7 @@ export function parseReplayDescription(value: unknown): ReplayDescription {
     result.characters = [...d.characters];
   for (const key of ['score', 'slowdown', 'timestamp', 'lastStage', 'shot'] as const)
     if (typeof d[key] === 'number' && Number.isFinite(d[key])) result[key] = d[key];
-  for (const key of ['date', 'spell', 'spellName', 'mode'] as const) if (typeof d[key] === 'string') result[key] = d[key].slice(0, 256);
+  for (const key of ['date', 'spell', 'spellName', 'mode', 'loadout'] as const) if (typeof d[key] === 'string') result[key] = d[key].slice(0, 256);
   if (Array.isArray(d.spellNameBytes) && d.spellNameBytes.length <= 128 && d.spellNameBytes.every(n => Number.isInteger(n) && n >= 0 && n <= 255))
     result.spellName = new TextDecoder('shift_jis').decode(new Uint8Array(d.spellNameBytes)).replace(/\0.*$/, '').trim();
   return result;

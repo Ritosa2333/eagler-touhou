@@ -30,7 +30,7 @@ import {
   stringArray,
   type BookCategory,
 } from './book-preferences';
-import { bookArtwork } from './game-book-artwork';
+import { bookArtwork } from './book-artwork';
 import {impressFavorite} from './ink-feedback';
 import { BookWorkNumber } from './BookWorkNumber';
 import {BookGameRail} from './BookGameRail';
@@ -233,11 +233,13 @@ export function BookLibrary({ products, openedProduct, onSelect, onActivate, int
           }}}
         groups={categories.map(({id, Icon}) => {
           const entries = categoryProducts.get(id) ?? [];
+          const expandable = id !== 'all' && entries.length > 0;
           return {id, icon:Icon, label:labels[id], count:entries.length, selected:id === category, panelId:`bookCategory-${id}`,
             products:Object.hasOwn(disclosures, id) ? entries : undefined,
             expanded:disclosures[id] === true,
-            onExpand:id !== 'all' && entries.length ? (open:boolean) => setDisclosure(id, open, true) : undefined,
+            onExpand:expandable ? (open:boolean) => setDisclosure(id, open, true) : undefined,
             onSelect:() => {
+              if (expandable) setDisclosure(id, true);
               if (id !== category) changeCategory(id);
               else {
                 cancelLibraryMotion();

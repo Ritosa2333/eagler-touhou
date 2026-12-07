@@ -92,7 +92,8 @@ for (const path of ['/lobby.html', '/lobby', '/nested/lobby.html?game=th09mp']) 
   assert.equal(document.querySelector('#lobbyGameRail .book-lobby-all').disabled, true);
   assert.equal(document.querySelector('#filters'), null);
   assert.equal(document.querySelector('#roomList').children.length, 0);
-  for (const id of ['createButton', 'codeButton', 'refreshRooms', 'lobbyGuideOpen', 'lobbyNetworkCheck']) {
+  assert.equal(document.querySelector('#lobbyGuideOpen'), null);
+  for (const id of ['createButton', 'codeButton', 'refreshRooms', 'lobbyNetworkCheck']) {
     const actual = document.getElementById(id), original = originalLobby.getElementById(id);
     assert.equal(actual.disabled, original.disabled, id); assert.equal(normal(actual.textContent), normal(original.textContent), id);
   }

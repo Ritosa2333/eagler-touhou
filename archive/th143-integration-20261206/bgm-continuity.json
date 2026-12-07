@@ -1,0 +1,26 @@
+[
+  {
+    "decodeMode": "stream",
+    "pendingRetry": true,
+    "deathRetry": true,
+    "sameSongNextScene": true,
+    "differentSongNextScene": true,
+    "delayedTrackInstall": true,
+    "musicRoomRestart": true,
+    "stopThenStart": true,
+    "elapsedSeconds": 1.0986666666666667,
+    "pass": true
+  },
+  {
+    "decodeMode": "full",
+    "pendingRetry": true,
+    "deathRetry": true,
+    "sameSongNextScene": true,
+    "differentSongNextScene": true,
+    "delayedTrackInstall": true,
+    "musicRoomRestart": true,
+    "stopThenStart": true,
+    "elapsedSeconds": 1.9786666666666666,
+    "pass": true
+  }
+]

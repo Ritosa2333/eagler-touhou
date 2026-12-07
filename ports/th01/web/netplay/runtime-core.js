@@ -1,9 +1,9 @@
 // Shared pure simulation for players and isolated replay Workers.
 import {applyStage} from '../stage-select.js';
 export class NativeSimulation{
-  constructor(core,settings,hostSlot){this.core=core;this.settings=structuredClone(settings);this.hostSlot=hostSlot;this.frame=0;this.previous=[];this.resultFrames=0;}
+  constructor(core,settings,hostSlot){this.core=core;this.settings=structuredClone(settings);this.hostSlot=hostSlot;this.frame=0;this.previous=[];this.resultFrames=0;this.pauseWait=0;}
   reset(){
-    const s=this.settings,e=this.core;this.resultFrames=0;
+    const s=this.settings,e=this.core;this.resultFrames=0;this.pauseWait=0;
     e.th_init(s.players,s.count,0x12345678,s.lifeCompensation?1:0);
     e.th_set_netplay_rules(1);
     if(s.initialSpares!==undefined){
@@ -33,6 +33,17 @@ export class NativeSimulation{
     if(phase!==2||menu)this.resultFrames=0;
     // Any player may request pause. Only the room owner controls menus,
     // including route choice, continue, ending skip and name registration.
+    if(this.pauseWait){
+      // Positive counts resume; negative counts lead to the quit question.
+      const quit=this.pauseWait<0;
+      this.pauseWait+=quit?1:-1;
+      if(!this.pauseWait){
+        if(quit)e.th_menu_open(4,this.settings.lifeCompensation?1:0);
+        e.th_set_pause_overlay(0);
+      }
+      this.previous=inputs.slice();this.frame++;
+      return false;
+    }
     if(!menu&&edges.some(v=>v&128)){
       e.th_menu_open(3,this.settings.lifeCompensation?1:0);handled=true;
     }else if(menu){
@@ -41,6 +52,11 @@ export class NativeSimulation{
       if((edge&256)&&menu===9)key=0;
       if(key>=0){
         const action=e.th_menu_input(key);
+        if(menu===3&&(action===2||g(50)===4)){
+          this.pauseWait=action===2?20:-20;
+          if(action!==2)e.th_menu_open(0,this.settings.lifeCompensation?1:0);
+          e.th_set_pause_overlay(1);
+        }
         if(action===1){if(this.settings.restartVote===true)restartVote=true;else this.reset();}
         // Quit exits to the in-game title, rather than closing one peer's tab.
         if(action===3)e.th_menu_open(1,this.settings.lifeCompensation?1:0);
@@ -62,7 +78,7 @@ export class NativeSimulation{
   }
   checksum(){
     let h=this.core.th_net_checksum();
-    for(const n of [this.frame,this.resultFrames,...this.previous])for(let b=0;b<4;b++)h=Math.imul(h^((n>>>(8*b))&255),16777619);
+    for(const n of [this.frame,this.resultFrames,this.pauseWait,...this.previous])for(let b=0;b<4;b++)h=Math.imul(h^((n>>>(8*b))&255),16777619);
     return {type:'hash',frame:this.frame,hash:(h>>>0).toString(16).padStart(8,'0'),memory:true};
   }
 }

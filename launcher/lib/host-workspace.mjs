@@ -37,12 +37,16 @@ async function requireDirectory(path, label) {
 async function preparedAlternativeReady(gameRoot, alternative) {
   if (!alternative?.directory || !Array.isArray(alternative.markerFiles) || !alternative.markerFiles.length) return false;
   const root = resolve(gameRoot, alternative.directory);
-  for (const marker of alternative.markerFiles) {
-    let info;
-    try { info = await stat(resolve(root, marker)); } catch { return false; }
-    if (!info.isFile() || info.size <= 0) return false;
+  for (const markers of [alternative.markerFiles,...(alternative.legacyMarkerFiles || [])]) {
+    let ready=true;
+    for (const marker of markers) {
+      let info;
+      try { info = await stat(resolve(root, marker)); } catch {ready=false;break;}
+      if (!info.isFile() || info.size <= 0) {ready=false;break;}
+    }
+    if(ready)return true;
   }
-  return true;
+  return false;
 }
 
 export function hostWorkspacePaths(root, games) {

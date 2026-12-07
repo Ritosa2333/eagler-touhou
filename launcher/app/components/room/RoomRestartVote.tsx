@@ -1,7 +1,15 @@
 import {useEffect, useState} from 'react';
+import {RotateCcw} from 'lucide-react';
 import type {MultiplayerRestartVote} from '../../../src/launcher/multiplayer-lobby-snapshot.mts';
 import {useLocale} from '../../i18n';
 import {Button} from '../../ui/controls';
+
+export function FullscreenRoomRestartButton({onRequest}: {onRequest(): void}) {
+  const {t} = useLocale();
+  const label = t('room.restartRequest');
+  return <Button variant="unstyled" className="room-restart-fullscreen" data-touch-corner-action="" type="button"
+    aria-label={label} title={label} onClick={onRequest}><RotateCcw aria-hidden="true"/></Button>;
+}
 
 export function RoomRestartVote({vote, deadline, playerCount, localSeat, canVote, onRequest, onVote}: {
   vote: MultiplayerRestartVote;

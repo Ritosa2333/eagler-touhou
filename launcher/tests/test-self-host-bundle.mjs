@@ -17,6 +17,7 @@ test("self host bundle", async () => {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = new Map(SELF_HOST_BUNDLE_COPY_RULES.map(rule => [rule.target, rule.source]));
 assert.ok(targets.has('assets/contracts/th075-content.mjs'), 'the shared DATA codec must enter the publisher through compiled contracts');
+assert.ok(targets.has('assets/contracts/competition.mjs'), 'ranking portraits must use the packaged competition contract');
 assert.equal(targets.size, SELF_HOST_BUNDLE_COPY_RULES.length, "self-host bundle targets must be unique");
 
 function assertCanonicalRelativePath(value, label) {

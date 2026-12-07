@@ -258,7 +258,7 @@ async function verifyLocalChargePriority(port){
   const host=await openLobby(port,room,'charge_host'),guest=await openLobby(port,room,'charge_guest');
   try{
     const seated=await sendAndMatch(host,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);
-    assert.equal(seated.room.disableLocalChargePriority,false);
+    assert.equal(seated.room.disableLocalChargePriority,true);
     assert.equal(seated.room.reworkPoFV,false);
     await sendAndMatch(guest,{type:'take-seat',seat:1,loadout:1},r=>r.room?.seats[1]);
     for(const socket of [host,guest])await sendAndMatch(socket,{type:'set-ready',ready:true},r=>r.room?.seats[socket===host?0:1]?.ready);
@@ -269,18 +269,18 @@ async function verifyLocalChargePriority(port){
     const balanced=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:true},r=>r.room?.reworkPoFV===true);
     assert.ok(balanced.room.settingsVersion>seated.room.settingsVersion);
     assert.equal(balanced.room.seats.every(s=>!s?.ready),true);
-    const changed=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:true},r=>r.room?.disableLocalChargePriority===true);
+    const changed=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:false},r=>r.room?.disableLocalChargePriority===false);
     assert.equal(changed.room.seats.every(s=>!s?.ready),true);
-    const normal=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:false},r=>r.room?.disableLocalChargePriority===false);
+    const normal=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:true},r=>r.room?.disableLocalChargePriority===true);
     assert.ok(normal.room.settingsVersion>seated.room.settingsVersion);
     for(const socket of [host,guest])await sendAndMatch(socket,{type:'set-ready',ready:true},r=>r.room?.seats[socket===host?0:1]?.ready);
-    const started=await sendAndMatch(host,{type:'start'},r=>r.type==='start');assert.equal(started.room.disableLocalChargePriority,false);
+    const started=await sendAndMatch(host,{type:'start'},r=>r.type==='start');assert.equal(started.room.disableLocalChargePriority,true);
     assert.equal(started.room.reworkPoFV,true);
     await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:false},r=>r.type==='error');
     await sendAndMatch(host,{type:'settings',disableLocalChargePriority:true},r=>r.type==='error');
   }finally{host.close(1000);guest.close(1000);}
-  const saved=await openLobby(port,`th09mp-saved${Date.now().toString(36)}`,'charge_saved','intent=create&disableLocalChargePriority=1&reworkPoFV=1');
-  try{const state=await sendAndMatch(saved,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);assert.equal(state.room.disableLocalChargePriority,true);assert.equal(state.room.reworkPoFV,true);}
+  const saved=await openLobby(port,`th09mp-saved${Date.now().toString(36)}`,'charge_saved','intent=create&disableLocalChargePriority=0&reworkPoFV=1');
+  try{const state=await sendAndMatch(saved,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);assert.equal(state.room.disableLocalChargePriority,false);assert.equal(state.room.reworkPoFV,true);}
   finally{saved.close(1000);}
 }
 

@@ -9,7 +9,27 @@ import { dirname, resolve } from "node:path";
 import { loadRuntimeBuildConfig } from "../lib/runtime-build-profiles.mjs";
 import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
-import { planRuntimeSourceBuild, runtimeBuildInputKey } from "../lib/runtime-source-plan.mjs";
+import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
+import {runtimeBuildInputKey, runtimeBuildJobs} from '../lib/runtime-build-inputs.mjs';
+import {contentAtRevision} from '../scripts/import-release-content.mjs';
+
+test('historical content declarations resolve format dependencies from the requested revision', async () => {
+  const root=await mkdtemp(resolve(tmpdir(),'eagler-content-history-'));
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+  const put=async(path,content)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),content);};
+  const commit=()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
+  try {
+    git('init','-q');await put('common/contracts/product-catalog.mjs','export const PRODUCT_GAMES={};');
+    await put('launcher/lib/content-definition.mjs','export const PRODUCT_CONTENT={legacy:true};');
+    const legacy=commit();assert.deepEqual(await contentAtRevision(git,legacy),{legacy:true});
+    await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="first";');
+    await put('launcher/lib/content-definition.mjs','import {RESOURCE_LAYOUT} from "./contracts/th075-content.mjs";export const PRODUCT_CONTENT={th075:{dataLayout:RESOURCE_LAYOUT}};');
+    const first=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="second";');
+    const second=commit();await put('common/formats/th075-content.mjs','export const RESOURCE_LAYOUT="uncommitted";');
+    assert.equal((await contentAtRevision(git,first)).th075.dataLayout,'first');
+    assert.equal((await contentAtRevision(git,second)).th075.dataLayout,'second');
+  } finally {await rm(root,{recursive:true,force:true});}
+});
 
 test('candidate downloads resume received bytes and restart if the server ignores Range', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-download-resume-'));
@@ -63,16 +83,35 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
   const commit = ()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
   const plan = ()=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game:'th06',rebuild:true}]});
   try {
-    git('init','-q');await put('ports/th06/game.cpp','native');await put('common/shared.hpp','shared');commit();
+    git('init','-q');await put('ports/th06/game.cpp','native');await put('common/shared.hpp','shared');
+    await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
+    await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
     await put('launcher/app/components/Card.tsx','frontend');commit();
     assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
+    for (const path of ['launcher/scripts/plan-runtime-updates.mjs', 'launcher/lib/publication.mjs',
+      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp']) {
+      await put(path, 'publication or another title');commit();
+      assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
+    }
+    await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
+    const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
+    assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
     await put('ports/th06/game.cpp','native changed');
     assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
     commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,original);
     await put('common/shared.hpp','shared changed');commit();assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),native);
     assert.notEqual(runtimeBuildInputKey(root,'th06',{...plan(),baseReleaseId:'sha256-'+'b'.repeat(64)}),runtimeBuildInputKey(root,'th06',plan()));
   } finally {await rm(root,{recursive:true,force:true});}
+});
+
+test('cloud compiler workers are bounded by CPU and available memory, with serial local defaults', () => {
+  assert.equal(runtimeBuildJobs({}, 16, 'MemAvailable: 20000000 kB'), 1);
+  assert.equal(runtimeBuildJobs({EAGLER_BUILD_JOBS:'auto'}, 4, 'MemAvailable: 12000000 kB'), 4);
+  assert.equal(runtimeBuildJobs({EAGLER_BUILD_JOBS:'auto'}, 16, 'MemAvailable: 6000000 kB'), 1);
+  assert.equal(runtimeBuildJobs({EAGLER_BUILD_JOBS:'auto'}, 2, 'MemAvailable: 20000000 kB'), 2);
+  assert.equal(runtimeBuildJobs({EAGLER_BUILD_JOBS:'auto'}, 16, ''), 1);
+  assert.throws(() => runtimeBuildJobs({EAGLER_BUILD_JOBS:'invalid'}), /EAGLER_BUILD_JOBS/);
 });
 
 test("release planning separates publication changes from game compilation", async () => {
@@ -134,6 +173,7 @@ test("release planning separates publication changes from game compilation", asy
     commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
+    await put("launcher/lib/th08-resource-parameters.mjs", "// validate only this game's resource candidate");
     assert.deepEqual(plan(commit()).updates, [], 'assembly and validation changes reuse published resources');
     await put("launcher/server/th08-thcrap-compiler.mjs", "// changed title-specific language output");
     assert.deepEqual(plan(commit()).updates.map(({game, resources}) => ({game, resources})),
@@ -149,7 +189,6 @@ test("release planning separates publication changes from game compilation", asy
     delete product.musicRuntime.requiresCompleteOgg;
     product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
     product.musicRuntime.progressiveMultiplayer = true;
-    product.multiplayer = {resourcePreparation: {modes: ['lazy', 'normal'], manifest: 'th075MultiplayerAssets'}};
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
     product.package.musicMounts.ogg = '/bgm';

@@ -438,14 +438,14 @@ if (($Games -contains 'th06') -and ($Games -contains 'th07')) {
         if (-not (Test-Path -LiteralPath $hitboxPng -PathType Leaf)) {
             throw 'thtk thanm did not produce the TH06 focus-hitbox texture.'
         }
-        Copy-Item -LiteralPath $hitboxPng -Destination (Join-Path $th06Assets 'eagler-hitbox.png') -Force
+        Copy-Item -LiteralPath $hitboxPng -Destination (Join-Path $th06Assets 'hitbox.png') -Force
     } else {
         & $Python (Join-Path $project 'scripts\touhou_formats.py') extract-th07-texture `
             --archive (Join-Path $th07Source 'th07.dat') --anm 'etama.anm' `
-            --texture 'data/etama/etama2.png' --output (Join-Path $th06Assets 'eagler-hitbox.png')
+            --texture 'data/etama/etama2.png' --output (Join-Path $th06Assets 'hitbox.png')
         if ($LASTEXITCODE -ne 0) {
             Write-Warning 'TH06 focus-hitbox extraction failed; it will remain disabled unless the selected Runtime DATA layout requires that file.'
-            Remove-Item -LiteralPath (Join-Path $th06Assets 'eagler-hitbox.png') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $th06Assets 'hitbox.png') -Force -ErrorAction SilentlyContinue
         }
     }
 }

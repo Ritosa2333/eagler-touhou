@@ -14,7 +14,6 @@ const crashReporter=globalThis.__eaglerCrashReporterV1;
 crashReporter?.identify(build);
 let net,replayPrompt,showReplaySavePrompt,replayBaseline=new Set();
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve(),roomPreview=false;
-const splitIndex=query.get('th075Assets'),splitHash=query.get('th075AssetsHash');
 let localReplay;
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const actionCode=/^Th075Action[0-7]$/;
@@ -145,6 +144,7 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
 function replayPlayer(){
  if(!localReplay)localReplay=createNativeLocalReplay({
   core:()=>core,module:()=>core,physical:path=>'/save/'+userPath(path),
+  stepReplay:async render=>await core.ccall('eagler_replay_step','number',['number'],[+render],{async:true})===1,
   stopLoop:()=>{++loopId;clearKeyboard();cancelTouch();},
   async openReplay(path,stage){
    if(!await core.ccall('eagler_replay_open','number',['string','number'],['/save/'+userPath(path),stage],{async:true}))throw Error(error());
@@ -277,40 +277,30 @@ canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(
 setInterval(()=>{if(launched&&!busy&&!document.hidden)void save().catch(fatal);},30000);
 const initialized=(async()=>{
   if(!validEpoch||parent===window||parent.location.origin!==location.origin)throw Error('Launch TH075 through eagler-touhou');
-  if(splitIndex){
-    const url=new URL(splitIndex,location.href);
-    if(!build.multiplayer||url.origin!==location.origin)throw Error('Invalid TH075 multiplayer asset origin');
-    const {openSplitContent}=await import('./split-content.mjs');
-    bundle=await openSplitContent(url,splitHash,fetch,progress=>emit('transfer',{
-      ...progress,kind:'game',mode:'runtime',completed:progress.phase==='complete',
-    }));
-  }else{
-    if(query.get('managedData')!=='1'||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
-    const {buffer,blob}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true});
-    bundle=await openContentBundle(blob??buffer);
-  }
-  core=await createModule({canvas,th075OnDemandAssets:true,eaglerProgressiveMusic:!splitIndex,resourceFiles:new Set(bundle.paths.map(path=>path.slice(1))),
+  if(query.get('managedData')!=='1'||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
+  const {buffer,blob,th075Resources}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true,th075Resources:1});
+  bundle=th075Resources??await openContentBundle(blob??buffer);
+  core=await createModule({canvas,th075OnDemandAssets:true,eaglerProgressiveMusic:true,resourceFiles:new Set(bundle.paths.map(path=>path.slice(1))),
     async readAsset(path){
-      if(!splitIndex&&path.startsWith('/music/')&&path.endsWith('.ogg')){
-        try{return core.FS.readFile(path).buffer;}catch{throw Error('Music must be installed through Package Store');}
+      if(path.startsWith('/music/')&&path.endsWith('.ogg')){
+        try{return core.FS.readFile(path).buffer;}catch{if(!th075Resources)throw Error('Music must be installed through Package Store');}
       }
-      if(!splitIndex||!core.th075BattleLoadDeadline)return (await bundle.read(path)).buffer;
-      const controller=new AbortController();
+      const read=async signal=>{const bytes=await bundle.read(path,signal);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);};
+      if(!th075Resources||!core.th075BattleLoadDeadline)return read();
       const remaining=core.th075BattleLoadDeadline-performance.now();
       if(remaining<=0)throw Error('TH075 battle assets did not finish loading in time');
-      const timer=setTimeout(()=>controller.abort(),remaining);
-      try{return (await bundle.read(path,controller.signal)).buffer;}
-      finally{clearTimeout(timer);}
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),remaining);
+      try{return await read(controller.signal);}finally{clearTimeout(timer);}
     },
     onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';},
-    onAssetError(path,message){if(splitIndex)console.error('TH075 asset read failed',path,message);}});
+    onAssetError(path,message){console.error('TH075 asset read failed',path,message);}});
   let identity;
   core.th075ContentIdentity = () => bundle.gameplayIdentity ?? (identity ??= gameplayIdentity(bundle.paths, bundle.read)
     .catch(error => {identity = undefined; throw error;}));
   core.SDL3=core.SDL3||{};if(parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
   crashReporter?.bindCore(core,{hookAbort:false,context:()=>({
-    language:core.th075Language||'ja',music,roomPreview,splitAssets:!!splitIndex,
+    language:core.th075Language||'ja',music,roomPreview,
     role:options.netplaySpectator===true?'spectator':options.netplayMode==='lan'?'player':options.replayViewer?'replay':'local',
     player:options.netplayPlayer,playerCount:options.netplayPlayerCount,adonisMode:options.netplayAdonisMode,
     inputDelay:options.netplayInputDelay,inputDelayAuto:options.netplayInputDelayAuto,predictionLimit:options.netplayPredictionLimit,

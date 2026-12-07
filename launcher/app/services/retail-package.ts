@@ -4,25 +4,15 @@ import wasmUrl from 'wasm-media-encoders/wasm/ogg.wasm?url';
 import encoderWorkerUrl from './retail-ogg.worker?worker&url';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
 import type {SiteGameData} from '../../src/contracts/site-manifest.mts';
+import {splitTh075DataPackage} from '../../package/th075-resources.mjs';
+import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
+import type {readManagedRuntimeData} from '../../src/launcher/runtime-preparation.mts';
+import {readCurrentPackageGeneration,readPackageObject,packageObjectMatches} from '../../package/package-store.mjs';
+import {isTh075Resources} from '../../package/th075-resources.mjs';
 
 export type {RetailInput} from '../../src/launcher/retail-package.mjs';
 
-export async function convertRetailPackage(options: {
-  game: GameId;
-  expected?: SiteGameData;
-  inputs: readonly RetailInput[];
-  archivePassword?: string;
-  fontTargets?: readonly string[];
-  languageAtLaunch?: boolean;
-  loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
-  optionalFontTargets?: readonly string[];
-  loadResource?(target: string): Promise<Blob | null>;
-  onDataProgress?(progress: {completed: number; total: number}): void;
-  onTrack?(track: RetailTrack): void;
-  onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
-  signal?: AbortSignal;
-}): Promise<RetailPackage> {
-  let inputs: RetailInput[] | undefined;
+function retailEncoder() {
   let worker: Worker | undefined;
   let workerUrl: string | undefined;
   async function convert(input: Blob, request: {kind:'ogg';pcm:boolean} | {kind:'compress'}, signal?: AbortSignal): Promise<{blob:Blob;sha256:string}> {
@@ -62,15 +52,91 @@ export async function convertRetailPackage(options: {
       encoder.postMessage({input, ...request, wasmUrl: new URL(wasmUrl, location.href).href});
     });
   }
+  return {
+    async encodeOgg(input: Blob, {pcm, signal}: {pcm: boolean; signal?: AbortSignal}) {
+      return (await convert(input, {kind: 'ogg', pcm}, signal)).blob;
+    },
+    compressResource: (input: Blob, signal?: AbortSignal) => convert(input, {kind: 'compress'}, signal),
+    dispose() {
+      worker?.terminate();
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
+    },
+  };
+}
+
+export async function splitTh075LocalData(generation:InstalledPackageGeneration,readData:typeof readManagedRuntimeData,signal?:AbortSignal,onProgress?:(progress:{completed:number;total:number})=>void) {
+  const encoder=retailEncoder();
+  try {return await splitTh075DataPackage(generation,{readData,signal,onProgress,compressResource:encoder.compressResource});}
+  finally {encoder.dispose();}
+}
+
+export async function encodeRetailWavs(files: readonly File[], signal?: AbortSignal, onTrack?: (track: RetailTrack) => void) {
+  const encoder = retailEncoder();
+  const tracks: File[] = [];
   try {
-    inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
-    return await createRetailPackage({...options, inputs,
-      encodeOgg:async(input,{pcm,signal})=>(await convert(input,{kind:'ogg',pcm},signal)).blob,
-      compressResource:(input,signal)=>convert(input,{kind:'compress'},signal)});
+    for (const file of files) {
+      const name = file.name.toLowerCase().replace(/\.wav$/, '.ogg');
+      onTrack?.({name, completed: tracks.length, total: files.length});
+      const blob = await encoder.encodeOgg(file, {pcm: false, signal});
+      tracks.push(new File([blob], name, {type: 'audio/ogg'}));
+    }
+    return tracks;
+  } finally {
+    encoder.dispose();
   }
-  finally {
-    worker?.terminate();
-    if (workerUrl) URL.revokeObjectURL(workerUrl);
+}
+
+export async function convertRetailPackage(options: {
+  game: GameId;
+  expected?: SiteGameData;
+  inputs: readonly RetailInput[];
+  archivePassword?: string;
+  fontTargets?: readonly string[];
+  languageAtLaunch?: boolean;
+  loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
+  optionalFontTargets?: readonly string[];
+  loadResource?(target: string): Promise<Blob | null>;
+  onDataProgress?(progress: {completed: number; total: number}): void;
+  onTrack?(track: RetailTrack): void;
+  onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
+  signal?: AbortSignal;
+}): Promise<RetailPackage> {
+  const encoder = retailEncoder();
+  let inputs: RetailInput[] | undefined;
+  try {
+    const limits = retailArchiveLimits(options.game);
+    const password = options.archivePassword ?? '';
+    let damagedSoundtrack: Error | undefined;
+    try {
+      inputs = await expandRetailInputs(options.inputs, limits, password, options.signal);
+    } catch (error) {
+      if (options.game !== 'th07' || !options.onPackage || !(error instanceof Error) ||
+          !error.message.split(/\r?\n/).every(line => /^(?:ERROR:\s*)?(?:Data Error|CRC Failed)\s*:\s*(?:.*[/\\])?thbgm\.dat$/i.test(line))) throw error;
+      // Validate the original DATA independently before publishing it. The
+      // progressive import can then report the soundtrack error on its own.
+      damagedSoundtrack = error;
+      delete limits['thbgm.dat'];
+      inputs = await expandRetailInputs(options.inputs, limits, password, options.signal);
+      if (!inputs.some(input => input.name.toLowerCase() === 'th07.dat')) throw error;
+    }
+    let reuseResource: Parameters<typeof createRetailPackage>[0]['reuseResource'];
+    if(options.game==='th075'&&globalThis.indexedDB){
+      const {generation}=await readCurrentPackageGeneration('th075');
+      if(isTh075Resources(generation)){
+        const resources=new Map(Object.entries(generation!.descriptor.files).filter(([,file])=>typeof file.rawSha256==='string').map(([id,file])=>[file.rawSha256,{id,file}]));
+        reuseResource=async(_path,rawSha256,rawBytes)=>{
+          const entry=resources.get(rawSha256);if(!entry||entry.file.rawBytes!==rawBytes)return null;
+          const objectId=generation!.files[entry.id]?.objectId || 'obj-'+entry.file.sha256;
+          const stored=await readPackageObject(objectId);
+          return stored&&await packageObjectMatches(stored,entry.file.bytes??null,entry.file.sha256??null) ? stored.blob??new Blob([stored.data!]) : null;
+        };
+      }
+    }
+    const result = await createRetailPackage({...options, inputs, ...encoder,reuseResource});
+    if (damagedSoundtrack) throw damagedSoundtrack;
+    return result;
+  } finally {
+    encoder.dispose();
     if (inputs) await releaseRetailInputs(inputs);
   }
 }
