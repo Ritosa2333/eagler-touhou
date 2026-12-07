@@ -1,0 +1,242 @@
+{
+  "schema": "thkkd/logic-frame-performance/1",
+  "date": "2026-12-07",
+  "cpuRate": 4,
+  "warmupSteps": 300,
+  "measuredSteps": 3600,
+  "repetitions": 3,
+  "scheduling": "one logic step per requestAnimationFrame; only _thkkd_step is timed; renderer.present is excluded",
+  "percentile": "sorted[floor((n-1)*p)]",
+  "replay": {
+    "file": "EX/EX_RA_1.rpy",
+    "sha256": "a2155b8c3ac661166283a19959befb2599015e5736e60779a16784e9f8acdc66",
+    "frames": 54002
+  },
+  "runtimes": {
+    "old": {
+      "buildId": "ecb3975763993014eeb533b8231af13a7c64861714419eab31a4851d8823d092",
+      "wasmSha256": "a0dcf5c7c3a790115f4af31859881ed1b0879d29e55d028ac6ada3053f885d94"
+    },
+    "new": {
+      "buildId": "f456e60adc4724c7eef613d73d76e4168ec89381ad727723da5549f6237f960b",
+      "wasmSha256": "84ff0aad6148ec856c45ad8d2d72ef01b88f6c3b400436093694b16b829d6acc"
+    }
+  },
+  "rows": [
+    {
+      "version": "old",
+      "run": 1,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 8.988722222222584,
+        "p50": 4.875,
+        "p95": 27.699999999953434,
+        "p99": 54.425000000046566,
+        "max": 193.79000000003725
+      }
+    },
+    {
+      "version": "new",
+      "run": 1,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 9.938111111110775,
+        "p50": 4.069999999832362,
+        "p95": 36.06500000017695,
+        "p99": 76.31499999994412,
+        "max": 220.27000000001863
+      }
+    },
+    {
+      "version": "old",
+      "run": 2,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 10.377466666666571,
+        "p50": 6.34499999997206,
+        "p95": 31.03000000002794,
+        "p99": 46.26000000000931,
+        "max": 86.03000000002794
+      }
+    },
+    {
+      "version": "new",
+      "run": 2,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 12.342427777776676,
+        "p50": 6.880000000121072,
+        "p95": 39.99500000011176,
+        "p99": 63.36999999987893,
+        "max": 198.18999999994412
+      }
+    },
+    {
+      "version": "old",
+      "run": 3,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 12.42861250000042,
+        "p50": 6.4799999999813735,
+        "p95": 40.16500000003725,
+        "p99": 76.61999999987893,
+        "max": 333.5799999998417
+      }
+    },
+    {
+      "version": "new",
+      "run": 3,
+      "before": {
+        "cursor": 300,
+        "stage": 6,
+        "gameFrame": 300,
+        "scene": 0,
+        "bullets": 240,
+        "digest": "473b3452e13b1dca69055d0c69b023d42a7c6abba3bda3536b54f77a6dbdb691"
+      },
+      "after": {
+        "cursor": 3900,
+        "stage": 6,
+        "gameFrame": 6137,
+        "scene": 0,
+        "bullets": 0,
+        "digest": "8ff1253383c3095a7315f354971d047cd7a0da784afb94e2eaa219da563950cb"
+      },
+      "stepMs": {
+        "count": 3600,
+        "mean": 9.60947638889005,
+        "p50": 4.7700000000186265,
+        "p95": 30.899999999906868,
+        "p99": 52.890000000130385,
+        "max": 174.00499999988824
+      }
+    }
+  ],
+  "browser": "Edg/158.0.4370.61",
+  "calibration": [
+    {
+      "rate": 1,
+      "medianMs": 18.75,
+      "samples": [
+        17,
+        18.299999999813735,
+        19.200000000186265,
+        20.199999999953434
+      ],
+      "check": -1533592953
+    },
+    {
+      "rate": 4,
+      "medianMs": 130.25,
+      "samples": [
+        98.0999999998603,
+        107.19999999995343,
+        153.30000000004657,
+        182.5999999998603
+      ],
+      "check": -1533592953
+    }
+  ],
+  "calibrationRatio": 6.946666666666666,
+  "summary": {
+    "old": {
+      "count": 10800,
+      "mean": 10.598267129629859,
+      "p50": 5.875,
+      "p95": 32.66500000003725,
+      "p99": 57.87000000011176,
+      "max": 333.5799999998417
+    },
+    "new": {
+      "count": 10800,
+      "mean": 10.6300050925925,
+      "p50": 4.989999999990687,
+      "p95": 35.95999999996275,
+      "p99": 63.78499999991618,
+      "max": 220.27000000001863
+    }
+  },
+  "sameStartState": true,
+  "sameEndState": true,
+  "result": "passed"
+}
