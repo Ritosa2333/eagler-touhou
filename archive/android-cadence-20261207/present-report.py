@@ -21,7 +21,7 @@ def distribution(values):
             "max_ms": ordered[-1] / 1e6}
 
 
-def summarize(source, target_fps=60):
+def summarize(source, target_fps=60, stage=None, first_frame=None, last_frame=None):
     raw = Path(source).read_bytes()
     lines = raw.decode("utf-8-sig").splitlines()
     metadata = {}
@@ -35,6 +35,11 @@ def summarize(source, target_fps=60):
     previous = None
     missing = invalid = pending = errors = same_cursor = 0
     for row in rows:
+        if ((stage is not None and row["stage"] != stage)
+                or (first_frame is not None and row["stage_frame"] < first_frame)
+                or (last_frame is not None and row["stage_frame"] > last_frame)):
+            previous = None
+            continue
         if not row["active_gameplay"] or not row["swap_ok"]:
             previous = None
             continue
@@ -73,6 +78,7 @@ def summarize(source, target_fps=60):
         previous = row
     return {"sha256": hashlib.sha256(raw).hexdigest(), "metadata": metadata,
             "rows": len(rows), "target_fps": target_fps,
+            "selection": {"stage": stage, "first_frame": first_frame, "last_frame": last_frame},
             "actual_present_evidence": bool(intervals),
             "present_intervals": distribution(intervals), "swap_call": distribution(waits),
             "same_logical_cursor_pairs": same_cursor,
@@ -87,9 +93,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=Path)
     parser.add_argument("--target-fps", type=float, default=60)
+    parser.add_argument("--stage", type=int)
+    parser.add_argument("--first-frame", type=int)
+    parser.add_argument("--last-frame", type=int)
     args = parser.parse_args()
     if args.target_fps <= 0:
         parser.error("target FPS must be positive")
-    result = summarize(args.trace, args.target_fps)
+    if args.first_frame is not None and args.last_frame is not None and args.first_frame > args.last_frame:
+        parser.error("first frame must not exceed last frame")
+    result = summarize(args.trace, args.target_fps, args.stage, args.first_frame, args.last_frame)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     raise SystemExit(0 if result["actual_present_evidence"] else 2)

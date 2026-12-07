@@ -1,6 +1,6 @@
 {
-  "source_base": "a4bd78f7a54",
-  "hardware_validation": "pending; no ADB device connected",
+  "source_base": "cb5a25bd56f",
+  "hardware_validation": "See device-results.json; no stable cadence improvement accepted",
   "cadence_synthetic": [
     {
       "case": "ideal_60",
@@ -59,7 +59,11 @@
       "idempotent_finish",
       "disable_timestamp_collection",
       "unavailable_extension",
-      "query_failure"
+      "query_failure",
+      "SDL_window_surface_callback_absent",
+      "actual_EGL_draw_surface",
+      "no_current_surface",
+      "pending_head_does_not_block_following_frame"
     ],
     "stdout": "Trace ownership, empty callbacks, unavailable timestamps and query failures passed"
   },
@@ -71,6 +75,11 @@
     },
     "rows": 9,
     "target_fps": 60,
+    "selection": {
+      "stage": null,
+      "first_frame": null,
+      "last_frame": null
+    },
     "actual_present_evidence": true,
     "present_intervals": {
       "samples": 3,
@@ -111,6 +120,11 @@
     },
     "rows": 1,
     "target_fps": 60,
+    "selection": {
+      "stage": null,
+      "first_frame": null,
+      "last_frame": null
+    },
     "actual_present_evidence": false,
     "present_intervals": {
       "samples": 0
@@ -141,5 +155,10 @@
         "1": 4643
       }
     }
+  },
+  "stage_frame_selection": {
+    "matched_interval_ms": 33.333334,
+    "matched_intervals": 1,
+    "absent_stage_has_no_evidence": true
   }
 }

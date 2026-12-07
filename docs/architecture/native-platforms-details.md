@@ -79,7 +79,7 @@ th11 的入口主要将游戏与宿主源码编入同一程序，继续沿实际
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
-刷新率声明归 Android 宿主，交付按实际呈现频率验收。RMX5080 已验证菜单实际 120 Hz；60 帧仍在定位。绝对期限与高刷回调两条候选只用于实验，正式节拍尚未替换。[宿主约定](../../common/android/README.md) | [分项实测](../../archive/android-high-refresh-20261206/README.md) | [节拍实验](../../archive/android-cadence-20261207/README.md)
+刷新率声明归 Android 宿主，交付按实际呈现频率验收。RMX5080 已验证菜单实际 120 Hz；60 帧仍在定位。绝对期限与高刷回调在 Android 11 两轮对照中尚无稳定改善，正式节拍不替换。[宿主约定](../../common/android/README.md) | [分项实测](../../archive/android-high-refresh-20261206/README.md) | [节拍实验](../../archive/android-cadence-20261207/README.md)
 
 资源导入、设置、存档管理与大厅沿启动器现有入口。游戏进程持有模拟、绘制、音频与对局传输，逐帧数据沿原生链路发送。启动参数与退出结果在宿主边界交接。主入口重建与游戏进程回收分别验收，后者的游玩状态恢复尚未接入。
 
@@ -111,7 +111,7 @@ th10 普通版 Android 11 arm64 实验包已播完真实 Extra，39,114 条关�
 
 设置面板所消费的按键持有到松开，避免同帧再次触发游戏暂停。鼠标与触摸分别标识，鼠标沿同一视口换算后交给原有练习器。
 
-帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟耗时，包含逻辑、绘制提交、触控、音频及交换缓冲等待，主动软件限帧等待另计；它不代表异步 GPU 完成时间。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，设备支持与实测待验。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](../../common/android/README.md)
+帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟耗时，包含逻辑、绘制提交、触控、音频及交换缓冲等待，主动软件限帧等待另计；它不代表异步 GPU 完成时间。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，Android 11 已实测。前后台中断另作分段验收。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](../../common/android/README.md)
 
 双指缩放与触点换算沿 Web 行为，灵敏度按玩家的屏幕位移核对。同样的滑动在缩放前后应产生基本一致的屏幕位移，游戏坐标随倍率换算。移动距离与触控至显示的延迟分别测量，并比较持续游玩前后的响应。实测输入与结果见[Web 缩放对照](../../archive/touch-controls-20261206/web-zoom-response.json)。
 

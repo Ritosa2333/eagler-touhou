@@ -48,7 +48,7 @@ public:
     void release_imgui_texture(u32 texture);
     bool flip_present_y=false;
 #ifdef __ANDROID__
-    void begin_present_trace(const std::string& path){present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(window,path);}
+    void begin_present_trace(const std::string& path){present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(path);}
     void trace_context(u32 stage,u32 tick,bool gameplay){if(present_trace)present_trace->context(stage,tick,gameplay);}
 #endif
     const char* error()const{return failure.c_str();}

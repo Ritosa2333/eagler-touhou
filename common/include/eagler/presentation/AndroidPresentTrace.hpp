@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -53,8 +54,10 @@ class AndroidPresentTrace {
         return std::uint64_t(value.tv_sec)*1000000000ULL+value.tv_nsec;
     }
     void poll() {
-        for(unsigned count=0;!pending_.empty()&&count<16;++count) {
-            auto& row=rows_[pending_.front()];
+        const auto budget=std::min<std::size_t>(16,pending_.size());
+        for(std::size_t count=0;count<budget;++count) {
+            const auto index=pending_.front();pending_.pop_front();
+            auto& row=rows_[index];
             bool waiting=false,valid=true;
             for(std::size_t field=0;field<names.size();++field) {
                 if(!supported_[field])continue;
@@ -67,22 +70,27 @@ class AndroidPresentTrace {
                 waiting|=value==EGL_TIMESTAMP_PENDING_ANDROID;
             }
             row.query=valid?(waiting?1:2):-1;
-            if(valid&&waiting&&now()-row.end<3000000000ULL)break;
-            pending_.pop_front();
+            // A dropped frame can remain pending until its history expires.
+            // Keep polling later frames before the driver's history rolls over.
+            if(valid&&waiting&&now()-row.end<3000000000ULL)pending_.push_back(index);
         }
     }
 public:
-    explicit AndroidPresentTrace(SDL_Window* window,std::string path):path_(std::move(path)),start_(now()) {
+    explicit AndroidPresentTrace(std::string path):path_(std::move(path)),start_(now()) {
         rows_.reserve(30000);
         display_=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
-        surface_=reinterpret_cast<EGLSurface>(SDL_EGL_GetWindowSurface(window));
+        // SDL's Android backend does not implement GL_GetEGLSurface. Query the
+        // EGL draw surface actually bound to this rendering thread instead.
+        const auto current_surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
+        if(current_surface)surface_=current_surface(EGL_DRAW);
         const auto query_string=reinterpret_cast<PFNEGLQUERYSTRINGPROC>(SDL_EGL_GetProcAddress("eglQueryString"));
         surface_attrib_=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
         const auto supported=reinterpret_cast<PFNEGLGETFRAMETIMESTAMPSUPPORTEDANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetFrameTimestampSupportedANDROID"));
         next_frame_=reinterpret_cast<PFNEGLGETNEXTFRAMEIDANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetNextFrameIdANDROID"));
         timestamps_=reinterpret_cast<PFNEGLGETFRAMETIMESTAMPSANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetFrameTimestampsANDROID"));
         const char* extensions=query_string&&display_!=EGL_NO_DISPLAY?query_string(display_,EGL_EXTENSIONS):nullptr;
-        if(extensions&&std::strstr(extensions,"EGL_ANDROID_get_frame_timestamps")&&surface_attrib_&&supported&&next_frame_&&timestamps_) {
+        if(surface_==EGL_NO_SURFACE)status_="surface_unavailable";
+        else if(extensions&&std::strstr(extensions,"EGL_ANDROID_get_frame_timestamps")&&surface_attrib_&&supported&&next_frame_&&timestamps_) {
             if(surface_attrib_(display_,surface_,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
                 collecting_=true;
                 for(std::size_t field=0;field<names.size();++field)

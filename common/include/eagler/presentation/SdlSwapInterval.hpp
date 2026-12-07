@@ -33,7 +33,12 @@ inline bool DisableSwapSynchronization()
     if (!SDL_GL_GetSwapInterval(&interval)) return false;
     if (interval != 0) return SDL_SetError("Expected GL swap interval 0, got %d", interval);
 
-    if (SDL_EGL_GetWindowSurface(window)) {
+    bool eglSurface = SDL_EGL_GetWindowSurface(window) != NULL;
+#ifdef __ANDROID__
+    // Android publishes its EGL surface as a property, with no GL_GetEGLSurface hook.
+    eglSurface = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_SURFACE_POINTER, NULL) != NULL;
+#endif
+    if (eglSurface) {
         // SDL reads back the requested EGL interval. EGL can clamp it to the config's minimum.
 #ifdef _WIN32
         using GetConfigAttrib = unsigned int (__stdcall *)(SDL_EGLDisplay, SDL_EGLConfig, SDL_EGLint, SDL_EGLint*);
