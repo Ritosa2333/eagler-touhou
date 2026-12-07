@@ -1,4 +1,5 @@
 import {normalizeInput,packInputs} from './multiplayer-input.mjs';
+import {sha256Bytes,hexBytes} from './multiplayer-replay.mjs';
 export class MultiplayerSimulation {
   constructor(core,platform){this.core=core;this.platform=platform;this.checkpoints=new Map();this.pendingInputs=new Map();this.confirmedInputs=[];this.frame=0;this.confirmedThrough=-1;}
   check(result){if(result<0)throw Error(this.core.UTF8ToString(this.core._thkkd_error()));return result;}
@@ -33,5 +34,5 @@ export class MultiplayerSimulation {
     for(const frame of this.checkpoints.keys())if(frame<=this.confirmedThrough)this.checkpoints.delete(frame);
   }
   bytes(){const size=this.core._thkkd_mp_state_size();return this.core.HEAPU8.slice(this.core._thkkd_mp_state_data(),this.core._thkkd_mp_state_data()+size);}
-  async digest(){const native=this.bytes(),extra=new TextEncoder().encode(JSON.stringify(this.platform.effects.logicalState()));const combined=new Uint8Array(native.length+extra.length);combined.set(native);combined.set(extra,native.length);return [...new Uint8Array(await crypto.subtle.digest('SHA-256',combined))].map(v=>v.toString(16).padStart(2,'0')).join('');}
+  async digest(){const native=this.bytes(),extra=new TextEncoder().encode(JSON.stringify(this.platform.effects.logicalState()));const combined=new Uint8Array(native.length+extra.length);combined.set(native);combined.set(extra,native.length);return hexBytes(await sha256Bytes(combined));}
 }

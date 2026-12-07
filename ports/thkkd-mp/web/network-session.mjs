@@ -1,6 +1,6 @@
 import {packInput,unpackInputs,equalInput} from './multiplayer-input.mjs';
 import {identity as rulesIdentity} from './multiplayer-rules.mjs';
-import {MultiplayerRecording} from './multiplayer-replay.mjs';
+import {MultiplayerRecording,sha256Bytes,hexBytes} from './multiplayer-replay.mjs';
 import {SpectatorSession} from './spectator-session.mjs';
 const invalid=0xffffffff;
 export class NetworkSession {
@@ -22,10 +22,10 @@ export class NetworkSession {
     const parsed=new URL(url);if(!['ws:','wss:'].includes(parsed.protocol))throw Error('Relay 地址无效');
     this.local=local;this.mode=mode;this.build=await(await fetch('./manifest.json')).json();
     this.contract={...this.options,selections:this.options.selections.slice(0,this.options.count),mode,delay:mode==='delay'&&automatic?'measured':delay,rulesIdentity,buildId:this.build.buildId};
-    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(this.contract))));this.contractHash=[...hash].map(v=>v.toString(16).padStart(2,'0')).join('');
-    this.abi=new DataView(hash.buffer).getUint32(0,true)||1;const id=BigInt(sessionId);if(id<=0n||id>0xffffffffffffffffn)throw Error('联机会话编号无效');
+    const hash=await sha256Bytes(new TextEncoder().encode(JSON.stringify(this.contract))),hashView=new DataView(hash.buffer,hash.byteOffset,hash.byteLength);this.contractHash=hexBytes(hash);
+    this.abi=hashView.getUint32(0,true)||1;const id=BigInt(sessionId);if(id<=0n||id>0xffffffffffffffffn)throw Error('联机会话编号无效');
     const bytes=new TextEncoder().encode(parsed.href+'\0');if(bytes.length>2048)throw Error('Relay 地址过长');c.HEAPU8.set(bytes,c._thkkd_net_url());
-    c.HEAPU32.set([Number(id&0xffffffffn),Number(id>>32n),this.options.seed,new DataView(hash.buffer).getUint32(0,true)||1,this.options.count,local,+(mode==='delay'),delay,+automatic],c._thkkd_net_config()>>>2);
+    c.HEAPU32.set([Number(id&0xffffffffn),Number(id>>32n),this.options.seed,hashView.getUint32(0,true)||1,this.options.count,local,+(mode==='delay'),delay,+automatic],c._thkkd_net_config()>>>2);
     c.eaglerOptions={...c.eaglerOptions,netplayAllowWebsocketFallback:allowWebsocketFallback};
     if(spectatorId!==null){const idBytes=new TextEncoder().encode(spectatorId+'\0');if(idBytes.length<2||idBytes.length>128)throw Error('旁观身份无效');c.HEAPU8.set(idBytes,c._thkkd_sv_text());this.spectator=new SpectatorSession(this);this.check(c._thkkd_sv_connect());}
     else this.check(c._thkkd_net_connect(performance.now()*1000));this.connected=true;

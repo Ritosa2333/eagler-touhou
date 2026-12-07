@@ -1,3 +1,4 @@
+import {sha256Bytes} from './multiplayer-replay.mjs';
 export async function roomOptions(options){
   const url=new URL(options.netplayUrl),count=options.netplayPlayerCount,viewer=options.netplaySpectator===true,local=viewer?0:options.netplayPlayer,mode=options.netplayAdonisMode??0,loadouts=options.netplayLoadouts;
   const room=url.searchParams.get('room'),run=url.searchParams.get('run'),seed=options.netplaySeed,difficulty=options.netplayDifficulty;
@@ -8,6 +9,6 @@ export async function roomOptions(options){
      challengeOption!==undefined&&typeof challengeOption!=='boolean'||fallbackOption!==undefined&&typeof fallbackOption!=='boolean')throw Error('海恵堂输入时序选项无效');
   const challenge=challengeOption===true,fallback=fallbackOption===true;
   if(viewer&&(typeof options.netplaySpectatorId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(options.netplaySpectatorId)))throw Error('海恵堂旁观身份无效');
-  const hash=new DataView(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`thkkdmp:${room}:${run}`))),sessionId=(BigInt(hash.getUint32(4,true)||1)<<32n)|BigInt(hash.getUint32(0,true));
+  const hashBytes=await sha256Bytes(new TextEncoder().encode(`thkkdmp:${room}:${run}`)),hash=new DataView(hashBytes.buffer,hashBytes.byteOffset,hashBytes.byteLength),sessionId=(BigInt(hash.getUint32(4,true)||1)<<32n)|BigInt(hash.getUint32(0,true));
   return {url:url.href,sessionId:String(sessionId),count,local,host:0,seed,difficulty,selections:loadouts.map(p=>p.character*3+p.shot),challenge,mode:mode===1?'delay':'rollback',delay,automatic,allowWebsocketFallback:fallback,spectatorId:viewer?options.netplaySpectatorId:null};
 }

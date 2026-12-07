@@ -26,14 +26,15 @@ function sha256FallbackBytes(bytes){
   }
   const out=new Uint8Array(32),ov=new DataView(out.buffer);for(let i=0;i<8;i++)ov.setUint32(i*4,h[i],false);return out;
 }
-const digest=async bytes=>{
+export const sha256Bytes=async bytes=>{
   const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
   if(typeof globalThis.crypto?.subtle?.digest==='function'){
     try{return new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',input));}catch{}
   }
   return sha256FallbackBytes(input);
 };
-const hex=bytes=>[...bytes].map(v=>v.toString(16).padStart(2,'0')).join('');
+export const hexBytes=bytes=>[...bytes].map(v=>v.toString(16).padStart(2,'0')).join('');
+const digest=sha256Bytes,hex=hexBytes;
 const uint=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
 export function validateReplayHeader(header){
   const s=header?.session,i=header?.initial;
