@@ -1883,7 +1883,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "9960dadf16d37b437a3f158f498e45989fc2cada",
+      "base": "af7ab52acc5a3fed0d2c2dc1a2130707c0db470d",
       "history": [
         {
           "kind": "manual",
@@ -2584,8 +2584,8 @@
         {
           "kind": "manual",
           "base": "0dd83d3320c3fed4ee39e82c9975a5fea2eae290",
-          "source": "9fe317d7bc17169bc3b5fe5e6edfcff51b86a59e",
-          "targetHead": "a2ada0d973d94bb322e3bba5afbf6a8aba03cc4f",
+          "source": "8260d6d99c934d6b91a3194e9da1076abb435a02",
+          "targetHead": "bd5adcbb27ab371f67206d7cab33cb5b49692f03",
           "paths": [
             "ports/th13-mp/.clang-format",
             "ports/th13-mp/.gitignore",
@@ -3147,9 +3147,9 @@
         },
         {
           "kind": "manual",
-          "base": "9fe317d7bc17169bc3b5fe5e6edfcff51b86a59e",
-          "source": "cd8050e39ea9343779992b8316a3de8c7354e0e0",
-          "targetHead": "9e50b9c24f4251910723fcf2848d14bbba458836",
+          "base": "8260d6d99c934d6b91a3194e9da1076abb435a02",
+          "source": "36abd9f861c65017f2f144487f88e4db67b14361",
+          "targetHead": "36aefd683be57a904d5059a21efd8a4d1d576184",
           "paths": [
             "ports/th13-mp/web/cpp/game/StageBattle.cpp"
           ],
@@ -3157,9 +3157,9 @@
         },
         {
           "kind": "manual",
-          "base": "cd8050e39ea9343779992b8316a3de8c7354e0e0",
-          "source": "d210b1439aec2f864183abab9658eb83d579c59b",
-          "targetHead": "21f7f8fbca8ebdb20973e415aa59275e78cf1ad5",
+          "base": "36abd9f861c65017f2f144487f88e4db67b14361",
+          "source": "11b83ea1c07dc80a497572ef08763df57a669e0b",
+          "targetHead": "be9531e63a2191be88515046c2c7d55598f1993a",
           "paths": [
             "ports/th13-mp/web/cpp/game/StageCommands.cpp",
             "ports/th13-mp/web/cpp/game/StageSim.hpp",
@@ -3187,9 +3187,9 @@
         },
         {
           "kind": "manual",
-          "base": "d210b1439aec2f864183abab9658eb83d579c59b",
-          "source": "6788776fcd2addd84570201a492c79ecc245cd16",
-          "targetHead": "bfefdcafefbec96a246eb90902530959bfcf6c20",
+          "base": "11b83ea1c07dc80a497572ef08763df57a669e0b",
+          "source": "c20597fbf8958a6e0ec673cce2ce4d27cf5aaef0",
+          "targetHead": "114bb81686da23605dd03d9c8b98dbdca099057e",
           "paths": [
             "ports/th13-mp/docs/DEVELOPMENT.md",
             "ports/th13-mp/tests/regression-digest.test.mjs",
@@ -3201,9 +3201,9 @@
         },
         {
           "kind": "manual",
-          "base": "6788776fcd2addd84570201a492c79ecc245cd16",
-          "source": "04c17d6a7b30e8831c75036ce2715d87ea8baa55",
-          "targetHead": "d58eb5bd831203a7ab889205e46023748889b8f4",
+          "base": "c20597fbf8958a6e0ec673cce2ce4d27cf5aaef0",
+          "source": "e42b8e2592aff6ed57ec4123e6a28d35ebd23c79",
+          "targetHead": "2905af353176c9d000e1ea0fdcaacd89b51a7184",
           "paths": [
             "ports/th13-mp/ADAPTATION.md",
             "ports/th13-mp/docs/DEVELOPMENT.md",
@@ -3222,9 +3222,9 @@
         },
         {
           "kind": "manual",
-          "base": "04c17d6a7b30e8831c75036ce2715d87ea8baa55",
-          "source": "a6e98e00c92b14f08668dca2377936fce3ded822",
-          "targetHead": "87eec219aa567d3456ca51cf252fb14e058d467e",
+          "base": "e42b8e2592aff6ed57ec4123e6a28d35ebd23c79",
+          "source": "2b0074dc5b718aab467575dd8e70d49f7253b3cb",
+          "targetHead": "48c5c99a31fe716a3554e5f7fb2ef624ad5164dd",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/anm/anm_variables_oracle_test.cpp"
@@ -3233,9 +3233,9 @@
         },
         {
           "kind": "manual",
-          "base": "a6e98e00c92b14f08668dca2377936fce3ded822",
-          "source": "3c63cdee64d28c9055cada68006da67e0d93ff6b",
-          "targetHead": "7a73ccbd4f6842e8809c365d3bdcb1dd7c0737ea",
+          "base": "2b0074dc5b718aab467575dd8e70d49f7253b3cb",
+          "source": "eb4c63a69b16ee6064f3fc70d95e7c03f9872a33",
+          "targetHead": "38c7480f0da320c01893af63d2dec663685f638d",
           "paths": [
             "ports/th13-mp/tests/ecl/ecl_bullet_scale_test.cpp",
             "ports/th13-mp/web/cpp/game/StageSim.cpp",
@@ -3245,9 +3245,9 @@
         },
         {
           "kind": "manual",
-          "base": "3c63cdee64d28c9055cada68006da67e0d93ff6b",
-          "source": "3a2edeb90a4c00e684c4b89ec9434b668782f0b7",
-          "targetHead": "a86a0dd630c9b5238db33527ec23a8c8954a5b7b",
+          "base": "eb4c63a69b16ee6064f3fc70d95e7c03f9872a33",
+          "source": "43e6b3c125bfab4404f2bdf3ab4434762ecabc91",
+          "targetHead": "23269a0a976a76001bcf5607bcb1e39188cdb7dd",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/anm/interpolation_oracle_test.cpp",
@@ -3262,9 +3262,9 @@
         },
         {
           "kind": "manual",
-          "base": "3a2edeb90a4c00e684c4b89ec9434b668782f0b7",
-          "source": "a0d8e6eaa25f93aeefd2f7e4356188bfd7364fec",
-          "targetHead": "e3af8acd3d53004b2e979e93a22c1a4b01db63a1",
+          "base": "43e6b3c125bfab4404f2bdf3ab4434762ecabc91",
+          "source": "900ae3b986d96bc6cfb58768258cda3b9c55c0c7",
+          "targetHead": "859deb3505e74e92ecb6b0bce77647f493cdbb59",
           "paths": [
             "ports/th13-mp/docs/DEVELOPMENT.md",
             "ports/th13-mp/docs/fidelity-map.md",
@@ -3287,9 +3287,9 @@
         },
         {
           "kind": "manual",
-          "base": "a0d8e6eaa25f93aeefd2f7e4356188bfd7364fec",
-          "source": "58ad0f7ee85db6754586957030e9c042f746b4f2",
-          "targetHead": "a819c6f75c7c66f3d07e5668b91e8512ac5fdafd",
+          "base": "900ae3b986d96bc6cfb58768258cda3b9c55c0c7",
+          "source": "fd47e66cc99005723ff1a40288ff9fe339af490f",
+          "targetHead": "0752dea30ee4811e7bcca4d37a9b5c8245a56e32",
           "paths": [
             "ports/th13-mp/docs/DEVELOPMENT.md",
             "ports/th13-mp/docs/fidelity-map.md",
@@ -3308,9 +3308,9 @@
         },
         {
           "kind": "manual",
-          "base": "58ad0f7ee85db6754586957030e9c042f746b4f2",
-          "source": "cbd34f7ad147c00a8d0930ebcb75e9f41c381292",
-          "targetHead": "3eedfc0c8dbc050636979a4472c8edc75aa44eaa",
+          "base": "fd47e66cc99005723ff1a40288ff9fe339af490f",
+          "source": "48061717eb828127969f80117f3d8c8a8feb8d42",
+          "targetHead": "a97fa2c6e3407d5080a94cdff82a771252d2371a",
           "paths": [
             "ports/th13-mp/docs/DEVELOPMENT.md",
             "ports/th13-mp/docs/fidelity-map.md",
@@ -3323,9 +3323,9 @@
         },
         {
           "kind": "manual",
-          "base": "cbd34f7ad147c00a8d0930ebcb75e9f41c381292",
-          "source": "b6f94b4336cde0c85a13bd77a17bdae1108800b4",
-          "targetHead": "b6f94b4336cde0c85a13bd77a17bdae1108800b4",
+          "base": "48061717eb828127969f80117f3d8c8a8feb8d42",
+          "source": "b7ee8be28658eedb4f6c99e37bbf0cd99408b83a",
+          "targetHead": "b7ee8be28658eedb4f6c99e37bbf0cd99408b83a",
           "paths": [
             "ports/th13-mp/tests/e2e/replay_export_e2e_test.cpp",
             "ports/th13-mp/tests/ui/title_state_test.cpp",
@@ -3338,9 +3338,9 @@
           "note": "同步普通开局难度初始化和音乐室曲目解锁，沿用多人版确认帧存档事件与联机记录规则。"
         },
         {
-          "base": "b6f94b4336cde0c85a13bd77a17bdae1108800b4",
-          "source": "30389211167d737295a6172d235cca98b5eeb3e6",
-          "targetHead": "30389211167d737295a6172d235cca98b5eeb3e6",
+          "base": "b7ee8be28658eedb4f6c99e37bbf0cd99408b83a",
+          "source": "53d05b4f04b09a4f0397224ff6138b6ae8006e40",
+          "targetHead": "53d05b4f04b09a4f0397224ff6138b6ae8006e40",
           "paths": [
             "ports/th13-mp/tests/e2e/replay_export_e2e_test.cpp",
             "ports/th13-mp/web/cpp/sdl/FileStore.cpp"
@@ -3349,18 +3349,18 @@
         },
         {
           "kind": "manual",
-          "base": "30389211167d737295a6172d235cca98b5eeb3e6",
-          "source": "c47c7599f43d81654002e0623385ea902087fd4c",
-          "targetHead": "c47c7599f43d81654002e0623385ea902087fd4c",
+          "base": "53d05b4f04b09a4f0397224ff6138b6ae8006e40",
+          "source": "113149804e7327dc6684c135b45ec8ac50a078b1",
+          "targetHead": "113149804e7327dc6684c135b45ec8ac50a078b1",
           "paths": [
             "ports/th13-mp/web/cpp/sdl/Application.cpp"
           ],
           "note": "两侧同步音乐室入口的排版。"
         },
         {
-          "base": "c47c7599f43d81654002e0623385ea902087fd4c",
-          "source": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
-          "targetHead": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
+          "base": "113149804e7327dc6684c135b45ec8ac50a078b1",
+          "source": "0db343f3c14fd854bbe2638fe58106098984515d",
+          "targetHead": "0db343f3c14fd854bbe2638fe58106098984515d",
           "paths": [
             "ports/th13-mp/tests/ui/hud_test.cpp",
             "ports/th13-mp/web/cpp/game/GameHud.cpp"
@@ -3368,9 +3368,9 @@
           "note": "同步开局 HUD 分数初始化及回归用例"
         },
         {
-          "base": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
-          "source": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
-          "targetHead": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
+          "base": "0db343f3c14fd854bbe2638fe58106098984515d",
+          "source": "65f346090de319db2d4606af21821e0f29371398",
+          "targetHead": "65f346090de319db2d4606af21821e0f29371398",
           "paths": [
             "ports/th13-mp/tests/items/items_core_test.cpp",
             "ports/th13-mp/web/cpp/game/ItemManager.cpp"
@@ -3378,9 +3378,9 @@
           "note": "同步 y=128 回收线的计分边界及用例"
         },
         {
-          "base": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
-          "source": "63d4606c894aeada917592555bff9bd05d022152",
-          "targetHead": "63d4606c894aeada917592555bff9bd05d022152",
+          "base": "65f346090de319db2d4606af21821e0f29371398",
+          "source": "c470865ce9226504ddee3606c2c020e57c9fa906",
+          "targetHead": "c470865ce9226504ddee3606c2c020e57c9fa906",
           "paths": [
             "ports/th13-mp/tests/combat/player_stage_entry_test.cpp",
             "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3388,9 +3388,9 @@
           "note": "同步开局低速判定使用本帧开始时的计时器及回归用例"
         },
         {
-          "base": "63d4606c894aeada917592555bff9bd05d022152",
-          "source": "1edf15884bfe733cc923b6570ed28e600a133900",
-          "targetHead": "1edf15884bfe733cc923b6570ed28e600a133900",
+          "base": "c470865ce9226504ddee3606c2c020e57c9fa906",
+          "source": "cae3c40e9768c29cb93c34970292e5f37cbfaf0c",
+          "targetHead": "cae3c40e9768c29cb93c34970292e5f37cbfaf0c",
           "paths": [
             "ports/th13-mp/tests/anm/anm_manager_test.cpp",
             "ports/th13-mp/web/cpp/game/AnmManager.cpp"
@@ -3398,9 +3398,9 @@
           "note": "同步原版分离动画的模板指令位置和尾迹层级"
         },
         {
-          "base": "1edf15884bfe733cc923b6570ed28e600a133900",
-          "source": "85a74558daa1d33614b5f9bd8834de8d350649e2",
-          "targetHead": "85a74558daa1d33614b5f9bd8834de8d350649e2",
+          "base": "cae3c40e9768c29cb93c34970292e5f37cbfaf0c",
+          "source": "02769e5883ebbbc0502bd773d5a3c5632f297f05",
+          "targetHead": "02769e5883ebbbc0502bd773d5a3c5632f297f05",
           "paths": [
             "ports/th13-mp/tests/items/items_presentation_test.cpp",
             "ports/th13-mp/web/cpp/game/StagePresentation.cpp"
@@ -3409,9 +3409,9 @@
         },
         {
           "kind": "manual",
-          "base": "85a74558daa1d33614b5f9bd8834de8d350649e2",
-          "source": "5a657ae345257933c517f39c7df60626fc80484a",
-          "targetHead": "ee64519dbdc757ce77147e9c5cd4b4995df6e72f",
+          "base": "02769e5883ebbbc0502bd773d5a3c5632f297f05",
+          "source": "2386ef2ed7ccb4d0f2ff4728b72db05edec3c75b",
+          "targetHead": "4a8deed5675c025bce0b3dd53a1fa68d680f00d3",
           "paths": [
             "ports/th13-mp/web/cpp/game/GameHud.cpp",
             "ports/th13-mp/web/cpp/game/GameHud.hpp",
@@ -3421,9 +3421,9 @@
         },
         {
           "kind": "manual",
-          "base": "5a657ae345257933c517f39c7df60626fc80484a",
-          "source": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
-          "targetHead": "ee64519dbdc757ce77147e9c5cd4b4995df6e72f",
+          "base": "2386ef2ed7ccb4d0f2ff4728b72db05edec3c75b",
+          "source": "9530c0a128a68d33718a9469aa832f3798a7a24d",
+          "targetHead": "4a8deed5675c025bce0b3dd53a1fa68d680f00d3",
           "paths": [
             "ports/th13-mp/tests/ui/option_hidden_lifecycle_test.cpp",
             "ports/th13-mp/web/cpp/game/AnmRegistry.cpp",
@@ -3436,9 +3436,9 @@
         },
         {
           "kind": "manual",
-          "base": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
-          "source": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
-          "targetHead": "b889f13c3dd38346a1284efe73a7282e519a6370",
+          "base": "9530c0a128a68d33718a9469aa832f3798a7a24d",
+          "source": "0567473902ca34d47b6f957fa47bbdad8e47ff92",
+          "targetHead": "f2d3119da6476f847ccbde560f226e0ba8182a3c",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/ecl/ecl_laser_split_test.cpp",
@@ -3450,9 +3450,9 @@
         },
         {
           "kind": "manual",
-          "base": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
-          "source": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
-          "targetHead": "a6444f92bf78f818b589193534e0104a49f504ea",
+          "base": "0567473902ca34d47b6f957fa47bbdad8e47ff92",
+          "source": "a894ff07478a581a0bb357df684f556812ea802d",
+          "targetHead": "f2cd8147a8d55156e49c4d59e9a89c7e35eda359",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/ecl/ecl_interrupt_retirement_test.cpp",
@@ -3462,9 +3462,9 @@
         },
         {
           "kind": "manual",
-          "base": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
-          "source": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
-          "targetHead": "5a24d46978dc7d08bc08089c3cd9c02dafa40709",
+          "base": "a894ff07478a581a0bb357df684f556812ea802d",
+          "source": "e57d44de59eee216bf95d12df290796d481c5803",
+          "targetHead": "771a064c628ecd48909bd8765d0bdfa616ab6759",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/ui/stage1_player_state_test.cpp",
@@ -3475,9 +3475,9 @@
         },
         {
           "kind": "manual",
-          "base": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
-          "source": "d5212fa0369d24e2c7fd50b6c37b05ebfbc60211",
-          "targetHead": "031b5645c0e02c5296fbc3153a85ee1e9329c7da",
+          "base": "e57d44de59eee216bf95d12df290796d481c5803",
+          "source": "65c8f64789e84a553416823260d404d4b1a36c90",
+          "targetHead": "35942d87eab34366ef5cbfa7b46f6fb134578cc9",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/combat/bullet_collision_boundary_test.cpp",
@@ -3513,9 +3513,9 @@
         },
         {
           "kind": "manual",
-          "base": "d5212fa0369d24e2c7fd50b6c37b05ebfbc60211",
-          "source": "802ce35956a82cc129ebe557a7699d790d1659de",
-          "targetHead": "802ce35956a82cc129ebe557a7699d790d1659de",
+          "base": "65c8f64789e84a553416823260d404d4b1a36c90",
+          "source": "68dd3fa261f7d0ef83d648fb481f915de4110843",
+          "targetHead": "68dd3fa261f7d0ef83d648fb481f915de4110843",
           "paths": [
             "ports/th13-mp/tests/harness/state_digest.hpp"
           ],
@@ -3523,9 +3523,9 @@
         },
         {
           "kind": "manual",
-          "base": "802ce35956a82cc129ebe557a7699d790d1659de",
-          "source": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
-          "targetHead": "a83f523d69c4bc558513e80560e96a9af9780193",
+          "base": "68dd3fa261f7d0ef83d648fb481f915de4110843",
+          "source": "f725e8c0de24dfe1617b1cf27dd4e5ea7b4b1393",
+          "targetHead": "88e2a8ca7519a4943502d79974e4e75739f33410",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/ui/run_scene_test.cpp",
@@ -3535,9 +3535,9 @@
         },
         {
           "kind": "manual",
-          "base": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
-          "source": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
-          "targetHead": "40324ef6f26c2c4a42f65375278b17266d13518e",
+          "base": "f725e8c0de24dfe1617b1cf27dd4e5ea7b4b1393",
+          "source": "21541c7f0ed44b35c8ecf1e83b9d20d53516c2c2",
+          "targetHead": "2a1aae6bad50940724a9b4e87b8673b93d75a98f",
           "paths": [
             "ports/th13-mp/docs/fidelity-map.md",
             "ports/th13-mp/tests/anm/anm_merged_archive_test.cpp",
@@ -3569,9 +3569,9 @@
         },
         {
           "kind": "manual",
-          "base": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
-          "source": "9960dadf16d37b437a3f158f498e45989fc2cada",
-          "targetHead": "b146fc55167212e9ddeea04405b80fed29797852",
+          "base": "21541c7f0ed44b35c8ecf1e83b9d20d53516c2c2",
+          "source": "af7ab52acc5a3fed0d2c2dc1a2130707c0db470d",
+          "targetHead": "d2bdc68068f9cbb2b4806abea7715d4fdf59640c",
           "paths": [
             "ports/th13-mp/docs/ASSETS.md",
             "ports/th13-mp/web/sdl-runtime/runtime-assets.mjs",
@@ -3586,13 +3586,13 @@
             "web/cpp/game/RunScene.cpp",
             "tests/ui/stage_transition_lifecycle_test.cpp"
           ],
-          "base": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
+          "base": "9e9498970b88081728c025bca4044f2f96a5195b",
           "history": [
             {
               "kind": "manual",
-              "base": "27b90990cbccde7b6a55c0d4a4f781934c90d70f",
-              "source": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
-              "targetHead": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
+              "base": "b90e3d2c0b2cc394daeaf5ad2f5929a2fa83c079",
+              "source": "9e9498970b88081728c025bca4044f2f96a5195b",
+              "targetHead": "9e9498970b88081728c025bca4044f2f96a5195b",
               "paths": [
                 "ports/th13-mp/tests/ui/stage_transition_lifecycle_test.cpp",
                 "ports/th13-mp/web/cpp/game/RunScene.cpp"
@@ -3606,12 +3606,12 @@
             "web/cpp/game/StageBattle.cpp",
             "tests/combat/player_homing_test.cpp"
           ],
-          "base": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
+          "base": "0ea8b15127455748cefee907e53699ce59ac0eb0",
           "history": [
             {
-              "base": "7ec0e49accd01c364ee41fafcc2ee5d342831406",
-              "source": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
-              "targetHead": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
+              "base": "b97777aeb0c5fea3e76be4e1960170018023e444",
+              "source": "0ea8b15127455748cefee907e53699ce59ac0eb0",
+              "targetHead": "0ea8b15127455748cefee907e53699ce59ac0eb0",
               "paths": [
                 "ports/th13-mp/tests/combat/player_homing_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3625,12 +3625,12 @@
             "web/cpp/game/StageBattle.cpp",
             "tests/combat/player_shot_birth_order_test.cpp"
           ],
-          "base": "2412c6cc854713fbe951ae0aa5f265109939640b",
+          "base": "08a1c1e565cee178e2be93bfeaccc789baa4f391",
           "history": [
             {
-              "base": "0f75de9ab438cb6f3e3d2cf1a5eb58941a99c8b9",
-              "source": "2412c6cc854713fbe951ae0aa5f265109939640b",
-              "targetHead": "2412c6cc854713fbe951ae0aa5f265109939640b",
+              "base": "8602809975ac970cb992d05623da035ec678a855",
+              "source": "08a1c1e565cee178e2be93bfeaccc789baa4f391",
+              "targetHead": "08a1c1e565cee178e2be93bfeaccc789baa4f391",
               "paths": [
                 "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3644,12 +3644,12 @@
             "web/cpp/game/StageBattle.cpp",
             "tests/combat/player_shot_birth_order_test.cpp"
           ],
-          "base": "64343ec03ab290e24ab24021d6d63eec4076567c",
+          "base": "d96183df5c7f650490dda8998bf958cb70c82575",
           "history": [
             {
-              "base": "b254c8894f9877761ff676c76bd4915062d460ba",
-              "source": "64343ec03ab290e24ab24021d6d63eec4076567c",
-              "targetHead": "64343ec03ab290e24ab24021d6d63eec4076567c",
+              "base": "c3a45a2ccaf516f94f896c0c4fe885b3af26c541",
+              "source": "d96183df5c7f650490dda8998bf958cb70c82575",
+              "targetHead": "d96183df5c7f650490dda8998bf958cb70c82575",
               "paths": [
                 "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3664,12 +3664,12 @@
             "web/cpp/game/StageBattle.hpp",
             "tests/combat/player_shot_birth_order_test.cpp"
           ],
-          "base": "0ed013b1726d9913b507026eda70cdec3ec282de",
+          "base": "1e7754d7eb16cb9faff91cab18094f13d7335a9e",
           "history": [
             {
-              "base": "c1a7732af3fc62083b7a2fff6d04d3e70d671704",
-              "source": "305ec295b44b7a83e1e5dacc0b46ac1433fb097d",
-              "targetHead": "305ec295b44b7a83e1e5dacc0b46ac1433fb097d",
+              "base": "6bb210f048e4056d84f0d0cb47088c73042e2f1e",
+              "source": "cfb7eb96835b788f8051c689de53a0355a8621bf",
+              "targetHead": "cfb7eb96835b788f8051c689de53a0355a8621bf",
               "paths": [
                 "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp",
@@ -3679,9 +3679,9 @@
             },
             {
               "kind": "manual",
-              "base": "305ec295b44b7a83e1e5dacc0b46ac1433fb097d",
-              "source": "0ed013b1726d9913b507026eda70cdec3ec282de",
-              "targetHead": "0ed013b1726d9913b507026eda70cdec3ec282de",
+              "base": "cfb7eb96835b788f8051c689de53a0355a8621bf",
+              "source": "1e7754d7eb16cb9faff91cab18094f13d7335a9e",
+              "targetHead": "1e7754d7eb16cb9faff91cab18094f13d7335a9e",
               "paths": [
                 "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp",
@@ -3696,13 +3696,13 @@
             "web/cpp/game/StageBattle.cpp",
             "tests/combat/reimu_bomb_cancel_test.cpp"
           ],
-          "base": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
+          "base": "2c431f3ce74fe9b9e874fc881f844dc86e99f9af",
           "history": [
             {
               "kind": "manual",
-              "base": "c25e042edcb98256955f63ffc61730a1884bd59e",
-              "source": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
-              "targetHead": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
+              "base": "b0a2f29026d5539b298958952c26982be99dbff6",
+              "source": "2c431f3ce74fe9b9e874fc881f844dc86e99f9af",
+              "targetHead": "2c431f3ce74fe9b9e874fc881f844dc86e99f9af",
               "paths": [
                 "ports/th13-mp/tests/combat/reimu_bomb_cancel_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3716,13 +3716,13 @@
             "web/cpp/game/StageBattle.cpp",
             "tests/ui/stage1_player_state_test.cpp"
           ],
-          "base": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
+          "base": "f4de91d00527074846feb4c82043235e58db9b11",
           "history": [
             {
               "kind": "manual",
-              "base": "9897c28b7237974dd7da78993fa9a370a553ddcb",
-              "source": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
-              "targetHead": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
+              "base": "1ea0183442f24ee1929a1552108ddaf245db5b4e",
+              "source": "f4de91d00527074846feb4c82043235e58db9b11",
+              "targetHead": "f4de91d00527074846feb4c82043235e58db9b11",
               "paths": [
                 "ports/th13-mp/tests/ui/stage1_player_state_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp"
@@ -3739,13 +3739,13 @@
             "tests/combat/reimu_bomb_motion_test.cpp",
             "tests/harness/state_digest.hpp"
           ],
-          "base": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
+          "base": "853e7c1a8e332fccc304b575454be3dacaf219a2",
           "history": [
             {
               "kind": "manual",
-              "base": "cb5639745082aff2091a0f71cd667f2f37e9b508",
-              "source": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
-              "targetHead": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
+              "base": "dafb60b244259e2345cdf6bb8c19344e6be9beca",
+              "source": "853e7c1a8e332fccc304b575454be3dacaf219a2",
+              "targetHead": "853e7c1a8e332fccc304b575454be3dacaf219a2",
               "paths": [
                 "ports/th13-mp/tests/combat/reimu_bomb_motion_test.cpp",
                 "ports/th13-mp/tests/harness/state_digest.hpp",
@@ -3761,13 +3761,13 @@
           "paths": [
             "tests/submission.test.mjs"
           ],
-          "base": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
+          "base": "dadafad37f088e3469f8e22000f2529a86fc7007",
           "history": [
             {
               "kind": "manual",
-              "base": "f681f4067485a74bc81336ca2bdf5b6be8c2a2e8",
-              "source": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
-              "targetHead": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
+              "base": "5cee511f6bf98bc19f391219e378b0a80a2111c9",
+              "source": "dadafad37f088e3469f8e22000f2529a86fc7007",
+              "targetHead": "dadafad37f088e3469f8e22000f2529a86fc7007",
               "paths": [
                 "ports/th13-mp/tests/submission.test.mjs"
               ],
@@ -3782,12 +3782,12 @@
             "web/cpp/game/YoumuBomb.hpp",
             "tests/combat/youmu_bomb_test.cpp"
           ],
-          "base": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
+          "base": "cec45a91c7fd1a40dab7113ca80169e5d4555b7c",
           "history": [
             {
-              "base": "92d185aab07104b35223ab8492ff35f4302e39c9",
-              "source": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
-              "targetHead": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
+              "base": "f23321db47a32c8e99e5d76beae839595904ddea",
+              "source": "cec45a91c7fd1a40dab7113ca80169e5d4555b7c",
+              "targetHead": "cec45a91c7fd1a40dab7113ca80169e5d4555b7c",
               "paths": [
                 "ports/th13-mp/tests/combat/youmu_bomb_test.cpp",
                 "ports/th13-mp/web/cpp/game/StageBattle.cpp",
@@ -3804,12 +3804,12 @@
             "tests/ui/title_practice_store_test.cpp",
             "tests/ui/title_run_transition_test.cpp"
           ],
-          "base": "b5ee68d8dc4090a791186970d6417b973be8e374",
+          "base": "3f46efec3608469da9f02dc70c21347157be45da",
           "history": [
             {
-              "base": "ede2d53ec608f31930b410dd9d43a16741645256",
-              "source": "b5ee68d8dc4090a791186970d6417b973be8e374",
-              "targetHead": "b5ee68d8dc4090a791186970d6417b973be8e374",
+              "base": "b9c40ac1d1210d6e4bd3d648cd22501bf623d2c7",
+              "source": "3f46efec3608469da9f02dc70c21347157be45da",
+              "targetHead": "3f46efec3608469da9f02dc70c21347157be45da",
               "paths": [
                 "ports/th13-mp/tests/ui/save_records_migration_test.cpp",
                 "ports/th13-mp/tests/ui/title_practice_store_test.cpp",
@@ -3827,12 +3827,12 @@
             "tests/combat/youmu_bomb_test.cpp",
             "tests/items/items_presentation_test.cpp"
           ],
-          "base": "16533da8cda6b40194989fe0f80074c4161e3663",
+          "base": "1c97139d296e96dc5031b442310d3068ca3ea553",
           "history": [
             {
-              "base": "65fca8caaa05651b37cf8ed271d8c1f4d66fa950",
-              "source": "16533da8cda6b40194989fe0f80074c4161e3663",
-              "targetHead": "16533da8cda6b40194989fe0f80074c4161e3663",
+              "base": "58aada0174dc9b52c58e98a104bb317072935e7c",
+              "source": "1c97139d296e96dc5031b442310d3068ca3ea553",
+              "targetHead": "1c97139d296e96dc5031b442310d3068ca3ea553",
               "paths": [
                 "ports/th13-mp/tests/combat/youmu_bomb_test.cpp",
                 "ports/th13-mp/tests/items/items_presentation_test.cpp",
@@ -3854,13 +3854,13 @@
             "web/cpp/sdl/ApplicationState.hpp",
             "tests/anm/anm_manager_test.cpp"
           ],
-          "base": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+          "base": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
           "history": [
             {
               "kind": "manual",
-              "base": "57ac074c8faf9cf2407f94141b968f68037e5184",
-              "source": "11ec8a78292ed4861dd261f45279ff2e386ae241",
-              "targetHead": "1fa1b984942e1d27783462c9a267f6b835a50300",
+              "base": "80bb04a5fc7413bc3aa0a60c4bd5bce0bb3c7cd2",
+              "source": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
+              "targetHead": "4c0ff76528c4504011b6a97d00d42366b4ff9dc6",
               "paths": [
                 "ports/th13-mp/tests/anm/anm_manager_test.cpp",
                 "ports/th13-mp/web/cpp/game/AnmManager.cpp",
@@ -3873,9 +3873,9 @@
             },
             {
               "kind": "manual",
-              "base": "11ec8a78292ed4861dd261f45279ff2e386ae241",
-              "source": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
-              "targetHead": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+              "base": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
+              "source": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
+              "targetHead": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
               "paths": [
                 "ports/th13-mp/web/cpp/game/GameHud.cpp",
                 "ports/th13-mp/web/cpp/sdl/Application.cpp"
@@ -3889,13 +3889,13 @@
             "web/cpp/game/ItemManager.cpp",
             "tests/items/items_core_test.cpp"
           ],
-          "base": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+          "base": "bb2f2874136436550d67b246dfdd3004ae01e86a",
           "history": [
             {
               "kind": "manual",
-              "base": "79d1ce689becc7ae33a2c482228dae6d3612d68a",
-              "source": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
-              "targetHead": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+              "base": "24aca1a112b8378415c49eae7efa7546e45b3c71",
+              "source": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+              "targetHead": "bb2f2874136436550d67b246dfdd3004ae01e86a",
               "paths": [
                 "ports/th13-mp/tests/items/items_core_test.cpp",
                 "ports/th13-mp/web/cpp/game/ItemManager.cpp"
