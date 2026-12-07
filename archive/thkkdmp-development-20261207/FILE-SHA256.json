@@ -19,7 +19,7 @@
   "scripts/compare-browser-replays.py": "b2a64985277bd93f236ad2f4f12646f9c59bc273bc2ef271fe45b41a9b47243b",
   "scripts/compare-rendering.py": "421bbb1b0ae2cf74e0c07013b586f69d9efe2c80d31bfcf9fcdd37848982a00a",
   "scripts/generate-rules.mjs": "a2361f5b07660e1c01a882d95ee1f3d6c7b31482bf9551fd938c0d3cfed1a37d",
-  "scripts/local-launch.mjs": "443b85483d95fc9fc410942d47982f14048763028b99e2ca4a1701fba8a75a86",
+  "scripts/local-launch.mjs": "6e1a818dfa40faa1f7360411734c1f5c3d8d96d6ddbc62f0b0f9b21c7753c9c3",
   "scripts/prepare-assets.py": "e637be66376f5bfd750704bebfb12e101c0b946de30956a0bae7a79db54c914e",
   "scripts/prepare-import-site.mjs": "13675413f23e27433521009d0cf0301208624c7fea815485f1c9a6ffb17c4e9f",
   "scripts/prepare-site-inputs.py": "0e4bcaa492c6c43a3a4901952f1a22a5fdf2c904d028d3a2f8b081101c68c752",

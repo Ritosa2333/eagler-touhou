@@ -129,8 +129,8 @@
     {
       "source": "scripts/local-launch.mjs",
       "destination": "ports/thkkd-mp/scripts/local-launch.mjs",
-      "bytes": 4476,
-      "sha256": "443b85483d95fc9fc410942d47982f14048763028b99e2ca4a1701fba8a75a86"
+      "bytes": 4692,
+      "sha256": "6e1a818dfa40faa1f7360411734c1f5c3d8d96d6ddbc62f0b0f9b21c7753c9c3"
     },
     {
       "source": "scripts/prepare-assets.py",
@@ -4635,6 +4635,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkdmp-development-20261207/FILE-SHA256.json",
-    "sha256": "b847b9ecc55b7817bfab5abbda1f68f4bb4b4e68a0b8848f75f6acda61e76d03"
+    "sha256": "87d7faad87c8e83a7023de60432f03e9a9a0b51cfc82791aa7ccf1f12af886dd"
   }
 }

@@ -52,9 +52,20 @@ const server = createServer(async (request, response) => {
     if (!info.isFile()) throw new Error("not a file");
 
     if (relayOverride && ['/site-manifest.json', '/host-manifest.json'].includes(pathname)) {
+      let effectiveRelay = relayOverride.href;
+      if (process.env.EAGLER_TOUHOU_NETPLAY_RELAY_AUTO_HOST === '1' && host === '0.0.0.0' && relayOverride.hostname === '127.0.0.1' && request.headers.host) {
+        try {
+          const requestHost = new URL(`http://${request.headers.host}`).hostname;
+          if (requestHost && requestHost !== '0.0.0.0') {
+            const mapped = new URL(relayOverride.href);
+            mapped.hostname = requestHost;
+            effectiveRelay = mapped.href;
+          }
+        } catch {}
+      }
       const manifest = JSON.parse(await readFile(file, 'utf8'));
-      if (manifest.protocol === 'eagler-touhou/1' && manifest.shared?.netplayRelay !== relayOverride.href) {
-        manifest.shared = {...manifest.shared, netplayRelay: relayOverride.href};
+      if (manifest.protocol === 'eagler-touhou/1' && manifest.shared?.netplayRelay !== effectiveRelay) {
+        manifest.shared = {...manifest.shared, netplayRelay: effectiveRelay};
         const bytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
         response.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Content-Length': bytes.length, 'Cache-Control': 'no-store'});
         response.end(request.method === 'HEAD' ? undefined : bytes);
@@ -103,7 +114,8 @@ const server = createServer(async (request, response) => {
   }
 });
 server.once("error", async error => {
-  const address = `http://${host}:${port}/`;
+  const probeHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  const address = `http://${probeHost}:${port}/`;
   if (error.code === "EADDRINUSE") {
     try {
       const expected = JSON.parse(await readFile(resolve(root, "site-manifest.json"), "utf8"));

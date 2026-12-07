@@ -33,11 +33,14 @@ const start=(script,args,env,ready)=>new Promise((accept,reject)=>{
   child.once('exit',code=>{children.delete(child);clearTimeout(timer);if(!settled){settled=true;reject(Error(`服务退出（${code}）：${script}`));}else if(initialized&&!stopping){console.error('本地服务已停止：'+script);stop(code||0);}});
 });
 try{
-  const website=await start('launcher/scripts/serve-static.mjs',['site',String(options.port)],{EAGLER_TOUHOU_HOST:'127.0.0.1',EAGLER_TOUHOU_NETPLAY_RELAY:relayUrl},text=>text.includes('already running:')?{reused:true}:text.includes('Eagler Touhou host:')?{reused:false}:null);
+  const website=await start('launcher/scripts/serve-static.mjs',['site',String(options.port)],{EAGLER_TOUHOU_HOST:options.lan?'0.0.0.0':'127.0.0.1',EAGLER_TOUHOU_NETPLAY_RELAY:relayUrl,...(options.lan&&!options.relay?{EAGLER_TOUHOU_NETPLAY_RELAY_AUTO_HOST:'1'}:{})},text=>text.includes('already running:')?{reused:true}:text.includes('Eagler Touhou host:')?{reused:false}:null);
   if(!website.reused&&!options.relay)await start('relay/server/netplay-relay.mjs',[],{EAGLER_NETPLAY_RELAY_HOST:options.lan?'0.0.0.0':'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:String(options.relayPort),EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:options.fallback?'1':'0'},text=>/listening ws:/.test(text)?{ready:true}:null);
   if(!stopping){
     console.log(`海恵堂联机页面：${url}`);
-    if(options.lan)for(const entries of Object.values(networkInterfaces()))for(const entry of entries||[])if(entry.family==='IPv4'&&!entry.internal)console.log(`队友在自己的电脑运行：启动海惠堂联机.cmd --relay=ws://${entry.address}:${options.relayPort}/`);
+    if(options.lan)for(const entries of Object.values(networkInterfaces()))for(const entry of entries||[])if(entry.family==='IPv4'&&!entry.internal){
+      console.log(`局域网联机页面：http://${entry.address}:${options.port}/lobby.html`);
+      console.log(`队友在自己的电脑运行：启动海惠堂联机.cmd --relay=ws://${entry.address}:${options.relayPort}/`);
+    }
     if(!website.reused)console.log('按 Ctrl+C 停止本次网站与 Relay。');
     if(options.open)spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'}).unref();
     initialized=!website.reused;if(website.reused)stop(0);
