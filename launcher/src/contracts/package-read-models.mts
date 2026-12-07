@@ -49,6 +49,8 @@ export interface PackageDescriptor {
     protocol: string;
     target: string;
     dataFile: string;
+    /** Original game archives when the game content is stored in separate files. */
+    dataFiles?: string[];
     dataLayout?: string;
     [key: string]: unknown;
   };

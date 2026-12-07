@@ -32,7 +32,7 @@ try {
     try {localStorage.setItem('eagler-touhou-first-use-notice-seen-v1','1');} catch {}
   });
   page.on('pageerror', error => errors.push(error.message));
-  let loginAttempts = 0, challengeStarts = 0, verificationAttempts = 0, captchaEnabled = false;
+  let loginAttempts = 0, challengeStarts = 0, verificationAttempts = 0, captchaEnabled = false, registrationFailure = null;
   let sessionUser = null, resetCodeRequests = 0, resetPasswordAttempts = 0, holdResetCodeRequest = false, heldResetCodeRequest = null;
   const resetCodeBodies = [], resetPasswordBodies = [], cancelledRequests = [];
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGO8pOTCwMDAxAAGAA9YATw80XvmAAAAAElFTkSuQmCC';
@@ -79,8 +79,11 @@ try {
           display: {visible: {friends: true, career: true, records: true, content: true}, order: ['career', 'records', 'content', 'friends', 'favorites']}},
       };
       if (url.pathname === '/api/account/register/start') {
-        challengeStarts++;
-        body = {challengeId: `challenge-${challengeStarts}`, expiresAt: 1_893_456_000_000};
+        if (registrationFailure) {status = 400; body = {code: registrationFailure};}
+        else {
+          challengeStarts++;
+          body = {challengeId: `challenge-${challengeStarts}`, expiresAt: 1_893_456_000_000};
+        }
       }
       if (url.pathname === '/api/account/register/resend')
         body = {expiresAt: 1_893_456_000_000};
@@ -457,6 +460,18 @@ try {
   await page.waitForFunction(() => !document.querySelector('.account-submit').disabled);
   assert.equal(challengeStarts, 0, 'closing the slider sends no email request');
   await page.evaluate(() => {window.cancelCaptcha = false;});
+  for (const [code, message] of [
+    ['WEAK_PASSWORD', '密码太容易被猜到'], ['PASSWORD_TOO_SHORT', '密码至少需要 8 位'],
+    ['PASSWORD_TOO_LONG', '密码不能超过 128 位'], ['DISPOSABLE_EMAIL', '不支持临时邮箱'],
+  ]) {
+    registrationFailure = code;
+    await page.click('.account-submit');
+    await page.waitForFunction(text => document.querySelector('.account-page [role=alert]')?.textContent.includes(text), {}, message);
+    await page.waitForFunction(() => !document.querySelector('.account-submit').disabled);
+    assert.equal(await page.$eval('[name=password]', field => field.disabled), false, `${code}: rejected draft stays editable`);
+  }
+  await page.screenshot({path: `${screenshotDirectory}/registration-input-error.png`, fullPage: false});
+  registrationFailure = null;
   await page.click('.account-submit');
   await page.waitForSelector('.account-page [role=status]');
   assert.match(await page.$eval('.account-page [role=status]', el => el.textContent), /验证码已发送/);
@@ -483,7 +498,7 @@ try {
   await page.type('[name=code]', '123456');
   await page.click('.account-submit');
   await page.waitForFunction(() => location.pathname === '/profile.html' || (location.pathname === '/login.html' && new URLSearchParams(location.search).has('next')));
-  const signUps = submissions.filter(request => request.path === '/api/account/register/start');
+  const signUps = submissions.filter(request => request.path === '/api/account/register/start').slice(-2);
   assert.equal(signUps.length, 2);
   const signUp = signUps[0];
   assert.deepEqual(JSON.parse(signUp.body), {username: 'reimu', name: '博丽灵梦', email: 'player@example.com', password: registrationPassword, captchaToken:'one-time-proof'});
@@ -588,7 +603,7 @@ try {
   });
   assert.equal(compactHeader.overflow, false, '320px header has no horizontal overflow');
   assert.ok(compactHeader.accountLeft - compactHeader.brandRight >= 8, `320px brand and account controls have a gutter: ${JSON.stringify(compactHeader)}`);
-  assert.equal(compactHeader.actions, 2, 'the narrow masthead shows the account and overview triggers');
+  assert.equal(compactHeader.actions, 3, 'the narrow masthead shows Help, account and overview triggers');
   assert.ok(compactHeader.loginLabel, 'the narrow login link displays its label');
   assert.equal(compactHeader.loginIconLarger, true, 'the guest icon is slightly larger and shares the drawer icon stroke weight');
   assert.equal(compactHeader.loginTargetSize, true, 'narrow account icon keeps a 44px target');
@@ -598,7 +613,7 @@ try {
   const theme = await page.$eval('html', node => node.dataset.bookTheme);
   await page.click('.masthead-overview-theme');
   await page.waitForFunction(previous => document.documentElement.dataset.bookTheme !== previous, {}, theme);
-  assert.ok(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), 'help is available inside the overview');
+  assert.equal(await page.$('#mastheadMenuPanel a[href*="faq.html"]'), null, 'help has its own menu');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#mastheadMenuPanel', {hidden: true});
   assert.deepEqual(errors, []);

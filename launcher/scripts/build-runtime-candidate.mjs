@@ -1,16 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
-const supported = ['th01', 'th02', 'th03', 'th04', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19'];
-const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th10', 'published-copy'], ['th12', 'crash-reporter']]);
+const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20'];
+const reuseRecipes = new Map([['th12', 'crash-reporter']]);
 const canBuild = ({game, recipe}) => supported.includes(game) &&
-  (recipe ? recipe === reuseRecipes.get(game) : !['th06', 'th07', 'th10'].includes(game));
+  (!recipe || recipe === reuseRecipes.get(game));
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
@@ -20,6 +20,13 @@ if (process.argv.length === 4 && process.argv[2] === '--missing') {
   console.log(JSON.stringify(updates.filter(update => !canBuild(update)).map(({game}) => game)));
   process.exit(0);
 }
+const {runtimeBuildInputKey, runtimeBuildJobs} = await import('../lib/runtime-build-inputs.mjs');
+const {downloadRuntimeInput} = await import('../lib/runtime-candidate-download.mjs');
+if (process.argv.length===6 && process.argv[2]==='--cache-key') {
+  const [checkout,game,planFile]=process.argv.slice(3);
+  console.log(runtimeBuildInputKey(resolve(checkout),game,JSON.parse(await readFile(planFile,'utf8'))));
+  process.exit(0);
+}
 
 const [checkout, game, directory, emsdk, releasePlan] = process.argv.slice(2);
 if (!supported.includes(game)) throw new Error(`A verified CI packaging recipe is required for ${game}`);
@@ -27,6 +34,8 @@ const root = resolve(checkout);
 const output = resolve(directory);
 const sdk = resolve(emsdk);
 const node = process.execPath;
+const jobs = runtimeBuildJobs();
+console.log(`Runtime ${game} | compiler workers: ${jobs}`);
 const launcher = name => resolve(root, 'launcher/scripts', name + '.mjs');
 const source = (variant, file) => resolve(root, 'ports', game + (variant === 'multiplayer' ? '-mp' : ''), file);
 
@@ -34,7 +43,7 @@ function run(command, args, extraEnvironment = {}) {
   const result = spawnSync(command, args, {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, ...extraEnvironment },
+    env: { ...process.env, TH_BUILD_JOBS: String(jobs), EMCC_CORES: String(jobs), ...extraEnvironment },
   });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`);
@@ -51,11 +60,7 @@ function download(path, {origin = process.env.LAUNCHER_PRODUCTION_ORIGIN, maxByt
   const temporary = mkdtempSync(resolve(tmpdir(), 'launcher-runtime-fetch-'));
   const received = resolve(temporary, 'payload');
   try {
-    // A seekable output lets curl discard the bytes from a failed attempt.
-    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '3',
-      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '300', '--max-filesize', `${maxBytes}`,
-      '--output', received, new URL(path, production).href]);
-    return readFileSync(received);
+    return downloadRuntimeInput(new URL(path, production), received, {maxBytes});
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
@@ -78,8 +83,8 @@ if (!canBuild({game, recipe})) {
   throw new Error(`${game}: the requested update has no matching CI packaging recipe`);
 }
 let templates;
-let baselineGame;
 const templateFonts = game === 'th08' || game === 'th09' ? ['fonts/cp932.bin', 'fonts/blend.bin']
+  : game === 'th10' ? ['fonts/blend.bin', 'fonts/codepages.bin']
   : game === 'th11' || game === 'th15' ? ['fonts/cp932.bin'] : [];
 let baselineRelease;
 if (recipe || game === 'th14' || /^th0[1-4]$/.test(game) || templateFonts.length > 0) {
@@ -92,14 +97,6 @@ if (recipe || game === 'th14' || /^th0[1-4]$/.test(game) || templateFonts.length
         plan.base !== (release.sources.launcher ?? release.sources['eagler-touhou'])?.revision ||
         !update.rebuild || update.resources || update.newGame) {
       throw new Error(`${game}: the Runtime reuse plan does not match the checked-out candidate and production base`);
-    }
-    if (recipe === 'shell') {
-      // The site view can include region-specific resource policy. Only read
-      // feature metadata after matching its entries to the verified Runtime.
-      baselineGame = JSON.parse(download('site-manifest.json')).games?.[game];
-      if (!baselineGame?.features || !Array.isArray(baselineGame.languageOptions)) {
-        throw new Error(`${game}: missing published Runtime features`);
-      }
     }
   }
 }
@@ -125,12 +122,7 @@ async function copyTemplateFiles(variant, destination, select, requiredCount) {
   const prefix = `runtime/${game}/${variant === 'normal' ? '' : 'multiplayer/'}`;
   const current = templates.groups.find(group => group.root === prefix)?.current;
   if (!/^[a-f0-9]{64}$/.test(current?.generation ?? '')) throw new Error(`${variant}: missing ${game} template`);
-  if (baselineGame) {
-    const entry = baselineGame[variant === 'normal' ? 'runtime' : 'multiplayerRuntime'];
-    if (entry?.split('?')[0] !== `${prefix}${current.generation}/${current.entry}`) {
-      throw new Error(`${variant}: the published ${game} Runtime entry does not match its template`);
-    }
-  }
+
   const files = {};
   for (const { path, sha256, bytes } of current.files.filter(item => select(item.path))) {
     if (!/^[\w./-]+$/.test(path) || path.startsWith('/') || path.split('/').some(part => ['.', '..', ''].includes(part))) {
@@ -149,33 +141,15 @@ async function copyTemplateFiles(variant, destination, select, requiredCount) {
   return files;
 }
 
-if (recipe === 'shell') {
-  const token = '{{{ SCRIPT }}}';
-  const template = await readFile(source('normal', 'resources/shell.html'), 'utf8');
-  const [before, after, extra] = template.split(token);
-  if (after === undefined || extra !== undefined || !before.endsWith('<template id="eagler-runtime-script-template">') ||
-      !after.startsWith('</template>')) throw new Error(`${game}: expected a single Emscripten script template`);
-  for (const variant of variants) {
-    const entry = resolve(builds[variant], `${game}.html`);
-    await copyTemplateFiles(variant, builds[variant], name => [`${game}.html`, `${game}.js`, `${game}.wasm`].includes(name), 3);
-    const oldShell = await readFile(entry, 'utf8');
-    const loader = oldShell.match(/<template id=(["']?)eagler-runtime-script-template\1>(<script[^<>]*><\/script>)<\/template>/)?.[2];
-    if (!loader || (!loader.includes(`src=${game}.js>`) && !loader.includes(`src="${game}.js"`))) {
-      throw new Error(`${variant}: the published ${game} shell has an unexpected program loader`);
-    }
-    await writeFile(entry, before + loader + after);
-  }
-} else if (recipe === 'crash-reporter' || recipe === 'published-copy') {
+if (recipe === 'crash-reporter') {
   const reporterName = 'runtime-crash-reporter.js';
-  const reporter = recipe === 'crash-reporter' ? await readFile(resolve(root, 'common/browser', reporterName)) : null;
+  const reporter = await readFile(resolve(root, 'common/browser', reporterName));
   for (const variant of variants) {
     const build = builds[variant];
     const files = await copyTemplateFiles(variant, build, () => true);
-    if (reporter) {
-      if (!Object.hasOwn(files, reporterName)) throw new Error(`${variant}: the published ${game} has no crash reporter`);
-      await writeFile(resolve(build, reporterName), reporter);
-      files[reporterName] = identity(reporter);
-    }
+    if (!Object.hasOwn(files, reporterName)) throw new Error(`${variant}: the published ${game} has no crash reporter`);
+    await writeFile(resolve(build, reporterName), reporter);
+    files[reporterName] = identity(reporter);
     await writeFile(resolve(build, 'runtime-files.json'), JSON.stringify({
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
@@ -226,12 +200,12 @@ if (recipe === 'shell') {
     run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
       resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
       '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
-      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', '1']);
+      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
       '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   } else {
-    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output],
+    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output, '--skip-optional-music'],
       {EAGLER_PC98_PMD_TARGET: resolve(output, 'pmd-objects')});
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   }
@@ -242,11 +216,21 @@ if (recipe === 'shell') {
   await copyTemplateFiles('normal', template, path => templateFonts.includes(path), templateFonts.length);
   const environment = {TH09_OUTPUT: resolve(output, 'normal-objects'), EAGLER_RUNTIME_OUTPUT: builds.normal,
     TH09_RUNTIME_ASSETS: resolve(template, 'fonts')};
-  run(node, [launcher('build-runtime'), '--game=th09', '--variant=normal', '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'], environment);
+  run(node, [launcher('build-runtime'), '--game=th09', '--variant=normal', '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs], environment);
   run(node, [source('normal', 'web/scripts/build-eagler.mjs')], environment);
+} else if (game === 'th05') {
+  for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th05', '--variant=' + variant,
+    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs], {TH05_OUTPUT: builds[variant]});
+} else if (game === 'th06' || game === 'th07') {
+  for (const variant of variants) {
+    run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant,
+      '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs, '--build-directory=' + builds[variant],
+      '--thcrap=on', ...(variant === 'normal' ? ['--thprac=on',
+        '--runtime-extension=' + source('normal', 'portable/AttachReallyportable.cmake')] : [])]);
+  }
 } else if (game === 'th12') {
   for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th12', '--variant=' + variant,
-    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'],
+    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs],
     {TH12_SDL_BUILD_DIRECTORY: resolve(output, variant + '-objects'), EAGLER_RUNTIME_OUTPUT: builds[variant]});
 } else if (game === 'th128') {
   const core = resolve(output, 'core');
@@ -267,7 +251,7 @@ if (recipe === 'shell') {
     const pthread = resolve(output, variant + '-pthread');
     const single = resolve(output, variant + '-single');
     const compile = ['python3', [source(variant, 'tools/th14-build-gles.py'), '--common', resolve(root, 'common'),
-      '--emsdk', sdk, '--jobs', '2']];
+      '--emsdk', sdk, '--jobs', String(jobs)]];
     run(compile[0], [...compile[1], '--out', pthread]);
     run(compile[0], [...compile[1], '--single-threaded', '--out', single]);
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
@@ -276,7 +260,7 @@ if (recipe === 'shell') {
 } else if (game === 'th19') {
   const nativeBuild = resolve(output, 'objects');
   run(node, [launcher('build-runtime'), '--game=th19', '--variant=normal', '--emsdk=' + sdk,
-    '--emscripten-version=6.0.9', '--jobs=1'], {TH19_BUILD_DIR: nativeBuild, TH19_OUTPUT_DIR: builds.normal});
+    '--emscripten-version=6.0.9', '--jobs=' + jobs], {TH19_BUILD_DIR: nativeBuild, TH19_OUTPUT_DIR: builds.normal});
   run(node, [source('normal', 'portable/package-eagler.mjs'), '--multiplayer'],
     {TH19_BUILD_DIR: nativeBuild, TH19_PACKAGE_DIR: builds.multiplayer});
 } else {
@@ -286,7 +270,7 @@ if (recipe === 'shell') {
       EAGLER_RUNTIME_OUTPUT: builds[variant],
     };
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant, '--emsdk=' + sdk,
-      '--emscripten-version=6.0.9', '--jobs=1'], environment);
+      '--emscripten-version=6.0.9', '--jobs=' + jobs], environment);
     if (game !== 'th13') {
       const packageArgs = [source(variant, 'portable/package-eagler.mjs')];
       if (variant === 'multiplayer') packageArgs.push('--multiplayer');
@@ -306,23 +290,6 @@ const packageArgs = [launcher('package-runtime-release'), '--games=' + game,
   `--${game}-build=${builds.normal}`, '--output=' + releaseOutput];
 if (builds.multiplayer) packageArgs.push(`--${game}-multiplayer-build=${builds.multiplayer}`);
 run(node, packageArgs);
-if (recipe === 'published-copy') {
-  const release = JSON.parse(await readFile(resolve(releaseOutput, 'runtime-release.json'), 'utf8'));
-  for (const [suffix, field] of [['', 'runtime'], ['multiplayer/', 'multiplayerRuntime']]) {
-    const expected = templates.groups.find(group => group.root === `runtime/${game}/${suffix}`).current.generation;
-    if (release.games[game][field].generation !== expected) throw new Error(`${game}: published Runtime generation changed`);
-  }
-}
-if (recipe === 'shell') {
-  // The unchanged programs keep the features attested by the published build.
-  const path = resolve(releaseOutput, 'runtime-release.json');
-  const release = JSON.parse(await readFile(path, 'utf8'));
-  release.games[game].features = {
-    thprac: baselineGame.features.thprac === true,
-    languages: baselineGame.languageOptions.some(option => option.pack != null),
-    focusHitbox: baselineGame.features.focusHitbox === true,
-  };
-  await writeFile(path, `${JSON.stringify(release, null, 2)}\n`);
-  const { verifyRuntimeRelease } = await import('../lib/runtime-release.mjs');
-  await verifyRuntimeRelease(releaseOutput, {requiredGames: [game]});
-}
+if (plan) await writeFile(resolve(output,'build-origin.json'),JSON.stringify({
+  key:runtimeBuildInputKey(root,game,plan),revision:plan.head,builtAt:new Date().toISOString(),
+},null,2)+'\n');

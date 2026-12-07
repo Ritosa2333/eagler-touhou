@@ -20,6 +20,7 @@ node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.t
 | 既有 Runtime 传输绑定 | `src/netplay/BrowserPeerTransport.cpp` | `node launcher/scripts/update-peer-runtime.mjs --input=OLD --output=NEW --receipt=JSON` | `node launcher/tests/test-peer-runtime-update.mjs`；运行包实际对局换路验证 |
 | 键盘物理按键归属 | `browser/keyboard-owners.mjs`、`browser/keyboard-input-bridge.mjs` | `node tools/sync-browser-keyboard.mjs TARGET.html ...` | 同命令加 `--check`；运行 `node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.test.mjs` |
 | 目录 Runtime 键盘 | `browser/directory-keyboard.mjs` | `node tools/sync-directory-keyboard.mjs TARGET.mjs ...` | 同命令加 `--check` |
+| PC-98 四位调色板与渐变 | `browser/pc98-palette.mjs` | 仓库根目录：`node common/tools/sync-pc98-palette.mjs ports/th01/web/pc98-palette.mjs` | 同命令加 `--check`；`node --test common/browser/pc98-palette.test.mjs` |
 | 旁观时间轴 | `browser/spectator-timeline-view.mjs` | `node tools/sync-spectator-timeline-view.mjs --target TARGET.mjs` | 同命令加 `--check`；运行 `node --test browser/spectator-timeline-view.test.mjs` |
 | TH06–TH09 启动画面 | `browser/startup-branding.mjs`、`browser/startup-wordmark.svg` | `node tools/sync-startup-branding.mjs TARGET ...` | 同命令加 `--check` |
 | TH10–TH13、TH15、TH20 启动构建日期 | `browser/startup-developers.mjs`、`browser/StartupBranding.hpp` | `node tools/sync-startup-developers.mjs TITLE_REPOSITORY ...` | 同命令加 `--check` |
@@ -31,6 +32,7 @@ node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.t
 - `playback-clock.mjs`、`spectator-playback.mjs`：回放时钟与旁观播放状态。
 - `local-replay.mjs`、`local-replay-native.mjs`：浏览器与原生端的本地 Replay 桥接。
 - `save-sync.mjs`：浏览器存档同步。
+- `runtime-crash-reporter.js`：采集崩溃报告，交给 Launcher 原错误详情展示。已确认的联机超时、断连及明确任务取消只记录日志，各作原有停止、保存和返回流程继续处理；未知错误和 WASM 异常仍生成报告。
 - `direct-input-bridge.mjs`、`browser-gamepad-input.hpp`：触摸与手柄输入桥接。
 
 对应行为测试在 [`tests/`](../tests/)；需要确认所有接入副本时，运行相关同步脚本的 `--check`。

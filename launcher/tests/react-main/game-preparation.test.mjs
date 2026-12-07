@@ -117,11 +117,11 @@ function generation({ogg = [], id = 'installed-1', revision = 'package-r1'} = {}
 function added(source, ids, id = `${source.id}-optional`) {
   return {...source, id, files: {...source.files, ...Object.fromEntries(ids.map(id => [id, ref(id)]))}};
 }
-function host(extra = {}) {
+function host(extra = {}, legacy = false) {
   return api.validateSiteManifest({schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
     shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'},
-    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: 'th06.data', bytes: bytes.length, sha256: hash,
-      version: `sha256-${hash}`, layout: `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
+    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: legacy ? 'th06.data' : '紅魔郷CM.DAT', bytes: legacy ? 8064942 : bytes.length, sha256: hash,
+      version: `sha256-${hash}`, layout: legacy ? 'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00' : `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
 }
 function catalog(revision = 'package-r1') {return {schema: 'eagler-touhou/release-catalog/1', games: {th06: {revision, descriptor: 'games/th06/package.json'}}};}
 test('cached DATA with an incompatible layout upgrades before it is pinned for launch', async () => {
@@ -201,8 +201,8 @@ test('TH14 with a legacy hosted DATA package gets shared fonts without replacing
   };
   const reusable = await api.ensureRequiredSharedResources(current, acquisition);
   assert.equal(reusable, current);
-  assert.deepEqual(api.sharedResources({game: 'th14', generation: reusable, host: site,
-    language: 'ja', thprac: false, baseUrl, translate: t}).map(resource => resource.path),
+  assert.deepEqual((await api.sharedResources({game: 'th14', generation: reusable, host: site,
+    language: 'ja', thprac: false, baseUrl, translate: t})).map(resource => resource.path),
     ['/msgothic.ttc', '/unifont.otf']);
 });
 
@@ -499,28 +499,30 @@ for (const kind of ['room', 'room-preload']) test(`${kind} program version polic
   assert.deepEqual(prepared.plan.multiplayerProgram,{generation:hash});
 });
 
-test('TH075 room uses the split index without installing DATA or preloading OGG', async () => {
-  const base = host(), sample = base.games.th06;
-  const assetPath = 'assets/th075mp/' + hash + '.json';
-  const hostValue = api.validateSiteManifest({...base, games: {th075: {
-    ...sample, runtime: './runtime/th075/th075.html', multiplayerRuntime: './runtime/th075mp/th075.html',
-    gameData: {...sample.gameData, path: 'th075.data'},
-    th075MultiplayerAssets: {path: assetPath, sha256: hash},
+for(const resourceMode of ['hosted','external'])for(const kind of ['room-preload','room'])test(`th075 ${resourceMode} ${kind} uses the managed Package and ignores the old direct asset URL`,async()=>{
+  const base=host(),sample=base.games.th06,initial=generation();
+  initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target='th075';
+  initial.descriptor.runtimeRequirement.th075Resources=1;
+  initial.descriptor.revision=hash.slice(0,16);
+  initial.descriptor.files['game-data'].target='/th075.resources.json';
+  const hostValue=api.validateSiteManifest({...base,shared:resourceMode==='hosted'?{...base.shared,resourceMode}:{resourceMode},games:{th075:{
+    ...sample,runtime:'./runtime/th075/th075.html',multiplayerRuntime:'./runtime/th075mp/th075.html',
+    gameData:{...sample.gameData,path:'th075.resources.json'},
+    package:{revision:initial.descriptor.revision,descriptor:'th075.package.json'},
+    th075MultiplayerAssets:{path:'assets/th075mp/'+hash+'.json',sha256:hash},
   }}});
-  const f = acquisitionFixture({hostValue, current: null}), r = runtimeFixture();
-  const acquisition = {...f.acquisition,getResourceMode:()=> 'lazy'};
-  const input = gameInput(f, settingsFixture({productId: 'th075mp', music: 'ogg-stream'}), {
-    productId: 'th075mp', acquisition, runtime: r.service, multiplayer: {kind: 'room-preload'},
-  });
-  const prepared = await api.prepareGame(input);
-  const native = new URL(r.navigations[0]);
-  assert.equal(native.searchParams.get('th075Assets'), new URL(assetPath, baseUrl).href);
-  assert.equal(native.searchParams.get('th075AssetsHash'), hash);
-  assert(!native.searchParams.has('managedData'));
-  assert.equal(prepared.plan.configure.music, 'ogg');
-  assert.deepEqual(prepared.plan.configure.resources, []);
-  assert.deepEqual(r.retained, []);
-  assert.deepEqual(f.calls, ['current:th075']);
+  const f=acquisitionFixture({hostValue,current:initial}),r=runtimeFixture();
+  const multiplayer=kind==='room-preload'?{kind}:{kind,options:{netplayMode:'lan',netplayUrl:'wss://relay.invalid/',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:0}};
+  const prepared=await api.prepareGame(gameInput(f,settingsFixture({productId:'th075mp'}),{
+    productId:'th075mp',runtime:r.service,multiplayer,
+  }));
+  const native=new URL(r.navigations[0]);
+  assert.equal(native.searchParams.get('managedData'),'1');
+  assert(!native.searchParams.has('th075Assets'));
+  assert(!native.searchParams.has('th075AssetsHash'));
+  assert.equal(prepared.plan.generation,initial);
+  assert.equal(prepared.plan.th075ResourcesRemote,true);
+  assert.deepEqual(r.retained,[{game:'th075',id:initial.id}]);
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
@@ -562,7 +564,7 @@ test('main 458–483: a declared non-DATA resource with a .data suffix remains a
   const f = acquisitionFixture({current}), r = runtimeFixture();
   const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service}));
   assert.ok(result.plan.resourceFileIds.includes('resource')); assert.ok(r.writes.includes('/game/table.data'));
-  assert.equal(r.writes.includes('/th06.data'), false, 'the descriptor-declared actual DATA remains native-pulled');
+  assert.equal(r.writes.includes('/th06.data'), true, 'original-file runtimes mount their primary archive through the shared FS');
 });
 
 test('main 507–532 and descriptor policy: an explicitly empty non-OGG resource may be materialized', async () => {
@@ -608,7 +610,7 @@ for (const form of ['runtime', 'runtimes']) test(`main 4018 and original package
 });
 
 test('main 5948: hosted preload retains validated authority and asset URL without fake Package generation', async () => {
-  const f = acquisitionFixture({current: null, hostValue: host()});
+  const f = acquisitionFixture({current: null, hostValue: host({}, true)});
   const plan = await api.prepareFilePlan(gameInput(f));
   assert.equal(plan.generation, null); assert.equal(plan.directPreloadHost, f.metadata.siteManifest);
   const r = runtimeFixture(); await r.service.prepare(plan);
@@ -625,7 +627,7 @@ test('main 5948: hosted preload retains validated authority and asset URL withou
 
 test('main 5971: resolved Runtime plan hook precedes native navigation and distinguishes direct DATA from managed Package loading', async () => {
   for (const direct of [false, true]) {
-    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host()} : {}), r = runtimeFixture(order);
+    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host({}, true)} : {}), r = runtimeFixture(order);
     let observed;
     const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service, onRuntimePlan(plan) {
       assert.equal(r.navigations.length, 0); observed = structuredClone(plan); order.push('resolved-plan');
@@ -648,10 +650,23 @@ test('offline-first: cached acquisition never waits for an update decision or do
 
 test('room entry keeps a valid imported package without offering a remote replacement',async()=>{
   const initial=generation();initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target='th075';
+  initial.descriptor.runtimeRequirement.th075Resources=1;
   const f=acquisitionFixture({current:initial,catalogValue:catalog('remote-revision')});
   const result=await f.acquisition.acquire({productId:'th075mp',music:'none',language:'ja',updateBeforePrepare:true,
     decideUpdate:async()=>assert.fail('a local import revision is not a publication update')});
   assert.equal(result.generation,initial);assert.equal(result.deferredUpdate,null);
+});
+
+test('a legacy th075 publication cannot replace an existing independent-resource installation',async()=>{
+  const initial=generation();initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target='th075';
+  initial.descriptor.runtimeRequirement.th075Resources=1;
+  initial.descriptor.runtimeRequirement.dataLayout='sha256-cdb08e7492f7454f11e1af075ad1c334f18a5d3e65f1462244c692b9120dd3b9';
+  const base=host(),hostValue={...base,games:{th075:{...base.games.th06,gameData:{...base.games.th06.gameData,path:'th075.data',layout:'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759'}}}};
+  const f=acquisitionFixture({current:initial,source:'remote',hostValue,catalogValue:{...catalog(),games:{th075:{revision:'legacy',descriptor:'old.package.json'}}},
+    dependencies:{installPublished:async()=>assert.fail('a legacy publication must not restore DATA')}});
+  const result=await f.acquisition.acquire({productId:'th075',music:'none',language:'ja'});
+  assert.equal(result.generation,initial);assert.equal(result.deferredUpdate,null);
+  await f.acquisition.startBackgroundUpdate({generation:initial,installation:{source:'remote'}},{productId:'th075',music:'none',language:'ja'});
 });
 
 for (const decision of ['confirm', 'cancel']) test(`room entry: ${decision} update decision finishes before native preparation and never defers a match update`, async () => {

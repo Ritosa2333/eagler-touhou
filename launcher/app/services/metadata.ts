@@ -1,4 +1,5 @@
 import {th128Languages} from './th128-cloud-language';
+import {legacyPreloadGameData} from '../../src/contracts/legacy-preload.mts';
 import {loadGameVersion, descriptorGameVersion} from "../../package/game-version.mjs";
 import {loadRemoteMetadata} from '../../src/launcher/remote-metadata.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,
@@ -53,10 +54,10 @@ export function canInstallGameData({siteManifest, releaseCatalog}: Pick<Metadata
       (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
 }
 /** Older hosted runtimes may already carry the DATA through their own preload. */
-export function hasBundledGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
-  const hosted = siteManifest?.games[game];
-  return !!hosted && siteManifest?.shared.resourceMode === 'hosted' && !releaseCatalog?.games[game] &&
-    PRODUCT_GAMES[game].dataProvider === 'emscripten-preload' && !hosted.gameData.source && !productRequiresImport(game);
+export function hasBundledGameData({siteManifest,releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  const hosted=siteManifest?.games[game];
+  return !!hosted && siteManifest?.shared.resourceMode==='hosted' && !releaseCatalog?.games[game] &&
+    legacyPreloadGameData(game,hosted.gameData) && !hosted.gameData.source && !productRequiresImport(game);
 }
 export interface MetadataServiceOptions {
   /** Deployment document/root URL, not a selected client route. */

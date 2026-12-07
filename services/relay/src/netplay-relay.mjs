@@ -537,7 +537,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       disableCheatMovement: false,
       ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
-      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false,reworkPoFV:false} : {}),
+      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:true,reworkPoFV:false} : {}),
       ...(id.startsWith("th15mp-")
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
@@ -2034,7 +2034,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobby.visibility = initialPolicy?.visibility === 'private' ? 'private' : 'public';
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
-    if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority===true;
+    if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority!==false;
     if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=initialPolicy?.reworkPoFV===true;
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
     if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=initialPolicy?.disableFocus===true;
@@ -3209,7 +3209,7 @@ server.on('connection', (socket, request) => {
       visibility: url.searchParams.get('visibility'),
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
       unrated: url.searchParams.get('unrated') === '1',
-      disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') === '1',
+      disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') !== '0',
       reworkPoFV: url.searchParams.get('reworkPoFV') === '1',
       disableFocus: url.searchParams.has('disableFocus') ? url.searchParams.get('disableFocus') === '1' : undefined,
       showHitboxes: url.searchParams.get('showHitboxes') === '1',

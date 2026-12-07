@@ -3,7 +3,7 @@ import { ArrowLeft, Settings2 } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { Button } from '../../ui/button';
 import { useContentMotion } from '../../ui/use-surface-motion';
-import { bookArtwork } from './game-book-artwork';
+import { bookArtwork } from './book-artwork';
 import { GameDetailFavorite, GameDetailIdentity, GameDetailMetrics } from './GameDetailChrome';
 import type { LibraryProduct } from './products';
 import './book-game-detail.css';

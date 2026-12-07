@@ -249,7 +249,37 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
+      if (['th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+        if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
+        const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
+        const previous=hostManifest.games[game];
+        const before=JSON.parse(await readFile(resolve(appRoot,previous.package.descriptor),'utf8'));
+        const descriptorBytes=await readFile(resolve(resources,entry.package.descriptor));
+        const descriptor=JSON.parse(descriptorBytes);
+        const inventory=JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)),'utf8'));
+        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory});
+        await writeFile(resolve(appRoot,entry.package.descriptor),descriptorBytes);
+        hostManifest.games[game]=entry;catalog.games[game]=entry.package;
+        continue;
+      }
       if (game === "th075" && Object.hasOwn(hostManifest.games, game) && Object.hasOwn(runtimeRelease.games, game)) {
+        if (entry.gameData.path === 'th075.resources.json') {
+          if (!externalInventoryOption) throw Error('th075: independent resources require verified external inventory');
+          const {assertTh075ResourceUpdate} = await import('../lib/th075-resource-parameters.mjs');
+          const descriptorBytes = await assertTh075ResourceUpdate({site: appRoot, resources,
+            previous: hostManifest.games[game], entry, runtime: runtimeRelease.games[game]});
+          const approved = JSON.parse(await readFile(resolve(resources, 'resource-inventory.json'), 'utf8'));
+          const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+          for (const file of Object.values(JSON.parse(descriptorBytes).files)) {
+            if (!isDeepStrictEqual(approved['/' + file.source], inventory['/' + file.source])) {
+              throw Error('th075: supplied inventory differs from approved resource inventory');
+            }
+          }
+          await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
+          hostManifest.games[game] = entry;
+          catalog.games[game] = entry.package;
+          continue;
+        }
         const {validatePackageDescriptor} = await import('../package/package-descriptor.mjs');
         const old = hostManifest.games[game];
         const previous = old.th075MultiplayerAssets;
@@ -296,7 +326,16 @@ if (runtimeOption) {
         catalog.games[game] = entry.package;
         continue;
       }
-      if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
+      if (Object.hasOwn(hostManifest.games, game)) {
+        const {assertPackageIdentityRepair} = await import('../lib/package-identity-repair.mjs');
+        const bytes = await assertPackageIdentityRepair({site: appRoot, resources, game,
+          previous: hostManifest.games[game], entry});
+        await writeFile(resolve(appRoot, entry.package.descriptor), bytes);
+        hostManifest.games[game] = entry;
+        catalog.games[game] = entry.package;
+        continue;
+      }
+      if (!Object.hasOwn(runtimeRelease.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
       }

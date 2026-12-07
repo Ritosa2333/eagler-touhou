@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {assertPortableRuntimeSources} from '../../../launcher/lib/runtime-generations.mjs';
 import {DATA_SCHEMA,DATA_MAGIC,DATA_LAYOUT_SPEC} from '../web/managed-data.mjs';
+import {importOpening,OPENING_ASSET,MISS_ASSET} from './original-opening.mjs';
 const port = resolve(fileURLToPath(new URL('..', import.meta.url))), repo=resolve(port,'../..');
 const args = Object.fromEntries(process.argv.slice(2).map(arg => { const at=arg.indexOf('='); return [arg.slice(2,at<0?undefined:at),at<0?true:arg.slice(at+1)]; }));
 if(args['print-inputs']) await printPC98Inputs({port,game:'th01'});
@@ -13,7 +14,14 @@ const source = resolve(args.source||port), web=resolve(source,'web');
 const sourceIdentity=args.source?null:JSON.parse(await readFile(resolve(port,'source-import.json'),'utf8'));
 const privateInputs=new Set(sourceIdentity?.resources||[]);
 const assets=resolve(args.assets||web);
+const originalDisc=args['original-disc']||process.env.PC98_TH01_ORIGINAL_DISC;
+const originalAssets=originalDisc ? await importOpening(resolve(originalDisc)) : new Map();
+if (!originalDisc) for (const name of [OPENING_ASSET,MISS_ASSET]) {
+  try {originalAssets.set(name,await readFile(resolve(assets,name)));}
+  catch(error){if(error.code!=='ENOENT')throw error;}
+}
 async function readInput(name){
+  if(originalAssets.has(name))return originalAssets.get(name);
   if(name==='game.wasm'){
     return await readFile(resolve(web,name));
   }
@@ -31,7 +39,7 @@ async function files(directory,prefix='') {
   }
   return result.sort();
 }
-const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs])].sort().filter(name=>name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
+const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs,...originalAssets.keys()])].sort().filter(name=>(!args['skip-optional-music']||!/^bgm\/akyu\/\d{2}\.opus$/.test(name))&&name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
 const input=[]; for(const name of names) { const bytes=await readInput(name); input.push({path:name,bytes:bytes.length,sha256:sha(bytes)}); }
 if(args['print-package-inputs']) { console.log(JSON.stringify({game:'th01',kind:'managed-import',inputs:input})); process.exit(0); }
 const destination=resolve(args['output-root']||port);await mkdir(destination,{recursive:true});

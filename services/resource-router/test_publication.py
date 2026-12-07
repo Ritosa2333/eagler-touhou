@@ -128,6 +128,99 @@ class PublicationTests(unittest.TestCase):
         p.catalog({'source': str(self.root), 'output': str(output)})
         self.assertEqual(p.read(output)['files'], self.authority['files'])
 
+    def active_site(self, root, source, requirement=None, components=None):
+        p.atomic(root / 'release-manifest.json', {'releaseId': root.name})
+        p.atomic(root / 'deployment.json', {'files': []})
+        p.atomic(root / 'site-manifest.json', {'games': {'th075': {'package': {'descriptor': 'current.package.json'}}}})
+        p.atomic(root / 'current.package.json', {'runtimeRequirement': requirement or {'dataFile': 'game-data'},
+                 'components': components or {}, 'files': {
+                     'game-data': {**self.entry, 'source': source},
+                     'image': {**self.entry, 'source': 'games/th075/resources/image.z'},
+                     'font': {**self.entry, 'source': 'shared/font.otf'}}})
+
+    def test_active_test_and_production_resources_share_one_authority(self):
+        production, candidate = self.root / 'production', self.root / 'test'
+        self.active_site(candidate, 'games/th075/resources/new.json',
+                         {'dataFile': 'game-data', 'th075Resources': 1},
+                         {'resources': {'type': 'resource', 'files': ['image']}})
+        self.active_site(production, 'games/th075/old.data', {'dataFile': 'game-data', 'th075Resources': 1},
+                         {'resources': {'type': 'resource', 'files': ['image']}})
+        config = {'source': str(production), 'additionalSources': [str(candidate)], 'output': str(self.catalog)}
+        p.catalog(config)
+        result = p.read(self.catalog)
+        self.assertEqual(result['releaseId'], 'production')
+        self.assertIn('/games/th075/old.data', result['files'])
+        self.assertIn('/games/th075/resources/new.json', result['files'])
+        self.assertTrue(result['files']['/games/th075/resources/image.z']['original'])
+        self.assertFalse(result['files']['/shared/font.otf']['original'])
+        before = self.catalog.read_bytes()
+        descriptor = p.read(candidate / 'current.package.json')
+        descriptor['files']['font']['sha256'] = 'a' * 64
+        p.atomic(candidate / 'current.package.json', descriptor)
+        with self.assertRaisesRegex(ValueError, 'Conflicting active resource'):
+            p.catalog(config)
+        self.assertEqual(self.catalog.read_bytes(), before)
+
+    def test_route_publication_refreshes_active_catalog_before_reading_node_reports(self):
+        config = {'source': str(self.root), 'output': str(self.catalog), 'lock': str(self.root / 'catalog.lock')}
+        filename = self.root / 'authority-config.json'; p.atomic(filename, config)
+        with patch.object(p, 'catalog') as refresh:
+            with self.assertRaises(RuntimeError):
+                p.routes({'catalogConfig': str(filename), 'catalog': str(self.catalog), 'nodes': [],
+                          'report': str(self.root / 'routes-report.json'), 'origins': ['https://play.example']})
+            refresh.assert_called_once_with(config)
+
+    def test_every_declared_original_archive_has_the_original_resource_policy(self):
+        p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
+        p.atomic(self.root / 'deployment.json', {'files': []})
+        p.atomic(self.root / 'site-manifest.json', {'games': {'th06': {'package': {'descriptor': 'th06.package.json'}}}})
+        files = {key: dict(source='games/th06/' + key + '.dat', bytes=4, sha256=self.entry['sha256']) for key in ('primary', 'stage')}
+        files['font'] = dict(source='shared/unifont.otf', bytes=4, sha256=self.entry['sha256'])
+        p.atomic(self.root / 'th06.package.json', dict(runtimeRequirement=dict(dataFile='primary', dataFiles=['primary', 'stage']), files=files, components={}))
+        output = self.root / 'authority.json'
+        p.catalog(dict(source=str(self.root), output=str(output)))
+        result = p.read(output)['files']
+        self.assertTrue(result['/games/th06/primary.dat']['original'])
+        self.assertTrue(result['/games/th06/stage.dat']['original'])
+        self.assertFalse(result['/shared/unifont.otf']['original'])
+
+    def test_chunked_game_and_language_packages_share_the_authority_catalog(self):
+        p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
+        p.atomic(self.root / 'deployment.json', {'files': []})
+        language = 'games/th128/languages/9d39f22da6c2e84e/language.package.json'
+        data_part = 'games/th128/original/v1/objects/00/' + '0' * 64 + '.bin'
+        language_part = 'objects/11/' + '1' * 64 + '.bin'
+        p.atomic(self.root / 'site-manifest.json', {'games': {'th128': {
+            'package': {'descriptor': 'th128.package.json'},
+            'th128LanguagePacks': {'normal': {'ja': language}, 'multiplayer': language}}}})
+        p.atomic(self.root / 'th128.package.json', {
+            'runtimeRequirement': {'dataFile': 'game-data'}, 'components': {},
+            'files': {'game-data': {**self.entry, 'source': 'games/th128/th128.dat',
+                                  'parts': [{**self.entry, 'source': data_part}]}}})
+        p.atomic(self.root / language, {'schema': 'eagler-touhou/th128-language/1',
+            'game': 'th128', 'revision': '9d39f22da6c2e84e',
+            'file': {**self.entry, 'source': 'language.zip',
+                     'parts': [{**self.entry, 'source': language_part}]}})
+        output = self.root / 'authority.json'
+        p.catalog({'source': str(self.root), 'output': str(output)})
+        files = p.read(output)['files']
+        self.assertTrue(files['/' + data_part]['original'])
+        self.assertFalse(files['/' + language]['original'])
+        self.assertFalse(files['/games/th128/languages/9d39f22da6c2e84e/' + language_part]['original'])
+        self.assertEqual(files['/' + language]['sha256'], p.hashlib.sha256((self.root / language).read_bytes()).hexdigest())
+        self.assertEqual(len(files), 3, 'Only physical parts and the language manifest are routed')
+        pack = p.read(self.root / language)
+        published = self.root / 'published-language-inventory.json'
+        p.atomic(published, {key: value for key, value in files.items() if not value['original']})
+        (self.root / language).unlink()
+        p.catalog({'source': str(self.root), 'output': str(output), 'th128LanguageInventory': str(published)})
+        self.assertEqual(p.read(output)['files'], files, 'External metadata reuses the existing verified authority input')
+        pack['revision'] = 'wrong'
+        p.atomic(self.root / language, pack)
+        with self.assertRaisesRegex(ValueError, 'Invalid language package'):
+            p.catalog({'source': str(self.root), 'output': str(output)})
+        self.assertEqual(p.read(output)['files'], files, 'Invalid metadata cannot replace the verified catalog')
+
     def test_route_publication_requires_a_download_node_for_each_game_resource(self):
         response = unittest.mock.MagicMock()
         response.__enter__.return_value.status = 200

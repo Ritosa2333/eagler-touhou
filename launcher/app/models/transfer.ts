@@ -84,6 +84,7 @@ export function createTransferModel({translate: t, context, ports, frames,
   let installation: ReturnType<GameDownloads['getSnapshot']> | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | null = null, midiTimer: ReturnType<typeof setTimeout> | null = null;
   let networkFrame: number | null = null, midiFrame: number | null = null;
+  let runtimeMusicVisible = false;
   let snapshot: TransferSnapshot = Object.freeze({slow: false, canSkip: false, hidden: true, kind: '', mode: '', title: t('player.loading'), label: t('player.gameData'),
     amount: '0 / 0 MiB', barWidth: '0%', speedText: '0 KiB/s', etaText: '--:--', indeterminate: false,
     networkOwned: false, installationOwned: false, networkActive: false, warningVisible: false, warningText: '', retryVisible: false,
@@ -141,6 +142,7 @@ export function createTransferModel({translate: t, context, ports, frames,
   function hideLater() {if (disposed) return; clearHide(); hideTimer = timers.setTimeout(hide, 2200);}
   function show(message: TransferPresentation) {
     if (disposed) return;
+    runtimeMusicVisible = false;
     ports.noteGameDataTransfer?.(message); clearHide();
     const loaded = Number(message.loaded) || 0, total = Number(message.total) || 0, instant = Number(message.speed) || 0;
     const mode = message.mode ?? ''; if (snapshot.mode !== mode) speed = 0;
@@ -157,7 +159,15 @@ export function createTransferModel({translate: t, context, ports, frames,
       etaText: message.phase !== 'converting' && total && speed > 1024 ? transferClock((total - loaded) / speed) : '--:--'});
   }
   function runtimeTransfer(message: unknown) {
-    const progress = transferPresentation(message); show(progress);
+    const progress = transferPresentation(message);
+    const complete = progress.completed || Number(progress.total) > 0 && Number(progress.loaded) >= Number(progress.total);
+    // Runtime resource acknowledgements describe mounted bytes, not a new
+    // download. Background OGG mounts must not reopen the network surface.
+    if (progress.mode === 'ogg' && complete && !progress.failed && context().launched) {
+      if (runtimeMusicVisible && !snapshot.warningVisible) {hideLater(); runtimeMusicVisible = false;}
+      return;
+    }
+    show(progress); runtimeMusicVisible = progress.mode === 'ogg';
     // Resource adapters report per-file completion after the network request
     // has ended. Their final mount must not leave an ownerless music panel.
     if ((progress.mode === 'ogg' || progress.completed && context().launched) && !progress.failed && !snapshot.warningVisible && (progress.completed || Number(progress.total) > 0 && Number(progress.loaded) >= Number(progress.total))) hideLater();

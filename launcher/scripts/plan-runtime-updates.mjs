@@ -6,11 +6,6 @@ const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame] =
 if (![4, 6, 7].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
   throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME]]");
 }
-const alignmentGame = process.env.LAUNCHER_RUNTIME_ALIGNMENT;
-if (alignmentGame && (alignmentGame !== "th10" || !releaseManifestFile)) {
-  throw new Error("Runtime alignment requires a published TH10 release baseline");
-}
-
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url), maxBuffer: 32 * 1024 * 1024 });
 git("merge-base", "--is-ancestor", base, head);
 const paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0").filter(Boolean);
@@ -21,9 +16,6 @@ const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
 ).toString("base64")}`);
 
 const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
-if (alignmentGame && !nextCatalog.PRODUCT_GAMES[alignmentGame]) {
-  throw new Error(`${alignmentGame}: test alignment requires a registered game`);
-}
 const previousConfig = config(base), nextConfig = config(head);
 const previousWorkspace = workspace(base), nextWorkspace = workspace(head);
 const catalogPaths = new Set([
@@ -100,6 +92,11 @@ const languageBuilderChanged = paths.some(path => (
 const contentPackagingChanged = paths.some(path => [
   "launcher/lib/content-definition.mjs",
 ].includes(path));
+let previousContent, nextContent;
+if (contentPackagingChanged) {
+  const {contentAtRevision} = await import('./import-release-content.mjs');
+  [previousContent,nextContent] = await Promise.all([contentAtRevision(git,base),contentAtRevision(git,head)]);
+}
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
@@ -181,12 +178,11 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
-    path === `launcher/lib/${game}-resource-parameters.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
     (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
   const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
-  const sharedRebuild = shared.some(path => (path.startsWith("common/formats/") ? consumedFormats.has(path) :
+  const sharedRebuild = owners.length > 0 && shared.some(path => (path.startsWith("common/formats/") ? consumedFormats.has(path) :
     !sharedSource(path) || [...(consumers.get(path) ?? [])].some(file => owners.some(owner => file.startsWith(`${owner.path}/`)))) && (!importGame || ![
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
   ].includes(path)));
@@ -194,28 +190,24 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
+  // A shared builder update does not introduce an unrelated unpublished title.
+  if (siteManifestFile && !published && game !== importGame && !ownerChanges.length && !gameConfigChanged &&
+      !productChanged && !contentChanged && !runtimeAssemblyChanged) continue;
   if (importGame && game !== importGame &&
       (rebuild || contentChanged || languageChanged || runtimeAssemblyChanged ||
        !isDeepStrictEqual(previousProduct, product))) {
     throw new Error(`${game}: an unrelated change requires a separate release`);
   }
-  const resources = importGame ? false : contentChanged || productChanged || contentPackagingChanged || languageChanged;
+  const resources = importGame ? false : contentChanged || productChanged ||
+    !!previousContent && !isDeepStrictEqual(previousContent[game],nextContent[game]) || languageChanged;
   let recipe;
-  if (game === alignmentGame) {
-    if (importGame || rebuild || resources || !variantsPublished) {
-      throw new Error(`${game}: test alignment requires an otherwise unchanged published Runtime`);
-    }
-    recipe = "published-copy";
-  }
   if (variantsPublished && !resources && !nativeInputsChanged && !importGame) {
     if (game === "th12" && reporterChanged && ownerChanges.length === 0) recipe = "crash-reporter";
-    if ((game === "th06" || game === "th07") && ownerChanges.length === 1 &&
-        ownerChanges[0] === `ports/${game}/resources/shell.html`) recipe = "shell";
   }
-  if (rebuild || resources || runtimeAssemblyChanged || game === importGame || game === alignmentGame) {
+  if (rebuild || resources || runtimeAssemblyChanged || game === importGame) {
     updates.push({
       game,
-      rebuild: rebuild || game === "th075" && resources || game === importGame || game === alignmentGame,
+      rebuild: rebuild || game === "th075" && resources || game === importGame,
       resources,
       testOnly: product.testOnly === true,
       newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),

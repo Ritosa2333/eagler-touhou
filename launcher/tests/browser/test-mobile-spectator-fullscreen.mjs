@@ -4,9 +4,10 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const source = path => readFile(new URL('../../' + path, import.meta.url), 'utf8');
-const [playerStyles, systemStyles, spectatorStyles, view, caret] = await Promise.all([
+const [playerStyles, systemStyles, spectatorStyles, playbackStyles, replayStyles, view, caret] = await Promise.all([
   source('public/styles.css'), source('app/ui/system.css'),
-  source('app/components/player/spectator-playback.css'), source('app/shared/spectator-timeline-view.mjs'),
+  source('app/components/player/spectator-playback.css'), source('app/components/player/playback-fullscreen.css'),
+  source('app/components/player/replay-workspace.css'), source('app/shared/spectator-timeline-view.mjs'),
   source('public/assets/room-caret-right.svg'),
 ]);
 const viewUrl = 'data:text/javascript;base64,' + Buffer.from(view).toString('base64');
@@ -26,7 +27,7 @@ try {
           <div id="gameViewport" class="game-viewport"><iframe id="gameFrame" srcdoc="&lt;body style='background:#000'&gt;"></iframe></div>
           <div class="player-information-column"><div class="${score ? 'th09-playback-host' : 'spectator-playback-host'}" data-compact-spectator></div></div>
         </section></body></html>`);
-      for (const content of [`@layer foundation {${playerStyles}}`, systemStyles, spectatorStyles]) await page.addStyleTag({content});
+      for (const content of [`@layer foundation {${playerStyles}}`, systemStyles, spectatorStyles, playbackStyles]) await page.addStyleTag({content});
       if (width > height) await page.$eval('#player', player => player.requestFullscreen({navigationUI:'hide'}));
       await page.mouse.wheel({deltaY: 500});
       await page.evaluate(async ({url, caretUrl, score}) => {
@@ -86,7 +87,44 @@ try {
       assert.equal(await page.$eval('html', root => getComputedStyle(root).scrollbarGutter), 'stable');
     }
   }
-  console.log('PASS: mobile fullscreen spectator summary, controls, and viewport containment');
+  for (const replay of [false,true]) {
+    await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,isLandscape:false});
+    await page.goto('about:blank');
+    await page.setContent(`<!doctype html><html data-ui-app style="--kit-background:white"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=contain">
+      <style>@layer properties,foundation,theme,base,components,utilities;</style>
+      <body><main style="height:200vh;background:white"></main><section id="player" class="player open ${replay ? 'replay-workspace' : ''}">
+      <div class="player-stage" ${replay ? '' : 'style="display:contents"'}><div id="gameViewport" class="game-viewport">
+      <iframe id="gameFrame" srcdoc="&lt;body style='margin:0;background:#000'&gt;&lt;div style='position:absolute;inset:25% 30%;background:#346536'&gt;&lt;/div&gt;"></iframe>
+      </div></div></section></body></html>`);
+    for (const content of [`@layer foundation {${playerStyles}}`, systemStyles, replayStyles, playbackStyles]) await page.addStyleTag({content});
+    await page.evaluate(async replay => {
+      const player=document.getElementById('player');
+      if (!replay) player.setAttribute('data-mobile-spectator-fullscreen','');
+      window.playbackDocument=document.getElementById('gameFrame').contentDocument;
+      await (replay ? document.getElementById('gameViewport') : player).requestFullscreen({navigationUI:'hide'});
+    },replay);
+    for (const [width,height] of [[390,844],[852,393],[390,844]]) {
+      await page.setViewport({width,height,isMobile:true,hasTouch:true,isLandscape:width>height});
+      await page.waitForFunction((w,h)=>innerWidth===w&&innerHeight===h,{},width,height);
+      const state=await page.evaluate(()=>{
+        const size=element=>{const {x,y,width,height}=element.getBoundingClientRect();return [x,y,width,height];};
+        const colors=[document.documentElement,document.body,document.fullscreenElement,document.getElementById('gameViewport')].map(node=>getComputedStyle(node).backgroundColor);
+        const frame=document.getElementById('gameFrame');
+        return {target:document.fullscreenElement.id,fullscreen:size(document.fullscreenElement),frame:size(frame),sameDocument:frame.contentDocument===window.playbackDocument,colors};
+      });
+      assert.deepEqual(state,{target:replay?'gameViewport':'player',fullscreen:[0,0,width,height],frame:[0,0,width,height],sameDocument:true,colors:Array(4).fill('rgb(0, 0, 0)')});
+      const screenshot=Buffer.from(await page.screenshot()).toString('base64');
+      const corners=await page.evaluate(async base64=>{
+        const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();
+        const canvas=new OffscreenCanvas(image.width,image.height), context=canvas.getContext('2d');context.drawImage(image,0,0);
+        return [[0,0],[image.width-1,0],[0,image.height-1],[image.width-1,image.height-1]].map(([x,y])=>Array.from(context.getImageData(x,y,1,1).data));
+      },screenshot);
+      assert.deepEqual(corners,Array(4).fill([0,0,0,255]),'the rotated frame and its letterbox stay opaque black');
+    }
+    await page.evaluate(()=>{document.querySelector('#player').removeAttribute('data-mobile-spectator-fullscreen');return document.exitFullscreen();});
+    assert.equal(await page.$eval('html', root=>getComputedStyle(root).scrollbarGutter),'stable');
+  }
+  console.log('PASS: mobile spectator controls and portrait–landscape fullscreen coverage in live and replay');
 } finally {
   await browser.close();
 }

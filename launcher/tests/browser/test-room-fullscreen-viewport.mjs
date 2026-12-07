@@ -18,6 +18,7 @@ import{createRoot}from'react-dom/client';
 import{RoomWorkspace}from'./app/components/room/RoomWorkspace.tsx';
 import{PlayerSurface}from'./app/components/player/PlayerSurface.tsx';
 import{TouchControlPreview}from'./app/components/settings/TouchControlPreview.tsx';
+import{FullscreenRoomRestartButton}from'./app/components/room/RoomRestartVote.tsx';
 import{LocaleProvider}from'./app/i18n.tsx';
 import './app/ui/foundation.css';
 import './app/ui/system.css';
@@ -32,6 +33,7 @@ const network={subscribe,getSnapshot:()=>0,metric:()=>({state:'connected',rtt:38
 function App(){
  const[host,setHost]=useState(null),[fullscreen,setFullscreen]=useState(false);
  const playing=params.has('playing'),inlineTouch=playing&&state.product==='th09mp'&&!fullscreen;
+ const joystick=playing&&state.product==='th06mp'&&matchMedia('(orientation:landscape)').matches;
  useLayoutEffect(()=>{
   if(!host||!inlineTouch)return;
   const frame=host.querySelector('#gameFrame');
@@ -42,8 +44,9 @@ function App(){
  },[host,inlineTouch]);
  useLayoutEffect(()=>{const changed=()=>setFullscreen(!!document.fullscreenElement);document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
  return <LocaleProvider locale="zh-CN">
-  <PlayerSurface open roomWorkspace={!fullscreen} editing={false} gameplayTouchOpacity={playing?1:undefined} onElement={setHost}>
-   {playing && <TouchControlPreview settings={{gameId:state.product==='th09mp'?'th09':'th06',options:{touchEnabled:true}}}/>}
+  <PlayerSurface open roomWorkspace={!fullscreen} editing={false} gameplayTouchOpacity={playing?1:undefined} gameplayTouchJoystick={joystick} onElement={setHost}>
+   {playing && <TouchControlPreview settings={{gameId:state.product==='th09mp'?'th09':'th06',options:{touchEnabled:true,touchMovementMode:joystick?'joystick':'touch-unlimited'}}}/>}
+   {playing&&fullscreen&&state.product==='th06mp'&&<FullscreenRoomRestartButton onRequest={noop}/>}
   </PlayerSurface>
   {host&&<RoomWorkspace visible={!fullscreen} service={service} network={network} context={{launched:params.has('playing'),previewReady:true,th09NetworkOverlayOpen:false,launchStage:null,touchEnabled:false,touchMovementMode:'joystick'}} assetUrl={p=>'/'+p} workspaceHost={host} workspaceStage={host.querySelector('.player-stage')} onLeave={noop} onCopyRoomCode={noop} onGuide={noop} onFullscreen={()=>host.requestFullscreen()} onOpenSettings={noop} settingsOpen={false} panel={null} onOpenPanel={noop} onClosePanel={noop}/>}
  </LocaleProvider>;
@@ -95,6 +98,20 @@ try {
       await page.click('.room-workspace-fullscreen');
       await page.waitForFunction(()=>!!document.fullscreenElement&&!document.querySelector('#player').classList.contains('room-workspace'));
       if (playing) assert.equal(await touchControlsHidden(), false, 'fullscreen exposes the gameplay touch controls');
+      if (playing && game==='th06mp') {
+        await page.waitForSelector('.room-restart-fullscreen', {visible:true});
+        const placement=await page.evaluate(showR=>{
+          const vote=document.querySelector('.room-restart-fullscreen'), escape=document.getElementById('touchEscape');
+          const restart=document.getElementById('touchRestart');restart.hidden=!showR;
+          const box=vote.getBoundingClientRect(), esc=escape.getBoundingClientRect();
+          const collisions=['touchRestart','touchFire','touchFocus','touchBomb','touchJoystick'].filter(id=>{
+            const r=document.getElementById(id).getBoundingClientRect();
+            return r.width>0&&r.height>0&&box.left<r.right&&box.right>r.left&&box.top<r.bottom&&box.bottom>r.top;
+          });
+          return {left:box.left-esc.left,gap:box.top-esc.bottom,collisions,clickable:vote.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))};
+        },cycle===1);
+        assert.deepEqual(placement,{left:0,gap:8,collisions:[],clickable:true},'fullscreen touch vote stays just below ESC with or without optional R');
+      }
       await page.evaluate(()=>document.exitFullscreen());
       await page.waitForSelector('#player.room-workspace');
       if (playing) assert.equal(await touchControlsHidden(), !inlineTouch, 'fullscreen exit restores the appropriate touch surface');

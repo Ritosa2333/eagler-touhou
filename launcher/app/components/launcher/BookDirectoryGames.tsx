@@ -9,10 +9,10 @@ import {BookMultiplayerMenuGroup} from './BookMultiplayerMenuGroup';
 import {BookRailGameIdentity} from './BookRailGameIdentity';
 import {useBookDisclosures} from './use-book-disclosures';
 import {impressFavorite} from './ink-feedback';
-import {beginFavoriteReorder,beginFilterReorder,useFavoriteReorder} from './favorite-reorder';
+import {useListLayoutMotion} from '../../ui/use-list-layout-motion';
 import {compareWorkNumbers,createLibraryProducts,groupMultiplayerWorks,multiplayerGroupLabelKey,type LibraryProduct,type MultiplayerGroup} from './products';
 import type {ProductId} from '../../../src/contracts/product-catalog.mts';
-import {bookArtwork} from './game-book-artwork';
+import {bookArtwork} from './book-artwork';
 import {BOOK_PREFERENCES_EVENT,readBookPreference,writeBookPreference,stringArray,matchesBookQuery} from './book-preferences';
 import './book-game-strip.css';
 import './directory-page.css';
@@ -58,10 +58,12 @@ export function BookProductMenu<Product extends ProductId>({products,value,asset
   </ActionMenu>;
 }
 
-export function BookDirectoryGames({products,selectedProduct,viewingProduct,productFilters,onProductFiltersChange,onSelect,interactive=true,favoriteProducts,onFavoriteProductsChange,renderContent}:{
+export function BookDirectoryGames({products,selectedProduct,viewingProduct,productFilters,onProductFiltersChange,onSelect,interactive=true,favoriteProducts,onFavoriteProductsChange,roomCounts,beforeGameChange,renderContent}:{
   products:readonly LibraryProduct[];selectedProduct?:string;productFilters?:readonly string[];
   viewingProduct?:string;onProductFiltersChange?(products:string[]):void;onSelect(id:string):void;interactive?:boolean;
   favoriteProducts?:readonly string[];onFavoriteProductsChange?(products:string[]):void;
+  roomCounts?:ReadonlyMap<string,number>;
+  beforeGameChange?(reason:'filter'|'favorite'):void;
   renderContent?(gameBar:ReactNode):ReactNode;
 }) {
   const {t}=useLocale();
@@ -70,7 +72,9 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const [query,setQuery]=useState('');
   const [menuOrder,setMenuOrder]=useState<readonly string[] | null>(null);
   const favorites=favoriteProducts??savedFavorites;
-  useFavoriteReorder('.book-lobby-tile', favorites);
+  const favoriteKey=JSON.stringify([...favorites].sort());
+  const stripMotion=useListLayoutMotion<HTMLDivElement>('.book-lobby-tile',favoriteKey);
+  const sidebarMotion=useListLayoutMotion<HTMLElement>('[data-lobby-rail-product]',favoriteKey,'slide');
   useEffect(()=>{
     if(favoriteProducts!==undefined)return;
     const refresh=()=>setFavorites(readBookPreference('multiplayer-favorites',[],stringArray));
@@ -80,7 +84,7 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const filters=productFilters??localFilters,viewProduct=viewingProduct??selectedProduct??'';
   const selected=filters.length?filters:viewProduct?[viewProduct]:[];
   const change=(ids:string[])=>{
-    beginFilterReorder();
+    beforeGameChange?.('filter');
     if(onProductFiltersChange)onProductFiltersChange(ids);
     else {setLocalFilters(ids);if(viewProduct)onSelect('');}
   };
@@ -88,7 +92,9 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const selectOnly=(id:string)=>change([id]);
   const reset=()=>change([]);
   const favorite=(id:string)=>{
-    beginFavoriteReorder();
+    stripMotion.capture();
+    sidebarMotion.capture();
+    beforeGameChange?.('favorite');
     if(favoriteProducts!==undefined){onFavoriteProductsChange?.(favorites.includes(id)?favorites.filter(value=>value!==id):[...favorites,id]);return;}
     const latest=readBookPreference('multiplayer-favorites',[],stringArray);
     writeBookPreference('multiplayer-favorites',latest.includes(id)?latest.filter(value=>value!==id):[...latest,id]);
@@ -127,17 +133,18 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
     <ActionMenu variant="selection" label={t('directory.games')} align="start" minimumWidth={280} className="book-lobby-picker"
       onOpenChange={open=>{if(open)setMenuOrder(favorites);}}
       trigger={<BookButton variant="action" size="icon" className="book-lobby-picker-trigger size-[var(--lobby-game-size)]" disabled={!interactive} aria-label={t('directory.games')}><List aria-hidden="true"/></BookButton>}>{choices}</ActionMenu>
-    <div className="book-lobby-icon-strip" id="lobbyGameRail"><BookButton variant="choice" size="icon" type="button" className="book-lobby-icon book-lobby-all" aria-label={t('directory.allGames')} aria-pressed={!selected.length} disabled={!interactive} onClick={reset}><LayoutGrid aria-hidden="true"/></BookButton>{groups.flatMap(group=>group.products).map(product=><div key={product.id} className="book-lobby-tile" data-selected={selected.includes(product.id)}>
+    <div ref={stripMotion.ref} className="book-lobby-icon-strip" id="lobbyGameRail"><BookButton variant="choice" size="icon" type="button" className="book-lobby-icon book-lobby-all" aria-label={t('directory.allGames')} aria-pressed={!selected.length} disabled={!interactive} onClick={reset}><LayoutGrid aria-hidden="true"/></BookButton>{groups.flatMap(group=>group.products).map(product=><div key={product.id} className="book-lobby-tile" data-selected={selected.includes(product.id)}>
       <BookButton variant="choice" size="icon" type="button" className="book-lobby-icon" title={product.title} aria-label={t('directory.viewGame',{game:product.title})} aria-pressed={selected.includes(product.id)} data-lobby-icon={product.id} disabled={!interactive} onClick={()=>selectOnly(product.id)}><ProductCover product={product}/><span className="book-lobby-short" aria-hidden="true">{product.shortTitle}</span></BookButton>
       <Checkbox.Root asChild checked={selected.includes(product.id)} disabled={!interactive} onCheckedChange={checked=>toggle(product.id,checked===true)}><BookButton variant="choice" className="book-lobby-tile-toggle" data-lobby-toggle={product.id} aria-label={t('directory.filterGame',{game:product.title})}>{checkmark(selected.includes(product.id))}</BookButton></Checkbox.Root>
     </div>)}</div>
   </nav>;
   return <>
-    <BookGameRail label={t('directory.gameFilter')} className="lobby-game-sidebar"
+    <BookGameRail railRef={sidebarMotion.ref} label={t('directory.gameFilter')} className="lobby-game-sidebar"
       search={{query,onChange:setQuery}} groups={railGroups} interactive={interactive}
       favorite={{ids:favorites, onToggle:favorite}}
       gameAction={product => ({
         label:t('directory.viewGame',{game:product.title}), selected:selected.includes(product.id),
+        roomCount:roomCounts?.get(product.id),
         onClick:() => selectOnly(product.id),
         selection:<Checkbox.Root asChild checked={selected.includes(product.id)} disabled={!interactive}
           onCheckedChange={checked=>toggle(product.id,checked===true)}>

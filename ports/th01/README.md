@@ -33,3 +33,27 @@ node ports/th01/tests/launcher-room-browser.mjs
 封面采用 THBWiki 原版外包装扫描，来源链接与 SHA-256 保存在 `artwork/cover-source.json`。原生逻辑来源包括 ReC98 `debloated` 提交 `28d59d31331e27fcbe61d1b65bd8c0cd618757d8`；构建产物 `NOTICE.html` 保留这一来源和图标许可。
 
 构建器默认使用当前 `ports/th01/web` 的代码；通过 `--assets=<原运行时 web 目录>` 提供游戏资源和预编译核心。`PC98_ASSETS_DIR` 可覆盖开发脚本默认的资源路径。源码基线与资源清单见 [source-import.json](source-import.json)，每次构建的实际输入哈希写入 `content/source.json`。
+
+### 原版开场
+
+用原运行时资源和 [PC-98 合集盘](https://archive.org/details/pc98-touhou-cd) 的 `pc98-touhou-cd.iso` 构建含 ZUN Soft 与标题演出的新版 `th01.data`：
+
+```sh
+node ports/th01/scripts/build-eagler.mjs --assets="<原运行时 web 目录>" --original-disc="<pc98-touhou-cd.iso>"
+```
+
+开发启动脚本也接受环境变量 `PC98_TH01_ORIGINAL_DISC`。原盘素材只写入本地资源包，开发 Launcher 通过同一安装入口读取新包。未包含开场素材的旧资源包继续直接进入标题菜单；选关练习与多人房间直接入场。
+
+单人开场在 HIT KEY 后从中线展开标题菜单框，边框到位后显示选项。START 以 16 级调色板渐隐切入神社，保留关卡逐字演出与原音效。最后一命耗尽后先播放灵梦倒地、交替滚屏与五向粒子，再显示续关。倒地和粒子取自原盘 `MIKO.PTN`，随同新版资源包装入。
+
+单人标题菜单的 ABOUT 展示同人改编来源与免责声明。联机玩家从各自视角看到约 75% 不透明的队友角色，自己的角色仍以全不透明绘制在最上层；观战保留原绘制。
+
+TH01 核心依次应用 [风转场](scripts/patch-sariel-wind.cjs)、[暂停调色板](scripts/patch-pause-palette.cjs)、[开球重置](scripts/patch-orb-reset.cjs)、[标题选项与联机视角](scripts/patch-player-view.cjs) 补丁。提交 `7b84957d6` 中的 `ports/th01/web/game.wasm` 已包含前两步，可直接作为开球重置补丁的输入：
+
+```sh
+npm ci --prefix ports/th01/scripts
+node ports/th01/scripts/patch-orb-reset.cjs <输入.wasm> <重置版.wasm>
+node ports/th01/scripts/patch-player-view.cjs <重置版.wasm> <输出.wasm>
+```
+
+四位调色板与渐变时间步使用 [PC-98 浏览器框架](../../common/browser/pc98-palette.mjs)；GRP 导入使用 [Pi 像素流解码器](../../common/pc98/pi-image.mjs)。TH01 自己定义原盘文件位置、过场编排与原生暂停／关卡／球规则。WASM 补丁绑定到对应的 TH01 核心。

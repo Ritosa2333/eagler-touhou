@@ -316,14 +316,27 @@ export function bindPlayerInput({
   const nativeKeyboard = (
     window.navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void>; unlock?(): void } }
   ).keyboard;
+  let wasFullscreen = false;
   // Fullscreen precedes Runtime preparation. Lock Escape at that boundary,
   // including long DATA/font startup, so a short press remains game input.
   const fullscreen = () => {
     zoom.cancelGesture();
-    if (session.nativeTouch.isFullscreen() && session.getSnapshot().playerOpen && !editing()) {
+    const isFullscreen = session.nativeTouch.isFullscreen();
+    const exitedFullscreen = wasFullscreen && !isFullscreen;
+    wasFullscreen = isFullscreen;
+    const {playerOpen, touchHelpOpen} = session.getSnapshot();
+    if (isFullscreen && playerOpen && !editing()) {
       void nativeKeyboard?.lock?.(lockCodes).catch(() => {});
       if (!(ios && touch.hasDirectPointers())) refocus();
-    } else if (!session.nativeTouch.isFullscreen()) nativeKeyboard?.unlock?.();
+    } else if (!isFullscreen) {
+      nativeKeyboard?.unlock?.();
+      // The browser can leave focus on the fullscreen button after exit.
+      const active = document.activeElement;
+      if (
+        exitedFullscreen && playerOpen && !editing() && !touchHelpOpen && runtime.getSnapshot().launched &&
+        (active === document.body || active?.id === 'fullscreenToggle') && !(ios && touch.hasDirectPointers())
+      ) refocus();
+    }
   };
   document.addEventListener('fullscreenchange', fullscreen);
   document.addEventListener('webkitfullscreenchange', fullscreen);

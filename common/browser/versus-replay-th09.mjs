@@ -23,14 +23,19 @@ export function createReplayPlayer({core,onState=()=>{},onError=()=>{},onFrame=(
     if(!step(1))throw Error('录像首帧无法播放');
   }
   function draw(time){
+    const began=performance.now();
     raf=0;
     if(closed||!bytes)return;
     try {
       if(document.hidden){clock.last=null;raf=requestAnimationFrame(draw);return;}
       const seeking=clock.target!==null;
       core._th09_replay_view_silent(+seeking);
+      const smoothing=!seeking&&!clock.paused&&clock.rate===1&&!native()[3];
+      if(smoothing)core._th09_replay_view_present?.(time,began,0);
       clock.tick(time,{position:()=>native()[1],ended:()=>!!native()[3],step:(index,last)=>step(+(index===0||last||(clock.target!==null&&native()[1]+1>=clock.target)))!==0});
       core._th09_replay_view_silent(+(clock.target!==null));
+      if(smoothing&&clock.target===null&&!native()[3])
+        core._th09_replay_view_present?.(time,began,Math.max(0,1-clock.credit)*1000/60);
       core._th09_audio_pump();
       core._th09_suspend(+(clock.paused||clock.target!==null||!!native()[3]));
       onFrame();if(time-lastReport>=100){lastReport=time;report();}

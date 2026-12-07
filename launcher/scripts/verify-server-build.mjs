@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseHtml } from "parse5";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
+import {validateResourceIndex} from '../lib/contracts/th075-content.mjs';
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
 import { runtimeFileNames } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
@@ -286,8 +287,15 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
   if (!product.musicCapabilities.midi && entry.music?.midi?.supported !== false) {
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
   }
+  if(game==='th075'){
+    for(const page of [entry.runtime,entry.multiplayerRuntime]){
+      const path=new URL(page,'https://site.invalid/').pathname.slice(1);
+      if(!/th075Resources\s*:\s*1/.test(await readFile(resolve(root,dirname(path),'shell.mjs'),'utf8')))throw Error('th075: Runtime cannot read independent resources');
+    }
+  }
   if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
-    const bytes = await readFile(resolve(root, "games", game, dataPath));
+    const descriptor = product.dataProvider === 'original-files' ? JSON.parse(await readFile(resolve(root, entry.package.descriptor), 'utf8')) : null;
+    const bytes = await readFile(descriptor ? resolve(root, descriptor.files[descriptor.runtimeRequirement.dataFile].source) : resolve(root, "games", game, dataPath));
     if (bytes.length !== identity.bytes || createHash("sha256").update(bytes).digest("hex") !== identity.sha256) throw new Error(`${game}: DATA identity mismatch`);
   } else if (resourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     const requiredShared = entry.offlineCompatibility?.requiredShared;
@@ -598,6 +606,16 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
         !descriptor.base?.files?.includes(dataFileId) || [...requiredSharedTargets].some(target => !baseTargets.has(target)) ||
         !oggOwnershipValid) {
       throw new Error(`${game}: Package Descriptor base/OGG ownership mismatch`);
+    }
+    if(game==='th075'){
+      if(descriptor.runtimeRequirement.th075Resources!==1)throw Error('th075: independent resource Package is required');
+      if(!games.shared.gameDataImportOnly){
+        const index=validateResourceIndex(JSON.parse(await readFile(resolve(root,descriptor.files[dataFileId].source),'utf8')));
+        for(const file of index.files){
+          const declaration=Object.values(descriptor.files).find(row=>row.target===file.path);
+          if(!declaration||declaration.sha256!==file.sha256||declaration.bytes!==file.bytes)throw Error('th075: Package and index differ');
+        }
+      }
     }
     for (const [fileId, file] of Object.entries(descriptor.files)) {
       if (await omittedData(descriptor,fileId)) continue;

@@ -443,7 +443,7 @@ export function SettingsBody({
             )}
           </SettingsSelect>
         </div>
-        <div id={id('musicOption')} hidden={!multiplayer && !th128 && !availability.ogg}>
+        <div id={id('musicOption')} hidden={!multiplayer && !th128 && !availability.ogg && !availability.midi}>
           <SettingsSelect
             id={id('musicSelect')}
             label={t('settings.music')}

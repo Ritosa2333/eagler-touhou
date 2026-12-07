@@ -79,7 +79,7 @@ export class SharedNetplay {
       throw Error('Runtime cannot apply the ReworkPoFV room setting');
     if(options.netplayDisableLocalChargePriority!==undefined&&typeof options.netplayDisableLocalChargePriority!=='boolean')
       throw Error('TH09 蓄力进度配置无效');
-    if(!this.core._th09_local_charge_priority(+(options.netplayDisableLocalChargePriority!==true)))
+    if(!this.core._th09_local_charge_priority(+(options.netplayDisableLocalChargePriority===false)))
       throw Error('TH09 蓄力进度设置失败');
     if(this.inGameSelection && (typeof this.core._th09_network_selection_begin!=='function'||typeof this.core._th09_spectator_prepare!=='function'))
       throw Error('TH09 Runtime 缺少游戏内选角，请更新 Runtime');

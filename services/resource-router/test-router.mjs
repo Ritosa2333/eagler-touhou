@@ -106,4 +106,35 @@ try {
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/missing/file.data'))).status,404);
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/%2e%2e/private'))).status,404);
  console.log('ordered mirror discovery, version preservation, language paths and identity gating verified');
+ service.close();
+ const languageIndex='/games/th128/languages/9d39f22da6c2e84e/language.package.json';
+ const languagePart='/games/th128/languages/9d39f22da6c2e84e/objects/00/'+ '0'.repeat(64)+'.bin';
+ const originalPart='/games/th128/original/version/objects/11/'+ '1'.repeat(64)+'.bin';
+ const support={bytes:4,sha256:'2'.repeat(64),original:false};
+ const originalPartFile={bytes:5,sha256:'3'.repeat(64),original:true};
+ const catalogFile=join(root,'resource-catalog.json');
+ const catalog={schema:'eagler-touhou/resource-publication/1',releaseId:'release-1',files:{
+  [languageIndex]:support,[languagePart]:support,[originalPart]:originalPartFile,
+ }};
+ await writeFile(join(root,'release-manifest.json'),JSON.stringify({releaseId:'release-1'}));
+ await writeFile(catalogFile,JSON.stringify(catalog));
+ await writeFile(inventoryFile,JSON.stringify({...matching,...catalog.files}));
+ await writeFile(otherInventory,JSON.stringify({...matching,[languageIndex]:support,[languagePart]:support}));
+ service=await start({port:0,sites:{'play.example':{root,catalogFile,nodes:[
+  {id:'a',origin:'https://a.example',weight:1,inventoryFile},
+  {id:'b',origin:'https://b.example',weight:1,emergency:true,inventoryFile:otherInventory},
+ ]}}});
+ for(const path of [languageIndex,languagePart]) {
+  const response=await request('/_eagler/resource-routes?path='+encodeURIComponent(path));
+  assert.equal(response.status,200);
+  assert.deepEqual(JSON.parse(response.body).sources,['https://a.example'+path,'https://b.example'+path],
+   'chunked language metadata and bytes use the same verified fallback pool');
+ }
+ const originalRoutes=await request('/_eagler/resource-routes?path='+encodeURIComponent(originalPart));
+ assert.deepEqual(JSON.parse(originalRoutes.body).sources,['https://a.example'+originalPart],
+  'support-only mirrors cannot serve original game parts');
+ catalog.releaseId='stale-release';await writeFile(catalogFile,JSON.stringify(catalog));await service.refresh();
+ const stale=JSON.parse((await request('/_status')).body);
+ assert.match(stale['play.example'].error,/does not match the active release/);
+ console.log('authoritative chunk catalog, fallback eligibility and release mismatch verified');
 } finally {service?.close();await rm(root,{recursive:true,force:true});}

@@ -793,7 +793,8 @@
 .book-category-row {
   transition: background-color var(--ui-surface-duration) var(--ui-surface-easing);
 }
-.book-category-row:hover {
+.book-category-row[data-single-action]:hover,
+.book-category-row:not([data-single-action]) > :is(.book-category-choice, .book-category-disclosure):not(:disabled):hover {
   background-color: color-mix(in srgb, var(--kit-foreground) 8%, transparent);
 }
 .book-category-row > :is(.book-category-choice, .book-category-disclosure) {
@@ -831,6 +832,20 @@
   padding: 0;
   color: var(--kit-muted-foreground);
 }
+.book-category-row > button.book-category-disclosure {
+  position: relative;
+}
+.book-category-row > button.book-category-disclosure::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid var(--kit-control-border);
+}
+.book-category-row > button.book-category-disclosure:focus-visible {
+  outline: 2px solid var(--kit-ring);
+  outline-offset: -2px;
+}
 .book-category-row > .book-category-disclosure svg {
   width: 16px;
   height: 16px;
@@ -843,7 +858,8 @@
 .book-category-row > .book-category-choice:focus-visible {
   outline: none;
 }
-.book-category-row:has(> .book-category-choice:focus-visible) {
+.book-category-row[data-single-action]:has(> .book-category-choice:focus-visible),
+.book-category-row:not([data-single-action]) > .book-category-choice:focus-visible {
   outline: 1px solid var(--kit-ring);
   outline-offset: -1px;
 }

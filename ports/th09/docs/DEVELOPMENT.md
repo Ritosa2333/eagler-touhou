@@ -112,16 +112,16 @@ th09 房间的「平衡补丁（ReworkPoFV）」默认关闭。房主在等待�
 
 该入口使用本地构建和固定输入，所需浏览器、DATA 与资源路径见下文浏览器验证配置。线上整局结束后自动保存、上传账号库、重新打开并播放或下载属于另一条验收链，需另外记录对局、程序身份和实际读回结果。
 
-回滚对局默认启用本地优先蓄力，房间选项「关闭本地优先的蓄力条进度」默认不勾选。P1 在等待室修改选项后，双方重新准备，开局后规则固定。
+回滚对局默认使用原版蓄力，房间选项「回滚不吞蓄力条」默认关闭。P1 在等待室开启本地优先蓄力后，双方重新准备，开局后规则固定。
 
-房间说明统一展示：「默认启用本地优先蓄力。勾选该选项后，使用原版蓄力逻辑和即时显示。」
+房间说明统一展示：「默认使用原版蓄力逻辑。开启后优先采用本机蓄力进度，录像会额外保存蓄力数据。」
 
-房间字段 `disableLocalChargePriority` 默认为 `false`，Launcher 将它作为 `configure.options.netplayDisableLocalChargePriority` 传入 Runtime：
+房间字段 `disableLocalChargePriority` 默认为 `true`，Launcher 将它作为 `configure.options.netplayDisableLocalChargePriority` 传入 Runtime：
 
 | 参数值 | 回滚对局行为 | 原生配置调用 |
 | --- | --- | --- |
-| `false`（默认） | 使用本地优先蓄力，双方同步已接受的本机进度 | `th09_local_charge_priority(1)` |
-| `true` | 使用原版蓄力逻辑，HUD 即时显示当前进度 | `th09_local_charge_priority(0)` |
+| `false` | 使用本地优先蓄力，双方同步已接受的本机进度 | `th09_local_charge_priority(1)` |
+| `true`（默认） | 使用原版蓄力逻辑，HUD 即时显示当前进度 | `th09_local_charge_priority(0)` |
 
 Runtime 在 HELLO 前完成配置，并将蓄力规则和批次协议纳入 gameplay ABI，核对双方的规则与交付协议身份。纯延迟模式使用原版蓄力逻辑。
 
@@ -130,6 +130,12 @@ Runtime 在 HELLO 前完成配置，并将蓄力规则和批次协议纳入 game
 恢复重算到原显示帧时，立即提交该帧的完整画面。技能停顿和等待输入期间，已到达的输入可以及时更新人物、弹幕和 HUD 的显示。端点绘制复用最后一次历史 tick 的 Draw，逻辑时钟、物理输入采样和音效保持各自原有节奏；跨回调的中间恢复状态继续保留上一张完整画面。
 
 网络包到达时也可触发同帧纠正，合并到已有的恢复任务中。即使下一次逻辑更新尚未到期，画面也能使用新收到的输入；只有已经到期的等待帧才可由网络唤醒继续推进。
+
+`web/tests/multiplayer/smoothness-browser.mjs` 默认使用原版蓄力、高刷中点画面和呈现后回滚。`RECOVERY_PHASE=before-present`、`MOTION_SMOOTHING=0` 和 `DISABLE_LOCAL_CHARGE_PRIORITY=0` 用于显式对照。自然流畅度检查关闭 `LIVE_COST`、`RENDER_WORK` 和 `PROFILE_CPU`，详细采样另行运行。
+
+`HEADED_CONTROL=1` 使用可见 Windows 浏览器。`PLAYWRIGHT_CHROMIUM_EXECUTABLE` 可指定本机 Chrome 或 Edge；报告记录实际程序身份与版本，不能用测试用 Chromium 的结果代替其他浏览器的验收。
+
+该检查设置 `RAF_OUTAGE_MS=500`、`INPUT_MODE=tape` 和 `FRAMES=1800` 时，暂停一侧真实显示回调半秒，继续收包并触发异步纠正。断言超时区间内输入和逻辑持续推进、GPU 绘制计数不增长，并校验双方确认状态。`th09_rollback_recovery_info` 版本 2 返回 `uint32[6]`，依次为版本、启用状态、回调数、重模拟帧数、末次耗时和峰值耗时，耗时单位为微秒；峰值复用已有计时，不逐帧保存样本。
 
 方向预测在 8 帧历史窗口内延续最近收到的方向键，与 Higan 的按键保持方式一致，让持续移动连贯地跨过技能切入与场地时停。收到实际松键或转向后，按对应帧纠正轨迹。炸弹和菜单操作使用真实输入，历史窗口继续限制预测距离。
 

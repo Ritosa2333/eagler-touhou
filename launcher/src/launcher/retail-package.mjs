@@ -4,16 +4,10 @@ import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseBgmTracks, readRetailArchive, readRetailBgmIndex, readRetailThaEntry} from './retail-archive.mjs';
 import {TH13_DATA_LAYOUT, TH13_DATA_MAGIC, TH13_DATA_SCHEMA, TH13_MUSIC_FILES, th13MusicRanges} from '../../lib/th13-content-layout.mjs';
+import {th075ResourcePackage} from '../../package/th075-resources.mjs';
 
 const MiB = 1024 * 1024;
-const flatSlots = {
-  th06: [
-    ['/eagler-hitbox.png', 40500], ['/紅魔郷CM.DAT', 935275], ['/紅魔郷ED.DAT', 2017777],
-    ['/紅魔郷IN.DAT', 760223], ['/紅魔郷MD.DAT', 306003], ['/紅魔郷ST.DAT', 2964458], ['/紅魔郷TL.DAT', 1040706],
-  ],
-  th07: [['/th07.dat', 23829135]],
-};
-const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 export function supportsRetailImport(game) {
@@ -31,16 +25,19 @@ export function retailRequiredFiles(game) {
   if (!supportsRetailImport(game)) return [];
   return game === 'th06' || game === 'th075' ? PRODUCT_CONTENT[game].original.files : [`${game}.dat`];
 }
+export function retailSupplementalTargets(game) {
+  return (PRODUCT_CONTENT[game]?.original.optionalFiles??[]).map(name=>'/'+name);
+}
 
 export function retailArchiveLimits(game) {
   const datLimit = game === 'th19' || game === 'th20' ? 600 * MiB : 128 * MiB;
   const limits = Object.fromEntries(retailRequiredFiles(game).map(name => [name.toLowerCase(), datLimit]));
   limits['msgothic.ttc'] = limits['unifont.otf'] = 64 * MiB;
+  for (const target of retailSupplementalTargets(game)) limits[target.slice(1)] = 2 * MiB;
   if (game === 'th075') {
     limits['th075.dat'] = 800 * MiB; limits['th075b.dat'] = 192 * MiB; limits['th075bgm.dat'] = 512 * MiB;
   } else if (game === 'th06') {
     for (const suffix of ['cm', 'ed', 'in', 'md', 'st', 'tl']) limits['th06_' + suffix + '.dat'] = datLimit;
-    limits['eagler-hitbox.png'] = 2 * MiB;
   } else {
     limits['thbgm.dat'] = 1024 * MiB;
   }
@@ -61,10 +58,10 @@ function indexSources(files, game) {
     const path = (file.archivePath || file.webkitRelativePath || file.name).toLowerCase();
     const slash = path.lastIndexOf('/');
     const name = path.slice(slash + 1);
-    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && name !== 'eagler-hitbox.png' &&
+    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && !retailSupplementalTargets(game).includes('/' + name) &&
         !(game === 'th13' && TH13_MUSIC_FILES.includes(name))) continue;
-    const th06Alias = game === 'th06' && /^th06_(cm|ed|in|md|st|tl)\.dat$/.exec(name);
-    const key = th06Alias ? path.slice(0, slash + 1) + `紅魔郷${th06Alias[1]}.dat` : path;
+    const alias = PRODUCT_CONTENT[game]?.original.aliases?.[name];
+    const key = alias ? path.slice(0, slash + 1) + alias.toLowerCase() : path;
     if (sources.has(key)) throw Error(`Duplicate input file: ${path}`);
     sources.set(key, file);
   }
@@ -78,33 +75,6 @@ function locateGameFolder(sources, required) {
   const complete = roots.filter(root => required.every(name => sources.has(root + name.toLowerCase()) || sources.has(name.toLowerCase())));
   if (complete.length !== 1) throw Error(complete.length ? 'The selection contains multiple copies of this game' : `Missing game files: ${required.join(', ')}`);
   return complete[0];
-}
-
-async function flatLayout(game) {
-  const slots = flatSlots[game];
-  let offset = 0;
-  const layout = slots.map(([path, size]) => {
-    const start = offset;
-    offset += size;
-    return [path, start, offset];
-  });
-  return {bytes: offset, layout: `sha256-${await sha256Hex(encoder.encode(JSON.stringify(layout)))}`};
-}
-
-async function flatGameData(game, archives, addFile, read) {
-  const chunks = [];
-  for (const [path, size] of flatSlots[game]) {
-    const name = path.slice(1), archive = archives.get(name);
-    const input = archive || await read(name, 2 * MiB);
-    if (input?.size === size) chunks.push(input);
-    else {
-      chunks.push(new Uint8Array(size));
-      // The native preload has fixed slot sizes. A differently sized archive
-      // is mounted by the existing Package resource path before native launch.
-      if (input) await addFile(path, input);
-    }
-  }
-  return new Blob(chunks);
 }
 
 async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, signal) {
@@ -184,12 +154,11 @@ export async function replaceTh128RetailLanguage(current, edition) {
   return {...current, files, components: {...current.components, language}, revision: await retailRevision(files)};
 }
 
-export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, loadTh128Language, languageAtLaunch = false, encodeOgg, compressResource, onTrack, onPackage, onDataProgress, signal}) {
+export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadResource, loadTh128Language, languageAtLaunch = false, encodeOgg, compressResource, reuseResource, onTrack, onPackage, onDataProgress, signal}) {
   const required = retailRequiredFiles(game);
   if (!required.length) throw Error('Original file conversion is unavailable for this game');
-  const flat = flatSlots[game] ? await flatLayout(game) : null;
-  const layout = flat?.layout ?? PRODUCT_CONTENT[game].dataLayout;
-  if (expected && (expected.layout !== layout || (flat && flat.bytes !== expected.bytes)))
+  const layout = PRODUCT_CONTENT[game].dataLayout;
+  if (expected && expected.layout !== layout && !(game === 'th075' && expected.layout === 'sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759'))
     throw Error('This Runtime uses a different game archive layout');
   signal?.throwIfAborted();
   const sources = indexSources(inputs, game);
@@ -222,6 +191,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
 
   const product = PRODUCT_GAMES[game];
   const files = {}, payloads = new Map(), base = [], music = [];
+  const resources075=[];
   const targets = new Set();
   async function addFile(target, blob, ids = base, id = `file-${payloads.size}`) {
     signal?.throwIfAborted();
@@ -237,13 +207,33 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const th13 = game === 'th13' ? await prepareTh13Data(archive, directory, read, encodeOgg, onTrack, signal) : null;
   let th075, tracks075;
   if (game === 'th075') {
-    const {th075Data, th075MusicTracks} = await import('./th075-retail.mjs');
-    th075 = await th075Data(archive, archives.get('th075b.dat'), signal, onDataProgress, compressResource);
+    const {th075Resources, th075MusicTracks} = await import('./th075-retail.mjs');
+    const converted = await th075Resources(archive, archives.get('th075b.dat'), {signal,onProgress:onDataProgress,compressResource,reuseResource});
+    const prepared = await th075ResourcePackage(converted.index,{layout});
+    Object.assign(files,prepared.descriptor.files);
+    for (const [id,file] of Object.entries(files)) {
+      const blob = id === 'game-data' ? prepared.payloads.get(id) : converted.payloads.get(file.target);
+      payloads.set(id,blob);targets.add(file.target);
+      if(id==='game-data')base.push(id);else resources075.push(id);
+    }
+    th075 = true;
     const soundtrack = await read('th075bgm.dat', limits['th075bgm.dat']);
     if (soundtrack) tracks075 = await th075MusicTracks(soundtrack);
   }
-  const data = th075 ?? th13?.data ?? (flat ? await flatGameData(game, archives, addFile, read) : archive);
-  await addFile(product.package.dataTarget, data, base, product.package.dataFileId);
+  if (!th075) await addFile(product.package.dataTarget, th13?.data ?? archive, base, product.package.dataFileId);
+  if (product.dataProvider === 'original-files') {
+    for (const name of required.slice(1)) await addFile('/' + name, archives.get(name));
+  }
+  const supplemental=[];
+  for (const target of retailSupplementalTargets(game)) {
+    const blob=await read(target.slice(1),2*MiB)??await loadResource?.(target);
+    if (!blob) continue;
+    if (blob.size<=0 || blob.size>2*MiB) throw Error('Invalid supplemental resource: '+target);
+    if (target.endsWith('.png') && String.fromCharCode(...new Uint8Array(await blob.slice(0,8).arrayBuffer()))!=='\x89PNG\r\n\x1a\n')
+      throw Error('Invalid PNG resource: '+target);
+    await addFile(target,blob,supplemental);
+  }
+  base.push(...supplemental);
   let edition;
   if (game === 'th128') {
     const row = files[product.package.dataFileId];
@@ -256,7 +246,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   }
   for (const target of new Set([...fontTargets, ...optionalFontTargets])) {
     const name = target.slice(1);
-    const blob = await read(name, 64 * MiB) ?? await loadFont?.(target);
+    const blob = await read(name, 64 * MiB) ?? await loadResource?.(target);
     if (!blob && !fontTargets.includes(target)) continue;
     if (!blob?.size || blob.size > 64 * MiB) throw Error(`Missing shared font: ${name}`);
     const header = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
@@ -304,8 +294,13 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   }
   function descriptor(version) {
     return {schema: PACKAGE_DESCRIPTOR_SCHEMA, game, gameVersion: 'original', revision: version,
-      runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout, ...(game === 'th128' ? {retailVorbis: 1} : {})},
+      runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout,
+        ...(game === 'th075' ? {th075Resources:1} : {}),
+        ...(product.dataProvider === 'original-files' ? {dataFiles: [...base.filter(id => /\.dat$/i.test(files[id].target)),...supplemental]} : {}),
+        ...(game === 'th128' ? {retailVorbis: 1} : {})},
       files, base: {files: base}, components: {
+        ...(resources075.length?{resources:{type:'resource',files:resources075}}:{}),
+        ...(supplemental.length?{'extra-resources':{type:'resource',files:supplemental}}:{}),
         ...(music.length ? {ogg: {type: game === 'th128' ? 'ogg' : 'music', files: music}} : {}),
         ...(edition ? {language: {type: 'language', entries: []}} : {}),
       }};

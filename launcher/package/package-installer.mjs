@@ -9,6 +9,7 @@ import {
   commitPendingPackageGeneration,
   garbageCollectPackageStore,
   putPendingPackageObject,
+  putPendingPackageObjects,
   refreshPendingPackageOperation,
   packageMimeType,
   verifyPackageObject,
@@ -179,9 +180,21 @@ async function installPackageFromAcquisitionExclusive({
       reportTotals();
     }
     reportTotals();
+    let batch=[],batchBytes=0;
+    async function flushBatch() {
+      if(!batch.length)return;
+      throwIfAborted(signal);
+      const stored=await putPendingPackageObjects(descriptor.game,generation.id,batch,{...storeOptions,operationId:owner});
+      generation=stored.generation;
+      for(const {fileId}of batch){markCompleted(fileId);onProgress?.({completed,total:resolvedDesiredFileIds.length,fileId,found:true});}
+      batch=[];batchBytes=0;
+    }
     for (const fileId of plan.needs) {
       throwIfAborted(signal);
       const declaration = descriptor.files[fileId];
+      // Publish a buffered identical object before consulting the shared hash
+      // index so duplicate logical paths never acquire the same bytes twice.
+      if(declaration.sha256&&batch.some(row=>row.sha256===declaration.sha256))await flushBatch();
       const verified = declaration?.sha256 && declaration?.bytes != null
         ? await readVerifiedPackageObjectBySha256(declaration.sha256, declaration.bytes)
         : null;
@@ -217,6 +230,13 @@ async function installPackageFromAcquisitionExclusive({
             throw new Error(`${fileId}: Package file SHA-256 mismatch`);
           }
         }
+        if(descriptor.runtimeRequirement?.th075Resources===1) {
+          if(batch.length&&batchBytes+acquiredBytes>16*1024*1024)await flushBatch();
+          batch.push({fileId,value:acquired,type:acquired?.type||packageMimeType(declaration.source),sha256:actualHash,objectId:`obj-${actualHash}`});
+          batchBytes+=acquiredBytes;
+          if(batch.length>=64||batchBytes>=16*1024*1024)await flushBatch();
+          continue;
+        }
         const stored = await putPendingPackageObject(descriptor.game, generation.id, fileId, acquired, {
           ...storeOptions,
           type: acquired?.type || packageMimeType(declaration.source),
@@ -234,6 +254,7 @@ async function installPackageFromAcquisitionExclusive({
       onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: acquiredBytes >= 0 });
       throwIfAborted(signal);
     }
+    await flushBatch();
     // Cancellation is honored until the commit transaction begins. Once the
     // transaction has committed, the operation is complete and later aborts
     // do not masquerade as a rollback.

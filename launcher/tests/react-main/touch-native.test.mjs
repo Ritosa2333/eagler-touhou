@@ -8,26 +8,54 @@ import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const project = fileURLToPath(new URL('../../', import.meta.url));
-let work, createTouchNativePorts;
+let work, createTouchNativePorts, playbackFullscreenOrientation;
 before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true});
   work = await mkdtemp(resolve(project, '.cache/react-main-touch-native-'));
   const outfile = resolve(work, 'native.mjs');
   await build({entryPoints: [resolve(project, 'app/services/touch-native.ts')], outfile,
     bundle: true, platform: 'node', format: 'esm', logLevel: 'silent'});
-  ({createTouchNativePorts} = await import(pathToFileURL(outfile).href));
+  ({createTouchNativePorts, playbackFullscreenOrientation} = await import(pathToFileURL(outfile).href));
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
 
-function fixture({webkit = false} = {}) {
+function fixture({webkit = false, mobile = false, screen = {}} = {}) {
   const calls = [], root = {}, foreign = {};
   const document = {documentElement: root, fullscreenElement: null, webkitFullscreenElement: null};
   const field = webkit ? 'webkitFullscreenElement' : 'fullscreenElement';
   document[webkit ? 'webkitExitFullscreen' : 'exitFullscreen'] = async () => {calls.push('exit'); document[field] = null;};
   const player = {[webkit ? 'webkitRequestFullscreen' : 'requestFullscreen'](options) {calls.push(['enter', options]); document[field] = player; return webkit ? undefined : Promise.resolve();}};
-  const native = createTouchNativePorts({document, screen: {}, mobile: false, translate: key => key});
+  const native = createTouchNativePorts({document, screen, mobile, translate: key => key});
   return {native, document, player, root, foreign, calls, current(value) {document[field] = value;}};
 }
+
+test('only Android Edge requests landscape for playback fullscreen', () => {
+  assert.equal(playbackFullscreenOrientation('Mozilla/5.0 (Linux; Android 15) Chrome/142.0.0.0 Mobile Safari/537.36 EdgA/142.0.0.0'), 'landscape');
+  for (const agent of ['Android Chrome/142.0.0.0', 'Windows Edg/142.0.0.0', 'iPhone EdgiOS/142.0.0.0']) {
+    assert.equal(playbackFullscreenOrientation(agent), undefined);
+  }
+});
+
+test('orientation locks after fullscreen and skips the portrait probe, without breaking fullscreen on denial', async () => {
+  for (const [type, denied, locks] of [['portrait-primary', false, ['landscape']], ['portrait-primary', true, ['landscape']], ['landscape-secondary', false, []]]) {
+    const actual = [];
+    const screen = {orientation:{type, async lock(direction) {
+      assert.equal(f.document.fullscreenElement, f.player);
+      actual.push(direction);
+      if (denied) throw new DOMException('Denied','NotSupportedError');
+    }, unlock() {actual.push('unlock');}}};
+    const f = fixture({mobile:true, screen});
+    const request = f.player.requestFullscreen;
+    f.player.requestFullscreen = async options => {
+      await request(options);
+      if (type.startsWith('portrait')) await f.native.probeOrientation();
+    };
+    assert.equal(await f.native.enterFullscreen(f.player,'landscape'), true);
+    assert.deepEqual(actual,locks);
+    assert.equal(f.native.isFullscreen(),true);
+    await f.native.exitPlayerFullscreen();
+  }
+});
 
 test('preexisting root fullscreen survives editor exit and disposal', async () => {
   const f = fixture(); f.current(f.root);
