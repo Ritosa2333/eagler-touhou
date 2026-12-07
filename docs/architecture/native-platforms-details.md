@@ -198,6 +198,8 @@ ReallyPortable th07 的参考版本固定为已登记提交。它在同一组游
 
 SDL3 的 `SDL_GL_SwapWindow` 返回成功与否，并要求在主线程调用。原生观战发送已有移出游戏线程的实测依据。音频、解码等任务按各自数据所有权评估，GL 线程安排遵守 SDL 的接口约定。[SDL 提交接口](https://wiki.libsdl.org/SDL3/SDL_GL_SwapWindow) | [th14 观战发送计时](../../archive/th14-windows-native-20261128/README.md#windows-房主观战发送计时)
 
+上游 th07 的 Windows 同源对照确认，关闭 VSync 会触发固定 60 帧的软件回退。候选改为按窗口显示模式安排画面截止时间，60 Hz 逻辑与预测继续独立运行；读回间隔 0 和 165.004 Hz 目标已验证，实际高刷尚待验收。相对睡眠误差、前台系统呈现与后台启动证据分别记录，不能相互替代。[Windows 对照](../../archive/android-pacing-20261207/README.md#windows-同源对照)
+
 图形工厂将宿主创建失败传回入口。th10 两版核对有效句柄并释放失败的包装对象，未建成 GL 上下文时只清理窗口与 SDL，原始原因沿现有入口报告。[工厂](../../ports/th10/web/cpp/platform/GraphicsExports.cpp) | [失败与重开验收](../../archive/native-platform-audit-20261130/README.md#th10-图形初始化)
 
 th09、th13 的 Web 构建也定义了 `TH_NATIVE_PLATFORM`。线程、文件和设备接线按实际宿主选择。th13 原生读取原版 PCM，Web 使用既有 OGG 资源契约。[宿主对照](../../archive/native-platform-audit-20261130/README.md#th13-音频设备回调)

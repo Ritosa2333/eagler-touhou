@@ -6,9 +6,20 @@ th10 普通版经 Flutter 启动器运行，Swappy 2.1.3 实验改善了 Android
 
 按实际游玩需求另编译上游 ReallyPortable th07 原版作为手感对照，来源为 `some100/th07` 的 `reallyportable` 分支 `ae2b19cb7d08`。游戏、SDL 与 Android 入口源码未改，沿上游显示和触控默认值，包括请求垂直同步；构建选择 arm64、Release 和官方外置资源模式。[构建身份](upstream-th07.json)
 
-同一上游版本另提供 Windows x64 预测试用版，移植 #155 的一帧内外推与颜色、震屏保护，补齐三处 Windows 录像路径转换及 GLES 上下文选择。沿用上游同步呈现策略。正常入口在独立后台桌面运行约 30 秒，进入弹幕演示并正常退出，未干扰用户桌面；高刷手感和长期稳定性待试玩。[构建身份](upstream-th07-windows.json) | [完整源码补丁](upstream-th07-prediction.patch) | [截图与启动记录](upstream-th07-windows-evidence.zip)
+## Windows 同源对照
 
-Windows 预测版另提供关闭 VSync 的同源对照，只将交换间隔改为 0 并读取确认，失败时停止初始化。后台正常入口确认返回 0，运行约 30 秒进入弹幕演示后正常退出；这些结果不代表输入延迟已验收。[源码、身份与启动证据](upstream-th07-windows-no-vsync.zip)
+以下候选均基于同一上游，接入 #155 的一帧内预测、颜色和震屏保护，并补齐三处 Windows 录像路径转换及 GLES 上下文选择。[起始构建身份](upstream-th07-windows.json) | [预测与接线补丁](upstream-th07-prediction.patch)
+
+| 候选 | 呈现策略 | 已验证与缺口 |
+| --- | --- | --- |
+| 上游同步 | 请求 -1，失败再请求 1 | 后台正常入口进入弹幕演示并正常退出。用户反馈输入延迟高。[启动记录](upstream-th07-windows-evidence.zip) |
+| 仅关闭同步 | 间隔 0，沿上游相对睡眠回退至 60 帧 | 读回 0、后台演示与退出通过。用户反馈连 60 帧也不稳。[源码与启动记录](upstream-th07-windows-no-vsync.zip) |
+| 固定 60 帧截止时间 | 间隔 0，固定截止时间与 SDL 精确等待 | 用户启动的前台采样末 20 秒，显示间隔均值 16.695 ms、P99 17.993 ms，仍有一次最大 82.789 ms 间隔，不能验收全程稳定。该版固定 60 次呈现，不提供高刷。 |
+| 跟随窗口屏幕刷新率 | 间隔 0，软件截止时间按当前显示模式更新，最低及未知时为 60 Hz | 启动读到 165.004 Hz 目标、60 Hz 逻辑和间隔 0，正常退出。实际高刷与完整游戏表现待测。 |
+
+关闭 VSync 后，Windows 上游 `CheckVSync` 会设置软件限帧标记，原来的 `Render` 每轮按剩余时长相对睡眠。等待器微样本每种 180 次，相对 `SDL_DelayNS` 平均 17.052 ms，三秒累计偏差 69.384 ms；固定截止时间配 `SDL_DelayPrecise` 平均 16.667 ms，累计偏差 0.011 ms。这是独立等待器测量，不是游戏帧率证明。精确等待可能消耗额外 CPU，操作系统仍可能延迟唤醒。[SDL 等待接口](https://wiki.libsdl.org/SDL3/SDL_DelayPrecise)
+
+前台 60 帧采样使用已安装的 PresentMon 2.5.1，末段同步间隔均为 0，模式为 Hardware Composed Independent Flip。所选末段是否全为实战尚未确认，显示时间也不包含物理屏幕响应。隔离桌面只验启动、画面和退出，使用 dummy 音频及 10% CPU 作业上限，其 FPS 不作性能证据。高刷候选在重新激活、移动屏幕或刷新率变化时重取显示模式，游戏仍按 60 Hz 步进，预测继续生效。[源码、计时样本与系统呈现记录](upstream-th07-windows-cadence.zip)
 
 ## 原版显示路径对照
 
