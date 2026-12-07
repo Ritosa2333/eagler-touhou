@@ -21,8 +21,8 @@
     {
       "source": "ADAPTATION.md",
       "destination": "ports/thkkd-mp/ADAPTATION.md",
-      "bytes": 21965,
-      "sha256": "43812d925ade508eac6a05833466c81663e0c87234f84ff17e40e546d59e8e4f"
+      "bytes": 22051,
+      "sha256": "c65d3b6689578e01dfe09708a6543c9291544bf419a267c29a057fd2547893d9"
     },
     {
       "source": "README.md",
@@ -51,8 +51,8 @@
     {
       "source": "docs/DEVELOPMENT.md",
       "destination": "ports/thkkd-mp/docs/DEVELOPMENT.md",
-      "bytes": 18287,
-      "sha256": "bf72dad3fa6ba5088846d678685686112c0725745dbfb0e80d531ce8d7cbd536"
+      "bytes": 18416,
+      "sha256": "9b6f1267908fede4913ad3edd96d86ef25f242c703a28193492cb778152deb89"
     },
     {
       "source": "docs/LOCAL_RUN.md",
@@ -3921,8 +3921,8 @@
     {
       "source": "tests/launcher-room-browser.mjs",
       "destination": "ports/thkkd-mp/tests/launcher-room-browser.mjs",
-      "bytes": 27205,
-      "sha256": "9234de01149b235c39ff94f2477942348a6375e5f3ada79bf025433b4a223b11"
+      "bytes": 27352,
+      "sha256": "6a5590101cf51b7309c76e3dff1e4c45a0231a090bf67f717ab0a465f3652f9e"
     },
     {
       "source": "tests/launcher-smoke.mjs",
@@ -4605,8 +4605,8 @@
     {
       "source": "web/shell.mjs",
       "destination": "ports/thkkd-mp/web/shell.mjs",
-      "bytes": 35632,
-      "sha256": "68b6b7233c4839a8e11dfb3a3f13e6bbc1e94c6d5d1dd98e77707e7dac6bb58e"
+      "bytes": 36210,
+      "sha256": "2a7119d95782b33189b99770b7dc108974c2ecbdc23e7038d7a50bf303458bf0"
     },
     {
       "source": "web/spectator-session.mjs",
@@ -4635,6 +4635,6 @@
   ],
   "sourceManifest": {
     "path": "archive/thkkdmp-development-20261207/FILE-SHA256.json",
-    "sha256": "a24134662123512037774ba6d8e12c879ce6e68dee0100016235c272f3cdba98"
+    "sha256": "940f2ba959cde75cb380990430ad74ee0a20eeb0fe1a5b58ad172cfdd1627661"
   }
 }
