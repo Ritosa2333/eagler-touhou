@@ -1029,13 +1029,29 @@ export class NetPeer {
           }
         }
       } else if (p.type === MSG.TIMING) {
+        // Round3 发现2：TIMING/GATE 此前无入口校验，与 POS/DIGEST(:1040+) 不对称。
+        // keys bit0=权威标记；非权威/回环/越席/未来帧包不得改本端 delayFrames，
+        // 否则 _rememberControl 会把假值写进换路重放快照(:1293-1299/:1448-1457)。
+        if (!(p.keys & 1) || p.player === this.player || p.player < 0 ||
+            (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
+            p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            p.frame > MAX_ABS_FRAME) {
+          this.stats.dropped++; return;
+        }
         this.delayFrames = p.frame | 0;
-        this._rememberControl('timing', { delay: this.delayFrames, authoritative: !!(p.keys & 1) });
+        this._rememberControl('timing', { delay: this.delayFrames, authoritative: true });
         this._timingCbs.forEach((cb) => cb(this.delayFrames, p.keys));
       } else if (p.type === MSG.GATE) {
         // 阶段 3J：host 下发共同起跑墙钟帧号（frame 字段），keys bit0=权威。
+        // 同上补齐校验：伪造 GATE 会让本端在错误帧起跑，摘要/回滚全错位。
+        if (!(p.keys & 1) || p.player === this.player || p.player < 0 ||
+            (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
+            p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            p.frame > MAX_ABS_FRAME) {
+          this.stats.dropped++; return;
+        }
         this.lastGate = p.frame >>> 0;
-        this._rememberControl('gate', { startFrame: this.lastGate, authoritative: !!(p.keys & 1) });
+        this._rememberControl('gate', { startFrame: this.lastGate, authoritative: true });
         this._gateCbs.forEach((cb) => cb(this.lastGate, p.player, p.keys));
       } else if (p.type === MSG.POS) {
         const pos = unpackPos(ev.data);
@@ -1073,7 +1089,12 @@ export class NetPeer {
         this.remoteSeed = v.getUint32(6, true);
       } else if (p.type === MSG.LOADOUT || p.type === MSG.READY) {
         const t = unpackText(ev.data);
-        if (!t) { this.stats.dropped++; return; }
+        // Round3 发现4：LOADOUT 里的 seed 会写 lstg.var.ran_seed(multiplayer.mjs:1854)，
+        // 3~4 人下任一 peer 都能注入分叉 RNG。入口只认合法对端席位。
+        if (!t || t.player === this.player || t.player < 0 ||
+            (this.maxPlayers > 0 && t.player >= this.maxPlayers)) {
+          this.stats.dropped++; return;
+        }
         if (p.type === MSG.LOADOUT) this._rememberControl('loadout', { player: t.player, text: t.text });
         const cbs = p.type === MSG.LOADOUT ? this._loadoutCbs : this._readyCbs;
         cbs.forEach((cb) => cb(t.player, t.text));
@@ -1336,7 +1357,9 @@ export class NetPeer {
     // 换路交接超时守护（对齐 eagler 7s commit 确认期限）：对端丢 accept/commit
     // 时 phase 会永久停在 switch/accept，卡死后续所有换路提议。超时则复位并上报。
     if (this.handoff && this.handoff.active && this.handoff.tick(nowMs(), 7000)) {
-      this.onstate('route-handoff-timeout');
+      // Round3 发现5：同文件其余 onstate 调用(:479/:506/:512/:595/:667/:796/:811/:1118)
+      // 都有 typeof 守卫，这里漏了 —— 宿主未设 onstate 时超时会抛 TypeError。
+      if (typeof this.onstate === 'function') this.onstate('route-handoff-timeout');
       this.emitHandoff(this.handoff.snapshot());
     }
     const m = this.routeMonitor;

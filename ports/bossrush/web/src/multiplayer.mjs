@@ -806,17 +806,32 @@ export class BROMultiplayer {
       return;
     }
     if (phase === 'commit') {
-      if (this.role !== 'host' && msg.dp) {
-        sg.dp = msg.dp;
-        sg.phase = 'committed';
-        // client 采纳 host 实测的 D（输入延迟），替换固定 margin。
-        if (Number.isFinite(msg.dp.D) && typeof this.clock?.setDelay === 'function') {
-          this.clock.setDelay(msg.dp.D);
-        }
-        this.emit('session-commit', { dp: msg.dp });
-        // client 也在同一 sessionId/P 下启动墙钟自适应（两端样本才对得上）。
-        this.startPacing(sg.contract, sg.dp);
+      if (this.role === 'host') return;
+      // Round3 发现3：commit 此前只判 role，任何人都能提前提交并注入 D/P。
+      // 与 hello 对称校验契约，且必须来自 host 席位(0)，D/P 需在合法范围。
+      if ((who | 0) !== 0) {
+        this.emit('error', 'session commit from non-host seat');
+        return;
       }
+      if (!this._contractMatches(msg.contract)) {
+        this.emit('error', 'session contract mismatch (commit)');
+        return;
+      }
+      if (!msg.dp || !Number.isFinite(msg.dp.D) || msg.dp.D < 0 || msg.dp.D > 16) {
+        this.emit('error', 'session commit invalid dp');
+        return;
+      }
+      if (msg.dp.P != null && (!Number.isFinite(msg.dp.P) || msg.dp.P < 0 || msg.dp.P > 2)) {
+        this.emit('error', 'session commit invalid dp.P');
+        return;
+      }
+      sg.dp = msg.dp;
+      sg.phase = 'committed';
+      // client 采纳 host 实测的 D（输入延迟），替换固定 margin。
+      if (typeof this.clock?.setDelay === 'function') this.clock.setDelay(msg.dp.D);
+      this.emit('session-commit', { dp: msg.dp });
+      // client 也在同一 sessionId/P 下启动墙钟自适应（两端样本才对得上）。
+      this.startPacing(sg.contract, sg.dp);
       return;
     }
   }
@@ -827,7 +842,7 @@ export class BROMultiplayer {
     if (!sg.enabled || this.role !== 'host') return false;
     sg.dp = dp || sg.dp;
     sg.phase = 'committed';
-    this._sendSession({ phase: 'commit', dp: sg.dp });
+    this._sendSession({ phase: 'commit', contract: sg.contract, dp: sg.dp });
     this.emit('session-commit', { dp: sg.dp });
     // 会话契约对齐后才启动运行期墙钟自适应；P 由 D/P commit 注入。
     this.startPacing(sg.contract, sg.dp);
@@ -1851,7 +1866,12 @@ export class BROMultiplayer {
         this.call('BRO_net_set_loadout', who, obj.character, systems, obj.index || 1);
       }
       this.roster[who] = obj;
-      if (obj && obj.seed !== undefined) this.call('BRO_net_set_seed', Number(obj.seed) | 0);
+      // Round3 发现4：seed 只认 host 席位(0)。3~4 人下若接受任意 peer 的
+      // loadout.seed，第二/第三位玩家可改写 lstg.var.ran_seed，让弹幕 RNG
+      // 两端分叉。host 另有 sendSeed 权威通道，这里只补一层保险。
+      if (obj && obj.seed !== undefined && (who | 0) === 0) {
+        this.call('BRO_net_set_seed', Number(obj.seed) | 0);
+      }
       if (obj && obj.stage) this.call('BRO_net_set_slot', this.player); // 刷新本地应用
       this.emit('roster', { player: who, loadout: obj, roster: this.roster });
       this.emit('state', this.getState());

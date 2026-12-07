@@ -23,6 +23,10 @@ import { NetPeer } from './netcode.mjs';
 const CB_NAMES = [
   'open', 'input', 'loadout', 'ready', 'ack', 'timing', 'pos', 'digest', 'gate',
   'quality', 'handoff', 'route', 'state', 'error', 'close', 'ice',
+  // Round3 发现1：3~4 人 mesh 必须转发 SessionGate/暂停/pacing 控制帧。
+  // 1v1 的 NetPeer 已支持这三类；mesh 缺了会让握手永不 committed、
+  // boss-clear 不跨端、暂停不同步、pacing 样本丢失（功能在多人下彻底失效）。
+  'session', 'pause', 'pacing',
 ];
 
 export class NetMesh {
@@ -68,6 +72,9 @@ export class NetMesh {
   onQuality(cb) { return this.on('quality', cb); }
   onHandoff(cb) { return this.on('handoff', cb); }
   onRoute(cb) { return this.on('route', cb); }
+  onSession(cb) { return this.on('session', cb); }
+  onPause(cb) { return this.on('pause', cb); }
+  onPacing(cb) { return this.on('pacing', cb); }
   onError(cb) { return this.on('error', cb); }
   _safe(fn) { try { fn(); } catch (e) { console.error('[mesh] hook', e); } }
 
@@ -134,6 +141,17 @@ export class NetMesh {
     }
     if (typeof peer.onDigest === 'function') {
       peer.onDigest((frame, who, hash, objCount) => this._emit('digest', frame, who, hash, objCount));
+    }
+    // Round3 发现1：控制帧跨 mesh 汇聚。who 必须是实际链路对端席位，
+    // 不能信任包内自称的 player（netcode 入口已做席位校验，这里再钉一层）。
+    if (typeof peer.onSession === 'function') {
+      peer.onSession((msg, who) => this._emit('session', msg, remote));
+    }
+    if (typeof peer.onPause === 'function') {
+      peer.onPause((paused, frame) => this._emit('pause', paused, frame, remote));
+    }
+    if (typeof peer.onPacing === 'function') {
+      peer.onPacing((sample) => this._emit('pacing', sample, remote));
     }
     if (typeof peer.onQuality === 'function') peer.onQuality((ev) => this._emit('quality', ev));
     if (typeof peer.onHandoff === 'function') peer.onHandoff((snap) => this._emit('handoff', snap));
@@ -246,6 +264,10 @@ export class NetMesh {
   sendSeed(seed) { return this._broadcast('sendSeed', seed); }
   sendTiming(delay) { return this._broadcast('sendTiming', delay); }
   sendGate(startFrame) { return this._broadcast('sendGate', startFrame); }
+  // Round3 发现1：控制帧广播到所有链路，与 NetPeer 同形。
+  sendSession(msg) { return this._broadcast('sendSession', msg); }
+  sendPause(paused, frame = 0) { return this._broadcast('sendPause', paused, frame); }
+  sendPacing(sampleBytes) { return this._broadcast('sendPacing', sampleBytes); }
   startHeartbeat(ms) { return this._broadcast('startHeartbeat', ms); }
   stopHeartbeat() { return this._broadcast('stopHeartbeat'); }
   armRouteMonitor(opts) { return this._broadcast('armRouteMonitor', opts); }
