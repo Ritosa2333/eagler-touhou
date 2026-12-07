@@ -1632,6 +1632,7 @@ private:
         const bool scroll_terrain=!marisa_enabled&&!sigma_enabled&&!mima_enabled;
         const bool filter_terrain=smooth_background&&scroll_terrain;
         const unsigned lag=filter_terrain?background_scroll_lag(scroll,motion.phase):0;
+        const auto terrain_filter=filter_terrain?std::optional{StageBackgroundFilter(lag)}:std::nullopt;
         const int terrain_top=filter_terrain?15:16;
         const int terrain_bottom=filter_terrain?384+std::min(2+scroll_sample_rows(lag),int(scroll.display_pixels)):384;
         const unsigned anim_phase=motion.previous?motion.phase:motion_subpixels;
@@ -1640,11 +1641,8 @@ private:
         if(weather_frame&&stage==0)story_weather->winter_palette(road_palette);
         const auto terrain_palette=BombRenderer::palette(road_palette,bomb);
         const auto sprite_palette=scroll_terrain&&bomb.active?terrain_palette:BombRenderer::palette(background.palette,bomb);
-        const bool motif=stage4_overlay_enabled(stage,runtime.scroll.done,reduced_effects);
-        // sub_19E2F paints at y=152 before the GDC scrolls the current frame.
-        const int sun_top=152+(scroll.display_pixels?scroll.speed:0);
         if(extra_road_enabled)extra_tiles.render(pixels,terrain_palette,terrain_bottom,terrain_top);
-        else render_terrain(pixels,terrain_palette,motif,terrain_bottom,terrain_top,sun_top,lag);
+        else render_terrain(pixels,terrain_palette,terrain_bottom,terrain_top);
         // Boss backgrounds replace the terrain before any battle sprites.
         if(marisa_enabled){
             clear_marisa_playfield(pixels,384);
@@ -1705,8 +1703,13 @@ private:
             }
         }
         if(!track_tiles.empty())for(const auto &[key,tile]:track_tiles){const unsigned virtual_row=key/24,col=key%24;const int top=368+int(scroll.display_pixels)-int(virtual_row*16);if(top>=terrain_bottom||top+16<=terrain_top)continue;for(int y=0;y<16;++y)for(unsigned x=0;x<16;++x){int py=top+y;if(py<terrain_top||py>=terrain_bottom)continue;const auto c=terrain_palette[background.tiles[tile][y*16+x]];pixels[py*640+32+col*16+x]=(unsigned(c[0])<<16)|(unsigned(c[1])<<8)|c[2];}}
-        if(filter_terrain)filter_stage_background(pixels,lag,terrain_bottom);
+        if(terrain_filter)terrain_filter->apply(pixels,terrain_bottom);
         if(scroll_terrain){
+            if(stage4_overlay_enabled(stage,runtime.scroll.done,reduced_effects)){
+                // sub_19E2F paints at y=152 before the GDC scrolls the current frame.
+                const int sun_top=152+(scroll.display_pixels?scroll.speed:0);
+                render_stage4_sun(pixels,terrain_palette,sun_top,16,terrain_bottom,terrain_filter);
+            }
             if(weather_frame)story_weather->render(pixels,rendered_page,anim_phase,stage5_rgb(terrain_palette[stage==0?8:3]));
             else ambient_.render(pixels,terrain_palette,anim_phase,reduced_effects);
         }

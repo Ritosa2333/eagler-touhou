@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 namespace soew {
 inline constexpr unsigned scroll_subpixels=motion_subpixels;
 // Interpolate towards the current scroll step without reading future tiles.
@@ -56,43 +57,46 @@ struct Stage5RoadFade {
     }
 };
 
-inline void filter_stage_background(std::span<std::uint32_t> pixels,unsigned lag,int terrain_bottom){
-    const int whole=int(lag/scroll_subpixels);
-    const unsigned phase=(lag%scroll_subpixels+2)/4;
+struct StageBackgroundFilter {
+    unsigned lag;
+    int whole;
+    unsigned phase,next_near,prior_near,prior_center,next_center;
+    explicit StageBackgroundFilter(unsigned offset):
+        lag(offset),whole(int(lag/scroll_subpixels)),phase((lag%scroll_subpixels+2)/4),
+        next_near((phase+2)/4),prior_near(16-next_near),
+        prior_center(224-(13*phase+2)/4),next_center(240-prior_center){}
+    int source_row(int y,int tap,int bottom)const{return std::min(y+whole-1+tap,bottom-1);}
     // Keep seven eighths of an ordinary texel at integer positions.
     // Exact one-row alternation still needs the stronger filter: otherwise
     // its contrast pulses as it passes through the half-pixel positions.
-    const unsigned next_near=(phase+2)/4,prior_near=16-next_near;
-    const unsigned prior_center=224-(13*phase+2)/4,next_center=240-prior_center;
-    constexpr unsigned rb=0x00ff00ff,green=0x0000ff00;
-    const auto raw=[&](int y){return pixels.data()+std::min(y,terrain_bottom-1)*640+32;};
-    std::array<std::uint32_t,384> previous;
-    if(!whole)std::copy_n(raw(15),384,previous.begin());
-    for(int y=16;y<384;++y){
-        auto *out=raw(y);
-        const auto *a=whole?raw(y+whole-1):previous.data(),*b=raw(y+whole),*c=raw(y+whole+1),
-                   *d=raw(y+whole+2),*e=raw(y+whole+3);
-        for(int x=0;x<384;++x){
-            const auto ca=a[x],cb=b[x],cc=c[x],cd=d[x];
-            if(!whole)previous[x]=cb;
-            const bool strong_b=ca==cc&&cb==cd,strong_c=cb==cd&&cc==e[x];
-            if(strong_b&&strong_c){
-                // The four taps reduce to equal coverage of the two colors.
-                out[x]=(ca&cb)+(((ca^cb)&0x00fefefe)>>1);
-            }else{
-                // Select the strength for each source texel before blending,
-                // so a moving edge cannot jump at the next integer row.
-                const unsigned s0=strong_b?64-phase-prior_near:0,s1=strong_c?phase-next_near:0;
-                const unsigned wa=prior_near+s0,wb=prior_center-2*s0+s1,
-                               wc=next_center+s0-2*s1,wd=next_near+s1;
-                out[x]=((((ca&rb)*wa+(cb&rb)*wb+(cc&rb)*wc+(cd&rb)*wd)>>8)&rb)|
-                       ((((ca&green)*wa+(cb&green)*wb+(cc&green)*wc+(cd&green)*wd)>>8)&green);
+    std::uint32_t sample(std::uint32_t a,std::uint32_t b,std::uint32_t c,std::uint32_t d,std::uint32_t e)const{
+        const bool strong_b=a==c&&b==d,strong_c=b==d&&c==e;
+        if(strong_b&&strong_c)return (a&b)+(((a^b)&0x00fefefe)>>1);
+        // Select strength per source texel to keep integer-row transitions continuous.
+        const unsigned s0=strong_b?64-phase-prior_near:0,s1=strong_c?phase-next_near:0;
+        const unsigned wa=prior_near+s0,wb=prior_center-2*s0+s1,wc=next_center+s0-2*s1,wd=next_near+s1;
+        constexpr unsigned rb=0x00ff00ff,green=0x0000ff00;
+        return ((((a&rb)*wa+(b&rb)*wb+(c&rb)*wc+(d&rb)*wd)>>8)&rb)|
+               ((((a&green)*wa+(b&green)*wb+(c&green)*wc+(d&green)*wd)>>8)&green);
+    }
+    void apply(std::span<std::uint32_t> pixels,int bottom)const{
+        const auto raw=[&](int y){return pixels.data()+y*640+32;};
+        std::array<std::uint32_t,384> previous;
+        if(!whole)std::copy_n(raw(15),384,previous.begin());
+        for(int y=16;y<384;++y){
+            auto *out=raw(y);
+            const auto *a=whole?raw(source_row(y,0,bottom)):previous.data(),*b=raw(source_row(y,1,bottom)),
+                       *c=raw(source_row(y,2,bottom)),*d=raw(source_row(y,3,bottom)),*e=raw(source_row(y,4,bottom));
+            for(int x=0;x<384;++x){
+                const auto value=sample(a[x],b[x],c[x],d[x],e[x]);
+                if(!whole)previous[x]=b[x];
+                out[x]=value;
             }
         }
+        std::fill_n(raw(15),384,0u);
+        for(int y=384;y<bottom;++y)std::fill_n(raw(y),384,0u);
     }
-    std::fill_n(raw(15),384,0u);
-    for(int y=384;y<terrain_bottom;++y)std::fill_n(raw(y),384,0u);
-}
+};
 namespace asset_cache_detail {
 struct Stats {std::uint64_t hits=0,decodes=0;std::size_t entries=0;};
 struct Input {std::filesystem::path path;std::vector<std::byte> bytes;};
@@ -118,6 +122,43 @@ public:
 // P1 development scene: real terrain and original player art, NO combat yet.
 class StageScene {
     struct Terrain {StageBackground background;StageScript script;};
+    struct TerrainRow {
+        const StageBackground *background;
+        unsigned tile_start,tile_y,map_y;
+        const std::uint8_t *tile(unsigned col)const{
+            return background->tiles.at(background->sections.at(tile_start+col)).data()+tile_y*16;
+        }
+        unsigned index(int x)const{return tile(unsigned(x-32)/16)[unsigned(x-32)%16];}
+    };
+    TerrainRow terrain_row(int y)const{
+        // Initial map row 0 is at y=368, row 22 at y=16 (tile.cpp:285..294).
+        // The source map continues upward while screen terrain moves down.
+        const unsigned map_y=scroll.display_pixels+383-unsigned(y),row=map_y/16;
+        return {&background,(background.map.at(row/8)*8+row%8)*24,
+                unsigned((y-int(scroll.display_pixels%16)+16)%16),map_y};
+    }
+    static std::uint32_t pack(StageBackground::Palette::value_type c){
+        return (std::uint32_t(c[0])<<16)|(std::uint32_t(c[1])<<8)|c[2];
+    }
+    // Select the replacement palette at the output pixel, then sample the
+    // same underlying terrain as the scroll pass. Do not filter the mask.
+    template<class Mask> void render_terrain_palette_mask(std::span<std::uint32_t> pixels,
+                    const std::array<std::uint32_t,16> &palette,SpriteClip clip,int terrain_bottom,
+                    const std::optional<StageBackgroundFilter> &filter,Mask mask)const{
+        for(int y=clip.top;y<clip.bottom;++y){
+            if(filter){
+                std::array<TerrainRow,5> rows;
+                for(int i=0;i<5;++i)rows[i]=terrain_row(filter->source_row(y,i,terrain_bottom));
+                for(int x=clip.left;x<clip.right;++x)if(mask(x,y)){
+                    const auto tap=[&](unsigned i){return palette[rows[i].index(x)];};
+                    pixels[y*640+x]=filter->sample(tap(0),tap(1),tap(2),tap(3),tap(4));
+                }
+            }else{
+                const auto row=terrain_row(y);
+                for(int x=clip.left;x<clip.right;++x)if(mask(x,y))pixels[y*640+x]=palette[row.index(x)];
+            }
+        }
+    }
     static auto &terrain_cache(){static asset_cache_detail::Cache<Terrain,6> cache;return cache;}
     static auto &art_cache(){static asset_cache_detail::Cache<th03::assets::BfntSheet,1> cache;return cache;}
 public:
@@ -160,38 +201,43 @@ public:
         player.tick(input);scroll.finish_tick(static_cast<unsigned>(background.map.size()));++ticks;
     }
     void render_terrain(std::span<std::uint32_t> pixels,const StageBackground::Palette &colors,
-                        bool stage4_overlay,int terrain_bottom,int terrain_top,int sun_top=152,unsigned scroll_lag=0)const{
+                        int terrain_bottom,int terrain_top)const{
         if(pixels.size()!=640*400)throw std::runtime_error("Scene buffer must be640x400");
         std::fill(pixels.begin(),pixels.end(),0u);
-        const auto sun=stage4_overlay?stage4_sun_opacity(scroll.display_pixels*scroll_subpixels-scroll_lag):0;
         const auto road_fade=stage==4?Stage5RoadFade::from(background.map):Stage5RoadFade{};
-        // Initial map row0 is bottom/top368, row22 top16 (tile.cpp:285..294).
-        // Source map continues upward while screen terrain moves down. Last
-        // undisplayable tile step is excluded by scroll.display_pixels.
         for(int y=terrain_top;y<terrain_bottom;++y){
-            const unsigned map_y=scroll.display_pixels+383-unsigned(y);
-            const unsigned row=map_y/16;
-            const auto tile_start=(background.map.at(row/8)*8+row%8)*24;
-            const auto tile_y=unsigned((y-int(scroll.display_pixels%16)+16)%16);
-            const bool overlay_row=sun&&y>=sun_top&&y<sun_top+96;
-            const auto road_purple=road_fade.color(colors,map_y);
+            const auto row=terrain_row(y);
+            const auto road_purple=road_fade.color(colors,row.map_y);
             for(unsigned col=0;col<24;++col){
-                const auto &tile=background.tiles.at(background.sections.at(tile_start+col));
+                const auto *tile=row.tile(col);
                 for(unsigned dx=0;dx<16;++dx){
                     const unsigned x=32+col*16+dx;
-                    const auto index=tile[tile_y*16+dx];
-                    auto c=index==Stage5RoadFade::purple?road_purple:colors[index];
-                    if(overlay_row&&x>=176&&x<272){
-                        const auto &lit=colors[background.stage4_overlay_color(index,x-176,unsigned(y-sun_top))];
-                        for(unsigned ch=0;ch<3;++ch)c[ch]=std::uint8_t(motion_lerp(c[ch],lit[ch],sun));
-                    }
-                    pixels[y*640+x]=(std::uint32_t(c[0])<<16)|(std::uint32_t(c[1])<<8)|c[2];
+                    const auto index=tile[dx];
+                    pixels[y*640+x]=pack(index==Stage5RoadFade::purple?road_purple:colors[index]);
                 }
             }
         }
     }
+    void render_stage4_sun(std::span<std::uint32_t> pixels,const StageBackground::Palette &colors,
+                           int sun_top,int terrain_top,int terrain_bottom,
+                           const std::optional<StageBackgroundFilter> &filter=std::nullopt)const{
+        const auto opacity=stage4_sun_opacity(scroll.display_pixels*scroll_subpixels-(filter?filter->lag:0));
+        if(!opacity)return;
+        std::array<std::uint32_t,16> lit;
+        for(unsigned i=0;i<lit.size();++i){
+            auto c=colors[i];
+            for(unsigned ch=0;ch<3;++ch)c[ch]=std::uint8_t(motion_lerp(c[ch],colors[i|8][ch],opacity));
+            lit[i]=pack(c);
+        }
+        constexpr int left=176,size=96;
+        const SpriteClip clip{left,std::max(terrain_top,sun_top),left+size,std::min(terrain_bottom,sun_top+size)};
+        render_terrain_palette_mask(pixels,lit,clip,terrain_bottom,filter,[&](int x,int y){
+            return background.stage4_overlay_color(0,unsigned(x-left),unsigned(y-sun_top))!=0;
+        });
+    }
     void render(std::span<std::uint32_t> pixels,bool draw_player=true,bool stage4_overlay=false,int terrain_bottom=384,int terrain_top=16)const{
-        render_terrain(pixels,background.palette,stage4_overlay,terrain_bottom,terrain_top);
+        render_terrain(pixels,background.palette,terrain_bottom,terrain_top);
+        if(stage4_overlay)render_stage4_sun(pixels,background.palette,152,terrain_top,terrain_bottom);
         if(!draw_player)return;
         const unsigned glyph_id=player.pose==PlayerMotion::LeanLeft?2:player.pose==PlayerMotion::LeanRight?3:0;
         const auto &glyph=player_art.glyphs.at(glyph_id);const auto *bitmap=std::get_if<th03::assets::PlanarBitmap4>(&glyph.pixels);if(!bitmap)throw std::runtime_error("Player glyph is not planar");

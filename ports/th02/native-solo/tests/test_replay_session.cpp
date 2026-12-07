@@ -729,6 +729,16 @@ void animated_backgrounds(const fs::path &root){
         s.background.sections.fill(1);
         s.render(sharp);s.render(smooth,true,true);
         check(sharp[at(176,160)]==0x808080&&smooth[at(176,160)]==0x808080);
+        // A horizontal mask edge must stay at its screen row throughout
+        // each two-pixel scroll step, including the tick boundary.
+        s.scroll.display_pixels=160;
+        s.render(sharp);
+        for(unsigned tick=0;tick<2;++tick,s.scroll.display_pixels+=s.scroll.speed)
+            for(unsigned phase:{0u,64u,128u,192u,motion_subpixels}){
+                s.render(smooth,true,true,phase);
+                for(int y=150;y<252;++y)
+                    check(std::equal(sharp.begin()+at(174,y),sharp.begin()+at(274,y),smooth.begin()+at(174,y)));
+            }
         // Full palette, fade out, hold invisible, fade in, full palette.
         for(auto [position,value]:std::array<std::pair<unsigned,unsigned>,7>{{
             {160,0x808080},{204,0x404040},{216,0},{256,0},{352,0},{372,0x404040},{400,0x808080}
@@ -757,6 +767,24 @@ void animated_backgrounds(const fs::path &root){
             if(visible){
                 const auto orange=0xff9900u;
                 check(std::ranges::count(sharp,orange)>std::ranges::count(next,orange));
+            }
+        }
+        // Check the real intensity-plane shape, not just a pixel well
+        // inside it. Scroll filtering must never bleed light outside it.
+        for(unsigned position:{4700u,4810u,4858u,4976u,5072u}){
+            s.scroll.display_pixels=position;
+            for(unsigned phase:{0u,64u,128u,192u,motion_subpixels}){
+                s.reduced_effects=false;s.render(smooth,true,true,phase);
+                s.reduced_effects=true;s.render(next,true,true,phase);
+                unsigned lit=0;
+                for(int y=150;y<252;++y)for(int x=174;x<274;++x)
+                    if(smooth[at(x,y)]!=next[at(x,y)]){
+                        check(x>=176&&x<272&&y>=154&&y<250);
+                        check(s.background.stage4_overlay_color(0,unsigned(x-176),unsigned(y-154))==8);
+                        ++lit;
+                    }
+                if(position==4858)check(lit==0);
+                if(position==4700||position==5072)check(lit>0);
             }
         }
     }
@@ -931,7 +959,7 @@ void paced_background_positions(){
     unsigned previous_edge=0;
     for(unsigned lag=0;lag<=2*scroll_subpixels;lag+=8){
         auto pixels=source;
-        filter_stage_background(pixels,lag,bottom);
+        StageBackgroundFilter(lag).apply(pixels,bottom);
         // The nyquist stripes no longer fade in and out in subpixel motion.
         for(unsigned y=16;y<384;++y)check(pixels[y*640+32]==0x7f4020);
         for(unsigned y:{15u,384u,385u,386u,387u})check(pixels[y*640+32]==0);
@@ -949,8 +977,8 @@ void paced_background_positions(){
         previous_edge=edge;
     }
     auto last_subpixel=source,next_row=source;
-    filter_stage_background(last_subpixel,scroll_subpixels-1,bottom);
-    filter_stage_background(next_row,scroll_subpixels,bottom);
+    StageBackgroundFilter(scroll_subpixels-1).apply(last_subpixel,bottom);
+    StageBackgroundFilter(scroll_subpixels).apply(next_row,bottom);
     check(last_subpixel==next_row);
 }
 
