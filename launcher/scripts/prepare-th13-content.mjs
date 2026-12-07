@@ -1,10 +1,10 @@
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { TH13_DATA_MAGIC, TH13_DATA_SCHEMA, TH13_DATA_LAYOUT } from "../lib/th13-content-layout.mjs";
+import { TH13_DATA_MAGIC, TH13_DATA_SCHEMA, TH13_DATA_LAYOUT, th13MusicRanges } from "../lib/th13-content-layout.mjs";
 
 function argument(name, fallback) {
   const inline = process.argv.find(value => value.startsWith(`${name}=`));
@@ -74,6 +74,7 @@ try {
     join(extractedDir, "thbgm.ogg"),
     original ? join(original, "thbgmogg.dat") : "",
     original ? join(original, "bgm-ogg", "thbgm.ogg") : "",
+    original ? join(original, "assets-ogg", "bgm-ogg", "thbgm.ogg") : "",
     original ? join(original, "thbgm.ogg") : "",
     original ? join(original, "assets", "thbgm.ogg") : "",
   ].filter(Boolean);
@@ -95,9 +96,7 @@ try {
     );
   }
 
-  // 1. Pack extracted assets into th13.data using TH13PK01 format
-  // Include all runtime assets AND thbgm.ogg so /assets/thbgm.ogg is always available
-  // even under Launcher music=none mode (satisfies AudioDevice::initialize unconditionally).
+  // Embed the music parts for silent launches, which still initialize the native audio device.
   const dirEntries = await readdir(extractedDir);
   const assetNames = dirEntries.filter(name =>
     /^[a-zA-Z0-9_-]+\.(?:png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver)$/.test(name)
@@ -123,19 +122,17 @@ try {
     currentOffset += fileBytes.length;
   }
 
-  // Include thbgm.ogg inside th13.data
   const oggBytes = await readFile(sourceOgg);
   if (oggBytes.length < 4 || oggBytes.toString('ascii', 0, 4) !== 'OggS')
     throw new Error('Music source must be a Vorbis OGG stream, not retail PCM thbgm.dat');
-  const oggHash = hash(oggBytes);
-  files.push({
-    path: "assets/thbgm.ogg",
-    offset: currentOffset,
-    bytes: oggBytes.length,
-    sha256: oggHash,
+  const musicParts = th13MusicRanges(oggBytes.length).map(({name, start, end}) => {
+    const bytes = oggBytes.subarray(start, end);
+    const sha256 = hash(bytes);
+    files.push({path: "assets/" + name, offset: currentOffset, bytes: bytes.length, sha256});
+    payloads.push(bytes);
+    currentOffset += bytes.length;
+    return {name, bytes, sha256};
   });
-  payloads.push(oggBytes);
-  currentOffset += oggBytes.length;
 
   const manifestObject = {
     schema: TH13_DATA_SCHEMA,
@@ -157,9 +154,8 @@ try {
   const outputDataFile = join(output, "th13.data");
   await writeFile(outputDataFile, dataContainer);
 
-  // 2. Also write separate music stream bgm-ogg/thbgm.ogg for launcher package compatibility
-  const destinationOgg = join(outputMusic, "thbgm.ogg");
-  await copyFile(sourceOgg, destinationOgg);
+  for (const {name, bytes} of musicParts)
+    await writeFile(join(outputMusic, name), bytes);
 
   // 3. Write provenance.json
   const provenance = {
@@ -171,12 +167,8 @@ try {
       bytes: dataContainer.length,
       sha256: hash(dataContainer),
     },
-    music: {
-      "bgm-ogg/thbgm.ogg": {
-        bytes: oggBytes.length,
-        sha256: oggHash,
-      },
-    },
+    music: Object.fromEntries(musicParts.map(({name, bytes, sha256}) =>
+      ["bgm-ogg/" + name, {bytes: bytes.length, sha256}])),
     files,
   };
 

@@ -1,5 +1,5 @@
-// R-G: the production scene must end an exhausted team after 180 active ticks.
 #include "../../harness/test_framework.hpp"
+#include "game/AnmOverlay.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "multiplayer/Session.hpp"
 #include "multiplayer/TerminalHandoff.hpp"
@@ -60,8 +60,6 @@ TEST(team_wipe_production_180) {
         if (!app.run) return;
         exhaust(app);
         CHECK(app.run->battle.team_wiped());
-        // The final seat enters ghost state in StageBattle's normal dying
-        // update; that same logical tick starts the scene's wait interval.
         auto& last = app.run->battle.seats[size_t(seats - 1)];
         last.ghost = false;
         last.dead = false;
@@ -119,8 +117,6 @@ TEST(team_wipe_pause_and_rescue) {
     }
     app.run->transition_wait = false;
 
-    // A production revival interrupts the interval; five real Shift edges
-    // then rescue a ghost through RunScene -> StageBattle's input path.
     auto& battle = app.run->battle;
     battle.revive_all_on_stage_clear();
     CHECK(frame(app, input));
@@ -163,8 +159,6 @@ TEST(team_wipe_restore_replay) {
     CHECK(world(app, checkpoint));
     CHECK_EQ(app.run->capture_rollback().team_wipe_frames, 175u);
 
-    // Change only each countdown field. Full/core and the scene domain must
-    // all detect state that changes the next terminal update.
     const auto original_scene = app.run->capture_rollback();
     char original_domains[4096]{};
     checkpoint.digest_domains(original_domains, sizeof(original_domains));
@@ -263,7 +257,6 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
     const bool started = session.BeginLocalSimulation();
     CHECK(started); if (!started) { session.Stop(); return; }
     app.wire_multiplayer_audio();
-    // No terminal overlay: even an empty record ledger must not end gameplay.
     CHECK(session.AllFramesCommitted());
     CHECK(complete_terminal_handoff(app, session) == TerminalHandoff::NotReady);
     CHECK(session.Simulating());
@@ -271,16 +264,11 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
     const bool granted = session.CanSimulate(); CHECK(granted);
     if (!granted) { session.Stop(); return; }
     CHECK(app.update(session.MenuInput(), false)); CHECK(app.commit(60.f));
-    // Final-frame requests are deferred until the remote inputs arrive.
-    // Use the real device observer/validation and capture all applied events.
     CHECK(app.audio_device.stop(-1));
     CHECK(app.audio_device.observe_voice_pan(55, 192.f));
     CHECK(app.audio_device.queue_music(2, -1, "th128_08.wav"));
     session.OnFrameSimulated();
     CHECK(app.pause->state.screen == PauseScreen::BGameOver);
-    // Each terminal screen uses the same existing present-tail handoff.
-    // The team-wipe fixture reaches BGameOver; the other two screens are
-    // selected here solely to exercise that common handoff boundary.
     app.pause->state.screen = screen;
     CHECK(!session.AllFramesCommitted());
     CHECK(complete_terminal_handoff(app, session) == TerminalHandoff::NotReady);
@@ -299,8 +287,6 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
     CHECK(session.Pump(2));
     CHECK(session.AllFramesCommitted()); CHECK(session.Simulating());
     using Kind = sdl::AudioDevice::RequestObservation::Kind;
-    // The production game-over update queued its own music before our three
-    // requests; it must survive and stay first in the confirmed sequence.
     const std::array<Kind, 4> audio_kinds{Kind::Music, Kind::Stop, Kind::Pan, Kind::Music};
     CHECK_EQ(session.AudioOut().size(), audio_kinds.size());
     const auto applied_before = session.AppliedAudio().size();
@@ -312,8 +298,6 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
     multiplayer::WorldState before; CHECK(world(app, before));
     if (pending_title) app.pending_destination = i32(sdl::Destination::TitleFromGameOver);
     if (fail_audio) {
-        // A device failure must propagate without presenting or tearing down
-        // the world; confirmed requests remain queued for the failed frame.
         CHECK(!app.audio_device.stop(99999));
         CHECK(complete_terminal_handoff(app, session) == TerminalHandoff::Failed);
         CHECK(!app.failure.empty()); CHECK(session.Simulating());
@@ -325,8 +309,6 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
         session.Stop();
         continue;
     }
-    // This is the terminal handoff required after a receive-only callback;
-    // no next gameplay input is available or needed.
     CHECK(complete_terminal_handoff(app, session) == TerminalHandoff::Finished);
     CHECK(!session.Simulating());
     CHECK(session.AudioOut().empty());
@@ -338,7 +320,6 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
             CHECK_EQ(applied.frame, 0u);
         }
     }
-    // Returning to title also performs its own immediate stop-all.
     CHECK_EQ(app.audio_device.statistics().stopped, stopped_before + (pending_title ? 2 : 1));
     CHECK_EQ(session.MusicApplied(), music_before + 2);
     CHECK_EQ(session.WorldCompleted(), screen == PauseScreen::ExtraEnd);
@@ -370,3 +351,78 @@ TEST(team_wipe_terminal_delayed_confirmation_requires_handoff) {
 }
 
 int __attribute__((weak)) main() { return run_all("MP production team wipe"); }
+
+TEST(restart_retires_boss_and_pending_trance_with_pause_capture) {
+    App app;
+    CHECK(boot(app, 2, "boss-trance-restart.bin"));
+    if (!app.run) return;
+    GameInput input;
+    for (i32 tick = 0; tick < 100; ++tick) CHECK(frame(app, input));
+    auto& battle = app.run->battle;
+    auto& seat = battle.seats[0];
+    auto* boss = battle.sim.spawn_enemy("MBoss", seat.x, seat.y, 7000, nullptr, false);
+    CHECK(boss != nullptr);
+    if (!boss) return;
+    battle.sim.boss_main_serial = boss->serial;
+    const u32 boss_animation = boss->anm_slot_handle[0];
+    CHECK(app.animations.registry.find(boss_animation) != nullptr);
+    boss->position[0] = seat.x;
+    boss->position[1] = seat.y;
+    boss->flags &= ~(0x22u | 0x8000u | 0x8000000u);
+    boss->body_invulnerable = 0;
+    seat.invulnerable = 0;
+    CHECK_EQ(seat.phase, StagePlayerState::Phase::Active);
+    app.progress.ending_points = 600;
+    battle.sim.enemy_body_collision(*boss);
+    CHECK_EQ(seat.phase, StagePlayerState::Phase::Deathbomb);
+    for (i32 tick = 0; tick < 20 && !battle.team_trance_active(); ++tick) CHECK(battle.step(input));
+    CHECK(battle.team_trance_active());
+    CHECK(app.run->presentation->sync(battle, 0));
+    StagePresentation::SnapshotData state;
+    CHECK(app.run->presentation->capture_presentation(state));
+    const auto* trance = app.animations.registry.find(state.trance_handle);
+    CHECK(trance && trance->geometry.overlay && trance->geometry.overlay->mode == 2 && trance->pending_interrupt == 9);
+    CHECK(app.begin_run_transition());
+    const u32 transition = app.run_transition.handle();
+    u32 effect = app.animations.create(RunTransitionEffect::kEffectBank, 0);
+    CHECK(effect != 0);
+    CHECK(app.request_pause());
+    const auto snapshot = app.pause->state.snapshot_animation;
+    CHECK(snapshot != 0);
+    CHECK(app.restart_run());
+    CHECK(app.begin_run());
+    CHECK(app.animations.take_captures().empty());
+    for (const u32 handle : {boss_animation, state.trance_handle, snapshot, effect}) {
+        const auto* vm = app.animations.registry.find(handle);
+        CHECK(!vm || (vm->visual.render_flags & 32u));
+    }
+    CHECK_EQ(app.run_transition.handle(), transition);
+    const auto* entrance = app.animations.registry.find(transition);
+    CHECK(entrance && !(entrance->visual.render_flags & 32u));
+    CHECK(!app.run->battle.team_trance_active());
+    CHECK(app.run->battle.sim.boss() == nullptr);
+}
+
+TEST(stage_change_retires_entry_effect_and_exits_clear_banner_once) {
+    App app;
+    CHECK(boot(app, 2, "stage-change-presentation.bin"));
+    if (!app.run) return;
+    CHECK(app.begin_run_transition());
+    const auto entry = app.run_transition.handle();
+    CHECK(app.animations.registry.find(entry) != nullptr);
+    CHECK(app.run->hud.begin_stage_clear());
+    const auto banner = app.run->hud.clear_banner;
+    app.progress.stage = 2;
+    CHECK(app.prepare_next_stage());
+    CHECK_EQ(app.run_transition.handle(), 0u);
+    const auto* old_entry = app.animations.registry.find(entry);
+    CHECK(!old_entry || (old_entry->visual.render_flags & 32u));
+    auto* clear = app.animations.registry.find(banner);
+    CHECK(clear != nullptr);
+    if (!clear) return;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 1);
+    clear->pending_interrupt = 0;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 0);
+}

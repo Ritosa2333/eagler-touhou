@@ -871,10 +871,16 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
           target.close(1013, 'spectator stage history too slow');
       }
     if (first || stream.ended) { broadcastLobby(room); roomDirectory.changed(); }
-    if (kind === 'checkpoint')
+    if (kind === 'checkpoint' && run.spectatorAdmissionOpen && !run.ended &&
+        room.lobby.phase !== 'lobby' && String(room.lobby.startSerial) === runId)
       for (const id of room.lobby.spectators.keys()) {
         const lobby = room.lobbyClients.get(id);
-        if (lobby) sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
+        if (!lobby || run.lobbyClientIds?.includes(id)) continue;
+        const memberId = roomDirectory.memberIdFor(roomId, id);
+        if (!memberId) continue;
+        run.admittedSpectators.add(id);
+        run.memberIds?.set(id, memberId);
+        sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
       }
   } catch (error) {
     console.log(`SPECTATOR STAGE STOP room=${roomId} run=${runId} ${error.message}`);
