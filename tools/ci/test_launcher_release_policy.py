@@ -17,6 +17,18 @@ class LauncherReleasePolicy(unittest.TestCase):
     def workflow(self):
         return yaml.load((ROOT / ".github/workflows/launcher-deploy.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
+    def test_release_frontend_includes_all_ci_frontend_sources(self):
+        ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        def checkout_paths(workflow):
+            checkout = next(step for step in workflow["jobs"]["frontend"]["steps"]
+                            if step.get("uses", "").startswith("actions/checkout@"))
+            return [Path(path) for path in checkout["with"]["sparse-checkout"].splitlines() if path.strip()]
+        release_paths = checkout_paths(self.workflow())
+        for source in checkout_paths(ci):
+            with self.subTest(source=str(source)):
+                self.assertTrue(any(source.is_relative_to(path) for path in release_paths),
+                                f"Release checkout omits frontend CI source: {source}")
+
     def test_first_program_publication_only_accepts_import_only_test_titles(self):
         jq = shutil.which("jq")
         if not jq:
