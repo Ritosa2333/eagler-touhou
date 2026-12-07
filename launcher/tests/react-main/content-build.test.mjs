@@ -14,10 +14,11 @@ const build = (...args) => execute(process.execPath, ['scripts/build-content-pag
 beforeAll(async () => {
   work = await mkdtemp(resolve(project, '.cache/content-build-')); source = resolve(work, 'source');
   for (const path of ['scripts/build-content-pages.mjs', 'lib/atomic-file.mjs', 'lib/build-lock.mjs', 'lib/build-lock-host.mjs', 'lib/node-runtime.mjs', 'lib/localized-compatibility.mjs', 'lib/site-brand.mjs',
-    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'content/FIRST_USE_NOTICE.md', 'content/MULTIPLAYER.md', 'content/PRIVACY_POLICY.md', 'docs/FAQ.md',
-    'public/compatibility.html', 'content/ABOUT.html', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
+    'messages/compatibility.json', 'messages/keys.json', 'messages/zh-CN.json', 'messages/en.json', 'messages/ja.json', 'docs/FAQ.md',
+    'public/compatibility.html', 'app/ui/tokens.css', 'app/ui/document-controls.css']) {
     await mkdir(dirname(resolve(source, path)), {recursive: true}); await cp(resolve(project, path), resolve(source, path));
   }
+  await cp(resolve(project, 'content'), resolve(source, 'content'), {recursive: true});
   await symlink(resolve(project, 'node_modules'), resolve(source, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
 });
 afterAll(async () => {if (work) await rm(work, {recursive: true, force: true});});
