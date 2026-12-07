@@ -8,10 +8,15 @@
 
 namespace eagler::presentation {
 
+inline constexpr char swapPacingProperty[]="eagler.presentation.swap_paced";
+inline bool SwapPacesFrames(SDL_Window* window) {
+    return window&&SDL_GetBooleanProperty(SDL_GetWindowProperties(window),swapPacingProperty,false);
+}
+
 class SdlPresentationPacer
 {
 public:
-    SdlPresentationPacer(SDL_Window* window, bool limitTo60)
+    SdlPresentationPacer(SDL_Window* window, bool limitTo60):window_(window)
     {
         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
         const float rate = display && display->refresh_rate > 60.0f
@@ -21,12 +26,14 @@ public:
 
     void Wait()
     {
+        if(SwapPacesFrames(window_)){next_=0;return;}
         const auto now = SDL_GetTicksNS();
         if (now < next_) SDL_DelayPrecise(next_ - now);
         next_ = SDL_GetTicksNS() + interval_;
     }
 
 private:
+    SDL_Window* window_;
     Uint64 interval_;
     Uint64 next_ = 0;
 };

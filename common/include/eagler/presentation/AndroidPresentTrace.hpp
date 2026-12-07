@@ -24,7 +24,7 @@ namespace eagler::presentation {
 // Completed capture data belongs to the writer; it never accesses game objects.
 class AndroidPresentTrace {
     struct Row {
-        std::uint64_t serial=0,frame=0,begin=0,end=0;
+        std::uint64_t serial=0,frame=0,begin=0,end=0,frame_begin=0,pacing_wait=0,pacing_wait_before_swap=0;
         std::uint32_t stage=0,tick=0;
         std::array<EGLnsecsANDROID,3> timestamps{-1,-1,-1};
         int swapped=0,query=0,gameplay=0;
@@ -44,9 +44,15 @@ class AndroidPresentTrace {
     std::deque<std::size_t> pending_;
     std::string path_,status_="extension_unavailable";
     std::thread writer_;
-    std::uint64_t start_=0;
+    std::uint64_t start_=0,frame_begin_=0;
     std::size_t active_=no_row;
     bool finished_=false,collecting_=false;
+
+    static bool SDLCALL Watch(void* owner,SDL_Event* event) {
+        if(event->type==SDL_EVENT_WILL_ENTER_BACKGROUND)
+            static_cast<AndroidPresentTrace*>(owner)->finish("background");
+        return true;
+    }
 
     static std::uint64_t now() {
         timespec value{};
@@ -99,19 +105,22 @@ public:
             } else status_="timestamp_enable_failed";
         }
         SDL_Log("Android presentation trace: %s; %s",status_.c_str(),path_.c_str());
+        SDL_AddEventWatch(Watch,this);
     }
-    ~AndroidPresentTrace(){finish();if(writer_.joinable())writer_.join();}
+    ~AndroidPresentTrace(){SDL_RemoveEventWatch(Watch,this);finish();if(writer_.joinable())writer_.join();}
     AndroidPresentTrace(const AndroidPresentTrace&)=delete;
     AndroidPresentTrace& operator=(const AndroidPresentTrace&)=delete;
 
+    void begin_frame(){frame_begin_=now();}
     void before_swap() {
         active_=no_row;
         if(finished_)return;
-        if(rows_.size()>=30000){finish();return;}
+        if(rows_.size()>=30000){finish("limit");return;}
         poll();
         Row row;
         row.serial=rows_.size()+1;
         row.begin=now();
+        row.frame_begin=frame_begin_;
         EGLuint64KHR frame=0;
         if((supported_[0]||supported_[1]||supported_[2])&&next_frame_(display_,surface_,&frame)) {
             row.frame=frame;row.has_frame=true;
@@ -126,6 +135,11 @@ public:
         row.swapped=success;
         if(row.has_frame&&success)pending_.push_back(active_);
     }
+    void pacing_wait(std::uint64_t total,std::uint64_t before_swap) {
+        if(active_==no_row)return;
+        rows_[active_].pacing_wait=total;
+        rows_[active_].pacing_wait_before_swap=before_swap;
+    }
     // The host calls this after its callback, once the drawn game cursor is
     // known. Callbacks without a swap do not relabel the preceding frame.
     void context(std::uint32_t stage,std::uint32_t tick,bool gameplay) {
@@ -134,9 +148,9 @@ public:
         rows_[active_].tick=tick;
         rows_[active_].gameplay=gameplay;
         active_=no_row;
-        if(rows_.size()>=30000||now()-start_>=120000000000ULL)finish();
+        if(rows_.size()>=30000||now()-start_>=120000000000ULL)finish("limit");
     }
-    void finish() {
+    void finish(const char* reason="close") {
         if(finished_)return;
         poll();
         if(collecting_) {
@@ -147,14 +161,16 @@ public:
         active_=no_row;
         pending_.clear();
         try {
-            writer_=std::thread([path=path_,status=status_,supported=supported_,rows=std::move(rows_)] {
+            writer_=std::thread([path=path_,status=status_,reason=std::string(reason),supported=supported_,rows=std::move(rows_)] {
                 std::ofstream file(path,std::ios::binary|std::ios::trunc);
                 file<<"# clock=CLOCK_MONOTONIC\n# status="<<status
+                    <<"\n# end_reason="<<reason
                     <<"\n# supported_render_latch_present="<<supported[0]<<','<<supported[1]<<','<<supported[2]
-                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status\n";
+                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns\n";
                 for(const auto& row:rows) {
                     file<<row.serial<<','<<row.frame<<','<<row.stage<<','<<row.tick<<','<<row.gameplay<<','<<row.begin<<','<<row.end
-                        <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query<<'\n';
+                        <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query
+                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<'\n';
                 }
                 file.close();
                 if(!file)SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot write presentation trace: %s",path.c_str());

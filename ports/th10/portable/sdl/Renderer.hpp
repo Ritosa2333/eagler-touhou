@@ -10,6 +10,7 @@
 #include <string>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidPresentTrace.hpp>
+#include <eagler/presentation/AndroidFramePacing.hpp>
 #include <memory>
 #endif
 
@@ -48,7 +49,10 @@ public:
     void release_imgui_texture(u32 texture);
     bool flip_present_y=false;
 #ifdef __ANDROID__
-    void begin_present_trace(const std::string& path){present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(path);}
+    bool configure_frame_pacing(bool enabled,bool limitTo60);
+    void begin_present_trace(const std::string& path);
+    void begin_presentation_frame(){if(present_trace)present_trace->begin_frame();}
+    std::uint64_t presentation_wait_ns()const{return frame_pacing?frame_pacing->WaitNanoseconds():0;}
     void trace_context(u32 stage,u32 tick,bool gameplay){if(present_trace)present_trace->context(stage,tick,gameplay);}
 #endif
     const char* error()const{return failure.c_str();}
@@ -56,6 +60,7 @@ public:
 private:
 #ifdef __ANDROID__
     std::unique_ptr<eagler::presentation::AndroidPresentTrace> present_trace;
+    std::unique_ptr<eagler::presentation::AndroidFramePacing> frame_pacing;
 #endif
     struct GPU {GLuint texture=0,framebuffer=0;u32 version=~0u;bool rendered=false;GLuint attached=~0u;std::array<GLint,4> sampler{};};
     struct Depth {GLuint buffer=0;bool stencil=false;};

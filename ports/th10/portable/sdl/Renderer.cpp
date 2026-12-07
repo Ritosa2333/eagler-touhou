@@ -126,6 +126,7 @@ bool Renderer::initialize(){
 }
 Renderer::~Renderer(){
 #ifdef __ANDROID__
+ frame_pacing.reset();
  if(present_trace)present_trace->finish();
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -324,6 +325,19 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);boundTexture=~0u;return texture;
 }
 void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
+#ifdef __ANDROID__
+bool Renderer::configure_frame_pacing(bool enabled,bool limitTo60){
+ frame_pacing.reset();
+ if(enabled)frame_pacing=eagler::presentation::AndroidFramePacing::Create(window,limitTo60);
+ if(frame_pacing)frame_pacing->SetTrace(present_trace.get());
+ if(!eagler::presentation::DisableSwapSynchronization()){failure=SDL_GetError();return false;}
+ return true;
+}
+void Renderer::begin_present_trace(const std::string& path){
+ present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(path);
+ if(frame_pacing)frame_pacing->SetTrace(present_trace.get());
+}
+#endif
 bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
 #ifdef __ANDROID__
  const auto viewport=eagler::presentation::SdlGameViewport(window);
@@ -340,11 +354,15 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  SDL_GL_SwapWindow(window);
 #else
 #ifdef __ANDROID__
- if(present_trace)present_trace->before_swap();
-#endif
+ bool swapped;
+ if(frame_pacing)swapped=frame_pacing->Swap();
+ else{
+  if(present_trace)present_trace->before_swap();
+  swapped=SDL_GL_SwapWindow(window);
+  if(present_trace)present_trace->after_swap(swapped);
+ }
+#else
  const bool swapped=SDL_GL_SwapWindow(window);
-#ifdef __ANDROID__
- if(present_trace)present_trace->after_swap(swapped);
 #endif
  if(!swapped){
   failure=SDL_GetError();

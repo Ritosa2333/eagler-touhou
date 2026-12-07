@@ -1,6 +1,6 @@
 # 文档总表
 
-共 936 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 938 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -509,6 +509,7 @@
 | 历史记录 | [archive/android-bluetooth-arrows-20261127/README.md](../archive/android-bluetooth-arrows-20261127/README.md) | 外接键盘方向键与输入法标记 |
 | 历史记录 | [archive/android-cadence-20261207/README.md](../archive/android-cadence-20261207/README.md) | Android 60 帧节拍实验 |
 | 历史记录 | [archive/android-high-refresh-20261206/README.md](../archive/android-high-refresh-20261206/README.md) | Android 高刷呈现复查 |
+| 历史记录 | [archive/android-pacing-20261207/README.md](../archive/android-pacing-20261207/README.md) | Android 60 帧显示调度 |
 | 历史记录 | [archive/android-presentation-20261205/README.md](../archive/android-presentation-20261205/README.md) | Android 呈现路径核对 |
 | 历史记录 | [archive/download-policy-20261201/README.md](../archive/download-policy-20261201/README.md) | 下载提示与入口策略校验 |
 | 历史记录 | [archive/game-install-recovery-20261204/README.md](../archive/game-install-recovery-20261204/README.md) | 安装与下载失败恢复 |
@@ -729,6 +730,7 @@
 | 历史记录 | [ports/th15/web/CHANGELOG.txt](../ports/th15/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
+| 许可证与声明 | [common/android/assets/licenses/Swappy.txt](../common/android/assets/licenses/Swappy.txt) | Swappy |
 | 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
 | 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
 | 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |

@@ -5,6 +5,7 @@ plugins {
 }
 
 val runtimeAssets=layout.buildDirectory.dir("generated/native-runtime-assets")
+val swappyExperiment=providers.gradleProperty("eaglerAndroidSwappy").orElse("OFF").get().equals("ON",ignoreCase=true)
 
 android {
     testBuildType="release"
@@ -21,6 +22,7 @@ android {
         java.srcDir("../../../common/android/sdl3/java")
         assets.srcDir("../../../common/fonts")
         assets.srcDir(runtimeAssets.get().asFile)
+        if(swappyExperiment) assets.srcDir("../../../common/android/assets")
     }
     externalNativeBuild {
         cmake {
@@ -44,6 +46,7 @@ android {
         }
         externalNativeBuild { cmake {
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=th10", "-DBUILD_TESTING=OFF", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
+            arguments.add("-DEAGLER_ANDROID_SWAPPY_EXPERIMENT=${if(swappyExperiment) "ON" else "OFF"}")
             targets.add("th10")
         } }
 

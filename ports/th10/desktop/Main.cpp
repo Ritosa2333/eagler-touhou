@@ -194,18 +194,27 @@ InputSample input_sample(Application& app){
 #endif
     return sample;
 }
-struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;GraphicsSample graphics;InputSample input;};
+struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;GraphicsSample graphics;InputSample input;Uint64 pacing_wait=0;};
+
+bool measure_frame_work(Uint64 before,u32 presentations_before,Uint64& work,Uint64& pacing_wait){
+    work=SDL_GetTicksNS()-before;pacing_wait=0;
+#ifdef __ANDROID__
+    if(sdl_stats()->presentations!=presentations_before)pacing_wait=touhou::sdl::current()->presentation_wait_ns();
+#endif
+    if(pacing_wait>work){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Invalid frame pacing timing");return false;}
+    work-=pacing_wait;return true;
+}
 
 bool write_frame_times(const std::vector<FrameSample>& times){
     if(options.frame_times.empty())return true;
     if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay,options.archive,options.content/"game/th10.dat"}))return false;
     std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
-    file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls,texture_upload_bytes,readback_bytes,vertex_upload_bytes,draw_batches,program_compiles,resamples,generic_batches,presentations,player_x,player_y,viewport_scale,viewport_pan_x,viewport_pan_y,focus\n";
+    file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls,texture_upload_bytes,readback_bytes,vertex_upload_bytes,draw_batches,program_compiles,resamples,generic_batches,presentations,player_x,player_y,viewport_scale,viewport_pan_x,viewport_pan_y,focus,pacing_wait_ns\n";
     for(std::size_t i=0;i<times.size();++i){
         const auto& s=times[i];const auto& g=s.graphics;const auto& input=s.input;
         file<<i+1<<','<<s.stage<<','<<s.frame<<','<<s.stage_frame<<','<<s.work<<','<<s.gameplay<<','<<s.interval<<','<<s.score<<','<<s.rng<<','<<s.rng_calls
             <<','<<g.texture_upload<<','<<g.readback<<','<<g.vertex_upload<<','<<g.batches<<','<<g.compiles<<','<<g.resamples<<','<<g.generic_batches<<','<<g.presentations
-            <<','<<input.player_x<<','<<input.player_y<<','<<input.scale<<','<<input.pan_x<<','<<input.pan_y<<','<<input.focus<<'\n';
+            <<','<<input.player_x<<','<<input.player_y<<','<<input.scale<<','<<input.pan_x<<','<<input.pan_y<<','<<input.focus<<','<<s.pacing_wait<<'\n';
     }
     file.close();return bool(file);
 }
@@ -257,7 +266,7 @@ int run_replay(Application& app){
         if(!pump_android_lifecycle())return 1;
         if(android_lifecycle.paused){SDL_Delay(10);next=SDL_GetTicksNS();previous=0;continue;}
 #endif
-        if(options.pace_replay){
+        if(options.pace_replay&&!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())){
             const auto now=SDL_GetTicksNS();
             if(now<next)SDL_DelayPrecise(next-now);
             if(now>next+period)next=now;
@@ -267,7 +276,11 @@ int run_replay(Application& app){
         const bool already_playing=active_gameplay(app);
         touhou::sdl::Statistics graphics{};
         if(!options.frame_times.empty())graphics=*sdl_stats();
+        const auto presented_before=sdl_stats()->presentations;
         const auto before=SDL_GetTicksNS();
+#ifdef __ANDROID__
+        touhou::sdl::current()->begin_presentation_frame();
+#endif
         const bool ok=eagler_replay_step(0);
 #ifdef __ANDROID__
         touhou::sdl::current()->trace_context(app.state.game.stage,app.state.game.stage_frames,
@@ -275,7 +288,8 @@ int run_replay(Application& app){
 #endif
         sdl_audio_pump();
         if(!graphics_ok())return 1;
-        const auto work=SDL_GetTicksNS()-before;
+        Uint64 work=0,pacing_wait=0;
+        if(!measure_frame_work(before,presented_before,work,pacing_wait))return 1;
         ++ticks;
         const auto* state=eagler_replay_state();
         consumed=std::max(consumed,state[0]);
@@ -286,7 +300,7 @@ int run_replay(Application& app){
         }
         if(!options.frame_times.empty()){
             const bool active=already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage;
-            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls,graphics_since(graphics),input_sample(app)});
+            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls,graphics_since(graphics),input_sample(app),pacing_wait});
             previous=before;
         }
         if(!ok){
@@ -372,6 +386,10 @@ int main(int argc,char** argv){
     }
     application_touch_display(app,options.always_hitbox?1:0);
 #ifdef __ANDROID__
+    if(!touhou::sdl::current()->configure_frame_pacing(options.replay.empty()||options.pace_replay,options.limit)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot configure frame pacing: %s",SDL_GetError());
+        sdl_game_close();SDL_Quit();return 1;
+    }
     if(!options.frame_times.empty()) {
         auto path=options.frame_times;path+=".present.csv";
         if(eagler::io::OutputAliasesInput(path,{options.replay,options.archive,options.content/"game/th10.dat"})) {
@@ -401,23 +419,32 @@ int main(int argc,char** argv){
             if(recording)graphics=*sdl_stats();
             const auto before=recording?SDL_GetTicksNS():0;const auto stage=app->state.game.stage;
             const bool was_playing=recording&&active_gameplay(*app);
+            const auto presented_before=sdl_stats()->presentations;
+#ifdef __ANDROID__
+            touhou::sdl::current()->begin_presentation_frame();
+#endif
             const bool alive=sdl_desktop_frame();
 #ifdef __ANDROID__
             touhou::sdl::current()->trace_context(app->state.game.stage,app->state.game.stage_frames,
                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
 #endif
-            const auto work=recording?SDL_GetTicksNS()-before:0;
+            Uint64 work=0,pacing_wait=0;
+            if(recording&&!measure_frame_work(before,presented_before,work,pacing_wait)){exit_code=1;break;}
             if(recording){
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
 #ifdef __ANDROID__
                 active=active&&!android_lifecycle.paused;
 #endif
-                times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls,graphics_since(graphics),input_sample(*app)});
+                times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls,graphics_since(graphics),input_sample(*app),pacing_wait});
                 previous=before;
                 if(times.size()==1000000)SDL_Log("Frame recording reached its sample limit");
             }
             if(!graphics_ok()){exit_code=1;break;}
             if(!alive)break;
+#ifdef __ANDROID__
+            if(eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&sdl_stats()->presentations==presented_before)
+                SDL_DelayNS(100000);
+#endif
         }
         if(!write_frame_times(times))exit_code=1;
     }

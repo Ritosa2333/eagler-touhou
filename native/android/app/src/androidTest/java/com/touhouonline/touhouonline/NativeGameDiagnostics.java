@@ -55,6 +55,8 @@ public final class NativeGameDiagnostics extends Instrumentation {
                     if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
                         try{
                             JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
+                            String limit60=arguments.getString("limit60");
+                            if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
                             String replayName=arguments.getString("replayName");
                             if(replayName!=null){
                                 if(!replayName.equals(new File(replayName).getName()))throw new IllegalArgumentException("Expected an imported replay filename");
@@ -69,6 +71,8 @@ public final class NativeGameDiagnostics extends Instrumentation {
                             snapshot.put("diagnostics",diagnostics);
                             File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
                             if(frames.exists()&&!frames.delete())throw new IllegalStateException("Cannot replace previous frame capture");
+                            File presentation=new File(frames.getPath()+".present.csv");
+                            if(presentation.exists()&&!presentation.delete())throw new IllegalStateException("Cannot replace previous presentation capture");
                             intent.putExtra("launch",snapshot.toString());
                             int number=launches.incrementAndGet();
                             try(FileOutputStream out=new FileOutputStream(new File(evidence,"launch-"+number+".json"))){
@@ -95,6 +99,7 @@ public final class NativeGameDiagnostics extends Instrumentation {
                     File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
                     if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
                     copy(capture,"frames-"+seen+".csv");
+                    copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
                     copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
                     copy(new File(root,"touch-state.json"),"preferences-"+seen+".json");
                     finished=seen;running=false;status("exit",finished);
