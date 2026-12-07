@@ -1169,10 +1169,25 @@ export class EaglerRuntimeAdapter {
       this.matchArmed = false;
       this._resetBossClearState();
       this.applyNetplaySlots();
+      // 重开一局同样要重新走会话握手：multi.reset() 刻意不清 sessionGate
+      // （首局停在 committed），若不重发 hello，契约校验与 D/P commit 都不再发生。
+      if (typeof multi.startSessionGate === 'function') {
+        multi.startSessionGate({
+          sessionId: np.room || 'bro-default',
+          seed: np.seed == null ? null : (np.seed | 0),
+          gameplayAbi: 'bro-lua515-lockstep-1',
+          gameId: 'thouhou-bossrush',
+          playerCount: clampInt(np.playerCount, 1, 4, 2),
+        });
+      }
       // 重开一局同样要重新对齐起跑帧（reset 会关掉上一局的栅栏）。
       // _gateOpenWired 只在首局绑定一次，input 监听在整个 multi 生命周期有效。
       this._gateOpened = false;
       this._armStartGate(multi);
+      // 实测 RTT 探测是一次性的（_delayProbeArmed），重开必须复位后重跑，
+      // 否则 host 会用上一局的 D 且不再 commit（client 永远等不到新会话 D/P）。
+      this._delayProbeArmed = false;
+      this._armDelayProbe(multi);
       if (typeof multi.startMatch === 'function') multi.startMatch(undefined, np.seed ?? undefined);
       if (typeof multi.sendReady === 'function') multi.sendReady(true);
       this.multiStarted = true;
