@@ -452,7 +452,7 @@ def _extract_th17_title(root: Path, thdat: str, thanm: str) -> bytes:
 
 def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = "thdat", thanm: str = "thanm") -> bytes:
     if game == "th143" and name == "th143-card.webp":
-        return (Path(__file__).resolve().parent.parent / "docs/assets/game-covers/th143.png").read_bytes()
+        return (Path(__file__).resolve().parent.parent / "app/components/launcher/book-covers/th143.webp").read_bytes()
     if name == "favicon.ico":
         return (Path(__file__).resolve().parent.parent / "favicon.ico").read_bytes()
     if game == "hsob" and name == "hsob-card.webp":

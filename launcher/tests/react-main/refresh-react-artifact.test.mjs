@@ -30,6 +30,7 @@ import {
 import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs';
 import { ensureContractsBuild } from '../../lib/contracts-build.mjs';
 import { writeSyntheticRuntimeRelease } from '../support/runtime-release-fixture.mjs';
+import { PRODUCT_CONTENT } from '../../lib/content-definition.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const execute = promisify(execFile),
@@ -501,6 +502,24 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       });
     });
   }
+  test('first import publication adds a verified program and correctly encoded existing cover', async () => {
+    const { temporary, plain, refresh, verify, nextBuild, selected } = context;
+    const target = resolve(temporary, 'first-import-publication');
+    const addition = resolve(temporary, 'first-import-runtime');
+    await cp(plain, target, { recursive: true });
+    await writeSyntheticRuntimeRelease(addition, { requiredGames: ['th143'] });
+    await refresh(target, ['--frontend', `--runtime-release=${addition}`], selected(nextBuild));
+    await verify(target);
+    const host = (await json(resolve(target, 'site-manifest.json'))).games.th143;
+    assert.equal(host.gameData.path, 'th143.dat');
+    assert.equal(host.gameData.source, undefined);
+    assert.equal(host.package, undefined);
+    assert.deepEqual(host.languageOptions, [{ id: 'ja', title: '日本語', pack: null }]);
+    const cover = await readFile(resolve(target, 'assets/th143-card.webp'));
+    assert.equal(cover.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(cover.subarray(8, 12).toString('ascii'), 'WEBP');
+    assert.deepEqual(cover, await readFile(resolve(project, PRODUCT_CONTENT.th143.hostPreparation.artwork.bundledSource)));
+  });
   test('empty obsolete Runtime folders are omitted when refreshing the actual publication', async () => {
     const { temporary, plain, refresh, verify } = context;
     const target = resolve(temporary, 'empty-obsolete-runtime');

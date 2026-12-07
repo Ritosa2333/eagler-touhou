@@ -454,7 +454,7 @@ export const PRODUCT_CONTENT = Object.freeze({
     hostPreparation: Object.freeze({
       dataAssets: Object.freeze({kind: "original-file", source: "th143.dat"}),
       ogg: Object.freeze({kind: "prepared-content"}),
-      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "docs/assets/game-covers/th143.png"}),
+      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "app/components/launcher/book-covers/th143.webp"}),
       preparedContent: Object.freeze({directory: "content", markerFiles: Object.freeze(["th143.dat", ...TH143_MUSIC_FILES.map(file => `music/${file}`)]), script: "scripts/prepare-th143-content.mjs"}),
     }),
   }),

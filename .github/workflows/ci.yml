@@ -120,7 +120,7 @@ jobs:
       run: >-
         bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/refresh-react-artifact.test.mjs
-        -t 'empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
+        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:
