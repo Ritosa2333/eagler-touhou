@@ -145,6 +145,23 @@ try{
       await wait(()=>frames[seat].evaluate(()=>__eaglerKeyboardInputBridge.keyDown('KeyZ')),'seat '+seat+' shot bridge',5000);
       await new Promise(resolve=>setTimeout(resolve,50));await page.keyboard.up('KeyZ');
     }
+    const guest=pages[1],guestFrame=frames[1];
+    const entryAt=await (await guestFrame.waitForFunction(async()=>{
+      const state=(await import('./managed-native-room.mjs')).managedAPI.health();
+      return state.scene===11&&state.gameFrame;
+    },{timeout:10000})).jsonValue();
+    await guest.bringToFront();
+    await guest.keyboard.down('Enter');
+    try{
+      const battleAt=await (await guestFrame.waitForFunction(async()=>{
+        const state=(await import('./managed-native-room.mjs')).managedAPI.health();
+        return state.scene===9&&state.gameFrame;
+      },{timeout:6000})).jsonValue();
+      // With no accepted input the native splash waits 97 ticks, plus
+      // three 18-tick fades. Guest confirmation skips part of that wait.
+      assert(battleAt-entryAt<125,'P2 starts battle before the native entry timeout');
+    }finally{await guest.keyboard.up('Enter');}
+    console.log('PASS P2 alone skips the match-entry wait');
     if(process.env.TH03_MUSIC_QA==='1'){
       await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().audio.musicPlaying)))).every(Boolean),'independent original music plays',15000);
       assert.deepEqual(events.flat().filter(e=>e.event==='music-error'),[]);
@@ -308,12 +325,24 @@ try{
     await frames[1].evaluate(()=>{__eaglerPC98Options().touchEnabled=true;__eaglerPC98Input.pointer({type:'down',id:92,x:480/640,y:212/400});});
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>{const s=(await import('./managed-native-room.mjs')).managedAPI.health();return !s.paused&&s.players.length<2;})))).every(Boolean),'touch match surrender settles',15000);
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().scene!==9)))).every(Boolean),'match result transition',30000);
-    for(let i=0;i<25;i++){for(const page of pages){await page.bringToFront();await page.keyboard.press('KeyZ',{delay:120});}await new Promise(r=>setTimeout(r,500));if(await frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))))break;}
+    const winFrames=await Promise.all(frames.map(async frame=>(await frame.waitForFunction(async()=>{
+      const state=(await import('./managed-native-room.mjs')).managedAPI.health();
+      return state.scene===12&&state.confirmed;
+    },{timeout:10000})).jsonValue()));
+    await Promise.all(frames.map((frame,seat)=>frame.waitForFunction(async at=>{
+      const state=(await import('./managed-native-room.mjs')).managedAPI.health();
+      return state.scene===12&&state.confirmed>=at+420;
+    },{timeout:15000},winFrames[seat])));
+    // No host input: only P2 can close this quote and return both peers.
+    await pages[1].bringToFront();
+    await pages[1].keyboard.press('KeyZ',{delay:250});
+    await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().scene===3)))).every(Boolean),'P2 alone dismisses the winner dialogue on both peers',5000);
+    console.log('PASS P2 alone dismisses the winner dialogue on both peers');
     await wait(async()=>frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))),'native replay persisted',15000);
     const results=events[0].filter(e=>e.event==='runtime-info'&&e.match?.game==='th03'&&e.match?.winner!==undefined);assert.equal(results.length,1,'one score update for completed match');assert.equal(results[0].match.winner,0,'guest match surrender gives host the win');
     await lobbyScore('1:0');await lobby.close();
     console.log('PASS the same lobby receives VS, 0:0 and then 1:0 without reloading');
-    for(const frame of frames){const replay=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r'));if(!path)return null;const data=await (await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,rows:data.rows.length,native:data.native.length};});assert(replay?.rows>0&&replay.native>0,'native replay contains input stream and V14 document');}
+    for(const frame of frames){const replay=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r'));if(!path)return null;const data=await (await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,rows:data.rows.length,native:data.native.length,sharedIntermission:data.sharedIntermission};});assert(replay?.rows>0&&replay.native>0,'native replay contains input stream and V14 document');assert.equal(replay.sharedIntermission,true,'new replays use the same scene input mapping as live play');}
     const replayPath=await frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r')));
     await frames[0].evaluate(async path=>{const api=(await import('./managed-native-room.mjs')).managedAPI;api.stop();__eaglerPC98Options().replayViewer=true;await api.start({options:__eaglerPC98Options(),music:'none',language:'ja'});const description=await api.playback({action:'inspect',path});if(!description.description.stages.length)throw Error('missing replay description');await api.playback({action:'open',path,stage:0});},replayPath);
     await wait(async()=>frames[0].evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().gameFrame>120),'native replay advances',15000);

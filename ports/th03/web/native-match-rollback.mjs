@@ -2,6 +2,7 @@ import {NativeRollback,NATIVE_INPUT_AHEAD,NATIVE_ROLLBACK_SLOTS} from './native-
 import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
+import {versusSystemInput} from './native-versus-input.mjs';
 import {NativeChargeHistory,validChargeSample} from './native-charge-history.mjs';
 import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 
@@ -46,7 +47,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const selecting=engine._th03_classic_scene()===3;
     const lanes=inputs.map((bits,index)=>(bits&31)|((selecting?fire[index].selection(!!(bits&512),!!(bits&32)):fire[index].sample(!!(bits&512),!!(bits&32),frame*1000/60,!(bits&1024)))?32:0));
     engine._th03_classic_assist_pair(options.focus!==false&&!!(inputs[0]&64),options.focus!==false&&!!(inputs[1]&64));
-    const system=lanes[0]|((engine._th03_classic_scene()!==9&&(inputs[0]&128))?0x1000:0)|((inputs[0]&256)?0x2000:0);
+    const system=versusSystemInput(engine._th03_classic_scene(),inputs,lanes);
     const charge=((inputs[0]&32)?1:0)|((inputs[1]&32)?2:0);
     if(supportsCharge){
       engine._th03_classic_charge_enable(chargeFrame?1:0);

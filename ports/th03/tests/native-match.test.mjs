@@ -4,7 +4,35 @@ import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
-import {createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
+import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
+import {versusSystemInput} from '../web/native-versus-input.mjs';
+
+test('only shared versus intermissions accept either seat in the native system word',()=>{
+ for(const scene of [11,12]){
+  for(const seat of [0,1]){
+   const inputs=[0,0],lanes=[0,0];inputs[seat]=256;lanes[seat]=32;
+   assert.equal(versusSystemInput(scene,inputs,lanes),0x2020);
+  }
+  assert.equal(versusSystemInput(scene,[0,128],[0,0]),0x1000);
+  assert.equal(versusSystemInput(scene,[0,256],[0,32],false),0,'legacy replays retain the P1-only timing');
+ }
+ for(const scene of [3,9,10]){
+  assert.equal(versusSystemInput(scene,[0,256],[0,32]),0,'P2 does not send unrelated system commands');
+  assert.equal(versusSystemInput(scene,[128,0],[0,0]),scene===9?0:0x1000);
+ }
+});
+
+test('new room replay driver repeats P2 intermission input without changing old recordings',()=>{
+ const calls=[];
+ const engine={
+  _th03_classic_scene:()=>11,_th03_classic_surrender_allowed:()=>0,
+  _th03_classic_touch(){},_th03_classic_assist_pair(){},
+  _th03_classic_step_pair(...args){calls.push(args);return 0;},
+ };
+ createConfirmedDriver(engine,{sharedIntermission:true}).step([0,256]);
+ createConfirmedDriver(engine,{sharedIntermission:false}).step([0,256]);
+ assert.deepEqual(calls,[[0,0,0x2000,0],[0,0,0,0]]);
+});
 
 test('spectator uses normalized confirmed inputs independently of the room autofire clock',()=>{
  const calls=[];

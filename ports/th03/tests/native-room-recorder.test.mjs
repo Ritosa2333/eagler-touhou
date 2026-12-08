@@ -18,5 +18,8 @@ test('saved match ends at its reported result and a later save cannot change its
  assert.equal(saved.length,2);assert.ok(messages.every(message=>!message.error));
  const first=await decodeReplay(saved[0].bytes),second=await decodeReplay(saved[1].bytes);
  assert.deepEqual(first.rows,[[0,0],[1,1],[2,2]]);assert.deepEqual(second.rows,[[0,0],[1,1],[2,2],[3,3],[4,4]]);
- for(const replay of [first,second])assert.equal(replay.rows.length,replay.match.start+replay.match.frames);
+ for(const replay of [first,second]){
+  assert.equal(replay.rows.length,replay.match.start+replay.match.frames);
+  assert.equal(replay.sharedIntermission,true);
+ }
 });
