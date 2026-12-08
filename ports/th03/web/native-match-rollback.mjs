@@ -103,6 +103,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   const originalRestore=sync.restore;
   sync.restore=(s,at)=>{originalRestore(s);remoteCharge.rewind(at);for(const frame of outputs.keys())if(frame>=at)outputs.delete(frame);};
   const inBattleScene=()=>engine._th03_classic_scene()===9;
+  const selecting=()=>engine._th03_classic_scene()===3;
   // The native snapshot API also covers reversible round banners. Whether
   // surrender is allowed governs the menu/charge rules, not presentation.
   const canPredict=()=>inBattleScene()&&pause.state.owner===null&&!engine._th03_classic_paused();
@@ -131,7 +132,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     replayThrough=0;
     // Exact-input character selection can unblock immediately. In the
     // battle scene, including round banners, leave new frames for paint.
-    while(!inBattleScene()&&sync.local.has(sync.frame)&&sync.remote.has(sync.frame)){
+    while(selecting()&&sync.local.has(sync.frame)&&sync.remote.has(sync.frame)){
       if(spent()){scheduleDrain();return;}
       if(!sync.advance(false))return;
       steps++;
@@ -187,7 +188,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     // keep the exact-input pipeline full without fast-forwarding the display.
     if(frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
     // Finish a short trailing slice in time for this paint if possible.
-    if(recovering)drain(2,2);
+    if(recovering)drain(4,5);
     // Send the fresh frontier input first; historical steps use stored inputs.
     // An already queued recovery does not take away the paint's forward tick.
     // The correction barrier above keeps this speculative tick out of the tape.
@@ -197,6 +198,6 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       !sync.remote.has(sync.confirmed)?'input':sync.confirmed>=correction?'correction':
       needsCharge(sync.confirmed)&&!remoteCharge.get(sync.confirmed)?'charge':undefined:undefined;
     if(correction!==Infinity)scheduleDrain();
-    return !inBattleScene()||advanced;
+    return selecting()||advanced;
   }
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const transports = await Promise.all(['th01', 'th02', 'th03', 'th04'].map(async game =>
   [game, (await import(`../../${game}/web/netplay/input-transport.js`)).InputTransport]));
 
-function setup(InputTransport, OtherTransport=InputTransport) {
+function setup(InputTransport, OtherTransport=InputTransport, legacyHello=false) {
   let now = 0;
   const queues = [[], []], timers = [], received = [[], []];
   const peers = [InputTransport, OtherTransport].map(Transport => new Transport('test', {now: () => now,
@@ -11,7 +11,10 @@ function setup(InputTransport, OtherTransport=InputTransport) {
   for (let id = 0; id < 2; id++) {
     const lane = fast => ({label: fast ? 'test-fast' : 'test', ordered: !fast,
       maxRetransmits: fast ? 0 : null, maxPacketLifeTime: null, readyState: 'open', bufferedAmount: 0,
-      send: data => queues[id ^ 1].push({data, fast}), close() {}});
+      send(data) {
+        if(legacyHello&&id===1&&!fast&&JSON.parse(data).kind==='hello')data=JSON.stringify({wire:'pc98-input/1',kind:'hello'});
+        queues[id ^ 1].push({data, fast});
+      }, close() {}});
     peers[id].bind(lane(false), false); peers[id].bind(lane(true), true);
     peers[id].onmessage = event => received[id].push(JSON.parse(event.data));
   }
@@ -97,7 +100,8 @@ test('th03 recovers two dropped tick packets via the next fast packet', () => {
       assert.equal(f.queues[1].length,1);
       const {data,fast}=f.queues[1][0],packet=JSON.parse(data);
       assert.equal(fast,true);
-      assert.deepEqual(packet.entries.slice(-2).map(e=>e.id),[frame*2+1,frame*2+2]);
+      assert.deepEqual(packet.entries.slice(-2).map(e=>e[0]),[frame*2+1,frame*2+2]);
+      assert.ok(packet.entries.every(Array.isArray),'each native tick has a compact wire encoding');
       assert.ok(new TextEncoder().encode(data).length<=1150);
       if(frame<2)f.queues[1].length=0;
       else {
@@ -111,6 +115,30 @@ test('th03 recovers two dropped tick packets via the next fast packet', () => {
     ]).flat());
     assert.equal(sender.transportStats.reliableRepairs,0);
     f.deliver(0);
+  }finally{f.close();}
+});
+
+test('th03 does not flood the reliable lane while a batched tick is still in flight', () => {
+  const f=setup(Object.fromEntries(transports).th03);
+  try {
+    const sender=f.peers[0];
+    for(let frame=0;frame<13;frame++){
+      f.time(frame*18);
+      sender.batchInputs(()=>{
+        sender.send(JSON.stringify({type:'native-rollback-input',frame,input:frame}));
+        sender.send(JSON.stringify({type:'native-charge',frame,sample:[0,0,-1,0]}));
+      });
+      sender.pump();
+    }
+    assert.equal(f.queues[1].length,13);
+    assert.ok(f.queues[1].every(packet=>packet.fast));
+    f.time(299);sender.pump();
+    assert.equal(sender.transportStats.reliableRepairs,0);
+    f.time(300);sender.pump();
+    const repair=f.queues[1].filter(packet=>!packet.fast);
+    assert.equal(repair.length,1);
+    assert.ok(new TextEncoder().encode(repair[0].data).length<=1150);
+    assert.equal(JSON.parse(repair[0].data).entries[0][0],1);
   }finally{f.close();}
 });
 
@@ -159,4 +187,22 @@ test('th03 reliable repair and control order stay compatible with the unchanged 
       {type:'native-rollback-proof',frame:119,proof:123},
     ]);
   } finally {f.close();}
+});
+
+test('th03 keeps rollback ticks in object encoding for a peer without compact support', () => {
+  const {th03}=Object.fromEntries(transports),f=setup(th03,th03,true);
+  try {
+    const input={type:'native-rollback-input',frame:7,input:2**44+17};
+    const charge={type:'native-charge',frame:7,sample:[3,1,-1,4]};
+    f.peers[0].batchInputs(()=>{
+      for(const message of [input,charge])f.peers[0].send(JSON.stringify(message));
+    });
+    const [{data}]=f.queues[1];
+    assert.ok(JSON.parse(data).entries.every(row=>!Array.isArray(row)));
+    f.deliver(1);
+    assert.deepEqual(f.received[1],[input,charge]);
+    f.peers[1].send(JSON.stringify(input));
+    f.deliver(0);
+    assert.deepEqual(f.received[0],[input]);
+  }finally{f.close();}
 });

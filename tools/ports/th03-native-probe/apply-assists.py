@@ -842,6 +842,11 @@ replace('include/th03/app/main/main_process.hpp',
 replace('src/app/main/main_process.cpp',
         'bool MainProcess::rollback_boundary_available() const noexcept',
         'std::unique_ptr<present::MainRoundPresenter> MainProcess::th03_capture_round() const { return std::make_unique<present::MainRoundPresenter>(*impl_->round); }\nvoid MainProcess::th03_restore_round(const present::MainRoundPresenter &round) { *impl_->round = round; }\nbool MainProcess::rollback_boundary_available() const noexcept')
+# The web snapshot copies the entire round presenter, including the result
+# summary. The driver still stops speculation before committing a terminal.
+replace('src/present/main_rollback.cpp',
+        '\t\t!round.last_result_state_.has_value() &&\n',
+        '')
 replace('include/th03/app/new_classic/replay/new_classic_replay.hpp',
         '\t[[nodiscard]] bool recording() const noexcept;',
         '''	struct Th03ReplayRollbackCheckpoint {
@@ -903,7 +908,16 @@ replace('src/app/main/main_process.cpp',
 \tth03_semantic_boundary = boundary;''')
 replace('src/app/main/main_process_driver.cpp',
         "\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);",
-        "\tif(th03_semantic_speculative && stepped->status != StepStatus::running && (stepped->status != StepStatus::phase_transition || context_before == InputContext::pause || (operations_.deferred_frame_pending && operations_.deferred_frame_pending(operations_.context)))) { th03_semantic_boundary = 1; return MainProcessDriverTick{}; }\n\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);")
+        '''\tconst bool deferred = operations_.deferred_frame_pending &&
+\t\toperations_.deferred_frame_pending(operations_.context);
+\t// A repeat round stays in the same MAIN process. Its simulation, round
+\t// presenter, driver and replay split are all part of the rollback image.
+\tconst bool reversible_transition = !deferred && context_before != InputContext::pause &&
+\t\t(stepped->status == StepStatus::phase_transition || stepped->status == StepStatus::round_transition);
+\tif(th03_semantic_speculative && stepped->status != StepStatus::running && !reversible_transition) {
+\t\tth03_semantic_boundary = 1;
+\t\treturn MainProcessDriverTick{};
+\t}''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'struct ClassicOpSessionBackend final {',
         'extern "C" { int th03_match_winner = -1, th03_room_replay = 0; unsigned th03_match_serial = 0; }\nstruct ClassicOpSessionBackend final {')

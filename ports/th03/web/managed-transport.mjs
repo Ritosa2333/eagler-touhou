@@ -1,5 +1,8 @@
 import {createInputChannel, acceptInputChannel} from './netplay/input-transport.js';
 
+const relayTicks='native-rollback-batch';
+const rollbackTick=type=>type==='native-rollback-input'||type==='native-charge'||type==='native-charge-boundary';
+
 // The Launcher owns membership. This adapter only owns one immutable run's
 // gameplay and signaling sockets, using the main relay's selected route.
 export function createManagedTransport(options, roles, fail, environment = globalThis) {
@@ -53,6 +56,14 @@ export function createManagedTransport(options, roles, fail, environment = globa
       endSeen.add(peer.id);peer.channel.send(JSON.stringify({type:'eagler-run-end-ack'}));checkEnd();return;
     }
     if(message.type==='eagler-run-end-ack'){endAck.add(peer.id);checkEnd();return;}
+    if(route==='relay'&&message.type==='native-rollback-input'&&message.relayTicks===true)peer.relayTicks=true;
+    if(message.type===relayTicks){
+      const {messages}=message;
+      if(!Array.isArray(messages)||messages.length<2||!messages.every(value=>typeof value==='string'&&rollbackTick(JSON.parse(value).type)))throw Error('无效的联机输入批次');
+      if(peer.channel.oninputbatch)peer.channel.oninputbatch(messages);
+      else for(const text of messages)peer.channel.onmessage?.({data:text});
+      return;
+    }
     peer.channel.onmessage?.({data:text});
   }
   function checkEnd(){
@@ -178,17 +189,48 @@ export function createManagedTransport(options, roles, fail, environment = globa
   }
   for (let id = 0; id < count; id++) if (id !== local) {
     const peer = {id, candidates:[], chain:Promise.resolve(),get inputOpen(){return this.channel.readyState==='open';},get controlOpen(){return this.channel.readyState==='open';}};
+    let batch,advertisedTicks=false;
+    const relaySend=text=>{
+      const bytes=encoder.encode(text);
+      if(bytes.length>16382||data.bufferedAmount>262144)throw Error('同步发送积压');
+      const packet=new Uint8Array(bytes.length+2);packet.set([0xe7,id]);packet.set(bytes,2);data.send(packet);
+    };
+    const flushRelayTicks=()=>{
+      if(!batch.length)return;
+      const messages=batch.splice(0);
+      relaySend(messages.length===1?messages[0]:JSON.stringify({type:relayTicks,messages}));
+    };
     peer.channel = {
       label:'th03-inputs', readyState:'connecting',
       get bufferedAmount() { return route === 'rtc' ? peer.rtc?.bufferedAmount ?? 0 : data?.bufferedAmount ?? 0; },
       get transportStats() { return route === 'rtc' ? peer.rtc?.transportStats : {route:'relay'}; },
-      batchInputs(run) { return route === 'rtc' ? peer.rtc.batchInputs(run) : run(); },
+      batchInputs(run) {
+        if(route==='rtc')return peer.rtc.batchInputs(run);
+        if(batch)return run();
+        batch=[];
+        try{return run();}finally{try{flushRelayTicks();}finally{batch=undefined;}}
+      },
       send(text) {
         if (closed || this.readyState !== 'open') throw Error('数据通道未打开');
-        const bytes = encoder.encode(text);
-        if (bytes.length > 16382 || this.bufferedAmount > 262144) throw Error('同步发送积压');
-        if (route === 'rtc') peer.rtc.send(text);
-        else { const packet = new Uint8Array(bytes.length+2); packet.set([0xe7,id]); packet.set(bytes,2); data.send(packet); }
+        if(route==='rtc'){
+          if(encoder.encode(text).length>16382||this.bufferedAmount>262144)throw Error('同步发送积压');
+          peer.rtc.send(text);return;
+        }
+        if(!advertisedTicks||batch){
+          const message=JSON.parse(text);
+          // Older clients ignore the extra field and still receive individual
+          // inputs. Only bundle once this peer has advertised support.
+          if(!advertisedTicks&&message.type==='native-rollback-input'){
+            advertisedTicks=true;
+            if(batch)flushRelayTicks();
+            relaySend(JSON.stringify({...message,relayTicks:true}));return;
+          }
+          if(batch&&peer.relayTicks&&rollbackTick(message.type)){batch.push(text);return;}
+        }
+        if(batch){
+          flushRelayTicks();
+        }
+        relaySend(text);
       },
       close() { if (this.readyState === 'closed') return; this.readyState='closed';clearRecovery(peer);peer.rtc?.close();peer.pc?.close(); },
     };
