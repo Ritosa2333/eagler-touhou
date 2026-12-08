@@ -3154,7 +3154,8 @@ async function loadOriginalMusicCatalog(variant,signal){
   if(digest!==expected)throw new Error('Music catalogue full-byte pin differs');
   const catalog=metadata.variantCatalogs?.[variant];
   if(!catalog||!/^(?:[a-f0-9]{2})+$/.test(catalog.rawHex))throw new Error('Original Music variant catalogue unavailable');
-  return Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
+  const raw=Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
+  return variant==='en'?sound.completeEnglishMusicHeadings(raw):raw;
 }
 async function observeOriginalExtraQualification(module,signal){
   const action=state.action,selection=state.stageSelection,controller=state.controller;

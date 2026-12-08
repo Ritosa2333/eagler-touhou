@@ -1244,6 +1244,14 @@ export class OriginalMainMenuController{
     finally{this.busy=false;}
   }
 }
+export function completeEnglishMusicHeadings(bytes){
+  const catalog=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  // The English pack reserves the first comment row with a full-width space.
+  const withHeadings=catalog.replace(/^(No\.[ \t]*\d+[ \t]+([^\r\n]+)\r?\n)[ \t\u3000]+(?=\r?$)/gm,
+    (_,titleLine,title)=>titleLine+'◇'+title.trim());
+  return new TextEncoder().encode(withHeadings);
+}
+
 export class OriginalTitleAudio{
   constructor({context,gain,base,tracks,resolveUrl,signal,onStopTitle,onStartTitle,onPreview,bgmLedger}){
     if(!context||!gain||!Array.isArray(tracks)||[resolveUrl,onStopTitle,onStartTitle,onPreview].some(callback=>typeof callback!=='function')

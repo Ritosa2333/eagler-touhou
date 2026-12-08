@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {OriginalMainMenuController,OriginalTitleAudio} from '../../site/runtime/sound.mjs';
+import {completeEnglishMusicHeadings,OriginalMainMenuController,OriginalTitleAudio} from '../../site/runtime/sound.mjs';
 import {FrameStepper,renderInterpolationPhase} from '../../site/runtime/timing.mjs';
 import {functionSource} from '../web-input/play-harness.mjs';
 import {graph,track,buffer} from './graph-fixture.mjs';
@@ -8,6 +8,15 @@ import {graph,track,buffer} from './graph-fixture.mjs';
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const previewTrack={...track,name:'th128_11.wav',file:'music/ogg/th128_11.ogg'};
 const receipt=value=>({strictReadback:true,payload:JSON.stringify(value),digest:'a'.repeat(64)});
+
+test('English Music Room fills a blank detail heading from the localized track title',()=>{
+ const catalog=[
+  '@bgm/track_01.wav','No. 1 An Ice Fairy in Spring','　','Stage commentary.','　',
+  '@bgm/track_02.wav','No.10 Player’s Score','◇Custom heading','Further commentary.',
+ ].join('\r\n');
+ const completed=new TextDecoder().decode(completeEnglishMusicHeadings(new TextEncoder().encode(catalog)));
+ assert.equal(completed,catalog.replace('Spring\r\n　','Spring\r\n◇An Ice Fairy in Spring'));
+});
 
 // Actual Title controller, presentation loop and audio consumer. Native input
 // and the audio device/receipt interfaces are isolated, with explicit gates.
