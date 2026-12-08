@@ -6,8 +6,10 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
-#ifdef EAGLER_NATIVE_TOUCH
+#ifndef __EMSCRIPTEN__
 #include <eagler/presentation/SdlGameViewport.hpp>
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 #endif
@@ -165,7 +167,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
 #ifdef TH_ENABLE_THPRAC
         auto practiceEvent=event;
-#ifdef EAGLER_NATIVE_TOUCH
+#ifndef __EMSCRIPTEN__
         const bool motion=event.type==SDL_EVENT_MOUSE_MOTION;
         if(motion||event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP){
             auto* window=SDL_GetWindowFromID(motion?event.motion.windowID:event.button.windowID);
