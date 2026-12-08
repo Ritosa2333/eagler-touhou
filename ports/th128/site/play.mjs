@@ -969,7 +969,7 @@ const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all(
 launcherContext?.signal.throwIfAborted();
 const {OwnedNativeTitleRecordStore,nativeRouteScorePacket,originalResultModel,originalResultPacket,originalResultPage,persistOwnedNativeScoreCapture}=sound;
 const {OwnedPracticeSpellMedalStore,nativeSpellMedalFlags,SPELL_MEDAL_CARDS}=sound;
-const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
+const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
   {safeAssetUrl}=inspector,{GameSoundQueue,StageMusic,OriginalPauseController,MenuAudioGate,OwnedMenuSoundLedger,consumeMenuSoundWindow,OwnedReplayStore,originalReplayPreviewPacket,originalReplayNameContextPacket,OwnedLastNameFieldStore,originalNameProfilePacket,OriginalMainMenuController,OriginalMainSettingsStore,OriginalTitleAudio,TitleSoundWindowConsumer,OwnedReplayPlayback,clearOwnedWebSaveData}=sound,{parseStd,StageBackground}=renderer;
 if([WebGlRenderer,decodeDrawBuffer,orderDrawLayers,FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase,OriginalPresentationFPS,originalFPSDraws,originalFPSText,safeAssetUrl,GameSoundQueue,StageMusic].some(value=>typeof value!=='function')){
   throw new Error('运行页依赖接口不完整，请重启本地预览服务后刷新。');
@@ -2090,7 +2090,6 @@ function stopAudio({keepContext=false,keepPracticeMusic=null,keepTitleMusic=fals
   state.messageMusicSerial=0;state.musicControlSerial=0;state.worldSnapshot=null;const overlay=document.querySelector('#dialogue-text');if(overlay)overlay.hidden=true;
   ++menu.musicRequestId;stopMenuMusic();menuMusic.cache.clear();if(!kept)state.stageMusic?.dispose();state.stageMusic=null;
   state.gameSounds?.dispose();state.gameSounds=null;state.soundCursor=0;state.soundWindow=null;
-  disposeOriginalStageTextRasters(state.stageTextRasters);state.stageTextRasters=null;
   if(!keepTitleMusic&&state.source){state.source.stop();state.source.disconnect();state.source=null;}
   menu.audioUnlocked=false;menu.audioUnlockPromise=null;
   if(!keepContext&&!keepTitleMusic&&!kept&&state.audio){state.audio.close().catch(()=>{});state.audio=null;state.gain=null;}
@@ -3768,38 +3767,10 @@ find('#ecl')?.addEventListener('click',async()=>{
 });
 const drawJapaneseDialogue=createJapaneseDialoguePainter();
 const drawJapaneseSpell=createJapaneseSpellPainter();
-let originalChineseStageFont;
 async function ensureOriginalStageTextFont(variant,signal){
-  if(variant==='ja')return loadSharedFonts({signal});
+  if(variant==='ja'||variant==='zh')return loadSharedFonts({signal});
   if(variant==='en')return;
-  if(variant!=='zh')throw new Error('Unsupported original text font variant');
-  originalChineseStageFont??=(async()=>{
-    const patch=thcrapLocalization();
-    const face=new FontFace('TH128OriginalHeiti','local("SimHei"), local("黑体")',{style:'normal',weight:'400'});
-    try{
-      await face.load();
-      document.fonts.add(face);
-      return face.family;
-    }
-    catch(problem){if(!patch)throw problem;return null;}
-  })();
-  return originalChineseStageFont;
-}
-async function prepareOriginalStageTextRasters(base,variant,signal){
-  if(variant!=='zh'||thcrapLocalization())return null;
-  const response=await checkpointFetch(safeAssetUrl(base,'animations/original-stage-text-full42.json'),{signal});
-  if(!response.ok)throw new Error('原版对话/符卡字形资源缺失');
-  const metadata=await response.json();
-  return loadOriginalStageTextBank(metadata,async(file,expected)=>{
-    const loaded=await checkpointFetch(safeAssetUrl(base,file),{signal});
-    if(!loaded.ok)throw new Error('原版文字位图未准备');
-    const bytes=await loaded.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(value=>value.toString(16).padStart(2,'0')).join('');
-    if(digest!==expected)throw new Error('原版文字位图完整校验失败');
-    return createImageBitmap(new Blob([bytes],{type:'image/png'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-  },{signal});
-}
-function disposeOriginalStageTextRasters(bank){
-  if(bank)for(const page of bank.pages){page.image.close();page.outlineImage.close();}
+  throw new Error('Unsupported original text font variant');
 }
 function enemyAnimationBankLimit(selection,names){
   const expected=['enemy.anm','enemy_ll.anm','boss04.anm','enemy_bf.anm'];
@@ -3862,7 +3833,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
     if(stale()||!observedExtra.qualification?.eligible||observedExtra.qualification.record.sha256!==selection.ownedExtraProfileSHA256)
       throw new Error('EX owned six-route profile changed before original World start');
   }
-  let pendingAudio=null,preparedEnding=null,preparedTextRasters=null,sceneLoading=null;
+  let pendingAudio=null,preparedEnding=null,sceneLoading=null;
   const resultView=find(shots?'#shots-result':updates?'#segment-result':emission?'#emission-result':'#world-result');
   updateControl('#world',{disabled:true});
   updateControl('#emission',{disabled:true});
@@ -3902,11 +3873,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       state.handoffFailed=false;state.handoff=false;++state.handoffGeneration;
     }
     if(shots){
-      const variant=variantSelect.value;
-      await ensureOriginalStageTextFont(variant,signal);
-      preparedTextRasters=await prepareOriginalStageTextRasters(base,variant,signal);
-    }
-    if(shots){
+      await ensureOriginalStageTextFont(variantSelect.value,signal);
       const tracks=presentation.bossMusic?[stage.music[1],...stage.music.filter(name=>name!==stage.music[1])]:stage.music;
       pendingAudio=await prepareGameSounds(base,signal,tracks,selection);
     }
@@ -4378,7 +4345,6 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         installPreparedStageAudio(pendingAudio);pendingAudio=null;
         state.stageSelection=selection;state.endingResources=preparedEnding;thpracLogicClock.reset();
         if(extraRun){state.extraRun=extraRun;extraRun=null;}
-        disposeOriginalStageTextRasters(state.stageTextRasters);state.stageTextRasters=preparedTextRasters;preparedTextRasters=null;
         if(state.replayPlayback){
           state.replayNativeBound=false;state.replayPlayback.bindNativeStage(module);
           if(state.titleDemoRun?.playback&&state.titleDemoRun.playback===state.replayPlayback)
@@ -4456,7 +4422,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
     if(resultView)resultView.textContent=problem.message;
     if(mutated){state.active=false;state.paused=true;state.worldMode=false;state.shotMode=false;updateControl('#emit-shot',{disabled:true});clock.reset();resetHighFrameratePresentation();updateControl('#pause',{disabled:true});status('关卡配置失败，已停止；旧局已不可继续，不能假装回退。');}
   }}
-  finally{sceneLoading?.close();extraRun?.close();disposeOriginalStageTextRasters(preparedTextRasters);if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){updateControl('#world',{disabled:false});updateControl('#emission',{disabled:!module._th128_world_enable_bullets});updateControl('#segment',{disabled:!module._th128_world_enable_bullet_updates});updateControl('#shots',{disabled:!module._th128_world_enable_player_shots});updateControl('#play-stage',{disabled:!module._th128_world_enable_z_fire});}}
+  finally{sceneLoading?.close();extraRun?.close();if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){updateControl('#world',{disabled:false});updateControl('#emission',{disabled:!module._th128_world_enable_bullets});updateControl('#segment',{disabled:!module._th128_world_enable_bullet_updates});updateControl('#shots',{disabled:!module._th128_world_enable_player_shots});updateControl('#play-stage',{disabled:!module._th128_world_enable_z_fire});}}
 }
 function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=false,thprac=null,thpracReplayIdentity=null}={}){
   assertStageStartAllowed(stageId,difficulty,{debugExtra,replay:state.replayPlayback});
@@ -5514,8 +5480,8 @@ window.th128Debug={
     if(!state.replayPlayback&&world.normalRecord?.bound&&!world.normalRecord?.tainted&&!world.normalRecord?.prepared&&state.replayNativeBound)
       if(state.module._th128_world_records_present(performance.now()/1000)!==1)throw new Error(state.module.UTF8ToString(state.module._th128_world_error())||'原生成绩显示时钟被拒绝');
     const message=world.message,spell=world.spell,locale=variantSelect.value,patch=thcrapLocalization();
-    const nativeRasters=locale==='zh'&&!patch,originalJapanese=locale==='ja'&&!patch;
-    const dialogue=messageTextLayout(message,locale,{nativeRasters,originalJapanese});
+    const originalJapanese=locale==='ja'&&!patch;
+    const dialogue=messageTextLayout(message,locale,{originalJapanese});
     let overlay=find('#dialogue-text');
     if(!pause&&canvas.dataset.nativePausePresentation!==undefined)delete canvas.dataset.nativePausePresentation;
     const playerHit={state:world.playerState,protection:world.playerProtection,deaths:world.deathsCommitted,
@@ -5527,42 +5493,41 @@ window.th128Debug={
     if(overlay.hidden===needsText)overlay.hidden=!needsText;
     const context=needsText?overlay.getContext('2d'):null,previousText=state.stageTextPresentation;
     const reuseText=needsText&&!world.normalTerminal?.begun&&previousText?.world===world&&previousText.canvas===overlay
-      &&previousText.width===overlay.width&&previousText.height===overlay.height&&previousText.locale===locale&&previousText.rasters===state.stageTextRasters;
+      &&previousText.width===overlay.width&&previousText.height===overlay.height&&previousText.locale===locale;
     if(needsText&&!reuseText){context.clearRect(0,0,overlay.width,overlay.height);context.setTransform(overlay.width/640,0,0,overlay.height/480,0,0);context.lineJoin='round';context.textBaseline='top';
       for(const line of dialogue){
-        if(nativeRasters){
-          drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
-        }else if(originalJapanese){
+        if(originalJapanese){
           drawJapaneseDialogue(context,line);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;
-          context.font=locale==='ja'?textFont(locale,size):locale==='en'?`${size}px Arial, sans-serif`:
-            `${size}px "TH128OriginalHeiti", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif`;
+          context.font=locale==='en'?`${size}px Arial, sans-serif`:textFont(locale,size);
           context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
-          context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(line.text,0,0);
-          context.globalAlpha=line.alpha;if(line.alpha>0)context.fillText(line.text,0,0);context.restore();
+          const textArgs=[line.text,0,0];
+          if(line.maxWidth!==undefined)textArgs.push(line.maxWidth);
+          context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(...textArgs);
+          context.globalAlpha=line.alpha;if(line.alpha>0)context.fillText(...textArgs);context.restore();
         }
       }
       if(spell?.pose&&spell.title?.length){
         const pose=spell.pose;
         context.save();context.beginPath();context.rect(128,16,384,448);context.clip();
-        if(nativeRasters){
-          drawOriginalStageText(context,state.stageTextRasters,{kind:'spell',rawHex:spell.title.map(value=>value.toString(16).padStart(2,'0')).join(''),x:pose.x,y:pose.y,sx:pose.sx,sy:pose.sy,alpha:(pose.color>>>24)/255,outlineAlpha:(pose.color>>>24)/255,align:'right'});
-        }else if(originalJapanese){
+        if(originalJapanese){
           drawJapaneseSpell(context,decodeText(spell.title,'shift_jis'),pose);
         }else{
           const title=patch?.spells?.[spell.id]??patch?.spells?.[spell.id-(spell.id%4)]
-            ??new TextDecoder('shift_jis',{fatal:true}).decode(Uint8Array.from(spell.title));
-          context.translate(pose.x,pose.y);context.scale(pose.sx,pose.sy);context.globalAlpha=(pose.color>>>24)/255;
-          context.font=locale==='ja'?textFont(locale,18):locale==='en'?'18px Arial, sans-serif':'18px "Microsoft YaHei","Yu Gothic",sans-serif';
+            ??decodeText(spell.title,locale==='zh'&&!patch?'gbk':'shift_jis');
+          // The native spell texture leaves space after the last glyph.
+          const x=locale==='zh'?pose.x-16*pose.sx:pose.x;
+          context.translate(x,pose.y);context.scale(pose.sx,pose.sy);context.globalAlpha=(pose.color>>>24)/255;
+          context.font=locale==='en'?'18px Arial, sans-serif':textFont(locale,18);
           context.textAlign='right';context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
           context.strokeText(title,0,0);context.fillText(title,0,0);
         }
         context.restore();
       }
       context.resetTransform();
-      state.stageTextPresentation=world.normalTerminal?.begun?null:{world,canvas:overlay,width:overlay.width,height:overlay.height,locale,rasters:state.stageTextRasters};
+      state.stageTextPresentation=world.normalTerminal?.begun?null:{world,canvas:overlay,width:overlay.width,height:overlay.height,locale};
     }
     if(!needsText)state.stageTextPresentation=null;
     syncGameplayMusicState(message);

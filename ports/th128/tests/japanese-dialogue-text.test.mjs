@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createJapaneseDialoguePainter} from '../site/runtime/shared-text.mjs';
 
-test('Japanese stage preparation waits for the shared fonts', async () => {
+for (const variant of ['ja','zh']) test(`${variant} stage preparation waits for the shared fonts`, async () => {
   const source=readFileSync(new URL('../site/play.mjs',import.meta.url),'utf8');
   const start=source.indexOf('async function ensureOriginalStageTextFont(');
-  const end=source.indexOf('async function prepareOriginalStageTextRasters(',start);
+  const end=source.indexOf('function enemyAnimationBankLimit(',start);
   assert.ok(start>=0&&end>start);
   const bind=new Function('loadSharedFonts',`
     ${source.slice(start,end)}
@@ -19,7 +19,7 @@ test('Japanese stage preparation waits for the shared fonts', async () => {
     return settled.promise;
   });
   let ready = false;
-  const loading = load('ja',signal).then(() => {ready = true;});
+  const loading = load(variant,signal).then(() => {ready = true;});
   await Promise.resolve();
   assert.equal(ready, false);
   settled.resolve();

@@ -6,19 +6,36 @@ const fonts = [
 ];
 const families = {
   ja: '"TH128 MS Gothic", "TH128 Unifont", sans-serif',
-  zh: '"TH128 Unifont", "TH128 MS Gothic", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
+  zh: '"TH128 Unifont", "TH128 MS Gothic", sans-serif',
   en: '"TH128 Unifont", "TH128 MS Gothic", sans-serif',
 };
+
+const umeGothicSha256 = '46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781';
+async function isUmeGothic(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === umeGothicSha256;
+}
 
 let installed;
 async function th128SharedFontBytes(file, {signal} = {}) {
   const targets = getInstalledResourceFetchProvider();
-  // Old packages predate font mounts. New packages use the verified bytes.
-  const response = targets?.targets?.includes('/' + file)
-    ? await targets.fetch('/' + file, {signal})
-    : await fetch('/shared/' + file, {signal, redirect: 'error'});
-  if (!response.ok) throw new Error('TH128 共用字体无法读取：' + file);
-  return response.arrayBuffer();
+  const read = async response => {
+    if (!response.ok) throw new Error('TH128 共用字体无法读取：' + file);
+    return response.arrayBuffer();
+  };
+  const mounted = targets?.targets?.includes('/' + file)
+    ? await read(await targets.fetch('/' + file, {signal})) : null;
+  if (file === 'msgothic.ttc' && (!mounted || !await isUmeGothic(mounted))) {
+    // Existing installations may still mount the older font. Check the
+    // versioned shared file before falling back to the already installed bytes.
+    try {
+      const canonical = await read(await fetch('/shared/ume-gothic-670/msgothic.ttc', {signal, redirect: 'error'}));
+      if (await isUmeGothic(canonical)) return canonical;
+    } catch {
+      signal?.throwIfAborted();
+    }
+  }
+  return mounted ?? await read(await fetch('/shared/' + file, {signal, redirect: 'error'}));
 }
 
 export async function loadSharedFonts({signal} = {}) {

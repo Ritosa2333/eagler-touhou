@@ -43,14 +43,14 @@ export function messageTextLayout(state,variant,{nativeRasters=false,originalJap
   for(const bytes of content.lines){
     if(!Array.isArray(bytes)||bytes.length>252||bytes.some(value=>!Number.isInteger(value)||value<0||value>255))throw new Error('Invalid original message text bytes');
   }
+  // MSG17 sizes both ANM rows using the widest encoded line.
+  const extent=originalJapanese||variant==='zh'
+    ? Math.max(0,...content.lines.filter(bytes=>bytes[0]!==0x7c).map(bytes=>((bytes.length*10)&~15)-16))
+    : 0;
   let left=content.x;
   if(originalJapanese){
     left+=2;
-    if(content.speaker===1){
-      // MSG17 positions the two ANM rows together using the widest line's CP932 extent.
-      const extent=Math.max(0,...content.lines.filter(bytes=>bytes[0]!==0x7c).map(bytes=>((bytes.length*10)&~15)-16));
-      left-=extent+30;
-    }
+    if(content.speaker===1)left-=extent+30;
   }
   const encoding=variant==='en'?'utf-8':variant==='zh'?'gbk':'shift_jis';
   const decoder=new TextDecoder(encoding,{fatal:true});const output=[];let row=0;
@@ -68,6 +68,7 @@ export function messageTextLayout(state,variant,{nativeRasters=false,originalJap
     const line={text,x,y:y+(pose?.offsetY??0),alpha,outlineAlpha,sx:pose?.sx??1,sy:pose?.sy??1,
       align:!originalJapanese&&content.speaker===1?'right':'left',font:match?(originalJapanese?8:18):state.font===6?18:20};
     if(originalJapanese&&match)line.rubyPitch=Number(match[2]);
+    if(variant==='zh')line.maxWidth=Math.max(8,extent+8-Math.abs(x-left));
     if(nativeRasters){
       const glyphBytes=match?bytes.slice(bytes.indexOf(44,bytes.indexOf(44)+1)+1):bytes;
       line.rawHex=glyphBytes.map(value=>value.toString(16).padStart(2,'0')).join('');

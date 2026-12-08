@@ -40,3 +40,13 @@ test('original right-side Japanese dialogue gives both rows the same left edge',
  assert.deepEqual(rows.map(({x,y,align,outlineAlpha})=>[x,y,align,outlineAlpha]),
   [[228,251,'left',0],[228,276,'left',0]]);
 });
+
+test('Simplified Chinese dialogue fits the native bubble width for both speakers',()=>{
+ const chineseLine=length=>Array.from({length:length*2},(_,i)=>i%2?0xa1:0xd2);
+ const state={active:true,x:180,y:256,speaker:0,font:4,lines:[chineseLine(4),chineseLine(10)]};
+ for(const speaker of [0,1]){
+   const rows=draws.messageTextLayout({...state,speaker},'zh');
+   assert.deepEqual(rows.map(({maxWidth,align})=>[maxWidth,align]),
+    [[184,speaker?'right':'left'],[184,speaker?'right':'left']]);
+ }
+});
