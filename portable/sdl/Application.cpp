@@ -159,7 +159,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     }
     if(!active->context)return failure(std::string("GLES 3 / desktop OpenGL: ")+SDL_GetError());
 #ifndef __EMSCRIPTEN__
-    if(!eagler::presentation::DisableSwapSynchronization())return failure(SDL_GetError());
+    if(!eagler::presentation::ConfigureSwapSynchronization())return failure(SDL_GetError());
 #else
     SDL_GL_SetSwapInterval(1);
 #endif
