@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
+import {measureSelectionLatency} from './selection-latency.mjs';
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
 const out=resolve(process.env.TH03_TEST_OUTPUT_DIR||resolve(import.meta.dirname,'../.cache/launcher-room'));await mkdir(out,{recursive:true});
@@ -128,6 +129,7 @@ try{
   for(const frame of frames)assert(await frame.$('#pc98-game-fps'),'game FPS counter appears during multiplayer');
   assert.deepEqual(errors,[]);console.log('PASS main Launcher create/join/seat/preload/ready/start and native multiplayer');
   if(round==='match-1'){
+    if(process.env.TH03_SELECTION_QA==='1')await measureSelectionLatency(host,frames[0]);
     await host.bringToFront();
     await frames[0].waitForFunction(()=>__eaglerKeyboardInputBridge.active(),{timeout:5000});
     await host.keyboard.down('ArrowRight');
