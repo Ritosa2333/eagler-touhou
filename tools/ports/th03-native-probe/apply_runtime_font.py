@@ -73,7 +73,7 @@ std::optional<present::JisGlyph> Pc98FontRomProvider::jis_glyph(std::uint16_t ji
 		} ||''')
 
     menu_header = 'include/th03/app/new_classic/content/new_classic_assets.hpp'
-    for method in ('put_centered', 'put_centered_clipped', 'put_right', 'put_n_clipped'):
+    for method in ('put_centered', 'put_centered_clipped', 'put_n_clipped'):
         for file, prefix, default in ((menu_header, 'bool ', ' = false'),
                                      (menu, 'bool NewClassicMenuFont::', '')):
             start = (root / file).read_text(encoding='utf-8')
@@ -85,9 +85,6 @@ std::optional<present::JisGlyph> Pc98FontRomProvider::jis_glyph(std::uint16_t ji
             '''return put_centered_clipped(raster, center_x, top, text, color,
 		{0, 0, present::graphics_width, present::graphics_height}, original_title);''')
     replace(menu, '\t\tclip\n\t);', '\t\tclip, original_title\n\t);')
-    replace(menu, 'return put(raster, right - width(text), top, text, color);',
-            '''return put_n_clipped(raster, right - width(text), top, text, text.size(), color,
-		{0, 0, present::graphics_width, present::graphics_height}, original_title);''')
 
     path = root / menu
     text = path.read_text(encoding='utf-8')

@@ -43,7 +43,7 @@ node ports/th03/scripts/dev.mjs
 node launcher/scripts/package-runtime-release.mjs --games=th03 --th03-build=ports/th03/build-eagler --th03-multiplayer-build=ports/th03/build-eagler --output=.cache/th03-runtime-release
 ```
 
-运行时更新更换 Runtime generation；原生 `th03.data` 未变时沿用当前资源包版本，已安装客户端继续使用缓存。旧磁盘包由启动器按站点提供的原生 Package 迁移。新版 Runtime 读标准字体和 CP932 编码映射，不读取旧 `FONT.ROM`、`T3UFN001.BIN` 或 `.t3sb` 剧情位图。日英标题页沿用经校验的 Replay Patch 原始拉丁字形、阴影和间距。中文标题、设置、暂停及其他动态文字依然使用运行时字体。
+运行时更新更换 Runtime generation；原生 `th03.data` 未变时沿用当前资源包版本，已安装客户端继续使用缓存。旧磁盘包由启动器按站点提供的原生 Package 迁移。新版 Runtime 读标准字体和 CP932 编码映射，不读取旧 `FONT.ROM`、`T3UFN001.BIN` 或 `.t3sb` 剧情位图。四种语言的标题主页共用 Replay Patch 原有的七行选项、字形、阴影和间距；设置、暂停和其他动态文字依然使用运行时字体。
 
 运行 `node ports/th03/tests/native-solo-browser.mjs` 和 `node ports/th03/tests/native-room-browser.mjs` 可检查主项目单机与双人房间。测试需要已经运行的本地服务。
 
