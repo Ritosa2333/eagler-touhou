@@ -51,15 +51,17 @@
 
 ### PC-98
 
-IxinorTyan 的 th01 使用原生 C++ 核心，提供 Windows 与 Web 版本。th02–th04 使用 DOSBox-X，th03 为双人对战，th02 和 th04 为合作。四作的单机和多人入口在启动器中均为测试功能。
+th01 使用原生 C++ 核心，提供 Windows 与 Web 版本；启动器的单机与合作入口可通过测试功能开启。th02 的启动器测试版使用 DOSBox-X，[SoEW Native 分支](https://github.com/IxinorTyan/eagler-touhou/blob/codex/th02-eagler-native/ports/th02/README.md)提供原生 Web 单机、合作与观战。th03 的单机与双人对战使用 th98port 原生 WebAssembly，按构建配置启用。th04 的单机与合作测试版使用 DOSBox-X。
 
 th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行时。IxinorTyan 的[独立 DOSBox-X 合作实验](https://github.com/IxinorTyan/th05-coop-lab)和 [NP2 浏览器单机合集](https://github.com/IxinorTyan/touhou-np2)也可单独使用。
 
+th01–th03 的进度按表中所链接的原生实现记录；启动器测试入口、开发分支和构建选项见上文。
+
 |  |  | 还原 | 移植 | 增强 | 多人联机 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th01.jpg" width="28" alt="东方灵异传"> | **[th01] 東方靈異伝** | [ReC98／nmlgc](https://rec98.nmlgc.net/)<br>![Done][done] | [IxinorTyan](https://github.com/IxinorTyan/th01-multiorb-lab)<br>![Done][done] | [IxinorTyan](../ports/th01/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th01/ADAPTATION.md)<br>![In Progress][in-progress] |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th02.jpg" width="32" alt="东方封魔录"> | **[th02] 東方封魔録** | - | - | [IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th03.jpg" width="28" alt="东方梦时空"> | **[th03] 東方夢時空** | - | - | [Goan114、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th01.jpg" width="28" alt="东方灵异传"> | **[th01] 東方靈異伝** | [ReC98／nmlgc](https://rec98.nmlgc.net/)<br>![Done][done] | [IxinorTyan](https://github.com/IxinorTyan/th01-multiorb-lab)<br>![Done][done] | [IxinorTyan](../ports/th01/ADAPTATION.md)<br>![Done][done] | [AgentMystia、IxinorTyan](../ports/th01/ADAPTATION.md)<br>![Done][done] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th02.jpg" width="32" alt="东方封魔录"> | **[th02] 東方封魔録** | [Hydrangea-Z](https://github.com/Hydrangea-Z/SoEW-native)、[ReC98](https://rec98.nmlgc.net/)<br>![Done][done] | [Hydrangea-Z](https://github.com/Hydrangea-Z/SoEW-native)、[IxinorTyan](https://github.com/IxinorTyan/eagler-touhou/blob/codex/th02-eagler-native/ports/th02/README.md#构建与启动)<br>![Done][done] | [Hydrangea-Z](https://github.com/Hydrangea-Z/SoEW-native)、[IxinorTyan](https://github.com/IxinorTyan/eagler-touhou/blob/codex/th02-eagler-native/ports/th02/README.md#触控与网页设置)<br>![Done][done] | [AgentMystia](https://github.com/Ritosa2333/eagler-touhou/commit/d2864b0c598b5ba99a4bc69a69081cc96b83d8bb)、[IxinorTyan](https://github.com/IxinorTyan/eagler-touhou/blob/codex/th02-eagler-native/ports/th02/README.md#联机与观战)<br>![Done][done] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th03.jpg" width="28" alt="东方梦时空"> | **[th03] 東方夢時空** | [ReC98](https://rec98.nmlgc.net/)、[christianazinn](https://github.com/christianazinn/th98port)<br>![Done][done] | [IxinorTyan](../ports/th03/README.md)、[christianazinn](https://github.com/christianazinn/th98port)<br>![Done][done] | [IxinorTyan](../ports/th03/ADAPTATION.md)、[christianazinn](https://github.com/christianazinn/th98port)<br>![Done][done] | [AgentMystia、IxinorTyan](../ports/th03/ADAPTATION.md#多人接入与规则)<br>![Done][done] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th04.jpg" width="60" alt="东方幻想乡"> | **[th04] 東方幻想郷** | - | - | [IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | [KyoriAsh、Goan114、nmlgc/rec98](https://github.com/KyoriAsh/uth05win)<br>![Done][done] | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
 
@@ -73,7 +75,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 
 ## 适配详情
 
-阶段进度结合[产品发布配置](../common/contracts/product-catalog.mjs)、[逐作适配记录](../ports/README.md)和已留档的运行验收。增强和多人阶段的 Done 表示已接入默认发布配置且有相应运行证据，可选能力与长期回归仍见各作适配表。测试入口和独立实验按实际进展记录。Unassigned 指本表暂无已登记的负责人，短横线表示缺少阶段记录。人员按对应阶段的实际贡献列出，历史来源见[仓库迁移记录](migration/README.md)。
+阶段进度参考[产品发布配置](../common/contracts/product-catalog.mjs)、[逐作适配记录](../ports/README.md)和已留档的运行验收。增强和多人阶段的 Done 按所列实现标记；默认发布、测试入口和独立分支的可用范围见各作品说明。Unassigned 指本表暂无已登记的负责人，短横线表示缺少阶段记录。人员按对应阶段的实际贡献列出，历史来源见[仓库迁移记录](migration/README.md)。
 
 - th128 已完成单机行为还原与移植。单机 Web 版已接入 Launcher，支持练习和原生录像。双人／三人合作版已合入主线，支持中途观战、录像保存与复演。[单机适配记录](../ports/th128/ADAPTATION.md) · [多人适配记录](../ports/th128-mp/ADAPTATION.md)
 - th143 的当前实现与维护署名见[来源登记](migration/th143-eagler-20261206.json)和[适配表](../ports/th143/ADAPTATION.md)。
