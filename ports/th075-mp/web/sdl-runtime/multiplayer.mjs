@@ -93,7 +93,7 @@ export class Multiplayer {
       const start=this.core._th075_mp_playback_marks()/4,nodes=[];
       for(let i=0;i<count;i++){
         const offset=start+i*3,[frame,round,match]=this.core.HEAPU32.subarray(offset,offset+3);
-        if(frame>=min)nodes.push({id:frame,kind:round?'round':'match',frame,stage:round||match,bossSlots:0});
+        if(frame>=min)nodes.push({id:frame+1,kind:round?'round':'match',frame,stage:round||match,bossSlots:0});
       }
       this.nodes=nodes;this.markerFrame=lastMarker;this.markerMinimum=min;
     }

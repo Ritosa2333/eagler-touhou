@@ -1,4 +1,5 @@
 import {authoredSourcesPlugin} from './authored-sources.mjs';
+import {Multiplayer as Th075Multiplayer} from '../../../ports/th075-mp/web/sdl-runtime/multiplayer.mjs';
 /** Actual main native-global/path contracts through fake ports, not live RTC. */
 import {test, beforeAll as before, afterAll as after} from 'vitest';import assert from 'node:assert/strict';import {build} from 'esbuild';import {mkdtemp,rm} from 'node:fs/promises';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
 let dir,createGameplayNetwork;
@@ -34,6 +35,25 @@ test('TH128 cover accepts only a managed first presentation of the matching role
  }
 });
 const playback={version:1,run:'run_1',revision:1,min:0,position:600,received:1200,edge:1190,target:900,paused:false,seeking:true,following:false,ended:false,nodes:[]};
+test('TH075 native first-match reports release the shared spectator loading cover',async()=>{
+ const f=fixture(),heap=new Uint32Array(64);
+ f.state.game='th075';f.state.firstFrame=true;f.context.product='th075mp';f.context.spectator=true;
+ f.target.__th075PeerTransport=f.transport;f.target.__eaglerNetplayTransport='spectator';f.transport.relay.readyState=1;
+ const native=new Th075Multiplayer({core:{HEAPU32:heap,_th075_mp_playback_state:()=>4,_th075_mp_playback_marks:()=>128},
+  options:{netplaySpectator:true},emit(event,fields){f.state.runtimeInfo=fields;}});
+ native.playbackRun='th075_67484';native.playbackRevision=0;
+ let done=false;const waiting=f.model.waitForGameplayPath({isCurrent:()=>true}).then(()=>done=true);void waiting.catch(()=>{});
+ try{
+  heap.set([0,66,501,66,0,0,0,1,0,411],1);heap.set([0,0,1],32);
+  native.reportPlayback();f.poll();await Promise.resolve();
+  assert.deepEqual(f.state.runtimeInfo.spectatorPlayback.nodes,[{id:1,kind:'match',frame:0,stage:1,bossSlots:0}]);
+  assert.equal(done,true,'a playing first match must clear the Launcher cover');await waiting;
+  heap.set([0,200,600,200,0,0,0,2,181,510],1);heap.set([181,1,1],35);
+  native.reportPlayback();assert.deepEqual(f.state.runtimeInfo.spectatorPlayback.nodes.map(n=>n.id),[1,182]);
+  heap.set([600,620,800,620,0,0,0,1,600,710],1);heap.set([600,0,2],32);
+  native.reportPlayback();assert.deepEqual(f.state.runtimeInfo.spectatorPlayback.nodes,[{id:601,kind:'match',frame:600,stage:2,bossSlots:0}]);
+ }finally{f.model.dispose();}
+});
 test('relay and spectator use actual launched relay socket rather than room probes',async()=>{for(const spectator of [false,true]){const f=fixture();f.context.spectator=spectator;f.state.runtimeInfo={spectatorPlayback:{...playback,seeking:false,position:900}};f.target.__eaglerNetplayTransport='relay';let done=false;const wait=f.model.waitForGameplayPath({isCurrent:()=>true}).then(()=>done=true);f.poll();await Promise.resolve();assert.equal(done,false);f.transport.relay.readyState=1;f.poll();await wait;assert.equal(done,true);f.model.dispose();}});
 test('cooperative spectator loading cover waits for a valid completed native restore',async()=>{
  const f=fixture();f.context.spectator=true;f.target.__eaglerNetplayTransport='relay';f.transport.relay.readyState=1;

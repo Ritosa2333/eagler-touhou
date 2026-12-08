@@ -6,6 +6,7 @@ import {writeFile,mkdir,mkdtemp} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 const repo=resolve(import.meta.dirname,'../../../../..');
+const {parseSpectatorPlayback}=await import(pathToFileURL(repo+'/launcher/src/launcher/spectator-playback.mts'));
 const runtime=process.env.EAGLER_TH075_MP_RUNTIME,data=process.env.EAGLER_TH075_DATA;
 if(!runtime||!data)throw Error('Set EAGLER_TH075_MP_RUNTIME and EAGLER_TH075_DATA');
 const out=process.env.EAGLER_TH075_SPECTATOR_OUTPUT?resolve(process.env.EAGLER_TH075_SPECTATOR_OUTPUT):await mkdtemp(resolve(tmpdir(),'th075-spectator-'));
@@ -61,6 +62,7 @@ try{
  await command(lobbies[2],{type:'spectate'},m=>m.type==='spectator-start');await launch(2);
  await pages[2].waitForFunction(()=>{const p=host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback;return p?.position>0&&!p.seeking||host.error();},{timeout:30000});
  const joined=await pages[2].evaluate(()=>host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback);
+ assert.ok(parseSpectatorPlayback(joined),'first native match must pass the shared Launcher playback contract');
  assert.ok(joined&&!joined.following,'late join starts normal playback rather than following live');
  assert.ok(joined.position<120&&joined.edge-joined.position>180,'late join retains the match opening instead of jumping through its confirmed history');
  const openingAt=performance.now();await sleep(600);
@@ -150,6 +152,8 @@ try{
  assert.deepEqual(await pages[2].evaluate(spectatorFiles),originalFiles,'exiting spectator changed player saves');
  console.log('PASS spectator exit preserves score, settings and replay files');
  const uploaded=await pages[0].evaluate(()=>host.uploaded);assert.ok(uploaded.length>100);assert.ok(uploaded.some(packet=>packet.kind==='EPSV'),'missing native match initializer');
+ const reports=await pages[2].evaluate(()=>host.events.filter(e=>e.spectatorPlayback).map(e=>e.spectatorPlayback));
+ assert.ok(reports.length>0&&reports.every(report=>parseSpectatorPlayback(report)),'native match, round and seek reports must pass the shared Launcher playback contract');
  await writeFile(out+'/th075-state-proof.json',JSON.stringify({joined,compared,nextCompared,states:states.map(({history,...rest})=>rest),second:second.map(({history,...rest})=>rest)},null,2));
 }catch(error){console.log('last states',await Promise.all(pages.map(p=>p.evaluate(()=>({state:host.state(),error:host.error(),scene:document.querySelector('iframe').contentWindow.Module?._th075_scene(),playback:host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback})).catch(()=>null))));await writeFile(out+'/th075-state-proof-failure.log',log);throw error;}
 finally{await browser?.close();for(const ws of sockets)ws.close(1000,'leave room');for(const child of children)child.kill();}
