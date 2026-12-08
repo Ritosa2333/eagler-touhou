@@ -84,7 +84,7 @@ test('th03 delivers recovered inputs together before their fenced control', () =
   } finally {f.close();}
 });
 
-test('th03 coalesces each native tick, repeats recent input, and repairs an older gap', () => {
+test('th03 recovers two dropped tick packets via the next fast packet', () => {
   const f=setup(Object.fromEntries(transports).th03);
   try {
     const sender=f.peers[0];
@@ -95,14 +95,21 @@ test('th03 coalesces each native tick, repeats recent input, and repairs an olde
         sender.send(JSON.stringify({type:'native-charge',frame,sample:[0,0,-1,0]}));
       });
       assert.equal(f.queues[1].length,1);
-      const packet=JSON.parse(f.queues[1][0].data);
-      assert.deepEqual(packet.entries.map(e=>e.id),Array.from({length:Math.min(4,(frame+1)*2)},(_,i)=>Math.max(1,frame*2-1)+i));
-      if(frame<2)f.queues[1].length=0;else f.deliver(1);
+      const {data,fast}=f.queues[1][0],packet=JSON.parse(data);
+      assert.equal(fast,true);
+      assert.deepEqual(packet.entries.slice(-2).map(e=>e.id),[frame*2+1,frame*2+2]);
+      assert.ok(new TextEncoder().encode(data).length<=1150);
+      if(frame<2)f.queues[1].length=0;
+      else {
+        f.deliver(1);
+        f.peers[1].receive(data,true);
+        assert.equal(f.received[1].length,(frame+1)*2);
+      }
     }
-    assert.equal(f.received[1].length,14);
-    f.time(80);sender.pump();f.deliver(1);
-    assert.equal(f.received[1].length,16);
-    assert.equal(sender.transportStats.reliableRepairs,1);
+    assert.deepEqual(f.received[1].map(m=>[m.type,m.frame]),Array.from({length:8},(_,frame)=>[
+      ['native-rollback-input',frame],['native-charge',frame],
+    ]).flat());
+    assert.equal(sender.transportStats.reliableRepairs,0);
     f.deliver(0);
   }finally{f.close();}
 });

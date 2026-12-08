@@ -371,6 +371,7 @@ unsigned th03_assist_seen = 0;
 int th03_netplay_paused = 0;
 int th03_surrender_request = 0;
 int th03_surrender_allowed = 0;
+int th03_room_short_knockback = 0;
 int th03_semantic_speculative = 0;
 int th03_semantic_boundary = 0;
 int th03_assist_charge = 0;
@@ -414,6 +415,32 @@ replace('src/core/frame/player_movement.inl',
 replace('src/core/frame/player_movement.inl',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tapply_velocity(player, velocity);',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tif(focus) { velocity.x = exact::arithmetic_shift_right(velocity.x, 1U); velocity.y = exact::arithmetic_shift_right(velocity.y, 1U); }\n\t\t\tapply_velocity(player, velocity);')
+replace('src/core/frame/player_collision.inl',
+        'std::optional<std::int8_t> player_knockback_update(',
+        '''// Four forced-motion ticks retain the hit cue. The original timers
+// still govern invulnerability, charging and shot availability.
+bool th03_can_steer_after_hit(const DeterministicState &state, std::uint8_t seat) noexcept
+{
+	const auto &player = state.players[seat];
+	return th03_room_short_knockback && state.game_mode == game_mode_vs_1p_2p &&
+		player.is_cpu == 0U && player.knockback_active &&
+		player.knockback_time <= knockback_frames - 4U;
+}
+
+std::optional<std::int8_t> player_knockback_update(''')
+replace('src/core/frame/player_collision.inl',
+        '\tif(player.knockback_time > 0x20U) {',
+        '\tif(player.knockback_time > 0x20U && !th03_can_steer_after_hit(state, player_id)) {')
+replace('src/core/frame/player_collision.inl',
+        '''	if(player.move_lock_time != 0U) {
+		player.move_lock_time--;
+	} else {
+		final_velocity_x_write = move_human(player, live_input);''',
+        '''	const bool movement_locked = player.move_lock_time != 0U &&
+		!th03_can_steer_after_hit(state, player_id);
+	if(player.move_lock_time != 0U) player.move_lock_time--;
+	if(!movement_locked) {
+		final_velocity_x_write = move_human(player, live_input);''')
 replace('src/core/frame/player_collision.inl',
         '\t\tfinal_velocity_x_write = move_human(player, live_input);',
         '''\t\tconst bool assist = state.players[player_id].is_cpu == 0U &&

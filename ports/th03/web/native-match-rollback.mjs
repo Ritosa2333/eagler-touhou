@@ -185,7 +185,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const frontierOnly=recovering||(canPredict()&&engine._th03_classic_surrender_allowed());
     // Active controls stay at the frontier. During the round transition,
     // keep the exact-input pipeline full without fast-forwarding the display.
-    if(frontierOnly ? sync.nextLocal===frontier : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
+    if(frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
     // Finish a short trailing slice in time for this paint if possible.
     if(recovering)drain(2,2);
     // Send the fresh frontier input first; historical steps use stored inputs.

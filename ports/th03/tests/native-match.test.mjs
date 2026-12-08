@@ -233,6 +233,32 @@ test('battle stalls do not queue a long history of stale local controls',()=>{
  assert.deepEqual(sent.filter(m=>m.type==='native-rollback-input').map(m=>m.frame),[0]);
 });
 
+test('the prediction cap leaves the next local input unsampled until play resumes',()=>{
+ const sent=[],applied=[];let samples=0,input=0;
+ const engine={HEAPU8:new Uint8Array(16),HEAP32:new Int32Array(4),_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,
+  _th03_classic_paused:()=>0,_th03_classic_defer_audio(){},_th03_classic_capture:()=>1,
+  _th03_classic_touch(){},_th03_classic_assist_pair(){},_th03_classic_speculative(){},
+  _th03_classic_step_pair:a=>{applied.push(a);return 0;},_th03_classic_boundary:()=>0,
+  _th03_classic_audio_commands:()=>0,_th03_classic_audio_command_count:()=>0,
+  _th03_classic_audio_commit:()=>0,_th03_classic_audio:()=>0,_th03_classic_audio_frames:()=>0,
+  _th03_semantic_replay_samples:()=>0};
+ const channel={send:text=>sent.push(JSON.parse(text))};
+ const match=createRollbackMatch({seat:0,channel,engine,now:()=>0,sample:()=>{samples++;return input;}});
+ const cap=match.predictionLimit;
+ for(let i=0;i<cap+5;i++)match.tick();
+ assert.equal(match.frame,cap);
+ assert.equal(match.pacing.paintStall,'prediction-window');
+ assert.equal(samples,cap);
+ assert.equal(sent.length,cap);
+ input=8;
+ channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame:0,input:0})});
+ match.tick();
+ assert.equal(match.frame,cap+1);
+ assert.equal(samples,cap+1);
+ assert.equal(applied.at(-1),8);
+ assert.deepEqual(sent.at(-1),{type:'native-rollback-input',frame:cap,input:8});
+});
+
 for(const surrender of [0,1])test(`a scheduled correction preserves the paint tick (surrender=${surrender})`,()=>{
  const events=[],confirmed=[],presentations=[];
  const peerFrames=[];
