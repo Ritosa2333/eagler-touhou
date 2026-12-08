@@ -31,11 +31,11 @@ node ports/th03/scripts/dev.mjs
 
 单机在游戏内的「游戏设置」切换连射和低速移动，在「画面设置」切换画面平滑，三项默认开启。低速开启后，按住 Space 才减速。联机由房间统一决定双方是否可低速；连射默认开启，关闭连射只影响自己。画面平滑只插值渲染位置，不改变游戏逻辑或录像输入。
 
-单机「设置 → 声音设置 → 音乐版本」可选择跟随前端、原版、幺乐团，切换会立即应用，退出设置后保存。前端的音乐选项保留。构建时可将幺乐团 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
+单机「设置 → 声音设置 → 音乐版本」可选择跟随前端、原版、幺乐团，退出设置后保存。要在游戏内即时切换，先从启动器的资源安装界面安装幺乐团 Vol. 4，并在启动器里选择「幺乐团专辑版」后启动。构建时可将 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
 
 ## 更新包
 
-`scripts/build-eagler.mjs` 同时生成 `build-eagler/manifest.json` 和 `build-eagler/runtime-files.json`。两份清单来自同一次构建，包含运行时文件的大小和 SHA-256。指定幺乐团目录时，构建按专辑清单逐首校验，将 21 首完整音轨写入同一代 Runtime。
+`scripts/build-eagler.mjs` 同时生成 `build-eagler/manifest.json` 和 `build-eagler/runtime-files.json`。两份清单来自同一次构建，包含运行时文件的大小和 SHA-256。指定幺乐团目录时，构建按专辑清单逐首校验，将 21 首完整音轨写入 `content/music/` 供启动器安装。音轨本身已是 Ogg 封装的 Opus，不重新编码，也不放进 Runtime 更新包。
 
 在主仓库打包时，单机和联机参数指向同一个新版构建目录：
 
@@ -53,7 +53,7 @@ node launcher/scripts/package-runtime-release.mjs --games=th03 --th03-build=port
 
 在单机游戏内打开 **Options → Language**，用左右键切换。退出设置后生效，选择保存在当前游戏存档。游戏设置、选人页、暂停、结算，以及 **1P vs CPU** 选人后的对战设置和进阶设置跟随游戏语言。入场页脚的原版图案和结算的 Win／Lose 图案保留原样。
 
-日语使用原版资源，英语使用经原生核心校验的 `TH3EN.DAT`（Replay Patch 英译，并非 Wiki 校译）。四种语言的 Unicode 菜单和动态标签共用运行时 Unifont。简中与繁中剧情使用 `.t3st` 文本目录：第 8、9 关、角色结局与片尾后共 28 段脚本，以及 99 组胜利台词。目录只保存 UTF-8 文本和原版字格位置；显示时按需绘制，沿用原版换页、输入等待及音乐指令。已随 DATA 提供的语言不需要另行下载或导入语言包。
+日语使用原版资源，英语使用经原生核心校验的 `TH3EN.DAT`（Replay Patch 英译，并非 Wiki 校译）。Replay Patch 比例菜单的拉丁字母使用 Ume Gothic 轮廓按原间距绘制，其余动态字形使用 Unifont。简中与繁中剧情使用 `.t3st` 文本目录：第 8、9 关、角色结局与片尾后共 28 段脚本，以及 99 组胜利台词。目录只保存 UTF-8 文本和原版字格位置；显示时按需绘制，沿用原版换页、输入等待及音乐指令。已随 DATA 提供的语言不需要另行下载或导入语言包。
 
 校对稿简中取自 [THBWiki](https://thwiki.cc/) 的固定修订，繁中由 OpenCC 转写。构建工具生成 `*.author.json` 文本和 `*.review.json` 校对清单，含来源修订、授权、须校对的原文和字格位置；用 `--edits` 传入同样键名的 JSON 可覆盖对应行。站点构建按已安装的文本目录显示语言；译文人工验收及确认发布授权前，只在本地构建中显式加入这些目录。
 

@@ -10,6 +10,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_OUTLINE_H
 
 #include "th03/app/new_classic/content/new_classic_unicode.hpp"
 
@@ -37,33 +38,54 @@ inline unsigned pc98_scalar(std::span<const std::byte> encoding, std::uint16_t j
 }
 
 class Font {
+	const char *path_;
+	unsigned pixels_;
 	FT_Library library_{};
 	FT_Face face_{};
 	std::unordered_map<std::uint32_t, app::NewClassicUnicodeGlyph> cache_;
 public:
+	Font(const char *path, unsigned pixels) : path_(path), pixels_(pixels) {}
 	~Font() { if(library_) FT_Done_FreeType(library_); }
 
 	bool open() {
 		if(face_) return true;
 		if(!library_ && FT_Init_FreeType(&library_)) return false;
-		if(FT_New_Face(library_, "/content/PODDUI/unifont.otf", 0, &face_)) return false;
-		if(!FT_Set_Pixel_Sizes(face_, 0, 16)) return true;
+		if(FT_New_Face(library_, path_, 0, &face_)) return false;
+		if(!FT_Set_Pixel_Sizes(face_, 0, pixels_)) return true;
 		FT_Done_Face(face_);
 		face_ = nullptr;
 		return false;
 	}
 
-	std::optional<app::NewClassicUnicodeGlyph> glyph(std::uint32_t scalar) {
+	std::optional<app::NewClassicUnicodeGlyph> glyph(std::uint32_t scalar, int menu_advance = 0) {
 		if(const auto match = cache_.find(scalar); match != cache_.end()) return match->second;
 		if(!open()) return {};
 		const auto index = FT_Get_Char_Index(face_, scalar);
 		if(!index || FT_Load_Glyph(face_, index,
-			FT_LOAD_RENDER | FT_LOAD_TARGET_MONO | FT_LOAD_MONOCHROME | FT_LOAD_NO_BITMAP)) return {};
+			FT_LOAD_TARGET_MONO | FT_LOAD_NO_BITMAP | (menu_advance ? FT_LOAD_NO_HINTING : 0))) return {};
+		if(menu_advance) {
+			// Replay Patch keeps its original proportional advances, one pixel
+			// of letter spacing, and a baseline at row 15 of the menu cell.
+			auto &outline = face_->glyph->outline;
+			FT_Outline_EmboldenXY(&outline, 48, 32);
+			FT_BBox box{};
+			FT_Outline_Get_CBox(&outline, &box);
+			if(box.xMax > box.xMin) {
+				FT_Outline_Translate(&outline, -box.xMin, 0);
+				const FT_Matrix fit{
+					FT_DivFix((menu_advance - 1) * 64, box.xMax - box.xMin),
+					0, 0, 0x10000
+				};
+				FT_Outline_Transform(&outline, &fit);
+			}
+		}
+		if(FT_Render_Glyph(face_->glyph, FT_RENDER_MODE_MONO)) return {};
 		const auto &slot = *face_->glyph;
 		const auto &bitmap = slot.bitmap;
-		const auto width = static_cast<int>(std::clamp<FT_Pos>(slot.advance.x / 64, 1, 16));
+		const auto width = menu_advance ? menu_advance :
+			static_cast<int>(std::clamp<FT_Pos>(slot.advance.x / 64, 1, 16));
 		app::NewClassicUnicodeGlyph result{.scalar=scalar, .width=static_cast<std::uint8_t>(width)};
-		const auto baseline = static_cast<int>(face_->size->metrics.ascender / 64);
+		const auto baseline = menu_advance ? 15 : static_cast<int>(face_->size->metrics.ascender / 64);
 		for(unsigned y = 0; y < bitmap.rows; ++y) {
 			const auto dy = baseline - slot.bitmap_top + static_cast<int>(y);
 			if(dy < 0 || dy >= 16) continue;
@@ -81,6 +103,7 @@ public:
 	}
 };
 
-inline Font font;
+inline Font font("/content/PODDUI/unifont.otf", 16);
+inline Font menu_font("/content/PODDUI/menu.ttf", 19);
 
 } // namespace th03::eagler_font

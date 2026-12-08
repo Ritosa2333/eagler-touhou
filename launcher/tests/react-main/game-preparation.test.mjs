@@ -75,6 +75,14 @@ test('TH03 sends the launcher language for local multiplayer pause labels, separ
   assert.equal(api.gameRuntimeOptions({productId:'th03',settings:solo},'ja','none',null).th03PauseLocale,undefined);
 });
 
+test('TH03 follows the effective soundtrack when the requested album is not ready', () => {
+  const productId = 'th03';
+  const {snapshot:settings} = settingsFixture({productId,music:'ogg-akyu'});
+  assert.equal(settings.musicPreference,'ogg-akyu');
+  assert.equal(api.gameRuntimeOptions({productId,settings},'ja','ogg-stream',null).musicSource,'original');
+  assert.equal(api.gameRuntimeOptions({productId,settings},'ja','ogg-akyu',null).musicSource,'akyu');
+});
+
 test('TH05 uses one runtime for vanilla/thprac and carries the album and language selection', () => {
   const state=settingsFixture({productId:'th05'}), model=state.model;
   model.setMusic('ogg-akyu');

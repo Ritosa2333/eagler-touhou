@@ -9,6 +9,8 @@ import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.
 const require = createRequire(new URL('../../../launcher/package.json', import.meta.url));
 const runtime = resolve(import.meta.dirname, '../build-eagler');
 const data = await readFile(resolve(import.meta.dirname, '../content/th03.data'));
+const albumQa = process.env.TH03_TEST_NATIVE_AKYU === '1';
+const album = albumQa ? await readFile(resolve(import.meta.dirname, '../content/music/01.ogg')) : null;
 const output = resolve(import.meta.dirname, '../.cache/native-story-ui');
 await mkdir(output, {recursive:true});
 const html = `<!doctype html><meta charset="utf-8"><script>
@@ -46,9 +48,10 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path === '/') return res.writeHead(200, {'content-type':'text/html'}).end(html);
   if (path === '/data') return res.end(data);
+  if (path === '/album-title' && album) return res.writeHead(200, {'content-type':'audio/ogg'}).end(album);
   const file = resolve(runtime, path.slice('/game/'.length));
   const type = {'.html':'text/html', '.mjs':'text/javascript', '.js':'text/javascript', '.wasm':'application/wasm',
-    '.json':'application/json', '.opus':'audio/ogg', '.otf':'font/otf', '.bin':'application/octet-stream'}[extname(file)];
+    '.json':'application/json', '.otf':'font/otf', '.ttf':'font/ttf', '.bin':'application/octet-stream'}[extname(file)];
   if (!path.startsWith('/game/') || !file.startsWith(runtime + sep) || !type) return res.writeHead(404).end();
   try {
     const bytes = await readFile(file);
@@ -170,6 +173,13 @@ try {
     await page.evaluate(epoch => window.openGame(epoch), epoch);
     await page.waitForFunction(epoch => events.some(event => event.epoch === epoch && event.event === 'ready'), {}, epoch);
     await rpc(epoch, 'configure', {music, options:{musicSource:'original'}});
+    if(music==='ogg')await page.evaluate(async epoch=>{
+      const audio=await (await fetch('/album-title')).blob();
+      const {tracks}=await (await fetch('/game/bgm/akyu/manifest.json')).json(),title=tracks['op-m26'];
+      const url=URL.createObjectURL(audio);
+      try{await window.rpc(epoch,'resources',{resources:[{path:'/bgm/akyu/01.ogg',url,bytes:title.bytes,sha256:title.audioSha256}]});}
+      finally{URL.revokeObjectURL(url);}
+    },epoch);
     await rpc(epoch, 'launch');
     const frame = page.frames().find(frame => frame.url().endsWith('runtimeEpoch=' + epoch));
     await gameFrames(frame, 150);
@@ -254,12 +264,12 @@ try {
   assert.notEqual(hant.categories, hans.categories, 'Chinese scripts use distinct settings labels');
   assert.notEqual(hant.names, hans.names, 'Chinese scripts use distinct character names');
   assert.notEqual(hant.pause, hans.pause, 'Chinese scripts use distinct paused labels');
-  if (process.env.TH03_TEST_NATIVE_AKYU === '1') {
+  if (albumQa) {
     await rpc(4, 'network-cancel');
     const audio = await openOptions(5, 3, 'ogg');
     for(let n = 0; n < 3; n++) await press(audio, 'ArrowDown');
     await press(audio, 'ArrowLeft'); // Follow frontend → Akyu (backward wrap)
-    await audio.waitForFunction(() => window.lastAlbumAudio?.src.endsWith('/bgm/akyu/01.opus') &&
+    await audio.waitForFunction(() => window.lastAlbumAudio?.src.startsWith('blob:') &&
       window.lastAlbumAudio.currentTime > .25, {timeout:10000});
     await press(audio, 'ArrowLeft'); // Akyu → Original
     assert.equal(await audio.evaluate(() => window.lastAlbumAudio.paused), true);

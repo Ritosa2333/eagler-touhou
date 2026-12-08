@@ -49,6 +49,8 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   assert(!installed.includes(Buffer.from('T3UFN001.BIN')));
   assert(!installed.includes(Buffer.from('FONT.ROM')));
   assert.deepEqual(await readFile(join(build,'fonts/game.otf')),await readFile(font));
+  assert.deepEqual(await readFile(join(build,'fonts/menu.ttf')),await readFile(font));
+  assert.deepEqual(await readFile(join(build,'fonts/menu.LICENSE.html')),await readFile(fontLicense));
   const cp932=await readFile(join(build,'fonts/cp932.bin'));
   assert.equal(cp932.length,65536*2);
   assert.equal(String.fromCharCode(cp932.readUInt16LE(0x82a0*2)),'あ');

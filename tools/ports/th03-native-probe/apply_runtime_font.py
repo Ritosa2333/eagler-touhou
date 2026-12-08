@@ -72,12 +72,16 @@ std::optional<present::JisGlyph> Pc98FontRomProvider::jis_glyph(std::uint16_t ji
     text = text[:first] + text[last:]
     first = text.index('\tconst auto draw_fallback =', first)
     last = text.index('\tconst auto size =', first)
-    text = text[:first] + '''	const auto draw_scalar = [&](unsigned scalar) noexcept {
+    text = text[:first] + '''	const auto draw_latin = [&](std::uint8_t scalar) noexcept {
+		const auto glyph = eagler_font::menu_font.glyph(scalar, advances_[glyph_index(scalar)]);
+		return glyph && plot_unicode_glyph(*glyph);
+	};
+	const auto draw_scalar = [&](unsigned scalar) noexcept {
 		auto glyph = unicode_font_.glyph(scalar);
 		if(!glyph) glyph = unicode_font_.glyph(0xfffd);
 		return glyph && plot_unicode_glyph(*glyph);
 	};
-	const auto draw_fallback = [&]() noexcept { return draw_scalar(fallback_character); };
+	const auto draw_fallback = [&]() noexcept { return draw_latin(fallback_character); };
 ''' + text[last:]
     first = text.index('\t\t\tconst auto first = static_cast<std::uint8_t>(jis', first)
     last = text.index('\n\t\t\tleft += 16;', first)
@@ -91,12 +95,13 @@ std::optional<present::JisGlyph> Pc98FontRomProvider::jis_glyph(std::uint16_t ji
 				!(has_machine_font()
 					? draw_scalar(eagler_font::scalar(machine_font_, value))
 					: draw_fallback())) return false;''' + text[last:]
-    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_scalar(value)', 1)
-    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_scalar(composition.base)', 1)
-    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_scalar(value)', 1)
+    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_latin(value)', 1)
+    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_latin(composition.base)', 1)
+    text = text.replace('plot_glyph(bitmaps_[index], glyph_width, false)', 'draw_latin(value)', 1)
     path.write_text(text, encoding='utf-8')
     replace(menu, '''	const auto index = glyph_index(static_cast<std::uint8_t>(character));
-	const auto &glyph = bitmaps_[index];''', '''	const auto glyph = unicode_font_.glyph(static_cast<std::uint8_t>(character));
+	const auto &glyph = bitmaps_[index];''', '''	const auto code = static_cast<std::uint8_t>(character);
+	const auto glyph = eagler_font::menu_font.glyph(code, advances_[glyph_index(code)]);
 	if(!glyph) return false;''')
     replace(menu, '''			const auto byte = glyph[
 				(static_cast<std::size_t>(source_row) * 2U) +

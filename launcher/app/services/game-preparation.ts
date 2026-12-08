@@ -182,7 +182,7 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
     touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled,
     ...(game !== 'th128' ? {alwaysHitbox: options.alwaysHitbox} : {}),
     oggDecodeMode: music === 'ogg-full' ? 'full' : 'stream',
-    ...('sources' in product.musicRuntime ? {musicSource: (game === 'th03' ? settings.musicPreference === 'ogg-akyu' : music === 'ogg-akyu') ? 'akyu' as const : 'original' as const} : {}),
+    ...('sources' in product.musicRuntime ? {musicSource: music === 'ogg-akyu' ? 'akyu' as const : 'original' as const} : {}),
     ...(!isMultiplayer && productFeatureAvailable(game, 'thprac', features)
       ? {thpracEnabled: options.thpracEnabled, thpracLocale: game === 'thsss' ? 'zh-CN' : thpracLocaleForLanguage(language)} : {}),
     ...(game === 'th03' ? {focusHitboxEnabled: options.th03FocusPointEnabled} : productFeatureAvailable(game, 'focusHitbox', features) ? {focusHitboxEnabled: options.focusHitboxEnabled} : {}),

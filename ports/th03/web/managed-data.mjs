@@ -8,7 +8,7 @@ export async function readNativeAsset(content,path) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   return path === replayPatchPath ? stripReplayPatchLetters(bytes) : bytes;
 }
-let nativeFont, nativeEncoding;
+let nativeFont, nativeEncoding, nativeMenuFont;
 export function loadNativeFont() {
   return nativeFont ??= fetch(new URL('./fonts/game.otf', import.meta.url)).then(async response => {
     if (!response.ok) throw Error('TH03 Runtime is missing Unifont');
@@ -20,13 +20,17 @@ export function loadNativeFont() {
 }
 export async function installNativeFont(fs) {
   fs.mkdirTree('/content/PODDUI');
-  const [font,encoding] = await Promise.all([loadNativeFont(), nativeEncoding ??=
+  const [font,encoding,menuFont] = await Promise.all([loadNativeFont(), nativeEncoding ??=
     fetch(new URL('./fonts/cp932.bin', import.meta.url)).then(response => {
       if (!response.ok) throw Error('TH03 Runtime is missing its CP932 map');
+      return response.arrayBuffer();
+    }), nativeMenuFont ??= fetch(new URL('./fonts/menu.ttf', import.meta.url)).then(response => {
+      if (!response.ok) throw Error('TH03 Runtime is missing its menu outline font');
       return response.arrayBuffer();
     })]);
   fs.writeFile('/content/PODDUI/unifont.otf', new Uint8Array(font));
   fs.writeFile('/content/PODDUI/cp932.bin', new Uint8Array(encoding));
+  fs.writeFile('/content/PODDUI/menu.ttf', new Uint8Array(menuFont));
 }
 export const DATA_LAYOUT_SPEC = Object.freeze({schema: DATA_SCHEMA, magic: DATA_MAGIC, header: 'magic8+manifestBytesLE32+utf8JSON', files: 'relative-path+offset+bytes+sha256', contentRoot: 'native-th03/', engine: 'th03-classic/1'});
 const text = new TextDecoder('utf-8', {fatal: true});
