@@ -103,7 +103,7 @@ T01 的 `singleplayer-regression.mjs` 可透传 `--unlimited-presentation=1 --ca
 
 海恵堂的通道策略启用 `retryEarlyReady`，在 READY 早于 HELLO 时等待匹配握手与准备包重传，开局契约仍先核对。公共 `session-channel-test.cpp` 同时验证默认拒绝行为和本作启用的重传路径。批量浏览器测试使用专用 Relay 容量配置，保留生产默认限额。
 
-多人录像使用 `.thkkdmpr`，保存联机玩法版本、人数、全部机体、房主、随机种子、初始资源和连续确认输入，并为完整文件附 SHA-256 校验；录像不再保存构建号，播放只接受相同联机版本。当前联机玩法版本为 `0.14`，仅在联机版游戏逻辑、机制或数值变化时递增，界面、渲染、启动器和纯构建变化不递增。EX Boss 的 Bomb 无敌使用 `multiplayer::any_bombing`；暂停、EX 与版本准备的改动及编译范围见[接入记录](../../../archive/thkkd-multiplayer-pause-ex-version-20261207/README.md)。局末新增的可选 `result` 字段只补充结局状态，不改变输入编码和播放语义。播放复用 `MultiplayerSimulation`，只读回放保留游戏内的数值结果；通关文件的外部写入关闭。网页 `playback` 命令沿用公共播放器的暂停、速度、定位、结束和文件重命名接口。
+EX Boss 的 Bomb 无敌判断使用 `multiplayer::any_bombing`；暂停、EX 与版本准备的改动及编译范围见[接入记录](../../../archive/thkkd-multiplayer-pause-ex-version-20261207/README.md)。多人录像使用 `.thkkdmpr`，保存联机玩法版本、人数、全部机体、房主、随机种子、初始资源和连续确认输入，并为完整文件附 SHA-256 校验；录像不再保存构建号，播放只接受相同联机版本。当前联机玩法版本为 `0.14`，仅在联机版游戏逻辑、机制或数值变化时递增，界面、渲染、启动器和纯构建变化不递增。局末新增的可选 `result` 字段只补充结局状态，不改变输入编码和播放语义。播放复用 `MultiplayerSimulation`，只读回放保留游戏内的数值结果；通关文件的外部写入关闭。网页 `playback` 命令沿用公共播放器的暂停、速度、定位、结束和文件重命名接口。
 
 T19 的 `playability-browser.mjs` 通过 `--count=2|3 --difficulty=3|4` 运行四组自然通关，参数 `--prefix` 从第零帧连续执行已经确认的输入，然后每个新输入帧生成一次普通按键。`--segment=true --limit=6000` 用于独立记录 Easy、Hard、Lunatic 的短段；完整通关样例与短段分别计数。`long-replay-browser.mjs --runs=结果目录列表` 在正式 Runtime 重播自然通关，核对末帧、连续性、只读行为及定位状态。
 
@@ -113,7 +113,7 @@ T19 的 `playability-browser.mjs` 通过 `--count=2|3 --difficulty=3|4` 运行�
 
 ## 坐标输入与本地交付
 
-`InputFrame.hpp` 与 `multiplayer-input.mjs` 定义按键和坐标的公共布局，`World` 保存每席位的 `DirectTouchState`。`multiplayer-touch-browser.mjs` 使用正式 Runtime 触控命令验证移动、首帧限速、取消、录像与定位；`multiplayer-touch-boundary-browser.mjs` 验证九机体高速／低速、复活后原触点续移、暂停和重开。网络、恢复和旁观脚本的 `--analog=1` 覆盖混合按键／坐标流。
+`InputFrame.hpp` 与 `multiplayer-input.mjs` 定义按键和坐标的公共布局，`World` 保存每席位的 `DirectTouchState`。`multiplayer-touch-browser.mjs` 使用正式 Runtime 触控命令验证移动、首帧限速、取消、录像与定位；`multiplayer-touch-boundary-browser.mjs` 验证九机体高速／低速、限速与无限速下四面贴墙零死区与斜滑、复活后原触点续移、暂停和重开。网络、恢复和旁观脚本的 `--analog=1` 覆盖混合按键／坐标流。
 
 诊断入口包含正式 `Main.cpp`；编译对象的缓存身份包含直接引用的 C++ 源文件，正式入口更新后会重新编译对应诊断对象。
 
