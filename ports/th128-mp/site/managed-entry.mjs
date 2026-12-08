@@ -1,5 +1,6 @@
 import {openCoopReplaySave} from '../runtime/coop-replay-save.mjs';
-import {coopReplayFileName,createCoopLocalReplays,listCoopReplayFiles,readCoopReplayFiles} from '../runtime/coop-local-replays.mjs';
+import {createCoopLocalReplays} from '../runtime/coop-local-replays.mjs';
+import {coopReplayFileName,listCoopReplayFiles,readCoopReplayFiles} from '../../th128/site/runtime/coop-replay-shelf.mjs';
 import {createCoopTitleMusic} from '../runtime/coop-title-music.mjs';
 import {createCoopResult} from '../runtime/coop-result.mjs';
 import {openManagedPauseArt} from '../runtime/coop-pause-art.mjs';

@@ -88,7 +88,7 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
     }
     if (product === 'th128mp') {
       if (selection.directory && selection.directory !== 'replay') return [];
-      const {readCoopReplayFiles} = await import('../../../ports/th128-mp/runtime/coop-local-replays.mjs');
+      const {readCoopReplayFiles} = await import('../../../ports/th128/site/runtime/coop-replay-shelf.mjs');
       return readCoopReplayFiles(indexedDB, selection.path);
     }
     if (game === 'thsss') return readThsssSaves(indexedDB, validPath, selection);
@@ -133,7 +133,7 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
   }
   return {read, async list(product, selection = {}) {
     if (product === 'th128mp') {
-      const {listCoopReplayFiles} = await import('../../../ports/th128-mp/runtime/coop-local-replays.mjs');
+      const {listCoopReplayFiles} = await import('../../../ports/th128/site/runtime/coop-replay-shelf.mjs');
       return listCoopReplayFiles(environment().indexedDB);
     }
     return (await read(product, selection)).map(({bytes: _bytes, ...row}) => row);

@@ -64,7 +64,6 @@ jobs:
           docs
           ports/th09/web/sdl-runtime
           ports/th128/site
-          ports/th128-mp/runtime
           ports/th143/web
           tools/browser
           tools/testing
