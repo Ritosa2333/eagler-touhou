@@ -68,13 +68,13 @@ export function createManagedMenuInput(send){
   return Object.freeze({gamepad,touch,direct,clearDirect:()=>directContacts.clear(),clearGamepad(){held.clear();blocked.clear();}});
 }
 
-export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
+export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},touchFocusMode='two-finger',initialTouchSensitivity=150,openEnding=openCoopEnding}){
   const scope=new AbortController(),live=AbortSignal.any([signal,scope.signal]),scenes=new Map();
   let match=null,link=null,viewer=null,playback=null,sounds=null,renderFrame=null,networkTask=null,closed=false,errorAfterClose=false;
   let readyClock=null,shown=false,path=null,resetDraw=false;
   let inputEpoch=null,audioEpoch=null;
   const player=room.role==='player',input=player?createSeatInput({allowedMask:heldMask,controllerIndex:room.seat}):null;
-  const contacts=new Map();let padBattle=0,restartHeld=false,lastPaused=false,pauseArt=null;
+  const contacts=new Map();let primaryTouch=null,touchSensitivity=initialTouchSensitivity,padBattle=0,restartHeld=false,lastPaused=false,pauseArt=null;
   const cooperative=room.rules.mode==='same-stage-coop';
   let terminal=null,viewerFrame=null,saveOnFinish=false,ending=null,replaySave=null;
   const replaySaveKeys=new Set(['KeyZ','KeyC','ControlLeft','Enter','Escape','KeyX','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
@@ -121,7 +121,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
       state.phase==='paused'||state.phase==='voting'?'paused':'playing';
     sounds.setBattlePhase(phase);
   }
-  function clearInput(){input?.clear();ending?.owner?.reset();contacts.clear();restartHeld=false;padBattle=0;}
+  function clearInput(){input?.clear();ending?.owner?.reset();cancelTouch();restartHeld=false;padBattle=0;}
   function adoptPlayerEpoch(state=match?.status()){
     if(!readyClock||!state?.startup.canStart||inputEpoch===state.epoch)return;
     // Ready and restart acknowledgements can commit between animation frames.
@@ -183,20 +183,24 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     if(value.code==='KeyR'){
       if(value.down&&!restartHeld&&!value.repeat)restart();restartHeld=value.down;return true;
     }
-    return input.key(value.code,value.down);
+    return input.key(value.code,value.down,value.inputSource);
   }
   function cancelTouch(){
-    contacts.clear();input?.clearTouch();menuInputs.clearDirect();
+    contacts.clear();primaryTouch=null;input?.clearTouch();menuInputs.clearDirect();
   }
   function directTouch({type,id,x,y}){
     if(live.aborted||!player)return;
     adoptPlayerEpoch();
-    if(menuInputs.direct({type,id,x,y},inMenu())){contacts.delete(id);input.touch(id,0);return;}
-    if(type==='down'&&contacts.size<16)contacts.set(id,[x,y]);
-    else if(type==='move'&&contacts.has(id)){
-      const [startX,startY]=contacts.get(id);input.touch(id,analogGamepadDirections((x-startX)*12,(y-startY)*12));
+    if(menuInputs.direct({type,id,x,y},inMenu()))return;
+    if(type==='down'&&!contacts.has(id)&&contacts.size<16){
+      contacts.set(id,[x,y]);
+      primaryTouch??=id;
+    }else if(type==='move'&&contacts.has(id)&&(touchFocusMode!=='two-finger'||id===primaryTouch)){
+      const [startX,startY]=contacts.get(id),gain=touchSensitivity*.08;
+      input.touch(id,analogGamepadDirections((x-startX)*gain,(y-startY)*gain));
     }else if(type==='up'||type==='cancel'){
       contacts.delete(id);
+      if(id===primaryTouch)primaryTouch=null;
       if(type==='up')input.finishTouch(id);else input.touch(id,0);
     }
   }
@@ -205,6 +209,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
   function touchControls(value){
     if(live.aborted||!player)return;
     adoptPlayerEpoch();
+    touchSensitivity=value.touchSensitivity??touchSensitivity;
     const menu=inMenu(),bits=menuInputs.touch(value,menu);
     input.touch(controlContact,menu||inMenu()?0:bits);
   }
@@ -214,12 +219,14 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
   }
   function sample(){
     if(pauseMenu?.status())return 0;
-    return input.read()|(document.hasFocus?.()===true?padBattle:0);
+    const twoFingerFocus=touchFocusMode==='two-finger'&&contacts.size>=2&&!inMenu();
+    return input.read()|(twoFingerFocus?8:0)|(document.hasFocus?.()===true?padBattle:0);
   }
   function attachKeyboard(){
     const options={signal:live};
     function local(e,down){
-      if(e.isTrusted&&!e.altKey&&!e.metaKey&&(!e.ctrlKey||Object.hasOwn(TH128_HELD,e.code))&&(e.target===canvas||e.target===document.body||!down)&&key({code:e.code,down,repeat:e.repeat}))e.preventDefault();
+      if(!e.isTrusted||down&&(e.altKey||e.metaKey||e.target!==canvas&&e.target!==document.body))return;
+      if(player&&window.__eaglerKeyboardInputBridge?.event(e,down)||(!e.ctrlKey||Object.hasOwn(TH128_HELD,e.code))&&key({code:e.code,down,repeat:e.repeat}))e.preventDefault();
     }
     window.addEventListener('keydown',event=>local(event,true),options);
     window.addEventListener('keyup',event=>local(event,false),options);

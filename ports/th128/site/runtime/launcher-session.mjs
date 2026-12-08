@@ -1,7 +1,7 @@
 // Eagler single-player session transport. Page hooks, resources and actual presentation
 // remain explicit; this module never loads a game or claims an absent capability.
 import{touchOptions}from'./touch-options.mjs';
-import{installLauncherGamepadInput}from'./gamepad-input.mjs';
+import{createKeyboardInputBridge}from'../../../../common/browser/keyboard-input-bridge.mjs';
 const PROTOCOL='eagler-touhou/1',GAME='th128';
 const THPRAC_LOCALES=new Map([['zh','zh'],['zh-CN','zh'],['ja','ja'],['ja-JP','ja'],['en','en'],['en-US','en']]);
 const KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC','ControlLeft','KeyR','Enter','Escape','ShiftLeft','ShiftRight','Tab','Backspace','F1','F2','F3','F4','F5','F6','F7','F8','F12']);
@@ -28,7 +28,16 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
  const parent=window.parent,controller=new AbortController(),requests=new Map();
  if(room&&(!['prepare','restore'].every(key=>typeof room[key]==='function')))throw new TypeError('Incomplete managed room hooks');
  let phase='booting',config=null,launchSerial=null,presented=false,closed=false,busy=false,resourcesBusy=false,fileBusy=false,playbackBusy=false,framePending=null;
- const detachGamepad=parentOrigin===location.origin?installLauncherGamepadInput({target:window,protocol:PROTOCOL,game:GAME,epoch,origin:location.origin,isReady:()=>phase==='running'}):null;
+ const keyboard=parentOrigin===location.origin?createKeyboardInputBridge({
+  target:window,protocol:PROTOCOL,game:GAME,epoch,origin:location.origin,ready:()=>!closed&&phase==='running'&&!busy,
+  dispatch(event,down){
+   if(KEYS.has(event.code))hooks.keyboard?.({down,code:event.code,repeat:false,inputSource:'mapped'});
+  },
+  reset(){if(!closed){keyboard.clear();hooks.keyboardClear?.();}}
+ }):null;
+ const gamepad=keyboard?window.__eaglerGamepadInputBridge:null;
+ const clearMapping=()=>keyboard?.clear();
+ const visibility=()=>{if(document.hidden)clearMapping();};
  const post=body=>parent.postMessage({...body,protocol:PROTOCOL,game:GAME,epoch},parentOrigin);
  const reply=(request,ok,body={})=>{
   if(request===undefined)return;const response={...body,request,ok};
@@ -39,7 +48,13 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
  };
  const fail=(request,errno,message)=>reply(request,false,{errno,error:String(message)});
  const hook=async(name,value)=>{if(typeof hooks[name]!=='function')throw Object.assign(new Error('Runtime '+name+' bridge is unavailable'),{errno:'unavailable'});return hooks[name](value);};
- function detach(){window.removeEventListener('message',receive);window.removeEventListener('pagehide',pagehide);detachGamepad?.();}
+ function detach(){
+  window.removeEventListener('message',receive);window.removeEventListener('pagehide',pagehide);
+  if(!keyboard)return;
+  window.removeEventListener('blur',clearMapping);document.removeEventListener?.('visibilitychange',visibility);
+  if(window.__eaglerKeyboardInputBridge===keyboard)delete window.__eaglerKeyboardInputBridge;
+  if(window.__eaglerGamepadInputBridge===gamepad)delete window.__eaglerGamepadInputBridge;
+ }
  async function stop(request,clean){
   if(closed)return false;closed=true;phase='exited';controller.abort();detach();
   try{await hook('exit',{signal:controller.signal,clean});}catch(error){if(clean)fail(request,error.errno??'internal-error',error?.message??error);if(clean&&request===undefined)throw error;return false;}
@@ -57,7 +72,7 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   }
   busy=true;
   try{
-   if(returning)phase='returning';
+   if(returning){clearMapping();phase='returning';}
    const shown=await room[returning?'restore':'prepare']({config,launchSerial:serial,signal:controller.signal});
    if(closed)return false;
    if(shown!==true)throw Error('The native room title did not present');
@@ -168,6 +183,7 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   if(command==='keyboard'||command==='keyboard-clear'){
    if(phase!=='running'){fail(request,'invalid-state','Runtime input is not running');return;}
    try{
+    if(keyboard?.submit(data)){reply(request,true);return;}
     if(command==='keyboard'){
      if(typeof data.down!=='boolean'||!KEYS.has(data.code)||own(data,'repeat')&&typeof data.repeat!=='boolean'
       ||own(data,'inputSource')&&!['physical','virtual'].includes(data.inputSource))throw invalid('keyboard input is invalid');
@@ -189,7 +205,7 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
    }else{
     if(own(data,'launchSerial')&&(!Number.isSafeInteger(data.launchSerial)||data.launchSerial<1))throw invalid('launchSerial is invalid');
     phase='loading';launchSerial=data.launchSerial??null;framePending=null;
-    await hooks.keyboardClear?.();if(closed)return;
+    clearMapping();await hooks.keyboardClear?.();if(closed)return;
     await hook('launch',{config,launchSerial,signal:controller.signal});if(closed)return;phase='running';
    }
    reply(request,true,command==='launch'?{launchSerial}:{});
@@ -212,6 +228,7 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   void execute(data);
  }
  window.addEventListener('message',receive);window.addEventListener('pagehide',pagehide);
+ if(keyboard){window.addEventListener('blur',clearMapping);document.addEventListener?.('visibilitychange',visibility);}
  return {
   get epoch(){return epoch;},get phase(){return phase;},get signal(){return controller.signal;},
   markReady(){if(closed||phase!=='booting')return false;phase='ready';post({event:'ready',...(room?{roomPreview:true,roomReturn:true}:{})});return true;},

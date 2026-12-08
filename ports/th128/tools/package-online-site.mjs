@@ -396,8 +396,13 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
   const payload = new Map();
   for (const relative of SITE_FILES) {
     const source = resolveInside(site, relative, 'site file');
-    payload.set(relative, readBytes(source, `site file ${relative}`));
+    let bytes = readBytes(source, `site file ${relative}`);
+    if (relative === 'runtime/launcher-session.mjs') {
+      bytes = Buffer.from(bytes.toString('utf8').replace('../../../../common/browser/keyboard-input-bridge.mjs', './keyboard-input-bridge.mjs'));
+    }
+    payload.set(relative, bytes);
   }
+  payload.set('runtime/keyboard-input-bridge.mjs', readBytes(fileURLToPath(new URL('../../../common/browser/keyboard-input-bridge.mjs', import.meta.url)), 'shared keyboard bridge'));
   payload.set('licenses/thprac-mit.txt', readBytes(fileURLToPath(new URL('../licenses/THPRAC-MIT.txt', import.meta.url)), 'TH128 thprac license'));
   // 1b. REQUIRED online module (MAIN-owned automatic download/cache entry).
   const requiredOnline = [];

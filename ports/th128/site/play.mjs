@@ -4962,6 +4962,12 @@ find('#high-framerate-mode').addEventListener('change',event=>{
   setHighFramerateMode(event.target.checked);find('#game').focus();
 });
 window.addEventListener('keydown',event=>{
+  if(event.isTrusted){
+    regainRuntimeFocus(true);
+    if(!event.altKey&&!event.metaKey&&!(event.code==='KeyF'&&event.shiftKey)&&window.__eaglerKeyboardInputBridge?.event(event,true)){
+      event.preventDefault();return;
+    }
+  }
   if(event.code==='ControlRight')return;
   if(state.titleDemoRun){
     if(state.webInput&&!state.webInput.acceptKeyDown(event))return;
@@ -4969,7 +4975,6 @@ window.addEventListener('keydown',event=>{
     return;
   }
   if(!state.worldMode)titleDemoClock.reset();
-  if(event.isTrusted)regainRuntimeFocus(true);
   if(state.restartSealing){event.preventDefault();return;}
   if(practiceMenu?.isOpen&&practiceMenu.keyDown(event,thpracUi))return;
   if(thpracToolsPanel?.isOpen){
@@ -5042,6 +5047,7 @@ window.addEventListener('keydown',event=>{
   }
 });
 window.addEventListener('keyup',event=>{
+  if(event.isTrusted&&window.__eaglerKeyboardInputBridge?.event(event,false)){event.preventDefault();return;}
   if(event.code==='ControlRight')return;
   if(state.titleDemoRun){state.webInput?.acceptKeyUp(event);suppressedKeys.delete(event.code);return;}
   thpracUi?.key(event,false);
@@ -5255,16 +5261,18 @@ if(localConfig){
 }
 function installLauncherRuntime(){
   const context=getPageLaunchContext();if(!context)return;
-  state.launcherManaged=true;const owner=Symbol('launcher-keyboard');
+  state.launcherManaged=true;
+  const owners=new Map(['physical','virtual','mapped'].map(source=>[source,Symbol(source)]));
   context.bindRuntime({
     setAudioLevels:applyLauncherAudioLevels,
     keyboard(value){
       if(context.signal.aborted||state.launcherExited)throw new Error('Runtime page exited');
-      const input=state.webInput,keys=new Set(input.readKeySource(owner));
+      const input=state.webInput,owner=owners.get(value.inputSource??'physical'),keys=new Set(input.readKeySource(owner));
       if(value.down)keys.add(value.code);else keys.delete(value.code);
-      if(!input.setKeySource(owner,[...keys]))throw new Error('Runtime input owner is inactive');
+      if(!keys.size){input.clearKeySource(owner);return;}
+      if(!input.setKeySource(owner,[...keys])&&value.down)throw new Error('Runtime input owner is inactive');
     },
-    clearInput(){thpracUi?.clearKeys();state.webInput?.clearKeySource(owner);},
+    clearInput(){thpracUi?.clearKeys();for(const owner of owners.values())state.webInput?.clearKeySource(owner);},
     directTouch(value){state.webInput.directTouch(value);},
     touchControls(value){
       state.webInput.touchControls(value);

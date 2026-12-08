@@ -7,7 +7,7 @@ function bind(e,config={}){
  const notices=[],c=createPageLaunchContext({config,onPresented:value=>notices.push(value)}),counts={audio:0,ending:0,renderer:0,high:[]};
  const find=()=>({hidden:false}),releaseGameInput=()=>{e.state.pressed.clear();},clock={reset(){}},resetHighFrameratePresentation=()=>{};
  const ctor=new Function('state','menu','getPageLaunchContext','releaseGameInput','clock','resetHighFrameratePresentation','stopAudio','cancelOriginalEnding','setHighFramerateMode','find','applyGameAudioMix',
-  'const thpracUi=null,disposeThpracUi=()=>{};async '+functionSource('sharedReplayCommand')+'\n'+
+  'const thpracUi=null,sharedReplayHost=null,sharedReplayMuted=false,disposeThpracUi=()=>{};async '+functionSource('sharedReplayCommand')+'\n'+
   ['refreshBattleVolume','applyLauncherAudioLevels','installLauncherRuntime','finishLauncherStartup','noteLauncherPresentation'].map(functionSource).join('\n')+'\nreturn {installLauncherRuntime,finishLauncherStartup,noteLauncherPresentation};');
  const api=ctor(e.state,e.menu,()=>c,releaseGameInput,clock,resetHighFrameratePresentation,()=>counts.audio++,()=>counts.ending++,value=>counts.high.push(value),find,applyGameAudioMix);
  e.state.loading=4;e.state.renderer={dispose(){counts.renderer++;}};e.state.controller=new AbortController();

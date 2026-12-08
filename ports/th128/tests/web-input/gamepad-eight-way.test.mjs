@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {installLauncherGamepadInput,mappedGamepadCodes,mountStageGamepad,rawGamepadDirections} from '../../site/runtime/gamepad-input.mjs';
+import {createKeyboardInputBridge} from '../../../../common/browser/keyboard-input-bridge.mjs';
+import {mappedGamepadCodes,mountStageGamepad,rawGamepadDirections} from '../../site/runtime/gamepad-input.mjs';
 import {mountLocalBindings,readInputBindings} from '../../site/runtime/local-input-bindings.mjs';
 import {createGamepadMappingModel} from '../../../../launcher/src/launcher/gamepad-mapping.mts';
 import {createPlayerGamepad} from '../../../../launcher/app/services/player-gamepad.ts';
@@ -30,8 +31,8 @@ test('standalone custom buttons keep the same stick and release behavior',()=>{
 
 function managed(game){
   const p=pad(),other={...pad(),id:'Other controller',index:1},target={};
-  const options={protocol:'eagler-touhou/1',game,epoch:1,origin:'http://localhost',isReady:()=>true,target};
-  const detach=installLauncherGamepadInput(options);
+  const options={protocol:'eagler-touhou/1',game,epoch:1,origin:'http://localhost',target};
+  const bridge=createKeyboardInputBridge({...options,ready:()=>true,dispatch(){},reset(){}});
   const mapping=createGamepadMappingModel({storage:null,getGamepads:()=>[other,p]});
   mapping.refresh();const key=mapping.getSnapshot().devices.find(d=>d.index===0).key;
   mapping.select(0,key);mapping.setEnabled(true);
@@ -41,7 +42,7 @@ function managed(game){
     document:Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>focused}),
     runtime:{getInputContext:()=>context,subscribe:()=>()=>{}}});
   const read=()=>mappedGamepadCodes(target).sort();read();
-  return {p,other,mapping,key,read,blur:()=>{focused=false;},dispose(){owner.dispose();detach();}};
+  return {p,other,mapping,key,read,blur:()=>{focused=false;},dispose(){owner.dispose();bridge.clear();}};
 }
 
 test('the Launcher sends eight-way actions for the selected standard TH128 stick',()=>{

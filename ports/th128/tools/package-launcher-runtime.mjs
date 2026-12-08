@@ -7,6 +7,8 @@ import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
 import {buildMinchoRaster, minchoRasterInputs} from './build-mincho-raster.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const sharedKeyboardSource='common/browser/keyboard-input-bridge.mjs';
+const workspace=resolve(root,'../..');
 const coreReceipts=new Map([
  ['849ed768f4a3438e327ce2580db647a9c9c3e2a751af4b0d21e4fc1db37dd9da',{number:122,generation:'d491ae9dda125966ef873df62779bcbf6aeddd09dc2c09d04eb8afe435aa6f63'}],
  ['acb0336924255e66c976ac4a3e6708fa580adf00a0dfaeb025d2eb6c6ba32be4',{number:123,generation:'071361a3203c099c72b512ad533a0d2920b381f9d38fb9e4c0382ec3a95a0ed1'}],
@@ -53,6 +55,7 @@ export function launcherRuntimeInputs() {
    'tools/sound-identity-library.js', ...minchoRasterInputs, ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
+ inputs[sharedKeyboardSource]=sha(read(workspace,sharedKeyboardSource));
  for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
 }
@@ -98,6 +101,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  const output=join(realpathSync(dirname(resolve(out))),resolve(out).split(sep).at(-1));
  if(output===core||output===site||below(core,output)||below(site,output))throw new Error('Use a new Runtime output outside both input roots');
  const {receipt,payload,coreGeneration}=readLauncherCorePayload(core);
+ payload.set('runtime/keyboard-input-bridge.mjs',read(workspace,sharedKeyboardSource));
  for (const [name,bytes] of buildMinchoRaster()) payload.set(name,bytes);
  buildPracticeUi({output:join(site,'runtime')});
  for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
@@ -110,6 +114,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
   if(name!=='play.html'&&!/^(?:runtime\/)?[a-z0-9][a-z0-9._-]*\.(?:mjs|css|json)$/.test(name))
    throw new Error(`Not a Runtime source file: ${name}`);
   let bytes=read(root,launcherSource(name));
+  if(name==='runtime/launcher-session.mjs')bytes=Buffer.from(decoder.decode(bytes).replace('../../../../'+sharedKeyboardSource,'./keyboard-input-bridge.mjs'));
   if(name==='play.html'){
    const html=decoder.decode(bytes);
    if(!html.includes('<head>')||html.includes('eagler-data-provider'))throw new Error('Unexpected TH128 page header');

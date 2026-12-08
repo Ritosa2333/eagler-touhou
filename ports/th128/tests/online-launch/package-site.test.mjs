@@ -40,6 +40,8 @@ function makeFixture(dir) {
     const bytes = relative === 'index.html' ? Buffer.from('inspector-index') : Buffer.from(`content:${relative}\n`);
     write(join(siteRoot, relative), bytes);
   }
+  write(join(siteRoot, 'runtime', 'launcher-session.mjs'),
+    readFileSync(new URL('../../site/runtime/launcher-session.mjs', import.meta.url)));
   write(join(siteRoot, 'runtime', 'imported-resources.mjs'), Buffer.from('unused-module'));
   write(join(siteRoot, 'runtime', 'online-resources.mjs'), Buffer.from('online-module'));
   write(join(dir, 'delivery', 'serve.py'), Buffer.from('# workstation helper'));
@@ -168,6 +170,9 @@ test('assembles a complete static root with the game entry as index.html', () =>
   })();
 
   assert.equal(existsSync(outputRoot), true);
+  assert.match(readFileSync(join(outputRoot, 'runtime/launcher-session.mjs'), 'utf8'), /from['"]\.\/keyboard-input-bridge\.mjs['"]/);
+  assert.deepEqual(readFileSync(join(outputRoot, 'runtime/keyboard-input-bridge.mjs')),
+    readFileSync(new URL('../../../../common/browser/keyboard-input-bridge.mjs', import.meta.url)));
   assert.equal(report.outputRoot, outputRoot);
   assert.equal(report.deployment.schema, DEPLOYMENT_SCHEMA);
   assert.equal(report.deployment.game, 'th128');

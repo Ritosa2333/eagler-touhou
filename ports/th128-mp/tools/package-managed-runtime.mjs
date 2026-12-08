@@ -29,7 +29,7 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
   function file(root,path){const {name,bytes}=read(root,path);inputs.add(name);return bytes;}
   function emit(path,bytes){if(payload.has(path))throw new Error('Duplicate multiplayer Runtime file: '+path);payload.set(path,bytes);}
   function module(path){
-    if(!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
+    if(path!=='common/browser/keyboard-input-bridge.mjs'&&!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
       throw new Error('Unsupported multiplayer Runtime dependency: '+path);
     if(payload.has(path))return;
     let bytes=file(repo,path);

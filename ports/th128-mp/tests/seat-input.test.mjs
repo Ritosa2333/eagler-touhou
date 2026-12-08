@@ -11,6 +11,10 @@ test('per-seat source aggregation releases only the source that ended',()=>{
   assert.equal(input.read(),8|64|1);
   input.touch(4,0);assert.equal(input.read(),8|1);
   input.clear();assert.equal(input.read(),0);
+  input.key('KeyZ',true,'native');input.key('KeyZ',true,'virtual');
+  assert.equal(input.read(),1);
+  input.key('KeyZ',false,'virtual');assert.equal(input.read(),1);
+  input.key('KeyZ',false,'native');assert.equal(input.read(),0);
   assert.equal(input.key('Escape',true),false);
   assert.throws(()=>input.touch(5,4),/native mask/);
 });
