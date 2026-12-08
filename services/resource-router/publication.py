@@ -66,7 +66,7 @@ def validate_catalog(catalog):
     return catalog
 
 
-def catalog(config):
+def catalog_source(config):
     source = Path(config['source']).resolve(strict=True)
     metadata = {}
 
@@ -103,7 +103,8 @@ def catalog(config):
             original = {requirement.get('dataFile'), *requirement.get('dataFiles', [])}
             for component in descriptor['components'].values():
                 kind = component['type']
-                if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):
+                if (kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav')
+                        or kind == 'resource' and requirement.get('th075Resources') == 1):
                     original.update(component.get('files', []))
                     original.update(entry['file'] for entry in component.get('entries', []))
             for key, entry in descriptor['files'].items():
@@ -139,10 +140,26 @@ def catalog(config):
     validate_catalog(result)
     if source != Path(config['source']).resolve() or any((source / p).read_bytes() != data for p, data in metadata.items()):
         raise RuntimeError('Authority changed during catalog preparation')
+    return result
+
+
+def catalog(config):
+    result = catalog_source(config)
+    sources = config.get('additionalSources', [])
+    if not isinstance(sources, list) or len(sources) > 3:
+        raise ValueError('Invalid additional active resource sources')
+    for source in sources:
+        extra = catalog_source({**config, 'source': source})
+        for path, entry in extra['files'].items():
+            if path in result['files'] and result['files'][path] != entry:
+                raise ValueError('Conflicting active resource: ' + path)
+            result['files'][path] = entry
+    result['catalogId'] = identity(result['files'])
+    validate_catalog(result)
     atomic(config['output'], result)
     for output in config.get('exports', []):
         atomic(output, result)
-    return {'catalogId': result['catalogId'], 'resources': len(files)}
+    return {'catalogId': result['catalogId'], 'resources': len(result['files'])}
 
 
 @contextmanager
@@ -376,6 +393,11 @@ def node_inventory(source, origin, authority):
 
 
 def routes(config):
+    if filename := config.get('catalogConfig'):
+        authority_config = read(filename)
+        with open(authority_config['lock'], 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            catalog(authority_config)
     authority = validate_catalog(read(config['catalog']))
     results = []
     coverage = set()

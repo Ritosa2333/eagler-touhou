@@ -30,6 +30,7 @@ import {
 import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs';
 import { ensureContractsBuild } from '../../lib/contracts-build.mjs';
 import { writeSyntheticRuntimeRelease } from '../support/runtime-release-fixture.mjs';
+import { PRODUCT_CONTENT } from '../../lib/content-definition.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const execute = promisify(execFile),
@@ -72,7 +73,7 @@ const protectedFiles = (entries) =>
 describe('React refresh stages and verifies a coherent artifact before replacing any target bytes', () => {
   let context = {};
   beforeAll(async () => {
-    const cache = resolve(project, '.cache/tests');
+    const cache = resolve(process.env.EAGLER_REFRESH_TEST_DIRECTORY || resolve(project, '.cache/tests'));
     await mkdir(cache, { recursive: true });
     const temporary = await mkdtemp(resolve(cache, 'react-refresh-'));
     context = { cache, temporary };
@@ -109,6 +110,10 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       artwork = resolve(temporary, 'empty-artwork');
     await mkdir(assets);
     await mkdir(artwork);
+    await mkdir(resolve(artwork, 'pwa'));
+    await writeFile(resolve(artwork, 'pwa/apple-touch-icon.png'), Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPVcAAAAASUVORK5CYII=', 'base64',
+    ));
     for (const [name, contents] of [
       ['th08.dat', 'synthetic retail DATA'],
       ['msgothic.ttc', 'synthetic font'],
@@ -198,13 +203,10 @@ describe('React refresh stages and verifies a coherent artifact before replacing
     });
     const invalid = resolve(temporary, 'structurally-invalid-artifact');
     await cp(resolve(nextBuild, 'client'), resolve(invalid, 'client'), { recursive: true });
-    for (const entry of await readdir(resolve(invalid, 'client/assets')))
-      if (entry.endsWith('.js')) {
-        const path = resolve(invalid, 'client/assets', entry),
-          contents = await readFile(path, 'utf8');
-        if (contents.includes('originMigrationOpen'))
-          await writeFile(path, contents.replaceAll('originMigrationOpen', 'missingMigrationOpen'));
-      }
+    const entry = (await readdir(resolve(invalid, 'client/assets'))).find(path => path.endsWith('.js'));
+    assert.ok(entry);
+    const path = resolve(invalid, 'client/assets', entry);
+    await writeFile(path, (await readFile(path, 'utf8')) + '\nvoid (\n');
     const preload = resolve(temporary, 'fail-final-rename.mjs');
     await writeFile(
       preload,
@@ -497,6 +499,50 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       });
     });
   }
+  test('first import publication adds a verified program and correctly encoded existing cover', async () => {
+    const { temporary, plain, refresh, verify, nextBuild, selected } = context;
+    const target = resolve(temporary, 'first-import-publication');
+    const addition = resolve(temporary, 'first-import-runtime');
+    await cp(plain, target, { recursive: true });
+    await writeSyntheticRuntimeRelease(addition, { requiredGames: ['th143'] });
+    await refresh(target, ['--frontend', `--runtime-release=${addition}`], selected(nextBuild));
+    await verify(target);
+    const host = (await json(resolve(target, 'site-manifest.json'))).games.th143;
+    assert.equal(host.gameData.path, 'th143.dat');
+    assert.equal(host.gameData.source, undefined);
+    assert.equal(host.package, undefined);
+    assert.deepEqual(host.languageOptions, [{ id: 'ja', title: '日本語', pack: null }]);
+    const cover = await readFile(resolve(target, 'assets/th143-card.webp'));
+    assert.equal(cover.subarray(0, 4).toString('ascii'), 'RIFF');
+    assert.equal(cover.subarray(8, 12).toString('ascii'), 'WEBP');
+    assert.deepEqual(cover, await readFile(resolve(project, PRODUCT_CONTENT.th143.hostPreparation.artwork.bundledSource)));
+  });
+  test('empty obsolete Runtime folders are omitted when refreshing the actual publication', async () => {
+    const { temporary, plain, refresh, verify } = context;
+    const target = resolve(temporary, 'empty-obsolete-runtime');
+    await cp(plain, target, { recursive: true });
+    const manifest = await readRuntimeManifest(target);
+    const obsolete = resolve(target, manifest.groups[0].root, '0'.repeat(64));
+    await mkdir(resolve(obsolete, 'fonts'), { recursive: true });
+    const before = protectedFiles(await hashes(target));
+    await refresh(target);
+    await verify(target);
+    assert.deepEqual(await readRuntimeManifest(target), manifest);
+    assert.deepEqual(protectedFiles(await hashes(target)), before);
+    await assert.rejects(lstat(obsolete), { code: 'ENOENT' });
+  });
+  test('obsolete Runtime files still require a generation descriptor', async () => {
+    const { plain, rejectsUntouched } = context;
+    await rejectsUntouched('nonempty obsolete Runtime without descriptor', plain, {
+      mutate: async (target) => {
+        const group = (await readRuntimeManifest(target)).groups[0];
+        const fonts = resolve(target, group.root, '0'.repeat(64), 'fonts');
+        await mkdir(fonts, { recursive: true });
+        await writeFile(resolve(fonts, 'unowned.js'), 'globalThis.unowned=true');
+      },
+      expected: /ENOENT.*runtime-generation\.json/s,
+    });
+  });
   test('fake Runtime archive cannot borrow another generation descriptor', async () => {
     const { isolated, rejectsUntouched } = context;
     await rejectsUntouched('fake Runtime archive cannot borrow another generation descriptor', isolated, {
@@ -554,7 +600,7 @@ describe('React refresh stages and verifies a coherent artifact before replacing
     await rejectsUntouched('candidate verifier failure preserves the complete original deployment', plain, {
       flags: ['--frontend'],
       extra: selected(invalid),
-      expected: /React UI is missing its inert Site Manifest governed origin migration entry/,
+      expected: /Unexpected token/,
     });
   });
   test('failed candidate rename restores every original deployment byte', async () => {

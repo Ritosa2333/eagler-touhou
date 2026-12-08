@@ -1,9 +1,7 @@
-"""Prepare publication-sensitive Launcher artwork for one host assembly.
+"""Prepare Host title artwork and registered browser covers.
 
-The source repository and Runtime Release intentionally do not own original
-Touhou artwork.  A host build materializes the small UI-facing subset from the
-deployer's original game directories, while an optional override directory can
-replace any normalized output file with custom artwork.
+Host title cards use original game directories or supplied prepared artwork.
+Browser covers use the repository's existing cover source ledger.
 """
 
 from __future__ import annotations
@@ -55,6 +53,7 @@ ARTWORK_BY_GAME = {
     # same host artwork workflow and allow an explicit same-name override.
     "th14": ("th14-card.jpg",),
     "th17": ("th17-card.webp",),
+    "th143": ("th143-card.webp",),
     "th19": (),
     "th16": (),
 }
@@ -66,6 +65,7 @@ ARTWORK_BY_GAME = {
 # setting.  Original game bytes are never rewritten.
 WEBP_QUALITY = 55
 WEBP_METHOD = 6
+BOOK_COVER_PROFILE = {"maxWidth": 640, "maxHeight": 640, "quality": 82, "method": 6}
 SITE_ICON_SPECS = {
     "pwa/icon-192.png": (192, 1.0, None),
     "pwa/icon-512.png": (512, 1.0, None),
@@ -100,26 +100,102 @@ def _validate_artwork(name: str, data: bytes) -> None:
         raise ValueError(f"unsupported host artwork output: {name}")
 
 
-def _encode_webp(source: bytes, label: str) -> tuple[bytes, tuple[int, int]]:
+def _encode_webp(source: bytes, label: str, *, quality: int = WEBP_QUALITY,
+                 method: int = WEBP_METHOD,
+                 size: tuple[int, int] | None = None,
+                 crop: list[int] | None = None) -> tuple[bytes, tuple[int, int]]:
     try:
         with Image.open(BytesIO(source)) as image:
             image.load()
             if image.width <= 0 or image.height <= 0:
                 raise ValueError(f"{label}: invalid image dimensions")
+            if size and not crop and image.format == "WEBP" and image.width <= size[0] and image.height <= size[1]:
+                return source, image.size
+            if crop:
+                if len(crop) != 4 or not (0 <= crop[0] < crop[2] <= image.width and 0 <= crop[1] < crop[3] <= image.height):
+                    raise ValueError(f"{label}: invalid cover crop")
+                image = image.crop(tuple(crop))
             has_alpha = "A" in image.getbands()
             normalized = image.convert("RGBA" if has_alpha else "RGB")
+            if size:
+                normalized.thumbnail(size, Image.Resampling.LANCZOS)
             output = BytesIO()
             normalized.save(
                 output,
                 format="WEBP",
-                quality=WEBP_QUALITY,
-                method=WEBP_METHOD,
+                quality=quality,
+                method=method,
             )
             data = output.getvalue()
             _validate_artwork(f"{label}.webp", data)
             return data, normalized.size
     except OSError as error:
         raise ValueError(f"{label}: unsupported or corrupt image") from error
+
+
+def prepare_book_covers(output: Path, *, check: bool = False) -> dict[str, object]:
+    """Generate the browser covers and typed registry from the existing source ledger."""
+    project = Path(__file__).resolve().parent.parent
+    source_directory = project / "docs/assets/game-covers"
+    ledger_path = source_directory / "sources.json"
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    sources = {entry["game"]: entry for entry in ledger}
+    if len(sources) != len(ledger):
+        raise ValueError("duplicate game in cover source ledger")
+    games = json.loads(subprocess.run([
+        "node", "--input-type=module", "-e",
+        "import {PRODUCT_GAMES} from '../common/contracts/product-catalog.mjs'; console.log(JSON.stringify(Object.keys(PRODUCT_GAMES)));",
+    ], cwd=project, check=True, capture_output=True, text=True).stdout)
+    files = []
+    outputs = {}
+    for game in games:
+        if game not in sources:
+            raise ValueError(f"{game}: cover missing from {ledger_path}")
+        entry = sources[game]
+        variant = entry.get("book_cover", {})
+        source = (source_directory / variant.get("file", entry["file"])).resolve()
+        if not source.is_relative_to(source_directory.resolve()):
+            raise ValueError(f"{game}: cover source escapes its directory")
+        raw = source.read_bytes()
+        source_hash = sha256(raw).hexdigest()
+        if source_hash != (variant["sha256"] if "file" in variant else entry["sha256"]):
+            raise ValueError(f"{game}: source cover hash mismatch")
+        data, dimensions = _encode_webp(raw, game, quality=BOOK_COVER_PROFILE["quality"], method=BOOK_COVER_PROFILE["method"],
+                                        size=(BOOK_COVER_PROFILE["maxWidth"], BOOK_COVER_PROFILE["maxHeight"]),
+                                        crop=variant.get("crop"))
+        if len(data) > 256 * 1024:
+            raise ValueError(f"{game}: web cover exceeds 256 KiB")
+        filename = f"{game}.webp"
+        outputs[output / filename] = data
+        files.append({"game": game, "file": filename,
+                      "source_file": source.relative_to(project).as_posix(),
+                      "source_sha256": source_hash, "crop": variant.get("crop"),
+                      "generated_sha256": sha256(data).hexdigest(), "bytes": len(data),
+                      "width": dimensions[0], "height": dimensions[1]})
+    report = {"format": "eagler-touhou/book-covers/1", "source": "docs/assets/game-covers/sources.json",
+              "profile": BOOK_COVER_PROFILE, "files": files}
+    outputs[output / "sources.json"] = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode()
+    imports = "".join(f"import {game} from './book-covers/{game}.webp?url';\n" for game in games)
+    registry = ("// Generated by prepare-host-artwork.py --book-covers. Edit the source ledger.\n"
+                "import type {GameId} from '../../../src/contracts/product-catalog.mts';\n"
+                "import type {LibraryProduct} from './products';\n" + imports +
+                "\nconst covers: Record<GameId, string> = {\n  " + ", ".join(games) + "\n};\n"
+                "export const bookGameArtwork = (game: GameId) => covers[game];\n"
+                "export const bookArtwork = (product: Pick<LibraryProduct, 'gameId'>) => bookGameArtwork(product.gameId);\n")
+    outputs[output.parent / "book-artwork.ts"] = registry.encode()
+    for target, data in outputs.items():
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        if check:
+            raise ValueError(f"{target}: stale cover output; run npm run artwork:covers")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    stale = [path for path in output.glob("*.webp") if path not in outputs]
+    if check and stale:
+        raise ValueError(f"unregistered cover outputs: {stale}")
+    for path in stale:
+        path.unlink()
+    return report
 
 
 def _encode_site_icon(source: bytes, name: str) -> tuple[bytes, tuple[int, int]]:
@@ -375,6 +451,8 @@ def _extract_th17_title(root: Path, thdat: str, thanm: str) -> bytes:
 
 
 def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = "thdat", thanm: str = "thanm") -> bytes:
+    if game == "th143" and name == "th143-card.webp":
+        return (Path(__file__).resolve().parent.parent / "app/components/launcher/book-covers/th143.webp").read_bytes()
     if name == "favicon.ico":
         return (Path(__file__).resolve().parent.parent / "favicon.ico").read_bytes()
     if game == "hsob" and name == "hsob-card.webp":
@@ -512,7 +590,7 @@ def prepare_host_artwork(
                     else:
                         data = raw
                         _validate_artwork(name, data)
-                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14", "th128") else "original-extraction"
+                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14", "th128", "th143") else "original-extraction"
                     source_bytes = len(raw)
                 except (FileNotFoundError, ValueError, EOFError, OSError) as error:
                     entries.append({
@@ -545,6 +623,8 @@ def prepare_host_artwork(
 def _main() -> None:
     parser = ArgumentParser(description="Prepare extracted/custom Launcher artwork for host assembly")
     parser.add_argument("--list-games", action="store_true", help="print the registered artwork format-adapter games as JSON and exit")
+    parser.add_argument("--book-covers", action="store_true", help="generate registered browser covers from the source ledger")
+    parser.add_argument("--check", action="store_true", help="verify browser covers without modifying files")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--games", help="comma-separated subset of registered artwork adapters")
     parser.add_argument(
@@ -559,6 +639,13 @@ def _main() -> None:
     parser.add_argument("--thdat", default="thdat")
     parser.add_argument("--thanm", default="thanm")
     args = parser.parse_args()
+    if args.book_covers:
+        output = args.output or Path(__file__).resolve().parent.parent / "app/components/launcher/book-covers"
+        report = prepare_book_covers(output, check=args.check)
+        print(json.dumps({"covers": len(report["files"]), "checked": args.check}))
+        return
+    if args.check:
+        parser.error("--check requires --book-covers")
     if args.list_games:
         print(json.dumps({
             "games": list(ARTWORK_BY_GAME),

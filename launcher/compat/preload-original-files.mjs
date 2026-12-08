@@ -1,8 +1,8 @@
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {PRODUCT_CONTENT, originalResourcePath} from '../lib/content-definition.mjs';
 
-import {legacySlots, legacyPreloadGameData, isLegacyPreloadPackage} from './preload-layout.mjs';
-export {legacyPreloadGameData, isLegacyPreloadPackage} from './preload-layout.mjs';
+import {legacySlots, legacyPreloadGameData, isLegacyPreloadPackage} from '../lib/contracts/legacy-preload.mjs';
+export {legacyPreloadGameData, isLegacyPreloadPackage} from '../lib/contracts/legacy-preload.mjs';
 
 export async function readPreloadOriginalFiles(game, blob, overrides = new Map()) {
   const {readRetailArchive}=await import('../src/launcher/retail-archive.mjs');
@@ -22,7 +22,8 @@ export async function readPreloadOriginalFiles(game, blob, overrides = new Map()
     offset += bytes;
     if (/\.dat$/i.test(path)) await readRetailArchive(content, game);
     else if (String.fromCharCode(...new Uint8Array(await content.slice(0,8).arrayBuffer())) !== '\x89PNG\r\n\x1a\n') continue;
-    files.set(path,content);
+    const target = path.endsWith('.png') ? '/' + PRODUCT_CONTENT[game].hostPreparation.dataAssets.focusHitbox.output : path;
+    files.set(target,content);
   }
   return files;
 }

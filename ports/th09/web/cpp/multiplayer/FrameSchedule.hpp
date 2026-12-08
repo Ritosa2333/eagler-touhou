@@ -2,6 +2,15 @@
 #include "../../../portable/sdl/FrameCadence.hpp"
 
 namespace th09::multiplayer {
+// Presentation can stop while timers and input delivery continue. This is a
+// liveness deadline, separate from the single simulation-credit accumulator.
+class PresentationWatchdog {
+    double last=0;
+public:
+    static constexpr double delayMs=50.;
+    void Observe(double now){last=now;}
+    bool Due(double now)const{return now-last>=delayMs;}
+};
 // Wall-clock scheduling only; never an input queue or a simulation clock.
 // A blocked rollback tick was already due. Retry that ONE tick at the next
 // presentation opportunity without waiting for another 1/60 second credit,
@@ -10,6 +19,13 @@ class FrameSchedule {
     touhou::sdl::FrameCadence cadence;
     bool retry=false;
 public:
+    static double elapsed(double timestamp,double& previous){
+        // An arrival-driven wake can finish after the next rAF timestamp.
+        // Do not rewind the clock and count that interval a second time.
+        const double current=std::max(timestamp,previous);
+        const double seconds=previous<0.?0.:(current-previous)/1000.;
+        previous=current;return seconds;
+    }
     void reset(){cadence.reset();retry=false;}
     bool retry_pending()const{return retry;}
     unsigned advance(double seconds,bool rollback=false){
@@ -22,6 +38,13 @@ public:
         cadence.debt=std::fmod(cadence.debt,touhou::sdl::FrameCadence::interval);
     }
     void complete(){retry=false;}
-    void exhausted(unsigned completed,unsigned due){if(completed<due)reset();}
+    void exhausted(unsigned completed,unsigned due){
+        // A CPU yield retries from returned clock credit, not a network wake.
+        retry=false;
+        // advance() reserved every due tick up front. A CPU-budget exit must
+        // return unfinished credit rather than slow the simulation clock.
+        // The existing 100 ms debt and four-tick callback limits still apply.
+        if(completed<due)cadence.debt=std::min(.1,cadence.debt+(due-completed)*touhou::sdl::FrameCadence::interval);
+    }
 };
 }

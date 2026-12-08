@@ -143,26 +143,30 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
  const retailPcm=d.runtimeRequirement.retailPcm===1;
  const retailMusic=retailPcm||d.runtimeRequirement.retailVorbis===1;
  const localMusic=new Map();
+ const oggByTarget=new Map((d.components.ogg?.files??[]).map(id=>[d.files[id].target,id]));
  for(const[target,row]of Object.entries(index.resources)){
   need(target.startsWith('/assets/')&&safeName(target.slice(1))&&plain(row),'unsafe runtime target');recordBytes(row);
   if(row.kind==='entry')need(row.entry===target.slice(1)&&inner.has(row.entry),'missing derived resource');
   else if(row.kind==='raw'){
    const wanted=index.raw[row.name];need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'raw resource receipt mismatch');
   }else if(row.kind==='music'){
-   const wanted=d.files[row.fileId];
-   need(!wanted||d.components.ogg?.files.includes(row.fileId),'undeclared music resource');
    if(retailMusic){
     const file=row.fileId.replace(/^ogg:/,'');
     need(row.fileId==='ogg:'+file&&target==='/assets/generations/'+index.generation+'/'+variant+'/music/ogg/'+file&&!localMusic.has(file),'invalid retail track binding');
     const mount='/music/'+(retailPcm?file.replace(/\.ogg$/,'.wav'):file);
+    const localId=oggByTarget.get(mount),wanted=localId?d.files[localId]:null;
     need(retailPcm?wanted?.target===mount&&wanted.bytes!=null:!wanted||wanted.target===mount,'invalid retail music mount');
     localMusic.set(file,{published:{bytes:row.bytes,sha256:row.sha256},local:wanted});
+    if(localId)row.fileId=localId;
     if(wanted?.bytes!=null){row.bytes=wanted.bytes;row.sha256=wanted.sha256;}
     if(retailPcm){
      delete index.resources[target];
      index.resources[target.slice(0,-('music/ogg/'+file).length)+mount.slice(1)]=row;
     }
-   }else need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
+   }else{
+    const wanted=d.files[row.fileId];
+    need(wanted&&d.components.ogg?.files.includes(row.fileId)&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
+   }
   }else need(false,'unsupported resource binding');
  }
  const retailResources=new Map();

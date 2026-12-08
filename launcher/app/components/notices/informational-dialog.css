@@ -3,6 +3,9 @@
 .informational-window{font-family:var(--kit-font)}
 .informational-window>header{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .informational-window>header h1{margin:0;color:var(--kit-foreground);font:600 16px/1.4 var(--kit-font)}
+#communityDialog{width:min(400px,calc(100vw - 32px))}
+.community-links{padding:16px}
+.community-link-arrow{margin-inline-start:auto}
 .apple-refresh-faq{padding:0 20px 4px;background:var(--kit-card);color:var(--kit-muted-foreground)}
 .apple-refresh-faq-item{padding:16px 0;border-bottom:1px solid var(--kit-border)}
 .apple-refresh-faq-item:last-child{border:0}

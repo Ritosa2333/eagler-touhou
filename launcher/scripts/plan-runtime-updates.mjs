@@ -92,15 +92,17 @@ const languageBuilderChanged = paths.some(path => (
 const contentPackagingChanged = paths.some(path => [
   "launcher/lib/content-definition.mjs",
 ].includes(path));
+const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
+const unpublishedImports = siteManifestFile && Object.entries(nextCatalog.PRODUCT_GAMES).some(([game, product]) =>
+  !publishedGames[game] && product.importOnly && product.testOnly);
 let previousContent, nextContent;
-if (contentPackagingChanged) {
+if (contentPackagingChanged || unpublishedImports) {
   const {contentAtRevision} = await import('./import-release-content.mjs');
   [previousContent,nextContent] = await Promise.all([contentAtRevision(git,base),contentAtRevision(git,head)]);
 }
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
-const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
 const releasedFiles = new Set(releaseManifestFile
   ? JSON.parse(readFileSync(releaseManifestFile, "utf8")).files.map(file => file.path)
   : []);
@@ -178,7 +180,6 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
-    path === `launcher/lib/${game}-resource-parameters.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
     (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
@@ -199,7 +200,13 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
        !isDeepStrictEqual(previousProduct, product))) {
     throw new Error(`${game}: an unrelated change requires a separate release`);
   }
-  const resources = importGame ? false : contentChanged || productChanged ||
+  // First publication supplies only the program and a declared import identity.
+  // Existing published resources continue through their normal migration checks.
+  const importIdentity = nextContent?.[game]?.importIdentity;
+  const firstImportPublication = !published && product.importOnly === true && product.testOnly === true &&
+    product.localLanguageOptions?.length > 0 && product.localLanguageOptions.every(option => option.pack === null) &&
+    Number.isSafeInteger(importIdentity?.bytes) && importIdentity.bytes > 0 && /^[a-f0-9]{64}$/.test(importIdentity.sha256);
+  const resources = importGame || firstImportPublication ? false : contentChanged || productChanged ||
     !!previousContent && !isDeepStrictEqual(previousContent[game],nextContent[game]) || languageChanged;
   let recipe;
   if (variantsPublished && !resources && !nativeInputsChanged && !importGame) {

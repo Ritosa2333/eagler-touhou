@@ -97,7 +97,8 @@ async function prepareNativeStage({resources,factory,backgroundFactory,original3
     const m=await instantiate('game',ownerSignal);install(m,rules,ownerSignal,cooperative);return m;
   }
   function install(m,rules,ownerSignal,cooperative,carry=null){
-    const build=resources.build,resourceMatch=cooperative?matchesCoopResources(rules,build):rules.resourceSHA256===build.resourceSHA256;
+    const build=resources.build,resourceMatch=rules.resourceSHA256===build.legacyResourceSHA256||
+      (cooperative?matchesCoopResources(rules,build):rules.resourceSHA256===build.resourceSHA256);
     if((!cooperative&&(rules.route!=='A1-3'||rules.difficulty!==1))||(!carry&&rules.stageId!==stageId)||!Number.isInteger(rules.difficulty)||rules.difficulty<0||rules.difficulty>4||(rules.difficulty===4)!==(stageId===16)||rules.rollbackWindow>2||rules.coreSHA256!==build.coreSHA256||
       !resourceMatch)throw new Error('Preview World does not match the local A1-3 build');
     if(cooperative&&typeof m._th128_coop_bind!=='function')throw new Error('This is not a native co-op core');

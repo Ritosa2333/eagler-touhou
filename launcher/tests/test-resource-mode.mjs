@@ -18,6 +18,11 @@ assert.equal(normalizeResourceMode("import"), RESOURCE_MODE_IMPORT);
 assert.equal(normalizeResourceMode("import-only"), null);
 assert.equal(normalizeResourceMode("import-partial"), null);
 assert.equal(normalizeResourceMode("unknown"), null);
+const th075={runtimeRequirement:{dataFile:'index',th075Resources:1},components:{
+  resources:{type:'resource',files:['texture','script','catalog']},ogg:{type:'music',files:['track']},language:{type:'language',entries:[{file:'translation'}]},
+}};
+assert.deepEqual(gameDataFileIds(th075),['index','texture','script','catalog']);
+assert.deepEqual(originalResourceFileIds(th075),['index','texture','script','catalog','track'],'import-only publication excludes every original small file');
 assert.deepEqual(gameDataFileIds({runtimeRequirement:{dataFile:'data'},components:{
   disks:{type:'pc98-disk',files:['disk-a']},ogg:{type:'ogg',files:['music']},language:{type:'language',entries:[{file:'lang'}]}
 }}),['data','disk-a']);

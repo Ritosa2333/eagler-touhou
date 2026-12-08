@@ -802,5 +802,46 @@ int main() {
         assert(restored == 1 && next == target && playback.Position() == target);
         assert(playback.Following() && !playback.FastForwarding());
     }
+    {
+        SpectatorStagePublisher publisher;
+        SpectatorStagePlayback playback{SpectatorStagePlayback::RestoreMode::Stage,true};
+        assert(publisher.Reset('P',2,1,1));
+        auto send=[&](const std::vector<std::uint8_t>& wire){
+            SpectatorStageEvent event;
+            if(DecodeSpectatorStageEvent(wire.data(),wire.size(),&event))return playback.Receive(event);
+            SpectatorFramePacket input;
+            return DecodeSpectatorFramePacket(wire.data(),wire.size(),&input)&&playback.Receive(input);
+        };
+        auto publish=[&](unsigned frame,unsigned match){
+            SpectatorStagePublisher::Frame row;row.frame=frame;row.stage=match;row.hasInputs=true;
+            if(frame==0||frame==2){row.schema=1;row.initializer={std::uint8_t(match)};}
+            assert(publisher.Record(row));
+            assert(publisher.Publish(frame,frame,[](auto,auto&){return false;},send));
+        };
+        publish(0,1);publish(1,1);
+        assert(publisher.FinishSegment(send));
+        assert(playback.Edge()==2&&playback.History().Waiting()&&!playback.History().Ended());
+        auto bootstrap=playback.History().Segments().back().checkpoint;
+        bootstrap.kind=SpectatorEventKind::Bootstrap;bootstrap.state.clear();bootstrap.frame=2;bootstrap.serial=2;
+        assert(playback.Receive(bootstrap));
+        unsigned restored=0,ticks=0;
+        const auto restore=[&](const auto&){++restored;return true;};
+        const auto tick=[&](const auto&,bool){++ticks;return true;};
+        assert(playback.Step(restore,tick,[]{return false;},10));
+        assert(ticks==2&&restored==1&&playback.Position()==2);
+        assert(playback.Control(SpectatorStagePlayback::Action::Pause));
+        publish(2,2);publish(3,2);
+        assert(playback.Edge()==2); // New-match buffering never hides the old confirmed tail.
+        assert(publisher.FinishSegment(send));
+        assert(playback.Step(restore,tick,[]{return false;},10));
+        assert(ticks==2&&restored==1&&playback.Position()==2);
+        assert(playback.Control(SpectatorStagePlayback::Action::Play));
+        assert(playback.Step(restore,tick,[]{return false;},10));
+        assert(ticks==4&&restored==2&&playback.Position()==4);
+        assert(!playback.WaitingForLiveInput());
+        playback.DiscardPlayedMatches();
+        assert(playback.History().Segments().size()==1&&playback.History().Locate(0)==nullptr);
+        assert(playback.History().Bytes()==40+1+2*(24+12*2)+32);
+    }
     std::puts("PASS spectator stage codec, playback, live-input watchdog eligibility and controls");
 }

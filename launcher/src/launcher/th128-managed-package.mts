@@ -1,5 +1,6 @@
 import type {InstalledPackageGeneration, PackageDescriptor, PackageFileDeclaration} from '../contracts/package-read-models.mts';
 import type {readManagedRuntimeData, readManagedRuntimeResource} from './runtime-preparation.mts';
+import {sha256Hex} from './sha256.mts';
 
 export const TH128_PACKAGE_VERSION = 'th128-dat-ogg/1';
 const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
@@ -94,7 +95,7 @@ export type Th128ManagedPackage = Readonly<{
   generation: string;
   epoch: number;
   descriptor: ArrayBuffer;
-  readFile(fileId: string): Promise<{fileId: string; path: string; buffer: ArrayBuffer; bytes: number}>;
+  readFile(fileId: string): Promise<{fileId: string; path: string; buffer: ArrayBuffer; bytes: number; sha256?: string} | null>;
 }>;
 
 export async function provideTh128ManagedPackage({generation, epoch, checkCurrent, readData, readResource, cloudLanguage}: {
@@ -109,6 +110,7 @@ export async function provideTh128ManagedPackage({generation, epoch, checkCurren
   const descriptor = requireTh128BasePackage(generation, cloudLanguage);
   const descriptorBytes = new TextEncoder().encode(JSON.stringify(descriptor));
   if (descriptorBytes.byteLength > 1024 * 1024) throw new Error('TH128 package descriptor exceeds its size budget');
+  const ogg = new Set(descriptor.components.ogg?.files);
   const read = await readData(generation, {preferBlob: false}); checkCurrent();
   if (!('buffer' in read) || !(read.buffer instanceof ArrayBuffer) || read.fileId !== dataId ||
       read.bytes !== descriptor.files[dataId].bytes || read.buffer.byteLength !== read.bytes) {
@@ -122,6 +124,9 @@ export async function provideTh128ManagedPackage({generation, epoch, checkCurren
         throw new Error('Requested TH128 package resource is not declared');
       }
       const row = descriptor.files[fileId];
+      const optional = ogg.has(fileId);
+      // Progressive downloads declare their targets before storing the bytes.
+      if (optional && !generation.files[fileId]?.objectId) return null;
       let receipt: Awaited<ReturnType<typeof readManagedRuntimeResource>>;
       try {
         if (cloudLanguage && fileId === `language:${cloudLanguage.id}`) {
@@ -129,9 +134,16 @@ export async function provideTh128ManagedPackage({generation, epoch, checkCurren
           receipt = {fileId, path: row.target, bytes: buffer.byteLength, buffer};
         } else receipt = await readResource(generation, fileId);
       } finally {checkCurrent();}
-      if (!receipt || receipt.fileId !== fileId || receipt.path !== row.target || receipt.bytes !== row.bytes ||
+      if (!receipt || receipt.fileId !== fileId || receipt.path !== row.target ||
+          (row.bytes != null && receipt.bytes !== row.bytes) || receipt.bytes <= 0 || receipt.bytes > maxFile ||
           !(receipt.buffer instanceof ArrayBuffer) || receipt.buffer.byteLength !== receipt.bytes) {
         throw new Error(`TH128 package resource receipt mismatch: ${fileId}`);
+      }
+      if (optional && row.sha256 == null) {
+        // Older and in-flight retail imports record only the Store object in the generation.
+        const sha256 = receipt.sha256 ?? await sha256Hex(receipt.buffer);
+        checkCurrent();
+        return {...receipt, sha256};
       }
       return receipt;
     },

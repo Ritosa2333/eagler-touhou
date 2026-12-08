@@ -1,6 +1,6 @@
 import { PACKAGE_DESCRIPTOR_SCHEMA, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { PRODUCT_GAMES } from "../product-catalog.mjs";
-import {legacyPreloadPath} from './preload-layout.mjs';
+import {legacyPreloadPath} from '../lib/contracts/legacy-preload.mjs';
 import { localOggCacheUrl } from "./legacy-import-storage.mjs";
 
 function normalizedMount(value) {

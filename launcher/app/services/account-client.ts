@@ -102,6 +102,14 @@ export function mailCaptchaError(cause: unknown) {
   if (cause.code === 'CAPTCHA_UNAVAILABLE') return 'account.captchaUnavailable' as const;
 }
 
+export function accountInputError(cause: unknown) {
+  if (!(cause instanceof AccountRequestError)) return;
+  if (cause.code === 'WEAK_PASSWORD') return 'account.passwordWeak' as const;
+  if (cause.code === 'PASSWORD_TOO_SHORT') return 'account.passwordLength' as const;
+  if (cause.code === 'PASSWORD_TOO_LONG') return 'account.passwordTooLong' as const;
+  if (cause.code === 'DISPOSABLE_EMAIL') return 'account.disposableEmail' as const;
+}
+
 function accountErrorCode(value: unknown) {
   if (!value || typeof value !== 'object') return 'ACCOUNT_REQUEST_FAILED';
   const record = value as Record<string, unknown>;

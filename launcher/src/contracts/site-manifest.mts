@@ -1,5 +1,5 @@
 import { RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } from "./runtime-generations.mjs";
-import {legacyPreloadPath} from '../../compat/preload-layout.mjs';
+import {legacyPreloadPath} from './legacy-preload.mjs';
 import {
   HOST_PROTOCOL,
   isHostRuntimeFeatureId,
@@ -104,7 +104,6 @@ export interface SiteManifestShared {
   netplayRelayFallbacks?: string[];
   netplayTelemetry?: string;
   gameDataFallback?: { url: string; hint?: string; [key: string]: unknown };
-  originMigration?: { mode: "http-to-https" };
   [key: string]: unknown;
 }
 
@@ -270,7 +269,7 @@ function validGameFields(gameId: string, value: unknown, resourceMode: ResourceM
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));
   return typeof gameData.version === "string" && SHA256_VERSION.test(gameData.version) &&
     typeof gameData.layout === "string" && SHA256_VERSION.test(gameData.layout) &&
-    (gameData.path === expectedDataPath || legacyPreloadPath(gameId, gameData.path)) &&
+    (gameData.path === expectedDataPath || gameId === 'th075' && gameData.path === 'th075.data' || legacyPreloadPath(gameId, gameData.path)) &&
     Number.isSafeInteger(gameData.bytes) && Number(gameData.bytes) > 0 &&
     typeof gameData.sha256 === "string" && SHA256.test(gameData.sha256) &&
     validExternalPackage && validHostRuntimeFeatures(value.features) && validOggManifest(music.ogg, gameId) &&
@@ -293,14 +292,6 @@ function validOptionalUrl(value: unknown, protocols: ReadonlySet<string>): value
   if (typeof value !== "string" || !value) return false;
   try { return protocols.has(new URL(value).protocol); }
   catch { return false; }
-}
-
-function validOriginMigration(value: unknown): value is SiteManifestShared["originMigration"] {
-  return value == null || (isRecord(value) && value.mode === "http-to-https");
-}
-
-export function siteOriginMigrationAvailable(manifest: Pick<SiteManifest, "shared">, protocol: string): boolean {
-  return protocol === "https:" && manifest.shared.originMigration?.mode === "http-to-https";
 }
 
 export function validateSiteManifest(value: unknown): SiteManifest {
@@ -342,9 +333,6 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   if (!validOptionalUrl(value.shared.netplayTelemetry, new Set(["http:", "https:"]))) {
     throw new Error("invalid Site Manifest netplayTelemetry");
-  }
-  if (!validOriginMigration(value.shared.originMigration)) {
-    throw new Error("invalid Site Manifest originMigration");
   }
   if (value.shared.runtimeManifest != null && value.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) {
     throw new Error("invalid Site Manifest Runtime pointer");

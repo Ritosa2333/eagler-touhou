@@ -1,0 +1,85 @@
+{
+  "schema": "th03-room-options-verification/1",
+  "date": "2026-12-07",
+  "mainBase": "be694c456ca29b2629be4be4a16999cb0e8047b5",
+  "pullRequestHead": "d1bdc8873da7eaff9b2b234d63b057f2b0115e37",
+  "nativeSource": "0139181441e9eb895a311da66aa08463ba98ac54",
+  "nativeWasmSha256": "b7e0f0266d2c7c57324bec9a130a28397a1acb02bc4c2485f564552f5abf6c80",
+  "dataSha256": "99424e69d57f72cd228a320997e832abaeae825846008f50f08ce643075409e2",
+  "baseline": {
+    "passed": false,
+    "assertion": "waiting-room keyboard must open native options",
+    "actualScene": 1,
+    "expectedScene": 2
+  },
+  "browser": {
+    "passed": true,
+    "input": [
+      "direct keyboard bridge",
+      "hosted keyboard",
+      "physical keyboard",
+      "canonical gamepad bridge",
+      "touch messages"
+    ],
+    "afterStart": [
+      {
+        "flags": 145,
+        "smooth": false,
+        "rules": {
+          "difficulty": 3,
+          "seed": 1234
+        }
+      },
+      {
+        "flags": 25,
+        "smooth": true,
+        "rules": {
+          "difficulty": 3,
+          "seed": 1234
+        }
+      }
+    ],
+    "spectator": {
+      "version": 1,
+      "run": "pc98_03_1",
+      "revision": 37,
+      "min": 0,
+      "position": 568,
+      "received": 653,
+      "edge": 653,
+      "target": 653,
+      "paused": false,
+      "seeking": false,
+      "following": true,
+      "ended": false,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 362,
+          "stage": 1,
+          "bossSlots": 0,
+          "label": "第 1 局"
+        }
+      ]
+    },
+    "errors": []
+  },
+  "nativeRegression": [
+    "TH03 native visual: resources, 120 ticks and surfaces passed",
+    "Reimu bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 6.1/98.5% (reduced/original); unchanged audio (25 cues), state and replay",
+    "Mima bomb: 81/99 early/late frames reduced; field delta 51/255; largest frame jump 2.8/98.7% (reduced/original); unchanged audio (32 cues), state and replay",
+    "Marisa bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.2/98.6% (reduced/original); unchanged audio (33 cues), state and replay",
+    "Ellen bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.1/98.5% (reduced/original); unchanged audio (28 cues), state and replay",
+    "Kotohime bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.3/98.6% (reduced/original); unchanged audio (33 cues), state and replay",
+    "Kana bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.4/98.5% (reduced/original); unchanged audio (33 cues), state and replay",
+    "Rikako bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.2/98.6% (reduced/original); unchanged audio (17 cues), state and replay",
+    "Chiyuri bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.3/98.6% (reduced/original); unchanged audio (6 cues), state and replay",
+    "Yumemi bomb: 65/115 early/late frames reduced; field delta 51/255; largest frame jump 2.3/99.1% (reduced/original); unchanged audio (10 cues), state and replay",
+    "Reimu P2 bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.3/99.0% (reduced/original); unchanged audio (25 cues), state and replay",
+    "Reimu both seats bomb: 64/116 early/late frames reduced; field delta 51/255; largest frame jump 2.4/99.0% (reduced/original); unchanged audio (25 cues), state and replay",
+    "TH03 rollback visuals: 62 odd/even corrections, including Bomb; pixels, display clock, state and replay agree",
+    "TH03 opponent presentation: verified 32 changed native images with byte-identical local playfield, state and replay",
+    "TH03 native visual: browser resources and canvas passed"
+  ]
+}

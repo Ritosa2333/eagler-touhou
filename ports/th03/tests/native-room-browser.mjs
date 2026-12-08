@@ -283,7 +283,7 @@ try{
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().scene!==9)))).every(Boolean),'match result transition',30000);
     for(let i=0;i<25;i++){for(const page of pages){await page.bringToFront();await page.keyboard.press('KeyZ',{delay:120});}await new Promise(r=>setTimeout(r,500));if(await frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))))break;}
     await wait(async()=>frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))),'native replay persisted',15000);
-    const results=events[0].filter(e=>e.event==='runtime-info'&&e.th03Match?.winner!==undefined);assert.equal(results.length,1,'one score update for completed match');assert.equal(results[0].th03Match.winner,0,'guest match surrender gives host the win');
+    const results=events[0].filter(e=>e.event==='runtime-info'&&e.match?.game==='th03'&&e.match?.winner!==undefined);assert.equal(results.length,1,'one score update for completed match');assert.equal(results[0].match.winner,0,'guest match surrender gives host the win');
     await lobbyScore('1:0');await lobby.close();
     console.log('PASS the same lobby receives VS, 0:0 and then 1:0 without reloading');
     for(const frame of frames){const replay=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r'));if(!path)return null;const data=await (await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,rows:data.rows.length,native:data.native.length};});assert(replay?.rows>0&&replay.native>0,'native replay contains input stream and V14 document');}

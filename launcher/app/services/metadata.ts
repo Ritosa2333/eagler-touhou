@@ -1,5 +1,5 @@
 import {th128Languages} from './th128-cloud-language';
-import {legacyPreloadGameData} from '../../compat/preload-layout.mjs';
+import {legacyPreloadGameData} from '../../src/contracts/legacy-preload.mts';
 import {loadGameVersion, descriptorGameVersion} from "../../package/game-version.mjs";
 import {loadRemoteMetadata} from '../../src/launcher/remote-metadata.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,

@@ -33,9 +33,10 @@ export function createLocalReplay({inspect,open,resolveReplay=async ({path})=>({
         shown=!deferred&&(count===0||count+1===allowed||target!==null&&!current.preparing&&current.frame+1>=target);
         let advanced=step(shown);
         if(advanced&&typeof advanced.then==='function'){
-          stepPending=Promise.resolve(advanced);
-          try{advanced=await stepPending;}finally{stepPending=null;}
+          const waiting=now(),pending=stepPending=Promise.resolve(advanced);
+          try{advanced=await pending;}finally{if(stepPending===pending)stepPending=null;}
           if(revision!==drawRevision)return;
+          if(now()-waiting>1000/60){last=null;credit=0;}
         }
         if(advanced===false)throw Error('录像原生执行失败');
         count++;current=state();

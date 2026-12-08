@@ -505,30 +505,6 @@ export const catalogPages: readonly CatalogPage[] = [
       ),
     ],
   },
-  {
-    id: 'migration',
-    name: '旧站数据迁移',
-    area: '支持',
-    href: './migrate.html',
-    views: ['来源检查', '授权与复制', '迁移结果'],
-    regions: [
-      region(
-        'source',
-        '来源与数据',
-        ['origin', '源站与授权', '来源不允许、来源可用、等待授权'],
-        ['summary', '存档与录像统计', '无数据、有数据、部分可用'],
-      ),
-      {
-        ...region(
-          'copy',
-          '复制与结果',
-          ['progress', '迁移进度', '等待、复制中、完成'],
-          ['recovery', '失败与重试', '部分失败、全部失败、重试、返回'],
-        ),
-        live: './migrate.html',
-      },
-    ],
-  },
 ];
 export function catalogAnchor(page: string, region?: string, part?: string, state?: number): string {
   return ['page', page, region, part, state === undefined ? undefined : `state-${state}`].filter(Boolean).join('-');

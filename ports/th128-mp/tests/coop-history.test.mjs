@@ -31,3 +31,13 @@ test('one installed build opens legacy and gameplay-identified recordings', asyn
   await assert.rejects(readMultiplayerReplay(bytes,{coreSHA256:build.coreSHA256,resourceSHA256:'d'.repeat(64)}),/build or resource mismatch/);
  }
 });
+
+test('replays can use the previous soundtrack-inclusive resource hash without allowing it in a live timeline',async()=>{
+ const rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId,epoch:1,players:3,route:'A',difficulty:1,
+  challengeMode:false,inputDelay:0,rollbackWindow:2,seed:482,...build});
+ const log=await createConfirmedHistory({rules,allowedMask:763});
+ log.seal('completed');
+ const current={...build,resourceSHA256:'b'.repeat(64),legacyResourceSHA256:build.resourceSHA256};
+ assert.equal((await readMultiplayerReplay(log.replayBytes(),current)).header.rules.resourceSHA256,build.resourceSHA256);
+ await assert.rejects(openConfirmedTimeline(log.header,current),/resource mismatch/);
+});

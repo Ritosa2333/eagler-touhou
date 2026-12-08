@@ -501,7 +501,7 @@ replace('src/app/classic/classic_runner.cpp',
 # are composed separately without replacing its opening or timing.
 replace('src/app/classic/classic_runner.cpp',
         '(surface->palette_tone == 150 || surface->palette_tone == 170)) {',
-        '''!surface->eagler_bomb_backdrop &&
+        '''!surface->eagler_selection && !surface->eagler_flash_backdrop &&
 \t\t(surface->palette_tone == 150 || surface->palette_tone == 170 ||
 \t\t (impl_->operations.pixel_oracle_source_identity &&
 \t\t  impl_->operations.pixel_oracle_source_identity(impl_->operations.context).scene ==
@@ -808,6 +808,14 @@ replace('src/app/main/main_process.cpp',
 replace('src/app/main/main_process.cpp',
         '\tif(!rollback_boundary_available()) {\n\t\treturn std::unexpected(MainProcessRollbackError{',
         '\tif(!rollback_boundary_available() && !th03_semantic_boundary) {\n\t\treturn std::unexpected(MainProcessRollbackError{')
+replace('src/app/main/main_process.cpp',
+        '\tconst auto recovery = capture_rollback(recovery_scratch);',
+        '''\t// The target is already validated. A transactional recovery copy may
+\t// contain the unfinished presenter state that caused this rewind.
+\tconst auto boundary = th03_semantic_boundary;
+\tth03_semantic_boundary = 1;
+\tconst auto recovery = capture_rollback(recovery_scratch);
+\tth03_semantic_boundary = boundary;''')
 replace('src/app/main/main_process_driver.cpp',
         "\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);",
         "\tif(th03_semantic_speculative && stepped->status != StepStatus::running && (stepped->status != StepStatus::phase_transition || context_before == InputContext::pause || (operations_.deferred_frame_pending && operations_.deferred_frame_pending(operations_.context)))) { th03_semantic_boundary = 1; return MainProcessDriverTick{}; }\n\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);")
@@ -878,8 +886,8 @@ replace('src/app/classic/op/classic_op_session_backend.cpp',
         '\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(',
         '\t\tth03_active_vs_backend = this;\n\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
-        '\t\treturn {};\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError>\n\tcreate_direct_vs_selection(GameInit resident)',
-        '\t\tif(vs_terminal && (vs_terminal->terminal.winner == 0 || vs_terminal->terminal.winner == 1)) { th03_match_winner = vs_terminal->terminal.winner; ++th03_match_serial; }\n\t\treturn {};\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError>\n\tcreate_direct_vs_selection(GameInit resident)')
+        '\t\treturn *vs_terminal;\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError> restart_vs_stage(',
+        '\t\tif(vs_terminal->terminal.route == 2U && (vs_terminal->terminal.winner == 0 || vs_terminal->terminal.winner == 1)) { th03_match_winner = vs_terminal->terminal.winner; ++th03_match_serial; }\n\t\treturn *vs_terminal;\n\t}\n\n\t[[nodiscard]] std::expected<void, ClassicOpSessionError> restart_vs_stage(')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'std::expected<detail::ClassicOpSessionProductionBackend, ClassicOpSessionError>\ndetail::create_classic_op_session_production_backend(',
         '''struct Th03SemanticSnapshot {
@@ -910,14 +918,14 @@ extern "C" int th03_semantic_capture(int slot) {
 	saved.owner = backend->vs_process.get();
 	return 1;
 }
-extern "C" int th03_semantic_restore(int slot) {
+extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *compositor) {
 	auto *backend = th03_active_vs_backend;
 	if(slot < 0 || slot >= 16 || !backend || !backend->vs_process || !backend->vs_driver) return 0;
 	auto &saved = th03_semantic_slots[static_cast<std::size_t>(slot)];
 	if(!saved.process || !saved.driver || saved.owner != backend->vs_process.get()) return 0;
 	if(saved.has_replay && (!backend->replay_recorder || !backend->replay_recorder->th03_can_restore(saved.replay))) return 0;
 	if(!th03_semantic_scratch) th03_semantic_scratch = std::make_unique<MainProcessRollbackSnapshot>();
-	if(!backend->vs_process->restore_rollback(*saved.process, *th03_semantic_scratch)) return 0;
+	if(!backend->vs_process->restore_rollback(*saved.process, *th03_semantic_scratch, compositor)) return 0;
 	backend->vs_process->th03_restore_round(*saved.round);
 	if(saved.has_replay && (!backend->replay_recorder || !backend->replay_recorder->th03_restore(saved.replay))) return 0;
 	*backend->vs_driver = *saved.driver;

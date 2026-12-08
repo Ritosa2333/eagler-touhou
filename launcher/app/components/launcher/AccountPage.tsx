@@ -1,5 +1,5 @@
 import {loginDestination, notifyAccountChange, useAccountSession} from '../../services/account-session';
-import {accountRequest, AccountRequestError, mailCaptchaError} from '../../services/account-client';
+import {accountRequest, AccountRequestError, mailCaptchaError, accountInputError} from '../../services/account-client';
 import {Input} from '../../ui/input';
 import {Button} from '../../ui/button';
 import {FormCallout} from '../../ui/form-callout';
@@ -87,8 +87,8 @@ function AccountForm() {
   }, [registering, resetting]);
   useEffect(() => {if (error) messageRef.current?.focus();}, [error]);
   const errorMessage = (cause: unknown, operation: 'start' | 'resend' | 'verify' | 'login'): UiMessageKey => {
-    const captchaError = mailCaptchaError(cause);
-    if (captchaError) return captchaError;
+    const inputError = mailCaptchaError(cause) ?? accountInputError(cause);
+    if (inputError) return inputError;
     const code = cause instanceof AccountRequestError ? cause.code : '';
     const status = cause instanceof AccountRequestError ? cause.status : undefined;
     if (['USERNAME_IS_ALREADY_TAKEN', 'USERNAME_ALREADY_EXISTS'].includes(code)) return 'account.usernameInUse';

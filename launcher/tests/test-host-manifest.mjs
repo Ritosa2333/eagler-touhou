@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   SITE_MANIFEST_FILE,
   SITE_MANIFEST_SCHEMA,
-  siteOriginMigrationAvailable,
   validateSiteManifest,
 } from "../lib/contracts/site-manifest.mjs";
 
@@ -67,20 +66,6 @@ const hosted = validateSiteManifest({
 });
 assert.equal(hosted.shared.resourceMode, "hosted");
 assert.equal(SITE_MANIFEST_FILE, "site-manifest.json");
-assert.equal(siteOriginMigrationAvailable(hosted, "https:"), false);
-
-const migrationHost = validateSiteManifest({
-  ...hosted,
-  shared: { ...hosted.shared, originMigration: { mode: "http-to-https" } },
-});
-assert.equal(siteOriginMigrationAvailable(migrationHost, "https:"), true);
-assert.equal(siteOriginMigrationAvailable(migrationHost, "http:"), false);
-for (const originMigration of [true, "http-to-https", {}, { mode: "https-only" }]) {
-  assert.throws(() => validateSiteManifest({
-    ...hosted,
-    shared: { ...hosted.shared, originMigration },
-  }), /originMigration/);
-}
 
 assert.throws(() => validateSiteManifest({ ...hosted, games: { th99: game } }), /games/);
 assert.throws(() => validateSiteManifest({ ...hosted, shared: { ...hosted.shared, resourceMode: "import-partial" } }), /resource mode/);

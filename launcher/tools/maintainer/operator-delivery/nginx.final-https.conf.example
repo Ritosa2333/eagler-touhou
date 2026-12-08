@@ -1,9 +1,9 @@
-# Final HTTPS state. Remove shared.originMigration before enabling HSTS.
+# HTTPS deployment with HSTS.
 server {
     listen 80;
     listen [::]:80;
     server_name YOUR_DOMAIN;
-    location / { return 308 https://$host$request_uri; }
+    return 308 https://$host$request_uri;
 }
 
 server {
@@ -13,5 +13,6 @@ server {
     ssl_certificate /etc/letsencrypt/live/YOUR_DOMAIN/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/YOUR_DOMAIN/privkey.pem;
     add_header Strict-Transport-Security "max-age=31536000" always;
+    if ($uri ~* "(^|/)migrate[.]html/?$") { return 410; }
     include /etc/nginx/snippets/eagler-touhou-site.conf;
 }

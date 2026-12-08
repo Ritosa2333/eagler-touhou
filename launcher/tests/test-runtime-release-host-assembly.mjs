@@ -70,7 +70,6 @@ try {
     resourceMode: "hosted",
     netplayRelay: "wss://relay.example.com/eagler-netplay/",
     gameDataFallback: { url: "https://downloads.example.com/packages", hint: "fixture" },
-    originMigration: { mode: "http-to-https" },
     games: {
       th06: { languages: ["ja"], thprac: false },
       th07: { languages: ["ja"], thprac: false },
@@ -165,7 +164,7 @@ try {
   const hostManifest = JSON.parse(await readFile(resolve(host, "site-manifest.json"), "utf8"));
   assert.equal(hostManifest.shared.netplayRelay, "wss://relay.example.com/eagler-netplay/");
   assert.equal(hostManifest.shared.gameDataFallback.url, "https://downloads.example.com/packages");
-  assert.deepEqual(hostManifest.shared.originMigration, { mode: "http-to-https" });
+  assert.equal(hostManifest.shared.originMigration, undefined);
 
   const importOnly = resolve(scratch, "no-download");
   await run([

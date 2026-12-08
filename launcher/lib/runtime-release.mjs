@@ -58,7 +58,7 @@ export async function directoryFeatureAttestation(game, build) {
 
 // A directory runtime remains a closed, hash-identified code/resource set. It does
 // not relax the old Emscripten contract or allow original EXE/DAT/DLL content.
-export function runtimeFileNames(game, files, variant = "normal") {
+export function runtimeFileNames(game, files, variant = "normal", {published = false} = {}) {
   const product = PRODUCT_GAMES[game], stem = runtimeStem(game);
   if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error(`${game}: missing Runtime file identities`);
   const names = Object.keys(files);
@@ -69,7 +69,12 @@ export function runtimeFileNames(game, files, variant = "normal") {
     return names;
   }
   const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
-  if (names.length > 2048 || required.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
+  // Published th13 generations used this adapter before the context split.
+  // New Runtime packages must supply the current adapter.
+  const requiredFiles = published && game === 'th13' && !Object.hasOwn(files, 'context-attributes.mjs') &&
+    Object.hasOwn(files, 'low-latency-canvas.mjs')
+    ? required.map(name => name === 'context-attributes.mjs' ? 'low-latency-canvas.mjs' : name) : required;
+  if (names.length > 2048 || requiredFiles.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
   for (const name of names) {
     if (game === 'th128' && variant === 'multiplayer' && /^ports\/th128-mp\/site\/palettes\/cirno-0[1-6]\.bin$/.test(name)) continue;
     if (game === 'th03' && /^bgm\/akyu\/[0-9]{2}\.opus$/.test(name)) continue;

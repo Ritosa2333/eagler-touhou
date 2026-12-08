@@ -112,12 +112,9 @@ test('every advertised logo ships with attribution, face geometry and both theme
 });
 
 test('published static entry points use the shared session-persistence logic',async()=>{
-  const [shared, published, migration] = await Promise.all([
+  const [shared, published] = await Promise.all([
     readFile(new URL('../../lib/site-brand.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../../public/assets/site-brand.mjs', import.meta.url), 'utf8'),
-    readFile(new URL('../../public/migrate.html', import.meta.url), 'utf8'),
   ]);
   assert.equal(published.replace(/\s*initializeStaticSiteBrand\(document,import\.meta\.url\);\s*$/, '').trimEnd(), shared.trimEnd());
-  assert.match(migration, /const SITE_BRAND_SESSION_KEY="eagler\.site\.brand\.face"/);
-  assert.match(migration, /sessionSiteBrandFace\(document\.defaultView\)/);
 });

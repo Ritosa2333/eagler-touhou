@@ -10,7 +10,8 @@ const child = spawn(process.execPath, [fileURLToPath(new URL('../src/netplay-rel
   stdio: ['ignore', 'pipe', 'pipe'], env: {...process.env,
     EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
     EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK: '1', EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0',
-    EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_MAX_ROOMS_PER_IP: '2'},
+    EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_MAX_ROOMS_PER_IP: '2',
+    EAGLER_NETPLAY_SPECTATOR_CONNECT_GRACE_MS: '800'},
 });
 const sockets = [];
 let log = '';
@@ -60,6 +61,9 @@ try {
     }
     for (const player of players) send(player, {type: 'set-ready', ready: true});
     await wait(() => roomState(players[0])?.seats.slice(0, count).every(seat => seat?.ready), 'ready');
+    const waiting = await open({room, lobby: `prefix_wait_${count}`, member: `prefix_wait_member_${count}`});
+    send(waiting, {type: 'spectate'});
+    await wait(() => roomState(players[0])?.spectatorCount === 1, 'observer waiting before launch');
     send(players[0], {type: 'start'});
     await wait(() => players[0].json.some(message => message.type === 'start'), 'start');
     for (let seat = 0; seat < count; ++seat) {
@@ -68,12 +72,18 @@ try {
     }
     for (const signal of signals) send(signal, {type: 'rtc-failed'});
     await wait(() => signals[0].json.some(message => message.type === 'route'), 'relay route');
+    await wait(() => log.includes(`SPECTATOR WINDOW CLOSE room=${room} run=1 expired=1`), 'waiting observer admission expires during startup');
     const tape = [event(count, 0, 1, 1)];
     for (let frame = 0; frame < 180; ++frame) {
       if (frame === 9) tape.push(event(count, frame, 2, 2));
       tape.push(input(count, frame));
     }
     for (const packet of tape) gameplay[0].ws.send(Buffer.concat([Buffer.from([0xe8]), packet]));
+    await wait(() => waiting.json.some(message => message.type === 'spectator-start' && message.serial === 1), 'waiting observer receives checkpoint admission');
+    const resumed = await open({room, run: '1', players: String(count), spectator: `prefix_wait_${count}`, member: `prefix_wait_member_${count}`});
+    await wait(() => resumed.binary.length >= tape.length + 1, 'readmitted observer receives frame zero through latest input');
+    assert.deepEqual(resumed.binary.slice(0, -1), tape);
+    resumed.ws.close(); send(waiting, {type: 'leave-spectator'});
     for (let attempt = 0; attempt < 2; ++attempt) {
       const lobby = await open({room, lobby: `prefix_view_${count}_${attempt}`, member: `prefix_view_member_${count}_${attempt}`});
       await wait(() => roomState(lobby), 'observer lobby'); send(lobby, {type: 'spectate'});
@@ -93,5 +103,8 @@ try {
   console.log('PASS TH13 two/three-seat real Relay late join and rejoin retain frame0 root, stage bookmarks and every exact input packet');
 } finally {
   for (const socket of sockets) socket.terminate();
-  child.kill(); await once(child, 'exit');
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill();
+    await once(child, 'exit');
+  }
 }

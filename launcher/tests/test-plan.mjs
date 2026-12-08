@@ -148,7 +148,6 @@ export const REPOSITORY_NODE_TESTS = Object.freeze([
   "tests/test-host-manifest.mjs",
   "tests/test-site-manifest-compat.mjs",
   "tests/test-language-publication-contract.mjs",
-  "tests/test-origin-migration.mjs",
   "tests/test-release-manifest.mjs",
   "tests/test-release-bundle.mjs",
   "tests/test-release-entry.mjs",

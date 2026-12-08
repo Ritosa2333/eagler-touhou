@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { parse as parseHtml } from "parse5";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
+import {validateResourceIndex} from '../lib/contracts/th075-content.mjs';
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
 import { runtimeFileNames } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
@@ -28,7 +29,7 @@ import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-
 import { hostArtworkFiles } from "../lib/host-artwork.mjs";
 import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
 import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
-import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, htmlResourceReferences, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
@@ -106,7 +107,9 @@ if (!reactFrontend.appShell) {
     throw new Error("disabled React App Shell must publish its canonical retirement worker");
   }
 } else if (!deployment.files.some(item => item.path === "app-shell-sw.js")) throw new Error("App Shell Service Worker missing from deployment");
-if (!deployment.files.some(item => item.path === "migrate.html")) throw new Error("origin migration page missing from deployment");
+if (deployment.files.some(item => /(?:^|\/)migrate\.html$/i.test(item.path))) {
+  throw new Error("Retired migration page found in deployment");
+}
 if (!deployment.files.some(item => item.path === "about.html")) throw new Error("about page missing from deployment");
 if (!deployment.files.some(item => item.path === "faq.html")) throw new Error("FAQ page missing from deployment");
 if (!deployment.files.some(item => item.path === "content/FIRST_USE_NOTICE.html")) throw new Error("content/FIRST_USE_NOTICE.html missing from deployment");
@@ -190,31 +193,12 @@ const actualPaths = new Set((await walk(root))
 for (const path of actualPaths) if (!inventoryPaths.has(path)) throw new Error(`file missing from inventory: ${path}`);
 for (const path of inventoryPaths) if (!actualPaths.has(path)) throw new Error(`inventory file missing: ${path}`);
 
-const migrationHtml = await readFile(resolve(root, "migrate.html"), "utf8");
-if (!migrationHtml.includes('const PROTOCOL = "eagler-touhou/origin-migration/1";') ||
-    !migrationHtml.includes('source.protocol = "http:";') ||
-    !migrationHtml.includes('openHttp.onclick = () => {') ||
-    !migrationHtml.includes('location.href = sourceLink.href;') ||
-    !migrationHtml.includes('pageTitle.textContent = heading;')) {
-  throw new Error("origin migration page is missing the HTTPS -> HTTP migration entry contract");
-}
-if (/<script\b[^>]+src=/i.test(migrationHtml) || /<link\b[^>]+stylesheet/i.test(migrationHtml)) {
-  throw new Error("origin migration page must remain self-contained");
-}
-
 async function verifyHtmlReferences(relativeHtmlPath) {
   const htmlPath = resolve(root, relativeHtmlPath);
   const document = parseHtml(await readFile(htmlPath, "utf8"));
-  function* references(node) {
-    for (const attribute of node.attrs || []) {
-      if (attribute.name === "src" || attribute.name === "href") yield attribute.value;
-    }
-    for (const child of node.childNodes || []) yield* references(child);
-    if (node.content) yield* references(node.content);
-  }
   // Parse real attributes: React hydration payloads can contain escaped markup
   // and inline code containing src/href, neither of which loads a resource.
-  for (const value of references(document)) {
+  for (const value of htmlResourceReferences(document)) {
       if (!value || /^(?:data:|https?:|mailto:|#)/i.test(value)) continue;
       const pathname = value.split(/[?#]/, 1)[0];
       if (!pathname) continue;
@@ -233,7 +217,7 @@ async function verifyHtmlReferences(relativeHtmlPath) {
       if (!info.isFile() && !info.isDirectory()) throw new Error(`invalid HTML resource: ${relativeHtmlPath} -> ${value}`);
   }
 }
-const htmlPaths = ["index.html", "migrate.html", "about.html", "faq.html", "en.html"];
+const htmlPaths = ["index.html", "about.html", "faq.html", "en.html"];
 for (const game of verifiedBase ? [] : gameIds) {
   const entry = games.games[game];
   for (const runtime of [entry.runtime, entry.multiplayerRuntime].filter(Boolean)) {
@@ -272,7 +256,7 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
       if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
       files = metadata.files;
     }
-    for (const name of runtimeFileNames(game, files, variant)) {
+    for (const name of runtimeFileNames(game, files, variant, {published: true})) {
       const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
       if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
     }
@@ -285,6 +269,12 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
       identity.path !== dataPath || identity.version !== `sha256-${identity.sha256}`) throw new Error(`${game}: invalid DATA identity`);
   if (!product.musicCapabilities.midi && entry.music?.midi?.supported !== false) {
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
+  }
+  if(game==='th075'){
+    for(const page of [entry.runtime,entry.multiplayerRuntime]){
+      const path=new URL(page,'https://site.invalid/').pathname.slice(1);
+      if(!/th075Resources\s*:\s*1/.test(await readFile(resolve(root,dirname(path),'shell.mjs'),'utf8')))throw Error('th075: Runtime cannot read independent resources');
+    }
   }
   if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
     const descriptor = product.dataProvider === 'original-files' ? JSON.parse(await readFile(resolve(root, entry.package.descriptor), 'utf8')) : null;
@@ -599,6 +589,16 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
         !descriptor.base?.files?.includes(dataFileId) || [...requiredSharedTargets].some(target => !baseTargets.has(target)) ||
         !oggOwnershipValid) {
       throw new Error(`${game}: Package Descriptor base/OGG ownership mismatch`);
+    }
+    if(game==='th075'){
+      if(descriptor.runtimeRequirement.th075Resources!==1)throw Error('th075: independent resource Package is required');
+      if(!games.shared.gameDataImportOnly){
+        const index=validateResourceIndex(JSON.parse(await readFile(resolve(root,descriptor.files[dataFileId].source),'utf8')));
+        for(const file of index.files){
+          const declaration=Object.values(descriptor.files).find(row=>row.target===file.path);
+          if(!declaration||declaration.sha256!==file.sha256||declaration.bytes!==file.bytes)throw Error('th075: Package and index differ');
+        }
+      }
     }
     for (const [fileId, file] of Object.entries(descriptor.files)) {
       if (await omittedData(descriptor,fileId)) continue;

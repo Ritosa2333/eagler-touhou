@@ -35,11 +35,8 @@
   "installResources.acquire": {"id": "installResources_acquire", "params": []},
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
+  "installResources.musicTh06": {"id": "installResources_musicTh06", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},
-  "installResources.mode": {"id": "installResources_mode", "params": []},
-  "installResources.lazy": {"id": "installResources_lazy", "params": []},
-  "installResources.normal": {"id": "installResources_normal", "params": []},
-  "installResources.recommended": {"id": "installResources_recommended", "params": []},
   "installResources.data": {"id": "installResources_data", "params": []},
   "installResources.required": {"id": "installResources_required", "params": []},
   "installResources.optional": {"id": "installResources_optional", "params": []},
@@ -2723,6 +2720,18 @@
   },
   "nav.more": {
     "id": "nav_more",
+    "params": []
+  },
+  "nav.community": {
+    "id": "nav_community",
+    "params": []
+  },
+  "community.feedbackGroup": {
+    "id": "community_feedbackGroup",
+    "params": []
+  },
+  "community.chatGroup": {
+    "id": "community_chatGroup",
     "params": []
   },
   "nav.oldSitePart1": {
@@ -9086,6 +9095,18 @@
     "id": "account_passwordLength",
     "params": []
   },
+  "account.passwordWeak": {
+    "id": "account_passwordWeak",
+    "params": []
+  },
+  "account.passwordTooLong": {
+    "id": "account_passwordTooLong",
+    "params": []
+  },
+  "account.disposableEmail": {
+    "id": "account_disposableEmail",
+    "params": []
+  },
   "account.passwordMismatch": {
     "id": "account_passwordMismatch",
     "params": []
@@ -11280,18 +11301,6 @@
   },
   "messages.contact": {
     "id": "messages_contact",
-    "params": []
-  },
-  "announcements.write": {
-    "id": "announcements_write",
-    "params": []
-  },
-  "announcements.publish": {
-    "id": "announcements_publish",
-    "params": []
-  },
-  "announcements.published": {
-    "id": "announcements_published",
     "params": []
   },
   "announcements.title": {

@@ -10,7 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {WebSocket} from 'ws';
 import {packageRelay} from '../scripts/package.mjs';
 
-for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} Relay switches TURN on room, signaling and diagnostic paths`, {timeout: 30000}, async () => {
+for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} Relay updates match TURN and keeps public diagnostics STUN-only`, {timeout: 30000}, async () => {
   const source = resolve(import.meta.dirname, '..');
   const work = await mkdtemp(resolve(tmpdir(), 'eagler-turn-config-'));
   const config = resolve(work, 'active-turn.json');
@@ -25,10 +25,11 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
       await symlink(resolve(source, 'node_modules'), resolve(cwd, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
       entry = 'server/netplay-relay.mjs';
     }
+    const stun = packaged ? ['stun:public.example:3478'] : [];
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(EAGLER_NETPLAY_|TH07_)/.test(key)));
     child = spawn(process.execPath, [entry], {cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: {
       ...env, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
-      EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0', EAGLER_NETPLAY_STUN_URLS: '',
+      EAGLER_NETPLAY_PUBLIC_NICKNAMES: '0', EAGLER_NETPLAY_STUN_URLS: stun.join(','),
       EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK: '1',
       EAGLER_NETPLAY_TURN_URLS: 'turn:fallback.example:3478',
       EAGLER_NETPLAY_TURN_SHARED_SECRET: 'fallback-secret', EAGLER_NETPLAY_TURN_CONFIG_FILE: config,
@@ -96,8 +97,12 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
       const peers = await signal.wait(m => m.type === 'peers');
       const diagnostic = connect({diagnostic: '1'});
       const ready = await diagnostic.wait(m => m.type === 'diagnostic-ready');
-      for (const [servers, expectedBackups] of [[state.roomProbe.iceServers, []],
-        [peers.iceServers, backups], [ready.iceServers, backups]]) {
+      assert.deepEqual(ready.iceServers, stun.length ? [{urls: stun}] : []);
+      const pong = await send(diagnostic, {type: 'diagnostic-ping', nonce: 'turn-config-test'}, m => m.type === 'diagnostic-pong');
+      assert.equal(pong.nonce, 'turn-config-test');
+      for (const [iceServers, expectedBackups] of [[state.roomProbe.iceServers, []], [peers.iceServers, backups]]) {
+        if (stun.length) assert.deepEqual(iceServers[0], {urls: stun});
+        const servers = iceServers.slice(stun.length ? 1 : 0);
         assert.equal(servers.length, 1 + expectedBackups.length);
         for (const [index, backup] of expectedBackups.entries()) {
           const entry = servers[index + 1];

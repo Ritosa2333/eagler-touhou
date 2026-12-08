@@ -19,7 +19,6 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/README.md",
   "services/configure-deployed-site.mjs",
   "services/nginx/eagler-touhou-site.conf.example",
-  "services/nginx/nginx.migration-window.conf.example",
   "services/nginx/nginx.final-https.conf.example",
   "services/relay/package.json",
   "services/relay/package-lock.json",
@@ -31,7 +30,6 @@ const REQUIRED_OPERATOR_FILES = Object.freeze([
   "services/relay/server/spectator-frame.mjs",
   "services/turn/render-coturn-config.cjs",
   "services/turn/turn.env.example",
-  "services/verify/verify-origin-cutover.mjs",
   "services/verify/verify-hsts-cutover.mjs",
   "services/verify/verify-public-relay-fallback.mjs",
   "services/verify/verify-public-targeted-relay.mjs",
@@ -47,8 +45,7 @@ function sameList(actual, expected) {
 export function validateOperatorProfile(profile) {
   if (!profile || profile.schema !== OPERATOR_PROFILE_SCHEMA || profile.resourceMode !== "hosted" ||
       typeof profile.requireGameDataFallback !== "boolean" ||
-      !["absent", "configured"].includes(profile.netplayRelay) ||
-      ![null, "http-to-https"].includes(profile.originMigration)) {
+      !["absent", "configured"].includes(profile.netplayRelay)) {
     throw new Error("invalid internal Operator profile");
   }
   const games = Object.keys(PRODUCT_GAMES).filter(game =>
@@ -82,9 +79,8 @@ export function assertHostedSiteMatchesOperatorProfile(manifest, profileInput) {
   if ((profile.netplayRelay === "configured") !== hasRelay) {
     throw new Error(`Operator profile requires Netplay Relay to be ${profile.netplayRelay}`);
   }
-  const actualMigration = manifest.shared?.originMigration?.mode ?? null;
-  if (actualMigration !== profile.originMigration) {
-    throw new Error(`Operator origin migration mismatch: expected ${profile.originMigration ?? "absent"}, got ${actualMigration ?? "absent"}`);
+  if (manifest.shared?.originMigration != null) {
+    throw new Error("Operator input contains retired origin migration metadata");
   }
   for (const [game, expected] of Object.entries(profile.games)) {
     const actual = manifest.games?.[game];

@@ -1,0 +1,9 @@
+/node_modules/
+/work/
+/content/
+/web/runtime.wasm
+/web/runtime.mjs
+/web/manifest.json
+/web/vendor/
+/web/shared/
+/web/runtime-files.json

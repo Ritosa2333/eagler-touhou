@@ -35,7 +35,10 @@ public:
     template<class... T>void NamedFields(const char* name,T&... fields){Fields(fields...);if(hashEnabled)hashParts.emplace_back(name,digest.value);}
     void HashPart(const char* name,u32 value){if(hashEnabled){digest.Add(value);hashParts.emplace_back(name,digest.value);}}
     bool Restore();
-    void AfterRestore(std::function<void()> action){undo.push_back(std::move(action));}
+    // Newest first. Keep journal/container undo order, but restore an owning
+    // object or bullet VM only from its oldest captured version in the chain.
+    static bool RestoreAll(WorldState* const* states,std::size_t count);
+    void AfterRestore(std::function<void()> action){externalUndo=true;undo.push_back(std::move(action));}
     bool Seal(){Unbind();return journal.EndFrame() && Good();}
     // Sparse bullet VM bytes belong only to BeforeBulletAnimation/Visual.
     // Fields, Touch and BeforeBytes must not register overlapping VM ranges.
@@ -73,6 +76,14 @@ public:
     }
     void Text(std::string& value) { undo.emplace_back([&value,saved=value]{value=saved;}); }
 private:
+    bool Restore(const WorldState* const* older,std::size_t count);
+    std::size_t EnemyIndex(const EclVm*) const;
+    bool HasEnemy(const EclVm*) const;
+    bool HasEffect(const EffectActor*) const;
+    bool HasAttack(const AttackActor*) const;
+    bool HasVisual(const BulletVisuals*,std::size_t) const;
+    bool externalUndo=false;
+    AttackQueue* attackOwner=nullptr;
     // The two versus enemy pools have stable slot identity for a checkpoint.
     // Unknown owners retain the original pointer-list fallback in BeforeEnemy.
     // This index owns only first-write metadata, never ECL state or pointers.

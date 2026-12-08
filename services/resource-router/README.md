@@ -48,11 +48,15 @@ Launcher 首次下载时并行比较两个节点，各请求最多 64 KiB 的 Ra
 
 节点 origin 使用 HTTPS，可含端口。资源节点保留文件路径与查询参数，支持 GET、HEAD、Range 及跨域读取，暴露 Content-Length、Content-Range、Accept-Ranges、ETag。Package 语言资源沿用 `games/<作品>/language/` 或 `language/` 路径。th075 语言包由站点原路径直接提供，其路由发现接口返回 404，Launcher 使用清单原地址下载。Runtime 字体由 Runtime 发布源直接提供。
 
+仅提供文件的节点不必实现 `/_eagler/resource-routes` 或 `/site-network.json`，但这两个入口的 404 也须包含 CORS 与 `Cache-Control: no-store`。浏览器据此识别不支持发现接口，直接读取原资源，避免把正常的 404 变成连接失败后反复探测。
+
 Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静态字体，跳过分流登记并继续刷新其他资源。其余未允许的路径仍报错。字体发布名可以包含内容哈希，游戏内目标名由 Package 的 `target` 声明决定。
 
 ## 发布库存与验证
 
 资源发布沿用一个权威站点。`publication.py catalog` 从其活动 Site Manifest、Package Descriptor、语言包和 Deployment 中的程序字体生成元数据清单；同一批资源的 `catalogId` 不随纯前端发布变化。清单包含路径、长度、SHA-256 和原版资源分类，生成时只读元数据。
+
+正常测试站与正式站同时活动时，权威配置可用 `additionalSources` 加入测试站的 `current`。合并清单沿用正式 `releaseId`，保留两站正在使用的资源；同一路径的内容或分类冲突会停止发布。th075 独立小包中的 `resources` 组件属于原版资源，字体与语言包继续单独分类。`routes` 配置的 `catalogConfig` 指向权威配置后，现有定时流程会先刷新活动清单，再核对节点回执。
 
 `publication.py node` 由资源节点消费清单。首次核对本地文件摘要及公开 HTTPS 行为；后续复用文件路径、设备、inode、大小、修改时间、元数据变更时间和内容身份一致的摘要记录。变化的文件重新验证，nginx 配置或验证器变化时重新验证协议。已验证文件每轮轮转检查两个公开地址，只读取一字节正文；通过 `httpChecksPerRun` 可设为 1～16。`upstream` 可指定已验证的资源节点，缺失或变化的文件流式接收、核对完整 SHA-256 后原子替换。原有内容寻址对象通过替换链接入口更新，避免改写旧对象。
 

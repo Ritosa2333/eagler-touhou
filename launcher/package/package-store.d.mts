@@ -5,6 +5,9 @@ import type {
 } from "../src/contracts/package-read-models.mjs";
 
 export type { StoredPackageObject } from "../src/contracts/package-read-models.mjs";
+export function putPackageObjects(values: Iterable<Blob | ArrayBuffer | ArrayBufferView>, options?: {indexedDBFactory?: IDBFactory}): Promise<string[]>;
+export function putPackageResourceObjects(game: string, generationId: string, values: Iterable<{fileId: string; value: Blob | ArrayBuffer | ArrayBufferView}>, options?: {indexedDBFactory?: IDBFactory}): Promise<Map<string,string>>;
+export function readPackageObjects(objectIds: string[], options?: {indexedDBFactory?: IDBFactory}): Promise<Map<string,StoredPackageObject>>;
 
 export function readPackageObject(
   objectId: string,

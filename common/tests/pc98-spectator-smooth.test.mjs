@@ -58,6 +58,35 @@ test('spectator subtracts execution time from the next frame wait',()=>{
   assert.equal(spectatorNextDelay(0,20,21,false),8);
 });
 
+test('an ordered live viewer absorbs a burst of confirmed inputs without skipping presentation',async()=>{
+  const header={game:'03',tickMs:4,spectatorInputOnly:true};
+  let available=60,frame=0;
+  const presented=[];
+  const channel={ready:true,close(){},postMessage(message){
+    if(message.type!=='pull')return;
+    const first=message.first,edge=available;
+    queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,header,first,
+      rows:Array.from({length:Math.min(60,edge-first)},()=>({})),available:edge}}));
+  }};
+  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+    smoothPresentation:true,orderedLive:true,channelFactory:()=>channel,
+    createReplica:async()=>({get frame(){return frame;},stop(){},
+      present(){presented.push(frame);},advanceBatch(batch){frame+=batch.length;}}),
+    validateHeader(){},validateRow(){},stable:JSON.stringify});
+  async function waitForFrame(target){
+    const deadline=Date.now()+2000;
+    while(frame<target&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,4));
+    assert.ok(frame>=target);
+  }
+  try{
+    await waitForFrame(1);
+    available=360;
+    await waitForFrame(25);
+    assert.equal(viewer.catching,false);
+    assert.deepEqual(presented,Array.from({length:frame+1},(_,i)=>i));
+  }finally{viewer.stop();}
+});
+
 test('a bounded spectator batch resumes at its first unplayed row',async()=>{
   const rows=Array.from({length:60},(_,index)=>({index})),seen=[];
   let frame=0,partial=0;
