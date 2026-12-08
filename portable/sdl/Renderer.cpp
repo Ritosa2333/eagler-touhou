@@ -92,7 +92,7 @@ bool Renderer::initialize(){
 #endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
- if(!eagler::presentation::DisableSwapSynchronization()){
+ if(!eagler::presentation::ConfigureSwapSynchronization()){
      failure=SDL_GetError();
      return false;
  }
@@ -126,8 +126,8 @@ bool Renderer::initialize(){
 }
 Renderer::~Renderer(){
 #ifdef __ANDROID__
- frame_pacing.reset();
- if(present_trace)present_trace->finish();
+ present_trace.reset();
+ present_monitor.reset();
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Shutdown();
@@ -326,16 +326,16 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
 }
 void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
 #ifdef __ANDROID__
-bool Renderer::configure_frame_pacing(bool enabled,bool limitTo60){
- frame_pacing.reset();
- if(enabled)frame_pacing=eagler::presentation::AndroidFramePacing::Create(window,limitTo60);
- if(frame_pacing)frame_pacing->SetTrace(present_trace.get());
- if(!eagler::presentation::DisableSwapSynchronization()){failure=SDL_GetError();return false;}
- return true;
+void Renderer::configure_display_monitor(bool enabled){
+ monitor_enabled=enabled;
+ if(enabled&&!present_monitor)present_monitor=std::make_unique<eagler::presentation::AndroidPresentMonitor>();
+ if(!enabled)present_monitor.reset();
+ #ifdef EAGLER_NATIVE_TOUCH
+ eagler::touch::SetDisplayTiming(enabled,false,false,0,0,0);
+ #endif
 }
 void Renderer::begin_present_trace(const std::string& path){
- present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(path);
- if(frame_pacing)frame_pacing->SetTrace(present_trace.get());
+ present_trace=std::make_unique<eagler::presentation::AndroidPresentTrace>(path,true);
 }
 #endif
 bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
@@ -344,6 +344,12 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
  glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.drawableHeight-viewport.y-(flip_present_y?viewport.height:0),viewport.x+viewport.width,viewport.drawableHeight-viewport.y-(flip_present_y?0:viewport.height),GL_COLOR_BUFFER_BIT,GL_LINEAR);
  #ifdef EAGLER_NATIVE_TOUCH
+ if(present_monitor){
+  present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible());
+  const auto& timing=present_monitor->snapshot();
+  eagler::touch::SetDisplayTiming(monitor_enabled,timing.supported,timing.ready,double(timing.interval)/1.e6,double(timing.peak)/1.e6,unsigned(timing.long_intervals));
+  if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
+ }
  eagler::touch::Render(window);
  #endif
  drawState=DrawStateCache{};
@@ -354,13 +360,10 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  SDL_GL_SwapWindow(window);
 #else
 #ifdef __ANDROID__
- bool swapped;
- if(frame_pacing)swapped=frame_pacing->Swap();
- else{
-  if(present_trace)present_trace->before_swap();
-  swapped=SDL_GL_SwapWindow(window);
-  if(present_trace)present_trace->after_swap(swapped);
- }
+ if(present_trace)present_trace->before_swap();
+ const bool swapped=SDL_GL_SwapWindow(window);
+ if(present_trace)present_trace->after_swap(swapped);
+ if(present_monitor)present_monitor->after_swap(swapped);
 #else
  const bool swapped=SDL_GL_SwapWindow(window);
 #endif
