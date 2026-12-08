@@ -251,8 +251,7 @@ EMSCRIPTEN_KEEPALIVE void th03_classic_peer_seat(int seat) {
 	th03::peer_poses::select(seat);
 }
 EMSCRIPTEN_KEEPALIVE void th03_classic_peer_frame(int frame, int cursor) {
-	th03::peer_poses::frame = frame;
-	th03::peer_poses::cursor = cursor;
+	th03::peer_poses::begin_frame(frame, cursor);
 }
 EMSCRIPTEN_KEEPALIVE int th03_classic_peer_shown() {
 	return scene == 9 && th03_surrender_allowed ? th03::peer_poses::shown : -1;

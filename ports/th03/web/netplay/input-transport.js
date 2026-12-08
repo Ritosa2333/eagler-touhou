@@ -1,13 +1,28 @@
 // TH03 input transport; keep protocol compatibility with the other PC-98 titles.
 const WIRE='pc98-input/1',RETRY_MS=16,REPAIR_MS=80;
 const MAX_PENDING=256,MAX_BYTES=262144,PACKET_BYTES=1150,REPAIR_BYTES=16384;
-const RECENT_INPUTS=4;
+const RECENT_INPUTS=8;
 const HEAD_INPUTS=2;
+const TICK_RETRY_MS=32,TICK_REPAIR_MS=300;
 const states=new WeakMap();
 const encoder=new TextEncoder();
 const bytes=value=>encoder.encode(value).length;
 const integer=value=>Number.isSafeInteger(value)&&value>=0;
+const idOf=entry=>Array.isArray(entry)?entry[0]:entry.id;
 const isInput=value=>(['input','native-input','native-rollback-input','native-charge','native-charge-boundary'].includes(value.type)&&Number.isSafeInteger(value.frame))||value.type==='frame';
+const packTick=(id,barrier,message)=>{
+  const {type,frame,input,sample}=message,keys=Object.keys(message).join(',');
+  if(type==='native-rollback-input'&&keys==='type,frame,input'&&Number.isSafeInteger(input))return [id,barrier,frame,input];
+  if(type==='native-charge'&&keys==='type,frame,sample'&&Array.isArray(sample)&&sample.length===4&&sample.every(Number.isSafeInteger))return [id,barrier,frame,...sample];
+  if(type==='native-charge-boundary'&&keys==='type,frame')return [id,barrier,frame];
+};
+function unpackTick(row){
+  if(![3,4,7].includes(row.length)||!row.every(Number.isSafeInteger))throw Error('Invalid compact input history entry');
+  const [id,barrier,frame,input]=row;
+  const message=row.length===3?{type:'native-charge-boundary',frame}:
+    row.length===4?{type:'native-rollback-input',frame,input}:{type:'native-charge',frame,sample:row.slice(3)};
+  return {id,barrier,data:JSON.stringify(message)};
+}
 
 // Preserve control/input causality across two lanes. Inputs within one control
 // epoch can arrive out of order; commands never pass their preceding inputs.
@@ -21,7 +36,7 @@ export class InputTransport {
     this.pending=new Map();this.incoming=new Map();this.received=new Set();this.delivered=new Set();this.controls=new Map();
     this.pendingBytes=0;this.nextRetry=0;this.lastProgress=now();this.lastRepair=now();this.lastAckRepair=now();
     this.ackDirty=false;this.ackRepair=false;this.draining=false;this.timer=null;
-    this.compactInput=false;this.batching=false;this.batchLast=0;
+    this.compactInput=false;this.remoteCompactTicks=false;this.batching=false;this.batchLast=0;
     this.stats={fastSent:0,fastReceived:0,reliableRepairs:0,ackRepairs:0,duplicates:0,retransmitted:0,received:0};
   }
   get bufferedAmount(){return (this.control?.bufferedAmount||0)+(this.fast?.bufferedAmount||0);}
@@ -35,7 +50,7 @@ export class InputTransport {
     let opened=false;
     channel.onopen=()=>this.guard(()=>{
       if(opened)return;opened=true;
-      if(!fast)channel.send(JSON.stringify({wire:WIRE,kind:'hello'}));
+      if(!fast)channel.send(JSON.stringify({wire:WIRE,kind:'hello',compactTicks:true}));
       this.open();
     });
     channel.onmessage=event=>this.guard(()=>this.receive(event.data,fast));
@@ -52,6 +67,7 @@ export class InputTransport {
     this.onopen?.();this.drain();
   }
   batchInputs(run){
+    if(this.batching)return run();
     this.compactInput=true;
     this.batching=true;
     try{return run();}finally{
@@ -70,6 +86,13 @@ export class InputTransport {
       if(!this.pending.size)this.lastProgress=this.lastRepair=this.now();
       const entry={id:++this.sentInput,barrier:this.inputBarrier,data:text,size};
       entry.wireSize=bytes(JSON.stringify({id:entry.id,barrier:entry.barrier,data:entry.data}));
+      if(this.remoteCompactTicks){
+        const packed=packTick(entry.id,entry.barrier,message);
+        if(packed){
+          entry.data=unpackTick(packed).data;
+          entry.packed=packed;entry.packedSize=bytes(JSON.stringify(packed));
+        }
+      }
       this.pending.set(entry.id,entry);this.pendingBytes+=size;
       if(this.batching)this.batchLast=entry.id;
       else this.transmit(false,entry.id);
@@ -87,8 +110,8 @@ export class InputTransport {
     const envelope=()=>({wire:WIRE,kind:'inputs',ack:this.receivedInput,entries});
     let packetSize=bytes(JSON.stringify(envelope()));
     const add=entry=>{
-      const value={id:entry.id,barrier:entry.barrier,data:entry.data};
-      const nextSize=packetSize+entry.wireSize+(entries.length?1:0);
+      const value=entry.packed??{id:entry.id,barrier:entry.barrier,data:entry.data};
+      const nextSize=packetSize+(entry.packedSize??entry.wireSize)+(entries.length?1:0);
       if(nextSize>limit)return false;
       entries.push(value);packetSize=nextSize;
       return true;
@@ -101,9 +124,9 @@ export class InputTransport {
       const fresh=recent.slice(-2);
       for(let i=fresh.length-1;i>=0;i--)if(!add(fresh[i]))break;
       for(const entry of pending.slice(0,-fresh.length).slice(0,HEAD_INPUTS))if(!add(entry))break;
-      const head=new Set(entries.map(entry=>entry.id));
+      const head=new Set(entries.map(idOf));
       for(let i=recent.length-fresh.length-1;i>=0;i--)if(!head.has(recent[i].id)&&!add(recent[i]))break;
-      entries.sort((a,b)=>a.id-b.id);
+      entries.sort((a,b)=>idOf(a)-idOf(b));
       return envelope();
     }
     if(preferred&&this.pending.has(preferred))add(this.pending.get(preferred));
@@ -113,13 +136,17 @@ export class InputTransport {
   transmit(reliable,preferred){
     const lane=reliable?this.control:this.fast;
     if(lane?.readyState!=='open'||lane.bufferedAmount>(reliable?32768:65536))return false;
-    const packet=this.packet(reliable?REPAIR_BYTES:PACKET_BYTES,preferred,!reliable&&this.compactInput);
+    // An RTT-sized unacknowledged history is normal. Keep gameplay repairs
+    // within one datagram so SCTP doesn't resend the entire flight on a gap.
+    const compact=this.compactInput;
+    let packet=this.packet(reliable&&!compact?REPAIR_BYTES:PACKET_BYTES,preferred,!reliable&&compact);
+    if(reliable&&compact&&!packet.entries.length&&this.pending.size)packet=this.packet(REPAIR_BYTES);
     // Oversized input is retained and delivered on the reliable repair lane.
     if(this.pending.size&&!packet.entries.length&&!this.ackDirty)return false;
     lane.send(JSON.stringify(packet));
-    if(reliable){this.stats.reliableRepairs++;this.lastRepair=this.now();}
-    else{this.stats.fastSent++;this.nextRetry=this.now()+RETRY_MS;}
-    for(const entry of packet.entries){const pending=this.pending.get(entry.id);if(pending.sends)this.stats.retransmitted++;pending.sends=(pending.sends||0)+1;}
+    if(reliable){this.stats.reliableRepairs++;this.lastRepair=this.now();this.ackRepair=false;}
+    else{this.stats.fastSent++;this.nextRetry=this.now()+(compact?TICK_RETRY_MS:RETRY_MS);}
+    for(const entry of packet.entries){const pending=this.pending.get(idOf(entry));if(pending.sends)this.stats.retransmitted++;pending.sends=(pending.sends||0)+1;}
     this.ackDirty=false;
     return true;
   }
@@ -127,8 +154,9 @@ export class InputTransport {
     if(this.readyState!=='open')return;
     const now=this.now();
     if((this.pending.size||this.ackDirty)&&now>=this.nextRetry)this.transmit(false);
-    if(this.pending.size&&now-this.lastProgress>=REPAIR_MS&&now-this.lastRepair>=REPAIR_MS)this.transmit(true);
-    if(this.ackRepair&&now-this.lastAckRepair>=REPAIR_MS&&this.control?.readyState==='open'&&this.control.bufferedAmount<=32768){
+    const repairDelay=this.compactInput?TICK_REPAIR_MS:REPAIR_MS;
+    if(this.pending.size&&now-this.lastProgress>=repairDelay&&now-this.lastRepair>=repairDelay)this.transmit(true);
+    if(this.ackRepair&&now-this.lastAckRepair>=repairDelay&&this.control?.readyState==='open'&&this.control.bufferedAmount<=32768){
       this.control.send(JSON.stringify({wire:WIRE,kind:'inputs',ack:this.receivedInput,entries:[]}));
       this.stats.ackRepairs++;this.lastAckRepair=now;this.ackRepair=false;
     }
@@ -139,7 +167,8 @@ export class InputTransport {
     if(packet?.wire!==WIRE)throw Error('Input transport version differs; refresh all players');
     if(packet.kind==='hello'){
       if(fast||this.remoteHello)throw Error('Invalid input transport handshake');
-      this.remoteHello=true;this.open();for(const early of this.early.splice(0))this.receive(early,true);return;
+      this.remoteHello=true;this.remoteCompactTicks=packet.compactTicks===true;
+      this.open();for(const early of this.early.splice(0))this.receive(early,true);return;
     }
     if(!this.remoteHello){
       if(fast&&packet.kind==='inputs'&&this.early.length<32){this.early.push(text);return;}
@@ -153,7 +182,8 @@ export class InputTransport {
     if(packet.kind!=='inputs'||!integer(packet.ack)||packet.ack>this.sentInput||!Array.isArray(packet.entries)||packet.entries.length>MAX_PENDING)throw Error('Invalid input acknowledgement');
     // Validate the entire bundle before acknowledging it or publishing inputs.
     const bundle=new Map();
-    for(const entry of packet.entries){
+    for(const row of packet.entries){
+      const entry=Array.isArray(row)?unpackTick(row):row;
       if(!integer(entry.id)||entry.id<1||entry.id>this.deliveredInput+MAX_PENDING||!integer(entry.barrier)||
         entry.barrier>this.receivedControl+MAX_PENDING||typeof entry.data!=='string'||bytes(entry.data)>8192||!isInput(JSON.parse(entry.data)))throw Error('Invalid input history entry');
       const previous=bundle.get(entry.id)||this.incoming.get(entry.id);
@@ -162,7 +192,7 @@ export class InputTransport {
     }
     for(const [id,entry]of this.pending){if(id>packet.ack)break;this.pending.delete(id);this.pendingBytes-=entry.size;this.lastProgress=this.lastRepair=this.now();}
     if(fast)this.stats.fastReceived++;
-    for(const entry of packet.entries){
+    for(const entry of bundle.values()){
       if(entry.id<=this.receivedInput||this.received.has(entry.id))this.stats.duplicates++;
       else{this.incoming.set(entry.id,entry);this.received.add(entry.id);this.stats.received++;}
     }

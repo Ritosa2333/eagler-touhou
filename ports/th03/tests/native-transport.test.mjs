@@ -22,6 +22,45 @@ test('transport failure reports its cause before a generic peer close',()=>{
  assert.deepEqual(errors,['relay failure detail']);assert.equal(channel.readyState,'closed');
 });
 
+test('WebSocket relay delivers a rollback input and its charge sample as one ordered batch',()=>{
+ const sockets=[],events=[],errors=[];
+ class Socket{
+  constructor(){this.readyState=1;this.bufferedAmount=0;this.sent=[];sockets.push(this);}
+  send(packet){this.sent.push(packet);}
+  close(){this.readyState=3;}
+ }
+ const roles=['host','guest'];
+ const transport=createManagedTransport({netplayPlayer:0,netplayPlayerCount:2,netplayUrl:'ws://localhost/?run=1&member=host'},roles,e=>errors.push(e),{WebSocket:Socket});
+ const channel=transport.channelFor('guest');
+ const input=JSON.stringify({type:'native-rollback-input',frame:12,input:1});
+ const charge=JSON.stringify({type:'native-charge',frame:12,sample:[0,0,-1,0]});
+ const proof=JSON.stringify({type:'native-rollback-proof',frame:119,proof:1});
+ channel.oninputbatch=batch=>events.push(batch);
+ channel.onmessage=event=>events.push(event.data);
+ try {
+  transport.connect();
+  const [data]=sockets;
+  data.onmessage({data:JSON.stringify({type:'route',mode:'relay'})});
+  channel.batchInputs(()=>{channel.send(input);channel.send(charge);});
+  assert.equal(data.sent.length,2,'a peer that has not advertised gets individual messages');
+  const [hello]=data.sent.splice(0);
+  assert.equal(JSON.parse(new TextDecoder().decode(hello.subarray(2))).relayTicks,true);
+  hello[0]=0xe6;
+  data.onmessage({data:hello.buffer});
+  assert.equal(events.length,1,'capability advertisement still carries the input');
+  events.length=0;
+  channel.batchInputs(()=>{channel.send(input);channel.send(charge);channel.send(proof);});
+  assert.equal(data.sent.length,2);
+  for(const packet of data.sent){
+   assert.deepEqual([...packet.subarray(0,2)],[0xe7,1]);
+   packet[0]=0xe6;
+   data.onmessage({data:packet.buffer});
+  }
+  assert.deepEqual(events,[[input,charge],proof]);
+  assert.deepEqual(errors,[]);
+ }finally{transport.close();}
+});
+
 for(const game of ['th01','th02','th03','th04']){
  const {createManagedTransport}=await import(`../../${game}/web/managed-transport.mjs`);
  function fixture(local=0){
