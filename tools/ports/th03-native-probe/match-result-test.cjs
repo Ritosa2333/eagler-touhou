@@ -22,10 +22,22 @@ async function copy(fs, from, to) {
       assert.fail(label);
     }
     until(()=>core._th03_classic_surrender_allowed(),'native battle starts',true);
+    const characters=[0,1].map(seat=>core._th03_selection_index(seat));
+    assert(characters.every(value=>Number.isInteger(value)&&value>=0&&value<9),'battle retains canonical character IDs');
     core._th03_classic_surrender(1,1);
     until(()=>core._th03_classic_scene()===12,'native victory scene');
     assert.equal(core._th03_classic_match_winner(),0,'winner is known before dismissing WIN');
     assert.equal(core._th03_classic_match_serial(),1,'one result at battle completion');
+    assert.deepEqual([0,1].map(seat=>core._th03_selection_index(seat)),characters,'character IDs survive the victory scene');
+    const {normalizeMatch}=await import('../../../common/contracts/competition.mjs');
+    const {bindDuel,acceptMatchStats,playerStats}=await import('../../../services/relay/src/competition-room-stats.mjs');
+    const result=normalizeMatch('th03',{start:0,frames:120,winner:core._th03_classic_match_winner(),characters});
+    assert(result,'actual native result survives the frontend contract');
+    const room={id:'th03mp-native-test',lobby:{startSerial:1,seats:[{clientId:'host'},{clientId:'guest'}]}};
+    const run={lobbyClientIds:['host','guest']};bindDuel(room,run);
+    assert.equal(acceptMatchStats(room,run,'host',{...result,serial:1}),true);
+    assert.equal(playerStats(room,'host').wins,1);assert.equal(playerStats(room,'guest').losses,1);
+    assert.equal(acceptMatchStats(room,run,'host',{...result,serial:1}),false,'duplicate results do not add wins');
     assert.equal(core._th03_classic_replay_serial(),0,'native replay still awaits its ending');
     for(let frame=0;frame<180;frame++)step();
     assert.equal(core._th03_classic_match_serial(),1,'waiting on WIN does not duplicate results');

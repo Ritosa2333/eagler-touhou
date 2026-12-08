@@ -52,7 +52,7 @@ export function RoomComposition({
   // The transformed viewport sits underneath the player's touch input surface.
   const usePlayerLayer = !workspaceVisible || workspace?.inlineTouch;
   const voteHost = usePlayerLayer ? workspace?.host : workspace?.stage.querySelector('.game-viewport');
-  const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay !== 'versus' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
+  const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay === 'cooperative' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
     !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
