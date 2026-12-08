@@ -1,6 +1,6 @@
 # 文档总表
 
-共 879 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 880 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -542,6 +542,7 @@
 | 历史记录 | [archive/th05-test-deployment-20261101/README.md](../archive/th05-test-deployment-20261101/README.md) | TH05 原生测试站发布 |
 | 历史记录 | [archive/th06-miss-feedback-20261031/README.md](../archive/th06-miss-feedback-20261031/README.md) | TH06 多人 Miss 与符卡呈现 |
 | 历史记录 | [archive/th06-th08-multiplayer-bugs-20261028/README.md](../archive/th06-th08-multiplayer-bugs-20261028/README.md) | TH06／TH08 多人索敌与 Last Spell 修复验证 |
+| 历史记录 | [archive/th075-first-spectator-20261208/README.md](../archive/th075-first-spectator-20261208/README.md) | th075 首局旁观验收 |
 | 历史记录 | [archive/th075-resource-preparation-20261204/README.md](../archive/th075-resource-preparation-20261204/README.md) | th075 联机资源准备验收 |
 | 历史记录 | [archive/th075-runtime-fonts-20261204/README.md](../archive/th075-runtime-fonts-20261204/README.md) | th075 按需字体渲染验收 |
 | 历史记录 | [archive/th08-extra-last-spell-20261029/README.md](../archive/th08-extra-last-spell-20261029/README.md) | TH08 Extra 雷保护与 Last Spell 生命周期 |
