@@ -3,14 +3,14 @@ export function spectatorNextDelay(budget,tick,workMs,hasInput){
   return hasInput?Math.min(8,Math.max(0,(1-budget)*tick-workMs)):8;
 }
 // A viewer owns its replica and only receives the host's confirmed prefix.
-export function createLocalSpectator({game,options,createReplica,validateHeader,validateRow,validatePointIndex,readLocalPoint,stable,smoothPresentation=false,orderedLive=false,channelFactory=name=>new BroadcastChannel(name),onHeader=()=>{},onFrame=()=>{},onEvent=()=>{},onError=()=>{}}){
+export function createLocalSpectator({game,options,createReplica,validateHeader,validateRow,validatePointIndex,readLocalPoint,stable,smoothPresentation=false,orderedLive=false,joinLive=true,channelFactory=name=>new BroadcastChannel(name),onHeader=()=>{},onFrame=()=>{},onEvent=()=>{},onError=()=>{}}){
   const url=new URL(options.netplayUrl),room=url.searchParams.get('room'),run=url.searchParams.get('run');
   if(!room||!run)throw Error('观战房间身份无效');
   const viewer=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const channel=channelFactory(`pc98-room-${game}-${room}-${run}`),rows=[];
   let matches=createPc98MatchIndex(game),pendingSession=false;
   const abort=new AbortController();
-  let header,identity,replica,available=0,minFrame=0,end=null,points=[],closed=false,busy=false,booting=false,paused=false,following=true,target=null,generation=0,timer=null,pullTimer=null,frames=0;
+  let header,identity,replica,available=0,minFrame=0,end=null,points=[],closed=false,busy=false,booting=false,paused=false,following=joinLive,target=null,pendingLive=false,generation=0,timer=null,pullTimer=null,frames=0;
   let last=performance.now(),lastPresent=0,budget=0;
   let catching=false,delayed=false,delayFrames=0,catchSince=0,catchStartLag=0,liveEstablished=false;
   const liveDelay=tick=>Math.round((smoothPresentation&&game!=='01'?1200:600)/tick);
@@ -19,11 +19,12 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
   function pull(){if(!closed)channel.postMessage({type:'pull',viewer,first:rows.length});}
   function resetSession(){
     pendingSession=false;generation++;replica?.stop();replica=null;rows.length=0;matches=createPc98MatchIndex(game);
-    header=identity=undefined;available=minFrame=frames=budget=0;end=null;points=[];target=null;
+    header=identity=undefined;available=minFrame=frames=budget=0;end=null;points=[];target=null;pendingLive=false;
     catching=delayed=liveEstablished=false;catchSince=0;last=performance.now();clearTimeout(timer);
     onEvent({type:'waiting'});pull();
   }
-  function nextSession(latest=false){if(!channel.nextSession?.(latest))return false;resetSession();pendingSession=channel.pendingSessions>0;return true;}
+  function nextSession(latest=false){if(!channel.nextSession?.(latest))return false;resetSession();pendingLive=latest;pendingSession=channel.pendingSessions>0;return true;}
+  function liveTarget(frame){const delay=end?0:orderedLive||['02','04'].includes(game)?liveDelay(header?.tickMs||1000/60):0;target=Math.max(minFrame,frame-delay);delayed=false;catchSince=0;catching=true;if(replica&&target<=replica.frame)target=null;}
   channel.onreset=()=>{if(!closed)pendingSession=true;};
   async function pump(){
     if(closed||busy||!replica)return;
@@ -34,7 +35,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
       const lag=rows.length-owner.frame,normalDelay=liveDelay(tick);
       // Once picture is flowing, an input burst increases the buffer; it
       // does not switch an ordered viewer into a frame-skipping catch-up.
-      catching=target!==null||following&&!delayed&&(!orderedLive||!liveEstablished)&&lag>normalDelay+30;
+      catching=target!==null||joinLive&&following&&!delayed&&(!orderedLive||!liveEstablished)&&lag>normalDelay+30;
       if(catching&&following){
         if(!catchSince){catchSince=now;catchStartLag=lag;}
         else if(now-catchSince>=4000){
@@ -65,7 +66,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
     if(booting||replica||closed)return;booting=true;
     const own=generation;
     try{const r=await createReplica(header,{onFrame:bitmap=>{onFrame(bitmap);frames++;},onEvent,signal:abort.signal});if(closed||own!==generation){r.stop();return;}replica=r;
-      const destination=target??rows.length,point=points.filter(p=>p.frame>0&&p.frame<=destination).at(-1);
+      const destination=target??(joinLive?rows.length:minFrame),point=points.filter(p=>p.frame>0&&p.frame<=destination).at(-1);
       if(point&&readLocalPoint){const base=points[0],baseBytes=await readLocalPoint(channel,viewer,base,abort.signal),bytes=await readLocalPoint(channel,viewer,point,abort.signal);
         const restored=await r.restore(bytes,baseBytes);if(restored.frame!==point.frame||restored.proof!==rows[point.frame-1].proof)throw Error('观战检查点与确认历史不一致');}
       if(closed||own!==generation)return;last=performance.now();await replica.present();void pump();}
@@ -86,14 +87,15 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
       const index=validatePointIndex?validatePointIndex(data.points||[],data.available):[];
       for(let i=0;i<points.length;i++)if(stable(points[i])!==stable(index[i]))throw Error('已发布观战检查点改变');
       if(!header){header=data.header;onHeader(header);}identity??=nextIdentity;matches.append(data.rows,data.first);rows.push(...data.rows);available=data.available;end=data.end||end;points=index;
+      if(pendingLive){pendingLive=false;liveTarget(data.available);}
       if(!replica&&channel.ready!==false)void boot();if(rows.length<available)pull();
     }catch(error){fail(error);}
   };
   pullTimer=setInterval(pull,50);pull();
-  return {stop,pause(value){paused=!!value;following=!paused;target=null;last=performance.now();},
+  return {stop,pause(value){paused=!!value;if(joinLive)following=!paused;target=null;pendingLive=false;last=performance.now();},
     seek(frame){if(!Number.isInteger(frame)||frame<minFrame||frame>rows.length)throw Error('观战位置无效');following=false;paused=true;target=frame;catching=true;
       if(!replica||frame<replica.frame){generation++;replica?.stop();replica=null;void boot();}},
-    live(){following=true;paused=false;if(pendingSession&&nextSession(true))return;const delay=orderedLive||['02','04'].includes(game)?liveDelay(header?.tickMs||1000/60):0;target=Math.max(minFrame,rows.length-delay);delayed=false;catchSince=0;catching=true;if(replica&&target<=replica.frame)target=null;},
+    live(){following=true;paused=false;if(pendingSession&&nextSession(true))return;if(!header){pendingLive=true;return;}liveTarget(rows.length);},
     get frame(){return replica?.frame??minFrame;},get min(){return minFrame;},get executed(){return replica?.executed??0;},get received(){return rows.length;},get frames(){return frames;},
     get nodes(){return matches.nodes.filter(node=>node.frame>=minFrame-1).map(node=>node.frame<minFrame?{...node,frame:minFrame}:node);},get paused(){return paused;},get following(){return following;},get catching(){return catching;},get seeking(){return target!==null||!replica||!frames||paused&&busy;},get target(){return target??(following?rows.length:this.frame);},get ended(){return !!end&&replica?.frame===end.frame;}};
 }

@@ -21,7 +21,7 @@ Netplay::BrowserPeerTransport transport;
 std::unique_ptr<th075::multiplayer::DelaySession> session;
 Netplay::SessionConfig contract;
 Netplay::SpectatorStagePublisher spectatorPublisher;
-Netplay::SpectatorStagePlayback spectatorPlayback{Netplay::SpectatorStagePlayback::RestoreMode::Stage,true};
+Netplay::SpectatorStagePlayback spectatorPlayback{Netplay::SpectatorStagePlayback::RestoreMode::Stage};
 u32 spectatorFrame=0,spectatorSourceStart=0,spectatorSegmentStart=0,spectatorStage=0;
 bool spectatorMatchActive=false,spectatorEndSent=false;
 std::array<ControlCounts,2> counts;

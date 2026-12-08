@@ -9,7 +9,7 @@ test('paused PC98 playback queues the next match and resumes after the exact old
   class Socket{constructor(){socket=this;}close(){}}
   const options={netplayUrl:'ws://localhost/?room=test&run=1',netplaySpectatorId:'viewer',netplayPlayerCount:2};
   const channel=createPc98SpectatorChannel(options,e=>{error=e;},Socket);
-  const viewer=createLocalSpectator({game:'03',options,channelFactory:()=>channel,validateHeader(){},validateRow(){},stable:JSON.stringify,
+  const viewer=createLocalSpectator({game:'03',options,joinLive:false,channelFactory:()=>channel,validateHeader(){},validateRow(){},stable:JSON.stringify,
     createReplica:async(header,{onFrame})=>{created.push(header.match);let frame=0;return {get frame(){return frame;},stop(){},
       async advance(row){played.push([header.match,row.value]);frame++;},async present(){onFrame();}};},onError:e=>{error=e;}});
   const send=(kind,first=0,count=0,body=new Uint8Array())=>{

@@ -530,10 +530,10 @@ int main() {
         assert(playback.Position() == playback.Edge() && playback.Following() && !playback.Paused() && !playback.Seeking());
         assert(!playback.WaitingForLiveInput()); // Ended at the edge is terminal, not a stalled live stream.
     }
-    for (const auto game : {'6', '7', '8', 'A', 'B', 'F'}) {
+    for (const auto game : {'6', '7', '8', 'A', 'B', 'F', 'P'}) {
         // Joining restores the available stage start without chasing a Boss.
-        // Only an explicit seek/live command may accelerate any of the six
-        // cooperative titles, and incoming frames cannot re-arm that command.
+        // Only an explicit seek/live command may accelerate the cooperative
+        // titles or th075, and incoming frames cannot re-arm that command.
         SpectatorStagePlayback playback;
         SpectatorStageEvent cp; cp.game = game; cp.playerCount = 2;
         cp.sessionId = cp.gameplayAbi = cp.schema = cp.serial = 1;

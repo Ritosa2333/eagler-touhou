@@ -144,7 +144,7 @@ function spectatorReport(){if(!viewer)return;if(viewer.ended&&viewer.following)w
 }
 async function startSpectator(options,music){bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',outputEnabled:false,readTrack:readMusicTrack});
  const url=new URL(options.netplayUrl);run='pc98_03_'+url.searchParams.get('run');revision=0;
- viewer=createLocalSpectator({game:'03',options,smoothPresentation:true,orderedLive:true,
+ viewer=createLocalSpectator({game:'03',options,smoothPresentation:true,orderedLive:true,joinLive:false,
   stable:JSON.stringify,
   validateHeader(h){if(!h||h.game!=='03'||h.players!==2||h.spectatorInputOnly!==true||h.nativeMatch!==true||typeof h.initial!=='string'||h.initial.length>16000||h.version!==1||h.tickMs!==1000*9328/526315||typeof h.focus!=='boolean'||h.showHitboxes!==undefined&&typeof h.showHitboxes!=='boolean'||h.difficulty!==undefined&&(!Number.isInteger(h.difficulty)||h.difficulty<0||h.difficulty>3)||h.seed!==undefined&&(!Number.isInteger(h.seed)||h.seed<0||h.seed>0xffffffff))throw Error('观战开局数据无效');},
   validateRow(row){if(!row||!Array.isArray(row.inputs)||row.inputs.length!==2||row.inputs.some(v=>!Number.isSafeInteger(v)||v<0||v>MAX_INPUT)||row.charge!==undefined&&(!Array.isArray(row.charge)||row.charge.length!==2||row.charge.some(sample=>!validChargeSample(sample)))||![0,1].includes(row.scene)||!Number.isInteger(row.round)||row.round< -1||row.round>255||row.scene!==1&&row.round!==-1)throw Error('观战输入无效');},

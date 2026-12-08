@@ -59,6 +59,14 @@ try{
  const spectatorFiles=()=>{const core=document.querySelector('iframe').contentWindow.Module;return ['/save/score.dat','/save/config.dat',...core.FS.readdir('/save/replay').filter(name=>name.endsWith('.rep')).map(name=>'/save/replay/'+name)].map(path=>{try{return [path,Array.from(core.FS.readFile(path))];}catch{return [path,null];}});};
  const originalFiles=await pages[2].evaluate(spectatorFiles);
  await command(lobbies[2],{type:'spectate'},m=>m.type==='spectator-start');await launch(2);
+ await pages[2].waitForFunction(()=>{const p=host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback;return p?.position>0&&!p.seeking||host.error();},{timeout:30000});
+ const joined=await pages[2].evaluate(()=>host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback);
+ assert.ok(joined&&!joined.following,'late join starts normal playback rather than following live');
+ assert.ok(joined.position<120&&joined.edge-joined.position>180,'late join retains the match opening instead of jumping through its confirmed history');
+ const openingAt=performance.now();await sleep(600);
+ const opening=await pages[2].evaluate(()=>host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback);
+ assert.ok(opening.position>joined.position&&opening.position-joined.position<=(performance.now()-openingAt)*.06+12,'normal playback follows elapsed time instead of consuming the backlog at full speed');
+ console.log('PASS late join plays the match opening normally',JSON.stringify(joined));
  await pages[2].waitForFunction(()=>host.state()?.[55]>300||host.error(),{timeout:60000});
  assert.equal(await pages[2].evaluate(()=>host.error()),null,log);
  await pages[0].evaluate(()=>host.key('ArrowRight',true));await pages[1].evaluate(()=>host.key('ArrowLeft',true));await sleep(1200);
@@ -142,6 +150,6 @@ try{
  assert.deepEqual(await pages[2].evaluate(spectatorFiles),originalFiles,'exiting spectator changed player saves');
  console.log('PASS spectator exit preserves score, settings and replay files');
  const uploaded=await pages[0].evaluate(()=>host.uploaded);assert.ok(uploaded.length>100);assert.ok(uploaded.some(packet=>packet.kind==='EPSV'),'missing native match initializer');
- await writeFile(out+'/th075-state-proof.json',JSON.stringify({compared,nextCompared,states:states.map(({history,...rest})=>rest),second:second.map(({history,...rest})=>rest)},null,2));
+ await writeFile(out+'/th075-state-proof.json',JSON.stringify({joined,compared,nextCompared,states:states.map(({history,...rest})=>rest),second:second.map(({history,...rest})=>rest)},null,2));
 }catch(error){console.log('last states',await Promise.all(pages.map(p=>p.evaluate(()=>({state:host.state(),error:host.error(),scene:document.querySelector('iframe').contentWindow.Module?._th075_scene(),playback:host.events.findLast(e=>e.spectatorPlayback)?.spectatorPlayback})).catch(()=>null))));await writeFile(out+'/th075-state-proof-failure.log',log);throw error;}
 finally{await browser?.close();for(const ws of sockets)ws.close(1000,'leave room');for(const child of children)child.kill();}
