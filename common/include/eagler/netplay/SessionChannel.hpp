@@ -95,7 +95,7 @@ public:
     const char *ErrorText() const;
 
 private:
-    bool Fail(Failure failure);
+    bool Fail(Failure failure, const char *text = nullptr);
     bool ObserveClock(std::uint64_t nowMs);
     bool SendSession(const SessionGate &gate);
     bool SendInputs(const RollbackCore &core, std::uint64_t nowMs, bool force,
@@ -110,6 +110,7 @@ private:
     bool forceControl_ = false, forceInputs_ = false;
     bool deferredInput_ = false;
     Failure failure_ = Failure::None;
+    const char *failureText_ = nullptr;
     std::uint64_t lastClock_ = 0, beginTime_ = 0, nextControl_ = 0, nextInput_ = 0;
     std::uint64_t nextRetirementFence_ = 0;
     std::uint32_t latestCapture_ = INVALID_FRAME;

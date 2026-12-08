@@ -139,7 +139,7 @@ function previewFrame(time) {
     raf = requestAnimationFrame(previewFrame);
   } catch (error) { fatal(error); }
 }
-async function disconnected(error) {
+function disconnected(error) {
   if (disconnecting || stopping || liveDisconnect) return;
   const n = __thkkdRuntime?.network;
   if (!n || n.localResults) return;
@@ -152,8 +152,9 @@ async function disconnected(error) {
     liveDisconnect = true; netplayState.active = false;
     cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0;
     input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset();
-    try { await platform.suspend(); } catch {}
+    void platform.suspend().catch(() => {});
     publishNetplay();
+    if (!first) emit('error', { error: message });
   } finally { disconnecting = false; }
 }
 function completeMultiplayer() {
@@ -279,7 +280,7 @@ function frame(time) {
       platform.syncVideos();
       platform.renderer.present(options.limitPresentationTo60 ? 0 : accumulator / (1000 / 60));
       displayFrames++; lastDisplay = time;
-      if (!first && (n.connected || platform.presented !== lastPresented)) { first = true; lastPresented = platform.presented; loading.textContent = ''; emit('first-frame', launchSerial === undefined ? {} : { launchSerial }); }
+      if (!first && platform.presented !== lastPresented && (!n.connected || (n.spectator ? n.spectator.ready : n.started) && n.simulation.frame > 0)) { first = true; lastPresented = platform.presented; loading.textContent = ''; emit('first-frame', launchSerial === undefined ? {} : { launchSerial }); }
     }
     health(time);
     raf = requestAnimationFrame(frame);
@@ -499,8 +500,8 @@ addEventListener('pointerdown', () => { if ((launched || roomPreview) && !docume
 const clear = () => { input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); };
 addEventListener('blur', clear);
 document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || (!launched && !roomPreview)) { void platform?.suspend(); if (launched) void sync(false); } else if (!platform?.playbackPaused && !liveDisconnect) void platform?.resume(); });
-addEventListener('pagehide', () => { clear(); ++runToken; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0; globalThis.__thkkdRuntime?.network?.close(); void platform?.suspend(); void sync(false); });
-addEventListener('pageshow', () => { if ((launched || roomPreview) && !stopping && !liveDisconnect && !document.hidden) { if (!platform?.playbackPaused) void platform?.resume(); if (!raf) raf = requestAnimationFrame(launched ? (replayBridge?.active ? replayFrame : frame) : previewFrame); } });
+addEventListener('pagehide', () => { clear(); void platform?.suspend(); void sync(false); });
+addEventListener('pageshow', () => { if ((launched || roomPreview) && !stopping && !liveDisconnect && !document.hidden && !platform?.playbackPaused) void platform?.resume(); });
 canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); clear(); fatal(Error('图形环境已失效，请退出后重新开始。')); });
 
 const initialized = (async () => {

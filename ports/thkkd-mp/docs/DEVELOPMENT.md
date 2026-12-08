@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File ports/thkkd-mp/scripts/build-site.ps1
 
 入房、刷新、版本校验、推把投票与资源重载全部沿用公共房间流程，不在公共启动器或中继中添加海恵堂专属特判：房间链接按加入处理，原席位由 Relay 快照恢复；失去席位后，在大厅选择空位，在已运行房间申请旁观。旁观初始化直接校验开局 checkpoint 携带的权威机体配置与契约哈希（与 TH08 一致），不受大厅空席影响。资源导入与重试接续当前局次已经获准的旁观启动。暂停菜单的重新开始与 R 键接入公共 `Netplay::RequestRoomRestart()`，托管房间内统一走推把投票而非局内本地重开；暂停切换由 `room-pause-vote.ts` 的串行脉冲队列下发，避免快速切换丢边沿。
 
-Runtime 按 TH08 的就绪、标题初始化、键盘映射隔离与预览确认顺序接入。启动时固定读取当前目录代次或 `manifest.json` 的版本身份；输入类命令绕过异步队列直通，启用启动器键盘映射时原生键盘事件不再回落注入，旁观与预览期间屏蔽玩家输入。`prepare-room` 与 `return-room` 复用同一个标题入口，断线或旁观异常时冻结局内循环并上报状态，保留 iframe 以支持返回房间与推把重开。`pagehide` 及时关闭网络会话与定时器且保留 BFCache 恢复能力。
+Runtime 按 TH08 的就绪、标题初始化、键盘映射隔离与预览确认顺序接入。启动时固定读取当前目录代次或 `manifest.json` 的版本身份；输入类命令绕过异步队列直通，启用启动器键盘映射时原生键盘事件不再回落注入，旁观与预览期间屏蔽玩家输入。`prepare-room` 与 `return-room` 复用同一个标题入口，断线或旁观异常时冻结局内循环并上报状态，保留 iframe 以支持返回房间与推把重开。`pagehide`／`pageshow` 与 TH08 一样只清理输入、同步存档并挂起／恢复音频，网络与逻辑循环由当前局次持有，关闭会话统一由返回房间或退出处理。联机首帧以开局验证完成、世界已经推进且实际绘图呈现为准，清屏不计入开局确认；首帧前的连接失败立即通过标准 `error` 事件结束启动等待。
 
 `launcher-room-browser.mjs --recovery --site=<站点> --relay-port=0` 覆盖资源恢复、席位恢复和失去席位后的旁观；增加 `--player-only --offline-ms=500` 选择短离线。测试站点清单指向本次临时 Relay。当前接入及编译记录见[房间集成](../../../archive/thkkd-multiplayer-room-integration-20261207/README.md)，mpr24 的历史测试见[房间恢复验收](../../../archive/thkkd-multiplayer-recovery-20261207/README.md)。
 

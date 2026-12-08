@@ -37,6 +37,7 @@ void SessionChannel::Clear()
     active_ = observedClock_ = helloSent_ = forceControl_ = forceInputs_ = false;
     deferredInput_ = false;
     failure_ = Failure::None;
+    failureText_ = nullptr;
     lastClock_ = beginTime_ = nextControl_ = nextInput_ = nextRetirementFence_ = 0;
     latestCapture_ = INVALID_FRAME;
     sentSequence_.fill(0);
@@ -55,9 +56,9 @@ void SessionChannel::Clear()
     sent_ = received_ = ignored_ = repairs_ = 0;
 }
 
-bool SessionChannel::Fail(Failure failure)
+bool SessionChannel::Fail(Failure failure, const char *text)
 {
-    if (failure_ == Failure::None) failure_ = failure;
+    if (failure_ == Failure::None) { failure_ = failure; failureText_ = text; }
     return false;
 }
 
@@ -299,12 +300,12 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
         PacketType type{};
         if (incoming_.size() > MaxPacketBytes ||
             !PeekPacketType(incoming_.data(), incoming_.size(), &type))
-            return Fail(Failure::MalformedPacket);
+            return Fail(Failure::MalformedPacket, "Invalid peer packet (header or size)");
         if (type == PacketType::Session)
         {
             SessionPacket packet{};
             if (!DecodeSessionPacket(incoming_.data(), incoming_.size(), &packet))
-                return Fail(Failure::MalformedPacket);
+                return Fail(Failure::MalformedPacket, "Invalid peer packet (session encoding)");
             if (!active_ || packet.sessionId != session_.sessionId)
             {
                 ++ignored_;
@@ -314,7 +315,7 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
             if (result == SessionPacketResult::ContractMismatch) return Fail(Failure::ContractMismatch);
             if (result == SessionPacketResult::InvalidPeer) return Fail(Failure::InvalidPeer);
             if (result == SessionPacketResult::ReadyBeforeHello) {
-                if (!policy_.retryEarlyReady) return Fail(Failure::MalformedPacket);
+                if (!policy_.retryEarlyReady) return Fail(Failure::MalformedPacket, "Invalid peer packet (READY before HELLO)");
                 ++ignored_; continue;
             }
             if (packet.phase == SessionPhase::Hello)
@@ -331,7 +332,7 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
         {
             InputPacket packet{};
             if (!DecodeInputPacket(incoming_.data(), incoming_.size(), &packet))
-                return Fail(Failure::MalformedPacket);
+                return Fail(Failure::MalformedPacket, "Invalid peer packet (input encoding)");
             if (!active_ || packet.sessionId != session_.sessionId)
             {
                 ++ignored_;
@@ -346,11 +347,11 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
             const auto last = core.LastSimulatedFrame();
             const std::uint64_t next = last == INVALID_FRAME ? 0 : std::uint64_t(last) + 1;
             if (packet.inputCount && std::uint64_t(packet.latestFrame) >= next + INPUT_HISTORY_SIZE)
-                return Fail(Failure::MalformedPacket);
+                return Fail(Failure::MalformedPacket, "Invalid peer packet (input outside receive window)");
             const auto localConfirmed = core.ConfirmedThrough(session_.localPlayer);
             if (packet.ackFrame != INVALID_FRAME &&
                 (localConfirmed == INVALID_FRAME || packet.ackFrame > localConfirmed))
-                return Fail(Failure::MalformedPacket);
+                return Fail(Failure::MalformedPacket, "Invalid peer packet (acknowledges uncaptured input)");
             const auto before = core.ConfirmedThrough(packet.senderPlayer);
             if (!core.ApplyInputPacket(packet)) return Fail(Failure::InputConflict);
             if (policy_.adonisPhase)
@@ -368,7 +369,7 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
                 if (!policy_.adonisPhase) pacing_.Observe(static_cast<std::uint32_t>(next), packet);
             }
         }
-        else return Fail(Failure::MalformedPacket);
+        else return Fail(Failure::MalformedPacket, "Invalid peer packet (unexpected packet type)");
     }
     (void)nowMs;
     return true;
@@ -524,6 +525,7 @@ std::uint32_t SessionChannel::PeerFrame(std::uint8_t peer) const
 
 const char *SessionChannel::ErrorText() const
 {
+    if (failureText_) return failureText_;
     switch (failure_)
     {
     case Failure::None: return "";

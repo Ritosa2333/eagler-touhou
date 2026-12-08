@@ -875,7 +875,11 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
     if (kind === 'checkpoint')
       for (const id of room.lobby.spectators.keys()) {
         const lobby = room.lobbyClients.get(id);
-        if (lobby) sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
+        if (lobby && String(room.lobby.startSerial) === runId && !run.ended) {
+          run.admittedSpectators.add(id);
+          run.memberIds.set(id, roomDirectory.memberIdFor(roomId, id));
+          sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
+        }
       }
   } catch (error) {
     console.log(`SPECTATOR STAGE STOP room=${roomId} run=${runId} ${error.message}`);

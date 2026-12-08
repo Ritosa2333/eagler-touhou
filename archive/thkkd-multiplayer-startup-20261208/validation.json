@@ -1,0 +1,185 @@
+{
+  "date": "2026-12-08",
+  "result": "passed",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "3b42a3d47fc180ec780b0d4e9a977095cb4a171f6c5259de5a18796e46bf38ef",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "wasm": {
+    "bytes": 6009259,
+    "sha256": "c42a19c2b6193e0010669cc0046f7a543856a9323cba243ff3860685b6dde959"
+  },
+  "sourceDigest": "11138951179e0f7c4facb23293190e41cd7af34d7a2e3f73f8ebdc64aed339a9",
+  "sourceFiles": {
+    "common/browser/adaptive-peer-route.mjs": "fc10d205a8d4a1a0ea966bcab28477fbc6dec0a9c20b5728f3faefaf08aa60cc",
+    "common/src/netplay/BrowserPeerTransport.cpp": "ffbc38c067548bd3a1e1f7ab88a869bfe845ae2a0bdeaab57ef4c36c36d35107",
+    "common/include/eagler/netplay/SessionChannel.hpp": "f52373f5e3f5cdc268de610b8a5bd5fb8e222c95d2a5fbd60ef519de73ff7b43",
+    "common/src/netplay/SessionChannel.cpp": "d78d7f092b6153e6341d8300d1f45baa73719c7332556fd17649df7e7245b3e7",
+    "ports/thkkd-mp/web/shell.mjs": "cfff3a14563c3ec13132c2c6478dbc288ad91387fdf19cb64d2b30e9a385a69a",
+    "services/relay/src/netplay-relay.mjs": "7823fbe32b27028453a52bcebc1c473d7ea095bef9067c4987ae37df6934e1f3"
+  },
+  "envelope": {
+    "validNativeHelloBytes": 32,
+    "before": {
+      "supported": false,
+      "forwardedHeader": "ETR1",
+      "forwardedBytes": 40
+    },
+    "after": {
+      "supported": false,
+      "forwardedHeader": "EKNP",
+      "forwardedBytes": 32,
+      "ordered": true,
+      "deduplicated": true,
+      "rawControlPreserved": true
+    }
+  },
+  "existingChecks": {
+    "adaptivePeerRoute": "passed",
+    "browserPeerChannelLifecycle": {
+      "passed": 25,
+      "failed": 0
+    },
+    "sessionChannel": "passed",
+    "relay": [
+      {
+        "entry": "test-spectator-session-relay.mjs",
+        "result": "passed"
+      },
+      {
+        "entry": "test-relay-runtime-version.mjs",
+        "result": "passed"
+      },
+      {
+        "entry": "test-restart-vote.mjs",
+        "result": "passed"
+      },
+      {
+        "entry": "test-run-return-relay.mjs",
+        "result": "passed"
+      },
+      {
+        "entry": "test-lobby-seat-game-connection.mjs",
+        "result": "passed"
+      }
+    ]
+  },
+  "waitingSpectator": {
+    "frames": 120,
+    "digests": [
+      "a1a6caafe854d38d1787b492a0bbb96888b3b1b4455cc7d3e7fb46d931cc41a2",
+      "a1a6caafe854d38d1787b492a0bbb96888b3b1b4455cc7d3e7fb46d931cc41a2",
+      "a1a6caafe854d38d1787b492a0bbb96888b3b1b4455cc7d3e7fb46d931cc41a2"
+    ],
+    "result": "passed"
+  },
+  "roomStartup": {
+    "playerBrowsers": [
+      "Edge localhost",
+      "Edge non-secure LAN HTTP"
+    ],
+    "spectatorBrowser": "Firefox non-secure LAN HTTP",
+    "spectatorBeforeStart": true,
+    "observer": {
+      "state": {
+        "bootstrapped": true,
+        "initialized": true,
+        "position": 18,
+        "received": 839,
+        "edge": 749,
+        "ended": false,
+        "seeking": true,
+        "paused": false,
+        "following": false,
+        "published": 0,
+        "failed": false,
+        "reconnects": 0,
+        "abi": 1286430776,
+        "interrupted": false,
+        "restores": 1
+      },
+      "frame": 18
+    },
+    "pageRestoreEvents": [
+      {
+        "connected": true,
+        "started": true,
+        "frame": 860
+      },
+      {
+        "connected": true,
+        "started": true,
+        "frame": 877
+      }
+    ],
+    "result": "passed"
+  },
+  "startupFailure": {
+    "reason": "Invalid peer packet (session encoding)",
+    "firstFrame": false,
+    "result": "passed"
+  },
+  "roomRegression": {
+    "steps": [
+      "P1安装已转换资源",
+      "P1进入海恵堂房间",
+      "P2安装已转换资源",
+      "P2进入海恵堂房间",
+      "正式房间同步开局",
+      "完整旁观入口与时间轴",
+      "原生暂停菜单同步返回",
+      "旁观尾帧与保存按钮",
+      "同一房间再次开局",
+      "中途断开显示联机连接窗口"
+    ],
+    "resourcesReused": [
+      true,
+      true
+    ],
+    "spectator": {
+      "timeline": true,
+      "paused": true,
+      "seeked": true,
+      "returnedLive": true,
+      "fullTail": true,
+      "savedByteExact": true,
+      "bytes": 4571
+    },
+    "disconnect": {
+      "title": "联机连接已断开",
+      "frozen": true,
+      "returnedToRoom": true,
+      "noErrorToast": true
+    },
+    "result": "passed"
+  },
+  "roomRecovery": {
+    "steps": [
+      "P1安装已转换资源",
+      "P1进入海恵堂房间",
+      "P2安装已转换资源",
+      "P2进入海恵堂房间",
+      "正式房间同步开局",
+      "无资源观众先入房后安装资源",
+      "玩家掉线超过宽限后刷新自动恢复角色"
+    ],
+    "lateImportReady": true,
+    "recoveredDigest": "fd3c5a1c38f559fff52f9b8ff8937a295193ed0ec86626d8a1d1637cb2109dde",
+    "result": "passed"
+  },
+  "scope": {
+    "androidHardware": false,
+    "originalAndroidRejectedPacketCaptured": false,
+    "bfcacheVerifiedByPageTransitionEvents": true,
+    "bfcacheNavigationHitMeasured": false,
+    "gameplayChanged": false,
+    "replayVersion": "0.14"
+  }
+}
