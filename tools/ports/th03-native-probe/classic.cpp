@@ -22,6 +22,7 @@ extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
 extern "C" { extern int th03_assist_focus, th03_assist_focus_p2, th03_assist_x, th03_assist_y, th03_assist_x2, th03_assist_y2, th03_netplay_paused; extern unsigned th03_assist_seen; }
 extern "C" { extern int th03_touch_active[2], th03_touch_unlimited[2], th03_touch_x[2], th03_touch_y[2]; }
 extern "C" { extern int th03_surrender_request, th03_surrender_allowed; }
+extern "C" { extern int th03_room_short_knockback; }
 extern "C" { extern int th03_semantic_speculative, th03_semantic_boundary, th03_match_winner, th03_assist_charge, th03_room_replay; extern unsigned th03_match_serial; }
 extern "C" { int th03_room_rank = -1; }
 static std::uint32_t th03_room_seed = 0;
@@ -196,6 +197,9 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 int th03_classic_create() { return th03_classic_create_mode(false); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
 void th03_classic_room_seed(unsigned seed) { th03_room_seed = seed; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_room_hit_recovery(int enabled) {
+	th03_room_short_knockback = enabled != 0;
+}
 int th03_classic_room_rank(int rank) { if(rank < 0 || rank > 3) return 0; th03_room_rank = rank; return 1; }
 int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint16_t system, std::uint8_t charge) {
 	if(!runner || !audio) return -1;

@@ -21,5 +21,6 @@ test('saved match ends at its reported result and a later save cannot change its
  for(const replay of [first,second]){
   assert.equal(replay.rows.length,replay.match.start+replay.match.frames);
   assert.equal(replay.sharedIntermission,true);
+  assert.equal(replay.shortKnockback,true);
  }
 });

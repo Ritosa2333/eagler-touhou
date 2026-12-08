@@ -2,6 +2,7 @@
 const WIRE='pc98-input/1',RETRY_MS=16,REPAIR_MS=80;
 const MAX_PENDING=256,MAX_BYTES=262144,PACKET_BYTES=1150,REPAIR_BYTES=16384;
 const RECENT_INPUTS=4;
+const HEAD_INPUTS=2;
 const states=new WeakMap();
 const encoder=new TextEncoder();
 const bytes=value=>encoder.encode(value).length;
@@ -93,12 +94,15 @@ export class InputTransport {
       return true;
     };
     if(compact){
-      // New input and charge are sent as one recent window. On an idle retry
-      // also cover the oldest hole; reliable repair still walks the full queue.
-      const recent=[...this.pending.values()].slice(-RECENT_INPUTS);
-      const oldest=this.pending.values().next().value;
-      if(!preferred&&oldest&&!recent.includes(oldest)){add(oldest);recent.shift();}
-      for(let i=recent.length-1;i>=0;i--)if(!add(recent[i]))break;
+      // Reserve space for the new input/charge and repeat the oldest holes
+      // even while both players are sending. A single missing input or charge
+      // otherwise holds the confirmation frontier until the reliable retry.
+      const pending=[...this.pending.values()], recent=pending.slice(-RECENT_INPUTS);
+      const fresh=recent.slice(-2);
+      for(let i=fresh.length-1;i>=0;i--)if(!add(fresh[i]))break;
+      for(const entry of pending.slice(0,-fresh.length).slice(0,HEAD_INPUTS))if(!add(entry))break;
+      const head=new Set(entries.map(entry=>entry.id));
+      for(let i=recent.length-fresh.length-1;i>=0;i--)if(!head.has(recent[i].id)&&!add(recent[i]))break;
       entries.sort((a,b)=>a.id-b.id);
       return envelope();
     }
