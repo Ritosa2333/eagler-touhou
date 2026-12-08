@@ -24,7 +24,7 @@ async function main() {
     ...await files(ui, '/content/PODDUI'),
   ];
   const translations = await Promise.all(['zh-CN', 'zh-TW'].map(async locale =>
-    ['/content/story/' + locale + '.t3sb', await readFile(join(story, locale + '.t3sb'))]));
+    ['/content/story/' + locale + '.t3st', await readFile(join(story, locale + '.t3st'))]));
 
   async function boot({saved, defaultLocale = 1, packs = translations, english = true, page = 4} = {}) {
     const game = await create();
@@ -62,7 +62,7 @@ async function main() {
     return {
       game, step,
       press,
-      assists: () => game._th03_classic_options(),
+      assists: () => game._th03_classic_options() & 7,
       value(x = 302, top = 272, width = 108, height = 16) {
         const pixels = game._th03_classic_pixels();
         assert.ok(pixels);

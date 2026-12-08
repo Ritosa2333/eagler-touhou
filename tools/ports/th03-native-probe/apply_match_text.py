@@ -80,8 +80,7 @@ def apply_match_text(root, replace):
     replace(pause, '\tpixels_(present::graphics_page_pixels)\n{}',
             '''	pixels_(present::graphics_page_pixels)
 {
-	if(!patch_assets_ || presentation_ != NewClassicPausePresentation::replay_patch ||
-		match_ui::language == ClassicLanguage::japanese) {
+	if(!patch_assets_ || presentation_ != NewClassicPausePresentation::replay_patch) {
 		return;
 	}
 	const auto &labels = match_ui::pause_rows();

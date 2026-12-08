@@ -40,10 +40,23 @@ async function open(seat,url){
   await page.evaluateOnNewDocument(()=>{addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1')window.recordRuntimeEvent(e.data);});});
   await navigate(page,url);return page;
 }
-async function wait(check,label,ms=120000){const until=Date.now()+ms;let lastLog=0;while(Date.now()<until){
-  for(const page of pages)await page.evaluate(()=>{document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();document.querySelector('#touchHelpClose')?.click();});
+async function wait(check,label,ms=120000){const until=Date.now()+ms,retried=new Set();let lastLog=0;while(Date.now()<until){
+  for(const page of pages){
+   const retriedInstall=await page.evaluate(canRetry=>{
+    const download=document.querySelector('.game-install-dialog [data-install-action="download"]:enabled');
+    if(download){
+      document.querySelector('.install-resource-music [role="checkbox"][aria-checked="true"]')?.click();
+      download.click();
+    }
+    document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();
+    document.querySelector('#touchHelpClose')?.click();
+    const retry=document.querySelector('#mpRoomResourceProgress[data-status="cancelled"] #mpRoomResourceRetry:not([hidden])');
+    if(canRetry&&retry){retry.click();return true;}
+   },label==='main room preparation'&&!retried.has(page));
+   if(retriedInstall)retried.add(page);
+  }
   if(await check())return;
-  if(Date.now()-lastLog>10000){console.log(label,await Promise.all(pages.map(page=>page.evaluate(()=>({status:document.querySelector('#mpRoomResourceLabel')?.textContent,ready:document.querySelector('#mpReady')?.disabled})))));lastLog=Date.now();}
+  if(Date.now()-lastLog>10000){console.log(label,await Promise.all(pages.map(page=>page.evaluate(()=>({status:document.querySelector('#mpRoomResourceLabel')?.textContent,error:document.querySelector('#mpRoomResourceProgress')?.title,ready:document.querySelector('#mpReady')?.disabled})))));lastLog=Date.now();}
   await new Promise(r=>setTimeout(r,200));
 }throw Error(label+' timeout');}
 try{
@@ -56,7 +69,7 @@ try{
   if(round!=='check')await navigate(host,base+'lobby.html?test=th03');
   await host.waitForFunction(()=>document.querySelector('#createButton')?.disabled===false);await host.click('#createButton');
   await host.waitForSelector('#roomDialog[open]');await host.select('#gameSelect','th03mp');await host.click('#submitRoom');
-  await host.waitForSelector('#mpRoomCode',{timeout:45000});const code=await host.$eval('#mpRoomCode',e=>e.textContent);
+  const code=await (await host.waitForFunction(()=>document.querySelector('#mpRoomCode')?.textContent,{timeout:45000})).jsonValue();
   console.log('Created through main lobby',code);
   if(round==='match-1'){
     scoreSelector=`[data-key="th03mp-${code}"] .book-room-score-value`;
@@ -269,9 +282,18 @@ try{
     assert.equal(await frames[0].evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().pause.choice),0,'other player cannot control menu');
     await host.bringToFront();await host.keyboard.press('ArrowDown',{delay:250});
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().pause.choice)))).every(choice=>choice===1),'synchronized pause selection',10000);
+    await frames[0].waitForFunction(()=>{
+      const surface=document.querySelector('#versus-pause-surface'),game=document.querySelector('#canvas');
+      const r=surface.getBoundingClientRect(),g=game.getBoundingClientRect(),scale=Math.min(g.width/640,g.height/400);
+      return !surface.hidden&&surface.width===Math.round(r.width*devicePixelRatio)&&surface.height===Math.round(r.height*devicePixelRatio)
+        && Math.abs(r.width-640*scale)<1&&Math.abs(r.height-400*scale)<1
+        && Math.abs(r.left+r.width/2-g.left-g.width/2)<1&&Math.abs(r.top+r.height/2-g.top-g.height/2)<1
+        && document.elementFromPoint(r.left+160*scale,r.top+120*scale)===game;
+    },{timeout:10000});
     await host.screenshot({path:resolve(out,'native-pause-menu.png')});
     const box=await (await frames[0].$('#canvas')).boundingBox();assert(await frames[0].evaluate(()=>document.querySelector('#cover').hidden),'game cover is hidden');if(touchQa){const scale=Math.min(box.width/640,box.height/400),x=box.x+(box.width-640*scale)/2+160*scale,y=box.y+(box.height-400*scale)/2+120*scale,cdp=await host.createCDPSession();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:3}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}else await host.mouse.click(box.x+box.width*160/640,box.y+box.height*120/400);
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>!(await import('./managed-native-room.mjs')).managedAPI.health().paused)))).every(Boolean),'synchronized native resume',15000);
+    await Promise.all(frames.map(frame=>frame.waitForFunction(()=>document.querySelector('#versus-pause-surface').hidden,{timeout:10000})));
     console.log('PASS native pause ownership, selection and mouse resume');
     await pages[1].bringToFront();await pages[1].keyboard.press('Escape',{delay:250});
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>{const s=(await import('./managed-native-room.mjs')).managedAPI.health();return s.pause.owner===1&&s.pause.allowed;})))).every(Boolean),'guest pause for surrender',15000);

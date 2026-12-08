@@ -9,9 +9,9 @@ import {exportPC98Disks} from '../../tools/build/pc98-disks.mjs';
 import {publishPC98Blocks, th03StoryLanguageOptions, validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
 
 test('native TH03 publication rejects validly hashed legacy disks and corrupted native data', () => {
-  const payload = Buffer.from('asset data'), header = Buffer.alloc(12);
+  const content = Buffer.from('asset data'), header = Buffer.alloc(12);
   header.write('EPC98PK1');
-  const make = path => {
+  const make = (path, payload = content) => {
     const index = Buffer.from(JSON.stringify({game:'th03', schema:'eagler-touhou/pc98-content/1',
       files:[{path, offset:0, bytes:payload.length, sha256:createHash('sha256').update(payload).digest('hex')}]}));
     header.writeUInt32LE(index.length,8);
@@ -21,8 +21,18 @@ test('native TH03 publication rejects validly hashed legacy disks and corrupted 
   assert.doesNotThrow(() => validateNativeTH03Data(native));
   assert.deepEqual(th03StoryLanguageOptions(make('native-th03/TH3EN.DAT')).map(({id})=>id), ['ja','lang_en']);
   const review = make('native-th03/story/zh-CN.t3sb');
-  assert.throws(() => th03StoryLanguageOptions(review), /local story preview/);
-  assert.deepEqual(th03StoryLanguageOptions(review,{localPreview:true}).map(({id})=>id), ['ja','lang_zh-hans']);
+  assert.throws(() => th03StoryLanguageOptions(review), /pre-rendered/);
+  assert.throws(() => th03StoryLanguageOptions(make('native-th03/glyphs.bin',Buffer.from('T3UFN001'))), /pre-rendered/);
+  assert.throws(() => th03StoryLanguageOptions(make('native-th03/FONT.ROM')), /pre-rendered/);
+  assert.throws(() => th03StoryLanguageOptions(make('native-th03/AZINN.DAT')), /pre-rendered/);
+  const prefix = Buffer.from('T3ST0001\x01\x1c\x29\x01','ascii');
+  const run = Buffer.alloc(18);
+  run.writeUInt16LE(1, 8); run.writeUInt16LE(1, 10); run.writeUInt16LE(1, 14);
+  const catalog = Buffer.concat([prefix,...Array(28).fill(run),Buffer.alloc(297 * 2)]);
+  const hans = 'native-th03/story/zh-CN.t3st';
+  assert.deepEqual(th03StoryLanguageOptions(make(hans,catalog)).map(({id})=>id), ['ja','lang_zh-hans']);
+  assert.throws(() => th03StoryLanguageOptions(make(hans,catalog.subarray(0,-1))), /Unicode story catalog/);
+  assert.throws(() => th03StoryLanguageOptions(make('native-th03/story/zh-TW.t3st',catalog)), /Unicode story catalog/);
   assert.throws(() => validateNativeTH03Data(make('disks/3-jp.hdi.gz')), /native-th03/);
   native[native.length-1] ^= 1;
   assert.throws(() => validateNativeTH03Data(native), /Corrupt TH03 DATA asset/);

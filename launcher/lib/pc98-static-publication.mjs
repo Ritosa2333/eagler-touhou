@@ -3,10 +3,12 @@ import {cp, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
-import {availableStoryLanguages} from './contracts/th03-story-languages.mjs';
+import {availableStoryLanguages,assertStoryText,storyLanguages} from './contracts/th03-story-languages.mjs';
+import {replayPatchPath,replayPatchTextHash} from '../../ports/th03/web/native-text-assets.mjs';
+import {obsoleteGlyphAsset} from '../../ports/th03/web/managed-data.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-export function validateNativeTH03Data(bytes) {
+export function validateNativeTH03Data(bytes, {hosted = false} = {}) {
   if (bytes.length < 14 || bytes.length > 1024 * 1024 * 1024 || bytes.subarray(0,8).toString() !== 'EPC98PK1') throw Error('Invalid TH03 DATA header');
   const size = bytes.readUInt32LE(8), base = 12 + size;
   if (size < 2 || size > 4 * 1024 * 1024 || base > bytes.length) throw Error('Invalid TH03 DATA manifest size');
@@ -19,18 +21,26 @@ export function validateNativeTH03Data(bytes) {
     if (/[\\:\0?#]/.test(path) || path.split('/').some(part => !part || part === '.' || part === '..') ||
         seen.has(path) || offset !== end || !Number.isSafeInteger(length) || length <= 0 || base + end + length > bytes.length) throw Error('Invalid TH03 DATA entry');
     seen.add(path);
-    if (hash(bytes.subarray(base+end,base+end+length)) !== sha256) throw Error('Corrupt TH03 DATA asset: ' + path);
+    const body = bytes.subarray(base+end,base+end+length);
+    if (hash(body) !== sha256) throw Error('Corrupt TH03 DATA asset: ' + path);
+    if (hosted) {
+      const magic = body.subarray(0, 8).toString('ascii');
+      if (obsoleteGlyphAsset(path) || (path === replayPatchPath && sha256 !== replayPatchTextHash) ||
+          /^(?:T3SB0001|T3UFN001|T3CSP001|T3PFNT1|T3PGJ1)/.test(magic)) throw Error('TH03 pre-rendered glyph banks cannot be included in new DATA');
+      if (path.startsWith('native-th03/story/')) {
+        const language = storyLanguages.find(item => item.path === path);
+        if (!language) throw Error('Unsupported TH03 story asset: ' + path);
+        assertStoryText(body, language.locale);
+      }
+    }
     end += length;
   }
   if (base + end !== bytes.length) throw Error('Invalid TH03 DATA length');
   return seen;
 }
 
-export function th03StoryLanguageOptions(bytes, {localPreview = false} = {}) {
-  const paths = validateNativeTH03Data(bytes);
-  if (!localPreview && [...paths].some(path => path.startsWith('native-th03/story/'))) {
-    throw Error('TH03 local story preview packs cannot be included in hosted DATA');
-  }
+export function th03StoryLanguageOptions(bytes) {
+  const paths = validateNativeTH03Data(bytes, {hosted:true});
   return availableStoryLanguages(paths).map(({id, title}) => ({id, title, pack:null}));
 }
 const diskNames = Object.freeze({

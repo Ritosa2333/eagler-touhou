@@ -77,7 +77,7 @@ export async function createDevelopmentSiteManifestFromContent(content, { netpla
     };
     if(game==='th03' && declaration.data.source && !declaration.data.identity) {
       games[game].languages=[];
-      games[game].languageOptions=th03StoryLanguageOptions(await readFile(resolve(sourceRoot,declaration.data.source)),{localPreview:true});
+      games[game].languageOptions=th03StoryLanguageOptions(await readFile(resolve(sourceRoot,declaration.data.source)));
     } else if(declaration.languagePackDirectory){
       const directory=resolve(sourceRoot,declaration.languagePackDirectory),catalog=JSON.parse(await readFile(resolve(directory,'catalog.json'),'utf8'));
       if(catalog.schema!=='eagler-touhou/thcrap-static-catalog/1'||catalog.game!==game||!Array.isArray(catalog.languages))throw Error(`${game}: invalid development language catalog`);
