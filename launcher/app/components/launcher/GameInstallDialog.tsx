@@ -9,7 +9,7 @@ import {useLocale} from '../../i18n';
 import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
-import {oggStartup} from '../../services/game-music-selection';
+import {installedMusicPreference,oggStartup} from '../../services/game-music-selection';
 import {gameDataFileAccept} from '../../services/browser-ports';
 import {preparationErrorText, type PreparationProgress} from '../../services/package-acquisition';
 import {ConfirmationDialog} from '../ConfirmationDialog';
@@ -124,7 +124,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
     // another game's preferences while an import is finishing.
     if (session.settings.getSnapshot()?.gameId!==job.game) return;
     const midi=session.settings.getSnapshot()?.context.musicAvailability.midiAvailable;
-    session.settings.setMusic(withMusic?'ogg-stream':midi?'midi':'none',{prepare:withMusic});
+    session.settings.setMusic(installedMusicPreference(job.game,withMusic,!!midi),{prepare:withMusic});
     session.settings.setLanguage(languages.find(language=>plan?.languages.some(entry=>entry.id===language))??'ja');
   }
   async function importSelection(files:File[]) {

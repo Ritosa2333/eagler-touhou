@@ -1,4 +1,4 @@
-import {replayPatchPath,stripReplayPatchLetters} from './native-text-assets.mjs';
+import {replayPatchPath,stripReplayPatchPauseLetters} from './native-text-assets.mjs';
 export const DATA_SCHEMA = 'eagler-touhou/pc98-content/1';
 export const DATA_MAGIC = 'EPC98PK1';
 export const obsoleteGlyphAsset = path => /^native-th03\/(?:FONT\.ROM|PODDUI\/(?:T3UFN001|T3CSP001-ES-TEST)\.BIN)$/i.test(path) || /\.t3sb$/i.test(path);
@@ -6,9 +6,9 @@ export async function readNativeAsset(content,path) {
   const response = await content.fetch(path);
   if(!response.ok) throw Error('缺少游戏资源：'+path);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  return path === replayPatchPath ? stripReplayPatchLetters(bytes) : bytes;
+  return path === replayPatchPath ? stripReplayPatchPauseLetters(bytes) : bytes;
 }
-let nativeFont, nativeEncoding, nativeMenuFont;
+let nativeFont, nativeEncoding;
 export function loadNativeFont() {
   return nativeFont ??= fetch(new URL('./fonts/game.otf', import.meta.url)).then(async response => {
     if (!response.ok) throw Error('TH03 Runtime is missing Unifont');
@@ -20,17 +20,13 @@ export function loadNativeFont() {
 }
 export async function installNativeFont(fs) {
   fs.mkdirTree('/content/PODDUI');
-  const [font,encoding,menuFont] = await Promise.all([loadNativeFont(), nativeEncoding ??=
+  const [font,encoding] = await Promise.all([loadNativeFont(), nativeEncoding ??=
     fetch(new URL('./fonts/cp932.bin', import.meta.url)).then(response => {
       if (!response.ok) throw Error('TH03 Runtime is missing its CP932 map');
-      return response.arrayBuffer();
-    }), nativeMenuFont ??= fetch(new URL('./fonts/menu.ttf', import.meta.url)).then(response => {
-      if (!response.ok) throw Error('TH03 Runtime is missing its menu outline font');
       return response.arrayBuffer();
     })]);
   fs.writeFile('/content/PODDUI/unifont.otf', new Uint8Array(font));
   fs.writeFile('/content/PODDUI/cp932.bin', new Uint8Array(encoding));
-  fs.writeFile('/content/PODDUI/menu.ttf', new Uint8Array(menuFont));
 }
 export const DATA_LAYOUT_SPEC = Object.freeze({schema: DATA_SCHEMA, magic: DATA_MAGIC, header: 'magic8+manifestBytesLE32+utf8JSON', files: 'relative-path+offset+bytes+sha256', contentRoot: 'native-th03/', engine: 'th03-classic/1'});
 const text = new TextDecoder('utf-8', {fatal: true});

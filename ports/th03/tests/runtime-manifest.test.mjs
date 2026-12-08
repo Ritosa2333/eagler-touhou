@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {writeRuntimeGeneration} from '../../../launcher/lib/runtime-generations.mjs';
 import {runtimeFileNames} from '../../../launcher/lib/runtime-release.mjs';
+import {stripReplayPatchPauseLetters} from '../web/native-text-assets.mjs';
 
 const script=fileURLToPath(new URL('../scripts/build-eagler.mjs',import.meta.url));
 const font=fileURLToPath(new URL('../../../common/fonts/msgothic.ttc',import.meta.url));
@@ -18,6 +19,18 @@ const run=(...args)=>promisify(execFile)(process.execPath,[script,...args],{
 });
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+test('TH03 keeps Replay Patch title lettering but removes the pause font from DATA',()=>{
+ const archive=Buffer.alloc(157532,0xa5);
+ archive.write('T3PFNT1\0',89014);
+ archive.write('T3PGJ1\0',92182);
+ const clean=stripReplayPatchPauseLetters(archive);
+ assert.deepEqual(Buffer.from(clean.subarray(89014,92182)),archive.subarray(89014,92182));
+ assert(clean.subarray(92182+32,93462).every(byte=>byte===0));
+ assert.deepEqual(Buffer.from(clean.subarray(93462)),archive.subarray(93462));
+ assert(archive.subarray(92182+32,93462).every(byte=>byte===0xa5));
+ assert.deepEqual(clean,stripReplayPatchPauseLetters(clean));
+});
 
 test('TH03 Runtime rebundles all executable dependencies without changing installed DATA',async()=>{
  const root=await mkdtemp(join(tmpdir(),'th03-runtime-manifest-'));
@@ -49,8 +62,6 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   assert(!installed.includes(Buffer.from('T3UFN001.BIN')));
   assert(!installed.includes(Buffer.from('FONT.ROM')));
   assert.deepEqual(await readFile(join(build,'fonts/game.otf')),await readFile(font));
-  assert.deepEqual(await readFile(join(build,'fonts/menu.ttf')),await readFile(font));
-  assert.deepEqual(await readFile(join(build,'fonts/menu.LICENSE.html')),await readFile(fontLicense));
   const cp932=await readFile(join(build,'fonts/cp932.bin'));
   assert.equal(cp932.length,65536*2);
   assert.equal(String.fromCharCode(cp932.readUInt16LE(0x82a0*2)),'あ');

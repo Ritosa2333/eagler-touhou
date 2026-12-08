@@ -437,7 +437,7 @@ test('TH05 album acquisition includes its declared soundtrack files', async () =
 
 
 
-for(const game of ['th01','th02','th03','th04']) test(`${game} original mode never attaches cached album or downloads it in background`,async()=>{
+for(const game of ['th01','th02','th03','th04']) test(`${game} original mode mounts cached tracks only when the game can switch to Akyu`,async()=>{
   const current=generation({ogg:['track-1','track-2','track-3','track-4']});
   current.game=current.descriptor.game=game;current.descriptor.runtimeRequirement.target=game;
   if(game==='th03')current.descriptor.runtimeRequirement.dataLayout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
@@ -445,9 +445,10 @@ for(const game of ['th01','th02','th03','th04']) test(`${game} original mode nev
   const f=acquisitionFixture({current,testBuild:true}),r=runtimeFixture();
   const state=settingsFixture({productId:game,music:'ogg-stream'});
   const prepared=await api.prepareGame(gameInput(f,state,{productId:game,runtime:r.service}));
-  assert.equal(prepared.plan.localOgg,undefined);
+  const album=game==='th03'?['track-1','track-2','track-3','track-4']:undefined;
+  assert.deepEqual(prepared.plan.localOgg?.fileIds,album);
   assert.equal(prepared.plan.configure.options.musicSource,'original');
-  assert.equal(r.outbound.filter(m=>m.command==='resources').flatMap(m=>m.resources).filter(x=>x.path.includes('track-')).length,0);
+  assert.equal(r.outbound.filter(m=>m.command==='resources').flatMap(m=>m.resources).filter(x=>x.path.includes('track-')).length,album?.length??0);
   assert.equal(f.calls.some(call=>call.startsWith('install')),false);
 });
 

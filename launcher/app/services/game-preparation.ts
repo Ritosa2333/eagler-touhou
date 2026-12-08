@@ -251,16 +251,26 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   });
   if (input.optionalDownloadSignal?.aborted) music = 'none';
   const demandMusic = usesOnDemandOgg(generation,input.productId);
-  if (!demandMusic) ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
+  // Solo offers the soundtrack switch even when the session starts with FM.
+  // Prepare Akyu as a resource, without changing the active soundtrack.
+  const inGameAlbum = settings.gameId === 'th03' && !isMultiplayerProductId(input.productId) && oggMusic(music);
+  let albumReady = false;
+  if (!demandMusic) {
+    const prepared = await ensureOggStartup({generation, productId: input.productId, music: inGameAlbum ? 'ogg-akyu' : music, acquisition, signal: input.signal,
     completeSet: completeOgg,
     downloadSignal: input.optionalDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,
-    translate: t, onProgress: input.onProgress, onWarning: input.onWarning}));
+    translate: t, onProgress: input.onProgress, onWarning: input.onWarning});
+    generation = prepared.generation;
+    albumReady = inGameAlbum && prepared.music === 'ogg-akyu';
+    if (!inGameAlbum || music === 'ogg-akyu') music = prepared.music;
+  }
   guard();
   if (input.optionalDownloadSignal?.aborted) music = 'none';
   if (music !== 'none' && PRODUCT_GAMES[settings.gameId].musicCapabilities.midi) await input.prepareMidi(music);
   guard();
-  const useOptionalAlbum = !('embeddedOgg' in musicPolicy && musicPolicy.embeddedOgg === true) || music === 'ogg-akyu';
-  const ids = !demandMusic && generation && oggMusic(music) && useOptionalAlbum ? runtimeOggFileIds(generation.descriptor, input.productId).filter(id => !!generation!.files[id]?.objectId) : [];
+  const useOptionalAlbum = !('embeddedOgg' in musicPolicy && musicPolicy.embeddedOgg === true) || music === 'ogg-akyu' || albumReady;
+  const ids = !demandMusic && generation && oggMusic(music) && useOptionalAlbum
+    ? runtimeOggFileIds(generation.descriptor, input.productId).filter(id => !!generation!.files[id]?.objectId) : [];
   const options = gameRuntimeOptions(input, language, music, host);
   const th128 = initial.game === 'th128' ? th128InstalledConfigure(language, music,
     gameRuntimeOptions(input, th128LanguageAvailable(language) ? TH128_INSTALLED_LANGUAGE : language, music, host),
@@ -276,7 +286,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     configure: th128?.configure ?? {language, music: musicTransport(music), resources: demandMusic || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
       runtimeResources: remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
     ...(generation ? {resourceFileIds: packageResourceIds(generation)} : {}),
-    ...(ids.length ? {localOgg: {fileIds: oggStartup(generation!, {productId: input.productId, completeSet: completeOgg, music}).fileIds, fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
+    ...(ids.length ? {localOgg: {fileIds: oggStartup(generation!, {productId: input.productId, completeSet: completeOgg || albumReady, music}).fileIds, fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
     launcherControls: launcherControls()};
   const resource = runtimePack ? `${entry?.title || entry?.id || t('language.fallbackName')} ${t('settings.language')}`
     : `${musicModeLabel(music, t)} ${t('settings.music')}`;

@@ -6,11 +6,16 @@ import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const replayQa=process.env.TH03_REPLAY_QA==='1',focusQa=process.env.TH03_FOCUS_QA==='1',akyuQa=process.env.TH03_AKYU_QA==='1';
+const fromFm=process.env.TH03_AKYU_FROM_FM==='1';
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
 const out=resolve(import.meta.dirname,'../.cache/launcher-browser');await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling']});
 const page=await browser.newPage();await page.setViewport({width:1360,height:900});
-const errors=[],events=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message);});
+const errors=[],events=[],downloadedTracks=new Set();page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message);});
+page.on('requestfinished',request=>{
+  const match=new URL(request.url()).pathname.match(/\/__development-content\/[^/]+\/(\d{2}\.ogg)$/);
+  if(match&&request.response()?.ok())downloadedTracks.add(match[1]);
+});
 page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text());});
 await page.exposeFunction('recordRuntimeEvent',m=>events.push(m));
 await page.evaluateOnNewDocument((replayQa,akyuQa)=>{
@@ -50,16 +55,22 @@ try{
   if(akyuQa){
     const option='.install-resource-music [role="checkbox"]';
     await page.waitForSelector(option,{visible:true});
-    if((await page.$eval(option,node=>node.getAttribute('aria-checked')))!=='true')await page.click(option);
+    const checked=(await page.$eval(option,node=>node.getAttribute('aria-checked')))==='true';
+    if(checked===fromFm)await page.click(option);
   }
   await page.click(download);
   await page.waitForSelector('.game-install-dialog',{hidden:true,timeout:90000});
+  if(akyuQa&&!fromFm){
+    const until=Date.now()+90000;
+    while(downloadedTracks.size<21&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,150));
+    assert.equal(downloadedTracks.size,21,'the shared install checkbox downloads all 21 tracks before launch');
+  }
   await page.waitForSelector('#launch:enabled',{timeout:90000});
   await page.click('#gameSettingsOpen');
   await page.waitForSelector('#musicSelect-trigger',{visible:true});
   console.log('music',await page.$$eval('#musicSelect option',nodes=>nodes.map(n=>({value:n.value,disabled:n.disabled}))));
-  const music=akyuQa?'ogg-akyu':await page.$$eval('#musicSelect option',nodes=>nodes.find(n=>!n.disabled&&n.value!=='none')?.value);
-  await page.select('#musicSelect',music);
+  if(akyuQa&&!fromFm)assert.equal(await page.$eval('#musicSelect',node=>node.value),'ogg-akyu','the installer selects Akyu');
+  else await page.select('#musicSelect','ogg-stream');
   await page.click('.book-game-settings-back');
   await page.waitForFunction(()=>document.querySelector('#launch')?.disabled===false);
   await page.click('#launch');
@@ -92,14 +103,45 @@ try{
     };
     assert.equal(await frame.evaluate(()=>__eaglerPC98Content.optional.size),21);
     await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.unlock());
-    await waitAudio(1,'op');
+    if(fromFm){
+      assert.equal(await frame.evaluate(()=>__eaglerPC98Options().musicSource),'original');
+      await frame.waitForFunction(async()=>{
+        const {audio}=(await import('./managed-native-solo.mjs')).managedAPI.health();
+        return audio.music==='op'&&audio.musicPlaying&&!window.__th03AlbumProbe;
+      });
+    }else await waitAudio(1,'op');
     await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=150);
     await canvas.focus();
-    const start=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame);
-    await page.keyboard.press('Enter',{delay:150}); // Open the title menu.
-    await frame.waitForFunction(async start=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=start+30,{},start);
+    const waitFrames=async target=>frame.waitForFunction(async target=>{
+      const state=(await import('./managed-native-solo.mjs')).managedAPI.health();
+      return !state.running||state.gameFrame>=target;
+    },{},target).then(async()=>{
+      assert((await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health())).running,'TH03 is still running');
+    });
+    const press=async key=>{
+      const tick=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame);
+      await page.keyboard.down(key);
+      await waitFrames(tick+5);
+      await page.keyboard.up(key);
+      await waitFrames(tick+30);
+    };
+    if(fromFm){
+      // Open the menu and highlight Option, as in the native story browser test.
+      for(let i=0;i<7;i++)await press('ArrowDown');
+    }else{
+      await waitFrames(220);
+      await press('Enter');
+    }
     const title=await canvas.evaluate(node=>node.toDataURL().split(',')[1]);
     await writeFile(resolve(out,'native-title.png'),Buffer.from(title,'base64'));
+    if(fromFm){
+      for(const key of ['KeyZ','ArrowDown','ArrowDown','ArrowDown','KeyZ',
+        'ArrowDown','ArrowDown','ArrowDown','ArrowLeft'])await press(key);
+      await waitAudio(2,'op');
+      await press('Escape');await press('Escape');
+      await waitAudio(1,'op');
+      await press('ArrowDown');await press('ArrowDown');
+    }
     await page.keyboard.press('Enter',{delay:150}); // Select Start.
     await waitAudio(3,'select');
     const selection=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame);
