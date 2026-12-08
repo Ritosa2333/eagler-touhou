@@ -833,7 +833,6 @@
 | 许可证与声明 | [ports/th128/NOTICE.md](../ports/th128/NOTICE.md) | 来源、许可与分发范围 |
 | 许可证与声明 | [ports/th128/docs/research/replay-license.txt](../ports/th128/docs/research/replay-license.txt) | MIT License |
 | 许可证与声明 | [ports/th128/licenses/EAGLER-TOUCH-NOTICE.md](../ports/th128/licenses/EAGLER-TOUCH-NOTICE.md) | Eagler Touhou touch source attribution |
-| 许可证与声明 | [ports/th128/licenses/FreeType-FTL.txt](../ports/th128/licenses/FreeType-FTL.txt) | The FreeType Project LICENSE |
 | 许可证与声明 | [ports/th128/licenses/THPRAC-MIT.txt](../ports/th128/licenses/THPRAC-MIT.txt) | MIT License |
 | 许可证与声明 | [ports/th128/licenses/Tweet-META-MIT.txt](../ports/th128/licenses/Tweet-META-MIT.txt) | MIT License |
 | 许可证与声明 | [ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt](../ports/th128/licenses/eagler-touhou-launcher-GPL-3.0.txt) | GNU GENERAL PUBLIC LICENSE |

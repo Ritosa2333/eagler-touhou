@@ -27,7 +27,6 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSy
 import { dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { selectRuntimeCore } from '../site/runtime/runtime-core.mjs';
-import { minchoRasterFiles } from './build-mincho-raster.mjs';
 
 export const DEPLOYMENT_SCHEMA = 'th128-online-deployment/1';
 export const DEPLOYMENT_FILE = 'deployment.json';
@@ -62,7 +61,6 @@ export const SITE_FILES = Object.freeze([
   'runtime/local-launch-panel.mjs',
   'runtime/local-player-settings.mjs',
   'runtime/local-player-tools.mjs',
-  'runtime/original-mincho-raster.mjs',
   'runtime/original-title-scenes.mjs',
   'runtime/thprac128.mjs',
   'runtime/thprac128-catalog.mjs',
@@ -465,21 +463,6 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
       checkArtifact(bytes, fast.artifacts[name], label);
       payload.set(relative, bytes);
     }
-  }
-
-  if (Object.hasOwn(buildJson, 'minchoRaster')) {
-    for (const name of minchoRasterFiles) {
-      const expected = buildJson.minchoRaster?.[name];
-      if (!Number.isSafeInteger(expected?.bytes) || expected.bytes < 1 || !/^[a-f0-9]{64}$/.test(expected.sha256)) {
-        fail(name + ' identity missing or invalid in the core manifest');
-      }
-      const source = resolveInside(join(core, 'site'), name, 'original font rasterizer');
-      const bytes = readBytes(source, name);
-      checkArtifact(bytes, expected, name);
-      payload.set(name, bytes);
-    }
-    payload.set('licenses/freetype-ftl.txt',
-      readBytes(fileURLToPath(new URL('../licenses/FreeType-FTL.txt', import.meta.url)), 'FreeType license'));
   }
 
   // 4. Resource archive identity.

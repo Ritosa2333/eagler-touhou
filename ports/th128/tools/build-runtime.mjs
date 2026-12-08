@@ -167,7 +167,6 @@ async function build({wasmEh=false}={}) {
   const built=spawnSync(python,[compiler,...sources,...compilerFlags,'-o',path.join(buildOutput,'core.mjs')],{cwd:root,stdio:'inherit',env:environment});
   if(built.status!==0){process.exitCode=built.status??1;return;}
   if(JSON.stringify(describeCoreInputs({wasmEh}))!==JSON.stringify(input))throw new Error('TH128 sources changed during compilation.');
-  const mincho = wasmEh ? new Map() : (await import('./build-mincho-raster.mjs')).buildMinchoRaster();
   const artifacts=Object.fromEntries(['core.mjs','core.wasm'].map(name=>{
     const bytes=fs.readFileSync(path.join(buildOutput,name));return [name,{bytes:bytes.length,sha256:hash(bytes)}];
   }));
@@ -186,14 +185,8 @@ async function build({wasmEh=false}={}) {
     fs.unlinkSync(path.join(buildOutput,name));
   }
   fs.rmdirSync(buildOutput);
-  const minchoRaster = {};
-  for (const [name,bytes] of mincho) {
-    fs.writeFileSync(path.join(target,name),bytes);
-    minchoRaster[name] = {bytes:bytes.length,sha256:hash(bytes)};
-  }
   const manifest={schema:receiptSchema,game:'th128',compiler:'emscripten4.0.22',generation,
-    entry:`runtime/builds/${generation}/core.mjs`,packageDataLayout,sourceFiles,hostInputs,compilerFlags,artifacts,
-    ...(!wasmEh ? {minchoRaster} : {})};
+    entry:`runtime/builds/${generation}/core.mjs`,packageDataLayout,sourceFiles,hostInputs,compilerFlags,artifacts};
   const manifestStage=path.join(output,`.build-${process.pid}.json`);
   fs.writeFileSync(manifestStage,JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
   fs.renameSync(manifestStage,path.join(output,wasmEh?'wasm-eh-build.json':'build.json'));

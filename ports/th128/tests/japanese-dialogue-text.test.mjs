@@ -3,74 +3,47 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createJapaneseDialoguePainter} from '../site/runtime/shared-text.mjs';
 
-test('original Japanese can start when MS Gothic or both Windows fonts are missing', async () => {
+test('Japanese stage preparation waits for the shared fonts', async () => {
   const source=readFileSync(new URL('../site/play.mjs',import.meta.url),'utf8');
   const start=source.indexOf('async function ensureOriginalStageTextFont(');
   const end=source.indexOf('async function prepareOriginalStageTextRasters(',start);
   assert.ok(start>=0&&end>start);
-  const bind=new Function('FontFace','document','thcrapLocalization',`
-    const originalStageFontLoads=new Map();
-    let originalJapaneseMinchoFamily;
+  const bind=new Function('loadSharedFonts',`
     ${source.slice(start,end)}
-    return {load:ensureOriginalStageTextFont, mincho:()=>originalJapaneseMinchoFamily};
+    return ensureOriginalStageTextFont;
   `);
-  for(const minchoAvailable of [true,false]){
-    const registered=[];
-    class LocalFace {
-      constructor(family){this.family=family;}
-      async load(){
-        if(this.family!=='TH128OriginalMincho'||!minchoAvailable)throw new DOMException('Local font unavailable','NetworkError');
-        return this;
-      }
-    }
-    const loader=bind(LocalFace,{fonts:{add:face=>registered.push(face.family)}},()=>null);
-    await loader.load('ja');
-    await loader.load('ja');
-    assert.deepEqual(registered,minchoAvailable?['TH128OriginalMincho']:[]);
-    assert.equal(loader.mincho(),minchoAvailable?'TH128OriginalMincho':undefined);
-  }
+  const signal = new AbortController().signal;
+  const settled = Promise.withResolvers();
+  const load = bind(options => {
+    assert.equal(options.signal, signal);
+    return settled.promise;
+  });
+  let ready = false;
+  const loading = load('ja',signal).then(() => {ready = true;});
+  await Promise.resolve();
+  assert.equal(ready, false);
+  settled.resolve();
+  await loading;
+  assert.equal(ready, true);
 });
 
 test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when cached', () => {
-  const surfaces = [], glyphs = [], uploads = [], draws = [], sourceOptions = [], resamples = [];
+  const surfaces = [], glyphs = [], uploads = [], draws = [], resamples = [];
   const makeCanvas = () => {
-    const canvas = {width: 0, height: 0, getContext: (_type, options) => ({
-      measureText: () => ({width: 72}),
-      fillRect(...args) {sourceOptions.push([options, this.fillStyle, ...args]);},
+    const canvas = {width: 0, height: 0, getContext: () => ({
       fillText(...args) {glyphs.push([this.font, ...args]);},
       drawImage(...args) {resamples.push([canvas, this.imageSmoothingEnabled, ...args]);},
       getImageData() {
         const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
-        if (glyphs.at(-1)?.[0].includes('TH128OriginalMincho')) {
-          for (let y = 8; y <= 10; y++) {
-            for (let x = 6; x <= 9; x++) {
-              const firstSample = (y * 4 * canvas.width + x * 4) * 4 + 3;
-              data[firstSample] = 120;
-              data[firstSample + 4] = 255;
-            }
-          }
-          data[3] = 255;
-          data[7] = 119;
-        } else if (glyphs.at(-1)?.[1] === '・') {
-          for (let y = 8; y <= 10; y++) {
-            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 3] = 255;
-          }
-        } else if (glyphs.at(-1)?.[1] === '半') {
-          for (let y = 0; y < canvas.height; y++) {
-            for (let x = 0; x < canvas.width; x++) {
-              data[4 * (y * canvas.width + x) + 1] = x < 19 ? 255 : 0;
-            }
-          }
-        } else if (glyphs.at(-1)?.[1] === '縁') {
-          for (let y = 0; y < canvas.height - 1; y++) {
-            for (let x = 0; x < canvas.width; x++) {
-              data[4 * (y * canvas.width + x) + 1] = 255;
-            }
-          }
-        } else {
-          for (let index = 0; index < data.length; index += 4) {
-            data[index + 1] = 239;
-            data[index + 3] = 255;
+        const character = glyphs.at(-1)?.[1];
+        for (let y = 0; y < canvas.height / 4; y++) {
+          for (let x = 0; x < canvas.width / 4; x++) {
+            if (character === '・' && (y < 8 || y > 10 || x < 6 || x > 9)) continue;
+            if (character === '半' && x < 19) continue;
+            if (character === '縁' && y < 43) continue;
+            const firstSample = (y * 4 * canvas.width + x * 4) * 4 + 3;
+            data[firstSample] = 120;
+            data[firstSample + 4] = 255;
           }
         }
         return {data};
@@ -92,11 +65,11 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   paint(context, line);
   paint(context, {...line, y: 280, alpha: 0.5});
   assert.deepEqual(glyphs.map(([, character, x, y]) => [character, x, y]), [
-    ['居', 0, 2], ['A', 40, 2], ['る', 60, 2],
+    ['居', 0, 144], ['A', 160, 144], ['る', 240, 144],
   ]);
-  assert.ok(glyphs.every(([font]) => /^400 40px .*MS Mincho/.test(font)));
-  assert.deepEqual(sourceOptions, [[{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 100, 44]]);
-  assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[100,44],[50,20]]);
+  const families = ' "TH128 MS Gothic", "TH128 Unifont", sans-serif';
+  assert.ok(glyphs.every(([font]) => font === '160px' + families));
+  assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[400,176],[50,20]]);
   assert.equal(uploads.length, 1);
   assert.ok(uploads[0].data.every((value, index) => {
     const x = Math.floor(index / 4) % uploads[0].width;
@@ -111,11 +84,12 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
 
   paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18});
   assert.deepEqual(glyphs.slice(3).map(([, character, x, y]) => [character, x, y]), [
-    ['・', 0, 2], ['・', 36, 2], ['・', 72, 2], ['・', 108, 2],
+    ['・', 0, 60], ['・', 4, 60], ['・', 144, 60], ['・', 148, 60],
+    ['・', 288, 60], ['・', 292, 60], ['・', 432, 60], ['・', 436, 60],
   ]);
-  assert.ok(glyphs.slice(3).every(([font]) => /^700 15px .*MS Mincho/.test(font)));
-  assert.equal(surfaces[3].height, 44);
-  assert.deepEqual(draws[3], [surfaces[4], 0, 0, false]);
+  assert.ok(glyphs.slice(3).every(([font]) => font === '60px' + families));
+  assert.deepEqual([surfaces[0].width,surfaces[0].height], [576,176]);
+  assert.deepEqual(draws[3], [surfaces[3], 0, 0, false]);
   const ruby = uploads[1];
   const rgbaAlpha = (x,y) => ruby.data[4 * (y * ruby.width + x) + 3] / 17;
   assert.deepEqual([3,4,5].map(y => [2,3,4,5].map(x => rgbaAlpha(x,y))), [
@@ -129,31 +103,15 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   // D3DX9_42 output for a vertical half-texel edge.
   assert.deepEqual(nibbleColumn(half, 9), [8,8,8,8,8,8,8,8,7,7,7,8,7,7,7,7,8,8,8,8]);
 
-  paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18}, 'TH128OriginalMincho');
-  assert.deepEqual(glyphs.slice(-2), [
-    ['400 60px "TH128OriginalMincho"', '・', 432, 60],
-    ['400 60px "TH128OriginalMincho"', '・', 436, 60],
-  ]);
-  assert.deepEqual([surfaces.at(-2).width,surfaces.at(-2).height], [576,176]);
-  assert.deepEqual(uploads[3].data, ruby.data);
-
   paint(context, {...line, text: '縁'});
   // The original triangle sampler wraps source row 43 into destination row 0.
-  assert.deepEqual(nibbleColumn(uploads[4], 9), [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6]);
+  assert.deepEqual(nibbleColumn(uploads[3], 9), [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6]);
 
-  paint(context, line, 'TH128OriginalMincho');
+  paint(context, {...line, font: 18});
   assert.deepEqual(glyphs.slice(-3), [
-    ['400 160px "TH128OriginalMincho"', '居', 0, 144],
-    ['400 160px "TH128OriginalMincho"', 'A', 160, 144],
-    ['400 160px "TH128OriginalMincho"', 'る', 240, 144],
-  ]);
-  assert.deepEqual([surfaces[7].width, surfaces[7].height], [400,176]);
-
-  paint(context, {...line, font: 18}, 'TH128OriginalMincho');
-  assert.deepEqual(glyphs.slice(-3), [
-    ['400 128px "TH128OriginalMincho"', '居', 0, 120],
-    ['400 128px "TH128OriginalMincho"', 'A', 128, 120],
-    ['400 128px "TH128OriginalMincho"', 'る', 192, 120],
+    ['128px' + families, '居', 0, 120],
+    ['128px' + families, 'A', 128, 120],
+    ['128px' + families, 'る', 192, 120],
   ]);
   assert.equal(uploads.at(-1).width, 40);
 });

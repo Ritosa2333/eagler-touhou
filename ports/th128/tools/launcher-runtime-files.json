@@ -29,7 +29,6 @@
   "runtime/native-normal-postrun.mjs",
   "runtime/native-score-file.mjs",
   "runtime/online-resources.mjs",
-  "runtime/original-mincho-raster.mjs",
   "runtime/original-title-scenes.mjs",
   "runtime/original-bullet-type33-record.mjs",
   "runtime/original-bullet-type33.mjs",

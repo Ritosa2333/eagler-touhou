@@ -1,7 +1,6 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
-import {createJapaneseDialoguePainter,createJapaneseSpellPainter,decodeText,loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
+import {createJapaneseDialoguePainter,createJapaneseSpellPainter,decodeText,loadSharedFonts,textFont,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
-import {loadOriginalMinchoRaster} from './runtime/original-mincho-raster.mjs';
 import {selectRuntimeCore} from './runtime/runtime-core.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
@@ -3734,40 +3733,24 @@ find('#ecl')?.addEventListener('click',async()=>{
   }catch(problem){if(ticket===state.loading&&problem.name!=='AbortError')find('#ecl-result').textContent=problem.message;}
   finally{if(ticket===state.loading)updateControl('#ecl',{disabled:false});}
 });
-const originalStageFontLoads=new Map();
 const drawJapaneseDialogue=createJapaneseDialoguePainter();
 const drawJapaneseSpell=createJapaneseSpellPainter();
-let originalJapaneseMinchoFamily, originalJapaneseRaster;
-let watchingOriginalMincho = false;
-function watchOriginalStageTextFont(variant) {
-  if (watchingOriginalMincho || variant !== 'ja' || thcrapLocalization()) return;
-  watchingOriginalMincho = true;
-  loadOriginalMinchoRaster(raster => {
-    originalJapaneseRaster = raster;
-    state.stageTextPresentation = null;
-    if (state.active && state.worldMode && !state.backgroundPaused) draw();
-  });
-}
-async function ensureOriginalStageTextFont(variant){
+let originalChineseStageFont;
+async function ensureOriginalStageTextFont(variant,signal){
+  if(variant==='ja')return loadSharedFonts({signal});
   if(variant==='en')return;
-  if(!['zh','ja'].includes(variant))throw new Error('Unsupported original text font variant');
-  if(!originalStageFontLoads.has(variant))originalStageFontLoads.set(variant,(async()=>{
+  if(variant!=='zh')throw new Error('Unsupported original text font variant');
+  originalChineseStageFont??=(async()=>{
     const patch=thcrapLocalization();
-    if(variant==='ja'&&!patch){
-      const mincho=await new FontFace('TH128OriginalMincho','local("MS Mincho"), local("ＭＳ 明朝")').load().catch(()=>null);
-      if(mincho){document.fonts.add(mincho);originalJapaneseMinchoFamily=mincho.family;}
-      return mincho?.family??null;
-    }
-    const source=variant==='zh'?'local("SimHei"), local("黑体")':'local("MS Gothic"), local("ＭＳ ゴシック")';
-    const face=new FontFace(variant==='zh'?'TH128OriginalHeiti':'TH128OriginalGothic',source,{style:'normal',weight:'400'});
+    const face=new FontFace('TH128OriginalHeiti','local("SimHei"), local("黑体")',{style:'normal',weight:'400'});
     try{
       await face.load();
       document.fonts.add(face);
       return face.family;
     }
     catch(problem){if(!patch)throw problem;return null;}
-  })());
-  return originalStageFontLoads.get(variant);
+  })();
+  return originalChineseStageFont;
 }
 async function prepareOriginalStageTextRasters(base,variant,signal){
   if(variant!=='zh'||thcrapLocalization())return null;
@@ -3784,11 +3767,6 @@ async function prepareOriginalStageTextRasters(base,variant,signal){
 }
 function disposeOriginalStageTextRasters(bank){
   if(bank)for(const page of bank.pages){page.image.close();page.outlineImage.close();}
-}
-function originalStageTextFamily(variant){
-  if(variant==='en')return 'Arial, sans-serif';
-  if(!originalStageFontLoads.has(variant))throw new Error('Original stage text font is not ready');
-  return variant==='zh'?'"TH128OriginalHeiti", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif':'"TH128OriginalGothic", "TH128 MS Gothic", "TH128 Unifont", sans-serif';
 }
 function enemyAnimationBankLimit(selection,names){
   const expected=['enemy.anm','enemy_ll.anm','boss04.anm','enemy_bf.anm'];
@@ -3892,8 +3870,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
     }
     if(shots){
       const variant=variantSelect.value;
-      watchOriginalStageTextFont(variant);
-      await ensureOriginalStageTextFont(variant);
+      await ensureOriginalStageTextFont(variant,signal);
       preparedTextRasters=await prepareOriginalStageTextRasters(base,variant,signal);
     }
     if(shots){
@@ -5523,11 +5500,12 @@ window.th128Debug={
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
         }else if(originalJapanese){
-          drawJapaneseDialogue(context,line,originalJapaneseMinchoFamily,originalJapaneseRaster?.dialogue);
+          drawJapaneseDialogue(context,line);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;
-          context.font=`400 ${size}px ${originalStageTextFamily(locale)}`;
+          context.font=locale==='ja'?textFont(locale,size):locale==='en'?`${size}px Arial, sans-serif`:
+            `${size}px "TH128OriginalHeiti", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif`;
           context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
           context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(line.text,0,0);
           context.globalAlpha=line.alpha;if(line.alpha>0)context.fillText(line.text,0,0);context.restore();
@@ -5539,12 +5517,12 @@ window.th128Debug={
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{kind:'spell',rawHex:spell.title.map(value=>value.toString(16).padStart(2,'0')).join(''),x:pose.x,y:pose.y,sx:pose.sx,sy:pose.sy,alpha:(pose.color>>>24)/255,outlineAlpha:(pose.color>>>24)/255,align:'right'});
         }else if(originalJapanese){
-          drawJapaneseSpell(context,decodeText(spell.title,'shift_jis'),pose,originalJapaneseMinchoFamily,originalJapaneseRaster?.spell);
+          drawJapaneseSpell(context,decodeText(spell.title,'shift_jis'),pose);
         }else{
           const title=patch?.spells?.[spell.id]??patch?.spells?.[spell.id-(spell.id%4)]
             ??new TextDecoder('shift_jis',{fatal:true}).decode(Uint8Array.from(spell.title));
           context.translate(pose.x,pose.y);context.scale(pose.sx,pose.sy);context.globalAlpha=(pose.color>>>24)/255;
-          context.font=locale==='en'?'18px Arial, sans-serif':'18px "Microsoft YaHei","Yu Gothic",sans-serif';
+          context.font=locale==='ja'?textFont(locale,18):locale==='en'?'18px Arial, sans-serif':'18px "Microsoft YaHei","Yu Gothic",sans-serif';
           context.textAlign='right';context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
           context.strokeText(title,0,0);context.fillText(title,0,0);
         }

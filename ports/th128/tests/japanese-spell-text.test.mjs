@@ -29,12 +29,12 @@ test('Japanese spell names are drawn from a cached 320 by 17 texture at the nati
   };
   const paint = createJapaneseSpellPainter(makeCanvas);
   const pose = {x: 512, y: 42, sx: 1, sy: 1, color: 0xffffffff};
-  paint(target, '月A', pose, 'Original Mincho');
-  paint(target, '月A', {...pose, color: 0x80ffffff}, 'Original Mincho');
+  paint(target, '月A', pose);
+  paint(target, '月A', {...pose, color: 0x80ffffff});
 
   assert.deepEqual(calls, [
-    ['月', 2368, 120, '400 128px "Original Mincho"'],
-    ['A', 2496, 120, '400 128px "Original Mincho"'],
+    ['月', 2368, 120, '128px "TH128 MS Gothic", "TH128 Unifont", sans-serif'],
+    ['A', 2496, 120, '128px "TH128 MS Gothic", "TH128 Unifont", sans-serif'],
   ]);
   assert.deepEqual(texturePixels.map(({width, height}) => [width, height]), [[320, 17]]);
   const pixels = texturePixels[0].data;
@@ -42,16 +42,8 @@ test('Japanese spell names are drawn from a cached 320 by 17 texture at the nati
   assert.ok(pixels.every(channel => channel % 17 === 0));
   assert.deepEqual(drawn, [[surfaces[1], -320, 0, 1], [surfaces[1], -320, 0, 128 / 255]]);
 
-  // A grant during gameplay must replace the cached texture for this same spell.
-  let scans = 0;
-  const reference = text => {
-    assert.equal(text, '月A');
-    scans++;
-    return new Uint8Array(662 * 36);
-  };
-  paint(target, '月A', pose, 'Original Mincho', reference);
-  paint(target, '月A', pose, 'Original Mincho', reference);
-  assert.equal(scans, 1);
-  assert.equal(calls.length, 2);
+  paint(target, '氷A', pose);
+  paint(target, '氷A', pose);
+  assert.equal(calls.length, 4);
   assert.equal(texturePixels.length, 2);
 });

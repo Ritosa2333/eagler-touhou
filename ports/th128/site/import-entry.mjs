@@ -6,7 +6,6 @@ import {bindManagedDatProvider,openManagedDatPackage} from './runtime/managed-da
 import {createReplayFileBridge} from './runtime/replay-file-bridge.mjs';
 import {createPageLaunchContext,installPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {standalonePlayer} from './runtime/standalone-player.mjs';
-import {requestLocalMinchoFont} from './runtime/original-mincho-raster.mjs';
 const main=document.querySelector('main');
 if(main)main.hidden=true;
 const launchQuery=new URLSearchParams(location.search??'');
@@ -71,7 +70,6 @@ async function launch(config=null){
     onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
   else if(localLaunchPanel){
    const settings=localLaunchPanel.settings();
-   if(settings.language==='ja')requestLocalMinchoFont();
    standalonePlayer.configureLocalPlayerLaunch(settings);
    if(settings.openLayout)standalonePlayer.writeLocalPlayerSettings(window,{openLayout:false});
   }

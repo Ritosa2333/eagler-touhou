@@ -131,7 +131,7 @@ test('publishes both backends from a paired manifest and rejects a missing accel
   assert.deepEqual(readFileSync(join(options.outputRoot, fastDirectory, 'core.wasm')), fastWasm);
 });
 
-test('publishes the optional original-font rasterizer only as a verified module and WASM pair', () => {
+test('can package an older core receipt without publishing its retired font rasterizer', () => {
   const dir = join(base, 'original-font-pair');
   const fixture = makeFixture(dir);
   const buildPath = join(fixture.coreRoot, 'site/runtime/build.json');
@@ -152,13 +152,8 @@ test('publishes the optional original-font rasterizer only as a verified module 
   };
   const outputRoot = join(dir, 'out');
   buildOnlineSite({...options, outputRoot});
-  for (const [name, bytes] of Object.entries(sources)) assert.deepEqual(readFileSync(join(outputRoot, name)), bytes);
-  assert.ok(existsSync(join(outputRoot, 'licenses/freetype-ftl.txt')));
-
-  write(join(fixture.coreRoot, 'site/runtime/original-mincho.wasm'), Buffer.from('tampered'));
-  const rejected = join(dir, 'rejected');
-  assert.throws(() => buildOnlineSite({...options, outputRoot: rejected}), /original-mincho[.]wasm.*(bytes|sha256)/);
-  assert.equal(existsSync(rejected), false);
+  for (const name of Object.keys(sources)) assert.equal(existsSync(join(outputRoot, name)), false, name);
+  assert.equal(existsSync(join(outputRoot, 'licenses/freetype-ftl.txt')), false);
 });
 
 test('assembles a complete static root with the game entry as index.html', () => {

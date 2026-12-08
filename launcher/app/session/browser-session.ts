@@ -854,7 +854,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
       pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
       replayManager: {open: async product => {
-        requestOriginalJapaneseFont(product);
         requiredNavigation().openInfoDialog('replayDialog', {replace: true});
         await replays!.open(product);
       },
@@ -953,18 +952,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     }
     return true;
   }
-  const originalFontRequests = new Set<string>();
-  function requestOriginalJapaneseFont(product: ProductId, originalLanguage = false) {
-    if (isMultiplayerProductId(product) || !window.navigator.userActivation?.isActive) return;
-    const game = PRODUCT_GAMES[gameIdForProduct(product)];
-    if (!('originalJapaneseFont' in game) || (!originalLanguage && capturedSettings(product).language !== 'ja')) return;
-    const name = game.originalJapaneseFont;
-    const fonts = (window as Window & {queryLocalFonts?(options: {postscriptNames: string[]}): Promise<unknown>});
-    if (!fonts.queryLocalFonts || originalFontRequests.has(name)) return;
-    originalFontRequests.add(name);
-    void fonts.queryLocalFonts({postscriptNames: [name]}).catch(() => {}).finally(() => originalFontRequests.delete(name));
-  }
-
   function preparationIntent(product: ProductId, multiplayer?: MultiplayerPreparation, externalSignal?: AbortSignal, replayPath?: string) {
     const owner = requiredRuntime(), clickSettings = capturedSettings(product), controller = new AbortController();
     const linked = linkAbortSignals(controller.signal, externalSignal), signal = linked.signal;
@@ -1204,7 +1191,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     return replayPreparation;
   }
   function openReplayViewer(product: ProductId, path?: string, archive?: ReplayEntry): Promise<void> {
-    requestOriginalJapaneseFont(product);
     return (async () => {
       if (!archive && snapshot.competitionReplay) publish({competitionReplay: undefined});
       if (roomSession?.service.suspendPreparation()) replayRoomEpoch = roomSession.service.getSnapshot().epoch;
@@ -1273,7 +1259,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     await activity(() => files!.importFile('replay', file, product));
   }
   async function switchReplayProduct(product: ProductId): Promise<void> {
-    requestOriginalJapaneseFont(product);
     const model = replays, previous = model?.getSnapshot().productId;
     if (!model || !previous || previous === product || !metadata.getSnapshot().products.includes(product)) return;
     const stillOpen = () => model.getSnapshot().open && model.getSnapshot().productId === previous &&
@@ -1294,7 +1279,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   function launch(product: ProductId, skipOptional = false): Promise<void> {
     if (launchPending) return launchPending;
     product = navigation?.syncSelectionFromRoute() ?? settings.getSnapshot()?.context.productId ?? product;
-    requestOriginalJapaneseFont(product, skipOptional);
     let openedRevision: number | undefined;
     launchPending = activity(async () => {
       const owner = requiredRuntime();
