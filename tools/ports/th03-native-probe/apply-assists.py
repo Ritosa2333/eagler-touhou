@@ -55,6 +55,32 @@ replace('include/th03/app/classic/persistence/classic_config.hpp',
 apply_ui_text(root, replace)
 apply_match_text(root, replace)
 
+title_scene = 'src/app/classic/op/classic_op_scene.cpp'
+replace(title_scene, '#include <algorithm>',
+        '#include "th03/eagler_match_ui.hpp"\n\n#include <algorithm>')
+replace(title_scene, 'constexpr std::array<ClassicOpMenuChoice, 6U> classic_menu_choices{',
+        '''bool original_title_glyphs() noexcept
+{
+	return match_ui::language == ClassicLanguage::japanese ||
+		match_ui::language == ClassicLanguage::english;
+}
+
+constexpr std::array<ClassicOpMenuChoice, 6U> classic_menu_choices{''')
+replace(title_scene, 'shadow, clip\n', 'shadow, clip, original_title_glyphs()\n')
+replace(title_scene, 'text(replay_patch_menu_labels[row]),\n\t\t\t\tcolor',
+        'text(replay_patch_menu_labels[row]),\n\t\t\t\tcolor, original_title_glyphs()')
+for credit in ('credit_project', 'credit_patch'):
+    replace(title_scene, f'text(NewClassicMessageId::{credit}), 0U',
+            f'text(NewClassicMessageId::{credit}), 0U, original_title_glyphs()')
+replace(title_scene, '"DOPAMINE ARRANGE", 12U', '"DOPAMINE ARRANGE", 12U, original_title_glyphs()')
+replace(title_scene, '''				present::gaiji_height,
+			}
+		))''', '''				present::gaiji_height,
+			}, original_title_glyphs()
+		))''')
+replace(title_scene, 'raster_, center, top, text, color\n',
+        'raster_, center, top, text, color, original_title_glyphs()\n')
+
 # PODD.CFG v9 uses the formerly reserved high nibble at byte 19 for Chinese.
 # Keep v8 output for the upstream languages and leave YUME.CFG unchanged.
 settings_codec = 'src/app/new_classic/persistence/new_classic_settings.cpp'

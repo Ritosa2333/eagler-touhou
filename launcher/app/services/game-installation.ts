@@ -88,7 +88,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || host?.shared.resourceMode!=='import' && !!source};
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
-    const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
+    // TH03's built-in FM is not the downloadable Akyu album.
+    const embedded = game !== 'th03' && 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     const music = {id:'music',title:t(game === 'th06' && version === 'original' ? 'installResources.musicTh06' : 'installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
@@ -276,7 +277,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
     };
     const demandMusic=usesOnDemandOgg(generation) && !originalResourcesRequireImport(hostManifest,game);
-    if (job.music && !demandMusic && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+    if (job.music && !demandMusic && (game === 'th03' || !('embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg))) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));
@@ -290,7 +291,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         }
       }
       else if ((!ids.length || ids.some(id=>!generation.files[id]?.objectId)) && hostManifest?.shared.resourceMode!=='import') {
-        generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);ids=runtimeOggFileIds(generation.descriptor);
+        if (!ids.length) generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);
+        ids=runtimeOggFileIds(generation.descriptor);
         const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
         for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
           const installed=await installHostedOgg(generation,[id],{...acquisition,getPackageFetch:()=>packageFetch},t,{signal,onTotals:totals,verifyObject:verifier.verify});

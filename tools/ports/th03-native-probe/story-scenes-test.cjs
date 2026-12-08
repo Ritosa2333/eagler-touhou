@@ -16,7 +16,7 @@ async function run() {
   const engine=await require(resolve(module))(), fs=engine.FS;
   await mount(fs,content,'/content');
   fs.mkdirTree('/content/PODDUI'); fs.mkdir('/content/story'); fs.mkdir('/story-samples');
-  for(const name of ['unifont.otf','cp932.bin','menu.ttf']) fs.writeFile('/content/PODDUI/'+name,await readFile(join(ui,name)));
+  for(const name of ['unifont.otf','cp932.bin']) fs.writeFile('/content/PODDUI/'+name,await readFile(join(ui,name)));
   for(const name of ['zh-CN','zh-TW']) fs.writeFile('/content/story/'+name+'.t3st',await readFile(join(packs,name+'.t3st')));
   await mkdir(output,{recursive:true});
   const results=[];

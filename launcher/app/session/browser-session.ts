@@ -30,6 +30,7 @@ import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-upd
 import {createTransferModel} from '../models/transfer';
 import {createGameDownloads, gameDownloadProgress, type GameDownload} from '../models/game-downloads';
 import {createGameInstallation} from '../services/game-installation';
+import {installedMusicPreference} from '../services/game-music-selection';
 import {createGameInstallPreview, isLocalInstallPreview} from '../models/game-install-preview';
 import {createNetworkActivityTracker} from '../../src/launcher/network-activity.mts';
 import {createGameDataImportModel} from '../models/game-data-import';
@@ -393,7 +394,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         const context=settingsContext(game,snapshot.locale);
         if (target===settings) target.refreshContext(context); else target.hydrate(context);
         if (target.getGameVersion(game)===job.version) {
-          if (job.music!==undefined) target.setMusic(job.music?'ogg-stream':context.musicAvailability.midiAvailable?'midi':'none');
+          if (job.music!==undefined) target.setMusic(installedMusicPreference(game,job.music,context.musicAvailability.midiAvailable));
           if (job.languages!==undefined) target.setLanguage(job.languages[0]??'ja');
         }
       }

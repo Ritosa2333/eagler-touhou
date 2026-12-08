@@ -31,7 +31,7 @@ node ports/th03/scripts/dev.mjs
 
 单机在游戏内的「游戏设置」切换连射和低速移动，在「画面设置」切换画面平滑，三项默认开启。低速开启后，按住 Space 才减速。联机由房间统一决定双方是否可低速；连射默认开启，关闭连射只影响自己。画面平滑只插值渲染位置，不改变游戏逻辑或录像输入。
 
-单机「设置 → 声音设置 → 音乐版本」可选择跟随前端、原版、幺乐团，退出设置后保存。要在游戏内即时切换，先从启动器的资源安装界面安装幺乐团 Vol. 4，并在启动器里选择「幺乐团专辑版」后启动。构建时可将 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
+启动器安装时勾选音乐会安装并选用幺乐团 Vol. 4。单机也可用原版 FM 启动，再在游戏内「设置 → 声音设置 → 音乐版本」切换到幺乐团；退出设置后保存。构建时可将 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
 
 ## 更新包
 
@@ -43,7 +43,7 @@ node ports/th03/scripts/dev.mjs
 node launcher/scripts/package-runtime-release.mjs --games=th03 --th03-build=ports/th03/build-eagler --th03-multiplayer-build=ports/th03/build-eagler --output=.cache/th03-runtime-release
 ```
 
-运行时更新更换 Runtime generation；原生 `th03.data` 未变时沿用当前资源包版本，已安装客户端继续使用缓存。旧磁盘包由启动器按站点提供的原生 Package 迁移。新版 Runtime 读标准字体和 CP932 编码映射，不读取旧 `FONT.ROM`、`T3UFN001.BIN` 或 `.t3sb` 剧情位图。Replay Patch 资源保留画面素材、游标和排版宽度，菜单文字由运行时绘制。
+运行时更新更换 Runtime generation；原生 `th03.data` 未变时沿用当前资源包版本，已安装客户端继续使用缓存。旧磁盘包由启动器按站点提供的原生 Package 迁移。新版 Runtime 读标准字体和 CP932 编码映射，不读取旧 `FONT.ROM`、`T3UFN001.BIN` 或 `.t3sb` 剧情位图。日英标题页沿用经校验的 Replay Patch 原始拉丁字形、阴影和间距。中文标题、设置、暂停及其他动态文字依然使用运行时字体。
 
 运行 `node ports/th03/tests/native-solo-browser.mjs` 和 `node ports/th03/tests/native-room-browser.mjs` 可检查主项目单机与双人房间。测试需要已经运行的本地服务。
 
@@ -53,7 +53,7 @@ node launcher/scripts/package-runtime-release.mjs --games=th03 --th03-build=port
 
 在单机游戏内打开 **Options → Language**，用左右键切换。退出设置后生效，选择保存在当前游戏存档。游戏设置、选人页、暂停、结算，以及 **1P vs CPU** 选人后的对战设置和进阶设置跟随游戏语言。入场页脚的原版图案和结算的 Win／Lose 图案保留原样。
 
-日语使用原版资源，英语使用经原生核心校验的 `TH3EN.DAT`（Replay Patch 英译，并非 Wiki 校译）。Replay Patch 比例菜单的拉丁字母使用 Ume Gothic 轮廓按原间距绘制，其余动态字形使用 Unifont。简中与繁中剧情使用 `.t3st` 文本目录：第 8、9 关、角色结局与片尾后共 28 段脚本，以及 99 组胜利台词。目录只保存 UTF-8 文本和原版字格位置；显示时按需绘制，沿用原版换页、输入等待及音乐指令。已随 DATA 提供的语言不需要另行下载或导入语言包。
+日语使用原版资源，英语使用经原生核心校验的 `TH3EN.DAT`（Replay Patch 英译，并非 Wiki 校译）。菜单动态文字使用运行时字体绘制。简中与繁中剧情使用 `.t3st` 文本目录：第 8、9 关、角色结局与片尾后共 28 段脚本，以及 99 组胜利台词。目录只保存 UTF-8 文本和原版字格位置；显示时按需绘制，沿用原版换页、输入等待及音乐指令。已随 DATA 提供的语言不需要另行下载或导入语言包。
 
 校对稿简中取自 [THBWiki](https://thwiki.cc/) 的固定修订，繁中由 OpenCC 转写。构建工具生成 `*.author.json` 文本和 `*.review.json` 校对清单，含来源修订、授权、须校对的原文和字格位置；用 `--edits` 传入同样键名的 JSON 可覆盖对应行。站点构建按已安装的文本目录显示语言；译文人工验收及确认发布授权前，只在本地构建中显式加入这些目录。
 

@@ -62,7 +62,6 @@ New-Item -ItemType Directory -Force -Path $uiPath | Out-Null
 Get-ChildItem -LiteralPath $sourceUi | Where-Object Name -NotIn @('T3UFN001.BIN', 'T3CSP001-ES-TEST.BIN', 'unifont.otf') |
     Copy-Item -Destination $uiPath -Recurse -Force
 Copy-Item -LiteralPath $fontPath -Destination (Join-Path $uiPath 'unifont.otf') -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../../common/fonts/msgothic.ttc') -Destination (Join-Path $uiPath 'menu.ttf') -Force
 & node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {createCp932Map} from './common/tools/cp932.mjs'; writeFileSync(process.argv[1], createCp932Map());" (Join-Path $uiPath 'cp932.bin')
 if ($LASTEXITCODE -ne 0) { throw 'CP932 map build failed' }
 & node (Join-Path $PSScriptRoot 'visual-test.cjs') $output $Content $uiPath

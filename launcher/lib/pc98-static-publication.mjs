@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
 import {availableStoryLanguages,assertStoryText,storyLanguages} from './contracts/th03-story-languages.mjs';
-import {replayPatchPath,replayPatchTextHash} from '../../ports/th03/web/native-text-assets.mjs';
+import {replayPatchPath,replayPatchTextHash,replayPatchTitleHash} from '../../ports/th03/web/native-text-assets.mjs';
 import {obsoleteGlyphAsset} from '../../ports/th03/web/managed-data.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -25,7 +25,7 @@ export function validateNativeTH03Data(bytes, {hosted = false} = {}) {
     if (hash(body) !== sha256) throw Error('Corrupt TH03 DATA asset: ' + path);
     if (hosted) {
       const magic = body.subarray(0, 8).toString('ascii');
-      if (obsoleteGlyphAsset(path) || (path === replayPatchPath && sha256 !== replayPatchTextHash) ||
+      if (obsoleteGlyphAsset(path) || (path === replayPatchPath && sha256 !== replayPatchTitleHash && sha256 !== replayPatchTextHash) ||
           /^(?:T3SB0001|T3UFN001|T3CSP001|T3PFNT1|T3PGJ1)/.test(magic)) throw Error('TH03 pre-rendered glyph banks cannot be included in new DATA');
       if (path.startsWith('native-th03/story/')) {
         const language = storyLanguages.find(item => item.path === path);

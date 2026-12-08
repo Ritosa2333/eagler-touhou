@@ -51,7 +51,7 @@ const server = createServer(async (req, res) => {
   if (path === '/album-title' && album) return res.writeHead(200, {'content-type':'audio/ogg'}).end(album);
   const file = resolve(runtime, path.slice('/game/'.length));
   const type = {'.html':'text/html', '.mjs':'text/javascript', '.js':'text/javascript', '.wasm':'application/wasm',
-    '.json':'application/json', '.otf':'font/otf', '.ttf':'font/ttf', '.bin':'application/octet-stream'}[extname(file)];
+    '.json':'application/json', '.otf':'font/otf', '.bin':'application/octet-stream'}[extname(file)];
   if (!path.startsWith('/game/') || !file.startsWith(runtime + sep) || !type) return res.writeHead(404).end();
   try {
     const bytes = await readFile(file);

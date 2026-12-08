@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {replayPatchPath,stripReplayPatchLetters} from '../../ports/th03/web/native-text-assets.mjs';
+import {replayPatchPath,stripReplayPatchPauseLetters} from '../../ports/th03/web/native-text-assets.mjs';
 
 // Reuse the published resource identity while rebuilding the current adapters.
 // Original resources stay outside the directory Runtime and release archives.
@@ -40,7 +40,7 @@ export async function verifyPc98ResourceReuse({root, game, content, directory}) 
     for (const [path,item] of value.files) {
       if (legacy && game === 'th03' && obsoleteGlyphAsset(path)) continue;
       const sha256 = legacy && game === 'th03' && path === replayPatchPath
-        ? createHash('sha256').update(stripReplayPatchLetters(new Uint8Array(await (await value.fetch(path)).arrayBuffer()))).digest('hex')
+        ? createHash('sha256').update(stripReplayPatchPauseLetters(new Uint8Array(await (await value.fetch(path)).arrayBuffer()))).digest('hex')
         : item.sha256;
       rows.push([path,item.bytes,sha256]);
     }
