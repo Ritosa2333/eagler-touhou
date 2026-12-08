@@ -82,7 +82,7 @@ bool Renderer::initialize(){
  SDL_SetWindowSize(window,640,480);
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
- if(!eagler::presentation::DisableSwapSynchronization()){
+ if(!eagler::presentation::ConfigureSwapSynchronization()){
      failure=SDL_GetError();
      return false;
  }
