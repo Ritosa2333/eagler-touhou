@@ -56,7 +56,7 @@ export function RoomComposition({
   const voteHost = usePlayerLayer ? workspace?.host : workspace?.stage.querySelector('.game-viewport');
   const localReplay = state.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
   const replayResult = state.runtime?.runtimeInfo.replayResult;
-  const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay !== 'versus' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
+  const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay === 'cooperative' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
     !state.replayViewer && !state.th09NetworkOverlayOpen && !replayResult && !localReplay?.inGameReview ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,

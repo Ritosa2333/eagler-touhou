@@ -214,7 +214,7 @@ export const managedAPI={
   const input=globalThis.__eaglerPC98Input;
   input.menuPointer=menuPointer;
   const sessionURL=new URL(options.netplayUrl),session=sessionURL.searchParams.get('room')+'/'+sessionURL.searchParams.get('run');
-  const restartVote=sessionURL.searchParams.get('restartVote')==='1';
+  const restartVote=false;
   const recorder=roomRecorder=createRoomRecorder({restartVote,onSaved:({bytes,match})=>{if(match)parent.__eaglerCaptureReplayV1?.({game:'th03',session,start:match.start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});},focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
   let replaySerial=0,reportedSerial=0,matchStart=-1,matchCharacters,pendingReplayMatch,awaitingSelection=false;
   let spectatorMatch,publication=Promise.resolve(),spectatorGeneration=0,spectatorBetween=false,spectatorFailed=false;

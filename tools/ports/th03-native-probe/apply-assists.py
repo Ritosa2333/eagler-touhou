@@ -933,7 +933,12 @@ extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *
 }
 extern "C" int th03_selection_index(int seat) {
  auto *backend=th03_active_vs_backend;
- return backend && backend->selection && seat>=0 && seat<2 ? backend->selection->local_selection()[static_cast<std::size_t>(seat)] : -1;
+ if(!backend || seat<0 || seat>=2)return -1;
+ if(backend->selection)return backend->selection->local_selection()[static_cast<std::size_t>(seat)];
+ const auto *document=backend->replay_recorder?backend->replay_recorder->document():nullptr;
+ if(!document || !document->metadata)return -1;
+ const auto paletted=document->metadata->paletted_character[static_cast<std::size_t>(seat)];
+ return paletted>=1 && paletted<=18 ? (paletted-1)/2 : -1;
 }
 extern "C" int th03_semantic_interstitial() {
  auto *backend=th03_active_vs_backend;

@@ -170,7 +170,7 @@ export function RoomWorkspace(props: RoomViewProps) {
         </div>
       </div>
       <div className="room-workspace-viewport-tools" data-th128-coop={state.product === 'th128mp' || undefined}>
-        {config.gameplay !== 'versus' && context.launched && selecting && room.restartAvailable && !room.restartVote &&
+        {config.gameplay === 'cooperative' && context.launched && selecting && room.restartAvailable && !room.restartVote &&
           <UiButton variant="unstyled" className="room-workspace-restart" type="button" aria-label={t('room.restartRequest')} title={t('room.restartRequest')}
             disabled={state.launchBusy || !state.connected} onClick={()=>service.requestRestart()}><RotateCcw aria-hidden="true"/></UiButton>}
         <UiButton variant="unstyled" className="room-workspace-fullscreen" type="button" aria-label={t('player.enterFullscreen')} onClick={props.onFullscreen}><FullscreenIcons/></UiButton>

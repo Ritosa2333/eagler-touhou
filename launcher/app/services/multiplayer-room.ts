@@ -521,7 +521,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       inputTiming: config.inputTiming,
     });
     if (!normalized || product!=='th19mp'&&normalized.th19Rules!==undefined || product!=='th128mp'&&(normalized.randomCirnoPalette!==undefined||normalized.freezeMotivationMultiplier!==undefined)) return;
-    if (config.gameplay === 'versus') {
+    if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
     }
@@ -1428,7 +1428,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
-      restartVote: policy()?.gameplay !== 'versus' && restartVoteSupported,
+      restartVote: config.gameplay === 'cooperative' && restartVoteSupported,
     });
     const seen = new Set<number>();
     const primary = config.loadouts.flatMap((loadout, index) => {
@@ -1519,7 +1519,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         (state.seat != null || state.spectatorRequested)) void launch(serial, true);
   }
   function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
-    if (policy()?.gameplay === 'versus' || !room?.restartAvailable || !state.connected || state.seat == null ||
+    if (policy()?.gameplay !== 'cooperative' || !room?.restartAvailable || !state.connected || state.seat == null ||
         state.spectatorRequested || state.launchBusy || !ports.isLaunched() || runtimeSerial !== state.startSerial) return;
     const serial = state.startSerial, vote = room.restartVote;
     if (accept === undefined) {
