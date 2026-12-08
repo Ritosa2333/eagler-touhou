@@ -79,7 +79,7 @@ bool Renderer::initialize(){
  // Native hosts own the cadence (60 Hz software beat, uncapped benchmarks), so the
  // swap must not block; the browser keeps SDL's vsync request.
 #ifndef __EMSCRIPTEN__
- if(!eagler::presentation::DisableSwapSynchronization()){failure=SDL_GetError();return false;}
+ if(!eagler::presentation::ConfigureSwapSynchronization()){failure=SDL_GetError();return false;}
 #else
  SDL_GL_SetSwapInterval(1);
 #endif

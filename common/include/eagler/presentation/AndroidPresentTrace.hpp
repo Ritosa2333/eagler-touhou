@@ -29,6 +29,7 @@ class AndroidPresentTrace {
         std::array<EGLnsecsANDROID,3> timestamps{-1,-1,-1};
         int swapped=0,query=0,gameplay=0;
         bool has_frame=false;
+        std::array<std::uint64_t,5> display{};
     };
     static constexpr std::size_t no_row=static_cast<std::size_t>(-1);
     static constexpr std::array<EGLint,3> names{
@@ -47,6 +48,8 @@ class AndroidPresentTrace {
     std::uint64_t start_=0,frame_begin_=0;
     std::size_t active_=no_row;
     bool finished_=false,collecting_=false;
+    bool keep_surface_timing_=false;
+    std::array<std::uint64_t,5> display_metrics_{};
 
     static bool SDLCALL Watch(void* owner,SDL_Event* event) {
         if(event->type==SDL_EVENT_WILL_ENTER_BACKGROUND)
@@ -82,7 +85,7 @@ class AndroidPresentTrace {
         }
     }
 public:
-    explicit AndroidPresentTrace(std::string path):path_(std::move(path)),start_(now()) {
+    explicit AndroidPresentTrace(std::string path,bool keepSurfaceTiming=false):path_(std::move(path)),start_(now()),keep_surface_timing_(keepSurfaceTiming) {
         rows_.reserve(30000);
         display_=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
         // SDL's Android backend does not implement GL_GetEGLSurface. Query the
@@ -112,6 +115,7 @@ public:
     AndroidPresentTrace& operator=(const AndroidPresentTrace&)=delete;
 
     void begin_frame(){frame_begin_=now();}
+    void display_metrics(std::uint64_t interval,std::uint64_t peak,std::uint64_t longs,std::uint64_t samples,std::uint64_t latest){display_metrics_={interval,peak,longs,samples,latest};}
     void before_swap() {
         active_=no_row;
         if(finished_)return;
@@ -121,6 +125,7 @@ public:
         row.serial=rows_.size()+1;
         row.begin=now();
         row.frame_begin=frame_begin_;
+        row.display=display_metrics_;
         EGLuint64KHR frame=0;
         if((supported_[0]||supported_[1]||supported_[2])&&next_frame_(display_,surface_,&frame)) {
             row.frame=frame;row.has_frame=true;
@@ -154,7 +159,7 @@ public:
         if(finished_)return;
         poll();
         if(collecting_) {
-            surface_attrib_(display_,surface_,EGL_TIMESTAMPS_ANDROID,EGL_FALSE);
+            if(!keep_surface_timing_)surface_attrib_(display_,surface_,EGL_TIMESTAMPS_ANDROID,EGL_FALSE);
             collecting_=false;
         }
         finished_=true;
@@ -166,11 +171,13 @@ public:
                 file<<"# clock=CLOCK_MONOTONIC\n# status="<<status
                     <<"\n# end_reason="<<reason
                     <<"\n# supported_render_latch_present="<<supported[0]<<','<<supported[1]<<','<<supported[2]
-                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns\n";
+                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,display_interval_ns,display_peak_ns,display_long_intervals,display_samples,display_last_present_ns\n";
                 for(const auto& row:rows) {
                     file<<row.serial<<','<<row.frame<<','<<row.stage<<','<<row.tick<<','<<row.gameplay<<','<<row.begin<<','<<row.end
                         <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query
-                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<'\n';
+                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin;
+                    for(auto value:row.display)file<<','<<value;
+                    file<<'\n';
                 }
                 file.close();
                 if(!file)SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot write presentation trace: %s",path.c_str());

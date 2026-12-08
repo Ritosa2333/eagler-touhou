@@ -7,10 +7,19 @@ namespace eagler::touch {
 namespace {
 struct Message {const char* key;const char* values[3];};
 #include "TouchMessages.inc"
+constexpr Message timingMessages[]={
+    {"timing_show",{"显示帧时间","Frame timing","フレーム時間"}},
+    {"timing_interval",{"显示间隔","Display","表示間隔"}},
+    {"timing_peak",{"3秒峰值","Peak (3s)","3秒間の最大"}},
+    {"timing_long",{"长间隔","Long intervals","長い間隔"}},
+    {"timing_wait",{"正在采样","Sampling","計測中"}},
+    {"timing_unavailable",{"无显示时间","No display timing","表示時刻なし"}},
+};
 constexpr ImGuiWindowFlags flags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
     ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings;
 }
 const char* TouchPanels::Text(const char* key) const {
+    for(const auto& item:timingMessages)if(!std::strcmp(item.key,key))return item.values[locale];
     const auto item=std::lower_bound(std::begin(messages),std::end(messages),key,
         [](const Message& entry,const char* value){return std::strcmp(entry.key,value)<0;});
     return item!=std::end(messages)&&!std::strcmp(item->key,key)?item->values[locale]:key;
@@ -51,7 +60,9 @@ void TouchPanels::Settings(){
         ImGui::SameLine(ImGui::GetWindowWidth()-12-ImGui::CalcTextSize(output).x);ImGui::TextUnformatted(output);
         ImGui::PopID();
     }
-    ImGui::SetCursorPosY(100);ImGui::Separator();ImGui::SetCursorPosY(108);
+    float exitY=108;
+    if(timingAvailable){ImGui::SetCursorPosY(100);ImGui::Checkbox(Text("timing_show"),&timingVisible);exitY+=32;}
+    ImGui::SetCursorPosY(exitY-8);ImGui::Separator();ImGui::SetCursorPosY(exitY);
     if(ImGui::Button(Text(replay?"player_exitPlayback":"player_exitGame"),{-1,44})){
         SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);Close();
     }
@@ -68,7 +79,7 @@ void TouchPanels::FrameInput(){
 }
 void TouchPanels::Draw(float width,float height){
     if(!Open())return;
-    const ImVec2 size{std::min(256.f,width-24),162};
+    const ImVec2 size{std::min(256.f,width-24),timingAvailable?194.f:162.f};
     const ImVec2 pos{std::clamp(anchorPosition.x+anchorSize.x-size.x,12.f,width-size.x-12),
         std::clamp(anchorPosition.y+anchorSize.y+6+size.y<=height-12?anchorPosition.y+anchorSize.y+6:anchorPosition.y-size.y-6,12.f,std::max(12.f,height-size.y-12))};
     ImGui::SetNextWindowPos(pos);ImGui::SetNextWindowSize(size);

@@ -110,5 +110,229 @@
     "path": "osu.Framework.iOS/IOSWindow.cs",
     "gitBlobSha": "71d93c61b1a6a6314fa630bb382c379cc66662cb",
     "url": "https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework.iOS/IOSWindow.cs"
+  },
+  {
+    "repo": "ddnet/ddnet",
+    "commit": "abddbb12767582a00ac96fa927ff2f87524d7fc4",
+    "path": "src/engine/shared/config_variables.h",
+    "gitBlobSha": "a714bf6e2b05aaef6299bede49fc309895334c30",
+    "url": "https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/shared/config_variables.h"
+  },
+  {
+    "repo": "ddnet/ddnet",
+    "commit": "abddbb12767582a00ac96fa927ff2f87524d7fc4",
+    "path": "src/engine/client/backend_sdl.cpp",
+    "gitBlobSha": "ceaa83fc4638bc54309030f5a8c1857970f29ae4",
+    "url": "https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/client/backend_sdl.cpp"
+  },
+  {
+    "repo": "ddnet/ddnet",
+    "commit": "abddbb12767582a00ac96fa927ff2f87524d7fc4",
+    "path": "src/engine/client/client.cpp",
+    "gitBlobSha": "2c495a843b7f5ebdbb9ae819981583e42afd0d5d",
+    "url": "https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/src/engine/client/client.cpp"
+  },
+  {
+    "repo": "ddnet/ddnet",
+    "commit": "abddbb12767582a00ac96fa927ff2f87524d7fc4",
+    "path": "docs/BUILDING-android.md",
+    "gitBlobSha": "3c2ec4dd18a872cad54e104191d794ea6340b037",
+    "url": "https://github.com/ddnet/ddnet/blob/abddbb12767582a00ac96fa927ff2f87524d7fc4/docs/BUILDING-android.md"
+  },
+  {
+    "repo": "dolphin-emu/dolphin",
+    "commit": "d15875a37476671217867c7f794ce903d1993493",
+    "path": "Source/Core/Core/Config/GraphicsSettings.cpp",
+    "gitBlobSha": "497adf004adc581cf067db62a4ab08784fc9c33b",
+    "url": "https://github.com/dolphin-emu/dolphin/blob/d15875a37476671217867c7f794ce903d1993493/Source/Core/Core/Config/GraphicsSettings.cpp"
+  },
+  {
+    "repo": "dolphin-emu/dolphin",
+    "commit": "d15875a37476671217867c7f794ce903d1993493",
+    "path": "Source/Core/VideoBackends/OGL/OGLGfx.cpp",
+    "gitBlobSha": "ff5402ba03b7d16f23bbf5aab4e62a64728d8784",
+    "url": "https://github.com/dolphin-emu/dolphin/blob/d15875a37476671217867c7f794ce903d1993493/Source/Core/VideoBackends/OGL/OGLGfx.cpp"
+  },
+  {
+    "repo": "dolphin-emu/dolphin",
+    "commit": "d15875a37476671217867c7f794ce903d1993493",
+    "path": "Source/Core/Common/GL/GLInterface/EGL.cpp",
+    "gitBlobSha": "a0bf6dcbab1b63da2442322db3c8ee545a3794ca",
+    "url": "https://github.com/dolphin-emu/dolphin/blob/d15875a37476671217867c7f794ce903d1993493/Source/Core/Common/GL/GLInterface/EGL.cpp"
+  },
+  {
+    "repo": "dolphin-emu/dolphin",
+    "commit": "d15875a37476671217867c7f794ce903d1993493",
+    "path": "Source/Android/app/src/main/res/values/strings.xml",
+    "gitBlobSha": "86ce2461f82f2e2f763bd7c39217eb266ef5478a",
+    "url": "https://github.com/dolphin-emu/dolphin/blob/d15875a37476671217867c7f794ce903d1993493/Source/Android/app/src/main/res/values/strings.xml"
+  },
+  {
+    "repo": "azahar-emu/azahar",
+    "commit": "1de79fa088ea986ee61227d4168fa8af777b7302",
+    "path": "src/common/settings.h",
+    "gitBlobSha": "ac4b9942242d6ef6be936f8ea2e96e521070fee2",
+    "url": "https://github.com/azahar-emu/azahar/blob/1de79fa088ea986ee61227d4168fa8af777b7302/src/common/settings.h"
+  },
+  {
+    "repo": "azahar-emu/azahar",
+    "commit": "1de79fa088ea986ee61227d4168fa8af777b7302",
+    "path": "src/android/app/src/main/jni/emu_window/emu_window_gl.cpp",
+    "gitBlobSha": "b076fbf5c03239125012792f4bc3c4faea30b454",
+    "url": "https://github.com/azahar-emu/azahar/blob/1de79fa088ea986ee61227d4168fa8af777b7302/src/android/app/src/main/jni/emu_window/emu_window_gl.cpp"
+  },
+  {
+    "repo": "azahar-emu/azahar",
+    "commit": "1de79fa088ea986ee61227d4168fa8af777b7302",
+    "path": "src/video_core/renderer_opengl/gl_texture_mailbox.cpp",
+    "gitBlobSha": "2cdd0b75d591e8d0090c1d71e8cc93d2b8e570f9",
+    "url": "https://github.com/azahar-emu/azahar/blob/1de79fa088ea986ee61227d4168fa8af777b7302/src/video_core/renderer_opengl/gl_texture_mailbox.cpp"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/platform/sdl3/vid_sdl3.c",
+    "gitBlobSha": "52efed485627b25ce7327eac975219caceb25d07",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/platform/sdl3/vid_sdl3.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/platform/sdl2/vid_sdl2.c",
+    "gitBlobSha": "bae3b226f0cbd3223f1645db213f7c66df78e832",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/platform/sdl2/vid_sdl2.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/common/host.c",
+    "gitBlobSha": "42ae8050d4632efa60c9fb20fe706245562d1b1a",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/common/host.c"
+  },
+  {
+    "repo": "hrydgard/ppsspp",
+    "commit": "5371a0106a9325aa05975156279134270696fc98",
+    "path": "Core/Config.cpp",
+    "gitBlobSha": "ed7d3c22dc004fa24e6425a66b1daf6d2e03f9d2",
+    "url": "https://github.com/hrydgard/ppsspp/blob/5371a0106a9325aa05975156279134270696fc98/Core/Config.cpp"
+  },
+  {
+    "repo": "hrydgard/ppsspp",
+    "commit": "5371a0106a9325aa05975156279134270696fc98",
+    "path": "Core/FrameTiming.cpp",
+    "gitBlobSha": "79a6e46f6c6ecc6156530c44c24d56d1cacfb1ee",
+    "url": "https://github.com/hrydgard/ppsspp/blob/5371a0106a9325aa05975156279134270696fc98/Core/FrameTiming.cpp"
+  },
+  {
+    "repo": "hrydgard/ppsspp",
+    "commit": "5371a0106a9325aa05975156279134270696fc98",
+    "path": "android/jni/AndroidEGLGraphicsContext.cpp",
+    "gitBlobSha": "e473ae3f31479b8431a3dc2d193fa741317f6c93",
+    "url": "https://github.com/hrydgard/ppsspp/blob/5371a0106a9325aa05975156279134270696fc98/android/jni/AndroidEGLGraphicsContext.cpp"
+  },
+  {
+    "repo": "flyinghead/flycast",
+    "commit": "a6d31a465173d3b787ad806bd44ffa8a05aa0847",
+    "path": "core/cfg/option.cpp",
+    "gitBlobSha": "575622c99b65aa2f17f330711e36b0e529a1b716",
+    "url": "https://github.com/flyinghead/flycast/blob/a6d31a465173d3b787ad806bd44ffa8a05aa0847/core/cfg/option.cpp"
+  },
+  {
+    "repo": "flyinghead/flycast",
+    "commit": "a6d31a465173d3b787ad806bd44ffa8a05aa0847",
+    "path": "core/wsi/egl.cpp",
+    "gitBlobSha": "2c6dcade68874afa0fb543092837d35bb65d0c3e",
+    "url": "https://github.com/flyinghead/flycast/blob/a6d31a465173d3b787ad806bd44ffa8a05aa0847/core/wsi/egl.cpp"
+  },
+  {
+    "repo": "ppy/osu-framework",
+    "commit": "fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3",
+    "path": "osu.Framework/Graphics/OpenGL/Batches/GLVertexBatch.cs",
+    "gitBlobSha": "f7cc7124b81044990559a78101ccb807b1c775c9",
+    "url": "https://github.com/ppy/osu-framework/blob/fe47c276c0e980b9e5eee2ac27bcf2a33ee281b3/osu.Framework/Graphics/OpenGL/Batches/GLVertexBatch.cs"
+  },
+  {
+    "repo": "RSDKModding/RSDKv5-Decompilation",
+    "commit": "191d7aea6c262d891244172a8609ac69fbfd7571",
+    "path": "RSDKv5/RSDK/Graphics/EGL/EGLRenderDevice.cpp",
+    "gitBlobSha": "ffd2fd91413c43c0bc0393ff3510ac2f4fa51d1c",
+    "url": "https://github.com/RSDKModding/RSDKv5-Decompilation/blob/191d7aea6c262d891244172a8609ac69fbfd7571/RSDKv5/RSDK/Graphics/EGL/EGLRenderDevice.cpp"
+  },
+  {
+    "repo": "dolphin-emu/dolphin",
+    "commit": "d15875a37476671217867c7f794ce903d1993493",
+    "path": "Source/Core/VideoCommon/VideoConfig.cpp",
+    "gitBlobSha": "13a5a594e7f5072dea9fa6246f660fc9c9903b77",
+    "url": "https://github.com/dolphin-emu/dolphin/blob/d15875a37476671217867c7f794ce903d1993493/Source/Core/VideoCommon/VideoConfig.cpp"
+  },
+  {
+    "repo": "libsdl-org/SDL",
+    "commit": "f87239e71e42da91ca317a12eefb82cfbf3393eb",
+    "path": "src/main/SDL_main_callbacks.c",
+    "gitBlobSha": "757baef0cacd4c2582f0e017c6962b728555d2ea",
+    "url": "https://github.com/libsdl-org/SDL/blob/f87239e71e42da91ca317a12eefb82cfbf3393eb/src/main/SDL_main_callbacks.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "android/app/src/main/java/su/xash/engine/XashActivity.java",
+    "gitBlobSha": "68938c41887da8ec04a7b15107c534558c4b20e4",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/android/app/src/main/java/su/xash/engine/XashActivity.java"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "scripts/configure-ninja.py",
+    "gitBlobSha": "13c4288213cbee0b9509de38897df68714d51fa7",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/scripts/configure-ninja.py"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/common/host_state.c",
+    "gitBlobSha": "0a962021742f3971699875121b6887d1473b067e",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/common/host_state.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/client/dll_int/ref_common.c",
+    "gitBlobSha": "8ea38dc50cf15b6746c6acc98eb73e7276ce53ad",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/client/dll_int/ref_common.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/platform/platform.h",
+    "gitBlobSha": "204418f709f97bd94cb51a44bd708f304e74f738",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/platform/platform.h"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/platform/sdl2/host_sdl2.c",
+    "gitBlobSha": "1b7054d9638a07d1e112a9eedad90fa4d22c3200",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/platform/sdl2/host_sdl2.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "engine/client/cl_main.c",
+    "gitBlobSha": "86a19cf926d7af2261905240f19faf52b8427730",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/engine/client/cl_main.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "ref/gl/gl_rmain.c",
+    "gitBlobSha": "37845a2001ad2c5678cc33c9640390d8f8956441",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/ref/gl/gl_rmain.c"
+  },
+  {
+    "repo": "FWGS/xash3d-fwgs",
+    "commit": "12203a90b8e913bc354cb4785c4c87af8f4b5f8f",
+    "path": "ref/gl/gl_opengl.c",
+    "gitBlobSha": "916318230fa9246e837b179d46054155070adb7d",
+    "url": "https://github.com/FWGS/xash3d-fwgs/blob/12203a90b8e913bc354cb4785c4c87af8f4b5f8f/ref/gl/gl_opengl.c"
   }
 ]

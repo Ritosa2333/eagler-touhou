@@ -1,0 +1,257 @@
+--- a/src/GameWindow.cpp
++++ b/src/GameWindow.cpp
+@@ -14,6 +14,8 @@
+ #include "FileSystem.hpp"
+ #include "GameErrorContext.hpp"
+ #include "GameManager.hpp"
++#include "Player.hpp"
++#include "Rng.hpp"
+ #include "ScreenEffect.hpp"
+ #include "SoundPlayer.hpp"
+ #include "Stage.hpp"
+@@ -23,6 +25,8 @@
+ 
+ #ifdef __ANDROID__
+ #include "graphics/AndroidPresentTrace.hpp"
++#include "graphics/AndroidDeadlinePacer.hpp"
++static eagler::presentation::AndroidDeadlinePacer deadlinePacer;
+ std::unique_ptr<eagler::presentation::AndroidPresentTrace> g_AndroidTrace;
+ #endif
+ 
+@@ -67,6 +71,9 @@
+     if (!this->isAppActive)
+     {
+         this->nextFrameDeadlineNs = 0;
++#ifdef __ANDROID__
++        deadlinePacer.Reset();
++#endif
+ #ifndef __EMSCRIPTEN__
+         SDL_WaitEventTimeout(nullptr, 1000);
+ #endif
+@@ -74,6 +81,11 @@
+     }
+ 
+ #ifdef __ANDROID__
++    if (this->deadlinePacing && !deadlinePacer.Wait())
++    {
++        this->deadlinePacing = false;
++        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Deadline pacing fallback to software clock");
++    }
+     if (this->tracePresentation && !g_AndroidTrace)
+         g_AndroidTrace = std::make_unique<eagler::presentation::AndroidPresentTrace>(FileSystem::GetPrefPath("android-present-trace.csv"));
+     if (g_AndroidTrace) g_AndroidTrace->begin_frame();
+@@ -167,6 +179,8 @@
+     if (g_AndroidTrace)
+     {
+         g_AndroidTrace->pacing_wait(this->pacingWaitNs, this->waitBeforeSwap ? this->pacingWaitNs : 0);
++        g_AndroidTrace->state(g_GameManager.globals ? g_GameManager.globals->score : 0,
++            g_Rng.seed, g_Rng.generationCount, g_Player.pos.x, g_Player.pos.y);
+         g_AndroidTrace->context(g_GameManager.currentStage, g_GameManager.framesThisStage, g_GameManager.notInMenu);
+     }
+ #endif
+@@ -175,6 +189,7 @@
+ 
+ void GameWindow::WaitForPresentation()
+ {
++    if (this->deadlinePacing) return;
+     const u64 waitBeginNs = SDL_GetTicksNS();
+     if (g_Supervisor.vsyncDisabled)
+     {
+@@ -221,6 +236,7 @@
+     this->frameIntervalNs = (u64)std::ceil(1000000000.0 / rate);
+     this->nextFrameDeadlineNs = 0;
+     Supervisor::DebugPrint("Software presentation target: %.3f Hz, logic: 60 Hz\n", rate);
++    SDL_Log("th07 pacing experiment: deadline=%d; swap_interval=0; prediction=on", this->deadlinePacing);
+ }
+ 
+ ZunResult GameWindow::InitInterface()
+--- a/src/GameWindow.hpp
++++ b/src/GameWindow.hpp
+@@ -51,6 +51,7 @@
+     bool limitPresentationTo60 = false;
+     int renderMultiple = 1;
+     bool tracePresentation = false;
++    bool deadlinePacing = false;
+     bool waitBeforeSwap = false;
+     bool orphanBatches = false;
+     u64 frameBeginNs = 0;
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -57,6 +57,10 @@
+         {
+             g_GameWindow.waitBeforeSwap = true;
+         }
++        else if (std::strcmp(argv[i], "--deadline-pacing") == 0)
++        {
++            g_GameWindow.deadlinePacing = true;
++        }
+         else if (std::strcmp(argv[i], "--present-trace") == 0)
+         {
+             g_GameWindow.tracePresentation = true;
+--- a/src/graphics/Gles.cpp
++++ b/src/graphics/Gles.cpp
+@@ -1017,24 +1017,7 @@
+         glFlush();
+         g_GameWindow.WaitForPresentation();
+     }
+-    using GetCurrentSurface = SDL_EGLSurface (*)(SDL_EGLint);
+-    using PresentationTime = unsigned int (*)(SDL_EGLDisplay, SDL_EGLSurface, Sint64);
+-    static const auto getCurrentSurface =
+-        reinterpret_cast<GetCurrentSurface>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
+-    static const auto presentationTime =
+-        reinterpret_cast<PresentationTime>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
+-    const auto display = SDL_EGL_GetCurrentDisplay();
+-    const auto surface = getCurrentSurface ? getCurrentSurface(0x3059) : nullptr; // EGL_DRAW
+-    // EGL uses system monotonic uptime, whereas SDL ticks have a relative epoch.
+-    timespec now{};
+-    const bool timestampSet = display && surface && presentationTime && clock_gettime(CLOCK_MONOTONIC, &now) == 0
+-        && presentationTime(display, surface, now.tv_sec * 1000000000LL + now.tv_nsec);
+-    static int previousTimestampState = -1;
+-    if (previousTimestampState != timestampSet)
+-    {
+-        Supervisor::DebugPrint("Android presentation timestamp: %s\n", timestampSet ? "enabled" : "unavailable");
+-        previousTimestampState = timestampSet;
+-    }
++
+ #endif
+     const bool swapped = SDL_GL_SwapWindow(g_GameWindow.window);
+ #ifdef __ANDROID__
+--- a/src/graphics/AndroidPresentTrace.hpp
++++ b/src/graphics/AndroidPresentTrace.hpp
+@@ -28,6 +28,7 @@
+         std::uint64_t logic_end=0,draw_end=0,cpu_begin=0,cpu_logic=0,cpu_draw=0,cpu_swap=0;
+         std::uint64_t buffer_wall=0,buffer_cpu=0,drawcall_wall=0,drawcall_cpu=0;
+         std::uint32_t stage=0,tick=0;
++        std::uint32_t score=0,seed=0,generation=0,x=0,y=0;
+         std::array<EGLnsecsANDROID,3> timestamps{-1,-1,-1};
+         int swapped=0,query=0,gameplay=0;
+         bool has_frame=false;
+@@ -158,6 +159,11 @@
+     }
+     // The host calls this after its callback, once the drawn game cursor is
+     // known. Callbacks without a swap do not relabel the preceding frame.
++    void state(std::uint32_t score,std::uint32_t seed,std::uint32_t generation,float x,float y) {
++        if(active_==no_row)return;
++        auto& row=rows_[active_];row.score=score;row.seed=seed;row.generation=generation;
++        std::memcpy(&row.x,&x,sizeof(x));std::memcpy(&row.y,&y,sizeof(y));
++    }
+     void context(std::uint32_t stage,std::uint32_t tick,bool gameplay) {
+         if(active_==no_row)return;
+         rows_[active_].stage=stage;
+@@ -170,7 +176,8 @@
+         if(finished_)return;
+         poll();
+         if(collecting_) {
+-            surface_attrib_(display_,surface_,EGL_TIMESTAMPS_ANDROID,EGL_FALSE);
++            // Timing collection also belongs to the active deadline pacer.
++            // The EGL surface releases this state at teardown.
+             collecting_=false;
+         }
+         finished_=true;
+@@ -182,11 +189,11 @@
+                 file<<"# clock=CLOCK_MONOTONIC\n# status="<<status
+                     <<"\n# end_reason="<<reason
+                     <<"\n# supported_render_latch_present="<<supported[0]<<','<<supported[1]<<','<<supported[2]
+-                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,logic_end_ns,draw_end_ns,cpu_begin_ns,cpu_logic_end_ns,cpu_draw_end_ns,cpu_before_swap_ns,buffer_update_wall_ns,buffer_update_cpu_ns,drawcall_wall_ns,drawcall_cpu_ns\n";
++                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,logic_end_ns,draw_end_ns,cpu_begin_ns,cpu_logic_end_ns,cpu_draw_end_ns,cpu_before_swap_ns,buffer_update_wall_ns,buffer_update_cpu_ns,drawcall_wall_ns,drawcall_cpu_ns,score,rng_seed,rng_generation,player_x_bits,player_y_bits\n";
+                 for(const auto& row:rows) {
+                     file<<row.serial<<','<<row.frame<<','<<row.stage<<','<<row.tick<<','<<row.gameplay<<','<<row.begin<<','<<row.end
+                         <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query
+-                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<','<<row.logic_end<<','<<row.draw_end<<','<<row.cpu_begin<<','<<row.cpu_logic<<','<<row.cpu_draw<<','<<row.cpu_swap<<','<<row.buffer_wall<<','<<row.buffer_cpu<<','<<row.drawcall_wall<<','<<row.drawcall_cpu<<'\n';
++                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<','<<row.logic_end<<','<<row.draw_end<<','<<row.cpu_begin<<','<<row.cpu_logic<<','<<row.cpu_draw<<','<<row.cpu_swap<<','<<row.buffer_wall<<','<<row.buffer_cpu<<','<<row.drawcall_wall<<','<<row.drawcall_cpu<<','<<row.score<<','<<row.seed<<','<<row.generation<<','<<row.x<<','<<row.y<<'\n';
+                 }
+                 file.close();
+                 if(!file)SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot write presentation trace: %s",path.c_str());
+--- a/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
++++ b/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
+@@ -9,7 +9,7 @@
+ import android.view.WindowManager;
+ 
+ public class PerfectCherryBlossom extends SDLActivity {
+-    private boolean limitTo60() { return getIntent().getBooleanExtra("limit60", false); }
++    private boolean limitTo60() { return getIntent().getBooleanExtra("limit60", true); }
+ 
+     private void requestPresentationRate() {
+         Display display = getWindowManager().getDefaultDisplay();
+@@ -56,6 +56,7 @@
+     @Override protected String[] getArguments() {
+         java.util.ArrayList<String> args = new java.util.ArrayList<>();
+         if (limitTo60()) args.add("--limit-presentation-to-60");
++        if (getIntent().getBooleanExtra("deadlinePacing", true)) args.add("--deadline-pacing");
+         args.add("--render-multiple");
+         args.add(Integer.toString(getIntent().getIntExtra("renderMultiple", 1)));
+         if (getIntent().getBooleanExtra("trace", false)) args.add("--present-trace");
+--- /dev/null
++++ b/src/graphics/AndroidDeadlinePacer.hpp
+@@ -0,0 +1,71 @@
++#pragma once
++#ifdef __ANDROID__
++#include <SDL3/SDL.h>
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <time.h>
++namespace eagler::presentation {
++class AndroidDeadlinePacer {
++public:
++    void Reset() { last_target_=0; deadline_surface_=EGL_NO_SURFACE; deadline_failed_=false; }
++    EGLnsecsANDROID last_target_=0;
++    EGLSurface deadline_surface_=EGL_NO_SURFACE;
++    bool deadline_logged_=false,deadline_failed_=false;
++    bool Wait() {
++        if(deadline_failed_)return false;
++        static const auto query=reinterpret_cast<PFNEGLGETCOMPOSITORTIMINGANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetCompositorTimingANDROID"));
++        static const auto surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++        const EGLint names[]={EGL_COMPOSITE_DEADLINE_ANDROID,EGL_COMPOSITE_INTERVAL_ANDROID,EGL_COMPOSITE_TO_PRESENT_LATENCY_ANDROID};
++        EGLnsecsANDROID values[3]{};
++        const auto display=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
++        const auto draw_surface=surface?surface(EGL_DRAW):EGL_NO_SURFACE;
++        if(draw_surface==EGL_NO_SURFACE) {
++            deadline_surface_=EGL_NO_SURFACE;last_target_=0;SDL_Delay(10);return true;
++        }
++        if(draw_surface!=deadline_surface_) {
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            if(!attrib||!attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: cannot enable surface timing");
++                deadline_failed_=true;return false;
++            }
++            deadline_surface_=draw_surface;last_target_=0;
++        }
++        bool timing_ready=query&&surface&&query(display,draw_surface,3,names,values);
++        if(!timing_ready&&query&&surface) {
++            static const auto error=reinterpret_cast<PFNEGLGETERRORPROC>(SDL_EGL_GetProcAddress("eglGetError"));
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            // Android may reuse an EGL surface handle after background teardown.
++            // Restore this surface's timing state once before rejecting the API.
++            if(error&&error()==EGL_BAD_SURFACE&&attrib&&attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                timing_ready=query(display,draw_surface,3,names,values);
++                if(timing_ready){last_target_=0;SDL_Log("Compositor deadline experiment: restored surface timing");}
++            }
++        }
++        if(!timing_ready) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: timing query unavailable");
++            deadline_failed_=true;return false;
++        }
++        timespec stamp{};clock_gettime(CLOCK_MONOTONIC,&stamp);
++        const EGLnsecsANDROID now=EGLnsecsANDROID(stamp.tv_sec)*1000000000LL+stamp.tv_nsec;
++        const auto period=values[1];
++        if(period<4000000||period>40000000||values[0]<now-period*4||values[0]>now+period*4) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: invalid clock");
++            deadline_failed_=true;return false;
++        }
++        const EGLnsecsANDROID margin=period*95/100;
++        auto target=values[0]-margin;
++        while(target<last_target_+period/2||target<now-period)target+=period;
++        if(target-now>period*2) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: invalid wait");
++            deadline_failed_=true;return false;
++        }
++        if(!deadline_logged_) {
++            SDL_Log("Compositor deadline experiment: period_ns=%lld; margin_ns=%lld; to_present_ns=%lld; swap_interval=0",(long long)period,(long long)margin,(long long)values[2]);
++            deadline_logged_=true;
++        }
++        if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
++        return true;
++    }
++};
++}
++#endif

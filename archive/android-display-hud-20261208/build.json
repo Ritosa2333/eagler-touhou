@@ -1,0 +1,69 @@
+{
+  "baseCommit": "22d71142f541937c51f4e67e262ac26a4fdb576d",
+  "swappy": "OFF",
+  "swapInterval": 0,
+  "buildCommand": [
+    ":app:assembleRelease",
+    ":app:assembleReleaseAndroidTest",
+    "-Ptarget-platform=android-arm64",
+    "-PeaglerAndroidSwappy=OFF",
+    "--offline",
+    "--console=plain",
+    "--max-workers=2",
+    "-Dorg.gradle.jvmargs=-Xmx1536m"
+  ],
+  "artifacts": [
+    {
+      "file": "th10-zero-interval-experiment.apk",
+      "bytes": 56554131,
+      "sha256": "5b60eb072f512b36b0af29f387374977346bd8c252c4af82134230169e857a8f"
+    },
+    {
+      "file": "th10-zero-interval-test.apk",
+      "bytes": 10036,
+      "sha256": "45dcee66eb7ddb836a844c6c2ea2a03ac69db518e2396320770ff8b489fc0fc5"
+    }
+  ],
+  "inputSha256": {
+    "common/android/AndroidFramePacing.cpp": "cc56bf7fbe44a85ae66cbd5a763146aabe0c7badd807387107a8c31777bf4fed",
+    "common/include/eagler/presentation/SdlPresentationPacer.hpp": "c91288492dbbb8cae02d4d556389d5042d3aa113c1b733741c5140b90cb65141",
+    "ports/th10/portable/sdl/Renderer.cpp": "a4b656015b5351fe2e4082c0999470c6211ca1fea3188bec0074d2fb805ddde7",
+    "ports/th10/desktop/Main.cpp": "7ab7520792ad01811b0121006466f74b6be0e9562e15761f0aa7e69e234227de",
+    "native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java": "953ae02bf2c217309e1abb744e5c1f28e4c7939f2e9f8077ca6a830e812215fe",
+    "native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java": "1c6c11ad59aba2e9af95eebba2d49042037d20321db0af32640731ed6fe16f14",
+    "ports/th10/web/cpp/sdl/ApplicationHost.cpp": "b310c4b1efc71fab091f7b634a4cf500389bdf6c235165ab30a990142490b78e",
+    "common/include/eagler/presentation/AndroidPresentTrace.hpp": "9debb49a46d493ac8da85891a6455b709e9afe8fba1b0880142488b152e1a237",
+    "common/include/eagler/presentation/AndroidPresentMonitor.hpp": "c32915360415983a43def137671ed124a33f06b18e3c8c3577391b961a1888e4",
+    "common/include/eagler/input/NativeTouch.hpp": "2a8b5af57d46cfc20a12bfef09506824a6dc26078d2be1f83fb5b1de5895a63d",
+    "common/src/input/NativeTouch.cpp": "12306c0fd65eea916bd63cd41b27c32b2769406a822c0faabcbf8751bf9e7c9c",
+    "common/src/input/TouchPanels.cpp": "eeb9a335efaf1547a89cd41293c64cafa93ee56967c52d2552d432d13406ba17",
+    "common/src/input/TouchPanels.hpp": "39a8efefcc01d74f7cb8340cf40e7be2d20894d5ede774ad02e4bf1c95fa5955",
+    "ports/th10/portable/sdl/Renderer.hpp": "b4bcb94133a2715747de5107fb4d669f23584fdd18b9a60d5f88a07832e7cb80"
+  },
+  "fontAssets": {
+    "touch-jp-400.ttf": {
+      "sha256": "4f116342b9987e9f99a69942e26b72532e4749110e5837203e537ff861dfca6d",
+      "glyphs": 469
+    },
+    "touch-jp-600.ttf": {
+      "sha256": "cdb5e811819766fa4fe97e3a9d1a3b46cb65d3e6488d7b3bcefc7a5522fcc543",
+      "glyphs": 469
+    },
+    "touch-jp-700.ttf": {
+      "sha256": "3275de304591b6dfe5797741f7593d86e4cde539898f2f99b643b3e52d29f6e8",
+      "glyphs": 469
+    },
+    "touch-sc-400.ttf": {
+      "sha256": "c55cac8af7ee2298c091cd4f55413b1857b3d19c916f5c9abe20d4a15edbfde8",
+      "glyphs": 534
+    },
+    "touch-sc-600.ttf": {
+      "sha256": "b5099fad1b0385d82782fe42eb866414c175e37fc95527d8d87142ebbe18655b",
+      "glyphs": 534
+    },
+    "touch-sc-700.ttf": {
+      "sha256": "8388de11c7eb339812d4d3d6c2825174ac9073daaacdb7205efd9631f46a1e03",
+      "glyphs": 534
+    }
+  }
+}

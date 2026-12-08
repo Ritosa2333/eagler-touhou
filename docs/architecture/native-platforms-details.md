@@ -79,11 +79,11 @@ th11 的入口主要将游戏与宿主源码编入同一程序，继续沿实际
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
-刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 0。RMX5080 已验证菜单实际 120 Hz。Swappy 2.1.3 保持显式实验，与宿主等待器只有一个负责限帧，SDL 源码不变。[宿主约定](../../common/android/README.md) | [Swappy 与同步控制记录](../../archive/android-pacing-20261207/README.md)
+刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
 
-th10 已取得提交、缓冲替换与实际扫描的对应轨迹，工作预算和显示流畅度分别验收。新实验通过 EGL 合成期限安排工作，复用已有外推逐显示周期绘制，逻辑仍按固定 60 Hz 推进。它属于显示节拍协调，没有新增 SDK、SDL 补丁或工作线程。正式接入时，显示时钟归宿主，游戏沿共用呈现接口采样。调度与诊断统一管理表面时间戳的生命周期。[外部实现、机制与实验补丁](../../archive/android-reference-20261208/README.md)
+Android 非同步实验暂停，Swappy 依赖与构建开关从正式链路移除。缓冲上传修复、触控与显示间隔诊断继续使用。历史同输入对照、外部实现调查与恢复补丁统一见[归档索引](../../archive/android-unsynchronized-20261208/README.md)，其交换间隔 0 的结果不代表当前默认同步策略。
 
-Android 11 的最终候选在 60 Hz 的 180 秒长段中余下 4 次实战长间隔，90 Hz 继续验收。选段的回调到扫描中位数较基线增加约 2.1 ms，进程 CPU 时间增加约 5%。物理触控延迟与功耗另验。实验默认值保存在候选 APK 与归档补丁中，正式策略待确定。同步交换记录用于原因对照。[候选结果与余项](../../archive/android-reference-20261208/README.md) | [先前 SDK 模式](../../archive/android-pacing-20261207/README.md#th10-模式实机对照)
+th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及最近 3 秒的峰值、长间隔次数。采样归渲染线程，后台恢复重置历史，文件诊断结束不关闭窗口仍在使用的时间戳。平台不提供实际显示时间时明确标记。[开关与采样约定](../../common/android/README.md)
 
 资源导入、设置、存档管理与大厅沿启动器现有入口。游戏进程持有模拟、绘制、音频与对局传输，逐帧数据沿原生链路发送。启动参数与退出结果在宿主边界交接。主入口重建与游戏进程回收分别验收，后者的游玩状态恢复尚未接入。
 
@@ -97,7 +97,7 @@ th10 普通版已通过现有 `GameLauncher` 接入 Android。房间入口仍需
 | 系统回收与崩溃 | 独立进程隔离游戏地址空间，系统内存压力仍可能影响整个 App。后台启动器被回收时，大厅连接也会中断，需验房间宽限期与重连行为。关键状态落盘不能依赖最后一次退出回调。[Android 进程生命周期](https://developer.android.com/guide/components/activities/activity-lifecycle) |
 | 异步交接与文件写入 | 启动失败、正常退出和异常中断分别处理，迟到回执归原会话。资源和存档使用启动器提供的路径，核对并发写入与中断恢复。 |
 | SDL 与设备生命周期 | Android 多进程和 SDL 接入已有平台实现，本项目的前后台、GPU 资源、音频与重复启动需真机验证。成熟依赖不能替代接入验收。 |
-| 显示同步与提交阻塞 | 当前宿主要求交换间隔为 0，并核对 EGL 最小间隔。AOSP 的零间隔路径启用异步缓冲队列；先实测其提交与输入延迟，再确定其他方案。平台源码与候选代价见[呈现调研](../../archive/android-presentation-20261205/README.md)。 |
+| 显示同步与提交阻塞 | 当前 Android 默认同步交换，宿主软件限帧跳过。显示间隔、交换阻塞和输入响应分别验收。AOSP 的零间隔异步队列调研及实验见[历史归档](../../archive/android-unsynchronized-20261208/README.md)。 |
 
 th10 普通版 Android 11 arm64 实验包已播完真实 Extra，39,114 条关卡与游标及末分匹配桌面参考；加载段按 16 KiB 对齐。五种控件承载模式的普通前后台与熄屏恢复通过。实际 Flutter 启动器、音频、联机与 GPU 重建另验，设备重置事件仍结束本次运行。运行库分发另验。启动器每次创建独立游戏进程，退出后销毁，不复用游戏进程。[设备范围](../../archive/android-presentation-20261205/README.md#设备验收) | [游戏验收](../../archive/touch-controls-20261205/README.md#真实-th10-游戏对照)
 
@@ -117,7 +117,7 @@ th10 普通版 Android 11 arm64 实验包已播完真实 Extra，39,114 条关�
 
 设置面板所消费的按键持有到松开，避免同帧再次触发游戏暂停。鼠标与触摸分别标识，鼠标沿同一视口换算后交给原有练习器。
 
-帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟工作耗时，包含逻辑、绘制提交、触控、音频及交换阻塞；宿主主动限帧另计，Swappy 主动等待单列为 `pacing_wait_ns`。它不代表异步 GPU 完成时间。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集回调起点、逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，Android 11 已实测。进入后台结束本段采集，避免跨表面恢复混算；回调到显示的差值不能代替触摸到发光延迟。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](../../common/android/README.md)
+帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟工作耗时，包含逻辑、绘制提交、触控、音频及交换阻塞；宿主主动限帧另计，当前直接 SDL 交换的历史兼容列 `pacing_wait_ns` 为 0。同步交换阻塞需结合逐帧交换起止时间分析。它不代表异步 GPU 完成时间，其他 GL 调用也可能等待缓冲，不能仅扣除交换调用就认定得到实际执行耗时。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集回调起点、逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，Android 11 已实测。进入后台结束本段采集，避免跨表面恢复混算；回调到显示的差值不能代替触摸到发光延迟。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](../../common/android/README.md)
 
 双指缩放与触点换算沿 Web 行为，灵敏度按玩家的屏幕位移核对。同样的滑动在缩放前后应产生基本一致的屏幕位移，游戏坐标随倍率换算。移动距离与触控至显示的延迟分别测量，并比较持续游玩前后的响应。实测输入与结果见[Web 缩放对照](../../archive/touch-controls-20261206/web-zoom-response.json)。
 
@@ -214,7 +214,7 @@ Web 构建明确选择浏览器可用的共用网络单元，桌面辅助器由�
 
 Web 以浏览器兼容性和稳定性为准选择单线程 wasm32 与非共享内存，构建和组装只提供一套核心。原生采用 x64、arm64，不继承 Web 的线程数和地址宽度约束。Web 的启动、资源解码与恢复任务在同一运行线程中按现有异步队列执行。Windows、Linux、Android、Apple 等原生平台默认采用多线程，资源读取与解码、音频准备和网络发送按任务与设备边界安排。游戏状态、窗口与 GPU 资源沿现有所有权访问，工作线程在明确的加载或消息交接点提交结果。th14 的单人录像、双人 RTC、实战回滚、迟加入观战与保存录像在两种跨源隔离环境均通过，Wasm 堆均为 ArrayBuffer，Worker 创建数为 0。[当前构建与运行](../../archive/native-platform-audit-20261130/README.md#web-单线程接入) | [历史实验范围](../../archive/native-platform-audit-20261130/README.md#web-线程能力)
 
-原生画面提交统一采用[禁用垂直同步与软件节拍的约定](../adaptation/presentation.md#windows-原生画面提交)。
+原生画面提交统一采用[按平台选择同步与节拍的约定](../adaptation/presentation.md#原生画面提交)。
 
 th10 两版的图形缓冲上传复用 Web 已使用的逐批 `glBufferData`，移除原生专属的连续子区间更新与对应状态。该选择与单机、联机模式无关，绘制顺序和顶点数据不变。原生线程及生命周期继续由宿主管理。
 
@@ -297,8 +297,8 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 | 优先级 | 问题 | 当前状态 | 下一步与完成条件 |
 | --- | --- | --- | --- |
 | 先处理 | 工具链的线程局部对象析构错误 | 旧 UCRT64 SDK 已独立复现，新 x64 SDK 通过实际回归 | GCC 15.2 与 CRT 13 的组合在线程退出时读到已释放对象。GCC 16.2、CRT 14 及配套标准库重建 th14 与 C++ 网络依赖后，通过调试堆下的 RTC 上传、40 项 HTTP 回归、录像和三端退出。旧 SDK 产物及其他架构继续迁移，头文件搜索目录也按选定 SDK 隔离。[对照与覆盖范围](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象) |
-| 先处理 | 原生平台的交换间隔与启动校验 | 已接入 17 个候选入口，th11、th12 两端已验证；th13、th14、th16、th17 的 Linux x64 与 arm64 入口各通过四项检查 | 原生入口共用 SDL 交换间隔检查，已将调用约定适配到非 Windows 平台。th11、th12 的 Windows 与 Linux 离屏运行读回 0，Windows EGL 窗口最小间隔为 0。其余作品及真实显示器后端按各自构建复验。th13、th14、th16、th17 的离屏运行读回 0，预载库在第 300 次呈现注入失败时均以非零退出码结束，别名、数据目录缺失与参数错误三项同样通过；GLX 没有交换间隔扩展时照常启动。[共用检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) \| [复测记录](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) \| [四项检查](../../archive/native-group-th13-th14-th16-th17-20261204/README.md#宿主运行包身份与入口门禁) |
-| 先处理 | 提交失败的错误传递 | 17 个候选已接入检查，13 个 Windows 候选通过故障对照 | th08、th09、th10、th11、th13、th14、th15 的 13 个候选在第 300 次提交失败时均报告原因、返回 1，成功提交数为 299。宿主同时覆盖实时循环与独立录像入口，干净包另通过真实录像和房间回归。th12 已有 Linux 故障证据，th12、th17 的 Windows 窗口故障继续验收。[提交约定](../adaptation/presentation.md#windows-原生画面提交) \| [前后对照](../../archive/native-platform-audit-20261130/README.md#呈现错误与长帧复核) \| [th14 故障复验](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖) |
+| 先处理 | 原生平台的交换间隔与启动校验 | 已接入 17 个候选入口，th11、th12 两端已验证；th13、th14、th16、th17 的 Linux x64 与 arm64 入口各通过四项检查 | 原生入口共用 SDL 交换间隔检查，当前 Windows 请求 0，其他原生平台请求 1。下列离屏结果来自原交换间隔 0 的构建，非 Windows 实体显示需按新默认复验。th11、th12 的 Windows 与 Linux 离屏运行读回 0，Windows EGL 窗口最小间隔为 0。其余作品及真实显示器后端按各自构建复验。th13、th14、th16、th17 的离屏运行读回 0，预载库在第 300 次呈现注入失败时均以非零退出码结束，别名、数据目录缺失与参数错误三项同样通过；GLX 没有交换间隔扩展时照常启动。[共用检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) \| [复测记录](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) \| [四项检查](../../archive/native-group-th13-th14-th16-th17-20261204/README.md#宿主运行包身份与入口门禁) |
+| 先处理 | 提交失败的错误传递 | 17 个候选已接入检查，13 个 Windows 候选通过故障对照 | th08、th09、th10、th11、th13、th14、th15 的 13 个候选在第 300 次提交失败时均报告原因、返回 1，成功提交数为 299。宿主同时覆盖实时循环与独立录像入口，干净包另通过真实录像和房间回归。th12 已有 Linux 故障证据，th12、th17 的 Windows 窗口故障继续验收。[提交约定](../adaptation/presentation.md#原生画面提交) \| [前后对照](../../archive/native-platform-audit-20261130/README.md#呈现错误与长帧复核) \| [th14 故障复验](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖) |
 | 先处理 | 计时输出能够覆盖输入录像 | 16 个目标重建及别名入口检查通过 | 复用共用平台文件标识，解析参数和写入前均检查，写入检查包含最终关闭结果。16 个目标的同路径、硬链接共 32 项入口检查通过。Windows th12、th14 各 7 项场景及 Linux th12 的 4 项别名场景通过，录像哈希未变。Linux th12、th09 和 th10 多人版在完整回放后写满输出均返回 1，输入录像未变。其余入口的写入故障继续验收。[共用校验](../../common/include/eagler/io/OutputPath.hpp) \| [复测证据](../../archive/native-platform-audit-20261130/README.md#录像输出路径) \| [写入故障](../../archive/native-platform-audit-20261130/README.md#录像输出写入故障) |
 | 持续验证 | 观战后台发送与末尾消费 | 共用发送器与 th09 两端续局、积压重试已有回归 | `NativeSpectatorSender` 统一有界队列与线程销毁，各作负责打包与终局消费。Stage 结算覆盖有序状态包、2 MiB 录像及关闭、释放、取消，Windows x64 th14、th09 已有自然结算和退房证据。th09 的计时优先、输入及尾包在 Windows/Linux 逐字节一致，单局自然结算时两种观战均完整消费第 11,122 帧末尾并正常退房。实时续局和同帧暂停重试中，原生与网页均播完旧输入才切场，暂停、积压和续局迟加入已有实际房间证据。th13-mp、th14-mp、th17-mp 的迟加入观战在本机房间消费到自然结算末尾，暂停、回看与直播逐项断言，观战窗口抓屏留档。各作按平台与实际场景验收。[末尾交付](../../archive/native-platform-audit-20261130/README.md#原生房间复测) \| [th09 自然结算](../../archive/native-platform-audit-20261130/README.md#th09-自然结算与末尾观战) \| [续局边界](../../archive/native-platform-audit-20261130/README.md#th09-续局末尾消费) \| [两端重试](../../archive/native-platform-audit-20261130/README.md#th09-两端重试接入) \| [th13–th17 多人版房间](../../archive/native-group-th13-th14-th16-th17-20261204/README.md#房间开局迟加入观战自然结算断线退出录像回放) |
 | 先处理 | RTC 未读队列阻塞连接销毁 | 共用原生层已修复，Windows 与 Linux 回归通过 | 结果菜单停止消费后，SDK 收包线程可能阻塞在满队列上，销毁线程继续等待回调锁。关闭时先停止数据通道并消费遗留消息，再释放连接。独立双端测试在修复前超时，修复后通过 Windows 30 轮及 Linux 5 轮。实际 x64 房间停留结果菜单 110 秒后，三端约 0.4 秒正常退出。[源码与复验](../../archive/native-platform-audit-20261130/native-peer-close-validation.json) |

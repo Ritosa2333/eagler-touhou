@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
 project(eagler_android LANGUAGES C CXX)
-option(EAGLER_ANDROID_SWAPPY_EXPERIMENT "Enable experimental Android frame pacing" OFF)
 
 if(NOT ANDROID)
     message(FATAL_ERROR "Use the Android NDK toolchain")
@@ -77,22 +76,8 @@ endif()
 
 add_subdirectory("../../ports/${EAGLER_ANDROID_PORT}" game)
 
-target_sources(th10 PRIVATE "../src/input/NativeTouch.cpp" "../src/input/TouchPanels.cpp" "TouchHost.cpp" "AndroidFramePacing.cpp"
+target_sources(th10 PRIVATE "../src/input/NativeTouch.cpp" "../src/input/TouchPanels.cpp" "TouchHost.cpp"
     "../third_party/imgui/backends/imgui_impl_opengl3.cpp")
 target_include_directories(th10 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "../third_party/imgui/backends")
 target_compile_definitions(th10 PRIVATE EAGLER_NATIVE_TOUCH=1 IMGUI_IMPL_OPENGL_ES3)
 target_link_libraries(th10 PRIVATE nlohmann_json::nlohmann_json)
-
-if(EAGLER_ANDROID_SWAPPY_EXPERIMENT)
-    FetchContent_Declare(eagler_swappy
-        URL https://dl.google.com/dl/android/maven2/androidx/games/games-frame-pacing/2.1.3/games-frame-pacing-2.1.3.aar
-        URL_HASH SHA256=a9f83e0cf47d694ed2cea0ae995d5cf7411060d9d4b680610430d03d6b20ea27
-        DOWNLOAD_NAME games-frame-pacing-2.1.3.zip)
-    FetchContent_MakeAvailable(eagler_swappy)
-    add_library(eagler_swappy_sdk STATIC IMPORTED)
-    set_target_properties(eagler_swappy_sdk PROPERTIES
-        IMPORTED_LOCATION "${eagler_swappy_SOURCE_DIR}/prefab/modules/swappy_static/libs/android.${ANDROID_ABI}/libswappy_static.a"
-        INTERFACE_INCLUDE_DIRECTORIES "${eagler_swappy_SOURCE_DIR}/prefab/modules/swappy_static/include")
-    target_compile_definitions(th10 PRIVATE EAGLER_ANDROID_SWAPPY=1)
-    target_link_libraries(th10 PRIVATE eagler_swappy_sdk EGL android dl log)
-endif()

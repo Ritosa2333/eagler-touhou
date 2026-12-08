@@ -6,20 +6,20 @@ Flutter 启动器在同一 App 的 `:game` 进程运行 th10，游戏进程只�
 
 SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
-Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。实际呈现按设备采样验收，软件节拍和交换间隔 0 分别控制。[高刷实测与后续实验](../../archive/android-high-refresh-20261206/README.md)
+Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。默认交换间隔为 `1`，同步交换负责节拍，宿主跳过软件限帧。实际刷新率和显示间隔由设备采样验收。[平台约定](../../docs/adaptation/presentation.md#原生画面提交)
 
-60 帧 Swappy 实验默认关闭。在 `native/android/` 构建时传入 `-PeaglerAndroidSwappy=ON`，接入固定版 Google Frame Pacing 2.1.3。它参考显示节拍控制提交与排队，交换间隔仍核验为 0。开启时由 Swappy 负责等待，宿主不再叠加限帧；关闭 60 帧限制或全速回放时使用原有路径。依赖由 CMake 按校验值获取，许可随实验包打包。[实测与适用范围](../../archive/android-pacing-20261207/README.md)
-
-实验通过公开 EGL 接口提交，SDL 继续持有窗口、上下文和事件生命周期，不修改 SDL。渲染线程先处理 SDL 事件，再取得当前 EGL 表面；前台恢复重置帧调度，退出先销毁调度器。此路径要求原生 EGL，与其他 EGL 实现不匹配时回到软件节拍。
+Android 非同步、Swappy 与自定显示期限实验已归档暂停，正式构建移除实验开关和 Swappy 依赖。SDL 负责交换及窗口生命周期。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
 
 触控复用现有 ImGui 1.82 与独立字体图集。触控文案由 `node launcher/scripts/sync-native-touch.mjs` 同步。字体生成方法见 [字体说明](../../native/assets/fonts/README.md)。
+
+th10 右下角显示实际显示间隔、最近 3 秒峰值和长间隔次数，齿轮菜单的“显示帧时间”控制本次会话。读数来自 EGL 显示扫描时间，通常延后约 0.2 秒；长间隔超过当前刷新周期的 1.25 倍时计数。设备未提供时间戳时显示“无显示时间”。浮层不拦截触控，全速回放不采样。采样每帧最多查询 4 次，队列与历史有界，关闭浮层后停止查询，不写文件或创建线程。[显示记录核验](../../archive/android-display-hud-20261208/README.md)
 
 设备验收包使用 Android SDK 的 `Instrumentation`，与正式 APK 的依赖隔离。从 `native/android/` 构建 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`，分别安装正式包与验收包。验收沿真实启动器启动游戏，由外部 UI 自动化操作，帧时落在 App 私有目录。
 
 设备验证统一使用工具链内 Android SDK 的 `adb`，通过 `adb server-status` 核对常驻服务的路径、版本和 USB 后端。先使用 SDK 默认后端，设备兼容配置与分项证据放在归档中。
 
-录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。可选 `limit60` 覆盖本次启动快照，存储偏好不变；退出后回收新的帧时与呈现记录。
+录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。th10 显式全速验算使用交换间隔 0 并跳过宿主等待，正常速度回放使用默认同步策略。可选 `limit60` 覆盖本次启动快照，存储偏好不变；退出后回收新的帧时与呈现记录。
 
-th10 启用 `frameTimes` 或 `--frame-times FILE` 时，额外写入 `FILE.present.csv`，记录同一单调时钟下的回调起点、交换调用、GPU 完成、合成锁存和显示扫描开始时间。后者依赖 `EGL_ANDROID_get_frame_timestamps`，不支持、未返回及查询失败分别记录。采集到 120 秒、30,000 次交换或进入后台时停止，由后台线程写出，正常关闭时补写；普通启动不采集。Swappy 的主动等待单列为 `pacing_wait_ns`，从回调工作耗时中扣除；其余交换阻塞仍计入工作耗时。回调到显示的差值是软件代理量，不能作为触摸到发光的延迟。[节拍候选与分析](../../archive/android-cadence-20261207/README.md)
+th10 启用 `frameTimes` 或 `--frame-times FILE` 时，额外写入 `FILE.present.csv`，记录同一单调时钟下的回调起点、交换调用、GPU 完成、合成锁存和显示扫描开始时间。后者依赖 `EGL_ANDROID_get_frame_timestamps`，不支持、未返回及查询失败分别记录。采集到 120 秒、30,000 次交换或进入后台时停止，由后台线程写出，正常关闭时补写；普通启动不采集。交换阻塞计入回调墙钟耗时，可用交换起止时间单独识别。其他 GL 调用也可能等待缓冲或 GPU，扣除交换调用不等于实际 CPU／GPU 执行耗时。历史 CSV 的 `pacing_wait_ns` 列沿用，当前直接 SDL 交换时为 `0`。回调到显示的差值是软件代理量，不能作为触摸到发光的延迟。[历史采样格式](../../archive/android-cadence-20261207/README.md)
 
 实际验收与限制见[原生架构](../../docs/architecture/native-platforms-details.md#触控布局与运行时输入)。

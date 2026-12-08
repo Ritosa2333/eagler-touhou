@@ -1,0 +1,24 @@
+{
+  "upstream": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+  "apkSha256": "130af2c049a92224188c37885aa500d38a1b2de9007f5275984429e59dc03047",
+  "apkBytes": 2398187,
+  "buildSeconds": 28.449787700010347,
+  "candidate": "100us short waits with Xash-style work budget; return to SDL between polls; relative frame-start gate",
+  "baseline": "existing absolute software deadline after swap",
+  "invariants": [
+    "unchanged fixed 60 Hz logic",
+    "60 Hz requested display; render/submit cap 60",
+    "same prediction and buffers in both modes",
+    "swap interval 0",
+    "no compositor-deadline query",
+    "no explicit presentation timestamp"
+  ],
+  "sourceHashes": {
+    "src/GameWindow.cpp": "c0504f44e5d6acf8bdfe7a0475b41453ab4be41f233b376c5a56cf3e6352fb19",
+    "src/GameWindow.hpp": "901c66dd639874bd235a20b20fd6979a528dc9dae974e534fca00295c03e8bd6",
+    "src/main.cpp": "990e8b7731c604561d7de5dc41093c1a1330c835fa1cb255a198cc124ac42ae4",
+    "src/graphics/Gles.cpp": "dcd9829c3dfaba81d6b2e1b024582db87a7de9b037669044c83810b55a0b1081",
+    "src/graphics/AndroidPresentTrace.hpp": "32f5869db3ec0d72c8ccedb05b64a015eda248ce2202f948afbda07df3850bae",
+    "android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java": "84d479daeea3c00f249497938367212e04db6d715d6a7972c6edfd8c994fea0b"
+  }
+}

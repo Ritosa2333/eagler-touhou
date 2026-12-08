@@ -1,0 +1,14 @@
+diff --git a/third_party/skcms b/third_party/skcms
+index 6437475..074a8d4 160000
+--- a/third_party/skcms
++++ b/third_party/skcms
+@@ -1 +1 @@
+-Subproject commit 64374756e03700d649f897dbd98c95e78c30c7da
++Subproject commit 074a8d439d75df5bff2746458306f7760ee74dd8-dirty
+diff --git a/third_party/zlib b/third_party/zlib
+index 09155ea..a28e8d5 160000
+--- a/third_party/zlib
++++ b/third_party/zlib
+@@ -1 +1 @@
+-Subproject commit 09155eaa2f9270dc4ed1fa13e2b4b2613e6e4851
++Subproject commit a28e8d5acad59823917e4e556a87584a803ac15e-dirty

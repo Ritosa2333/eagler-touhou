@@ -24,6 +24,8 @@ bool KeyDown(int virtualKey);
 bool KeyAllowed(SDL_Scancode);
 bool PracticePanelsVisible();
 bool PracticePanelsEnabled();
+bool DisplayTimingVisible();
+void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals);
 void Cancel();
 void Render(SDL_Window*);
 void Shutdown();

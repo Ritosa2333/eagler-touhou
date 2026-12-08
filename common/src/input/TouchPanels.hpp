@@ -8,6 +8,7 @@ namespace eagler::touch {
 class TouchPanels {
 public:
     bool settings=false,replay=false;
+    bool timingAvailable=false,timingVisible=true;
     int locale=0,music=100,effects=100;
     void (*changed)(int,int)=nullptr;
     void (*preview)(int,int)=nullptr;

@@ -88,7 +88,7 @@ cmake --install C:/build/th13 --prefix C:/packages/th13 --component NativeRuntim
 
 直接链接 GLES 的入口在 SDL 初始化前选择对应驱动。完整 Windows 运行目录启动已覆盖清空开发 PATH 和混入 x86 PATH 的情况，用户启动无需设置 SDL 图形环境变量。th09 同时安装已有 ENet 许可文件，配置的 Swarm TURN 辅助程序也随组件安装。th08 同时安装 RtMidi 许可，HTTP 组件安装 curl 许可。th08、th11、th12、th13、th14、th15、th17 的 Linux 组件将可执行文件安装到 `bin/`，依赖由目标系统提供。th12 的 Web 与 Switch 沿用对应宿主的安装入口。
 
-原版资源、运行文件和存档使用独立目录。字体按[启动与资源](runtime.md)及本作指南准备，发布包按[发布流程](../../launcher/docs/RELEASE.md)记录资源来源和许可。原生入口按[画面提交](presentation.md#windows-原生画面提交)与[Windows 原生验收](validation.md#windows-原生验收)核验。
+原版资源、运行文件和存档使用独立目录。字体按[启动与资源](runtime.md)及本作指南准备，发布包按[发布流程](../../launcher/docs/RELEASE.md)记录资源来源和许可。原生入口按[画面提交](presentation.md#原生画面提交)与[Windows 原生验收](validation.md#windows-原生验收)核验。
 
 ### 原生运行包准备
 

@@ -121,7 +121,7 @@ bool Renderer::initialize() {
         return false;
     }
 #ifndef __EMSCRIPTEN__
-    if (!eagler::presentation::DisableSwapSynchronization()) {
+    if (!eagler::presentation::ConfigureSwapSynchronization()) {
         failure = SDL_GetError();
         return false;
     }

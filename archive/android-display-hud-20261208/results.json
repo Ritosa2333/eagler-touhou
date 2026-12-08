@@ -1,0 +1,151 @@
+{
+  "cases": [
+    {
+      "case": "hud-baseline-60-verified",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "5b60eb072f512b36b0af29f387374977346bd8c252c4af82134230169e857a8f",
+      "pacingMode": "baseline",
+      "requestedHz": 60,
+      "trace": true,
+      "hudVisible": true,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2034,
+        "p50Ms": 16.658885,
+        "p95Ms": 16.721962,
+        "p99Ms": 33.323962,
+        "maxMs": 50.045192
+      },
+      "knownLongIntervals": 61,
+      "normalExit": true,
+      "recovery": "ADB instrumentation stream disconnected. Native game remained alive with PID 20817. Normal exit completed using Android input; app-owned capture copied after exit. Actual scanout window and build identity independently checked.",
+      "monitor": {
+        "actualDisplayWindowsChecked": 2008,
+        "windowsWithLongIntervals": 1401,
+        "maximumVerifiedPeakMs": 50.045192,
+        "mismatches": 0,
+        "firstMismatches": [],
+        "snapshotAgeMedianMs": 184.4819615,
+        "source": "Independent adjacent valid SurfaceFlinger scanout timestamps; same three-second window ending at the HUD snapshot timestamp."
+      },
+      "meanCpuCores": 0.38487777146113383
+    },
+    {
+      "case": "hud-candidate-60-final",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "5b60eb072f512b36b0af29f387374977346bd8c252c4af82134230169e857a8f",
+      "pacingMode": "deadline95-draw",
+      "requestedHz": 60,
+      "trace": true,
+      "cpuTrace": true,
+      "screenrecord": false,
+      "hudVisible": true,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2100,
+        "p50Ms": 16.6586535,
+        "p95Ms": 16.678,
+        "p99Ms": 16.723808,
+        "maxMs": 16.883462
+      },
+      "knownLongIntervals": 0,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 35 seconds, captured approximately 22..57 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-08 11:17:45.916 21734 21782 I SDL/APP : Android pacing experiment: mode=15; panel_hz=60; Swappy=off; swap_interval=0",
+        "12-08 11:17:45.917 21734 21782 I SDL/APP : Native pacing experiment: mode=15; callback_hz=60.000; limit60=1; compensated=0"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 69.47903919999953,
+      "monitor": {
+        "actualDisplayWindowsChecked": 2015,
+        "windowsWithLongIntervals": 0,
+        "maximumVerifiedPeakMs": 16.883462,
+        "mismatches": 0,
+        "firstMismatches": [],
+        "snapshotAgeMedianMs": 185.0935,
+        "source": "Independent adjacent valid SurfaceFlinger scanout timestamps; same three-second window ending at the HUD snapshot timestamp."
+      },
+      "meanCpuCores": 0.4282885431399578
+    },
+    {
+      "case": "hud-off-60-final",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "5b60eb072f512b36b0af29f387374977346bd8c252c4af82134230169e857a8f",
+      "pacingMode": "deadline95-draw",
+      "requestedHz": 60,
+      "trace": false,
+      "cpuTrace": false,
+      "screenrecord": false,
+      "hudVisible": false,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2100,
+        "p50Ms": 16.658654,
+        "p95Ms": 16.678115,
+        "p99Ms": 16.723962,
+        "maxMs": 16.956962
+      },
+      "knownLongIntervals": 0,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 35 seconds, captured approximately 22..57 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-08 11:21:00.233 22900 22939 I SDL/APP : Android pacing experiment: mode=15; panel_hz=60; Swappy=off; swap_interval=0",
+        "12-08 11:21:00.234 22900 22939 I SDL/APP : Native pacing experiment: mode=15; callback_hz=60.000; limit60=1; compensated=0"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 63.023637399994186,
+      "meanCpuCores": 0.4324095022622583
+    },
+    {
+      "case": "hud-on-60",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "5b60eb072f512b36b0af29f387374977346bd8c252c4af82134230169e857a8f",
+      "pacingMode": "deadline95-draw",
+      "requestedHz": 60,
+      "trace": false,
+      "cpuTrace": false,
+      "screenrecord": false,
+      "hudVisible": true,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2100,
+        "p50Ms": 16.658481,
+        "p95Ms": 16.677115,
+        "p99Ms": 16.720654,
+        "maxMs": 16.843808
+      },
+      "knownLongIntervals": 0,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 35 seconds, captured approximately 22..57 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-08 11:22:07.494 23615 23653 I SDL/APP : Android pacing experiment: mode=15; panel_hz=60; Swappy=off; swap_interval=0",
+        "12-08 11:22:07.494 23615 23653 I SDL/APP : Native pacing experiment: mode=15; callback_hz=60.000; limit60=1; compensated=0"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 63.347448400003486,
+      "meanCpuCores": 0.4278452414571733
+    }
+  ],
+  "ordinaryLauncher": {
+    "status": "pending",
+    "scope": "Current HUD APK ordinary launcher and three background restores; 90 Hz numerical HUD validation also pending."
+  }
+}

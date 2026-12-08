@@ -3,6 +3,7 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_video.h>
+#include <eagler/presentation/SdlPresentationPacer.hpp>
 
 namespace eagler::presentation {
 
@@ -21,24 +22,31 @@ inline bool GlxLacksSwapIntervalControl(SDL_Window *window)
            !SDL_strstr(extensions, "GLX_SGI_swap_control");
 }
 
-inline bool DisableSwapSynchronization()
+inline bool ConfigureSwapSynchronization([[maybe_unused]] bool unpacedReplay = false)
 {
     SDL_Window *window = SDL_GL_GetCurrentWindow();
-    if (!SDL_GL_SetSwapInterval(0)) {
+#ifdef _WIN32
+    constexpr int requested = 0;
+#else
+    const int requested = unpacedReplay ? 0 : 1;
+#endif
+    if (!SDL_GL_SetSwapInterval(requested)) {
         if (!GlxLacksSwapIntervalControl(window)) return false;
         SDL_Log("GLX exposes no swap interval control; leaving the default");
     }
 
     int interval = 0;
     if (!SDL_GL_GetSwapInterval(&interval)) return false;
-    if (interval != 0) return SDL_SetError("Expected GL swap interval 0, got %d", interval);
+    if (interval != requested && !(interval == 0 && GlxLacksSwapIntervalControl(window)))
+        return SDL_SetError("Expected GL swap interval %d, got %d", requested, interval);
+    if (!SDL_SetBooleanProperty(SDL_GetWindowProperties(window), swapPacingProperty, interval != 0)) return false;
 
     bool eglSurface = SDL_EGL_GetWindowSurface(window) != NULL;
 #ifdef __ANDROID__
     // Android publishes its EGL surface as a property, with no GL_GetEGLSurface hook.
     eglSurface = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_SURFACE_POINTER, NULL) != NULL;
 #endif
-    if (eglSurface) {
+    if (requested == 0 && eglSurface) {
         // SDL reads back the requested EGL interval. EGL can clamp it to the config's minimum.
 #ifdef _WIN32
         using GetConfigAttrib = unsigned int (__stdcall *)(SDL_EGLDisplay, SDL_EGLConfig, SDL_EGLint, SDL_EGLint*);

@@ -156,7 +156,7 @@ bool Renderer::initialize(const char* title){
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
  apply_desktop_display_mode(window);
- if(!eagler::presentation::DisableSwapSynchronization()){
+ if(!eagler::presentation::ConfigureSwapSynchronization()){
      failure=SDL_GetError();
      return false;
  }

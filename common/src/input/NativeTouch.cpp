@@ -51,6 +51,7 @@ struct State {
     SDL_Rect safe{};
     float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
     Uint64 lastFrame=0;
+    struct {bool supported=false,ready=false;double interval=0,peak=0;unsigned longs=0;} displayTiming;
     Pinch pinch;
 } state;
 const char* Tr(const char* key){return state.panels.Text(key);}
@@ -364,6 +365,10 @@ bool KeyDown(int key){return key>=0&&key<256&&state.pulses[key]>SDL_GetTicks();}
 bool KeyAllowed(SDL_Scancode key){return key<0||key>=SDL_SCANCODE_COUNT||!state.suppressedKeys[key];}
 bool PracticePanelsVisible(){return PracticePanelsEnabled()&&state.menu;}
 bool PracticePanelsEnabled(){return state.controls.enabled&&state.thprac&&state.practice&&!state.gameReplay&&!state.replay;}
+bool DisplayTimingVisible(){return state.configured&&!state.failed&&state.panels.timingVisible;}
+void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals){
+    state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals};
+}
 void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.panels.Cancel();}
 void Render(SDL_Window* window){
     if(!state.configured||state.failed)return;Geometry(window);
@@ -382,6 +387,22 @@ void Render(SDL_Window* window){
     std::stable_sort(order.begin(),order.end(),[](int a,int b){return state.boxes[a].priority<state.boxes[b].priority;});
     for(int i:order)DrawButton(list,Control(i));
     state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+    if(state.panels.timingAvailable&&state.panels.timingVisible){
+        const auto& timing=state.displayTiming;
+        char lines[3][96]{};
+        if(timing.ready){
+            SDL_snprintf(lines[0],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
+            SDL_snprintf(lines[1],sizeof(lines[1]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
+            SDL_snprintf(lines[2],sizeof(lines[2]),"%s %u",Tr("timing_long"),timing.longs);
+        }else SDL_snprintf(lines[0],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
+        constexpr float size=12,padding=8,lineHeight=18;
+        float width=0;const int count=timing.ready?3:1;
+        for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
+        const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
+        auto* overlay=ImGui::GetForegroundDrawList();
+        overlay->AddRectFilled(pos,{pos.x+width+padding*2,pos.y+lineHeight*count+padding*2},IM_COL32(24,24,27,232),8);
+        for(int i=0;i<count;++i)overlay->AddText(state.buttonFont,size,{pos.x+padding,pos.y+padding+i*lineHeight},i&&timing.longs?IM_COL32(248,113,113,255):IM_COL32(228,228,231,255),lines[i]);
+    }
     ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());ImGui::SetCurrentContext(previous);
 }
 void Shutdown(){

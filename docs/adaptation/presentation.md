@@ -46,9 +46,17 @@ th12 的托管帧循环检查直接运行浏览器循环、显示限频器和插
 
 在本作 `ADAPTATION.md` 的“运行验收记录”按对应编号填写操作和结果。通过时链接[验证记录](record-template.md)，并写明本次构建模式。
 
-## Windows 原生画面提交
+<a id="windows-原生画面提交"></a>
 
-原生目标全程禁用垂直同步及自适应垂直同步。共用 SDL 入口在创建图形上下文后将交换间隔设为 `0` 并读回，EGL 窗口表面还要核对配置的最小交换间隔，确认后端能接受 `0`。查验失败即中止启动。GLX 客户端没有任何交换间隔扩展时（X11 软件渲染会话，如 Xvfb）没有可设的间隔，入口读回默认值 `0` 后照常启动。窗口模式、游戏配置与环境变量均无法开启同步。正常游玩使用独立于刷新率的软件节拍，全速回放跳过节拍等待。各原生平台的接入与验证进度见[架构审查](../architecture/native-platforms.md)。[启动检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) | [th09 旧设置复测](../../archive/th09-windows-native-20261128/README.md#原版回放)
+## 原生画面提交
+
+Windows 原生目标关闭垂直同步，其他原生平台默认开启。共用 SDL 入口在创建图形上下文后分别请求交换间隔 `0`、`1` 并读回，查验失败即中止启动。Windows EGL 窗口还核对配置的最小间隔能接受 `0`。GLX 没有交换间隔扩展时（如 Xvfb 软件渲染），接受读回的默认 `0` 并使用软件节拍。同步呈现负责等待时，宿主跳过软件限帧。Web 沿用浏览器呈现。th10 显式全速录像验算请求 `0` 并跳过宿主等待，独立于正常显示验收。[启动检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) | [平台接入状态](../architecture/native-platforms.md)
+
+Windows 复用 SDL 高精度等待，在等待之后取得输入，再推进逻辑、绘制并提交。低延迟优化先检查旧输入、额外缓存帧和驱动排队。vpatch 类补丁的 D3D9 队列接口不直接适用于 GLES；按实际后端选择已有接口，避免另建显示调度框架。[源码调研与指标口径](../../archive/android-unsynchronized-20261208/windows-latency.md)
+
+延迟验收分别记录逻辑频率、呈现频率、实际显示刷新率与同步方式。锁 60 帧时可先以 PresentMon `AllInputToPhotonLatency` 中位数约 14 ms 为候选目标，同时报告 P95、P99、有效样本数、丢帧和实际显示间隔。该目标尚待锁 60 实测确认。此指标将取得的输入关联到呈现帧，不能验证人物首次响应，也不含完整输入设备与面板耗时。物理输入到首次响应的结论需高速摄影或等效测量，刷新周期不作为延迟下限。[PresentMon 实现](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/IntelPresentMon/CommonUtilities/mc/MetricsCalculatorInput.cpp)
+
+Android 非同步实验已[归档暂停](../../archive/android-unsynchronized-20261208/README.md)。当前默认同步策略按真实显示间隔和游戏响应验收。实战工作预算、交换阻塞和最终显示间隔分别报告；同步交换的主动等待不解释为逻辑或绘制超预算。
 
 Windows 直接链接 GLES 函数的 15 个入口在 SDL 初始化前共用 `SelectLinkedGlesDriver()`，使创建的上下文与链接库一致。SDL 默认可能使用桌面 GL 的 ES profile，直接调用另一个 GLES 库会启动失败。th12 由 `SDL_GL_GetProcAddress` 解析函数，沿用原有后端尝试。[共用选择](../../common/include/eagler/presentation/SdlLinkedGles.hpp) | [SDL 接口约定](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER)
 

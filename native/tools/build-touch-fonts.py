@@ -4,6 +4,7 @@ Outputs only into --output and --temp. Font licenses are copied alongside.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 from fontTools.ttLib import TTFont
 from fontTools import subset
@@ -22,6 +23,10 @@ for lang,message,arb in [('sc','zh-CN','zh'),('jp','ja','ja')]:
     texts='Touch ESC R BOMB Fire Focus Cheats & settings Reset (hold) (toggle) 0123456789%?'
     web=json.loads((root/f'launcher/messages/{message}.json').read_text(encoding='utf-8-sig'))
     texts+=''.join(value for key,value in web.items() if key.startswith(('touch_','player_','settings_')))
+    # Native-only panel labels share the overlay fonts, outside the Web catalog.
+    panel=(root/'common/src/input/TouchPanels.cpp').read_text(encoding='utf-8')
+    for values in re.findall(r'\{\s*"[^"]+"\s*,\s*\{([^}]+)\}',panel):
+        texts+=json.loads('['+values+']')[0 if lang=='sc' else 2]
     for file in (root/'native/lib/l10n').glob('launcher_*.arb'):
         if arb not in file.stem and 'en' not in file.stem:continue
         for key,value in json.loads(file.read_text(encoding='utf-8-sig')).items():

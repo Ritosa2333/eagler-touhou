@@ -59,7 +59,7 @@
 
 平台接入的当前问题、处理顺序和验证范围见[原生多平台架构](../architecture/native-platforms.md)。每轮验收更新对应问题与带构建身份的证据。
 
-启动实际 CMake 产物，确认[交换间隔](presentation.md#windows-原生画面提交)、游戏画面和音频。用含非 ASCII 字符的资源、录像与存档路径启动并重开，检查按键与手柄，失焦后核对按下的输入已释放。需要分发时按 [BUILD-03／04](build.md#build-03) 核对实际装载的依赖。
+启动实际 CMake 产物，确认[交换间隔](presentation.md#原生画面提交)、游戏画面和音频。用含非 ASCII 字符的资源、录像与存档路径启动并重开，检查按键与手柄，失焦后核对按下的输入已释放。需要分发时按 [BUILD-03／04](build.md#build-03) 核对实际装载的依赖。
 
 设备回调的音频宿主要在游戏线程停顿时检查供给计数，依次验证暂停、定位、恢复、关闭和重开。混音正确性用同一输入的 PCM 对照。实机可听质量单独验收。th17 两版在 CMake 配置中指定 `TH17_TEST_CONTENT`（含 `th17.data` 和 `music/`），构建后运行 `ctest -R audio-device-test --output-on-failure`。[设备所有权与证据](../architecture/native-platforms.md#音频设备的线程与生命周期)
 
