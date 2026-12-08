@@ -22,18 +22,31 @@ await page.exposeFunction('recordRuntimeEvent',m=>events.push(m));
 await page.evaluateOnNewDocument((replayQa,akyuQa)=>{
   if(window===window.top)localStorage.setItem('eagler-touhou-first-use-notice-seen-v1','1');
   if(replayQa&&location.pathname.endsWith('/th03.html')){const nativeSetInterval=window.setInterval;window.setInterval=(fn,delay,...args)=>nativeSetInterval(fn,delay>17&&delay<18?1:delay,...args);}
-  if(akyuQa&&location.pathname.endsWith('/th03.html'))window.Audio=class extends window.Audio{
-    constructor(...args){
-      super(...args);
-      const context=new AudioContext(),analyser=context.createAnalyser();
-      context.createMediaElementSource(this).connect(analyser).connect(context.destination);
-      void context.resume();
-      window.__th03AlbumProbe={element:this,level(){
-        const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);
-        return Math.sqrt(samples.reduce((sum,value)=>sum+value*value,0)/samples.length);
-      }};
-    }
-  };
+  if(akyuQa&&location.pathname.endsWith('/th03.html')){
+    const pcm=window.__th03EffectsProbe={buffers:0,audible:0};
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer){
+        pcm.buffers++;
+        for(let channel=0;channel<this.buffer.numberOfChannels;channel++){
+          if(this.buffer.getChannelData(channel).some(sample=>sample!==0)){pcm.audible++;break;}
+        }
+      }
+      return start.apply(this,args);
+    };
+    window.Audio=class extends window.Audio{
+      constructor(...args){
+        super(...args);
+        const context=new AudioContext(),analyser=context.createAnalyser();
+        context.createMediaElementSource(this).connect(analyser).connect(context.destination);
+        void context.resume();
+        window.__th03AlbumProbe={element:this,level(){
+          const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);
+          return Math.sqrt(samples.reduce((sum,value)=>sum+value*value,0)/samples.length);
+        }};
+      }
+    };
+  }
   addEventListener('message',e=>{if(e.data?.protocol==='eagler-touhou/1')window.recordRuntimeEvent(e.data);});
   window.__keyProbe=[];
   const post=Worker.prototype.postMessage;
@@ -133,7 +146,17 @@ try{
         const {audio}=(await import('./managed-native-solo.mjs')).managedAPI.health();
         return audio.music==='op'&&audio.musicPlaying&&!window.__th03AlbumProbe;
       });
-    }else await waitAudio(1,'op');
+    }else{
+      await waitAudio(1,'op');
+      if(!titleQa){
+        // With no menu input whatsoever, the album should be the only
+        // audible source, even though the core keeps submitting PCM.
+        await frame.waitForFunction(()=>__th03EffectsProbe.buffers>=150,{timeout:10000});
+        const {audible}=await frame.evaluate(()=>__th03EffectsProbe);
+        assert.equal(audible,0,'title BGM must not leak into native game-effect audio');
+        console.log('PASS installed Akyu title music with silent native game-effect PCM');
+      }
+    }
     await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=150);
     await canvas.focus();
     const waitFrames=async target=>frame.waitForFunction(async target=>{

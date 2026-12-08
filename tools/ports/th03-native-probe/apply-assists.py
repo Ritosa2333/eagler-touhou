@@ -286,6 +286,13 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 		}
 		th03_shot_owner = 0;''')
 
+# PMD's song-driven SSG percussion writes its envelope straight to the chip,
+# outside the music volume path. Mute that output on the timing-only music
+# carrier without changing its sequencing or the separate FM game effects.
+pmd_driver = 'third_party/98fmplayer/fmdriver/fmdriver_pmd.c'
+replace(pmd_driver, '  work->opna_writereg(work, 0x0a, ssgeff->env_level);',
+        '  work->opna_writereg(work, 0x0a, pmd->user_music_percent ? ssgeff->env_level : 0);')
+
 # In silent spectator catch-up, keep PMD timers (including scene music
 # waits) running, without synthesizing and resampling inaudible waveforms.
 replace('src/audio/pmd_opna.cpp', '''	void render_one(PmdOpnaStereoSample &sample) noexcept

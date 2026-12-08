@@ -66,6 +66,8 @@ Copy-Item -LiteralPath $fontPath -Destination (Join-Path $uiPath 'unifont.otf') 
 if ($LASTEXITCODE -ne 0) { throw 'CP932 map build failed' }
 & node (Join-Path $PSScriptRoot 'visual-test.cjs') $output $Content $uiPath
 if ($LASTEXITCODE -ne 0) { throw 'Node visual test failed' }
+& node (Join-Path $PSScriptRoot 'music-separation-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
+if ($LASTEXITCODE -ne 0) { throw 'TH03 music separation test failed' }
 & node (Join-Path $PSScriptRoot 'reduced-flash-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
 if ($LASTEXITCODE -ne 0) { throw 'TH03 reduced flash and audio test failed' }
 & node (Join-Path $PSScriptRoot 'match-result-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
