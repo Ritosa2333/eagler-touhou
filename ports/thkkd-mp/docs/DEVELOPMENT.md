@@ -39,15 +39,13 @@ powershell -ExecutionPolicy Bypass -File ports/thkkd-mp/scripts/build-site.ps1
 
 正常推进时一名玩家关闭页面或退出，共享 `BrowserPeerTransport` 保留当前世界并标记 `disconnected`。`shell.mjs` 不再以 `exit failure` 立即返回房间：它取消逻辑与呈现循环、暂停音频并清空输入，页面停留在最后一帧；这条路径不写任何录像文件。产品登记把 `__thkkdPeerTransport` 交给启动器，启动器据此显示既有的联机连接窗口（“联机连接已断开”“本局已暂停，请返回房间重新开始”和“返回房间”按钮），玩家确认后才关闭 Runtime 回到房间。
 
-这个处理与 TH07／TH08／TH10 一致：断线只冻结已开始的对局并交给启动器连接界面，不自动生成录像；录像仍只在正常终局的原生保存询问中写入。终局已经确认后，同伴退出属于正常收场；`completeMultiplayer` 用本地连接视图屏蔽该状态，避免连接窗口覆盖结局、片尾或原生保存。
+这个处理与 TH07／TH08／TH10 一致：断线只冻结已开始的对局并交给启动器连接界面，不自动生成录像；录像仍只在正常终局的原生保存询问中写入。终局已经确认后，同伴退出属于正常收场；`completeMultiplayer` 清空 `__thkkdPeerTransport`（保留底层 `__eaglerPeerTransport` 完成收尾退场），避免连接窗口覆盖结局、片尾或原生保存。
 
 验收脚本 `network-disconnect-browser.mjs` 检查两种通道下断线画面冻结、不自动生成录像、连接视图字段和旁观中断；`launcher-room-browser.mjs --spectator --disconnect` 检查启动器连接窗口的标题、暂停画面、返回房间按钮和不出现错误 Toast。
 
-入房与刷新使用公共房间服务：房间链接按加入处理，原席位由 Relay 快照恢复；失去席位后，在大厅选择空位，在已运行房间申请旁观。本局机体配置由 Relay 在开局保存为 `runLoadouts`，旁观初始化与大厅席位变化分开。资源导入与重试接续当前局次已经获准的旁观启动。
+入房、刷新、版本校验、推把投票与资源重载全部沿用公共房间流程，不在公共启动器或中继中添加海恵堂专属特判：房间链接按加入处理，原席位由 Relay 快照恢复；失去席位后，在大厅选择空位，在已运行房间申请旁观。旁观初始化直接校验开局 checkpoint 携带的权威机体配置与契约哈希（与 TH08 一致），不受大厅空席影响。资源导入与重试接续当前局次已经获准的旁观启动。暂停菜单的重新开始与 R 键接入公共 `Netplay::RequestRoomRestart()`，托管房间内统一走推把投票而非局内本地重开；暂停切换由 `room-pause-vote.ts` 的串行脉冲队列下发，避免快速切换丢边沿。
 
-准备和开局要求经过公共程序准备器验证的代次。Relay 发现版本不一致时取消海恵堂全员准备并通知所有席位，客户端沿已有资源准备流程重载程序，再由玩家重新准备。网络开局契约拒绝保留明确的版本／参数提示。暂停投票界面的“继续”先恢复游戏 iframe 焦点，再下发原生恢复输入。
-
-Runtime 按 TH08／TH10／TH13 的就绪、标题初始化与预览确认顺序接入。数据挂载后报告就绪，图像和音效在标题准备时加载，通过共享进度事件上报；`prepare-room` 与 `return-room` 复用同一个标题入口，实际呈现标题后确认预览。音频解锁由后续键盘或触控交互完成。网络与旁观边界通过返回值传递错误。
+Runtime 按 TH08 的就绪、标题初始化、键盘映射隔离与预览确认顺序接入。启动时固定读取当前目录代次或 `manifest.json` 的版本身份；输入类命令绕过异步队列直通，启用启动器键盘映射时原生键盘事件不再回落注入，旁观与预览期间屏蔽玩家输入。`prepare-room` 与 `return-room` 复用同一个标题入口，断线或旁观异常时冻结局内循环并上报状态，保留 iframe 以支持返回房间与推把重开。`pagehide` 及时关闭网络会话与定时器且保留 BFCache 恢复能力。
 
 `launcher-room-browser.mjs --recovery --site=<站点> --relay-port=0` 覆盖资源恢复、席位恢复和失去席位后的旁观；增加 `--player-only --offline-ms=500` 选择短离线。测试站点清单指向本次临时 Relay。当前接入及编译记录见[房间集成](../../../archive/thkkd-multiplayer-room-integration-20261207/README.md)，mpr24 的历史测试见[房间恢复验收](../../../archive/thkkd-multiplayer-recovery-20261207/README.md)。
 

@@ -26,11 +26,12 @@ class SpectatorBridge {
     std::string header_,error_;
     bool publishing_=false,viewer_=false,ended_=false,reconnecting_=false,was_paused_=false,was_live_=true,interrupted_=false;
     unsigned previous_position_=0,reconnects_=0,recorded_=0;
+    std::uint64_t deadline_=0;
     bool send(const std::vector<std::uint8_t>& packet){return wire_.SendSpectator(packet.data(),packet.size());}
     bool require(bool okay,const char* text){if(!okay)error_=text;return okay;}
 public:
     explicit SpectatorBridge(Netplay::BrowserPeerTransport& wire):wire_(wire){}
-    void Clear(){publisher_={};playback_.Clear();view_.Clear();initializer_.clear();incoming_.clear();exported_.clear();header_.clear();error_.clear();publishing_=viewer_=ended_=reconnecting_=interrupted_=false;recorded_=reconnects_=previous_position_=0;was_paused_=false;was_live_=true;expected_={};}
+    void Clear(){publisher_={};playback_.Clear();view_.Clear();initializer_.clear();incoming_.clear();exported_.clear();header_.clear();error_.clear();publishing_=viewer_=ended_=reconnecting_=interrupted_=false;recorded_=reconnects_=previous_position_=0;deadline_=0;was_paused_=false;was_live_=true;expected_={};}
     bool BeginPublisher(const Netplay::SessionConfig& config,const std::uint8_t* data,unsigned size){
         if(!require(size&&size<=Netplay::SpectatorStageMaxStateBytes&&config.localPlayer==0,"旁观发布开局参数无效"))return false;
         expected_=config;initializer_.assign(data,data+size);if(!require(publisher_.Reset('K',config.playerCount,config.sessionId,config.gameplayAbi),"旁观发布参数无效"))return false;
@@ -55,13 +56,15 @@ public:
     bool BeginViewer(const char* url,const char* id,const Netplay::SessionConfig& config){
         expected_=config;viewer_=true;return require(wire_.ConnectSpectator(url,id,config.playerCount,true),"旁观通道创建失败");
     }
-    bool Pump(){
+    bool Pump(std::uint64_t now){
         std::uint64_t session;std::uint32_t seed;
         if(wire_.TakeSpectatorSession(&session,&seed)){
             if(!require(session==expected_.sessionId&&seed==expected_.seed,"旁观会话与房间参数不同"))return false;
             if(playback_.Ready()){reconnecting_=true;was_paused_=playback_.Paused();was_live_=playback_.Following();previous_position_=playback_.Position();++reconnects_;}
             playback_.Clear();header_.clear();
+            deadline_=now+45000;
         }
+        if(!deadline_&&!playback_.Ready())deadline_=now+45000;
         for(unsigned n=0;n<8192&&wire_.Poll(&incoming_);++n){
             if(Netplay::IsSpectatorStageEvent(incoming_.data(),incoming_.size())){
                 Netplay::SpectatorStageEvent event;if(!require(Netplay::DecodeSpectatorStageEvent(incoming_.data(),incoming_.size(),&event),"旁观事件格式无效"))return false;
@@ -73,19 +76,22 @@ public:
                     else playback_.Control(reconnecting_&&!was_live_?Playback::Action::Seek:Playback::Action::Live,std::min(previous_position_,playback_.Edge()));
                     reconnecting_=false;
                 }
+                if(!playback_.Ready())deadline_=now+15000;
             }else{
                 Netplay::SpectatorFramePacket packet;if(!require(Netplay::DecodeSpectatorFramePacket(incoming_.data(),incoming_.size(),&packet),"旁观输入格式无效"))return false;
                 for(unsigned i=0;i<packet.playerCount;++i)if(!require(valid_input(packet.inputs[i]),"旁观席位输入无效"))return false;
                 if(!require(playback_.Receive(packet),"旁观输入缺帧或重复"))return false;
+                if(!playback_.Ready())deadline_=now+15000;
             }
         }
+        if(playback_.Ready())deadline_=0;
         if(!playback_.History().Ended()&&wire_.Failed()){
             if(!require(playback_.Ready(),wire_.LastError().c_str()))return false;
-            // 永久断线后封闭本地已收到的连续前缀，保留独立的中断标志。
             const auto& history=playback_.History();auto end=history.Segments().back().checkpoint;
             end.kind=Netplay::SpectatorEventKind::End;end.frame=history.Received();end.serial=history.Serial()+1;end.state.clear();
             if(!require(playback_.Receive(end),"旁观中断前缀封闭失败"))return false;interrupted_=true;error_=wire_.LastError();
         }
+        if(deadline_&&now>=deadline_){error_="旁观输入流等待超时；玩家对局不受影响";return false;}
         return true;
     }
     bool Step(unsigned budget){

@@ -3,12 +3,17 @@ import {identity as rulesIdentity} from './multiplayer-rules.mjs';
 import {MultiplayerRecording,sha256Bytes,hexBytes} from './multiplayer-replay.mjs';
 import {SpectatorSession} from './spectator-session.mjs';
 const invalid=0xffffffff;
+export async function contractIdentity(options,mode,delay,automatic,buildId){
+  const contract={count:options.count,host:options.host,difficulty:options.difficulty,seed:options.seed,selections:options.selections.slice(0,options.count),challenge:options.challenge===true,mode,delay:mode==='delay'&&automatic?'measured':delay,rulesIdentity,buildId};
+  const hash=await sha256Bytes(new TextEncoder().encode(JSON.stringify(contract))),view=new DataView(hash.buffer,hash.byteOffset,hash.byteLength);
+  return {contract,contractHash:hexBytes(hash),abi:view.getUint32(0,true)||1};
+}
 export class NetworkSession {
   constructor(simulation){this.simulation=simulation;this.core=simulation.core;this.started=false;this.correctingTo=0;this.rollbackCount=0;this.maxRollback=0;this.resimulated=0;}
   check(value){if(value<0){const message=this.core.UTF8ToString(this.core._thkkd_net_error());throw Error(message==='Peer gameplay contracts differ'?'联机程序版本或开局参数不一致，请返回房间，更新程序后双方重新准备。':message);}return value;}
   words(pointer,count){return [...this.core.HEAPU32.subarray(pointer>>>2,(pointer>>>2)+count)];}
   status(){const v=this.words(this.core._thkkd_net_status(),14);return {ready:!!v[0],delay:v[1],last:v[2],confirmed:v[3],rollback:v[4],captured:v[5],sent:v[6],received:v[7],repairs:v[8],mode:v[9],calibrating:!!v[10],finishing:!!v[11],retired:!!v[12],disconnected:!!v[13],route:this.core.UTF8ToString(this.core._thkkd_net_route()),rollbacks:this.rollbackCount,maxRollback:this.maxRollback,resimulated:this.resimulated};}
-  async connect({url,sessionId,local=0,mode='rollback',delay=0,automatic=true,allowWebsocketFallback=false,spectatorId=null,...options}){
+  async connect({url,sessionId,local=0,mode='rollback',delay=0,automatic=true,allowWebsocketFallback=false,spectatorId=null,buildId=null,...options}){
     this.close();this.recording=null;const c=this.core,count=options.count??2,host=options.host??0,difficulty=options.difficulty??1,seed=options.seed;
     if(!['rollback','delay'].includes(mode)||![2,3].includes(count)||!Number.isInteger(local)||local<0||local>=count||
        !Number.isInteger(host)||host<0||host>=count||!Number.isInteger(difficulty)||difficulty<0||difficulty>4||
@@ -20,12 +25,14 @@ export class NetworkSession {
     if(spectatorId!==null&&(typeof spectatorId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(spectatorId)))throw Error('旁观身份无效');
     this.options={count,host,difficulty,seed,selections,challenge:options.challenge===true};
     const parsed=new URL(url);if(!['ws:','wss:'].includes(parsed.protocol))throw Error('Relay 地址无效');
-    this.local=local;this.mode=mode;this.build=await(await fetch('./manifest.json')).json();
-    this.contract={...this.options,selections:this.options.selections.slice(0,this.options.count),mode,delay:mode==='delay'&&automatic?'measured':delay,rulesIdentity,buildId:this.build.buildId};
-    const hash=await sha256Bytes(new TextEncoder().encode(JSON.stringify(this.contract))),hashView=new DataView(hash.buffer,hash.byteOffset,hash.byteLength);this.contractHash=hexBytes(hash);
-    this.abi=hashView.getUint32(0,true)||1;const id=BigInt(sessionId);if(id<=0n||id>0xffffffffffffffffn)throw Error('联机会话编号无效');
+    this.local=local;this.mode=mode;this.requestedDelay=delay;this.automatic=automatic;
+    if(buildId){this.buildId=String(buildId);}
+    else{if(!this.build)this.build=await(await fetch('./manifest.json')).json();this.buildId=this.build.buildId;}
+    const {contract,contractHash,abi}=await contractIdentity(this.options,mode,delay,automatic,this.buildId);
+    this.contract=contract;this.contractHash=contractHash;this.abi=abi;
+    const id=BigInt(sessionId);if(id<=0n||id>0xffffffffffffffffn)throw Error('联机会话编号无效');
     const bytes=new TextEncoder().encode(parsed.href+'\0');if(bytes.length>2048)throw Error('Relay 地址过长');c.HEAPU8.set(bytes,c._thkkd_net_url());
-    c.HEAPU32.set([Number(id&0xffffffffn),Number(id>>32n),this.options.seed,hashView.getUint32(0,true)||1,this.options.count,local,+(mode==='delay'),delay,+automatic],c._thkkd_net_config()>>>2);
+    c.HEAPU32.set([Number(id&0xffffffffn),Number(id>>32n),this.options.seed,this.abi,this.options.count,local,+(mode==='delay'),delay,+automatic],c._thkkd_net_config()>>>2);
     c.eaglerOptions={...c.eaglerOptions,netplayAllowWebsocketFallback:allowWebsocketFallback};
     if(spectatorId!==null){const idBytes=new TextEncoder().encode(spectatorId+'\0');if(idBytes.length<2||idBytes.length>128)throw Error('旁观身份无效');c.HEAPU8.set(idBytes,c._thkkd_sv_text());this.spectator=new SpectatorSession(this);this.check(c._thkkd_sv_connect());}
     else this.check(c._thkkd_net_connect(performance.now()*1000));this.connected=true;
@@ -100,8 +107,8 @@ export class NetworkSession {
     if(status.captured<=frame&&!status.disconnected){this.core.HEAPU32.set(packInput(sample(status.captured)),this.core._thkkd_net_capture_words()>>>2);this.check(this.core._thkkd_net_capture_input(status.captured));}
     const advanced=this.simulate();if(!advanced&&status.disconnected)throw Error('玩家联机通道已断开');return advanced;
   }
-  async drain(){
-    if(!this.localResults||this.truncated)return;const until=performance.now()+15000;
+  async drain(timeoutMs=1200){
+    if(!this.localResults||this.truncated)return;const until=performance.now()+timeoutMs;
     while(this.connected){this.pump();const status=this.status();if(status.disconnected||status.retired&&(this.spectatorsFinished||this.publicationError))return;if(performance.now()>=until)return;await new Promise(resolve=>setTimeout(resolve,16));}
   }
 }

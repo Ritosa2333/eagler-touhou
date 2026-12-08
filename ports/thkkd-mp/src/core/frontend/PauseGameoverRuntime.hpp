@@ -5,6 +5,7 @@
 #include "core/frontend/ReplayPauseEntry.hpp"
 #include "core/frontend/MenuTitleReturn.hpp"
 #include "core/runtime/GameplayPresentationDispatch.hpp"
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include <type_traits>
 namespace kaikeidou {
 struct PauseGameoverOverlayServices {
@@ -103,6 +104,7 @@ public:
  void initialize_title()override{memory_.reconcile();initialize_menu_title(title_,refs_.menu,refs_.music,refs_.lifecycle.scene,refs_.savedata,precision_,static_cast<MenuTitleReturnServices&>(api_));memory_.reconcile();}
  void store_scores_settings()override{memory_.reconcile();store_scores_and_settings(refs_.savedata,io_);memory_.reconcile();}
  bool multiplayer_save()const override{return title_.multiplayer_save;}
+ bool request_room_restart()override{return Netplay::RequestRoomRestart();}
  PauseGameoverOutcome update(PauseGameoverAbi abi={}){PauseGameoverOutcome result;memory_.reconcile();abi.instruction=0;
 #ifdef __EXCEPTIONS
   try{result.result=update_pause_gameover(memory_,*this,replay_variant_,abi);}catch(const GameStartEntryAccessFault& fault){result.memory_fault=true;result.fault_address=fault.address;result.fault_bytes=fault.bytes;result.writing=fault.writing||abi.instruction==0xb42948||abi.instruction==0xb4294a;}

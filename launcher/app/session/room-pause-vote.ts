@@ -13,12 +13,37 @@ type PauseVoteOptions = {
   requestVote(): void;
 };
 
-function sendPauseToggle(runtime: PauseVoteOptions['runtime'], epoch: PauseVoteOptions['epoch']) {
-  if (runtime?.postInput('keyboard', {...escapeInput, down: true})) {
-    window.setTimeout(() => {
-      if (runtime.getSnapshot().epoch === epoch) runtime.postInput('keyboard', {...escapeInput, down: false});
-    }, 80);
+const pendingToggles: Array<{runtime: NonNullable<PauseVoteOptions['runtime']>; epoch: PauseVoteOptions['epoch']}> = [];
+let toggleActive = false;
+
+function pumpPauseToggle() {
+  if (toggleActive) return;
+  const next = pendingToggles.shift();
+  if (!next) return;
+  const {runtime, epoch} = next;
+  if (typeof runtime.getSnapshot === 'function' && runtime.getSnapshot().epoch !== epoch) {
+    pumpPauseToggle();
+    return;
   }
+  if (!runtime.postInput('keyboard', {...escapeInput, down: true})) {
+    pumpPauseToggle();
+    return;
+  }
+  toggleActive = true;
+  window.setTimeout(() => {
+    if (typeof runtime.getSnapshot !== 'function' || runtime.getSnapshot().epoch === epoch)
+      runtime.postInput('keyboard', {...escapeInput, down: false});
+    window.setTimeout(() => {
+      toggleActive = false;
+      pumpPauseToggle();
+    }, 34);
+  }, 50);
+}
+
+function sendPauseToggle(runtime: PauseVoteOptions['runtime'], epoch: PauseVoteOptions['epoch']) {
+  if (!runtime) return;
+  pendingToggles.push({runtime, epoch});
+  pumpPauseToggle();
 }
 
 export function useRoomPauseVote(options: PauseVoteOptions) {

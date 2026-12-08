@@ -21,5 +21,6 @@ struct PauseGameoverServices {
  virtual void store_scores_settings()=0;
  // 联机终局后只允许回到标题并保存；重开需要重新建立联机会话。
  virtual bool multiplayer_save()const{return false;}
+ virtual bool request_room_restart(){return false;}
 };
 }

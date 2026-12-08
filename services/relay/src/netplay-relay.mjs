@@ -623,7 +623,7 @@ function maybeDeleteRun(room, runId, run) {
     String(room.lobby.startSerial) === String(runId)
   ) {
     run.ended = true;
-    if (room.id.startsWith('thkkdmp-') && !run.spectatorComplete) stopSpectatorStream(run);
+    if (!run.spectatorComplete) stopSpectatorStream(run);
     resetLobbyAfterRun(room);
   }
   if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0) {
@@ -1564,7 +1564,6 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.initialInputDelay = room.lobby.inputDelay;
   run.restartFrom = restartFrom;
   run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
-  if (room.id.startsWith('thkkdmp-')) run.loadouts = activeSeats.map(entry => entry.loadout);
   const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
   run.playerCount = room.lobby.playerCount;
   run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
@@ -1768,7 +1767,6 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
-    ...(run?.loadouts ? {runLoadouts: [...run.loadouts]} : {}),
     restartAvailable,
     ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
     ...(vote ? {restartVote: {
@@ -1863,16 +1861,6 @@ function invalidateLobbyReady(room) {
     if (!seat) continue;
     seat.ready = false;
     seat.readyVersion = 0;
-  }
-}
-
-function rejectRuntimeVersion(room, socket) {
-  const message = {type:'error',code:'runtime-version',error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'};
-  if (!room.id.startsWith('thkkdmp-')) {sendLobby(socket,message);return;}
-  invalidateLobbyReady(room);
-  for (const seat of room.lobby.seats.slice(0,room.lobby.playerCount)) {
-    const target = seat && room.lobbyClients.get(seat.clientId);
-    if (target) sendLobby(target,message);
   }
 }
 
@@ -2682,7 +2670,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
            room.lobby.seats.some(entry => entry && entry !== occupant && entry.ready && entry.runtimeGeneration !== generation))) {
         occupant.ready = false;
         occupant.readyVersion = 0;
-        rejectRuntimeVersion(room,socket);
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
         sendLobby(socket, {type:'state', room:lobbySnapshot(room)});
         broadcastLobby(room);
         return;
@@ -2898,8 +2886,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const activeSeats = room.lobby.seats.slice(0, room.lobby.playerCount);
       const runtimeGeneration = activeSeats.find(entry => entry?.runtimeGeneration)?.runtimeGeneration;
       if (runtimeGeneration && activeSeats.some(entry => entry?.runtimeGeneration !== runtimeGeneration)) {
-        rejectRuntimeVersion(room,socket);
-        if (room.id.startsWith('thkkdmp-')) broadcastLobby(room);
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
         return;
       }
       if (

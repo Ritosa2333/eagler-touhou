@@ -37,7 +37,7 @@ template<class Memory>inline std::uint32_t update_pause_gameover(Memory& m,Pause
   case 0:
    navigate(m,api,true,replay_variant);
    if((input(m,api,0xa733ec)==1&&m.word(0xa87f50)==0)||input(m,api,0xa733f0)==1||input(m,api,0xa733f8)==1){api.resume_background(0);api.resume_music(m.word(0xa78e28),0);m.word(0xa78e2c,0);}
-   else if(input(m,api,0xa733ec)==1){if(m.word(0xa87f50)==1){m.word(0xa87f48,1);m.word(0xa87f4c,0);}else if(m.word(0xa87f50)==2){m.word(0xa87f48,2);m.word(0xa87f4c,0);}}break;
+   else if(input(m,api,0xa733ec)==1){if(m.word(0xa87f50)==1){m.word(0xa87f48,1);m.word(0xa87f4c,0);}else if(m.word(0xa87f50)==2&&!api.request_room_restart()){m.word(0xa87f48,2);m.word(0xa87f4c,0);}}break;
   case 1:m.word(0xa87f4c,m.word(0xa87f4c)+1u);if(m.word(0xa87f4c)==20){attempt(m,replay_variant,true,true);title(m,api,replay_variant,true);}break;
   case 2:m.word(0xa87f4c,m.word(0xa87f4c)+1u);if(m.word(0xa87f4c)==20){attempt(m,replay_variant,true,true);abi.eax=api.initialize_game(0);}break;
   default:break;

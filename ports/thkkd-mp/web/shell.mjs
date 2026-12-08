@@ -15,14 +15,15 @@ import { createMultiplayerReplayUi } from './multiplayer-replay-ui.mjs';
 import { roomOptions } from './room-options.mjs';
 import { createSpectatorPlaybackBridge } from '../../../common/browser/spectator-playback.mjs';
 
-const game = 'thkkd', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), epoch = Number(query.get('runtimeEpoch'));
+const game = 'thkkd', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), epoch = Number(query.get('runtimeEpoch')), validEpoch = Number.isSafeInteger(epoch) && epoch > 0;
 const canvas = document.querySelector('canvas'), loading = document.querySelector('#loading'), errorBox = document.querySelector('#error');
 const saveRoot = '/savesthkkd-multiplayer', identity = { protocol, game, epoch, origin: location.origin };
 let core, platform, configured = false, launched = false, roomOwned = false, roomPreview = false, stopping = false, first = false, options = { limitPresentationTo60: true, touchEnabled: false }, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
 let networkTimer = 0, networkLast = 0, spectatorBridge, spectatorSaveButton, localEffectFrame = 0, disconnecting = false, stopPromise;
-let liveDisconnect = false;
+let liveDisconnect = false, runtimeBuildId = '', lastPresented = 0, runToken = 0;
 let resourceBuffer, resourceTask;
 const mpSampleKeys = new Uint8Array(256);
+const runtimeInputActive = () => launched && !stopping && !liveDisconnect && !document.hidden && !options.netplaySpectator;
 
 // 共享 BrowserPeerTransport 已在 __thkkdPeerTransport 暴露真实通道状态；这里只补充启动器读取的帧号与输入模式。
 const netplayState = { active: false, frame: null, confirmed: null, rollback: 0, spectator: false };
@@ -52,7 +53,7 @@ function publishNetplay() {
 
 const display = installDisplay(canvas, () => platform?.fitFPS());
 const emit = (event, fields = {}) => parent.postMessage({ protocol, game, epoch, event, ...((event === 'first-frame' || event === 'room-menu') && launchSerial !== undefined ? { launchSerial } : {}), ...fields }, location.origin);
-const input = new Input(identity, () => launched && !document.hidden && !stopping);
+const input = new Input(identity, runtimeInputActive);
 input.isGameplay = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) === 0;
 input.isDialogue = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) !== 0;
 input.bindings = () => Array.from({ length: 9 }, (_, index) => core._thkkd_word(0xa733dc + index * 4));
@@ -97,6 +98,7 @@ function stop(status = 'success', fields = {}) {
   return stopPromise;
 }
 async function stopRuntime(status, fields) {
+  ++runToken;
   stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0; spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
   const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close(); globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.(); await platform.suspend(); emit('exit', { code: status === 'success' ? 0 : 1, status, ...fields }); stopping = false; liveDisconnect = false; netplayState.active = false; publishNetplay();
 }
@@ -142,11 +144,11 @@ async function disconnected(error) {
   const n = __thkkdRuntime?.network;
   if (!n || n.localResults) return;
   const message = error?.message || String(error);
-  if (n.spectator || !n.started || !n.connected) { disconnecting = true; try { await stop('failure', { error: message }); } finally { disconnecting = false; } return; }
+  if (!n.connected) { fatal(error); return; }
   disconnecting = true;
   try {
-    const peerLost = globalThis.__thkkdPeerTransport?.disconnected === true || /通道已断开|left the run|disconnect/i.test(message);
-    if (!peerLost) { globalThis.__eaglerNetplayFailed = true; globalThis.__eaglerNetplayError = message; globalThis.__eaglerNetplayChannelError = message; }
+    const peerLost = !n.spectator && (globalThis.__thkkdPeerTransport?.disconnected === true || /通道已断开|left the run|disconnect/i.test(message));
+    if (!peerLost || !n.started) { globalThis.__eaglerNetplayFailed = true; globalThis.__eaglerNetplayError = message; globalThis.__eaglerNetplayChannelError = message; }
     liveDisconnect = true; netplayState.active = false;
     cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0;
     input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset();
@@ -154,19 +156,10 @@ async function disconnected(error) {
     publishNetplay();
   } finally { disconnecting = false; }
 }
-function completeMultiplayer(terminal) {
-  input.clear(); lastTime = null; accumulator = 0; localEffectFrame = __thkkdRuntime.simulation.frame; publishNetplay();
-  const transport = globalThis.__thkkdPeerTransport, n = __thkkdRuntime.network;
-  if (transport && transport.peers) {
-    const peers = new Map(), count = n.options?.count ?? 0, local = n.local ?? 0;
-    for (let player = 0; player < count; player++) {
-      if (player === local) continue;
-      const peer = transport.peers.get?.(player);
-      peers.set(player, { ...(peer || {}), pc: peer?.pc || { connectionState: 'connected' }, inputOpen: true, controlOpen: true });
-    }
-    globalThis.__eaglerNetplayPeerReset?.();
-    globalThis.__thkkdPeerTransport = { ...transport, disconnected: false, failed: false, error: '', peers, relay: { readyState: 1 }, isRecovering: () => false };
-  }
+function completeMultiplayer() {
+  input.clear(); lastTime = null; accumulator = 0; localEffectFrame = __thkkdRuntime.simulation.frame;
+  globalThis.__thkkdPeerTransport = null;
+  publishNetplay();
 }
 function presented(time, stepped = false) {
   display.check();
@@ -286,7 +279,7 @@ function frame(time) {
       platform.syncVideos();
       platform.renderer.present(options.limitPresentationTo60 ? 0 : accumulator / (1000 / 60));
       displayFrames++; lastDisplay = time;
-      if (!first && platform.presented) { first = true; loading.textContent = ''; emit('first-frame', launchSerial === undefined ? {} : { launchSerial }); }
+      if (!first && (n.connected || platform.presented !== lastPresented)) { first = true; lastPresented = platform.presented; loading.textContent = ''; emit('first-frame', launchSerial === undefined ? {} : { launchSerial }); }
     }
     health(time);
     raf = requestAnimationFrame(frame);
@@ -316,13 +309,18 @@ function networkTick() {
       const status = n.spectator.status(), budget = Math.min(15, Math.floor(accumulator / (1000 / 60)));
       if (budget || status.seeking || !status.initialized) {
         accumulator = Math.max(0, accumulator - budget * 1000 / 60);
+        const token = runToken;
         void n.spectator.advance(budget).then(() => {
+          if (token !== runToken || !launched || stopping) return;
           const current = n.spectator?.status();
           if (spectatorSaveButton && current) {
             spectatorSaveButton.textContent = current.ended && !current.interrupted ? '保存完整录像' : '保存已接收录像';
             if (current.interrupted) spectatorSaveButton.title = '连接已结束，可以继续播放并保存已接收的部分。';
           }
-        }).catch(fatal);
+        }).catch(error => {
+          if (token !== runToken || !launched || stopping) return;
+          void disconnected(error);
+        });
       } else n.spectator.pump();
       publishNetplay();
       return;
@@ -377,8 +375,9 @@ async function prepareRoom() {
   return { presented: true };
 }
 async function command(m) {
+  if (m.command === 'keyboard-clear' || m.command === 'touch-cancel') { if (core) input.command(m); return {}; }
+  if (m.command === 'keyboard' || m.command === 'direct-touch' || m.command === 'touch-controls') { if (core && runtimeInputActive()) input.command(m); return {}; }
   if (stopping && ['configure', 'launch'].includes(m.command)) await stopPromise;
-  if (input.command(m)) return {};
   switch (m.command) {
   case 'configure':
     if (launched) throw Error('游戏已启动');
@@ -390,20 +389,36 @@ async function command(m) {
     core._thkkd_set_high_refresh(options.limitPresentationTo60 ? 0 : 1);
     core._thkkd_set_always_hitbox(options.alwaysHitbox ? 1 : 0);
     platform.music = m.music === 'ogg';
+    if (!platform.music) platform.stopAllMusic?.();
+    core.eaglerOptions = { ...options };
     configured = true;
     return {};
   case 'resources': if (!Array.isArray(m.resources)) throw Error('资源列表无效'); if (m.resources.length) throw Error('此版本资源由完整 DATA 包提供'); return {};
   case 'launch':
     if (!configured) throw Error('请先配置游戏');
     if (launched) throw Error('游戏已经运行');
+    launchSerial = m.launchSerial === undefined ? undefined : (Number(m.launchSerial) || 0);
+    ++runToken;
     await initializeTitle();
-    cancelAnimationFrame(raf); raf = 0; roomPreview = false;
-    input.clear(); input.resetRecording(); presentationClock.reset(); liveDisconnect = false; disconnecting = false; netplayState.active = false; globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
-    if (options.netplayMode === 'lan') { core.eaglerOptions = { ...options }; await __thkkdRuntime.network.connect(await roomOptions(options)); }
-    else if (core._thkkd_start() < 0) throw Error(nativeError());
+    cancelAnimationFrame(raf); raf = 0; roomPreview = false; clearInterval(networkTimer); networkTimer = 0;
+    spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
+    input.clear(); input.resetRecording(); input.replaying = false; input.replayMotion = null;
+    presentationClock.reset(); replayPresentationClock.reset(); errorBox.textContent = '';
+    liveDisconnect = false; disconnecting = false; netplayState.active = false;
+    globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null;
+    globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
+    if (options.netplayMode === 'lan') {
+      core._thkkd_stop(); platform.effects.dispose(); platform.stopAllMusic?.();
+      core.eaglerOptions = { ...options };
+      await __thkkdRuntime.network.connect({ ...await roomOptions(options), buildId: runtimeBuildId });
+    } else {
+      platform.effects.dispose(); platform.stopAllMusic?.();
+      core.eaglerOptions = { ...options };
+      if (core._thkkd_start() < 0) throw Error(nativeError());
+    }
     core._thkkd_mp_set_local_results(0);
     core._thkkd_set_always_hitbox(options.alwaysHitbox ? 1 : 0);
-    void platform.resume().catch(fatal); launchSerial = m.launchSerial; launched = true; first = false; lastTime = null; accumulator = 1000 / 60; healthTime = performance.now(); logicFrames = 0; displayFrames = 0;
+    void platform.resume().catch(fatal); launched = true; first = false; lastPresented = platform.presented; lastTime = null; accumulator = 1000 / 60; healthTime = performance.now(); logicFrames = 0; displayFrames = 0;
     if (__thkkdRuntime.network.connected) { networkLast = performance.now(); networkTimer = setInterval(networkTick, 8); }
     publishNetplay();
     if (__thkkdRuntime.network.spectator) {
@@ -428,10 +443,13 @@ async function command(m) {
   case 'retry-music': if (launched || roomPreview) await platform.resume(); return {};
   case 'return-room':
     roomOwned = true;
+    ++runToken;
     stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0;
     try {
       spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
-      const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close();
+      const n = globalThis.__thkkdRuntime?.network;
+      if (m.drain !== false) await n?.drain();
+      n?.close();
       globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null;
       liveDisconnect = false; disconnecting = false; netplayState.active = false;
       globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
@@ -440,7 +458,8 @@ async function command(m) {
       core?._thkkd_mp_set_local_results?.(0);
       core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.();
       loading.textContent = '';
-      first = false;
+      errorBox.textContent = '';
+      first = false; lastPresented = platform.presented;
       if (!options.replayViewer) {
         stopping = false;
         await prepareRoom();
@@ -450,30 +469,46 @@ async function command(m) {
       return { presented: !options.replayViewer };
     } finally { stopping = false; }
   case 'network-cancel':
-    if (roomOwned && !options.replayViewer) return command({ command: 'return-room' });
+    if (roomOwned && !options.replayViewer) return command({ command: 'return-room', drain: false });
     await stop();
     return {};
   default: throw Error('不支持的 Runtime 命令：' + m.command);
   }
 }
 
-globalThis.__eaglerDirectInputBridge = createDirectInputBridge({ ...identity, ready: () => launched && !document.hidden && !stopping, dispatch: m => input.command(m) });
+globalThis.__eaglerDirectInputBridge = createDirectInputBridge({ ...identity, ready: runtimeInputActive, dispatch: m => runtimeInputActive() && input.command(m) });
+async function dispatchCommand(m) {
+  try { const result = await command(m); if (m.request !== undefined) emitResponse(m, { ok: true, ...result }); }
+  catch (error) { if (m.request !== undefined) emitResponse(m, { ok: false, error: error.message }); else fatal(error); }
+}
 addEventListener('message', event => {
   const m = event.data;
-  if (event.source !== parent || event.origin !== location.origin || m?.protocol !== protocol || m.game !== game || m.epoch !== epoch || typeof m.command !== 'string') return;
-  const run = async () => { try { const result = await command(m); if (m.request !== undefined) emitResponse(m, { ok: true, ...result }); } catch (error) { if (m.request !== undefined) emitResponse(m, { ok: false, error: error.message }); else fatal(error); } };
-  queue = queue.then(run).catch(fatal);
+  if (!validEpoch || event.source !== parent || event.origin !== location.origin || m?.protocol !== protocol || m.game !== game || m.epoch !== epoch || typeof m.command !== 'string') return;
+  if (m.command === 'keyboard' || m.command === 'keyboard-clear' || m.command === 'direct-touch' || m.command === 'touch-controls' || m.command === 'touch-cancel') { void dispatchCommand(m); return; }
+  queue = queue.then(async () => { await initialized; await dispatchCommand(m); }).catch(fatal);
 });
 function emitResponse(m, result) { parent.postMessage({ protocol, game, epoch, request: m.request, ...result }, location.origin); }
-for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => { if (input.keyboard.mapNative(event, down) || input.keyboard.event(event, down)) { event.preventDefault(); } if (down && (launched || roomPreview) && (!replayBridge?.active || !playbackState?.paused)) void platform?.resume(); });
+for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => {
+  if (down && (launched || roomPreview) && (!replayBridge?.active || !playbackState?.paused)) void platform?.resume();
+  if (!core || !runtimeInputActive()) return;
+  if (input.keyboard.mapNative(event, down)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+  if (input.keyboard.mapped()) return;
+  if (input.keyboard.event(event, down)) event.preventDefault();
+}, { capture: true });
 addEventListener('pointerdown', () => { if ((launched || roomPreview) && !document.hidden && (!replayBridge?.active || !playbackState?.paused) && platform?.context.state !== 'running') void platform?.resume(); }, { capture: true });
 const clear = () => { input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); };
 addEventListener('blur', clear);
-document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || (!launched && !roomPreview)) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
-addEventListener('pagehide', () => { clear(); launched = false; cancelAnimationFrame(raf); display.dispose(); void sync(false); void platform?.destroy(); });
+document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || (!launched && !roomPreview)) { void platform?.suspend(); if (launched) void sync(false); } else if (!platform?.playbackPaused && !liveDisconnect) void platform?.resume(); });
+addEventListener('pagehide', () => { clear(); ++runToken; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0; globalThis.__thkkdRuntime?.network?.close(); void platform?.suspend(); void sync(false); });
+addEventListener('pageshow', () => { if ((launched || roomPreview) && !stopping && !liveDisconnect && !document.hidden) { if (!platform?.playbackPaused) void platform?.resume(); if (!raf) raf = requestAnimationFrame(launched ? (replayBridge?.active ? replayFrame : frame) : previewFrame); } });
+canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); clear(); fatal(Error('图形环境已失效，请退出后重新开始。')); });
 
 const initialized = (async () => {
-  if (!Number.isSafeInteger(epoch) || epoch <= 0) throw Error('Runtime 会话代次无效');
+  if (!validEpoch) throw Error('Runtime 会话代次无效');
+  const manifest = await fetch('./manifest.json').then(response => { if (!response.ok) throw Error('缺少海恵堂 Runtime 清单'); return response.json(); });
+  const directory = new URL('.', location.href).pathname.split('/').filter(Boolean).at(-1) || '';
+  runtimeBuildId = /^[a-f0-9]{64}$/i.test(directory) ? directory : String(manifest?.buildId || '');
+  if (!runtimeBuildId) throw Error('海恵堂 Runtime 版本身份无效');
   core = await createModule({ print: () => {}, printErr: message => console.error(message) });
   globalThis.Module = core;
   platform = new Platform(canvas, input, emit);
@@ -495,7 +530,7 @@ const initialized = (async () => {
   globalThis.__thkkdRuntime = { core, platform, input, command, stop, simulation, network: new NetworkSession(simulation), status: () => ({ launched, stopping, first, logicFrames, displayFrames }) };
   __thkkdRuntime.network.onComplete = completeMultiplayer;
   publishNetplay();
-  spectatorBridge = createSpectatorPlaybackBridge({ active: () => launched && !stopping && !!__thkkdRuntime.network.spectator?.ready, memory: () => core.HEAPU8, state: () => core._thkkd_sv_state(), control: (_run, action, frame) => core._thkkd_sv_control(['pause', 'play', 'seek', 'live'].indexOf(core.UTF8ToString(action)), frame), allocate: size => size <= 256 ? core._thkkd_sv_text() : 0, deallocate: () => {}, emit });
+  spectatorBridge = createSpectatorPlaybackBridge({ active: () => launched && !stopping && !liveDisconnect && !!__thkkdRuntime.network.spectator?.ready, memory: () => core.HEAPU8, state: () => core._thkkd_sv_state(), control: (run, action, frame) => core._thkkd_sv_control(run, action, frame), allocate: size => core._thkkd_alloc(size), deallocate: pointer => core._thkkd_free(pointer), emit });
   emit('ready', query.get('standalone') === '1' ? { saveRoot } : { saveRoot, roomPreview: true, roomReturn: true });
   if (query.get('standalone') === '1') { await command({ command: 'configure', music: 'ogg', options: {} }); await command({ command: 'launch' }); }
 })().catch(fatal);

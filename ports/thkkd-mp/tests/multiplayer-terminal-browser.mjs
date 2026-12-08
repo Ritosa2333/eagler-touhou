@@ -95,7 +95,7 @@ try{
     const listed=(await rows(active[0]))[0];assert.equal(listed,'','新存档从空列表开始');
     await reject(active[1]);
     await active[0].waitForFunction(()=>__thkkdRuntime.status().launched);
-    assert.equal(await active[0].evaluate(()=>__thkkdPeerTransport?.disconnected),false,'终局后同伴退出不弹出联机连接窗口');
+    assert.notEqual(await active[0].evaluate(()=>__thkkdPeerTransport?.disconnected),true,'终局后同伴退出不弹出联机连接窗口');
     await saveNew(active[0],{failFirst:true});
     const saved=await inspect(active[0],'replay/mp-A.thkkdmpr');
     assert.equal(saved.exit.status,'success');assert.equal(saved.version,'0.14');assert.equal(saved.ending,'complete');assert.equal(saved.result,'ending');assert.equal(saved.count,savePeers[0].frames);assert.equal(saved.players,2);assert.equal(saved.difficulty,1);

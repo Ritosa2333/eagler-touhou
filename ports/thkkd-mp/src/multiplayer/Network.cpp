@@ -54,7 +54,7 @@ EMSCRIPTEN_KEEPALIVE int thkkd_net_connect(double now){return checked([&]{
 });}
 EMSCRIPTEN_KEEPALIVE int thkkd_net_pump(double now){return checked([&]{
     if(!require(connected,"联机会话尚未连接"))return false;clock_us=std::uint64_t(now);
-    if(viewer){if(spectators.Pump())return true;error=spectators.Error();return false;}
+    if(viewer){if(spectators.Pump(clock_us/1000))return true;error=spectators.Error();return false;}
     if(finishing){
         spectators.Publish(inputs.ConfirmedThroughAllRemotes(),inputs.LastSimulatedFrame());
         if(!transport.Failed()&&!transport.Disconnected()){
@@ -116,7 +116,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* thkkd_sv_status(){spectator_status=spectato
 EMSCRIPTEN_KEEPALIVE const char* thkkd_sv_state(){return spectators.State();}
 EMSCRIPTEN_KEEPALIVE const char* thkkd_sv_header(){return spectators.Header();}
 EMSCRIPTEN_KEEPALIVE const char* thkkd_sv_error(){return spectators.Error();}
-EMSCRIPTEN_KEEPALIVE int thkkd_sv_control(unsigned action,unsigned frame){const auto* command=action<4?std::array<const char*,4>{{"pause","play","seek","live"}}[action]:"";return spectators.Control(spectator_text.data(),command,frame)?1:0;}
+EMSCRIPTEN_KEEPALIVE int thkkd_sv_control(const char* run,const char* action,unsigned frame){return run&&action&&spectators.Control(run,action,frame)?1:0;}
 EMSCRIPTEN_KEEPALIVE unsigned thkkd_sv_export_size(){return spectators.Export();}
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* thkkd_sv_export_data(){return spectators.Exported();}
 }

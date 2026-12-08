@@ -89,7 +89,7 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       if (!host) throw new Error(t('multiplayer.runtimeCheckFailed'));
       const runtime = host?.games[game]?.multiplayerRuntime;
       if (!runtime) throw new Error(t('multiplayer.runtimeCheckFailed'));
-      if (typeof runtime === 'string' && runtime && (host.shared.runtimeManifest || game === 'thkkd')) {
+      if (typeof runtime === 'string' && runtime && host.shared.runtimeManifest) {
         let worker: RuntimeWorker | null = null;
         try {worker = await options.activeWorker();} catch {}
         if (!context.isCurrent()) return;

@@ -2,6 +2,7 @@
 #include "core/frontend/MenuReplayBindings.hpp"
 #include "core/shared/ThrowGuard.hpp"
 #include "multiplayer/World.hpp"
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include <cstdlib>
 #include <emscripten.h>
 #include <filesystem>
@@ -211,7 +212,7 @@ static int step_multiplayer(const std::array<multiplayer::InputFrame, 3>& inputs
         platform->virtual_keys[scan] = (combined & button) ? 1 : 0;
         if (pressed & button) game->memory().word(0xa71e08 + scan * 4, 0);
     }
-    if (pressed & Restart) thkkd_restart();
+    if ((pressed & Restart) && !Netplay::RequestRoomRestart()) thkkd_restart();
     auto outcome = game->step();
     if (outcome.kind != OuterSceneOutcomeKind::completed)
         THKKD_THROW((std::runtime_error("Unsupported multiplayer boundary at " + std::to_string(outcome.source))));
