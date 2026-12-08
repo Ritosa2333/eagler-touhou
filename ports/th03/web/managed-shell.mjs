@@ -127,6 +127,10 @@ try{
     };
   }else api=(await import('./managed-native-solo.mjs')).managedAPI;
   playerApi=api;
+  if(multiplayer){
+    globalThis.Module ??= {};
+    globalThis.Module.eaglerSetAudioLevels=playerApi.setAudioLevels;
+  }
   const fps=mountGameFps();
   ready=true;emit({event:'ready',saveRoot:'/savesth03'+(multiplayer?'mp':''),roomPreview:multiplayer});
   let lastFrames=0,lastAt=performance.now(),lastHealth=0;

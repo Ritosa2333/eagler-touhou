@@ -33,20 +33,37 @@ test('alternate music responds only to song commands and stops cleanly',async()=
  }finally{Object.assign(globalThis,prev);delete globalThis.__eaglerPC98Content;}
 });
 test('original music uses its independent PMD source and resumes after pause',async()=>{
- const calls=[],audio={currentTime:0,destination:{},createGain:()=>({gain:{value:1},connect(){}})},source={connect(){calls.push('connect');},start(){calls.push('start');},pause(){calls.push('pause');},stop(){calls.push('stop');}};
+ const calls=[],gain={gain:{value:1},connect(){}},audio={currentTime:0,destination:{},createGain:()=>gain},source={connect(output){assert.equal(output,gain);calls.push('connect');},start(){calls.push('start');},pause(){calls.push('pause');},stop(){calls.push('stop');}};
  const player={async createSource(bytes){calls.push([...bytes]);return source;},dispose(){calls.push('dispose');}};
- const music=createNativeMusic({readTrack:id=>{assert.equal(id,'select');return Uint8Array.of(1,2);},preparePmd:async()=>player});
+ const music=createNativeMusic({outputGain:.25,readTrack:id=>{assert.equal(id,'select');return Uint8Array.of(1,2);},preparePmd:async()=>player});
  music.commands(Uint8Array.from([0,2,0,0,1,2,0,0]));music.unlock(audio);await new Promise(r=>setTimeout(r,0));
  assert.deepEqual(calls,[[1,2],'connect','start']);assert.equal(music.playing,true);
+ assert.equal(gain.gain.value,.25);
+ music.setOutputGain(0);assert.equal(gain.gain.value,0);assert.equal(music.playing,true);
+ music.setMasterVolume(50);music.commands(Uint8Array.of(12,0,50,0));
+ music.setOutputGain(.5);assert.equal(gain.gain.value,.125);
+ assert.deepEqual(calls,[[1,2],'connect','start'],'adjusting gain does not restart the track');
  music.commands(Uint8Array.from([3,0,0,0,4,0,0,0]));assert.deepEqual(calls.slice(-2),['pause','start']);
  music.stop();assert.deepEqual(calls.slice(-2),['stop','dispose']);
 });
 
-test('music and master volume apply independently to the active track',async()=>{
+test('Akyu output gain respects native volumes and cannot lift a fade',async()=>{
  const previous={Audio:globalThis.Audio,fetch:globalThis.fetch},instances=[];
  globalThis.Audio=class{constructor(){instances.push(this);this.paused=true;}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}removeAttribute(){}load(){}};
  globalThis.fetch=serveTrack('/bgm/akyu/02.ogg',selectTracks);
- try{const m=createNativeMusic({source:'akyu'});m.setMasterVolume(50);m.setMusicVolume(40);m.commands(Uint8Array.from([1,2,0,0]));await new Promise(r=>setTimeout(r,0));assert.ok(Math.abs(instances[0].volume-.14)<1e-9);m.commands(Uint8Array.from([12,0,20,0]));assert.ok(Math.abs(instances[0].volume-.07)<1e-9);m.stop();}finally{globalThis.Audio=previous.Audio;globalThis.fetch=previous.fetch;}
+ try{
+  const m=createNativeMusic({source:'akyu',outputGain:.5});m.setMasterVolume(50);m.setMusicVolume(40);
+  m.commands(Uint8Array.of(1,2,0,0));await new Promise(r=>setTimeout(r,0));
+  const audio=instances[0],src=audio.src;
+  assert.ok(Math.abs(audio.volume-.07)<1e-9);
+  m.setOutputGain(0);assert.equal(audio.volume,0);assert.equal(audio.paused,false);
+  m.commands(Uint8Array.of(12,0,20,0));assert.equal(audio.volume,0);
+  m.setOutputGain(.25);assert.ok(Math.abs(audio.volume-.0175)<1e-9);assert.equal(audio.src,src);
+  m.commands(Uint8Array.of(5,0,8,0));m.setOutputGain(1);assert.equal(audio.volume,0);
+  m.commands(Uint8Array.of(1,2,0,0));await new Promise(r=>setTimeout(r,0));
+  assert.ok(Math.abs(audio.volume-.07)<1e-9);
+  m.stop();
+ }finally{globalThis.Audio=previous.Audio;globalThis.fetch=previous.fetch;}
 });
 
 test('silent spectator catch-up preserves the current track without playing skipped tracks',async()=>{
