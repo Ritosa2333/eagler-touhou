@@ -967,7 +967,7 @@ const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all(
   import('./runtime/renderer-owned-ending-v2.mjs'),import('./runtime/draw.mjs'),import('./runtime/timing.mjs'),
   import('./inspector.mjs'),import('./runtime/sound.mjs')]),'运行页依赖');
 launcherContext?.signal.throwIfAborted();
-const {OwnedNativeTitleRecordStore,nativeRouteScorePacket,originalResultModel,originalResultPacket,persistOwnedNativeScoreCapture}=sound;
+const {OwnedNativeTitleRecordStore,nativeRouteScorePacket,originalResultModel,originalResultPacket,originalResultPage,persistOwnedNativeScoreCapture}=sound;
 const {OwnedPracticeSpellMedalStore,nativeSpellMedalFlags,SPELL_MEDAL_CARDS}=sound;
 const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
   {safeAssetUrl}=inspector,{GameSoundQueue,StageMusic,OriginalPauseController,MenuAudioGate,OwnedMenuSoundLedger,consumeMenuSoundWindow,OwnedReplayStore,originalReplayPreviewPacket,originalReplayNameContextPacket,OwnedLastNameFieldStore,originalNameProfilePacket,OriginalMainMenuController,OriginalMainSettingsStore,OriginalTitleAudio,TitleSoundWindowConsumer,OwnedReplayPlayback,clearOwnedWebSaveData}=sound,{parseStd,StageBackground}=renderer;
@@ -3225,8 +3225,10 @@ async function prepareOriginalMain(){
   if(nativeMainMemory(results,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned actual main Results rejected');
   const routeScores=nativeRouteScorePacket(nativeTitleRecord?.profile??null);
   if(nativeMainMemory(routeScores,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned native Route score snapshot rejected');
-  const fullResult=originalResultPacket(originalResultModel(nativeTitleRecord?.profile??null));
+  const resultModel=originalResultModel(nativeTitleRecord?.profile??null,thcrapLocalization()?.spells);
+  const fullResult=originalResultPacket(resultModel);
   if(nativeMainMemory(fullResult,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned complete RESULT snapshot rejected');
+  state.mainResultModel=resultModel;
   state.mainResultTextCache=new Map();
   if(signal.aborted||state.module!==module)throw new DOMException('Original RESULT load replaced','AbortError');
   state.mainTextCache=new Map();state.mainHelpPage=-1;
@@ -3275,8 +3277,23 @@ async function syncOriginalMainPresentation(){
     }
   }else state.mainTextCache.clear();
   if(snapshot.page===7){
-    const count=module._th128_title_music_text_count();if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');if(!count)state.mainResultTextCache.clear();
-    for(let index=0;index<count;index++){const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainResultTextCache.get(index)===raw)continue;await uploadMenuText(state.renderer,JSON.parse(raw),'zh',{signal:state.controller.signal,result:true});state.mainResultTextCache.set(index,raw);}
+    const count=module._th128_title_music_text_count();
+    if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');
+    if(!count)state.mainResultTextCache.clear();
+    else{
+      const {rows}=originalResultPage(state.mainResultModel,{
+        route:snapshot.resultRoute,rank:snapshot.resultRank,page:snapshot.resultPage
+      });
+      const encoder=new TextEncoder();
+      for(let index=0;index<count;++index){
+        const raw=module.UTF8ToString(module._th128_title_music_text_request(index));
+        if(!raw||state.mainResultTextCache.get(index)===raw)continue;
+        const textHex=Array.from(encoder.encode(rows[index]?.text??' '),byte=>byte.toString(16).padStart(2,'0')).join('');
+        const request={...JSON.parse(raw),encoding:'utf-8',textHex};
+        await uploadMenuText(state.renderer,request,variantSelect.value,{signal:state.controller.signal,result:true});
+        state.mainResultTextCache.set(index,raw);
+      }
+    }
   }else state.mainResultTextCache?.clear();
   if(snapshot.page===8&&snapshot.helpPage>=0&&state.mainHelpPage!==snapshot.helpPage){
     const reference=helpPageRecord(snapshot.helpPage);if(!reference)throw new Error('Original main Help page unavailable');

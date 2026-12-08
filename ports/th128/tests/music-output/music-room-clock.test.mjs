@@ -38,7 +38,7 @@ function room(){
  const controller=new OriginalMainMenuController({module,prepare:async()=>{},consumeSound:async()=>{},
   async consumeMusic(){while(pending.length){if(!await audio.consumeMusic(module))break;}},syncText:async()=>{},onAction:snapshot=>{actions.push(snapshot.mainAction);}});
  const bindings={state,menu,document:{hidden:false},clock:new FrameStepper(),originalMenuClock:new FrameStepper(),originalPresentationFPS:{reset(){}},
-  highFramerateEnabled:false,highFramerateCatchup:false,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,
+  sharedReplay:null,highFramerateEnabled:false,highFramerateCatchup:false,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,
   renderThpracUi(){},pollStageGamepad(){},
   renderInterpolationPhase,advance:()=>controller.step(),resetHighFrameratePresentation(){},captureHighFramerateWorld(){},syncGameplayFrameUI(){},
   draw(){frames.push({ticks,page:menu.page,row:menu.selection});return false;},requestAnimationFrame(fn){next=fn;},

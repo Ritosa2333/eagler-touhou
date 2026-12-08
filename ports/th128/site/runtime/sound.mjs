@@ -1613,7 +1613,17 @@ function originalResultCalendar(timestamp){
   const date=new Date(Number(timestamp)*1000);if(!Number.isFinite(date.getTime()))throw new Error('Original RESULT local calendar unavailable');
   const pad=n=>String(n).padStart(2,'0');return String(date.getFullYear()).padStart(4,'0')+'/'+pad(date.getMonth()+1)+'/'+pad(date.getDate())+' '+pad(date.getHours())+':'+pad(date.getMinutes());
 }
-export function originalResultModel(profile){
+function originalResultSpellName(raw){
+  // The shared native save can contain names from both Japanese and Chinese runs.
+  // Japanese spell delimiters are unambiguous even when GBK accepts the same bytes.
+  try{
+    const japanese=new TextDecoder('shift_jis',{fatal:true}).decode(raw);
+    if(japanese.includes('「')&&japanese.includes('」'))return japanese;
+  }catch{}
+  return new TextDecoder('gbk').decode(raw);
+}
+
+export function originalResultModel(profile,localizedSpells){
   const view=profile===null?null:nativeProfileView(profile),routes=[],spells=Array.from({length:5},()=>[]);
   for(let route=0;route<7;route++){
     const ranks=[];
@@ -1635,9 +1645,19 @@ export function originalResultModel(profile){
     const rank=OriginalResultSpellRanks[index],base=14220+12+index*152,first=view?view.getInt32(base+128,true):0,second=view?view.getInt32(base+132,true):0,seen=view?view.getInt32(base+140,true):0;
     if(first<0||second<0||seen<0)throw new Error('Original RESULT spell counter rejected');
     const known=seen!==0;let raw=new Uint8Array(),name='';
-    if(known){const record=profile.subarray(base,base+128),end=record.indexOf(0);if(end<0)throw new Error('Original RESULT spell name has no native terminator');raw=record.slice(0,end);name=new TextDecoder('gbk',{fatal:true}).decode(raw);}
+    if(known){
+      const record=profile.subarray(base,base+128),end=record.indexOf(0);
+      if(end<0)throw new Error('Original RESULT spell name has no native terminator');
+      raw=record.subarray(0,end);
+      const localized=localizedSpells?.[index]??(index<240?localizedSpells?.[index-index%4]:undefined);
+      name=localized||originalResultSpellName(raw);
+    }
     const colorRef=known?(second?0xffff80:first?0xffffa0:0xdfdfdf):0x808080,color=(0xff000000|((colorRef&255)<<16)|(colorRef&0xff00)|((colorRef>>>16)&255))>>>0;
-    const label=known?name+' '.repeat(Math.max(0,42-raw.length)):'？'.repeat(21),text='No.'+String(index+1).padStart(3,' ')+' '+label+' '+String(second).padStart(3,' ')+'/'+String(first).padStart(4,' ')+'/'+String(seen).padStart(4,' ');
+    const nameWidth=Array.from(name).reduce((width,character)=>{
+      const code=character.codePointAt(0);
+      return width+(code<0x80||(code>=0xff61&&code<=0xff9f)?1:2);
+    },0);
+    const label=known?name+' '.repeat(Math.max(0,42-nameWidth)):'？'.repeat(21),text='No.'+String(index+1).padStart(3,' ')+' '+label+' '+String(second).padStart(3,' ')+'/'+String(first).padStart(4,' ')+'/'+String(seen).padStart(4,' ');
     const hexASCII=s=>Array.from(s,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(''),prefixHex=hexASCII('No.'+String(index+1).padStart(3,' ')+' '),suffixHex=hexASCII(' '+String(second).padStart(3,' ')+'/'+String(first).padStart(4,' ')+'/'+String(seen).padStart(4,' '));
     const labelHex=known?Array.from(raw,b=>b.toString(16).padStart(2,'0')).join('')+'20'.repeat(Math.max(0,42-raw.length)):'a3bf'.repeat(21);
     spells[rank].push({id:index+1,rank,known,name,rawNameHex:Array.from(raw,b=>b.toString(16).padStart(2,'0')).join(''),counters:[second,first,seen],text,textHex:prefixHex+labelHex+suffixHex,colorRef,color});
