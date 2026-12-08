@@ -1,6 +1,6 @@
 # 文档总表
 
-共 942 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 943 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -562,6 +562,7 @@
 | 历史记录 | [archive/th08-mp-steady-performance-20261030/README.md](../archive/th08-mp-steady-performance-20261030/README.md) | TH08 多人常态弹幕性能 |
 | 历史记录 | [archive/th08-windows-native-20261128/README.md](../archive/th08-windows-native-20261128/README.md) | th08 Windows x64 ｜ 回放与联机 |
 | 历史记录 | [archive/th09-windows-native-20261128/README.md](../archive/th09-windows-native-20261128/README.md) | th09 Windows x64 ｜ 回放与联机 |
+| 历史记录 | [archive/th10-platform-pacing-20261208/README.md](../archive/th10-platform-pacing-20261208/README.md) | th10 平台呈现验收 |
 | 历史记录 | [archive/th10-windows-native-20261128/README.md](../archive/th10-windows-native-20261128/README.md) | th10 Windows x86 ｜ 原版回放 |
 | 历史记录 | [archive/th11-windows-native-20261128/README.md](../archive/th11-windows-native-20261128/README.md) | th11 Windows x86 ｜ 原版回放 |
 | 历史记录 | [archive/th12-autosave-host-state-20261030/README.md](../archive/th12-autosave-host-state-20261030/README.md) | 星莲船录像保存与逐帧状态读取 |

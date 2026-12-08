@@ -42,7 +42,9 @@ cmake --install $build --prefix $package --component NativeRuntime --config Rele
 & "$package/bin/th10.exe" --content 'C:/local-content/th10' --save 'C:/local-saves/th10'
 ```
 
-`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，资源读取与解码沿现有游戏任务执行。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频命令与提交。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
+`--fullscreen` 使用桌面分辨率的无边框全屏，画面按 4:3 居中，练习界面鼠标坐标随视口换算。Windows 关闭垂直同步；`--limit-presentation-to-60` 限制画面频率，否则按显示器刷新率呈现。
+
+`--replay` 使用指定录像全速运行，`--paced` 接入正常游戏循环，以固定 60 Hz 逻辑推进并按平台策略呈现。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，资源读取与解码沿现有游戏任务执行。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻呈现间隔，包含音频命令与提交。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
 
 ## 源码与验证
 

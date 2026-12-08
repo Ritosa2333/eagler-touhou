@@ -1,6 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
-#ifdef __ANDROID__
+#ifndef __EMSCRIPTEN__
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -339,10 +339,11 @@ void Renderer::begin_present_trace(const std::string& path){
 }
 #endif
 bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
-#ifdef __ANDROID__
+#ifndef __EMSCRIPTEN__
  const auto viewport=eagler::presentation::SdlGameViewport(window);
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
  glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.drawableHeight-viewport.y-(flip_present_y?viewport.height:0),viewport.x+viewport.width,viewport.drawableHeight-viewport.y-(flip_present_y?0:viewport.height),GL_COLOR_BUFFER_BIT,GL_LINEAR);
+ #ifdef __ANDROID__
  #ifdef EAGLER_NATIVE_TOUCH
  if(present_monitor){
   present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible());
@@ -351,6 +352,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
  }
  eagler::touch::Render(window);
+ #endif
  #endif
  drawState=DrawStateCache{};
 #else

@@ -1,0 +1,204 @@
+{
+  "sourceBase": "d33d3a94e04a30d2bcb4cf251159b0e9a9b0c082",
+  "sourceDiffSha256": "844a6563ca8c88a360ec64c5f9eb7eba0c16f31735904b8c9d67e5c46896b673",
+  "artifacts": {
+    "windowsExeSha256": "5f5d0c10aaf6df38ecdd1654b86f1c401ab9da6e9eca8d9f8e9c1288f7f295e3",
+    "androidApkSha256": "756f2c31cafd5fd6e8abdaf2492efa91ece1aa384029d882336ddca2d23644e6"
+  },
+  "replay": {
+    "file": "th10_ud1b2a.rpy",
+    "sha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+    "stage": 7,
+    "expectedScore": 864641590
+  },
+  "tests": {
+    "android-90-baseline": {
+      "normalLauncher": false,
+      "sharedLauncher": true,
+      "diagnosticLaunch": true,
+      "sessionLimit60": false,
+      "landscape": true,
+      "replay": "th10_ud1b2a.rpy",
+      "stage": 7,
+      "swapInterval": 1,
+      "swappy": "removed",
+      "frameCount": 3712,
+      "displayPeriodsNs": [
+        11111111
+      ],
+      "longIntervals": 0,
+      "displayIntervalMs": {
+        "p50": 11.121308,
+        "p95": 11.140576,
+        "p99": 11.185154,
+        "max": 11.721962
+      },
+      "physicalInputLatency": "not measured",
+      "apkSha256": "2fb5a3c1f27ebf85e907c367f7189cd185e849b43326bda9b3c4931526041caf",
+      "homeResumeSamePid": true,
+      "normalExit": true,
+      "logicHz": 89.87012287441227,
+      "logicRateScope": "Direct paced replay path; one row per logical step in baseline."
+    },
+    "android-sync-90": {
+      "normalLauncher": false,
+      "sharedLauncher": true,
+      "diagnosticLaunch": true,
+      "sessionLimit60": false,
+      "landscape": true,
+      "replay": "th10_ud1b2a.rpy",
+      "stage": 7,
+      "swapInterval": 1,
+      "swappy": "removed",
+      "frameCount": 8166,
+      "displayPeriodsNs": [
+        11111111
+      ],
+      "longIntervals": 0,
+      "displayIntervalMs": {
+        "p50": 11.12123,
+        "p95": 11.139423,
+        "p99": 11.183923,
+        "max": 12.865308
+      },
+      "physicalInputLatency": "not measured",
+      "apkSha256": "44f59f61a571f0ab0132add863b1e59c78e18f222f4ff092b22d6839883b3846",
+      "homeResumeSamePid": true,
+      "normalExit": true,
+      "logicHz": 59.98490642821788,
+      "hostCallbackSamples": 11838,
+      "logicAdvances": 7893,
+      "logicRateScope": "Paced replay uses the normal host loop; repeated logical cursors are extra presentation callbacks."
+    },
+    "android-full-90": {
+      "rate": 90,
+      "swapInterval": 1,
+      "normalExit": true,
+      "fullReplay": true,
+      "seconds": 656.865648499981,
+      "rows": 58618,
+      "commonActiveCursors": 39111,
+      "stateMismatches": 0,
+      "displayPeriodsNs": [
+        11111111
+      ],
+      "displayIntervals": 58155,
+      "knownLongIntervals": 46,
+      "displayP99Ms": 11.200192,
+      "displayMaxMs": 44.486423,
+      "apkSha256": "44f59f61a571f0ab0132add863b1e59c78e18f222f4ff092b22d6839883b3846",
+      "physicalInputLatency": "not measured"
+    },
+    "android-full-60": {
+      "rate": 60,
+      "swapInterval": 1,
+      "normalExit": true,
+      "fullReplay": true,
+      "seconds": 659.2497377000109,
+      "rows": 39119,
+      "commonActiveCursors": 39111,
+      "stateMismatches": 0,
+      "displayPeriodsNs": [
+        11111111,
+        16666667
+      ],
+      "displayIntervals": 38911,
+      "knownLongIntervals": 17,
+      "displayP99Ms": 16.746077,
+      "displayMaxMs": 66.649961,
+      "apkSha256": "7b32a93dc7d9d6dc9cda865a4c9ba5bd95b4691f9a0a84ced9ed1d7c29e65d01",
+      "physicalInputLatency": "not measured"
+    },
+    "android-final-fullspeed": {
+      "rate": 60,
+      "swapInterval": 0,
+      "unpacedReplay": true,
+      "normalExit": true,
+      "fullReplay": true,
+      "seconds": 172.193339999998,
+      "rows": 39114,
+      "commonActiveCursors": 39111,
+      "stateMismatches": 0,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "displayIntervals": 9626,
+      "knownLongIntervals": 82,
+      "displayP99Ms": 16.954577,
+      "displayMaxMs": 50.008962,
+      "apkSha256": "756f2c31cafd5fd6e8abdaf2492efa91ece1aa384029d882336ddca2d23644e6",
+      "physicalInputLatency": "not measured",
+      "displayScope": "unpaced replay is behavioral validation only"
+    },
+    "windows-fullscreen-smoke": {
+      "exitCode": 0,
+      "swapInterval": 0,
+      "seconds": 9.50586849998217,
+      "isolatedDesktop": true,
+      "visiblePerformanceQualified": false,
+      "windows": [
+        {
+          "hwnd": 1381328,
+          "rect": [
+            0,
+            0,
+            1707,
+            1067
+          ],
+          "style": 2516713472
+        },
+        {
+          "hwnd": 988124,
+          "rect": [
+            133,
+            133,
+            266,
+            266
+          ],
+          "style": 2348810240
+        }
+      ],
+      "recordedPresentations": 428
+    },
+    "windows-fullspeed-extra": {
+      "exitCode": 0,
+      "swapInterval": 0,
+      "seconds": 270.35597289999714,
+      "isolatedDesktop": true,
+      "visiblePerformanceQualified": false,
+      "windows": [],
+      "rows": 39114,
+      "comparedActiveRows": 39111,
+      "stateMismatches": 0,
+      "finalScore": 864641590
+    },
+    "windows-paced-extra": {
+      "exitCode": 0,
+      "swapInterval": 0,
+      "seconds": 659.9125955000054,
+      "isolatedDesktop": true,
+      "visiblePerformanceQualified": false,
+      "windows": [],
+      "rows": 39118,
+      "comparedActiveRows": 39111,
+      "stateMismatches": 0,
+      "finalScore": 864641590
+    }
+  },
+  "scope": {
+    "androidDevice": "TYH212U Android 11 arm64 Mali-G57",
+    "androidLandscape": [
+      2400,
+      1080
+    ],
+    "windows": "x64 ANGLE D3D11 | Intel UHD",
+    "windowsForegroundQualified": false,
+    "physicalInputLatency": "not measured",
+    "multiplayer": "native normal host options only | existing MP host has separate pacing and fixed window; no shared game rules changed"
+  },
+  "sourceFiles": {
+    "ports/th10/desktop/Main.cpp": "42789cb577dcf1e5960a561bc7945094482a420bbd47fcc796e43c352bf84d5b",
+    "ports/th10/portable/sdl/Renderer.cpp": "ddc83d7b93fa06fc5b46183e09c0b4fd80823180e6772507b793f3b7f2d6eac1",
+    "ports/th10/web/cpp/sdl/GameHost.cpp": "3d1a039b4d86ff2362bcda98dc026097ab436e39ca2351f32ef0f515dfbe49bf"
+  }
+}

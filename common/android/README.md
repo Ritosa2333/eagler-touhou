@@ -18,7 +18,7 @@ th10 右下角显示实际显示间隔、最近 3 秒峰值和长间隔次数，
 
 设备验证统一使用工具链内 Android SDK 的 `adb`，通过 `adb server-status` 核对常驻服务的路径、版本和 USB 后端。先使用 SDK 默认后端，设备兼容配置与分项证据放在归档中。
 
-录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。th10 显式全速验算使用交换间隔 0 并跳过宿主等待，正常速度回放使用默认同步策略。可选 `limit60` 覆盖本次启动快照，存储偏好不变；退出后回收新的帧时与呈现记录。
+录像先经现有界面导入，再向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入 `replayName`、`stage` 和 `unpacedReplay`。`replayName` 使用入库后的文件名。关卡由调用方明确指定，复用现有 `--stage`，与 Web 的元数据检查和选关分工一致。th10 显式全速验算使用交换间隔 0 并跳过宿主等待；正常速度回放接入 Web 与原生共用的游戏循环，固定 60 Hz 逻辑，高刷额外帧沿已有预测绘制。录像上限与计时采样按实际呈现计数。可选 `limit60` 覆盖本次启动快照，存储偏好不变；退出后回收新的帧时与呈现记录。
 
 th10 启用 `frameTimes` 或 `--frame-times FILE` 时，额外写入 `FILE.present.csv`，记录同一单调时钟下的回调起点、交换调用、GPU 完成、合成锁存和显示扫描开始时间。后者依赖 `EGL_ANDROID_get_frame_timestamps`，不支持、未返回及查询失败分别记录。采集到 120 秒、30,000 次交换或进入后台时停止，由后台线程写出，正常关闭时补写；普通启动不采集。交换阻塞计入回调墙钟耗时，可用交换起止时间单独识别。其他 GL 调用也可能等待缓冲或 GPU，扣除交换调用不等于实际 CPU／GPU 执行耗时。历史 CSV 的 `pacing_wait_ns` 列沿用，当前直接 SDL 交换时为 `0`。回调到显示的差值是软件代理量，不能作为触摸到发光的延迟。[历史采样格式](../../archive/android-cadence-20261207/README.md)
 

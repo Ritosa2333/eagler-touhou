@@ -70,7 +70,7 @@ constexpr std::string_view replay_name="replay/th10_udeagler.rpy";
 struct Options {
     fs::path content,save,replay,frame_times,touch_config,archive;
     u32 stage=1;
-    bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false;
+    bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false,fullscreen=false;
     int locale=0;
 } options;
 bool stopping=false;
@@ -108,7 +108,7 @@ void usage(){
     std::puts("th10 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
               "     [--replay FILE [--stage 1..7] [--paced]] [--frame-times FILE]\n"
               "     [--limit-presentation-to-60] [--save-language jp|chs] [--no-thprac] [--thprac-locale chs|en|ja]\n"
-              "     [--archive FILE] [--touch-config FILE] [--always-hitbox]");
+              "     [--archive FILE] [--touch-config FILE] [--always-hitbox] [--fullscreen]");
 }
 
 bool parse(int argc,char** argv){
@@ -116,6 +116,7 @@ bool parse(int argc,char** argv){
         const std::string_view name=argv[i];
         if(name=="--no-vsync")continue;
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
+        if(name=="--fullscreen"){options.fullscreen=true;continue;}
         if(name=="--no-music"){options.music=false;continue;}
         if(name=="--paced"){options.pace_replay=true;continue;}
         if(name=="--no-thprac"){options.practice=false;continue;}
@@ -248,56 +249,57 @@ int run_replay(Application& app){
     std::vector<FrameSample> times;
     if(!options.frame_times.empty())times.reserve(160000);
     const auto start=SDL_GetTicksNS();
-    constexpr Uint64 period=SDL_NS_PER_SECOND/60;
-    Uint64 next=start,previous=0;
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+    if(options.pace_replay)sdl_loop_start(&app);
+    Uint64 previous=0;
     unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
     std::int64_t score=0;
+    bool started=false;
     while(ticks<1000000){
-        if(closed())return write_frame_times(times)?0:1;
+        if(options.pace_replay)pacer.Wait();
+        if(!options.pace_replay&&closed())return write_frame_times(times)?0:1;
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())return 1;
-        if(android_lifecycle.paused){SDL_Delay(10);next=SDL_GetTicksNS();previous=0;continue;}
+        if(android_lifecycle.paused){SDL_Delay(10);previous=0;continue;}
 #endif
-        if(options.pace_replay&&!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())){
-            const auto now=SDL_GetTicksNS();
-            if(now<next)SDL_DelayPrecise(next-now);
-            if(now>next+period)next=now;
-            next+=period;
-        }
         const auto previous_stage=app.state.game.stage;
         const bool already_playing=active_gameplay(app);
         touhou::sdl::Statistics graphics{};
         if(!options.frame_times.empty())graphics=*sdl_stats();
+        const auto presented_before=sdl_stats()->presentations;
         const auto before=SDL_GetTicksNS();
 #ifdef __ANDROID__
         touhou::sdl::current()->begin_presentation_frame();
 #endif
-        const bool ok=eagler_replay_step(0);
+        const bool ok=options.pace_replay?sdl_desktop_frame():eagler_replay_step(0)!=0;
 #ifdef __ANDROID__
         touhou::sdl::current()->trace_context(app.state.game.stage,app.state.game.stage_frames,
                                             already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage);
 #endif
-        sdl_audio_pump();
+        if(!options.pace_replay)sdl_audio_pump();
         if(!graphics_ok())return 1;
         const auto work=SDL_GetTicksNS()-before;
-        ++ticks;
+        const bool presented=sdl_stats()->presentations!=presented_before;
+        if(!options.pace_replay||presented)++ticks;
         const auto* state=eagler_replay_state();
         consumed=std::max(consumed,state[0]);
         if(app.value.screen==7&&app.world&&app.world->actors.session){
+            started=true;
             if(state[3]<8)stages|=1u<<state[3];
             score=std::int64_t(app.state.game.score)*10+app.state.game.score_units;
             final_stage_frame=app.state.game.stage_frames;
         }
-        if(!options.frame_times.empty()){
+        if(!options.frame_times.empty()&&(!options.pace_replay||presented||stopping||(started&&app.value.screen==4))){
             const bool active=already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage;
             times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls,graphics_since(graphics),input_sample(app)});
             previous=before;
         }
+        if(options.pace_replay&&stopping)return write_frame_times(times)?exit_code:1;
         if(!ok){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
             return 1;
         }
-        if(state[2]){
+        if(state[2]||(options.pace_replay&&started&&app.value.screen==4)){
             if(!write_frame_times(times))return 1;
             // The original title retires a cleared scene before trailing replay input.
             const bool complete=consumed&&stages==expected_stages&&score==expected_score;
@@ -306,6 +308,8 @@ int run_replay(Application& app){
                 final_stage_frame,static_cast<long long>(score),static_cast<long long>(expected_score),double(SDL_GetTicksNS()-start)/1e9);
             return complete?0:1;
         }
+        if(options.pace_replay&&eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&!presented)
+            SDL_DelayNS(100000);
     }
     SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay interrupted at tick %u",ticks);
     return 1;
@@ -375,6 +379,14 @@ int main(int argc,char** argv){
         return 1;
     }
     application_touch_display(app,options.always_hitbox?1:0);
+    if(options.fullscreen){
+        auto* window=SDL_GL_GetCurrentWindow();
+        if(!SDL_SetWindowFullscreen(window,true)||!SDL_SyncWindow(window)||
+           !(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)||!eagler::presentation::ConfigureSwapSynchronization()){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot enter fullscreen: %s",SDL_GetError());
+            sdl_game_close();SDL_Quit();return 1;
+        }
+    }
     if(!options.replay.empty()&&!options.pace_replay&&!eagler::presentation::ConfigureSwapSynchronization(true)){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot configure unpaced replay: %s",SDL_GetError());
         sdl_game_close();SDL_Quit();return 1;
@@ -419,7 +431,8 @@ int main(int argc,char** argv){
             touhou::sdl::current()->trace_context(app->state.game.stage,app->state.game.stage_frames,
                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
 #endif
-            if(recording){
+            const bool presented=sdl_stats()->presentations!=presented_before;
+            if(recording&&(presented||!alive||stopping)){
                 const auto work=SDL_GetTicksNS()-before;
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
 #ifdef __ANDROID__
@@ -432,7 +445,7 @@ int main(int argc,char** argv){
             if(!graphics_ok()){exit_code=1;break;}
             if(!alive)break;
 #ifdef __ANDROID__
-            if(eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&sdl_stats()->presentations==presented_before)
+            if(eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&!presented)
                 SDL_DelayNS(100000);
 #endif
         }
