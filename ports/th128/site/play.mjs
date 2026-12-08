@@ -3264,6 +3264,19 @@ async function ensureOriginalTitleAudio({forPostrunHandoff=false}={}){
     finally{if(ticket===(state.mainAudioTicket??0))state.mainAudioLoading=null;}
   })();return state.mainAudioLoading;
 }
+const englishMusicWarning=[
+  '', 'You have not heard this track during gameplay yet.', '',
+  'The track commentary may contain spoilers.',
+  'Play the track anyway?', '',
+  'Press Confirm again to play it.',
+  'Move to another track to cancel.'
+];
+
+function menuTextRequest(request,text){
+  const textHex=Array.from(new TextEncoder().encode(text),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return {...request,encoding:'utf-8',textHex};
+}
+
 async function syncOriginalMainPresentation(){
   if(!state.mainTextCache)return;
   const snapshot=nativeMenuSnapshot(),module=state.module;
@@ -3272,7 +3285,11 @@ async function syncOriginalMainPresentation(){
     if(!Number.isInteger(count)||count<0||count>18)throw new Error('Original Music text snapshot capacity differs');
     for(let index=0;index<count;++index){
       const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainTextCache.get(index)===raw)continue;
-      const request=JSON.parse(raw);await uploadMenuText(state.renderer,request,variantSelect.value,{signal:state.controller.signal});
+      let request=JSON.parse(raw);
+      if(variantSelect.value==='en'&&snapshot.musicWarning&&request.bank===6&&request.encoding==='shift_jis'){
+        request=menuTextRequest(request,englishMusicWarning[request.rect[1]/18]);
+      }
+      await uploadMenuText(state.renderer,request,variantSelect.value,{signal:state.controller.signal});
       state.mainTextCache.set(index,raw);
     }
   }else state.mainTextCache.clear();
@@ -3284,12 +3301,10 @@ async function syncOriginalMainPresentation(){
       const {rows}=originalResultPage(state.mainResultModel,{
         route:snapshot.resultRoute,rank:snapshot.resultRank,page:snapshot.resultPage
       });
-      const encoder=new TextEncoder();
       for(let index=0;index<count;++index){
         const raw=module.UTF8ToString(module._th128_title_music_text_request(index));
         if(!raw||state.mainResultTextCache.get(index)===raw)continue;
-        const textHex=Array.from(encoder.encode(rows[index]?.text??' '),byte=>byte.toString(16).padStart(2,'0')).join('');
-        const request={...JSON.parse(raw),encoding:'utf-8',textHex};
+        const request=menuTextRequest(JSON.parse(raw),rows[index]?.text??' ');
         await uploadMenuText(state.renderer,request,variantSelect.value,{signal:state.controller.signal,result:true});
         state.mainResultTextCache.set(index,raw);
       }
