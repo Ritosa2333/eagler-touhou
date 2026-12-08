@@ -103,6 +103,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/web-input.mjs',
   'runtime/upstream-touch-input.mjs',
   'runtime/full-touch.mjs',
+  'runtime/standalone-player.mjs',
   'runtime/full-touch.css',
   'runtime/touch-options.mjs',
   'runtime/touch-layout-model.mjs',
@@ -402,7 +403,10 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
     }
     payload.set(relative, bytes);
   }
-  payload.set('runtime/keyboard-input-bridge.mjs', readBytes(fileURLToPath(new URL('../../../common/browser/keyboard-input-bridge.mjs', import.meta.url)), 'shared keyboard bridge'));
+  for (const name of ['keyboard-input-bridge.mjs', 'local-replay.mjs']) {
+    const source = fileURLToPath(new URL('../../../common/browser/' + name, import.meta.url));
+    payload.set('runtime/' + name, readBytes(source, 'shared browser module ' + name));
+  }
   payload.set('licenses/thprac-mit.txt', readBytes(fileURLToPath(new URL('../licenses/THPRAC-MIT.txt', import.meta.url)), 'TH128 thprac license'));
   // 1b. REQUIRED online module (MAIN-owned automatic download/cache entry).
   const requiredOnline = [];

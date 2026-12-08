@@ -1,5 +1,5 @@
 // All virtual keys share source ownership with physical keyboard input.
-import{mountFullTouch}from'./full-touch.mjs';
+import{standalonePlayer}from'./standalone-player.mjs';
 import{bindTouchGameplay}from'./upstream-touch-input.mjs';
 import{touchOptions}from'./touch-options.mjs';
 const INPUT_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC','ControlLeft','KeyR','Enter','Escape','ShiftLeft','ShiftRight','Tab','Backspace','F1','F2','F3','F4','F5','F6','F7','F8','F12']);
@@ -105,7 +105,7 @@ export function mountWebInput({canvas,container=canvas?.parentElement,document=c
   };
  }else if(typeof getGameContext==='function'){
   pad.remove();actions.remove();
-  fullTouch=mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options,onSettingsOpen,viewport,zoomEnabled});
+  fullTouch=standalonePlayer.mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options,onSettingsOpen,viewport,zoomEnabled});
  }
  if(fullTouch){
   for(const[name,value]of Object.entries(fullTouch))if(name!=='dispose')input[name]=value;

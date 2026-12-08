@@ -44,7 +44,11 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
 
   const {runtime, epoch, enabled} = options;
   useLayoutEffect(() => {
-    if (!enabled || !runtime) return;
+    if (!enabled || !runtime) {
+      paused.current = null;
+      setVisible(false);
+      return;
+    }
     function open() {
       paused.current = {epoch, serial: latest.current.serial};
       setVisible(true);

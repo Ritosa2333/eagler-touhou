@@ -62,6 +62,18 @@ export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
     if(next===seat||!restorable.includes(phase))return false;
     render(world,next,frame);seat=next;return true;
   }
+  function present(){if(world)return render(world,seat,frame);}
+  function rewindToChapter(next){
+    const restored=world?.engine.restoreReplayChapter?.(next);
+    if(restored==null)return false;
+    frame=restored;phase='paused';clock.reset();return true;
+  }
+  function stepFrame(show){
+    if(!world||frame>=total)return false;
+    step();
+    if(show)present();
+    return true;
+  }
   async function restart(){
     if(!restorable.includes(phase))return false;
     const before=phase;
@@ -75,6 +87,7 @@ export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
     clock.reset();
     if(next===frame){phase=frame===total?'ended':'paused';return true;}
     if(next>frame){target=next;phase='seeking';return true;}
+    if(rewindToChapter(next)){target=next;phase='seeking';return true;}
     const before=phase;phase='opening';
     try{return await replaceWorld(next);}
     catch(error){if(phase==='closed')return false;phase=before;throw error;}
@@ -99,5 +112,6 @@ export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
   try{
     if(!await replaceWorld())lifetime.signal.throwIfAborted();
   }catch(error){close();throw error;}
-  return Object.freeze({status,play,pause,restart,seek,selectSeat,advance,close});
+  return Object.freeze({status,play,pause,restart,seek,selectSeat,advance,stepFrame,present,close,rewindToChapter,
+    stage:()=>world?.engine.stageId?.(),chapters:()=>world?.engine.replayChapters?.()});
 }

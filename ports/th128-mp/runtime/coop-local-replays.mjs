@@ -17,7 +17,7 @@ export function coopReplayFileName(path){
  if(!/^[a-z0-9_(). -]{1,192}\.th128mp$/i.test(name)||name.includes('..'))throw Error('Invalid multiplayer replay path');
  return name;
 }
-export async function readCoopReplayFiles(indexedDB,path){
+async function readCoopReplayEntries(indexedDB,path){
  if(path!==undefined)coopReplayFileName(path);
  if(!(await indexedDB.databases()).some(row=>row.name===schema))return [];
  const db=await request(indexedDB.open(schema,1));
@@ -26,10 +26,17 @@ export async function readCoopReplayFiles(indexedDB,path){
    const rows=(await request(tx.objectStore('slots').getAll())).filter(row=>!path||pathForRow(row)===path);
    const tapes=tx.objectStore('tapes');
    const files=await Promise.all(rows.map(row=>request(tapes.get(row.id))));
-   return (await Promise.all(files.map(async(file,i)=>file instanceof Blob?{
-     path:pathForRow(rows[i]),size:file.size,modifiedAt:rows[i].savedAt,bytes:new Uint8Array(await file.arrayBuffer()),
-   }:null))).filter(file=>file!==null);
+   return files.flatMap((file,i)=>file instanceof Blob?[{
+     file,path:pathForRow(rows[i]),size:file.size,modifiedAt:rows[i].savedAt,
+   }]:[]);
  }finally{db.close();}
+}
+export async function listCoopReplayFiles(indexedDB){
+ return (await readCoopReplayEntries(indexedDB)).map(({file,...row})=>row);
+}
+export async function readCoopReplayFiles(indexedDB,path){
+ const entries=await readCoopReplayEntries(indexedDB,path);
+ return Promise.all(entries.map(async({file,...row})=>({...row,bytes:new Uint8Array(await file.arrayBuffer())})));
 }
 export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexedDB}){
  let opening=null,closed=false;

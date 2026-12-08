@@ -42,7 +42,7 @@ export async function loadSharedFonts({signal} = {}) {
   signal?.throwIfAborted();
 }
 
-function textFont(variant, size) {
+export function textFont(variant, size) {
   return `${size}px ${families[variant] ?? families.ja}`;
 }
 

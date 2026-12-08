@@ -19,10 +19,11 @@ export function createManagedSpectatorPlayback({run,openWorld,render,onState,onE
   const received=()=>track().track.status().nextFrame;
   function status(){
     if(closed||!bootstrapped||!track())return null;
-    const {nextFrame:edge,end}=track().track.status(),{stageId,route}=track().rules;
+    const {nextFrame:edge,end}=track().track.status(),{stageId}=track().rules;
+    const chapters=scene?.replayChapters?.()??[{stage:stageId,frame:0}];
     return {version:1,run:runId(),revision,min:0,position,received:edge,edge,target:restore?.frame??(following?edge:position),
       paused,seeking:restore!==null,following,ended:!!end&&position===edge&&queue.length===1,
-      nodes:[{id:1,kind:'stage',frame:0,stage:stageId,bossSlots:0,label:route}]};
+      nodes:chapters.map(({stage,frame},index)=>({id:index+1,kind:'stage',frame,stage,bossSlots:0}))};
   }
   function publishPlayedTail(){const owned=track()?.track;if(!owned||initial||closed||restore||exported.has(owned))return;
     const {end,nextFrame}=owned.status();if(!end||position!==nextFrame)return;exported.add(owned);onPlayedEnd(owned,end,scene,position);}
@@ -38,6 +39,14 @@ export function createManagedSpectatorPlayback({run,openWorld,render,onState,onE
     const row=track().track.read(position);
     if(row?.frame!==position)throw new Error('TH128 spectator confirmed timeline changed');
     scene.step(row);position++;
+  }
+  function catchUp(frame,cooperative){
+    const through=Math.min(frame,position+(cooperative?coopRestoreBatch:restoreBatch));
+    const deadline=cooperative?performance.now()+coopRestoreBudgetMs:Infinity;
+    while(position<through){
+      step();
+      if(cooperative&&performance.now()>=deadline)break;
+    }
   }
   const clock=createMatchClock({stepFrame(){
     if(position===received())return {advanced:false,reason:'waiting-input'};
@@ -68,10 +77,13 @@ export function createManagedSpectatorPlayback({run,openWorld,render,onState,onE
     if(closed||bootstrapped)return;
     if(!track()||track().rules.epoch!==epoch||!integer(frame,0,Math.min(TH128_COOP_FRAME_LIMIT,received())))
       throw invalid('Invalid TH128 spectator bootstrap frontier');
-    bootstrapped=true;restore={frame};report(true);
+    bootstrapped=true;restore={frame,admission:true};report(true);
   }
   function seek(frame){
-    if(frame<position){closeScene();position=0;}
+    if(frame<position){
+      const restored=scene?.restoreReplayChapter?.(frame);
+      if(restored==null){closeScene();position=0;}else position=restored;
+    }
     restore={frame};clock.reset();
   }
   function command(data){
@@ -96,22 +108,25 @@ export function createManagedSpectatorPlayback({run,openWorld,render,onState,onE
     if(!visible){clock.reset();return;}
     lastTime=time;
     if(!scene){if(!opening)acquire();return;}
+    const segmented=typeof scene.replayChapters==='function';
     if(!bootstrapped){
-      // Present a confirmed scene while a long prefix is still being transferred.
-      if(position===0){step();render(scene,position,rules.epoch);initialPreview=true;}
+      // Rebuild carry while confirmed rows arrive, before presenting the stage the viewer joined.
+      if(segmented)catchUp(received(),true);
+      else if(position===0){step();render(scene,position,rules.epoch);initialPreview=true;}
       return;
     }
     if(restore){
-      const through=Math.min(restore.frame,position+(cooperative?coopRestoreBatch:restoreBatch));
-      const deadline=cooperative?performance.now()+coopRestoreBudgetMs:Infinity;
-      while(position<through){
-        step();
-        if(cooperative&&performance.now()>=deadline)break;
-      }
+      catchUp(restore.frame,cooperative);
       if(position===restore.frame){
-        render(scene,position,rules.epoch);initial=false;restore=null;clock.reset();report(true);
+        if(restore.admission&&segmented){
+          const chapter=scene.replayChapters().findLast(marker=>marker.frame<=position);
+          if(chapter.frame<position){following=false;seek(chapter.frame);report(true);return;}
+          restore.admission=false;
+        }
+        if(render(scene,position,rules.epoch)===false)return;
+        initial=false;restore=null;clock.reset();report(true);
       }else{
-        if(cooperative&&initial&&!initialPreview){render(scene,position,rules.epoch);initialPreview=true;}
+        if(cooperative&&!segmented&&initial&&!initialPreview){render(scene,position,rules.epoch);initialPreview=true;}
         report();
       }
       return;

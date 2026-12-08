@@ -836,14 +836,21 @@ export class OwnedReplayStore{
   }
   async readUserReplay(name){
     if(!th128UserReplayName.test(name))throw new Error('Invalid TH128 user replay name');
+    return this.readReplayEntry(name.toLowerCase());
+  }
+  async readNumberedReplay(slot){
+    if(!Number.isInteger(slot)||slot<0||slot>=25)throw new Error('Invalid TH128 numbered replay slot');
+    return this.readReplayEntry(slot);
+  }
+  async readReplayEntry(key){
     const database=await this.open(),transaction=database.transaction('slots','readonly'),done=replayTransaction(transaction);
     const row=await new Promise((resolve,reject)=>{
-      const request=transaction.objectStore('slots').get(name.toLowerCase());
+      const request=transaction.objectStore('slots').get(key);
       request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);
     });
     await done;
     if(row){
-      if(!(row.bytes instanceof Uint8Array)||await this.hash(row.bytes)!==row.digest)throw new Error('Stored user replay bytes differ');
+      if(!(row.bytes instanceof Uint8Array)||await this.hash(row.bytes)!==row.digest)throw new Error('Stored replay bytes differ');
       decodeReplay(row.bytes);
     }
     return row;

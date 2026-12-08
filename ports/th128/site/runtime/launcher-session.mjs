@@ -150,7 +150,9 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   const touchCommands=['direct-touch','touch-controls','touch-cancel'];
   const supported=['configure','resources','launch','keyboard','keyboard-clear',...touchCommands];
   if(!supported.includes(command)){fail(request,'unsupported-command','Runtime does not implement '+command);return;}
-  if(command==='resources'&&phase==='running'&&hooks.acceptLiveResources?.()===true){
+  // Managed rooms receive optional music after the title is prepared. The
+  // receipt belongs to the retained Package and can finish during room launch.
+  if(command==='resources'&&(phase==='running'||room&&['configured','loading','returning'].includes(phase))&&hooks.acceptLiveResources?.()===true){
    if(resourcesBusy){fail(request,'invalid-state','A resource receipt is already pending');return;}
    resourcesBusy=true;
    try{

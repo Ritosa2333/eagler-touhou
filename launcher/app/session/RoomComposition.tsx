@@ -17,7 +17,7 @@ import {SpectatorPlayback} from '../components/player/SpectatorPlayback';
 import {SpectatorMatchScore} from '../components/player/SpectatorMatchScore';
 import {GameSettingsPopover} from '../components/settings/GameAudioControls';
 import {useRoomPauseVote} from './room-pause-vote';
-import {RoomReplayTransport} from '../components/player/ReplayTransport';
+import {RoomReplayResult, RoomReplayTransport} from '../components/player/ReplayTransport';
 import type {ReplayPlaybackState} from '../components/player/ReplayWorkspace';
 
 /** Room chrome and fullscreen share one permanent Player and room owner. */
@@ -55,15 +55,17 @@ export function RoomComposition({
   // The transformed viewport sits underneath the player's touch input surface.
   const usePlayerLayer = !workspaceVisible || workspace?.inlineTouch;
   const voteHost = usePlayerLayer ? workspace?.host : workspace?.stage.querySelector('.game-viewport');
+  const localReplay = state.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
+  const replayResult = state.runtime?.runtimeInfo.replayResult;
   const restartRoom = state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
-    !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
+    !state.replayViewer && !state.th09NetworkOverlayOpen && !replayResult && !localReplay?.inGameReview ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
     enabled: !!restartRoom && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
     canVote, serial: room.startSerial, requestVote: () => session.room.service.requestRestart()});
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
-  const localReplay = state.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
   const playback = localReplay?.inGameReview ? <RoomReplayTransport session={session} playback={localReplay}/> :
+    state.runtime?.launched && replayResult ? <RoomReplayResult session={session} result={replayResult}/> :
     state.runtime?.launched && state.runtime.spectator
     ? state.runtime.game !== 'th09' ? <SpectatorPlayback session={session} score={th075Score?.wins}
       minutes={th075Score?.minutes}

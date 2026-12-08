@@ -24,9 +24,12 @@ export async function readOwnedReplayFiles(indexedDB,path){
  if(!await hasReplayStore(indexedDB))return [];
  const store=new OwnedReplayStore(indexedDB);
  try{
-  const [rows,users]=await Promise.all([typeof slot==='string'?[]:store.observe(),
-   typeof slot==='number'?[]:slot===null?store.observeUserReplays():store.readUserReplay(slot).then(row=>row?[{...row,fileName:slot}]:[])]);
-  return replayEntries({rows,users}).filter(entry=>!path||entry.path.toLowerCase()===path.toLowerCase()).map(({path,row})=>({
+   if(slot!==null){
+    const row=await (typeof slot==='number'?store.readNumberedReplay(slot):store.readUserReplay(slot));
+    return row?[{path,bytes:row.bytes,size:row.bytes.length}]:[];
+   }
+   const [rows,users]=await Promise.all([store.observe(),store.observeUserReplays()]);
+   return replayEntries({rows,users}).map(({path,row})=>({
    path,bytes:row.bytes,size:row.bytes.length,
   }));
  }finally{store.close();}
@@ -57,14 +60,17 @@ export function createReplayFileBridge({indexedDB=globalThis.indexedDB,crypto=gl
      return{path:'scoreth128.dat',bytes:Array.from(file.bytes),sha256:file.sha256,profileSHA256:file.profileSHA256,readOnly:true};
     }
     const slot=['read','write','remove'].includes(command)?ownedReplaySlot(data.path):null;
-    const {rows,users}=await snapshot();current();
-    const files=replayEntries({rows,users}).map(({path,row})=>({path,size:row.bytes.length,sha256:row.digest}));
-    if(command==='list'){
+    if(command==='list'||command==='sync'){
+     const state=await snapshot();
+     const files=replayEntries(state).map(({path,row})=>({path,size:row.bytes.length,sha256:row.digest}));
+     if(command==='sync')return{synced:true,storeOnly:true,appliesToRunningGame:false,pendingWrites:0,verifiedFiles:files.length,files};
      const score=await nativeExport();if(score)files.push({path:'scoreth128.dat',size:score.bytes.length,sha256:score.sha256});
      return{files};
     }
-    if(command==='sync')return{synced:true,storeOnly:true,appliesToRunningGame:false,pendingWrites:0,verifiedFiles:files.length,files};
-    const user=typeof slot==='string',row=user?users.find(file=>file.fileName===slot):rows[slot];
+    const user=typeof slot==='string';
+    const exists=await hasReplayStore(indexedDB);current();
+    const row=exists?await (user?actualStore().readUserReplay(slot):actualStore().readNumberedReplay(slot)):null;
+    current();
     if(command==='read'){
      if(!row)throw fail('Replay slot is empty',44);
      return{path:data.path,bytes:Array.from(row.bytes),sha256:row.digest};

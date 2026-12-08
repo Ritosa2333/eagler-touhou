@@ -65,6 +65,34 @@ test('retirement closes a late world and the paused queue never admits a fourth 
   assert.equal(f.worlds[0].closes,1);assert.equal(f.draws.length,0);assert.deepEqual(f.errors,[]);
 });
 
+test('late admission first paints the current stage opening and subsequent seeks reuse that checkpoint',async()=>{
+  const f=fixture(),restored=[];
+  const spectator=f.open({openWorld(rules){
+    const world=f.world(rules),step=world.step;
+    const chapters=[{stage:1,frame:0}];
+    world.step=row=>{step(row);if(row.frame===15&&chapters.length===1)chapters.push({stage:2,frame:16});};
+    world.replayChapters=()=>chapters;
+    world.restoreReplayChapter=target=>{
+      if(target<16)return null;
+      restored.push(16);return 16;
+    };
+    return world;
+  }});
+  const a=f.tape(1,40,'same-stage-coop');spectator.enqueue(a.track,{...a.rules,stageId:1});
+  await step(spectator,0);await step(spectator,20);
+  assert.deepEqual(f.draws,[]);
+  spectator.bootstrap(1,40);
+  for(let t=40;t<300&&spectator.status().seeking;t+=20)await step(spectator,t);
+  assert.deepEqual(f.draws[0],{epoch:1,frame:16});
+  const command=(action,frame)=>spectator.command(spectatorPlaybackCommand(spectator.status(),action,frame));
+  command('pause');command('seek',29);await step(spectator,320);
+  command('seek',21);await step(spectator,340);
+  assert.deepEqual(f.draws.at(-1),{epoch:1,frame:21});
+  assert.deepEqual(restored,[16,16]);assert.equal(f.worlds.length,1);
+  assert.deepEqual(spectator.status().nodes.map(({stage,frame})=>[stage,frame]),[[1,0],[2,16]]);
+  f.life.abort();
+});
+
 for (const bootstrapFirst of [false, true]) {
   test(`a late co-op spectator presents a confirmed frame ${bootstrapFirst ? 'during' : 'before'} long catch-up`, async () => {
     const f = fixture(), spectator = f.open(), tape = f.tape(1, bootstrapFirst ? 216000 : 1, 'same-stage-coop');

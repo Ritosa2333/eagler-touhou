@@ -33,7 +33,7 @@ import { Th09MatchStats } from './Th09MatchStats';
 import { SpectatorPlayback } from './SpectatorPlayback';
 import {NetplayPlayerStatus} from './NetplayPlayerStatus';
 import {PlayerStage} from './PlayerSurface';
-import {RoomReplayTransport} from './ReplayTransport';
+import {RoomReplayResult, RoomReplayTransport} from './ReplayTransport';
 import type {ReplayPlaybackState} from './ReplayWorkspace';
 import './browser-practice.css';
 const noopSubscribe = () => () => {};
@@ -120,6 +120,7 @@ export function PlayerControls({
   const {t} = useLocale();
   const runtime = state.runtime;
   const localReplay = runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
+  const replayResult = runtime?.runtimeInfo.replayResult;
   const needsLoadingCover = state.playerOpen && !roomWorkspace && !replayWorkspace &&
     navigation.surface !== 'touch' && !state.bootTouchPreview && !state.startupError && !runtime?.error &&
     (!!state.roomLaunchStage || (!runtime?.firstFrame && !runtime?.firstFrameTimedOut &&
@@ -191,8 +192,9 @@ export function PlayerControls({
           }}
         />
       )}
-      {!roomWorkspace && !replayWorkspace && localReplay?.inGameReview && stage &&
-        createPortal(<RoomReplayTransport session={session} playback={localReplay}/>, stage)}
+      {!roomWorkspace && !replayWorkspace && stage && (localReplay?.inGameReview
+        ? createPortal(<RoomReplayTransport session={session} playback={localReplay}/>, stage)
+        : runtime?.launched && replayResult && createPortal(<RoomReplayResult session={session} result={replayResult}/>, stage))}
       <PlayerInformationColumn
         enabled={informationColumn}
         className={th09Information ? 'th09-player-information' : undefined}
@@ -346,8 +348,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
     };
   }, [inlineTouchGame]);
   useLayoutEffect(() => {if (roomWorkspace) input?.cancelPointers(); else input?.syncControls();}, [input, roomWorkspace]);
-  const th128Solo = !settings.multiplayer && settings.gameId === 'th128';
-  const browserPractice = th128Solo || !settings.multiplayer && 'practiceUI' in product && product.practiceUI === 'browser';
+  const browserPractice = !settings.multiplayer && 'practiceUI' in product && product.practiceUI === 'browser';
   const hostDirect = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches ||
     /\bAndroid\b|iPhone|iPad|iPod/i.test(navigator.userAgent);
   useLayoutEffect(() => {
@@ -421,6 +422,7 @@ function PlayerUtilities({
     navigation = useSurfaceNavigation(),
     state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const [, updateOrientation] = useState(0);
+  const product = PRODUCT_GAMES[settings.gameId];
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
@@ -441,10 +443,10 @@ function PlayerUtilities({
   return (
     <>
       <TouchHelp
-        nativeControls={'touchActions' in PRODUCT_GAMES[settings.gameId]}
+        nativeControls={'touchActions' in product}
         th19Charge={settings.gameId === 'th19'}
         th01={settings.gameId === 'th01'}
-        th128={settings.gameId === 'th128' && !settings.multiplayer}
+        practiceTouchHelp={!settings.multiplayer && 'practiceTouchHelp' in product ? product.practiceTouchHelp : undefined}
         open={state.touchHelpOpen && !spectating && !roomWorkspace}
         onCloseRequest={session.closeTouchHelp}
         touchEnabled={settings.options.touchEnabled}

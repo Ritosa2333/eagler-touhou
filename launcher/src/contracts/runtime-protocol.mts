@@ -358,7 +358,7 @@ export interface RuntimeCommandPayloads {
   write: { path: string; bytes: number[]; replayMatch?: unknown };
   remove: { path: string };
   sync: Record<string, never>;
-  playback: {action: "inspect" | "open" | "pause" | "play" | "seek" | "rate" | "relocate" | "perspective" | "close"; path?: string; target?: string; stage?: number; value?: number; bytes?: Uint8Array};
+  playback: {action: "inspect" | "open" | "pause" | "play" | "seek" | "rate" | "relocate" | "perspective" | "close" | "result-save" | "result-download" | "result-review"; path?: string; target?: string; stage?: number; value?: number; bytes?: Uint8Array};
   "retry-music": Record<string, never>;
   "thprac-mouse": { type: "move" | "down" | "up"; x: number; y: number };
   "network-cancel": Record<string, never>;
@@ -373,12 +373,18 @@ export interface RuntimeCommandPayloads {
  * Extra fields are permitted for diagnostics and forward compatibility, but a
  * Runtime should prefer an existing event over inventing another event name.
  */
+export interface RuntimeReplayResult {
+  reason: 'ended' | 'time-limit' | 'cleared' | 'team-over';
+  recording: boolean;
+  saved?: boolean;
+}
+
 export interface RuntimeEventPayloads {
   ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean };
   transfer: { mode?: string; loaded?: number; total?: number; failed?: number; path?: string; [key: string]: unknown };
   "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};
-  "runtime-info": { renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
+  "runtime-info": { renderer?: string; architecture?: string; version?: string; replayResult?: RuntimeReplayResult | null; [key: string]: unknown };
   "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
   exit: { code?: number; status?: string; [key: string]: unknown };
   error: { message?: unknown; error?: unknown; [key: string]: unknown };

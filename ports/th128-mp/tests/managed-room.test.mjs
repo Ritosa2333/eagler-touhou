@@ -105,6 +105,29 @@ test('a title acknowledgement does not replace launch and a failed first draw ca
   await session.dispose();
 });
 
+test('a pending optional music mount cannot block starting the configured room',async()=>{
+  const env=fakeWindow();
+  let finishMusic;
+  const session=mountManagedTh128Room({window:env.win,identity,disposeResources(){},presentTitle:()=>true,
+    verifyMounts(rows){if(rows.length)return new Promise(resolve=>{finishMusic=resolve;});},
+    launchRoom({present}){present(true,'relay');return {close(){}};},
+  });
+  const send=(command,id,fields)=>env.send(envelope(command,id,fields));
+  const reply=id=>env.messages.find(row=>row.data.request===id)?.data;
+  session.markReady();
+  send('configure','title',{music:'ogg'});await flush();
+  send('prepare-room','preview');await flush();
+  send('configure','room',{music:'ogg',options:options()});await flush();
+  send('resources','music',{resources:[{path:'/bgm/th128_05.ogg'}]});await flush();
+  assert.equal(typeof finishMusic,'function');
+  assert.equal(reply('music'),undefined);
+  send('launch','launch',{launchSerial:1});await flush();
+  assert.equal(reply('launch')?.ok,true,reply('launch')?.error);
+  assert.equal(env.messages.find(row=>row.data.event==='first-frame')?.data.launchSerial,1);
+  finishMusic();await flush();assert.equal(reply('music')?.ok,true);
+  await session.dispose();
+});
+
 test('the shared replay viewer presents and reads files without connecting to a room',async()=>{
   const env=fakeWindow(),calls=[];
   const session=mountManagedTh128Room({window:env.win,identity,verifyMounts(){},disposeResources(){},

@@ -6,9 +6,13 @@ import {motionReplayName} from '../../src/launcher/replay-motion.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import {exportReplayName as th09ReplayName} from '../../../ports/th09/web/sdl-runtime/motion-replay.mjs';
 
-export interface StoredReplay {path: string; size: number; bytes: Uint8Array; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
+export interface StoredReplayRow {path: string; size: number; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
+export interface StoredReplay extends StoredReplayRow {bytes: Uint8Array}
 export interface ReplayStorageSelection {path?: string; directory?: string; language?: string}
-export interface ReplayStorageReader {read(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplay[]>}
+export interface ReplayStorageReader {
+  read(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplay[]>;
+  list?(product: ProductId, selection?: ReplayStorageSelection): Promise<StoredReplayRow[]>;
+}
 function decodeBase64(value: string): Uint8Array {
   const binary = atob(value);
   const out = new Uint8Array(binary.length);
@@ -69,7 +73,7 @@ async function readThsssSaves(indexedDB: IDBFactory, validPath: (path: string) =
 /** Compatibility reader for Emscripten IDBFS v21. Runtime remains the sole writer.
  * A missing database is never created; an unknown schema fails without fallback. */
 export function createReplayStorageReader(environment: () => {indexedDB: IDBFactory; keyRange: typeof IDBKeyRange}): ReplayStorageReader {
-  return {async read(product, selection = {}) {
+  async function read(product: ProductId, selection: ReplayStorageSelection = {}): Promise<StoredReplay[]> {
     const {game, database: databaseName, root, validName, sharedExtensionSlot} = replayStorageLocation(product, selection.language);
     const extendedReplayName = game === 'th09' ? th09ReplayName : motionReplayName;
     const validPath = (path: string) => isReplayFilePath(path) && validName(path.slice(path.lastIndexOf('/') + 1));
@@ -126,5 +130,12 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
         };
       });
     } finally {database.close();}
+  }
+  return {read, async list(product, selection = {}) {
+    if (product === 'th128mp') {
+      const {listCoopReplayFiles} = await import('../../../ports/th128-mp/runtime/coop-local-replays.mjs');
+      return listCoopReplayFiles(environment().indexedDB);
+    }
+    return (await read(product, selection)).map(({bytes: _bytes, ...row}) => row);
   }};
 }

@@ -161,7 +161,7 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
     }
     const identity=Object.freeze(build);
     check();return Object.freeze({identity,build:identity,revision:provider.revision,dataReceipt:owner.dataReceipt,
-      base:new URL(directory,page).href,raw,read,music,endingManifest:manifest.nativeEndingAssets,musicTracks:Object.freeze([...byMusic.values()]),close,
+      base:new URL(directory,page).href,targets:provider.targets,raw,read,music,endingManifest:manifest.nativeEndingAssets,musicTracks:Object.freeze([...byMusic.values()]),close,
       async fetch(input,init){
         check();const palette=coop&&cirnoPalettes.find(asset=>asset.url===input);
         if(!palette){const response=await provider.fetch(input,init);check();return response;}

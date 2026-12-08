@@ -17,9 +17,9 @@ async function setup({heldRuntime=false,importError=null,stopError=null}={}){
  const provider={revision:'release',fetch:async(url,init)=>{assert.equal(url,'https://game.example/assets/catalog.json');assert(init.signal instanceof AbortSignal);return new Response(JSON.stringify({variants:{zh:{},ja:{}}}));},dispose(){calls.dispose++;}};
  class Store{close(){calls.close++;}}
  const body=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
- const fn=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','return(async()=>{'+body+'})();');
+ const fn=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','standalonePlayer','return(async()=>{'+body+'})();');
  await fn(document,{indexedDB:{open(){}}},env.win.location,env.win,(t,f)=>localHandlers[t]=f,Store,async()=>provider,async()=>provider,()=>{calls.provider++;},async()=>null,async()=>({provider,cached:true}),mountLauncherSession,make,()=>{},
- async()=>{calls.imports++;if(importError)throw importError;if(!heldRuntime){activeContext.bindRuntime(runtime);activeContext.finish();}return {};});
+ async()=>{calls.imports++;if(importError)throw importError;if(!heldRuntime){activeContext.bindRuntime(runtime);activeContext.finish();}return {};},{});
  return{...env,calls,main,file,start,status,retry,loader,localHandlers,runtime,get context(){return activeContext;}};
 }
 test('hosted entry prepares a saved authenticated package but does not start before configure and launch',async()=>{

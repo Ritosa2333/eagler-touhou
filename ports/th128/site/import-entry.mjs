@@ -5,9 +5,8 @@ import {mountLauncherSession} from './runtime/launcher-session.mjs';
 import {bindManagedDatProvider,openManagedDatPackage} from './runtime/managed-dat-owner.mjs';
 import {createReplayFileBridge} from './runtime/replay-file-bridge.mjs';
 import {createPageLaunchContext,installPageLaunchContext} from './runtime/page-launch-context.mjs';
-import {mountLocalLaunchPanel} from './runtime/local-launch-panel.mjs';
+import {standalonePlayer} from './runtime/standalone-player.mjs';
 import {requestLocalMinchoFont} from './runtime/original-mincho-raster.mjs';
-import {configureLocalPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 const main=document.querySelector('main');
 if(main)main.hidden=true;
 const launchQuery=new URLSearchParams(location.search??'');
@@ -15,7 +14,7 @@ const managedPackage=launchQuery.has('managedPackage');
 const parentWindow=typeof window==='undefined'?globalThis.window:window;
 const sharedPackage=managedPackage&&parentWindow&&parentWindow.parent!==parentWindow;
 let loader,file,start,status,retry,hint,meter;
-if(!sharedPackage){
+if(standalonePlayer&&!sharedPackage){
  loader=document.createElement('section');
  loader.id='resource-loader';
  loader.innerHTML='<h1>妖精大战争</h1><p data-hint>正在准备游戏…</p><progress max="1" value="0" aria-label="资源下载进度" hidden></progress><div class="resource-actions"><input type="file" accept=".zip,application/zip" aria-label="TH128 资源 ZIP" disabled><button type="button" disabled>开始游戏</button><button type="button" data-retry hidden>重新下载</button></div><p role="status">正在读取网站配置…</p>';
@@ -25,7 +24,7 @@ if(!sharedPackage){
  retry=loader.querySelector('[data-retry]');hint=loader.querySelector('[data-hint]');meter=loader.querySelector('progress');
 }
 let store=null,storeError=null;
-if(!managedPackage&&typeof globalThis.indexedDB?.open==='function'){
+if(standalonePlayer&&!managedPackage&&typeof globalThis.indexedDB?.open==='function'){
  try{store=new DatPackageArchiveStore();}catch(error){storeError=error;}
 }
 let busy=true,launched=false,launchAttempted=false,pageGone=false,provider=null,deployment=null,launcher=null,pageLaunch=null,managedOwner=null,replayFiles=null,localLaunchPanel=null;
@@ -73,8 +72,8 @@ async function launch(config=null){
   else if(localLaunchPanel){
    const settings=localLaunchPanel.settings();
    if(settings.language==='ja')requestLocalMinchoFont();
-   configureLocalPlayerLaunch(settings);
-   if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});
+   standalonePlayer.configureLocalPlayerLaunch(settings);
+   if(settings.openLayout)standalonePlayer.writeLocalPlayerSettings(window,{openLayout:false});
   }
   // The original startup ANM is drawn before the game reports Title ready.
   if(main)main.hidden=false;
@@ -137,6 +136,7 @@ async function discover(){
    next=opened.provider;nextOwner=opened.owner;
    await ready(next,nextOwner);next=null;nextOwner=null;hostedReady();return;
   }
+  if(!standalonePlayer)throw Error('请从共享启动器打开游戏。');
   deployment=await readOnlineDeployment({pageURL:location.href,signal:controller.signal,isCurrent});requireCurrent();
   if(deployment){
    file.hidden=true;start.hidden=true;hint.textContent='首次打开自动下载游戏；以后优先读取缓存。';await runOnline();
@@ -149,8 +149,11 @@ async function discover(){
   nextOwner?.dispose();next?.dispose();
   if(isCurrent()){
    if(loader){loader.hidden=false;status.textContent='游戏准备失败：'+error.message;}
-   if(managedPackage)launcher?.reportError(error);
-   else{retry.textContent='重试加载';retry.hidden=false;retry.disabled=false;}
+   if(launcher)launcher.reportError(error);
+   if(!loader){
+    const output=document.querySelector('#error');
+    if(output){output.hidden=false;output.textContent=error.message;}
+   }else if(!managedPackage){retry.textContent='重试加载';retry.hidden=false;retry.disabled=false;}
   }
  }finally{if(!launchAttempted)busy=false;}
 }
@@ -207,5 +210,5 @@ if(launcher){
  (parentWindow.Module??={}).eaglerSetAudioLevels=setLauncherAudioLevels;
  if(loader)loader.hidden=true;
  if(document.documentElement)document.documentElement.dataset.managed='true';
-}else if(loader&&parentWindow)localLaunchPanel=mountLocalLaunchPanel({window:parentWindow,loader,file,start,retry,hint,meter,status,signal:controller.signal});
+}else if(loader&&parentWindow)localLaunchPanel=standalonePlayer.mountLocalLaunchPanel({window:parentWindow,loader,file,start,retry,hint,meter,status,signal:controller.signal});
 await discover();

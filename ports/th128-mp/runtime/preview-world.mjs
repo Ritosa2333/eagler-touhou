@@ -26,7 +26,7 @@ export async function prepareCoopStage(options){
   return Object.freeze({banks:at(first).banks,banksFor:id=>at(id).banks,
     openTransition:ownerSignal=>at(first).openTransition(ownerSignal),
     openBackground:(id=first,ownerSignal)=>at(id).openBackground(ownerSignal),
-    openCoopStage:(selection,ownerSignal)=>at(first).openCoopStage(selection,ownerSignal,at)});
+    openCoopStage:(selection,ownerSignal,options)=>at(first).openCoopStage(selection,ownerSignal,at,options)});
 }
 const entries=new Map([
   [1,['st_a1_1.ecl','st_a1.msg','stage_a1']],[2,['st_a1_2.ecl','st_a1_2.msg','stage_b2']],[3,['st_a1_3.ecl','st_a1_3.msg','stage_c3']],
@@ -136,11 +136,11 @@ async function prepareNativeStage({resources,factory,backgroundFactory,original3
     });
   }
   // Deliberately not the author-room default until every co-op gameplay mode is verified.
-  async function openCoopStage(rules,ownerSignal,campaign){
+  async function openCoopStage(rules,ownerSignal,campaign,{chapterPlayback=false}={}){
     if(boundRules&&JSON.stringify(coopWire(rules))!==JSON.stringify(coopWire(boundRules)))throw Error('Prepared stage belongs to another cooperative match');
     if(rules.mode!=='same-stage-coop'||![2,3].includes(rules.players)||typeof rules.challengeMode!=='boolean'||rules.thpracEnabled!==undefined)throw Error('Unsupported co-op settings');
     const m=await configuredModule(rules,ownerSignal,true);
-    const engine=bindCoopStage({module:m,players:rules.players,stageId,window:rules.rollbackWindow,beforeTick:onTick,
+    const engine=bindCoopStage({module:m,players:rules.players,stageId,window:chapterPlayback?2:rules.rollbackWindow,chapterPlayback,beforeTick:onTick,
       caption(id,role){if(campaign)campaign(id).showCaption(m,role);},
       handoff(target){const next=campaign?.(target);if(!next)throw Error('No approved cooperative stage successor');
         const token=m._th128_coop_capture_stage(target);if(!token)throw Error(m.UTF8ToString(m._th128_world_error())||'Missing native cooperative carry');

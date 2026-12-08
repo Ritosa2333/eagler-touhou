@@ -8,10 +8,8 @@ import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGam
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
 import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './runtime/music-output.mjs';
-import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
+import {standalonePlayer} from './runtime/standalone-player.mjs';
 import {bindGameAudioMix,applyGameAudioMix,createGameAudioOutput} from './runtime/game-audio-mix.mjs';
-import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
-import {mountLocalBindings} from './runtime/local-input-bindings.mjs';
 import {mountThprac128Menu} from './runtime/thprac128-menu.mjs';
 import {createThpracImGui} from './runtime/thprac-imgui.mjs';
 import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
@@ -927,8 +925,8 @@ async function loadingDeadline(operation, resource, cancel){
 }
 
 function startupFailure(problem){
-  const selector=document.querySelector('#variant'),option=document.createElement('option');
-  option.textContent='加载失败，请刷新重试';selector.replaceChildren(option);selector.disabled=true;
+  const selector=document.querySelector('#variant');
+  if(selector){const option=document.createElement('option');option.textContent='加载失败，请刷新重试';selector.replaceChildren(option);selector.disabled=true;}
   const box=document.querySelector('#error');box.hidden=false;
   box.textContent=`资源加载失败：${problem.message??String(problem)}\n请刷新页面；若资源返回404，需要重启本项目的本地预览服务。`;
   document.querySelector('#status').textContent='加载失败，已停止等待；请查看诊断后刷新重试。';
@@ -964,7 +962,7 @@ function resolveStage(catalog,stageId){
 }
 
 async function initialize(){
-const launcherContext=getPageLaunchContext(),localConfig=localPlayerLaunch();launcherContext?.signal.throwIfAborted();
+const launcherContext=getPageLaunchContext(),localConfig=standalonePlayer?.localPlayerLaunch();launcherContext?.signal.throwIfAborted();
 const sharedReplayViewer=launcherContext?.config.options?.replayViewer===true;
 const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all([
   import('./runtime/renderer-owned-ending-v2.mjs'),import('./runtime/draw.mjs'),import('./runtime/timing.mjs'),
@@ -979,6 +977,11 @@ if([WebGlRenderer,decodeDrawBuffer,orderDrawLayers,FrameStepper,WorldPresentatio
 }
 
 const find=selector=>document.querySelector(selector);
+const variantSelect=find('#variant')??document.createElement('select');
+function updateControl(selector,properties){
+  const control=find(selector);
+  if(control)Object.assign(control,properties);
+}
 const clock=new FrameStepper(),originalMenuClock=new FrameStepper();
 const originalPresentationFPS=new OriginalPresentationFPS();
 const state={module:null,renderer:null,manifest:null,base:'',catalog:null,stageCatalog:null,stageSelection:null,active:false,paused:true,loading:0,controller:null,
@@ -998,7 +1001,7 @@ const thpracDraftOwner=state.thpracDraftOwner=Object.freeze({pending:true,playba
 let thpracRouteShown=false;
 function syncThpracRouteMenu(snapshot){
   if(snapshot.page!==2){practiceMenu?.dismissTitleRoute?.();thpracRouteShown=false;state.thpracRouteTarget=null;return;}
- if(!snapshot.ready||snapshot.transitioning||state.launcherExited||!state.stageCatalog||!thprac128RuntimeSupported(state.module)||find('#variant')?.disabled===true)return;
+ if(!snapshot.ready||snapshot.transitioning||state.launcherExited||!state.stageCatalog||!thprac128RuntimeSupported(state.module)||variantSelect?.disabled===true)return;
  if(!thpracRouteShown&&thpracSettings.enabled&&practiceMenu&&!menu.launching&&!state.handoff&&!state.pendingCarryToken&&!state.nativePausePending&&!state.replayPlayback){thpracRouteShown=true;void practiceMenu.open({route:true});}
  if(practiceMenu?.isOpen){if(Number.isInteger(state.thpracRouteTarget)&&state.thpracRouteTarget!==snapshot.selection){const code=(state.thpracRouteTarget-snapshot.selection+4)%4===1?'ArrowRight':'ArrowLeft';handleNativeTitleKey(code);state.mainController?.keyUp(code);}else{state.thpracRouteTarget=null;practiceMenu.syncRoute(snapshot.selection,menu.difficulty);}}
 }
@@ -1380,7 +1383,7 @@ let localVolumes=localConfig?{musicVolume:localConfig.musicVolume,effectsVolume:
 if(localVolumes)menu.volume=localVolumes.effectsVolume;
 let localTools=null;
 state.debugInfiniteRespawnRequested=preferenceText('debugInfiniteRespawn','')==='true';
-try{find('#volume').value=String(menu.volume);}catch{}
+updateControl('#volume',{value:String(menu.volume)});
 function debugRespawnSupported(){
   return typeof state.module?._th128_world_set_debug_infinite_respawn==='function';
 }
@@ -1507,7 +1510,7 @@ function debugThirdStageSelection(route){
 function syncDebugStageJumpControls(){
   const select=find('#debug-stage-select'),button=find('#debug-stage-start'),note=find('#debug-stage-status');
   if(!select||!button)return;
-  const ready=debugRespawnSupported()&&!!state.stageCatalog&&find('#variant')?.disabled!==true;
+  const ready=debugRespawnSupported()&&!!state.stageCatalog&&variantSelect?.disabled!==true;
   const busy=menu.launching||state.handoff||!!state.pendingCarryToken;
   select.disabled=!ready||busy;button.disabled=!ready||busy;
   const extra=find('#debug-extra-start');
@@ -1519,7 +1522,7 @@ function syncDebugStageJumpControls(){
 
 async function startDebugThirdStage(route){
   if(menu.launching||state.handoff||state.pendingCarryToken)throw new Error('当前正在加载或交接，请稍后跳关');
-  if(!debugRespawnSupported()||!state.stageCatalog||find('#variant')?.disabled===true)
+  if(!debugRespawnSupported()||!state.stageCatalog||variantSelect?.disabled===true)
     throw new Error('调试跳关尚未就绪，请等待资源加载');
   const selection=debugThirdStageSelection(route),note=find('#debug-stage-status');
   const label=selection.debugExtra?'EX · rank 4（调试中）':`${route} · Normal`;
@@ -1568,7 +1571,7 @@ async function startThprac128Session(input,{signal,isCurrent}){
  if(state.thpracUIEnabled===false)throw new Error('thprac 已在启动设置中关闭');
  if(practiceLaunchOwner||menu.launching||state.handoff||state.pendingCarryToken||state.nativePausePending)
   throw new Error('当前正在加载或已有 pending practice launch');
- if(state.launcherExited||!state.stageCatalog||find('#variant')?.disabled===true||!thprac128RuntimeSupported(state.module))
+ if(state.launcherExited||!state.stageCatalog||variantSelect?.disabled===true||!thprac128RuntimeSupported(state.module))
   throw new Error('TH128 thprac runtime 尚未就绪');
  const {selection,session}=thpracStageSelection(input),owner={};practiceLaunchOwner=owner;let launchId=null;
  if(session.params.mode===1)inheritThpracTools(selection);
@@ -1631,7 +1634,7 @@ function installPracticeMenu(){
  if(practiceMenu)return practiceMenu;installThpracToolPanel();bindThpracPointers();
  practiceMenu=mountThprac128Menu({settings:thpracSettings,
   getAvailability:()=>({
-   ready:!state.launcherExited&&thprac128RuntimeSupported(state.module)&&!!state.stageCatalog&&find('#variant')?.disabled!==true,
+   ready:!state.launcherExited&&thprac128RuntimeSupported(state.module)&&!!state.stageCatalog&&variantSelect?.disabled!==true,
    busy:state.restartSealing||menu.launching||state.handoff||!!state.pendingCarryToken||!!state.nativePausePending||!!state.normalPostrun||!!state.endingHost||state.endingLoading||!!state.replayPlayback,
    inRun:state.worldMode&&state.active,
    practiceSession:state.worldMode?state.stageSelection?.thprac??null:null
@@ -1674,6 +1677,7 @@ function setMenuIndex(page,index){
   updateMenuSelection();
 }
 function updateMenuSelection(){
+  if(!find('#game-menu'))return;
   const rows=menuRows(),index=menuIndex();
   rows.forEach((row,rowIndex)=>{
     const selected=rowIndex===index;
@@ -1703,14 +1707,16 @@ function updateMenuCopy(){
 function showMenuPage(page){
   menu.page=page;
   for(const section of menuPageNodes())section.hidden=section.dataset.menuPage!==page;
-  find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
+
   find('#runtime-overlay').hidden=true;
+  if(!find('#game-menu'))return;
   if(page==='options')buildOptions();
   if(page==='info'&&menu.infoMode==='music')populateMusicRows();
   updateMenuCopy();updateMenuSelection();
 }
 function setInfoPage(title,description,returnPage='main'){
   menu.infoMode='text';menu.infoTitle=title;menu.infoDescription=description;menu.infoReturn=returnPage;
+  if(!find('#game-menu')){showMenuPage('info');return;}
   find('#menu-info-title').textContent=title;
   find('#menu-info-body').textContent=description;
   find('#menu-music-list').hidden=true;
@@ -1745,7 +1751,7 @@ function runtimeOverlay(message,paused=false){
   if(!state.worldMode)return;
   find('#runtime-overlay-title').textContent=paused?'游戏已暂停':'运行已停止';
   find('#runtime-overlay-message').textContent=message;
-  find('#resume-session').hidden=!paused;find('#runtime-overlay').hidden=false;
+  updateControl('#resume-session',{hidden:!paused});find('#runtime-overlay').hidden=false;
 }
 function faultOverlay(){
   syncGameplayFrameUI();
@@ -1753,7 +1759,7 @@ function faultOverlay(){
   const title=menu.pause===2?'> ':'  ';
   find('#runtime-overlay-title').textContent='运行已停止';
   find('#runtime-overlay-message').textContent=`${menu.faultReason}\n\n↑↓ 选择 · Z/ENTER 执行 · X/ESC 返回标题\n${restart}RESTART 重新开始\n${title}TITLE 返回标题`;
-  find('#resume-session').hidden=true;
+  updateControl('#resume-session',{hidden:true});
   find('#runtime-overlay').hidden=false;
 }
 function enterFaultMenu(reason){
@@ -1763,7 +1769,7 @@ function enterFaultMenu(reason){
   worldMovementInput(0,761);
   menu.page='pause';menu.fault=true;menu.pauseOpen=true;menu.pause=1;menu.faultReason=reason;
   captureGameplayFrameUI();
-  find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
+
   find('#error').hidden=false;find('#error').textContent=reason;
   faultOverlay();
   status('运行停止；↑↓ 选择 RESTART/TITLE，Z/ENTER 执行，X/ESC 返回标题。');
@@ -2292,7 +2298,7 @@ async function prepareGameSounds(base,signal,tracks,selection=null){
   const audio=retained?state.audio:new AudioContext(),gain=retained?state.gain:audio.createGain();
   if(!retained){
     const output=await createGameAudioOutput(audio);
-    const saved=state.mainSavedSettings,legacy=Number(find('#volume').value);
+    const saved=state.mainSavedSettings,legacy=menu.volume;
     const volumes=launcherContext?.audioLevels??localVolumes??{musicVolume:saved?.bgm??legacy,effectsVolume:saved?.se??legacy};
     gain.connect(output);
     bindGameAudioMix(audio,gain,volumes,output,{originalBgm:true});
@@ -2321,7 +2327,7 @@ function installPreparedStageAudio(prepared){
 function ensureTitleAudioContext(){
   if(!state.audio||state.audio.state==='closed'){
     state.audio=new AudioContext({sampleRate:state.track?.sampleRate??44100});
-    state.gain=state.audio.createGain();state.gain.gain.value=Number(find('#volume').value)/100;
+    state.gain=state.audio.createGain();state.gain.gain.value=menu.volume/100;
     state.gain.connect(state.audio.destination);
     const levels=launcherContext?.audioLevels;
     if(levels)bindGameAudioMix(state.audio,state.gain,levels,state.audio.destination,{originalBgm:true});
@@ -2340,7 +2346,7 @@ async function startAudio(){
   }
   return true;
 }
-function currentVariantKey(){return find('#variant').value;}
+function currentVariantKey(){return variantSelect.value;}
 function optionItems(){
   const variantKeys=Object.keys(state.catalog?.variants??{});
   if(!menu.optionsInitialized){
@@ -2356,6 +2362,7 @@ function optionItems(){
   ];
 }
 function buildOptions(){
+  if(!find('#game-menu'))return;
   const items=optionItems(),list=find('#menu-option-list');
   menu.option=Math.max(0,Math.min(items.length-1,menu.option));
   list.replaceChildren(...items.map((item,index)=>{
@@ -2373,6 +2380,7 @@ function refreshBattleVolume(value){
   state.gameSounds?.syncOutputVolume();
 }
 function applyLauncherAudioLevels(levels){
+  if(sharedReplayMuted)levels={musicVolume:0,effectsVolume:0};
   if(state.gain)applyGameAudioMix(state.gain,levels);
   state.stageMusic?.syncOutputVolume();
   refreshBattleVolume(levels.effectsVolume);
@@ -2384,11 +2392,11 @@ function applyTitleAudioLevels(audio,bgm,se){
 }
 function setLocalVolume(key,value){
   if(!localVolumes||!Object.hasOwn(localVolumes,key)||!Number.isInteger(value)||value<0||value>100)return;
-  localVolumes={...localVolumes,[key]:value};writeLocalPlayerSettings(window,{[key]:value});
+  localVolumes={...localVolumes,[key]:value};standalonePlayer.writeLocalPlayerSettings(window,{[key]:value});
   if(state.gain)applyGameAudioMix(state.gain,localVolumes);
   if(key==='musicVolume')state.stageMusic?.syncOutputVolume();
   if(key==='effectsVolume'){
-    menu.volume=value;find('#volume').value=String(value);
+    menu.volume=value;updateControl('#volume',{value:String(value)});
     refreshBattleVolume(value);
     savePreference('volume',value);
   }
@@ -2397,7 +2405,7 @@ function setLocalVolume(key,value){
 function setMenuVolume(value){
   menu.volume=Math.max(0,Math.min(100,Math.round(value)));
   if(localVolumes){setLocalVolume('musicVolume',menu.volume);setLocalVolume('effectsVolume',menu.volume);if(menu.page==='options')buildOptions();return;}
-  find('#volume').value=String(menu.volume);
+  updateControl('#volume',{value:String(menu.volume)});
   if(state.gain&&!applyGameAudioMix(state.gain,{musicVolume:menu.volume,effectsVolume:menu.volume}))state.gain.gain.value=menu.volume/100;
   state.stageMusic?.syncOutputVolume();
   refreshBattleVolume(menu.volume);
@@ -2417,8 +2425,8 @@ function applyVariant(){
   const keys=Object.keys(state.catalog?.variants??{});
   const key=keys[menu.versionIndex];if(!key||key===currentVariantKey())return;
   savePreference('variant',key);
-  find('#variant').value=key;
-  find('#variant').dispatchEvent(new Event('change'));
+  variantSelect.value=key;
+  variantSelect.dispatchEvent(new Event('change'));
 }
 function toggleFullscreen(){
   const operation=document.fullscreenElement?document.exitFullscreen():find('.screen').requestFullscreen();
@@ -2433,6 +2441,7 @@ function activateOption(){
 }
 function musicTracks(){return (state.manifest?.music??[]).filter(track=>track&&typeof track.file==='string');}
 function populateMusicRows(){
+  if(!find('#game-menu'))return;
   const tracks=musicTracks(),list=find('#menu-music-list');
   menu.music=tracks.length?Math.max(0,Math.min(tracks.length-1,menu.music)):0;
   list.replaceChildren(...tracks.map((track,index)=>{
@@ -2482,7 +2491,7 @@ function showMusicPage(){
   showMenuPage('info');
 }
 function showManual(){
-  find('#menu-manual-body').textContent='方向键选择，Z／左 Ctrl／C／Enter 确认，X/ESC 返回。游戏中方向键移动，Z 射击（按住蓄力，松开冻结），左 Ctrl／C 连射，Shift 低速，Esc 打开暂停菜单。\n\nX 的“完美冻结”尚未接通，不会伪造。REPLAY/RESULT 尚未实现；EX 使用页面顶部调试入口，仍有未完成分支，不计正常通关。\n\n返回标题会释放音频和当前世界输入；网页版本不会关闭浏览器。';
+  updateControl('#menu-manual-body',{textContent:'方向键选择，Z／左 Ctrl／C／Enter 确认，X/ESC 返回。游戏中方向键移动，Z 射击（按住蓄力，松开冻结），左 Ctrl／C 连射，Shift 低速，Esc 打开暂停菜单。\n\nX 的“完美冻结”尚未接通，不会伪造。REPLAY/RESULT 尚未实现；EX 使用页面顶部调试入口，仍有未完成分支，不计正常通关。\n\n返回标题会释放音频和当前世界输入；网页版本不会关闭浏览器。'});
   showMenuPage('manual');
 }
 
@@ -2589,7 +2598,7 @@ async function loadVariant(variant){
   menu.suppressTitleAudio=false;menu.optionsInitialized=false;menu.infoMode='text';menu.page='main';
   ++menu.musicRequestId;stopMenuMusic();
   suppressHeldConfirmKeys();
-  find('#game-menu').hidden=true;
+
   state.autoFlow=false;state.handoff=false;state.handoffFailed=false;state.worldSnapshot=null;++state.handoffGeneration;
   state.active=false;state.paused=true;state.pressed.clear();clock.reset();resetHighFrameratePresentation();
   state.controller?.abort();state.controller=new AbortController();
@@ -2601,7 +2610,7 @@ async function loadVariant(variant){
   syncDebugRespawnUI(null);
   find('#runtime-overlay').hidden=true;
   state.background=null;
-  for(const name of ['start','pause','reset','ecl','world','emission','segment','shots','play-stage','emit-shot','debug-stage-select','debug-stage-start'])find('#'+name).disabled=true;
+  for(const name of ['start','pause','reset','ecl','world','emission','segment','shots','play-stage','emit-shot','debug-stage-select','debug-stage-start'])updateControl('#'+name,{disabled:true});
   let loadingStep='读取原版资源';
   const stopDeadline=foregroundTimeout(()=>{
     if(ticket!==state.loading)return;
@@ -2665,12 +2674,12 @@ async function loadVariant(variant){
     syncDebugRespawnControl();
     if(!module._th128_boot_title(0x1234))throw new Error(coreError());
     draw();
-    find('#start').disabled=false;find('#reset').disabled=false;find('#ecl').disabled=false;
-    find('#world').disabled=!module._th128_world_load;
-    find('#emission').disabled=!module._th128_world_enable_bullets;
-    find('#segment').disabled=!module._th128_world_enable_bullet_updates;
-    find('#shots').disabled=!module._th128_world_enable_player_shots;
-    find('#play-stage').disabled=!module._th128_world_enable_z_fire;
+    updateControl('#start',{disabled:false});updateControl('#reset',{disabled:false});updateControl('#ecl',{disabled:false});
+    updateControl('#world',{disabled:!module._th128_world_load});
+    updateControl('#emission',{disabled:!module._th128_world_enable_bullets});
+    updateControl('#segment',{disabled:!module._th128_world_enable_bullet_updates});
+    updateControl('#shots',{disabled:!module._th128_world_enable_player_shots});
+    updateControl('#play-stage',{disabled:!module._th128_world_enable_z_fire});
     enterTitleMenu({fromStartup:true});
     syncDebugStageJumpControls();
   }catch(problem){if(ticket===state.loading&&problem.name!=='AbortError')error(problem);}
@@ -2693,12 +2702,12 @@ function thcrapLocalization(){
   return ['lang_zh-hans','lang_en'].includes(patch?.id)&&/^[a-f0-9]{64}$/.test(patch.patchSHA256)?patch:null;
 }
 function helpPageRecord(page){
-  return thcrapLocalization()?.helpPages?.[page]??originalHelpPagePins[find('#variant').value]?.[page];
+  return thcrapLocalization()?.helpPages?.[page]??originalHelpPagePins[variantSelect.value]?.[page];
 }
 async function prepareOriginalEndingResources(stage,base,signal){
   if(state.replayPlayback||!terminalStageIds.has(stage.id))return null;
   const expected=state.manifest?.nativeEndingAssets;
-  const variant=find('#variant').value,rendered=variant==='ja'||!!thcrapLocalization();
+  const variant=variantSelect.value,rendered=variant==='ja'||!!thcrapLocalization();
   const schema=rendered?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
   if(!expected||expected.variant!==variant||expected.schema!==schema
       ||!Number.isSafeInteger(expected.bytes)||expected.bytes<1||expected.bytes>1024*1024||!/^[0-9a-f]{64}$/.test(expected.sha256))
@@ -2985,7 +2994,7 @@ async function advanceSerial(){
       state.worldSnapshot=snapshot;
       syncDebugRespawnUI(snapshot);
       find(state.shotMode?'#shots-result':'#segment-result').textContent=`真实首段在控制 tick ${snapshot.frame} 明确停止：${reason}\n${JSON.stringify(snapshot,null,2)}\n不是完整玩法；没有跳过未实现分支。`;
-      find('#emit-shot').disabled=true;
+      updateControl('#emit-shot',{disabled:true});
       enterFaultMenu(`当前分支停止：${reason}\n可以直接重新选择 RESTART 或 TITLE，不需要刷新整个网页。`);
       draw();status(`真实首段停在未实现分支：${reason}`);
     }
@@ -3198,7 +3207,7 @@ async function prepareOriginalMain(){
     }
     await state.renderer.loadBank(bank,metadata,state.base,{signal});
   }
-  const variant=find('#variant').value;
+  const variant=variantSelect.value;
   const [bytes]=await Promise.all([loadOriginalMusicCatalog(variant,signal),loadSharedFonts({signal})]);
   signal.throwIfAborted();
   if(state.module!==module)throw new DOMException('Aborted','AbortError');
@@ -3262,7 +3271,7 @@ async function syncOriginalMainPresentation(){
     if(!Number.isInteger(count)||count<0||count>18)throw new Error('Original Music text snapshot capacity differs');
     for(let index=0;index<count;++index){
       const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainTextCache.get(index)===raw)continue;
-      const request=JSON.parse(raw);await uploadMenuText(state.renderer,request,find('#variant').value,{signal:state.controller.signal});
+      const request=JSON.parse(raw);await uploadMenuText(state.renderer,request,variantSelect.value,{signal:state.controller.signal});
       state.mainTextCache.set(index,raw);
     }
   }else state.mainTextCache.clear();
@@ -3329,92 +3338,89 @@ async function restartOwnedReplay(){
 }
 function returnOwnedReplayToTitle(){
   const owner=state.replayPlayback;if(!owner)return;owner.cancel();state.replayPlayback=null;state.replayReturnSlot=null;
-  if(sharedReplay){sharedReplay=null;launcherContext?.runtimeInfo({playback:null});}
   state.replayReturning=true;try{returnToTitle();}finally{state.replayReturning=false;}
 }
 
-let sharedReplay=null;
-async function loadSharedReplay(path,bytes,signal){
+let sharedReplay=null,sharedReplayHost=null,sharedReplayMuted=false;
+async function loadSharedReplay({path,bytes}){
   const slot=ownedReplaySlot(path);
   if(bytes!==undefined&&(!(bytes instanceof Uint8Array)||bytes.length>16*1024*1024))throw new Error('Replay bytes are invalid');
   const input=bytes??(await readOwnedReplayFiles(indexedDB,path))[0]?.bytes;
-  signal.throwIfAborted();
+  launcherContext.signal.throwIfAborted();
   if(!input)throw new Error('Replay file was not found');
   const decoded=decodeReplay(input),practice=readThprac128Replay(input);
-  const owner=practice?new Thprac128ReplayPlayback(input,typeof slot==='number'?slot:25):
-    new OwnedReplayPlayback(input,typeof slot==='number'?slot:25);
-  const stages=owner.stageChoices().filter(row=>row.available).map(row=>({id:row.stage,frames:row.frames,score:row.scoreRaw*10}));
+  const Playback=practice?Thprac128ReplayPlayback:OwnedReplayPlayback;
+  const createOwner=()=>new Playback(input,typeof slot==='number'?slot:25);
+  let initial=createOwner();
+  const stages=initial.stageChoices().filter(row=>row.available).map(row=>({id:row.stage,frames:row.frames,score:row.scoreRaw*10}));
+  let offset=0;
+  const starts=stages.map(({id,frames})=>{const point={id,offset};offset+=frames;return point;});
   const {metadata}=decoded;
-  return {owner,description:{name:metadata.name,character:0,difficulty:metadata.rank,score:metadata.score,
-    slowdown:metadata.slowdown,timestamp:Number(metadata.timestamp),stages}};
+  return {description:{name:metadata.name,character:0,difficulty:metadata.rank,score:metadata.score,
+    slowdown:metadata.slowdown,timestamp:Number(metadata.timestamp),stages},
+    stageForSeek(frame,current){
+      const start=starts.find(row=>row.id===current.startStage);
+      const chapter=starts.findLast(row=>row.offset<=frame+start.offset);
+      if(chapter.id!==current.stage||(frame<current.frame||current.ended)&&chapter.id!==current.startStage)return chapter.id;
+    },
+    async open(startStage,_path,stage=startStage){
+    const owner=initial??createOwner();initial=null;
+    const selection=owner.chooseStage(owner.stageChoices().findIndex(row=>row.available&&row.stage===stage));
+    const startIndex=starts.find(row=>row.id===startStage).offset;
+    const stageStarts=starts.filter(row=>row.offset>=startIndex).map(row=>({stage:row.id,frame:row.offset-startIndex}));
+    await startSharedReplay({owner,selection,startStage,startIndex,stageStarts});
+  }};
 }
-function reportSharedReplay(now,force=false){
-  if(!sharedReplay?.ready||!state.worldMode||state.handoff)return;
-  const {owner,description,path,startIndex}=sharedReplay;
-  if(state.replayPlayback!==owner||!force&&now-sharedReplay.reportedAt<200)return;
-  const replay=owner.snapshot(),ended=replay.complete&&!owner.hasNext();
-  const frame=Math.max(0,replay.consumedTotal-startIndex);
-  sharedReplay.reportedAt=now;
-  launcherContext.runtimeInfo({playback:{kind:'replay',path,description,stage:replay.stage,difficulty:replay.rank,
-    frame,total:owner.totalFrames-startIndex,startFrame:0,ended,paused:state.paused,
-    seeking:false,target:null,rate:1,seekable:false,rateControl:false,fileRelocation:1}});
-}
-async function startSharedReplay(owner,entry){
+async function startSharedReplay(entry){
+  const {owner,selection}=entry;
+  await state.worldAdvancePromise;
+  launcherContext.signal.throwIfAborted();
+  state.replayPlayback?.cancel();
+  sharedReplay=entry;
   state.replayPlayback=owner;state.replayReturnSlot=null;
-  sharedReplay={...entry,owner,ready:false,reportedAt:-Infinity};
   try{
-    const selection=owner.firstSelection();
     await startStage(selection.stage,selection);
-    sharedReplay.ready=true;
-    reportSharedReplay(performance.now(),true);
   }catch(error){
+    sharedReplay=null;
     if(state.replayPlayback===owner&&!state.launcherExited)returnOwnedReplayToTitle();
     throw error;
   }
 }
+function sharedReplayState(){
+  const {owner,startStage,startIndex,stageStarts}=sharedReplay;
+  const replay=owner.snapshot();
+  return {stage:replay.stage,startStage,stageStarts,frame:Math.max(0,replay.consumedTotal-startIndex),
+    total:owner.totalFrames-startIndex,ended:replay.complete&&!owner.hasNext()};
+}
+function presentSharedReplay(){
+  const before=state.presentationSerial??0,started=performance.now();
+  const presented=draw();noteLauncherPresentation(before,started,presented);
+}
+async function stepSharedReplay(present){
+  await advance();
+  launcherContext.signal.throwIfAborted();
+  if(state.module._th128_world_stage_transition_requested?.()===1&&sharedReplay.owner.hasNext()){
+    presentSharedReplay();
+    await maybeAutoHandoff();
+  }else if(present)presentSharedReplay();
+  return state.active&&!state.handoffFailed;
+}
 async function sharedReplayCommand(data,signal){
-  const {action,path}=data;
-  if(action==='inspect'||action==='open'){
-    const {owner,description}=await loadSharedReplay(path,action==='open'?data.bytes:undefined,signal);
-    if(action==='inspect'){owner.cancel();return {description};}
-    const choice=data.stage===undefined?owner.stageChoices().findIndex(row=>row.available):
-      owner.stageChoices().findIndex(row=>row.available&&row.stage===data.stage);
-    if(choice<0){owner.cancel();throw new Error('Recorded stage is unavailable');}
-    const selection=owner.chooseStage(choice);
-    const startIndex=description.stages.slice(0,description.stages.findIndex(row=>row.id===selection.stage)).reduce((total,row)=>total+row.frames,0);
-    if(state.replayPlayback){
-      await state.worldAdvancePromise;
-      signal.throwIfAborted();
-      state.replayPlayback?.cancel();state.replayPlayback=null;
-    }
-    await startSharedReplay(owner,{path,description,startIndex});
-    return {};
-  }
-  const entry=sharedReplay;
-  if(!entry||state.replayPlayback!==entry.owner)throw new Error('No active replay');
-  if(action==='relocate'){
-    ownedReplaySlot(data.target);
-    if(path!==entry.path)throw new Error('Active replay path changed');
-    entry.path=data.target;
-  }else if(action==='play'||action==='pause'||action==='seek'&&data.value===0){
-    await state.worldAdvancePromise;
+  if(!sharedReplayHost){
+    const {createLocalReplay}=await import('./runtime/local-replay.mjs');
     signal.throwIfAborted();
-    if(entry!==sharedReplay||entry.owner!==state.replayPlayback||state.handoff)throw new Error('Replay is changing stages');
-    if(action==='seek'||action==='play'&&entry.owner.snapshot().complete&&!entry.owner.hasNext()){
-      const next=entry.owner.restartSelected();entry.owner.cancel();await startSharedReplay(next,entry);
-    }else if(action==='pause'&&!state.paused)await openOriginalNativePause();
-    else if(action==='play'&&state.paused){
-      const controller=state.nativePause;
-      await state.nativePausePending;
-      signal.throwIfAborted();
-      controller?.requestReplayResume();
-    }
-  }else throw new Error('Unsupported replay control');
-  reportSharedReplay(performance.now(),true);
-  return {};
+    sharedReplayHost??=createLocalReplay({resolveReplay:loadSharedReplay,step:stepSharedReplay,state:sharedReplayState,
+      stopLoop(){},present({seeking,reached}){if(!seeking||reached)presentSharedReplay();},
+      deferPresentation:()=>true,relocate:(_from,target)=>ownedReplaySlot(target),
+      audioState({paused,hidden,seeking,ended,rate}){
+        const muted=paused||hidden||seeking||ended||rate!==1;
+        if(muted!==sharedReplayMuted){sharedReplayMuted=muted;applyLauncherAudioLevels(launcherContext.audioLevels);}
+      },onState:playback=>launcherContext.runtimeInfo({playback}),onError:error});
+  }
+  return sharedReplayHost.command(data);
 }
 async function finishOwnedReplay(alreadyOpened=false){
-  if(!state.replayPlayback||state.titleDemoRun)return;
+  if(!state.replayPlayback||state.titleDemoRun||sharedReplay)return;
   state.stageGamepad?.suppressHeldActions();
   await openOriginalNativePause(alreadyOpened,true);
 }
@@ -3489,7 +3495,7 @@ async function handleOriginalMainAction(snapshot){
     state.mainQuit=true;state.paused=true;clock.reset();resetHighFrameratePresentation();state.mainController.release();
     find('#runtime-overlay-title').textContent='已退出游戏';
     find('#runtime-overlay-message').textContent='Z/Enter 返回标题；网页不会强制关闭浏览器。';
-    find('#resume-session').hidden=true;find('#restart-stage').hidden=true;find('#runtime-overlay').hidden=false;
+    updateControl('#resume-session',{hidden:true});updateControl('#restart-stage',{hidden:true});find('#runtime-overlay').hidden=false;
     status('已退出游戏，音频已停止。');return;
   }
   if(snapshot.mainAction===3)await showOwnedReplayStages(snapshot);
@@ -3666,7 +3672,7 @@ function pause(){
   if(state.endingHost||state.endingLoading){if(state.paused)resumeTitlePause();else pauseOriginalEnding();return;}
   if(state.worldMode){if(state.paused)resumeGame();else openPauseMenu();return;}
   if(!state.active)return;
-  state.paused=!state.paused;clock.reset();resetHighFrameratePresentation();find('#pause').textContent=state.paused?'继续动画':'暂停动画';
+  state.paused=!state.paused;clock.reset();resetHighFrameratePresentation();updateControl('#pause',{textContent:state.paused?'继续动画':'暂停动画'});
   if(state.gameSounds){const operation=state.paused?state.audio.suspend():state.audio.resume();operation.catch(error);}
   if(state.paused){
     if(!state.worldMode&&state.audio?.state==='running')state.audio.suspend().catch(error);
@@ -3678,40 +3684,40 @@ function pause(){
     (state.paused?'动画已暂停；Z/ENTER/X/ESC 继续。':'正在执行原版标题 ANM 脚本。'));
 }
 
-find('#start').addEventListener('click',async()=>{
+find('#start')?.addEventListener('click',async()=>{
   if(!returnToTitle())return;
   await unlockMenuAudio();
-  find('#game-menu').hidden=true;find('#game').focus();
+  find('#game').focus();
 });
-find('#pause').addEventListener('click',pause);
-find('#resume-session').addEventListener('click',()=>{if(state.active&&state.paused){pause();find('#game').focus();}});
-find('#restart-stage').addEventListener('click',()=>{
+find('#pause')?.addEventListener('click',pause);
+find('#resume-session')?.addEventListener('click',()=>{if(state.active&&state.paused){pause();find('#game').focus();}});
+find('#restart-stage')?.addEventListener('click',()=>{
   if(state.handoff){status('下一关正在预加载；请等待或切换 variant/重置');return;}
   checkWorld(true,true,true);
 });
-find('#reset').addEventListener('click',()=>{returnToTitle();});
-find('#variant').addEventListener('change',event=>{savePreference('variant',event.target.value);menu.optionsInitialized=false;loadVariant(event.target.value);});
-find('#fullscreen').addEventListener('click',()=>find('.screen').requestFullscreen().catch(error));
-find('#volume').addEventListener('input',event=>setMenuVolume(Number(event.target.value)));
-find('#debug-infinite-respawn').addEventListener('change',event=>{
+find('#reset')?.addEventListener('click',()=>{returnToTitle();});
+variantSelect.addEventListener('change',event=>{savePreference('variant',event.target.value);menu.optionsInitialized=false;loadVariant(event.target.value);});
+find('#fullscreen')?.addEventListener('click',()=>find('.screen').requestFullscreen().catch(error));
+find('#volume')?.addEventListener('input',event=>setMenuVolume(Number(event.target.value)));
+find('#debug-infinite-respawn')?.addEventListener('change',event=>{
   setDebugInfiniteRespawn(event.target.checked);
   find('#game').focus();
 });
 syncDebugRespawnControl();
-find('#debug-stage-start').addEventListener('click',()=>{
+find('#debug-stage-start')?.addEventListener('click',()=>{
   startDebugThirdStage(find('#debug-stage-select').value).catch(problem=>status(`调试跳关失败：${problem.message??String(problem)}`));
 });
-find('#debug-extra-start').addEventListener('click',()=>{
+find('#debug-extra-start')?.addEventListener('click',()=>{
   startDebugThirdStage('EX').catch(problem=>status(`EX 启动失败：${problem.message??String(problem)}`));
 });
-find('[data-thprac-help]').hidden=!state.thpracUIEnabled;
+updateControl('[data-thprac-help]',{hidden:!state.thpracUIEnabled});
 if(state.thpracUIEnabled)installPracticeMenu();
 syncDebugStageJumpControls();
-find('#previous').addEventListener('click',()=>select(-1));find('#next').addEventListener('click',()=>select(1));
-find('#ecl').addEventListener('click',async()=>{
+find('#previous')?.addEventListener('click',()=>select(-1));find('#next')?.addEventListener('click',()=>select(1));
+find('#ecl')?.addEventListener('click',async()=>{
   const ticket=state.loading;
   const module=state.module;
-  find('#ecl').disabled=true;
+  updateControl('#ecl',{disabled:true});
   try{
     const response=await checkpointFetch(safeAssetUrl(state.base,`runtime/${state.stageSelection.stage.ecl}`),{signal:state.controller.signal});
     if(!response.ok)throw new Error('ECL 读取失败');
@@ -3726,7 +3732,7 @@ find('#ecl').addEventListener('click',async()=>{
     const reason=module.UTF8ToString(module._th128_ecl_error());
     find('#ecl-result').textContent=`原版 ${state.stageSelection.stage.ecl} · 难度 ${state.stageSelection.difficulty} · 尝试 ${steps} 个控制 tick\n${reason||'尚未遇到诊断停止'}\n\n这是明确的未实现边界，不是首关已可玩，也不证明这些控制 tick 与原版逐帧一致。`;
   }catch(problem){if(ticket===state.loading&&problem.name!=='AbortError')find('#ecl-result').textContent=problem.message;}
-  finally{if(ticket===state.loading)find('#ecl').disabled=false;}
+  finally{if(ticket===state.loading)updateControl('#ecl',{disabled:false});}
 });
 const originalStageFontLoads=new Map();
 const drawJapaneseDialogue=createJapaneseDialoguePainter();
@@ -3846,12 +3852,12 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       throw new Error('EX owned six-route profile changed before original World start');
   }
   let pendingAudio=null,preparedEnding=null,preparedTextRasters=null,sceneLoading=null;
-  const resultTarget=shots?'#shots-result':updates?'#segment-result':emission?'#emission-result':'#world-result';
-  find('#world').disabled=true;
-  find('#emission').disabled=true;
-  find('#segment').disabled=true;
-  find('#shots').disabled=true;
-  find('#play-stage').disabled=true;
+  const resultView=find(shots?'#shots-result':updates?'#segment-result':emission?'#emission-result':'#world-result');
+  updateControl('#world',{disabled:true});
+  updateControl('#emission',{disabled:true});
+  updateControl('#segment',{disabled:true});
+  updateControl('#shots',{disabled:true});
+  updateControl('#play-stage',{disabled:true});
   const byteCache=new Map(),jsonCache=new Map();
   const bytesAt=async relative=>{
     if(!byteCache.has(relative))byteCache.set(relative,(async()=>{
@@ -3885,7 +3891,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       state.handoffFailed=false;state.handoff=false;++state.handoffGeneration;
     }
     if(shots){
-      const variant=find('#variant').value;
+      const variant=variantSelect.value;
       watchOriginalStageTextFont(variant);
       await ensureOriginalStageTextFont(variant);
       preparedTextRasters=await prepareOriginalStageTextRasters(base,variant,signal);
@@ -4094,7 +4100,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
     if(shots&&!carryToken)module=await prepareFreshWorldModule(selection,bytesAt,signal);
     if(stale())return;
     mutated=true;
-    if(emission){state.active=false;state.paused=true;state.worldMode=false;state.shotMode=false;find('#emit-shot').disabled=true;clock.reset();resetHighFrameratePresentation();stopAudio({keepPracticeMusic:pendingAudio?.retained?pendingAudio.music:null,keepTitleMusic:!!pendingAudio?.retainedTitle});syncDebugRespawnUI(null);}
+    if(emission){state.active=false;state.paused=true;state.worldMode=false;state.shotMode=false;updateControl('#emit-shot',{disabled:true});clock.reset();resetHighFrameratePresentation();stopAudio({keepPracticeMusic:pendingAudio?.retained?pendingAudio.music:null,keepTitleMusic:!!pendingAudio?.retainedTitle});syncDebugRespawnUI(null);}
     find('#runtime-overlay').hidden=true;find('#error').hidden=true;state.pressed.clear();
     state.worldSnapshot=null;
     state.stageIntroLoaded=false;state.stageIntroStage=0;state.stageIntroCaptionKey='';
@@ -4348,7 +4354,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
             if(module._th128_world_spell_medals_restore(pointer,flags.byteLength)!==1)throw new Error(module.UTF8ToString(module._th128_world_error())||'原生徽章历史载入失败');
           }finally{module._free(pointer);}
         }
-        const recordOrdinary=!state.replayPlayback&&!extraRun&&!selection.debugJump&&!thprac&&!find('#debug-infinite-respawn').checked;
+        const recordOrdinary=!state.replayPlayback&&!extraRun&&!selection.debugJump&&!thprac&&!state.debugInfiniteRespawnRequested;
         // The native profile and recorder must be installed before World frame 1.
         const observed=recordOrdinary&&!carryToken?await (state.nativeScoreStore??=new OwnedNativeTitleRecordStore()).observe():null;
         if(sceneLoading)await sceneLoading.ready;
@@ -4404,16 +4410,16 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
             }
           }
         }
-        state.shotMode=shots;find('#emit-shot').disabled=!shots;
+        state.shotMode=shots;updateControl('#emit-shot',{disabled:!shots});
         practiceMenu?.dismissTitleRoute();stageGamepadOwner()?.suppressHeldActions();
         state.worldMode=true;state.active=true;state.paused=window.__TH128_DIAGNOSTIC_PAUSED__===true;clock.reset();resetHighFrameratePresentation();
-        find('#game-menu').hidden=true;
+
         if(state.stageIntroLoaded&&state.stageMusic)stageIntroCaption(stage.music?.[0],0);
         captureHighFramerateWorld();
         refreshDebugRespawnUIFromWorld();
         if(!state.replayPlayback)worldMovementInput();
-        find('#pause').disabled=false;find('#game').focus();
-        find(resultTarget).textContent=shots?'方向键移动；点按 Z 射击，按住 Z 蓄力，至少 45 帧且头顶 ≥30% 时松开 Z 冻结附近弹幕；左 Ctrl／C 连射、Shift 低速。使用该关原曲与原始动态 STD 背景。局部子弹、冻结、伤害与分数链路仍按此前证据，未证明整关或全路线可玩；缺失分支明确停止。':
+        updateControl('#pause',{disabled:false});find('#game').focus();
+        if(resultView)resultView.textContent=shots?'方向键移动；点按 Z 射击，按住 Z 蓄力，至少 45 帧且头顶 ≥30% 时松开 Z 冻结附近弹幕；左 Ctrl／C 连射、Shift 低速。使用该关原曲与原始动态 STD 背景。局部子弹、冻结、伤害与分数链路仍按此前证据，未证明整关或全路线可玩；缺失分支明确停止。':
           '方向键使用原版速度/边界与转向ANM移动琪露诺。初始位置(0,400)，碰撞上下文显式给定state1/flags0/保护120/系统门控0，这是局部集成而非完整原版初始化。首次命中执行受击特效与8tick窗口；死亡提交、射击、低速与冻结未完成时会明确停止。';
         status('真实首段运行中：原始ECL、子弹池、运动与ANM；不是完整可玩关卡。');
         sceneLoading?.close();draw();return;
@@ -4423,7 +4429,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
     const snapshot=JSON.parse(module.UTF8ToString(module._th128_world_state()));
     syncDebugRespawnUI(snapshot);
     const reason=module.UTF8ToString(module._th128_world_error());
-    find(resultTarget).textContent=`难度 ${selection.difficulty} · seed ${selection.seed}\n${JSON.stringify(snapshot,null,2)}\n\n停点：${reason||'本次上限内未触发错误'}\n\n${emission?'已接入有取证支持的局部插值/运动-before-ECL、构造-before-link与guard调度，但全局帧时序未验收。首发创建已接原版ANM；玩家目标坐标显式设为(0,400)，不是完整玩家系统。这不是可玩关卡。':'坐标仅保留出生值，尚未接入运动阶段；'}tick 为本控制内核的调度计数。仅证明已执行的脚本和状态记录；尚无完整关卡、玩家射击、冻结传播与原版整局对照。`;
+    if(resultView)resultView.textContent=`难度 ${selection.difficulty} · seed ${selection.seed}\n${JSON.stringify(snapshot,null,2)}\n\n停点：${reason||'本次上限内未触发错误'}\n\n${emission?'已接入有取证支持的局部插值/运动-before-ECL、构造-before-link与guard调度，但全局帧时序未验收。首发创建已接原版ANM；玩家目标坐标显式设为(0,400)，不是完整玩家系统。这不是可玩关卡。':'坐标仅保留出生值，尚未接入运动阶段；'}tick 为本控制内核的调度计数。仅证明已执行的脚本和状态记录；尚无完整关卡、玩家射击、冻结传播与原版整局对照。`;
     if(emission){
       const records=JSON.parse(module.UTF8ToString(module._th128_world_bullet_draws()));
       const drawError=module.UTF8ToString(module._th128_world_bullet_draw_error());
@@ -4431,16 +4437,16 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       const stageDrawError=stageIntroDrawFailure(module);
       if(stageDrawError)throw new Error(stageDrawError);
       state.active=false;state.paused=true;state.worldMode=false;clock.reset();resetHighFrameratePresentation();stopAudio();
-      find('#pause').disabled=true;
+      updateControl('#pause',{disabled:true});
       renderer.render(orderDrawLayers(records,{world:true}),{world:true});
       status('已显示真实首发出生对象；后续碰撞更新未完成，明确停止。点击进入动画验证可返回标题。');
     }
   }catch(problem){if(!stale()&&problem.name!=='AbortError'){
     lastCheckWorldError=String(problem.message??problem).trim()||`Stage ${stage?.id??"unknown"} initialization rejected without a diagnostic`;
-    find(resultTarget).textContent=problem.message;
-    if(mutated){state.active=false;state.paused=true;state.worldMode=false;state.shotMode=false;find('#emit-shot').disabled=true;clock.reset();resetHighFrameratePresentation();find('#pause').disabled=true;status('关卡配置失败，已停止；旧局已不可继续，不能假装回退。');}
+    if(resultView)resultView.textContent=problem.message;
+    if(mutated){state.active=false;state.paused=true;state.worldMode=false;state.shotMode=false;updateControl('#emit-shot',{disabled:true});clock.reset();resetHighFrameratePresentation();updateControl('#pause',{disabled:true});status('关卡配置失败，已停止；旧局已不可继续，不能假装回退。');}
   }}
-  finally{sceneLoading?.close();extraRun?.close();disposeOriginalStageTextRasters(preparedTextRasters);if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){find('#world').disabled=false;find('#emission').disabled=!module._th128_world_enable_bullets;find('#segment').disabled=!module._th128_world_enable_bullet_updates;find('#shots').disabled=!module._th128_world_enable_player_shots;find('#play-stage').disabled=!module._th128_world_enable_z_fire;}}
+  finally{sceneLoading?.close();extraRun?.close();disposeOriginalStageTextRasters(preparedTextRasters);if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){updateControl('#world',{disabled:false});updateControl('#emission',{disabled:!module._th128_world_enable_bullets});updateControl('#segment',{disabled:!module._th128_world_enable_bullet_updates});updateControl('#shots',{disabled:!module._th128_world_enable_player_shots});updateControl('#play-stage',{disabled:!module._th128_world_enable_z_fire});}}
 }
 function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=false,thprac=null,thpracReplayIdentity=null}={}){
   assertStageStartAllowed(stageId,difficulty,{debugExtra,replay:state.replayPlayback});
@@ -4475,7 +4481,7 @@ function handoffFailure(message){
   if(state.worldMode){enterFaultMenu(message);return;}
   find('#runtime-overlay-title').textContent='跨关已停止';
   find('#runtime-overlay-message').textContent=message;
-  find('#resume-session').hidden=true;find('#runtime-overlay').hidden=false;
+  updateControl('#resume-session',{hidden:true});find('#runtime-overlay').hidden=false;
   status(message);
 }
 function prepareThprac128Continuation(selection,prior){
@@ -4525,7 +4531,7 @@ function maybeAutoHandoff(){
   if(state.audio?.state==='running')state.audio.suspend().catch(()=>{});
   find('#runtime-overlay').hidden=true;
   status('正在进入下一关…');
-  (async()=>{
+  return (async()=>{
     await checkWorld(true,true,true,selection);
     if(generation!==state.handoffGeneration)return;
     state.handoff=false;
@@ -4546,9 +4552,9 @@ function enterTitleMenu({fromStartup=false}={}){
   state.autoFlow=false;state.handoff=false;state.handoffFailed=false;
   state.worldMode=false;state.shotMode=false;state.active=true;state.paused=false;state.pressed.clear();clock.reset();resetHighFrameratePresentation();
   find('#runtime-overlay').hidden=true;find('#error').hidden=true;
-  find('#pause').disabled=false;find('#emit-shot').disabled=true;
+  updateControl('#pause',{disabled:false});updateControl('#emit-shot',{disabled:true});
   nativeMainRows();showMenuPage('main');setMenuIndex('main',Math.min(menu.main,6));
-  find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
+
   draw();syncNativeMenuState();
   unlockMenuAudio();
   status('原版标题动画运行中。方向键选择，Z/Enter 确认；音频自动恢复，受浏览器限制时首次按键或点击启用。');
@@ -4655,7 +4661,7 @@ function originalPauseConsumer(){
       state.stageGamepad?.suppressHeldActions();
       menu.pauseOpen=false;menu.fault=false;menu.page='main';
       state.paused=false;clock.reset();resetHighFrameratePresentation();originalMenuClock.reset();state.pressed.clear();
-      find('#runtime-overlay').hidden=true;find('#game-menu').hidden=true;
+      find('#runtime-overlay').hidden=true;
       worldMovementInput(0,763);find('#game').focus();status('游戏继续。');
     },
     onTitle:()=>{if(!current())return;menu.pauseOpen=false;if(state.replayPlayback)returnOwnedReplayToTitle();else returnToTitle();},
@@ -4718,7 +4724,7 @@ async function openOriginalNativePause(alreadyOpened=false,replayFinished=false)
   if(!alreadyOpened&&pendingOriginalEndingRequest())return;
   if(state.nativePause?.active||state.nativePausePending)return;
   menu.pauseOpen=true;menu.page='pause';state.paused=true;clock.reset();resetHighFrameratePresentation();originalMenuClock.reset();
-  find('#runtime-overlay').hidden=true;find('#game-menu').hidden=true;
+  find('#runtime-overlay').hidden=true;
   const controller=originalPauseConsumer();
   const pending=controller.open({alreadyOpened,replayFinished});
   state.nativePausePending=pending;
@@ -4743,7 +4749,7 @@ function restoreNativePageAfterLaunchFailure(message){
   if(!snapshot.available||!snapshot.ready||snapshot.transitioning||snapshot.page<1||snapshot.page>2)return false;
   menu.page=nativePageNames[snapshot.page];menu.fault=false;menu.pauseOpen=false;
   state.autoFlow=menu.launchPreviousAutoFlow;state.active=true;state.paused=false;state.pressed.clear();clock.reset();resetHighFrameratePresentation();
-  find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
+
   find('#runtime-overlay').hidden=true;
   find('#error').hidden=false;find('#error').textContent=message;
   syncNativeMenuState();
@@ -4761,7 +4767,7 @@ function showLaunchError(message){
     return;
   }
   state.autoFlow=menu.launchPreviousAutoFlow;state.active=!!state.worldMode;state.paused=true;clock.reset();resetHighFrameratePresentation();state.pressed.clear();
-  find('#menu-launch-body').textContent=message;showMenuPage('launch');status(message);
+  updateControl('#menu-launch-body',{textContent:message});showMenuPage('launch');status(message);
 }
 function startLaunch(selection,returnPage='route'){
   assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true,replay:state.replayPlayback});
@@ -4773,7 +4779,7 @@ function startLaunch(selection,returnPage='route'){
   suppressHeldConfirmKeys();
   state.autoFlow=true;state.pressed.clear();
   menu.launchMessage=`正在预加载 stage ${selection.stage.id} · rank ${selection.difficulty}…`;
-  find('#menu-launch-body').textContent=menu.launchMessage;showMenuPage('launch');
+  updateControl('#menu-launch-body',{textContent:menu.launchMessage});showMenuPage('launch');
   return (async()=>{
     try{await checkWorld(true,true,true,selection);}catch(problem){if(id===menu.launchId)showLaunchError(problem.message??String(problem));return;}
     if(id!==menu.launchId){
@@ -4784,7 +4790,7 @@ function startLaunch(selection,returnPage='route'){
     if(lastCheckWorldError||!state.worldMode||state.stageSelection!==selection){
       showLaunchError(lastCheckWorldError||'关卡启动失败，未进入 active world');return;
     }
-    find('#game-menu').hidden=true;
+
     suppressHeldConfirmKeys();
     state.pressed.clear();
     menu.page='main';menu.fault=false;menu.pauseOpen=false;
@@ -4909,7 +4915,7 @@ async function runOwnedSaveDebug(operation){
     '向本网页调试存档写入六线通关条件以测试EX解锁？这是假定数据，不计真实通关；进入EX仍标记调试。';
   if(!window.confirm(message))return;
   state.mainSaveDebugBusy=true;owner.release();suppressHeldConfirmKeys();
-  find('#debug-clear-save').disabled=true;find('#debug-unlock-save').disabled=true;
+  updateControl('#debug-clear-save',{disabled:true});updateControl('#debug-unlock-save',{disabled:true});
   try{
     await state.mainStorageTask;
     if(operation==='clear'){
@@ -4919,7 +4925,7 @@ async function runOwnedSaveDebug(operation){
       const receipt=await clearOwnedWebSaveData();state.mainSavedSettings=null;setDebugExtraSaveEligibility(0);
       for(let index=sessionStorage.length-1;index>=0;--index){const key=sessionStorage.key(index);if(key?.startsWith('th128.'))sessionStorage.removeItem(key);}
       state.debugInfiniteRespawnRequested=false;state.mainStorageTask=null;
-      await loadVariant(find('#variant').value);
+      await loadVariant(variantSelect.value);
       status('已清理本网页存档：'+receipt.clearedDatabases.length+'个游戏存档库；原版存档未动。');
     }else{
       const saved=await updateOwnedMainSettings(()=>({debugClearMask:63}));
@@ -4932,18 +4938,18 @@ async function runOwnedSaveDebug(operation){
       status('调试存档：六线6/6，EX已解锁（模拟数据，不算真实通关）。');
     }
   }catch(problem){error(problem);}
-  finally{state.mainSaveDebugBusy=false;owner.release();clock.reset();resetHighFrameratePresentation();find('#debug-clear-save').disabled=false;find('#debug-unlock-save').disabled=false;}
+  finally{state.mainSaveDebugBusy=false;owner.release();clock.reset();resetHighFrameratePresentation();updateControl('#debug-clear-save',{disabled:false});updateControl('#debug-unlock-save',{disabled:false});}
 }
 
-find('#main-audio-refresh').addEventListener('click',()=>{find('#main-audio-state').textContent=JSON.stringify(mainAudioDiagnosticSnapshot(),null,2);});
-find('#debug-clear-save').addEventListener('click',()=>runOwnedSaveDebug('clear'));
-find('#debug-unlock-save').addEventListener('click',()=>runOwnedSaveDebug('unlock'));
-find('#world').addEventListener('click',()=>{state.autoFlow=false;checkWorld();});
-find('#emission').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true);});
-find('#segment').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true);});
-find('#shots').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true,true);});
-find('#play-stage').addEventListener('click',()=>{state.autoFlow=true;checkWorld(true,true,true);});
-find('#emit-shot').addEventListener('click',async()=>{
+find('#main-audio-refresh')?.addEventListener('click',()=>{find('#main-audio-state').textContent=JSON.stringify(mainAudioDiagnosticSnapshot(),null,2);});
+find('#debug-clear-save')?.addEventListener('click',()=>runOwnedSaveDebug('clear'));
+find('#debug-unlock-save')?.addEventListener('click',()=>runOwnedSaveDebug('unlock'));
+find('#world')?.addEventListener('click',()=>{state.autoFlow=false;checkWorld();});
+find('#emission')?.addEventListener('click',()=>{state.autoFlow=false;checkWorld(true);});
+find('#segment')?.addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true);});
+find('#shots')?.addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true,true);});
+find('#play-stage')?.addEventListener('click',()=>{state.autoFlow=true;checkWorld(true,true,true);});
+find('#emit-shot')?.addEventListener('click',async()=>{
   const module=state.module,action=state.action,selection=state.stageSelection;
   try{
     if(state.worldAdvancePromise)await state.worldAdvancePromise;
@@ -4958,7 +4964,7 @@ find('#game').addEventListener('pointerdown',()=>{
   titleDemoClock.reset();
   if(state.active&&!state.worldMode&&!menu.launching)unlockMenuAudio();
 });
-find('#high-framerate-mode').addEventListener('change',event=>{
+find('#high-framerate-mode')?.addEventListener('change',event=>{
   setHighFramerateMode(event.target.checked);find('#game').focus();
 });
 window.addEventListener('keydown',event=>{
@@ -4991,6 +4997,7 @@ window.addEventListener('keydown',event=>{
   // Browser-only menus use a Z alias; native menus get their original input bit.
   const menuCode=movementKeys.get(event.code)===512?'KeyZ':event.code;
   if(menuKeys.includes(menuCode))event.preventDefault();
+  if(sharedReplay)return;
   if(state.webInput&&!state.webInput.acceptKeyDown(event))return;
   if(state.pressed.has(event.code)||suppressedKeys.has(event.code))return;
   state.pressed.add(event.code);
@@ -5244,7 +5251,7 @@ let pollLocalBindings=null;
 if(localConfig){
  document.body.dataset.localRuntime='true';
  const screen=find('.screen');
- pollLocalBindings=mountLocalBindings({window,document,input:state.webInput,bindings:localConfig.bindings,
+ pollLocalBindings=standalonePlayer.mountLocalBindings({window,document,input:state.webInput,bindings:localConfig.bindings,
    getActive:()=>state.active&&!state.launcherExited&&!menu.launching&&(!document.activeElement?.closest?.('#player-help,#player-settings,#touchWindowsRoot'))});
  if(localConfig.pixelPerfect){
    screen.dataset.pixelPerfect='';
@@ -5254,8 +5261,8 @@ if(localConfig){
    const observer=new ResizeObserver(update);observer.observe(screen);window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});update();
  }
  if(localConfig.highRefresh!==null){find('#high-framerate-mode').checked=localConfig.highRefresh;setHighFramerateMode(localConfig.highRefresh);}
- find('#fullscreen').hidden=true;
- localTools=mountLocalPlayerTools({document,screen:find('.screen'),canvas:find('#game'),input:state.webInput,
+ updateControl('#fullscreen',{hidden:true});
+ localTools=standalonePlayer.mountLocalPlayerTools({document,screen:find('.screen'),canvas:find('#game'),input:state.webInput,
    onExit:()=>{location.assign(new URL('play.html?settings=1',location.href));},getVolumes:()=>localVolumes,setVolume:setLocalVolume,
    onError:reason=>status(reason.message)});
 }
@@ -5283,6 +5290,7 @@ function installLauncherRuntime(){
     exit(){
       if(state.launcherExited)return;
       state.launcherExited=true;state.active=false;state.paused=true;state.loading=(state.loading??0)+1;++menu.launchId;
+      sharedReplayHost?.close();
       if(state.titleDemoRun){state.titleDemoRun.playback?.cancel();state.titleDemoRun.restoreMusic?.();state.titleDemoRun=null;state.replayPlayback=null;}
       disposeThpracUi();
       state.controller?.abort();
@@ -5323,6 +5331,7 @@ function pollStageGamepad(){
 
 async function present(timestamp){
   if(state.launcherExited)return;
+  if(sharedReplay){requestAnimationFrame(present);return;}
   if(state.sceneLoading||state.backgroundPaused||document.hidden){
     if(state.launcherManaged)getPageLaunchContext()?.resetPresentationHealth();
     requestAnimationFrame(present);return;
@@ -5379,10 +5388,7 @@ async function present(timestamp){
     const shouldPresent=highFramerateEnabled||!fixedWorld||presentationSteps>0;
     const beforePresentation=state.presentationSerial??0;
     const presented=state.active&&shouldPresent?draw(interpolation):false;
-    if(state.launcherManaged){
-      noteLauncherPresentation(beforePresentation,presentationStart,presented);
-      reportSharedReplay(presentationStart);
-    }
+    if(state.launcherManaged)noteLauncherPresentation(beforePresentation,presentationStart,presented);
     if(presented&&state.worldMode&&state.shotMode&&!document.hidden)originalPresentationFPS.observe(performance.now());
     else if(!state.active||!state.worldMode||!state.shotMode||document.hidden||state.endingHost||state.endingLoading)originalPresentationFPS.reset();
     if(state.autoFlow&&state.worldMode&&!state.paused&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading)maybeAutoHandoff();
@@ -5497,14 +5503,14 @@ window.th128Debug={
     }
     if(!state.replayPlayback&&world.normalRecord?.bound&&!world.normalRecord?.tainted&&!world.normalRecord?.prepared&&state.replayNativeBound)
       if(state.module._th128_world_records_present(performance.now()/1000)!==1)throw new Error(state.module.UTF8ToString(state.module._th128_world_error())||'原生成绩显示时钟被拒绝');
-    const message=world.message,spell=world.spell,locale=find('#variant').value,patch=thcrapLocalization();
+    const message=world.message,spell=world.spell,locale=variantSelect.value,patch=thcrapLocalization();
     const nativeRasters=locale==='zh'&&!patch,originalJapanese=locale==='ja'&&!patch;
     const dialogue=messageTextLayout(message,locale,{nativeRasters,originalJapanese});
     let overlay=find('#dialogue-text');
     if(!pause&&canvas.dataset.nativePausePresentation!==undefined)delete canvas.dataset.nativePausePresentation;
     const playerHit={state:world.playerState,protection:world.playerProtection,deaths:world.deathsCommitted,
       motivation:world.motivationRaw,lightContact:world.playerLaserContactCounter43a90};
-    canvas.dataset.nativePresentation=JSON.stringify({frame:world.frame,highFramerate:highFramerateEnabled,interpolation:presentation.interpolated?interpolation:1,nativePlayerX:nativePlayer?.x??null,displayedPlayerX:displayedPlayer?.x??null,stage:world.flow?.currentId??null,playerHit,spellId:world.spell?.active?world.spell.id:null,hud:raw.hud,spellResult:world.spell?.resultFrames>0?{frames:world.spell.resultFrames,captured:world.spell.captured}:null,messageActive:!!message?.active,messageClock:message?.clock??null,routeChoice:message?.routeChoice?.started?{phase:message.routeChoice.phase,selection:message.routeChoice.message78}:null,dialogueText:message?.active?messageTextLayout(message,find('#variant').value).map(line=>line.text).join('\n'):'',bossAnimations:records.filter(record=>record.bank===3&&record.entry===0).slice(0,16).map(record=>({id:record.id,script:record.script??null,sprite:record.sprite,clock:record.clock??null,visualTicks:record.visualTicks??null,x:record.x,y:record.y,flags:record.flags,flags2:record.flags2}))});
+    canvas.dataset.nativePresentation=JSON.stringify({frame:world.frame,highFramerate:highFramerateEnabled,interpolation:presentation.interpolated?interpolation:1,nativePlayerX:nativePlayer?.x??null,displayedPlayerX:displayedPlayer?.x??null,stage:world.flow?.currentId??null,playerHit,spellId:world.spell?.active?world.spell.id:null,hud:raw.hud,spellResult:world.spell?.resultFrames>0?{frames:world.spell.resultFrames,captured:world.spell.captured}:null,messageActive:!!message?.active,messageClock:message?.clock??null,routeChoice:message?.routeChoice?.started?{phase:message.routeChoice.phase,selection:message.routeChoice.message78}:null,dialogueText:message?.active?messageTextLayout(message,variantSelect.value).map(line=>line.text).join('\n'):'',bossAnimations:records.filter(record=>record.bank===3&&record.entry===0).slice(0,16).map(record=>({id:record.id,script:record.script??null,sprite:record.sprite,clock:record.clock??null,visualTicks:record.visualTicks??null,x:record.x,y:record.y,flags:record.flags,flags2:record.flags2}))});
     if(!overlay){overlay=document.createElement('canvas');overlay.id='dialogue-text';overlay.setAttribute('aria-label','原版剧情对话');canvas.parentElement.append(overlay);}
     if(overlay.width!==canvas.width||overlay.height!==canvas.height){overlay.width=canvas.width;overlay.height=canvas.height;}
     const needsText=!!(dialogue.length||spell?.pose&&spell.title?.length);
@@ -5621,7 +5627,7 @@ window.th128Debug.prepareStage=prepareStage;
 window.th128Debug.startStage=startStage;
 window.th128Debug.startDebugThirdStage=startDebugThirdStage;
 window.th128Debug.returnToTitle=returnToTitle;
-state.extraMenu=mountExtraMenu(document);
+if(find('#extra-menu-panel'))state.extraMenu=mountExtraMenu(document);
 window.th128Debug.checkpointStartNormalA=checkpointBeginNormalA;
 window.th128Debug.checkpoints=installCheckpointAdapter({
   debug:window.th128Debug,
@@ -5633,7 +5639,7 @@ window.th128Debug.checkpoints=installCheckpointAdapter({
 
 try{
   state.catalog=await readJson('/assets/catalog.json',launcherContext?.signal);launcherContext?.signal.throwIfAborted();
-  const selector=find('#variant');selector.replaceChildren(...Object.entries(state.catalog.variants).map(([key,record])=>{
+  const selector=variantSelect;selector.replaceChildren(...Object.entries(state.catalog.variants).map(([key,record])=>{
     const option=document.createElement('option');option.value=key;option.textContent=record.title;return option;
   }));
   selector.disabled=false;

@@ -796,6 +796,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th128: Readonly<{
+        practiceUI: "browser"; practiceTouchHelp: "help.th128ThpracTouch";
         testOnly: true; importOnly: true;
         number: "12.8"; title: "妖精大戦争"; subtitle: "東方三月精"; cardArtwork: "th128.jpg";
         originalJapaneseFont: "MS-Mincho";
@@ -811,7 +812,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         localLanguageOptions: readonly Readonly<{id: "lang_zh-hans"; title: "简体中文"; pack: null}>[];
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: true}>;
-        replay: Readonly<{prefix: "th128"; slotPrefix: "th128_"; slots: 25; extensions: readonly ["rpy"]}>;
+        replay: Readonly<{prefix: "th128"; slotPrefix: "th128_"; slots: 25; extensions: readonly ["rpy"]; inspectOnDemand: true}>;
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th13: Readonly<{

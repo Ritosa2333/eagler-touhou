@@ -8,7 +8,7 @@ import {minchoRasterFiles} from '../../tools/build-mincho-raster.mjs';
 const site=fileURLToPath(new URL('../../site/',import.meta.url));
 test('website contains every literal relative JavaScript import used by the latest game',()=>{
  const sourceFiles=[...SITE_FILES,...REQUIRED_ONLINE_FILES];
- const files=new Set([...sourceFiles,...minchoRasterFiles,'runtime/keyboard-input-bridge.mjs']),missing=[];
+ const files=new Set([...sourceFiles,...minchoRasterFiles,'runtime/keyboard-input-bridge.mjs','runtime/local-replay.mjs']),missing=[];
  for(const name of sourceFiles){
   if(!name.endsWith('.mjs'))continue;
   const text=fs.readFileSync(path.join(site,name),'utf8');

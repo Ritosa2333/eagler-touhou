@@ -29,10 +29,10 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
   function file(root,path){const {name,bytes}=read(root,path);inputs.add(name);return bytes;}
   function emit(path,bytes){if(payload.has(path))throw new Error('Duplicate multiplayer Runtime file: '+path);payload.set(path,bytes);}
   function module(path){
-    if(path!=='common/browser/keyboard-input-bridge.mjs'&&!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
+    if(!['common/browser/local-replay.mjs','common/browser/keyboard-input-bridge.mjs'].includes(path)&&!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
       throw new Error('Unsupported multiplayer Runtime dependency: '+path);
     if(payload.has(path))return;
-    let bytes=file(repo,path);
+    let bytes=file(repo,path==='ports/th128/site/runtime/standalone-player.mjs'?'ports/th128/tools/launcher-standalone-player.mjs':path);
     if(path==='ports/th128/site/runtime/sound.mjs')bytes=Buffer.from(projectCoopAudio(bytes.toString('utf8'),parseModule));
     if(browser && path==='ports/th128-mp/runtime/managed-program.mjs')bytes=Buffer.from(projectManagedProgramIndex(bytes.toString('utf8')));
     emit(path,bytes);

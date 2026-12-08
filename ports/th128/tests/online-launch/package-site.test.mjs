@@ -173,6 +173,8 @@ test('assembles a complete static root with the game entry as index.html', () =>
   assert.match(readFileSync(join(outputRoot, 'runtime/launcher-session.mjs'), 'utf8'), /from['"]\.\/keyboard-input-bridge\.mjs['"]/);
   assert.deepEqual(readFileSync(join(outputRoot, 'runtime/keyboard-input-bridge.mjs')),
     readFileSync(new URL('../../../../common/browser/keyboard-input-bridge.mjs', import.meta.url)));
+  assert.deepEqual(readFileSync(join(outputRoot, 'runtime/local-replay.mjs')),
+    readFileSync(new URL('../../../../common/browser/local-replay.mjs', import.meta.url)));
   assert.equal(report.outputRoot, outputRoot);
   assert.equal(report.deployment.schema, DEPLOYMENT_SCHEMA);
   assert.equal(report.deployment.game, 'th128');

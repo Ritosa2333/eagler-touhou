@@ -1,5 +1,5 @@
 import {annotateTh14ReplayBeamRule} from '../../src/launcher/th14-replay-beam-rules.mts';
-import {gameIdForProduct, isMultiplayerProductId, type ProductId} from '../../src/contracts/product-catalog.mts';
+import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {createReplayMutationQueue, isReplayFilePath, isReplayTargetAvailable, replayStoragePathKey, allocateReplayName,
   type ReplayMutationQueue} from '../../src/launcher/replay-files.mts';
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from '../services/runtime';
@@ -96,7 +96,8 @@ export function createReplayModel(options: ReplayModelOptions) {
     if (product === 'hsob' || !options.storage || !options.prepareViewer) return;
     // Listing and downloads stay independent of the eagerly prepared player.
     void prepareViewer(product).then(async () => {
-      if (!options.inspect || gameIdForProduct(product) === 'th09') return;
+      const game = gameIdForProduct(product);
+      if (!options.inspect || game === 'th09' || 'inspectOnDemand' in PRODUCT_GAMES[game].replay) return;
       await retainedRead?.promise.catch(() => {});
       for (const row of snapshot.rows) {
         if (!valid(token, product)) break;
@@ -150,8 +151,11 @@ export function createReplayModel(options: ReplayModelOptions) {
     const ownerAtStart = runtimeOwner;
     // Import's committed writer still owns the mutation queue while requesting
     // this read. Waiting for that same queue here would wait on ourselves.
-    const promise = options.storage ? (afterMutation ? Promise.resolve() : mutations.idle()).then(async () =>
-      (await options.storage!.read(product)).map(({bytes: _bytes, ...file}) => ({...file, name: file.path.split('/').pop() || file.path}))) : withFiles(product, async access => {
+    const storage = options.storage;
+    const promise = storage ? (afterMutation ? Promise.resolve() : mutations.idle()).then(async () => {
+      const rows = storage.list ? await storage.list(product) : (await storage.read(product)).map(({bytes: _bytes, ...row}) => row);
+      return rows.map(file => ({...file, name: file.path.split('/').pop() || file.path}));
+    }) : withFiles(product, async access => {
       if (ownerAtStart && ownerAtStart.epoch === null) ownerAtStart.epoch = access.epoch;
       await access.sync();
       return responseFiles(await access.send('list', {}), product).filter(file => isReplayFilePath(file.path));

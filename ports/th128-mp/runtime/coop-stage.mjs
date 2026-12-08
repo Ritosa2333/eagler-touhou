@@ -1,9 +1,10 @@
 // One fixed Wasm heap per peer, not per seat. Input edges and all seats are in native memory.
 const owners=new WeakSet();
-export function bindCoopStage({module:m,players,stageId,window,beforeTick,handoff,caption=()=>{}}){
+export function bindCoopStage({module:m,players,stageId,window,chapterPlayback=false,beforeTick,handoff,caption=()=>{}}){
  const heap=m.HEAPU8,buffer=heap.buffer,states=new Map(),pool=[];
  if(owners.has(m)||typeof m._th128_coop_tick!=='function'||!(buffer instanceof ArrayBuffer)||heap.byteOffset!==0||heap.byteLength!==buffer.byteLength||!Number.isSafeInteger(window)||window<0||window>2||window*heap.length>128*1024*1024)throw Error('Invalid co-op engine/rollback budget');
  owners.add(m);let frame=0,closed=false,fault=false,teamOver=false,cleared=false,stageStart=0,currentId=stageId,musicSerial=0;
+ const chapters=[{stage:stageId,frame:0}];
  function check(){if(closed||fault||heap.buffer!==m.HEAPU8.buffer||heap.length!==m.HEAPU8.length)throw Error('Closed, faulted or resized co-op engine');}
  function state(){check();const native=JSON.parse(m.UTF8ToString(m._th128_coop_state()));if(!native)return null;return {...native,stageId:currentId,stageStart,stageFrame:native.frame,frame:stageStart+native.frame};}
  if(state()?.frame!==0||state().seats.length!==players)throw Error('Native co-op owner was not bound');
@@ -20,6 +21,20 @@ export function bindCoopStage({module:m,players,stageId,window,beforeTick,handof
  function checkpoint(){check();if(states.size>=window)throw Error('Co-op checkpoint budget exhausted');const token=Object.freeze({frame,teamOver,cleared,currentId,stageStart,musicSerial}),page=pool.pop()??new Uint8Array(heap.length);page.set(heap);states.set(token,page);return token;}
  function restore(token){check();const page=states.get(token);if(!page||token.frame>frame)throw Error('Co-op checkpoint is not in this history');heap.set(page);frame=token.frame;teamOver=token.teamOver;cleared=token.cleared;currentId=token.currentId;stageStart=token.stageStart;musicSerial=token.musicSerial;}
  function release(token){const page=states.get(token);if(!page)throw Error('Unowned co-op checkpoint');states.delete(token);pool.push(page);}
- function close(){closed=true;states.clear();pool.length=0;}
- return Object.freeze({state,step,checkpoint,restore,release,close,outcome:()=>teamOver?'team-over':cleared?'cleared':null,requiresConfirmedFrame:()=>!teamOver&&m._th128_coop_next_stage()!==0});
+ function stepChapter(row){
+   const result=step(row);
+   // The first presentable tick of a successor stage owns its native carry.
+   if(stageStart===row.frame&&stageStart>0&&!chapters.some(mark=>mark.frame===frame))
+     chapters.push({stage:currentId,frame,token:checkpoint()});
+   return result;
+ }
+ function restoreReplayChapter(target){
+   const marker=chapters.findLast(row=>row.frame<=Math.min(target,frame));
+   if(!marker?.token)return null;
+   restore(marker.token);return marker.frame;
+ }
+ function close(){closed=true;states.clear();pool.length=0;chapters.length=0;}
+ return Object.freeze({state,step:chapterPlayback?stepChapter:step,checkpoint,restore,release,close,stageId:()=>currentId,
+   ...(chapterPlayback?{replayChapters:()=>chapters.map(({stage,frame})=>({stage,frame})),restoreReplayChapter}:{}),
+   outcome:()=>teamOver?'team-over':cleared?'cleared':null,requiresConfirmedFrame:()=>!teamOver&&m._th128_coop_next_stage()!==0});
 }
