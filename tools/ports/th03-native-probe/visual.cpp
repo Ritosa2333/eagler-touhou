@@ -329,6 +329,64 @@ EMSCRIPTEN_KEEPALIVE int th03_visual_test_warning_no_flash()
 	return matches;
 }
 
+EMSCRIPTEN_KEEPALIVE int th03_visual_test_boss_arrival()
+{
+	using namespace th03;
+	using namespace th03::present;
+	namespace visual = th03::eagler_visual;
+	Raster raster;
+	Sprite16Staging atlas;
+	MainPaletteState palette;
+	if(!raster.clear({0, sprite16_source_top, 320, 128}, 7) ||
+		!atlas.commit(raster) || !palette.capture_baseline(raster)) return 0;
+	const std::array<std::int16_t, 256> trig{};
+	const std::array<RawPoint, MainBossView::reimu_orbit_point_count> orbit{};
+	MainBossPresenter presenter(raster, atlas, {trig, trig}, palette);
+	SourceSurface surface{
+		.pixels = std::span<const ComposedPixel, graphics_page_pixels>(pixels.data(), pixels.size()),
+		.raster_mode = RasterMode::zoomed_200_upper,
+		.eagler_raster = &raster,
+	};
+	surface.graphics_palette.colors[7] = {15, 0, 0};
+	const auto exercise = [&] {
+		for(int character = 0; character < 9; ++character) {
+			const auto paletted = static_cast<std::int8_t>(character * 2 + 1);
+			presenter.boss_activated({PlayerId::p1, paletted});
+			bool visible = false;
+			for(const auto frame : std::array<std::uint16_t, 6>{8, 9, 32, 33, 64, 65}) {
+				if(!raster.clear({0, 0, 640, 200}, 0)) return false;
+				visual::start(raster);
+				if(!presenter.present_boss({.round_or_result_frame = frame}, (frame & 1U) != 0U, {
+					.owner = PlayerId::p1, .paletted_character = paletted, .center_x = 144 << 4,
+					.center_y = 80 << 4, .state = 0, .pattern_frame = frame,
+				}, orbit)) return false;
+				{
+					const visual::Sprite bomb(raster, visual::Blend::flash);
+					if(!raster.plot({1, 0}, 7)) return false;
+				}
+				visual::publish(raster);
+				visual::render(surface, rgba, 256);
+				if(rgba[4] != std::byte{51}) return false;
+				bool shown = false;
+				for(int y = 0; y < 200; ++y) for(int x = 320; x < 640; ++x) {
+					const bool original = raster.pixel(Page::zero, {x, y}) == 7;
+					if(rgba[(y * 2 * 640U + x) * 4U] != (original ? std::byte{255} : std::byte{0})) return false;
+					shown |= original;
+				}
+				if(character == 0 && ((frame == 8 && !shown) || (frame == 9 && shown))) return false;
+				visible |= shown;
+			}
+			if(!visible) return false;
+		}
+		return true;
+	};
+	th03::eagler_options::reduced_flash = true;
+	const bool matches = exercise();
+	visual::reset();
+	th03::eagler_options::reduced_flash = false;
+	return matches;
+}
+
 EMSCRIPTEN_KEEPALIVE int th03_visual_test_boss_defeat()
 {
 	using namespace th03;

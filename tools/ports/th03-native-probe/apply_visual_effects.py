@@ -314,8 +314,7 @@ def add_flash_scopes(replace, include):
 			eagler_visual::Blend::flash : eagler_visual::Blend::opaque);
 		const auto clip = common_effect_clips[''')
     boss = 'src/present/main_boss.cpp'
-    replace(boss, '\tif((character == Character::reimu || character == Character::ellen ||',
-            '\t' + scope + '\n\tif((character == Character::reimu || character == Character::ellen ||')
+    # Materialization is the Boss arrival cue; classify only active hit cels as flashes.
     replace(boss, '\t\tif(boss.hit != 0U) {\n\t\t\treturn put(',
             '\t\tif(boss.hit != 0U) {\n\t\t\t' + scope + '\n\t\t\treturn put(', count=3)
     replace(boss, '\t\t} else if(boss.hit != 0U) {\n\t\t\tif(!put(',
