@@ -46,6 +46,18 @@ class LauncherReleasePolicy(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 self.assertFalse(accepted(**invalid))
 
+    def test_runtime_checkout_contains_native_test_dependencies(self):
+        checkout = next(step for step in self.workflow()["jobs"]["runtime"]["steps"]
+                        if step.get("uses", "").startswith("actions/checkout@"))
+        paths = [ROOT / path.strip().replace("${{ matrix.game }}", "th03")
+                 for path in checkout["with"]["sparse-checkout"].splitlines() if path.strip()]
+        for source in (ROOT / "tools/ports/th03-native-probe").glob("*.cjs"):
+            for name in re.findall(r'''(?:import|require)\(["'](\.{1,2}/[^"']+)["']\)''', source.read_text(encoding="utf-8")):
+                dependency = (source.parent / name).resolve()
+                with self.subTest(source=source.name, dependency=name):
+                    self.assertTrue(any(dependency.is_relative_to(path) for path in paths),
+                                    f"Runtime checkout omits native test dependency: {dependency.relative_to(ROOT)}")
+
     def test_every_bash_step_parses_before_a_cloud_build_is_started(self):
         bash = shutil.which("bash")
         if not bash:

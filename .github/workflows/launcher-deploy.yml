@@ -286,6 +286,7 @@ jobs:
             common
             ports/${{ matrix.game }}
             ports/${{ matrix.game }}-mp
+            services/relay/src
             tools
           persist-credentials: false
       - uses: actions/setup-node@v4
