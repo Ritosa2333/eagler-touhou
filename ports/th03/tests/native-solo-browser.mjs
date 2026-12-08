@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const replayQa=process.env.TH03_REPLAY_QA==='1',focusQa=process.env.TH03_FOCUS_QA==='1',akyuQa=process.env.TH03_AKYU_QA==='1';
+const titleQa=process.env.TH03_TITLE_QA==='1';
 const fromFm=process.env.TH03_AKYU_FROM_FM==='1';
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
 const out=resolve(import.meta.dirname,'../.cache/launcher-browser');await mkdir(out,{recursive:true});
@@ -88,6 +89,29 @@ try{
   const info=events.find(e=>e.event==='runtime-info');assert.equal(info.renderer,'Native TH03');
   const state=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health());assert(state.running&&state.gameFrame>0);
   const canvas=await frame.$('canvas');await canvas.screenshot({path:resolve(out,'native-solo.png')});
+  if(titleQa){
+    // Exercise the Chinese launcher default, without changing its language.
+    assert.equal(events.find(event=>event.command==='configure')?.language,'lang_zh-hans');
+    const waitFrames=target=>frame.waitForFunction(async target=>
+      (await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=target,{},target);
+    await waitFrames(230);
+    await canvas.focus();
+    const start=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame);
+    await page.keyboard.down('Enter');
+    await waitFrames(start+5);
+    await page.keyboard.up('Enter');
+    await waitFrames(start+50);
+    const {digest,png}=await canvas.evaluate(async node=>{
+      const rgba=node.getContext('2d').getImageData(0,0,640,400).data;
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',rgba)),n=>n.toString(16).padStart(2,'0')).join('');
+      return {digest,png:node.toDataURL().split(',')[1]};
+    });
+    await writeFile(resolve(out,'launcher-title-native.png'),Buffer.from(png,'base64'));
+    await page.screenshot({path:resolve(out,'launcher-title-visible.png')});
+    assert.equal(digest,'cc5d733e92392dec99ddc57b40135313a9ddf1e89a9e936b5583162e28f39ff4',
+      'Chinese default through the real Launcher matches the pre-change 640×400 title frame');
+    console.log('PASS original TH03 title on the real Launcher with its Chinese default');
+  }
   if(akyuQa){
     const waitAudio=async (scene,track)=>{
       const result=await frame.waitForFunction(async (scene,track)=>{
