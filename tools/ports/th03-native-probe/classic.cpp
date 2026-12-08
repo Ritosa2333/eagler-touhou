@@ -146,7 +146,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	request.content.main_executable = "/content/MAIN.EXE";
 	request.content.mainl_executable = "/content/MAINL.EXE";
 	request.content.op_executable = "/content/OP.EXE";
-	request.content.font_rom = "/content/FONT.ROM";
+	request.content.font_rom = "/content/PODDUI/cp932.bin";
 	if(std::filesystem::exists("/content/TH3EN.DAT")) {
 		request.content.language_overlay = "/content/TH3EN.DAT";
 	}

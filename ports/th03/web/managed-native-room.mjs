@@ -17,12 +17,36 @@ import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {roomDisplayLanguage,storyLanguages} from './story-languages.mjs';
 import {nativeFrameClock,nativePresentationClock,TH03_TICK_MS} from './native-frame-clock.mjs';
+import {installNativeFont,loadNativeFont,obsoleteGlyphAsset,readNativeAsset} from './managed-data.mjs';
 
 let roomRules,engine, transport, match, timer, animation, publisher, viewer, reportTimer, replayPlayer, bgm, run, revision=0, frames=0, audio, audioTime=0, stopped=true, localSeat=0, localPoint=false, roomHitboxes=false, lastPlaying=false, menuChoice=0, displayLanguage=storyLanguages[0],musicMode='ogg';
 let spectatorGestures,spectatorPause,spectatorPaint,roomRecorder;
 let roomLoad,advance,recoveryTasks;
 const canvas = () => document.querySelector('#canvas');
 let frameImage,frameBuffer,framePointer,drawnEngine,drawnFrame,drawnRollbacks,drawnCanvas,drawnPhase;
+let activePauseSurface,drawnPause;
+function drawPause(pause,state){
+ if(state?.owner==null){
+  if(activePauseSurface){activePauseSurface.hidden=true;activePauseSurface=drawnPause=undefined;}
+  return;
+ }
+ if(!activePauseSurface){
+  activePauseSurface=document.querySelector('#versus-pause-surface');
+  activePauseSurface.hidden=false;
+ }
+ const surface=activePauseSurface;
+ const rect=surface.getBoundingClientRect(),width=Math.round(rect.width*devicePixelRatio),height=Math.round(rect.height*devicePixelRatio);
+ const key=`${state.owner}:${state.choice}:${displayLanguage.locale}:${width}:${height}`;
+ if(drawnPause===key)return;
+ if(surface.width!==width)surface.width=width;
+ if(surface.height!==height)surface.height=height;
+ const context=surface.getContext('2d');
+ // Text is sampled at the display resolution; the game canvas stays pixel-scaled.
+ context.setTransform(width/640,0,0,height/400,0,0);
+ context.clearRect(0,0,640,400);
+ pause.draw(context,displayLanguage.locale);
+ drawnPause=key;
+}
 function scheduleRecovery(callback){
  if(!recoveryTasks)recoveryTasks=new MessageChannel();
  recoveryTasks.port1.onmessage=callback;
@@ -37,8 +61,8 @@ function draw(){
  if(stopped)return;
  if(match?.recovering){animation=requestAnimationFrame(draw);return;}
  const frame=match?.frame??viewer?.frame??0,rollbacks=match?.rollbacks??0,target=canvas();
- const pause=match?.pause??spectatorPause;
- const paused=pause?.state.owner!=null;
+ const pause=match?.pause??spectatorPause,pauseState=pause?.state;
+ const paused=pauseState?.owner!=null;
  const phase=engine&&!paused?engine._th03_classic_present_phase():256;
  // Refresh the surface on a correction even when replay returns to the same tick.
  if(engine&&(engine!==drawnEngine||frame!==drawnFrame||rollbacks!==drawnRollbacks||target!==drawnCanvas||phase!==drawnPhase)){
@@ -49,10 +73,10 @@ function draw(){
    context.putImageData(frameImage,0,0);
    if(roomHitboxes){drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());drawHitPoint(context,engine._th03_classic_point_x2(),engine._th03_classic_point_y2());}
    else if(replayPlayer&&localPoint)drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());
-   pause?.draw(context,displayLanguage.locale);
    drawnEngine=engine;drawnFrame=frame;drawnRollbacks=rollbacks;drawnCanvas=target;drawnPhase=phase;frames++;
   }
  }
+ drawPause(pause,engine?pauseState:null);
  if(spectatorPaint&&drawnEngine===engine&&drawnFrame===frame)spectatorPaint();
  animation=requestAnimationFrame(draw);
 }
@@ -80,18 +104,17 @@ function prepareShot(engine){
   return true;
  };
 }
-function stop(){stopped=true;roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=undefined;audioTime=0;}
+function stop(){stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=undefined;audioTime=0;}
 function menuPointer(message){const state=match?.pause.state;if(!state||state.owner===null)return false;if(state.owner===localSeat&&message.type==='down'){const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),x=(message.x*r.width-(r.width-640*scale)/2)/scale,y=(message.y*r.height-(r.height-400*scale)/2)/scale,left=16+localSeat*320,row=Math.floor((y-100)/46);if(x>=left&&x<left+288&&row>=0&&row<3&&(y-100)%46<40&&(row===0||state.allowed))menuChoice=row+1;}return true;}
 function clickMenu(event){unlock();if(event.pointerType==='touch')return;const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),left=r.left+(r.width-640*scale)/2,top=r.top+(r.height-400*scale)/2;menuPointer({type:'down',x:(event.clientX-left)/(640*scale),y:(event.clientY-top)/(400*scale)});}
 const contentReads=new WeakMap();
 function readContent(content){
  if(!contentReads.has(content))contentReads.set(content,(async()=>{
-  const entries=[...content.files.keys()].filter(name=>name.startsWith('native-th03/')),files=[];
+  const entries=[...content.files.keys()].filter(name=>name.startsWith('native-th03/')&&!obsoleteGlyphAsset(name)),files=[];
   if(!entries.length)throw Error('缺少原生梦时空资源，请重新构建游戏包');
   for(let start=0;start<entries.length;start+=16){
    files.push(...await Promise.all(entries.slice(start,start+16).map(async path=>{
-    const response=await content.fetch(path);if(!response.ok)throw Error('缺少游戏资源：'+path);
-    return [path.slice('native-th03/'.length),new Uint8Array(await response.arrayBuffer())];
+    return [path.slice('native-th03/'.length),await readNativeAsset(content,path)];
    })));
   }
   return files;
@@ -116,6 +139,8 @@ async function prepareEngine(signal){
  const [target,files]=await Promise.all([moduleFactory(),readContent(globalThis.__eaglerPC98Content)]);
  signal?.throwIfAborted();
  installContent(target,files);
+ await installNativeFont(target.FS);
+ signal?.throwIfAborted();
  return target;
 }
 async function moduleFactory(){
@@ -131,7 +156,8 @@ export function bootToSelection(engine,bgm){
 
 function waitForMatch(){
  const ctx=canvas().getContext('2d',{alpha:false});ctx.fillStyle='#000';ctx.fillRect(0,0,640,400);
- ctx.fillStyle='#ddd';ctx.font='20px sans-serif';ctx.textAlign='center';ctx.fillText(displayLanguage.locale==='en'?'Waiting for the match':'等待对战开始',320,200);
+ const labels={ja:'対戦開始を待っています',en:'Waiting for the match','zh-CN':'等待对战开始','zh-TW':'等待對戰開始'};
+ ctx.fillStyle='#ddd';ctx.font='20px TH03Runtime';ctx.textAlign='center';ctx.fillText(labels[displayLanguage.locale],320,200);
 }
 function openMatchHeader(target,initial){
  const bytes=Uint8Array.from(atob(initial),c=>c.charCodeAt(0)),pointer=target._malloc(bytes.length);
@@ -196,6 +222,7 @@ async function startSpectator(options,music){bgm=createNativeMusic({onError:erro
 export const managedAPI={
  display({reducedFlash}){__eaglerPC98Options().th03ReducedFlash=reducedFlash;engine?._th03_classic_reduced_flash(+reducedFlash);return {};},
  async start({options,music,language:requestedLanguage}){musicMode=music;
+  await loadNativeFont();
   displayLanguage=roomDisplayLanguage(requestedLanguage,options.th03PauseLocale);
   if(options.replayViewer){roomHitboxes=false;stopped=false;frames=1;document.querySelector('#cover').hidden=true;return;}
   if(options.netplayPlayerCount!==2||!options.netplaySpectator&&![0,1].includes(options.netplayPlayer))throw Error('梦时空需要双人房间');

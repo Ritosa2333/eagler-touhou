@@ -4,6 +4,7 @@ from shutil import copyfile
 import sys
 from apply_ui_text import apply_ui_text
 from apply_match_text import apply_match_text
+from apply_runtime_font import apply_runtime_font
 from apply_native_options import apply_native_options
 from apply_visual_effects import apply_visual_effects
 
@@ -18,6 +19,31 @@ def replace(path, old, new, count=1):
 
 # Native story selection. Chinese uses the original Japanese scene operations.
 copyfile(Path(__file__).with_name('story-text.hpp'), root / 'include/th03/eagler_story_text.hpp')
+copyfile(Path(__file__).with_name('runtime-font.hpp'), root / 'include/th03/eagler_runtime_font.hpp')
+unicode_source = 'src/app/new_classic/content/new_classic_unicode.cpp'
+replace(unicode_source, '#include <algorithm>',
+        '#include "th03/eagler_runtime_font.hpp"\n\n#include <algorithm>')
+replace(unicode_source, '''	const auto found = std::ranges::lower_bound(
+		glyphs_, scalar, {}, &NewClassicUnicodeGlyph::scalar
+	);
+	return found != glyphs_.end() && found->scalar == scalar ?
+		std::optional{*found} : std::nullopt;''',
+        '	return th03::eagler_font::font.glyph(scalar);')
+replace(unicode_source, 'return glyphs_.size();',
+        'return th03::eagler_font::font.open() ? 1U : 0U;')
+menu_assets = root / 'src/app/new_classic/content/new_classic_assets.cpp'
+menu_source = menu_assets.read_text(encoding='utf-8')
+old_font_start = menu_source.index('\t\t{\n\t\t\tconst auto unicode_path =')
+old_font_end = menu_source.index('\t\t{\n\t\t\tauto character_select', old_font_start)
+old_font = menu_source[old_font_start:old_font_end]
+replace('src/app/new_classic/content/new_classic_assets.cpp', old_font,
+        '''		if(!result.menu_font.has_unicode_font()) {
+			return std::unexpected(error(NewClassicAssetsErrorCode::unicode_font_shape));
+		}
+''')
+replace('src/app/new_classic/content/new_classic_assets.cpp',
+        'constexpr std::string_view unicode_font_filename = "T3UFN001.BIN";\n', '')
+apply_runtime_font(root, replace)
 replace('include/th03/app/classic/persistence/classic_config.hpp',
         '\tspanish_test,', '\tspanish_test,\n\tchinese_simplified,\n\tchinese_traditional,')
 replace('include/th03/app/classic/persistence/classic_config.hpp',

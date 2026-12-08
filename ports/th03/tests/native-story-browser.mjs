@@ -1,4 +1,4 @@
-// Run after build-eagler.mjs with both local story packs.
+// Run after build-eagler.mjs with both Unicode story catalogs.
 import assert from 'node:assert/strict';
 import {mkdir, readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -48,7 +48,7 @@ const server = createServer(async (req, res) => {
   if (path === '/data') return res.end(data);
   const file = resolve(runtime, path.slice('/game/'.length));
   const type = {'.html':'text/html', '.mjs':'text/javascript', '.js':'text/javascript', '.wasm':'application/wasm',
-    '.json':'application/json', '.opus':'audio/ogg'}[extname(file)];
+    '.json':'application/json', '.opus':'audio/ogg', '.otf':'font/otf', '.bin':'application/octet-stream'}[extname(file)];
   if (!path.startsWith('/game/') || !file.startsWith(runtime + sep) || !type) return res.writeHead(404).end();
   try {
     const bytes = await readFile(file);

@@ -14,6 +14,9 @@ const root = resolve(process.argv[3]);
     }
   }
   await copy(root, '/content');
+  m.FS.mkdirTree('/content/PODDUI');
+  for (const name of ['unifont.otf','cp932.bin'])
+    m.FS.writeFile('/content/PODDUI/'+name,await readFile(join(process.argv[4],name)));
   assert.equal(m._th03_visual_test_white_tone(), 1, 'white transitions blend with the neutral palette at 20%; dark fades are unchanged');
   assert.equal(m._th03_visual_test_portrait_blend(), 1, 'portrait uses 80% opacity beneath later effects');
   assert.equal(m._th03_visual_test_bomb_blend(), 1, 'late Bomb uses one 20% layer beneath subsequent writes');

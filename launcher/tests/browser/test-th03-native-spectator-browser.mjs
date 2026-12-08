@@ -811,10 +811,12 @@ scenario: try{
     await wait(async()=>(await Promise.all(frames().slice(0,2).map(f=>f.evaluate(()=>globalThis.th03SyncState?.phase===1)))).every(Boolean),'TH03 battle before localized pause');
     await pressEscape();
     const readPause=frame=>frame.evaluate(async()=>{
-      const ctx=document.querySelector('#canvas').getContext('2d'),image=ctx.getImageData(16,100,288,40);
+      const surface=document.querySelector('#versus-pause-surface');if(surface.hidden)return null;
+      const sx=surface.width/640,sy=surface.height/400;
+      const ctx=surface.getContext('2d'),image=ctx.getImageData(Math.ceil(17*sx),Math.ceil(101*sy),Math.floor(286*sx),Math.floor(38*sy));
       const pixels=image.data;
       // The selection fills the complete bottom edge white, with black letters above.
-      if(!pixels.slice(-288*4).every(byte=>byte===255)||!pixels.some((byte,i)=>i%4===0&&byte===0))return null;
+      if(!pixels.slice(-image.width*4).every(byte=>byte===255)||!pixels.some((byte,i)=>i%4===0&&byte===0))return null;
       const digest=await crypto.subtle.digest('SHA-256',pixels);
       return Array.from(new Uint8Array(digest)).join(',');
     });

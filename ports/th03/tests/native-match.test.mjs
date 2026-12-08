@@ -26,13 +26,6 @@ test('spectator uses normalized confirmed inputs independently of the room autof
  assert.throws(()=>replica.step({inputs:[0,0],native:[64,0,0,0],appliedInputs:[0,0]}),/原生确认输入/);
 });
 
-test('Japanese pause glyph keeps the strokes in 背 separate',()=>{
- const menu=createVersusPause(),rows=[];menu.advance([128,0],9,true);
- menu.draw({createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),putImageData:image=>rows.push(image)},'ja');
- const red=y=>rows[2].data[(y*288+98)*4];
- assert.deepEqual([red(20),red(22),red(24)],[255,85,255]);
-});
-
 test('English pause labels preserve the second seat layout, selection and actions',()=>{
  const menu=createVersusPause(),backgrounds=[],labels=[];
  menu.advance([0,128],9,true);
@@ -44,7 +37,7 @@ test('English pause labels preserve the second seat layout, selection and action
  };
  menu.draw(context,'en');
  assert.deepEqual(backgrounds,[['#5555ff',336,100,288,40],['#fff',336,146,288,40],['#5555ff',336,192,288,40]]);
- assert.deepEqual(labels,[['#fff','Resume',352,120],['#000','Forfeit Round',352,166],['#fff','Forfeit Match',352,212]]);
+ assert.deepEqual(labels,[['#fff','Resume',480,120],['#000','Forfeit Round',480,166],['#fff','Forfeit Match',480,212]]);
  assert.deepEqual(menu.capture(),state);
  assert.deepEqual(menu.advance([0,512],9,true),{paused:false,resumed:true,seat:1,result:2});
 });
@@ -53,7 +46,7 @@ test('Traditional Chinese pause uses the same three actions and row geometry',()
  const menu=createVersusPause(),labels=[];
  menu.advance([128,0],9,true);
  menu.draw({save(){},restore(){},fillRect(){},fillText:(...row)=>labels.push(row)},'zh-TW');
- assert.deepEqual(labels,[['繼續遊戲',32,120],['放棄本回合',32,166],['放棄整場對局',32,212]]);
+ assert.deepEqual(labels,[['繼續遊戲',160,120],['放棄本回合',160,166],['放棄整場對局',160,212]]);
  assert.deepEqual(menu.state,{owner:0,choice:0,allowed:true});
 });
 
@@ -66,16 +59,17 @@ test('Room presentation resolves all four game languages without changing defaul
  assert.equal(roomDisplayLanguage('ja').native,1);
 });
 
-test('Chinese and Japanese pause keep their distinct bitmap glyphs',()=>{
+test('Simplified Chinese and Japanese pause keep their original labels and use one font',()=>{
  const menu=createVersusPause();menu.advance([128,0],9,true);
  const render=locale=>{
   const rows=[];
-  menu.draw({createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),putImageData:image=>rows.push(image.data)},locale);
+  const context={save(){},restore(){},fillRect(){},fillText(...row){rows.push([this.font,...row]);}};
+  menu.draw(context,locale);
   return rows;
  };
- const chinese=render('zh-CN'),japanese=render('ja');
- assert.equal(chinese.length,3);
- assert.ok(chinese.every((row,index)=>row.some((value,byte)=>value!==japanese[index][byte])));
+ for(const [locale,labels] of [['zh-CN',['继续','本局认输','背水阵']],['ja',['再開','ラウンド降参','背水の陣']]]){
+  assert.deepEqual(render(locale),labels.map((text,row)=>['20px TH03Runtime',text,160,120+row*46]));
+ }
 });
 
 test('paired frames preserve both inputs, focus and charge',()=>{

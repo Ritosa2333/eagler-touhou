@@ -107,6 +107,9 @@ inline void replace_stage_stamp(present::Raster &raster, present::Rect bounds,
 
 inline const auto &pause_rows() noexcept
 {
+	static constexpr std::array<std::string_view, 5> japanese{
+		"一時停止", "ゲームに戻る", "最初からやり直す", "リプレイを保存して終了", "保存せずに終了",
+	};
 	static constexpr std::array<std::string_view, 5> english{
 		"Paused", "Resume", "Restart", "Save Replay and Exit", "Exit Without Saving",
 	};
@@ -116,7 +119,7 @@ inline const auto &pause_rows() noexcept
 	static constexpr std::array<std::string_view, 5> traditional{
 		"暫停", "繼續遊戲", "重新開始", "儲存錄影並退出", "不儲存錄影並退出",
 	};
-	return chinese() ? zh(simplified, traditional) : english;
+	return language == ClassicLanguage::japanese ? japanese : chinese() ? zh(simplified, traditional) : english;
 }
 
 struct ScoreRow {

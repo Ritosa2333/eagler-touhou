@@ -11,6 +11,8 @@ import {writeRuntimeGeneration} from '../../../launcher/lib/runtime-generations.
 import {runtimeFileNames} from '../../../launcher/lib/runtime-release.mjs';
 
 const script=fileURLToPath(new URL('../scripts/build-eagler.mjs',import.meta.url));
+const font=fileURLToPath(new URL('../../../common/fonts/msgothic.ttc',import.meta.url));
+const fontLicense=fileURLToPath(new URL('../../../common/fonts/Umefont.LICENSE.html',import.meta.url));
 const run=(...args)=>promisify(execFile)(process.execPath,[script,...args],{
  env:{...process.env,TH03_NATIVE_AKYU:''},
 });
@@ -25,9 +27,11 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   await writeFile(core,'/* previous runtime */');
   await writeFile(join(root,'core','classic.wasm'),Buffer.from([0,97,115,109,1,0,0,0]));
   await writeFile(join(root,'retail','TOUHOU.DAT'),'fixture');
+  await writeFile(join(root,'retail','FONT.ROM'),'retired machine font');
+  await writeFile(join(root,'ui','T3UFN001.BIN'),'obsolete');
   const output=join(root,'output'),build=join(output,'build-eagler');
   const args=['--native-build='+join(root,'core'),'--native-content='+join(root,'retail'),
-   '--native-ui='+join(root,'ui'),'--output-root='+output];
+   '--native-ui='+join(root,'ui'),'--output-root='+output,'--native-font='+font,'--native-font-license='+fontLicense];
   const freeze=async()=>{
    const manifest=await json(join(build,'manifest.json'));
    const {files}=await json(join(build,'runtime-files.json'));
@@ -42,6 +46,12 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   const previous=await freeze();
   const dataPath=join(output,'content','th03.data');
   const installed=await readFile(dataPath);
+  assert(!installed.includes(Buffer.from('T3UFN001.BIN')));
+  assert(!installed.includes(Buffer.from('FONT.ROM')));
+  assert.deepEqual(await readFile(join(build,'fonts/game.otf')),await readFile(font));
+  const cp932=await readFile(join(build,'fonts/cp932.bin'));
+  assert.equal(cp932.length,65536*2);
+  assert.equal(String.fromCharCode(cp932.readUInt16LE(0x82a0*2)),'あ');
   await writeFile(join(build,'old-runtime.mjs'),'/* obsolete */');
   await writeFile(core,'/* updated runtime */');
   await run(...args);
@@ -58,6 +68,9 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   }
   assert(inputs['../../tools/ports/th03-native-probe/apply_native_options.py']);
   assert(inputs['../../tools/ports/th03-native-probe/match-ui-text.hpp']);
+  assert(inputs['../../tools/ports/th03-native-probe/runtime-font.hpp']);
+  assert(names.includes('fonts/cp932.bin'));
+  assert(names.includes('native-text-assets.mjs'));
   assert(!names.includes('th03.data'));
 
   const album=join(root,'album');

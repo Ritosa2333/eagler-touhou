@@ -17,6 +17,7 @@ async function list(dir, prefix = '') {
 }
 (async () => {
   const files = await list(content);
+  files.push('PODDUI/unifont.otf','PODDUI/cp932.bin');
   const allowed = new Set(files);
   const html = `<!doctype html><canvas width="640" height="400"></canvas><div id="result">pending</div><script src="/visual.js"></script><script>
   (async () => {
@@ -46,7 +47,8 @@ async function list(dir, prefix = '') {
       }
       const path = decodeURIComponent(req.url.slice('/content/'.length));
       if (!req.url.startsWith('/content/') || !allowed.has(path)) return res.writeHead(404).end();
-      res.end(await readFile(join(content, path)));
+      res.end(await readFile(/^PODDUI\/(unifont\.otf|cp932\.bin)$/.test(path)
+        ? join(build,'runtime-ui',path.slice(7)) : join(content, path)));
     } catch { res.writeHead(500).end(); }
   });
   server.listen(0, '127.0.0.1', () => {

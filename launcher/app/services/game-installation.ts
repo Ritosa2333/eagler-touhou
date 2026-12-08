@@ -7,7 +7,7 @@ import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition,fetchPackageFile,type PackageInstallTotalsListener,type PackageInstallProgress} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
-import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
+import {buildLanguageCatalog, languageIncludedWithData, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
 import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
@@ -77,6 +77,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const publishedEditions = game === 'th128' ? published?.descriptor.components.language?.entries : undefined;
     const languages = await Promise.all(buildLanguageCatalog({languageOptions, offlineEntries:publishedEditions, legacyLanguages:hosted?.languages,
       generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
+        if(languageIncludedWithData(entry)) return {id:entry.id,title:entry.title||entry.id,ready:dataReady,
+          downloadable:canInstallGameData(metadata,game),removable:false};
         const source=resolveLanguagePackSource(entry,baseUrl);
         const cached=source && source.packageLocal!==true && languageCache
           ? await languageCache.match(languagePackCacheKey(game,entry.id,source.sha256,baseUrl)).catch(()=>null) : null;
@@ -324,6 +326,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const language of languages??[]) {
       if (game==='th128' && generation.descriptor.components.language?.entries?.some(entry=>entry.id===language && generation.files[entry.file]?.objectId)) continue;
       const entry=catalog.find(entry=>entry.id===language);
+      if (languageIncludedWithData(entry)) continue;
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
       await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});
     }

@@ -420,7 +420,7 @@ int th03_visual_create()
 	th03::app::DirectVsLaunchRequest request{};
 	request.content.data_root = "/content";
 	request.content.main_executable = "/content/MAIN.EXE";
-	request.content.font_rom = "/content/FONT.ROM";
+	request.content.font_rom = "/content/PODDUI/cp932.bin";
 	request.process.seed = 34;
 	request.process.player_one = {.character = th03::app::MainCharacter::reimu, .palette = th03::app::MainPaletteVariant::first};
 	auto process = th03::app::load_direct_vs_process(std::move(request));

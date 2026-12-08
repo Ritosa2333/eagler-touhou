@@ -26,7 +26,7 @@ CHARACTERS = {
     "yumemi": "冈崎梦美",
 }
 SECTIONS = {"stage 8": "dm0", "stage 9": "dm1", "end": "ending"}
-MARKERS = re.compile(r"^(status|char|narrator|bgm|ja|zh|xx)\s*$", re.MULTILINE)
+MARKERS = re.compile(r"^(status|char|narrator|bgm|jaw|zhw|ja|zh|xx)\s*$", re.MULTILINE)
 HEADINGS = re.compile(r"^==\s*([^=\n]+?)\s*==[ \t]*$", re.MULTILINE)
 
 
