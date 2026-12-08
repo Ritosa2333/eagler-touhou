@@ -1,4 +1,5 @@
 {
+  "settings.reduceFlash": {"id":"settings_reduceFlash","params":[]},
   "account.closeAccount": {"id": "account_closeAccount", "params": []},
   "account.closeConsequences": {"id": "account_closeConsequences", "params": []},
   "account.closed": {"id": "account_closed", "params": []},

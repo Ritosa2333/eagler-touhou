@@ -71,6 +71,7 @@ export function settingsChangeResetsRuntime({previous, current, reason}: Setting
       previous.options[name] !== current.options[name]
       && name !== 'touchSensitivity' && name !== 'touchControlOpacity'
       && name !== 'bgmVolume' && name !== 'sfxVolume'
+      && name !== 'th03ReducedFlash'
       && !(current.multiplayer && name === 'frameLimit60Enabled'));
     case 'host-restore': case 'locale-restore': case 'context': case 'preview': case 'presentation': case 'replay-auto-save': return false;
   }

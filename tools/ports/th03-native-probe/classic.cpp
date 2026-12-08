@@ -104,9 +104,13 @@ int drain() {
 }
 }
 extern "C" {
+EMSCRIPTEN_KEEPALIVE void th03_classic_reduced_flash(int enabled) {
+    th03::eagler_options::reduced_flash = enabled != 0;
+    if(runner) runner->set_reduced_flash(enabled != 0);
+}
 EMSCRIPTEN_KEEPALIVE unsigned th03_classic_options() {
 	using namespace th03::eagler_options;
-	return (rapid_fire ? 1U : 0U) | (focus_movement ? 2U : 0U) | (smooth_motion ? 4U : 0U);
+	return (rapid_fire ? 1U : 0U) | (focus_movement ? 2U : 0U) | (smooth_motion ? 4U : 0U) | (reduced_flash ? 8U : 0U);
 }
 EMSCRIPTEN_KEEPALIVE unsigned th03_classic_music_source() {
 	return static_cast<unsigned>(th03::eagler_options::music_source);

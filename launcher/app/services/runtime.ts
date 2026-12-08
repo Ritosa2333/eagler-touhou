@@ -141,7 +141,7 @@ export interface RuntimeRoomReturnContext {
   readonly spectator: boolean;
 }
 export type RuntimePhase = 'idle' | 'loading' | 'configuring' | 'prepared' | 'launching' | 'running' | 'saving' | 'exited' | 'error';
-export type RuntimeRequestCommand = 'playback' | 'spectator-playback' | 'list' | 'read' | 'write' | 'remove' | 'resources' | 'retry-music';
+export type RuntimeRequestCommand = 'playback' | 'spectator-playback' | 'list' | 'read' | 'write' | 'remove' | 'resources' | 'retry-music' | 'display-options';
 export type RuntimeFileCommand = 'list' | 'read' | 'write' | 'remove';
 /** Exclusive access to the existing prepared Runtime filesystem, never another writer. */
 export interface RuntimeFileSession {
@@ -1378,13 +1378,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     await send('network-cancel', {}); assertCurrent(token);
   }
   function request<C extends RuntimeRequestCommand>(command: C, payload: RuntimeCommandPayloads[C], timeout?: number) {
-    if (!['playback', 'spectator-playback', 'list', 'read', 'write', 'remove', 'resources', 'retry-music'].includes(command)) {
+    if (!['playback', 'spectator-playback', 'list', 'read', 'write', 'remove', 'resources', 'retry-music', 'display-options'].includes(command)) {
       return Promise.reject(new Error('Lifecycle commands must use prepare, launch or sync'));
     }
     if (preflightEpoch !== null) return Promise.reject(new Error('Game-check files are owned by its Runtime preparation'));
     if (fileSession || fileClosing) return Promise.reject(new Error('Runtime file access is already in progress'));
     if (command === 'spectator-playback' && (!snapshot.launched || !snapshot.spectator || snapshot.game === 'th09'))
       return Promise.reject(new Error('Spectator playback is unavailable for this Runtime'));
+    if (command === 'display-options' && snapshot.game !== 'th03') return Promise.reject(new Error('Display options are unavailable for this Runtime'));
     return send(command, payload, timeout);
   }
   /** Acquire synchronously so a same-tick Start cannot race file decoding or writes.

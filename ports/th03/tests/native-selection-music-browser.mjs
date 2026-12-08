@@ -5,14 +5,18 @@ import {resolve,extname,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 
-const root=resolve(import.meta.dirname,'../build-eagler'),data=resolve(import.meta.dirname,'../content/th03.data');
+const root=resolve(process.env.TH03_BUILD_ROOT||resolve(import.meta.dirname,'../build-eagler'));
+const data=resolve(process.env.TH03_DATA_FILE||resolve(import.meta.dirname,'../content/th03.data'));
 const server=createServer(async(req,res)=>{
  try {
   const path=new URL(req.url,'http://localhost').pathname;
+  if(process.env.TH03_OGG_BASE_URL&&/^\/bgm\/akyu\/\d{2}\.ogg$/.test(path)){
+   res.writeHead(302,{Location:new URL(path.split('/').pop(),process.env.TH03_OGG_BASE_URL).href});return res.end();
+  }
   if(path==='/')return res.end('<!doctype html><script src="/native-classic.js"></script>');
   const file=path==='/th03.data'?data:resolve(root,'.'+path);
   if(file!==data&&!file.startsWith(root+sep))throw Error('invalid path');
-  const type={'.wasm':'application/wasm','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.opus':'audio/ogg'}[extname(file)]||'application/octet-stream';
+  const type={'.wasm':'application/wasm','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.opus':'audio/ogg','.ogg':'audio/ogg'}[extname(file)]||'application/octet-stream';
   const bytes=await readFile(file);res.writeHead(200,{'Content-Type':type});res.end(bytes);
  }catch{res.writeHead(404).end();}
 });

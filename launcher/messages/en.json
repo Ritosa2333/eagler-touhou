@@ -1,4 +1,5 @@
 {
+  "settings_reduceFlash": "Reduce flashing",
   "account_closeAccount": "Close account",
   "account_closeConsequences": "This permanently removes your sign-in, profile data, cloud saves and leaderboard entry. Your username, match records and replays stay. Public feedback contributions become anonymous.",
   "account_closed": "This account is closed.",

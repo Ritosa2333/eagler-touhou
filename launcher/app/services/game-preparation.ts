@@ -176,6 +176,7 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
   return {limitPresentationTo60: !product.support.highRefreshRate || options.frameLimit60Enabled,
     ...(game === 'th02' ? {th02RapidFire: options.th02RapidFire} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03RapidFire: options.th03RapidFire} : {}),
+    ...(game === 'th03' ? {th03ReducedFlash:options.th03ReducedFlash} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03PauseLocale: settings.context.uiLocale} : {}),
     touchEnabled: options.touchEnabled, touchMovementMode: options.touchMovementMode, touchSensitivity: options.touchSensitivity,
     touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled,

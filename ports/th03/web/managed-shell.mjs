@@ -60,7 +60,7 @@ async function command(message){
       if(message.options!==undefined&&(!message.options||typeof message.options!=='object'||Array.isArray(message.options)))throw Error('运行配置无效');
       const next={...message.options};
       if(next.musicSource!==undefined&&!['original','akyu'].includes(next.musicSource))throw Error('音乐音源无效');
-      for(const key of ['th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
+      for(const key of ['th03ReducedFlash','th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
       if(next.touchSensitivity!==undefined&&(!Number.isFinite(next.touchSensitivity)||next.touchSensitivity<100||next.touchSensitivity>300))throw Error('触控灵敏度无效');
       const nextLanguage=message.language??(multiplayer?undefined:'ja');if(nextLanguage!==language){await preview?.sync();preview?.stop();}
       options=next;music=message.music;language=nextLanguage;configured=true;
@@ -68,6 +68,10 @@ async function command(message){
       return {};
     }
     case 'resources':await content.addResources(message.resources);return {};
+    case 'display-options':
+      if(typeof message.reducedFlash!=='boolean')throw Error('显示选项无效');
+      options.th03ReducedFlash=message.reducedFlash;
+      return (preview?.active?preview.display:api.display)({reducedFlash:message.reducedFlash});
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');
@@ -106,6 +110,7 @@ try{
     preview={
       get active(){return previewApi.health().running;},
       files:message=>previewApi.files(message),
+        display:message=>previewApi.display(message),
       async sync(){if(this.active)await this.files({command:'sync'});},
       stop(){previewGeneration++;previewApi.stop();input.clear();},
       async prepare(){

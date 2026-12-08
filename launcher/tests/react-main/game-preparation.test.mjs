@@ -50,6 +50,20 @@ after(async () => {if(abortAnyDescriptor)Object.defineProperty(AbortSignal,'any'
 const t = (key, params) => api.translate('zh-CN', key, params);
 const flush = async () => {for (let index = 0; index < 30; index++) await Promise.resolve();};
 
+test('th03 normal, multiplayer and replay use the personal flashing preference', () => {
+  for (const productId of ['th03', 'th03mp']) {
+    const {snapshot} = settingsFixture({productId});
+    for (const value of [true, false]) {
+      const settings = {...snapshot, options: {...snapshot.options, th03ReducedFlash: value}};
+      for (const multiplayer of productId === 'th03mp' ? [{kind: 'replay'}] : [undefined]) {
+        assert.equal(api.gameRuntimeOptions({productId, settings, multiplayer}, 'ja', 'none', null).th03ReducedFlash, value);
+      }
+    }
+  }
+  const {snapshot} = settingsFixture({productId: 'th075'});
+  assert.equal(api.gameRuntimeOptions({productId: 'th075', settings: snapshot}, 'ja', 'none', null).th03ReducedFlash, undefined);
+});
+
 test('TH03 sends the launcher language for local multiplayer pause labels, separate from the game language', () => {
   const {snapshot} = settingsFixture({productId:'th03mp'});
   for (const uiLocale of ['zh-CN','en','ja']) {

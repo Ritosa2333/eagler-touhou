@@ -239,6 +239,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   }
   const settings = createGameSettingsModel({storage, onChange: change => {
     applyGameAudio(change.current);
+    if(change.current.gameId==='th03'&&change.previous?.options.th03ReducedFlash!==change.current.options.th03ReducedFlash&&runtime?.getSnapshot().game==='th03'&&runtime.getSnapshot().ready){
+      void runtime.send('display-options',{reducedFlash:change.current.options.th03ReducedFlash}).catch(reportError);
+    }
     const inRoom = roomSession?.service.getSnapshot();
     const preparedRoom = inRoom?.preparation?.status === 'ready' ||
       !!roomPreload && roomPreload.product === inRoom?.product && roomPreload.epoch === runtime?.getSnapshot().epoch;

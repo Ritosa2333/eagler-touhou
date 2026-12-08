@@ -4,6 +4,12 @@ from shutil import copyfile
 
 
 def apply_native_options(root, replace):
+    replace('include/th03/app/classic/classic_runner.hpp',
+            '\t[[nodiscard]] ClassicRunnerStatus status() const noexcept;',
+            '\tvoid set_reduced_flash(bool enabled) noexcept;\n\t[[nodiscard]] ClassicRunnerStatus status() const noexcept;')
+    replace('src/app/classic/classic_runner.cpp',
+            'ClassicRunnerStatus ClassicRunner::status() const noexcept',
+            'void ClassicRunner::set_reduced_flash(bool enabled) noexcept { impl_->reduced_flash = enabled; }\n\nClassicRunnerStatus ClassicRunner::status() const noexcept')
     header = '#include "th03/eagler_options.hpp"'
     copyfile(Path(__file__).with_name('eagler-options.hpp'), root / 'include/th03/eagler_options.hpp')
     title = 'src/app/classic/op/classic_op_scene.cpp'

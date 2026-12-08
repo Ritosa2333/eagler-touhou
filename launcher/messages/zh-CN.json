@@ -1,4 +1,5 @@
 {
+  "settings_reduceFlash": "减少闪烁",
   "account_closeAccount": "注销账号",
   "account_closeConsequences": "注销后将永久删除登录信息、个人资料和云存档，并退出榜单。个人主页用户名、对战记录和录像将保留，已公开的反馈与评论将匿名显示。",
   "account_closed": "此账号已注销。",

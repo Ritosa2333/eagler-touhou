@@ -96,6 +96,13 @@ const pcm = module => {
   assert.equal(full._th03_classic_create(), 1);
   assert.equal(full.FS.readFile(configPath)[15] & 8, 0, 'an existing solo preference stays off');
 
+  const nativeOptions = [reduced, full].map(module => module._th03_classic_options());
+  reduced._th03_classic_reduced_flash(0);
+  assert.equal(reduced._th03_classic_options(), nativeOptions[0] & ~8, 'live toggle changes only the flashing bit');
+  assert.equal(full._th03_classic_options(), nativeOptions[1], 'another instance is unaffected');
+  reduced._th03_classic_reduced_flash(1);
+  assert.equal(reduced._th03_classic_options(), nativeOptions[0]);
+
   function step(p1 = 0, p2 = 0) {
     for (const module of [reduced, full]) {
       assert.equal(module._th03_classic_step_pair(p1, p2, p1 | p2, 0), 0);

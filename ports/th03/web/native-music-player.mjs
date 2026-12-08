@@ -26,7 +26,7 @@ export function createNativeMusic({source='original',muted=false,outputEnabled=t
   if(source!=='akyu')return;
   manifest??=await catalog();if(closed||own!==generation||!outputEnabled||paused)return;
   const item=manifest[id+'-m26'];if(!item)throw Error('缺少音乐：'+id);
-  element??=new Audio();element.loop=!!item.fullLoop;element.src='./bgm/'+item.url;updateVolume();rendered=own;await element.play();
+  element??=new Audio();element.loop=!!item.fullLoop;element.src='./bgm/'+item.url.replace(/\.opus$/,'.ogg');updateVolume();rendered=own;await element.play();
  }catch(error){if(!closed&&own===generation&&error?.name!=='NotAllowedError'&&error?.name!=='AbortError')onError(error);}
  finally{if(loading===own)loading=undefined;}}
  return {commands(bytes){if(muted||!bytes)return;const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(let i=0;i+3<bytes.length;i+=4){const type=bytes[i],cue=bytes[i+1],parameter=v.getUint16(i+2,true);if(type===0){const next=musicTrack(cue,parameter);if(next)track=next;}else if(type===1){track=musicTrack(cue,parameter)??track;wanted=track;paused=false;generation++;if(!outputEnabled)silence();void play();}else if(type===2)stop();else if(type===3){paused=true;silence();}else if(type===4&&wanted){paused=false;void play();}else if(type===5&&element)element.volume=0;else if(type===12){musicVolume=parameter/100;updateVolume();}}}
