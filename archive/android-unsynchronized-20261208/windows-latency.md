@@ -8,6 +8,8 @@
 
 刷新周期不是输入延迟的普遍下限。在固定 60 Hz、每逻辑步采样一次且输入相位均匀的简化模型里，等待下次采样为 0～16.67 ms，平均约 8.33 ms。这是采样等待，不含游戏工作、排队、合成、扫描和面板响应。显示为 120 Hz 也不会自动将 60 Hz 游戏逻辑的采样间隔减半。
 
+上游 `some100/th07` 的 reallyportable 固定版本 `ae2b19c` 默认开启前后逻辑状态插值。渲染系数使用剩余累积时间除以 1/60 秒，玩家位置在前后状态之间取值，因此画面状态存在约一个逻辑步的时间滞后。这是该呈现方式的代价，逻辑为 60 Hz 时约 16.67 ms，不随屏幕改成 120 Hz 就变为 8.33 ms。画面状态的年龄也不能直接等同于首次可见输入响应。[默认选项](https://github.com/some100/th07/blob/ae2b19cb7d082d111b7562cbf0c803db78da4d12/CMakeLists.txt) | [渲染系数](https://github.com/some100/th07/blob/ae2b19cb7d082d111b7562cbf0c803db78da4d12/src/GameWindow.cpp) | [玩家绘制](https://github.com/some100/th07/blob/ae2b19cb7d082d111b7562cbf0c803db78da4d12/src/Player.cpp)
+
 PresentMon 将进程取得的输入时间关联到呈现帧，以显示时间减输入时间计算指标。丢弃的帧可将输入带到后续显示帧。它不识别人物何时真正响应，点击列还专指鼠标点击。输入设备处理、部分驱动、扫描与面板耗时不全在软件指标内。验证“首次游戏响应”需对应输入与游戏状态，物理输入到发光需高速摄影或等效硬件。不能把读取输入却未使用的帧当作已响应。[输入计算源码](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/IntelPresentMon/CommonUtilities/mc/MetricsCalculatorInput.cpp) | [输入关联源码](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/PresentData/PresentMonTraceConsumer.cpp) | [指标边界](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/Tools/generate/readme/metrics.awk)
 
 ## vpatch 与当前替代实现

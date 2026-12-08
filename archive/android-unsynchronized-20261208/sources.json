@@ -27,5 +27,16 @@
     "documentation": "https://wiki.libsdl.org/SDL3/SDL_DelayPrecise",
     "versionQuery": "3.4.12",
     "context7": "No version-specific index, current documentation served."
+  },
+  "upstreamTh07": {
+    "repository": "https://github.com/some100/th07",
+    "branch": "reallyportable",
+    "commit": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+    "files": [
+      "CMakeLists.txt",
+      "src/GameWindow.cpp",
+      "src/Player.cpp"
+    ],
+    "scope": "Upstream default interpolation and render-state age, not a physical input-latency measurement or a claim about every experimental APK."
   }
 }
