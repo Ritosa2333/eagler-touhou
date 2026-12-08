@@ -27,7 +27,8 @@ if(args['print-inputs']){
   sources:['classic.cpp','visual.cpp'].map(name=>resolve(core,name)),
   headers:[...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs',
-   '../../common/contracts/runtime-fonts.mjs','../../common/tools/cp932.mjs','../../launcher/public/assets/fonts/OFL-Unifont.txt'],
+   '../../common/contracts/runtime-fonts.mjs','../../common/tools/cp932.mjs','../../launcher/public/assets/fonts/OFL-Unifont.txt',
+   '../../common/fonts/msgothic.ttc','../../common/fonts/Umefont.LICENSE.html'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});
 }
 args['native-content'] ||= process.env.TH03_NATIVE_CONTENT;args['native-ui'] ||= process.env.TH03_NATIVE_UI;args['native-build'] ||= process.env.TH03_NATIVE_BUILD;
@@ -59,16 +60,19 @@ try{
  await writeFile(resolve(output,'fonts/game.otf'),font);
  await writeFile(resolve(output,'fonts/cp932.bin'),createCp932Map());
  await copyFile(license?resolve(license):resolve(repo,'launcher/public/assets/fonts/OFL-Unifont.txt'),resolve(output,'fonts/LICENSE.txt'));
- runtime.push('fonts/game.otf','fonts/cp932.bin','fonts/LICENSE.txt');
+ await copyFile(resolve(repo,'common/fonts/msgothic.ttc'),resolve(output,'fonts/menu.ttf'));
+ await copyFile(resolve(repo,'common/fonts/Umefont.LICENSE.html'),resolve(output,'fonts/menu.LICENSE.html'));
+ runtime.push('fonts/game.otf','fonts/cp932.bin','fonts/LICENSE.txt','fonts/menu.ttf','fonts/menu.LICENSE.html');
  const albumSource=args['native-akyu']||process.env.TH03_NATIVE_AKYU;
  const albumRoot=resolve(albumSource||resolve(port,'web/bgm/akyu'));
  if(albumSource||(await readdir(albumRoot)).some(name=>/^\d{2}\.opus$/.test(name))){
   const {tracks}=JSON.parse(await readFile(resolve(output,albumPath),'utf8'));
+  await mkdir(resolve(content,'music'));
   for(const {url,bytes,audioSha256} of Object.values(tracks)){
-   const name=url.slice('akyu/'.length),target='bgm/'+url.replace(/\.opus$/,'.ogg');
+   const name=url.slice('akyu/'.length);
    const audio=await readFile(resolve(albumRoot,name));
    if(audio.length!==bytes||hash(audio)!==audioSha256)throw Error('TH03 Akyu track identity mismatch: '+name);
-   await writeFile(resolve(output,target),audio);runtime.push(target);
+   await writeFile(resolve(content,'music',name.replace(/\.opus$/,'.ogg')),audio);
   }
  }
  for(const [from,to] of [['classic.js','native-classic.js'],['classic.wasm','native-classic.wasm']]){await copyFile(resolve(args['native-build'],from),resolve(output,to));runtime.push(to);}
@@ -77,7 +81,7 @@ try{
  const entries=[],payload=[];let offset=0;
  for(const [root,prefix] of [[resolve(args['native-content']),'native-th03/'],[resolve(args['native-ui']),'native-th03/PODDUI/']])for(const name of await files(root)){
   const path=prefix+name;
-  if(obsoleteGlyphAsset(path)||/^native-th03\/PODDUI\/(?:unifont\.otf|cp932\.bin)$/.test(path)||args['story-text']&&/^native-th03\/story\/zh-(?:CN|TW)\.t3st$/.test(path))continue;
+  if(obsoleteGlyphAsset(path)||/^native-th03\/PODDUI\/(?:unifont\.otf|menu\.ttf|cp932\.bin)$/.test(path)||args['story-text']&&/^native-th03\/story\/zh-(?:CN|TW)\.t3st$/.test(path))continue;
   let bytes=await readFile(join(root,name));
   if(!bytes.length)continue;
   if(path===replayPatchPath){
