@@ -24,6 +24,7 @@ const root = resolve(process.argv[3]);
   assert.equal(m._th03_visual_test_attack_marker(), 1, 'cross-field attack markers stay opaque while Bomb rings use 20% in the same field');
   assert.equal(m._th03_visual_test_player_defeat(), 1, 'the player defeat ring uses its original colors next to a reduced Bomb flash');
   assert.equal(m._th03_visual_test_warning_no_flash(), 1, 'both Warning paths keep the text and portrait without pulsing the screen or playfield');
+  assert.equal(m._th03_visual_test_hyper_gauge(), 1, 'both Hyper gauges retain full brightness, all tiers and original alternation next to a reduced Bomb flash');
   assert.equal(m._th03_visual_test_boss_arrival(), 1, 'all nine Boss entrance cues retain original pixels and frame timing beside a reduced Bomb flash');
   assert.equal(m._th03_visual_test_boss_defeat(), 1, 'the Boss defeat explosion uses its original colors next to a reduced Bomb flash');
   assert.equal(m._th03_visual_test_explosion_cels(), 1, 'enemy and fireball explosion cels remain at original positions while living enemies interpolate');
