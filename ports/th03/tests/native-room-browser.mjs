@@ -9,6 +9,7 @@ const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
 const out=resolve(process.env.TH03_TEST_OUTPUT_DIR||resolve(import.meta.dirname,'../.cache/launcher-room'));await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const pages=[],errors=[],events=[[],[]],touchQa=process.env.TH03_ROOM_TOUCH_QA==='1';
+const audioQa=process.env.TH03_ROOM_AUDIO_QA;
 const sharedContext=process.env.PC98_SAME_BROWSER==='1'?await browser.createBrowserContext():null;
 async function navigate(page,url){
   if(sharedContext)await page.bringToFront();
@@ -18,6 +19,35 @@ async function navigate(page,url){
 async function open(seat,url){
   const context=sharedContext??await browser.createBrowserContext(),page=await context.newPage();pages.push(page);await page.setViewport({width:Number(process.env.TH03_TEST_WIDTH||1400),height:900,...(touchQa?{hasTouch:true,isMobile:true}:{})});
   page.on('pageerror',e=>errors.push(e.message));
+  if(audioQa)await page.evaluateOnNewDocument(mode=>{
+    if(window===parent){
+      if(mode==='original')localStorage.setItem('eagler-touhou-game-options-v1-th03',JSON.stringify({music:'ogg-stream',musicPreferenceExplicit:true}));
+      return;
+    }
+    const probe=window.__th03RoomAudio={music:null,effects:null,immediate:0,scheduled:0,
+      get musicVolume(){return this.music?.gain?.value??this.music?.volume;}};
+    const MediaAudio=window.Audio;
+    window.Audio=class extends MediaAudio{constructor(...args){super(...args);probe.music=this;}};
+    const Worklet=window.AudioWorkletNode;
+    window.AudioWorkletNode=class extends Worklet{
+      constructor(context,name,options){
+        super(context,name,options);
+        if(name==='pc98-pmd'){
+          const connect=this.connect;
+          this.connect=function(target,...args){probe.music=target;return connect.call(this,target,...args);};
+        }
+      }
+    };
+    const connect=AudioBufferSourceNode.prototype.connect,start=AudioBufferSourceNode.prototype.start,targets=new WeakMap();
+    AudioBufferSourceNode.prototype.connect=function(target,...args){targets.set(this,target);return connect.call(this,target,...args);};
+    AudioBufferSourceNode.prototype.start=function(...args){
+      probe.effects=targets.get(this);
+      if(this.buffer?.getChannelData(0).some(value=>Math.abs(value)>1e-6)){
+        probe[args.length?'scheduled':'immediate']++;
+      }
+      return start.apply(this,args);
+    };
+  },audioQa);
   if(process.env.TH03_MUSIC_QA==='1')await page.evaluateOnNewDocument(()=>{
     const Original=window.AudioWorkletNode;
     window.AudioWorkletNode=class extends Original{
@@ -178,6 +208,56 @@ try{
       });
       assert(result.duration>1&&result.windows.length>=9&&result.windows.filter(value=>value>0.00001).length>=result.windows.length-1,'battle music continues through a blocked game thread: '+JSON.stringify(result));
       console.log('PASS battle music remains audible during main-thread stall',result);
+    }
+    if(audioQa){
+      const sliders='.game-settings-popover .game-audio-control [role=slider]';
+      await host.bringToFront();
+      for(const frame of frames)await frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.unlock());
+      const readMix=frame=>frame.evaluate(async()=>{
+        const probe=__th03RoomAudio,health=(await import('./managed-native-room.mjs')).managedAPI.health();
+        return {music:probe.musicVolume,effects:probe.effects?.gain?.value,audio:health.audio,source:__eaglerPC98Options().musicSource};
+      });
+      await wait(async()=>(await Promise.all(frames.map(readMix))).every(levels=>levels.music>0&&levels.effects>0),'both players have live BGM and effects gains',15000)
+        .catch(async error=>{throw Error(error.message+': '+JSON.stringify(await Promise.all(frames.map(readMix)))+' '+JSON.stringify(events.flat().filter(e=>e.event==='music-error')));});
+      const guestBefore=await readMix(guestFrame);
+      if(audioQa==='original')assert.equal(guestBefore.source,'original');
+      const settings=await host.waitForSelector('.game-settings-toggle',{visible:true});
+      await settings.click();
+      await host.waitForSelector(sliders,{visible:true});
+      const [music,effects]=await host.$$(sliders);
+      const hostFrame=frames[0];
+      await hostFrame.evaluate(()=>{__th03RoomAudio.originalMusic=__th03RoomAudio.music;});
+      await music.press('Home');
+      await hostFrame.waitForFunction(()=>__th03RoomAudio.musicVolume===0&&__th03RoomAudio.effects.gain.value===1);
+      await music.press('End');
+      await effects.press('Home');
+      await hostFrame.waitForFunction(()=>__th03RoomAudio.musicVolume>0&&__th03RoomAudio.effects.gain.value===0);
+      await guestFrame.evaluate(()=>{
+        const probe=__th03RoomAudio,channel=[...__th03PeerTransport.peers.values()][0].channel;
+        const send=channel.send;
+        // Exercise the speculative local shot even on a sub-frame LAN link.
+        channel.send=function(text){
+          if(JSON.parse(text).type==='native-rollback-input')setTimeout(()=>send.call(this,text),45);
+          else send.call(this,text);
+        };
+        probe.restoreSend=()=>{channel.send=send;};
+        __eaglerPC98Input.key({code:'KeyZ',down:true});
+      });
+      await hostFrame.evaluate(()=>{__th03RoomAudio.before=[__th03RoomAudio.immediate,__th03RoomAudio.scheduled];__eaglerPC98Input.key({code:'KeyZ',down:true});});
+      try{await hostFrame.waitForFunction(()=>__th03RoomAudio.immediate>__th03RoomAudio.before[0]&&__th03RoomAudio.scheduled>__th03RoomAudio.before[1],{timeout:6000});}
+      finally{
+        await guestFrame.evaluate(()=>__th03RoomAudio.restoreSend());
+        for(const frame of frames)await frame.evaluate(()=>__eaglerPC98Input.key({code:'KeyZ',down:false}));
+      }
+      await effects.press('End');
+      await hostFrame.waitForFunction(()=>__th03RoomAudio.effects.gain.value===1);
+      assert(await hostFrame.evaluate(()=>__th03RoomAudio.music===__th03RoomAudio.originalMusic),'volume changes do not recreate the active music output');
+      const guestAfter=await readMix(guestFrame);
+      assert.equal(guestAfter.music,guestBefore.music);assert.equal(guestAfter.effects,guestBefore.effects);
+      await settings.click();
+      await host.waitForSelector('.game-settings-popover',{hidden:true});
+      await hostFrame.focus('#canvas');
+      console.log('PASS room sliders independently mute and restore BGM, confirmed sound and immediate shots without changing P2 volume',guestAfter.source);
     }
     if(process.env.TH03_BATTLE_FPS_QA==='1'){
       const start=await Promise.all(frames.map(frame=>frame.evaluate(async()=>({frame:(await import('./managed-native-room.mjs')).managedAPI.health().gameFrame,at:performance.now()}))));

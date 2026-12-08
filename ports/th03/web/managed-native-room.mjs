@@ -22,6 +22,7 @@ import {installNativeFont,loadNativeFont,obsoleteGlyphAsset,readNativeAsset} fro
 let roomRules,engine, transport, match, timer, animation, publisher, viewer, reportTimer, replayPlayer, bgm, run, revision=0, frames=0, audio, audioTime=0, stopped=true, localSeat=0, localPoint=false, roomHitboxes=false, lastPlaying=false, menuChoice=0, displayLanguage=storyLanguages[0],musicMode='ogg';
 let spectatorGestures,spectatorPause,spectatorPaint,roomRecorder;
 let roomLoad,advance,recoveryTasks;
+let musicLevel=1,effectsLevel=1,effectsGain;
 const canvas = () => document.querySelector('#canvas');
 let frameImage,frameBuffer,framePointer,drawnEngine,drawnFrame,drawnRollbacks,drawnCanvas,drawnPhase;
 let activePauseSurface,drawnPause;
@@ -54,7 +55,20 @@ function scheduleRecovery(callback){
 }
 function report(error){if(!stopped){stop();globalThis.__eaglerPC98Emit({event:'error',message:String(error?.message||error)});}}
 function readMusicTrack(id){return engine.FS.readFile('/content/YUME1.DAT/'+id.toUpperCase()+'.M');}
-function unlock(){if(!audio) audio=new AudioContext({sampleRate:48000});bgm?.unlock(audio);if(audio.state==='suspended')void audio.resume().catch(()=>{});}
+function roomMusic(source,music,outputEnabled=true){
+ return createNativeMusic({source,muted:music==='none',outputEnabled,outputGain:musicLevel,readTrack:readMusicTrack,
+  onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message})});
+}
+function unlock(){
+ if(!audio){
+  audio=new AudioContext({sampleRate:48000});
+  effectsGain=audio.createGain();
+  effectsGain.gain.value=effectsLevel;
+  effectsGain.connect(audio.destination);
+ }
+ bgm?.unlock(audio);
+ if(audio.state==='suspended')void audio.resume().catch(()=>{});
+}
 function draw(){
  if(stopped)return;
  advance?.(performance.now());
@@ -93,7 +107,7 @@ function play(saved){
  const n=saved?saved.length/2:engine._th03_classic_audio_frames();if(!audio||audio.state!=='running'||!n)return;
  const p=saved?0:engine._th03_classic_audio()>>>2,buf=toAudioBuffer(saved??engine.HEAP32.subarray(p,p+n*2));
  if(audioTime<audio.currentTime)audioTime=audio.currentTime+.04;
- const node=audio.createBufferSource();node.buffer=buf;node.connect(audio.destination);node.start(audioTime);audioTime+=n/48000;
+ const node=audio.createBufferSource();node.buffer=buf;node.connect(effectsGain);node.start(audioTime);audioTime+=n/48000;
 }
 function prepareShot(engine){
  const count=engine._th03_classic_prepare_shot();
@@ -103,11 +117,11 @@ function prepareShot(engine){
  return ()=>{
   if(audio?.state!=='running')return false;
   buffer??=toAudioBuffer(pcm);
-  const node=audio.createBufferSource();node.buffer=buffer;node.connect(audio.destination);node.start();
+  const node=audio.createBufferSource();node.buffer=buffer;node.connect(effectsGain);node.start();
   return true;
  };
 }
-function stop(){stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=undefined;audioTime=0;}
+function stop(){stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=effectsGain=undefined;audioTime=0;}
 function menuPointer(message){const state=match?.pause.state;if(!state||state.owner===null)return false;if(state.owner===localSeat&&message.type==='down'){const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),x=(message.x*r.width-(r.width-640*scale)/2)/scale,y=(message.y*r.height-(r.height-400*scale)/2)/scale,left=16+localSeat*320,row=Math.floor((y-100)/46);if(x>=left&&x<left+288&&row>=0&&row<3&&(y-100)%46<40&&(row===0||state.allowed))menuChoice=row+1;}return true;}
 function clickMenu(event){unlock();if(event.pointerType==='touch')return;const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),left=r.left+(r.width-640*scale)/2,top=r.top+(r.height-400*scale)/2;menuPointer({type:'down',x:(event.clientX-left)/(640*scale),y:(event.clientY-top)/(400*scale)});}
 const contentReads=new WeakMap();
@@ -171,7 +185,7 @@ function openMatchHeader(target,initial){
 function spectatorReport(){if(!viewer)return;if(viewer.ended&&viewer.following)waitForMatch();const position=viewer.frame,received=viewer.received;
  globalThis.__eaglerPC98Emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,edge:received,target:viewer.target,paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
 }
-async function startSpectator(options,music){bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',outputEnabled:false,readTrack:readMusicTrack});
+async function startSpectator(options,music){bgm=roomMusic(options.musicSource,music,false);
  const url=new URL(options.netplayUrl);run='pc98_03_'+url.searchParams.get('run');revision=0;
  viewer=createLocalSpectator({game:'03',options,smoothPresentation:true,orderedLive:true,joinLive:false,
   stable:JSON.stringify,
@@ -223,6 +237,11 @@ async function startSpectator(options,music){bgm=createNativeMusic({onError:erro
 }
 
 export const managedAPI={
+ setAudioLevels(music,effects){
+  musicLevel=music;effectsLevel=effects;
+  bgm?.setOutputGain(music);
+  if(effectsGain)effectsGain.gain.value=effects;
+ },
  display({reducedFlash}){__eaglerPC98Options().th03ReducedFlash=reducedFlash;engine?._th03_classic_reduced_flash(+reducedFlash);return {};},
  async start({options,music,language:requestedLanguage}){musicMode=music;
   await loadNativeFont();
@@ -237,7 +256,7 @@ export const managedAPI={
   const channel=transport.channelFor(roles[1-seat]),inbox=prepareRoomChannel(channel);
   transport.connect();
   const [native]=await Promise.all([prepareEngine(signal),inbox.opened]);signal.throwIfAborted();engine=native;
-  bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);
+  bgm=roomMusic(options.musicSource,music);engine._th03_classic_external_music(1);
   setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(1);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
   bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
   bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
@@ -320,7 +339,7 @@ export const managedAPI={
   if(message.action==='inspect')return {description:{name:path.split('/').pop(),character:-1,difficulty:-1,stages:[{id:0,score:null,frames:replay.rows.length}]}};
   if(message.action!=='open'||message.stage!==undefined&&message.stage!==0)throw Error('录像命令无效');
   replayPlayer?.stop();clearInterval(timer);cancelAnimationFrame(animation);let driver;
-  replayPlayer=createNativeReplayPlayer({replay,path,async boot(){engine?._th03_classic_destroy();engine=await prepareEngine();const opts=__eaglerPC98Options();bgm?.stop();bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:opts.musicSource,muted:musicMode==='none',readTrack:readMusicTrack});setRoomRules(engine,replay.difficulty,replay.seed);engine._th03_classic_room_hit_recovery(+(replay.shortKnockback===true));engine._th03_classic_external_music(1);if(engine._th03_classic_create_versus()!==1)throw Error('原生游戏启动失败');if(typeof opts.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+opts.th03ReducedFlash);bootToSelection(engine,bgm);bgm.unlock(audio);driver=createConfirmedDriver(engine,{focus:replay.focus,restartVote:replay.restartVote===true,sharedIntermission:replay.sharedIntermission===true});},step(row,_frame,audible){driver.step(row.slice(0,2),row.length===4?row.slice(2):undefined);localSeat=0;localPoint=showHitPoint({playing:engine._th03_classic_point_x()>=0,focus:driver.focus[0],focusPoint:__eaglerPC98Options().focusHitboxEnabled,always:__eaglerPC98Options().alwaysHitbox});if(audible){bgm?.commands(engine.HEAPU8.slice(engine._th03_classic_audio_commands(),engine._th03_classic_audio_commands()+engine._th03_classic_audio_command_count()*4));play();}},onState:state=>globalThis.__eaglerPC98Emit({event:'runtime-info',playback:state}),onFrame(){},onError:report});
+  replayPlayer=createNativeReplayPlayer({replay,path,async boot(){engine?._th03_classic_destroy();engine=await prepareEngine();const opts=__eaglerPC98Options();bgm?.stop();bgm=roomMusic(opts.musicSource,musicMode);setRoomRules(engine,replay.difficulty,replay.seed);engine._th03_classic_room_hit_recovery(+(replay.shortKnockback===true));engine._th03_classic_external_music(1);if(engine._th03_classic_create_versus()!==1)throw Error('原生游戏启动失败');if(typeof opts.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+opts.th03ReducedFlash);bootToSelection(engine,bgm);bgm.unlock(audio);driver=createConfirmedDriver(engine,{focus:replay.focus,restartVote:replay.restartVote===true,sharedIntermission:replay.sharedIntermission===true});},step(row,_frame,audible){driver.step(row.slice(0,2),row.length===4?row.slice(2):undefined);localSeat=0;localPoint=showHitPoint({playing:engine._th03_classic_point_x()>=0,focus:driver.focus[0],focusPoint:__eaglerPC98Options().focusHitboxEnabled,always:__eaglerPC98Options().alwaysHitbox});if(audible){bgm?.commands(engine.HEAPU8.slice(engine._th03_classic_audio_commands(),engine._th03_classic_audio_commands()+engine._th03_classic_audio_command_count()*4));play();}},onState:state=>globalThis.__eaglerPC98Emit({event:'runtime-info',playback:state}),onFrame(){},onError:report});
   match={get pause(){return driver?.pause;},stop(){},get frame(){return replayPlayer?.state().frame??0;}};canvas().addEventListener('pointerdown',unlock);addEventListener('keydown',unlock,{once:true});animation=requestAnimationFrame(draw);return {playback:await replayPlayer.start()};
  }if(!viewer||message.run!==run)throw Error('观战对局已改变');if(message.action==='pause'){viewer.pause(true);bgm.setOutputEnabled(false);}else if(message.action==='play')viewer.pause(false);else if(message.action==='live'){viewer.live();bgm.setOutputEnabled(false);}else if(message.action==='seek'){viewer.seek(message.frame);bgm.setOutputEnabled(false);}else throw Error('观战命令无效');spectatorReport();return {};},
  stop,
