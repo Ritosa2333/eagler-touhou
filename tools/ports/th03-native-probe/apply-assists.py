@@ -286,6 +286,24 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 		}
 		th03_shot_owner = 0;''')
 
+# Navigation belongs in the frame that accepts it, not the following
+# three-VBlank selection frame. Preserve confirmation, exit and page timing
+# so replay inputs are still sampled at the same points.
+selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace(selection, '''	case ClassicOpSelectionPhase::draw_and_input:
+		if(!draw_frame()) {''', '''	case ClassicOpSelectionPhase::draw_and_input: {
+		const auto buttons = input.single_player | input.player_one | input.player_two;
+		const bool navigation = (buttons & (input_up | input_down)) != 0U &&
+			(buttons & (input_shot | input_bomb | input_cancel)) == 0U &&
+			fade_counter_ <= 32U;
+		if(!navigation && !draw_frame()) {''')
+replace(selection, '		if(!process_sample()) {',
+        '		if(!process_sample() || (navigation && !draw_frame())) {')
+replace(selection, '''	case ClassicOpSelectionPhase::confirm_white_in:
+		if(!confirmation_vsync()) {''', '''	}
+	case ClassicOpSelectionPhase::confirm_white_in:
+		if(!confirmation_vsync()) {''')
+
 # PMD's song-driven SSG percussion writes its envelope straight to the chip,
 # outside the music volume path. Mute that output on the timing-only music
 # carrier without changing its sequencing or the separate FM game effects.

@@ -37,6 +37,19 @@ const pixels = module => {
   return Buffer.from(module.HEAPU8.buffer, pointer, 640 * 400 * 4);
 };
 const colorAt = (rgba, x, y) => rgba.readUInt32LE((y * 640 + x) * 4);
+function selectionCursorRow(module, seat) {
+  const rgba = pixels(module), left = seat === 0 ? 240 : 368;
+  for (let y = 128; y < 320; y++) {
+    let count = 0;
+    for (let x = left; x < left + 32; x++) {
+      const offset = (y * 640 + x) * 4;
+      const r = rgba[offset], g = rgba[offset + 1], b = rgba[offset + 2];
+      if (seat === 0 ? r === 255 && g === 0 && b === 0 : r === 187 && g === 187 && b === 255) count++;
+    }
+    if (count >= 5) return Math.floor((y - 128) / 20);
+  }
+  return -1;
+}
 const blend = (base, effect, tenths) => [0, 8, 16].reduce((color, shift) => {
   const a = (base >>> shift) & 255, b = (effect >>> shift) & 255;
   return color + (Math.round((a * (10 - tenths) + b * tenths) / 10) << shift);
@@ -144,6 +157,20 @@ const pcm = module => {
     }
     assert.equal(reduced._th03_selection_index(0), slot, name + ' is selected');
     if (name === 'Reimu') {
+      for (const seat of [0, 1]) {
+        assert.equal(selectionCursorRow(reduced, seat), 0, 'cursor starts on Reimu');
+        for (let frame = 0; frame < 6 && reduced._th03_selection_index(seat) === 0; frame++) {
+          step(seat === 0 ? 2 : 0, seat === 1 ? 2 : 0);
+        }
+        assert.equal(reduced._th03_selection_index(seat), 1, 'direction is accepted');
+        for (let frame = 0; frame < 3; frame++) step();
+        assert.equal(selectionCursorRow(reduced, seat), 1, 'accepted direction paints on the next page flip');
+        for (let frame = 0; frame < 8; frame++) step();
+        for (let frame = 0; frame < 6; frame++) step(seat === 0 ? 1 : 0, seat === 1 ? 1 : 0);
+        for (let frame = 0; frame < 8; frame++) step();
+        assert.equal(selectionCursorRow(reduced, seat), 0, 'cursor returns to Reimu');
+      }
+      console.log('Versus selection: both cursors update on the next page flip');
       for (const seat of [0, 1]) {
         const x = 0, y = 399;
         const base = colorAt(pixels(full), x, y);

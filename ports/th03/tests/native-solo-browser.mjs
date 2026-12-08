@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
+import {measureSelectionLatency} from './selection-latency.mjs';
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const replayQa=process.env.TH03_REPLAY_QA==='1',focusQa=process.env.TH03_FOCUS_QA==='1',akyuQa=process.env.TH03_AKYU_QA==='1';
 const titleQa=process.env.TH03_TITLE_QA==='1';
@@ -191,6 +192,7 @@ try{
     }
     await page.keyboard.press('Enter',{delay:150}); // Select Start.
     await waitAudio(3,'select');
+    if(process.env.TH03_SELECTION_QA==='1')await measureSelectionLatency(page,frame);
     const selection=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame);
     await frame.waitForFunction(async selection=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=selection+60,{},selection);
     await page.keyboard.press('KeyX',{delay:100});
