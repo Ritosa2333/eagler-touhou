@@ -29,6 +29,8 @@ Android 设备为 TYH212U、Android 11 arm64、Mali-G57，横屏 2400×1080，�
 
 Windows 实体显示、前台输入响应与全屏练习鼠标尚待实际游玩验收。两端物理输入到首次画面响应均未测量，现有数据不证明 14 ms 输入延迟目标。
 
+Windows 高刷的进程级 PresentMon 初测有 1,349 个非零输入计时帧，软件输入到报告显示时间 P50 14.443 ms、P95 23.722 ms、P99 26.971 ms，最大 89.026 ms。呈现间隔中位数 6.065 ms，约 165 FPS，交换间隔为 0。该轮前台标记缺失，数据包含菜单和后台区间，作为初测保存，不计入严格前台验收，也不代表人物首次响应或物理输入到发光。[范围与分段统计](windows-input-preliminary.json) | [输入计时帧](windows-input-preliminary.zip)
+
 ## 构建与检查
 
 Windows 使用 MinGW-w64 x64、SDL 3.4.2、SDL_ttf 3.2.2 与 ANGLE D3D11。编译器前端与匹配依赖在临时工具目录同置，经独立编译、链接验证后构建；系统工具链未变。Android 使用现有 SDL 3.4.12、NDK 28.2 和 Flutter arm64 构建入口，Swappy 依赖与非同步实验开关均未恢复。
