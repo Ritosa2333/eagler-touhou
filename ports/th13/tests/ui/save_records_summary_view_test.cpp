@@ -29,9 +29,12 @@ struct Host : TitlePlayerDataPlatform {
         for (size_t row = 0; row < 10; ++row) {
             auto& value = summary.ranking[row];
             value.available = true;
-            value.name = "SYNTH";
+            value.name = row == 0 ? "S" : "SYNTH";
             value.score = 100000 - i32(row) * 10000;
         }
+        summary.ranking[0].timestamp = 1719226000;
+        summary.ranking[0].stage = 8;
+        summary.ranking[2].available = false;
         return true;
     }
 };
@@ -115,6 +118,12 @@ TEST(summary_view_creates_original_assets_draws_ranking_stats_and_card_texture_r
     CHECK_EQ(sink.texts.size(), size_t(13));
     CHECK(sink.texts[0].position.x == 48 && sink.texts[0].position.y == 160);
     CHECK_EQ(sink.texts[0].style.font, 0);
+    CHECK_EQ(sink.texts[0].text.substr(4, 8), std::string("S       "));
+    CHECK_EQ(sink.texts[1].text.substr(4, 8), std::string("SYNTH   "));
+    CHECK_EQ(sink.texts[0].text.find('/'), size_t(30));
+    CHECK_EQ(sink.texts[1].text.find('/'), size_t(30));
+    CHECK_EQ(sink.texts[2].text.find('/'), size_t(30));
+    CHECK_EQ(sink.texts[0].text.find("Clear"), sink.texts[2].text.find("Stage"));
     CHECK(sink.texts[9].position.y == 322);
     CHECK(sink.texts[10].text == "       23");
     CHECK(sink.texts[11].text == "  1:01:02");

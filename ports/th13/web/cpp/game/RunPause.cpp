@@ -14,18 +14,18 @@ constexpr const char* kRankStageNames[10] = {"test   ", "Stage 1", "Stage 2", "S
 
 std::string rank_row_text(const TitlePlayerDataScore& row, i32 index) {
     char text[128];
-    const char* name = row.name.empty() ? "        " : row.name.c_str();
+    const char* name = row.name.c_str();
     if (row.timestamp == 0 || row.stage < 0 || row.stage >= 10) {
-        std::snprintf(text, sizeof text, "%2d %s %9d%d --/--/-- Stage -", index + 1, name, row.score, row.continues);
+        std::snprintf(text, sizeof text, "%2d %-8.8s %9d%d --/--/-- Stage -", index + 1, name, row.score, row.continues);
         return text;
     }
     const std::time_t clock = std::time_t(row.timestamp);
     const std::tm* date = std::localtime(&clock);
     if (!date) {
-        std::snprintf(text, sizeof text, "%2d %s %9d%d --/--/-- Stage -", index + 1, name, row.score, row.continues);
+        std::snprintf(text, sizeof text, "%2d %-8.8s %9d%d --/--/-- Stage -", index + 1, name, row.score, row.continues);
         return text;
     }
-    std::snprintf(text, sizeof text, "%2d %s %9d%d %.2d/%.2d/%.2d %s", index + 1, name, row.score, row.continues,
+    std::snprintf(text, sizeof text, "%2d %-8.8s %9d%d %.2d/%.2d/%.2d %s", index + 1, name, row.score, row.continues,
                   date->tm_year % 100, date->tm_mon + 1, date->tm_mday, kRankStageNames[row.stage]);
     return text;
 }
