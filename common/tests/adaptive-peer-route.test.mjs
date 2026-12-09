@@ -558,4 +558,17 @@ for (const choice of [0, 1, 'outage']) {
     assert(f.errors.includes('RTC route recovery exhausted'));
     f.close();
 }
-console.log('adaptive peer routing: loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | cleanup');
+{
+    const f = fixture({startup:true, primaryDelay:8, turnDelay:20});
+    const iceServers = [{urls:'turn:fixture:3478', username:'test', credential:'test'}];
+    const standby = {type:'rtc-standby', serial:1, phase:'measure', route:'turn', iceServers};
+    const before = f.pcs.size;
+    await Promise.all(f.routes.map(route => route.relayStandby(standby)));
+    const firstStartup = f.pcs.size;
+    assert(firstStartup > before, 'initial survey builds TURN standby paths');
+    for (const route of f.routes) route.beginStartup();
+    await Promise.all(f.routes.map(route => route.relayStandby(standby)));
+    assert(f.pcs.size > firstStartup, 'a reused peer must accept serial 1 in a later survey');
+    f.close();
+}
+console.log('adaptive peer routing: loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | repeated startup | cleanup');
