@@ -10,7 +10,6 @@ import { DEVELOPMENT_CONTENT } from "./development-content.mjs";
 import { fileSetIdentity } from "./release-manifest.mjs";
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
-import { th03StoryLanguageOptions } from "./pc98-static-publication.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -77,6 +76,7 @@ export async function createDevelopmentSiteManifestFromContent(content, { netpla
     };
     if(game==='th03' && declaration.data.source && !declaration.data.identity) {
       games[game].languages=[];
+      const {th03StoryLanguageOptions} = await import('./th03-data-publication.mjs');
       games[game].languageOptions=th03StoryLanguageOptions(await readFile(resolve(sourceRoot,declaration.data.source)));
     } else if(declaration.languagePackDirectory){
       const directory=resolve(sourceRoot,declaration.languagePackDirectory),catalog=JSON.parse(await readFile(resolve(directory,'catalog.json'),'utf8'));

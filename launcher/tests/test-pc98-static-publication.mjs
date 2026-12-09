@@ -6,7 +6,8 @@ import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {test} from 'node:test';
 import {exportPC98Disks} from '../../tools/build/pc98-disks.mjs';
-import {publishPC98Blocks, th03StoryLanguageOptions, validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
+import {publishPC98Blocks} from '../lib/pc98-static-publication.mjs';
+import {th03StoryLanguageOptions, validateNativeTH03Data} from '../lib/th03-data-publication.mjs';
 
 test('native TH03 publication rejects validly hashed legacy disks and corrupted native data', () => {
   const content = Buffer.from('asset data'), header = Buffer.alloc(12);
