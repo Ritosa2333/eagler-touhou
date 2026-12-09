@@ -30,7 +30,7 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
     const charge = ((inputs[0]&32)?1:0) | ((inputs[1]&32)?2:0);
     const result = engine._th03_classic_step_pair(lanes[0],lanes[1],system,charge);
     if (result !== 0) { running = false; onError(Error('游戏结束或同步失败：'+result)); }
-    frames++; lastProgress=now(); onConfirmedInput(frame,recordedInputs,{...metadata(),native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined});onFrame(frame,undefined,engine.HEAPU8?.slice(engine._th03_classic_audio_commands?.(),(engine._th03_classic_audio_commands?.()??0)+(engine._th03_classic_audio_command_count?.()??0)*4));
+    frames++; lastProgress=now(); onConfirmedInput(frame,recordedInputs,{...metadata(),selection:selecting?engine._th03_classic_selection_state?.():undefined,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined});onFrame(frame,undefined,engine.HEAPU8?.slice(engine._th03_classic_audio_commands?.(),(engine._th03_classic_audio_commands?.()??0)+(engine._th03_classic_audio_command_count?.()??0)*4));
   }});
   channel.onmessage = event=>sync.receive(event.data);
   channel.onclose = () => { if (running) {running=false;onError(Error('另一位玩家已断开'));} };

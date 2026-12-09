@@ -16,15 +16,16 @@ export function createPc98SpectatorChannel(options,onError,WebSocketClass=WebSoc
     const own=epoch;queueMicrotask(()=>{if(!closed&&own===epoch)channel.onmessage?.({data});});
   }
   function fail(error){if(closed)return;channel.close();onError(error);}
-  let sourceSession,epoch=0;
+  let sourceSession,selection,epoch=0;
   ws.onmessage=event=>{chain=chain.then(async()=>{
     if(closed)return;
     if(typeof event.data==='string'){
       let message;try{message=JSON.parse(event.data);}catch{return;}
+      if(message.type==='pc98-selection'){selection=message.state;return;}
       if(message.type!=='spectator-session'||message.match!==true)return;
       if(!/^[a-f0-9]{16}$/.test(message.session)||/^0+$/.test(message.session)||!Number.isSafeInteger(message.generation)||message.generation<0||
          sourceSession&&message.generation<=sourceSession.generation)throw Error('观战对局身份无效');
-      sourceSession=message;
+      sourceSession=message;selection=undefined;
       if(incoming.header){if(!incoming.end)throw Error('新局缺少上一局结束');if(pending.length>=32)throw Error('观战待播对局过多');incoming=fresh();pending.push(incoming);channel.onreset?.(message);}
       return;
     }
@@ -52,7 +53,7 @@ export function createPc98SpectatorChannel(options,onError,WebSocketClass=WebSoc
   }).catch(fail);};
   ws.onerror=()=>fail(Error('观战连接失败'));
   ws.onclose=event=>{chain=chain.then(()=>{if(!closed&&!incoming.end)fail(Error('观战连接已断开'+(event.reason?'：'+event.reason:'')));}).catch(fail);};
-  const channel={onmessage:null,get ready(){return active.ready&&(active.header?.game!=='03'||active.header?.spectatorInputOnly===true||active.segment!==null);},get pendingSessions(){return pending.length;},
+  const channel={onmessage:null,get selection(){return selection;},get ready(){return active.ready&&(active.header?.game!=='03'||active.header?.spectatorInputOnly===true||active.segment!==null);},get pendingSessions(){return pending.length;},
     nextSession(latest=false){if(!pending.length)return false;retainedBytes-=active.bytes;if(latest){for(const skipped of pending.slice(0,-1))retainedBytes-=skipped.bytes;active=pending.at(-1);pending.length=0;}else active=pending.shift();pull=null;epoch++;return true;},get relay(){return ws;},
     addEventListener(type,fn){if(type==='message')listeners.add(fn);},removeEventListener(type,fn){if(type==='message')listeners.delete(fn);},
     postMessage(message){

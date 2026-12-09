@@ -86,7 +86,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       for(let at=0;at<commands.length;at+=4)if(ownsShot(commands,at,seat)&&onShot(frame))earlyShots.set(frame,1+(earlyShots.get(frame)??0));
     }
     highWater=Math.max(highWater,frame);
-    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
+    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),selection:selecting?engine._th03_classic_selection_state?.():undefined,...metadata()});
     lastProgress=now();
   },confirm(frame){
     const output=outputs.get(frame);outputs.delete(frame);
@@ -96,7 +96,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
     earlyShots.delete(frame);
     if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}
-    onConfirmedInput(frame,output.inputs,{native:output.native??null,appliedInputs:output.appliedInputs,surrender:output.surrender,charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
+    onConfirmedInput(frame,output.inputs,{native:output.native??null,appliedInputs:output.appliedInputs,surrender:output.surrender,charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,selection:output.selection,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
     if(confirmedAudio){if(commands)confirmedAudio.push(commands);}
     else onFrame(frame,synthesizeConfirmedAudio(engine,commands),commands);
   }});

@@ -86,7 +86,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
       if(end&&stable(end)!==stable(data.end))throw Error('观战结束边界改变');
       const index=validatePointIndex?validatePointIndex(data.points||[],data.available):[];
       for(let i=0;i<points.length;i++)if(stable(points[i])!==stable(index[i]))throw Error('已发布观战检查点改变');
-      if(!header){header=data.header;onHeader(header);}identity??=nextIdentity;matches.append(data.rows,data.first);rows.push(...data.rows);available=data.available;end=data.end||end;points=index;
+      if(!header){header=data.header;matches=createPc98MatchIndex(game,{perMatch:header.nativeMatch===true});onHeader(header);}identity??=nextIdentity;matches.append(data.rows,data.first);rows.push(...data.rows);available=data.available;end=data.end||end;points=index;
       if(pendingLive){pendingLive=false;liveTarget(data.available);}
       if(!replica&&channel.ready!==false)void boot();if(rows.length<available)pull();
     }catch(error){fail(error);}
