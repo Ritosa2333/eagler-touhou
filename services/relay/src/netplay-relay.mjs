@@ -238,7 +238,6 @@ const stunUrls = envValue(
   .split(',')
   .map((value) => value.trim())
   .filter(Boolean);
-const diagnosticIceServers = stunUrls.length ? [{urls: stunUrls}] : [];
 const turnUrls = envValue('EAGLER_NETPLAY_TURN_URLS', ['TH07_TURN_URLS'])
   .split(',')
   .map((value) => value.trim())
@@ -467,6 +466,7 @@ function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun =
 }
 
 function handleDiagnosticConnection(socket) {
+  const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   let pingCount = 0;
   const idleTimer = setTimeout(() => socket.close(1000, 'diagnostic timeout'), 12000);
   sendBounded(
@@ -474,7 +474,7 @@ function handleDiagnosticConnection(socket) {
     JSON.stringify({
       type: 'diagnostic-ready',
       protocol: 1,
-      iceServers: diagnosticIceServers,
+      iceServers: iceServersFor('network-check', runId, 0),
     }),
   );
   socket.on('message', (data, isBinary) => {
