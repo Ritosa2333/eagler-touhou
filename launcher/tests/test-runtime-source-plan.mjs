@@ -66,6 +66,7 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));
   const script = resolve(root, 'launcher/scripts/build-runtime-candidate.mjs');
   try {
+    // The release planner checks out launcher and contracts without game sources.
     for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts']) await mkdir(resolve(root,path), {recursive:true});
     for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
       await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
