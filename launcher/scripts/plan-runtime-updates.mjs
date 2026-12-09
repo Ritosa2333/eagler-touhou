@@ -32,6 +32,15 @@ const shared = paths.filter(path => sourcePath(path) && (
   (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter && !th03ContractPath(path)) ||
   /^(?:tools\/build\/|launcher\/(?:lib\/runtime-source-plan\.mjs|scripts\/build-runtime\.mjs))/.test(path)
 ));
+// Every multiplayer Runtime compiles or embeds the shared netplay transport.
+// Some ports pull it through globbed native sources, so reference tracing alone
+// misses them; netplay changes must invalidate every declared multiplayer build.
+const netplaySharedChanged = paths.some(path => sourcePath(path) && (
+  path.startsWith("common/src/netplay/") ||
+  path.startsWith("common/include/eagler/netplay/") ||
+  path === "common/browser/adaptive-peer-route.mjs" ||
+  path === "common/tools/sync-adaptive-peer-route.mjs"
+));
 // Follow shared source references in batches, including transitive headers and
 // browser helpers. Unreferenced publication validators do not rebuild games.
 const consumers = new Map(), dependencies = new Map();
@@ -189,12 +198,13 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
-  const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
+  const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
+  const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.
   if (siteManifestFile && !published && game !== importGame && !ownerChanges.length && !gameConfigChanged &&
-      !productChanged && !contentChanged && !runtimeAssemblyChanged) continue;
+      !productChanged && !contentChanged && !runtimeAssemblyChanged && !netplayRebuild) continue;
   if (importGame && game !== importGame &&
       (rebuild || contentChanged || languageChanged || runtimeAssemblyChanged ||
        !isDeepStrictEqual(previousProduct, product))) {
