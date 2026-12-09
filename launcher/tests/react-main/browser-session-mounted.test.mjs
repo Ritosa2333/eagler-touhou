@@ -2277,7 +2277,7 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
   host.games[game].multiplayerRuntime = `${runtimePath}?hosted=1&v=test-multiplayer`;
   // Same explicit setup boundary as above: the old home-card activation is
   // baseline-conflicted, so it is not counted as original browser acceptance.
-  const f = await mountBrowser({touchDevice: true, initial: `/?game=${product}&keep=a%20b`, host, seedPackages: [game], autoReady: game !== 'th09',
+  const f = await mountBrowser({touchDevice: true, initial: `/?game=${product}&keep=a%20b${game === 'th09' ? '&lang=en' : ''}`, host, seedPackages: [game], autoReady: game !== 'th09',
     seedStorage(storage) {if (game === 'th09') storage.values.set('eagler-touhou-runtime-diagnostics-v1', '1');}});
   const frame = node('#gameFrame');
   const assertPlaybackOnly = () => {
@@ -3410,6 +3410,44 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     await React.act(async () => {set.querySelector('li button:last-child').click();});
     await until(() => f.downloads.at(-1)?.name === name + '.rpyx', 'download uses the readable filename and the actual extension');
   } finally {api.setReplayAccountRequest(undefined);}
+});
+
+test('TH03 Replay shows a readable auto-save title and seeks directly to a marked round', async () => {
+  const opener = React.createElement('button', {id:'testReplayOpen', onClick:() => {
+    const session = api.getTestSession();
+    void session.openReplayViewer('th03mp').catch(session.reportError);
+  }}, 'open Replay');
+  const f = await mountBrowser({initial:'/?game=th03mp&lang=en', host:subsetHost(['th03']), seedPackages:['th03'], extra:opener});
+  const path = 'replay/native-1796778000000-01234567-89ab-4cde-8012-3456789abcde.th03r';
+  await React.act(async () => {
+    const database = await new Promise((resolve, reject) => {
+      const request = env.window.indexedDB.open('/savesth03mp', 21);
+      request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction('FILE_DATA', 'readwrite'), store = transaction.objectStore('FILE_DATA');
+      const value = {mode:0o100666, timestamp:new Date(1796778000000), contents:new Uint8Array([3,4,5])};
+      for (const file of [path, 'replay/final.th03r']) store.put(value, '/savesth03mp/' + file);
+      transaction.oncomplete = resolve; transaction.onabort = () => reject(transaction.error);
+    });
+    database.close();
+  });
+  await click('#testReplayOpen');
+  const row = `[data-replay-watch="${path}"]`;
+  await until(() => env.document.querySelector(row), 'the TH03 replay list appears');
+  const name = node(row + ' strong').textContent;
+  assert.match(name, /2026/);
+  assert.doesNotMatch(name, /native-|01234567/);
+  assert.equal(node('[data-replay-watch="replay/final.th03r"] strong').textContent, 'final.th03r');
+  await click(row);
+  await until(() => f.outbound.some(message => message.command === 'playback' && message.action === 'open' && message.path === path), 'one click opens the original replay path');
+  await React.act(async () => f.native.emit('runtime-info', {playback:{kind:'replay',path,frame:0,total:600,paused:true,seeking:false,target:null,rate:1,ended:false,difficulty:1,left:0,right:1,stage:0,roundStarts:[0,160,400]}}));
+  assert.equal(node('.replay-current h2').textContent, name);
+  assert.equal(node('.replay-current p span:last-child').textContent, 'Reimu Hakurei vs Mima');
+  assert.equal(env.document.querySelectorAll('.replay-round-marker').length, 3);
+  await click('.replay-round-marker[aria-label='+JSON.stringify(api.translate(api.getTestSession().getSnapshot().locale,'replay.ui.roundAria',{round:2,time:'0:02'}))+']');
+  assert.equal(f.outbound.findLast(message => message.command === 'playback').value, 160);
 });
 
 test('Replay root Back uses real BrowserHistory and folder, move, then manager layers unwind one at a time', async () => {
