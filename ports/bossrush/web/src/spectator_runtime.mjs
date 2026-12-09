@@ -482,14 +482,33 @@ export class SpectatorClient {
   /** 实况：逐帧消费；历史缺口时等待 relay 补齐。 */
   _pumpLive() {
     const frame = this.lastFrame + 1;
-    const entry = this.history.get(frame);
+    let entry = this.history.get(frame);
+    let recovered = false;
     if (!entry) {
       // 中途加入（历史已被环形缓冲裁掉）时直接跳到最早可用帧，别永远卡在 0。
+      // 这一步与「永久空洞恢复」互斥：跳帧后本轮必须先返回等待，下一轮按
+      // historyMin 取真帧，否则旧的 frame 会让 _applyFrame 把 lastFrame 拉回去。
       if (frame < this.historyMin) {
         this.playback.setMin(this.historyMin);
         this.lastFrame = this.historyMin - 1;
         this.playback.position = this.historyMin;
+        this.playback.markFollowing(this.playback.position >= this.playback.edge);
+        return { advanced: false, frame: this.lastFrame, reason: 'waiting' };
       }
+      // Round7：永久空洞恢复。WebSocket 有序——若已收到 frame+1 及之后的帧
+      // （maxFrame > frame），缺的这一帧不会再由 relay 补到（要么上传端背压
+      // 丢帧、要么 relay 已回放完毕），继续等待就是无限卡死。合成一帧空输入
+      // 推进引擎并显式告警：观战画面继续，但状态可能与该帧真实对局分叉。
+      // 只在「确实越过」时触发，帧还没到（maxFrame <= frame）仍继续等待。
+      if (this.maxFrame > frame) {
+        entry = { keys: new Uint8Array(this.playerCount), flags: new Uint8Array(this.playerCount), _gap: true };
+        recovered = true;
+        const msg = `spectator gap at frame ${frame} (have up to ${this.maxFrame}); filling empty input, state may diverge`;
+        this.errors.push(msg);
+        this._log(msg);
+      }
+    }
+    if (!entry) {
       this.playback.markFollowing(this.playback.position >= this.playback.edge);
       return { advanced: false, frame: this.lastFrame, reason: 'waiting' };
     }
@@ -497,7 +516,7 @@ export class SpectatorClient {
     this.playback.onConsume(frame);
     this._syncMin();
     this._emit();
-    return { advanced: true, frame };
+    return { advanced: true, frame, ...(recovered ? { recovered: true } : {}) };
   }
 
   /** 历史被裁掉后，min 只能在位置追上时前移（保持 min<=position）。 */
