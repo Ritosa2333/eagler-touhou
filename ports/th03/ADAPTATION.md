@@ -175,3 +175,6 @@
 ## 运行验收记录
 
 按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
+
+- MP-06／07／09／11、REPLAY-03／04：见[选人观战、胜利演出与独立录像](../../archive/th03-spectator-replay-20261209/README.md)的本地双人＋观众验收。
+- MP-04／12／14：见[双端联机帧节奏](../../archive/th03-netplay-pacing-20261209/README.md)的确认帧、上屏节奏和连接路线测量。

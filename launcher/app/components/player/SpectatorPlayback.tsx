@@ -82,6 +82,8 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
     const paused = state.paused && !state.seeking;
     let currentNode: typeof state.nodes[number] | undefined;
     for (const node of nodes) if (node.frame <= position && node.frame <= edge) currentNode = node;
+    const round = runtime?.game === 'th03' && currentNode?.kind === 'round' ? currentNode.stage : undefined;
+    const durationText = minutes === undefined ? `${clock(position - min)} / ${clock(edge - min)}` : t('th09.elapsed', {minutes});
     const statusKey = state.seeking ? 'spectator.seeking' : paused ? 'spectator.paused'
       : state.ended && state.position >= state.edge ? 'spectator.ended' : state.following ? 'spectator.live'
         : position >= state.edge ? 'spectator.waiting' : 'spectator.playing';
@@ -90,7 +92,7 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
       paused, seeking: state.seeking, following: state.following, ended: state.ended, timeOrigin: min,
       liveDisabled: state.following && !state.paused && !state.seeking && state.position >= liveEdge,
       summaryText: versus ? undefined : currentNode ? labelFor(currentNode) : t('spectator.controls'),
-      durationText: minutes === undefined ? `${clock(position - min)} / ${clock(edge - min)}` : t('th09.elapsed', {minutes}),
+      durationText: round === undefined ? durationText : `${durationText} · ${t('spectator.roundNode', {number:round})}`,
       statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / 60)}),
       marks: nodes.map(node => ({id: String(node.id), frame: node.frame, kind: node.kind,
         label: labelFor(node), current: node.id === currentNode?.id})),

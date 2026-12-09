@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeReplay,decodeReplay} from '../web/native-replay.mjs';
+import {encodeReplay,decodeReplay,packReplayFrame,unpackReplayFrame} from '../web/native-replay.mjs';
 import {packTouch} from '../web/touch-input.js';
 import {gzipSync} from 'node:zlib';
 
@@ -71,4 +71,16 @@ test('multiplayer replay preserves and validates room difficulty and seed',async
  assert.equal(replay.difficulty,3);assert.equal(replay.seed,1234);
  await assert.rejects(decodeReplay(await encodeReplay(rows,true,native,{difficulty:4})),/无效/);
  await assert.rejects(decodeReplay(await encodeReplay(rows,true,native,{seed:-1})),/无效/);
+});
+
+test('standalone match retains exact native input, pause, surrender and per-seat charge',async()=>{
+ const rows=[
+  {inputs:[128,0],native:null,appliedInputs:[128,0],charge:undefined,surrender:undefined,round:0},
+  {inputs:[512,0],native:[0,0,0,0],appliedInputs:[0,0],charge:[[0,0,-1,0],[0,0,-1,0]],surrender:[0,false],round:1},
+ ];
+ const options={inputFormat:'confirmed-match/1'};
+ const replay=await decodeReplay(await encodeReplay(rows.map(packReplayFrame),true,Uint8Array.of(1),options));
+ assert.deepEqual(replay.rows.map(unpackReplayFrame),rows);
+ await assert.rejects(decodeReplay(await encodeReplay([[0,0]],true,Uint8Array.of(1),options)),/无效/);
+ await assert.rejects(decodeReplay(await encodeReplay(rows.map(packReplayFrame),true,Uint8Array.of(1),{inputFormat:'confirmed-match/2'})),/无效/);
 });

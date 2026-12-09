@@ -18,6 +18,7 @@ const staticRuntimeFiles=[
  ...webFiles.map(name=>[name,resolve(port,'web',name)]),
  ['native-text-assets.mjs',resolve(port,'web/native-text-assets.mjs')],
  ...commonFiles.map(name=>[name,resolve(repo,'common/browser',name)]),
+ ['pc98-selection.mjs',resolve(repo,'common/contracts/pc98-selection.mjs')],
  ['story-languages.mjs',resolve(repo,'common/contracts/th03/story-languages.mjs')],
 ];
 if(args['print-inputs']){

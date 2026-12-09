@@ -10,18 +10,19 @@
 
 ## Native multiplayer Replay and spectators
 
-The host publishes only confirmed packed input pairs through the PC-98 relay.
-Viewers initialize at character selection and re-simulate that history, so a
-late join or backward seek costs time proportional to the replayed prefix.
-The relay limits history to 216000 frames. Touch deltas, focus, charge and the
-custom pause commands are included in the packed inputs.
+The host publishes a native V14 opening checkpoint and confirmed inputs for
+each battle through the PC-98 relay. Viewers rebuild from that match's opening;
+round markers come from confirmed native round IDs. The live selector and stage
+intro use a separate snapshot channel. They can be watched live without adding
+any selection frames to seekable history or saved replays.
 
 After the native versus result is dismissed and the core finalizes a V14 Replay,
 each player saves a `.th03r` file in the multiplayer save namespace. This is a
-versioned, SHA-256 checked container holding both the native V14 bytes and the
-confirmed input history needed for this port's touch and focus extensions. It
-is not a standalone `.RPY` file. The Replay workspace plays the input history
-from selection and supports pause, seek and the same speed choices as TH09.
+gzip-compressed, SHA-256 checked container holding the native V14 document and
+the confirmed input history for this match only, including touch, focus and
+pause actions. The Replay workspace restores the opening from the V14 document
+and supports pause, seek and the same speed choices as TH09. Older TH03R files
+continue to use their original input history and startup path.
 Single-player recordings retain the initial configuration and score files and
 capture each applied input, focus flag and touch movement from startup, so they
 can be reconstructed without overwriting the viewer's own save files. A saved

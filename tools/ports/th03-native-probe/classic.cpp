@@ -18,6 +18,8 @@
 #include "th03/app/new_classic/persistence/new_classic_settings_store.hpp"
 #include "th03/formats/v14.hpp"
 extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
+extern "C" int th03_read_selection();
+extern "C" bool th03_render_selection(unsigned);
 
 extern "C" { extern int th03_assist_focus, th03_assist_focus_p2, th03_assist_x, th03_assist_y, th03_assist_x2, th03_assist_y2, th03_netplay_paused; extern unsigned th03_assist_seen; }
 extern "C" { extern int th03_touch_active[2], th03_touch_unlimited[2], th03_touch_x[2], th03_touch_y[2]; }
@@ -285,7 +287,7 @@ EMSCRIPTEN_KEEPALIVE unsigned th03_classic_match_header(){
 }
 EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_match_header_data(){return match_header.data();}
 EMSCRIPTEN_KEEPALIVE int th03_classic_open_match_header(const std::byte* bytes,unsigned size){
-    if(!bytes||!size||size>16384)return 0;
+    if(!bytes||!size||size>16U*1024U*1024U)return 0;
     auto document=th03::formats::parse_v14_replay(std::span<const std::byte>(bytes,size));
     if(!document||!document->metadata||document->metadata->game_mode!=th03::game_mode::vs_1p_2p||document->checkpoints.empty())return 0;
     return th03_classic_create_mode(true,&document->checkpoints[0].init);
@@ -359,6 +361,8 @@ int th03_classic_point_y() { return point_age < 4 ? th03_assist_y : -1; }
 int th03_classic_point_x2() { return scene == 9 ? th03_assist_x2 : -1; }
 int th03_classic_point_y2() { return scene == 9 ? th03_assist_y2 : -1; }
 int th03_classic_scene() { return scene; }
+EMSCRIPTEN_KEEPALIVE int th03_classic_selection_state() { return scene == 3 ? th03_read_selection() : -1; }
+EMSCRIPTEN_KEEPALIVE int th03_classic_show_selection(unsigned state) { return scene == 3 && th03_render_selection(state); }
 void th03_classic_start_versus() { (void)th03_classic_create_versus(); }
 int th03_classic_boot_state() { return 0; }
 int th03_classic_paused() { return th03_netplay_paused; }

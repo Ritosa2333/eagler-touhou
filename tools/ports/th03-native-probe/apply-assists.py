@@ -290,6 +290,44 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 # three-VBlank selection frame. Preserve confirmation, exit and page timing
 # so replay inputs are still sampled at the same points.
 selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace('src/app/classic/op/classic_op_selection_internal.hpp',
+        '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;',
+        '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;\n'
+        '\t[[nodiscard]] int th03_selection_state() const noexcept;\n'
+        '\tbool th03_render_selection(unsigned state) noexcept;')
+replace(selection, 'ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(', '''int ClassicOpCharacterSelection::th03_selection_state() const noexcept
+{
+	return selection_[0] | (selection_[1] << 4) |
+		(confirmed_[0] << 8) | (confirmed_[1] << 9) |
+		((palette_[0] == MainPaletteVariant::second) << 10) |
+		((palette_[1] == MainPaletteVariant::second) << 11);
+}
+
+bool ClassicOpCharacterSelection::th03_render_selection(unsigned state) noexcept
+{
+	if(state > 0x1fffU || (state & 15U) >= available_character_count_ ||
+		((state >> 4U) & 15U) >= available_character_count_) return false;
+	for(unsigned seat = 0; seat < 2; ++seat) {
+		selection_[seat] = (state >> (seat * 4)) & 15U;
+		confirmed_[seat] = (state & (256U << seat)) != 0;
+		palette_[seat] = (state & (1024U << seat)) ? MainPaletteVariant::second : MainPaletteVariant::first;
+		resident_.paletted_character[seat] = static_cast<std::int8_t>(paletted_value(selection_[seat], palette_[seat]));
+	}
+	if(confirmed_[0] && confirmed_[1]) {
+		// Follow the selector's normal fade, or start at the splash if
+		// the viewer joined after the host had already left selection.
+		fade_counter_ = (state & 0x1000U) ? 33U : 0U;
+	}
+	// Redraw the hidden page with this snapshot before the next page flip.
+	phase_ = ClassicOpSelectionPhase::draw_and_input;
+	raster_.set_palette_tone(100);
+	raster_.apply_pending_palette();
+	const auto access = raster_.access_page();
+	const auto drawn = raster_.set_access_page(raster_.shown_page()) && draw_frame();
+	return raster_.set_access_page(access) && drawn;
+}
+
+ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(''')
 replace(selection, '''	case ClassicOpSelectionPhase::draw_and_input:
 		if(!draw_frame()) {''', '''	case ClassicOpSelectionPhase::draw_and_input: {
 		const auto buttons = input.single_player | input.player_one | input.player_two;
@@ -1029,6 +1067,14 @@ extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *
 	if(saved.has_replay && (!backend->replay_recorder || !backend->replay_recorder->th03_restore(saved.replay))) return 0;
 	*backend->vs_driver = *saved.driver;
 	return 1;
+}
+extern "C" int th03_read_selection() {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection ? backend->selection->th03_selection_state() : -1;
+}
+extern "C" bool th03_render_selection(unsigned state) {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection && backend->selection->th03_render_selection(state);
 }
 extern "C" int th03_selection_index(int seat) {
  auto *backend=th03_active_vs_backend;
