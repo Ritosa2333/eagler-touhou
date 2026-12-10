@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {writeFile} from 'node:fs/promises';
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const confirm=['KeyZ','z',90],up=['ArrowUp','ArrowUp',38],down=['ArrowDown','ArrowDown',40],escape=['Escape','Escape',27],dismiss=['Enter','Enter',13];
+const confirm=['KeyZ','z',90],alternate=['KeyX','x',88],up=['ArrowUp','ArrowUp',38],down=['ArrowDown','ArrowDown',40],escape=['Escape','Escape',27],dismiss=['Enter','Enter',13];
 const health=async frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health());
 const pixelSample=()=>{
   const source=document.querySelector('#canvas'),sample=document.createElement('canvas');
@@ -22,10 +22,11 @@ const pixelSample=()=>{
 
 export async function verifyTh03SelectionReplay({frames:[host,guest,spectator],page,joinSpectator,wait,out}){
   const rpc=(actor,command,fields)=>page.evaluate(({actor,command,fields})=>window.rpc(actor,command,fields),{actor,command,fields});
-  async function press(actor,[code,key,keyCode],hold=105){
-    await rpc(actor,'keyboard',{code,key,keyCode,location:0,down:true});
+  const keyEvent=(actor,[code,key,keyCode],down)=>rpc(actor,'keyboard',{code,key,keyCode,location:0,down});
+  async function press(actor,key,hold=105){
+    await keyEvent(actor,key,true);
     await delay(hold);
-    await rpc(actor,'keyboard',{code,key,keyCode,location:0,down:false});
+    await keyEvent(actor,key,false);
     await delay(105);
   }
   const playback=()=>page.evaluate(()=>events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback);
@@ -68,8 +69,7 @@ export async function verifyTh03SelectionReplay({frames:[host,guest,spectator],p
   const results=[];
   for(let match=1;match<=2;match++){
     await wait(async()=>[await health(host),await health(guest)].every(h=>h.scene===3),'players in selection '+match,30000);
-    const entered=(await health(host)).gameFrame;
-    await wait(async()=>(await health(host)).gameFrame>=entered+75,'native selection finishes its input delay '+match,10000);
+    await wait(async()=>(await health(host)).selection>=0&&(await host.evaluate(pixelSample)).lit>0,'host paints selection '+match,10000);
     const initial=(await health(host)).selection;
     await press(0,down,250);
     await wait(async()=>{const h=await health(host);return h.selection>=0&&(h.selection&15)!==(initial&15);},'host moves native cursor '+match+' from '+initial,6000);
@@ -126,7 +126,36 @@ export async function verifyTh03SelectionReplay({frames:[host,guest,spectator],p
       return viewer.lit>0&&player.hash===viewer.hash;
     },'WIN dialogue finishes drawing on the spectator',15000);
     await (await spectator.$('#canvas')).screenshot({path:resolve(out,'win-'+match+'.png')});
-    await wait(async()=>{
+    if(match===1){
+      await Promise.all([track(host),track(guest)]);
+      // Use Z to dismiss, and hold the other seat's alternate palette key
+      // across the same transition. Neither may lock the invisible selector.
+      await keyEvent(0,confirm,true);
+      await keyEvent(1,alternate,true);
+      try{
+        await wait(async()=>{
+          const states=await Promise.all([health(host),health(guest)]);
+          return states.every(h=>h.scene===3&&h.selection>=0)&&
+            (await host.evaluate(pixelSample)).lit>0&&(await guest.evaluate(pixelSample)).lit>0;
+        },'both players see the rematch selector',15000);
+        const traces=await Promise.all([stopTrack(host),stopTrack(guest)]);
+        await writeFile(resolve(out,'win-to-selection.json'),JSON.stringify(traces));
+        for(const samples of traces){
+          const first=samples.find(s=>s.scene===3),visible=samples.find(s=>s.scene===3&&s.lit>0);
+          assert(first&&visible,'the new selection is painted');
+          assert(visible.frame-first.frame<=2,'selection must paint without its original 46-tick black hold');
+          assert(visible.at-first.at<=150,'selection must become visible within 150 ms on the local room');
+        }
+        await delay(1100);
+        for(const h of await Promise.all([health(host),health(guest)])){
+          assert.equal(h.scene,3);
+          assert.equal(h.selection&0x300,0,'the WIN input did not choose either player');
+        }
+        await wait(()=>matchesSelection(0),'spectator sees both players unlocked after WIN',10000);
+      }finally{
+        await Promise.all([keyEvent(0,confirm,false),keyEvent(1,alternate,false)]);
+      }
+    }else await wait(async()=>{
       if((await health(host)).scene===3)return true;
       if((await health(host)).scene===12)await press(0,dismiss);
       return false;

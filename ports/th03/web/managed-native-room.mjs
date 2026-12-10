@@ -3,6 +3,7 @@ import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
 import {createManagedTransport} from './managed-transport.mjs';
 import {createNativeMatch} from './native-match.mjs';
 import {createRollbackMatch} from './native-match-rollback.mjs';
+import {createRoomSelectionInput} from './native-versus-input.mjs';
 import {queueConfirmedAudio,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 import {prepareRoomChannel} from './native-room-start.mjs';
 import {packTouch,MAX_INPUT} from './touch-input.js';
@@ -25,7 +26,7 @@ let spectatorGestures,spectatorPause,spectatorPaint,spectatorSelection,roomRecor
 let roomLoad,advance,recoveryTasks;
 let musicLevel=1,effectsLevel=1,effectsGain;
 const canvas = () => document.querySelector('#canvas');
-let frameImage,frameBuffer,framePointer,drawnEngine,drawnFrame,drawnRollbacks,drawnCanvas,drawnPhase;
+let frameImage,frameBuffer,framePointer,drawnEngine,drawnFrame,drawnRollbacks,drawnCanvas,drawnPhase,drawnSelection;
 let activePauseSurface,drawnPause;
 function drawPause(pause,state){
  if(state?.owner==null){
@@ -90,6 +91,7 @@ function draw(){
    const context=target.getContext('2d',{alpha:false}),buffer=engine.HEAPU8.buffer;
    if(frameBuffer!==buffer||framePointer!==pointer){frameBuffer=buffer;framePointer=pointer;frameImage=new ImageData(new Uint8ClampedArray(buffer,pointer,640*400*4),640,400);}
    context.putImageData(frameImage,0,0);
+   drawnSelection=engine._th03_classic_selection_state()>=0;
    if(roomHitboxes){drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());drawHitPoint(context,engine._th03_classic_point_x2(),engine._th03_classic_point_y2());}
    else if(replayPlayer&&localPoint)drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());
    drawnEngine=engine;drawnFrame=frame;drawnRollbacks=rollbacks;drawnCanvas=target;drawnPhase=phase;frames++;
@@ -308,8 +310,10 @@ export const managedAPI={
   setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(1);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
   bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
   bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
+  engine._th03_classic_enable_live_selection();
   bootToSelection(engine,bgm);
   const input=globalThis.__eaglerPC98Input;
+  const selectionInput=createRoomSelectionInput();
   input.menuPointer=menuPointer;
   const sessionURL=new URL(options.netplayUrl),session=sessionURL.searchParams.get('room')+'/'+sessionURL.searchParams.get('run');
   const restartVote=false;
@@ -352,7 +356,7 @@ export const managedAPI={
   const rollback=options.netplayAdonisMode===0,factory=rollback?createRollbackMatch:createNativeMatch;
   const onShot=rollback?prepareShot(engine):undefined;
   const confirmedAudio=rollback?queueConfirmedAudio(commands=>{bgm.commands(commands);play(synthesizeConfirmedAudio(native,commands));},{onError:report}):undefined;
-  match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const playing=engine._th03_classic_scene()===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=input.sample({play:playing});if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{restartVote,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
+  match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const scene=engine._th03_classic_scene(),playing=scene===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=selectionInput(input.sample({play:playing}),scene,drawnEngine===engine&&drawnSelection);if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{restartVote,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
    onConfirmedInput(frame,inputs,meta){
     if(meta?.restartRequested)globalThis.__eaglerPC98Emit({event:'runtime-info',netplayRestartRequested:true});
     if(meta.scene===3){
