@@ -1046,8 +1046,11 @@ export class EaglerRuntimeAdapter {
   /** return-room：对局结束后把画面交回原生主菜单（BRO 没有单独的标题界面，
    *  主菜单就是 stage menu，见 game/THlib/UI/title.lua:3）。 */
   _cmdReturnRoom() {
-    // The managed Relay gives every approved restart a new signaling ticket.
-    // Stop consuming the retired run before rendering the room title again.
+    // Round12：对齐 eagler 端口 f7814a8d2——managed Relay 每次批准的重启都发
+    // 新 signaling ticket；return-room 不清退上一局 run，旧 multi / _relaySignal
+    // 会继续消费已退役 run 的信令（正常「结算→返回房间→再开一局」流程即可触发）。
+    // 注意：游戏内回主菜单走 observeStage→noteReturnedToMenu（另一条路径），
+    // 那里刻意保留 multi 供 rematch 复用，本清理只作用于显式 return-room 命令。
     if (this._relaySignal && this.multi) {
       const previous = this.multi;
       this.multi = null;
@@ -1168,6 +1171,14 @@ export class EaglerRuntimeAdapter {
       this.multiStarted = false;
       this.matchArmed = false;
       this._resetBossClearState();
+      // Round18：multi.reset()（Lua BRO_net_reset）会把 S.stage 强制重置为
+      // 'TH06@BossRush'，并且不触碰 BRO_STAGE_QUEUE 的 M.enabled/M.index。
+      // 首局的 applyRoomOptions 发生在 _cmdLaunch（reset 之前），重开时若不
+      // 重放，startMatch(undefined) 回退到 getState().stage 已是 TH06 —— 房主
+      // 选的独立章节（AEX/BadApple）或队列首关全丢，且队列状态与实际关卡错配。
+      // BRO_room_setup 幂等（stage_queue.lua:70-140），reset 后重放一次即可让
+      // S.stage / systems / queue / legacy 重新指向房主所选入口。
+      this.applyRoomOptions();
       this.applyNetplaySlots();
       // 重开一局同样要重新走会话握手：multi.reset() 刻意不清 sessionGate
       // （首局停在 committed），若不重发 hello，契约校验与 D/P commit 都不再发生。
@@ -1233,7 +1244,8 @@ export class EaglerRuntimeAdapter {
       // 基准使分叉永远追不平 → 「无限过场 + 卡顿 + 移动不同步」三症状。
       // eagler 严格 lockstep + journal 快照从不需要「重进关卡」恢复；对齐 eagler
       // 必须关掉这条自动升级路径。核心 multiplayer.mjs:322 本就把 autoFullReplay
-      // 设为 opt-in（默认关），此处对齐该默认，仅显式 true 才开启。
+      // 设为 opt-in（默认关），此处对齐该默认，仅显式 true 才开启。分叉仍由轻量
+      // 回滚（rollback）+ DIGEST 检测处理，posSync 做位置纠偏。
       autoFullReplay: n.autoFullReplay === true,
       // 对齐 eagler：SessionGate 会话契约握手 + 实测 RTT D/P 栅栏 + 暂停同步。
       sessionGate: n.sessionGate !== false,   // 默认开（显式 false 才关）
@@ -1285,11 +1297,6 @@ export class EaglerRuntimeAdapter {
         this.multi = this._createMulti(mod, np);
       }
       const multi = this.multi;
-      if (this._relaySignal && this.Module) {
-        globalThis.Module = this.Module;
-        this.Module.eaglerOptions = this.config.options;
-        this._installTransportGlobal();
-      }
       // eagler relay：DC open 后必须回报 rtc-ready，否则 route 选路超时会关掉
       // 所有信令 socket（netplay-relay.mjs:1369-1394 / :1021-1025）。
       if (this._relaySignal && typeof multi.on === 'function' && !this._rtcReadyWired) {
@@ -1478,8 +1485,6 @@ export class EaglerRuntimeAdapter {
     if (type === 'route') {
       const prevRoute = this.netplayRoute;
       this.netplayRoute = message.mode === 'rtc' ? 'rtc' : (message.mode || null);
-      globalThis.__eaglerNetplayTransport = this.netplayRoute || 'connecting';
-      globalThis.__eaglerNetplayPath = globalThis.__eaglerNetplayTransport;
       if (message.mode === 'failed') {
         this.netplayWiring = { ...(this.netplayWiring || {}), routeFailed: true, reason: message.reason || 'route-failed' };
         // 之前只写状态字段、无行为（routeFailed 全仓仅测试读取）：relay 判路失败时
@@ -1518,11 +1523,6 @@ export class EaglerRuntimeAdapter {
     if (multi.role === 'host' && multi.stats) multi.stats.lastRemoteFrame = -1;
     this._gateArmed = true;
     this._gateOpened = false;
-    if (this._relaySignal) {
-      multi.on('gate-open', () => {
-        if (this.multi === multi) globalThis.__eaglerNetplayLanActive = true;
-      });
-    }
     if (multi.role !== 'host' || typeof multi.on !== 'function' || this._gateOpenWired) return;
     this._gateOpenWired = true;
     multi.on('input', () => {
@@ -1547,6 +1547,9 @@ export class EaglerRuntimeAdapter {
     if (multi.role !== 'host' || typeof multi.beginRouteSurvey !== 'function') return;
     try {
       const report = await multi.beginRouteSurvey({ applyDelay: false });
+      // 探测在途期间 this.multi 可能已被换掉（重开/换房/重新 configure）；旧的
+      // multi A 若继续 setDelay + hostCommitSession，会带上 A 的 session 契约
+      // 污染新会话。对齐 eagler 端口：await 后必须确认仍是同一个 multi。
       if (this.multi !== multi) return;
       const dp = typeof multi.computeDelayProbe === 'function'
         ? multi.computeDelayProbe(report) : null;
@@ -1590,11 +1593,6 @@ export class EaglerRuntimeAdapter {
   stepNetplayFrame(frame) {
     const multi = this.multi;
     if (!multi || typeof multi.stepGame !== 'function') return { advanced: false, reason: 'no-multi' };
-    // The receive frontier starts at frame 1. During connection setup the peer
-    // cannot send input, so keep the frame number until the channel opens.
-    if (multi.gate?.gated && !multi.gate.opened && multi.net && !multi.net.ready) {
-      return { advanced: false, reason: 'waiting-for-input-channel' };
-    }
     // 暂停同步：每帧探测本机 Lua pause_menu 状态变化，广播 PAUSE/RESUME 给对端
     // （ESC 是纯 Lua 本地行为、不进 KEY_BIT，必须从 Lua 侧读状态再走网络）。
     this._bossClearFrame = frame | 0;
@@ -1815,11 +1813,9 @@ export class EaglerRuntimeAdapter {
       predictionLimit: Number.isFinite(o.netplayPredictionLimit) ? o.netplayPredictionLimit : null,
       // 3BF：把回滚开关接进正式房间。此前门面从不 arm，预测纠错与 DIGEST 分叉
       // 事件只入队不消费 —— 多人一旦出现预测推翻就永久分叉、无人修正。
-      // 轻量回滚默认开启（只回滚玩家/计分状态，边界见 PROBE_3K），可用
-      // netplayRollback:false 显式关掉；关卡级全量重放昂贵，仍为显式 opt-in。
+      // 轻量回滚只保留「远端输入预测纠错」这一必要用途（对齐 eagler StoreRemoteInput）。
+      // DIGEST 分叉驱动回滚在本架构下是高频回滚根因，默认关闭，仅显式 true 恢复。
       rollback: o.netplayRollback !== false,
-      // 架构级根治：DIGEST 全对象哈希分叉→整槽回滚是高频回滚根因（eagler 无此机制），
-      // 默认关闭，仅显式 true 恢复；远端输入预测纠错回滚（rollback）保留。
       reactToDivergence: o.netplayReactToDivergence === true,
       // 实机严重 bug 根治：fullReplay 恢复要 BRO_enter_stage 重进关卡，自动触发
       // 会造成无限加载过场 + 卡顿 + 移动分叉永不收敛（详见 _multiOptions 注释）。
@@ -2281,6 +2277,10 @@ export class EaglerRuntimeAdapter {
     // 默认桥：把 BRO 门面的输入收发暴露成最小 transport 面（方法名接入时核对）。
     const self = this;
     const bridge = {
+      // Round12：对齐 eagler 端口（提交 f7814a8d2）——launcher 连接 HUD
+      // （runtime-diagnostics-model.mts:238）强依赖 peers Map 的 inputOpen/
+      // controlOpen 判定 allReady。BRO 旧桥缺 peers、且 ready 用 !!net 过弱，
+      // 走默认桥时 HUD 永久停在「等待连接」并误判正常对端断线。
       get ready() { return self.multi?.net?.ready === true; },
       get peers() {
         const multi = self.multi;
@@ -2291,7 +2291,7 @@ export class EaglerRuntimeAdapter {
         for (const [player, connection] of connections) {
           // BRO uses one reliable data channel for control and inputs.
           const open = connection.ready && multi.gate.opened;
-          result.set(player, {pc: connection.pc, inputOpen: open, controlOpen: open});
+          result.set(player, { pc: connection.pc, inputOpen: open, controlOpen: open });
         }
         return result;
       },
