@@ -5,19 +5,19 @@ import {join, resolve} from 'node:path';
 import {nativeRuntimeGeneration, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
 const [port, installation, manifest, destination, emulator, ...emulatorArgs] = process.argv.slice(2);
-assert(['th08-mp', 'th10-mp', 'th13-mp', 'th14-mp', 'th15-mp', 'th17-mp'].includes(port) && installation && manifest && destination && (!emulatorArgs.length || emulator),
+assert(['th08-mp', 'th10-mp', 'th11-mp', 'th13-mp', 'th14-mp', 'th15-mp', 'th17-mp'].includes(port) && installation && manifest && destination && (!emulatorArgs.length || emulator),
   'Usage: check-native-entry.mjs PORT INSTALL MANIFEST OUTPUT [EMULATOR [ARGS...]]');
 const root = resolve(installation), output = resolve(destination), product = port.replace('-', '');
 const build = JSON.parse(await readFile(join(root, 'native-build.json'), 'utf8'));
 assert.equal(build.product, product);
-assert.match(build.target, /^linux-(?:x64|arm64)$/);
+assert.match(build.target, /^linux-(?:x86|x64|arm64|arm)$/);
 const [prepared] = await packageNativeRuntimes({product, sources:{native:build},
   packages:[{root, target:build.target, entry:build.entry, installManifest:resolve(manifest)}]}, output);
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SDL_')));
 const unavailableDriver = 'native-entry-not-a-driver';
 Object.assign(env, {SDL_VIDEO_DRIVER:unavailableDriver, SDL_VIDEODRIVER:unavailableDriver,
   SDL_AUDIO_DRIVER:'dummy', SDL_AUDIODRIVER:'dummy'});
-const launcherStyle = ['th08-mp', 'th10-mp'].includes(port);
+const launcherStyle = ['th08-mp', 'th10-mp', 'th11-mp'].includes(port);
 const [contentFlag, saveFlag] = launcherStyle ? ['--content', '--save'] : ['--data-dir', '--save-dir'];
 const run = entry => {
   const args = [contentFlag, join(output, 'missing-content'), saveFlag, join(output, 'save')];
@@ -29,7 +29,7 @@ const run = entry => {
 const valid = run(prepared.entry);
 await writeFile(join(output, 'valid-package.log'), valid);
 assert.doesNotMatch(valid, /Native Runtime:/);
-if (!launcherStyle) {
+if (!launcherStyle || port === 'th11-mp') {
   assert.equal(valid.trim(), `${unavailableDriver} not available`);
 } else {
   assert.match(valid, /SDL|video|Cannot (?:open|initialize)/i);

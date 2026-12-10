@@ -18,7 +18,7 @@ const inside = (root, path) => {
 };
 const safePath = path => typeof path === 'string' && path.length <= 256 && path.split('/').every(part =>
   /^[A-Za-z0-9][A-Za-z0-9._+ -]*$/.test(part) && !/[. ]$/.test(part));
-const targetName = value => typeof value === 'string' && /^[a-z][a-z0-9_]*-(?:x86|x64|arm64)$/.test(value);
+const targetName = value => typeof value === 'string' && /^[a-z][a-z0-9_]*-(?:x86|x64|arm64|arm)$/.test(value);
 
 function compatibilityOf(value) {
   if (value === undefined) return undefined;
