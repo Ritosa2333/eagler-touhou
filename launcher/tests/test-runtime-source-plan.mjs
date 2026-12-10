@@ -228,7 +228,12 @@ test("release planning separates publication changes from game compilation", asy
       .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));
     const expected = [{game:"th03",rebuild:true,resources:false,testOnly:true}];
     await put("tools/ports/th03-native-probe/apply_visual_effects.py", "# patch the core");
-    assert.deepEqual(th03Only(commit()),expected);
+    await put("ports/th03/runtime.cpp", "// unpublished test game source changes");
+    const th03Head = commit();
+    assert.deepEqual(th03Only(th03Head),expected);
+    const unpublished = plan(th03Head, th03Base);
+    assert.deepEqual(unpublished.updates, [], 'an existing unpublished test game does not enter a deployed-site update');
+    assert.deepEqual(unpublished.deferredUpdates, [{game:'th03',reason:'unpublished game requires approved resource metadata'}]);
     await put("common/contracts/th03/story-languages.mjs", "// TH03 metadata");
     const metadata = commit();
     assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))

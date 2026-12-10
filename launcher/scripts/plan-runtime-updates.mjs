@@ -112,6 +112,7 @@ if (contentPackagingChanged || unpublishedImports) {
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
+const deferredUpdates = [];
 const releasedFiles = new Set(releaseManifestFile
   ? JSON.parse(readFileSync(releaseManifestFile, "utf8")).files.map(file => file.path)
   : []);
@@ -223,6 +224,10 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     if (game === "th12" && reporterChanged && ownerChanges.length === 0) recipe = "crash-reporter";
   }
   if (rebuild || resources || runtimeAssemblyChanged || game === importGame) {
+    if (siteManifestFile && !published && previousProduct && product.testOnly && !product.importOnly) {
+      deferredUpdates.push({game, reason: 'unpublished game requires approved resource metadata'});
+      continue;
+    }
     updates.push({
       game,
       rebuild: rebuild || game === "th075" && resources || game === importGame,
@@ -235,4 +240,5 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   }
 }
 
-console.log(JSON.stringify({ base, head, updates, removedGames, ...(importGame && !publishedGames[importGame] ? {importOnlyAddition: importGame} : {}) }, null, 2));
+console.log(JSON.stringify({ base, head, updates, removedGames, ...(deferredUpdates.length ? {deferredUpdates} : {}),
+  ...(importGame && !publishedGames[importGame] ? {importOnlyAddition: importGame} : {}) }, null, 2));
