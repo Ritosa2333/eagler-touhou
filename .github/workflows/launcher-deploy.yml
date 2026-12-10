@@ -24,12 +24,16 @@ on:
         description: 'Maintenance: add an import-only beta or its multiplayer Runtime'
         required: false
         type: string
+      hosted_game:
+        description: 'Maintenance: add a hosted beta with verified resource metadata'
+        required: false
+        type: string
       candidate_commit:
-        description: 'Reviewed main commit for an import-only addition'
+        description: 'Reviewed main commit for a game addition'
         required: false
         type: string
       base_release:
-        description: 'Verified production release ID for an import-only addition'
+        description: 'Verified production release ID for a game addition'
         required: false
         type: string
 
@@ -127,6 +131,7 @@ jobs:
         env:
           REVISION: ${{ steps.source.outputs.revision }}
           IMPORT_GAME: ${{ inputs.import_game }}
+          HOSTED_GAME: ${{ inputs.hosted_game }}
           REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
           REVIEWED_BASE: ${{ inputs.base_release }}
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
@@ -149,10 +154,12 @@ jobs:
             "${LAUNCHER_PRODUCTION_ORIGIN%/}/site-manifest.json" -o "$site"
           printf '%s' "$base" > "$RUNNER_TEMP/base-release.json"
           selection=()
-          if [[ -n "$IMPORT_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_GAME" =~ ^[a-z0-9]+$ ]]
+          if [[ -n "$IMPORT_GAME$HOSTED_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${IMPORT_GAME:-$HOSTED_GAME}" =~ ^[a-z0-9]+$ ]]
+            [[ -z "$IMPORT_GAME" || -z "$HOSTED_GAME" ]]
             [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
             selection+=("$IMPORT_GAME")
+            if [[ -n "$HOSTED_GAME" ]]; then selection+=("$HOSTED_GAME"); fi
           fi
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
@@ -181,9 +188,10 @@ jobs:
           echo 'needed=true' >> "$GITHUB_OUTPUT"
           printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
-          if ! jq -e '.removedGames == [] and all(.updates[]; .rebuild and
-            ((.newGame == false) or (.managedImport == true and .testOnly == true and .resources == false)) and
-            ((.resources == false) or (.game == "th075") or (.game == "th06") or (.game == "th07")))' \
+          if ! jq -e --arg hosted "$HOSTED_GAME" '.removedGames == [] and all(.updates[]; .rebuild and
+            (((.newGame == false) or (.managedImport == true and .testOnly == true and .resources == false)) and
+            ((.resources == false) or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
+            (.game == $hosted and .newGame == true and .testOnly == true and .managedImport == false and .resources == true)))' \
             "$RUNNER_TEMP/release-plan.json" >/dev/null; then
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
             exit 1

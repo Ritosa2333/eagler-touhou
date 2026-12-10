@@ -348,7 +348,28 @@ if (runtimeOption) {
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
       }
-      await copyFile(resolve(resources, entry.package.descriptor), resolve(appRoot, entry.package.descriptor));
+      if (!externalInventoryOption) throw new Error(`${game}: first publication requires verified resource inventory`);
+      const {validatePackageDescriptor, canonicalPackagePayload} = await import('../package/package-descriptor.mjs');
+      const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+      const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+      const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+      const product = PRODUCT_GAMES[game];
+      const data = descriptor.files[product.package.dataFileId];
+      if (descriptor.game !== game || descriptor.revision !== entry.package.revision ||
+          descriptor.runtimeRequirement?.protocol !== runtimeRelease.protocol || descriptor.runtimeRequirement?.target !== game ||
+          descriptor.revision !== createHash('sha256').update(canonicalPackagePayload(descriptor)).digest('hex').slice(0, 16) ||
+          descriptor.runtimeRequirement?.dataLayout !== runtimeRelease.games[game].dataLayout ||
+          descriptor.runtimeRequirement?.dataFile !== product.package.dataFileId ||
+          data?.target !== product.package.dataTarget || data.bytes !== entry.gameData.bytes || data.sha256 !== entry.gameData.sha256) {
+        throw new Error(`${game}: first publication resources disagree with its Runtime or DATA identity`);
+      }
+      for (const file of Object.values(descriptor.files).flatMap(file => [file, ...(file.parts || [])])) {
+        if ((!file.source.startsWith(`games/${game}/`) && !file.source.startsWith('shared/')) ||
+            !isDeepStrictEqual(inventory['/' + file.source], {bytes:file.bytes, sha256:file.sha256})) {
+          throw new Error(`${game}: first publication resource is missing from verified inventory: ${file.source}`);
+        }
+      }
+      await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
       hostManifest.games[game] = entry;
       catalog.games[game] = entry.package;
     }

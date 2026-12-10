@@ -234,6 +234,13 @@ test("release planning separates publication changes from game compilation", asy
     const unpublished = plan(th03Head, th03Base);
     assert.deepEqual(unpublished.updates, [], 'an existing unpublished test game does not enter a deployed-site update');
     assert.deepEqual(unpublished.deferredUpdates, [{game:'th03',reason:'unpublished game requires approved resource metadata'}]);
+    const hosted = JSON.parse(execFileSync(process.execPath, [script, th03Base, th03Head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json'), '', 'th03'], {encoding:'utf8'}));
+    assert.equal(hosted.hostedAddition, 'th03');
+    assert.deepEqual(hosted.updates, [{game:'th03', rebuild:true, resources:true, testOnly:true, newGame:true, managedImport:false}]);
+    assert.throws(() => execFileSync(process.execPath, [script, th03Base, th03Head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json'), '', 'th08'], {stdio:'pipe'}),
+      'hosted maintenance cannot add an already published game');
     await put("common/contracts/th03/story-languages.mjs", "// TH03 metadata");
     const metadata = commit();
     assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))

@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame] = process.argv.slice(2);
-if (![4, 6, 7].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
-  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME]]");
+const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame, hostedGame] = process.argv.slice(2);
+if (![4, 6, 7, 8].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
+  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME [HOSTED_GAME]]]");
 }
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url), maxBuffer: 32 * 1024 * 1024 });
 git("merge-base", "--is-ancestor", base, head);
@@ -141,6 +141,10 @@ const multiplayerAdditions = Object.keys(publishedGames).filter(game =>
   nextCatalog.PRODUCT_GAMES[game]?.multiplayerRuntime && nextCatalog.PRODUCT_GAMES[game]?.testOnly &&
   isPublishedRuntime(publishedGames[game].runtime) && !publishedGames[game].multiplayerRuntime);
 const importGame = requestedImportGame || (multiplayerAdditions.length === 1 ? multiplayerAdditions[0] : null);
+if (hostedGame && (!siteManifestFile || importGame || publishedGames[hostedGame] || removedGames.length ||
+    !nextCatalog.PRODUCT_GAMES[hostedGame]?.testOnly || nextCatalog.PRODUCT_GAMES[hostedGame]?.importOnly)) {
+  throw new Error('Expected one unpublished hosted test game on the selected production base');
+}
 
 // A maintainer can prepare a program-only first publication on a pinned base.
 // The full-site packager is not run in this lane. Existing public resource
@@ -201,10 +205,10 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
   const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
-  const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;
+  const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   // A shared builder update does not introduce an unrelated unpublished title.
-  if (siteManifestFile && !published && game !== importGame && !ownerChanges.length && !gameConfigChanged &&
+  if (siteManifestFile && !published && game !== importGame && game !== hostedGame && !ownerChanges.length && !gameConfigChanged &&
       !productChanged && !contentChanged && !runtimeAssemblyChanged && !netplayRebuild) continue;
   if (importGame && game !== importGame &&
       (rebuild || contentChanged || languageChanged || runtimeAssemblyChanged ||
@@ -217,14 +221,17 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const firstImportPublication = !published && product.importOnly === true && product.testOnly === true &&
     product.localLanguageOptions?.length > 0 && product.localLanguageOptions.every(option => option.pack === null) &&
     Number.isSafeInteger(importIdentity?.bytes) && importIdentity.bytes > 0 && /^[a-f0-9]{64}$/.test(importIdentity.sha256);
-  const resources = importGame || firstImportPublication ? false : contentChanged || productChanged ||
-    !!previousContent && !isDeepStrictEqual(previousContent[game],nextContent[game]) || languageChanged;
+  const resources = game === hostedGame || (importGame || firstImportPublication ? false : contentChanged || productChanged ||
+    !!previousContent && !isDeepStrictEqual(previousContent[game],nextContent[game]) || languageChanged);
+  if (hostedGame && game !== hostedGame && (rebuild || resources || runtimeAssemblyChanged)) {
+    throw new Error(`${game}: an unrelated game change requires a separate release`);
+  }
   let recipe;
   if (variantsPublished && !resources && !nativeInputsChanged && !importGame) {
     if (game === "th12" && reporterChanged && ownerChanges.length === 0) recipe = "crash-reporter";
   }
   if (rebuild || resources || runtimeAssemblyChanged || game === importGame) {
-    if (siteManifestFile && !published && previousProduct && product.testOnly && !product.importOnly) {
+    if (siteManifestFile && !published && previousProduct && product.testOnly && !product.importOnly && game !== hostedGame) {
       deferredUpdates.push({game, reason: 'unpublished game requires approved resource metadata'});
       continue;
     }
@@ -233,7 +240,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
       rebuild: rebuild || game === "th075" && resources || game === importGame,
       resources,
       testOnly: product.testOnly === true,
-      newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),
+      newGame: game === hostedGame || !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),
       managedImport: product.importOnly === true,
       ...(recipe ? {recipe} : {}),
     });
@@ -241,4 +248,5 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
 }
 
 console.log(JSON.stringify({ base, head, updates, removedGames, ...(deferredUpdates.length ? {deferredUpdates} : {}),
+  ...(hostedGame ? {hostedAddition: hostedGame} : {}),
   ...(importGame && !publishedGames[importGame] ? {importOnlyAddition: importGame} : {}) }, null, 2));
