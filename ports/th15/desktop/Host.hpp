@@ -26,6 +26,8 @@ void th15_loop_start();
 const char* th15_error();
 int th15_save_scores();
 void th15_render_scale(unsigned scale);
+void th15_music_enabled(unsigned enabled);
+void th15_set_native_volume(float music,float effects);
 const char* eagler_replay_inspect(const unsigned char* bytes, unsigned size);
 int eagler_replay_open(const char* path, unsigned stage);
 }
