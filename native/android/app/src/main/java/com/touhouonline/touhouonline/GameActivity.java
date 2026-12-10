@@ -69,7 +69,7 @@ public final class GameActivity extends SDLActivity {
         setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
-            if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+            if(!"th10".equals(launch.getString("game")) && !"th11".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
             preferenceFile=new File(launch.getString("uiState"));
             configurePresentationRate();
         }

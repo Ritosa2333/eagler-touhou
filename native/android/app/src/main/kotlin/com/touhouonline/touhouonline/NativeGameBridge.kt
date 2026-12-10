@@ -62,7 +62,7 @@ class NativeGameBridge(private val activity: Activity) {
                 if(disposed)return@execute
                 check(!gameRunning()) { "Game process is still running" }
                 val launch = JSONObject(values)
-                require(launch.getString("game") == "th10")
+                require(launch.getString("game") in setOf("th10", "th11"))
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)
                 if (!launch.isNull("replayPath")) require(privateFile(launch.getString("replayPath")).isFile)
@@ -140,10 +140,12 @@ class NativeGameBridge(private val activity: Activity) {
     private fun prepareFonts(root: File) {
         val stamp = activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime.toString()
         val marker = File(root, "fonts-version")
-        if (marker.isFile && marker.readText() == stamp) return
+        val cp932 = File(root, "fonts/cp932.bin")
+        if (marker.isFile && marker.readText() == stamp && cp932.isFile) return
         for ((asset, target) in listOf("msgothic.ttc" to "fonts/msgothic.ttc", "unifont.otf" to "unifont.otf", "blend.bin" to "fonts/blend.bin", "codepages.bin" to "fonts/codepages.bin")) {
             write(File(root, target), activity.assets.open(asset).use { it.readBytes() })
         }
+        write(cp932, activity.assets.open("cp932.bin").use { it.readBytes() })
         val loader = FlutterInjector.instance().flutterLoader()
         for (language in listOf("sc", "jp")) for (weight in listOf(600,700)) {
             val key = loader.getLookupKeyForAsset("assets/fonts/touch-$language-$weight.ttf")

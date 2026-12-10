@@ -43,8 +43,8 @@ android {
             require(abiFilters.isNotEmpty()) { "Native runtimes support android-arm64 and android-x64" }
         }
         externalNativeBuild { cmake {
-            arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=th10", "-DBUILD_TESTING=OFF", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
-            targets.add("th10")
+            arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=th10;th11", "-DBUILD_TESTING=OFF", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
+            targets.addAll(listOf("th10", "th11"))
         } }
 
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).

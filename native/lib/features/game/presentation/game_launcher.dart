@@ -151,13 +151,14 @@ class NativeGameRuntime implements GameLauncher {
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.android ||
-        game.id != 'th10' ||
+        !const {'th10', 'th11'}.contains(game.id) ||
         multiplayer ||
         dataPath == null ||
         userDataPath == null) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
     final started = await NativeGameSession().launch(
+      game: game.id,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,
       userDataPath: userDataPath,

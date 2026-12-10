@@ -1326,7 +1326,7 @@
     "th11": {
       "normal": "ports/th11",
       "multiplayer": "ports/th11-mp",
-      "base": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+      "base": "d52d56ed4a5adbd6c0cc117e320331ab1da67653",
       "history": [
         {
           "kind": "manual",
@@ -1503,6 +1503,38 @@
             "ports/th11-mp/web/tests/cpp/ecl-control.test.mjs"
           ],
           "note": "全目录来源经逐项审阅和双父写回，高刷检查接入拆分后的显示循环。原生接线与设备音频已有对应，保留多人渲染、席位输入、回滚、观战、录像及音频诊断。普通版原生练习适配沿其宿主维护，原生多人继续关闭练习，网页普通练习构建沿用现有入口。"
+        },
+        {
+          "kind": "manual",
+          "base": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+          "source": "d52d56ed4a5adbd6c0cc117e320331ab1da67653",
+          "targetHead": "57f50b5d0a1b97fbc587d05ab2f6170afa7e9cbd",
+          "paths": [
+            "ports/th11-mp/CMakeLists.txt",
+            "ports/th11-mp/CMakePresets.json",
+            "ports/th11-mp/desktop/Host.hpp",
+            "ports/th11-mp/desktop/Main.cpp",
+            "ports/th11-mp/docs/DEVELOPMENT.md",
+            "ports/th11-mp/portable/build.mjs",
+            "ports/th11-mp/portable/sdl/Renderer.cpp",
+            "ports/th11-mp/portable/sdl/Renderer.hpp",
+            "ports/th11-mp/web/cpp/game/AnmGeometry.cpp",
+            "ports/th11-mp/web/cpp/game/AnmInterpreter.cpp",
+            "ports/th11-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th11-mp/web/cpp/game/EclOwner.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyCommands.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyEmitterCommands.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyStateCommands.cpp",
+            "ports/th11-mp/web/cpp/game/GameResources.cpp",
+            "ports/th11-mp/web/cpp/game/LaserState.hpp",
+            "ports/th11-mp/web/cpp/game/Localization.cpp",
+            "ports/th11-mp/web/cpp/game/RuntimeHost.hpp",
+            "ports/th11-mp/web/cpp/sdl/Application.cpp",
+            "ports/th11-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th11-mp/web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th11-mp/web/scripts/cpp/build.mjs"
+          ],
+          "note": "两版同步移除核心的 SDL 依赖并接入共享编译原语、语言资源、呈现和 Linux 多架构构建。练习、Android 与 Switch 宿主归普通版，多人版保留房间、观战及录像规则并接入自适应网络路径。"
         }
       ],
       "origin": {

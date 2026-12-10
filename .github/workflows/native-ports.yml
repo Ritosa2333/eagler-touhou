@@ -19,6 +19,8 @@ on:
       - 'ports/th09/**'
       - 'ports/th10/**'
       - 'ports/th10-mp/**'
+      - 'ports/th11/**'
+      - 'ports/th11-mp/**'
       - 'ports/th12/**'
       - 'ports/th12-mp/**'
       - 'ports/th13/**'
@@ -98,6 +100,14 @@ jobs:
           - { port: th09, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th10, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
           - { port: th10-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th11, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
+          - { port: th11, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
+          - { port: th11, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th11, preset: linux-arm32, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
+          - { port: th11-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
+          - { port: th11-mp, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
+          - { port: th11-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th11-mp, preset: linux-arm32, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
           - { port: th15, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
           - { port: th15, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th15-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
@@ -146,7 +156,7 @@ jobs:
             ports/${{ matrix.port }}
             ports/th17/tests/native
       - uses: actions/setup-node@v7
-        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
+        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th11-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
@@ -192,6 +202,7 @@ jobs:
             th08-mp) set -- "-DTH08_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th09) set -- "-DTH09_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th10-mp) set -- "-DTH10_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
+            th11-mp) set -- "-DTH11_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th12-mp) set -- "-DTH12_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th13-mp) set -- "-DTH13_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th14-mp) set -- "-DTH14_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
@@ -208,26 +219,22 @@ jobs:
           case "$PORT" in
             th08|th08-mp) ;;
             th09) ctest --test-dir "$build" -R '^th09\.(spectator-stream|room-services)$' --no-tests=error --output-on-failure ;;
-            th10|th10-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+            th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             *) ctest --test-dir "$build" --output-on-failure ;;
           esac
           case "$PORT" in
-            th08|th08-mp|th09|th10|th10-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
+            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
               cmake --install "$build" --prefix "$RUNNER_TEMP/native-install/$PORT" --component NativeRuntime
               ;;
           esac
           case "$PORT" in
-            th08|th08-mp|th09|th10|th10-mp)
-              if [ "$ARCH" = arm64 ]; then
-                qemu-aarch64 "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
-              else
-                "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
-              fi
+            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp)
+              ${{ matrix.emulator }} "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
               ;;
           esac
 
       - name: Check prepared native entry and file binding
-        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
+        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th11-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
         run: |
           node tools/ports/check-native-entry.mjs '${{ matrix.port }}' \
             "$RUNNER_TEMP/native-install/${{ matrix.port }}" \
@@ -307,7 +314,7 @@ jobs:
             cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$build" -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
             cmake --build "$build" --parallel 2
             case "$port" in
-              th10|th10-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+              th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             esac
             if [ "$port" = th10 ]; then
               debug="$build-debug"
@@ -336,6 +343,9 @@ jobs:
         include:
           - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th08, ports: 'th08 th08-mp th09', identity: true }
           - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th10, ports: 'th10 th10-mp th15 th15-mp' }
+          - { preset: windows-x86, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th11, ports: 'th11 th11-mp' }
+          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th11, ports: 'th11 th11-mp' }
+          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026', group: th11, ports: 'th11 th11-mp' }
           - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th13, ports: 'th13 th13-mp' }
           - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th14, ports: 'th14 th14-mp' }
           - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022', group: th16, ports: 'th16 th17 th17-mp' }
@@ -358,6 +368,8 @@ jobs:
             ports/th09
             ports/th10
             ports/th10-mp
+            ports/th11
+            ports/th11-mp
             ports/th13
             ports/th13-mp
             ports/th14
@@ -379,7 +391,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             cmake --build $build --config Release --parallel 2
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            if ($port -in @('th10', 'th10-mp', 'th13', 'th13-mp', 'th14', 'th14-mp', 'th15', 'th15-mp', 'th16', 'th17', 'th17-mp')) {
+            if ($port -in @('th10', 'th10-mp', 'th11', 'th11-mp', 'th13', 'th13-mp', 'th14', 'th14-mp', 'th15', 'th15-mp', 'th16', 'th17', 'th17-mp')) {
               ctest --test-dir $build -C Release --no-tests=error --output-on-failure
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
