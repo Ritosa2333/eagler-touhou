@@ -120,9 +120,13 @@ export class NetMesh {
   /** 把每条链路的事件汇聚成「一条 net」暴露给门面。 */
   _wirePeer(peer, remote) {
     peer.onOpen(() => this._emit('open', { player: remote }));
-    peer.onInput((frame, who, keys) => {
+    // Round14 缺口16：INPUT 的 who 必须是实际链路对端席位，不能信任包内自称的 player。
+    // full-mesh 是两两直连，每条链路上的输入只可能来自该链路的对端；若信包内 player，
+    // 任意席位可在 seatA↔seatB 链路上自称 seatC，污染 seatC 的 input history → DIGEST
+    // 分叉 + confirmed 前沿错乱。与控制帧(下方 onSession/onPause/onPacing)的重标同构。
+    peer.onInput((frame, _who, keys) => {
       this.stats.recv++; this.stats.lastFrame = frame;
-      this._emit('input', frame, who, keys);
+      this._emit('input', frame, remote, keys);
     });
     peer.onLoadout((who, text) => this._emit('loadout', who, text));
     peer.onReady((who, text) => this._emit('ready', who, text));
