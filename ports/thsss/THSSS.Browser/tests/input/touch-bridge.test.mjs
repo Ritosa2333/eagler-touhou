@@ -3,7 +3,7 @@ import test from "node:test";
 import { createKeyOwners } from "../../wwwroot/host/input/key-owners.mjs";
 import { createTouchBridge } from "../../wwwroot/host/input/touch-bridge.mjs";
 
-function harness(options = {}, surface = "play") {
+function harness(options = {}, surface = "play", viewport) {
   const sent = [];
   const keys = createKeyOwners((name, down) => sent.push([name, down]));
   const shifts = [];
@@ -14,6 +14,7 @@ function harness(options = {}, surface = "play") {
     keys,
     surface: () => scene.value,
     options: () => options,
+    viewport,
     shift(x, y, unlimited) {
       shifts.push([x, y, !!unlimited]);
       return acceptShift;
@@ -85,6 +86,43 @@ test("a play drag shifts along the path and clears on lift", () => {
   play.bridge.direct({ type: "up", id: 1, x: 0.22, y: 0.5 });
   play.bridge.presented();
   assert.equal(play.shifts.length, 1);
+});
+
+test("equal screen drags have equal sensitivity in every playfield direction", () => {
+  for (const [width, height] of [[390, 720], [920, 420], [640, 480]]) {
+    const fit = Math.min(width / 640, height / 480);
+    for (const mode of ["touch", "touch-unlimited"]) {
+      for (const focus of [false, true]) {
+        const { bridge, shifts } = harness({ touchMovementMode: mode, touchSensitivity: 100 }, "play", () => ({ width, height }));
+        bridge.controls({ focusEnabled: focus });
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
+          const x = 0.5 + dx / width;
+          const y = 0.5 + dy / height;
+          bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+          bridge.direct({ type: "move", id: 1, x, y });
+          bridge.presented();
+          bridge.finishStep();
+          bridge.direct({ type: "up", id: 1, x, y });
+          const [actualX, actualY] = shifts.at(-1);
+          const scale = (focus && mode === "touch" ? 2 / 4.5 : 1) / fit;
+          assert.ok(Math.abs(actualX - dx * scale) < 0.001);
+          assert.ok(Math.abs(actualY - dy * scale) < 0.001);
+        }
+        assert.equal(shifts.length, 3);
+      }
+    }
+  }
+});
+
+test("menu swipe thresholds use the same screen distance on both axes", () => {
+  const [width, height] = [390, 720];
+  const { bridge, keys } = harness({}, "menu", () => ({ width, height }));
+  bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+  bridge.direct({ type: "move", id: 1, x: 0.5 + 16 / width, y: 0.5 });
+  assert.equal(keys.isDown("Right"), true);
+  bridge.direct({ type: "move", id: 1, x: 0.5, y: 0.5 + 16 / height });
+  assert.equal(keys.isDown("Right"), false);
+  assert.equal(keys.isDown("Down"), true);
 });
 
 test("focused drags reverse off a wall on the next step while still moving along it", () => {
