@@ -34,7 +34,7 @@ Future<ImportedGameResources> extractGameResources(
   Game game,
 ) async {
   final data = game.data!;
-  final supportsComponents = game.id == 'th11';
+  final supportsComponents = const {'th11', 'th12', 'th15'}.contains(game.id);
   final languages = game.settings.languages
       .map((language) => language.id)
       .toSet();
@@ -48,7 +48,7 @@ Future<ImportedGameResources> extractGameResources(
     final budget = _ExtractionBudget(game.packageMaxBytes);
     if (supportsComponents && manifest['schema'] == _languageSchema) {
       final id = _checkedLanguage(manifest['language'], languages);
-      _extractLanguage(zip, manifest, id, game.id, staging, budget);
+      await _extractLanguage(zip, manifest, id, game.id, staging, budget);
       return (hasData: false, components: {id: '$id/thcrap'});
     }
 
@@ -178,7 +178,7 @@ Future<Map<String, String>> _extractComponents(
       await _extractDeclared(zip, file, nested, budget);
       final pack = _GameZip.open(nested);
       try {
-        _extractLanguage(
+        await _extractLanguage(
           pack,
           pack.json('manifest.json'),
           id,
@@ -203,14 +203,14 @@ String _checkedLanguage(Object? id, Set<String> languages) {
   return id;
 }
 
-void _extractLanguage(
+Future<void> _extractLanguage(
   _GameZip zip,
   Map manifest,
   String id,
   String game,
   String staging,
   _ExtractionBudget budget,
-) {
+) async {
   final files = manifest['files'];
   if (manifest['schema'] != _languageSchema ||
       manifest['game'] != game ||
@@ -237,7 +237,21 @@ void _extractLanguage(
       throw _invalidArchive;
     }
     budget.consume(bytes);
-    zip.extract(path.substring(1), '$staging/$id$path', bytes);
+    final output = '$staging/$id$path';
+    zip.extract(path.substring(1), output, bytes);
+    if (game == 'th12') {
+      final digest = file['sha256'];
+      if (digest is! String ||
+          !_sha256Pattern.hasMatch(digest) ||
+          (await sha256.bind(File(output).openRead()).first).toString() !=
+              digest) {
+        throw _checksum;
+      }
+    }
+  }
+  if (game == 'th12' &&
+      !names.contains('/thcrap/th12/native-translations.bin')) {
+    throw _invalidArchive;
   }
 }
 

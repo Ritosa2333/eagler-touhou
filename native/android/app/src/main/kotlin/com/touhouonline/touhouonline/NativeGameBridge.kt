@@ -65,7 +65,8 @@ class NativeGameBridge(private val activity: Activity) {
                 if(disposed)return@execute
                 check(!gameRunning()) { "Game process is still running" }
                 val launch = JSONObject(values)
-                require(launch.getString("game") in setOf("th10", "th11"))
+                val game = launch.getString("game")
+                require(game in setOf("th10", "th11", "th12", "th15"))
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)
                 if (!launch.isNull("replayPath")) require(privateFile(launch.getString("replayPath")).isFile)
@@ -82,8 +83,8 @@ class NativeGameBridge(private val activity: Activity) {
                 launch.put("uiState",uiState.path)
                 val config = File(root, "touch-session.json")
                 write(config, touch.toString().toByteArray(Charsets.UTF_8))
-                val content = if (launch.getString("game") == "th11") {
-                    prepareTh11Content(root, launch)
+                val content = if (game != "th10") {
+                    prepareGameContent(root, game, launch)
                 } else root
                 launch.put("content", content.path).put("touchConfig", config.path)
                 launch.put("locale", if (language == 2) "ja" else if (language == 1) "en" else "zh-CN")
@@ -143,10 +144,15 @@ class NativeGameBridge(private val activity: Activity) {
         require(file.path.startsWith(root.path + File.separator)) { "Game paths must belong to this App" }
         return file
     }
-    private fun prepareTh11Content(shared: File, launch: JSONObject): File {
-        val content = File(shared.parentFile, "th11").apply { mkdirs() }
+    private fun prepareGameContent(shared: File, game: String, launch: JSONObject): File {
+        val content = File(shared.parentFile, game).apply { mkdirs() }
         linkContent(content, "fonts", File(shared, "fonts"))
         linkContent(content, "unifont.otf", File(shared, "unifont.otf"))
+        if (game == "th12") {
+            val tables = File(content, "native-tables.bin")
+            write(tables, activity.assets.open("native-th12-tables.bin").use { it.readBytes() })
+            linkContent(content, "msgothic.ttc", File(shared, "fonts/msgothic.ttc"))
+        }
         for ((entry, key) in listOf("music" to "musicPath", "thcrap" to "languagePath")) {
             val asset = if (launch.isNull(key)) null else privateFile(launch.getString(key))
             require(asset == null || asset.isDirectory) { "Missing $entry resources" }

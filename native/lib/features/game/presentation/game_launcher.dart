@@ -151,7 +151,7 @@ class NativeGameRuntime implements GameLauncher {
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.android ||
-        !const {'th10', 'th11'}.contains(game.id) ||
+        !const {'th10', 'th11', 'th12', 'th15'}.contains(game.id) ||
         multiplayer ||
         dataPath == null ||
         userDataPath == null) {

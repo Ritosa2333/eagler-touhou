@@ -69,7 +69,8 @@ public final class GameActivity extends SDLActivity {
         setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
-            if(!"th10".equals(launch.getString("game")) && !"th11".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+            String game = launch.getString("game");
+            if (!"th10".equals(game) && !"th11".equals(game) && !"th12".equals(game) && !"th15".equals(game)) throw new IllegalArgumentException("Unsupported game");
             preferenceFile=new File(launch.getString("uiState"));
             configurePresentationRate();
         }
@@ -90,25 +91,36 @@ public final class GameActivity extends SDLActivity {
     @Override protected String[] getArguments() {
         try {
             JSONObject preferences = launch.getJSONObject("preferences");
+            String game = launch.getString("game");
+            boolean th12 = "th12".equals(game);
+            boolean th15 = "th15".equals(game);
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
             ArrayList<String> args = new ArrayList<>();
             Collections.addAll(args, "--content", launch.getString("content"),
                 "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
-                "--touch-config", launch.getString("touchConfig"),
-                "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
-            if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
-            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
-            if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+                "--touch-config", launch.getString("touchConfig"));
+            if (th15) {
+                Collections.addAll(args, "--render-scale", preferences.optInt("renderScale", 1) == 2 ? "2" : "1");
+            } else {
+                Collections.addAll(args, "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
+                if (preferences.optBoolean("alwaysHitbox",false)) args.add("--always-hitbox");
+                if (preferences.optBoolean("frameLimit60Enabled",true) && !unpaced) args.add("--limit-presentation-to-60");
+                else if (th12) args.add("--high-refresh");
+                if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+            }
             if ("none".equals(preferences.optString("music"))) args.add("--no-music");
+            if (th12 && "ogg-full".equals(preferences.optString("music"))) args.add("--full-music");
             if (!launch.isNull("replayPath")) {
-                Collections.addAll(args, "--replay", launch.getString("replayPath"));
+                String replay = launch.getString("replayPath");
+                Collections.addAll(args, "--replay", th12 ? new File(replay).getName() : replay);
                 if (diagnostics != null && diagnostics.has("replayStage")) {
                     int stage = diagnostics.getInt("replayStage");
                     if (stage < 1 || stage > 7) throw new IllegalArgumentException("Invalid replay stage");
                     Collections.addAll(args, "--stage", Integer.toString(stage));
                 }
-                if (!unpaced) args.add("--paced");
+                if (!unpaced && !th15) args.add("--paced");
+                else if (unpaced && (th12 || th15)) args.add("--uncapped");
             }
             if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
                 Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());

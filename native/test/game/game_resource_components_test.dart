@@ -120,7 +120,8 @@ void main() {
   test(
     'release and standalone imports keep independent native mounts',
     () async {
-      final file = await import('release.zip', _release());
+      final release = _release();
+      final file = await import('release.zip', release);
       final chinese = await GameResources.nativeMounts(file, 'lang_zh-hans');
       expect(await File('${chinese.music}/th11_00.ogg').readAsBytes(), _music);
       expect(await File('${chinese.language}/th11/st01.msg').readAsBytes(), [
@@ -149,7 +150,7 @@ void main() {
       );
       expect(await GameResources.nativeMounts(file, 'lang_en'), english);
       expect(await GameResources.nativeMounts(file, 'lang_zh-hans'), chinese);
-      expect((await import('retry.zip', _release())).path, file.path);
+      expect((await import('retry.zip', release)).path, file.path);
       expect(await GameResources.nativeMounts(file, 'lang_en'), english);
     },
   );

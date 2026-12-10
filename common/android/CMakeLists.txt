@@ -61,7 +61,7 @@ FetchContent_MakeAvailable(json)
 if(EAGLER_ANDROID_ASSET_DIR)
     configure_file("${json_SOURCE_DIR}/LICENSE.MIT" "${EAGLER_ANDROID_ASSET_DIR}/licenses/json.txt" COPYONLY)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/imgui/LICENSE.txt" "${EAGLER_ANDROID_ASSET_DIR}/licenses/ImGui.txt" COPYONLY)
-    if(th11 IN_LIST android_ports)
+    if(th11 IN_LIST android_ports OR th15 IN_LIST android_ports)
         find_program(EAGLER_NODE_EXECUTABLE NAMES node REQUIRED)
         execute_process(
             COMMAND "${EAGLER_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/cp932.mjs"
@@ -70,6 +70,10 @@ if(EAGLER_ANDROID_ASSET_DIR)
     endif()
     if(th10 IN_LIST android_ports)
         configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE" "${EAGLER_ANDROID_ASSET_DIR}/licenses/fast_float.txt" COPYONLY)
+    endif()
+    if(th12 IN_LIST android_ports)
+        configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th12/src/native-tables.bin"
+            "${EAGLER_ANDROID_ASSET_DIR}/native-th12-tables.bin" COPYONLY)
     endif()
     configure_file("${sdl_SOURCE_DIR}/LICENSE.txt"
         "${EAGLER_ANDROID_ASSET_DIR}/licenses/SDL3.txt" COPYONLY)
@@ -82,10 +86,20 @@ if(EAGLER_ANDROID_ASSET_DIR)
 endif()
 
 foreach(port IN LISTS android_ports)
-    if(NOT port MATCHES "^th(10|11)$")
+    if(NOT port MATCHES "^th(10|11|12|15)$")
         message(FATAL_ERROR "Unknown Android game: ${port}")
     endif()
+    if(port STREQUAL "th12")
+        set(TH12_BUILD_SDL_HOST ON)
+        set(TH12_ENABLE_THPRAC ON)
+    endif()
     add_subdirectory("../../ports/${port}" "game/${port}")
+    if(port STREQUAL "th12")
+        target_include_directories(th12_sdl_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_compile_definitions(th12_sdl_host PRIVATE EAGLER_NATIVE_TOUCH=1)
+        target_link_libraries(th12_sdl_host PRIVATE nlohmann_json::nlohmann_json)
+        target_link_libraries(th12 PRIVATE GLESv3)
+    endif()
     target_sources(${port} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/input/NativeTouch.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/input/TouchPanels.cpp"
