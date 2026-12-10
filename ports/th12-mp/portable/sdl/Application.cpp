@@ -10,6 +10,8 @@
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #include <array>
+#include <cstdio>
+#include <string_view>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -122,12 +124,25 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #ifdef __EMSCRIPTEN__
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,"#screen");
 #endif
-    for(int i=1;i<argc;++i){const std::string arg=argv[i];
+    bool unsynchronized=false;
+    for(int i=1;i<argc;++i){const std::string_view arg=argv[i];
+        if(arg=="--help"){
+            std::puts("touhou12 [--data-dir DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--no-vsync] [--replay FILE [--uncapped] [--frame-times FILE]]"
+#ifdef TH12_NATIVE_ROOM
+                " [--room FILE]"
+#endif
+            );return SDL_APP_SUCCESS;
+        }
+        if(arg=="--no-vsync"||arg=="--uncapped")unsynchronized=true;
         if(arg=="--high-refresh")runtime_options.limit_presentation=false;
         if(arg=="--always-hitbox")runtime_options.always_hitbox=true;
         if(arg=="--no-thprac")runtime_options.thprac=false;
         if(arg=="--no-music")runtime_options.music=false;
         if(arg=="--full-music")runtime_options.full_music=true;
+        if(arg=="--thprac-locale"&&i+1<argc){
+            const std::string_view locale=argv[++i];
+            runtime_options.language=locale=="ja"?0:locale=="en"?2:1;
+        }
     }
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD))return failure(SDL_GetError());
     host::locate_data(argc,argv);
@@ -162,7 +177,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     }
     if(!active->context)return failure(std::string("GLES 3 / desktop OpenGL: ")+SDL_GetError());
 #ifndef __EMSCRIPTEN__
-    if(!eagler::presentation::ConfigureSwapSynchronization())return failure(SDL_GetError());
+    if(!eagler::presentation::ConfigureSwapSynchronization(unsynchronized))return failure(SDL_GetError());
 #else
     SDL_GL_SetSwapInterval(1);
 #endif
