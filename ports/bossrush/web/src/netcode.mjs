@@ -1341,7 +1341,9 @@ export class NetPeer {
   _rememberControl(kind, payload) {
     this._lastControlSnapshot[kind] = payload;
     // 交接进行中：额外缓冲带序号的帧，commit 后按序重放。
-    if (this.handoff && this.handoff.active) {
+    // Round10: 重放期间各 send* 会再次走到这里；跳过缓冲，避免把刚重放的帧
+    // 重新写进仍在 active 的 handoff（否则每重放一轮缓冲翻倍）。
+    if (this.handoff && this.handoff.active && !this._replayingControl) {
       this.handoff.bufferFrame(this._controlFrameSeq++, kind, payload);
     }
   }
@@ -1496,13 +1498,24 @@ export class NetPeer {
 
   /** 在新 DC 上按序重放关键控制帧（恢复对端延迟/起跑帧/位置/选择）。 */
   _replayControlFrames(frames) {
-    for (const f of frames) {
-      if (!this.dc || this.dc.readyState !== 'open') break;
-      if (f.kind === 'timing') this.sendTiming(f.payload.delay);
-      else if (f.kind === 'gate') this.sendGate(f.payload.startFrame);
-      else if (f.kind === 'pos') this.sendPos(f.payload.frame, f.payload.x, f.payload.y);
-      else if (f.kind === 'loadout') this.sendText(MSG.LOADOUT, f.payload.text);
-      else if (f.kind === 'digest' && f.payload) this.sendDigest(f.payload.frame, f.payload.hash, f.payload.objCount);
+    // 重放期间 sendSession/sendTiming 等会再次走到 _rememberControl；置守卫避免
+    // 把刚重放的帧重新写进仍在 active 的 handoff 缓冲（否则越重放越多）。
+    this._replayingControl = true;
+    try {
+      for (const f of frames) {
+        if (!this.dc || this.dc.readyState !== 'open') break;
+        if (f.kind === 'timing') this.sendTiming(f.payload.delay);
+        else if (f.kind === 'gate') this.sendGate(f.payload.startFrame);
+        else if (f.kind === 'pos') this.sendPos(f.payload.frame, f.payload.x, f.payload.y);
+        else if (f.kind === 'loadout') this.sendText(MSG.LOADOUT, f.payload.text);
+        else if (f.kind === 'digest' && f.payload) this.sendDigest(f.payload.frame, f.payload.hash, f.payload.objCount);
+        // Round10: boss-clear 走 SESSION 可靠通道；换路窗口内旧 DC 丢帧时，
+        // 接收侧账本没有它、无从 echo，只能在发送侧缓冲并在新 DC 重发，
+        // 否则对端永远收不到强制结算信号，卡在 `while IsValid(b)`。
+        else if (f.kind === 'session-out') this.sendSession(f.payload);
+      }
+    } finally {
+      this._replayingControl = false;
     }
   }
 
@@ -1548,6 +1561,14 @@ export class NetPeer {
   sendSession(msg) {
     if (!this.dc || this.dc.readyState !== 'open') return false;
     this.dc.send(packText(MSG.SESSION, this.player, JSON.stringify(msg)));
+    // Round10: boss-clear 是终态信号（对端靠它跳出 `while IsValid(b)`）。
+    // 交接窗口内若旧 DC 上这帧丢了，接收侧账本里没有、无法 echo 恢复，
+    // 故在发送侧也缓冲一份，commit 后由 _replayControlFrames 在新 DC 重发。
+    // 只缓冲 boss-clear 这类终态；握手帧(hello/commit/propose/accept)刻意不缓冲，
+    // 否则换路后会把整局握手重复提交，破坏 SessionGate 状态机。
+    if (msg && msg.kind === 'boss-clear' && this.handoff && this.handoff.active && !this._replayingControl) {
+      this.handoff.bufferFrame(this._controlFrameSeq++, 'session-out', msg);
+    }
     return true;
   }
 
