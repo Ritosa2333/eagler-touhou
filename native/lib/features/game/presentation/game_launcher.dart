@@ -157,12 +157,20 @@ class NativeGameRuntime implements GameLauncher {
         userDataPath == null) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
+    final nativeResources = game.id == 'th10'
+        ? null
+        : await GameResources.nativeMounts(
+            File(dataPath),
+            preferences.values['language'] as String,
+          );
     final started = await NativeGameSession().launch(
       game: game.id,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,
       userDataPath: userDataPath,
       replayPath: replayPath,
+      musicPath: nativeResources?.music,
+      languagePath: nativeResources?.language,
       preferences: preferences.values,
       keyboard: keyboardAliases,
       touch: touch,

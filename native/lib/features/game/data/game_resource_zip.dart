@@ -1,0 +1,357 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
+
+import 'package:touhouonline/features/game/data/game_file_archive.dart'
+    show isGameFilePath;
+import 'package:touhouonline/shared/domain/game.dart';
+
+enum DataImportError { filename, size, checksum, archive, wrongGame }
+
+class GameDataImportException implements Exception {
+  const GameDataImportException(this.reason);
+  final DataImportError reason;
+}
+
+const _invalidArchive = GameDataImportException(DataImportError.archive);
+const _checksum = GameDataImportException(DataImportError.checksum);
+const _languageSchema = 'eagler-touhou/thcrap-static-pack/1';
+final _sha256Pattern = RegExp(r'^[a-f0-9]{64}$');
+final _musicTarget = RegExp(r'^/music/([a-zA-Z0-9_-]+\.ogg)$');
+final _languageId = RegExp(r'^lang_[a-z0-9-]+$');
+
+typedef ImportedGameResources = ({
+  bool hasData,
+  Map<String, String> components,
+});
+
+Future<ImportedGameResources> extractGameResources(
+  String source,
+  String target,
+  String staging,
+  Game game,
+) async {
+  final data = game.data!;
+  final supportsComponents = game.id == 'th11';
+  final languages = game.settings.languages
+      .map((language) => language.id)
+      .toSet();
+  final zip = _GameZip.open(source);
+  try {
+    final modern = zip.files.containsKey('package.json');
+    final manifest = zip.json(modern ? 'package.json' : 'manifest.json');
+    if (manifest['game'] != game.id) {
+      throw const GameDataImportException(DataImportError.wrongGame);
+    }
+    final budget = _ExtractionBudget(game.packageMaxBytes);
+    if (supportsComponents && manifest['schema'] == _languageSchema) {
+      final id = _checkedLanguage(manifest['language'], languages);
+      _extractLanguage(zip, manifest, id, game.id, staging, budget);
+      return (hasData: false, components: {id: '$id/thcrap'});
+    }
+
+    final Object? declaration;
+    final Object? dataSource;
+    final Map? descriptors;
+    if (modern) {
+      final requirement = manifest['runtimeRequirement'];
+      final files = manifest['files'];
+      if (manifest['schema'] != 'eagler-touhou/package/1' ||
+          requirement is! Map ||
+          requirement['protocol'] != 'eagler-touhou/1' ||
+          requirement['target'] != game.id ||
+          requirement['dataFile'] is! String ||
+          files is! Map) {
+        throw _invalidArchive;
+      }
+      descriptors = files;
+      declaration = files[requirement['dataFile']];
+      if (declaration is! Map || declaration['target'] != '/${data.name}') {
+        throw _invalidArchive;
+      }
+      dataSource = declaration['source'];
+    } else {
+      descriptors = null;
+      if (manifest['schema'] != 'eagler-touhou/game-data-pack/1' &&
+          manifest['schema'] != 'eagler-touhou/offline-game-pack/1') {
+        throw _invalidArchive;
+      }
+      declaration = manifest['data'];
+      if (declaration is! Map || declaration['path'] != data.name) {
+        throw _invalidArchive;
+      }
+      dataSource = declaration['path'];
+    }
+    if (dataSource is! String ||
+        !isGameFilePath(dataSource) ||
+        !zip.files.containsKey(dataSource)) {
+      throw _invalidArchive;
+    }
+    if (declaration['bytes'] != data.bytes ||
+        zip.files[dataSource]!.uncompressedSize != data.bytes) {
+      throw const GameDataImportException(DataImportError.size);
+    }
+    final declaredHash = declaration['sha256'];
+    if ((!modern || declaredHash != null) &&
+        (declaredHash is! String ||
+            declaredHash.toLowerCase() != data.sha256)) {
+      throw _checksum;
+    }
+    zip.extract(dataSource, target, data.bytes);
+    final components = <String, String>{};
+    if (supportsComponents &&
+        descriptors != null &&
+        manifest['components'] != null) {
+      budget.consume(data.bytes);
+      components.addAll(
+        await _extractComponents(
+          zip,
+          manifest['components'],
+          descriptors,
+          game.id,
+          languages,
+          staging,
+          budget,
+        ),
+      );
+    }
+    return (hasData: true, components: components);
+  } on ArchiveException {
+    throw _invalidArchive;
+  } on FormatException {
+    throw _invalidArchive;
+  } finally {
+    zip.close();
+  }
+}
+
+Future<Map<String, String>> _extractComponents(
+  _GameZip zip,
+  Object? components,
+  Map descriptors,
+  String game,
+  Set<String> languages,
+  String staging,
+  _ExtractionBudget budget,
+) async {
+  if (components == null) return {};
+  if (components is! Map) throw _invalidArchive;
+  final installed = <String, String>{};
+  final music = components['ogg'];
+  if (music != null) {
+    if (music is! Map || music['type'] != 'ogg' || music['files'] is! List) {
+      throw _invalidArchive;
+    }
+    final names = <String>{};
+    for (final id in music['files'] as List) {
+      final file = descriptors[id];
+      final path = file is Map ? file['target'] : null;
+      final match = path is String ? _musicTarget.firstMatch(path) : null;
+      if (file is! Map ||
+          match == null ||
+          !names.add(path.toString().toLowerCase())) {
+        throw _invalidArchive;
+      }
+      await _extractDeclared(zip, file, '$staging/music/${match[1]}', budget);
+    }
+    if (names.isNotEmpty) installed['music'] = 'music';
+  }
+  final language = components['language'];
+  if (language != null) {
+    if (language is! Map ||
+        language['type'] != 'language' ||
+        language['entries'] is! List) {
+      throw _invalidArchive;
+    }
+    for (final entry in language['entries'] as List) {
+      if (entry is! Map) throw _invalidArchive;
+      final id = _checkedLanguage(entry['id'], languages);
+      final file = descriptors[entry['file']];
+      if (installed.containsKey(id) ||
+          file is! Map ||
+          file['target'] != '/__eagler/language/$id.zip') {
+        throw _invalidArchive;
+      }
+      final nested = '$staging/$id.zip';
+      await _extractDeclared(zip, file, nested, budget);
+      final pack = _GameZip.open(nested);
+      try {
+        _extractLanguage(
+          pack,
+          pack.json('manifest.json'),
+          id,
+          game,
+          staging,
+          budget,
+        );
+      } finally {
+        pack.close();
+        File(nested).deleteSync();
+      }
+      installed[id] = '$id/thcrap';
+    }
+  }
+  return installed;
+}
+
+String _checkedLanguage(Object? id, Set<String> languages) {
+  if (id is! String || !_languageId.hasMatch(id) || !languages.contains(id)) {
+    throw _invalidArchive;
+  }
+  return id;
+}
+
+void _extractLanguage(
+  _GameZip zip,
+  Map manifest,
+  String id,
+  String game,
+  String staging,
+  _ExtractionBudget budget,
+) {
+  final files = manifest['files'];
+  if (manifest['schema'] != _languageSchema ||
+      manifest['game'] != game ||
+      manifest['language'] != id ||
+      manifest['runtimeVersion'] is! String ||
+      files is! List ||
+      files.isEmpty ||
+      files.length > 256 ||
+      zip.files.length != files.length + 1) {
+    throw _invalidArchive;
+  }
+  final names = <String>{};
+  for (final file in files) {
+    final path = file is Map ? file['path'] : null;
+    final bytes = file is Map ? file['bytes'] : null;
+    if (path is! String ||
+        !path.startsWith('/thcrap/$game/') ||
+        !isGameFilePath(path.substring(1)) ||
+        !names.add(path.toLowerCase()) ||
+        bytes is! int ||
+        bytes <= 0 ||
+        bytes > _GameZip.componentLimit ||
+        zip.files[path.substring(1)]?.uncompressedSize != bytes) {
+      throw _invalidArchive;
+    }
+    budget.consume(bytes);
+    zip.extract(path.substring(1), '$staging/$id$path', bytes);
+  }
+}
+
+Future<void> _extractDeclared(
+  _GameZip zip,
+  Map file,
+  String output,
+  _ExtractionBudget budget,
+) async {
+  final source = file['source'];
+  final bytes = file['bytes'];
+  final digest = file['sha256'];
+  if (source is! String ||
+      !isGameFilePath(source) ||
+      bytes is! int ||
+      bytes <= 0 ||
+      bytes > _GameZip.componentLimit ||
+      zip.files[source]?.uncompressedSize != bytes ||
+      digest is! String ||
+      !_sha256Pattern.hasMatch(digest)) {
+    throw _invalidArchive;
+  }
+  budget.consume(bytes);
+  zip.extract(source, output, bytes);
+  if ((await sha256.bind(File(output).openRead()).first).toString() != digest) {
+    throw _checksum;
+  }
+}
+
+class _ExtractionBudget {
+  _ExtractionBudget(this.remaining);
+  int remaining;
+
+  void consume(int bytes) {
+    remaining -= bytes;
+    if (remaining < 0)
+      throw const GameDataImportException(DataImportError.size);
+  }
+}
+
+class _GameZip {
+  _GameZip._(this.input, this.files);
+
+  static const componentLimit = 32 * 1024 * 1024;
+  final InputFileStream input;
+  final Map<String, ZipFileHeader> files;
+
+  factory _GameZip.open(String source) {
+    final input = InputFileStream(source)..byteOrder = ByteOrder.littleEndian;
+    try {
+      final files = <String, ZipFileHeader>{};
+      final names = <String>{};
+      for (final header in ZipDirectory().headers(input, verify: true)) {
+        final path = header.filename;
+        final directory = path.endsWith('/');
+        final name = directory ? path.substring(0, path.length - 1) : path;
+        if (!isGameFilePath(name) ||
+            !names.add(name.toLowerCase()) ||
+            names.length > 4096) {
+          throw _invalidArchive;
+        }
+        if (!directory) files[path] = header;
+      }
+      return _GameZip._(input, files);
+    } on Exception catch (error) {
+      input.closeSync();
+      if (error is ArchiveException || error is FormatException)
+        throw _invalidArchive;
+      rethrow;
+    }
+  }
+
+  Map json(String path) {
+    final output = OutputMemoryStream();
+    _verified(path, 1024 * 1024).decompress(output);
+    final manifest = jsonDecode(utf8.decode(output.getBytes()));
+    if (manifest is! Map || manifest['game'] is! String) throw _invalidArchive;
+    return manifest;
+  }
+
+  void extract(String path, String destination, int maxBytes) {
+    final source = _verified(path, maxBytes);
+    File(destination).parent.createSync(recursive: true);
+    final output = OutputFileStream(destination);
+    try {
+      source.decompress(output);
+    } finally {
+      output.closeSync();
+    }
+    if (File(destination).lengthSync() != files[path]!.uncompressedSize) {
+      throw _invalidArchive;
+    }
+  }
+
+  ZipFile _verified(String path, int maxBytes) {
+    final header = files[path];
+    if (header == null ||
+        header.uncompressedSize <= 0 ||
+        header.uncompressedSize > maxBytes ||
+        header.generalPurposeBitFlag & 1 != 0 ||
+        header.compressionMethod != 0 && header.compressionMethod != 8) {
+      throw _invalidArchive;
+    }
+    final kind = (header.externalFileAttributes >> 16) & 0xf000;
+    final file = header.file;
+    if (kind != 0 && kind != 0x8000 ||
+        file == null ||
+        file.uncompressedSize != header.uncompressedSize) {
+      throw _invalidArchive;
+    }
+    return file
+      ..verify = true
+      ..throwOnError = true;
+  }
+
+  void close() => input.closeSync();
+}

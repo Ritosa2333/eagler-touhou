@@ -7,6 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.util.AtomicFile
 import io.flutter.FlutterInjector
 import io.flutter.plugin.common.MethodCall
@@ -79,7 +82,10 @@ class NativeGameBridge(private val activity: Activity) {
                 launch.put("uiState",uiState.path)
                 val config = File(root, "touch-session.json")
                 write(config, touch.toString().toByteArray(Charsets.UTF_8))
-                launch.put("content", root.path).put("touchConfig", config.path)
+                val content = if (launch.getString("game") == "th11") {
+                    prepareTh11Content(root, launch)
+                } else root
+                launch.put("content", content.path).put("touchConfig", config.path)
                 launch.put("locale", if (language == 2) "ja" else if (language == 1) "en" else "zh-CN")
                 activity.runOnUiThread {
                     if (disposed || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
@@ -136,6 +142,23 @@ class NativeGameBridge(private val activity: Activity) {
         val root = File(activity.applicationInfo.dataDir).canonicalFile
         require(file.path.startsWith(root.path + File.separator)) { "Game paths must belong to this App" }
         return file
+    }
+    private fun prepareTh11Content(shared: File, launch: JSONObject): File {
+        val content = File(shared.parentFile, "th11").apply { mkdirs() }
+        linkContent(content, "fonts", File(shared, "fonts"))
+        linkContent(content, "unifont.otf", File(shared, "unifont.otf"))
+        for ((entry, key) in listOf("music" to "musicPath", "thcrap" to "languagePath")) {
+            val asset = if (launch.isNull(key)) null else privateFile(launch.getString(key))
+            require(asset == null || asset.isDirectory) { "Missing $entry resources" }
+            linkContent(content, entry, asset)
+        }
+        return content
+    }
+    private fun linkContent(content: File, name: String, source: File?) {
+        val link = File(content, name).path
+        try { Os.remove(link) }
+        catch (error: ErrnoException) { if (error.errno != OsConstants.ENOENT) throw error }
+        if (source != null) Os.symlink(source.path, link)
     }
     private fun prepareFonts(root: File) {
         val stamp = activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime.toString()
