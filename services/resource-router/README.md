@@ -4,6 +4,8 @@
 
 路由器自动读取当前 Site Manifest 中的全部 Package Descriptor 和语言包，包含带版本名的描述文件。旧站点缺少 Site Manifest 时继续发现普通 `thxx.package.json`；现有 `packageGames`、`languageGames` 配置作为补充。
 
+作品编号支持字母与数字，例如 `th075`、`thsss` 和 `hsob`，不以东方数字编号筛选资源包。
+
 ## 运行
 
 ```sh
