@@ -70,7 +70,7 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
     for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
       await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
     const plan = resolve(root, 'plan.json');
-    await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}]}));
+    await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}, {game:'thsss'}]}));
     assert.deepEqual(JSON.parse(execFileSync(process.execPath,[script,'--missing',plan],{encoding:'utf8'})),[]);
     assert.ok(JSON.parse(execFileSync(process.execPath,[script,'--list'],{encoding:'utf8'})).includes('th20'));
   } finally {await rm(root,{recursive:true,force:true});}

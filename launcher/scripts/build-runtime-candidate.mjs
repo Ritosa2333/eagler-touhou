@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
-const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20'];
+const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20', 'thsss'];
 const reuseRecipes = new Map([['th12', 'crash-reporter']]);
 const canBuild = ({game, recipe}) => supported.includes(game) &&
   (!recipe || recipe === reuseRecipes.get(game));
@@ -257,6 +257,13 @@ if (recipe === 'crash-reporter') {
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
       '--single-core=' + single, '--output=' + builds[variant]]);
   }
+} else if (game === 'thsss') {
+  run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+  const publish = resolve(output, 'dotnet-publish');
+  run('dotnet', ['publish', source('normal', 'THSSS.Browser/THSSS.Browser.csproj'), '-c', 'Release',
+    '-p:StageGameAssets=false', '-o', publish]);
+  run(node, [source('normal', 'THSSS.Browser/stage-eagler-runtime.mjs')],
+    {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal});
 } else if (game === 'th143') {
   if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
     run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);

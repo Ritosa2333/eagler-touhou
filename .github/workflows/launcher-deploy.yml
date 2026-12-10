@@ -336,6 +336,9 @@ jobs:
           fi
           ccache --zero-stats
           plan="$RUNNER_TEMP/runtime-plan/release-plan.json"
+          if [[ $GAME == thsss ]]; then
+            exit 0
+          fi
           if [[ $GAME == th02 || $GAME == th04 ]]; then
             rustup target add wasm32-unknown-unknown
             sudo apt-get update -qq
@@ -355,6 +358,14 @@ jobs:
             git submodule update --init --depth 1 -- "ports/$GAME/vendored/SDL" "ports/$GAME/vendored/SDL_image" "ports/$GAME/vendored/SDL_ttf"
             git -C "ports/$GAME/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
           fi
+      - uses: actions/setup-dotnet@v4
+        if: matrix.game == 'thsss' && steps.runtime-cache.outputs.cache-hit != 'true'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the thsss WebAssembly workload
+        if: matrix.game == 'thsss' && steps.runtime-cache.outputs.cache-hit != 'true'
+        working-directory: ports/thsss
+        run: dotnet workload install wasm-tools
       - uses: actions/cache@v4
         if: steps.toolchain.outputs.installed == 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)
         with:

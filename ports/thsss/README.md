@@ -23,6 +23,8 @@ node ports/thsss/scripts/link-runtime.mjs
 
 传入其他 stage 目录时，脚本把 `ports/thsss/build-eagler` 指到该目录。
 
+自动发布在 CI 安装 .NET 10 与 `wasm-tools`，使用同一项目编译程序，设置 `StageGameAssets=false` 复用已发布的游戏资源。`THSSS_PUBLISH_DIR` 和 `EAGLER_RUNTIME_OUTPUT` 分别指定编译输入与打包输出目录。
+
 ## 内容目录
 
 游戏资源不入库。把已打包的 `thsss.dat` 与 `BGM/` 放到本目录 `content/`，或用环境变量指向外部资源：
