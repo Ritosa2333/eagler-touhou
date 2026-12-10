@@ -27,7 +27,9 @@ std::u32string decode_utf8(const std::string& text){
 }
 void load_translations(){
     translations.clear();dialogues.clear();messages.clear();context.clear();scoped=global=nullptr;scoped_dialogue=nullptr;scoped_message=nullptr;std::vector<u8> bytes;
-    if(!host::read_file(host::paths().data_file("native-translations.bin"),bytes,16*1024*1024))return;
+    const auto& paths=host::paths();
+    if(!host::read_file(paths.language_file("native-translations.bin"),bytes,16*1024*1024)&&
+       !host::read_file(paths.data_file("native-translations.bin"),bytes,16*1024*1024))return;
     try{const bool extended=bytes.size()>=8&&!std::memcmp(bytes.data(),"TH12LOC2",8);
         BinaryReader r(bytes);r.magic(extended?"TH12LOC2":"TH12LOC1",8);const u32 count=r.word();if(count>100000)throw std::runtime_error("Too many translated strings");
         for(u32 i=0;i<count;++i){const auto scope=r.text();const auto original=decode_utf8(r.text());const auto replacement=decode_utf8(r.text());translations[scope][original]=replacement;}
@@ -49,6 +51,7 @@ void load_translations(){
         }
         if(!r.ended())throw std::runtime_error("Trailing translation data");
         translation_context("");
+        host::log("localization: loaded %u translated strings",count);
     }catch(const std::exception& e){translations.clear();dialogues.clear();messages.clear();scoped=global=nullptr;scoped_dialogue=nullptr;scoped_message=nullptr;host::log("localization: %s",e.what());}
 }
 void translation_context(const std::string& resource){
