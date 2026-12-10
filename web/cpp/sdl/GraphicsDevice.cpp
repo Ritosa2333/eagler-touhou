@@ -86,11 +86,11 @@ void GraphicsDevice::draw_startup_branding(u32 tint){
 void GraphicsDevice::release_startup_branding(){
     if(startup_credit){backend.release(startup_credit);textures.erase(startup_credit);startup_credit=0;}
 }
-bool GraphicsDevice::initialize(){
+bool GraphicsDevice::initialize(bool unsynchronized){
     using namespace touhou::graphics;
     for(u32 id:{screen,depth}){auto& image=textures[id].image;image.width=640;image.height=480;image.pitch=640*(id==screen?4:2);image.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;if(id==screen)image.pixels.resize(image.pitch*image.height);}
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
-    if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 11");backend.state.target=screen;backend.state.depth=depth;initialize_game_pipeline();return true;
+    if(!backend.initialize(unsynchronized)){error=backend.error();return false;}SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 11");backend.state.target=screen;backend.state.depth=depth;initialize_game_pipeline();return true;
 }
 bool GraphicsDevice::preload(AnmResource& file,bool low_color){
     if(resources.find(&file)!=resources.end())return true;

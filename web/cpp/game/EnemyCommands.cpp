@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EnemyCommands.hpp"
 #include <cmath>
 namespace th11 {
@@ -71,7 +72,7 @@ bool enemy_movement_command(EnemyState& e,EclContext& c,EnemyGlobals& g)noexcept
         const i32 mode=i(1);const float speed=f(2);const i32 duration=i(0);
         endpoints(p,{angle,speed},{angle,0});setup(p,duration,mode,rate);m.flags&=~1u;break;
     }
-    case 0x126:case 0x127:{if(!world.boss)__builtin_trap();(op==0x126?e.absolute:e.relative).position=world.boss->current.position;break;}
+    case 0x126:case 0x127:{if(!world.boss)eagler::compiler::Trap();(op==0x126?e.absolute:e.relative).position=world.boss->current.position;break;}
     case 0x128:case 0x129:{
         auto& m=op==0x128?e.absolute:e.relative;const float x=f(0),y=f(1),z=f(2);m.position=add(m.position,{x,y,z});e.combine_movement();break;
     }

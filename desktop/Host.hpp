@@ -4,9 +4,10 @@
 
 namespace th11::desktop {
 struct Options {
-    std::filesystem::path content,save,replay,frame_times;
+    std::filesystem::path content,save,archive,replay,frame_times;
+    std::filesystem::path touch_config;
     unsigned stage=0;
-    bool limit=false,music=true,practice=true,pace_replay=false;
+    bool no_vsync=false,logic_only=false,always_hitbox=false,limit=false,music=true,practice=true,pace_replay=false;
     int locale=0,demo=-1;
     bool playback()const{return demo>=0||!replay.empty();}
 };
