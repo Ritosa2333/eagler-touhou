@@ -88,7 +88,7 @@ jobs:
           printf 'revision=%s\nci_run=%s\n' "$revision" "$CI_RUN" >> "$GITHUB_OUTPUT"
       - name: Skip an already verified revision
         id: current
-        if: steps.source.outputs.revision != '' && (inputs.benchmark == '' || inputs.benchmark == 'none')
+        if: steps.source.outputs.revision != '' && inputs.import_game == '' && inputs.hosted_game == '' && (inputs.benchmark == '' || inputs.benchmark == 'none')
         env:
           REVISION: ${{ steps.source.outputs.revision }}
           DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}

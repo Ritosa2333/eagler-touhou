@@ -29,22 +29,27 @@ class LauncherReleasePolicy(unittest.TestCase):
                 self.assertTrue(any(source.is_relative_to(path) for path in release_paths),
                                 f"Release checkout omits frontend CI source: {source}")
 
-    def test_first_program_publication_only_accepts_import_only_test_titles(self):
+    def test_first_publication_requires_import_identity_or_selected_hosted_metadata(self):
         jq = shutil.which("jq")
         if not jq:
             self.skipTest("jq is required to execute the publication scope filter")
         step = next(step for step in self.workflow()["jobs"]["plan"]["steps"] if step.get("id") == "plan")
-        expression = re.search(r"if ! jq -e '([^']+)'", step["run"])[1]
-        def accepted(**overrides):
+        expression = re.search(r'''if ! jq -e --arg hosted "[^"]+" '([^']+)' ''', step["run"])[1]
+        def accepted(hosted='', **overrides):
             update = dict(game="th143", rebuild=True, resources=False, newGame=True, managedImport=True, testOnly=True)
             update.update(overrides)
-            return subprocess.run([jq, "-e", expression], input=json.dumps(dict(removedGames=[], updates=[update])),
+            return subprocess.run([jq, "-e", "--arg", "hosted", hosted, expression], input=json.dumps(dict(removedGames=[], updates=[update])),
                                   text=True, capture_output=True).returncode == 0
         self.assertTrue(accepted())
         self.assertTrue(accepted(game="th03", newGame=False, managedImport=False))
         for invalid in [dict(resources=True), dict(managedImport=False), dict(testOnly=False), dict(rebuild=False)]:
             with self.subTest(invalid=invalid):
                 self.assertFalse(accepted(**invalid))
+        hosted = dict(game='thsss', resources=True, managedImport=False)
+        self.assertTrue(accepted(hosted='thsss', **hosted))
+        self.assertFalse(accepted(**hosted))
+        self.assertFalse(accepted(hosted='th03', **hosted))
+        self.assertFalse(accepted(hosted='thsss', testOnly=False, **hosted))
 
     def test_runtime_checkout_contains_native_test_dependencies(self):
         checkout = next(step for step in self.workflow()["jobs"]["runtime"]["steps"]
@@ -89,6 +94,8 @@ class LauncherReleasePolicy(unittest.TestCase):
         plan = self.workflow()["jobs"]["plan"]
         self.assertEqual(plan["environment"], {"name": "launcher-test", "deployment": "false"})
         probe = next(step for step in plan["steps"] if step.get("id") == "current")
+        self.assertIn("inputs.hosted_game == ''", probe['if'])
+        self.assertIn("inputs.import_game == ''", probe['if'])
         for required in ('.revision == $revision', '.mode == "combined-stage"', '.productionBase == .production.releaseId'):
             self.assertIn(required, probe["run"])
         for step in plan["steps"]:

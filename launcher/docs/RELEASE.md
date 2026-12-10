@@ -20,6 +20,8 @@ th075 从 DATA 切换为独立小包时，公共刷新器与私有发布器共�
 
 运行 `node launcher/scripts/prepare-hosted-resource-addition.mjs <单作 Hosted 目录> <作品> <正式发布 ID> <新输出目录>`，复用包描述与文件校验生成内容寻址的 `payloads/` 和待审批的 `metadata/`。`expected-inventory.json` 仅是预期文件身份；完成节点协议验证后才将验证结果保存为 `metadata/resource-inventory.json`，并登记审批目录。
 
+首次接入须选用尚未在正常测试站激活的源码提交。同一提交只封存一份候选，启动维护发布前取消该提交尚未激活的普通自动发布；后续更新恢复正常自动流程。
+
 已在正常测试站验收的同一提交、正式基线未变时，重跑提前结束。程序缓存按作品源码、共享依赖、实际引用的构建工具、SDK 和正式基线计算，发布计划器及工作流编排修改不使全部游戏失效。产物缓存未命中时，ccache 复用编译对象，同一 SDK 的依赖库另行缓存。云端按 CPU 和可用内存限制到最多 4 个编译进程，本机构建默认仍串行。
 
 云端游戏构建可被新提交替代，测试站切换单独串行并拒绝过时提交。工作流的 `benchmark=single` 或 `all` 强制冷构建选定程序，跳过产物和编译缓存，不发布站点。`benchmark_game` 选择单作样本，另设 `benchmark_compiler_cache=true` 可测编译对象复用。普通自动发布不使用这些参数。
