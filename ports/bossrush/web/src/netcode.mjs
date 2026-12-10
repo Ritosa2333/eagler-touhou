@@ -978,6 +978,11 @@ export class NetPeer {
       const p = unpackInput(ev.data);
       if (!p) { this.stats.dropped++; return; }
       if (p.type === MSG.INPUT) {
+        // Round8：host 恒为席位 0（multiplayer.mjs / eagler_adapter.mjs /
+        // netmesh.mjs 三处 role 绑定均为 player===0→host），TIMING/GATE 只由
+        // host 的 sendTiming/sendGate 发出。p.player 是 relay 原样透传的可信席位
+        // （INPUT/POS/DIGEST 守卫已依赖它），故追加 p.player!==0 拦截自封权威的
+        // client 包，避免改 delay/起跑帧污染 _rememberControl 换路快照。
         // 审计#15：席位归属校验。单帧 INPUT 之前只验帧号、不验 player，
         // 与 INPUT_BATCH(:949-952) 不一致。伪造 player 会污染 InputBuffer
         // 的其它席位 history → digest 分叉；在 1v1 还会推远 stats.lastFrame /
@@ -1032,7 +1037,7 @@ export class NetPeer {
         // Round3 发现2：TIMING/GATE 此前无入口校验，与 POS/DIGEST(:1040+) 不对称。
         // keys bit0=权威标记；非权威/回环/越席/未来帧包不得改本端 delayFrames，
         // 否则 _rememberControl 会把假值写进换路重放快照(:1293-1299/:1448-1457)。
-        if (!(p.keys & 1) || p.player === this.player || p.player < 0 ||
+        if (!(p.keys & 1) || p.player !== 0 || p.player === this.player || p.player < 0 ||
             (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
             p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             p.frame > MAX_ABS_FRAME) {
@@ -1044,7 +1049,7 @@ export class NetPeer {
       } else if (p.type === MSG.GATE) {
         // 阶段 3J：host 下发共同起跑墙钟帧号（frame 字段），keys bit0=权威。
         // 同上补齐校验：伪造 GATE 会让本端在错误帧起跑，摘要/回滚全错位。
-        if (!(p.keys & 1) || p.player === this.player || p.player < 0 ||
+        if (!(p.keys & 1) || p.player !== 0 || p.player === this.player || p.player < 0 ||
             (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
             p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             p.frame > MAX_ABS_FRAME) {

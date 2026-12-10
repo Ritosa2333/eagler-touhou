@@ -89,8 +89,8 @@
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 92764,
-      "sha256": "63bc8f28632e0d8c33de479980fcb8b5ad974f88612deb7e2d8393ccbf01d0fe"
+      "bytes": 93256,
+      "sha256": "ff1b9d5db0bb251bbf310bd996bf12aba4d93306edf24c2058645fc7080d4f54"
     },
     {
       "path": "src/netmesh.mjs",
