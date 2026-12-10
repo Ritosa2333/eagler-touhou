@@ -147,7 +147,11 @@ export class NetMesh {
       peer.onGate((startFrame, who, keys) => this._emit('gate', startFrame, who, keys));
     }
     if (typeof peer.onDigest === 'function') {
-      peer.onDigest((frame, who, hash, objCount) => this._emit('digest', frame, who, hash, objCount));
+      // Round16：DIGEST 的 who 同样必须是实际链路对端席位（与 INPUT/POS 重标同构）。
+      // full mesh 下每个 peer 都对同一帧发 DIGEST，若信包内自称，B 可在 seat0↔B
+      // 链路上冒充 C，把 B 的状态摘要写成 C 的 → multiplayer.mjs 单槽
+      // _remoteDigests[f] 被错误席位覆盖，分叉检测假阴性（真正的分叉 peer 被遮蔽）。
+      peer.onDigest((frame, _who, hash, objCount) => this._emit('digest', frame, remote, hash, objCount));
     }
     // Round3 发现1：控制帧跨 mesh 汇聚。who 必须是实际链路对端席位，
     // 不能信任包内自称的 player（netcode 入口已做席位校验，这里再钉一层）。

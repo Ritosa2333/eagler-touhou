@@ -1513,6 +1513,11 @@ export class NetPeer {
         // 接收侧账本没有它、无从 echo，只能在发送侧缓冲并在新 DC 重发，
         // 否则对端永远收不到强制结算信号，卡在 `while IsValid(b)`。
         else if (f.kind === 'session-out') this.sendSession(f.payload);
+        // Round16: PAUSE/RESUME 是对端停帧步进的唯一依据。换路窗口内本地发出的
+        // 单个 PAUSE 若被旧 DC 丢掉，对端永远不知道暂停 → 锁步分歧。只重放
+        // 发送侧缓冲（pause-out），绝不重放接收侧 echo —— 否则会把发起方
+        // 自己反过来错误暂停（Round10 已记载此危害）。
+        else if (f.kind === 'pause-out' && f.payload) this.sendPause(f.payload.paused, f.payload.frame);
       }
     } finally {
       this._replayingControl = false;
@@ -1576,6 +1581,13 @@ export class NetPeer {
   sendPause(paused, frame = 0) {
     if (!this.dc || this.dc.readyState !== 'open') return false;
     this.dc.send(packInput(paused ? MSG.PAUSE : MSG.RESUME, this.player, frame, paused ? 1 : 0));
+    // Round16: 与 sendSession 的 boss-clear 对称 —— 换路窗口内旧 DC 丢帧时，
+    // 接收侧账本没有这帧、无从 echo，只能发送侧缓冲并在新 DC 重发。
+    // 只缓冲本机发出的暂停（此处），接收侧 PAUSE 的 _rememberControl 仍只更新
+    // 快照而不进 handoff buffer，避免重放时把发起方自己错误暂停。
+    if (this.handoff && this.handoff.active && !this._replayingControl) {
+      this.handoff.bufferFrame(this._controlFrameSeq++, 'pause-out', { paused: !!paused, frame: frame | 0 });
+    }
     return true;
   }
 
