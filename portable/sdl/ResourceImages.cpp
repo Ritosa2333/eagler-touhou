@@ -7,7 +7,10 @@
 namespace th12host {
 bool apply_texture_overrides(AnmFile& file,std::string& error){
     for(size_t i=0;i<file.entries.size();++i){
-        const auto path=host::paths().data_file(("overrides/"+file.name+"-"+std::to_string(i)+".png").c_str());
+        const auto& paths=host::paths();
+        const auto name="overrides/"+file.name+"-"+std::to_string(i)+".png";
+        const auto localized=paths.language_file(name);
+        const auto path=host::exists(localized)?localized:paths.data_file(name.c_str());
         if(!host::exists(path))continue;std::vector<u8> bytes;
         if(!host::read_file(path,bytes,64*1024*1024)){error="Cannot read texture override";return false;}
         int width=0,height=0,channels=0;
