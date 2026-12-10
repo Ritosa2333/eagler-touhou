@@ -260,10 +260,8 @@ if (recipe === 'crash-reporter') {
 } else if (game === 'thsss') {
   run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
   const publish = resolve(output, 'dotnet-publish');
-  run('dotnet', ['publish', source('normal', 'THSSS.Browser/THSSS.Browser.csproj'), '-c', 'Release',
-    '-p:StageGameAssets=false', '-o', publish]);
-  run(node, [source('normal', 'THSSS.Browser/stage-eagler-runtime.mjs')],
-    {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal});
+  run(node, [source('normal', 'scripts/build-eagler.mjs')],
+    {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal, EAGLER_THSSS_SKIP_ASSETS: '1'});
 } else if (game === 'th143') {
   if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
     run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
