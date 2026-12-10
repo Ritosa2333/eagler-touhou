@@ -91,7 +91,7 @@ export const PRODUCT_CONTENT = Object.freeze({
       }),
     }),
     hostPreparation: Object.freeze({
-      artwork: Object.freeze({ kind: "prepared-content", directory: "artwork" }),
+      artwork: Object.freeze({ kind: "prepared-content", directory: "artwork", bundledSource: "app/components/launcher/book-covers/thsss.webp" }),
       preparedContent: Object.freeze({
         directory: "assets",
         markerFiles: Object.freeze([

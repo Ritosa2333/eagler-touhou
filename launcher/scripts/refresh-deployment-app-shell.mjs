@@ -383,17 +383,17 @@ if (runtimeOption) {
       const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
       hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
       assertReactFrontendGameCoverage(selectedArtifact, [game]);
-      if (product.cardArtwork) {
-        const path = `assets/${product.cardArtwork}`;
-        if (!deployment.files.some(file => file.path === path)) {
-          const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
-          if (!source) throw new Error(`${game}: missing bundled host artwork`);
-          const target = resolve(appRoot, path);
-          await mkdir(dirname(target), {recursive: true});
-          await copyFile(resolve(project, source), target);
-          deployment.files.push({path, ...await fileIdentity(target)});
-          addedArtwork.add(product.cardArtwork);
-        }
+    }
+    if (product.cardArtwork) {
+      const path = `assets/${product.cardArtwork}`;
+      if (!deployment.files.some(file => file.path === path)) {
+        const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
+        if (!source) throw new Error(`${game}: missing bundled host artwork`);
+        const target = resolve(appRoot, path);
+        await mkdir(dirname(target), {recursive: true});
+        await copyFile(resolve(project, source), target);
+        deployment.files.push({path, ...await fileIdentity(target)});
+        addedArtwork.add(product.cardArtwork);
       }
     }
     const host = hostManifest.games[game];
