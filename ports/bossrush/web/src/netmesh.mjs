@@ -128,8 +128,11 @@ export class NetMesh {
       this.stats.recv++; this.stats.lastFrame = frame;
       this._emit('input', frame, remote, keys);
     });
-    peer.onLoadout((who, text) => this._emit('loadout', who, text));
-    peer.onReady((who, text) => this._emit('ready', who, text));
+    // Round15：LOADOUT/READY/POS 的 who 同样必须是实际链路对端席位（与 INPUT 重标同构）。
+    // LOADOUT 尤其关键：multiplayer.mjs 的 seed 注入守卫只认 who===0，若信包内自称，
+    // 任意 peer 可在自己链路上自称 host(0) 改写 lstg.var.ran_seed → 弹幕 RNG 分叉。
+    peer.onLoadout((_who, text) => this._emit('loadout', remote, text));
+    peer.onReady((_who, text) => this._emit('ready', remote, text));
     // ACK 聚合：本地输入要被**所有**远端确认才算确认（eagler acknowledged-through-all）
     if (typeof peer.onAck === 'function') {
       peer.onAck((frame, remoteAck) => this._emit('ack', frame, this.remoteAck));
@@ -138,7 +141,7 @@ export class NetMesh {
       peer.onTiming((delay, keys) => this._emit('timing', delay, keys));
     }
     if (typeof peer.onPos === 'function') {
-      peer.onPos((frame, who, x, y) => this._emit('pos', frame, who, x, y));
+      peer.onPos((frame, _who, x, y) => this._emit('pos', frame, remote, x, y));
     }
     if (typeof peer.onGate === 'function') {
       peer.onGate((startFrame, who, keys) => this._emit('gate', startFrame, who, keys));
