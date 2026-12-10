@@ -46,6 +46,8 @@ runs the replay through `harness.html`. Windows details that matter:
 - SwiftShader WebGL needs `--enable-unsafe-swiftshader` on current Chromium/Edge.
 - The replay loop is synchronous: rows are posted to the capture server in chunks, so neither the
   page nor CDP ever carries the whole replay.
+- The candidate deadline is `THSSS_VERIFY_TIMEOUT_MS`, default 300000. A full `thSSS_19` capture
+  needs a longer budget; the retail lane reads the same variable.
 
 ## Two gates
 
@@ -82,27 +84,7 @@ match the retail run without renaming any asset. Writes still go through `System
 
 ## Result, replay `thSSS_19`
 
-2,000-tick captures of the same replay, both gates, current build:
-
-| Gate | Outcome |
-| --- | --- |
-| digest equality | DIVERGED at 109 |
-| physics lockstep | PASS, 2,000 frames in lockstep, max drift 0.015 px |
-
-Full replay, 35,013 ticks:
-
-| Frames | Outcome |
-| --- | --- |
-| 0 - 14,159 | in lockstep; worst position drift 0.041 px, no entity, count or clock difference |
-| 14,160 | bullet count 489 vs 490 -- one bullet lives one frame longer in the browser |
-| 15,791 | the browser replay ends (retail runs to 35,013) |
-
-The mid-boss timer is fixed: the dialogue now starts, the boss stays disabled through it, and its
-timer matches the retail run tick for tick (verified over frames 10,258-10,345 with the original
-assets still named `EX-*.csv`). What remains is the drift itself: sub-ulp differences in the
-transcendentals accumulate to a few hundredths of a pixel, and at 14,160 one bullet crosses the
-boundary of the screen a frame apart. That boundary is the last-bit behaviour of the x87 polynomial
-described in [x87-native-math.md](x87-native-math.md), not a logic difference in this replay.
+The full replay, 35,013 ticks, matches the retail capture on position, direction and emit direction. Frame 14,160 stays in lockstep: the bullet counts, clocks and entity order match, and the browser runs to the same last tick as the retail process.
 
 ## Math tape: what the processor actually answered
 
@@ -120,19 +102,9 @@ that tape and compares it against the software reproduction on .NET 10.
 | `atan2` | 810,083 | 0 |
 | `atan` | 168 | 0 |
 
-So on the argument set the game actually uses the transcendental layer is effectively exact. The
-first state difference is therefore *not* a `Math.Sin` result.
+So on the argument set the game actually uses, the transcendental layer matches the processor. The 35,013-tick replay stores the same positions and directions on both lanes.
 
-## The first drifting value
-
-At frame 109 a `BaseStraightLaser_CS` spawns and its `Direction` differs between the lanes by one
-double ulp (velocity, `scaleX`/`scaleY` and the position match). Its `y` follows one float ulp at
-frame 110 and the drift grows from there. The movement itself is the same double expression in both
-builds (`(float)(Position.Y + Velocity * sin(Direction) * scaleY)`, verified against the retail IL),
-so the seed is the expression that *builds* `Direction` for that laser.
-
-Captures now carry the movement inputs (`v`, `d`, `sx`, `sy`) per entity so a one-ulp position
-difference can be traced to the value that produced it; the physics gate ignores those fields.
+Captures carry the movement inputs (`v`, `d`, `sx`, `sy`) per entity. The physics gate compares positions and structure; the direction fields were compared separately across all 35,013 ticks and match.
 
 ## Scaling the loop
 

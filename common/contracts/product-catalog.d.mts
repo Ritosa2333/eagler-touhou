@@ -123,7 +123,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
         replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
         thpracRuntime: Readonly<{session: "native"}>;
-        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false; builtInDemos: false}>;
     }>;
     th06: Readonly<{
         cardArtwork: "th06-card.webp";

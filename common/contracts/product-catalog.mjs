@@ -277,7 +277,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         replay: Object.freeze({ prefix: "thSSS", extensions: Object.freeze(["rpy", "trpy"]) }),
         thpracRuntime: Object.freeze({ session: "native" }),
-        features: Object.freeze({ thprac: true, languages: false, focusHitbox: false }),
+        features: Object.freeze({ thprac: true, languages: false, focusHitbox: false, builtInDemos: false }),
     }),
     th06: Object.freeze({
         cardArtwork: "th06-card.webp",

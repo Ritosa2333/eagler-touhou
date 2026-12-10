@@ -53,7 +53,7 @@ try {
   // Poll with page.evaluate rather than waitForFunction: the page runs the
   // replay loop synchronously, and a CDP wait task registered before the loop
   // finishes never settles here.
-  const deadline = Date.now() + 300000;
+  const deadline = Date.now() + Number(process.env.THSSS_VERIFY_TIMEOUT_MS || 300000);
   // Only scalars cross the CDP boundary while polling: the row array is tens of
   // megabytes and CDP rejects it ("Object is too large to be returned by value").
   const probeState = () => page.evaluate(() => ({

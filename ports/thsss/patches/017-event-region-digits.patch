@@ -1,0 +1,28 @@
+From: PrepareGameSources
+Subject: 017-event-region-digits.patch
+---
+diff --git a/Shooting/EventGroup.cs b/Shooting/EventGroup.cs
+--- a/Shooting/EventGroup.cs
++++ b/Shooting/EventGroup.cs
+@@ -153,8 +153,9 @@ public class EventGroup
+ 			else
+ 			{
+ 				execution.value = @event.res;
+ 			}
+-			execution.region = array2[@event.changename].ToString();
++			// The retail keeps this center with Single's 7-digit general format.
++			execution.region = array2[@event.changename].ToString("G7");
+ 			execution.time = @event.times;
+ 			execution.ctime = execution.time;
+ 			CS_Emitter.EventsExecutionList.Add(execution);
+@@ -233,8 +234,9 @@ public class EventGroup
+ 			else
+ 			{
+ 				execution.value = @event.res + @event.rand * (float)CS_Bullet.StageData.Ran.NextPMDouble();
+ 			}
+-			execution.region = array2[@event.changename].ToString();
++			// The retail keeps this center with Single's 7-digit general format.
++			execution.region = array2[@event.changename].ToString("G7");
+ 			execution.time = @event.times;
+ 			execution.ctime = execution.time;
+ 			CS_Bullet.EventsExecutionList.Add(execution);

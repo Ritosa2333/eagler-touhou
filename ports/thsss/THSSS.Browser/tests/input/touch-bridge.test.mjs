@@ -3,7 +3,7 @@ import test from "node:test";
 import { createKeyOwners } from "../../wwwroot/host/input/key-owners.mjs";
 import { createTouchBridge } from "../../wwwroot/host/input/touch-bridge.mjs";
 
-function harness(options = {}, surface = "play") {
+function harness(options = {}, surface = "play", viewport) {
   const sent = [];
   const keys = createKeyOwners((name, down) => sent.push([name, down]));
   const shifts = [];
@@ -14,6 +14,7 @@ function harness(options = {}, surface = "play") {
     keys,
     surface: () => scene.value,
     options: () => options,
+    viewport,
     shift(x, y, unlimited) {
       shifts.push([x, y, !!unlimited]);
       return acceptShift;
@@ -85,6 +86,36 @@ test("a play drag shifts along the path and clears on lift", () => {
   play.bridge.direct({ type: "up", id: 1, x: 0.22, y: 0.5 });
   play.bridge.presented();
   assert.equal(play.shifts.length, 1);
+});
+
+test("equal screen drags have equal game-space sensitivity in portrait and landscape", () => {
+  for (const [width, height] of [[390, 720], [920, 420]]) {
+    for (const mode of ["touch", "touch-unlimited"]) {
+      const { bridge, shifts } = harness({ touchMovementMode: mode, touchSensitivity: 100 }, "play", () => ({ width, height }));
+      for (const [dx, dy] of [[2, 0], [0, 2]]) {
+        bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+        bridge.direct({ type: "move", id: 1, x: 0.5 + dx / width, y: 0.5 + dy / height });
+        bridge.presented();
+        bridge.direct({ type: "up", id: 1, x: 0.5 + dx / width, y: 0.5 + dy / height });
+      }
+      const expected = 2 / Math.min(width / 640, height / 480);
+      assert.equal(shifts.length, 2);
+      assert.ok(Math.abs(shifts[0][0] - expected) < 0.001);
+      assert.ok(Math.abs(shifts[1][1] - expected) < 0.001);
+    }
+  }
+});
+
+test("menu gesture thresholds are equal in screen pixels in portrait", () => {
+  const width = 390;
+  const height = 720;
+  const { bridge, keys } = harness({ touchMovementMode: "touch" }, "menu", () => ({ width, height }));
+  bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+  bridge.direct({ type: "move", id: 1, x: 0.5 + 16 / width, y: 0.5 });
+  assert.equal(keys.isDown("Right"), true);
+  bridge.direct({ type: "move", id: 1, x: 0.5, y: 0.5 + 16 / height });
+  assert.equal(keys.isDown("Right"), false);
+  assert.equal(keys.isDown("Down"), true);
 });
 
 test("a wall returns the unapplied step to the next drain", () => {

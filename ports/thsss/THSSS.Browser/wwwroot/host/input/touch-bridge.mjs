@@ -10,7 +10,7 @@ function joystickMode(mode) {
 
 // Launcher touch-controls and direct-touch. Direct drag and free stick go
 // through shift (ApplyTouch); 8-way stick synthesizes arrow keys like th06.
-export function createTouchBridge({ keys, surface, options, shift, residual, now = () => performance.now() }) {
+export function createTouchBridge({ keys, surface, options, viewport = () => PLAYFIELD, shift, residual, now = () => performance.now() }) {
   const movement = createTouchMovement();
   const gestures = createMenuGestures();
   // Gesture edges stay down through the next presented frame (onBeforeFrame →
@@ -26,6 +26,8 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
   let stickY = 0;
   let primaryId = null;
   let stepRatio = 1;
+  let scaleX = 1;
+  let scaleY = 1;
 
   function settings() {
     return options() || {};
@@ -133,16 +135,28 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
       keys.setKey("ControlKey", false, "dialogue-skip");
       return;
     }
-    const x = Number(message.x);
-    const y = Number(message.y);
+    const rawX = Number(message.x);
+    const rawY = Number(message.y);
     const scene = reported();
     const current = scene || "play";
-    if (message.type === "down" && Number.isFinite(x) && Number.isFinite(y)) {
+    if (message.type === "down" && Number.isFinite(rawX) && Number.isFinite(rawY)) {
+      if (gestures.count() === 0) {
+        // The Launcher normalizes against the whole iframe, including the bars
+        // around the 4:3 canvas. Convert to fractions of the visible playfield.
+        const { width, height } = viewport();
+        const fitX = width / PLAYFIELD.width;
+        const fitY = height / PLAYFIELD.height;
+        const fit = Math.min(fitX, fitY);
+        scaleX = fit > 0 ? fitX / fit : 1;
+        scaleY = fit > 0 ? fitY / fit : 1;
+      }
       if (primaryId == null) primaryId = message.id;
-      gestures.down(message.id, x, y, now());
+      gestures.down(message.id, rawX * scaleX, rawY * scaleY, now());
       syncSecondFinger();
       return;
     }
+    const x = rawX * scaleX;
+    const y = rawY * scaleY;
     if (message.type === "move" && Number.isFinite(x) && Number.isFinite(y)) {
       const step = gestures.move(message.id, x, y);
       if (step.primary && current === "play" && !joystickMode(settings().touchMovementMode)) {

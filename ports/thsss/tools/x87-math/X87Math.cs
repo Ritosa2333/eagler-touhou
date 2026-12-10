@@ -117,6 +117,74 @@ namespace Thsss.Numerics
             return (double)(float)value;
         }
 
+        // Basic arithmetic under x87 precision control single: the exact result
+        // rounds once to a 24-bit significand, at the operation's own exponent,
+        // and is then stored as a double. Rounding an IEEE double to float is a
+        // second rounding. While a replay or script is loading, Round24Enabled
+        // is false and these fall back to ordinary double operations.
+        public static double Add24(double left, double right)
+        {
+            Sig a;
+            Sig b;
+            if (!Round24Enabled || !TryFromDouble(left, out a) || !TryFromDouble(right, out b))
+            {
+                return left + right;
+            }
+            return ToDouble(AddSig(a, b, 24));
+        }
+
+        public static double Sub24(double left, double right)
+        {
+            Sig a;
+            Sig b;
+            if (!Round24Enabled || !TryFromDouble(left, out a) || !TryFromDouble(right, out b))
+            {
+                return left - right;
+            }
+            b.Negative = !b.Negative;
+            return ToDouble(AddSig(a, b, 24));
+        }
+
+        public static double Mul24(double left, double right)
+        {
+            Sig a;
+            Sig b;
+            if (!Round24Enabled || !TryFromDouble(left, out a) || !TryFromDouble(right, out b))
+            {
+                return left * right;
+            }
+            return ToDouble(MulSig(a, b, 24));
+        }
+
+        public static double Div24(double left, double right)
+        {
+            Sig a;
+            Sig b;
+            if (!Round24Enabled || !TryFromDouble(left, out a) || !TryFromDouble(right, out b))
+            {
+                return left / right;
+            }
+            if (b.Mantissa == 0)
+            {
+                return left / right;
+            }
+            return ToDouble(DivSig(a, b, 24));
+        }
+
+        public static double Sqrt24(double value)
+        {
+            Sig a;
+            if (!Round24Enabled || !TryFromDouble(value, out a))
+            {
+                return Math.Sqrt(value);
+            }
+            if (a.Negative && a.Mantissa != 0)
+            {
+                return double.NaN;
+            }
+            return ToDouble(SqrtSig(a, 24));
+        }
+
         public static double Sin(double x)
         {
             double recorded;
@@ -244,26 +312,38 @@ namespace Thsss.Numerics
 
         // Products of a double with a transcendental keep the x87's 64-bit
         // significand on the retail: the internal call returns in ST0 and the
-        // multiply happens before anything stores the 53-bit result. MulCos and
-        // MulSin feed the extended value into the product.
+        // multiply happens before anything stores the 53-bit result. With
+        // precision control set to single, that product rounds once to 24 bits.
         public static double MulCos(double a, double x)
         {
-            DD value;
-            if (!TryReduceValue(x, false, out value))
-            {
-                return Round24(a * Cos(x));
-            }
-            return Round24(RoundToDouble64(Mul(new DD(a, 0.0), value)));
+            return MulExtended(a, x, false);
         }
 
         public static double MulSin(double a, double x)
         {
+            return MulExtended(a, x, true);
+        }
+
+        private static double MulExtended(double a, double x, bool wantSin)
+        {
             DD value;
-            if (!TryReduceValue(x, true, out value))
+            if (!TryReduceValue(x, wantSin, out value))
             {
-                return Round24(a * Sin(x));
+                double reduced = wantSin ? Sin(x) : Cos(x);
+                return Round24Enabled ? Mul24(a, reduced) : a * reduced;
             }
-            return Round24(RoundToDouble64(Mul(new DD(a, 0.0), value)));
+            if (!Round24Enabled)
+            {
+                return RoundToDouble64(Mul(new DD(a, 0.0), value));
+            }
+            Sig extended;
+            Sig factor;
+            if (!TryExtendedSig(value, out extended) || !TryFromDouble(a, out factor))
+            {
+                double reduced = wantSin ? Sin(x) : Cos(x);
+                return Mul24(a, reduced);
+            }
+            return ToDouble(MulSig(extended, factor, 24));
         }
 
         private static double Reduce(double x, bool wantSin)
@@ -586,6 +666,412 @@ namespace Thsss.Numerics
             rem = Sub(rem, Mul(b, new DD(q2, 0.0)));
             double q3 = rem.Hi / b.Hi;
             return AddD(QuickTwoSum(q1, q2), q3);
+        }
+
+        // Integer significand used by the 24-bit operations. The highest bit of
+        // Mantissa has weight 2^Exponent, the same layout as binary_float::Number.
+        private struct Sig
+        {
+            public ulong Mantissa;
+            public int Exponent;
+            public bool Negative;
+        }
+
+        private static bool TryFromDouble(double value, out Sig number)
+        {
+            number = default(Sig);
+            ulong bits = (ulong)BitConverter.DoubleToInt64Bits(value);
+            int field = (int)((bits >> 52) & 2047UL);
+            if (field == 2047)
+            {
+                return false;
+            }
+            number.Negative = (bits >> 63) != 0;
+            number.Mantissa = (bits & 0xFFFFFFFFFFFFFUL) << 11;
+            number.Exponent = field - 1023;
+            if (field != 0)
+            {
+                number.Mantissa |= 1UL << 63;
+            }
+            else if (number.Mantissa != 0)
+            {
+                number.Exponent = -1022;
+                while ((number.Mantissa >> 63) == 0)
+                {
+                    number.Mantissa <<= 1;
+                    number.Exponent--;
+                }
+            }
+            return true;
+        }
+
+        private static double ToDouble(Sig number)
+        {
+            ulong sign = number.Negative ? 1UL << 63 : 0UL;
+            if (number.Mantissa == 0)
+            {
+                return BitConverter.Int64BitsToDouble((long)sign);
+            }
+            if (number.Exponent < -1022)
+            {
+                int shift = -number.Exponent - 1011;
+                if (shift > 64)
+                {
+                    return BitConverter.Int64BitsToDouble((long)sign);
+                }
+                if (shift == 64)
+                {
+                    ulong bit = number.Mantissa > (1UL << 63) ? 1UL : 0UL;
+                    return BitConverter.Int64BitsToDouble((long)(sign | bit));
+                }
+                ulong kept = number.Mantissa >> shift;
+                ulong lost = number.Mantissa & ((1UL << shift) - 1UL);
+                ulong half = 1UL << (shift - 1);
+                if (lost > half || (lost == half && (kept & 1UL) != 0UL))
+                {
+                    kept++;
+                }
+                return BitConverter.Int64BitsToDouble((long)(sign | kept));
+            }
+            number = RoundSig(number, 53, 0UL);
+            if (number.Exponent > 1023)
+            {
+                return number.Negative ? double.NegativeInfinity : double.PositiveInfinity;
+            }
+            ulong packed = sign
+                | ((ulong)(number.Exponent + 1023) << 52)
+                | ((number.Mantissa >> 11) & 0xFFFFFFFFFFFFFUL);
+            return BitConverter.Int64BitsToDouble((long)packed);
+        }
+
+        // binary_float::rounded. `tail` is the sticky word below the 64-bit significand.
+        private static Sig RoundSig(Sig number, int precision, ulong tail)
+        {
+            if (number.Mantissa == 0)
+            {
+                return number;
+            }
+            int drop = 64 - precision;
+            ulong kept;
+            bool increment;
+            if (drop != 0)
+            {
+                kept = number.Mantissa >> drop;
+                ulong lost = number.Mantissa & ((1UL << drop) - 1UL);
+                ulong halfBit = 1UL << (drop - 1);
+                increment = lost > halfBit || (lost == halfBit && (tail != 0UL || (kept & 1UL) != 0UL));
+            }
+            else
+            {
+                kept = number.Mantissa;
+                increment = tail > (1UL << 63) || (tail == (1UL << 63) && (kept & 1UL) != 0UL);
+            }
+            if (increment)
+            {
+                kept++;
+                if (kept == 0UL)
+                {
+                    number.Mantissa = 1UL << 63;
+                    number.Exponent++;
+                    return number;
+                }
+            }
+            if (drop != 0 && kept == (1UL << precision))
+            {
+                number.Mantissa = 1UL << 63;
+                number.Exponent++;
+                return number;
+            }
+            number.Mantissa = drop == 0 ? kept : kept << drop;
+            return number;
+        }
+
+        private struct Wide
+        {
+            public ulong High;
+            public ulong Low;
+        }
+
+        private static Wide ShiftRight(Wide value, int shift)
+        {
+            if (shift <= 0)
+            {
+                return value;
+            }
+            if (shift < 64)
+            {
+                ulong low = (value.High << (64 - shift)) | (value.Low >> shift);
+                if ((value.Low << (64 - shift)) != 0UL)
+                {
+                    low |= 1UL;
+                }
+                return new Wide { High = value.High >> shift, Low = low };
+            }
+            if (shift == 64)
+            {
+                return new Wide { High = 0UL, Low = value.High | (value.Low != 0UL ? 1UL : 0UL) };
+            }
+            if (shift < 128)
+            {
+                int extra = shift - 64;
+                ulong sticky = ((value.High << (128 - shift)) != 0UL || value.Low != 0UL) ? 1UL : 0UL;
+                return new Wide { High = 0UL, Low = (value.High >> extra) | sticky };
+            }
+            return new Wide { High = 0UL, Low = (value.High != 0UL || value.Low != 0UL) ? 1UL : 0UL };
+        }
+
+        private static Sig AddSig(Sig number, Sig one, int precision)
+        {
+            if (number.Mantissa == 0 && one.Mantissa == 0)
+            {
+                return new Sig { Negative = number.Negative && one.Negative };
+            }
+            if (number.Mantissa == 0)
+            {
+                return RoundSig(one, precision, 0UL);
+            }
+            if (one.Mantissa == 0)
+            {
+                return RoundSig(number, precision, 0UL);
+            }
+            if (number.Exponent < one.Exponent || (number.Exponent == one.Exponent && number.Mantissa < one.Mantissa))
+            {
+                Sig swap = number;
+                number = one;
+                one = swap;
+            }
+            Wide smaller = ShiftRight(new Wide { High = one.Mantissa, Low = 0UL }, number.Exponent - one.Exponent);
+            Wide result = new Wide { High = number.Mantissa, Low = 0UL };
+            if (number.Negative == one.Negative)
+            {
+                result.Low = smaller.Low;
+                result.High += smaller.High;
+                if (result.High < number.Mantissa)
+                {
+                    Wide shifted = ShiftRight(result, 1);
+                    result.High = shifted.High | (1UL << 63);
+                    result.Low = shifted.Low;
+                    number.Exponent++;
+                }
+            }
+            else
+            {
+                result.Low = 0UL - smaller.Low;
+                result.High -= smaller.High + (smaller.Low != 0UL ? 1UL : 0UL);
+                if (result.High == 0UL && result.Low == 0UL)
+                {
+                    return new Sig();
+                }
+                while ((result.High >> 63) == 0UL)
+                {
+                    result.High = (result.High << 1) | (result.Low >> 63);
+                    result.Low <<= 1;
+                    number.Exponent--;
+                }
+            }
+            number.Mantissa = result.High;
+            return RoundSig(number, precision, result.Low);
+        }
+
+        private static Sig MulSig(Sig left, Sig right, int precision)
+        {
+            bool negative = left.Negative != right.Negative;
+            if (left.Mantissa == 0 || right.Mantissa == 0)
+            {
+                return new Sig { Negative = negative };
+            }
+            ulong high = Math.BigMul(left.Mantissa, right.Mantissa, out ulong low);
+            Sig number = new Sig
+            {
+                Mantissa = high,
+                Exponent = left.Exponent + right.Exponent + 1,
+                Negative = negative
+            };
+            if ((high >> 63) == 0UL)
+            {
+                number.Mantissa = (high << 1) | (low >> 63);
+                low <<= 1;
+                number.Exponent--;
+            }
+            return RoundSig(number, precision, low);
+        }
+
+        private static Sig DivSig(Sig numerator, Sig denominator, int precision)
+        {
+            bool negative = numerator.Negative != denominator.Negative;
+            if (numerator.Mantissa == 0)
+            {
+                return new Sig { Negative = negative };
+            }
+            Sig result = new Sig
+            {
+                Mantissa = 1UL << 63,
+                Exponent = numerator.Exponent - denominator.Exponent,
+                Negative = negative
+            };
+            ulong remainder = numerator.Mantissa;
+            if (remainder < denominator.Mantissa)
+            {
+                remainder <<= 1;
+                result.Exponent--;
+            }
+            remainder -= denominator.Mantissa;
+            for (int bit = 62; bit >= 0; bit--)
+            {
+                bool carry = (remainder >> 63) != 0UL;
+                remainder <<= 1;
+                if (carry || remainder >= denominator.Mantissa)
+                {
+                    remainder -= denominator.Mantissa;
+                    result.Mantissa |= 1UL << bit;
+                }
+            }
+            bool tailCarry = (remainder >> 63) != 0UL;
+            ulong doubled = remainder << 1;
+            ulong half = 1UL << 63;
+            ulong tail;
+            if (tailCarry || doubled > denominator.Mantissa)
+            {
+                tail = half + 1UL;
+            }
+            else if (doubled == denominator.Mantissa)
+            {
+                tail = half;
+            }
+            else
+            {
+                tail = remainder != 0UL ? 1UL : 0UL;
+            }
+            return RoundSig(result, precision, tail);
+        }
+
+        private static bool Less(ulong leftHigh, ulong leftLow, ulong rightHigh, ulong rightLow)
+        {
+            return leftHigh < rightHigh || (leftHigh == rightHigh && leftLow < rightLow);
+        }
+
+        private static Sig SqrtSig(Sig value, int precision)
+        {
+            if (value.Mantissa == 0)
+            {
+                return value;
+            }
+            bool odd = value.Exponent % 2 != 0;
+            ulong radicandHigh;
+            ulong radicandLow;
+            if (odd)
+            {
+                radicandHigh = value.Mantissa;
+                radicandLow = 0UL;
+            }
+            else
+            {
+                radicandHigh = value.Mantissa >> 1;
+                radicandLow = value.Mantissa << 63;
+            }
+            ulong root = 0UL;
+            for (int bit = 63; bit >= 0; bit--)
+            {
+                ulong candidate = root | (1UL << bit);
+                ulong squaredHigh = Math.BigMul(candidate, candidate, out ulong squaredLow);
+                if (!Less(radicandHigh, radicandLow, squaredHigh, squaredLow))
+                {
+                    root = candidate;
+                }
+            }
+            ulong squareHigh = Math.BigMul(root, root, out ulong squareLow);
+            ulong thresholdLow = squareLow + root;
+            ulong thresholdHigh = squareHigh + (thresholdLow < squareLow ? 1UL : 0UL);
+            bool remainder = squareHigh != radicandHigh || squareLow != radicandLow;
+            bool aboveHalf = Less(thresholdHigh, thresholdLow, radicandHigh, radicandLow);
+            ulong tail = aboveHalf ? (1UL << 63) + 1UL : (remainder ? 1UL : 0UL);
+            return RoundSig(new Sig
+            {
+                Mantissa = root,
+                Exponent = (value.Exponent - (odd ? 1 : 0)) / 2,
+                Negative = false
+            }, precision, tail);
+        }
+
+        // The 64-bit significand RoundToDouble64 rounds down to a double. MulSin
+        // and MulCos multiply this value and only then round to 24 bits.
+        private static bool TryExtendedSig(DD v, out Sig sig)
+        {
+            sig = default(Sig);
+            double hi = v.Hi;
+            double lo = v.Lo;
+            if (double.IsNaN(hi) || double.IsInfinity(hi))
+            {
+                return false;
+            }
+            bool negative = false;
+            if (hi < 0.0 || (hi == 0.0 && lo < 0.0))
+            {
+                negative = true;
+                hi = -hi;
+                lo = -lo;
+            }
+            if (hi == 0.0 && lo == 0.0)
+            {
+                sig.Negative = negative;
+                return true;
+            }
+            long raw = BitConverter.DoubleToInt64Bits(hi);
+            int exponent = (int)((raw >> 52) & 0x7FFL);
+            ulong mantissa = (ulong)raw & 0xFFFFFFFFFFFFFUL;
+            int e;
+            ulong m;
+            if (exponent == 0)
+            {
+                e = -1074;
+                m = mantissa;
+            }
+            else
+            {
+                e = exponent - 1075;
+                m = mantissa | (1UL << 52);
+            }
+            if (e < -900)
+            {
+                return false;
+            }
+            double low = lo * Pow2(11 - e);
+            double lowFloor = Math.Floor(low);
+            double lowFraction = low - lowFloor;
+            ulong value = m * 2048UL;
+            long lowInteger = (long)lowFloor;
+            if (lowInteger >= 0)
+            {
+                value += (ulong)lowInteger;
+            }
+            else
+            {
+                value -= (ulong)(-lowInteger);
+            }
+            if (lowFraction > 0.5 || (lowFraction == 0.5 && (value & 1UL) != 0UL))
+            {
+                value += 1UL;
+                if (value == 0UL)
+                {
+                    value = 1UL << 63;
+                    e += 1;
+                }
+            }
+            if (value == 0UL)
+            {
+                sig.Negative = negative;
+                return true;
+            }
+            int shift = 0;
+            while ((value & (1UL << 63)) == 0UL)
+            {
+                value <<= 1;
+                shift++;
+            }
+            sig.Mantissa = value;
+            sig.Exponent = e + 52 - shift;
+            sig.Negative = negative;
+            return true;
         }
     }
 }
