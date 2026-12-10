@@ -2065,6 +2065,15 @@ export class EaglerRuntimeAdapter {
    */
   async _wireMatchForLaunch() {
     const np = this.netplay || {};
+    // 阶段 C：纯观战端的 boot 只在首局跑（_bootOnce 缓存），runtime_entry 的
+    // setupSpectator() 也只在 startBRO 里调一次。第 2+ 次 launch 走这里时若
+    // 不重建 SpectatorClient，旧 buffer.lastFrame 停在上局末帧，新局 frame0
+    // 会被 spectator_wire.mjs:163 判重复丢弃 → 观战画面卡死在上局末帧。
+    // setupSpectator() 自带 closeSpectator() + fresh buffer/playback/history，
+    // 正好把观战状态复位到「首局」语义；非观战端完全不触发。
+    if (np.spectator === true && typeof this.setupSpectator === 'function') {
+      try { this.setupSpectator(); } catch { /* 复位失败不阻断 launch */ }
+    }
     if (np.mode !== 'lan' || !np.url) {
       this.multiStarted = false;
       this.matchArmed = false;

@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 116311,
-      "sha256": "14bd3ac319a009a4213a33c42f0a08bd4f4bfe7f3942a0b5c10fd02db3533ad8"
+      "bytes": 117023,
+      "sha256": "c32eeaef7f4ea9db4f2d73da12543df54436a0aca5f8160750601b8d8d2ce80b"
     },
     {
       "path": "src/input_buffer.mjs",
