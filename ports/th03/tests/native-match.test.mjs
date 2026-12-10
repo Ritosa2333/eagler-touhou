@@ -5,7 +5,23 @@ import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
-import {versusSystemInput} from '../web/native-versus-input.mjs';
+import {createRoomSelectionInput,versusSystemInput} from '../web/native-versus-input.mjs';
+
+test('unpainted room selection cannot buffer confirmation from either seat',()=>{
+ const p1=createRoomSelectionInput(),p2=createRoomSelectionInput();
+ for(const button of [512,16,32]){
+  const dismissed=p1(button,12,false);
+  assert.equal(dismissed,256);
+  assert.equal(versusSystemInput(12,[0,dismissed],[0,0]),0x2000);
+  assert.equal(p1(0,12,false),0);
+  assert.equal(p1(button,12,false),256,'repeated taps still only dismiss the result');
+  assert.equal(p1(button,3,false),0);
+  assert.equal(p1(button|2,3,true),2,'held confirmation does not block navigation');
+  assert.equal(p2(button,3,true),button,'the other seat can select independently');
+  p1(0,3,true);
+  assert.equal(p1(button,3,true),button,'a new press after paint can confirm');
+ }
+});
 
 test('only shared versus intermissions accept either seat in the native system word',()=>{
  for(const scene of [11,12]){

@@ -290,6 +290,21 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 # three-VBlank selection frame. Preserve confirmation, exit and page timing
 # so replay inputs are still sampled at the same points.
 selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace(selection, 'namespace th03::app {',
+        'extern "C" { bool th03_fast_room_selection = false; }\n\nnamespace th03::app {')
+replace(selection, '''		delay_elapsed_ = 1U;
+		phase_ = ClassicOpSelectionPhase::initial_delay;''', '''		if(th03_fast_room_selection && mode_ == ClassicOpSelectionMode::vs_1p_2p) {
+			// Publish the opening page before the first input poll.
+			if(!draw_frame() || !publish_frame()) {
+				fail();
+				return std::unexpected(selection_error(
+					ClassicOpSelectionErrorCode::draw_failed
+				));
+			}
+			return tick(ClassicOpSelectionBoundary::vsync, true, false, true, true);
+		}
+		delay_elapsed_ = 1U;
+		phase_ = ClassicOpSelectionPhase::initial_delay;''')
 replace('src/app/classic/op/classic_op_selection_internal.hpp',
         '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;',
         '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;\n'
@@ -297,6 +312,7 @@ replace('src/app/classic/op/classic_op_selection_internal.hpp',
         '\tbool th03_render_selection(unsigned state) noexcept;')
 replace(selection, 'ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(', '''int ClassicOpCharacterSelection::th03_selection_state() const noexcept
 {
+	if(th03_fast_room_selection && phase_ == ClassicOpSelectionPhase::initial_blank) return -1;
 	return selection_[0] | (selection_[1] << 4) |
 		(confirmed_[0] << 8) | (confirmed_[1] << 9) |
 		((palette_[0] == MainPaletteVariant::second) << 10) |

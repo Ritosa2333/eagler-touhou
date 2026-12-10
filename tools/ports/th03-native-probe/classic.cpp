@@ -20,6 +20,7 @@
 extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
 extern "C" int th03_read_selection();
 extern "C" bool th03_render_selection(unsigned);
+extern "C" bool th03_fast_room_selection;
 
 extern "C" { extern int th03_assist_focus, th03_assist_focus_p2, th03_assist_x, th03_assist_y, th03_assist_x2, th03_assist_y2, th03_netplay_paused; extern unsigned th03_assist_seen; }
 extern "C" { extern int th03_touch_active[2], th03_touch_unlimited[2], th03_touch_x[2], th03_touch_y[2]; }
@@ -138,6 +139,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	th03_capture_shot_owner = 0;
 	shot_samples.clear();
 	th03_room_replay = versus;
+	th03_fast_room_selection = false;
 	runner.reset(); audio.reset(); if(!versus) th03_room_rank = -1; master_volume = music_volume = effect_volume = 100; th03_charge_enabled = 0; th03_charge_mode[0] = th03_charge_mode[1] = 0; th03_match_winner = -1; th03_match_serial = 0; tick = 0; samples.clear(); replay_bytes.clear(); replay_serial = 0; deferred_audio = false; frame_command_count = 0; point_age = 99; scene = 0; th03_netplay_paused = 0; th03_assist_focus = 0; th03_assist_x = -1; th03_assist_y = -1;
 	for(int seat = 0; seat < 2; ++seat) th03_touch_active[seat] = th03_touch_unlimited[seat] = th03_touch_x[seat] = th03_touch_y[seat] = 0;
 	th03_surrender_request = th03_surrender_allowed = 0;
@@ -198,6 +200,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 }
 int th03_classic_create() { return th03_classic_create_mode(false); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
+EMSCRIPTEN_KEEPALIVE void th03_classic_enable_live_selection() { th03_fast_room_selection = true; }
 void th03_classic_room_seed(unsigned seed) { th03_room_seed = seed; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_room_hit_recovery(int enabled) {
 	th03_room_short_knockback = enabled != 0;
