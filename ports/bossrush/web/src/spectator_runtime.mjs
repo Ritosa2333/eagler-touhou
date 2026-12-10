@@ -75,6 +75,16 @@ export class SpectatorUploader {
     this.dropped = 0;
     this.onState = typeof opts.onState === 'function' ? opts.onState : null;
     this._log = typeof opts.log === 'function' ? opts.log : null;
+    // Round19：发布端上传 socket 异常断开后必须重连，否则观战端永久卡死。
+    // 与 SpectatorClient._scheduleReconnect 完全对称：指数退避、1008 不重连、
+    // 手动 close 抑制、open 后预算清零。纯上传侧重连，不触碰帧状态。
+    this.maxReconnects = clampInt(opts.maxReconnects, 0, 10, 3);
+    this.reconnectBaseMs = clampInt(opts.reconnectBaseMs, 20, 10000, 400);
+    this._setTimeout = typeof opts.setTimeoutFn === 'function' ? opts.setTimeoutFn : (fn, ms) => setTimeout(fn, ms);
+    this._clearTimeout = typeof opts.clearTimeoutFn === 'function' ? opts.clearTimeoutFn : (id) => clearTimeout(id);
+    this._reconnects = 0;
+    this._reconnectTimer = null;
+    this._manualClose = false;
   }
 
   _setState(s) {
@@ -82,9 +92,27 @@ export class SpectatorUploader {
     if (this.onState) { try { this.onState(s); } catch { /* 订阅者异常不影响 */ } }
   }
 
+  /** 绑定一个 socket 的四个回调；connect 与重连共用，避免行为漂移。 */
+  _bindSocket(ws) {
+    this.ws = ws;
+    this._setState('connecting');
+    if (ws.binaryType !== undefined) ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { this._reconnects = 0; this._setState('open'); };
+    ws.onclose = (ev) => {
+      if (this.state !== 'error') this._setState('closed');
+      this.ws = null;
+      // 1008 = relay 协议拒绝（非法席位/房间失效），重连无意义。
+      const code = ev && (ev.code | 0);
+      if (code === 1008) return;
+      this._scheduleReconnect('close ' + code);
+    };
+    ws.onerror = () => this._setState('error');
+  }
+
   connect() {
     if (!this.url || !this.WebSocketCtor) { this._setState('error'); return false; }
     if (this.ws && (this.state === 'open' || this.state === 'connecting')) return true;
+    this._manualClose = false;
     let ws;
     try {
       // 浏览器 WebSocket 第二参可以是子协议；传 undefined 表示默认。
@@ -93,13 +121,25 @@ export class SpectatorUploader {
       this._setState('error');
       return false;
     }
-    this.ws = ws;
-    this._setState('connecting');
-    if (ws.binaryType !== undefined) ws.binaryType = 'arraybuffer';
-    ws.onopen = () => this._setState('open');
-    ws.onclose = () => { if (this.state !== 'error') this._setState('closed'); this.ws = null; };
-    ws.onerror = () => this._setState('error');
+    this._bindSocket(ws);
     return true;
+  }
+
+  /** 异常断开后指数退避重连；手动 close / 1008 / 超次数都不再重连。 */
+  _scheduleReconnect(reason) {
+    if (this._manualClose || !this.url || !this.WebSocketCtor) return;
+    if (this._reconnects >= this.maxReconnects) return;
+    if (this._reconnectTimer !== null) return;
+    const n = this._reconnects++;
+    const delay = this.reconnectBaseMs * Math.pow(2, n);
+    this._reconnectTimer = this._setTimeout(() => {
+      this._reconnectTimer = null;
+      if (this._manualClose) return;
+      let ws;
+      try { ws = new this.WebSocketCtor(this.url); }
+      catch { this._scheduleReconnect('reconnect-open ' + reason); return; }
+      this._bindSocket(ws);
+    }, delay);
   }
 
   /** 发一个 0xe8 封装的观战帧；返回是否成功入队。 */
@@ -122,7 +162,13 @@ export class SpectatorUploader {
   }
 
   close() {
-    if (!this.ws) return;
+    // Round19：手动关闭要先抑制在途重连，否则 close 后定时器还会重建 socket。
+    this._manualClose = true;
+    if (this._reconnectTimer !== null) {
+      try { this._clearTimeout(this._reconnectTimer); } catch { /* 忽略 */ }
+      this._reconnectTimer = null;
+    }
+    if (!this.ws) { this._setState('closed'); return; }
     try { if (this.state === 'open') this.ws.send(SPEC_STOP); } catch { /* 忽略 */ }
     try { this.ws.close(); } catch { /* 忽略 */ }
     this.ws = null;
