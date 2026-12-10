@@ -25,7 +25,7 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
   let stickX = 0;
   let stickY = 0;
   let primaryId = null;
-  let stepRatio = 1;
+  let stepSent = false;
 
   function settings() {
     return options() || {};
@@ -203,18 +203,20 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
       return;
     }
     const unlimited = modeName === "touch-unlimited";
-    if (typeof residual === "function") {
-      const left = residual();
-      if (left && (left.x || left.y)) movement.credit(left.x, left.y, stepRatio);
-    }
     const before = movement.queued();
-    const ratio = focus ? PLAYFIELD.lowSpeed / PLAYFIELD.highSpeed : 1;
     const step = movement.drain({ focus, unlimited });
     if (step.shiftX === 0 && step.shiftY === 0) return;
     if (typeof shift !== "function") return;
-    stepRatio = ratio;
-    const ok = shift(step.shiftX, step.shiftY, unlimited);
-    if (ok === false) movement.restore(before.x, before.y);
+    stepSent = shift(step.shiftX, step.shiftY, unlimited) !== false;
+    if (!stepSent) movement.restore(before.x, before.y);
+  }
+
+  function finishStep() {
+    if (!stepSent) return;
+    stepSent = false;
+    // Clear the blocked axis before the next finger event adds fresh input.
+    const blocked = residual?.();
+    if (blocked) movement.discardBlocked(blocked.x, blocked.y);
   }
 
   function cancel() {
@@ -240,5 +242,5 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
     keys.setKey("ControlKey", false, "dialogue-skip");
   }
 
-  return { controls, direct, presented, cancel };
+  return { controls, direct, presented, finishStep, cancel };
 }

@@ -329,7 +329,10 @@ async function startGame() {
       gamepad.presented();
       touch.presented();
     },
-    onAfterStep: keys.finishStep,
+    onAfterStep() {
+      touch.finishStep();
+      keys.finishStep();
+    },
     onPresented() {
       const now = performance.now();
       if (lastFrameAt) frameStats.maxGap = Math.max(frameStats.maxGap, now - lastFrameAt);
