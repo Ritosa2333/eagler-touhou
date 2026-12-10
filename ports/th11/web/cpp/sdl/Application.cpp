@@ -6,6 +6,7 @@
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
 #include "HostPaths.hpp"
+#include "../game/RuntimeHost.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
 #include "../game/PracticeSections.hpp"
@@ -28,6 +29,12 @@
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 #include <eagler/presentation/SdlPresentationPacer.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/thprac/PracticeMobilePanels.hpp>
+#include "TouchHost.hpp"
+#include <atomic>
+#endif
 #include <fstream>
 #define EMSCRIPTEN_KEEPALIVE
 #endif
@@ -204,7 +211,20 @@ struct Application:StageResourceEffects {
 
     bool prepare_platform(){
         if(platform_prepared)return true;
-        if(!graphics.initialize()){error=graphics.error;return false;}
+#ifdef TH_ENABLE_THCRAP
+        RuntimeHost::file_reader = [](const char* path, std::vector<u8>& bytes, std::size_t limit) {
+            bool oversized;
+            if (eagler::io::ReadSdlFile(sdl_host_path(path).c_str(), bytes, limit, &oversized))
+                return RuntimeHost::FileResult::Read;
+            return oversized ? RuntimeHost::FileResult::Oversized : RuntimeHost::FileResult::Missing;
+        };
+#endif
+        bool unsynchronized=false;
+#ifndef __EMSCRIPTEN__
+        const auto& options=desktop::options();
+        unsynchronized=options.no_vsync||options.logic_only||(options.playback()&&!options.pace_replay);
+#endif
+        if(!graphics.initialize(unsynchronized)){error=graphics.error;return false;}
         if(!read_archive()){if(error.empty())error=resources.error();return false;}
         platform_prepared=true;return true;
     }
@@ -276,7 +296,7 @@ struct Application:StageResourceEffects {
         return audio_events()&&text_events();
     }
 
-    bool tick(u32 held,bool pause_key=false) {
+    bool tick(u32 held,bool pause_key=false,bool draw=true) {
         if(!initialize())return false;
         const auto before=session.state.phase;
         const GameSessionInput input{held,0,0,pause_key,bool(held&0x100),bool(held&0x2),frame_statistics.fps};
@@ -318,7 +338,7 @@ struct Application:StageResourceEffects {
         if(!audio_events()||!text_events())return false;
         if(!audio.update()){error=audio.error;return false;}audio.pump();
         frame_statistics.sample(double(SDL_GetTicks())*.001,after==GameSessionPhase::stage&&session.battle&&session.battle->stage_active&&!session.state.replay);
-        return draw_session();
+        return !draw||draw_session();
     }
     void presentation_frame(double seconds){
         if(!presentation_origin)presentation_origin=seconds;
@@ -456,7 +476,29 @@ void cancel_touch(){
 #endif
     gestures.cancel_transient();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
+#ifdef EAGLER_NATIVE_TOUCH
+void read_native_touch(){
+    const auto native=eagler::touch::Sample();
+    const bool mode_changed=gestures.set_mode(native.mode);
+    if(mode_changed&&app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
+    gestures.enabled=native.enabled;
+    gestures.unlimited=native.mode==1;
+    gestures.sensitivity=native.sensitivity;
+    gestures.two_finger=native.twoFinger;
+    gestures.double_tap=native.doubleTap;
+    gestures.controls(native.fire,native.focus,native.bomb,native.escape,native.joystickX,native.joystickY);
+}
+void native_touch_event(int type,int id,float x,float y){
+    read_native_touch();
+    touch_event(unsigned(type),id,x,y);
+}
+#endif
 bool sample_and_tick(){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::SetGameState(app.session.state.replay,app.session.practice.enabled,app.session.practice.menu))
+        cancel_touch();
+    eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
+#endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
@@ -464,18 +506,33 @@ bool sample_and_tick(){
 #ifdef TH_ENABLE_THPRAC
         browser::ThpracUi::process_event(event);
 #endif
+#ifdef EAGLER_NATIVE_TOUCH
+        if(eagler::touch::ProcessEvent(event,native_touch_event))continue;
+        if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+            eagler::touch::Cancel();cancel_touch();continue;
+        }
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
+#else
         // Canvas gestures belong to SDL; the host bridge handles only gestures
         // originating outside it. Match TH08/TH10's native finger-event path.
         if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
+#endif
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
     bool keys[256]{};std::array<u8,256> scans{};const auto* physical=th11_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
     for(const auto& k:keyboard_map)if(k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native])){if(k.scan<256)scans[k.scan]=128;if(k.vk<256)keys[k.vk]=true;if(k.vk>=160&&k.vk<=165)keys[16+(k.vk-160)/2]=true;if(k.scan==28||k.scan==156)keys[13]=true;}
+#ifdef EAGLER_NATIVE_TOUCH
+    read_native_touch();
+    for(const auto& k:keyboard_map)if(k.vk<256&&eagler::touch::KeyDown(k.vk)){
+        keys[k.vk]=true;
+        if(k.scan<256)scans[k.scan]=128;
+    }
+#endif
     const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
     if(app.session.title){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
     previous_scans=scans;
@@ -488,10 +545,21 @@ bool sample_and_tick(){
 #else
     const bool captured=false;
 #endif
-    if(auto* b=app.session.battle.get()){b->player_input.movement.touch_mode=sample.motion;b->player_input.movement.touch_x=sample.x;b->player_input.movement.touch_y=sample.y;}
+#ifdef EAGLER_NATIVE_TOUCH
+    const bool touch_panel_open=eagler::touch::CapturesInput();
+    if(touch_panel_open)cancel_touch();
+#endif
+    if(auto* b=app.session.battle.get()){b->player_input.movement.touch_mode=sample.motion;b->player_input.movement.touch_x=sample.x;b->player_input.movement.touch_y=sample.y;
+#ifdef EAGLER_NATIVE_TOUCH
+            if(touch_panel_open)b->player_input.movement.touch_mode=0;
+#endif
+    }
     if(mappedPad>=0&&app.session.title)app.session.title->controller_buttons=0;
     const u32 raw=(mappedPad<0?sample_controller():0)|keyboard_keys(keys);
     const u32 held=(raw&~0x80100u)|((raw&0x80000)?256:0);
+#ifdef EAGLER_NATIVE_TOUCH
+    if(touch_panel_open)return app.tick(0);
+#endif
     return app.tick(captured?0:held,!captured&&(raw&256)!=0);
 }
 }
@@ -800,6 +868,44 @@ EMSCRIPTEN_KEEPALIVE EAGLER_WASM_EXPORT("eagler_replay_step") int eagler_replay_
 #ifndef __EMSCRIPTEN__
 namespace th11::desktop {
 namespace {
+#ifdef EAGLER_NATIVE_TOUCH
+class AndroidLifecycle {
+public:
+    AndroidLifecycle():watching(SDL_AddEventWatch(Watch,this)){}
+    ~AndroidLifecycle(){if(watching)SDL_RemoveEventWatch(Watch,this);}
+    bool ready() const {return watching;}
+    bool closed() const {return quit;}
+    bool update(){
+        SDL_PumpEvents();
+        if(changed.exchange(false)){
+            eagler::touch::Cancel();
+            th11_loop_pause(background);
+        }
+        return !reset;
+    }
+private:
+    static bool SDLCALL Watch(void* owner,SDL_Event* event){
+        auto& self=*static_cast<AndroidLifecycle*>(owner);
+        switch(event->type){
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+            self.background=event->type==SDL_EVENT_WILL_ENTER_BACKGROUND;
+            self.changed=true;
+            break;
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            self.quit=true;
+            break;
+        case SDL_EVENT_RENDER_DEVICE_RESET:
+            self.reset=true;
+            break;
+        }
+        return true;
+    }
+    std::atomic<bool> background{false},changed{false},reset{false},quit{false};
+    const bool watching;
+};
+#endif
 bool graphics_ok(){
     if(const char* error=sdl::app.graphics.backend.error();*error){
         sdl::app.error=error;
@@ -841,22 +947,35 @@ int run_replay(){
     std::vector<Sample> samples;
     if(!config.frame_times.empty())samples.reserve(160000);
     unsigned ticks=0,stages=0;
+#ifdef EAGLER_NATIVE_TOUCH
+    AndroidLifecycle lifecycle;
+    if(!lifecycle.ready())return 1;
+#endif
     const auto start=SDL_GetTicksNS();
     constexpr Uint64 period=SDL_NS_PER_SECOND/60;
     auto next=start;
     while(ticks<1000000&&session.state.phase==GameSessionPhase::stage){
-        if(config.pace_replay){
+#ifdef EAGLER_NATIVE_TOUCH
+        if(!lifecycle.update()||lifecycle.closed())return 1;
+        if(suspended){SDL_Delay(8);next=SDL_GetTicksNS();continue;}
+#endif
+        if(config.pace_replay&&!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())){
             const auto now=SDL_GetTicksNS();
             if(now<next)SDL_DelayPrecise(next-now);
             if(now>next+period)next=now;
             next+=period;
         }
         SDL_Event event;
-        while(SDL_PollEvent(&event))if(window_closed(event))return 1;
+        while(SDL_PollEvent(&event)){
+            if(window_closed(event))return 1;
+#ifdef EAGLER_NATIVE_TOUCH
+            eagler::touch::ProcessEvent(event,nullptr);
+#endif
+        }
         const auto stage=session.state.stage;
         const bool already_playing=active_gameplay(session);
         const auto before=SDL_GetTicksNS();
-        const bool ok=app.tick(0);
+        const bool ok=app.tick(0,false,!config.logic_only);
         const auto work=SDL_GetTicksNS()-before;
         if(!graphics_ok()||!ok)break;
         ++ticks;
@@ -867,7 +986,7 @@ int run_replay(){
     }
     if(!app.error.empty())SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
     if(!config.frame_times.empty()){
-        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay}))return 1;
+        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.archive,config.touch_config}))return 1;
         std::ofstream file(config.frame_times,std::ios::binary|std::ios::trunc);
         file<<"tick,stage,replay_frame,work_ns,active_gameplay\n";
         for(size_t i=0;i<samples.size();++i){
@@ -889,15 +1008,36 @@ int run(){
     using namespace sdl;
     const auto& config=options();
     app.audio.music_enabled=config.music;
+    app.session.always_hitbox=config.always_hitbox;
     if(!th11_initialize()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
         return 1;
     }
+#ifdef EAGLER_NATIVE_TOUCH
+    initialize_android_touch([](float music,float effects){
+        app.audio.music_volume=i32(music*100.f+.5f);
+        app.audio.effects.master_volume=i32(effects*100.f+.5f);
+        app.audio.refresh_volume();
+    });
+    if(!eagler::touch::Configure(config.touch_config.u8string().c_str()))return 2;
+    eagler::touch::SetReplayMode(config.playback());
+#endif
     int result=0;
     if(!config.playback()){
         th11_loop_start();
         eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),config.limit);
-        while(!closing&&app.session.state.phase!=GameSessionPhase::finished){
+#ifdef EAGLER_NATIVE_TOUCH
+        AndroidLifecycle lifecycle;
+        if(!lifecycle.ready())app.error=SDL_GetError();
+#endif
+        while(app.error.empty()&&!closing&&app.session.state.phase!=GameSessionPhase::finished){
+#ifdef EAGLER_NATIVE_TOUCH
+            if(!lifecycle.update()){
+                app.error="Graphics device was reset; reopen the game";
+                break;
+            }
+            if(lifecycle.closed())break;
+#endif
             pacer.Wait();
             const bool alive=display_frame(double(SDL_GetTicksNS())/1e6);
             if(!graphics_ok()||!alive)break;
@@ -911,6 +1051,9 @@ int run(){
     browser::ThpracUi::shutdown();
 #endif
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Shutdown();
+#endif
     app.audio.close();
     return result;
 }
