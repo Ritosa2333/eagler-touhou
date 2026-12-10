@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';import assert from 'node:assert/strict';import * as draws from '../site/runtime/draw.mjs';
 test('MSG subtitle layout decodes actual bytes and preserves speaker positions and inline controls',()=>{
  assert.equal(typeof draws.messageTextLayout,'function');
@@ -49,4 +50,12 @@ test('Simplified Chinese dialogue fits the native bubble width for both speakers
    assert.deepEqual(rows.map(({maxWidth,align})=>[maxWidth,align]),
     [[184,speaker?'right':'left'],[184,speaker?'right':'left']]);
  }
+});
+
+test('managed stage text is positioned over the game canvas and ignores pointer input',()=>{
+ const styles=readFileSync(new URL('../site/managed.css',import.meta.url),'utf8');
+ const rule=styles.match(/#dialogue-text\s*\{([^}]+)\}/)?.[1]??'';
+ assert.match(rule,/position:\s*absolute/);
+ assert.match(rule,/inset:\s*0\s*;/);
+ assert.match(rule,/pointer-events:\s*none/);
 });
