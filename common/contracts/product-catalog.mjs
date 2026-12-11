@@ -645,7 +645,8 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix: "th12"}),
         multiplayerRuntime: "./runtime/th12/multiplayer/th12.html",
         multiplayer: Object.freeze({
-            titleKey: "game.title.th12mp", gameplay: "cooperative", challengeKeepBullets: true,
+            titleKey: "game.title.th12mp", gameOwnsRoomSocket: true,
+            gameplay: "cooperative", challengeKeepBullets: true,
             inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH12_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th12PeerTransport",
