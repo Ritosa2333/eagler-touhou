@@ -2613,7 +2613,7 @@ void start_stage5_ending(App &app){
     app.staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
     auto script=soew::make_ending_script(run);
     inherit_story_resident(app);
-    stop_gameplay_bgm(app);app.ending_surface.emplace(std::move(hooks),language);app.ending_player.emplace(std::move(script));app.stage_scene.reset();app.z_input.clear();
+    stop_gameplay_bgm(app);app.ending_surface.emplace(std::move(hooks),language,app.menu.reduced);app.ending_player.emplace(std::move(script));app.stage_scene.reset();app.z_input.clear();
     app.notice=extra?(cleared?app.tr(L"エキストラクリア",L"Extra clear",L"额外关卡已通关",L"額外關卡已通關"):app.tr(L"エキストラ：ゲームオーバー",L"Extra game over",L"额外关卡：游戏结束",L"額外關卡：遊戲結束")):app.tr(L"５面のエンディング",L"Stage 5 ending",L"第 5 关结局",L"第 5 關結局");
 }
 void apply_next_stage(App &app){
@@ -3400,9 +3400,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             demo->render(app->composed.pixels,true,app->menu.smooth_background,app->title_demo->scroll_phase,&app->title_demo->motion_before);
             soew::mask_gameplay_tram(app->composed.pixels);
             soew::HudState hud;
-            hud.score=app->title_demo->controller.hud_score();hud.high_score=hud.score;hud.lives=demo->life.lives;hud.bombs=demo->life.bombs;
+            hud.set_scores(app->title_demo->controller.hud_score(),demo->continues_used,
+                app->scores?app->scores->at(demo->rank).entries[0].score:0);
+            hud.lives=demo->life.lives;hud.bombs=demo->life.bombs;
             hud.power=int(demo->pickups.power);hud.difficulty=demo->rank;
-            if(app->scores){const auto stored=app->scores->at(demo->rank).entries[0].score;hud.high_score=std::max(hud.high_score,stored/10);hud.high_continues=stored%10;}
             soew::draw_original_hud(app->composed.pixels,app->font,hud);
         }else if(app->title_demo&&app->title_demo->controller.phase()==DemoPhase::Score){
             constexpr unsigned rank=1; // The stock demos use Normal, regardless of menu selection.
@@ -3482,8 +3483,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 soew::mask_gameplay_tram(app->composed.pixels);
             }
-            soew::HudState hud;hud.score=app->stage_scene->score_core.score;hud.high_score=hud.score;hud.lives=app->stage_scene->life.lives;hud.bombs=app->stage_scene->life.bombs;hud.power=int(app->stage_scene->pickups.power);hud.difficulty=app->stage_scene->rank;
-            if(app->scores){const auto stored=app->scores->at(std::min(4,app->stage_scene->rank)).entries[0].score;hud.high_score=std::max(hud.high_score,stored/10);hud.high_continues=stored%10;}
+            soew::HudState hud;
+            hud.set_scores(app->stage_scene->score_core.score,app->stage_scene->continues_used,
+                app->scores?app->scores->at(std::min(4,app->stage_scene->rank)).entries[0].score:0);
+            hud.lives=app->stage_scene->life.lives;hud.bombs=app->stage_scene->life.bombs;hud.power=int(app->stage_scene->pickups.power);hud.difficulty=app->stage_scene->rank;
             soew::draw_original_hud(app->composed.pixels,app->font,hud);
             if(const auto &scene=*app->stage_scene;scene.coop){
                 namespace layout=soew::coop_hud;
@@ -4462,8 +4465,16 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 auto &route=*app->stage_scene;
                 if(used){
                     // Exercise the normal Continue gate with an isolated Game Over fixture.
-                    route.life.game_over=true;route.tick(0);route.tick(0);route.tick(soew::OK,true);
-                    app->check(route.continues_used==1&&!route.life.game_over);
+                    for(unsigned credit=1;credit<=3;++credit){
+                        route.life.game_over=true;route.tick(0);route.tick(0);route.tick(soew::OK,true);
+                        app->check(route.continues_used==credit&&!route.life.game_over&&route.score_core.score==0);
+                        app->check(smoke_repaint());
+                        Frame expected{640,400,std::vector<std::uint32_t>(640*400)};
+                        draw_glyph(expected.pixels,app->font,soew::original_hud::digit_zero+credit,70*8,6*16,0xffffffffu);
+                        for(int y=96;y<112;++y)
+                            for(int x=560;x<576;++x)
+                                app->check((app->composed.pixels[y*640+x]&0xffffff)==(expected.pixels[y*640+x]&0xffffff));
+                    }
                 }
                 bool saw_mima_track=false,saw_intro_mask=false,saw_winged_mask=false;
                 for(unsigned i=0;i<130000&&!route.stage5_result;++i){
@@ -5303,7 +5314,7 @@ int wmain(int argc, wchar_t **argv) {
             if(assist_dump){
                 soew::mask_gameplay_tram(frame.pixels);
                 const auto &s=*app.stage_scene;
-                soew::HudState hud;hud.score=hud.high_score=s.score_core.score;hud.lives=s.life.lives;hud.bombs=s.life.bombs;hud.power=int(s.pickups.power);hud.difficulty=s.rank;
+                soew::HudState hud;hud.set_scores(s.score_core.score,s.continues_used,0);hud.lives=s.life.lives;hud.bombs=s.life.bombs;hud.power=int(s.pickups.power);hud.difficulty=s.rank;
                 soew::draw_original_hud(frame.pixels,app.font,hud);
                 app.practice_assist.toggle(soew::PracticeTool::Invincible);app.practice_assist.toggle(soew::PracticeTool::AutoBomb);app.practice_assist.info=true;
                 draw_practice_assist(frame,app.practice_assist,app.menu.language);

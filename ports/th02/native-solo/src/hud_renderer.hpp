@@ -9,6 +9,12 @@ struct HudState {
     std::uint32_t score=0,high_score=0;
     unsigned continues=0,high_continues=0;
     int lives=2,bombs=3,power=80,difficulty=1;
+    void set_scores(std::uint32_t current,unsigned used,std::uint32_t record){
+        score=current;continues=used;
+        const bool new_record=std::uint64_t(current)*10+used>=record;
+        high_score=new_record?current:record/10;
+        high_continues=new_record?used:record%10;
+    }
 };
 namespace original_hud {
 // ReC98 th02/main/hud/hud.hpp:6-24; TRAM cells are 8x16, gaiji are 16x16.

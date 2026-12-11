@@ -32,7 +32,8 @@ class EndingSurface {
 public:
     static constexpr int width = 640, height = 400;
 
-    explicit EndingSurface(EndingSurfaceHooks hooks, Language language=Language::Japanese) : hooks_(std::move(hooks)), language_(language) {
+    explicit EndingSurface(EndingSurfaceHooks hooks, Language language=Language::Japanese, bool reduced_effects=false)
+        : hooks_(std::move(hooks)), language_(language), reduced_effects_(reduced_effects) {
         if (!hooks_.read_asset || !hooks_.draw_text)
             throw std::invalid_argument("Ending surface needs asset and text hooks");
     }
@@ -69,7 +70,13 @@ public:
         const auto& e = step.event;
         switch (step.kind) {
         case D::Event: instant(e, verdict); break;
-        case D::Tone: tone_ = std::clamp(step.value, 0, 200); break;
+        case D::Tone:
+            // Keep the source timing, but use a black transition instead of a
+            // full-screen white wash when the existing Effects option is reduced.
+            tone_ = reduced_effects_ && e.kind == EndingEventKind::Fade &&
+                (e.a == int(EndingFade::WhiteIn) || e.a == int(EndingFade::WhiteOut))
+                ? 200 - step.value : step.value;
+            break;
         case D::RevealText:
             if (e.kind == EndingEventKind::TypeLine) {
                 narrative_line(e.asset, e.a, step.value, ending_line_rect.x,
@@ -103,7 +110,7 @@ public:
             line(356, 304, 28, 304, 15);
             line(28, 304, 28, 96, 15);
             copy_quarter(e.a, 32, 100);
-            tone_ = 200;
+            tone_ = reduced_effects_ ? 100 : 200;
             break;
         case D::VerdictMask: verdict_mask(e, step.value, verdict); break;
         }
@@ -115,6 +122,7 @@ private:
     using Page = std::vector<std::uint8_t>;
     EndingSurfaceHooks hooks_;
     Language language_;
+    bool reduced_effects_;
     std::u8string_view verdict_label(int row) const {
         return (language_==Language::ChineseSimplified ? ending_verdict_labels_hans :
             language_==Language::ChineseTraditional ? ending_verdict_labels_hant :

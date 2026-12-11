@@ -72,6 +72,23 @@ void test_gameplay_tram(){
     check(pixels[96*640+576]==original_hud::black);
     check(pixels[319*640+64]==tone&&pixels[320*640+64]==tone);
 }
+void test_continue_score(){
+    using namespace soew;using namespace original_hud;
+    HudState state;
+    for(unsigned used=0;used<=3;++used){
+        for(const auto score:{0u,12345u,9999999u}){
+            for(const auto record:{0u,123452u,99999993u}){
+                state.set_scores(score,used,record);
+                const auto c=cells(state);
+                check(state.score==score&&state.continues==used);
+                check(at(c,70,score_row).code==digit_zero+int(used));
+                const auto best=std::max(std::uint64_t(score)*10+used,std::uint64_t(record));
+                check(state.high_score==best/10&&state.high_continues==best%10);
+                check(at(c,70,high_score_row).code==digit_zero+int(best%10));
+            }
+        }
+    }
+}
 void test_draw(){
     using namespace soew;using namespace original_hud;
     auto font=fixture_font();const HudState state;
@@ -156,6 +173,6 @@ void test_practice_keys(){
 }
 }
 int main(){
-    try{test_layout();test_draw();test_gameplay_tram();test_coop_layout();test_coop_power();test_practice_keys();std::cout<<"hud_checks="<<checks<<" failures=0\n";return 0;}
+    try{test_layout();test_draw();test_gameplay_tram();test_continue_score();test_coop_layout();test_coop_power();test_practice_keys();std::cout<<"hud_checks="<<checks<<" failures=0\n";return 0;}
     catch(const std::exception &error){std::cerr<<error.what()<<'\n';return 1;}
 }
