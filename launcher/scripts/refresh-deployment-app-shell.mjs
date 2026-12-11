@@ -462,7 +462,7 @@ await verifyRuntimePublication(appRoot, hostManifest, {verifyGenerations: !reuse
 
 // Older th16 site manifests hid thprac even when the published build included it.
 const th16 = hostManifest.games.th16;
-if (refreshFrontend && th16?.features.thprac === false) {
+if (refreshFrontend && th16?.features?.thprac === false) {
   const entry = new URL(th16.runtime, "https://runtime.invalid/").pathname.slice(1);
   const { directoryFeatureAttestation } = await import("../lib/runtime-release.mjs");
   const features = await directoryFeatureAttestation("th16", resolve(appRoot, dirname(entry)));
