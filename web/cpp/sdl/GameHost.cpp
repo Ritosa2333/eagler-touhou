@@ -6,6 +6,12 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
+#if defined(__ANDROID__) || defined(_WIN32)
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#ifdef __ANDROID__
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #else
@@ -131,7 +137,20 @@ void touch(int type,int id,float x,float y){
 extern "C" {
 EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
+#ifdef __ANDROID__
+    const auto controls=eagler::touch::Sample();
+    gestures.enabled=controls.enabled;gestures.set_mode(controls.mode);gestures.unlimited=controls.mode==1;
+    gestures.two_finger=controls.twoFinger;gestures.double_tap=controls.doubleTap;gestures.sensitivity=controls.sensitivity;
+    gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
+#endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+#if defined(__ANDROID__) || defined(_WIN32)
+        if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
+#ifdef __ANDROID__
+        if(eagler::touch::ProcessEvent(event,touch))continue;
+        if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)continue;
+#endif
 #ifndef __EMSCRIPTEN__
         desktop::handle_event(event);
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
@@ -155,6 +174,9 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
     const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+#if defined(__ANDROID__) || defined(_WIN32)
+    if(eagler::overlay::RoomChatCapturesKeyboard())physical=nullptr;
+#endif
     for(auto& k:keyboard_map){
         bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
 #ifndef __EMSCRIPTEN__
@@ -169,6 +191,10 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         bool mappedKeys[256]{};eagler::input::ApplyGamepadVirtualKeys(mappedKeys,mappedPad);
         for(const auto& k:keyboard_map)if(mappedKeys[k.vk])key(snapshot,k.scan,k.vk);
     }
+#ifdef __ANDROID__
+    if(eagler::touch::CapturesInput()){cancel();snapshot={};}
+    for(const auto& keymap:keyboard_map)if(eagler::touch::KeyDown(keymap.vk))key(snapshot,keymap.scan,keymap.vk);
+#endif
     const auto state=touch_state();sync_touch_context(state);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const auto& runtime=app->state.netplay_runtime;
