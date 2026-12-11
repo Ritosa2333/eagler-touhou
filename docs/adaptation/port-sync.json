@@ -4209,6 +4209,17 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
           ],
           "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
+        },
+        {
+          "kind": "manual",
+          "base": "4af6158c58432c5a73b7aa2dfdc9aca308c4cd20",
+          "source": "4353e8556476d5f463117877518cf21d95279da8",
+          "targetHead": "0c58045270e7c8af829b9de4fddd0c6690f573fc",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp"
+          ],
+          "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
         }
       ]
     }
