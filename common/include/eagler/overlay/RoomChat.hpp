@@ -7,7 +7,7 @@
 namespace eagler::netplay { class RoomHost; }
 namespace eagler::overlay {
 
-void AttachRoomChat(netplay::RoomHost& host, std::string font, float bottomInset);
+void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, float bottomInset);
 void DetachRoomChat();
 void DrawRoomChat(SDL_Window* window, int x, int y, int width, int height);
 bool HandleRoomChatEvent(const SDL_Event& event);

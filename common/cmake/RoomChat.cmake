@@ -11,6 +11,9 @@ function(eagler_add_room_chat target)
     add_custom_command(OUTPUT "${header}"
         COMMAND "${EAGLER_NODE_EXECUTABLE}" "${generator}" "${contract}" "${header}" "eagler::overlay"
         DEPENDS "${generator}" "${contract}" VERBATIM)
-    target_sources(${target} PRIVATE "${common}/src/overlay/RoomChat.cpp" "${header}")
+    target_sources(${target} PRIVATE
+        "${common}/src/overlay/RoomChat.cpp"
+        "${common}/src/overlay/NativeRoomChat.cpp"
+        "${header}")
     target_include_directories(${target} PRIVATE "${generated}")
 endfunction()

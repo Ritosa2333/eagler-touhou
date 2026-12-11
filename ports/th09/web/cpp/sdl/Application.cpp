@@ -2508,7 +2508,7 @@ int run_desktop() {
                     start.at("netplayUrl").get<std::string>(),start.at("lobbyClientId").get<std::string>(),
                     start.at("run").get<unsigned>());
                 if (const auto* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
-                    eagler::overlay::AttachRoomChat(*roomHost,std::string(content)+"/unifont.otf",4);
+                    eagler::overlay::AttachNativeRoomChat(*roomHost,std::string(content)+"/unifont.otf",4);
             }
 #endif
 #if TH09_DESKTOP_LOBBY

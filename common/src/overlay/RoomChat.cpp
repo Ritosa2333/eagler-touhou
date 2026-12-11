@@ -1,7 +1,6 @@
 #include <eagler/overlay/RoomChat.hpp>
-#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChatTransport.hpp>
 #include "NativeQuickChat.hpp"
-#include <eagler/overlay/ChatHud.hpp>
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -11,27 +10,21 @@
 
 namespace eagler::overlay {
 namespace {
-using Json = nlohmann::json;
-
 SdlImGuiOverlay overlay;
 ChatHud chat;
-netplay::RoomHost* room = nullptr;
+RoomChatTransport transport;
+RoomChatView view;
 SDL_Window* window = nullptr;
 std::optional<SDL_FingerID> finger;
 std::string font;
 std::array<char, 513> draft{};
-std::vector<ChatHudMessage> messages;
 HudRect canvas;
 ChatHudHitboxes hits;
 float inset = 0, scale = 1;
-unsigned serial = 0;
-bool attempted = false, expanded = false, editing = false, registered = false, returnRequested = false;
+bool attempted = false, expanded = false, editing = false, returnRequested = false;
 
-void Send(Json frame) {
-    if (auto* connection = room->Connection(); connection && serial) {
-        frame["serial"] = serial;
-        connection->Send(std::move(frame));
-    }
+void Send(RoomChatAction action, std::string_view value) {
+    if (view.round && transport.send) transport.send(view.round,action,value);
 }
 
 void Picker(float width, float density) {
@@ -43,17 +36,17 @@ void Picker(float width, float density) {
         const auto it = std::find_if(quickPhrases.begin(),quickPhrases.end(),
             [i](const auto& phrase) {return phrase.id == presets[i];});
         if (it != quickPhrases.end() && ImGui::Button(it->text.data(),{width / 3 - 6 * density,23 * density}))
-            Send({{"type","quick-chat"},{"phrase",it->id}});
+            Send(RoomChatAction::Quick,it->id);
     }
     editing = false;
-    if (registered) {
+    if (view.canSendFreeChat) {
         ImGui::SetNextItemWidth(width - 52 * density);
         const bool submitted = ImGui::InputTextWithHint("##room-message","输入消息",
             draft.data(),draft.size(),ImGuiInputTextFlags_EnterReturnsTrue);
         editing = ImGui::IsItemActive();
         ImGui::SameLine();
         if ((ImGui::SmallButton("发送") || submitted) && draft[0]) {
-            Send({{"type","free-chat"},{"text",draft.data()}});
+            Send(RoomChatAction::Free,draft.data());
             draft.fill(0);
         }
     }
@@ -62,61 +55,35 @@ void Picker(float width, float density) {
 
 void Draw() {
     hits = chat.Draw(canvas,canvas.max.x - 10 * scale,canvas.max.y - inset * scale,
-        scale,messages,overlay.BoldFont(),expanded,Picker);
+        scale,view.messages,overlay.BoldFont(),expanded,Picker);
     if (hits.togglePressed) {
         expanded = !expanded;
         if (!expanded) { editing = false; chat.ResetScroll(); }
     }
 }
 
-void Refresh(Netplay::NativeLobby& connection) {
-    const auto fresh = connection.TakeSnapshot();
-    if (!fresh.is_object()) return;
-    const auto state = fresh.value("room",Json{});
-    if (!state.is_object()) return;
-    serial = state.value("startSerial",0u);
-    registered = fresh.value("registered",false);
-    messages.clear();
-    for (const auto& event : fresh.value("chat",Json::array())) {
-        const auto type = event.value("type",std::string{});
-        const auto seat = event.value("seat",-1);
-        auto sender = event.value("name", std::string{});
-        const auto seats = state.value("seats",Json::array());
-        if (sender.empty() && seat >= 0 && std::size_t(seat) < seats.size() && seats[seat].is_object())
-            sender = seats[seat].value("name",std::string{});
-        if (sender.empty()) sender = seat < 0 ? "观战" : "P" + std::to_string(seat + 1);
-        if (type == "free-chat") messages.push_back({std::move(sender),event.value("text",std::string{})});
-        if (type == "quick-chat") {
-            const auto id = event.value("phrase",std::string{});
-            const auto it = std::find_if(quickPhrases.begin(),quickPhrases.end(),
-                [&id](const auto& phrase) {return phrase.id == id;});
-            if (it != quickPhrases.end()) messages.push_back({std::move(sender),std::string(it->text)});
-        }
-    }
-}
 }
 
-void AttachRoomChat(netplay::RoomHost& host, std::string path, float insetPixels) {
-    room = &host;
+void AttachRoomChat(RoomChatTransport source, std::string path, float insetPixels) {
+    transport = std::move(source);
     font = std::move(path);
     inset = insetPixels;
 }
 
 void DetachRoomChat() {
-    room = nullptr;
+    transport = {};
     window = nullptr;
     overlay.Close();
     finger.reset();
     hits = {};
     draft.fill(0);
-    messages.clear();
-    serial = 0;
-    attempted = expanded = editing = registered = returnRequested = false;
+    view = {};
+    attempted = expanded = editing = returnRequested = false;
     chat.ResetScroll();
 }
 
 void DrawRoomChat(SDL_Window* owner, int x, int y, int width, int height) {
-    if (!room || !room->Connection()) return;
+    if (!transport.poll || !transport.poll(view)) return;
     if (!window) {
         if (attempted) return;
         attempted = true;
@@ -131,7 +98,6 @@ void DrawRoomChat(SDL_Window* owner, int x, int y, int width, int height) {
     const float sx = float(logicalW)/pixelW, sy = float(logicalH)/pixelH;
     canvas = {{x*sx,y*sy},{(x+width)*sx,(y+height)*sy}};
     scale = std::clamp(std::min(width*sx/640,height*sy/480),.65f,2.f);
-    Refresh(*room->Connection());
     overlay.Draw(Draw);
 }
 
