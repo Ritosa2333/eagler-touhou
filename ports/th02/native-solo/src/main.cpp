@@ -1958,12 +1958,17 @@ void exit_replay_playback(App &app,std::wstring message){
     const bool browse=app.replay_return_browser;app.replay_return_browser=false;
     return_to_title(app);if(browse)open_replay_browser(app);app.notice=std::move(message);
 }
+bool can_save_replay(const App &app){
+    return !app.run_assisted&&(!app.stage_scene||!app.stage_scene->continues_used)&&
+        app.recorder&&app.recorder->can_save();
+}
 void finalize_replay(App &app){
+    if(app.stage_scene&&app.stage_scene->continues_used){app.recorder.reset();return;}
     if(app.recorder&&app.replay_session&&app.replay_session->summary()&&app.recorder->can_save()&&
        !app.recorder->replay().summary&&!app.recorder->finalize(*app.replay_session->summary()))app.recorder.reset();
 }
 bool begin_replay_save(App &app,soew::ReplaySaveOrigin origin){
-    if(app.run_assisted||!app.recorder||!app.recorder->can_save())return false;
+    if(!can_save_replay(app))return false;
     try{
         auto recorder=*app.recorder;
         if(!recorder.replay().summary){
@@ -1981,6 +1986,37 @@ bool begin_replay_save(App &app,soew::ReplaySaveOrigin origin){
         app.pending_replay_timing=app.recording_timing.total;
         app.replay_menu.begin_save(origin);return true;
     }catch(const std::exception &e){const std::string message=e.what();std::cerr<<"Replay not saved: "<<message<<'\n';app.notice=app.tr(L"リプレイを保存できませんでした",L"Could not save replay",L"无法保存录像",L"無法儲存錄影");return false;}
+}
+void test_continue_replay_host(){
+    auto host=std::make_unique<App>();
+    auto &app=*host;
+    app.stage_scene.emplace();
+    auto &scene=*app.stage_scene;
+    app.recorder.emplace();
+    if(!app.recorder->tick(0,false)||!can_save_replay(app))
+        throw std::runtime_error("A no-continue run must allow Replay saving");
+    scene.life.game_over=true;
+    scene.update_continue(0,false);scene.update_continue(0,false);
+    if(!can_save_replay(app))throw std::runtime_error("The Continue prompt must not discard Replay");
+    scene.update_continue(soew::Cancel,false);
+    finalize_replay(app);
+    if(!can_save_replay(app))throw std::runtime_error("Declining Continue must retain Replay");
+    scene.continue_choice=soew::EncounterScene::ContinueChoice::Inactive;
+    for(unsigned credit=1;credit<=3;++credit){
+        scene.life.game_over=true;
+        scene.update_continue(0,false);scene.update_continue(0,false);scene.update_continue(soew::OK,true);
+        if(scene.continues_used!=credit||scene.life.game_over||can_save_replay(app))
+            throw std::runtime_error("Accepting Continue must disable Replay saving");
+        for(const auto origin:{soew::ReplaySaveOrigin::Pause,soew::ReplaySaveOrigin::GameOver,soew::ReplaySaveOrigin::Clear,soew::ReplaySaveOrigin::PracticeResult})
+            if(begin_replay_save(app,origin)||app.replay_pending||app.replay_menu.active())
+                throw std::runtime_error("A continued run opened the Replay save flow");
+        finalize_replay(app);
+        if(app.recorder)throw std::runtime_error("A continued run retained its Replay recording");
+    }
+    scene.continues_used=0;
+    app.recorder.emplace();
+    if(!app.recorder->tick(0,false)||!can_save_replay(app))
+        throw std::runtime_error("A fresh run must restore Replay saving");
 }
 void handle_replay_menu(App &app,unsigned input){
     using Action=soew::ReplayMenuAction;using Screen=soew::ReplayMenuScreen;
@@ -3137,7 +3173,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }else if(action==1&&!app->replay_playback){
                     try{launch_stage(*app,app->run_entry_stage,app->run_entry_stage4_trial);}
                     catch(const std::exception &error){return_to_title(*app);std::cerr<<"Restart failed: "<<error.what()<<'\n';app->notice=app->tr(L"やり直せませんでした",L"Could not restart",L"无法重新开始",L"無法重新開始");}
-                }else if(action==2&&app->recorder&&app->recorder->can_save()){
+                }else if(action==2&&can_save_replay(*app)){
                     begin_replay_save(*app,soew::ReplaySaveOrigin::Pause);
                 }else if(action==3)transition_page(*app,[app]{
                     if(app->replay_playback)exit_replay_playback(*app,app->tr(L"リプレイを停止しました",L"Replay stopped",L"已停止录像回放",L"已停止錄影重播"));
@@ -3565,7 +3601,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 const std::array options={words::resume(ml),words::restart(ml),menu_text(L"リプレイを保存して終了",L"Save Replay and Exit",L"保存录像并退出",L"儲存錄影並離開"),menu_text(L"保存せず終了",L"Exit Without Saving",L"不保存并退出",L"不儲存並離開")};
                 for(int row=0;row<(app->confirmed_coop?1:4);++row){
                     const auto text=std::wstring_view(options[row]);const int y=224+row*16;
-                    const bool disabled=(row==2&&(!app->recorder||!app->recorder->can_save()))||(row==1&&app->replay_playback);
+                    const bool disabled=(row==2&&!can_save_replay(*app))||(row==1&&app->replay_playback);
                     center(text,y,disabled?0x777777:app->pause_choice==row?0xffffff:0xff55ff);
                     if(app->pause_choice==row){const int width=display_text_width(text,ml);std::fill_n(app->composed.pixels.begin()+(y+13)*640+224-width/2,width,disabled?0x777777:0xffffff);}
                 }
@@ -3631,7 +3667,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             const bool random=app->practice_session->recipe.seed_mode==soew::PracticeSeedMode::Random;
             const wchar_t *items[]={random?tr(L"R　新しいシードで再挑戦",L"R  Retry with new seed",L"R  用新种子重试",L"R  用新種子重試"):tr(L"R　同じシードで再挑戦",L"R  Retry same seed",L"R  用相同种子重试",L"R  用相同種子重試"),words::save_replay(lang),tr(L"Q　練習メニュー",L"Q  Practice Menu",L"Q  练习菜单",L"Q  練習選單"),tr(L"タイトルへ戻る",L"Return to Title",L"返回标题画面",L"返回標題畫面")};
             for(int i=0;i<4;++i){
-                const bool disabled=i==1&&(!app->recorder||!app->recorder->can_save());
+                const bool disabled=i==1&&!can_save_replay(*app);
                 draw(items[i],80,164+i*32,disabled?0x777777:app->practice_choice==i?0xffff00:0xaaaaaa,304);
             }
         }
@@ -5151,6 +5187,7 @@ int wmain(int argc, wchar_t **argv) {
             jp_text(sample,L"演出",10,10,0xffffff);++jp_checks;
             if(std::count_if(sample.pixels.begin(),sample.pixels.end(),[](auto p){return p!=0;})<10)throw std::runtime_error("Japanese glyph rendering failed");
             test_live_assist_host();
+            test_continue_replay_host();
             test_opening_composition();
             std::cout << "viewport_checks=" << checks + 2 << " menu_checks=" << test_menu() << " japanese_checks=" << jp_checks << " chinese_ascii_checks=" << test_chinese_ascii() << " chinese_ending_checks=" << test_chinese_ending() << " english_dialogue_checks=" << test_english_dialogue() << " opening_checks=" << test_opening() << " zunsoft_checks=" << soew::test_zunsoft_opening() << " failures=0\n"; return 0;
         }
