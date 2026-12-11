@@ -1071,12 +1071,17 @@ EMSCRIPTEN_KEEPALIVE int th13_room_return_ready() {
             (!app->run && !app->ending && app->title && app->title->state.screen == th13::TitleScreen::Main));
 }
 
+void th13_mp_close();
+
 EMSCRIPTEN_KEEPALIVE int th13_room_return() {
     using namespace th13::sdl;
     LoadingWork work(9);
     const int result = [&]() -> int {
-        if (running || !app || !app->initialized || th13::multiplayer::session.Simulating()) return 0;
-        th13::multiplayer::session.Stop(true);
+        if (running || !app || !app->initialized) return 0;
+        // An explicit return can abandon a live match. Completed rounds still
+        // need their terminal transport to publish the final result.
+        if (th13::multiplayer::session.Simulating()) th13_mp_close();
+        else th13::multiplayer::session.Stop(true);
         mp_started = false;
         clear_inputs();
         app->exiting = false;
