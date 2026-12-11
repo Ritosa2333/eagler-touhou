@@ -250,6 +250,11 @@ private:
     void narrative_line(std::string_view asset, int record, int count,
                         int x, int y, std::uint8_t ink) {
         if (asset != loaded_text_) throw std::logic_error("Ending text asset is not active");
+        if (asset == "END3.TXT" && language_ != Language::Japanese) {
+            const auto prefix = chinese_text_prefix(ending_skill_text(language_,std::size_t(record)),count*8);
+            if (!prefix.empty()) hooks_.draw_text(*this,EndingSurfaceText::Utf8,prefix,x,y,ink);
+            return;
+        }
         if (language_!=Language::Japanese && hooks_.translated_line) {
             if (const auto label = hooks_.translated_line(asset, std::size_t(record))) {
                 const auto prefix = chinese_text_prefix(*label, count * 8);

@@ -127,7 +127,7 @@ export function sharedResources({game, generation, host, language, thprac, baseU
     result.push({url: new URL(source, baseUrl).href, path});
   }
   if ((!('requiredShared' in product) ? language === 'ja' : product.requiredShared.some(path => path === '/msgothic.ttc')) && !targets.has('/msgothic.ttc')) add('/msgothic.ttc', host?.shared.vanillaFont);
-  if ((language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
+  if ((game === 'th02' || language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
   return result;
 }
 export function remoteMusicResources(game: GameId, music: MusicMode, host: SiteManifest | null, baseUrl: string, t: Translate, productId: ProductId) {

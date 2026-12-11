@@ -15,12 +15,12 @@ const web=['th02.html','managed-shell.mjs','managed-data.mjs','managed-input.mjs
 const shared=['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs',
   'pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs'];
 const network=['managed-transport.mjs','input-transport.mjs'];
-const inputs=[...web.map(name=>[resolve(port,'web',name),name]),
+const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-fonts.mjs'],...web.map(name=>[resolve(port,'web',name),name]),
   ...shared.map(name=>[resolve(repo,'common/browser',name),name]),
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
   ...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
-  ...['full.mjs','audio.mjs','glyph-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
+  ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
 ],flags:['game=th02','assembly=managed-import','native-core=external-precompiled']});
 

@@ -124,6 +124,27 @@ inline constexpr std::array<std::u8string_view, 9> ending_verdict_labels_hant = 
 };
 inline constexpr std::array<std::u8string_view,4> ending_verdict_rank_hans={u8"简单",u8"普通",u8"困难",u8"疯狂"};
 inline constexpr std::array<std::u8string_view,4> ending_verdict_rank_hant={u8"簡單",u8"普通",u8"困難",u8"瘋狂"};
+// END3.TXT's twelve quips, indexed by the original skill calculation.
+inline constexpr std::array<std::string_view,12> ending_skill_en={
+    "pts... A shrine maiden beyond the gods!!", "pts... Already in the realm of gods!!",
+    "pts... A-class shooter!!", "pts... Vanilla harmony!", "pts... A cheerful gamer!",
+    "pts... A heart-pounding gamer!", "pts... A gamer who needs practice", "pts... Non-gamer class",
+    "pts... Not quite good enough", "pts... Non-human class", "pts... Something other than human",
+    "pts... You can die now. No, seriously."};
+inline constexpr std::array<std::string_view,12> ending_skill_hans={
+    "分……超越神明的巫女！！", "分……已然踏入神的领域！！", "分……A级射击玩家！！",
+    "分……香草和声！", "分……兴高采烈的玩家！", "分……心跳加速的玩家！",
+    "分……需要练习的玩家", "分……非玩家级", "分……有点不行啊", "分……非人类级",
+    "分……人类以外的某种东西", "分……可以去死了，不不，我是认真的"};
+inline constexpr std::array<std::string_view,12> ending_skill_hant={
+    "分……超越神明的巫女！！", "分……已然踏入神的領域！！", "分……A級射擊玩家！！",
+    "分……香草和聲！", "分……興高采烈的玩家！", "分……心跳加速的玩家！",
+    "分……需要練習的玩家", "分……非玩家級", "分……有點不行啊", "分……非人類級",
+    "分……人類以外的某種東西", "分……可以去死了，不不，我是認真的"};
+constexpr std::string_view ending_skill_text(Language language,std::size_t index){
+    return (language==Language::ChineseSimplified?ending_skill_hans:
+        language==Language::ChineseTraditional?ending_skill_hant:ending_skill_en).at(index);
+}
 inline std::span<const EndingStaffLine> ending_staff_lines(EndingStaffText section, Language language=Language::Japanese) {
     if(is_chinese(language)) {
         const bool hans=language==Language::ChineseSimplified;

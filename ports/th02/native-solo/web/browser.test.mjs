@@ -9,7 +9,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { Keyboard } from './input.mjs';
 import { RetraceClock } from './clock.mjs';
 import { previewServer } from './serve.mjs';
-import { glyphCells } from './glyph-cells.mjs';
 
 function launchBrowser() {
     const require = createRequire(process.env.SOEW_BROWSER_DEPS || import.meta.url);
@@ -19,42 +18,20 @@ function launchBrowser() {
     return launch({executablePath,headless:true});
 }
 
-async function compareToolGlyphs(page, native, out) {
-    const dir = await mkdtemp(resolve(tmpdir(),'soew-panel-'));
-    try {
-        for (const [lang,click,title] of [
-            ['ja',[365,137],'東方封魔録'],
-            ['en',[500,137],'Story of Eastern Wonderland'],
-            ['zh-Hans',[365,154],'东方封魔录'],
-            ['zh-Hant',[500,154],'東方封魔錄'],
-        ]) for (const {key,args,x,y,width} of [
-            {key:'F12',args:['--practice-menu','tools'],x:29,y:67,width:280},
-            {key:'Backspace',args:['--stage-dump','0','--practice-assist-dump'],x:45,y:43,width:196},
-        ]) {
-            const bmp = resolve(dir,lang+'-'+key+'.bmp');
-            execFileSync(resolve(native),['--assets',resolve(out,'content'),'--practice-language',lang,
-                ...args,'--dump',bmp],{stdio:'pipe'});
-            const bytes = readFileSync(bmp), start = bytes.readUInt32LE(10);
-            const expected = [];
-            for (let row = y; row < y+16; row++) for (let col = x; col < x+width; col++)
-                expected.push(Number((bytes.readUInt32LE(start+4*(row*640+col)) & 0xffffff) === 0xffffff));
-            assert(expected.some(Boolean), key+' native font was not drawn');
-            await page.keyboard.press(key);
-            if (key === 'F12') {
-                await page.mouse.click(...click);
-                await page.waitForFunction(title => document.title.startsWith(title),{timeout:5000},title);
-            }
-            await page.waitForFunction(({x,y,width,expected}) => {
-                const pixels = document.querySelector('canvas').getContext('2d').getImageData(x,y,width,16).data;
-                return expected.every((bit,i) =>
-                    bit === Number(pixels[i*4]===255 && pixels[i*4+1]===255 && pixels[i*4+2]===255));
-            },{timeout:5000},{x,y,width,expected}).catch(cause => {
-                throw Error(lang+' '+key+' glyphs must match Windows pixel-for-pixel',{cause});
-            });
-            await page.keyboard.press(key);
-        }
-    } finally {
-        await rm(dir,{recursive:true,force:true});
+async function compareToolGlyphs(page) {
+    for (const [click,title] of [
+        [[365,137],'東方封魔録'],[[500,137],'Story of Eastern Wonderland'],
+        [[365,154],'东方封魔录'],[[500,154],'東方封魔錄'],
+    ]) {
+        await page.keyboard.press('F12');
+        await page.mouse.click(...click);
+        await page.waitForFunction(title=>document.title.startsWith(title),{},title);
+        const ink=await page.evaluate(()=>{
+            const pixels=document.querySelector('canvas').getContext('2d').getImageData(29,67,280,16).data;
+            return pixels.some((value,i)=>i%4===0&&value===255&&pixels[i+1]===255&&pixels[i+2]===255);
+        });
+        assert(ink,'Runtime fonts must render the translated tools panel');
+        await page.keyboard.press('F12');
     }
 }
 
@@ -106,22 +83,9 @@ test('Web staging excludes the disk image scoreboard', async () => {
     }
 });
 
-test('About has the bitmap glyphs for the disclaimer and credits in all languages', () => {
-    const [out] = process.argv.slice(2);
-    const atlas = glyphCells(Uint8Array.from(readFileSync(resolve(out,'soew-glyphs.bin'))).buffer);
-    for (const [face, credits] of [
-        [0,'東方Projectの非公式二次創作です。 原作：ZUN © ZUN / 上海アリス幻樂団 原作は正規に入手したものをご使用ください。原作素材の無断転載・再配布はご遠慮ください。 ReC98の解析に基づく移植 An unofficial Touhou fan project. Original game by ZUN © ZUN / Team Shanghai Alice Please use a legally obtained copy. Do not redistribute game assets without permission. Port based on ReC98 research'],
-        [1,'这是东方 Project 的非官方二次创作。 原作：ZUN © ZUN / 上海爱丽丝幻乐团 请使用合法取得的原作。 未经授权，请勿转载或再分发原作资源。 基于 ReC98 的研究实现移植 查错及优化 感谢游玩！ 也谢谢你看到这里。 Esc：返回'],
-        [2,'這是東方 Project 的非官方二次創作。 原作：ZUN © ZUN / 上海愛麗絲幻樂團 請使用合法取得的原作。 未經授權，請勿轉載或再散布原作資源。 基於 ReC98 的研究實作移植 查錯及最佳化 感謝遊玩！ 也謝謝你看到這裡。 Esc：返回'],
-    ]) {
-        const missing = [...new Set(credits)].filter(c => !atlas.has(c.codePointAt(0),face));
-        assert.deepEqual(missing,[], 'Refresh the Win32 glyph atlas with web/stage-glyphs.mjs');
-    }
-});
 
-test('Wiki Music Room packs contain both versions of all 15 comments and their rendered glyphs', t => {
+test('Wiki Music Room packs contain both versions of all 15 translated comments', t => {
     const [out] = process.argv.slice(2);
-    const atlas = glyphCells(Uint8Array.from(readFileSync(resolve(out,'soew-glyphs.bin'))).buffer);
     const packs = [
         ['en',0,'Pure Land Mandala','FM version','MIDI version'],
         ['zh-Hans',1,'净土曼荼罗','FM版','MIDI版'],
@@ -138,8 +102,6 @@ test('Wiki Music Room packs contain both versions of all 15 comments and their r
             assert(track[0] && track[1] === fm && track[2] && track[track.indexOf(midi)+1]);
             assert(track.includes(midi), `${lang} track ${i/39+1} MIDI comment`);
         }
-        const missing = [...new Set(source.replaceAll('\n',''))].filter(c => !atlas.has(c.codePointAt(0),face));
-        assert.deepEqual(missing,[], lang+' must use the Win32 glyph atlas');
     }
 });
 
@@ -294,7 +256,7 @@ test('clock follows PC-98 retraces on 60 Hz and does not replay time spent suspe
     assert.equal(ticks, 566);
 });
 
-test('Full SoEW fades into and out of shot selection, draws the playfield and preserves Win32 glyphs', { timeout: 35_000 }, async () => {
+test('Full SoEW fades into and out of shot selection and renders all four languages at runtime', { timeout: 35_000 }, async () => {
     const [out,,native] = process.argv.slice(2);
     assert(out, 'Usage: node web/browser.test.mjs <web build> <native replay probe>');
     const server = previewServer(out);

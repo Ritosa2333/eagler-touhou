@@ -11,7 +11,7 @@ emcmake cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-web --target soew-full soew-web
 node web/stage-content.mjs <解包资源目录> build-web
 uv run tools/import_wiki_story.py build-web/content
-node web/stage-glyphs.mjs <此分支编译的 Windows SoEW.exe> build-web
+# 设置 EAGLER_TEST_FONT 和 EAGLER_TEST_UNICODE_FONT 指向本地字体文件
 node web/serve.mjs build-web 18323
 ```
 
@@ -27,13 +27,13 @@ Boss 面板用一根蓝色总血条标出各阶段，保留 HP、判定限制和
 
 练习参数中把「种子模式」设为固定，点「输入种子」整行，或选中后直接打数字。Enter 保存，可用 Ctrl+V 粘贴十进制种子（0–4294967295）。同一套练习参数使用同一固定种子重开。
 
-改动界面文字或文本资源后，重新运行 `web/stage-glyphs.mjs`，让预览同步使用最新的 Win32 字形表。
+网页在启动时加载 MS Gothic 与 Unifont 字体文件，运行时按 8/16×16 字格绘字。更改文字无需导出或生成字形表。受管理入口使用启动器提供的共享字体，普通版、联机和观战使用同一套绘字流程。
 
-资源目录可用 `python tools/prepare_content.py <自己的日文 TH02 HDI> <新的资源目录>` 生成，也可以直接使用已有 Win32 版的 `content`。浏览器沿用原生版对 `locale/`、`zunsoft/` 和 MIDI SoundFont 的资源约定。固定字格（包括 F12 练习工具和退格辅助面板）使用 Win32 版从本机 GDI 导出的字形位图。当前入口独立于大厅和 DOSBox-X 版。SoEW 源码许可证见 [LICENSE](LICENSE)；WASM 编入的外部代码来源见 [NOTICE](NOTICE)。字形、原作素材和录音分别适用其自身条款。
+资源目录可用 `python tools/prepare_content.py <自己的日文 TH02 HDI> <新的资源目录>` 生成，也可以直接使用已有 Win32 版的 `content`。浏览器沿用原生版对 `locale/`、`zunsoft/` 和 MIDI SoundFont 的资源约定。固定字格（包括 F12 练习工具和退格辅助面板）直接使用运行时加载的字体。原盘内置的菜单及 HUD 美术保留原样。SoEW 源码许可证见 [LICENSE](LICENSE)；WASM 编入的外部代码来源见 [NOTICE](NOTICE)。字体、原作素材和录音分别适用其自身条款。
 
 ## 音乐室与音源
 
-在 `stage-content.mjs` 之后、导出字形之前准备本地音乐资源：
+在 `stage-content.mjs` 之后准备本地音乐资源：
 
 ```sh
 node web/stage-midi.mjs "<GeneralUser GS SoftSynth v1.44.sf2>" build-web

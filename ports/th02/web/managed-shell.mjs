@@ -1,5 +1,6 @@
 import {mountGameFps} from './pc98-game-fps.mjs';
 import {ManagedContent} from './managed-data.mjs';
+import {installRuntimeFonts} from './native/runtime-fonts.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createNativeSolo} from './managed-native-solo.mjs';
@@ -13,6 +14,15 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo;
 let levels=[1,1];
+const fonts=new Map();
+async function loadFonts(resources=[]) {
+  await Promise.all(resources.map(async ({path,url})=>{
+    const response=await fetch(url);
+    if(!response.ok)throw Error(`HTTP ${response.status}: ${url}`);
+    fonts.set(path,await response.blob());
+  }));
+  await installRuntimeFonts(fonts);
+}
 const audioLevels=()=>levels;
 globalThis.Module={eaglerSetAudioLevels(music,effects){levels=[music,effects];api?.setAudioLevels?.(music,effects);}};
 const nativeActive=()=>launched&&nativeSolo&&api===nativeSolo;
@@ -41,7 +51,8 @@ async function command(message){
       if(launched)throw Error('请先结束本局');
       if(!['ogg','none'].includes(message.music))throw Error('此版本支持独立音乐或静音');
       if(message.language&&!['ja','lang_en','lang_zh-hans','lang_zh-hant'].includes(message.language))throw Error('游戏语言无效');
-      for(const key of ['resources','runtimeResources','sharedResources'])if(message[key]!==undefined&&(!Array.isArray(message[key])||message[key].length))throw Error('此安装包已包含运行所需的资源');
+      for(const key of ['resources','runtimeResources'])if(message[key]!==undefined&&(!Array.isArray(message[key])||message[key].length))throw Error('此安装包已包含运行所需的资源');
+      await loadFonts(message.sharedResources);
       if(message.runtimePack)throw Error('此入口使用已打包的 PC-98 语言资源');
       if(message.options!==undefined&&(!message.options||typeof message.options!=='object'||Array.isArray(message.options)))throw Error('运行配置无效');
       const next={...message.options};
@@ -52,6 +63,7 @@ async function command(message){
       globalThis.Module ??= {}; globalThis.Module.eaglerOptions=options;
       return {};
     }
+    case 'resources':await loadFonts(message.resources);return {};
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');

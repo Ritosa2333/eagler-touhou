@@ -40,11 +40,11 @@ inline constexpr std::array<std::wstring_view,6> subtitles_en={
     L"Murasakino ～ Purple Dawn",L"Raijuu ～ Midnight Rainstorm",L"Koumu ～ Scarlet Dream",
     L"Reima ～ Revengeful Ghost",L"Fuuma ～ Story of Eastern Wonderland and ...",L"Ikuu ～ For Lunatic Gamers"};
 inline constexpr std::array<std::wstring_view,6> subtitles_hans={
-    L"紫野 ～ 紫色黎明",L"雷兽 ～ 午夜暴雨",L"红梦 ～ 绯红之梦",
-    L"灵魔 ～ 复仇之魂",L"封魔 ～ 东方封魔录与……",L"异空 ～ 献给疯狂的玩家"};
+    L"紫野 ～ Purple Dawn",L"雷兽 ～ Midnight Rainstorm",L"红梦 ～ Scarlet Dream",
+    L"灵魔 ～ Revengeful Ghost",L"封魔 ～ 东方封魔录 and ...",L"异空 ～ for Lunatic Gamers"};
 inline constexpr std::array<std::wstring_view,6> subtitles_hant={
-    L"紫野 ～ 紫色黎明",L"雷獸 ～ 午夜暴雨",L"紅夢 ～ 緋紅之夢",
-    L"靈魔 ～ 復仇之魂",L"封魔 ～ 東方封魔錄與……",L"異空 ～ 獻給瘋狂的玩家"};
+    L"紫野 ～ Purple Dawn",L"雷獸 ～ Midnight Rainstorm",L"紅夢 ～ Scarlet Dream",
+    L"靈魔 ～ Revengeful Ghost",L"封魔 ～ 東方封魔錄 and ...",L"異空 ～ for Lunatic Gamers"};
 constexpr std::wstring_view subtitle(Language language,std::size_t stage){
     return (language==Language::ChineseSimplified?subtitles_hans:language==Language::ChineseTraditional?subtitles_hant:
         language==Language::English?subtitles_en:subtitles).at(stage);
@@ -63,8 +63,8 @@ constexpr bool show_bgm(std::uint64_t elapsed){return elapsed>0&&elapsed<bgm_tim
 // th02/main/stage/bonus.cpp; the same title and expression are used in Extra.
 inline constexpr std::array<std::wstring_view,6> regular_labels={L" 難易度",L"ステージ",L"ボム",L"ミス",L"靈撃初期数",L"靈夢初期数"};
 inline constexpr std::array<std::wstring_view,4> extra_labels={L"クリア",L"ミス回数",L"ボム回数",L"クリアタイム"};
-inline constexpr std::array<std::wstring_view,6> regular_labels_hans={L"难度",L"关卡表现",L"灵击次数",L"失误次数",L"初始灵击",L"初始残机"};
-inline constexpr std::array<std::wstring_view,6> regular_labels_hant={L"難度",L"關卡表現",L"靈擊次數",L"失誤次數",L"初始靈擊",L"初始殘機"};
+inline constexpr std::array<std::wstring_view,6> regular_labels_hans={L"难度",L"Stage",L"灵击次数",L"失误次数",L"初始灵击",L"初始残机"};
+inline constexpr std::array<std::wstring_view,6> regular_labels_hant={L"難度",L"Stage",L"靈擊次數",L"失誤次數",L"初始靈擊",L"初始殘機"};
 inline constexpr std::array<std::wstring_view,4> extra_labels_hans={L"通关",L"失误次数",L"灵击次数",L"通关时间"};
 inline constexpr std::array<std::wstring_view,4> extra_labels_hant={L"通關",L"失誤次數",L"靈擊次數",L"通關時間"};
 inline constexpr int title_column=24,title_row=4,label_column=8,value_column=22,value_digits=5;

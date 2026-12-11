@@ -18,7 +18,12 @@
       await play(canvas);
     } else {
       const {playFull} = await import('./full.mjs');
-      await playFull(canvas);
+      const fonts = new Map(await Promise.all(['/msgothic.ttc','/unifont.otf'].map(async path=>{
+        const response=await fetch(path);
+        if(!response.ok)throw Error(`HTTP ${response.status}: ${path}`);
+        return [path,await response.blob()];
+      })));
+      await playFull(canvas,undefined,{fonts});
     }
   } catch (error) {
     console.error(error);

@@ -1,5 +1,6 @@
 import createModule from './soew-full.mjs';
-import {glyphCells} from './glyph-cells.mjs';
+import {fontCells} from './font-cells.mjs';
+import {installRuntimeFonts} from './runtime-fonts.mjs';
 import {pixelScale} from './pixel-scale.mjs';
 import {createPcmOutput,createTrackSelection} from './audio.mjs';
 
@@ -27,7 +28,7 @@ const joined = (root, name) => new URL(name.split('/').map(encodeURIComponent).j
 
 export async function playFull(canvas, content = new URL('./content/', import.meta.url), {
     hosted = false, beforeFrame, onFocusLost, onExit, confirmedCoop, manualFrames = false, titleLanguage,
-    settings={},audioLevels=()=>[1,1],touchMotion=()=>0,dialogueFastForward=()=>false,
+    settings={},audioLevels=()=>[1,1],touchMotion=()=>0,dialogueFastForward=()=>false, fonts,
 } = {}) {
     const screen = canvas.getContext('2d', {alpha: false});
     const scalePixels = pixelScale(screen);
@@ -39,7 +40,9 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     const picker = document.createElement('input');
     picker.type = 'file';
     picker.accept = '.rep';
-    let wasm, cells, lastError, image, stopped = false, paint, timer, frames = 0;
+    let wasm, lastError, image, stopped = false, paint, timer, frames = 0;
+    if (fonts) await installRuntimeFonts(fonts);
+    const cells = fontCells();
     const listeners = new AbortController();
     const listen = (target,type,fn,options) => target.addEventListener(type,fn,{...options,signal:listeners.signal});
     let audio, audioPaused = false, playbackPaused = false, roomPaused = false;
@@ -75,7 +78,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     }
     const resize = new ResizeObserver(drawScreen);
     function fontStyle(face,size,bold) {
-        const family = face ? `"${face}", "Yu Gothic", "Microsoft YaHei", monospace` : 'sans-serif';
+        const family = /SimSun|PMingLiU/.test(face) ? '"Eagler Unicode", "MS Gothic", monospace' :
+            face ? '"MS Gothic", "Eagler Unicode", monospace' : 'sans-serif';
         return `${bold ? 'bold ' : ''}${size}px ${family}`;
     }
     function raster(value, face, size, bold, w, h, flags, x, y) {
@@ -246,13 +250,11 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         pcm.reset(0);pcm.reset(1);
         if (audio) void audio.close();
     }
-    const [module, names, atlas] = await Promise.all([
+    const [module, names] = await Promise.all([
         createModule({host,printErr: message => {lastError = message; console.error(message);}}),
         fetchFile(joined(content,'full-files.json')).then(res => res.json()),
-        fetchFile(joined(new URL('.', import.meta.url),'soew-glyphs.bin')).then(res => res.arrayBuffer()),
     ]);
     wasm = module;
-    cells = glyphCells(atlas);
     wasm.FS.mkdirTree('/soew/content');
     for (const dir of ['save','rep']) {
         const path = '/soew/' + dir;

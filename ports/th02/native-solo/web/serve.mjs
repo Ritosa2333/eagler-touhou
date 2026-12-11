@@ -5,10 +5,19 @@ import { pathToFileURL } from 'node:url';
 
 export function previewServer(directory) {
     const root = resolve(directory);
+    const fonts = new Map([
+        ['/msgothic.ttc',process.env.EAGLER_TEST_FONT || resolve(process.env.WINDIR || 'C:/Windows','Fonts/msgothic.ttc')],
+        ['/unifont.otf',process.env.EAGLER_TEST_UNICODE_FONT],
+    ]);
     return createServer((request, response) => {
         let name;
         try { name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
         catch { response.writeHead(400).end(); return; }
+        if (fonts.get(name)) {
+            response.setHeader('Content-Type','application/octet-stream');
+            createReadStream(fonts.get(name)).pipe(response);
+            return;
+        }
         const path = resolve(root, '.' + (name === '/' ? '/index.html' : name));
         if (!path.startsWith(root + sep) || !statSync(path, {throwIfNoEntry: false})?.isFile()) {
             response.writeHead(404).end();

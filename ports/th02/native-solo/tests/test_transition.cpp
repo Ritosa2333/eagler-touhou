@@ -37,7 +37,7 @@ int main(int argc,char**argv){try{if(argc!=2)throw std::runtime_error("need asse
     constexpr std::array languages={L::Japanese,L::English,L::ChineseSimplified,L::ChineseTraditional};
     constexpr int expected_wave_x[4][6]={
         {192,168,184,176,168,168},{212,168,184,172,96,160},
-        {200,200,200,200,168,176},{200,200,200,200,168,176}};
+        {188,160,180,168,160,160},{188,160,180,168,160,160}};
     // The 81 60 glyph is transparent except for its three middle scanlines.
     constexpr std::array<std::string_view,3> wave_rows={"...####......#..","..##...##...##..","..#......####..."};
     constexpr int width=640,y=208;
@@ -67,6 +67,12 @@ int main(int argc,char**argv){try{if(argc!=2)throw std::runtime_error("need asse
     }
     check(o::subtitle(L::English,1)==L"Raijuu ～ Midnight Rainstorm");
     check(o::subtitle(L::English,4)==L"Fuuma ～ Story of Eastern Wonderland and ...");
+    check(o::subtitle(L::ChineseSimplified,0)==L"紫野 ～ Purple Dawn");
+    check(o::subtitle(L::ChineseTraditional,1)==L"雷獸 ～ Midnight Rainstorm");
+    for(const auto language:languages){
+        check(soew::stage_label(language,0)==L"Stage 1");
+        check(soew::stage_label(language,5)==L"Extra Stage");
+    }
     for(const auto title:o::bgm_titles)
         check(jp::cell_width(title)==24*o::cell_w);
     check(!o::show_bgm(0)&&o::show_bgm(1)&&o::show_bgm(158)&&!o::show_bgm(159));

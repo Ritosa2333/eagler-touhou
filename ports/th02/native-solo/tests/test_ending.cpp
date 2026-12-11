@@ -436,6 +436,13 @@ void check_replay_staff_audio_release() {
 
 int main(int argc, char** argv) {
     try {
+        for(const auto language:{Language::English,Language::ChineseSimplified,Language::ChineseTraditional})
+            for(unsigned row=0;row<12;++row){
+                const auto text=ending_skill_text(language,row);
+                require(!text.empty(),"Missing skill quip");
+                require(chinese_text_width(text)<=352,"Skill quip exceeds its original row");
+                require(chinese_text_prefix(text,352)==text,"Skill quip would be truncated");
+            }
         require(argc <= 3, "Pass the original-asset directory and optional locale root, or no arguments");
         check_verdict_and_extra();
         check_staff_music_clock();
