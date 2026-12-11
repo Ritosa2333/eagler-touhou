@@ -59,3 +59,18 @@ test('managed stage text is positioned over the game canvas and ignores pointer 
  assert.match(rule,/inset:\s*0\s*;/);
  assert.match(rule,/pointer-events:\s*none/);
 });
+
+test('localized readings use a small outlined row anchored to their dialogue',()=>{
+ const annotation=[...new TextEncoder().encode('|12,14,'),0xc3,0xfb,0xd7,0xd6];
+ const line=Array.from({length:20},(_,i)=>i%2?0xd6:0xd7);
+ const state={active:true,x:320,y:100,speaker:1,font:4,lines:[line,annotation,line]};
+ const [body,ruby,second]=draws.messageTextLayout(state,'zh');
+ assert.equal(body.align,'right');
+ assert.deepEqual([ruby.text,ruby.localizedRuby,ruby.font,ruby.y,ruby.x,ruby.align,ruby.outlineAlpha],
+   ['名字',true,8,147,156,'left',1]);
+ assert.equal(second.y,154);
+ const [englishRuby]=draws.messageTextLayout({...state,speaker:0,lines:[
+   [...new TextEncoder().encode('|12,14,reading')],[...new TextEncoder().encode('A full line of dialogue')],
+ ]},'en');
+ assert.deepEqual([englishRuby.font,englishRuby.y,englishRuby.x,englishRuby.outlineAlpha],[8,120,332,1]);
+});

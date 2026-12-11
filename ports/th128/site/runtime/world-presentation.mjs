@@ -82,12 +82,15 @@ function unpackDrawGeometry(ref,rows,seen,number,previousRings,nextRings){
  }
  return geometry;
 }
-export function readWorldDrawRecords(module,{rawNumbers=false,fastNumbers=false,reuseRings=false}={}){
- const number=rawNumbers?rawNumber:canonicalNumber;
+export function readWorldDrawRecords(module,options){
  if(typeof module?._th128_world_draw_packet!=='function'){
   const value=module.UTF8ToString(module._th128_world_bullet_draws());fault(module);return JSON.parse(value);
  }
  const pointer=module._th128_world_draw_packet();fault(module);
+ return readDrawPacket(module,pointer,options);
+}
+export function readDrawPacket(module,pointer,{rawNumbers=false,fastNumbers=false,reuseRings=false}={}){
+ const number=rawNumbers?rawNumber:canonicalNumber;
  const heap=module.HEAPU8;
  if(!(heap instanceof Uint8Array)||!pointer||pointer%8||!bounds(pointer,64,heap))throw new Error('Invalid World draw packet header bounds');
  const header=new Float64Array(heap.buffer,heap.byteOffset+pointer,8),[magic,version,count,stride,rowsPointer,textPointer,textBytes,reserved]=header;

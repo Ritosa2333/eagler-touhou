@@ -2055,8 +2055,8 @@ function syncOriginalFPSPresentation(rate,draws){
 function draw(interpolation=1){
   if(!state.module||!state.renderer||state.sceneLoading)return false;
   if(state.normalPostrun||state.endingHost){
-    state.normalPostrun?.redraw();
-    state.lastTitleDraw=null;syncOriginalFPSPresentation(null,[]);return false;
+    const presented=state.normalPostrun?.redraw()??false;
+    state.lastTitleDraw=null;syncOriginalFPSPresentation(null,[]);return presented;
   }
   if(state.worldMode){state.lastTitleDraw=null;window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
   const frame=state.module._th128_frame(),previous=state.lastTitleDraw;
@@ -5500,9 +5500,9 @@ window.th128Debug={
           drawJapaneseDialogue(context,line);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
-          const size=locale==='en'?Math.max(15,line.font-2):line.font;
-          context.font=locale==='en'?`${size}px Arial, sans-serif`:textFont(locale,size);
-          context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
+          const size=locale==='en'&&!line.localizedRuby?Math.max(15,line.font-2):line.font;
+          context.font=locale==='en'&&!line.localizedRuby?`${size}px Arial, sans-serif`:textFont(locale,size);
+          context.lineWidth=line.localizedRuby?1.5:3;context.strokeStyle='#101018';context.fillStyle='#fff';
           const textArgs=[line.text,0,0];
           if(line.maxWidth!==undefined)textArgs.push(line.maxWidth);
           context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(...textArgs);

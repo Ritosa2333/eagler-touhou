@@ -1295,6 +1295,22 @@ std::vector<std::array<double,39>> worldPacketRows;
 // the text encoding for the original distortion strips and boss/spell rings.
 std::vector<std::array<double,7>> worldPacketVertices;
 std::array<double,10> worldPacketHeader{};
+struct WorldPacketCapture {
+    WorldPacketCapture() {
+        worldPacketCapturing = true;
+        worldPacketRows.clear();
+        worldPacketVertices.clear();
+    }
+    ~WorldPacketCapture() { worldPacketCapturing = false; }
+};
+
+const void* worldPacket(std::string_view text) {
+    worldPacketHeader = {double(0x54483131u), 2, double(worldPacketRows.size()), 39,
+        double(reinterpret_cast<std::uintptr_t>(worldPacketRows.data())),
+        double(reinterpret_cast<std::uintptr_t>(text.data())), double(text.size()), 0,
+        double(reinterpret_cast<std::uintptr_t>(worldPacketVertices.data())), double(worldPacketVertices.size())};
+    return worldPacketHeader.data();
+}
 template<class Vertices>
 unsigned appendWorldPacketVertices(const Vertices& vertices){
     if(vertices.size()>65536-worldPacketVertices.size())throw std::runtime_error("World draw packet vertex budget exceeded");
@@ -5902,16 +5918,11 @@ const char* th128_world_debug_record_presentation(unsigned epoch) {
 
 const void* th128_world_draw_packet(){
     if(worldPacketCapturing){presentationError="World draw packet reentered";return nullptr;}
-    struct Guard{Guard(){worldPacketCapturing=true;}~Guard(){worldPacketCapturing=false;}} guard;
-    worldPacketRows.clear();worldPacketVertices.clear();worldPacketHeader.fill(0);
+    const WorldPacketCapture capture;
     try{
         th128_world_bullet_draws();
         if(!presentationError.empty())return nullptr;
-        worldPacketHeader={double(0x54483131u),2,double(worldPacketRows.size()),39,
-            double(reinterpret_cast<std::uintptr_t>(worldPacketRows.data())),
-            double(reinterpret_cast<std::uintptr_t>(bulletDraws.data())),double(bulletDraws.size()),0,
-            double(reinterpret_cast<std::uintptr_t>(worldPacketVertices.data())),double(worldPacketVertices.size())};
-        return worldPacketHeader.data();
+        return worldPacket(bulletDraws);
     }catch(const std::exception& failure){presentationError=failure.what();return nullptr;}
 }
 const char* th128_world_bullet_draw_error(){return presentationError.c_str();}
@@ -6310,16 +6321,48 @@ int th128_world_normal_postrun_media_ack(unsigned generation,unsigned serial,uns
         normalPostrun.media->acknowledge(generation,serial,count,digest);return 1;
     }catch(const std::exception& failure){operationError=failure.what();return 0;}
 }
-const char* th128_world_normal_postrun_present(unsigned generation){
-    operationError.clear();normalPostrun.text.clear();
-    if(!normalPostrun.menu||normalPostrun.failed||generation!=normalPostrun.generation||generation!=worldGeneration
-        ||!normalPostrun.media->empty()||normalPostrun.receipt.pending()||normalPostrun.menu->ordinaryReplaySavePending()||!normalPostrun.awaitingPresent){operationError="ordinary postrun presentation owner rejected";return normalPostrun.text.c_str();}
-    std::ostringstream out;out<<"{\"generation\":"<<generation<<",\"serial\":"<<normalPostrun.serial<<",\"draws\":[";bool comma=false;
+static bool writeNormalPostrunDraws(unsigned generation, std::ostream& out) {
+    operationError.clear();
+    if(!normalPostrun.menu||!normalPostrun.media||normalPostrun.failed||generation!=normalPostrun.generation||generation!=worldGeneration
+        ||!normalPostrun.media->empty()||normalPostrun.receipt.pending()||normalPostrun.menu->ordinaryReplaySavePending()||!normalPostrun.awaitingPresent){
+        operationError="ordinary postrun presentation owner rejected";
+        return false;
+    }
+    bool comma=false;
     if(!normalPostrun.menu->drawNative([&](unsigned id,int bank,const th128::anm::State& state,const th128::anm::SpriteInfo& sprite,float x,float y,float z){
         return writeVisualRecord(out,comma,0x61000000u+id,bank,state,sprite,x,y,z);
-    })){operationError="ordinary postrun actual draw owner rejected";normalPostrun.text.clear();return normalPostrun.text.c_str();}
+    })){
+        operationError="ordinary postrun actual draw owner rejected";
+        return false;
+    }
+    normalPostrun.awaitingPresent=false;
+    return true;
+}
+
+const char* th128_world_normal_postrun_present(unsigned generation){
+    normalPostrun.text.clear();
+    std::ostringstream out;
+    out<<"{\"generation\":"<<generation<<",\"serial\":"<<normalPostrun.serial<<",\"draws\":[";
+    if(!writeNormalPostrunDraws(generation,out))return normalPostrun.text.c_str();
     out<<"],\"menu\":"<<normalPostrun.menu->snapshot()<<'}';
-    normalPostrun.text=out.str();normalPostrun.awaitingPresent=false;return normalPostrun.text.c_str();
+    normalPostrun.text=out.str();
+    return normalPostrun.text.c_str();
+}
+
+const void* th128_world_normal_postrun_draw_packet(unsigned generation){
+    if(worldPacketCapturing){operationError="Postrun draw packet reentered";return nullptr;}
+    const WorldPacketCapture capture;
+    std::ostringstream references;
+    references<<'[';
+    try{
+        if(!writeNormalPostrunDraws(generation,references))return nullptr;
+        references<<']';
+        normalPostrun.text=references.str();
+        return worldPacket(normalPostrun.text);
+    }catch(const std::exception& failure){
+        operationError=failure.what();
+        return nullptr;
+    }
 }
 int th128_world_normal_postrun_main_prepare(unsigned generation){
     operationError.clear();if(worldTickExecuting||!world||!ownedBattle.retired()||!normalPostrun.menu||!normalPostrun.media||normalPostrun.failed

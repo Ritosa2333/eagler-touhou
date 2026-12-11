@@ -1118,10 +1118,17 @@ export class WebGlRenderer {
         &&record.u===0&&record.v===0&&record.uvScaleX===1&&record.uvScaleY===1&&!texture.dynamic
         &&Math.abs(Math.abs(record.u1-record.u0)*texture.width-record.width)<1e-5
         &&Math.abs(Math.abs(record.v1-record.v0)*texture.height-record.height)<1e-5;
-      const point = Boolean(record.flags2 & 4)||unitHudTexels;
       const staticAtlas=!geometry&&((record.bank===5&&record.entry===0&&record.sprite>=0&&record.sprite<=56)||(record.bank===11&&record.entry===0))
         &&record.u===0&&record.v===0&&record.uvScaleX===1&&record.uvScaleY===1;
-      const spriteClamp=staticAtlas
+      // A native menu glyph mapped one-to-one at integer coordinates already
+      // samples within its atlas cell. Different cells can share one draw call.
+      const nativeMenuGlyph=nativeMenu&&staticAtlas&&record.bank===11&&record.mode===1
+        &&record.anchorX===1&&record.anchorY===1&&record.rotation===0&&record.sx===1&&record.sy===1
+        &&Number.isInteger(record.x)&&Number.isInteger(record.y)
+        &&Number.isInteger(record.u0*texture.width)&&Number.isInteger(record.v0*texture.height)
+        &&(record.u1-record.u0)*texture.width===record.width&&(record.v1-record.v0)*texture.height===record.height;
+      const point = Boolean(record.flags2 & 4)||unitHudTexels||nativeMenuGlyph;
+      const spriteClamp=staticAtlas&&!nativeMenuGlyph
         ?[Math.min(record.u0,record.u1)+.5/texture.width,Math.min(record.v0,record.v1)+.5/texture.height,Math.max(record.u0,record.u1)-.5/texture.width,Math.max(record.v0,record.v1)-.5/texture.height]
         :unboundedSpriteClamp;
       const verticalClamp=texture.balloon&&record.script>=138&&record.script<=155
