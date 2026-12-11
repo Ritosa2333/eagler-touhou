@@ -23,11 +23,12 @@ public:
     static constexpr std::uint32_t toned(std::uint32_t rgb,unsigned tone){
         return (dac_component((rgb>>20)&15,tone)<<16)|(dac_component((rgb>>12)&15,tone)<<8)|dac_component((rgb>>4)&15,tone);
     }
-    static StageBackground::Palette palette(StageBackground::Palette colors,const BombCore &b){
+    static StageBackground::Palette palette(StageBackground::Palette colors,const BombCore &b,bool reduced=false){
         if(!b.active||b.shot_type!=0)return colors;
         if(b.visual==BombCore::Mask)colors[3]={64,16,64};
         if(b.visual==BombCore::Body&&b.frame>=32&&b.frame<136){
-            if(b.frame<64){
+            if(reduced)colors[0]={0,0,0};
+            else if(b.frame<64){
                 const auto purple=std::uint8_t(256-4*b.frame);
                 colors[0]={purple,0,purple};
             }else{
@@ -96,14 +97,23 @@ public:
             return;
         }
         const auto image=[&](int left,int top){
-            for(unsigned y=0;y<image_h;++y)for(unsigned x=0;x<image_w;++x)
-                put(left+int(x),top+int(y),color(portrait[y*image_w+x]));
+            for(unsigned y=0;y<image_h;++y)for(unsigned x=0;x<image_w;++x){
+                auto rgb=color(portrait[y*image_w+x]);
+                // The source portraits contain large white backdrops too.
+                if(reduced&&b.shot_type==0&&(rgb>>16)>=160&&((rgb>>8)&255)>=160&&(rgb&255)>=160)rgb=toned(rgb,40);
+                put(left+int(x),top+int(y),rgb);
+            }
         };
         // th02_main.asm loc_E6CC, loc_EB32, loc_E915: three separate graphics
         // programs. Their white fills and skipped PI puts are intentional.
-        if(b.shot_type==0&&f<136){
+        if(reduced&&b.shot_type==0){
+            // Steady artwork on a dark backing, rather than alternating a
+            // white fill and a portrait (including A's frame-70 omission).
+            fill(0);
+            if(f>=64&&f<136)image(112,90);
+        }else if(b.shot_type==0&&f<136){
             fill(color(f>64?11:0));
-            if(f>64&&f!=70&&(!reduced||(f&1)))image(112,90);
+            if(f>64&&f!=70)image(112,90);
         }else if(b.shot_type==1&&f<164){
             fill(color(15));
             if(f>=133&&(!reduced||(f&1)))image(32,84);
@@ -126,11 +136,11 @@ public:
             circle(int(ring*32),ring,14);
         }
     }
-    void render_tone(std::span<std::uint32_t> pixels,const BombCore &b)const{
+    void render_tone(std::span<std::uint32_t> pixels,const BombCore &b,bool reduced=false)const{
         if(!b.active)return;
         // master.lib palette_show: reduce to four bits *before* integer
         // multiplication, complementing at tones 101–200.
-        const unsigned t=std::clamp(b.palette_tone,0,200);
+        const unsigned t=std::clamp(b.palette_tone,0,reduced&&b.shot_type==0?100:200);
         std::array<unsigned,16> dac{};
         for(unsigned ch=0;ch<dac.size();++ch)dac[ch]=dac_component(ch,t);
         for(int y=16;y<384;++y)for(auto &pixel:pixels.subspan(y*640+32,384))

@@ -21,7 +21,7 @@ void check_art(const char *root){
         while(b.active){
             const auto palette=BombRenderer::palette(raw,b);
             const auto render=[&](bool reduced=false){
-                reset();art.render(pixels,palette,b,reduced);art.render_tone(pixels,b);
+                reset();art.render(pixels,BombRenderer::palette(raw,b,reduced),b,reduced);art.render_tone(pixels,b,reduced);
             };
             const auto lit=[&](unsigned i){return BombRenderer::toned(soew::EncounterScene::stage5_rgb(palette[i]),b.palette_tone);};
             if(b.visual==BombCore::Mask&&b.frame==12&&type==0){
@@ -42,7 +42,7 @@ void check_art(const char *root){
                 render();check(color(112,90)==lit(11)&&color(220,180)==lit(11));
             }
             if(b.visual==BombCore::Body&&b.frame==72&&type==0){
-                render(true);check(color(112,90)==lit(11)&&color(220,180)==lit(11));
+                render(true);check(color(32,16)==0&&color(415,383)==0);
             }
             if(b.visual==BombCore::Body&&b.frame==36&&type==1){
                 render();check(color(32,16)==0xffffff);
@@ -88,6 +88,22 @@ void check_art(const char *root){
             }
             if(b.visual==BombCore::Body&&b.frame==recovery[type]){
                 render();check(color(32,16)==0xffffff&&color(416,16)==terrain);peak=true;
+            }
+            if(type==0){
+                render(true);
+                check(std::count(pixels.begin(),pixels.end(),0xffffff)<5000);
+                check(color(416,16)==terrain&&color(32,15)==terrain);
+                if(b.visual==BombCore::Body&&b.frame>=64&&b.frame<136){
+                    const auto colors=BombRenderer::palette(raw,b,true);
+                    unsigned matches=0;
+                    for(unsigned y=0;y<art.image_h;++y)for(unsigned x=0;x<art.image_w;++x){
+                        auto rgb=soew::EncounterScene::stage5_rgb(colors[art.portrait[y*art.image_w+x]]);
+                        if((rgb>>16)>=160&&((rgb>>8)&255)>=160&&(rgb&255)>=160)rgb=BombRenderer::toned(rgb,40);
+                        matches+=color(112+int(x),90+int(y))==BombRenderer::toned(rgb,std::min(b.palette_tone,100));
+                    }
+                    // Includes even frames and the original frame-70 omission.
+                    check(matches*100>art.image_w*art.image_h*95);
+                }
             }
             scene.tick(0);
         }

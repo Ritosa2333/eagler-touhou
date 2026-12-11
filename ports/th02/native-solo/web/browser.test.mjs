@@ -394,6 +394,70 @@ test('Full SoEW shows A’s purple-to-white flash and C’s columns-to-portrait 
     }
 });
 
+test('Reduced A bomb keeps its portrait without full-field white frames', {timeout:35_000}, async () => {
+    const [out]=process.argv.slice(2);
+    const server=previewServer(out);
+    let browser;
+    try{
+        await new Promise(done=>server.listen(0,'127.0.0.1',done));
+        browser=await launchBrowser();
+        const page=await browser.newPage(),errors=[];
+        page.on('pageerror',error=>errors.push(error.message));
+        await page.setViewport({width:640,height:400});
+        await page.setRequestInterception(true);
+        page.on('request',request=>request.url().endsWith('/reduced-preview')?request.respond({
+            contentType:'text/html',body:`<style>body{margin:0;background:black}canvas{width:640px;height:400px}</style><canvas width="640" height="400" tabindex="0"></canvas><script type="module">
+            import {playFull} from '/full.mjs';
+            const fonts=new Map(await Promise.all(['/msgothic.ttc','/unifont.otf'].map(async path=>[path,await(await fetch(path)).blob()])));
+            window.player=await playFull(document.querySelector('canvas'),undefined,{fonts,titleLanguage:1});
+            </script>`}):request.continue());
+        await page.goto(`http://127.0.0.1:${server.address().port}/reduced-preview`);
+        await page.waitForFunction(()=>window.player);
+        await page.click('canvas');
+        const press=key=>page.keyboard.press(key,{delay:60});
+        const pause=ms=>new Promise(done=>setTimeout(done,ms));
+        for(let i=0;i<4;++i)await press('ArrowDown'); // Options, with locked Extra skipped.
+        await press('Enter');await pause(1000);
+        await press('Tab');await press('ArrowRight'); // Effects: Reduced.
+        await press('Escape');await pause(1000);
+        for(let i=0;i<4;++i)await press('ArrowUp');
+        await press('Enter');await page.waitForFunction(()=>/choose shot/.test(document.title));
+        await pause(750);await press('ArrowLeft');await press('Enter');
+        await page.waitForFunction(()=>/Esc: Pause/.test(document.title));
+        await page.waitForFunction(()=>{
+            const ctx=document.querySelector('canvas').getContext('2d');
+            return ctx.getImageData(550,375,82,17).data.some((v,i)=>i%4!==3&&v>240);
+        });
+        await page.keyboard.press('ArrowLeft',{delay:140});
+        await page.evaluate(()=>{
+            window.reducedBomb={frames:0,peakWhite:0,portraitFrames:0,started:performance.now()};
+            function sample(){
+                const state=window.reducedBomb,ctx=document.querySelector('canvas').getContext('2d');
+                const bytes=ctx.getImageData(36,28,376,344).data;
+                let white=0,grey=0;
+                for(let i=0;i<bytes.length;i+=4){
+                    const r=bytes[i],g=bytes[i+1],b=bytes[i+2];
+                    white+=r>240&&g>240&&b>240;
+                    grey+=r>=50&&r<=110&&r===g&&g===b;
+                }
+                ++state.frames;state.peakWhite=Math.max(state.peakWhite,white);
+                state.portraitFrames+=grey>1000;
+                if(performance.now()-state.started<5500)requestAnimationFrame(sample);else state.done=true;
+            }
+            requestAnimationFrame(sample);
+        });
+        await press('KeyX');
+        await page.waitForFunction(()=>window.reducedBomb.done,{timeout:8000});
+        const stats=await page.evaluate(()=>window.reducedBomb);
+        assert(stats.frames>100&&stats.portraitFrames>10,JSON.stringify(stats));
+        assert(stats.peakWhite<10000,'Reduced A bomb flashed white: '+JSON.stringify(stats));
+        assert.deepEqual(errors,[]);
+    }finally{
+        await browser?.close();
+        await new Promise(done=>server.close(done));
+    }
+});
+
 test('Full SoEW fades between title pages, animates the music room and browses replays by mode', {timeout: 45_000}, async () => {
     const [out] = process.argv.slice(2);
     const server = previewServer(out);

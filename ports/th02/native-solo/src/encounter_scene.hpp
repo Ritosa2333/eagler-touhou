@@ -1280,7 +1280,7 @@ public:
     void draw_marisa(std::span<std::uint32_t> pixels,bool terminal=false,unsigned shift=0,const MotionSample &motion={})const{
         if(!stage4_boss_art||(marisa.cleared&&!terminal))return;
         const auto &art=*stage4_boss_art;
-        const auto palette=BombRenderer::palette(background.palette,bomb);
+        const auto palette=BombRenderer::palette(background.palette,bomb,reduced_effects);
         const auto put=[&](int x,int y,std::uint32_t rgb){
             if(x>=32&&x<416+int(shift)&&y>=16&&y<384)pixels[y*640+x]=rgb;
         };
@@ -1361,9 +1361,10 @@ public:
             rgb=toned;
         }
     }
+    unsigned flash_tone(unsigned tone)const{return reduced_effects?std::min(tone,100u):tone;}
     void draw_mima(std::span<std::uint32_t> pixels,bool winged_hint=false,const MotionSample &motion={})const{
         const auto &art=*(mima.form2&&!winged_hint?stage5_final_art:stage5_winged_art);
-        const auto palette=BombRenderer::palette(background.palette,bomb);
+        const auto palette=BombRenderer::palette(background.palette,bomb,reduced_effects);
         using Paint=StageSprites::Paint;
         // ASM 18408–18508: three battle put masks. Form 1 redraws ordinary
         // art for dialogue; the final defeat's back-page paint never flips.
@@ -1420,9 +1421,8 @@ public:
             else if((dialogue.current==54&&f==1)||(dialogue.current==55&&f==31)||(dialogue.current==57&&(f==1||f==21||f==41)))tone=200;
             else if(dialogue.current==57&&f>61)tone=100+std::min(100u,(f-61)/3*6);
         }
-        // Keep the dialogue cue, but reduce its white-out intensity only.
-        if(reduced_effects&&tone>100)tone=100+(tone-100)/4;
-        apply_mima_tone(pixels,tone);
+        // Rings, sprites and dialogue retain the cue without a global white wash.
+        apply_mima_tone(pixels,flash_tone(tone));
     }
     void draw_preboss_dialogue(std::span<std::uint32_t> pixels)const{
         const bool appearing=dialogue.phase==StageDialogue::Phase::IntroAppearance;
@@ -1460,7 +1460,7 @@ public:
     void draw_sigma(std::span<std::uint32_t> pixels,const MotionSample &motion)const{
         using P=SigmaCore::Paint;
         const auto &art=*sigma_art;
-        const auto palette=BombRenderer::palette(background.palette,bomb);
+        const auto palette=BombRenderer::palette(background.palette,bomb,reduced_effects);
         for(std::size_t i=0;i<=sigma.paints.size();++i){
             if(sigma.visible&&i==sigma.body_paint_index){
                 const auto p=motion.at(MotionTrack::Sigma,0,sigma.left[rendered_page],sigma.top[rendered_page]);
@@ -1573,7 +1573,7 @@ private:
     void draw_stones(std::span<std::uint32_t> pixels,bool show_effects,unsigned shift,const MotionSample &motion)const{
         using Paint=StageSprites::Paint;
         const int line=scroll.line;
-        const auto palette=BombRenderer::palette(background.palette,bomb);
+        const auto palette=BombRenderer::palette(background.palette,bomb,reduced_effects);
         // Stage 3 keeps the frozen split-scroll origin and two clipping modes.
         const auto cel=[&](unsigned id,RenderPoint p,bool rolls,Paint paint=Paint::Artwork){
             const int vram_y=(p.y+line*256)%(400*256);
@@ -1639,8 +1639,8 @@ private:
         const bool weather_frame=story_weather&&stage<=1;
         auto road_palette=ambient_.palette(background.palette,reduced_effects);
         if(weather_frame&&stage==0)story_weather->winter_palette(road_palette);
-        const auto terrain_palette=BombRenderer::palette(road_palette,bomb);
-        const auto sprite_palette=scroll_terrain&&bomb.active?terrain_palette:BombRenderer::palette(background.palette,bomb);
+        const auto terrain_palette=BombRenderer::palette(road_palette,bomb,reduced_effects);
+        const auto sprite_palette=scroll_terrain&&bomb.active?terrain_palette:BombRenderer::palette(background.palette,bomb,reduced_effects);
         if(extra_road_enabled)extra_tiles.render(pixels,terrain_palette,terrain_bottom,terrain_top);
         else render_terrain(pixels,terrain_palette,terrain_bottom,terrain_top);
         // Boss backgrounds replace the terrain before any battle sprites.
@@ -1867,7 +1867,7 @@ private:
                 blit_motion_sprite(pixels,p,size,size,texel,{},s.shot_hit?128:256);
             }
         }
-        if(mima_enabled)apply_mima_tone(pixels,mima_tone);
+        if(mima_enabled)apply_mima_tone(pixels,flash_tone(mima_tone));
         if(death_fx.shift)for(int y=16;y<384;++y){
             auto first=pixels.begin()+y*640+32;
             std::copy(first+death_fx.shift,first+384+death_fx.shift,first);
@@ -1893,7 +1893,7 @@ private:
                 return (y==0||y==14)&&(x<4||x>10)?0xffffffu:render_clear;
             });
         }
-        if(const auto *art=current_bomb_art();bomb_enabled&&art)art->render_tone(pixels,bomb);
+        if(const auto *art=current_bomb_art();bomb_enabled&&art)art->render_tone(pixels,bomb,reduced_effects);
         // Approximate Sigma's one-word GDC offset without moving host HUD or collisions.
         if(sigma_view_shift())for(int y=16;y<384;++y){
             auto first=pixels.begin()+y*640+32;

@@ -153,7 +153,7 @@ void check_dialogue_tones(const std::filesystem::path &root){
     std::vector<std::uint32_t> normal(640*400),reduced(normal.size());
     s.render(normal);
     s.reduced_effects=true;s.render(reduced);
-    check(normal[0]==0xffffff&&reduced[0]==0x444444,"Reduced Mima defeat pulse uses tone 125 rather than 200");
+    check(normal[0]==0xffffff&&reduced[0]==0,"Reduced Mima defeat pulse must not brighten the entire screen");
     s.mima_delay_frame=2;
     s.render(reduced);check(reduced[0]==0,"non-flash dialogue frame keeps normal tone");
     s.dialogue.postboss=false;
@@ -162,8 +162,33 @@ void check_dialogue_tones(const std::filesystem::path &root){
     s.appearance_frame=18;s.mima_delay=0;
     s.reduced_effects=false;s.render(normal);
     s.reduced_effects=true;s.render(reduced);
-    check(normal[0]==0xffffff&&reduced[0]==0x444444,"winged reveal uses the same dialogue-only tone clamp");
+    check(normal[0]==0xffffff&&reduced[0]==0,"Reduced winged reveal must not brighten the entire screen");
     check(s.appearance_frame==18&&s.mima_delay_frame==2&&s.mima_tone==100&&s.ticks==0,"rendering effects cannot advance dialogue or alter battle tone");
+    for(const auto box:{StageDialogue::stage5_intro_end,StageDialogue::stage5_winged}){
+        s.dialogue.current=box;
+        for(unsigned frame=0;frame<(box==StageDialogue::stage5_intro_end?190u:70u);++frame){
+            s.appearance_frame=frame;s.render(reduced);
+            check(reduced[0]==0,"Reduced Mima entrance retained a global white wash");
+        }
+    }
+    s.dialogue.postboss=true;s.dialogue.phase=DialoguePhase::Dormant;
+    for(const auto event:{MimaCore::Event::Form1Defeated,MimaCore::Event::FinalDefeated}){
+        s.mima.event=event;s.mima_delay=221;
+        for(const unsigned box:{54u,55u,57u}){
+            s.dialogue.current=box;
+            s.mima_delay_frame=0;s.render(normal);
+            for(unsigned frame=1;frame<=220;++frame){
+                s.mima_delay_frame=frame;s.render(reduced);
+                check(reduced==normal,"Reduced Mima defeat still alternates screen brightness");
+            }
+        }
+    }
+    s.mima_delay=0;s.dialogue.postboss=false;s.mima.event=MimaCore::Event::None;s.mima_enabled=true;
+    s.mima_tone=100;s.render(normal);
+    for(const unsigned tone:{101u,125u,150u,200u}){
+        s.mima_tone=tone;s.render(reduced);
+        check(reduced==normal&&s.mima_tone==tone,"Reduced beam tone changed gameplay state or retained its white wash");
+    }
 }
 
 enum class Route { Good, EarlierContinue, FinalContinue };
