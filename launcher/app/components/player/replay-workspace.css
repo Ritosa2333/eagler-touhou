@@ -24,6 +24,8 @@
 .replay-workspace :is(.replay-button,.ui-select-trigger){min-height:36px}
 .replay-transport{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;flex:none;gap:6px 14px;padding:10px 0 14px;min-width:0}
 .replay-transport-buttons{grid-column:1;grid-row:1;display:flex;align-items:center;gap:8px}
+.replay-transport[data-room-replay-result]{display:flex;flex-direction:column;align-items:stretch}
+[data-room-replay-result] .replay-transport-buttons{flex-wrap:wrap}
 .replay-speed{width:78px;flex:none}
 .replay-workspace .replay-speed .ui-select-trigger{min-height:44px}
 .replay-seek-row{grid-column:2;grid-row:1;display:flex;align-items:center;gap:12px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}

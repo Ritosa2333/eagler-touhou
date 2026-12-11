@@ -649,6 +649,7 @@ export const PRODUCT_GAMES = Object.freeze({
     }),
     th128: Object.freeze({
         testOnly: true, importOnly: true,
+        practiceUI: 'browser', practiceTouchHelp: 'help.th128ThpracTouch',
         scoreLoadouts: Object.freeze(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Extra'].map((label, character) => Object.freeze({character, shot: 0, label}))),
         number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
         storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
@@ -672,7 +673,7 @@ export const PRODUCT_GAMES = Object.freeze({
         musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection", startupTracks: Object.freeze(["th128_07.ogg", "th128_00.ogg"])}),
         localLanguageOptions: Object.freeze([Object.freeze({id: "lang_zh-hans", title: "简体中文", pack: null})]),
         touchFire: TOGGLE_TOUCH_FIRE, support: Object.freeze({highRefreshRate: true}),
-        replay: Object.freeze({prefix: "th128", slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"])}),
+        replay: Object.freeze({prefix: "th128", slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"]), inspectOnDemand: true}),
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({

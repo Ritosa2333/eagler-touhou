@@ -6,7 +6,7 @@ export function installPageLaunchContext(context){
  installed=context;return context;
 }
 export function getPageLaunchContext(){return installed;}
-export function createPageLaunchContext({config={},onPresented=()=>{},onStartupPresented=()=>{},onRuntimeInfo=()=>{},onHealth=()=>{},onExit=()=>false}={}){
+export function createPageLaunchContext({config={},readAudioLevels=()=>null,onPresented=()=>{},onStartupPresented=()=>{},onRuntimeInfo=()=>{},onHealth=()=>{},onExit=()=>false}={}){
  const controller=new AbortController(),settings=structuredClone(config),waiters=[];
  let runtime=null,ready=false,failure=null,stopped=false;
  const frameCosts=new Float32Array(360);
@@ -39,6 +39,7 @@ export function createPageLaunchContext({config={},onPresented=()=>{},onStartupP
  const stopRuntime=()=>{if(runtime&&!stopped){stopped=true;runtime.exit();}};
  const context={
   get runtime(){return ready&&!failure?runtime:null;},get config(){return structuredClone(settings);},get signal(){return controller.signal;},
+  get audioLevels(){return readAudioLevels();},
   bindRuntime(value){
    if(!value||['keyboard','clearInput','exit'].some(name=>typeof value[name]!=='function'))throw new TypeError('Runtime page hooks are incomplete');
    if(runtime&&runtime!==value)throw new Error('A runtime is already bound to this launch');
@@ -48,6 +49,7 @@ export function createPageLaunchContext({config={},onPresented=()=>{},onStartupP
   fail(error){if(failure)return;failure=error instanceof Error?error:new Error(String(error));ready=false;notify();},
   waitRuntime(){if(failure)return Promise.reject(failure);if(ready)return Promise.resolve(runtime);return new Promise((resolve,reject)=>waiters.push({resolve,reject}));},
   noteStartupPresented(actual){if(actual===true&&runtime&&!failure&&!controller.signal.aborted)onStartupPresented(true);},
+  runtimeInfo(info){if(ready&&!failure&&!controller.signal.aborted)onRuntimeInfo(info);},
   notePresented(actual,telemetry){if(actual===true&&ready&&!failure&&!controller.signal.aborted){
    onPresented(true);if(telemetry)observePresentation(telemetry);
   }},

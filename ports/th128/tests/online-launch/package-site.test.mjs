@@ -40,6 +40,8 @@ function makeFixture(dir) {
     const bytes = relative === 'index.html' ? Buffer.from('inspector-index') : Buffer.from(`content:${relative}\n`);
     write(join(siteRoot, relative), bytes);
   }
+  write(join(siteRoot, 'runtime', 'launcher-session.mjs'),
+    readFileSync(new URL('../../site/runtime/launcher-session.mjs', import.meta.url)));
   write(join(siteRoot, 'runtime', 'imported-resources.mjs'), Buffer.from('unused-module'));
   write(join(siteRoot, 'runtime', 'online-resources.mjs'), Buffer.from('online-module'));
   write(join(dir, 'delivery', 'serve.py'), Buffer.from('# workstation helper'));
@@ -129,6 +131,31 @@ test('publishes both backends from a paired manifest and rejects a missing accel
   assert.deepEqual(readFileSync(join(options.outputRoot, fastDirectory, 'core.wasm')), fastWasm);
 });
 
+test('can package an older core receipt without publishing its retired font rasterizer', () => {
+  const dir = join(base, 'original-font-pair');
+  const fixture = makeFixture(dir);
+  const buildPath = join(fixture.coreRoot, 'site/runtime/build.json');
+  const build = JSON.parse(readFileSync(buildPath, 'utf8'));
+  build.minchoRaster = {};
+  const sources = {
+    'runtime/original-mincho.mjs': Buffer.from('export default function createRaster() {}'),
+    'runtime/original-mincho.wasm': Buffer.from([0,97,115,109,1,0,0,0]),
+  };
+  for (const [name, bytes] of Object.entries(sources)) {
+    write(join(fixture.coreRoot, 'site', name), bytes);
+    build.minchoRaster[name] = {bytes: bytes.length, sha256: sha(bytes)};
+  }
+  write(buildPath, JSON.stringify(build));
+  const options = {
+    siteRoot: fixture.siteRoot, coreRoot: fixture.coreRoot, coreBuild: fixture.coreGeneration,
+    resourceZip: fixture.resourceZip, packageManifest: fixture.manifestPath,
+  };
+  const outputRoot = join(dir, 'out');
+  buildOnlineSite({...options, outputRoot});
+  for (const name of Object.keys(sources)) assert.equal(existsSync(join(outputRoot, name)), false, name);
+  assert.equal(existsSync(join(outputRoot, 'licenses/freetype-ftl.txt')), false);
+});
+
 test('assembles a complete static root with the game entry as index.html', () => {
   root = join(base, `case-${++seq}`);
   mkdirSync(root, { recursive: true });
@@ -138,6 +165,11 @@ test('assembles a complete static root with the game entry as index.html', () =>
   })();
 
   assert.equal(existsSync(outputRoot), true);
+  assert.match(readFileSync(join(outputRoot, 'runtime/launcher-session.mjs'), 'utf8'), /from['"]\.\/keyboard-input-bridge\.mjs['"]/);
+  assert.deepEqual(readFileSync(join(outputRoot, 'runtime/keyboard-input-bridge.mjs')),
+    readFileSync(new URL('../../../../common/browser/keyboard-input-bridge.mjs', import.meta.url)));
+  assert.deepEqual(readFileSync(join(outputRoot, 'runtime/local-replay.mjs')),
+    readFileSync(new URL('../../../../common/browser/local-replay.mjs', import.meta.url)));
   assert.equal(report.outputRoot, outputRoot);
   assert.equal(report.deployment.schema, DEPLOYMENT_SCHEMA);
   assert.equal(report.deployment.game, 'th128');
@@ -165,6 +197,7 @@ test('assembles a complete static root with the game entry as index.html', () =>
   );
   assert.notEqual(readFileSync(join(outputRoot, 'index.html'), 'utf8'), 'inspector-index');
   assert.equal(existsSync(join(outputRoot, 'inspector.mjs')), true);
+  assert.equal(existsSync(join(outputRoot, 'runtime', 'launcher-shell.css')), true);
 
   // never copies the unused module, does copy the MAIN-owned online module
   assert.equal(existsSync(join(outputRoot, 'runtime', 'imported-resources.mjs')), false);

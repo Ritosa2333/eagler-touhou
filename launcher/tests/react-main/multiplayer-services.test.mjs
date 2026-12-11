@@ -1988,7 +1988,7 @@ test('TH09 spectator invite joins without seating and waits for authoritative sp
 for(const product of spectatorProducts)
 test(`${product} resumes an admitted spectator launch after explicit resource recovery`,async()=>{
  let installed=false;
- const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true,prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
+ const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>product==='th128mp',prepareResources:async()=>{if(!installed)throw Error('DATA missing');}});
  f.service.enterRoom(product,'1234',false);await flush();const socket=f.sockets[0];socket.open();
  const timing=multiplayerInputTimingPolicy(multiplayerConfigForProduct(product));
  const room=roomState('host',{phase:'running',spectatorTimeline:true,startSerial:4,
@@ -2164,7 +2164,7 @@ test('TH09 directory admits full and starting rooms before spectator history is 
 });
 
 for(const product of spectatorProducts.filter(product=>!multiplayerConfigForProduct(product).inGameSelection))test(`Directory observer intent never auto-reserves a player seat: ${product}`,async()=>{
-  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>true});
+  const f=roomFixture({testBuild:()=>true,th128LocalRoomAvailable:()=>product==='th128mp'});
   assert.equal(f.service.restoreInvite('https://launcher.invalid/?j='+owner.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true}),product),true);
   await flush();const socket=f.sockets.at(-1);socket.open();
   socket.message({type:'state',room:roomState('other_host',{seats:[{clientId:'other_host',name:'A',loadout:0,ready:true},{clientId:'other_guest',name:'B',loadout:1,ready:true}]})});

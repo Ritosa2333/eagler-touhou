@@ -94,9 +94,12 @@ bool Host::tick(Input input,std::string& error){
         if(command.opcode==11){
             if(!state_.waiting){state_.waitRemaining=std::bit_cast<std::int32_t>(word(command.bytes,0));if(state_.waitRemaining<0||state_.waitRemaining>65535)return fail("unsupported original MSG wait duration",error);state_.waiting=true;}
             --state_.waitRemaining;
+            const bool confirm=(input.pressed&0x80201u)||state_.waitRemaining<=0;
             const bool held=state_.skipEnabled&&state_.pressSeen&&(state_.heldShoot>=20||state_.heldRapid>=20);
-            if(!(input.pressed&0x80201u)&&state_.waitRemaining>0&&!held)return true;
+            if(!confirm&&!held)return true;
             Event event;event.opcode=11;event.entry=state_.entry;event.time=state_.clock;event.integers[0]=state_.waitRemaining;
+            // The original held-input branch advances the message without a confirmation cue.
+            event.playConfirmSound=confirm;
             if(!deliver(event,error))return false;state_.waiting=false;state_.waitRemaining=0;state_.textLines.clear();++cursor_;continue;
         }
         Event event;event.opcode=command.opcode;event.entry=state_.entry;event.time=state_.clock;event.bytes=command.bytes;

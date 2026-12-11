@@ -1,4 +1,4 @@
-import{TouchInput}from'./upstream-touch-input.mjs';
+import{bindTouchGameplay}from'./upstream-touch-input.mjs';
 import{createTouchLayoutModel}from'./touch-layout.mjs';
 import{touchLayoutControlMeta,touchLayoutControlNames,hasTouchButtonShape}from'./touch-layout-model.mjs';
 import{bindPlayerJoystick}from'./touch-joystick.mjs';
@@ -6,13 +6,13 @@ import{createGameZoomController}from'./game-zoom.mjs';
 import{TOUCH_OPTIONS_KEY,TOUCH_DEFAULTS,touchOptions,touchStorage}from'./touch-options.mjs';
 import{bindFloatingTouchWindow}from'./touch-floating-window.mjs';
 
-export function mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options={},onSettingsOpen=()=>{},viewport=canvas,zoomEnabled=true,hostedControls=false}){
+export function mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options={},onSettingsOpen=()=>{},viewport=canvas,zoomEnabled=true}){
  const practiceEnabled=options.thpracEnabled!==false;
  const layoutControls=touchLayoutControlNames.filter(name=>name!=='thpracTab'&&(practiceEnabled||name!=='thpracMenu'));
- const source=Symbol('fixed-touch-input'),hotkeys=new Map(),listeners=[],controls={fireEnabled:true,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0};
+ const hotkeys=new Map(),listeners=[];
  let saved;try{saved=JSON.parse(storage?.getItem(TOUCH_OPTIONS_KEY)??'null');}catch{}
  let settings;try{settings=touchOptions({touchEnabled:!!window.matchMedia?.('(pointer: coarse)').matches||Number(window.navigator?.maxTouchPoints)>0,...saved,...options});}catch{settings=touchOptions(options);}
- const controller=new TouchInput(),layout=createTouchLayoutModel({storage:touchStorage(storage)}),nodes={},points=new Map();let disposed=false,editing=false,settingsOpen=false,viewportEditing=false,overlayActive=false,lastMotion=null,lastKey=null,layoutGesture=null,viewportGesture=null,menuVisible=false;
+ const layout=createTouchLayoutModel({storage:touchStorage(storage)}),nodes={},points=new Map();let disposed=false,editing=false,settingsOpen=false,viewportEditing=false,overlayActive=false,layoutGesture=null,viewportGesture=null,menuVisible=false;
  const listen=(node,type,fn,config={passive:false})=>{
   node.addEventListener(type,fn,config);listeners.push([node,type,fn,config]);
   const fallback={pointerdown:'touchstart',pointermove:'touchmove',pointerup:'touchend',pointercancel:'touchcancel'}[type];
@@ -27,7 +27,6 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  const classes=(node,name,value)=>node.classList?.toggle(name,value);
  layer.className='web-input web-input-full player';
  const direct=create('div','touchDirectSurface','touch-direct-surface'),safe=create('div','touchLayoutSafeZone','touch-layout-safe-zone'),hud=create('nav','touchHud','touch-hud');
- const contactSurface=hostedControls?document.documentElement:direct;
  const labelButton=(id,cls,name,small,parent=hud)=>{const b=create('button',id,cls,parent);b.type='button';const strong=create('strong',null,null,b,name);if(small)create('small',null,null,b,small);return b;};
  nodes.focus=labelButton('touchFocus','touch-focus','低速','按住 / 切换');nodes.fire=labelButton('touchFire','touch-fire','自动开火','切换');
  nodes.function=labelButton('touchFunction','touch-function touch-fire','Z','蓄力冻结');nodes.bomb=labelButton('touchBomb','touch-bomb','X','完美冻结');
@@ -96,57 +95,42 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
   zoom.applyTransform();
  }
  layout.subscribe(applyLayout);layout.hydrate();
- const game=()=>getGameContext();
  const can=()=>!disposed&&settings.touchEnabled&&!editing&&!overlayActive&&!settingsOpen&&!document.hidden;
- const keyState=(codes)=>input.setKeySource(source,codes);
- function clearMotion(){const s=game();if(s&&(s.kind==='game'||s.kind==='dialogue')&&!s.paused&&lastMotion&&lastMotion.generation===s.generation)onTouchMotion?.({mode:0,x:0,y:0,generation:s.generation});lastMotion=null;}
- function cancelTouches(){controller.cancel();layoutGesture=viewportGesture=null;joystick.reset();const active=[...points.keys()];points.clear();for(const id of active){try{if(contactSurface.hasPointerCapture?.(id))contactSurface.releasePointerCapture(id);}catch{}}controls.focusEnabled=false;controls.joystickX=controls.joystickY=0;keyState([]);for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();clearMotion();zoom.cancelGesture();}
- function configureTouch(value,persist=false){settings=touchOptions(value,settings);controller.configure(settings);onTouchMode?.(practiceEnabled&&settings.touchEnabled&&settings.thpracTouchControlsEnabled);if(!settings.touchEnabled)cancelTouches();nodes.joystick.hidden=!settings.touchMovementMode.startsWith('joystick');nodes.restart.hidden=!settings.restartButtonEnabled;nodes.thpracMenu.hidden=!practiceEnabled||!settings.thpracTouchControlsEnabled;classes(layer,'touch-enabled',settings.touchEnabled);classes(layer,'touch-joystick-enabled',settings.touchMovementMode.startsWith('joystick'));layer.style.setProperty?.('--touch-control-opacity',String(settings.touchControlOpacity/100));for(const[key,n]of Object.entries(inputs)){if(n.type==='checkbox')n.checked=settings[key];else n.value=String(settings[key]);}if(persist&&storage){storage.setItem(TOUCH_OPTIONS_KEY,JSON.stringify(settings));if(storage.getItem(TOUCH_OPTIONS_KEY)!==JSON.stringify(settings))throw Error('Touch settings readback differs');}applyLayout();zoom.refreshUi();return settings;}
- const codeForBit=new Map([[1,'KeyZ'],[2,'KeyX'],[8,'ShiftLeft'],[16,'ArrowUp'],[32,'ArrowDown'],[64,'ArrowLeft'],[128,'ArrowRight'],[256,'Escape'],[512,'KeyC']]);
- const arrowsHeld=()=>['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(code=>input.physicalKeyDown(code));
- const focusHeld=()=>input.physicalKeyDown('ShiftLeft')||input.physicalKeyDown('ShiftRight');
- function previewDirectMotion(phase){
-  if(!can()||!controller.primary)return null;
-  const s=game();return s?controller.previewDirectMotion(s,phase,{arrows:s.arrowsHeld||arrowsHeld(),keyFocused:s.keyFocused||controls.focusEnabled||focusHeld()}):null;
+ const gameplay=bindTouchGameplay({canvas,window,input,getGameContext,onTouchMotion,onPracticePointer,isEnabled:can});
+ const {controls,gamePoint,previewDirectMotion}=gameplay;
+ function clearHotkeys(){for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();}
+ function cancelTouches(){
+  layoutGesture=viewportGesture=null;joystick.reset();const active=[...points.keys()];points.clear();
+  for(const id of active){try{if(direct.hasPointerCapture?.(id))direct.releasePointerCapture(id);}catch{}}
+  gameplay.cancelTouch();clearHotkeys();zoom.cancelGesture();
  }
- function sampleTouch(){const s=game();if(!s)return;if(lastKey!==s.key){controller.sync(s);lastKey=s.key;lastMotion=null;}if(!can()||s.kind==='replay'){keyState([]);if(s.kind!=='replay')clearMotion();return;}
-  controller.controls(controls,s);const sample=controller.sample(s,{arrows:s.arrowsHeld||arrowsHeld(),keyFocused:s.keyFocused||focusHeld()});let held=sample.held;
-  if(s.kind==='game'&&controls.fireEnabled)held=(held&~1)|512;const codes=[...codeForBit].filter(([bit])=>held&bit).map(([,code])=>code);keyState(codes);
-  if((s.kind==='game'||s.kind==='dialogue')&&s.ready&&!s.paused){const motion={...(sample.motion??{mode:0,x:0,y:0}),generation:s.generation};onTouchMotion?.(motion);lastMotion=motion;}
-  classes(nodes.fire,'is-on',controls.fireEnabled);classes(nodes.focus,'is-on',controller.focused());
- }
- function gamePoint(clientX,clientY){
-  const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480);
-  if(!(scale>0))return null;
-  // The canvas uses object-fit: contain. Exclude the bars even when zoomed.
-  return{x:(clientX-rect.left-(rect.width-640*scale)/2)/scale,
-   y:(clientY-rect.top-(rect.height-480*scale)/2)/scale};
+ function configureTouch(value,persist=false){settings=touchOptions(value,settings);gameplay.configure(settings);onTouchMode?.(practiceEnabled&&settings.touchEnabled&&settings.thpracTouchControlsEnabled);if(!settings.touchEnabled)cancelTouches();nodes.joystick.hidden=!settings.touchMovementMode.startsWith('joystick');nodes.restart.hidden=!settings.restartButtonEnabled;nodes.thpracMenu.hidden=!practiceEnabled||!settings.thpracTouchControlsEnabled;classes(layer,'touch-enabled',settings.touchEnabled);classes(layer,'touch-joystick-enabled',settings.touchMovementMode.startsWith('joystick'));layer.style.setProperty?.('--touch-control-opacity',String(settings.touchControlOpacity/100));for(const[key,n]of Object.entries(inputs)){if(n.type==='checkbox')n.checked=settings[key];else n.value=String(settings[key]);}if(persist&&storage){storage.setItem(TOUCH_OPTIONS_KEY,JSON.stringify(settings));if(storage.getItem(TOUCH_OPTIONS_KEY)!==JSON.stringify(settings))throw Error('Touch settings readback differs');}applyLayout();zoom.refreshUi();return settings;}
+ function sampleTouch(){
+  if(!gameplay.sampleTouch())return;
+  classes(nodes.fire,'is-on',controls.fireEnabled);classes(nodes.focus,'is-on',gameplay.focused());
  }
  function pointer(event,type){
   if(event.pointerType==='mouse')return;
   const id=event.pointerId;
   const point=type==='cancel'?{x:0,y:0}:gamePoint(event.clientX,event.clientY);
   if(point&&onPracticePointer?.(type,id,point.x,point.y)){
-   if(type==='down'){try{contactSurface.setPointerCapture(id);}catch{}}
+   if(type==='down'){try{direct.setPointerCapture(id);}catch{}}
    event.preventDefault?.();return;
   }
   if(!can())return;
-  if(type==='down'){
-   if(hostedControls&&settings.touchMovementMode.startsWith('joystick'))return;
-  }else if(!points.has(id))return;
-  const s=game();
+  if(type!=='down'&&!points.has(id))return;
+  const s=getGameContext();
   if(!s||!point)return;
   event.preventDefault?.();
   if(type==='down'){
    points.set(id,true);
-   try{contactSurface.setPointerCapture(id);}catch{}
+   try{direct.setPointerCapture(id);}catch{}
    zoom.beginPointer(event);
   }else if(type==='move')zoom.movePointer(event);
   else{points.delete(id);zoom.endPointer(event);}
-  controller.pointer({type,id,...point},s);
+  gameplay.pointer({type,id,...point},s);
  }
- for(const[type,next]of[['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']])listen(contactSurface,type,event=>pointer(event,next));
- if(hostedControls)contactSurface.dataset.th128FrameTouch='true';
+ for(const[type,next]of[['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']])listen(direct,type,event=>pointer(event,next));
  const press=(node,code)=>{const owner=Symbol(code);listen(node,'pointerdown',event=>{if(!can()&&!(code==='Escape'&&overlayActive&&settings.touchEnabled&&!disposed))return;event.preventDefault();if(['Escape','KeyR'].includes(code))cancelTouches();try{node.setPointerCapture(event.pointerId);}catch{}hotkeys.set(node,owner);input.setKeySource(owner,[code]);});const up=()=>{input.clearKeySource(owner);hotkeys.delete(node);};for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(node,event,up);};
  press(nodes.function,'KeyZ');press(nodes.bomb,'KeyX');press(nodes.escape,'Escape');press(nodes.restart,'KeyR');if(practiceEnabled)press(mobile,'Backspace');
  if(practiceEnabled)listen(mobile,'pointerdown',()=>{if(!can())return;menuVisible=!menuVisible;mobile.setAttribute('aria-expanded',String(menuVisible));});
@@ -169,14 +153,9 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  const relayout=()=>{cancelTouches();if(editing){const before=layout.getSnapshot().orientation;layout.ensureOrientation(orientation(),defaults());if(before!==layout.getSnapshot().orientation)editorFloat.position();else editorFloat.clamp();}applyLayout();};listen(window,'resize',relayout);if(window.visualViewport)listen(window.visualViewport,'resize',relayout);if(window.screen?.orientation?.addEventListener)listen(window.screen.orientation,'change',relayout);listen(window,'blur',cancelTouches);listen(window,'pagehide',cancelTouches);listen(document,'visibilitychange',()=>{if(document.hidden)cancelTouches();});
  configureTouch(settings);applyLayout();
  return{sampleTouch,previewDirectMotion,openTouchSettings(){setSettingsOpen(true);},configureTouch,setOverlayActive(value){overlayActive=value===true;windowsRoot.hidden=overlayActive;cancelTouches();direct.style.pointerEvents=editing||overlayActive?'none':'auto';for(const n of [hud,nodes.joystick,nodes.thpracMenu,utility])n.style.visibility=overlayActive?'hidden':'';},
-  syncTouchContext(){const s=game();if(s&&controller.context!==s.key){controller.sync(s);keyState([]);for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();clearMotion();lastKey=s.key;}},
+  syncTouchContext(){gameplay.syncTouchContext(clearHotkeys);},
+  directTouch:gameplay.directTouch,
   touchControls(value){if(value.thpracMobilePanelsEnabled!==undefined)configureTouch({thpracTouchControlsEnabled:value.thpracMobilePanelsEnabled});if(value.thpracMobilePanelsVisible!==undefined){menuVisible=value.thpracMobilePanelsVisible;mobile.setAttribute('aria-expanded',String(menuVisible));}for(const key of Object.keys(controls))if(value[key]!==undefined)controls[key]=value[key];if(value.touchSensitivity!==undefined)configureTouch({touchSensitivity:value.touchSensitivity});},
-  directTouch({id,type,x,y}){
-   // Launcher coordinates are normalized to the iframe, including its margins.
-   const point=gamePoint(x*window.innerWidth,y*window.innerHeight),state=game();
-   if(point&&onPracticePointer?.(type,id,point.x,point.y))return;
-   if(point&&state)controller.pointer({id,type,...point},state);
-  },
   cancelTouch:cancelTouches,beginTouchLayout,endTouchLayout,updateTouchLayout,saveTouchLayout,touchSnapshot:()=>({options:settings,controls:{...controls},layout:layout.getSnapshot(),windows:layout.windowPositions.snapshot(),zoom:zoom.snapshot()}),
-  dispose(){if(disposed)return;cancelTouches();disposed=true;if(hostedControls)delete contactSurface.dataset.th128FrameTouch;settingsFloat.dispose();editorFloat.dispose();joystick.dispose();zoom.uninstallInputBridge();for(const[node,type,fn,config]of listeners)node.removeEventListener(type,fn,config);windowsRoot.remove();}};
+  dispose(){if(disposed)return;cancelTouches();disposed=true;settingsFloat.dispose();editorFloat.dispose();joystick.dispose();zoom.uninstallInputBridge();for(const[node,type,fn,config]of listeners)node.removeEventListener(type,fn,config);windowsRoot.remove();}};
 }

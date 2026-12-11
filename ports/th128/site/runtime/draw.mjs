@@ -43,30 +43,38 @@ export function messageTextLayout(state,variant,{nativeRasters=false,originalJap
   for(const bytes of content.lines){
     if(!Array.isArray(bytes)||bytes.length>252||bytes.some(value=>!Number.isInteger(value)||value<0||value>255))throw new Error('Invalid original message text bytes');
   }
+  // MSG17 sizes both ANM rows using the widest encoded line.
+  const extent=originalJapanese||variant==='zh'||variant==='en'
+    ? Math.max(0,...content.lines.filter(bytes=>bytes[0]!==0x7c).map(bytes=>((bytes.length*10)&~15)-16))
+    : 0;
   let left=content.x;
   if(originalJapanese){
     left+=2;
-    if(content.speaker===1){
-      // MSG17 positions the two ANM rows together using the widest line's CP932 extent.
-      const extent=Math.max(0,...content.lines.filter(bytes=>bytes[0]!==0x7c).map(bytes=>((bytes.length*10)&~15)-16));
-      left-=extent+30;
-    }
+    if(content.speaker===1)left-=extent+30;
   }
   const encoding=variant==='en'?'utf-8':variant==='zh'?'gbk':'shift_jis';
   const decoder=new TextDecoder(encoding,{fatal:true});const output=[];let row=0;
   for(const bytes of content.lines){
     const raw=decoder.decode(Uint8Array.from(bytes)),match=/^\|(\d+),(\d+),(.*)$/s.exec(raw);
-    const text=match?match[3]:raw,x=left+(match?Number(match[1]):0);
-    const y=content.y+(match?Number(match[2]):originalJapanese?27+25*row:27*(row+1));
+    const localizedRuby=Boolean(match&&!originalJapanese&&!nativeRasters&&variant!=='ja');
+    const offset=match?Number(match[1]):0;
+    const rubyRightInset=localizedRuby&&content.speaker===1?extent:0;
+    const text=match?match[3]:raw,x=left+offset-rubyRightInset;
+    // Translated readings fit above their own row. The authored second field
+    // controls ruby glyph spacing and does not set the translated line's height.
+    const y=localizedRuby?content.y+20+27*row:content.y+(originalJapanese?(match?21:27)+25*row:match?Number(match[2]):27*(row+1));
     const slot=row;
     if(!match)++row;
     const primary=Array.isArray(state.textPoses)?state.textPoses[slot]:null,outline=Array.isArray(state.textPoses)?state.textPoses[slot+2]:null,pose=match?outline:primary;
     if(state.textPoses!==undefined&&(!Array.isArray(state.textPoses)||state.textPoses.length!==4||!pose||!outline||![pose.alpha,pose.sx,pose.sy,pose.offsetY,outline.alpha].every(Number.isFinite)))throw new Error('Invalid original message text animation');
     const alpha=pose?.visible?pose.alpha:pose?0:1;
-    const outlineAlpha=originalJapanese||match?0:outline?.visible?outline.alpha:outline?0:1;
+    const outlineAlpha=originalJapanese||match&&!localizedRuby?0:outline?.visible?outline.alpha:outline?0:1;
     if(alpha<=0&&outlineAlpha<=0)continue;
     const line={text,x,y:y+(pose?.offsetY??0),alpha,outlineAlpha,sx:pose?.sx??1,sy:pose?.sy??1,
-      align:!originalJapanese&&content.speaker===1?'right':'left',font:match?(originalJapanese?8:18):state.font===6?18:20};
+      align:!originalJapanese&&!localizedRuby&&content.speaker===1?'right':'left',font:match?(originalJapanese||localizedRuby?8:18):state.font===6?18:20};
+    if(localizedRuby)line.localizedRuby=true;
+    if(originalJapanese&&match)line.rubyPitch=Number(match[2]);
+    if(variant==='zh')line.maxWidth=Math.max(8,extent+8-offset);
     if(nativeRasters){
       const glyphBytes=match?bytes.slice(bytes.indexOf(44,bytes.indexOf(44)+1)+1):bytes;
       line.rawHex=glyphBytes.map(value=>value.toString(16).padStart(2,'0')).join('');

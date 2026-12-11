@@ -96,7 +96,8 @@ const exports=[
   'th128_world_normal_postrun_input','th128_world_normal_postrun_profile_size','th128_world_normal_postrun_profile_data',
   'th128_world_normal_postrun_profile_ack','th128_world_normal_postrun_replay_observe','th128_world_normal_postrun_replay_size',
   'th128_world_normal_postrun_replay_data','th128_world_normal_postrun_replay_ack','th128_world_normal_postrun_media',
-  'th128_world_normal_postrun_media_ack','th128_world_normal_postrun_present','th128_world_normal_postrun_main_prepare',
+  'th128_world_normal_postrun_media_ack','th128_world_normal_postrun_present','th128_world_normal_postrun_draw_packet',
+  'th128_world_normal_postrun_main_prepare',
   'th128_world_normal_postrun_main_size','th128_world_normal_postrun_main_data','th128_world_normal_postrun_main_ack',
   'th128_world_normal_postrun_main_commit','th128_world_normal_postrun_state','th128_world_prepare_extra_record_profile',
   'th128_world_debug_record_accept_cpu_presentation','th128_world_draw_packet','th128_world_prepare_thprac128',
@@ -148,7 +149,7 @@ export function matchesBuiltCore(receipt,{wasmEh=false}={}) {
   return receipt.generation===generation&&receipt.entry===`runtime/builds/${generation}/core.mjs`;
 }
 
-function build({wasmEh=false}={}) {
+async function build({wasmEh=false}={}) {
   for(const source of sources)if(!fs.existsSync(path.join(root,source)))throw new Error(`Missing runtime implementation ${source}`);
   const requested=process.env.TH128_EMCC ?? (process.env.EMSDK && path.join(process.env.EMSDK,'upstream','emscripten','emcc.py'));
   if(!requested)throw new Error('Set EMSDK or TH128_EMCC to an activated Emscripten 4.0.22 SDK.');
@@ -196,5 +197,5 @@ function build({wasmEh=false}={}) {
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))){
   const args=process.argv.slice(2);
   if(args.length&&(args.length!==1||args[0]!=='--wasm-eh'))throw new Error('Usage: node tools/build-runtime.mjs [--wasm-eh]');
-  build({wasmEh:args.length===1});
+  await build({wasmEh:args.length===1});
 }

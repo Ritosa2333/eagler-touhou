@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bootPlay,functionSource} from './play-harness.mjs';
-import {installLauncherGamepadInput,mountStageGamepad} from '../../site/runtime/gamepad-input.mjs';
+import {createKeyboardInputBridge} from '../../../../common/browser/keyboard-input-bridge.mjs';
+import {mountStageGamepad} from '../../site/runtime/gamepad-input.mjs';
 import {thprac128Label} from '../../site/runtime/thprac128.mjs';
 import {practiceFixture,flush} from '../thprac128/imgui-fixture.mjs';
 
 function stageTick(e){
  const idle={advance:()=>({steps:0,stalled:false}),reset(){}};
- const globals={...e,localConfig:null,mountStageGamepad,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,requestAnimationFrame(){},clock:idle,
+ const globals={...e,sharedReplay:null,localConfig:null,mountStageGamepad,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,requestAnimationFrame(){},clock:idle,
   originalMenuClock:idle,highFramerateCatchup:false,highFramerateEnabled:true,renderInterpolationPhase:()=>1,draw:()=>false,resetHighFrameratePresentation(){},
   originalPresentationFPS:{reset(){}},syncGameplayFrameUI(){},renderThpracUi(){},error:problem=>{throw problem;}};
  const keys=Object.keys(globals);
@@ -34,8 +35,8 @@ test('the game polls its own handoff-safe controller path even with practice swi
 
 test('a Launcher remap is authoritative and a held confirm from the old scene cannot fire in the new stage',async()=>{
  const e=bootPlay(),tick=stageTick(e);
- const identity={target:e.window,protocol:'eagler-touhou/1',game:'th128',epoch:9,origin:'https://preview.invalid',isReady:()=>true};
- const uninstall=installLauncherGamepadInput(identity);let mask=1;
+ const identity={target:e.window,protocol:'eagler-touhou/1',game:'th128',epoch:9,origin:'https://preview.invalid',ready:()=>true};
+ const bridge=createKeyboardInputBridge({...identity,dispatch(){},reset(){}});let mask=1;
  e.window.navigator={getGamepads:()=>[{connected:true,axes:[-.9,0],buttons:[]}]};
  e.window.__eaglerGamepadMapping={schema:'eagler-touhou/gamepad-input/1',protocol:identity.protocol,game:identity.game,epoch:identity.epoch,origin:identity.origin,enabled:()=>true,clear(){},sample:()=>mask};
  try{
@@ -46,7 +47,7 @@ test('a Launcher remap is authoritative and a held confirm from the old scene ca
   const before=e.receipts.length;mask=0;await tick(64);
   assert.equal(e.receipts.slice(before).reduce((released,[,,bit])=>released|bit,0),129);
   assert.equal(e.receipts.at(-1)[0],0);
- }finally{uninstall();e.input.dispose();}
+ }finally{bridge.clear();e.input.dispose();}
 });
 
 for(const mode of [0,1])test(`native controller confirm leaves the route panel in a valid state (practice mode ${mode})`,async()=>{

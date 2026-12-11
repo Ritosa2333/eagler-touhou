@@ -6782,6 +6782,26 @@
     "id": "replay_ui_speed",
     "params": []
   },
+  "replay.resultEnded": {
+    "id": "replay_resultEnded",
+    "params": []
+  },
+  "replay.resultTimeLimit": {
+    "id": "replay_resultTimeLimit",
+    "params": []
+  },
+  "replay.resultCleared": {
+    "id": "replay_resultCleared",
+    "params": []
+  },
+  "replay.resultTeamOver": {
+    "id": "replay_resultTeamOver",
+    "params": []
+  },
+  "replay.ui.perspective": {
+    "id": "replay_ui_perspective",
+    "params": []
+  },
   "replay.ui.fullSpeed": {
     "id": "replay_ui_fullSpeed",
     "params": []

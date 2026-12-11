@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createMultiplayerRules} from '../../th128/site/runtime/multiplayer-rules.mjs';
 import {createConfirmedHistory} from '../runtime/confirmed-history.mjs';
-import {makeTh128ReplayFile,readTh128ReplayFile} from '../runtime/replay-file.mjs';
-import {createManagedReplayMenu} from '../runtime/managed-replay-menu.mjs';
+import {makeTh128ReplayFile} from '../runtime/replay-file.mjs';
+import {createManagedTh128Replay} from '../runtime/managed-replay-menu.mjs';
 
 const build={coreSHA256:'a'.repeat(64),resourceSHA256:'b'.repeat(64)};
 async function recording(epoch,identity=build){
@@ -14,52 +14,66 @@ async function recording(epoch,identity=build){
   history.seal('restart');return makeTh128ReplayFile(history.replayBytes(),identity);
 }
 function fixture(extra={}){
-  const life=new AbortController(),draws=[],states=[],worlds=[],titles=[];
+  const life=new AbortController(),draws=[],states=[],worlds=[];
+  let scheduled=null,time=0;
+  const clock={raf(fn){scheduled=fn;return 1;},cancel(){scheduled=null;},
+    defer(fn){scheduled=fn;return 1;},cancelDeferred(){scheduled=null;},now:()=>time,hidden:()=>false};
   function world(rules){const value={rules,closes:0,inputs:[]};worlds.push(value);
     value.engine={step(row){value.inputs.push(row);},close(){value.closes++;}};return value;}
-  const menu=createManagedReplayMenu({build,signal:life.signal,openWorld:world,
+  const player=createManagedTh128Replay({build,signal:life.signal,openWorld:world,
     render(scene,seat,frame){draws.push({epoch:scene.rules.epoch,seat,frame});},
-    async restoreTitle(signal){titles.push(signal);return true;},onChange(value){states.push(value);},...extra});
-  return {life,menu,draws,states,worlds,world,titles};
+    readFile:({file})=>file,onState:value=>states.push(value),onError:error=>{throw error;},clock,...extra});
+  return {life,player,draws,states,worlds,world,frame(ms){time=ms;const callback=scheduled;scheduled=null;callback(time);}};
 }
+const open=(f,file)=>f.player.command({action:'open',path:'replay/'+file.name,file});
 
-test('only an offered managed title can open a validated local file; bad imports preserve an active replay',async()=>{
+test('shared transport opens a confirmed tape, changes seat, seeks and retires its World',async()=>{
   const f=fixture(),file=await recording(1);
-  assert.equal(await f.menu.open(file),false);f.menu.enableTitle();
-  assert.equal(await f.menu.open(file),true);assert.equal(f.menu.status().playback.phase,'paused');
-  assert.equal(f.menu.status().filename,file.name);await f.menu.act('play');f.menu.advance(0);f.menu.advance(50);
-  assert.equal(f.menu.status().playback.frame,3);await f.menu.act('pause');
-  const wrong=await recording(2,{...build,resourceSHA256:'c'.repeat(64)});
-  assert.equal(await f.menu.open(wrong),false);assert.match(f.menu.status().error,/build/);
-  assert.equal(f.menu.status().filename,file.name);assert.equal(f.menu.status().playback.frame,3);
-  assert.equal(await f.menu.open(new File(['rpy'],'single.rpy')),false);assert.match(f.menu.status().error,/th128mp/);
-  await f.menu.act('seat',1);await f.menu.act('seek',6);f.menu.advance(60);
+  assert.throws(()=>open(f,file),/not ready/);
+  f.player.start();
+  await open(f,file);
+  assert.equal(f.states.at(-1).paused,false);
+  assert.notEqual(f.states.at(-1).rateControl,false);
+  assert.equal(f.states.at(-1).path,'replay/'+file.name);
+  f.frame(0);f.frame(50);
+  await f.player.command({action:'pause'});
+  assert.equal(f.states.at(-1).frame,3);
+  await f.player.command({action:'rate',value:2});
+  assert.equal(f.states.at(-1).rate,2);
+  const foreign=await recording(2,{...build,resourceSHA256:'c'.repeat(64)});
+  await assert.rejects(open(f,foreign),/build/);
+  assert.equal(f.states.at(-1).frame,3);
+  await f.player.command({action:'perspective',value:1});
+  await f.player.command({action:'seek',value:6});
+  f.frame(60);
   assert.deepEqual(f.draws.at(-1),{epoch:1,seat:1,frame:6});
-  assert.equal(await f.menu.returnToTitle(),true);assert.equal(f.titles.length,1);assert.equal(f.worlds[0].closes,1);
-  assert.ok(f.menu.status().enabled);assert.equal(f.menu.status().playback,null);f.life.abort();
+  assert.equal(f.states.at(-1).paused,true);
+  await f.player.command({action:'seek',value:1});
+  f.frame(70);
+  assert.deepEqual(f.draws.at(-1),{epoch:1,seat:1,frame:1});
+  f.player.close();
+  assert.ok(f.worlds.every(value=>value.closes===1));
+  assert.equal(f.states.at(-1),null);
+  f.life.abort();
 });
 
-test('live ownership invalidates a pending file read, an opening scene, and a pending local title restoration',{timeout:10000},async()=>{
-  let releaseRead,releaseWorld,releaseTitle,controller,opened;
-  const opening=()=>new Promise(resolve=>{opened=resolve;});
-  const f=fixture({readFile:(file,id)=>new Promise(resolve=>{releaseRead=()=>resolve(readTh128ReplayFile(file,id));}),
-    openWorld:rules=>new Promise(resolve=>{releaseWorld=()=>resolve(f.world(rules));opened();}),
-    restoreTitle:signal=>new Promise(resolve=>{controller=signal;releaseTitle=()=>resolve(true);})});
+test('retiring a viewer cancels both pending reads and unpresented World candidates',async()=>{
+  let releaseRead,releaseWorld,started;
+  const ready=new Promise(resolve=>{started=resolve;});
+  const f=fixture({
+    readFile:({file})=>new Promise(resolve=>{releaseRead=()=>resolve(file);}),
+    openWorld:rules=>new Promise(resolve=>{releaseWorld=()=>resolve(f.world(rules));started();}),
+  });
   const file=await recording(1);
-  f.menu.enableTitle();const first=f.menu.open(file);f.menu.suspend();releaseRead();
-  assert.equal(await first,false);assert.equal(f.worlds.length,0);
-  f.menu.enableTitle();const secondReady=opening(),second=f.menu.open(file);releaseRead();await secondReady;
-  assert.ok(releaseWorld);f.menu.suspend();releaseWorld();assert.equal(await second,false);
-  assert.equal(f.worlds[0].closes,1);assert.equal(f.draws.length,0);
-  f.menu.enableTitle();releaseWorld=null;const thirdReady=opening(),third=f.menu.open(file);releaseRead();await thirdReady;
-  assert.ok(releaseWorld);releaseWorld();assert.equal(await third,true);
-  const returning=f.menu.returnToTitle();f.menu.suspend();assert.ok(controller.aborted);releaseTitle();
-  assert.equal(await returning,false);assert.equal(f.menu.status().enabled,false);assert.equal(f.worlds[1].closes,1);f.life.abort();
-});
-
-test('explicit replay entry can be left without selecting a file; return closes access until chosen again',async()=>{
-  const f=fixture(),file=await recording(1);f.menu.enter();
-  assert.equal(await f.menu.returnToTitle(),true);assert.equal(f.menu.status().enabled,false);assert.equal(await f.menu.open(file),false);
-  f.menu.enter();assert.equal(await f.menu.open(file),true);assert.equal(await f.menu.returnToTitle(),true);
-  assert.equal(f.menu.status().enabled,false);assert.equal(f.titles.length,2);f.life.abort();
+  f.player.start();
+  const first=open(f,file);f.player.close();releaseRead();
+  await assert.rejects(first,{name:'AbortError'});
+  assert.equal(f.worlds.length,0);
+  f.player.start(true);
+  const second=open(f,file);releaseRead();await ready;
+  f.player.close();releaseWorld();
+  await assert.rejects(second,{name:'AbortError'});
+  assert.equal(f.worlds[0].closes,1);
+  assert.equal(f.draws.length,0);
+  f.life.abort();
 });

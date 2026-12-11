@@ -48,7 +48,8 @@ export function runtimeOggFileIds(descriptor: PackageDescriptor, productId?: Pro
   const policy = PRODUCT_GAMES[descriptor.game].musicRuntime;
   const startup: readonly string[] = 'startupTracks' in policy && Array.isArray(policy.startupTracks) ? policy.startupTracks : [];
   const rank = (id: string) => {
-    const index = startup.indexOf(descriptor.files[id].target.split('/').at(-1)!);
+    const file = descriptor.files[id].target.split('/').at(-1)!;
+    const index = startup.indexOf(descriptor.runtimeRequirement?.retailPcm === 1 ? file.replace(/\.wav$/, '.ogg') : file);
     return index < 0 ? startup.length : index;
   };
   return componentFileIds(descriptor, 'ogg').filter(id => includesOggTrack(productId, descriptor.files[id].target))

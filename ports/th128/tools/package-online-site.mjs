@@ -54,7 +54,9 @@ export const SITE_FILES = Object.freeze([
   'runtime/dat-package-install.mjs',
   'runtime/draw.mjs',
   'runtime/game-audio-mix.mjs',
+  'runtime/peak-limiter-worklet.mjs',
   'runtime/gamepad-input.mjs',
+  'runtime/launcher-shell.css',
   'runtime/local-input-bindings.mjs',
   'runtime/local-launch-panel.mjs',
   'runtime/local-player-settings.mjs',
@@ -99,6 +101,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/web-input.mjs',
   'runtime/upstream-touch-input.mjs',
   'runtime/full-touch.mjs',
+  'runtime/standalone-player.mjs',
   'runtime/full-touch.css',
   'runtime/touch-options.mjs',
   'runtime/touch-layout-model.mjs',
@@ -392,7 +395,15 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
   const payload = new Map();
   for (const relative of SITE_FILES) {
     const source = resolveInside(site, relative, 'site file');
-    payload.set(relative, readBytes(source, `site file ${relative}`));
+    let bytes = readBytes(source, `site file ${relative}`);
+    if (relative === 'runtime/launcher-session.mjs') {
+      bytes = Buffer.from(bytes.toString('utf8').replace('../../../../common/browser/keyboard-input-bridge.mjs', './keyboard-input-bridge.mjs'));
+    }
+    payload.set(relative, bytes);
+  }
+  for (const name of ['keyboard-input-bridge.mjs', 'local-replay.mjs']) {
+    const source = fileURLToPath(new URL('../../../common/browser/' + name, import.meta.url));
+    payload.set('runtime/' + name, readBytes(source, 'shared browser module ' + name));
   }
   payload.set('licenses/thprac-mit.txt', readBytes(fileURLToPath(new URL('../licenses/THPRAC-MIT.txt', import.meta.url)), 'TH128 thprac license'));
   // 1b. REQUIRED online module (MAIN-owned automatic download/cache entry).

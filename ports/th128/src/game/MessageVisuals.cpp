@@ -116,7 +116,9 @@ bool Visuals::event(const Event& event,std::string& error){
         if(!scene_.bind(key,unsigned(key),side==0?7:3,script,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="original message portrait binding failed";return false;}
     }else if(event.opcode==13||event.opcode==14){if(!expression(event.opcode==13?0:1,event.integers[0],error))return false;
     }else if(event.opcode==7||event.opcode==8){
-        textLine_=0;textSpeaker_=event.opcode==7?0:1;const bool left=event.opcode==7;scene_.interrupt(10,left?2:3,true);for(const auto key:{11u,14u,15u})scene_.interrupt(key,left?3:2,true);
+        textLine_=0;textSpeaker_=event.opcode==7?0:1;const bool left=event.opcode==7;
+        // Original MSG7/8 queue portrait changes for the regular ANM update.
+        scene_.interrupt(10,left?2:3);for(const auto key:{11u,14u,15u})scene_.interrupt(key,left?3:2);
         textBatchPending_=true;
         for(unsigned index=0;index<4;++index)if(auto* root=scene_.find(1+index))root->vm.control().offsetY=0;
     }else if(event.opcode==4){scene_.interrupt(10,1,true);
@@ -143,13 +145,14 @@ bool Visuals::event(const Event& event,std::string& error){
         }
         if(displayedText_.lines.size()>=8){error="original displayed dialogue line budget exceeded";return false;}
         displayedText_.lines.push_back(event.bytes);
-        if(!event.bytes.empty()&&event.bytes[0]=='|'){if(textLine_==0&&!auxiliaryFront_&&!constructAuxiliary(error))return false;scene_.interrupt(3+std::min(textLine_,1u),2,true);return checked(error);}
+        // MSG17 queues the text animation for the regular ANM update.
+        if(!event.bytes.empty()&&event.bytes[0]=='|'){if(textLine_==0&&!auxiliaryFront_&&!constructAuxiliary(error))return false;scene_.interrupt(3+std::min(textLine_,1u),2);return checked(error);}
         if(textLine_>=2){error="original scrolling dialogue text layout is not yet registered";return false;}
         if(textLine_==0&&!constructAuxiliary(error))return false;
         const auto aligned=(event.bytes.size()*10u)&~std::size_t(15);
         const float extent=std::max(auxiliaryExtent_,float(aligned)-16.f);
         if(!setAuxiliaryExtent(extent,error))return false;
-        const auto index=textLine_++;scene_.interrupt(1+index,2,true);scene_.interrupt(3+index,2,true);
+        const auto index=textLine_++;scene_.interrupt(1+index,2);scene_.interrupt(3+index,2);
     }else if(event.opcode==28){
         if(!std::isfinite(event.floats[0])||!std::isfinite(event.floats[1])){error="nonfinite original message text position";return false;}
         textPosition_=event.floats;

@@ -7,6 +7,8 @@ import {build} from 'esbuild';
 import {IDBFactory,IDBKeyRange} from 'fake-indexeddb';
 import {openStore as openTh12Store} from '../../../ports/th12/src/storage.mjs';
 import {openStore as openTh12MultiplayerStore} from '../../../ports/th12-mp/src/storage.mjs';
+import {OwnedReplayStore} from '../../../ports/th128/site/runtime/sound.mjs';
+import {replayFile} from '../../../ports/th128/tests/launcher-session/replay-idb.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));let work,createReplayStorageReader;
 before(async()=>{await mkdir(resolve(root,'.cache'),{recursive:true});work=await mkdtemp(resolve(root,'.cache/replay-storage-'));const out=resolve(work,'reader.mjs');await build({entryPoints:[resolve(root,'app/services/replay-storage.ts')],outfile:out,bundle:true,platform:'node',format:'esm',logLevel:'silent'});({createReplayStorageReader}=await import(pathToFileURL(out).href));});
 after(async()=>{if(work)await rm(work,{recursive:true,force:true});});
@@ -129,4 +131,21 @@ test('thsss lists keyboard and touch replays from its save database',async()=>{
   const one=await read.read('thsss',{path:'replay/thSSS_01.rpy'});
   assert.equal(one.length,1);assert.deepEqual([...one[0].bytes],[...Buffer.from('rpy')]);
   assert.equal((await read.read('thsss',{path:'replay/thSSS_ud0001.rpy'})).length,0);
+});
+
+test('TH128 lists existing numbered and imported replays with the shared read-only browser',async()=>{
+  const factory=new IDBFactory(),read=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  assert.deepEqual(await read.read('th128'),[]);
+  assert.deepEqual(await factory.databases(),[]);
+  const store=new OwnedReplayStore(factory),bytes=replayFile();
+  try {
+    await store.importAtSlot(1,bytes);
+    await store.importUserReplay('th128_udtest.rpy',bytes);
+  } finally {store.close();}
+  const paths=['replay/th128_01.rpy','replay/th128_udtest.rpy'];
+  assert.deepEqual((await read.read('th128')).map(row=>row.path),paths);
+  const rows=await read.read('th128',{path:paths[1]});
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].bytes,bytes);
+  assert.deepEqual(await read.read('th128mp'),[]);
 });

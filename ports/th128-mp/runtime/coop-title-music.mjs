@@ -5,7 +5,7 @@ import {safeAssetUrl} from '../../th128/site/inspector.mjs';
 const titleTrack='th128_07.wav';
 // Decode only the actual title BGM. This owner never touches a match audio clock.
 export function createCoopTitleMusic({resources,signal,eventTargets,onState=()=>{},onError=()=>{},createContext=()=>new AudioContext(),makeMusic=(ctx,gain)=>new StageMusic(ctx,gain)}){
- const owner=new AbortController();let ctx,gain,music,loading=null,loaded=false,active=false,playing=false,closed=false;
+ const owner=new AbortController();let ctx,gain,music,loading=null,loaded=false,active=false,playing=false,closed=false,level=1;
  function tryStart(){
    if(!active||closed||!loaded||playing)return;
    if(ctx.state!=='running'){onState('waiting-gesture');return;}
@@ -19,7 +19,7 @@ export function createCoopTitleMusic({resources,signal,eventTargets,onState=()=>
    if(!enabled){hide();return;}
    active=true;
    try{
-     if(!ctx){ctx=createContext();gain=ctx.createGain();gain.connect(ctx.destination);music=makeMusic(ctx,gain);}
+      if(!ctx){ctx=createContext();gain=ctx.createGain();gain.gain.value=level;gain.connect(ctx.destination);music=makeMusic(ctx,gain);}
      if(!loaded&&!loading){
        onState('loading');loading=music.load(resources.musicTracks,resources.base,safeAssetUrl,{signal:owner.signal,tracks:[titleTrack]}).then(()=>{if(!closed){loaded=true;tryStart();}})
          .catch(error=>{if(!closed&&active){onState('unavailable');onError(error);}}).finally(()=>{loading=null;});
@@ -29,5 +29,5 @@ export function createCoopTitleMusic({resources,signal,eventTargets,onState=()=>
  }
  function close(){if(closed)return;hide();closed=true;owner.abort();music?.dispose();gain?.disconnect();if(ctx?.state!=='closed')void ctx?.close().catch(()=>{});}
  signal.addEventListener('abort',close,{once:true});if(signal.aborted)close();
- return Object.freeze({show,hide,close});
+  return Object.freeze({show,hide,close,setAudioLevels({music}){level=music;if(gain)gain.gain.value=level;}});
 }

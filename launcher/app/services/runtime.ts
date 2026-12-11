@@ -653,10 +653,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         (!snapshot.roomReturnSupported || message.launchSerial === roomLaunchSerial)) {
       const preview = th128PreviewPrograms.has(token);
       const path = message.th128RoomPath;
-      if (preview && (snapshot.firstFrame || !roomReturnContext || !snapshot.roomReturnSupported ||
+      const roomPreview = preview && preparedPlan?.configure.options?.replayViewer !== true;
+      if (roomPreview && (snapshot.firstFrame || !roomReturnContext || !snapshot.roomReturnSupported ||
           (roomReturnContext.spectator ? path !== 'spectator-relay' : path !== 'rtc' && path !== 'relay'))) return;
       clearFirstFrameWatchdog();
-      update({ firstFrame: true, firstFrameTimedOut: false, ...(preview ? {th128RoomPath: path} : {}) }); settle('first-frame');
+      update({ firstFrame: true, firstFrameTimedOut: false, ...(roomPreview ? {th128RoomPath: path} : {}) }); settle('first-frame');
     } else if (message.event === 'runtime-info') {
       const { protocol: _protocol, game: _game, epoch: _epoch, event: _event, ...info } = message;
       // Reports are partial: an Adonis timing report must not erase renderer.

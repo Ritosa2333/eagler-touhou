@@ -2,7 +2,7 @@ import {createMultiplayerRules,multiplayerRulesFingerprint,multiplayerRulesWire}
 
 const legacySchemas={header:'th128-mp-history/1',chunk:'th128-mp-confirmed/1',end:'th128-mp-end/1',replay:'th128-mp-replay/1'};
 const coopSchemas={header:'th128-coop-history/1',chunk:'th128-coop-confirmed/1',end:'th128-coop-end/1',replay:'th128-coop-replay/1'};
-import {makeCoopRules,coopFingerprint,coopWire,TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
+import {makeCoopRules,coopFingerprint,coopWire,matchesCoopResources,TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
 const isCoop=r=>r?.schema==='th128-coop/1';
 export const historySchemas=rules=>isCoop(rules)?coopSchemas:legacySchemas;
 export const historyRules=wire=>isCoop(wire)?makeCoopRules(wire):createMultiplayerRules(wire);
@@ -101,8 +101,9 @@ async function validateHeader(value,build,replay=false){
   const input=fields(value,['schema','rules','fingerprint','allowedMask']);
   if(input.schema!==historySchemas(input.rules).header)throw new Error('Unknown multiplayer history schema');
   const rules=historyRules(input.rules);
-  const sameResource=rules.resourceSHA256===build?.resourceSHA256||replay&&rules.resourceSHA256===build?.legacyResourceSHA256;
-  if(rules.coreSHA256!==build?.coreSHA256||!sameResource)throw new Error('Multiplayer history build or resource mismatch');
+  const currentResource=isCoop(rules)?matchesCoopResources(rules,build):rules.resourceSHA256===build?.resourceSHA256;
+  const resourceMatch=currentResource||replay&&rules.resourceSHA256===build?.legacyResourceSHA256;
+  if(rules.coreSHA256!==build?.coreSHA256||!resourceMatch)throw new Error('Multiplayer history build or resource mismatch');
   if(input.fingerprint!==await fingerprint(rules))throw new Error('Multiplayer history rule fingerprint mismatch');
   checkMask(input.allowedMask);
   return [Object.freeze({...input,rules:historyWire(rules)}),rules];

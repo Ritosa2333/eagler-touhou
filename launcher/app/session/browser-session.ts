@@ -549,9 +549,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (replayReturnProduct && settings.getSnapshot()?.context.productId !== replayReturnProduct) settings.hydrate(settingsContext(replayReturnProduct, snapshot.locale));
     publish({playerOpen: false, touchHelpOpen: false, startupError: null, roomLaunchStage: null, replayViewer: false, spectatorViewer: false});
     cloudSync?.finished(handoff);
-    if (replayReturnProduct) replayRoomEpoch = null;
     const returnedRoom = roomSession?.service.getSnapshot();
-    if (!keepReplayWorkspace && !leaveRoom && returnedRoom?.room && returnedRoom.room.phase === 'lobby')
+    const resumedReplayRoom = replayRoomEpoch !== null && returnedRoom?.epoch === replayRoomEpoch;
+    if (replayReturnProduct) replayRoomEpoch = null;
+    if (!keepReplayWorkspace && !leaveRoom && returnedRoom?.room && (returnedRoom.room.phase === 'lobby' || resumedReplayRoom))
       queueMicrotask(() => {
         const currentRoom = roomSession?.service.getSnapshot();
         if (currentRoom?.epoch === returnedRoom.epoch && currentRoom.room?.code === returnedRoom.room?.code)
@@ -739,6 +740,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       onEvent: (message, context) => {const ownsPresentation = !context.fileOnly || fileRuntimePresentation?.() !== false; if (ownsPresentation) transfer.runtimeEvent(message); if (ownsPresentation && message.event === 'ready') {nativeFailure=null;gameData.finish();}
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
+      if (!context.fileOnly && message.event === 'runtime-info' && message.replayWorkspaceRequested === true) {
+        const current = runtime?.getSnapshot(), room = roomSession?.service.getSnapshot();
+        if (room?.room && room.product && current?.roomPreview && !current.launched && current.game === gameIdForProduct(room.product)) {
+          void openReplayViewer(room.product).catch(reportError);
+        }
+      }
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
       if (!context.fileOnly && message.event === 'runtime-info' && message.netplayRestartRequested === true) {
         const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;
@@ -810,16 +817,20 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     applyGameAudio(settings.getSnapshot());
     unsubscribeRuntime = runtime.subscribe(() => {const current = runtime!.getSnapshot(); if (calibration.getSnapshot().epoch !== (current.epoch ?? 0)) calibration.reset(current.epoch ?? 0); spectatorPlayback.update(current, current.runtimeInfo.spectatorPlayback); applyGameAudio(settings.getSnapshot()); publish({runtime: current}); roomSession?.sync(); if (invalidatedSettingsEpoch !== null) queueMicrotask(retireChangedSettings);});
     const replayStorage = createReplayStorageReader(() => ({indexedDB: window.indexedDB, keyRange: (window as Window & {IDBKeyRange: typeof IDBKeyRange}).IDBKeyRange}));
-    replays = createReplayModel({runtime, prepareFiles, prepareViewer: prepareReplayWorkspace, releasePrepared, translate: stringTranslate,
-      storage: {async read(product, selection) {
+    async function flushReplayWriter(product: ProductId) {
         const owner = requiredRuntime(), state = owner.getSnapshot(), variant = isMultiplayerProductId(product) ? 'multiplayer' : 'normal';
         // Flush only an already-owned matching Runtime. Never start/replace a
         // game to list or download, and never hydrate an active writer from IDB.
         if (state.ready && state.game === gameIdForProduct(product) && state.runtimeVariant === variant && state.epoch !== null) {
           await owner.withFileSession(state.game, access => access.sync(), {readOnly: true, runtimeVariant: variant, epoch: state.epoch});
         }
-        return replayStorage.read(product, {...selection, language: activeSettings?.context.productId === product ? activeSettings.language : capturedSettings(product).language});
-      }},
+        return activeSettings?.context.productId === product ? activeSettings.language : capturedSettings(product).language;
+    }
+    replays = createReplayModel({runtime, prepareFiles, prepareViewer: prepareReplayWorkspace, releasePrepared, translate: stringTranslate,
+      storage: {
+        async read(product, selection) {return replayStorage.read(product, {...selection, language: await flushReplayWriter(product)});},
+        async list(product, selection) {return replayStorage.list!(product, {...selection, language: await flushReplayWriter(product)});},
+      },
       prompt: (message, initial, validation) => decisions.askText({title: t('action.rename'), confirmText: t('action.rename'), confirmOnEnter: true,
         input: {label: message, defaultValue: initial, ...validation}}), confirm: decisions.askConfirmation,
       download: ports.download, toast: feedback.toast, afterPaint: ports.afterPaint,
@@ -845,7 +856,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       translate: stringTranslate, confirm: decisions.askConfirmation,
       readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
       pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
-      replayManager: {open: async product => {requiredNavigation().openInfoDialog('replayDialog', {replace: true}); await replays!.open(product);},
+      replayManager: {open: async product => {
+        requiredNavigation().openInfoDialog('replayDialog', {replace: true});
+        await replays!.open(product);
+      },
         refresh: () => replays!.refresh({afterMutation: true}), isOpen: () => replays!.getSnapshot().open, close: () => requiredNavigation().closeInfoDialog('replayDialog')},
       captureImportContext: product => {
         const playerIntent = playerIntentRevision;
@@ -1189,6 +1203,20 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         else await replays!.inspect(path);
       }
     })();
+  }
+  async function controlRoomReplayResult(action: 'save' | 'download' | 'review' | 'library') {
+    const owner = requiredRuntime(), current = owner.getSnapshot(), room = roomSession?.service.getSnapshot();
+    const product = room?.product;
+    if (!room?.room || !product || !current.launched || current.game !== gameIdForProduct(product) || !current.runtimeInfo.replayResult) return;
+    if (action === 'library') {
+      if (await requestRuntimeClose() && roomSession?.service.getSnapshot().epoch === room.epoch) await openReplayViewer(product);
+      return;
+    }
+    const {file} = await owner.send('playback', {action: action === 'save' ? 'result-save' : action === 'download' ? 'result-download' : 'result-review'});
+    if (action !== 'download' || owner.getSnapshot().epoch !== current.epoch) return;
+    if (!(file instanceof File)) throw Error(t('runtime.invalidFileContent'));
+    const bytes = await file.arrayBuffer();
+    if (owner.getSnapshot().epoch === current.epoch) ports.download(file.name, bytes, 'application/octet-stream');
   }
   function watchMatchArchive(path: string, bytes: Uint8Array, archive?: ReplayEntry): Promise<void> {
     return activity(async () => {
@@ -1805,7 +1833,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     },
     dismissInstallation(job: GameDownload) {if (snapshot.installationJob === job) {if(recoveryInstallation?.request===job){recoveryInstallation=null;gameData.dismissImport();}publish({installationJob:null,installationReason:'',installationCompleted:null});}},
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};}, getSnapshot: () => snapshot,
-    initialize, attachFrame, requestRuntimeClose, requestReplayManagerClose, launch, openReplayViewer, switchReplayProduct, exitRoomPlayerFullscreen,
+    initialize, attachFrame, requestRuntimeClose, requestReplayManagerClose, launch, openReplayViewer, controlRoomReplayResult, switchReplayProduct, exitRoomPlayerFullscreen,
     restoreRoomFromUrl,
     reloadRoomResources,
     restoreRoomSettings() {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {OriginalMainMenuController,OriginalTitleAudio} from '../../site/runtime/sound.mjs';
+import {completeEnglishMusicHeadings,OriginalMainMenuController,OriginalTitleAudio} from '../../site/runtime/sound.mjs';
 import {FrameStepper,renderInterpolationPhase} from '../../site/runtime/timing.mjs';
 import {functionSource} from '../web-input/play-harness.mjs';
 import {graph,track,buffer} from './graph-fixture.mjs';
@@ -8,6 +8,15 @@ import {graph,track,buffer} from './graph-fixture.mjs';
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const previewTrack={...track,name:'th128_11.wav',file:'music/ogg/th128_11.ogg'};
 const receipt=value=>({strictReadback:true,payload:JSON.stringify(value),digest:'a'.repeat(64)});
+
+test('English Music Room fills a blank detail heading from the localized track title',()=>{
+ const catalog=[
+  '@bgm/track_01.wav','No. 1 An Ice Fairy in Spring','　','Stage commentary.','　',
+  '@bgm/track_02.wav','No.10 Player’s Score','◇Custom heading','Further commentary.',
+ ].join('\r\n');
+ const completed=new TextDecoder().decode(completeEnglishMusicHeadings(new TextEncoder().encode(catalog)));
+ assert.equal(completed,catalog.replace('Spring\r\n　','Spring\r\n◇An Ice Fairy in Spring'));
+});
 
 // Actual Title controller, presentation loop and audio consumer. Native input
 // and the audio device/receipt interfaces are isolated, with explicit gates.
@@ -38,7 +47,8 @@ function room(){
  const controller=new OriginalMainMenuController({module,prepare:async()=>{},consumeSound:async()=>{},
   async consumeMusic(){while(pending.length){if(!await audio.consumeMusic(module))break;}},syncText:async()=>{},onAction:snapshot=>{actions.push(snapshot.mainAction);}});
  const bindings={state,menu,document:{hidden:false},clock:new FrameStepper(),originalMenuClock:new FrameStepper(),originalPresentationFPS:{reset(){}},
-  highFramerateEnabled:false,highFramerateCatchup:false,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,
+  sharedReplay:null,highFramerateEnabled:false,highFramerateCatchup:false,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,
+  renderThpracUi(){},pollStageGamepad(){},
   renderInterpolationPhase,advance:()=>controller.step(),resetHighFrameratePresentation(){},captureHighFramerateWorld(){},syncGameplayFrameUI(){},
   draw(){frames.push({ticks,page:menu.page,row:menu.selection});return false;},requestAnimationFrame(fn){next=fn;},
   pause(){state.paused=true;overlays.push('动画已暂停');},status(){},error(problem){errors.push(problem);}};
@@ -66,7 +76,7 @@ test('the second Z may wait for music without stopping snow animation or further
   h.decode.resolve();await turn();await h.frame(408);
   assert.deepEqual(h.acks,[0,1]);assert.deepEqual(h.previews,[7]);assert.deepEqual(h.errors,[]);assert.deepEqual(h.overlays,[]);
   await h.frame(708);
-  assert.deepEqual(h.overlays,['动画已暂停'],'a genuine gap in browser callbacks still pauses');
+  assert.deepEqual(h.overlays,[],'the title remains available after re-anchoring across a browser frame gap');
  }finally{h.decode.resolve();await second;h.dispose();}
 });
 

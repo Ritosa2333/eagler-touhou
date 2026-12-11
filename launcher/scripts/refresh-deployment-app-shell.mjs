@@ -45,12 +45,13 @@ const runtimeOption = values.find(value => value.startsWith("--runtime-release="
 const resourcesOption = values.find(value => value.startsWith("--game-resources="));
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const publishTh128Languages = values.includes("--publish-th128-languages");
+const th128LanguagePacksOption = values.find(value => value.startsWith("--th128-language-packs="));
 const th128OriginalPackage = values.find(value => value.startsWith("--th128-original-package="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
     value !== "--publish-th128-languages" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128OriginalPackage].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-original-package=<json>]");
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128LanguagePacksOption, th128OriginalPackage].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-language-packs=<json>] [--th128-original-package=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
@@ -428,7 +429,12 @@ if (runtimeOption) {
 
 const th128Compatibility = hostManifest.games.th128?.offlineCompatibility;
 if (th128Compatibility) th128Compatibility.requiredShared = [...PRODUCT_GAMES.th128.requiredShared];
-if (publishTh128Languages || th128OriginalPackage) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
+if (publishTh128Languages || th128LanguagePacksOption) {
+  const packs = th128LanguagePacksOption
+    ? JSON.parse(await readFile(resolve(th128LanguagePacksOption.slice("--th128-language-packs=".length)), "utf8"))
+    : undefined;
+  hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest, packs));
+}
 if (th128OriginalPackage) {
   const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
   const { validatePackageDescriptor } = await import("../package/package-descriptor.mjs");

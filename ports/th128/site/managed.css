@@ -1,0 +1,15 @@
+:root { color-scheme: dark; background: #000; font: 1rem system-ui, sans-serif; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; color: #eee; }
+body { display: grid; place-items: center; }
+main { width: min(100vw, calc(100dvh * 4 / 3)); }
+.screen { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; }
+.game-viewport { position: relative; width: 100%; height: 100%; }
+canvas { display: block; width: 100%; height: 100%; outline: none; object-fit: contain; }
+#dialogue-text { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#thprac-imgui { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
+html[data-browser-practice-open="true"] #gameViewport { touch-action: none; }
+[id][hidden] { display: none; }
+.runtime-overlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; padding: 1rem; text-align: center; background: #08131cde; pointer-events: none; }
+.runtime-overlay p { margin: .35rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screen[data-scene-loading="true"] :is(#dialogue-text, .runtime-overlay) { visibility: hidden; }
+#error { position: fixed; inset: auto 0 0; max-height: 40%; overflow: auto; margin: 0; padding: 1rem; color: #ffb7b7; background: #24121a; white-space: pre-wrap; overflow-wrap: anywhere; }
