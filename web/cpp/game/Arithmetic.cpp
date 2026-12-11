@@ -1,12 +1,15 @@
 #include "Arithmetic.hpp"
 #include "../../../portable/numeric/ExactFloat.hpp"
 
+extern "C" {
+extern std::uint_fast8_t softfloat_roundingMode, extF80_roundingPrecision;
+}
+
 namespace th10 {
 namespace {
 struct FloatBits32 { u32 value; };
 struct FloatBits64 { u64 value; };
 extern "C" {
-extern u8 softfloat_roundingMode, extF80_roundingPrecision;
 void f32_to_extF80M(FloatBits32, Extended*);
 void f64_to_extF80M(FloatBits64, Extended*);
 void i32_to_extF80M(i32, Extended*);
