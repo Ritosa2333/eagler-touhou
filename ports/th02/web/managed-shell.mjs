@@ -13,6 +13,7 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo;
+let mobilePracticeToggle=false;
 let levels=[1,1];
 const fonts=new Map();
 async function loadFonts(resources=[]) {
@@ -36,7 +37,19 @@ function live(message){
     case 'keyboard':if(typeof message.code!=='string'||typeof message.down!=='boolean')throw Error('键盘输入无效');input.key(message);break;
     case 'keyboard-clear':input.clearKeyboard();break;
     case 'touch-cancel':input.cancelTouch();break;
-    case 'touch-controls':api?.unlock?.();input.touch(message);break;
+    case 'touch-controls':{
+      api?.unlock?.();input.touch(message);
+      // The shared touch button toggles visibility. Native th02 owns its
+      // practice panel and uses F12 to open or close it.
+      const visible=message.thpracMobilePanelsVisible;
+      if(nativeActive()&&options.touchEnabled&&message.thpracMobilePanelsEnabled===true&&
+        typeof visible==='boolean'&&visible!==mobilePracticeToggle){
+        mobilePracticeToggle=visible;
+        nativeSolo.key('F12',true);
+        nativeSolo.key('F12',false);
+      }
+      break;
+    }
     case 'direct-touch':api?.unlock?.();input.pointer(message);break;
     default:return false;
   }return true;
@@ -73,7 +86,7 @@ async function command(message){
         reportNative();
         emit({event:'first-frame',launchSerial});return {};
       }
-      preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
+      preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;mobilePracticeToggle=false;launched=true;
       {
         const roomEmit=event=>{if(event.event==='exit'){launched=false;input.clear();}emit(event);};
         api=multiplayer?(options.netplaySpectator?createNativeRoomSpectator(roomEmit,audioLevels):createNativeRoom({input,emit:roomEmit,audioLevels})):nativeSolo;
