@@ -40,7 +40,7 @@ async function listen(server){server.on('connection',track);servers.push(server)
 const plain=await listen(httpServer(receive));
 const secure=await listen(httpsServer({key:readFileSync(key),cert:readFileSync(cert)},receive));
 servers.at(-1).on('tlsClientError',()=>{});
-const proxy=httpServer((_req,res)=>{active.proxyRequests++;res.writeHead(502).end();});
+const proxy=httpServer((_req,res)=>{res.writeHead(502).end();});
 proxy.on('connect',(req,socket,head)=>{
  active.connects.push({target:req.url,headers:req.headers});
  const upstream=connect(secure,'127.0.0.1',()=>{socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');if(head.length)upstream.write(head);socket.pipe(upstream);upstream.pipe(socket);});
@@ -82,23 +82,17 @@ const cases=[
  {name:'tls-proxy-hostname',origin:`https://wrong.invalid:${secure}`,trust:true,useProxy:true,requests:0,receipts:[],expiresMs:700},
  {name:'survives-room-close',origin:http,closeEarly:true,delayMs:200,requests:1,receipts:[]},
  {name:'four-upload-jobs',origin:http,uploads:5,delayMs:700,requests:4,receipts:['saved','saved','saved','saved'],waitMs:1800},
- {name:'account',origin:http,account:true,requests:1},
- {name:'account-no-proxy',origin:http,account:true,forceAllProxy:true,requests:1},
- {name:'account-response-boundary',origin:http,account:true,body:JSON.stringify({padding:'x'.repeat(40*1024-JSON.stringify({padding:''}).length)}),requests:1},
- {name:'account-response-limit',origin:http,account:true,body:JSON.stringify({padding:'x'.repeat(40*1024)}),requests:1,rejected:true},
- {name:'account-invalid-origin',origin:`http://localhost:${plain}`,account:true,requests:0,rejected:true},
 ];
 const reports=[];
 try{
  for(const test of cases){
-  active={...test,requests:[],connects:[],proxyRequests:0};
+  active={...test,requests:[],connects:[]};
   const cfg={...test,file:test.file??file,waitMs:test.waitMs??1100};
   const config=join(root,test.name+'.json');writeFileSync(config,JSON.stringify(cfg));
   const env={...process.env};
   for(const name of Object.keys(env))if(/^(?:https?|all|no)_proxy$/i.test(name)||name==='SSL_CERT_FILE'||name==='CURL_CA_BUNDLE')delete env[name];
   env.NO_PROXY=test.useProxy?'':'127.0.0.1,localhost';
   if(test.useProxy)env.https_proxy=`http://127.0.0.1:${proxyPort}`;
-  if(test.forceAllProxy){env.all_proxy=`http://127.0.0.1:${proxyPort}`;env.NO_PROXY='';}
   if(test.trust)env.SSL_CERT_FILE=cert;
   const child=spawn(emulator[0]??driver,[...emulator.slice(1),...(emulator.length?[driver]:[]),config],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
   child.stdout.on('data',data=>stdout+=data);child.stderr.on('data',data=>stderr+=data);
@@ -108,23 +102,17 @@ try{
   assert.equal(code,0,test.name+'\n'+stdout+stderr);
   const result=JSON.parse(stdout.trim().split('\n').at(-1));
   assert.equal(active.requests.length,test.requests,test.name+' HTTP request count');
-  if(!test.account){assert.equal(result.enabled,test.enabled!==false&&test.uploader!==false,test.name+' upload capability');assert.deepEqual(result.receipts.sort(),test.receipts.sort(),test.name+' signaling receipts');}
-  else assert.equal(JSON.stringify(result.account).includes('无法打开登录窗口'),!!test.rejected,test.name+' account outcome');
+  assert.equal(result.enabled,test.enabled!==false&&test.uploader!==false,test.name+' upload capability');
+  assert.deepEqual(result.receipts.sort(),test.receipts.sort(),test.name+' signaling receipts');
   const expected=readFileSync(cfg.file);
   for(const request of active.requests){
-   assert.equal(request.method,'POST');assert.equal(request.path,test.account?'/api/account-bridge':'/api/v1/th09/replays');
-   if(test.account){
-    assert.equal(request.headers.origin,'eagler-overlay://panel');assert.equal(request.headers['content-type'],'application/json');
-    assert.deepEqual(JSON.parse(request.bytes.toString()),{command:'open_account',args:{}});
-   }else{
-    assert.equal(request.headers.authorization,'Bearer '+(test.token??'local_test_token'));
-    assert.equal(request.headers['content-type'],'application/octet-stream');assert.deepEqual(request.bytes,expected);
-   }
+   assert.equal(request.method,'POST');assert.equal(request.path,'/api/v1/th09/replays');
+   assert.equal(request.headers.authorization,'Bearer '+(test.token??'local_test_token'));
+   assert.equal(request.headers['content-type'],'application/octet-stream');assert.deepEqual(request.bytes,expected);
   }
   for(const item of active.connects)assert.equal(item.headers.authorization,undefined,'Bearer header leaked to proxy');
   if(test.useProxy)assert(active.connects.length>0,test.name+' proxy was bypassed');
-  if(test.forceAllProxy)assert.equal(active.proxyRequests,0,'account request reached proxy');
-  const report={case:test.name,exitCode:code,requests:active.requests.length,proxyConnections:active.connects.length,receipts:result.receipts?.length??0,inputSha256:test.account?null:createHash('sha256').update(expected).digest('hex'),requestBodiesSha256:active.requests.map(item=>createHash('sha256').update(item.bytes).digest('hex')),maximumPumpUs:result.maximumPumpUs??null};
+  const report={case:test.name,exitCode:code,requests:active.requests.length,proxyConnections:active.connects.length,receipts:result.receipts?.length??0,inputSha256:createHash('sha256').update(expected).digest('hex'),requestBodiesSha256:active.requests.map(item=>createHash('sha256').update(item.bytes).digest('hex')),maximumPumpUs:result.maximumPumpUs??null};
   reports.push(report);console.log(JSON.stringify(report));
  }
  writeFileSync(join(root,'results.json'),JSON.stringify({realReplayInput:process.env.EAGLER_NATIVE_REPLAY_TEST_FILE??null,cases:reports},null,2)+'\n');

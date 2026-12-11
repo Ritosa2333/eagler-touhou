@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-10",
+  "purpose": "th10 Android osu-framework synchronous presentation experiment",
+  "reference": "https://github.com/ppy/osu-framework/pull/6792",
+  "referenceTag": "2026.1203.0",
+  "status": "temporary experiment, production policy not promoted",
+  "strategy": "presentation timestamp now before SDL swap; swap interval 1; previous Choreographer callback awaited after swap",
+  "lifecycle": "Activity pause or surface loss cancels pending wait; resume starts a new callback generation",
+  "comparison": "same APK, same per-display rendering, sdl-sync intent disables timestamp and Choreographer adapter",
+  "previousChanges": "Pre-existing experiments preserved separately; candidate replaces deadline waiting and forced interval zero, and uses the same display-mode selection and HUD in both modes.",
+  "platformScope": "Android th10 normal runtime only; Windows and Web preprocessor paths unchanged"
+}

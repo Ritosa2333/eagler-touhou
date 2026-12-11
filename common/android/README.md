@@ -1,6 +1,12 @@
 # Android 游戏宿主
 
-Flutter 启动器在同一 App 的 `:game` 进程运行 th10，游戏进程只加载 SDL 与游戏库。游戏库沿用作品目标名，当前为 `libth10.so`。资源、存档、偏好和触控布局由启动器交接，窗口、输入、音频与 GL 生命周期归宿主管理。
+Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品加载 SDL 与对应游戏库，回收后再启动下一局。资源、存档和偏好由启动器交接，窗口、输入、音频与 GL 生命周期归游戏宿主管理。
+
+默认 APK 构建 th10。多人构建用 `-PeaglerAndroidPorts=th09,th10,th10mp`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和 th10 触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
+
+用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
+
+Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。Android 多人版目前可验音效。
 
 在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6 与 JDK 21。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 

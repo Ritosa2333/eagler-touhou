@@ -15,6 +15,7 @@
 namespace Netplay
 {
 class NativeUdpTransport;
+struct NativeUdpPunchConfig;
 
 struct RouteSwitchStatus {
     const char *from = nullptr;
@@ -51,6 +52,7 @@ public:
                  std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute,
                  MatchReplayUploader uploader);
     void ConnectUdp(bool host, std::string_view endpoint, std::string identity, std::uint32_t run);
+    void ConnectUdp(bool host, const NativeUdpPunchConfig &punch, std::string identity, std::uint32_t run);
     std::uint32_t UdpRun() const;
     void Close();
     // Join the connection worker before shutting down the native platform SDK.
@@ -65,6 +67,7 @@ public:
         std::optional<unsigned> rttMs;
         std::uint64_t revision = 0;
         bool probesUnanswered = false;
+        std::optional<unsigned> lossPermille;
     };
     Link LinkStatus() const;
     RouteSwitchStatus SwitchStatus() const;

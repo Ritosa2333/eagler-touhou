@@ -1,6 +1,5 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
 #include "../Host.hpp"
-#include <eagler/netplay/NativeLobby.hpp>
 #include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 
@@ -40,21 +39,6 @@ int main(int argc, char **argv)
         std::ifstream input(std::filesystem::u8path(config.at("file").get<std::string>()), std::ios::binary);
         require(bool(input), "cannot read replay input");
         const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
-        if (config.value("account", false)) {
-            Netplay::NativeLobby::Config settings;
-            settings.accountEndpoint = config.at("origin").get<std::string>() + "/api/account-bridge";
-            Netplay::NativeLobby lobby(std::move(settings));
-            lobby.Send({{"type", "open-account"}});
-            Json snapshot;
-            const auto end = Clock::now() + std::chrono::milliseconds(config.value("waitMs", 1100));
-            while (Clock::now() < end) {
-                auto value = lobby.TakeSnapshot();
-                if (!value.is_null()) snapshot = std::move(value);
-                std::this_thread::sleep_for(std::chrono::milliseconds(2));
-            }
-            std::cout << Json{{"account", snapshot}}.dump() << '\n';
-            return 0;
-        }
         const auto signals = std::make_shared<Signals>();
         rtc::WebSocketServer::Configuration serverConfig;
         serverConfig.port = 0;

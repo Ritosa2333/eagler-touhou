@@ -1,0 +1,20 @@
+{
+  "acceptedCases": 12,
+  "responses": 252,
+  "surfaceFlingerMatches": 252,
+  "archiveRecalculationMatches": true,
+  "patchAppliesToBaseIndex": true,
+  "sourceRestoredExactly": {
+    "common/include/eagler/presentation/SdlPresentationPacer.hpp": "b2d3af214840e5ab73af745da9aba42cba023c1aa0eace476e9670dbbc89451e",
+    "common/include/eagler/presentation/AndroidPresentTrace.hpp": "42394467507873fa116c7a0e03663086fd20e1be8011d724cd78ab3d5fd54493",
+    "common/android/CMakeLists.txt": "22b6bcf7149cc30d15b6fbfa41c53e0f537ea9ec28b75c8b5910fbd20f9dd05b",
+    "common/android/TouchHost.cpp": "75face51f1050486b0470bde6e755b14b02c27782f8653fded0d94e6997823bf",
+    "ports/th10/portable/sdl/Renderer.hpp": "1df31110b4921f55c6cc5ad42f44c554baa061bc9b3f7bca66cd494ca3f008f8",
+    "ports/th10/web/cpp/platform/WorldPlayer.cpp": "c192074a841919683b785af49ef3ea2f354f499b4988d9bc035b6d8423a8c23d",
+    "native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java": "cdf86b1d6a228208e86763151d78b9c642a1c8cebcc813195dff8af70041e649",
+    "native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java": "25fdcd13545eeb2228f3031411cd252420856ee9d7eb4acbd16c2c675a2bb321",
+    "common/src/input/NativeTouch.cpp": "34696caa651824de3c08a8cc65037642fa9d61c22a78e59f568cb01173006476",
+    "ports/th10/portable/sdl/Renderer.cpp": "184033ccf7b14dd455be3eaa0f369fe763b800e4c488d3c28d813ae775407d9d"
+  },
+  "newProbeRemoved": true
+}

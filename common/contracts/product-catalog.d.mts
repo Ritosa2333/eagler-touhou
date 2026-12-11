@@ -1156,6 +1156,7 @@ export interface MultiplayerProductConfig {
     challengeKeepBullets?: boolean;
     relaySourceEnvelope?: boolean;
     spectator?: boolean;
+    gameOwnsRoomSocket?: boolean;
     titleRoomEntry?: boolean;
     loadoutFields?: readonly Readonly<{labelKey: string; dependsOn?: readonly number[]}>[];
     titleKey: string;

@@ -12,7 +12,11 @@ function(eagler_configure_native_identity target source product)
     set_target_properties(${target} PROPERTIES EAGLER_NATIVE_PRODUCT "${product}" EAGLER_NATIVE_TARGET "${system}-${architecture}"
         EAGLER_NATIVE_RUNTIME_READER 2)
     set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_DEFINITIONS EAGLER_NATIVE_TARGET="${system}-${architecture}")
-    target_link_libraries(${target} PRIVATE eagler::native_runtime)
+    if(ANDROID AND TARGET eagler_android_room_host)
+        target_link_libraries(${target} PRIVATE eagler_android_room_host)
+    else()
+        target_link_libraries(${target} PRIVATE eagler::native_runtime)
+    endif()
 endfunction()
 
 function(_eagler_native_runtime_files result target)

@@ -229,6 +229,7 @@ class RoomSnapshot {
     this.timing,
     this.serial = 0,
     this.title,
+    this.startTiming = const {},
   });
 
   final RoomOptions options;
@@ -239,6 +240,7 @@ class RoomSnapshot {
   final RoomTiming? timing;
   final int serial;
   final String? title;
+  final Map<String, Object> startTiming;
   bool get waiting => phase == 'lobby';
 
   static RoomSnapshot? parse(Object? json, Game game) {
@@ -284,6 +286,16 @@ class RoomSnapshot {
             rule: value,
       }),
       serial: json['startSerial'] is int ? json['startSerial'] as int : 0,
+      startTiming: {
+        for (final key in const [
+          'adonisMode',
+          'inputDelay',
+          'predictionReserve',
+        ])
+          if (json[key] case final int value) key: value,
+        if (json['inputDelayAuto'] case final bool value)
+          'inputDelayAuto': value,
+      },
       title: title.isEmpty ? null : title,
     );
   }

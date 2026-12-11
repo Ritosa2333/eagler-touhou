@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -11,6 +12,8 @@ import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
+import 'package:touhouonline/features/room/domain/room_repository.dart';
+import 'package:touhouonline/features/room/presentation/room_controller.dart';
 import 'package:touhouonline/features/room/presentation/room_session.dart';
 import 'package:touhouonline/features/room/presentation/room_chat.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -94,7 +97,207 @@ Future<Map<String, Object?>> _readJson(HttpRequest request) async =>
     (jsonDecode(await utf8.decoder.bind(request).join()) as Map)
         .cast<String, Object?>();
 
+class _RoomConnection implements RoomRepository, RoomChannel {
+  final events = StreamController<Map<String, dynamic>>.broadcast(sync: true);
+  final sent = <Map<String, Object>>[];
+  _RoomConnection? successor;
+
+  @override
+  Stream<Map<String, dynamic>> get frames => events.stream;
+  @override
+  bool get isOpen => true;
+  @override
+  int? closeCode;
+  @override
+  String? closeReason;
+  @override
+  Future<RoomChannel> connect(Uri address, {required String origin}) async =>
+      successor ?? this;
+  @override
+  void send(Map<String, Object> frame) => sent.add(frame);
+  @override
+  Future<void> close({bool leave = false}) async {}
+}
+
 void main() {
+  final network = HttpOverrides.current;
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = network;
+
+  test('native handoff binds the run without forwarding the Flutter account ticket', () async {
+    const game = Game(
+      id: 'th09',
+      number: '09',
+      title: '東方花映塚',
+      subtitle: 'Phantasmagoria of Flower View',
+      category: BookCategory.windows,
+      nameOrder: 0,
+      multiplayer: true,
+      multiplayerRules: MultiplayerRules(
+        product: 'th09mp',
+        playerCounts: [2],
+        difficulties: ['Easy', 'Normal', 'Hard', 'Lunatic'],
+      ),
+    );
+    final connection = _RoomConnection();
+    final room = RoomController(
+      relay: (
+        endpoint: Uri.parse('wss://relay.example/room?track=test#discard'),
+        origin: Uri.https('example.com'),
+        member: 'member-test',
+        products: {game.multiplayerProduct: game},
+      ),
+      request: const RoomRequest(game: game, code: '0104'),
+      repository: connection,
+      clientId: 'client-test',
+      identityTicket: (challenge) async {
+        expect(challenge, 'challenge-test');
+        return 'room-account-ticket';
+      },
+      readInput: (_, {required restrictMovement}) async =>
+          (movementMode: 'joystick', touchEnabled: false),
+    );
+    addTearDown(() async {
+      room.dispose();
+      await connection.events.close();
+    });
+    room.start();
+    await Future<void>.delayed(Duration.zero);
+    final generation = 'ab' * 32;
+    final snapshot = {
+      'playerCount': 2,
+      'phase': 'lobby',
+      'seats': [
+        {'clientId': 'client-test', 'loadout': 0},
+        {'clientId': 'other-test', 'loadout': 1},
+      ],
+    };
+    connection.events.add({
+      'type': 'state',
+      'room': snapshot,
+      'accountChallenge': 'challenge-test',
+      'roomDirectory': {'runReturn': true},
+      'roomHandoff': 1,
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(connection.sent.single, {
+      'type': 'account-nickname',
+      'ticket': 'room-account-ticket',
+    });
+    await room.prepareNativeGame(generation);
+    expect(connection.sent.last['runtimeGeneration'], generation);
+    expect(connection.sent.last['nativeRuntime'], isTrue);
+    connection.events.add({
+      'type': 'start',
+      'serial': 5,
+      'room': {
+        ...snapshot,
+        'phase': 'starting',
+        'startSerial': 5,
+        'runtimeGeneration': generation,
+        'difficulty': 3,
+        'inputDelay': 4,
+        'predictionReserve': 2,
+      },
+    });
+    expect(room.nativeGameStart('ba' * 32), isNull);
+    final launch = room.nativeGameStart(generation)!;
+    expect(jsonEncode(launch), isNot(contains('room-account-ticket')));
+    final signal = Uri.parse(launch['signal'] as String);
+    expect(signal.hasFragment, isFalse);
+    expect(signal.queryParameters['run'], '5');
+    expect(signal.queryParameters['track'], 'test');
+    expect(signal.queryParameters['signal'], '1');
+    expect(launch['room'], {
+      'runtimeGeneration': generation,
+      'difficulty': 3,
+      'inputDelay': 4,
+      'predictionReserve': 2,
+      'seats': [
+        {'loadout': 0},
+        {'loadout': 1},
+      ],
+    });
+    final running = {...snapshot, 'phase': 'running', 'startSerial': 5};
+    connection.events.add({'type': 'state', 'room': running});
+    const port = MethodChannel('touhouonline/native-game-room');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final toGame = <Object?>[];
+    messenger.setMockMethodCallHandler(port, (call) async {
+      expect(call.method, 'frame');
+      toGame.add(jsonDecode(call.arguments as String));
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(port, null));
+    Future<void> fromGame(Map<String, Object> frame) =>
+        messenger.handlePlatformMessage(
+          port.name,
+          port.codec.encodeMethodCall(MethodCall('frame', jsonEncode(frame))),
+          null,
+        );
+    room.bindNativeGame(5);
+    await fromGame({'type': 'room-game-ready', 'serial': 4});
+    expect(connection.sent.last['type'], 'set-ready');
+    await fromGame({'type': 'room-game-ready', 'serial': 5});
+    expect(connection.sent.last, {
+      'type': 'prepare-room-handoff',
+      'owner': 'game',
+      'serial': 5,
+    });
+    final offer = {
+      'type': 'room-handoff-ready',
+      'owner': 'game',
+      'serial': 5,
+      'ticket': 'a' * 43,
+    };
+    connection.events.add(offer);
+    await Future<void>.delayed(Duration.zero);
+    expect(toGame.single, offer);
+    await fromGame({
+      'type': 'room-handoff-result',
+      'ok': true,
+      'owner': 'game',
+      'serial': 5,
+    });
+    expect(room.chat.phrase('wait', 5), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(toGame.last, {'type': 'quick-chat', 'phrase': 'wait', 'serial': 5});
+    await fromGame({
+      'type': 'quick-chat',
+      'seat': 1,
+      'clientId': 'other-test',
+      'room': 'th09mp-0104',
+      'phrase': 'nice',
+      'serial': 5,
+    });
+    expect(room.chat.messages.last.phrase, 'nice');
+    final recovered = _RoomConnection();
+    final reconnected = Completer<void>();
+    recovered.events.onListen = reconnected.complete;
+    addTearDown(recovered.events.close);
+    connection.successor = recovered;
+    connection.closeCode = 4008;
+    connection.closeReason = 'room handed off';
+    await connection.events.close();
+    expect(room.connected, isTrue);
+    room.gameReturned(4);
+    expect(
+      connection.sent.where((row) => row['type'] == 'run-returned'),
+      isEmpty,
+    );
+
+    // The child process exits before it can offer a handback ticket.
+    room.unbindNativeGame(5, returned: true);
+    await reconnected.future.timeout(const Duration(seconds: 4));
+    recovered.events.add({'type': 'state', 'room': running});
+    expect(room.localSeat, 0);
+    room.gameReturned(5);
+    expect(recovered.sent.where((row) => row['type'] == 'run-returned'), [
+      {'type': 'run-returned', 'serial': 5},
+    ]);
+  });
+
   test('room snapshot validates capacity and preserves observer data', () {
     final data = {
       'playerCount': 2,

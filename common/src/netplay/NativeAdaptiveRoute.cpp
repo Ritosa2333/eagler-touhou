@@ -904,6 +904,15 @@ std::optional<unsigned> NativeAdaptiveRoute::ActiveRtt() const
     if (!path.lastRttAt || now() - path.lastRttAt > RttFreshness) return std::nullopt;
     return path.rttMs;
 }
+std::optional<unsigned> NativeAdaptiveRoute::ActiveProbeLossPermille() const
+{
+    if (!HasLatencyProbes()) return {};
+    const auto time = now();
+    const auto quality = state_->active->Measure(time, (std::max)(state_->activeSince, time - Window));
+    if (!quality.count) return {};
+    return static_cast<unsigned>(quality.loss * 1000 + .5);
+}
+
 bool NativeAdaptiveRoute::ActiveUsesSwarm() const
 {
     const auto &path = *state_->active;

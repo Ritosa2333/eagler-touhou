@@ -11,7 +11,13 @@ class MainActivity : FlutterActivity() {
     private var gameBridge: NativeGameBridge? = null
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        gameBridge = NativeGameBridge(this)
+        val room = MethodChannel(engine.dartExecutor.binaryMessenger, "touhouonline/native-game-room")
+        gameBridge = NativeGameBridge(this) { frame -> room.invokeMethod("frame", frame) }
+        room.setMethodCallHandler { call, result ->
+            val frame = call.arguments as? String
+            if (call.method == "frame" && frame != null) result.success(gameBridge?.sendRoomFrame(frame) == true)
+            else result.notImplemented()
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "touhouonline/native-game").setMethodCallHandler { call, result -> gameBridge!!.handle(call, result) }
     }
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {

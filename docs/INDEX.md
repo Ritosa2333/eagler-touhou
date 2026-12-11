@@ -1,6 +1,6 @@
 # 文档总表
 
-共 943 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 946 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -456,7 +456,6 @@
 | Launcher | [launcher/docs/paraglide-i18n.md](../launcher/docs/paraglide-i18n.md) | 界面语言与消息编译 |
 | Launcher | [launcher/docs/ui-controls.md](../launcher/docs/ui-controls.md) | 启动器 UI ｜ 源码研究与扩展设计 |
 | Launcher | [launcher/examples/deployment/README.md](../launcher/examples/deployment/README.md) | HTTP 配置示例 |
-| Launcher | [launcher/examples/imgui-overlay/README.md](../launcher/examples/imgui-overlay/README.md) | th09 ImGui Overlay 原型 |
 | Launcher | [launcher/integrations/LOCALIZATION.md](../launcher/integrations/LOCALIZATION.md) | 语言包与字体 |
 | Launcher | [launcher/integrations/RUNTIME_CONTRACT.md](../launcher/integrations/RUNTIME_CONTRACT.md) | Runtime 语言包与 thprac 接口 |
 | Launcher | [launcher/lib/README.md](../launcher/lib/README.md) | lib/ 目录归属 |
@@ -510,6 +509,10 @@
 | 历史记录 | [archive/android-cadence-20261207/README.md](../archive/android-cadence-20261207/README.md) | Android 60 帧节拍实验 |
 | 历史记录 | [archive/android-display-hud-20261208/README.md](../archive/android-display-hud-20261208/README.md) | Android 显示间隔浮层 |
 | 历史记录 | [archive/android-high-refresh-20261206/README.md](../archive/android-high-refresh-20261206/README.md) | Android 高刷呈现复查 |
+| 历史记录 | [archive/android-input-latency-20261210/README.md](../archive/android-input-latency-20261210/README.md) | th10 Android 输入到首次响应测量 |
+| 历史记录 | [archive/android-input-latency-20261210/osu-comparison/README.md](../archive/android-input-latency-20261210/osu-comparison/README.md) | th10 与 osu! 的 Android 输入延迟 |
+| 历史记录 | [archive/android-input-latency-20261210/tyh-sampling/README.md](../archive/android-input-latency-20261210/tyh-sampling/README.md) | th10 ｜ Android 11 触控采样 |
+| 历史记录 | [archive/android-osu-sync-20261210/README.md](../archive/android-osu-sync-20261210/README.md) | th10 Android osu! 同步呈现实验 |
 | 历史记录 | [archive/android-pacing-20261207/README.md](../archive/android-pacing-20261207/README.md) | Android 60 帧显示调度 |
 | 历史记录 | [archive/android-presentation-20261205/README.md](../archive/android-presentation-20261205/README.md) | Android 呈现路径核对 |
 | 历史记录 | [archive/android-reference-20261208/README.md](../archive/android-reference-20261208/README.md) | Android 零交换间隔呈现实测 |

@@ -9,7 +9,11 @@ class NativeGameSession {
   static bool _fireEnabled = true;
   static const _channel = MethodChannel('touhouonline/native-game');
 
+  Future<String?> roomGeneration(String game) =>
+      _channel.invokeMethod<String>('roomGeneration', game);
+
   Future<bool> launch({
+    required String game,
     required String dataPath,
     required String userDataPath,
     required String? replayPath,
@@ -18,8 +22,24 @@ class NativeGameSession {
     required TouchConfiguration touch,
     required String locale,
     required double density,
+    Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
+    final launch = <String, Object?>{
+      'game': game,
+      'dataPath': dataPath,
+      'userDataPath': userDataPath,
+      'replayPath': replayPath,
+      'preferences': preferences,
+      if (roomStart != null) 'roomStart': roomStart,
+    };
+    if (game == 'th09') {
+      final result = await _channel.invokeMapMethod<String, Object?>(
+        'launch',
+        launch,
+      );
+      return result?['started'] == true;
+    }
     final effectivePreferences = {...preferences};
     final recovered = await _channel.invokeMapMethod<String, Object?>(
       'recoverPreferences',
@@ -39,10 +59,7 @@ class NativeGameSession {
     PlatformException? failure;
     try {
       result = await _channel.invokeMapMethod<String, Object?>('launch', {
-        'game': 'th10',
-        'dataPath': dataPath,
-        'userDataPath': userDataPath,
-        'replayPath': replayPath,
+        ...launch,
         'preferences': effectivePreferences,
         'keyboard': keyboard,
         'touch': {

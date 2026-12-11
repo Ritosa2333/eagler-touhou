@@ -51,12 +51,14 @@ if(EAGLER_BUILD_SDL_HOST)
     file(GLOB host_sources CONFIGURE_DEPENDS web/cpp/platform/*.cpp web/cpp/sdl/*.cpp)
     if(ANDROID)
         add_library(th10 SHARED)
+        target_link_libraries(th10 PRIVATE eagler_android_imgui)
     else()
         add_executable(th10)
+        target_sources(th10 PRIVATE
+            "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
+            "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
     endif()
-    target_sources(th10 PRIVATE desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources}
-        "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
-        "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
+    target_sources(th10 PRIVATE desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources})
     target_compile_definitions(th10 PRIVATE TH_SDL3=1 IMGUI_DISABLE_WIN32_FUNCTIONS NOMINMAX WIN32_LEAN_AND_MEAN)
     target_include_directories(th10 PRIVATE desktop portable/sdl "${imgui}")
     # Preserve the complete game object set used by the former executable.

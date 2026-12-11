@@ -31,6 +31,9 @@ struct RoomRuntime {
 };
 const RoomRuntime& room_runtime();
 void verify_room_runtime(const nlohmann::json& options);
+nlohmann::json room_start_options(const nlohmann::json& room, unsigned serial, int side,
+    bool spectator, const std::string& code, const std::string& client,
+    const std::string& gameplay, const std::string& signal);
 #endif
 
 }

@@ -76,6 +76,9 @@ struct Host {
     std::vector<th10::browser::Audio*> owners;
     u32 next=1,next_event=1;uint64_t millis=1000;ma_engine engine{};
     SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,refilling=true;
+#ifdef __ANDROID__
+    float effects_gain=1;
+#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // Browser suspension and Replay output suppression are independent
     // owners. Releasing a seek must never release a visibility/manual pause.
@@ -106,6 +109,9 @@ struct Host {
         // short gain ramp to the game's own fades.
         cfg.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&cfg,&engine)!=MA_SUCCESS){error=1;return false;}
+#ifdef __ANDROID__
+        ma_engine_set_volume(&engine,effects_gain);
+#endif
         // SDL Emscripten doubles this request to a 2048-frame output block.
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
         SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
@@ -494,6 +500,13 @@ bool musicClose(void* user){delete static_cast<MusicFile*>(user);return true;}
 }
 extern "C" SDL_IOStream* th10_music_stream(){SDL_IOStreamInterface iface{};SDL_INIT_INTERFACE(&iface);iface.size=musicSize;iface.seek=musicSeek;iface.read=musicRead;iface.close=musicClose;auto* f=new MusicFile();music_streams.push_back(f);auto* io=SDL_OpenIO(&iface,f);if(!io){music_streams.pop_back();delete f;}return io;}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 enabled){music_enabled=enabled!=0;}
+#ifdef __ANDROID__
+extern "C" void sdl_room_volume(float,float effects){
+    eagler::audio::SdlStreamLock lock(host.stream);
+    host.effects_gain=std::clamp(effects,0.f,1.f);
+    if(host.ready)ma_engine_set_volume(&host.engine,host.effects_gain);
+}
+#endif
 extern "C" EAGLER_WASM_EXPORT("sdl_ogg_decode_mode") void sdl_ogg_decode_mode(u32 full){ogg_full=full!=0;}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){for(auto* stream:music_streams)stream->resource_changed();}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_stats") const u32* sdl_music_stats(){static u32 out[6]{};out[0]=music_enabled;out[1]=ogg_full;out[2]=music_streams.size();out[3]=out[4]=out[5]=0;for(auto* stream:music_streams){out[3]+=stream->waiting;out[4]+=stream->valid;out[5]+=stream->full_ready;}return out;}

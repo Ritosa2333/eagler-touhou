@@ -1,0 +1,612 @@
+[
+  {
+    "case": "control60-95",
+    "mode": "deadline95-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 59.18018,
+      "p95Ms": 65.282144,
+      "maxMs": 65.620874
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.483875,
+      "p95Ms": 1.954564,
+      "maxMs": 3.732415
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 11.161603,
+      "p95Ms": 17.268183,
+      "maxMs": 17.618412
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 15.445141,
+      "p95Ms": 21.908487,
+      "maxMs": 22.25472
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 43.41,
+      "p95Ms": 44.130115,
+      "maxMs": 44.152808
+    },
+    "sleepWakeLateness": {
+      "count": 495,
+      "p50Ms": 0.001241,
+      "p95Ms": 0.032059,
+      "maxMs": 0.418537
+    },
+    "displayIntervals": {
+      "count": 495,
+      "p50Ms": 16.658461,
+      "p95Ms": 16.675269,
+      "maxMs": 16.726577
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.439442199998666,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.320615,
+    "gpuFromSwapMedianMs": 9.850519,
+    "presentFromLatchMedianMs": 32.153788500000005
+  },
+  {
+    "case": "control60-95-repeat",
+    "mode": "deadline95-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 41.910148,
+      "p95Ms": 49.367642,
+      "maxMs": 49.5928
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.403723,
+      "p95Ms": 1.766339,
+      "maxMs": 1.896722
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 10.576494,
+      "p95Ms": 17.989219,
+      "maxMs": 18.2453
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 14.178296,
+      "p95Ms": 22.763569,
+      "maxMs": 22.897493
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 26.976654,
+      "p95Ms": 29.4245,
+      "maxMs": 29.4665
+    },
+    "sleepWakeLateness": {
+      "count": 494,
+      "p50Ms": 0.0011055,
+      "p95Ms": 0.016401,
+      "maxMs": 0.404177
+    },
+    "displayIntervals": {
+      "count": 494,
+      "p50Ms": 16.6583075,
+      "p95Ms": 16.675462,
+      "maxMs": 16.982038
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 27.703999500001373,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.139077,
+    "gpuFromSwapMedianMs": 2.570577,
+    "presentFromLatchMedianMs": 15.479346
+  },
+  {
+    "case": "control90-95",
+    "mode": "deadline95-now",
+    "rate": 90,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 30.013797,
+      "p95Ms": 42.265682,
+      "maxMs": 44.392339
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.424107,
+      "p95Ms": 2.274759,
+      "maxMs": 2.329762
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 9.419566,
+      "p95Ms": 21.662643,
+      "maxMs": 23.778877
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 11.332989,
+      "p95Ms": 23.639566,
+      "maxMs": 25.645416
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 18.561769,
+      "p95Ms": 18.810885,
+      "maxMs": 19.173923
+    },
+    "sleepWakeLateness": {
+      "count": 740,
+      "p50Ms": 0.000421,
+      "p95Ms": 0.001099,
+      "maxMs": 0.178884
+    },
+    "displayIntervals": {
+      "count": 738,
+      "p50Ms": 11.1214235,
+      "p95Ms": 11.134962,
+      "maxMs": 22.251039
+    },
+    "knownLongIntervals": 1,
+    "normalExit": true,
+    "hostSeconds": 26.282437000001664,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 3.001462,
+    "gpuFromSwapMedianMs": 2.959577,
+    "presentFromLatchMedianMs": 9.945769
+  },
+  {
+    "case": "late60-70",
+    "mode": "deadline70-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 38.45529,
+      "p95Ms": 44.712981,
+      "maxMs": 45.5181
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.528633,
+      "p95Ms": 2.149369,
+      "maxMs": 2.301751
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 11.259445,
+      "p95Ms": 17.515597,
+      "maxMs": 18.2886
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 13.655941,
+      "p95Ms": 20.377443,
+      "maxMs": 22.028597
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 22.684384,
+      "p95Ms": 25.205692,
+      "maxMs": 25.797731
+    },
+    "sleepWakeLateness": {
+      "count": 495,
+      "p50Ms": 0.002346,
+      "p95Ms": 0.004653,
+      "maxMs": 0.082938
+    },
+    "displayIntervals": {
+      "count": 494,
+      "p50Ms": 16.6591735,
+      "p95Ms": 16.682923,
+      "maxMs": 16.947308
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.643799200001013,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.214038,
+    "gpuFromSwapMedianMs": 2.625654,
+    "presentFromLatchMedianMs": 15.475539
+  },
+  {
+    "case": "late60-80",
+    "mode": "deadline80-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 39.547982,
+      "p95Ms": 45.831251,
+      "maxMs": 47.088061
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.626099,
+      "p95Ms": 1.937025,
+      "maxMs": 1.993061
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 10.690059,
+      "p95Ms": 17.035674,
+      "maxMs": 18.239984
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 14.579023,
+      "p95Ms": 20.5626,
+      "maxMs": 21.489212
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 25.022077,
+      "p95Ms": 26.977616,
+      "maxMs": 27.109192
+    },
+    "sleepWakeLateness": {
+      "count": 494,
+      "p50Ms": 0.0021275,
+      "p95Ms": 0.003863,
+      "maxMs": 0.145493
+    },
+    "displayIntervals": {
+      "count": 494,
+      "p50Ms": 16.6585,
+      "p95Ms": 16.675808,
+      "maxMs": 16.897538
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.660743399999774,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.104577,
+    "gpuFromSwapMedianMs": 2.6085,
+    "presentFromLatchMedianMs": 15.470769
+  },
+  {
+    "case": "late90-80",
+    "mode": "deadline80-now",
+    "rate": 90,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 29.233508,
+      "p95Ms": 41.864467,
+      "maxMs": 43.268816
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.712546,
+      "p95Ms": 2.329316,
+      "maxMs": 2.334548
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 10.2917,
+      "p95Ms": 22.911505,
+      "maxMs": 24.44097
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 12.1347,
+      "p95Ms": 24.437852,
+      "maxMs": 26.738201
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 16.939231,
+      "p95Ms": 17.461077,
+      "maxMs": 17.518
+    },
+    "sleepWakeLateness": {
+      "count": 740,
+      "p50Ms": 0.0005305,
+      "p95Ms": 0.002652,
+      "maxMs": 0.241835
+    },
+    "displayIntervals": {
+      "count": 738,
+      "p50Ms": 11.121365,
+      "p95Ms": 11.139577,
+      "maxMs": 22.225307
+    },
+    "knownLongIntervals": 2,
+    "normalExit": true,
+    "hostSeconds": 26.540990200002852,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 3.025616,
+    "gpuFromSwapMedianMs": 2.964385,
+    "presentFromLatchMedianMs": 9.945923
+  },
+  {
+    "case": "repeat60-70",
+    "mode": "deadline70-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 54.996782,
+      "p95Ms": 61.695394,
+      "maxMs": 62.620591
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.714204,
+      "p95Ms": 2.182745,
+      "maxMs": 2.228244
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 11.181513,
+      "p95Ms": 17.890394,
+      "maxMs": 18.799552
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 16.154974,
+      "p95Ms": 22.238471,
+      "maxMs": 23.211206
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 39.041846,
+      "p95Ms": 39.456923,
+      "maxMs": 41.887731
+    },
+    "sleepWakeLateness": {
+      "count": 496,
+      "p50Ms": 0.002174,
+      "p95Ms": 0.004092,
+      "maxMs": 0.102746
+    },
+    "displayIntervals": {
+      "count": 495,
+      "p50Ms": 16.658692,
+      "p95Ms": 16.678346,
+      "maxMs": 16.893423
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.354825999998866,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.3392115,
+    "gpuFromSwapMedianMs": 5.669712,
+    "presentFromLatchMedianMs": 32.0939235
+  },
+  {
+    "case": "startup60-70",
+    "mode": "deadline70-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 36.35286,
+      "p95Ms": 43.192134,
+      "maxMs": 43.651513
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.609898,
+      "p95Ms": 1.920672,
+      "maxMs": 2.028247
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 9.216821,
+      "p95Ms": 16.007018,
+      "maxMs": 16.500552
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 12.582826,
+      "p95Ms": 20.6204,
+      "maxMs": 21.054552
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 22.792731,
+      "p95Ms": 25.597154,
+      "maxMs": 25.657923
+    },
+    "sleepWakeLateness": {
+      "count": 495,
+      "p50Ms": 0.002106,
+      "p95Ms": 0.004205,
+      "maxMs": 0.108268
+    },
+    "displayIntervals": {
+      "count": 494,
+      "p50Ms": 16.6584615,
+      "p95Ms": 16.681269,
+      "maxMs": 17.054462
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.350683699998626,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.295346,
+    "gpuFromSwapMedianMs": 2.446346,
+    "presentFromLatchMedianMs": 15.391577
+  },
+  {
+    "case": "startup60-95",
+    "mode": "deadline95-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 44.123678,
+      "p95Ms": 48.841331,
+      "maxMs": 49.335408
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.718758,
+      "p95Ms": 2.910487,
+      "maxMs": 2.913139
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 12.777678,
+      "p95Ms": 17.515485,
+      "maxMs": 17.990254
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 16.079987,
+      "p95Ms": 22.546562,
+      "maxMs": 23.319293
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 26.350077,
+      "p95Ms": 29.352808,
+      "maxMs": 29.366654
+    },
+    "sleepWakeLateness": {
+      "count": 495,
+      "p50Ms": 0.001164,
+      "p95Ms": 0.005683,
+      "maxMs": 0.358802
+    },
+    "displayIntervals": {
+      "count": 495,
+      "p50Ms": 16.658193,
+      "p95Ms": 16.686654,
+      "maxMs": 16.9835
+    },
+    "knownLongIntervals": 0,
+    "normalExit": true,
+    "hostSeconds": 26.75363539999671,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.2971155,
+    "gpuFromSwapMedianMs": 2.4117695,
+    "presentFromLatchMedianMs": 15.386558
+  },
+  {
+    "case": "trace60-70",
+    "mode": "deadline70-now",
+    "rate": 60,
+    "unbufferedInput": true,
+    "apkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+    "inputSamples": 21,
+    "inputMarkers": 21,
+    "unmatchedSamples": [],
+    "inputToFirstResponsePresent": {
+      "count": 21,
+      "p50Ms": 38.380671,
+      "p95Ms": 44.4984,
+      "maxMs": 45.425481
+    },
+    "dispatch": {
+      "count": 21,
+      "p50Ms": 1.720938,
+      "p95Ms": 1.972438,
+      "maxMs": 2.120366
+    },
+    "inputToConsumed": {
+      "count": 21,
+      "p50Ms": 11.225171,
+      "p95Ms": 17.329323,
+      "maxMs": 18.247096
+    },
+    "inputToResponseDraw": {
+      "count": 21,
+      "p50Ms": 15.24736,
+      "p95Ms": 21.928938,
+      "maxMs": 22.45475
+    },
+    "drawToPresent": {
+      "count": 21,
+      "p50Ms": 22.527,
+      "p95Ms": 25.130808,
+      "maxMs": 25.144462
+    },
+    "sleepWakeLateness": {
+      "count": 495,
+      "p50Ms": 0.002042,
+      "p95Ms": 0.004152,
+      "maxMs": 0.375794
+    },
+    "displayIntervals": {
+      "count": 492,
+      "p50Ms": 16.6586155,
+      "p95Ms": 16.683077,
+      "maxMs": 33.332731
+    },
+    "knownLongIntervals": 2,
+    "normalExit": true,
+    "hostSeconds": 26.34653079999771,
+    "clock": "CLOCK_MONOTONIC / MotionEvent uptimeMillis; event timestamp resolution 1 ms",
+    "measurement": "Injected Android MotionEvent to first positively presented frame whose actual player draw position responds in the requested direction. Excludes physical touch-controller and panel pixel response.",
+    "surfaceFlingerMatchedResponses": 21,
+    "swapFromFrameMedianMs": 6.177846,
+    "gpuFromSwapMedianMs": 2.500577,
+    "presentFromLatchMedianMs": 15.412808
+  }
+]

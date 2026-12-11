@@ -1,5 +1,12 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#if defined(__ANDROID__) || defined(_WIN32)
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#ifdef __ANDROID__
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -18,6 +25,9 @@
 #include <cstdlib>
 #include <cstddef>
 #include "imgui.h"
+#ifdef TH10_MP_CHAT_PREVIEW
+#include "Host.hpp"
+#endif
 
 #ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
@@ -112,6 +122,9 @@ bool Renderer::initialize(){
  warming=false;set_current(this);return true;
 }
 Renderer::~Renderer(){
+#ifdef __ANDROID__
+ eagler::touch::Shutdown();
+#endif
 #ifndef __EMSCRIPTEN__
  if(!context){if(window)SDL_DestroyWindow(window);SDL_Quit();return;}
 #endif
@@ -350,7 +363,27 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);boundTexture=~0u;return texture;
 }
 void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+#ifdef __ANDROID__
+ const auto viewport=eagler::presentation::SdlGameViewport(window);
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+ const int bottom=viewport.drawableHeight-viewport.y-viewport.height, top=bottom+viewport.height;
+ glBlitFramebuffer(0,0,s.width,s.height,viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,
+     flip_present_y?top:bottom,GL_COLOR_BUFFER_BIT,GL_LINEAR);
+ eagler::touch::Render(window);
+ eagler::overlay::DrawRoomChat(window,viewport.x,viewport.y,viewport.width,viewport.height);
+ drawState=DrawStateCache{};
+#else
+ glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef _WIN32
+ int width = 0, height = 0;
+ if (SDL_GetWindowSizeInPixels(window,&width,&height))
+     eagler::overlay::DrawRoomChat(window,0,std::max(0,height-480),std::min(640,width),std::min(480,height));
+#endif
+#endif
+#ifdef TH10_MP_CHAT_PREVIEW
+ th10::desktop::draw_chat_preview();
+#endif
 #ifdef __EMSCRIPTEN__
  SDL_GL_SwapWindow(window);
 #else

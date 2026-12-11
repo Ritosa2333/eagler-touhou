@@ -164,6 +164,37 @@ bool NativeRuntime::OutputAliases(const fs::path& output) const {
     return std::any_of(inputs.begin(), inputs.end(), [&](const fs::path& input) { return OutputAliasesInput(output, {input}); });
 }
 
+NativeRuntime ReadAndroidRoomRuntime(const char* asset) {
+    std::vector<std::uint8_t> bytes;
+    require(ReadSdlFile(asset, bytes, 4096), "cannot read Android room identity");
+    const auto document = Json::parse(bytes);
+    NativeRuntime runtime;
+    runtime.runtimeGeneration = document.at("runtimeGeneration").get<std::string>();
+    require(runtime.runtimeGeneration.size() == 64 &&
+        runtime.runtimeGeneration.find_first_not_of("0123456789abcdef") == std::string::npos,
+        "invalid Android room generation");
+    const auto& words = document.at("buildWords");
+    require(words.is_array() && words.size() == runtime.build.size(), "invalid Android room build length");
+    for (std::size_t i = 0; i < runtime.build.size(); ++i) {
+        require(words[i].is_number_unsigned() && words[i].get<std::uint64_t>() <= UINT32_MAX,
+            "invalid Android room build word");
+        runtime.build[i] = words[i].get<std::uint32_t>();
+    }
+    runtime.generation = runtime.runtimeGeneration;
+    return runtime;
+}
+
+std::array<std::uint32_t, 2> RoomSessionIdentity(std::string_view identity) {
+    Digest digest;
+    digest.update(identity.data(), identity.size());
+    const auto hex = digest.finish();
+    std::array<std::uint32_t, 2> words{};
+    for (std::size_t i = 0; i < 8; ++i)
+        words[i / 4] |= std::uint32_t(std::stoul(hex.substr(i * 2, 2), nullptr, 16)) << (8 * (i % 4));
+    if (!words[1]) words[1] = 1;
+    return words;
+}
+
 NativeRuntime ReadDesktopNativeRuntime(std::string_view product, std::string_view target) {
     fs::path program;
 #ifdef _WIN32

@@ -25,6 +25,7 @@ public:
     bool ProbesUnanswered() const;
     bool Stalled() const;
     std::optional<unsigned> ActiveRtt() const;
+    std::optional<unsigned> ActiveProbeLossPermille() const;
     bool ActiveUsesSwarm() const;
     std::uint32_t ActivePathEpoch() const;
     using SurveySignal = std::function<bool(const nlohmann::json &)>;

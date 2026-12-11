@@ -13,6 +13,20 @@
 #include <windows.h>
 #endif
 namespace th09::sdl {
+namespace {
+std::string bundled_font_path(const char* name) {
+#ifndef __EMSCRIPTEN__
+    if (const char* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
+#ifdef _WIN32
+        return std::string(content) + "/" + name;
+#else
+        return std::string(content) + "/fonts/" + name;
+#endif
+#endif
+    return std::string(runtime_path("/fonts/")) + name;
+}
+}
+
 struct FontDevice::Impl {
     struct Glyph {i32 advance=0,width=0,height=0;std::vector<u8> coverage;};
     std::map<i32,TTF_Font*> faces;std::map<std::pair<i32,u16>,Glyph> glyphs;std::vector<u8> encoding,blend;TextureImage scratch;bool ready=false;
@@ -82,7 +96,7 @@ struct FontDevice::Impl {
         const auto key=std::make_pair(height,code);const auto known=glyphs.find(key);if(known!=glyphs.end())return &known->second;
         auto& font=faces[height];if(!font){
             if(const char* pack=Localization::FontFile())font=TTF_OpenFont((std::string(runtime_path("/thcrap/th09/fonts/"))+pack).c_str(),float(height));
-            if(!font)font=TTF_OpenFont(runtime_path("/fonts/msgothic.ttc"),float(height));
+            if(!font)font=TTF_OpenFont(bundled_font_path("msgothic.ttc").c_str(),float(height));
             if(!font)return nullptr;TTF_SetFontKerning(font,false);TTF_SetFontHinting(font,TTF_HINTING_NORMAL);
         }
         if(!TTF_FontHasGlyph(font,code))code=0x30fb;int left,right,bottom,top,advance;
@@ -106,7 +120,20 @@ bool FontDevice::initialize(){auto& f=*impl;if(!TTF_Init()){error=SDL_GetError()
 #if defined(_WIN32)
     f.private_font=AddFontResourceExW(L"fonts/msgothic.ttc",FR_PRIVATE,nullptr)>0;
 #endif
-    if(!read_file(runtime_path("/fonts/cp932.bin"),f.encoding)||f.encoding.size()!=131072||!read_file(runtime_path("/fonts/blend.bin"),f.blend)||f.blend.size()!=131072){error="Missing Japanese font tables";return false;}return true;}
+    constexpr size_t table_size = 131072;
+    // The common codepage table stores CP932 in its first half.
+    bool found_encoding = read_file(bundled_font_path("codepages.bin").c_str(), f.encoding) &&
+        f.encoding.size() == 2 * table_size;
+    if (found_encoding) f.encoding.resize(table_size);
+    else found_encoding = read_file(bundled_font_path("cp932.bin").c_str(), f.encoding) &&
+        f.encoding.size() == table_size;
+    if (!found_encoding || !read_file(bundled_font_path("blend.bin").c_str(), f.blend) ||
+        f.blend.size() != table_size) {
+        error = "Missing Japanese font tables";
+        return false;
+    }
+    return true;
+}
 void FontDevice::prewarm(const char* text,i32 height){if(!impl->ready||height<1||height>128)return;text=Localization::Utf8(text);const auto* p=reinterpret_cast<const u8*>(text);const auto* end=p+std::strlen(text);while(p<end)impl->glyph(height,impl->next(p,end));}
 void FontDevice::prewarm_game(ResourceReader& resources){
 #if defined(_WIN32)

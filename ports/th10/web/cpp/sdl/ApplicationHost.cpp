@@ -111,7 +111,12 @@ bool frame(double timestamp,void* epoch){
     // Match TH08: locked presentation uses the authored fixed-tick draw, with
     // no extra interpolated draws. Keep logic/input and audio cadence intact.
     const bool limit60=th10_limit_presentation_to_60()!=0;
-    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation.high_refresh||!fast)presentation_primed=false;
+#ifdef __ANDROID__
+    const bool native_deadline_sampling=!limit60;
+#else
+    constexpr bool native_deadline_sampling=false;
+#endif
+    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||!native_deadline_sampling&&(!presentation.high_refresh||!fast))presentation_primed=false;
     unsigned ticks=cadence.advance(delta);int result=0;sdl_defer(1);
 #ifdef TH_ENABLE_THPRAC
     const double period=th10::browser::ThpracUi::simulation_interval(*application);
@@ -121,7 +126,7 @@ bool frame(double timestamp,void* epoch){
 #endif
     const bool tick_due=ticks!=0;
     for(unsigned tick=0;tick<ticks&&!result;++tick){sdl_native_input(application);result=application->step(true);}
-    const bool high=presentation.high_refresh&&interpolation_ready();if(high&&fast&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&fast&&presentation_primed;float frame_alpha=1.0f;
+    const bool high=(presentation.high_refresh||native_deadline_sampling)&&interpolation_ready();if(high&&(fast||native_deadline_sampling)&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&(fast||native_deadline_sampling)&&presentation_primed;float frame_alpha=1.0f;
     sdl_defer(0);bool presented=false;
     if(!result&&high){const bool frozen=application->world&&application->world->actors.session&&(application->world->actors.session->session_flags&0x74);frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=application->presentation_draw(frame_alpha,interpolate,!frozen);}else presented=sdl_commit()!=0;
     if(presented&&application)application->presentation_frame();

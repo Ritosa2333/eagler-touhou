@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/data/windows_game_session.dart';
 
 import 'package:touhouonline/features/library/presentation/game_play_history.dart';
 import 'package:touhouonline/features/game/data/game_file_archive.dart';
@@ -27,6 +28,7 @@ abstract interface class GameLauncher {
     required String? dataPath,
     required String? userDataPath,
     required String? replayPath,
+    Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   });
 }
@@ -45,6 +47,15 @@ class GameLaunchService {
   final GameResources resources;
   final GameUserFiles files;
   final GamePlayHistory? history;
+
+  Future<String?> roomGeneration(Game game) async {
+    final runner = runtime;
+    if (runner is! NativeGameRuntime ||
+        await resources.installed(game.data) == null) {
+      return null;
+    }
+    return runner.roomGeneration(game);
+  }
 
   Future<T> withArchivedReplay<T>(
     Game game,
@@ -69,6 +80,7 @@ class GameLaunchService {
     required bool multiplayer,
     required bool Function() isActive,
     File? replayFile,
+    Map<String, Object>? roomStart,
     Future<TouchOptions?> Function(TouchOptions)? prepareTouch,
   }) async {
     final options = await preferences.load(game, multiplayer: multiplayer);
@@ -110,6 +122,7 @@ class GameLaunchService {
       dataPath: data?.path,
       userDataPath: userData?.path,
       replayPath: replayFile?.path,
+      roomStart: roomStart,
       onPreferencesChanged: (values) async {
         final current = await preferences.load(game, multiplayer: multiplayer);
         for (final key in const ['bgmVolume', 'sfxVolume']) {
@@ -136,6 +149,17 @@ class NativeGameRuntime implements GameLauncher {
   const NativeGameRuntime({this.locale});
   final String Function()? locale;
 
+  Future<String?> roomGeneration(Game game) async {
+    if (defaultTargetPlatform == TargetPlatform.windows && Platform.isWindows) {
+      return WindowsGameSession().roomGeneration(game.id);
+    }
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        !const ['th09', 'th10'].contains(game.id)) {
+      return null;
+    }
+    return NativeGameSession().roomGeneration(game.id);
+  }
+
   @override
   Future<GameLaunchStatus> launch(
     Game game, {
@@ -148,20 +172,38 @@ class NativeGameRuntime implements GameLauncher {
     required String? dataPath,
     required String? userDataPath,
     required String? replayPath,
+    Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
+    if (defaultTargetPlatform == TargetPlatform.windows &&
+        Platform.isWindows &&
+        roomStart != null &&
+        dataPath != null &&
+        userDataPath != null) {
+      final started = await WindowsGameSession().launch(
+        game: game.id,
+        roomStart: roomStart,
+        dataPath: dataPath,
+        userDataPath: userDataPath,
+      );
+      return started
+          ? GameLaunchStatus.started
+          : GameLaunchStatus.nativeRuntimeUnavailable;
+    }
     if (defaultTargetPlatform != TargetPlatform.android ||
-        game.id != 'th10' ||
-        multiplayer ||
+        (game.id != 'th10' && game.id != 'th09') ||
+        (multiplayer && roomStart == null) ||
         dataPath == null ||
         userDataPath == null) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
     final started = await NativeGameSession().launch(
+      game: game.id,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,
       userDataPath: userDataPath,
       replayPath: replayPath,
+      roomStart: roomStart,
       preferences: preferences.values,
       keyboard: keyboardAliases,
       touch: touch,

@@ -78,7 +78,7 @@ struct NativeRoomTransport::Impl
         }
     };
     bool open() const {
-        return route && error.empty() && !replacing && Active() && Active()->IsOpen();
+        return route && error.empty() && !replacing && Gameplay() && Gameplay()->IsOpen();
     }
 
     void pump(const std::atomic_bool* cancelled = nullptr);
@@ -91,6 +91,8 @@ struct NativeRoomTransport::Impl
     DesktopSwarmTurn swarm;
     std::shared_ptr<ReplayReceipts> replayReceipts = std::make_shared<ReplayReceipts>();
     std::unique_ptr<NativePeerTransport> transport;
+    std::unique_ptr<NativeUdpTransport> roomUdp;
+    bool nativeUdpCapable = false, nativeMode = false, nativeFailed = false;
     std::unique_ptr<NativeAdaptiveRoute> adaptive;
     Json iceServers = Json::array();
 #ifdef RTC_HAS_STUN_OBSERVATIONS
@@ -136,7 +138,7 @@ struct NativeRoomTransport::Impl
         if ((replayCompleted && start <= *replayCompleted) ||
             (replayUpload && start < replayUpload->start)) return nullptr;
         if (!replayUpload || start != replayUpload->start) {
-            replayUpload.emplace();
+            replayUpload = ReplayUpload{};
             replayUpload->start = start;
         }
         return &*replayUpload;
@@ -249,6 +251,63 @@ struct NativeRoomTransport::Impl
     }
 
     NativePeerTransport *Active() const { return adaptive ? &adaptive->Active() : transport.get(); }
+    PeerTransport *Gameplay() const { return roomUdp ? static_cast<PeerTransport *>(roomUdp.get()) : Active(); }
+
+    void nativeSignal(const Json &message, const std::string &type)
+    {
+        if (!nativeUdpCapable || transport || route) return;
+        if (type == "native-udp-peer") {
+            try {
+                if (roomUdp) roomUdp->SetPunchPeer(message.at("endpoint").get<std::string>());
+            } catch (const std::exception &) {
+                send({{"type", "native-udp-failed"}});
+                nativeFailed = true;
+            }
+            return;
+        }
+        nativeMode = true;
+        nativeFailed = ready = false;
+        reportMatch = message.value("th09MatchReport", false);
+        replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", false);
+        try {
+            const auto identity = tag + ":" + message.at("roomKey").get<std::string>();
+            const auto runNumber = message.at("runNumber").get<std::uint32_t>();
+            if (type == "native-udp-start") {
+                const NativeUdpPunchConfig punch{message.at("rendezvous").get<std::string>(),
+                    message.at("roomKey").get<std::string>(), {}, {}, message.at("registration").get<std::string>()};
+                roomUdp = std::make_unique<NativeUdpTransport>(player == 0, punch, identity, runNumber);
+            } else {
+                NativeUdpSwarmGrant grant{message.at("address").get<std::string>(),
+                    message.at("code").get<std::uint32_t>(), message.at("peer").get<std::string>()};
+                if (roomUdp) roomUdp->FallBackToSwarm(std::move(grant));
+                else roomUdp = std::make_unique<NativeUdpTransport>(player == 0, std::move(grant), identity, runNumber);
+            }
+        } catch (const std::exception &error) {
+            std::fprintf(stderr, "Native UDP setup: %s\n", error.what());
+            nativeFailed = true;
+            send({{"type", "native-udp-failed"}});
+        }
+    }
+
+    void pumpNative()
+    {
+        if (roomUdp) roomUdp->Pump();
+        if (roomUdp && !nativeFailed && (roomUdp->Failed() || roomUdp->Disconnected())) {
+            nativeFailed = true;
+            if (!route && socket->isOpen()) send({{"type", "native-udp-failed"}});
+            if (route) {
+                disconnected = true;
+                if (socket->isOpen()) send({{"type", "peer-disconnected"}});
+                error = roomUdp->LastError().empty() ? "Native UDP peer disconnected" : roomUdp->LastError();
+            }
+        } else if (!ready && !nativeFailed && roomUdp && roomUdp->IsOpen()) {
+            ready = true;
+            send({{"type", "native-udp-ready"}, {"path", roomUdp->UsesSwarm() ? "swarm" : "direct"}});
+        }
+        if (!route && (socket->isClosed() || Clock::now() >= deadline))
+            error = "The room did not establish a native UDP connection";
+    }
+
 
     void logIceTraffic() const
     {
@@ -288,6 +347,8 @@ struct NativeRoomTransport::Impl
                 upload->notify = message.value("notify", Json(nullptr)) == true;
                 uploadReplay();
             }
+        } else if (type == "native-udp-start" || type == "native-udp-peer" || type == "native-udp-swarm") {
+            nativeSignal(message, type);
         } else if (type == "peers") {
             if (route && message.value("route", Json(nullptr)) != "rtc") {
                 error = "The room no longer owns this WebRTC connection";
@@ -322,9 +383,10 @@ struct NativeRoomTransport::Impl
             if (message.value("route", Json(nullptr)) == "rtc") route = true;
             if (replacementRequested) requestReplacement();
         } else if (type == "route") {
-            route = message.value("mode", "") == "rtc";
+            const auto mode = message.value("mode", "");
+            route = nativeMode ? mode == "native-udp" && ready : mode == "rtc";
             if (!route) {
-                error = message.value("reason", "The room did not select WebRTC");
+                error = message.value("reason", nativeMode ? "The room did not select native UDP" : "The room did not select WebRTC");
                 if (transport) {
                     std::fprintf(stderr, "ICE route rejected (local ready=%d)%s\n", ready, transport->ConnectionSummary().c_str());
                     logIceTraffic();
@@ -583,8 +645,11 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
     auto next = std::make_unique<Impl>();
     next->replayUploader = uploader;
     next->signalUrl = signalUrl;
+    next->nativeUdpCapable = playerCount == 2 && (tag == "th09" || tag == "th10mp");
+    if (next->nativeUdpCapable)
+        next->signalUrl += signalUrl.find('?') == std::string::npos ? "?nativeUdp=1" : "&nativeUdp=1";
     if (playerCount == 2 && !preferTurn)
-        next->signalUrl += signalUrl.find('?') == std::string::npos
+        next->signalUrl += next->signalUrl.find('?') == std::string::npos
             ? "?rtcStartup=1&rtcKeepPrimary=1" : "&rtcStartup=1&rtcKeepPrimary=1";
 #ifdef RTC_HAS_LOCAL_TURN_RELAY
     if (playerCount == 2 && !preferTurn && (initialRoute.empty() || initialRoute == "auto"))
@@ -612,6 +677,12 @@ void NativeRoomTransport::ConnectUdp(bool host, std::string_view endpoint, std::
 {
     Close();
     udp_ = std::make_unique<NativeUdpTransport>(host, endpoint, std::move(identity), run);
+}
+
+void NativeRoomTransport::ConnectUdp(bool host, const NativeUdpPunchConfig &punch, std::string identity, std::uint32_t run)
+{
+    Close();
+    udp_ = std::make_unique<NativeUdpTransport>(host, punch, std::move(identity), run);
 }
 
 std::uint32_t NativeRoomTransport::UdpRun() const
@@ -680,7 +751,8 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
     if (!error.empty()) return;
     auto &state = *this;
     if (relayReleased) {
-        const auto *active = Active();
+        if (roomUdp) roomUdp->Pump();
+        const auto *active = Gameplay();
         disconnected = !active || active->Failed() || active->Disconnected();
         return;
     }
@@ -699,6 +771,7 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
             if (auto *body = std::get_if<std::string>(&*message)) state.receive(Json::parse(*body), cancelled);
             if (!state.error.empty() || (cancelled && cancelled->load(std::memory_order_relaxed))) return;
         }
+        if (state.nativeMode) return state.pumpNative();
         if (state.route && state.replaceCapable && (!state.replacing || state.replacementRequested))
             state.reconnectSignal();
         if (state.transport && state.socket->isOpen()) {
@@ -790,9 +863,13 @@ const std::string &NativeRoomTransport::LastError() const
 
 NativeRoomTransport::Link NativeRoomTransport::LinkStatus() const
 {
-    if (udp_) return IsOpen() ? Link{Route::Udp, udp_->RoundTripMs()} : Link{};
+    if (udp_) return IsOpen() ? Link{udp_->UsesSwarm() ? Route::Swarm : Route::Udp,
+        udp_->RoundTripMs(), 0, false, udp_->PacketLossPermille()} : Link{};
     if (Recovering()) return {Route::Reconnecting,{}};
     if (!IsOpen()) return {};
+    if (impl_->roomUdp)
+        return {impl_->roomUdp->UsesSwarm() ? Route::Swarm : Route::Nat4, impl_->roomUdp->RoundTripMs(),
+            0, false, impl_->roomUdp->PacketLossPermille()};
     const bool live = impl_->adaptive && impl_->adaptive->HasLatencyProbes();
     const auto status = impl_->Active()->LinkStatus(!live);
     using Path = NativePeerTransport::Route;
@@ -801,13 +878,13 @@ NativeRoomTransport::Link NativeRoomTransport::LinkStatus() const
         status.route == Path::Nat4 ? Route::Nat4 : status.route == Path::Direct ? Route::Direct : Route::Connecting;
     const auto epoch = impl_->adaptive ? impl_->adaptive->ActivePathEpoch() : 0;
     return {route, live ? impl_->adaptive->ActiveRtt() : status.rttMs, (std::uint64_t(impl_->generation) << 32) | epoch,
-            live && impl_->adaptive->ProbesUnanswered()};
+            live && impl_->adaptive->ProbesUnanswered(), live ? impl_->adaptive->ActiveProbeLossPermille() : std::nullopt};
 }
 
 bool NativeRoomTransport::IsOpen() const
 {
     if (udp_) return udp_->IsOpen();
-    return impl_ && impl_->route && !Failed() && !Recovering() && impl_->Active() && impl_->Active()->IsOpen();
+    return impl_ && !Recovering() && impl_->open();
 }
 
 RouteSwitchStatus NativeRoomTransport::SwitchStatus() const
@@ -843,30 +920,30 @@ bool NativeRoomTransport::Disconnected() const
 bool NativeRoomTransport::SendTo(std::uint8_t player, const std::uint8_t *data, std::size_t size)
 {
     if (udp_) return udp_->SendTo(player, data, size);
-    return IsOpen() && impl_->Active()->SendTo(player, data, size);
+    return IsOpen() && impl_->Gameplay()->SendTo(player, data, size);
 }
 
 bool NativeRoomTransport::SendRepairTo(std::uint8_t player, const std::uint8_t *data, std::size_t size)
 {
     if (udp_) return udp_->SendRepairTo(player, data, size);
-    return IsOpen() && impl_->Active()->SendRepairTo(player, data, size);
+    return IsOpen() && impl_->Gameplay()->SendRepairTo(player, data, size);
 }
 
 bool NativeRoomTransport::SendControl(const std::uint8_t *data, std::size_t size)
 {
     if (udp_) return udp_->SendControl(data, size);
-    return IsOpen() && (impl_->adaptive ? impl_->adaptive->SendControl(data, size) : impl_->Active()->SendControl(data, size));
+    return IsOpen() && (impl_->adaptive ? impl_->adaptive->SendControl(data, size) : impl_->Gameplay()->SendControl(data, size));
 }
 
 bool NativeRoomTransport::Poll(std::vector<std::uint8_t> *packet)
 {
     if (udp_) return udp_->Poll(packet);
-    return IsOpen() && (impl_->adaptive ? impl_->adaptive->Poll(packet) : impl_->Active()->Poll(packet));
+    return IsOpen() && (impl_->adaptive ? impl_->adaptive->Poll(packet) : impl_->Gameplay()->Poll(packet));
 }
 
 std::size_t NativeRoomTransport::BufferedAmount() const
 {
     if (udp_) return udp_->BufferedAmount();
-    return impl_ && impl_->Active() ? impl_->Active()->BufferedAmount() : 0;
+    return impl_ && impl_->Gameplay() ? impl_->Gameplay()->BufferedAmount() : 0;
 }
 }

@@ -1,0 +1,429 @@
+diff --git a/common/android/CMakeLists.txt b/common/android/CMakeLists.txt
+index 9190bf26038..fb9765637dc 100644
+--- a/common/android/CMakeLists.txt
++++ b/common/android/CMakeLists.txt
+@@ -76,7 +76,7 @@ endif()
+ 
+ add_subdirectory("../../ports/${EAGLER_ANDROID_PORT}" game)
+ 
+-target_sources(th10 PRIVATE "../src/input/NativeTouch.cpp" "../src/input/TouchPanels.cpp" "TouchHost.cpp"
++target_sources(th10 PRIVATE "../src/input/NativeTouch.cpp" "../src/input/TouchPanels.cpp" "TouchHost.cpp" "AndroidVsyncPacer.cpp"
+     "../third_party/imgui/backends/imgui_impl_opengl3.cpp")
+ target_include_directories(th10 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "../third_party/imgui/backends")
+ target_compile_definitions(th10 PRIVATE EAGLER_NATIVE_TOUCH=1 IMGUI_IMPL_OPENGL_ES3)
+diff --git a/common/src/input/NativeTouch.cpp b/common/src/input/NativeTouch.cpp
+index f57c761fe81..37319954242 100644
+--- a/common/src/input/NativeTouch.cpp
++++ b/common/src/input/NativeTouch.cpp
+@@ -389,14 +389,17 @@ void Render(SDL_Window* window){
+     state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+     if(state.panels.timingAvailable&&state.panels.timingVisible){
+         const auto& timing=state.displayTiming;
+-        char lines[3][96]{};
++        char lines[4][96]{};int count=0;
+         if(timing.ready){
+-            SDL_snprintf(lines[0],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
+-            SDL_snprintf(lines[1],sizeof(lines[1]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
+-            SDL_snprintf(lines[2],sizeof(lines[2]),"%s %u",Tr("timing_long"),timing.longs);
+-        }else SDL_snprintf(lines[0],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
++        }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
++        int swapInterval=0;
++        if(SDL_GL_GetSwapInterval(&swapInterval))
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
+         constexpr float size=12,padding=8,lineHeight=18;
+-        float width=0;const int count=timing.ready?3:1;
++        float width=0;
+         for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
+         const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
+         auto* overlay=ImGui::GetForegroundDrawList();
+diff --git a/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java b/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
+index e4d613e5220..a624cae04b1 100644
+--- a/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
++++ b/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
+@@ -55,6 +55,7 @@ public final class NativeGameDiagnostics extends Instrumentation {
+                     if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
+                         try{
+                             JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
++                            intent.putExtra("pacingMode",arguments.getString("pacingMode","osu-sync"));
+                             String limit60=arguments.getString("limit60");
+                             if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
+                             String replayName=arguments.getString("replayName");
+@@ -64,7 +65,7 @@ public final class NativeGameDiagnostics extends Instrumentation {
+                                 if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
+                                 snapshot.put("replayPath",replay.getPath());
+                             }
+-                            JSONObject diagnostics=new JSONObject().put("frameTimes",true)
++                            JSONObject diagnostics=new JSONObject().put("frameTimes",Boolean.parseBoolean(arguments.getString("frameTimes","true")))
+                                 .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false")));
+                             String stage=arguments.getString("stage");
+                             if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
+@@ -97,7 +98,7 @@ public final class NativeGameDiagnostics extends Instrumentation {
+                 if(running&&gamePid()==0){
+                     File root=new File(target.getFilesDir(),"native-runtime/shared");
+                     File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
+-                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
++                    if(Boolean.parseBoolean(arguments.getString("frameTimes","true"))&&!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
+                     copy(capture,"frames-"+seen+".csv");
+                     copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
+                     copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
+diff --git a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+index 3e39181b0bd..c2ac4205c77 100644
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -29,6 +29,13 @@ public final class GameActivity extends SDLActivity {
+     private File preferenceFile;
+     private JSONObject launch;
+     private float presentationRate;
++    private ChoreographerVsyncWaiter vsyncWaiter;
++    private boolean resumed, surfaceReady;
++    private void updateVsyncState() {
++        if(vsyncWaiter!=null)vsyncWaiter.setActive(resumed&&surfaceReady);
++    }
++    @Keep public boolean usesPresentationVsync(){return vsyncWaiter!=null;}
++    @Keep public int waitForPresentationVsync(){return vsyncWaiter==null?0:vsyncWaiter.waitForVsync();}
+     private void requestPresentationRate(SurfaceHolder holder) {
+         if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+             holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+@@ -47,8 +54,18 @@ public final class GameActivity extends SDLActivity {
+         }
+         WindowManager.LayoutParams attributes=getWindow().getAttributes();
+         attributes.preferredRefreshRate=presentationRate;
++        Display display=getWindowManager().getDefaultDisplay();
++        Display.Mode current=display.getMode();
++        Display.Mode target=null;
++        for (Display.Mode mode:display.getSupportedModes()) {
++            if (mode.getPhysicalWidth()!=current.getPhysicalWidth() || mode.getPhysicalHeight()!=current.getPhysicalHeight()) continue;
++            if (presentationRate<=60.0f) {
++                if (target==null || Math.abs(mode.getRefreshRate()-60.0f)<Math.abs(target.getRefreshRate()-60.0f)) target=mode;
++            } else if (target==null || mode.getRefreshRate()>target.getRefreshRate()) target=mode;
++        }
++        if (target!=null) attributes.preferredDisplayModeId=target.getModeId();
+         getWindow().setAttributes(attributes);
+-        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
++        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + (target==null?current.getModeId():target.getModeId()));
+     }
+     @Keep public void touchPreferences(int music,int effects,boolean fire){
+         final JSONObject values=new JSONObject();
+@@ -71,22 +88,30 @@ public final class GameActivity extends SDLActivity {
+             launch=new JSONObject(getIntent().getStringExtra("launch"));
+             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+             preferenceFile=new File(launch.getString("uiState"));
++            if(getIntent().hasExtra("pacingMode"))setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+             configurePresentationRate();
++            JSONObject diagnostics=launch.optJSONObject("diagnostics");
++            boolean unpaced=!launch.isNull("replayPath")&&diagnostics!=null&&diagnostics.optBoolean("unpacedReplay");
++            if(!unpaced&&!"sdl-sync".equals(getIntent().getStringExtra("pacingMode")))vsyncWaiter=new ChoreographerVsyncWaiter();
+         }
+         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
+         super.onCreate(savedState);
+         if (mSurface!=null) {
+             mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+-                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
+-                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
+-                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
++                @Override public void surfaceCreated(SurfaceHolder holder) { surfaceReady=true;updateVsyncState();requestPresentationRate(holder); }
++                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { surfaceReady=true;updateVsyncState();requestPresentationRate(holder); }
++                @Override public void surfaceDestroyed(SurfaceHolder holder) { surfaceReady=false;updateVsyncState(); }
+             });
++            surfaceReady=mSurface.getHolder().getSurface().isValid();updateVsyncState();
+             requestPresentationRate(mSurface.getHolder());
+         }
+     }
+ 
+     @Override protected String[] getLibraries() { return new String[]{"SDL3",launch.optString("game")}; }
+ 
++    @Override protected void onResume(){super.onResume();resumed=true;updateVsyncState();}
++    @Override protected void onPause(){resumed=false;updateVsyncState();super.onPause();}
++
+     @Override protected String[] getArguments() {
+         try {
+             JSONObject preferences = launch.getJSONObject("preferences");
+@@ -129,6 +154,7 @@ public final class GameActivity extends SDLActivity {
+     }
+ 
+     @Override protected void onDestroy() {
++        if(vsyncWaiter!=null)vsyncWaiter.close();
+         super.onDestroy();
+         preferenceWriter.shutdown();
+         // Destroy SDL first. A fresh process also resets the game's static state.
+diff --git a/ports/th10/portable/sdl/Renderer.cpp b/ports/th10/portable/sdl/Renderer.cpp
+index 3151a6d5745..040ee7b6f5d 100644
+--- a/ports/th10/portable/sdl/Renderer.cpp
++++ b/ports/th10/portable/sdl/Renderer.cpp
+@@ -98,6 +98,10 @@ bool Renderer::initialize(){
+  }
+ #else
+  SDL_GL_SetSwapInterval(1);
++#endif
++#ifdef __ANDROID__
++ vsync_pacer=std::make_unique<eagler::presentation::AndroidVsyncPacer>();
++ if(!vsync_pacer->initialize()){failure=SDL_GetError();return false;}
+ #endif
+  drawState=DrawStateCache{};
+  bool zeroToOneClipDepth=false;
+@@ -128,6 +132,7 @@ Renderer::~Renderer(){
+ #ifdef __ANDROID__
+  present_trace.reset();
+  present_monitor.reset();
++ vsync_pacer.reset();
+ #endif
+ #ifdef EAGLER_NATIVE_TOUCH
+  eagler::touch::Shutdown();
+@@ -362,10 +367,12 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
+  SDL_GL_SwapWindow(window);
+ #else
+ #ifdef __ANDROID__
++ if(vsync_pacer&&!vsync_pacer->before_swap()){failure=SDL_GetError();return false;}
+  if(present_trace)present_trace->before_swap();
+  const bool swapped=SDL_GL_SwapWindow(window);
+  if(present_trace)present_trace->after_swap(swapped);
+  if(present_monitor)present_monitor->after_swap(swapped);
++ if(swapped&&vsync_pacer&&!vsync_pacer->after_swap()){failure=SDL_GetError();return false;}
+ #else
+  const bool swapped=SDL_GL_SwapWindow(window);
+ #endif
+diff --git a/ports/th10/portable/sdl/Renderer.hpp b/ports/th10/portable/sdl/Renderer.hpp
+index b57a7ca181a..32951a1d25b 100644
+--- a/ports/th10/portable/sdl/Renderer.hpp
++++ b/ports/th10/portable/sdl/Renderer.hpp
+@@ -11,6 +11,7 @@
+ #ifdef __ANDROID__
+ #include <eagler/presentation/AndroidPresentTrace.hpp>
+ #include <eagler/presentation/AndroidPresentMonitor.hpp>
++#include <eagler/presentation/AndroidVsyncPacer.hpp>
+ #include <memory>
+ #endif
+ 
+@@ -61,6 +62,7 @@ private:
+     std::unique_ptr<eagler::presentation::AndroidPresentTrace> present_trace;
+     std::unique_ptr<eagler::presentation::AndroidPresentMonitor> present_monitor;
+     bool monitor_enabled=false;
++    std::unique_ptr<eagler::presentation::AndroidVsyncPacer> vsync_pacer;
+ #endif
+     struct GPU {GLuint texture=0,framebuffer=0;u32 version=~0u;bool rendered=false;GLuint attached=~0u;std::array<GLint,4> sampler{};};
+     struct Depth {GLuint buffer=0;bool stencil=false;};
+diff --git a/ports/th10/web/cpp/sdl/ApplicationHost.cpp b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+index 825f7ce0cce..37240b4e073 100644
+--- a/ports/th10/web/cpp/sdl/ApplicationHost.cpp
++++ b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+@@ -108,10 +108,14 @@ bool frame(double timestamp,void* epoch){
+     // Some Emscripten SDL builds fall back to millisecond gettimeofday for
+     // performance counters. Use the display's timestamp for cadence, avoiding
+     // a late/early callback's CPU work moving the next deadline across a VSync.
+-    // Match TH08: locked presentation uses the authored fixed-tick draw, with
+-    // no extra interpolated draws. Keep logic/input and audio cadence intact.
+-    const bool limit60=th10_limit_presentation_to_60()!=0;
+-    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation.high_refresh||!fast)presentation_primed=false;
++    // Android draws at each display cycle, including cycles with no logic tick.
++    // Web keeps its authored locked-presentation path.
++    bool native_display_sampling=false;
++#ifdef __ANDROID__
++    native_display_sampling=true;
++#endif
++    const bool limit60=th10_limit_presentation_to_60()!=0&&!native_display_sampling;
++    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||(!native_display_sampling&&(!presentation.high_refresh||!fast)))presentation_primed=false;
+     unsigned ticks=cadence.advance(delta);int result=0;sdl_defer(1);
+ #ifdef TH_ENABLE_THPRAC
+     const double period=th10::browser::ThpracUi::simulation_interval(*application);
+@@ -121,7 +125,7 @@ bool frame(double timestamp,void* epoch){
+ #endif
+     const bool tick_due=ticks!=0;
+     for(unsigned tick=0;tick<ticks&&!result;++tick){sdl_native_input(application);result=application->step(true);}
+-    const bool high=presentation.high_refresh&&interpolation_ready();if(high&&fast&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&fast&&presentation_primed;float frame_alpha=1.0f;
++    const bool high=(presentation.high_refresh||native_display_sampling)&&interpolation_ready();if(high&&(fast||native_display_sampling)&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&(fast||native_display_sampling)&&presentation_primed;float frame_alpha=1.0f;
+     sdl_defer(0);bool presented=false;
+     if(!result&&high){const bool frozen=application->world&&application->world->actors.session&&(application->world->actors.session->session_flags&0x74);frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=application->presentation_draw(frame_alpha,interpolate,!frozen);}else presented=sdl_commit()!=0;
+     if(presented&&application)application->presentation_frame();
+diff --git a/common/android/AndroidVsyncPacer.cpp b/common/android/AndroidVsyncPacer.cpp
+new file mode 100644
+--- /dev/null
++++ b/common/android/AndroidVsyncPacer.cpp
+@@ -0,0 +1,64 @@
++#include <eagler/presentation/AndroidVsyncPacer.hpp>
++#include <time.h>
++
++namespace eagler::presentation {
++
++AndroidVsyncPacer::~AndroidVsyncPacer()
++{
++    if (env_ && activity_) env_->DeleteGlobalRef(activity_);
++}
++
++bool AndroidVsyncPacer::initialize()
++{
++    env_ = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
++    if (!env_) return SDL_SetError("Android presentation JNI unavailable");
++    auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
++    if (!activity) return SDL_SetError("Android presentation Activity unavailable");
++    const auto type = env_->GetObjectClass(activity);
++    const auto enabled = env_->GetMethodID(type, "usesPresentationVsync", "()Z");
++    wait_ = env_->GetMethodID(type, "waitForPresentationVsync", "()I");
++    if (enabled && wait_) enabled_ = env_->CallBooleanMethod(activity, enabled);
++    const bool failed = env_->ExceptionCheck();
++    if (failed) env_->ExceptionClear();
++    if (!failed && enabled && wait_) activity_ = env_->NewGlobalRef(activity);
++    env_->DeleteLocalRef(type);
++    env_->DeleteLocalRef(activity);
++    if (failed || !activity_) return SDL_SetError("Android presentation callbacks unavailable");
++    if (!enabled_) { SDL_Log("Android pacing: SDL synchronous swap"); return true; }
++    set_time_ = reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
++    get_surface_ = reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++    if (!set_time_ || !get_surface_) return SDL_SetError("Android presentation-time extension unavailable");
++    SDL_Log("Android osu pacing: swap_interval=1; presentation_time=now; choreographer=on");
++    return true;
++}
++
++bool AndroidVsyncPacer::before_swap()
++{
++    paced_ = false;
++    if (!enabled_) return true;
++    int interval = 0;
++    if (!SDL_GL_GetSwapInterval(&interval)) return false;
++    if (interval == 0) return true; // Explicit full-speed replay validation.
++    timespec stamp{};
++    if (clock_gettime(CLOCK_MONOTONIC, &stamp)) return SDL_SetError("Android presentation clock unavailable");
++    const EGLnsecsANDROID now = EGLnsecsANDROID(stamp.tv_sec) * 1000000000LL + stamp.tv_nsec;
++    const auto display = reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
++    const auto surface = get_surface_(EGL_DRAW);
++    if (!set_time_(display, surface, now)) return SDL_SetError("Android presentation timestamp failed");
++    paced_ = true;
++    return true;
++}
++
++bool AndroidVsyncPacer::after_swap()
++{
++    if (!paced_) return true;
++    const auto result = env_->CallIntMethod(activity_, wait_);
++    if (env_->ExceptionCheck()) {
++        env_->ExceptionDescribe();
++        env_->ExceptionClear();
++        return SDL_SetError("Android display callback failed");
++    }
++    return result >= 0 || SDL_SetError("Android display callback timed out");
++}
++
++} // namespace eagler::presentation
+diff --git a/common/include/eagler/presentation/AndroidVsyncPacer.hpp b/common/include/eagler/presentation/AndroidVsyncPacer.hpp
+new file mode 100644
+--- /dev/null
++++ b/common/include/eagler/presentation/AndroidVsyncPacer.hpp
+@@ -0,0 +1,29 @@
++#pragma once
++
++#ifdef __ANDROID__
++#include <SDL3/SDL.h>
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <jni.h>
++
++namespace eagler::presentation {
++
++// SDL's GL thread owns this adapter and its JNI reference.
++class AndroidVsyncPacer {
++public:
++    ~AndroidVsyncPacer();
++    bool initialize();
++    bool before_swap();
++    bool after_swap();
++
++private:
++    JNIEnv* env_ = nullptr;
++    jobject activity_ = nullptr;
++    jmethodID wait_ = nullptr;
++    PFNEGLPRESENTATIONTIMEANDROIDPROC set_time_ = nullptr;
++    PFNEGLGETCURRENTSURFACEPROC get_surface_ = nullptr;
++    bool enabled_ = false, paced_ = false;
++};
++
++} // namespace eagler::presentation
++#endif
+diff --git a/native/android/app/src/main/java/com/touhouonline/touhouonline/ChoreographerVsyncWaiter.java b/native/android/app/src/main/java/com/touhouonline/touhouonline/ChoreographerVsyncWaiter.java
+new file mode 100644
+--- /dev/null
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/ChoreographerVsyncWaiter.java
+@@ -0,0 +1,82 @@
++package com.touhouonline.touhouonline;
++
++import android.os.Handler;
++import android.os.HandlerThread;
++import android.view.Choreographer;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
++
++/** Overlap the previous display callback with rendering, following osu-framework #6792.
++ * Activity/surface suspension releases the GL thread before SDL tears down its surface. */
++final class ChoreographerVsyncWaiter implements AutoCloseable {
++    private final Object lock = new Object();
++    private final HandlerThread thread = new HandlerThread("GameDisplayVsync");
++    private final Handler handler;
++    private Choreographer choreographer;
++    private Choreographer.FrameCallback callback;
++    private boolean active, pending, completed, closed;
++    private long generation;
++    private final Runnable postFrame = () -> {
++        synchronized (lock) {
++            if (active && pending && !closed) choreographer.postFrameCallback(callback);
++        }
++    };
++
++    ChoreographerVsyncWaiter() {
++        thread.start();
++        handler = new Handler(thread.getLooper());
++        CountDownLatch ready = new CountDownLatch(1);
++        handler.post(() -> { choreographer = Choreographer.getInstance(); ready.countDown(); });
++        try {
++            if (!ready.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Display looper initialization timed out");
++        } catch (InterruptedException error) {
++            Thread.currentThread().interrupt();
++            thread.quitSafely();
++            throw new IllegalStateException("Display looper interrupted", error);
++        }
++    }
++
++    void setActive(boolean value) {
++        synchronized (lock) {
++            if (closed || active == value) return;
++            active = value;
++            pending = completed = false;
++            final long epoch = ++generation;
++            final Choreographer.FrameCallback previous = callback;
++            handler.removeCallbacks(postFrame);
++            if (previous != null) handler.post(() -> choreographer.removeFrameCallback(previous));
++            callback = time -> {
++                synchronized (lock) {
++                    if (active && epoch == generation) { completed = true; lock.notifyAll(); }
++                }
++            };
++            lock.notifyAll();
++        }
++    }
++
++    // Waiting precedes posting the next callback, so it overlaps the next draw.
++    int waitForVsync() {
++        synchronized (lock) {
++            final long epoch = generation;
++            final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(500);
++            while (active && !closed && epoch == generation && pending && !completed) {
++                long remaining = deadline - System.nanoTime();
++                if (remaining <= 0) return -1;
++                try { TimeUnit.NANOSECONDS.timedWait(lock, remaining); }
++                catch (InterruptedException error) { Thread.currentThread().interrupt(); return -1; }
++            }
++            if (!active || closed || epoch != generation) return 0;
++            completed = false;
++            pending = true;
++            return handler.post(postFrame) ? 1 : -1;
++        }
++    }
++
++    @Override public void close() {
++        setActive(false);
++        synchronized (lock) { closed = true; lock.notifyAll(); }
++        thread.quitSafely();
++        try { thread.join(1000); }
++        catch (InterruptedException error) { Thread.currentThread().interrupt(); }
++    }
++}

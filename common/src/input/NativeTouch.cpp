@@ -389,14 +389,17 @@ void Render(SDL_Window* window){
     state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
     if(state.panels.timingAvailable&&state.panels.timingVisible){
         const auto& timing=state.displayTiming;
-        char lines[3][96]{};
+        char lines[4][96]{};int count=0;
         if(timing.ready){
-            SDL_snprintf(lines[0],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
-            SDL_snprintf(lines[1],sizeof(lines[1]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
-            SDL_snprintf(lines[2],sizeof(lines[2]),"%s %u",Tr("timing_long"),timing.longs);
-        }else SDL_snprintf(lines[0],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
+        }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
+        int swapInterval=0;
+        if(SDL_GL_GetSwapInterval(&swapInterval))
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
         constexpr float size=12,padding=8,lineHeight=18;
-        float width=0;const int count=timing.ready?3:1;
+        float width=0;
         for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
         const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
         auto* overlay=ImGui::GetForegroundDrawList();

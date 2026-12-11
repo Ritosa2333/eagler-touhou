@@ -18,10 +18,11 @@ import {
   defaultTh15ChapterThreshold,
 } from "../../../common/contracts/th15-chapter-reward.mjs";
 import { quickChatPhrase } from '../../../common/contracts/multiplayer-quick-chat.mjs';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {createServer} from 'node:http';
 import {createNetEasePlaylistHandler} from './netease-playlist.mjs';
 import { createTurnConfigReader } from './turn-config.mjs';
+import {createNativeUdpRendezvous} from './native-udp-rendezvous.mjs';
 import { createNat4CandidateExchange, readNat4PortSteps } from './nat4-candidates.mjs';
 import { allocateSwarmPort, createSwarmWorkers } from './swarm-workers.mjs';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -264,6 +265,10 @@ if (swarmAvailable) {
   };
   setInterval(() => void refreshSwarmWorkers().catch(() => {}), 30_000).unref();
 }
+const nativeUdpRendezvous = createNativeUdpRendezvous(
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_ADDRESS', []),
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_BIND', [], '0.0.0.0'),
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_BIND_PORT', []));
 const nat4PortSteps = readNat4PortSteps(envValue('EAGLER_NETPLAY_NAT4_PORT_STEPS', []));
 const nat4Observers = [...new Set(envValue('EAGLER_NETPLAY_NAT4_OBSERVERS', []).split(',')
   .map(url => url.trim()).filter(Boolean))];
@@ -998,6 +1003,7 @@ function failRoute(roomId, runId, run, reason) {
   run.ended = true;
   run.rtcStartup?.close();
   run.rtcStartup = null;
+  run.nativeUdp?.close();
   if (run.routeTimer) clearTimeout(run.routeTimer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.routeTimer = null;
@@ -1036,8 +1042,13 @@ function maybeStartRouteTimer(roomId, runId, room, run) {
   }, timeout);
 }
 
+function isNativeUdpRoom(roomId, run) {
+  return run.nativeUdpSeats === true && run.playerCount === 2 &&
+    (roomId.startsWith('th09mp-') || roomId.startsWith('th10mp-'));
+}
+
 function maybeResolveRoute(roomId, runId, room, run) {
-  if (run.route || run.rtcStartup || run.playerCount < 2) return;
+  if (run.route || run.rtcStartup || isNativeUdpRoom(roomId, run) || run.playerCount < 2) return;
   if (run.rtcFailed) {
     if (run.initialIceRoute || !allowGameplayRelayFallback && !roomId.startsWith('th05mp-')) {
       failRoute(roomId, runId, run, run.rtcFailureReason ?? 'WebRTC connection unavailable');
@@ -1238,6 +1249,61 @@ function canSurveyRoutes(run) {
   return run.adaptiveTurn || run.adaptiveSwarmWorkers?.length > 0;
 }
 
+function startNativeUdp(roomId, runId, room, run) {
+  clearTimeout(run.routeTimer);
+  run.routeTimer = null;
+  const sockets = [run.signalClients.get(0), run.signalClients.get(1)];
+  const state = {
+    phase: 'direct', ready: new Set(), roomKey: randomBytes(16).toString('base64url'),
+    runNumber: randomBytes(4).readUInt32LE() || 1,
+    close() { clearTimeout(this.timer); this.registration?.close(); },
+  };
+  run.nativeUdp = state;
+  const matchServices = roomId.startsWith('th09mp-')
+    ? {th09MatchReport:!!run.memberIds, th09ReplayUpload:!!run.memberIds && !!competitionRounds}
+    : {};
+  const current = () => !run.ended && rooms.get(roomId) === room && room.runs.get(runId) === run &&
+    sockets.every((socket, seat) => run.signalClients.get(seat) === socket && socket.readyState === WebSocket.OPEN);
+  state.fallback = async () => {
+    if (state.phase !== 'direct' || run.route || !current()) return;
+    state.close();
+    state.phase = 'allocating';
+    state.ready.clear();
+    const workers = await swarmWorkers.refresh().catch(() => []);
+    if (!current()) return;
+    const worker = run.swarmWorkers?.[0] ?? workers[0]?.id ?? 0;
+    const grants = swarmAccessToken
+      ? await Promise.all(sockets.map(() => allocateSwarmPort(swarmControlUrl, swarmAccessToken, worker).catch(() => undefined)))
+      : [];
+    if (!current()) return;
+    if (!grants[0] || !grants[1] || grants[0].address === grants[1].address) {
+      failRoute(roomId, runId, run, 'Native Swarm UDP allocations unavailable');
+      return;
+    }
+    state.phase = 'swarm';
+    for (const [seat, socket] of sockets.entries()) {
+      const {address, code} = grants[seat];
+      sendSignal(socket, {type:'native-udp-swarm', address, code, peer:grants[1-seat].address,
+        roomKey:state.roomKey, runNumber:state.runNumber, ...matchServices});
+    }
+    state.timer = setTimeout(() => failRoute(roomId, runId, run, 'Native Swarm UDP connection timed out'), 14000);
+    state.timer.unref();
+  };
+  state.registration = nativeUdpRendezvous?.start(mappings => {
+    if (!current() || state.phase !== 'direct') return;
+    sockets.forEach((socket, seat) => sendSignal(socket, {type:'native-udp-peer', endpoint:mappings[1-seat]}));
+  });
+  if (!state.registration) {
+    void state.fallback();
+    return;
+  }
+  sockets.forEach((socket, seat) => sendSignal(socket, {type:'native-udp-start',
+    rendezvous:state.registration.endpoint, registration:state.registration.tokens[seat],
+    roomKey:state.roomKey, runNumber:state.runNumber, ...matchServices}));
+  state.timer = setTimeout(() => void state.fallback(), 5500);
+  state.timer.unref();
+}
+
 async function handleSignalConnection(socket, roomId, runId, player, playerCount) {
   const room = getRoom(roomId, socket);
   if (!room) return;
@@ -1254,13 +1320,18 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     socket.close(1008, 'player count mismatch');
     return;
   }
+  if (run.nativeUdp) {
+    socket.close(1008, 'native UDP run already paired');
+    return;
+  }
   run.playerCount = playerCount;
   const previous = run.signalClients.get(player);
   if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'signaling reconnected');
   run.signalClients.set(player, socket);
-  if (run.lobbyClientIds) applyInitialIceChoice(run);
-  if (run.lobbyClientIds && !run.route && !run.initialIceRoute &&
+  const eligibleNativeRoom = isNativeUdpRoom(roomId, run);
+  if (!eligibleNativeRoom && run.lobbyClientIds) applyInitialIceChoice(run);
+  if (!eligibleNativeRoom && run.lobbyClientIds && !run.route && !run.initialIceRoute &&
       run.adaptiveTurn && run.signalClients.size === 2 &&
       [...run.signalClients.values()].every(peer => peer.onDemandTurn && !peer.peersAnnounced)) {
     run.onDemandTurn = true;
@@ -1276,7 +1347,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     if (target) sendSignal(target, {type: 'signal', from, ...signal});
   }
   const nat4Allowed = !run.initialIceRoute || run.initialIceRoute === 'direct';
-  if (nat4Allowed && !run.nat4 && !run.route && playerCount === 2 && run.signalClients.size === 2) {
+  if (!eligibleNativeRoom && nat4Allowed && !run.nat4 && !run.route && playerCount === 2 && run.signalClients.size === 2) {
     const addresses = [0, 1].map(seat => run.signalClients.get(seat).relayAddress);
     run.nat4 = nat4ExchangeFor(run, addresses, forwardSignal);
     if (run.nat4) {
@@ -1356,6 +1427,30 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       }
       return;
     }
+    if (run.nativeUdp && run.signalClients.get(player) === socket) {
+      const state = run.nativeUdp;
+      if (!run.route && message.type === 'native-udp-ready' && (state.phase === 'direct' || state.phase === 'swarm') &&
+          message.path === state.phase) {
+        state.ready.add(player);
+        if (state.ready.size === playerCount) {
+          state.close();
+          chooseRoute(roomId, runId, room, run, 'native-udp');
+        }
+      } else if (!run.route && message.type === 'native-udp-failed') {
+        if (state.phase === 'direct') void state.fallback();
+        else if (state.phase === 'swarm') failRoute(roomId, runId, run, 'A player could not connect through Swarm UDP');
+      } else if (run.route === 'native-udp' && message.type === 'peer-disconnected') {
+        run.disconnectedPlayers ??= new Set();
+        if (!run.disconnectedPlayers.has(player)) {
+          run.disconnectedPlayers.add(player);
+          finishRestartVote(room, run, 'cancelled');
+          broadcastSignal(run, {type:'peer-disconnected', from:player});
+          publishExpiredLobbySeats(room);
+        }
+      }
+      return;
+    }
+    if (eligibleNativeRoom) return;
     if (message.type === 'signal') {
       const to = Number(message.to);
       if (!Number.isInteger(to) || to < 0 || to >= playerCount || to === player) return;
@@ -1480,7 +1575,9 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         }, lobbyReconnectGraceMs);
         run.signalReconnectTimer.unref();
       }
-      if (!run.route) {
+      if (!run.route && eligibleNativeRoom) {
+        failRoute(roomId, runId, run, 'A player left native UDP signaling');
+      } else if (!run.route) {
         run.rtcStartup?.close();
         run.rtcStartup = null;
         run.rtcFailed = true;
@@ -1493,7 +1590,14 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     maybeDeleteRoom(roomId, room);
   });
   // Install signaling teardown before a legacy Swarm grant can delay admission.
-  if (!waitForOtherChoice) {
+  if (eligibleNativeRoom) {
+    if (run.signalClients.size === playerCount && !run.nativeUdp && !run.route) {
+      if ([...run.signalClients.values()].every(peer => peer.nativeUdp))
+        startNativeUdp(roomId, runId, room, run);
+      else
+        failRoute(roomId, runId, run, 'Both native players must support the native UDP transport');
+    }
+  } else if (!waitForOtherChoice) {
     const grantPlayer = run.swarmDirectPlayer;
     const grantPeer = run.signalClients.get(grantPlayer);
     if (grantPeer && !grantPeer.peersAnnounced && run.swarm) {
@@ -1543,9 +1647,11 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
   console.log(
     `SIGNAL JOIN room=${roomId} run=${runId} player=${player} peers=${run.signalClients.size}`,
   );
-  startRtcRouteSelection(roomId, runId, room, run);
-  maybeResolveRoute(roomId, runId, room, run);
-  maybeReplaceRtcTransport(roomId, runId, run);
+  if (!eligibleNativeRoom) {
+    startRtcRouteSelection(roomId, runId, room, run);
+    maybeResolveRoute(roomId, runId, room, run);
+    maybeReplaceRtcTransport(roomId, runId, run);
+  }
 }
 
 function prefersSwarm(seat, index) {
@@ -1578,8 +1684,10 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
   const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
   run.playerCount = room.lobby.playerCount;
-  run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
-  run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+  run.nativeUdpSeats = activeSeats.length === 2 && activeSeats.every(seat => seat.nativeRuntime);
+  const nativeUdp = isNativeUdpRoom(roomId, run);
+  run.rtcReplacementAllowed = !nativeUdp && activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.adaptiveTurn = !nativeUdp && run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
   run.runtimeGeneration = runtimeGeneration;
   const routes = startupRoutes();
   const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
@@ -1608,7 +1716,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
     const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
     run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
       : preferred.map(worker => worker ?? defaultWorker);
-    if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
+    if (!nativeUdp && (!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
       const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
       if (native !== -1) {
         run.swarmDirectPlayer = native;
@@ -1616,7 +1724,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
       }
     }
   }
-  if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
+  if (!nativeUdp && fixedRoute) configureInitialIceChoice(run, fixedRoute);
   run.admittedSpectators = new Set(
     [...room.lobby.spectators.keys()].filter(
       (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
@@ -1980,7 +2088,57 @@ function switchLobbyProduct(room, product) {
   return true;
 }
 
-function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initialPolicy) {
+function roomHandoffRole(room, clientId) {
+  const seat = lobbySeatOf(room, clientId);
+  return seat >= 0 ? seat : room.lobby.spectators.has(clientId) ? 'spectator' : null;
+}
+
+function rejectRoomHandoff(socket, code = 'unavailable') {
+  sendLobby(socket, {type:'room-handoff-result',ok:false,code});
+  socket.close(1008, 'room handoff unavailable');
+}
+
+function acceptRoomHandoff(socket, roomId, clientId, memberId) {
+  const timeout = setTimeout(() => rejectRoomHandoff(socket), 5000);
+  timeout.unref();
+  socket.once('close', () => clearTimeout(timeout));
+  socket.once('message', (data, binary) => {
+    clearTimeout(timeout);
+    let message;
+    if (binary || data.length > 256) { rejectRoomHandoff(socket); return; }
+    try { message = JSON.parse(String(data)); }
+    catch { rejectRoomHandoff(socket); return; }
+    const room = rooms.get(roomId);
+    const previous = room?.lobbyClients.get(clientId);
+    const offer = previous?.roomHandoffOffer;
+    if (message?.type !== 'complete-room-handoff' || typeof message.ticket !== 'string' ||
+        !offer || message.ticket !== offer.ticket || offer.expiresAt <= Date.now() ||
+        offer.serial !== room.lobby.startSerial || offer.role !== roomHandoffRole(room,clientId) ||
+        (offer.owner === 'game' && room.lobby.phase === 'lobby') ||
+        roomDirectory.memberIdFor(roomId,clientId) !== memberId) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    if (previous.pendingChatSend || previous.pendingChatReport) {
+      rejectRoomHandoff(socket,'busy');
+      return;
+    }
+    handleLobbyConnection(socket,roomId,clientId,memberId,'join',null,{previous,offer});
+  });
+}
+
+function publishRoomChatStatus(socket, room, clientId) {
+  const account = socket.accountIdentity;
+  if (!accountChat || !account?.userId || !account.sessionId) return;
+  const publish = status => {
+    if (room.lobbyClients.get(clientId) === socket) sendLobby(socket,{type:'chat-status',...status});
+  };
+  void accountChat.status(account)
+    .then(status => publish({registered:true,authorId:account.userId,...status}))
+    .catch(() => publish({registered:false}));
+}
+
+function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initialPolicy, handoff = null) {
   if (swarmAvailable) void swarmWorkers.refresh().then(() => {
     const room = rooms.get(roomId);
     if (room?.lobbyClients.get(clientId) === socket) broadcastLobby(room);
@@ -2030,7 +2188,25 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     socket.close(4007, 'room unavailable');
     return;
   }
-  if (!roomDirectory.admit(socket, roomId, clientId, memberId)) return;
+  if (handoff) {
+    const {previous,offer} = handoff;
+    if (!roomDirectory.transfer(socket,roomId,clientId,memberId,previous)) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    previous.roomHandoffOffer = null;
+    socket.roomHandoffOwner = offer.owner;
+    socket.accountIdentity = previous.accountIdentity;
+    socket.accountNickname = previous.accountNickname;
+    socket.lastQuickChatAt = previous.lastQuickChatAt;
+  } else {
+    const currentOwner = existing?.lobbyClients.get(clientId);
+    if (currentOwner?.roomHandoffOwner && currentOwner.readyState === WebSocket.OPEN) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    if (!roomDirectory.admit(socket, roomId, clientId, memberId)) return;
+  }
   if (ticketKey) socket.accountChallenge = randomUUID();
   if (nicknameService) void nicknameService.current(memberId).then(profile=>publishNickname(memberId,nicknameRequests.has(memberId) ? {...profile,status:'reviewing'} : profile)).catch(()=>sendLobby(socket,{type:'nickname-status',...nicknameProfile(memberId),status:'unavailable'}));
   const room = getRoom(roomId, socket);
@@ -2068,17 +2244,22 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   }
   const previous = room.lobbyClients.get(clientId);
   const resumingSeat = !previous && lobbySeatOf(room, clientId) >= 0;
-  if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
+  if (!handoff && previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
   console.log(`LOBBY JOIN room=${roomId} client=${clientId} peers=${room.lobbyClients.size}`);
-  const routeProbes = new Map();
+  // Keep the current run's network measurements when both views are on the same network.
+  const oldConnection = handoff?.previous;
+  const sameAddress = oldConnection?.relayAddress === socket.relayAddress;
+  const routeProbes = (sameAddress && oldConnection?.routeProbes) || new Map();
+  if (sameAddress && oldConnection?.swarmPings) socket.swarmPings = oldConnection.swarmPings;
   socket.routeProbes = routeProbes;
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
     roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
+    roomHandoff: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,
     ...(listenTogether ? { listenTogether: 2 } : {}),
@@ -2091,6 +2272,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       })),
     },
   });
+  if (handoff) {
+    const {previous,offer} = handoff;
+    const result = {type:'room-handoff-result',ok:true,owner:offer.owner,serial:offer.serial};
+    sendLobby(socket,result);
+    sendLobby(previous,result);
+    previous.close(4008,'room handed off');
+    publishRoomChatStatus(socket,room,clientId);
+  }
   void accountChat?.history(room.chatScope).then(history=>{
     if (room.lobbyClients.get(clientId)!==socket) return;
     const entries = history.entries.map(message=>({...message,room:room.id}));
@@ -2122,6 +2311,20 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
     if (!validRelayControlMessage(message)) {
       socket.close(1008, 'invalid lobby message');
+      return;
+    }
+    if (message.type === 'prepare-room-handoff') {
+      const owner = message.owner;
+      const role = roomHandoffRole(room,clientId);
+      const canSwitch = owner === 'game' ? room.lobby.phase !== 'lobby' && socket.roomHandoffOwner !== 'game' :
+        owner === 'lobby' && socket.roomHandoffOwner === 'game';
+      if (!canSwitch || role === null || message.serial !== room.lobby.startSerial) {
+        sendLobby(socket,{type:'room-handoff-result',ok:false,code:'unavailable'});
+        return;
+      }
+      const ticket = randomBytes(32).toString('base64url'), expiresAt = Date.now() + 20_000;
+      socket.roomHandoffOffer = {ticket,expiresAt,owner,role,serial:message.serial};
+      sendLobby(socket,{type:'room-handoff-ready',ticket,expiresAt,owner,serial:message.serial});
       return;
     }
     if (message.type === 'set-room-name') {
@@ -2367,9 +2570,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if (seat >= 0) room.lobby.seats[seat].name = name;
       if (room.lobby.spectators.has(clientId)) room.lobby.spectators.set(clientId,name);
       sendLobby(socket,{type:'nickname-status',name,status:'approved',registered:true});
-      if(account.userId && account.sessionId)void accountChat.status(account).then(status=>{
-        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-status',registered:true,authorId:account.userId,...status});
-      }).catch(()=>sendLobby(socket,{type:'chat-status',registered:false}));
+      publishRoomChatStatus(socket,room,clientId);
       broadcastLobby(room);
       return;
     }
@@ -3215,6 +3416,10 @@ server.on('connection', (socket, request) => {
       socket.close(1008, 'private member identity required');
       return;
     }
+    if (url.searchParams.get('intent') === 'handoff') {
+      acceptRoomHandoff(socket,roomId,lobbyClient,memberId);
+      return;
+    }
     handleLobbyConnection(socket, roomId, lobbyClient, memberId, url.searchParams.get('intent'), {
       visibility: url.searchParams.get('visibility'),
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
@@ -3312,6 +3517,7 @@ server.on('connection', (socket, request) => {
   }
 
   if (signaling) {
+    socket.nativeUdp = url.searchParams.get('nativeUdp') === '1';
     socket.rtcStartup = url.searchParams.get('rtcStartup') === '1';
     socket.rtcKeepPrimary = socket.rtcStartup && url.searchParams.get('rtcKeepPrimary') === '1';
     const iceChoice = url.searchParams.get('rtcRoute');

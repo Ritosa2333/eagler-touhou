@@ -1,0 +1,32 @@
+--- a/common/include/eagler/presentation/SdlPresentationPacer.hpp
++++ b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+@@ -85,7 +85,7 @@
+ #ifdef EAGLER_INPUT_LATENCY_PROBE
+         experiment_mode=input_probe::mode.load(std::memory_order_relaxed);
+ #endif
+-        const int margin_percent=experiment_mode==3?80:experiment_mode==4?70:experiment_mode==5?85:experiment_mode==1?100:95;
++        const int margin_percent=experiment_mode==6?65:experiment_mode==7?75:experiment_mode==3?80:experiment_mode==4?70:experiment_mode==5?85:experiment_mode==1?100:95;
+         const EGLnsecsANDROID margin=period*margin_percent/100;
+         auto target=values[0]-margin;
+         while(target<last_target_+period/2||target<now-period)target+=period;
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -93,7 +93,7 @@
+             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+             preferenceFile=new File(launch.getString("uiState"));
+             latencyProbe=getIntent().getBooleanExtra("latencyProbe",false);
+-            unbufferedInput=getIntent().getBooleanExtra("unbufferedInput",false);
++            unbufferedInput=getIntent().getBooleanExtra("unbufferedInput",true);
+             if(getIntent().hasExtra("pacingMode"))setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+             configurePresentationRate();
+         }
+@@ -145,7 +145,8 @@
+ 
+     @Override protected void main() {
+         String pacingMode=getIntent().getStringExtra("pacingMode");
+-        int mode="deadline100".equals(pacingMode)?1:"deadline95-now".equals(pacingMode)?2:"deadline80-now".equals(pacingMode)?3:"deadline70-now".equals(pacingMode)?4:"deadline85-now".equals(pacingMode)?5:0;
++        if(pacingMode==null)pacingMode="deadline70-now";
++        int mode="deadline100".equals(pacingMode)?1:"deadline95-now".equals(pacingMode)?2:"deadline80-now".equals(pacingMode)?3:"deadline70-now".equals(pacingMode)?4:"deadline85-now".equals(pacingMode)?5:"deadline65-now".equals(pacingMode)?6:"deadline75-now".equals(pacingMode)?7:0;
+         configureLatencyProbe(mode,latencyProbe);
+         int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+         android.util.Log.i("NativeGame", "Game main returned " + code);

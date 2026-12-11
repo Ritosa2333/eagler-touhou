@@ -39,6 +39,8 @@ import 'package:touhouonline/features/th09/presentation/th09_rating_feed.dart';
 import 'package:touhouonline/features/th09/domain/th09_ratings.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
+part 'room_actions.dart';
+
 const _roomMaxWidth = 1040.0;
 const _roomGutter = 16.0;
 const _coverSize = 56.0;
@@ -68,6 +70,8 @@ class _RoomPageState extends State<RoomPage> {
   RoomSession? _session;
   bool _leaving = false;
   bool _launching = false;
+  String? _roomGeneration;
+  int? _launchedRun;
   Future<TouchOptions?>? _movementDecision;
   String? _username;
   final _voice = RoomVoice();
@@ -117,6 +121,7 @@ class _RoomPageState extends State<RoomPage> {
         }
       },
     );
+    room.addListener(_onRoomStart);
     setState(() => _session = room);
     room.start();
   }
@@ -132,7 +137,9 @@ class _RoomPageState extends State<RoomPage> {
   void dispose() {
     widget.directory.removeListener(_connectRoom);
     widget.account.removeListener(_accountChanged);
-    _session?.dispose();
+    _session
+      ?..removeListener(_onRoomStart)
+      ..dispose();
     _voice.dispose();
     super.dispose();
   }
@@ -263,18 +270,59 @@ class _RoomPageState extends State<RoomPage> {
     }
   }
 
+  void _onRoomStart() {
+    final room = _session;
+    final generation = _roomGeneration;
+    if (_launching ||
+        room == null ||
+        generation == null ||
+        room.watching ||
+        room.snapshot?.serial == _launchedRun ||
+        room.nativeGameStart(generation) == null) {
+      return;
+    }
+    _launchedRun = room.snapshot?.serial;
+    unawaited(_launch(room));
+  }
+
   Future<void> _launch(RoomSession session) async {
     if (_launching || _leaving) return;
     setState(() => _launching = true);
     final game = session.game;
     final seat = session.localSeat;
     String? preparedMovement;
+    int? run;
+    var returned = false;
     try {
+      Map<String, Object>? roomStart;
+      if (game.id == 'th09' || game.id == 'th10') {
+        final generation = await widget.launcher.roomGeneration(game);
+        if (!_stillInRoom(game) || session.localSeat != seat) return;
+        if (generation != null) {
+          _roomGeneration = generation;
+          if (session.snapshot?.waiting == true && seat != null) {
+            await session.prepareNativeGame(generation);
+            return;
+          }
+          roomStart = session.nativeGameStart(generation);
+          if (roomStart == null) {
+            _notice(context.strings.roomPrepareError);
+            return;
+          }
+          if (!session.watching) _launchedRun = session.snapshot?.serial;
+        }
+      }
+      run = roomStart?['run'] as int?;
+      if (run != null) session.bindNativeGame(run);
       final result = await widget.launcher.start(
         game,
         multiplayer: true,
+        roomStart: roomStart,
         isActive: () =>
             _stillInRoom(game) &&
+            (run == null ||
+                session.snapshot?.serial == run &&
+                    session.snapshot?.waiting == false) &&
             session.localSeat == seat &&
             (seat != null || session.watching && session.watchReady) &&
             (!session.restrictsLocalMovement ||
@@ -292,15 +340,23 @@ class _RoomPageState extends State<RoomPage> {
           return prepared;
         },
       );
+      returned = result == GameLaunchStatus.started;
       if (mounted &&
           !_leaving &&
           result == GameLaunchStatus.nativeRuntimeUnavailable) {
         _notice(context.strings.runtimeUnavailable);
       }
+    } on PlatformException catch (error) {
+      returned = error.code == 'game_failed';
+      if (mounted && !_leaving) _notice(context.strings.roomPrepareError);
     } on Exception {
       if (mounted && !_leaving) _notice(context.strings.roomPrepareError);
     } finally {
-      if (mounted) setState(() => _launching = false);
+      if (run != null) session.unbindNativeGame(run, returned: returned);
+      if (mounted) {
+        setState(() => _launching = false);
+        _onRoomStart();
+      }
     }
   }
 
@@ -1019,136 +1075,4 @@ class _RoomPageState extends State<RoomPage> {
       ],
     ),
   );
-
-  Widget _actions(
-    BuildContext context,
-    RoomSession room,
-    RoomSnapshot snapshot,
-  ) {
-    final connected = room.connected && !_leaving;
-    final seated = room.localSeat != null;
-    final strings = context.strings;
-    final watchLabel = room.watching
-        ? strings.roomLeaveSpectator
-        : strings.roomWatch;
-    final watch = connected && (!seated || snapshot.waiting)
-        ? room.watching
-              ? room.stopSpectating
-              : room.spectate
-        : null;
-    final width = MediaQuery.sizeOf(context).width;
-    final narrow = width <= 370;
-    const compactPadding = EdgeInsets.symmetric(horizontal: 12);
-    final launchLabel = room.watching
-        ? strings.roomWatchGame
-        : strings.startGame;
-    final safePadding = MediaQuery.paddingOf(context);
-    final available =
-        width -
-        math.max(_roomGutter, safePadding.left) -
-        math.max(_roomGutter, safePadding.right);
-    const spacing = 8.0;
-    const iconTarget = 48.0;
-    final launchButtonWidth = narrow
-        ? roomButtonWidth(context, launchLabel, compactPadding.horizontal + 26)
-        : 0.0;
-    final leaveSeatWidth = roomButtonWidth(
-      context,
-      strings.roomLeaveSeat,
-      compactPadding.horizontal,
-    );
-    final compactLeaveSeat =
-        narrow &&
-        seated &&
-        snapshot.waiting &&
-        leaveSeatWidth + launchButtonWidth + iconTarget + 2 * spacing >
-            available;
-    final textOnlyLaunch =
-        compactLeaveSeat &&
-        launchButtonWidth + 2 * (iconTarget + spacing) > available;
-    final launch = connected && !_launching ? () => _launch(room) : null;
-    final colors = Theme.of(context).colorScheme;
-    final secondary = TextButton.styleFrom(
-      foregroundColor: colors.onSurface,
-      padding: compactPadding,
-      minimumSize: const Size(0, 44),
-      shape: LauncherShape.sm,
-    );
-    final primary = FilledButton.styleFrom(
-      padding: compactPadding,
-      minimumSize: const Size(0, 44),
-      shape: LauncherShape.sm,
-    );
-    return Material(
-      color: colors.surfaceContainerLow,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.symmetric(
-          horizontal: _roomGutter,
-          vertical: 6,
-        ),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints.tightFor(width: _roomMaxWidth),
-            child: Wrap(
-              alignment: width >= 820
-                  ? WrapAlignment.end
-                  : WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: spacing,
-              runSpacing: 4,
-              children: [
-                if (seated && snapshot.waiting)
-                  if (compactLeaveSeat)
-                    IconButton(
-                      tooltip: strings.roomLeaveSeat,
-                      onPressed: connected ? room.standUp : null,
-                      style: IconButton.styleFrom(
-                        foregroundColor: colors.onSurface,
-                      ),
-                      icon: const Icon(Icons.event_seat_outlined),
-                    )
-                  else
-                    TextButton(
-                      onPressed: connected ? room.standUp : null,
-                      style: secondary,
-                      child: Text(strings.roomLeaveSeat),
-                    ),
-                if (narrow && seated)
-                  IconButton(
-                    tooltip: watchLabel,
-                    onPressed: watch,
-                    style: IconButton.styleFrom(
-                      foregroundColor: colors.onSurface,
-                    ),
-                    icon: const Icon(LucideIcons.eye),
-                  )
-                else
-                  TextButton(
-                    onPressed: watch,
-                    style: secondary,
-                    child: Text(watchLabel),
-                  ),
-                if (seated || room.watching && room.watchReady)
-                  if (textOnlyLaunch)
-                    FilledButton(
-                      onPressed: launch,
-                      style: primary,
-                      child: Text(launchLabel),
-                    )
-                  else
-                    FilledButton.icon(
-                      onPressed: launch,
-                      style: width < 500 ? primary : null,
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text(launchLabel),
-                    ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

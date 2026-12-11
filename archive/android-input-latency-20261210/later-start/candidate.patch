@@ -1,0 +1,35 @@
+--- a/common/include/eagler/presentation/SdlPresentationPacer.hpp
++++ b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+@@ -85,7 +85,8 @@
+ #ifdef EAGLER_INPUT_LATENCY_PROBE
+         experiment_mode=input_probe::mode.load(std::memory_order_relaxed);
+ #endif
+-        const EGLnsecsANDROID margin=period*(experiment_mode==1?100:95)/100;
++        const int margin_percent=experiment_mode==3?80:experiment_mode==4?70:experiment_mode==5?85:experiment_mode==1?100:95;
++        const EGLnsecsANDROID margin=period*margin_percent/100;
+         auto target=values[0]-margin;
+         while(target<last_target_+period/2||target<now-period)target+=period;
+         if(target-now>period*2) {
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -145,7 +145,8 @@
+ 
+     @Override protected void main() {
+         String pacingMode=getIntent().getStringExtra("pacingMode");
+-        configureLatencyProbe("deadline100".equals(pacingMode)?1:"deadline95-now".equals(pacingMode)?2:0,latencyProbe);
++        int mode="deadline100".equals(pacingMode)?1:"deadline95-now".equals(pacingMode)?2:"deadline80-now".equals(pacingMode)?3:"deadline70-now".equals(pacingMode)?4:"deadline85-now".equals(pacingMode)?5:0;
++        configureLatencyProbe(mode,latencyProbe);
+         int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+         android.util.Log.i("NativeGame", "Game main returned " + code);
+         preferenceWriter.shutdown();
+--- a/ports/th10/portable/sdl/Renderer.cpp
++++ b/ports/th10/portable/sdl/Renderer.cpp
+@@ -367,7 +367,7 @@
+ #else
+ #ifdef __ANDROID__
+ #ifdef EAGLER_INPUT_LATENCY_PROBE
+- if(eagler::presentation::input_probe::mode.load(std::memory_order_relaxed)==2){
++ if(eagler::presentation::input_probe::mode.load(std::memory_order_relaxed)>=2){
+   static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
+   static const auto currentSurface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
+   if(!setTime||!currentSurface||!setTime(reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay()),currentSurface(EGL_DRAW),eagler::presentation::input_probe::Now())){

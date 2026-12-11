@@ -25,5 +25,7 @@ NativeRuntime ReadNativeRuntime(const std::filesystem::path& root,
 // CMake desktop installation layout: PACKAGE/bin/program. Other application
 // layouts supply their root and module through ReadNativeRuntime.
 NativeRuntime ReadDesktopNativeRuntime(std::string_view product, std::string_view target);
+NativeRuntime ReadAndroidRoomRuntime(const char* asset);
+std::array<std::uint32_t, 2> RoomSessionIdentity(std::string_view identity);
 
 }

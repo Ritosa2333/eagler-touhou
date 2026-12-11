@@ -56,7 +56,7 @@ Windows 复用 SDL 高精度等待，在等待之后取得输入，再推进逻�
 
 延迟验收分别记录逻辑频率、呈现频率、实际显示刷新率与同步方式。锁 60 帧时可先以 PresentMon `AllInputToPhotonLatency` 中位数约 14 ms 为候选目标，同时报告 P95、P99、有效样本数、丢帧和实际显示间隔。该目标尚待锁 60 实测确认。此指标将取得的输入关联到呈现帧，不能验证人物首次响应，也不含完整输入设备与面板耗时。物理输入到首次响应的结论需高速摄影或等效测量，刷新周期不作为延迟下限。[PresentMon 实现](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/IntelPresentMon/CommonUtilities/mc/MetricsCalculatorInput.cpp)
 
-Android 非同步实验已[归档暂停](../../archive/android-unsynchronized-20261208/README.md)。当前默认同步策略按真实显示间隔和游戏响应验收。实战工作预算、交换阻塞和最终显示间隔分别报告；同步交换的主动等待不解释为逻辑或绘制超预算。
+Android 默认同步，交换间隔 `0` 配合合成期限的 deadline 调度继续作为实验候选。已有[非同步归档](../../archive/android-unsynchronized-20261208/README.md)、[osu! 同步对照](../../archive/android-osu-sync-20261210/README.md)和[输入到首次响应测量](../../archive/android-input-latency-20261210/README.md)。候选先关联输入、人物实际绘制位置与最终显示时间，再比较等待方式。实战工作预算、交换阻塞和显示间隔分别报告，同步交换的主动等待单独计量。
 
 Windows 直接链接 GLES 函数的 15 个入口在 SDL 初始化前共用 `SelectLinkedGlesDriver()`，使创建的上下文与链接库一致。SDL 默认可能使用桌面 GL 的 ES profile，直接调用另一个 GLES 库会启动失败。th12 由 `SDL_GL_GetProcAddress` 解析函数，沿用原有后端尝试。[共用选择](../../common/include/eagler/presentation/SdlLinkedGles.hpp) | [SDL 接口约定](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER)
 

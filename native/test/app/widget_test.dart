@@ -134,6 +134,7 @@ class RecordingGameLauncher implements GameLauncher {
     required String? dataPath,
     required String? userDataPath,
     required String? replayPath,
+    Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
     lastOptions = preferences;

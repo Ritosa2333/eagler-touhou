@@ -1,7 +1,10 @@
 #if TH09_NATIVE_OVERLAY
-#include "../../desktop/ImGuiOverlay.hpp"
+#include "../../desktop/DesktopOverlay.hpp"
 #endif
 #include "Renderer.hpp"
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #ifndef __EMSCRIPTEN__
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -415,13 +418,13 @@ void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
 bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);TH09_PERF_SCOPE(blit_cost,GpuBlit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
  int gameX=0,gameBottom=0,gameWidth=640,gameTop=480;
-#if TH09_NATIVE_OVERLAY
+#if TH09_NATIVE_OVERLAY || (defined(__ANDROID__) && TH09_NATIVE_ROOM)
  int windowHeight=480;
 #endif
 #ifndef __EMSCRIPTEN__
  int pixelsWide=0,pixelsHigh=0;
  if(SDL_GetWindowSizeInPixels(window,&pixelsWide,&pixelsHigh)){
- #if TH09_NATIVE_OVERLAY
+ #if TH09_NATIVE_OVERLAY || (defined(__ANDROID__) && TH09_NATIVE_ROOM)
     windowHeight=pixelsHigh;
  #endif
     const int scale=std::min(pixelsWide/4,pixelsHigh/3);
@@ -438,6 +441,9 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  }
 #endif
  glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+ eagler::overlay::DrawRoomChat(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
+#endif
  TH09_PERF_STOP(blit_cost);
 #if TH09_NATIVE_OVERLAY
  #if TH09_PROFILE_OVERLAY

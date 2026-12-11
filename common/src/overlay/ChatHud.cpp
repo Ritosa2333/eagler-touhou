@@ -1,0 +1,231 @@
+#include <eagler/overlay/ChatHud.hpp>
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <chrono>
+#include <cmath>
+#include <utility>
+
+namespace eagler::overlay {
+
+std::string CompactHudText(const std::string& text, unsigned budget) {
+    const char* character = text.c_str();
+    unsigned used = 0;
+    while (*character) {
+        const char* next = character;
+        const auto code = SDL_StepUTF8(&next,nullptr);
+        const bool combining = (code >= 0x0300 && code <= 0x036f) || (code >= 0x3099 && code <= 0x309a) ||
+            (code >= 0xfe00 && code <= 0xfe0f) || code == 0x200d;
+        const bool wide = (code >= 0x1100 && code <= 0x115f) || (code >= 0x2329 && code <= 0x232a) ||
+            (code >= 0x2e80 && code <= 0xa4cf && code != 0x303f) || (code >= 0xac00 && code <= 0xd7a3) ||
+            (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe10 && code <= 0xfe6f) ||
+            (code >= 0xff01 && code <= 0xff60) || (code >= 0xffe0 && code <= 0xffe6) ||
+            (code >= 0x1f300 && code <= 0x1faff) || (code >= 0x20000 && code <= 0x3fffd);
+        used += combining ? 0 : wide ? 2 : 1;
+        if (used > budget || code < 0x20) return std::string(text.c_str(),character) + "...";
+        character = next;
+    }
+    return text;
+}
+
+namespace {
+constexpr auto hudWindow = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing;
+constexpr auto hudWhite = IM_COL32(245,245,249,255);
+constexpr float hudLabelSize = 10.f;
+
+}
+
+void DrawHudText(ImDrawList& draw, ImVec2 at, float size, ImU32 color, std::string_view text,
+                 const ImFont* font) {
+    if (text.empty()) return;
+    if (!font) font = ImGui::GetFont();
+    const float stroke = std::max(1.f,std::round(size / 13.f));
+    at = {std::round(at.x),std::round(at.y)};
+    const auto* end = text.data() + text.size();
+    constexpr int neighbors[][2]{{-1,0},{1,0},{0,-1},{0,1}};
+    for (const auto& offset : neighbors)
+        draw.AddText(font,size,{at.x + offset[0] * stroke,at.y + offset[1] * stroke},
+            IM_COL32_BLACK,text.data(),end);
+    draw.AddText(font,size,at,color,text.data(),end);
+}
+
+namespace {
+struct ChatRow { std::string_view text; float width; };
+
+std::vector<ChatRow> layoutChatText(const ImFont& font, std::string_view text, float size, float width, size_t maxRows) {
+    std::vector<ChatRow> rows;
+    const auto* line = text.data();
+    const auto* end = line + text.size();
+    while (line < end && rows.size() < maxRows) {
+        const auto* paragraphEnd = std::find(line,end,'\n');
+        auto* lineEnd = paragraphEnd;
+        float lineWidth = font.CalcTextSizeA(size,width + 1,0,line,paragraphEnd,&lineEnd).x;
+        if (lineEnd < paragraphEnd) {
+            lineEnd = font.CalcWordWrapPositionA(size / font.FontSize,line,paragraphEnd,width);
+            if (lineEnd == line) SDL_StepUTF8(&lineEnd,nullptr);
+            lineWidth = font.CalcTextSizeA(size,FLT_MAX,0,line,lineEnd).x;
+        }
+        rows.push_back({{line,static_cast<size_t>(lineEnd - line)},lineWidth});
+        line = lineEnd;
+        while (line < paragraphEnd && (*line == ' ' || *line == '\t')) ++line;
+        if (line == paragraphEnd && line < end) ++line;
+    }
+    return rows;
+}
+}
+
+ChatHudHitboxes ChatHud::Draw(const HudRect& canvas, float right, float bottom, float scale,
+                           const std::vector<ChatHudMessage>& messages, const ImFont* font, bool expanded,
+                           const Picker& drawPicker) {
+    if (!font) font = ImGui::GetFont();
+    ChatHudHitboxes hit;
+    const float textSize = 13 * scale, padX = 8 * scale;
+    const float senderSize = hudLabelSize * scale;
+    const float pickerWidth = 282 * scale, maxWidth = 216 * scale;
+    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    struct ChatBlock {
+        std::string sender;
+        std::string_view text;
+        float senderWidth;
+        std::vector<ChatRow> rows;
+    };
+    const float scrollWidth = 11 * scale;
+    const float scrollReserve = expanded ? scrollWidth + 4 * scale : 0.f;
+    std::vector<ChatBlock> blocks;
+    float width = (expanded ? 112 : 84) * scale;
+    for (auto line = messages.rbegin(); line != messages.rend(); ++line) {
+        if (!expanded && (blocks.size() == 5 || (line->expiresAt && line->expiresAt <= now))) break;
+        auto sender = CompactHudText(line->sender,24);
+        const float senderWidth = font->CalcTextSizeA(senderSize,FLT_MAX,0,sender.c_str()).x;
+        const float messageWidth = font->CalcTextSizeA(textSize,maxWidth,0,line->text.c_str()).x;
+        const float entryWidth = 2 * padX + 2 * scale + scrollReserve + std::max(senderWidth,messageWidth);
+        width = std::min(maxWidth,std::max(width,entryWidth));
+        blocks.push_back({std::move(sender),line->text,senderWidth,{}});
+    }
+    const float viewportLimit = 132 * scale;
+    const float gap = 3 * scale;
+    const float textWidth = width - 2 * padX - scrollReserve;
+    float logHeight = 0;
+    size_t fitted = 0;
+    for (auto& block : blocks) {
+        const float remaining = viewportLimit - logHeight - senderSize - scale - gap;
+        if (!expanded && remaining < textSize) break;
+        const size_t maxRows = expanded ? block.text.size() : static_cast<size_t>(remaining / textSize);
+        block.rows = layoutChatText(*font,block.text,textSize,textWidth,maxRows);
+        logHeight += senderSize + scale + block.rows.size() * textSize + gap;
+        ++fitted;
+    }
+    blocks.resize(fitted);
+    const float historyHeight = std::min(logHeight,viewportLimit);
+    const float topPad = (historyHeight > 0 ? 4 : 1) * scale;
+    const float headerHeight = 14 * scale;
+    const float frameHeight = topPad + historyHeight + headerHeight + scale;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{padX,scale});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize,{0,0});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{4 * scale,2 * scale});
+    ImGui::SetNextWindowPos({right - width,bottom - frameHeight});
+    ImGui::SetNextWindowSize({width,frameHeight});
+    ImGui::Begin("##hud-chat",nullptr,hudWindow | ImGuiWindowFlags_NoBackground);
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto pos = ImGui::GetWindowPos();
+    const ImVec2 start{pos.x + padX,pos.y + topPad};
+    const ImVec2 header{start.x,start.y + historyHeight};
+    const float hintSize = 11 * scale;
+    const float hintX = pos.x + width - 6 * scale - font->CalcTextSizeA(hintSize,FLT_MAX,0,"[Alt]").x;
+    const float titleX = hintX - 4 * scale - font->CalcTextSizeA(textSize,FLT_MAX,0,"Chat").x;
+    const float lineX = std::floor(pos.x + 3 * scale) + .5f;
+    const float endX = std::floor(pos.x + width - 3 * scale) + .5f;
+    const float hookY = std::floor(header.y + 11 * scale) + .5f;
+    const float borderY = std::floor(pos.y + 2 * scale) + .5f;
+    const ImVec2 frame[]{{lineX + 4 * scale,hookY},{lineX + scale,hookY},
+        {lineX,hookY - scale},{lineX,borderY + scale},{lineX + scale,borderY},
+        {endX - scale,borderY},{endX,borderY + scale},{endX,hookY - scale},
+        {endX - scale,hookY},{endX - 4 * scale,hookY}};
+    // The outside stroke extends beyond the window's text clipping rectangle.
+    draw->PushClipRect(canvas.min,canvas.max,false);
+    draw->AddRectFilled({lineX,borderY},{endX,hookY},IM_COL32(8,9,13,66));
+    draw->AddPolyline(frame,IM_ARRAYSIZE(frame),IM_COL32(37,24,29,255),ImDrawFlags_None,3 * scale);
+    draw->AddPolyline(frame,IM_ARRAYSIZE(frame),IM_COL32(231,195,185,255),ImDrawFlags_None,std::max(1.f,scale));
+    draw->PopClipRect();
+
+    const auto drawLog = [&](ImDrawList& log, float y, float rightEdge) {
+        for (auto block = blocks.rbegin(); block != blocks.rend(); ++block) {
+            DrawHudText(log,{rightEdge - block->senderWidth,y},senderSize,hudWhite,block->sender,font);
+            y += senderSize + scale;
+            for (const auto& row : block->rows) {
+                DrawHudText(log,{rightEdge - row.width,y},textSize,IM_COL32(239,192,138,255),row.text,font);
+                y += textSize;
+            }
+            y += gap;
+        }
+    };
+    if (expanded && historyHeight > 0) {
+        const float scrollMax = logHeight - historyHeight;
+        float thumb = scrollMax - std::clamp(chatScroll,0.f,scrollMax);
+        bool movedThumb = false;
+        if (scrollMax > 0) {
+            ImGui::SetCursorScreenPos(start);
+            ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize,historyHeight * historyHeight / logHeight);
+            ImGui::PushStyleColor(ImGuiCol_FrameBg,IM_COL32(32,33,39,219));
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,IM_COL32(45,47,55,235));
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive,IM_COL32(45,47,55,235));
+            ImGui::PushStyleColor(ImGuiCol_SliderGrab,IM_COL32(174,151,143,255));
+            ImGui::PushStyleColor(ImGuiCol_SliderGrabActive,IM_COL32(231,195,185,255));
+            movedThumb = ImGui::VSliderFloat("##history-scroll",{scrollWidth,historyHeight},&thumb,0,scrollMax,"");
+            ImGui::PopStyleColor(5);
+            ImGui::PopStyleVar();
+        }
+        ImGui::SetCursorScreenPos({start.x + scrollReserve,start.y});
+        ImGui::BeginChild("##history",{textWidth,historyHeight},false,ImGuiWindowFlags_NoScrollbar);
+        hit.history = {start,{start.x + scrollReserve + textWidth,start.y + historyHeight}};
+        const float currentScroll = ImGui::GetScrollY();
+        const bool follow = ImGui::IsWindowAppearing() || currentScroll >= ImGui::GetScrollMaxY() - scale;
+        drawLog(*ImGui::GetWindowDrawList(),ImGui::GetCursorScreenPos().y,start.x + scrollReserve + textWidth);
+        ImGui::Dummy({0,logHeight});
+        if (movedThumb) ImGui::SetScrollY(scrollMax - thumb);
+        else if (follow) ImGui::SetScrollHereY(1.f);
+        chatScroll = movedThumb ? scrollMax - thumb : currentScroll;
+        ImGui::EndChild();
+    } else {
+        drawLog(*draw,start.y,start.x + textWidth);
+    }
+    ImGui::SetCursorScreenPos(header);
+    const bool pressed = ImGui::InvisibleButton("Chat [Alt]",{width - 2 * padX,headerHeight});
+    hit.toggle = {{pos.x,header.y},{pos.x + width,bottom}};
+    DrawHudText(*draw,{titleX,header.y},textSize,ImGui::IsItemHovered() ? hudWhite :
+        IM_COL32(248,223,218,255),"Chat",font);
+    DrawHudText(*draw,{hintX,header.y + scale},hintSize,IM_COL32(207,194,190,255),"[Alt]",font);
+    ImGui::End();
+    ImGui::PopStyleVar(3);
+
+    if (expanded && drawPicker) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{padX,5 * scale});
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{4 * scale,4 * scale});
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,2 * scale);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.07f,.08f,.10f,.90f));
+        ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.23f,.26f,.31f,1.f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.35f,.38f,.43f,1.f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.42f,.45f,.51f,1.f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(.16f,.19f,.23f,1.f));
+        ImGui::SetNextWindowPos({right,pos.y - 3 * scale},ImGuiCond_Always,{1,1});
+        ImGui::SetNextWindowSize({pickerWidth,0});
+        ImGui::Begin("##hud-chat-picker",nullptr,hudWindow | ImGuiWindowFlags_AlwaysAutoResize);
+        ImGui::SetWindowFontScale(.74f * scale);
+        drawPicker(pickerWidth,scale);
+        const auto picker = ImGui::GetWindowPos();
+        const auto size = ImGui::GetWindowSize();
+        hit.picker = {picker,{picker.x + size.x,picker.y + size.y}};
+        ImGui::End();
+        ImGui::PopStyleColor(5);
+        ImGui::PopStyleVar(3);
+    }
+    hit.togglePressed = pressed;
+    return hit;
+}
+
+} // namespace eagler::overlay

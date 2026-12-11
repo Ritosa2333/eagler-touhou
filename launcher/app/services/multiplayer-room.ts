@@ -52,6 +52,7 @@ import { errorText } from './error-text';
 import {isAbortError} from './abort-signals';
 import type {RoomActionSound} from './room-action-audio';
 import type {RuntimeService} from './runtime';
+import {roomHandoffSocket} from './room-handoff-socket';
 
 export type RoomSocket = DirectorySocket & {
   addEventListener(type: 'open', listener: () => void): void;
@@ -237,6 +238,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
+  let handoff: ReturnType<typeof roomHandoffSocket> | null = null;
   let restartVoteSupported = false;
   let unsubscribeRoomReturn: (() => void) | null = null;
   let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; sentSocket: RoomSocket | null} | null = null;
@@ -455,6 +457,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     reconnectAttempt = 0;
     const previous = socket;
     socket = null;
+    handoff = null;
     socketRoom = '';
     state.connected = false;
     state.listenTogetherSupported = false;
@@ -628,7 +631,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         previous.close(1000, 'replace lobby socket');
       } catch {}
     }
-    const next = ports.createSocket(relay.url);
+    handoff = roomHandoffSocket(ports.createSocket(relay.url), relay.url, ports.createSocket);
+    const next = handoff.socket;
     state.directorySupported = false;
     state.controlModesSupported = false;
     state.globalRoomCodes = false;
@@ -856,6 +860,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       const wasConnected = state.connected;
       ports.network.reset(true);
       socket = null;
+      handoff = null;
       state.connected = false;
       state.listenTogetherSupported = false;
       if ([4004, 4007, 4008, 4009, 4010].includes(event.code)) {
@@ -1836,6 +1841,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     send({ type: 'activity' });
   }
   return {
+    transferRoomToGame(serial: number, createSocket: (url: string) => RoomSocket) {
+      return handoff?.toGame(serial, createSocket) ?? Promise.resolve(false);
+    },
+    async restoreRoomOwner(serial: number, graceful: boolean) {
+      const connection = handoff;
+      const run = returnedRun;
+      if (connection && (!graceful || !await connection.toLobby(serial))) connection.releaseGame();
+      if (run && returnedRun === run && run.serial === serial) {
+        run.returned = true;
+        reportRoomReturn();
+      }
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

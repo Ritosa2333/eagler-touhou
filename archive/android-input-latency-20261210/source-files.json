@@ -1,0 +1,14 @@
+{
+  "common/include/eagler/presentation/SdlPresentationPacer.hpp": "13721c79131b979095e5f92accfea70075619dc08f305c84d7622c22b0851201",
+  "common/include/eagler/presentation/AndroidPresentTrace.hpp": "257ee357c61fa35dfe4212479f89cee5bc165a329f2f9cb88cfe77c3be428bc3",
+  "common/android/CMakeLists.txt": "2324522142f5b769780ebbc21c7cff67040995c25456d86d99b946c9000c3420",
+  "common/android/TouchHost.cpp": "c9fb3783d30dff5cfab7fec70fa05928993f7fc9f01f1c358e799aeb9a0218fd",
+  "ports/th10/portable/sdl/Renderer.hpp": "ae32fac38fefbd04503fc8cc9f2718117a7112869167c2902a3bfd33755ef2b4",
+  "ports/th10/web/cpp/platform/WorldPlayer.cpp": "de1e84db5acbdf702f33014698a05e4bb8406d822091e4ba214fb0b17b16ad10",
+  "native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java": "add8bb985a04d4c05bff2fe7b331ac8c6887c199184ffd6683e22548e3ae00c7",
+  "native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java": "606bb9845789be41ba5da5bbd4ebc76bcd049a23b158261384be075c11ad2172",
+  "common/src/input/NativeTouch.cpp": "a2065c6fa3ad16675d6f616d5d66d2bef82a8fc673266804e73a651698a69966",
+  "ports/th10/portable/sdl/Renderer.cpp": "2f48a165b606851ed3f0573e87702c574f25dfcc9299cb1ab0ceec3490802d86",
+  "ports/th10/web/cpp/sdl/ApplicationHost.cpp": "0a738625682de5fc3bdfe0a169d19f26e324006b3ca0742648b2cd117e38e172",
+  "common/include/eagler/presentation/InputLatencyProbe.hpp": "6ac1fae2a3912ecc01d6456d445192dc270cc7121d42ca8103928417182dd26d"
+}

@@ -1,0 +1,877 @@
+{
+  "build": {
+    "baseCommit": "a85b4c65a6960b07f0cc7e986933fa1e282c3635",
+    "command": [
+      ":app:assembleRelease",
+      ":app:assembleReleaseAndroidTest",
+      "-Ptarget-platform=android-arm64",
+      "--offline",
+      "--console=plain",
+      "--max-workers=2",
+      "-Dorg.gradle.jvmargs=-Xmx1536m"
+    ],
+    "seconds": 93.99208990000079,
+    "artifacts": [
+      {
+        "file": "th10-osu-sync.apk",
+        "bytes": 56550603,
+        "sha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1"
+      },
+      {
+        "file": "th10-osu-sync-test.apk",
+        "bytes": 10008,
+        "sha256": "a439a19ff30b97f3b0cdfe6e3a6cb2b322d74248646b30ef083c9c64e6e87c21"
+      }
+    ]
+  },
+  "temporary": true,
+  "device": "TYH212U | Android 11 | Mali-G57 | arm64 | landscape 2400x1080",
+  "cases": {
+    "osu-60-first": {
+      "case": "osu-60-first",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "osu-sync",
+      "requestedHz": 60,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2098,
+        "p50Ms": 16.658577,
+        "p95Ms": 16.678769,
+        "p99Ms": 16.729924,
+        "maxMs": 33.32477
+      },
+      "knownLongIntervals": 2,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 35 seconds, captured approximately 22..57 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 17:54:24.030 17520 17559 I SDL/APP : Android osu pacing: swap_interval=1; presentation_time=now; choreographer=on"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 106.67726480000056,
+      "recomputedIntervals": {
+        "count": 2098,
+        "p50Ms": 16.658577,
+        "p95Ms": 16.678769,
+        "p99Ms": 16.729924,
+        "maxMs": 33.32477
+      },
+      "observedSeconds": 34.983494552,
+      "recomputedLong": 2,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 35.19986659,
+        "hz": 59.65931702129215
+      },
+      "cpuWork": {
+        "count": 2114,
+        "p50Ms": 16.6284235,
+        "p95Ms": 17.218846,
+        "p99Ms": 17.48773,
+        "maxMs": 18.000039
+      },
+      "cpuOver16_67Ms": 768,
+      "allGameplayCpuWork": {
+        "count": 4084,
+        "p50Ms": 16.628635,
+        "p95Ms": 17.134807,
+        "p99Ms": 17.429654,
+        "maxMs": 18.417
+      },
+      "allGameplayCpuOver16_67Ms": 1419,
+      "frameStartToScanoutProxy": {
+        "count": 2112,
+        "p50Ms": 31.6823655,
+        "p95Ms": 32.002615,
+        "p99Ms": 32.060615,
+        "maxMs": 48.6285
+      },
+      "gpuCompleteToScanout": {
+        "count": 2112,
+        "p50Ms": 23.227577,
+        "p95Ms": 25.7635,
+        "p99Ms": 26.737846,
+        "maxMs": 31.066423
+      },
+      "presentTrace": {
+        "selectedSubmissions": 2114,
+        "knownPresented": 2112,
+        "queryErrors": 2
+      },
+      "cpuPresentSequenceMatched": true,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 2,
+          "transition": 0,
+          "unmatched": 0
+        },
+        "examplesLimitedTo": 10,
+        "examples": [
+          {
+            "gapMs": 33.321077,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1847",
+            "stage": "4",
+            "cursor": "1848",
+            "interveningCpuFrames": [
+              {
+                "stage": "4",
+                "stage_frame": "1848",
+                "work_ns": "14709000",
+                "interval_ns": "17939731",
+                "texture_upload_bytes": "0",
+                "program_compiles": "0",
+                "draw_batches": "56"
+              }
+            ]
+          },
+          {
+            "gapMs": 33.32477,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1856",
+            "stage": "4",
+            "cursor": "1857",
+            "interveningCpuFrames": [
+              {
+                "stage": "4",
+                "stage_frame": "1857",
+                "work_ns": "17899000",
+                "interval_ns": "16728846",
+                "texture_upload_bytes": "0",
+                "program_compiles": "0",
+                "draw_batches": "62"
+              }
+            ]
+          }
+        ]
+      },
+      "processCpuCoresAverage": 0.4344847273761879
+    },
+    "osu-60-long": {
+      "case": "osu-60-long",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "osu-sync",
+      "requestedHz": 60,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 180,
+      "tailSeconds": 180,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 10797,
+        "p50Ms": 16.658654,
+        "p95Ms": 16.67873,
+        "p99Ms": 16.727231,
+        "maxMs": 49.97323
+      },
+      "knownLongIntervals": 7,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 180 seconds, captured approximately 22..202 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 18:01:46.873 21324 21362 I SDL/APP : Android osu pacing: swap_interval=1; presentation_time=now; choreographer=on"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 206.94361390000086,
+      "recomputedIntervals": {
+        "count": 10797,
+        "p50Ms": 16.658654,
+        "p95Ms": 16.67873,
+        "p99Ms": 16.727231,
+        "maxMs": 49.97323
+      },
+      "observedSeconds": 179.997765872,
+      "recomputedLong": 7,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 35.23335009,
+        "hz": 59.6026206601349
+      },
+      "cpuWork": {
+        "count": 2116,
+        "p50Ms": 16.630712,
+        "p95Ms": 17.232461,
+        "p99Ms": 17.538846,
+        "maxMs": 18.157731
+      },
+      "cpuOver16_67Ms": 787,
+      "allGameplayCpuWork": {
+        "count": 9055,
+        "p50Ms": 16.629154,
+        "p95Ms": 17.170731,
+        "p99Ms": 17.484692,
+        "maxMs": 21.75873
+      },
+      "allGameplayCpuOver16_67Ms": 3297,
+      "frameStartToScanoutProxy": {
+        "count": 2116,
+        "p50Ms": 31.681058,
+        "p95Ms": 31.999846,
+        "p99Ms": 32.061692,
+        "maxMs": 32.879961
+      },
+      "gpuCompleteToScanout": {
+        "count": 2116,
+        "p50Ms": 23.241904,
+        "p95Ms": 25.909462,
+        "p99Ms": 26.801269,
+        "maxMs": 27.85973
+      },
+      "presentTrace": {
+        "selectedSubmissions": 2116,
+        "knownPresented": 2116,
+        "queryErrors": 0
+      },
+      "cpuPresentSequenceMatched": false,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 0,
+          "transition": 3,
+          "unmatched": 4
+        },
+        "examplesLimitedTo": 10,
+        "examples": [
+          {
+            "gapMs": 33.324807,
+            "classification": "transition",
+            "previousStage": "4",
+            "previousCursor": "3001",
+            "stage": "4",
+            "cursor": "3001",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 49.97323,
+            "classification": "transition",
+            "previousStage": "3",
+            "previousCursor": "3001",
+            "stage": "3",
+            "cursor": "0",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 33.313961,
+            "classification": "transition",
+            "previousStage": "3",
+            "previousCursor": "0",
+            "stage": "3",
+            "cursor": "0",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 33.332769,
+            "classification": "unmatched",
+            "previousStage": null,
+            "previousCursor": null,
+            "stage": null,
+            "cursor": null,
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 33.315269,
+            "classification": "unmatched",
+            "previousStage": null,
+            "previousCursor": null,
+            "stage": null,
+            "cursor": null,
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 33.314308,
+            "classification": "unmatched",
+            "previousStage": null,
+            "previousCursor": null,
+            "stage": null,
+            "cursor": null,
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 33.294039,
+            "classification": "unmatched",
+            "previousStage": null,
+            "previousCursor": null,
+            "stage": null,
+            "cursor": null,
+            "interveningCpuFrames": []
+          }
+        ]
+      },
+      "processCpuCoresAverage": 0.3577574243685355
+    },
+    "osu-90-long": {
+      "case": "osu-90-long",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "osu-sync",
+      "requestedHz": 90,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 180,
+      "tailSeconds": 180,
+      "displayPeriodsNs": [
+        11111111
+      ],
+      "intervals": {
+        "count": 16059,
+        "p50Ms": 11.121307,
+        "p95Ms": 11.147,
+        "p99Ms": 11.279231,
+        "maxMs": 44.482923
+      },
+      "knownLongIntervals": 119,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 180 seconds, captured approximately 22..202 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 18:05:17.699 23644 23681 I SDL/APP : Android osu pacing: swap_interval=1; presentation_time=now; choreographer=on"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 206.3723342000012,
+      "recomputedIntervals": {
+        "count": 16059,
+        "p50Ms": 11.121307,
+        "p95Ms": 11.147,
+        "p99Ms": 11.279231,
+        "maxMs": 44.482923
+      },
+      "observedSeconds": 179.998024679,
+      "recomputedLong": 119,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 34.997950937,
+        "hz": 60.00351288508923
+      },
+      "cpuWork": {
+        "count": 3146,
+        "p50Ms": 11.102538,
+        "p95Ms": 11.921231,
+        "p99Ms": 13.469231,
+        "maxMs": 19.252231
+      },
+      "cpuOver16_67Ms": 9,
+      "allGameplayCpuWork": {
+        "count": 13487,
+        "p50Ms": 11.099154,
+        "p95Ms": 11.717231,
+        "p99Ms": 12.096462,
+        "maxMs": 20.831923
+      },
+      "allGameplayCpuOver16_67Ms": 11,
+      "frameStartToScanoutProxy": {
+        "count": 3084,
+        "p50Ms": 19.8320575,
+        "p95Ms": 29.958231,
+        "p99Ms": 31.074962,
+        "maxMs": 32.851692
+      },
+      "gpuCompleteToScanout": {
+        "count": 3084,
+        "p50Ms": 12.594038,
+        "p95Ms": 16.465653,
+        "p99Ms": 20.791885,
+        "maxMs": 21.404538
+      },
+      "presentTrace": {
+        "selectedSubmissions": 3146,
+        "knownPresented": 3084,
+        "queryErrors": 62
+      },
+      "cpuPresentSequenceMatched": false,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 73,
+          "transition": 6,
+          "unmatched": 40
+        },
+        "examplesLimitedTo": 10,
+        "examples": [
+          {
+            "gapMs": 22.212269,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1159",
+            "stage": "4",
+            "cursor": "1160",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.218846,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1286",
+            "stage": "4",
+            "cursor": "1287",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.210885,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1398",
+            "stage": "4",
+            "cursor": "1400",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.224808,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1542",
+            "stage": "4",
+            "cursor": "1543",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.212615,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1609",
+            "stage": "4",
+            "cursor": "1611",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.264616,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1617",
+            "stage": "4",
+            "cursor": "1618",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.248577,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1633",
+            "stage": "4",
+            "cursor": "1634",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.223885,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1643",
+            "stage": "4",
+            "cursor": "1644",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.209885,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1716",
+            "stage": "4",
+            "cursor": "1717",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.265731,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1719",
+            "stage": "4",
+            "cursor": "1720",
+            "interveningCpuFrames": []
+          }
+        ]
+      },
+      "processCpuCoresAverage": 0.44081723295581865
+    },
+    "sdl-60-first": {
+      "case": "sdl-60-first",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "sdl-sync",
+      "requestedHz": 60,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 35,
+      "tailSeconds": 35,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 2100,
+        "p50Ms": 16.658808,
+        "p95Ms": 16.680116,
+        "p99Ms": 16.733115,
+        "maxMs": 17.0615
+      },
+      "knownLongIntervals": 0,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 35 seconds, captured approximately 22..57 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 17:56:24.679 18325 18361 I SDL/APP : Android pacing: SDL synchronous swap"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 68.71719830000075,
+      "recomputedIntervals": {
+        "count": 2100,
+        "p50Ms": 16.658808,
+        "p95Ms": 16.680116,
+        "p99Ms": 16.733115,
+        "maxMs": 17.0615
+      },
+      "observedSeconds": 34.983376321,
+      "recomputedLong": 0,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 35.484015821,
+        "hz": 59.181576589118386
+      },
+      "cpuWork": {
+        "count": 2131,
+        "p50Ms": 16.631,
+        "p95Ms": 17.930769,
+        "p99Ms": 19.604231,
+        "maxMs": 23.072077
+      },
+      "cpuOver16_67Ms": 1006,
+      "allGameplayCpuWork": {
+        "count": 2886,
+        "p50Ms": 16.6207115,
+        "p95Ms": 17.880884,
+        "p99Ms": 19.573231,
+        "maxMs": 23.072077
+      },
+      "allGameplayCpuOver16_67Ms": 1337,
+      "frameStartToScanoutProxy": {
+        "count": 2131,
+        "p50Ms": 61.722115,
+        "p95Ms": 62.464807,
+        "p99Ms": 62.716038,
+        "maxMs": 63.006846
+      },
+      "gpuCompleteToScanout": {
+        "count": 2131,
+        "p50Ms": 31.985577,
+        "p95Ms": 32.267231,
+        "p99Ms": 32.284654,
+        "maxMs": 32.672
+      },
+      "presentTrace": {
+        "selectedSubmissions": 2131,
+        "knownPresented": 2131,
+        "queryErrors": 0
+      },
+      "cpuPresentSequenceMatched": true,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 0,
+          "transition": 0,
+          "unmatched": 0
+        },
+        "examplesLimitedTo": 10,
+        "examples": []
+      },
+      "processCpuCoresAverage": 0.4201824401366349
+    },
+    "sdl-60-long": {
+      "case": "sdl-60-long",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "sdl-sync",
+      "requestedHz": 60,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 180,
+      "tailSeconds": 180,
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "intervals": {
+        "count": 10805,
+        "p50Ms": 16.658577,
+        "p95Ms": 16.679423,
+        "p99Ms": 16.732539,
+        "maxMs": 17.858038
+      },
+      "knownLongIntervals": 0,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 180 seconds, captured approximately 22..202 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 17:58:15.424 19105 19142 I SDL/APP : Android pacing: SDL synchronous swap"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 207.43908799999917,
+      "recomputedIntervals": {
+        "count": 10805,
+        "p50Ms": 16.658577,
+        "p95Ms": 16.679423,
+        "p99Ms": 16.732539,
+        "maxMs": 17.858038
+      },
+      "observedSeconds": 179.997718602,
+      "recomputedLong": 0,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 35.383493129,
+        "hz": 59.349708417534906
+      },
+      "cpuWork": {
+        "count": 2125,
+        "p50Ms": 16.638539,
+        "p95Ms": 17.830692,
+        "p99Ms": 19.6465,
+        "maxMs": 24.003384
+      },
+      "cpuOver16_67Ms": 1009,
+      "allGameplayCpuWork": {
+        "count": 9111,
+        "p50Ms": 16.635038,
+        "p95Ms": 17.669654,
+        "p99Ms": 19.435962,
+        "maxMs": 28.834808
+      },
+      "allGameplayCpuOver16_67Ms": 4299,
+      "frameStartToScanoutProxy": {
+        "count": 2125,
+        "p50Ms": 61.5315,
+        "p95Ms": 62.299577,
+        "p99Ms": 62.551962,
+        "maxMs": 62.823692
+      },
+      "gpuCompleteToScanout": {
+        "count": 2125,
+        "p50Ms": 31.974577,
+        "p95Ms": 32.264269,
+        "p99Ms": 32.280577,
+        "maxMs": 33.206731
+      },
+      "presentTrace": {
+        "selectedSubmissions": 2125,
+        "knownPresented": 2125,
+        "queryErrors": 0
+      },
+      "cpuPresentSequenceMatched": false,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 0,
+          "transition": 0,
+          "unmatched": 0
+        },
+        "examplesLimitedTo": 10,
+        "examples": []
+      },
+      "processCpuCoresAverage": 0.3602177414875904
+    },
+    "sdl-90-long": {
+      "case": "sdl-90-long",
+      "device": "TYH212U",
+      "android": "11",
+      "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+      "pacingMode": "sdl-sync",
+      "requestedHz": 90,
+      "trace": true,
+      "screenrecord": false,
+      "surfaceSeconds": 180,
+      "tailSeconds": 180,
+      "displayPeriodsNs": [
+        11111111
+      ],
+      "intervals": {
+        "count": 16182,
+        "p50Ms": 11.121192,
+        "p95Ms": 11.140077,
+        "p99Ms": 11.193961,
+        "maxMs": 22.257116
+      },
+      "knownLongIntervals": 3,
+      "measurement": "Adjacent valid entries from a single SurfaceFlinger dump. Final 180 seconds, captured approximately 22..202 seconds after launcher Play. No physical input latency measurement.",
+      "observedSdkModeLog": [
+        "12-10 18:08:47.819 26004 26041 I SDL/APP : Android pacing: SDL synchronous swap"
+      ],
+      "normalExit": true,
+      "elapsedSeconds": 206.36481400000048,
+      "recomputedIntervals": {
+        "count": 16182,
+        "p50Ms": 11.121192,
+        "p95Ms": 11.140077,
+        "p99Ms": 11.193961,
+        "maxMs": 22.257116
+      },
+      "observedSeconds": 179.998032294,
+      "recomputedLong": 3,
+      "logic": {
+        "distinctCursors": 2101,
+        "mismatchCount": 0,
+        "firstMismatches": [],
+        "secondsFor2100Ticks": 35.008888629,
+        "hz": 59.98476621906934
+      },
+      "cpuWork": {
+        "count": 3149,
+        "p50Ms": 11.117461,
+        "p95Ms": 12.362808,
+        "p99Ms": 14.26323,
+        "maxMs": 18.890885
+      },
+      "cpuOver16_67Ms": 4,
+      "allGameplayCpuWork": {
+        "count": 13492,
+        "p50Ms": 11.1110575,
+        "p95Ms": 12.166346,
+        "p99Ms": 14.070231,
+        "maxMs": 19.710654
+      },
+      "allGameplayCpuOver16_67Ms": 9,
+      "frameStartToScanoutProxy": {
+        "count": 3149,
+        "p50Ms": 39.563846,
+        "p95Ms": 40.380076,
+        "p99Ms": 40.686846,
+        "maxMs": 41.031423
+      },
+      "gpuCompleteToScanout": {
+        "count": 3149,
+        "p50Ms": 20.903923,
+        "p95Ms": 21.187885,
+        "p99Ms": 21.207308,
+        "maxMs": 22.25027
+      },
+      "presentTrace": {
+        "selectedSubmissions": 3149,
+        "knownPresented": 3149,
+        "queryErrors": 0
+      },
+      "cpuPresentSequenceMatched": false,
+      "displayLongGaps": {
+        "counts": {
+          "gameplay": 1,
+          "transition": 2,
+          "unmatched": 0
+        },
+        "examplesLimitedTo": 10,
+        "examples": [
+          {
+            "gapMs": 22.208846,
+            "classification": "gameplay",
+            "previousStage": "4",
+            "previousCursor": "1867",
+            "stage": "4",
+            "cursor": "1868",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.257116,
+            "classification": "transition",
+            "previousStage": "4",
+            "previousCursor": "3001",
+            "stage": "4",
+            "cursor": "3001",
+            "interveningCpuFrames": []
+          },
+          {
+            "gapMs": 22.246693,
+            "classification": "transition",
+            "previousStage": "3",
+            "previousCursor": "3001",
+            "stage": "3",
+            "cursor": "0",
+            "interveningCpuFrames": []
+          }
+        ]
+      },
+      "processCpuCoresAverage": 0.4194425938263488
+    }
+  },
+  "ordinaryLauncher": {
+    "ordinaryLauncher": true,
+    "instrumentation": false,
+    "frameCapture": false,
+    "defaultMode": "osu-sync",
+    "requestedHz": 60,
+    "swapInterval": 1,
+    "swappy": "OFF",
+    "actions": [
+      "home/named recents card resume, actual resumed activity and same PID",
+      "home/named recents card resume, actual resumed activity and same PID",
+      "home/named recents card resume, actual resumed activity and same PID"
+    ],
+    "normalExit": true,
+    "restoredTimingCount": 0,
+    "postResumeActualDisplay": {
+      "samples": 1199,
+      "knownLongIntervals": 1,
+      "p50Ms": 16.658538,
+      "maxMs": 33.314885
+    },
+    "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1"
+  },
+  "fullReplay": {
+    "input": "th10_ud1b2a.rpy",
+    "stage": 7,
+    "unpaced": true,
+    "swapInterval": 0,
+    "swappy": "OFF",
+    "rows": 39114,
+    "stateFields": [
+      "stage",
+      "replay_frame",
+      "stage_frame",
+      "score",
+      "rng",
+      "rng_calls"
+    ],
+    "matchesReference": true,
+    "finalState": {
+      "stage": "7",
+      "replay_frame": "0",
+      "stage_frame": "39112",
+      "score": "864641590",
+      "rng": "22639",
+      "rng_calls": "85466"
+    },
+    "apkSha256": "7caae5f777e0d94607050d24b4f33e8660d305a27c3fc484bc7de4f1212bd3f1",
+    "framesSha256": "0d1acd9b81d16a8f6b412273a5c9d9a95133782d05e9c8f46a2479f6a8af2081",
+    "referenceSha256": "1518bfa104c89e23d7b0905f473641e4b170c16bfe87d6cee9b889b817c28ead",
+    "normalExit": true,
+    "hostSeconds": 169.6307228000005
+  },
+  "sourceChecks": {
+    "passed": 9,
+    "total": 10,
+    "blocked": "held-touch-continuity: local MSYS2 g++ also fails compiling an independent empty program; Android NDK build passed"
+  },
+  "inputLatency": "Frame-start to system-present proxy only; input-to-first-response and physical touch-to-photon were not measured",
+  "traceLimitSeconds": 120,
+  "reference": {
+    "osuFrameworkTag": "2026.1203.0",
+    "pullRequest": "https://github.com/ppy/osu-framework/pull/6792",
+    "commit": "595dac41dc361d79daff6b6104e81cbbc281c6aa"
+  },
+  "hostCompilerProbe": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "",
+    "input": "independent empty C++ program"
+  },
+  "deadlineCandidate": {
+    "swapInterval": 0,
+    "status": "continue research",
+    "previousData": "../android-reference-20261208/results.json",
+    "sameApkComparisonPerformed": false,
+    "sourceBeforeExperimentRestored": true
+  }
+}

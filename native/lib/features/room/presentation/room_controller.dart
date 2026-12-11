@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:touhouonline/core/platform/native_room_port.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,6 +13,8 @@ import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/features/room/domain/room_repository.dart';
 import 'package:touhouonline/features/room/presentation/room_labels.dart';
 import 'package:touhouonline/features/room/presentation/room_state.dart';
+
+part 'room_commands.dart';
 
 /// Owns admission, reconnect, seat and spectator logic of one room session.
 /// Sockets and JSON framing stay behind [RoomRepository].
@@ -57,6 +61,17 @@ class RoomController extends ChangeNotifier {
   bool _takingSeat = false;
   int? _unrestrictedSeatAttempt;
   int _movementRevision = 0;
+  Map<String, dynamic>? _gameStart;
+  bool _startRequested = false;
+  bool _supportsRunReturn = false;
+  int? _returnedSerial;
+  RoomChannel? _reportedReturnChannel;
+  final _gamePort = NativeRoomPort();
+  int? _gameSerial;
+  bool _supportsHandoff = false;
+  bool _takingGameRoom = false;
+  bool _gameOwnsRoom = false;
+  Timer? _handoffDeadline;
 
   late final chat = RoomChat(
     (message) => (localSeat != null || watching) && _send(message),
@@ -114,6 +129,162 @@ class RoomController extends ChangeNotifier {
     if (!_closed && connected) unawaited(_connect());
   }
 
+  void gameReturned(int serial) {
+    if (_closed || snapshot?.serial != serial || localSeat == null) return;
+    _returnedSerial = serial;
+    _reportGameReturn();
+    reconnect();
+  }
+
+  void bindNativeGame(int serial) {
+    _gameSerial = serial;
+    _gamePort.observe(_receiveGameFrame);
+  }
+
+  void unbindNativeGame(int serial, {required bool returned}) {
+    if (_gameSerial != serial) return;
+    _gameSerial = null;
+    _takingGameRoom = false;
+    _gameOwnsRoom = false;
+    _handoffDeadline?.cancel();
+    _gamePort.observe(null);
+    if (returned) gameReturned(serial);
+    if (!_closed && _channel == null && connected) {
+      _interrupted(_epoch, RoomProblem.disconnected);
+    }
+  }
+
+  void _receiveGameFrame(Map<String, dynamic> frame) {
+    final serial = _gameSerial;
+    if (_closed || serial == null) return;
+    switch (frame['type']) {
+      case 'room-game-ready':
+        if (frame['serial'] == serial &&
+            _supportsHandoff &&
+            snapshot?.serial == serial &&
+            !_takingGameRoom &&
+            !_gameOwnsRoom) {
+          _takingGameRoom = _send({
+            'type': 'prepare-room-handoff',
+            'serial': serial,
+            'owner': 'game',
+          });
+          if (_takingGameRoom) {
+            _handoffDeadline = Timer(const Duration(seconds: 6), () {
+              _takingGameRoom = false;
+              if (_channel == null)
+                _interrupted(_epoch, RoomProblem.disconnected);
+            });
+          }
+        }
+      case 'room-handoff-result':
+        if (_takingGameRoom && frame['serial'] == serial) {
+          _handoffDeadline?.cancel();
+          _takingGameRoom = false;
+          _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
+          if (!_gameOwnsRoom && _channel == null) {
+            _interrupted(_epoch, RoomProblem.disconnected);
+          }
+        }
+      case 'room-handoff-ready':
+        if (frame['ticket'] case final String ticket
+            when _gameOwnsRoom &&
+                frame['owner'] == 'lobby' &&
+                frame['serial'] == serial) {
+          unawaited(_takeRoomBack(ticket, serial));
+        }
+      default:
+        if (_takingGameRoom || _gameOwnsRoom) _receive(_epoch, frame);
+    }
+  }
+
+  Future<void> _takeRoomBack(String ticket, int serial) async {
+    if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(ticket)) return;
+    final epoch = _epoch;
+    RoomChannel? candidate;
+    StreamSubscription<Map<String, dynamic>>? listening;
+    var accepted = false;
+    final decision = Completer<void>();
+    final frames = <Map<String, dynamic>>[];
+    try {
+      final address = _address();
+      candidate = await repository.connect(
+        address.replace(
+          queryParameters: {...address.queryParameters, 'intent': 'handoff'},
+        ),
+        origin: _relay.origin.origin,
+      );
+      final channel = candidate;
+      if (!_current(epoch) || _gameSerial != serial) return;
+      listening = channel.frames.listen(
+        (frame) {
+          if (!_current(epoch)) return;
+          if (accepted) {
+            _receive(epoch, frame);
+          } else if (frame['type'] == 'room-handoff-result') {
+            if (frame['ok'] == true &&
+                frame['owner'] == 'lobby' &&
+                frame['serial'] == serial &&
+                _gameSerial == serial) {
+              accepted = true;
+              _channel = channel;
+              _events = listening;
+              _gameOwnsRoom = false;
+              for (final initial in frames) {
+                _receive(epoch, initial);
+              }
+            }
+            if (!decision.isCompleted) decision.complete();
+          } else if (frames.length < 32) {
+            frames.add(frame);
+          }
+        },
+        onError: (Object _) {
+          if (accepted) _interrupted(epoch, RoomProblem.disconnected);
+          if (!decision.isCompleted) decision.complete();
+        },
+        onDone: () {
+          if (accepted) {
+            _interrupted(
+              epoch,
+              RoomProblem.disconnected,
+              terminal: RoomProblem.terminal(
+                channel.closeCode,
+                channel.closeReason,
+              ),
+            );
+          }
+          if (!decision.isCompleted) decision.complete();
+        },
+      );
+      channel.send({'type': 'complete-room-handoff', 'ticket': ticket});
+      await decision.future.timeout(const Duration(seconds: 2));
+    } on Exception {
+      // The game can still exit through the ordinary reconnect path.
+    } finally {
+      if (!accepted) {
+        await listening?.cancel();
+        await candidate?.close();
+      }
+    }
+  }
+
+  void _reportGameReturn() {
+    final serial = _returnedSerial;
+    final channel = _channel;
+    if (!_supportsRunReturn ||
+        serial == null ||
+        channel == _reportedReturnChannel ||
+        snapshot?.serial != serial ||
+        snapshot?.waiting != false ||
+        localSeat == null) {
+      return;
+    }
+    if (_send({'type': 'run-returned', 'serial': serial})) {
+      _reportedReturnChannel = channel;
+    }
+  }
+
   RoomParticipant? participant(String client) {
     final state = snapshot;
     if (state == null) return null;
@@ -142,8 +313,7 @@ class RoomController extends ChangeNotifier {
           'difficulty',
         ].contains(key),
       );
-    return _relay.endpoint.replace(
-      fragment: '',
+    return _relay.endpoint.removeFragment().replace(
       queryParameters: {
         ...query,
         'room': _roomId,
@@ -199,14 +369,26 @@ class RoomController extends ChangeNotifier {
       _events = channel.frames.listen(
         (frame) => _receive(epoch, frame),
         onError: (Object _) => _interrupted(epoch, RoomProblem.disconnected),
-        onDone: () => _interrupted(
-          epoch,
-          RoomProblem.disconnected,
-          terminal: RoomProblem.terminal(
-            channel.closeCode,
-            channel.closeReason,
-          ),
-        ),
+        onDone: () {
+          if (_current(epoch) &&
+              channel.closeCode == 4008 &&
+              channel.closeReason == 'room handed off') {
+            if (_channel != channel) return;
+            _channel = null;
+            if (!_takingGameRoom && !_gameOwnsRoom) {
+              _interrupted(epoch, RoomProblem.disconnected);
+            }
+            return;
+          }
+          _interrupted(
+            epoch,
+            RoomProblem.disconnected,
+            terminal: RoomProblem.terminal(
+              channel.closeCode,
+              channel.closeReason,
+            ),
+          );
+        },
         cancelOnError: true,
       );
     } on TimeoutException {
@@ -229,6 +411,20 @@ class RoomController extends ChangeNotifier {
     if (!_current(epoch)) return;
 
     switch (raw['type']) {
+      case 'room-handoff-ready':
+        if (raw['ticket'] case final String ticket
+            when _takingGameRoom &&
+                raw['owner'] == 'game' &&
+                raw['serial'] == _gameSerial) {
+          unawaited(
+            _gamePort.send({
+              'type': 'room-handoff-ready',
+              'owner': 'game',
+              'serial': _gameSerial!,
+              'ticket': ticket,
+            }),
+          );
+        }
       case 'room-product':
         final product = raw['product'];
         final next = _relay.products[product];
@@ -299,6 +495,17 @@ class RoomController extends ChangeNotifier {
       case 'state' || 'start' || 'spectator-start' || 'spectator-waiting':
         final updated = RoomSnapshot.parse(raw['room'], game);
         if (updated == null) return;
+        if (raw['type'] == 'state') {
+          final capabilities = raw['roomDirectory'];
+          if (capabilities is Map && capabilities['runReturn'] == true) {
+            _supportsRunReturn = true;
+          }
+          if (raw['roomHandoff'] == 1) _supportsHandoff = true;
+        }
+        if (updated.waiting || updated.serial != _returnedSerial) {
+          _returnedSerial = null;
+          _reportedReturnChannel = null;
+        }
         final first = !connected;
         final firstAdmission = !_admitted;
         final wasRestricted = restrictsMovement;
@@ -306,6 +513,12 @@ class RoomController extends ChangeNotifier {
         if (raw['type'] == 'spectator-start') watchReady = true;
         if (raw['type'] == 'spectator-waiting' || updated.waiting) {
           watchReady = false;
+          _gameStart = null;
+          _startRequested = false;
+        } else if (const ['start', 'spectator-start'].contains(raw['type']) &&
+            raw['serial'] == updated.serial &&
+            updated.serial > 0) {
+          _gameStart = raw['room'] as Map<String, dynamic>;
         }
         _phase = RoomLive(
           snapshot: updated,
@@ -347,6 +560,7 @@ class RoomController extends ChangeNotifier {
         } else {
           _wantWatch = watching;
         }
+        _reportGameReturn();
         notifyListeners();
         if (!wasRestricted && restrictsLocalMovement && updated.waiting) {
           onMovementRestricted?.call();
@@ -366,6 +580,10 @@ class RoomController extends ChangeNotifier {
   }
 
   bool _send(Map<String, Object> value) {
+    if (_gameOwnsRoom && _gameSerial != null) {
+      unawaited(_gamePort.send(value));
+      return true;
+    }
     final channel = _channel;
     if (!connected || channel == null || !channel.isOpen) return false;
     _phase = _phase.withNotice(null);
@@ -378,173 +596,7 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  bool _seatAvailable(int index) {
-    final state = snapshot;
-    return connected &&
-        state != null &&
-        state.waiting &&
-        index >= 0 &&
-        index < state.seats.length &&
-        state.seats[index] == null;
-  }
-
-  Future<void> takeSeat(int index) => _takeSeat(index);
-
-  Future<void> _takeSeat(
-    int index, {
-    bool relayRequiresCompatibleMode = false,
-  }) async {
-    if (_takingSeat || !_seatAvailable(index)) return;
-    final epoch = _epoch;
-    _takingSeat = true;
-    try {
-      var input = await readInput(
-        game,
-        restrictMovement: restrictsMovement || relayRequiresCompatibleMode,
-      );
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
-      if (restrictsMovement && input.movementMode == 'touch-unlimited') {
-        input = await readInput(game, restrictMovement: true);
-      }
-      if (!_current(epoch) || !_seatAvailable(index) || input == null) return;
-      if ((restrictsMovement || relayRequiresCompatibleMode) &&
-          input.movementMode == 'touch-unlimited') {
-        return;
-      }
-      final sent = _send({
-        'type': 'take-seat',
-        'seat': index,
-        'loadout': 0,
-        'movementMode': input.movementMode,
-        'touchEnabled': input.touchEnabled,
-      });
-      _unrestrictedSeatAttempt = sent && input.movementMode == 'touch-unlimited'
-          ? index
-          : null;
-    } on Exception {
-      if (_current(epoch)) {
-        _setNotice(RoomProblem.rejected);
-        notifyListeners();
-      }
-    } finally {
-      _takingSeat = false;
-    }
-  }
-
-  Future<void> refreshMovement() async {
-    final seat = localSeat;
-    if (!connected || seat == null || snapshot?.waiting != true) return;
-    final epoch = _epoch;
-    final revision = ++_movementRevision;
-    try {
-      final input = await readInput(game, restrictMovement: false);
-      if (!_current(epoch) ||
-          revision != _movementRevision ||
-          localSeat != seat ||
-          snapshot?.waiting != true ||
-          input == null ||
-          restrictsMovement && input.movementMode == 'touch-unlimited') {
-        return;
-      }
-      _send({
-        'type': 'movement',
-        'movementMode': input.movementMode,
-        'touchEnabled': input.touchEnabled,
-      });
-    } on Exception {
-      if (_current(epoch) && revision == _movementRevision) {
-        _setNotice(RoomProblem.rejected);
-        notifyListeners();
-      }
-    }
-  }
-
-  void standUp() {
-    if (snapshot?.waiting == true && localSeat != null) {
-      _send({'type': 'stand-up'});
-    }
-  }
-
-  void spectate() {
-    if (watching || localSeat != null && snapshot?.waiting != true) return;
-    _send({'type': 'spectate'});
-  }
-
-  void stopSpectating() {
-    if (watching) _send({'type': 'leave-spectator'});
-  }
-
-  void changeOptions(
-    RoomOptions options, {
-    Map<RoomRule, Object> rules = const {},
-  }) {
-    final current = snapshot;
-    if (!ownsRoom || current == null || !current.waiting) return;
-    final ruleChanges = {
-      for (final entry in rules.entries)
-        if (current.rules.containsKey(entry.key) &&
-            entry.key.parse(entry.value, game) != null &&
-            current.rules[entry.key] != entry.value)
-          entry.key.name: entry.value,
-    };
-    if (options == current.options && ruleChanges.isEmpty) return;
-    _send({
-      'type': 'settings',
-      'playerCount': options.players,
-      'difficulty': options.difficulty,
-      'visibility': options.private ? 'private' : 'public',
-      'disableCheatMovement': options.limitMovement,
-      if (game.id == 'th09') 'unrated': options.unrated,
-      ...ruleChanges,
-    });
-  }
-
-  void changeTiming(RoomTiming timing) {
-    final current = snapshot;
-    final policy = game.multiplayerRules?.timing;
-    final frames = timing.frames;
-    if (!ownsRoom ||
-        current == null ||
-        !current.waiting ||
-        current.timing == null ||
-        current.timing == timing ||
-        policy == null ||
-        (timing.rollback && !policy.rollback) ||
-        (frames != null && (frames < 0 || frames > policy.manualDelayLimit))) {
-      return;
-    }
-    _send({
-      'type': 'timing-settings',
-      'rollbackEnabled': timing.rollback,
-      'timingChoice': frames ?? 'auto',
-    });
-  }
-
-  void manageSeat(int seat, String id, {required bool remove}) {
-    final state = snapshot;
-    if (!ownsRoom ||
-        state == null ||
-        !state.waiting ||
-        seat < 1 ||
-        seat >= state.seats.length ||
-        state.seats[seat]?.id != id) {
-      return;
-    }
-    _send({
-      'type': remove ? 'remove-player' : 'move-player-to-spectator',
-      'seat': seat,
-      'clientId': id,
-    });
-  }
-
-  void removeSpectator(String id) {
-    if (!ownsRoom ||
-        snapshot?.waiting != true ||
-        snapshot?.spectators.any((entry) => entry.id == id) != true) {
-      return;
-    }
-    _send({'type': 'remove-spectator', 'clientId': id});
-  }
+  void _commandsChanged() => notifyListeners();
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;
@@ -596,6 +648,8 @@ class RoomController extends ChangeNotifier {
     ++_epoch;
     _deadline?.cancel();
     _retry?.cancel();
+    if (_gameSerial case final int serial)
+      unbindNativeGame(serial, returned: false);
     await _retireSocket(leave: true);
     repository.close();
   }

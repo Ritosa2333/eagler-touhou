@@ -5,6 +5,10 @@ plugins {
 }
 
 val runtimeAssets=layout.buildDirectory.dir("generated/native-runtime-assets")
+val th09RoomManifest = providers.gradleProperty("eaglerTh09RoomManifest")
+val th10mpRoomManifest = providers.gradleProperty("eaglerTh10mpRoomManifest")
+val roomDeps = providers.gradleProperty("eaglerAndroidRoomDeps")
+    .orElse(providers.gradleProperty("eaglerTh09RoomDeps"))
 
 android {
     testBuildType="release"
@@ -43,8 +47,24 @@ android {
             require(abiFilters.isNotEmpty()) { "Native runtimes support android-arm64 and android-x64" }
         }
         externalNativeBuild { cmake {
-            arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=th10", "-DBUILD_TESTING=OFF", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
-            targets.add("th10")
+            val runtimes = providers.gradleProperty("eaglerAndroidPorts").orElse("th10").get().split(",")
+            require(runtimes.all { it in setOf("th09", "th10", "th10mp") }) { "Unsupported Android runtime" }
+            arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
+            val roomManifestPath = th09RoomManifest.orNull?.let { file(it).absolutePath }
+            arguments.add("-DEAGLER_ANDROID_TH09_ROOM_MANIFEST=${roomManifestPath.orEmpty()}")
+            val th10mpManifestPath = th10mpRoomManifest.orNull?.let { file(it).absolutePath }
+            arguments.add("-DEAGLER_ANDROID_TH10MP_ROOM_MANIFEST=${th10mpManifestPath.orEmpty()}")
+            if (roomManifestPath != null) {
+                require("th09" in runtimes) { "th09 room identity requires its runtime" }
+            }
+            if ("th10mp" in runtimes) {
+                require(th10mpManifestPath != null) { "th10mp requires its room identity" }
+            }
+            if (roomManifestPath != null || "th10mp" in runtimes) {
+                require(roomDeps.isPresent) { "Android multiplayer requires its shared native dependencies" }
+                arguments.add("-DEAGLER_ANDROID_ROOM_DEPS=${file(roomDeps.get()).absolutePath}")
+            }
+            targets.addAll(runtimes.map { if (it == "th10mp") "th10-mp" else it })
         } }
 
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).

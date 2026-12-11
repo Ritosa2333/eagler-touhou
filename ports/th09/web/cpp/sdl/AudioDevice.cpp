@@ -69,7 +69,6 @@ struct AudioDevice::Impl {
     std::vector<u8> formats;i32 track=-1,fade=0,fade_total=0;mutable u32 stats[8]{};
     u32 pcmChunks=0,pcmFrames=0,pcmError=0;
 #ifndef __EMSCRIPTEN__
-    bool room_music_audible = false;
     static void SDLCALL fill(void* userdata,SDL_AudioStream*,int additionalBytes,int){
         // SDL holds the stream lock and calls this on the device thread.
         auto& mixer=*static_cast<Impl*>(userdata);
@@ -223,19 +222,8 @@ void AudioDevice::pause_music(bool paused){auto& a=*impl;const MixerLock lock(a.
 void AudioDevice::refresh_volume(){
     auto& a=*impl;
     const MixerLock lock(a.stream);
-    bool audible=music_enabled;
-#ifndef __EMSCRIPTEN__
-    audible=audible&&!a.room_music_audible;
-#endif
-    if(a.music)ma_sound_set_volume(&a.music->sound,audible?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f);
+    if(a.music)ma_sound_set_volume(&a.music->sound,music_enabled?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f);
 }
-#ifndef __EMSCRIPTEN__
-void AudioDevice::set_room_music_audible(bool audible){
-    if(impl->room_music_audible==audible)return;
-    impl->room_music_audible=audible;
-    refresh_volume();
-}
-#endif
 void AudioDevice::update(){TH09_PERF_SCOPE(update_cost,AudioUpdate);auto& a=*impl;const MixerLock lock(a.stream);effects.process();if(a.music&&a.fade&&!a.music_paused){--a.fade;if(!a.fade)ma_sound_stop(&a.music->sound);}refresh_volume();}
 void AudioDevice::pump(){
 #ifdef __EMSCRIPTEN__

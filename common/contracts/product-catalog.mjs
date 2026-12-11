@@ -307,6 +307,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th06/multiplayer/th06.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th06mp",
+            gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS,
@@ -353,6 +354,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th07/multiplayer/th07.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th07mp",
+            gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS,
@@ -488,6 +490,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th09/th09.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th09mp",
+            gameOwnsRoomSocket: true,
             gameplay: "versus",
             inGameSelection: true,
             inputTiming: Object.freeze({ rollbackLimit: 8, measuredStartup: true, manualDelayLimit: 9 }),
@@ -547,6 +550,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th10/multiplayer/th10.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th10mp",
+            gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             inputTiming: Object.freeze({ rollbackLimit: 12, measuredStartup: true }),

@@ -48,6 +48,7 @@ export interface RuntimeFilesystem {
 }
 export interface RuntimeWindow extends RuntimeMessageTarget, RuntimeAudioWindow {
   readonly document: object;
+  readonly WebSocket?: typeof WebSocket;
   readonly location: { href: string; replace(url: string): void };
   addEventListener?(type: string, listener: EventListener): void;
   removeEventListener?(type: string, listener: EventListener): void;
@@ -519,6 +520,14 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           (runtimeDocument && runtime.document !== runtimeDocument)) throw new RuntimeSessionSupersededError();
       return { runtime, document: runtime.document };
     } catch { throw new RuntimeSessionSupersededError(); }
+  }
+  function openRoomSocket(epoch: number, url: string): WebSocket {
+    const token = sessions.current();
+    if (!token || token.id !== epoch || !snapshot.launched || snapshot.runtimeVariant !== 'multiplayer')
+      throw new RuntimeSessionSupersededError();
+    const {runtime} = runtimeIdentity(token);
+    if (!runtime.WebSocket) throw new Error('Room socket is unavailable in the game document');
+    return new runtime.WebSocket(url);
   }
   function fail(error: unknown) {
     invalidateFileSession();
@@ -1613,7 +1622,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
     setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },

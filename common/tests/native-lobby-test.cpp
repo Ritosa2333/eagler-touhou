@@ -11,6 +11,87 @@
 
 using namespace std::chrono_literals;
 
+void verifyRoomHandoff() {
+    using Lobby = Netplay::NativeLobby;
+    using Json = nlohmann::json;
+    const std::string ticket(43,'x');
+    struct Connections {
+        std::mutex mutex;
+        std::vector<std::shared_ptr<rtc::WebSocket>> clients;
+        std::atomic_bool ticketReceived{false};
+    };
+    auto connections = std::make_shared<Connections>();
+    rtc::WebSocketServer::Configuration options;
+    options.port = 0;
+    options.bindAddress = "127.0.0.1";
+    rtc::WebSocketServer server(options);
+    server.onClient([connections,ticket](std::shared_ptr<rtc::WebSocket> socket) {
+        const auto reference = std::weak_ptr<rtc::WebSocket>(socket);
+        const auto owner = std::weak_ptr<Connections>(connections);
+        socket->onOpen([reference] {
+            if (auto socket = reference.lock()) {
+                const auto path = socket->path().value_or("");
+                if (path.find("intent=join") != std::string::npos)
+                    socket->send(Json{{"type","state"},{"room",{{"phase","running"},{"startSerial",7}}}}.dump());
+            }
+        });
+        socket->onMessage([reference,owner,ticket](rtc::message_variant packet) {
+            const auto* text = std::get_if<std::string>(&packet);
+            auto socket = reference.lock();
+            if (!socket || !text) return;
+            const auto action = Json::parse(*text,nullptr,false);
+            if (!action.is_object()) return;
+            const auto type = action.value("type",std::string{});
+            if (type == "prepare-room-handoff" && action.value("owner",std::string{}) == "game" &&
+                action.value("serial",0) == 7) {
+                socket->send(Json{{"type","room-handoff-ready"},{"ticket",ticket},
+                    {"owner","game"},{"serial",7},{"expiresAt",2000000000000LL}}.dump());
+            } else if (type == "complete-room-handoff" && action.value("ticket",std::string{}) == ticket) {
+                const auto path = socket->path().value_or("");
+                if (path.find("intent=handoff") == std::string::npos || path.find(ticket) != std::string::npos)
+                    return;
+                if (auto state = owner.lock()) state->ticketReceived = true;
+                socket->send(Json{{"type","state"},{"room",{{"phase","running"},{"startSerial",7}}}}.dump());
+                socket->send(Json{{"type","room-handoff-result"},{"ok",true},{"owner","game"},{"serial",7}}.dump());
+                socket->send(Json{{"type","chat-status"},{"registered",true}}.dump());
+            }
+        });
+        std::lock_guard lock(connections->mutex);
+        connections->clients.push_back(std::move(socket));
+    });
+    const Lobby::Config config{
+        "ws://127.0.0.1:" + std::to_string(server.port()),"th10mp","handoff-test-client","handoff-test-member",2,""};
+    const auto wait = [](auto ready, const char* reason) {
+        const auto deadline = std::chrono::steady_clock::now() + 5s;
+        while (!ready()) {
+            if (std::chrono::steady_clock::now() >= deadline) throw std::runtime_error(reason);
+            std::this_thread::sleep_for(5ms);
+        }
+    };
+    {
+        Lobby front(config);
+        front.Send({{"type","join"},{"code","345671"}});
+        wait([&] {
+            const auto view = front.TakeSnapshot();
+            return view.is_object() && view["room"].is_object();
+        },"source room not ready");
+        front.PrepareRoomHandoff(Lobby::RoomOwner::Game,7);
+        std::optional<Lobby::RoomHandoffOffer> offer;
+        wait([&] { offer = front.TakeRoomHandoffOffer(); return offer.has_value(); },"no room handoff offer");
+        if (offer->code != "345671" || offer->serial != 7 || offer->owner != Lobby::RoomOwner::Game)
+            throw std::runtime_error("unexpected room handoff offer");
+        Lobby game(config);
+        game.RedeemRoomHandoff(offer->code,std::move(offer->ticket));
+        wait([&] {
+            const auto view = game.TakeSnapshot();
+            return view.is_object() && view.value("registered",false) &&
+                view.value("roomHandoffResult",Json::object()).value("ok",false);
+        },"game did not receive room or chat permissions");
+        if (!connections->ticketReceived) throw std::runtime_error("handoff ticket did not travel in a text message");
+    }
+    server.stop();
+}
+
 struct Collector {
     std::mutex mutex;
     std::vector<std::shared_ptr<rtc::WebSocket>> clients;
@@ -19,6 +100,7 @@ struct Collector {
 
 int main() {
     try {
+        verifyRoomHandoff();
         auto collector = std::make_shared<Collector>();
         rtc::WebSocketServer::Configuration config;
         config.port = 0;
@@ -40,7 +122,7 @@ int main() {
         const auto url = "ws://127.0.0.1:" + std::to_string(server.port());
         for (unsigned cycle = 0; cycle != 3; ++cycle) {
             auto lobby = std::make_unique<Netplay::NativeLobby>(Netplay::NativeLobby::Config{
-                url, "th09mp", "native_lobby_test", "native_lobby_member", 2, "", ""});
+                url, "th09mp", "native_lobby_test", "native_lobby_member", 2, ""});
             const auto deadline = std::chrono::steady_clock::now() + 5s;
             while (collector->sent <= cycle) {
                 if (std::chrono::steady_clock::now() >= deadline) throw std::runtime_error("lobby burst was not sent");

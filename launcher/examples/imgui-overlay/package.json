@@ -1,8 +1,0 @@
-{
-  "name": "eagler-imgui-overlay",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "node-datachannel": "0.33.6"
-  }
-}

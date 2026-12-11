@@ -26,7 +26,7 @@ diff --git a/ports/th09/web/cpp/sdl/Application.cpp b/ports/th09/web/cpp/sdl/App
 +#if TH09_NATIVE_ROOM && !defined(__EMSCRIPTEN__)
 +void th09_publish_match_replay(std::uint32_t start) {
 +    auto& room = th09_native_room_transport();
-+    const auto* site = SDL_getenv("EAGLER_DESKTOP_OVERLAY_SITE");
++    const auto* site = SDL_getenv("EAGLER_TH09_SITE");
 +    if (!room.MatchReplayEnabled() || !probe || !probe->complete || !probe->session || !site || !*site) return;
 +    auto& session = *probe->session;
 +    const auto random = probe->state.random;

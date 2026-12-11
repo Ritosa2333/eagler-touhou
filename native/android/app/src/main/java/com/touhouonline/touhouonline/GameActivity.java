@@ -28,6 +28,14 @@ public final class GameActivity extends SDLActivity {
     private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
     private File preferenceFile;
     private JSONObject launch;
+    private GameProcessMonitor.Child processMonitor;
+    @Keep public byte[] takeRoomFrame() {
+        final String frame = processMonitor == null ? null : processMonitor.takeRoomFrame();
+        return frame == null ? null : frame.getBytes(StandardCharsets.UTF_8);
+    }
+    @Keep public void publishRoomFrame(String frame) {
+        if (processMonitor != null) processMonitor.publishRoomFrame(frame);
+    }
     private float presentationRate;
     private void requestPresentationRate(SurfaceHolder holder) {
         if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
@@ -77,10 +85,12 @@ public final class GameActivity extends SDLActivity {
     }
     @Override public void onCreate(Bundle savedState) {
         setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
+        processMonitor = GameProcessMonitor.connect(getIntent());
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
-            if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
-            preferenceFile=new File(launch.getString("uiState"));
+            final String game = launch.getString("game");
+            if ("th10".equals(game)) preferenceFile=new File(launch.getString("uiState"));
+            else if (!"th09".equals(game)) throw new IllegalArgumentException("Unsupported game");
             configurePresentationRate();
         }
         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
@@ -95,10 +105,34 @@ public final class GameActivity extends SDLActivity {
         }
     }
 
-    @Override protected String[] getLibraries() { return new String[]{"SDL3",launch.optString("game")}; }
+    @Override protected String[] getLibraries() {
+        return new String[]{"SDL3",launch.optString("runtime", launch.optString("game"))};
+    }
 
     @Override protected String[] getArguments() {
         try {
+            if (!launch.isNull("caBundle")) {
+                android.system.Os.setenv("SSL_CERT_FILE", launch.getString("caBundle"), true);
+            }
+            if ("th10mp".equals(launch.optString("runtime"))) {
+                return new String[]{"--content", launch.getString("content"),
+                    "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
+                    "--room-json", launch.getJSONObject("roomStart").toString(),
+                    "--touch-config", launch.getString("touchConfig"), "--no-music"};
+            }
+            if ("th09".equals(launch.getString("game"))) {
+                ArrayList<String> args = new ArrayList<>();
+                Collections.addAll(args, "--archive", launch.getString("dataPath"),
+                    "--save", launch.getString("userDataPath"),
+                    "--content", launch.getString("content"), "--no-music");
+                if (!launch.isNull("replayPath")) {
+                    Collections.addAll(args, "--replay", launch.getString("replayPath"));
+                }
+                if (!launch.isNull("roomStart")) {
+                    Collections.addAll(args, "--room", launch.getJSONObject("roomStart").toString());
+                }
+                return args.toArray(new String[0]);
+            }
             JSONObject preferences = launch.getJSONObject("preferences");
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
@@ -136,6 +170,7 @@ public final class GameActivity extends SDLActivity {
         preferenceWriter.shutdown();
         try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
         catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+        if (processMonitor != null) processMonitor.finished(code);
         setResult(RESULT_OK, new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid()));
     }
 

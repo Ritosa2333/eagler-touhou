@@ -1,5 +1,8 @@
 #if TH09_NATIVE_OVERLAY
-#include "../../../desktop/ImGuiOverlay.hpp"
+#include "../../../desktop/DesktopOverlay.hpp"
+#endif
+#if TH09_DESKTOP_LOBBY
+#include "../../../desktop/RoomLobby.hpp"
 #endif
 #include "browser-gamepad-input.hpp"
 // SDL application integration under validation. Test-only entry points are
@@ -44,10 +47,12 @@
 Netplay::PeerTransport& th09_shared_transport();
 #if TH09_NATIVE_ROOM
 #include <eagler/netplay/NativeRoomTransport.hpp>
+#include <eagler/netplay/NativeUdpTransport.hpp>
 #include "../../../desktop/SpectatorStream.hpp"
 #include <nlohmann/json.hpp>
-#if defined(_WIN32) && TH09_NATIVE_OVERLAY
-#include <windows.h>
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChat.hpp>
 #endif
 Netplay::NativeRoomTransport& th09_native_room_transport();
 #endif
@@ -114,12 +119,9 @@ static void th09_network_match_decided(std::uint32_t frame, int winner, int firs
     if (native_match_start && frame > *native_match_start) {
         const auto start = *native_match_start;
         auto& room = th09_native_room_transport();
-        const bool reported = room.ReportMatch(start, frame - start, winner, first, second);
-#if TH09_NATIVE_OVERLAY
-        if (!reported) Th09Overlay::ReportMatch(start, frame - start, winner, first, second);
-#endif
+        room.ReportMatch(start, frame - start, winner, first, second);
         native_match_start.reset();
-        const auto* site = SDL_getenv("EAGLER_DESKTOP_OVERLAY_SITE");
+        const auto* site = SDL_getenv("EAGLER_TH09_SITE");
         if (size && room.MatchReplayEnabled() && site && *site) {
             const auto* bytes = static_cast<const std::uint8_t*>(replay);
             room.PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size), site);
@@ -162,6 +164,17 @@ static void th09_network_spectator_frame(unsigned frame, unsigned left, unsigned
 #include "../../tests/world-snapshot.hpp"
 #endif
 namespace th09::sdl {
+#ifndef __EMSCRIPTEN__
+static std::string host_archive;
+static std::string host_save_root;
+static bool launch_music_enabled = true;
+
+void set_launch_resources(std::string archive, std::string save, bool music_enabled) {
+    host_archive = std::move(archive);
+    host_save_root = std::move(save);
+    launch_music_enabled = music_enabled;
+}
+#endif
 namespace {
 double now_ms() {
 #ifdef __EMSCRIPTEN__
@@ -361,7 +374,11 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     bool prepare_platform(){
         if(platform_prepared)return true;
         {TH09_PERF_SCOPE(graphics_cost,GraphicsInit);if(!graphics.initialize()){error=graphics.error;return false;}}
-        if(!assets.open(runtime_path("/th09.dat"))){error=assets.error;return false;}platform_prepared=true;return true;
+const char* archive = runtime_path("/th09.dat");
+#ifndef __EMSCRIPTEN__
+        if (!host_archive.empty()) archive = host_archive.c_str();
+#endif
+        if(!assets.open(archive)){error=assets.error;return false;}platform_prepared=true;return true;
     }
     bool prepare_loading(){
         if(!prepare_platform()||!title_background("th09logo.jpg"))return false;
@@ -385,6 +402,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         {TH09_PERF_SCOPE(font_cost,FontInit);if(!fonts.initialize()){error=fonts.error;return false;}}
         {TH09_PERF_SCOPE(warm_cost,FontWarm);fonts.prewarm_game(assets);}
         if(!audio.initialize(assets)){error=audio.error;return false;}
+#ifndef __EMSCRIPTEN__
+        host_music_enabled = launch_music_enabled;
+#endif
 #ifdef __EMSCRIPTEN__
         SDL_CreateDirectory("/save/replay");
 #else
@@ -484,7 +504,8 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     void title_configuration()override{audio.music_volume=settings.music_volume;audio.music_enabled=host_music_enabled&&settings.music_mode!=0;audio.effects.enabled=settings.effects!=0;audio.effects.master_volume=settings.sound_volume;audio.refresh_volume();}
     bool write_file(const char* path,const u8* bytes,u32 size){auto* file=SDL_IOFromFile(path,"wb");const bool ok=file&&SDL_WriteIO(file,bytes,size)==size;if(file)SDL_CloseIO(file);if(ok)++storage_revision;return ok;}
     static std::string save_path(const char* name){
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__)
+        if (!host_save_root.empty()) return host_save_root + "/" + name;
         // Earlier desktop builds stored these files under save/. Keep using that
         // directory for existing desktop installations with no retail save files.
         static const bool legacy = [] {
@@ -758,6 +779,9 @@ bool local_versus_input_context(){
 }
 void collect_input_events(){
     SDL_Event e;while(SDL_PollEvent(&e)){
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+        if (eagler::overlay::HandleRoomChatEvent(e)) continue;
+#endif
 #if TH09_NATIVE_OVERLAY
         const bool focused = Th09Overlay::CapturesKeyboard();
         const bool consumed = Th09Overlay::HandleEvent(e);
@@ -788,6 +812,9 @@ void sample_keys(u16 (&out)[3]){
     const auto* physical=th09_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
 #if TH09_NATIVE_OVERLAY
     if (Th09Overlay::CapturesKeyboard()) physical = nullptr;
+#endif
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+    if (eagler::overlay::RoomChatCapturesKeyboard()) physical = nullptr;
 #endif
     for (auto& key : keyboard_map) {
         bool down = key.hosted || (physical && key.native != SDL_SCANCODE_UNKNOWN && physical[key.native]);
@@ -1077,6 +1104,9 @@ TH09_EXPORT("th09_network_selection_info") const i32* th09_network_selection_inf
     data[14]=c.selection.selector;data[15]=probe->world?probe->world->configuration.selection.background:-1;return data;
 }
 TH09_EXPORT("th09_game_close") void th09_game_close(){
+#if TH09_DESKTOP_LOBBY
+    th09::desktop::room_lobby().Close();
+#endif
     recovery_schedule.Cancel();rollback_active=false;rollback.Clear();running=false;++loop_epoch;
     close_controllers();clear_inputs();network.end();spectator_mode=false;spectator_frames.clear();
 #if TH09_NATIVE_ROOM
@@ -1090,7 +1120,7 @@ TH09_EXPORT("th09_game_restart") u32 th09_game_restart(){if(!probe||!probe->in_t
 // A later correction cannot make an earlier unpublished record expendable.
 bool publish_rollback_outputs(){
     TH09_PERF_SCOPE(publish_cost,ConfirmedPublish);
-#if TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM_TEST
     static const bool traceUdp = SDL_getenv("TH09_TEST_UDP_TRACE") != nullptr;
 #endif
     const auto through=rollback.ConfirmedThrough();
@@ -1118,7 +1148,7 @@ bool publish_rollback_outputs(){
         if(record.round>0)th09_network_spectator_round(rollback_published+1,u32(record.round),record.replayRoundFrame);
         if(network.side==0&&record.hasEnd)th09_network_spectator_end(rollback_published+record.gameplay,record.winner);
         if(network.active&&(rollback_published+1)%120==0&&!rollback.Verify(rollback_published+1,record.hash)){probe->error=rollback.Error();return false;}
-#if TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM_TEST
         if (traceUdp && record.gameplay && rollback_published % 60 == 0)
             SDL_Log("TH09_TEST_UDP_FRAME %u %u", rollback_published, record.hash);
 #endif
@@ -1930,7 +1960,7 @@ TH09_EXPORT("th09_probe_close") void th09_probe_close(){th09_loop_stop();close_c
 }
 
 #ifndef __EMSCRIPTEN__
-#if TH09_NATIVE_ROOM && TH09_NATIVE_OVERLAY
+#if TH09_NATIVE_ROOM
 static bool apply_native_spectator_packet(const std::vector<u8>& packet, bool& deferred) {
     deferred = false;
     if (packet.size() < 24 || packet[0] != 'T' || packet[1] != '9')
@@ -1954,7 +1984,7 @@ static bool apply_native_spectator_packet(const std::vector<u8>& packet, bool& d
             deferred = true;
             return true;
         }
-#if TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM_TEST
         if (SDL_getenv("TH09_TEST_SPECTATOR_TRACE"))
             SDL_Log("TH09_TEST_SPECTATOR_BEGIN %u %u %u", frame, spectator_simulated, spectator_next);
 #endif
@@ -1984,29 +2014,6 @@ static bool apply_native_spectator_packet(const std::vector<u8>& packet, bool& d
     return true;
 }
 
-#ifdef _WIN32
-// The launcher owns the write end. Poll available bytes before reading.
-static std::string read_desktop_room_start(std::string& pending) {
-    auto pop_line = [&]() -> std::string {
-        const auto end = pending.find('\n');
-        if (end == std::string::npos) return {};
-        auto line = pending.substr(0, end);
-        pending.erase(0, end + 1);
-        return line;
-    };
-    if (auto line = pop_line(); !line.empty()) return line;
-    const auto input = GetStdHandle(STD_INPUT_HANDLE);
-    DWORD available = 0;
-    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr) || !available) return {};
-    char bytes[4096];
-    DWORD count = 0;
-    if (!ReadFile(input, bytes, std::min<DWORD>(available, sizeof(bytes)), &count, nullptr)) return {};
-    pending.append(bytes, count);
-    auto line = pop_line();
-    if (pending.size() >= sizeof(bytes)) pending.clear();
-    return line;
-}
-#endif
 #endif
 
 static u16 desktop_motion_held_keys(){
@@ -2112,13 +2119,16 @@ int run_desktop() {
 #if TH09_NATIVE_ROOM
     auto& room = th09_native_room_transport();
     nlohmann::json start;
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+    std::unique_ptr<eagler::netplay::RoomHost> roomHost;
+#endif
     bool waiting = false;
     bool match_finished = false;
     bool viewing = false;
     std::vector<u8> pendingSpectatorPacket;
     bool publishedTiming = false;
     Uint64 roomDeadline = 0;
-#if TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM_TEST
     const bool traceSpectator = SDL_getenv("TH09_TEST_SPECTATOR_TRACE") != nullptr;
     u32 lastSpectatorTrace = 0;
 #endif
@@ -2129,6 +2139,7 @@ int run_desktop() {
     std::uint64_t sampledRevision = 0;
     std::array<unsigned,20> recentRtts{};
     unsigned rttCount = 0, rttSlot = 0;
+    std::optional<unsigned> packetLoss;
 #endif
     auto closeRoom = [&] {
         pendingSpectatorPacket.clear();
@@ -2136,7 +2147,7 @@ int run_desktop() {
         th09::desktop::closeSpectatorStream();
         waiting = viewing = match_finished = false;
         roomDeadline = 0;
-#if TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM_TEST
         lastSpectatorTrace = 0;
 #endif
 #if TH09_NATIVE_OVERLAY
@@ -2145,19 +2156,35 @@ int run_desktop() {
         sampledRoute = Netplay::NativeRoomTransport::Route::Connecting;
         sampledRevision = 0;
         rttCount = rttSlot = 0;
+        packetLoss.reset();
         Th09Overlay::SetConnectionStatus({});
+        Th09Overlay::SetMatchStats({});
 #endif
     };
-    auto notifyRoomEnded = [](const char* message, bool showRoom = true) {
+    auto notifyRoomEnded = [&](const char* message, bool showRoom = true) {
         if (message) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", message);
+#if TH09_DESKTOP_LOBBY
+        if (!showRoom && !start.contains("udp")) th09::desktop::room_lobby().Send({{"type","leave"}});
+#endif
 #if TH09_NATIVE_OVERLAY
         const std::string_view detail = message ? message : "";
         Th09Overlay::FinishRoom(detail == "Confirmed peer input stopped advancing"
             ? "对手的输入长时间没有更新，已结束本局。" : message, showRoom);
 #endif
     };
+    const bool launcherRoom =
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+        SDL_GetHint("TH09_LAUNCHER_ROOM") != nullptr;
+#else
+        false;
+#endif
     auto recoverRoom = [&](std::string message, bool restoreTitle, bool showRoom = true) {
         closeRoom();
+        if (launcherRoom) {
+            probe->error = std::move(message);
+            desktop_quit_requested = true;
+            return probe->error.empty();
+        }
         // Network failures are stored in Application::error by the runtime.
         // The local title rejects every tick while that error is present.
         probe->error.clear();
@@ -2192,8 +2219,22 @@ int run_desktop() {
                 const auto& runtime = th09::desktop::room_runtime();
                 start["build"] = runtime.build;
                 start["runtimeGeneration"] = runtime.runtimeGeneration;
-                room.ConnectUdp(host, udp->at("endpoint").get<std::string>(), "th09:" + runtime.build,
-                    SDL_rand_bits() | 1u);
+                const auto identity = "th09:" + runtime.build;
+                const auto run = SDL_rand_bits() | 1u;
+                if (const auto punch = udp->find("n4"); punch != udp->end()) {
+                    Netplay::NativeUdpPunchConfig config{
+                        punch->at("rendezvous").get<std::string>(),
+                        punch->at("roomKey").get<std::string>(),
+                        punch->value("localAddress", std::string{}), {}};
+                    if (const auto relay = punch->find("swarm"); relay != punch->end()) {
+                        config.swarm = Netplay::NativeUdpSwarmGrant{
+                            relay->at("address").get<std::string>(), relay->at("code").get<std::uint32_t>(),
+                            relay->at("peer").get<std::string>()};
+                    }
+                    room.ConnectUdp(host, config, identity, run);
+                } else {
+                    room.ConnectUdp(host, udp->at("endpoint").get<std::string>(), identity, run);
+                }
                 start["netplayPlayer"] = host ? 0 : 1;
                 roomDeadline = host ? 0 : SDL_GetTicks() + 12'000;
                 waiting = true;
@@ -2213,13 +2254,12 @@ int run_desktop() {
             }
             const auto side = start.at("netplayPlayer").get<u8>();
             const auto count = start.at("netplayPlayerCount").get<u8>();
-#if TH09_RMLUI_OVERLAY
-            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count, false,
-                Th09Overlay::InitialRouteChoice(), th09::desktop::upload_match_replay);
-#else
-            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count,
-                start.value("netplayPreferTurn", false), {}, th09::desktop::upload_match_replay);
+            auto initialRoute = start.value("netplayInitialRoute",std::string{});
+#if TH09_DESKTOP_LOBBY
+            if (initialRoute.empty()) initialRoute = th09::desktop::room_lobby().PreferredRoute();
 #endif
+            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count,
+                initialRoute.empty() && start.value("netplayPreferTurn",false), initialRoute, th09::desktop::upload_match_replay);
             if (side == 0 && start.value("netplaySpectatorTimeline", false)) {
                 const auto url = start.at("netplayUrl").get<std::string>() + "&players=" + std::to_string(count);
                 stream::openSpectatorStream(url, build, false);
@@ -2232,23 +2272,33 @@ int run_desktop() {
     };
     auto startRoom = [&](const std::string& options) {
         if (!connect_room(options)) return false;
-#if TH09_NATIVE_OVERLAY
-        if (waiting || viewing) Th09Overlay::AdoptRoom(options.c_str());
+        if (waiting || viewing) {
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+            if (launcherRoom && !start.contains("udp")) {
+                roomHost = std::make_unique<eagler::netplay::RoomHost>("th09mp",
+                    start.at("netplayUrl").get<std::string>(),start.at("lobbyClientId").get<std::string>(),
+                    start.at("run").get<unsigned>());
+                if (const auto* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
+                    eagler::overlay::AttachRoomChat(*roomHost,std::string(content)+"/unifont.otf",4);
+            }
 #endif
+#if TH09_DESKTOP_LOBBY
+            if (!launcherRoom && !start.contains("roomHandoffTicket")) th09::desktop::room_lobby().Adopt(start);
+#endif
+#if TH09_NATIVE_OVERLAY
+            Th09Overlay::AdoptRoom(start);
+#endif
+        }
         return true;
     };
-    if (const char* options = SDL_getenv("EAGLER_DESKTOP_ROOM"); options && *options && !startRoom(options)) {
+    const char* initialRoom = launcherRoom ? SDL_GetHint("TH09_LAUNCHER_ROOM") : SDL_getenv("EAGLER_DESKTOP_ROOM");
+    if (initialRoom && *initialRoom && !startRoom(initialRoom)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", th09_error());
         th09_game_close();
         return 1;
     }
-#if TH09_NATIVE_OVERLAY
-    #if TH09_RMLUI_OVERLAY
-    const bool accepts_room_start = true;
-#else
-    const bool accepts_room_start = SDL_getenv("EAGLER_DESKTOP_OVERLAY") != nullptr;
-#endif
-    std::string room_input, pending_room_start;
+#if TH09_DESKTOP_LOBBY
+    auto& desktopLobby = th09::desktop::room_lobby();
 #endif
 #endif
 #if TH09_NATIVE_OVERLAY
@@ -2263,27 +2313,24 @@ int run_desktop() {
     };
 #endif
     while (!desktop_quit_requested && probe->requested_transition != 0) {
-#if TH09_NATIVE_OVERLAY
-        probe->audio.set_room_music_audible(Th09Overlay::RoomMusicAudible());
-#endif
         SDL_PumpEvents();
         if (SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED)) break;
 #if TH09_NATIVE_OVERLAY
         collect_input_events();
 #endif
 #if TH09_NATIVE_ROOM
+#if TH09_DESKTOP_LOBBY
+        [[maybe_unused]] const bool newLobbySnapshot = desktopLobby.Poll();
 #if TH09_NATIVE_OVERLAY
-        if (accepts_room_start) {
-#if TH09_RMLUI_OVERLAY
-            if (auto options = Th09Overlay::TakeRoomStart(); !options.empty())
-                pending_room_start = std::move(options);
+        if (newLobbySnapshot) Th09Overlay::RefreshLobby();
 #endif
-#ifdef _WIN32
-            if (auto options = read_desktop_room_start(room_input); !options.empty())
-                pending_room_start = std::move(options);
+        if (!waiting && !network.active && !viewing && !match_finished) {
+            if (auto launch = desktopLobby.TakeStart()) {
+#if TH09_NATIVE_OVERLAY
+                Th09Overlay::SetLobbyIssue(std::move(launch->issue));
 #endif
-            if (!pending_room_start.empty() && !waiting && !network.active && !viewing && !match_finished &&
-                !startRoom(std::exchange(pending_room_start, {}))) break;
+                if (!launch->options.empty() && !startRoom(launch->options)) break;
+            }
         }
 #endif
         room.SetAdaptiveRouteActive(network.active && rollback_active &&
@@ -2362,6 +2409,22 @@ int run_desktop() {
             const auto* error = start.contains("udp") ? "UDP 连接超时，请检查地址和房主端口转发。" : "连接其他玩家超时。";
             if (!recoverRoom(error, false)) break;
         }
+#if TH09_DESKTOP_LOBBY
+        if (start.contains("roomHandoffTicket") &&
+            ((network.active && rollback_active && rollback.Ready()) || (viewing && !probe->in_title))) {
+            try {
+                desktopLobby.Adopt(start);
+            } catch (const std::exception&) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "房间聊天连接交接失败");
+            }
+            start.erase("roomHandoffTicket");
+        }
+#endif
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+        if (roomHost) roomHost->Pump(
+            (network.active && rollback_active && rollback.Ready()) || (viewing && !probe->in_title));
+        if (eagler::overlay::TakeRoomReturnRequest() && !recoverRoom({},viewing)) break;
+#endif
         if (!publishedTiming && rollback_active && network.active && network.side == 0 &&
             start.value("netplaySpectatorTimeline", false) && rollback.Mode() != Netplay::AdonisMode::Rollback) {
             const auto* timing = th09_startup_info();
@@ -2376,16 +2439,15 @@ int run_desktop() {
 #if TH09_NATIVE_OVERLAY
         using RoomPhase = Th09Overlay::RoomPhase;
         Th09Overlay::SetTransportRecovering(network.active && room.Recovering());
-#if TH09_RMLUI_OVERLAY
         if (Th09Overlay::TakeRouteSwitchRequest() && network.active) room.ConfirmRouteSwitch();
         const auto routeSwitch = network.active ? room.SwitchStatus() : Netplay::RouteSwitchStatus{};
         Th09Overlay::SetRouteSwitch(routeSwitch.from, routeSwitch.fromMs, routeSwitch.to, routeSwitch.toMs, routeSwitch.switching);
-#endif
         const auto statusNow = SDL_GetTicks();
         if ((waiting || network.active) && statusNow >= nextConnectionStatus) {
             using Route = Netplay::NativeRoomTransport::Route;
             const auto link = room.LinkStatus();
-            const char* label = link.route == Route::Udp ? "UDP" : link.route == Route::Direct ? "direct" : link.route == Route::Nat4 ? "NAT4" :
+            packetLoss = link.lossPermille;
+            const char* label = link.route == Route::Udp ? "UDP" : link.route == Route::Direct ? "direct" : link.route == Route::Nat4 ? "nat4" :
                 link.route == Route::Swarm ? "Swarm" : link.route == Route::Turn ? "turn" :
                 link.route == Route::Reconnecting ? "重连中" : "连接中";
             if (link.route != sampledRoute || link.revision != sampledRevision) {
@@ -2409,6 +2471,13 @@ int run_desktop() {
             Th09Overlay::SetConnectionStatus(status);
             nextConnectionStatus = statusNow + 500;
         }
+        std::optional<Th09Overlay::MatchStats> stats;
+        if (network.active && rollback_active && rollback.Ready() && !probe->in_title && !match_finished) {
+            const auto limit = rollback.Mode() == Netplay::AdonisMode::Delay ? 0u : multiplayer::RollbackSession::History;
+            stats = Th09Overlay::MatchStats{std::min(rollback.MissingRemoteInputs(),limit),limit,
+                rollback.InputDelay(),packetLoss};
+        }
+        Th09Overlay::SetMatchStats(stats);
         if (waiting) Th09Overlay::SetRoomPhase(RoomPhase::connecting);
         else if (viewing) Th09Overlay::SetRoomPhase(roomDeadline ? RoomPhase::loadingSpectator : RoomPhase::spectating);
         else if (match_finished) Th09Overlay::SetRoomPhase(RoomPhase::results);
@@ -2447,7 +2516,7 @@ int run_desktop() {
             const auto presentations = probe->graphics.backend.stats.presentations;
 #endif
             const bool frameOk = run_frame(now_ms(), epoch);
-#if TH09_NATIVE_ROOM && TH09_RMLUI_TEST
+#if TH09_NATIVE_ROOM && TH09_NATIVE_ROOM_TEST
             if (traceSpectator && frameOk && viewing && spectator_simulated >= lastSpectatorTrace + 60) {
                 lastSpectatorTrace = spectator_simulated;
                 SDL_Log("TH09_TEST_SPECTATOR_FRAME %u", lastSpectatorTrace);
@@ -2476,10 +2545,12 @@ int run_desktop() {
             if (match_finished && probe->in_title && probe->title && probe->title->state.screen == TitleScreen::main) {
                 closeRoom();
                 notifyRoomEnded(nullptr);
+                if (launcherRoom) break;
             }
             if (frameOk && viewing && !spectator_mode) {
                 closeRoom();
                 notifyRoomEnded(nullptr);
+                if (launcherRoom) break;
             }
 #endif
 #if TH09_NATIVE_OVERLAY
@@ -2502,6 +2573,10 @@ int run_desktop() {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", th09_error());
         ok = false;
     }
+#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+    if (roomHost) roomHost->Finish();
+    eagler::overlay::DetachRoomChat();
+#endif
     th09_game_close();
 #if TH09_NATIVE_ROOM
     th09::desktop::closeSpectatorStream();

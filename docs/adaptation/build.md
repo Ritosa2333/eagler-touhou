@@ -51,7 +51,7 @@ SDK 版本核对读取带引号或纯文本的版本文件，统一比较版本�
 th12 普通版与多人版共用原游戏库和 SDL 宿主边界，已有 Windows 与 Linux 的实际构建和录像记录。多人版在非 Web、非 Switch 的 SDL 目标启用共用原生传输，依赖优先通过 CMake 包目标接入。参数与验证范围见[普通版](../../ports/th12/docs/DEVELOPMENT.md#构建与输出)和[多人版](../../ports/th12-mp/docs/DEVELOPMENT.md#原生桌面构建)。
 
 th08、th11、th13、th14、th15、th17 的普通版和多人版从各自的 CMake 入口支持 Windows 与 Linux，最低 CMake 版本为 3.27。十二个入口共用编译策略与 GLES 包接线，自备 SDK 的架构按实际编译器识别。th08 的 MIDI 设备输出使用 RtMidi 6.1 及以上。配置参数见 [th08 普通版](../../ports/th08/docs/DEVELOPMENT.md#linux-原生构建)、[th08 多人版](../../ports/th08-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th13 普通版](../../ports/th13/docs/DEVELOPMENT.md#linux-原生构建)、[th13 多人版](../../ports/th13-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th11 指南](../../ports/th11/docs/DEVELOPMENT.md#原生构建)、[th14 指南](th14.md#linux-原生构建)、[th15 指南](../../ports/th15/docs/DEVELOPMENT.md#原生构建)与 [th17 指南](../../ports/th17/docs/DEVELOPMENT.md#原生构建)。
-th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、GLES 与原生安装组件，默认使用 RmlUi 面板。原生设备回调和内容目录按宿主接入，Web 编译继续使用原脚本。[构建参数与录像入口](../../ports/th09/docs/DEVELOPMENT.md#原生构建)
+th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、GLES 与原生安装组件。桌面大厅与局内浮层使用 ImGui。原生设备回调和内容目录按宿主接入，Web 编译继续使用原脚本。[构建参数与录像入口](../../ports/th09/docs/DEVELOPMENT.md#原生构建)
 
 ### 独立核心检查
 

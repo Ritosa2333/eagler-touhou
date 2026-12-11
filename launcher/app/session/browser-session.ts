@@ -164,6 +164,13 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   let pendingHostSelection: HostSelection | null = null;
   let appliedHost: SiteManifest | null = null;
   let runtime: RuntimeService | null = null, frame: HTMLIFrameElement | null = null;
+  let runtimeRoom: {roomEpoch:number; runtimeEpoch:number; serial:number} | null = null;
+  function restoreRuntimeRoom(graceful: boolean, runtimeEpoch?: number) {
+    const binding = runtimeRoom, service = roomSession?.service;
+    if (!binding || runtimeEpoch !== undefined && binding.runtimeEpoch !== runtimeEpoch) return;
+    runtimeRoom = null;
+    if (service?.getSnapshot().epoch === binding.roomEpoch) return service.restoreRoomOwner(binding.serial, graceful);
+  }
   let recoveryInstallation: {request: GameDownload; complete(): void} | null = null;
   let cloudSync:CloudSaveSync|null=null;
   let unbindPixelPerfectDisplay: (() => void) | null = null;
@@ -520,6 +527,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         (!snapshot.th09NetworkOverlayOpen || owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported)) {
       try {if (owner.getSnapshot().launched) await owner.returnToRoom();}
       catch (error) {reportError(error); return false;}
+      await restoreRuntimeRoom(true);
       await nativeTouch.exitPlayerFullscreen().catch(() => {});
       if (snapshot.th09NetworkOverlayOpen) titleNetwork.close(false);
       transfer.hide(); startupError.close(); activeSettings = null;
@@ -533,7 +541,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     // Main native exit (including failure status) has no surviving sync receiver.
     // Only the authenticated event owner supplies this completed-engine flag.
     if (!await owner.close({decide: handoff ? async () => 'stay' : closeDecision, discardUnsaved: nativeExit || !owner.getSnapshot().launched,
-      beforeReset: () => nativeTouch.exitPlayerFullscreen().catch(() => {})})) return false;
+      beforeReset: async () => {
+        await restoreRuntimeRoom(!nativeExit && !currentRuntime.error);
+        await nativeTouch.exitPlayerFullscreen().catch(() => {});
+      }})) return false;
     gameData.clear(); if (!roomTransition && !keepReplayWorkspace && titleNetwork.getSnapshot().open) roomSession?.service.resetRoomWithoutNavigation(); titleNetwork.close(false); transfer.hide(); startupError.close(); midi?.reset(); activeSettings = null; selectedReplayPath = undefined;
     if (replayReturnProduct && settings.getSnapshot()?.context.productId !== replayReturnProduct) settings.hydrate(settingsContext(replayReturnProduct, snapshot.locale));
     publish({playerOpen: false, touchHelpOpen: false, startupError: null, roomLaunchStage: null, replayViewer: false, spectatorViewer: false});
@@ -733,6 +744,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         roomSession?.service.acceptMatch(message.match || message.th09Match || message.th03Match || message.th075Match);
       if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
       if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
+        void restoreRuntimeRoom(true, context.epoch);
         void nativeTouch.exitPlayerFullscreen().catch(reportError);
         activeSettings = null; transfer.hide(); startupError.close();
         publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
@@ -793,7 +805,22 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     midi = createMidiBridge({runtime, external: externalMidi, loadSynth: ports.loadSynth, webAudioAvailable: audio, translate: t,
       frame: element, window, document, playerOpen: () => snapshot.playerOpen});
     applyGameAudio(settings.getSnapshot());
-    unsubscribeRuntime = runtime.subscribe(() => {const current = runtime!.getSnapshot(); if (calibration.getSnapshot().epoch !== (current.epoch ?? 0)) calibration.reset(current.epoch ?? 0); spectatorPlayback.update(current, current.runtimeInfo.spectatorPlayback); applyGameAudio(settings.getSnapshot()); publish({runtime: current}); roomSession?.sync(); if (invalidatedSettingsEpoch !== null) queueMicrotask(retireChangedSettings);});
+    unsubscribeRuntime = runtime.subscribe(() => {
+      const current = runtime!.getSnapshot();
+      if (runtimeRoom && (current.epoch !== runtimeRoom.runtimeEpoch || current.phase === 'error')) {
+        void restoreRuntimeRoom(false);
+        if (current.epoch === null && current.phase === 'error' && snapshot.playerOpen) {
+          void nativeTouch.exitPlayerFullscreen().catch(reportError);
+          activeSettings = null; transfer.hide();
+          publish({playerOpen:false,touchHelpOpen:false,roomLaunchStage:null,spectatorViewer:false});
+          navigation?.completeRuntimeClose({titleOverlayWasOpen:false});
+        }
+      }
+      if (calibration.getSnapshot().epoch !== (current.epoch ?? 0)) calibration.reset(current.epoch ?? 0);
+      spectatorPlayback.update(current, current.runtimeInfo.spectatorPlayback);
+      applyGameAudio(settings.getSnapshot()); publish({runtime: current}); roomSession?.sync();
+      if (invalidatedSettingsEpoch !== null) queueMicrotask(retireChangedSettings);
+    });
     const replayStorage = createReplayStorageReader(() => ({indexedDB: window.indexedDB, keyRange: (window as Window & {IDBKeyRange: typeof IDBKeyRange}).IDBKeyRange}));
     replays = createReplayModel({runtime, prepareFiles, prepareViewer: prepareReplayWorkspace, releasePrepared, translate: stringTranslate,
       storage: {async read(product, selection) {
@@ -1072,7 +1099,18 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
     publish({roomLaunchStage: 'path'});
     await gameplayNetwork!.waitForGameplayPath({isCurrent: context.isCurrent});
-    if (context.isCurrent()) publish({roomLaunchStage: null});
+    if (!context.isCurrent()) return;
+    publish({roomLaunchStage: null});
+    if (multiplayerConfigForProduct(context.product)?.gameOwnsRoomSocket) {
+      const state = owner.getSnapshot(), service = roomSession?.service;
+      if (service && state.epoch !== null) {
+        const binding = {roomEpoch:context.snapshot.epoch, runtimeEpoch:state.epoch,
+          serial:Number(new URL(context.runtimeOptions.netplayUrl, baseUrl).searchParams.get('run'))};
+        runtimeRoom = binding;
+        const moved = await service.transferRoomToGame(binding.serial, url => owner.openRoomSocket(binding.runtimeEpoch, url));
+        if (runtimeRoom === binding && !moved) runtimeRoom = null;
+      }
+    }
   }
   async function checkRoom(context: RoomOperationContext) {
     if (context.product === 'th128mp') {

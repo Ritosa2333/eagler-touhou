@@ -35,7 +35,7 @@ RetroArch 的 `overlay0_full_screen` 明确区分整个窗口与游戏视口；G
 
 th08、th10 当前每个 Renderer 持有一个 ImGui 字体纹理槽，并根据当前上下文的字体图集决定是否重建纹理。新增独立上下文前需处理图集共享或分开持有，避免切换上下文时删除另一层仍在使用的纹理。离屏探针使用单个上下文，不覆盖此生命周期场景。[字体纹理](../../ports/th10/portable/sdl/Renderer.cpp)
 
-th09 已有 `commit → Composite → SwapWindow` 顺序，可参考提交位置；默认大厅使用 RmlUi，旧 ImGui 大厅是另一项可选实现，其平台依赖与游戏画布适配不能直接当作共用触控层。[构建选择](../../ports/th09/CMakeLists.txt) \| [呈现入口](../../ports/th09/portable/sdl/Renderer.cpp) \| [ImGui 合成](../../ports/th09/desktop/ImGuiOverlay.cpp) \| [RmlUi 合成](../../ports/th09/desktop/RmlOverlay.cpp)
+th09 已有 `commit → Composite → SwapWindow` 顺序，可参考提交位置；默认大厅使用 RmlUi，旧 ImGui 大厅是另一项可选实现，其平台依赖与游戏画布适配不能直接当作共用触控层。[构建选择](../../ports/th09/CMakeLists.txt) \| [呈现入口](../../ports/th09/portable/sdl/Renderer.cpp)
 
 窗口覆盖层沿仓库的 `IMGUI_USE_BGRA_PACKED_COLOR` 解释顶点颜色。实际 th10 接线中，上游 1.82 GLES 后端直接读取 RGBA 顶点会交换红蓝；实验适配在顶点着色器中按该宏转换颜色，RGBA 纹理继续按资源格式采样。离屏图集测量的顶点色为白色，实际窗口的有色图块补充覆盖此约定。[颜色配置](../../common/third_party/imgui/imconfig.h)
 

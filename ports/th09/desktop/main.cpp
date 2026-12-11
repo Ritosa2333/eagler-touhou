@@ -15,10 +15,14 @@
 #endif
 #if TH09_NATIVE_ROOM
 #include <nlohmann/json.hpp>
+#ifdef _WIN32
+#include <eagler/netplay/RoomHost.hpp>
+#endif
 #endif
 
 namespace th09::sdl {
 int run_desktop();
+void set_launch_resources(std::string archive, std::string save, bool music_enabled);
 }
 
 namespace {
@@ -163,6 +167,8 @@ void configure_graphics_library(const char* hint, const char* filename) {
 
 int app_main(int argc, char** argv) {
 #if TH09_NATIVE_ROOM
+    if (argc == 2 && std::string_view(argv[1]) == "--room-generation")
+        return std::puts(th09::desktop::room_runtime().runtimeGeneration.c_str()) < 0 ? 1 : 0;
     if (argc == 2 && std::string_view(argv[1]) == "--runtime-info") {
         const auto& runtime = th09::desktop::room_runtime();
         const auto text = nlohmann::json{{"build",runtime.build},{"generation",runtime.generation},
@@ -173,17 +179,72 @@ int app_main(int argc, char** argv) {
     }
 #endif
     std::filesystem::path replay;
+#if defined(__ANDROID__) || (defined(_WIN32) && TH09_NATIVE_ROOM)
+    std::filesystem::path archive, save, content;
+    bool music_enabled = true;
+    std::string room;
+#endif
     bool uncapped = false, frame_times = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
         if (option == "--help") { usage(); return 0; }
+#if defined(_WIN32) && TH09_NATIVE_ROOM
+        if (option == "--launcher-room" && room.empty()) {
+            room = eagler::netplay::RoomHost::ReadLaunch();
+            continue;
+        }
+#endif
         if (option == "--replay" && i + 1 < argc && replay.empty())
             replay = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
+#if defined(__ANDROID__) || (defined(_WIN32) && TH09_NATIVE_ROOM)
+        else if (option == "--archive" && i + 1 < argc && archive.empty())
+            archive = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
+        else if (option == "--save" && i + 1 < argc && save.empty())
+            save = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
+        else if (option == "--content" && i + 1 < argc && content.empty())
+            content = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
+        else if (option == "--no-music") music_enabled = false;
+#ifdef __ANDROID__
+        else if (option == "--room" && i + 1 < argc && room.empty())
+            room = argv[++i];
+#endif
+#endif
         else if (option == "--uncapped") uncapped = true;
         else if (option == "--frame-times") frame_times = true;
         else { usage(); return 2; }
     }
     if (replay.empty() && (uncapped || frame_times)) { usage(); return 2; }
+#if defined(__ANDROID__) || (defined(_WIN32) && TH09_NATIVE_ROOM)
+#ifdef _WIN32
+    if (!room.empty() || !archive.empty() || !save.empty() || !content.empty()) {
+        if (room.empty()) return 2;
+#endif
+    if (archive.empty() || save.empty() || content.empty()) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Missing th09 archive, save or content directory");
+        return 2;
+    }
+    SDL_SetHint("TH09_LAUNCHER_CONTENT", content.u8string().c_str());
+    th09::sdl::set_launch_resources(archive.u8string(), save.u8string(), music_enabled);
+    if (!room.empty()) {
+#if TH09_NATIVE_ROOM
+        if (!replay.empty()) return 2;
+        const auto launch = nlohmann::json::parse(room);
+        const auto options = th09::desktop::room_start_options(launch.at("room"),
+            launch.at("run").get<unsigned>(), launch.at("seat").get<int>(),
+            launch.at("spectator").get<bool>(), launch.at("code").get<std::string>(),
+            launch.at("client").get<std::string>(), launch.at("gameplay").get<std::string>(),
+            launch.at("signal").get<std::string>()).dump();
+        SDL_SetHint("TH09_LAUNCHER_ROOM", options.c_str());
+#else
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "This APK does not include the th09 room runtime");
+        return 2;
+#endif
+    }
+#ifdef _WIN32
+    }
+#endif
+#endif
+#ifndef __ANDROID__
     configure_graphics_library(SDL_HINT_OPENGL_ES_DRIVER, "libGLESv2.dll");
     configure_graphics_library(SDL_HINT_EGL_LIBRARY, "libEGL.dll");
 #ifdef _WIN32
@@ -198,6 +259,7 @@ int app_main(int argc, char** argv) {
             return 1;
         }
     }
+#endif
     return replay.empty() ? th09::sdl::run_desktop() : run_replay(replay, uncapped, frame_times);
 }
 }

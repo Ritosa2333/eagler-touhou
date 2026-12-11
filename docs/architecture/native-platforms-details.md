@@ -54,11 +54,40 @@ th08 的 `RuntimeHost` 接入现有文件与日志服务，纹理回滚引用无
 
 th08 两版复用桌面录像诊断入口。多人录像按逻辑游标采样，脚本状态逐字段计算哈希，资源内偏移采用定宽值，避免将宿主指针和填充字节带入跨架构对照。
 
-th09 的 `RuntimeHost` 复用 SDL 文件与日志，虚拟路径由宿主解析，原生仍按内容工作目录运行。画面采集沿现有 `ZunGraphics` 实例交接，替代全局采集指针。可选原生补帧宏限于呈现实现。原生大厅字体沿 SDL 读取，RmlUi 借用的字节由宿主持有至界面库关闭。x64 与 Android arm64 核心、Windows/Linux 完整程序、Web 回放及原生房间分别验收。部分无 SDK 的绘制与节拍契约仍位于 `portable/sdl`，目录归属继续随全作约定收拢。[边界与回归证据](../../archive/native-platform-audit-20261130/README.md#th09-核心与宿主)
+th09 的 `RuntimeHost` 复用 SDL 文件与日志，虚拟路径由宿主解析，原生仍按内容工作目录运行。画面采集沿现有 `ZunGraphics` 实例交接，替代全局采集指针。可选原生补帧宏限于呈现实现。桌面大厅、登录、开局进度和局内浮层共用 ImGui 帧循环。聊天绘制接收宿主提供的消息及位置。x64 与 Android arm64 核心、Windows/Linux 完整程序、Web 回放及原生房间分别验收。部分无 SDK 的绘制与节拍契约仍位于 `portable/sdl`，目录归属继续随全作约定收拢。[边界与回归证据](../../archive/native-platform-audit-20261130/README.md#th09-核心与宿主)
 
 th11 的入口主要将游戏与宿主源码编入同一程序，继续沿实际调用方收拢依赖。th13 的游戏绘制接口引用 `portable/sdl` 下只含定宽状态的类型，核心库不链接 SDL，多人版中依赖传输实现的源码归宿主程序。th14 两版以 `RuntimeHost` 声明资源路径、文件存在与读取，实现放在宿主翻译单元，Web 与原生共用同一文件。th16 的原生桌面入口与 Web 共用同一份游戏内核和设备层，音频由 SDL 设备回调供数，`portable/sdl` 渲染器与 th13 同步。th13-mp、th14-mp、th17-mp 启动时读取已安装包的本机身份，房间配置的构建字不符即拒绝。[th13–th17 原生接入记录](../../archive/native-group-th13-th14-th16-th17-20261204/README.md)
 
 ## 运行链路与所有权
+
+### 局内界面
+
+新增平台时，各作沿用同一套游戏行为和交互。共用层实现跨作品的能力，作品提供规则、状态和布局参数，宿主接入输入设备、窗口和呈现。以现有 Web 行为提取验收用例。触控由玩家手动启用，触屏和笔按共用输入契约接入。
+
+联机浮层由一个入口组合聊天、延迟、线路和回滚统计。作品提供可用状态与位置。Web 运行时覆盖现有局内交互后，移除网页中重复的局内组件。
+
+同一画面上的触控和聊天可以各自持有 ImGui 上下文。共用 OpenGL 后端按上下文管理字体纹理等资源，避免一个组件的初始化或销毁影响另一个。
+
+### 大厅与对局
+
+Relay 维护房间成员、座位、准备、开局、观战和结算状态。Web、Flutter 和独立游戏的完整 ImGui 大厅读取同一房间快照并发送动作。作品提供能力、资源身份和开局格式，由运行时适配接收。每个平台的大厅布局共用于该平台的各作。
+
+大厅和游戏通过一次性凭据交接房间 WebSocket。Relay 校验玩家身份、座位或观战角色及本局编号，确认新连接后关闭旧连接。输入同步和观战数据沿用对局传输。
+
+- Relay 在房间快照中声明 `roomHandoff: 1`。当前连接用 `prepare-room-handoff` 申请交接，指定本局编号和接手方 `game` 或 `lobby`。
+- 候选连接沿用原房间和玩家身份，以 `intent=handoff` 建连，再用首条 `complete-room-handoff` 文本消息提交一次性凭据。凭据有效期为 20 秒。
+- 各 MP 作品提供开局参数和就绪信号。明确由外部大厅交接时，原生入口将 `lobbyClientId`、`roomHandoffTicket` 和现有对局地址交给共用 `NativeLobby`。独立游戏的大厅和对局共用同一连接时直接复用。
+- 前端和局内都将动作交给当前持有者。Relay 继承发言身份与权限，两端收到成功回执后切换转发对象。凭据无效或旧连接仍有发言请求在途时，原连接继续服务。
+- Web 作品通过产品目录声明房间连接归游戏。游戏文档建立候选连接，前端和局内聊天共用房间会话。游戏文档异常退出后，前端按原成员身份重新进入并报告本局已退出。每作先以实际资源验收对局与回房，再开启交接。
+- Flutter 房间会话处理回房回执。Android 用 Binder 转发房间动作和更新，合并同次启动的进程死亡通知与 Activity 结果。Windows 确认运行包的兼容身份，再通过子进程管道传入开局参数和交换房间消息。两个平台共用游戏侧宿主，在游戏就绪后申请凭据。
+- Android 同包分别加载 th10 单人、多人运行库，复用同一份 DATA、SDL、ImGui 和触控。th09 与 th10mp 共用房间宿主、聊天、TLS 和网络依赖。各作适配自己的开局参数、就绪信号和聊天位置。[Android 构建](../../common/android/README.md)
+- Windows Flutter 在启动进程前创建存档目录。当前 Windows Flutter 房间入口只装载 DATA，背景音乐关闭，音效照常播放。
+
+测试 Relay 上，Windows 与 TYH212U 通过 Flutter 进入 th09、th10 实战。两作均在 N4 超时后经真实 Swarm UDP 开局，启动器双向自由文字和 Android 局内发言通过。两作均验过正常回房，另分别验过 th09 的 Windows 游戏进程终止和 th10 的 Android 游戏进程崩溃，均恢复原座位。Windows 局内自由发言仍待用前台键盘验收。
+
+本地 Web 生产构建以实际 DATA 和 Wasm 验过 th09、th10 开房、实战、大厅和局内双向自由文字。两作均验过正常退出和游戏文档中断后回到原座位，并在回房后继续发言。当前 Web 局内仍使用原有界面。
+
+th06、th07 已接入同一套 Web 交接。两作均验过实战、游戏接手连接、正常退出及文档中断后的原座位恢复。th06 沿现有 ZIP 导入路径，th07 使用 DATA 导入。
 
 已接入统一原生准备的入口采用这条链路：选择本机包 → 校验产品、架构、入口和文件 → 取得本机兼容身份 → Ready/Start 与游戏握手 → 加载资源 → 帧零准入 → 实战。接入范围见[进度表](#当前问题与进度)。Web 沿现有 Runtime 清单、托管配置和单线程 Wasm 启动。[准备职责](#运行包身份与兼容版本)
 
@@ -79,9 +108,13 @@ th11 的入口主要将游戏与宿主源码编入同一程序，继续沿实际
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
+正式 Android 安装包包含所有作品的原生运行库。接入新作品时，按 ABI 核对整包的原生库清单、重复静态依赖和体积增量。SDL3 已独立打包一次，SDL_ttf、FreeType 和 HarfBuzz 仍重复链接进各作。th09 的多人运行库还静态链接了网络依赖。共用依赖去重以同一组作品的 APK 前后对照验收。[Android 构建入口](../../common/android/CMakeLists.txt)
+
+arm64 链接图显示，th09、th10 的字体栈各约 1.66 MiB。用相同对象文件改为共用 SDL_ttf 和 HarfBuzz，剥离符号后的两作运行库合计少约 1.50 MiB。ImGui 直接使用的 FreeType 仍需单独链接，设备和 x64 待验。th09 多人构建约 6.70 MiB 可归因到网络栈，其中 OpenSSL 约 4.45 MiB。其他多人版也使用共用原生传输，合包时应由 Android 顶层统一登记依赖，避免逐作构建或静态复制整套网络栈。[共用网络组件](../../common/CMakeLists.txt)
+
 刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
 
-Android 非同步实验暂停，Swappy 依赖与构建开关从正式链路移除。缓冲上传修复、触控与显示间隔诊断继续使用。历史同输入对照、外部实现调查与恢复补丁统一见[归档索引](../../archive/android-unsynchronized-20261208/README.md)，其交换间隔 0 的结果不代表当前默认同步策略。
+Android 的 deadline 低延迟候选不增加依赖。TYH212U 上，th10 在 60、90 Hz 均测得低于同机 osu! 对照的输入延迟，60 Hz 跨次启动仍可能多等一个刷新周期。该机已验证短时连续拖动和三次后台恢复，恢复后仍偶见长帧。其他机型的输入延迟待实测。[旧机触控与恢复记录](../../archive/android-input-latency-20261210/tyh-sampling/README.md) | [同机输入对照](../../archive/android-input-latency-20261210/osu-comparison/README.md) | [输入测量与候选代价](../../archive/android-input-latency-20261210/README.md) | [非同步实验与 Swappy 归档](../../archive/android-unsynchronized-20261208/README.md)
 
 th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及最近 3 秒的峰值、长间隔次数。采样归渲染线程，后台恢复重置历史，文件诊断结束不关闭窗口仍在使用的时间戳。平台不提供实际显示时间时明确标记。[开关与采样约定](../../common/android/README.md)
 
@@ -98,6 +131,8 @@ th10 普通版已通过现有 `GameLauncher` 接入 Android。房间入口仍需
 | 异步交接与文件写入 | 启动失败、正常退出和异常中断分别处理，迟到回执归原会话。资源和存档使用启动器提供的路径，核对并发写入与中断恢复。 |
 | SDL 与设备生命周期 | Android 多进程和 SDL 接入已有平台实现，本项目的前后台、GPU 资源、音频与重复启动需真机验证。成熟依赖不能替代接入验收。 |
 | 显示同步与提交阻塞 | 当前 Android 默认同步交换，宿主软件限帧跳过。显示间隔、交换阻塞和输入响应分别验收。AOSP 的零间隔异步队列调研及实验见[历史归档](../../archive/android-unsynchronized-20261208/README.md)。 |
+
+th10 Android 的 osu! 同步候选由宿主管理显示回调、呈现时间戳和表面恢复。同包对照测得更低的呈现代理量，90 Hz 长间隔增多，候选归档，正式策略不升级。交换间隔 `0` 配合合成期限的 deadline 调度继续研究。SDL 交换间隔读回值不能证明实际等待或排队深度；输入到首次响应与帧起点到显示分别验收。[实验与测量范围](../../archive/android-osu-sync-20261210/README.md)
 
 th10 普通版经共享 Flutter 启动器，在 Android 11 arm64 的 60、90 Hz 横屏完整回放 Extra，各有 39,111 个共同实战游标与参考一致并正常退出。正常速度录像复用共用游戏循环，额外显示帧不增加逻辑步。实际显示 P99 分别为 16.746、11.200 ms，长间隔与输入延迟的测量范围见[平台呈现验收](../../archive/th10-platform-pacing-20261208/README.md)。启动器每次创建独立游戏进程，退出后销毁；房间、GPU 重建和运行库分发继续按能力验收，设备重置事件结束本次运行。[设备接入](../../archive/android-presentation-20261205/README.md#设备验收)
 
@@ -280,7 +315,7 @@ Linux 校验期间持有运行程序的文件句柄，避免模拟器路径别�
 
 文件别名通过共用文件身份接口识别。Windows 实现封装文件 ID 查询，公共头文件只暴露标准 C++ 类型；录像、诊断输出与运行程序校验复用该接口，覆盖扩展名不同的硬链接。[文件身份](../../common/include/eagler/io/FileIdentity.hpp) | [Windows 整包入口验收](../../archive/native-platform-audit-20261130/README.md#windows-文件身份识别)
 
-th09 的 `RmlOverlay` 通过共用 `NativeLobby` 入房，本机 `Host` 校验产品 th09mp、安装文件与实际模块后取得房间程序代号及 96 位游戏构建号。Ready、Start、观战及 UDP 直连共用该结果，Start 要求房间显式提供匹配的程序代号。大厅不再读取目录注入的版本。共用大厅后端归属已有原生传输构建目标，JSON 依赖随公开接口导出。[本机准备](../../ports/th09/desktop/Host.cpp) | [大厅入口](../../ports/th09/desktop/RmlOverlay.cpp) | [实际验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备)
+th09 桌面房间宿主持有 `NativeLobby`，负责房间会话、开局和线路偏好。大厅和局内浮层共用 ImGui。本机 `Host` 校验 th09mp 安装文件并取得兼容代号和构建号，供准备、开局、观战和 UDP 直连使用。[本机校验](../../ports/th09/desktop/Host.cpp) | [桌面房间宿主](../../ports/th09/desktop/RoomLobby.cpp)
 
 Relay 的 `runtimeGeneration` 原本用于精确冻结程序准入，th09 的游戏握手另使用 96 位构建字，th11、th15 使用四个 32 位字。网页参照同时绑定冻结程序代号与实际 Wasm 的构建字，原生参照从已校验包取得这两个值，沿用 Ready、Start、信令及游戏协议。各新增制品按实际行为验收登记兼容范围。
 
@@ -353,3 +388,29 @@ th09 的 Windows 原生双端、原生与网页 Runtime 混合双端，在同机
 th10 的内置 demo 按标题轮播与原版逐帧轨迹验收。demo2 在 Windows 与 Web 的普通录像入口均消费 7,032 帧，末分为 5,827,130，比文件记录少 30；冻结 Linux arm64 候选的 7,055 个有序状态也与 x64 参考一致。该入口差异与用户录像的运行结果分别登记。[输入、游标及原版参考](../../archive/native-platform-audit-20261130/README.md#th10-脚本引用) | [arm64 对照](../../archive/native-platform-audit-20261130/README.md#原生数值链接)
 
 联机通过实际入口覆盖开局、持续实战、自然结算、主动退出、客人断开及关窗，同时检查观战加入、回看、追帧和末尾消费。核对各端游戏状态、录像与进程退出。受影响的普通版、多人版和 Web 执行路径按构建身份复验。[房间验收](../adaptation/multiplayer.md#记录)
+
+### th09 双原生房间
+
+th09 和 th10 的双原生双人房统一走原生 UDP。房间信令分配本局参数，协调端用每席独立随机令牌观察 UDP 映射，并把对端地址发回已入座的连接。N4 确认路径后，原 UDP socket 交给 ENet。直连超时则分配两席 Swarm UDP 授权。两席确认同一条路径后开局。部署时须配套更新 Relay 与客户端。混合房及 th10 三人房沿用 WebRTC。
+
+用两份 Windows 原生房间客户端完成开局并双向收发，两席均选择 N4，Swarm 分配为零。另用两侧独立的 Linux NAT 网关复测，按顺序分配的新映射三轮均完成 N4 和 ENet 双向收发，较慢一席从启动到收包用时 170～669 ms，随机分配的两轮均在约五秒后超时。
+
+167 公网协调端从 Windows 和 TYH212U 均收到真实公网来源。Windows 八个 socket 各自对两个目的端的映射端口一致。TYH212U 的映射随目的端变化，同一目的端的八个样本连续加一。标准 N4 四轮都在约五秒后超时，手机直接探测 Windows 实测端口的对照也为 0/4。已知公网端口映射的主机对照中，两设备分别与主机完成两轮 N4 和 ENet 双向收发，用时 756～1,047 ms。公网双递增 NAT4 待验。
+
+在正式房间信令中触发 N4 超时，两席均选中真实 Swarm worker 并收到 ENet 数据，用时约 5.7 秒。清空 TURN 配置复测结果相同。Windows 与 TYH212U 使用同一 worker 的独立传输对照也完成双向收发。实际游戏观战待验。
+
+**选型建议** | 双原生房间沿用 ENet，把 N4 作为限时直连候选，真实 Swarm UDP 负责兜底。两轮跳过直连的 Windows 房间对照中，两席首次收到对方数据用时 0.67～0.79 秒。调整直连时限时，同时验收公网直连率和开局尾延迟。N4 上游采用 GPL-3.0，共享 C++ 层采用 MIT，合入前核对实现来源与分发许可。[N4 上游](https://github.com/MikeWang000000/n4) | [共享层许可](../../common/LICENSE)
+
+**直连等待候选** | Windows 双席房间注入信令延迟、UDP 延迟及初始探测丢包。最慢的直连场景中，2.50 秒三轮均转中继，2.75 秒和 3.00 秒各三轮均选中 N4。Windows 与 TYH212U 经 167 交换公网映射，四轮均尝试 N4 后自动选中真实 Swarm。双方轮换主客，按较慢一席首次收到对方数据计，现有时限为 5.79～6.54 秒，3.00 秒候选为 3.78 秒。结果来自房间探针，公网直连长尾仍待测。
+
+**部署与构建边界** | 2026-12-11 核对正在运行的生产和测试 Relay，两者均未部署原生 UDP 路由。Linux arm64 已有完整 th09 宿主构建。Android arm64 已从源码链接 th09 多人宿主与 libdatachannel、OpenSSL、curl、ENet。TYH212U 的房间探针直接加载该游戏库，与 Windows 尝试 N4 后经真实 Swarm 完成 ENet 双向收发，较慢一席用时 4.22 秒。[Android 构建入口](../../common/android/CMakeLists.txt)
+
+**启动器入口** | Android 从 APK 获取 th09 兼容身份，经共用房间准备。Windows 与 Android 共用开局参数解析，Android 收到开局消息后启动独立游戏进程。独立测试 Relay 拒绝版本不匹配的准备请求。Gradle 已从源码构建并打包 arm64 多人运行时。[启动器构建目标](../../native/android/app/build.gradle.kts)
+
+**账号** | th09 接入共用 ImGui 登录表单。已有 ImGui 帧循环的作品直接画表单，独立宿主可用 SDL/GLES 面板。独立登录会话仅保存在进程内，Flutter 复用自身会话。两端都向 Relay 提交当前房间的短时票据，开局参数只交接房间成员身份。[面板接口](../../common/include/eagler/overlay/AccountPanel.hpp) | [共用大厅](../../common/include/eagler/netplay/NativeLobby.hpp)
+
+TYH212U 与 Windows x64 从房间入口开局。强制 N4 探测失败后，约 5.5 秒发放真实 Swarm UDP 授权，再过约 0.2 秒确认 ENet 路径。两端自然结算并退出，Android 保存录像、返回启动器，Relay 记录两席离开。手机经 USB 访问测试入口和 Swarm worker。双公网 NAT4 直连及已部署的 WSS 入口仍待复验。
+
+隔离网对测中，双递增 NAT4 下 N4 和 FastP2P 2.0.203 均为 6/6，首次应用数据中位分别为 0.100 秒和 0.754 秒。双随机组两者均为 0/6。现有浏览器 WebRTC 加端口预测在两组均为 0/6。FastP2P 测试使用兼容实验网关，时间包括 QUIC 握手和转发，公网胜率待测。公开 SDK 提供隧道接口，接现有 ENet 需要另做 socket 交接并验收。[FastP2P 发行版](https://github.com/windows0041/fastp2p/releases/tag/fastp2p-client-v2.0.203) | [C SDK](https://github.com/windows0041/fastp2p/blob/7cfc756dc867508ab27abe2e3e506f899abc08cd/include/fastp2p.h)
+
+普通 UDP 端点和可用时的 IPv6 属于直连候选。当前协调端和 ENet 路径只接 IPv4。若后续需要完整 ICE 候选管理，可评估 libnice 的直连 socket 交接，成本包括 GLib 与各平台句柄生命周期验证。libjuice 的公开接法由 ICE agent 负责 UDP 收发。混合房继续使用现有 WebRTC。[libnice 直连 socket](https://libnice.freedesktop.org/libnice/NiceAgent.html#nice-agent-get-selected-socket) | [libjuice 收发接口](https://github.com/paullouisageneau/libjuice/discussions/192)

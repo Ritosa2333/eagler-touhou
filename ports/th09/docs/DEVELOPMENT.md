@@ -50,7 +50,7 @@ C:/packages/th09/bin/th09.exe
 
 运行库按[Windows 安装约定](../../../docs/adaptation/build.md#windows-运行目录)收集。Visual Studio 配置使用对应生成器和架构，构建、安装时指定 `--config Release`。
 
-已有发行包的 `Open-th09.cmd` 提供更新入口，显示模式等本机设置位于 `data/th09.settings.json` 的 `environment`。重装更新入口时解压到原目录，以迁移旧设置。原生发行版默认关闭高刷中点补帧。
+原生发行版默认关闭高刷中点补帧。
 
 ### Linux 原生构建
 
@@ -65,13 +65,19 @@ EAGLER_DESKTOP_GAME_HOME=ASSETS /tmp/packages/th09/bin/th09
 
 ### 原生房间与设备线程
 
-构建时增加 `-DTH09_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE`，提供包含子模块的 libdatachannel 源码，以及配套的 OpenSSL 和 libcurl 8.12 以上 SDK。libcurl 需具备 HTTPS、threadsafe 能力，可由 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。默认 RmlUi 面板使用 Node.js 生成共用快捷聊天数据，安装组件同时交付许可文件。大厅字体优先使用 `EAGLER_OVERLAY_FONT`，然后尝试 Windows 系统字体及内容目录中的游戏字体。
+构建时增加 `-DTH09_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE`，提供包含子模块的 libdatachannel 源码，以及配套的 OpenSSL 和 libcurl 8.12 以上 SDK。libcurl 需具备 HTTPS、threadsafe 能力，可由 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。大厅与局内浮层共用 ImGui 和随包 Unifont，快捷发言由 Node.js 从共用词表生成。
 
-F2 打开房间面板，可从桌面启动器或游戏内发起对局，也可开放 UDP 端口或输入对方地址直连，默认端口为 10800。联机包按产品 th09mp 使用[共用准备工具](../../../docs/adaptation/build.md#原生运行包准备)。大厅、观战与 UDP 直连从本机校验后的运行包取得版本，沿用 96 位游戏构建号。
+局内左下显示对手昵称、RTT、线路和已有的 WHR。抖动超过 50 ms 时将延迟标红。左上显示待确认帧数与回滚上限、输入延迟帧数和丢包率。ENet 读取可靠包丢包估计，WebRTC 路径使用已有探测结果。
+
+左 Alt 打开右上聊天，数字 1–9 发送对应短语。登录后可输入文字并按 Enter 发送。WHR 使用网页的公开评分接口。
+
+使用 `TH09_NATIVE_ROOM_TEST=ON` 构建后，可设 `TH09_NATIVE_HUD_PREVIEW=1` 启用浮层调试。F8 隐藏或恢复调试面板。
+
+F2 打开房间面板，可在游戏内发起对局，也可开放 UDP 端口或输入对方地址直连，默认端口为 10800。联机包按产品 th09mp 使用[共用准备工具](../../../docs/adaptation/build.md#原生运行包准备)。大厅、观战与 UDP 直连从本机校验后的运行包取得版本，沿用 96 位游戏构建号。
 
 启用原生房间的构建支持 `th09 --runtime-info`，在读取游戏资源与初始化 SDL 前校验安装文件，输出 JSON 格式的游戏构建号 `build`、原生制品集合 `generation` 及房间程序代号 `runtimeGeneration`。配方可选择已验证原生包或冻结网页程序作为[兼容参照](../../../docs/adaptation/build.md#原生运行包准备)。外部 `EAGLER_DESKTOP_ROOM` 配置须提供匹配的 `build` 和完整 `runtimeGeneration`，游戏内 Start 同样要求房间显式提供程序代号。离线游戏和原版录像沿用原入口，包校验失败会在大厅提示更新运行包。版本及跨平台范围见[架构记录](../../../docs/architecture/native-platforms.md#运行包身份与兼容版本)。
 
-自动 NAT4 打洞需要[STUN 观测补丁](../../../common/third_party/libdatachannel/README.md)。Windows 可用 `TH09_SWARM_TURN_HELPER` 指定随包辅助程序。旧 ImGui 备选依赖 Windows 及其外部面板，配置为 `TH09_RMLUI_OVERLAY=OFF`；其他宿主使用 RmlUi。
+自动 NAT4 打洞需要[STUN 观测补丁](../../../common/third_party/libdatachannel/README.md)。Windows 可用 `TH09_SWARM_TURN_HELPER` 指定随包辅助程序。桌面大厅可在游戏内直接登录。测试站可用 `EAGLER_TH09_SITE` 指定站点，录像上传也使用此设置。`TH09_NATIVE_ROOM_TEST` 启用原生房间诊断入口。
 
 原生观战由游戏线程打包并安排计时包优先顺序，复用 common 的 `NativeSpectatorSender` 在工作线程发送。积压时保留待发包，溢出的终止包也由工作线程发送，关闭前先结束发送线程。[包顺序与实际房间验证](../../../archive/native-platform-audit-20261130/README.md#th09-共用观战发送)
 
