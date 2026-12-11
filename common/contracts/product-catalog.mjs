@@ -939,7 +939,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix: "th17"}),
         multiplayerRuntime: "./runtime/th17/multiplayer/th17.html",
         multiplayer: Object.freeze({
-            titleKey: "game.title.th17mp", gameplay: "cooperative", challengeKeepBullets: true,
+            titleKey: "game.title.th17mp", gameOwnsRoomSocket: true, gameplay: "cooperative", challengeKeepBullets: true,
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH17_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th17PeerTransport",
             loadoutFields: Object.freeze([
