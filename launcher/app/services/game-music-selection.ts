@@ -2,6 +2,11 @@ import {componentFileIds} from '../../package/package-generation.mjs';
 import {isTh075Resources} from '../../package/th075-resources.mjs';
 import {PRODUCT_GAMES, isMultiplayerProductId, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
+import type {MusicMode} from '../../src/launcher/game-preferences.mts';
+
+export function installedMusicPreference(game: GameId, includeMusic: boolean, midiAvailable: boolean): MusicMode {
+  return includeMusic ? game === 'th03' ? 'ogg-akyu' : 'ogg-stream' : midiAvailable ? 'midi' : 'none';
+}
 
 export interface OggStartupOptions {
   productId?: ProductId;

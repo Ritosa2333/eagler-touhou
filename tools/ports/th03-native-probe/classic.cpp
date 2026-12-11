@@ -18,10 +18,14 @@
 #include "th03/app/new_classic/persistence/new_classic_settings_store.hpp"
 #include "th03/formats/v14.hpp"
 extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
+extern "C" int th03_read_selection();
+extern "C" bool th03_render_selection(unsigned);
+extern "C" bool th03_fast_room_selection;
 
 extern "C" { extern int th03_assist_focus, th03_assist_focus_p2, th03_assist_x, th03_assist_y, th03_assist_x2, th03_assist_y2, th03_netplay_paused; extern unsigned th03_assist_seen; }
 extern "C" { extern int th03_touch_active[2], th03_touch_unlimited[2], th03_touch_x[2], th03_touch_y[2]; }
 extern "C" { extern int th03_surrender_request, th03_surrender_allowed; }
+extern "C" { extern int th03_room_short_knockback; }
 extern "C" { extern int th03_semantic_speculative, th03_semantic_boundary, th03_match_winner, th03_assist_charge, th03_room_replay; extern unsigned th03_match_serial; }
 extern "C" { int th03_room_rank = -1; }
 static std::uint32_t th03_room_seed = 0;
@@ -135,6 +139,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	th03_capture_shot_owner = 0;
 	shot_samples.clear();
 	th03_room_replay = versus;
+	th03_fast_room_selection = false;
 	runner.reset(); audio.reset(); if(!versus) th03_room_rank = -1; master_volume = music_volume = effect_volume = 100; th03_charge_enabled = 0; th03_charge_mode[0] = th03_charge_mode[1] = 0; th03_match_winner = -1; th03_match_serial = 0; tick = 0; samples.clear(); replay_bytes.clear(); replay_serial = 0; deferred_audio = false; frame_command_count = 0; point_age = 99; scene = 0; th03_netplay_paused = 0; th03_assist_focus = 0; th03_assist_x = -1; th03_assist_y = -1;
 	for(int seat = 0; seat < 2; ++seat) th03_touch_active[seat] = th03_touch_unlimited[seat] = th03_touch_x[seat] = th03_touch_y[seat] = 0;
 	th03_surrender_request = th03_surrender_allowed = 0;
@@ -146,7 +151,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	request.content.main_executable = "/content/MAIN.EXE";
 	request.content.mainl_executable = "/content/MAINL.EXE";
 	request.content.op_executable = "/content/OP.EXE";
-	request.content.font_rom = "/content/FONT.ROM";
+	request.content.font_rom = "/content/PODDUI/cp932.bin";
 	if(std::filesystem::exists("/content/TH3EN.DAT")) {
 		request.content.language_overlay = "/content/TH3EN.DAT";
 	}
@@ -195,7 +200,11 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 }
 int th03_classic_create() { return th03_classic_create_mode(false); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
+EMSCRIPTEN_KEEPALIVE void th03_classic_enable_live_selection() { th03_fast_room_selection = true; }
 void th03_classic_room_seed(unsigned seed) { th03_room_seed = seed; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_room_hit_recovery(int enabled) {
+	th03_room_short_knockback = enabled != 0;
+}
 int th03_classic_room_rank(int rank) { if(rank < 0 || rank > 3) return 0; th03_room_rank = rank; return 1; }
 int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint16_t system, std::uint8_t charge) {
 	if(!runner || !audio) return -1;
@@ -247,8 +256,7 @@ EMSCRIPTEN_KEEPALIVE void th03_classic_peer_seat(int seat) {
 	th03::peer_poses::select(seat);
 }
 EMSCRIPTEN_KEEPALIVE void th03_classic_peer_frame(int frame, int cursor) {
-	th03::peer_poses::frame = frame;
-	th03::peer_poses::cursor = cursor;
+	th03::peer_poses::begin_frame(frame, cursor);
 }
 EMSCRIPTEN_KEEPALIVE int th03_classic_peer_shown() {
 	return scene == 9 && th03_surrender_allowed ? th03::peer_poses::shown : -1;
@@ -282,7 +290,7 @@ EMSCRIPTEN_KEEPALIVE unsigned th03_classic_match_header(){
 }
 EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_match_header_data(){return match_header.data();}
 EMSCRIPTEN_KEEPALIVE int th03_classic_open_match_header(const std::byte* bytes,unsigned size){
-    if(!bytes||!size||size>16384)return 0;
+    if(!bytes||!size||size>16U*1024U*1024U)return 0;
     auto document=th03::formats::parse_v14_replay(std::span<const std::byte>(bytes,size));
     if(!document||!document->metadata||document->metadata->game_mode!=th03::game_mode::vs_1p_2p||document->checkpoints.empty())return 0;
     return th03_classic_create_mode(true,&document->checkpoints[0].init);
@@ -356,6 +364,8 @@ int th03_classic_point_y() { return point_age < 4 ? th03_assist_y : -1; }
 int th03_classic_point_x2() { return scene == 9 ? th03_assist_x2 : -1; }
 int th03_classic_point_y2() { return scene == 9 ? th03_assist_y2 : -1; }
 int th03_classic_scene() { return scene; }
+EMSCRIPTEN_KEEPALIVE int th03_classic_selection_state() { return scene == 3 ? th03_read_selection() : -1; }
+EMSCRIPTEN_KEEPALIVE int th03_classic_show_selection(unsigned state) { return scene == 3 && th03_render_selection(state); }
 void th03_classic_start_versus() { (void)th03_classic_create_versus(); }
 int th03_classic_boot_state() { return 0; }
 int th03_classic_paused() { return th03_netplay_paused; }

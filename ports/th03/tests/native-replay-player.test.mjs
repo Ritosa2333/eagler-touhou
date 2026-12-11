@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeReplayPlayer} from '../web/native-replay-player.mjs';
 
+test('confirmed match playback exposes recorded characters and round offsets',()=>{
+ const rows=[0,0,-1,0,1,1,-1,2].map(round=>[[0,0],null,null,null,null,round]);
+ const make=replay=>createNativeReplayPlayer({replay,path:'replay/test.th03r'}).state();
+ const state=make({inputFormat:'confirmed-match/1',rows,difficulty:2,match:{characters:[7,8]}});
+ assert.deepEqual(state.roundStarts,[0,4,7]);
+ assert.deepEqual([state.left,state.right,state.difficulty],[7,8,2]);
+ assert.deepEqual(make({rows:[[0,0]]}).roundStarts,[]);
+});
+
 test('playback rates, pause, rewind and bounded full speed preserve input order',async()=>{
  const callbacks=new Map();let id=0,time=0,boots=0,steps=[],latest;
  const old={document:globalThis.document,raf:globalThis.requestAnimationFrame,cancel:globalThis.cancelAnimationFrame};

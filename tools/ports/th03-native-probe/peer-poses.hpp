@@ -24,18 +24,38 @@ inline void select(int opponent) {
 	drawing = shown = -1;
 }
 
+inline void begin_frame(int next_frame, int next_cursor) {
+	frame = next_frame;
+	cursor = next_cursor;
+	if(seat < 0) return;
+	auto &entry = history[static_cast<unsigned>(frame) % history.size()];
+	// A replay can turn a previously drawn tick into a held vblank.
+	if(entry.frame == frame) entry.frame = -1;
+}
+
 inline Pose record(Pose actual) {
 	const auto size = static_cast<unsigned>(history.size());
 	history[static_cast<unsigned>(frame) % size] = {frame, actual};
 	if(cursor < 0 || !actual.alive) return actual;
 	const auto base = cursor / units_per_frame;
 	const auto fraction = cursor % units_per_frame;
-	const auto &before = history[static_cast<unsigned>(base) % size];
 	const auto same_round = [&](const Entry &entry, int at) {
 		return entry.frame == at && entry.pose.alive && entry.pose.round == actual.round &&
 			entry.pose.frame_in_round <= actual.frame_in_round;
 	};
-	if(!same_round(before, base)) return actual;
+	const auto &before = history[static_cast<unsigned>(base) % size];
+	if(!same_round(before, base)) {
+		// Native slowdowns consume vblanks without a new pose. Keep the last
+		// confirmed image across those holes instead of jumping to live input.
+		for(int at = base - 1; at >= 0 && frame - at < static_cast<int>(size); --at) {
+			const auto &entry = history[static_cast<unsigned>(at) % size];
+			if(entry.frame == at) {
+				if(same_round(entry, at)) return entry.pose;
+				break;
+			}
+		}
+		return actual;
+	}
 	auto displayed = before.pose;
 	if(fraction) {
 		const auto &after = history[(static_cast<unsigned>(base) + 1) % size];

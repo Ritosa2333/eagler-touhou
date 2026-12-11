@@ -2,6 +2,7 @@ import {NativeRollback,NATIVE_INPUT_AHEAD,NATIVE_ROLLBACK_SLOTS} from './native-
 import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
+import {versusSystemInput} from './native-versus-input.mjs';
 import {NativeChargeHistory,validChargeSample} from './native-charge-history.mjs';
 import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 
@@ -46,7 +47,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const selecting=engine._th03_classic_scene()===3;
     const lanes=inputs.map((bits,index)=>(bits&31)|((selecting?fire[index].selection(!!(bits&512),!!(bits&32)):fire[index].sample(!!(bits&512),!!(bits&32),frame*1000/60,!(bits&1024)))?32:0));
     engine._th03_classic_assist_pair(options.focus!==false&&!!(inputs[0]&64),options.focus!==false&&!!(inputs[1]&64));
-    const system=lanes[0]|((engine._th03_classic_scene()!==9&&(inputs[0]&128))?0x1000:0)|((inputs[0]&256)?0x2000:0);
+    const system=versusSystemInput(engine._th03_classic_scene(),inputs,lanes);
     const charge=((inputs[0]&32)?1:0)|((inputs[1]&32)?2:0);
     if(supportsCharge){
       engine._th03_classic_charge_enable(chargeFrame?1:0);
@@ -85,7 +86,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       for(let at=0;at<commands.length;at+=4)if(ownsShot(commands,at,seat)&&onShot(frame))earlyShots.set(frame,1+(earlyShots.get(frame)??0));
     }
     highWater=Math.max(highWater,frame);
-    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});
+    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),selection:selecting?engine._th03_classic_selection_state?.():undefined,...metadata()});
     lastProgress=now();
   },confirm(frame){
     const output=outputs.get(frame);outputs.delete(frame);
@@ -95,13 +96,14 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
     earlyShots.delete(frame);
     if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}
-    onConfirmedInput(frame,output.inputs,{native:output.native??null,appliedInputs:output.appliedInputs,surrender:output.surrender,charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
+    onConfirmedInput(frame,output.inputs,{native:output.native??null,appliedInputs:output.appliedInputs,surrender:output.surrender,charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,selection:output.selection,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
     if(confirmedAudio){if(commands)confirmedAudio.push(commands);}
     else onFrame(frame,synthesizeConfirmedAudio(engine,commands),commands);
   }});
   const originalRestore=sync.restore;
   sync.restore=(s,at)=>{originalRestore(s);remoteCharge.rewind(at);for(const frame of outputs.keys())if(frame>=at)outputs.delete(frame);};
   const inBattleScene=()=>engine._th03_classic_scene()===9;
+  const selecting=()=>engine._th03_classic_scene()===3;
   // The native snapshot API also covers reversible round banners. Whether
   // surrender is allowed governs the menu/charge rules, not presentation.
   const canPredict=()=>inBattleScene()&&pause.state.owner===null&&!engine._th03_classic_paused();
@@ -130,7 +132,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     replayThrough=0;
     // Exact-input character selection can unblock immediately. In the
     // battle scene, including round banners, leave new frames for paint.
-    while(!inBattleScene()&&sync.local.has(sync.frame)&&sync.remote.has(sync.frame)){
+    while(selecting()&&sync.local.has(sync.frame)&&sync.remote.has(sync.frame)){
       if(spent()){scheduleDrain();return;}
       if(!sync.advance(false))return;
       steps++;
@@ -184,9 +186,9 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const frontierOnly=recovering||(canPredict()&&engine._th03_classic_surrender_allowed());
     // Active controls stay at the frontier. During the round transition,
     // keep the exact-input pipeline full without fast-forwarding the display.
-    if(frontierOnly ? sync.nextLocal===frontier : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
+    if(frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
     // Finish a short trailing slice in time for this paint if possible.
-    if(recovering)drain(2,2);
+    if(recovering)drain(4,5);
     // Send the fresh frontier input first; historical steps use stored inputs.
     // An already queued recovery does not take away the paint's forward tick.
     // The correction barrier above keeps this speculative tick out of the tape.
@@ -196,6 +198,6 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       !sync.remote.has(sync.confirmed)?'input':sync.confirmed>=correction?'correction':
       needsCharge(sync.confirmed)&&!remoteCharge.get(sync.confirmed)?'charge':undefined:undefined;
     if(correction!==Infinity)scheduleDrain();
-    return !inBattleScene()||advanced;
+    return selecting()||advanced;
   }
 }

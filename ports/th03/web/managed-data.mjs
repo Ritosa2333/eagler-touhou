@@ -1,5 +1,33 @@
+import {replayPatchPath,stripReplayPatchPauseLetters} from './native-text-assets.mjs';
 export const DATA_SCHEMA = 'eagler-touhou/pc98-content/1';
 export const DATA_MAGIC = 'EPC98PK1';
+export const obsoleteGlyphAsset = path => /^native-th03\/(?:FONT\.ROM|PODDUI\/(?:T3UFN001|T3CSP001-ES-TEST)\.BIN)$/i.test(path) || /\.t3sb$/i.test(path);
+export async function readNativeAsset(content,path) {
+  const response = await content.fetch(path);
+  if(!response.ok) throw Error('缺少游戏资源：'+path);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return path === replayPatchPath ? stripReplayPatchPauseLetters(bytes) : bytes;
+}
+let nativeFont, nativeEncoding;
+export function loadNativeFont() {
+  return nativeFont ??= fetch(new URL('./fonts/game.otf', import.meta.url)).then(async response => {
+    if (!response.ok) throw Error('TH03 Runtime is missing Unifont');
+    const bytes = await response.arrayBuffer();
+    const face = await new FontFace('TH03Runtime', bytes).load();
+    document.fonts.add(face);
+    return bytes;
+  });
+}
+export async function installNativeFont(fs) {
+  fs.mkdirTree('/content/PODDUI');
+  const [font,encoding] = await Promise.all([loadNativeFont(), nativeEncoding ??=
+    fetch(new URL('./fonts/cp932.bin', import.meta.url)).then(response => {
+      if (!response.ok) throw Error('TH03 Runtime is missing its CP932 map');
+      return response.arrayBuffer();
+    })]);
+  fs.writeFile('/content/PODDUI/unifont.otf', new Uint8Array(font));
+  fs.writeFile('/content/PODDUI/cp932.bin', new Uint8Array(encoding));
+}
 export const DATA_LAYOUT_SPEC = Object.freeze({schema: DATA_SCHEMA, magic: DATA_MAGIC, header: 'magic8+manifestBytesLE32+utf8JSON', files: 'relative-path+offset+bytes+sha256', contentRoot: 'native-th03/', engine: 'th03-classic/1'});
 const text = new TextDecoder('utf-8', {fatal: true});
 const digest = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(n => n.toString(16).padStart(2, '0')).join('');
@@ -57,6 +85,8 @@ export class ManagedContent {
       const url = new URL(source, environment.location.href);
       if (url.origin === root.origin && url.pathname.startsWith(root.pathname)) {
         const path = decodeURIComponent(url.pathname.slice(root.pathname.length));
+        // This encoding table is part of the verified Runtime, not retail DATA.
+        if (path === 'fonts/cp932.bin') return nativeFetch(input, init);
         if (content.optional.has(path)) return new Response(content.optional.get(path), {headers:{'Content-Type':mime(path)}});
         if (content.files.has(path)) {
           if ((init?.method ?? input.method ?? 'GET').toUpperCase() !== 'GET') throw Error('游戏资源为只读');

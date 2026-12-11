@@ -1,7 +1,9 @@
+import {packReplayFrame} from './native-replay.mjs';
+
 const BATCH=120,MAX_FRAMES=216000,MAX_PENDING=2;
 
 export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onError,onSaved,createWorker=()=>new Worker(new URL('./native-room-recorder.worker.mjs',import.meta.url),{type:'module'})}) {
-  let worker,stopped=false,batch=[],frames=0,nextId=0;
+  let worker,stopped=false,recording=false,batch=[],frames=0,nextId=0;
   const pending=new Set();
   function close(){worker?.terminate();worker=undefined;batch=[];}
   function stop(){stopped=true;batch=[];if(!pending.size)close();}
@@ -23,13 +25,19 @@ export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onE
     worker.postMessage({type:'append',rows:batch});batch=[];
   }
   return {
-    append(inputs,charge){
+    begin(){
       if(stopped)return;
-      if(++frames>MAX_FRAMES){stop();return;}
-      batch.push(charge?[...inputs,...charge]:inputs);
+      if(!worker)start();
+      worker.postMessage({type:'begin'});batch=[];frames=0;recording=true;
+    },
+    append(row){
+      if(!recording||stopped)return;
+      if(++frames>MAX_FRAMES){recording=false;frames=0;batch=[];return;}
+      batch.push(packReplayFrame(row));
       if(batch.length===BATCH)try{flush();}catch(error){fail(error);}
     },
     save(engine,match){
+      recording=false;
       if(stopped||!frames||pending.size>=MAX_PENDING)return;
       const size=engine._th03_classic_replay_size();
       if(!size||size>16*1024*1024){onError(Error('原生录像大小无效'));return;}

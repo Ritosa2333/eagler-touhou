@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
-import {validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
 import {validatePackageDescriptor} from '../package/package-descriptor.mjs';
 import {releaseCatalogEntryUrl, validateReleaseCatalog} from '../lib/contracts/release-catalog.mjs';
 import {validateSiteManifest} from '../lib/contracts/site-manifest.mjs';
@@ -64,7 +63,10 @@ async function verifyPackage(game) {
   const bytes = Buffer.from(await (await get(new URL(data.source, url))).arrayBuffer());
   assert.equal(bytes.length, data.bytes, `${game}: downloaded size mismatch`);
   assert.equal(createHash('sha256').update(bytes).digest('hex'), data.sha256, `${game}: downloaded SHA-256 mismatch`);
-  if (game === 'th03') validateNativeTH03Data(bytes);
+  if (game === 'th03') {
+    const {validateNativeTH03Data} = await import('../lib/th03-data-publication.mjs');
+    validateNativeTH03Data(bytes);
+  }
   else {
     const {ManagedContent} = await import(`../../ports/${game}/web/managed-data.mjs`);
     await ManagedContent.open(bytes, game);

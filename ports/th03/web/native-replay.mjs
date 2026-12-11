@@ -3,6 +3,21 @@ import {validChargeSample} from './native-charge-history.mjs';
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const hex=bytes=>Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
 const magic=encoder.encode('TH03R002'),maxBody=24*1024*1024;
+const packedPair=pair=>Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=MAX_INPUT);
+export function packReplayFrame({inputs,native,appliedInputs,charge,surrender,round}){
+ return [inputs,native,appliedInputs&&appliedInputs.some((n,i)=>n!==inputs[i])?appliedInputs:null,charge??null,surrender??null,round];
+}
+export function unpackReplayFrame([inputs,native,appliedInputs,charge,surrender,round]){
+ return {inputs,native,appliedInputs:appliedInputs??inputs,charge:charge??undefined,surrender:surrender??undefined,round};
+}
+function validMatchRow(row){
+ if(!Array.isArray(row)||row.length!==6)return false;
+ const [inputs,native,applied,charge,surrender,round]=row;
+ return packedPair(inputs)&&(native===null||Array.isArray(native)&&native.length===4&&native.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=[63,63,0x3fff,3][i]))&&
+  (applied===null||packedPair(applied))&&(charge===null||Array.isArray(charge)&&charge.length===2&&charge.every(validChargeSample))&&
+  (surrender===null||Array.isArray(surrender)&&surrender.length===2&&[0,1].includes(surrender[0])&&typeof surrender[1]==='boolean')&&
+  Number.isInteger(round)&&round>=-1&&round<=255;
+}
 export async function encodeReplay(rows,focus,native,extra={}){
  const payload={...extra,schema:'eagler-th03-native/1',focus,rows,native:Array.from(native)};
  const body=encoder.encode(JSON.stringify(payload));if(body.length>maxBody)throw Error('录像大小无效');
@@ -28,8 +43,9 @@ export async function decodeReplay(bytes){
  body=Uint8Array.from(envelope.body);const sha=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',body)));if(sha!==envelope.sha)throw Error('录像校验失败');
  }
  let replay;try{replay=JSON.parse(decoder.decode(body));}catch{throw Error('录像格式无效');}
- const solo=replay?.mode==='solo';
- const validRow=row=>Array.isArray(row)&&(solo?row.length===5&&row.every(Number.isSafeInteger)&&row[0]>=0&&row[0]<=63&&row[1]>=0&&row[1]<=0xffff&&row[2]>=0&&row[2]<=1&&row[3]>=0&&row[3]<=MAX_INPUT&&(row[4]===0||row[4]===1):(row.length===2||row.length===4)&&row.slice(0,2).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=MAX_INPUT)&&(row.length===2||row.slice(2).every(validChargeSample)));
+ const solo=replay?.mode==='solo',match=replay?.inputFormat==='confirmed-match/1';
+ if(replay?.inputFormat!==undefined&&(!match||solo))throw Error('录像数据无效');
+ const validRow=match?validMatchRow:row=>Array.isArray(row)&&(solo?row.length===5&&row.every(Number.isSafeInteger)&&row[0]>=0&&row[0]<=63&&row[1]>=0&&row[1]<=0xffff&&row[2]>=0&&row[2]<=1&&row[3]>=0&&row[3]<=MAX_INPUT&&(row[4]===0||row[4]===1):(row.length===2||row.length===4)&&packedPair(row.slice(0,2))&&(row.length===2||row.slice(2).every(validChargeSample)));
  const files=replay?.files;
  if(replay?.seed!==undefined&&(!Number.isInteger(replay.seed)||replay.seed<0||replay.seed>0xffffffff)||replay?.difficulty!==undefined&&(!Number.isInteger(replay.difficulty)||replay.difficulty<0||replay.difficulty>3)||replay?.schema!=='eagler-th03-native/1'||replay.mode!==undefined&&!solo||typeof replay.focus!=='boolean'||!Array.isArray(replay.rows)||!replay.rows.length||replay.rows.length>216000||replay.rows.some(row=>!validRow(row))||solo&&(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).some(k=>!['YUME.CFG','YUME.NEM','PODD.CFG'].includes(k))||Object.values(files).some(a=>!Array.isArray(a)||a.length>1048576||a.some(n=>!Number.isInteger(n)||n<0||n>255)))||!Array.isArray(replay.native)||!replay.native.length||replay.native.length>16*1024*1024||replay.native.some(n=>!Number.isInteger(n)||n<0||n>255))throw Error('录像数据无效');
  return replay;

@@ -252,7 +252,8 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
     try {publication = await acquisition.getPublication(gameVersion, linked.signal);} catch {checkPreparationAbort(signal); if (!downloadSignal?.aborted) onWarning?.(t("music.initialOggIncomplete")); return {generation, music: fallback};}
     const {catalog, catalogUrl} = publication;
     const samePublication=catalog?.games[generation.game]?.revision===generation.descriptor.revision;
-    const hosted=!samePublication&&(await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local';
+    const hosted=!samePublication&&(metadata.siteManifest?.profile==='web-development' ||
+      (await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local');
     if (originalResourcesRequireImport(metadata.siteManifest, generation.game) || !samePublication&&!hosted) {
       onWarning?.(t('music.initialOggIncomplete')); return {generation, music: fallback};
     }

@@ -7,7 +7,7 @@ import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition,fetchPackageFile,type PackageInstallTotalsListener,type PackageInstallProgress} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
-import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
+import {buildLanguageCatalog, languageIncludedWithData, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
 import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
@@ -77,6 +77,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const publishedEditions = game === 'th128' ? published?.descriptor.components.language?.entries : undefined;
     const languages = await Promise.all(buildLanguageCatalog({languageOptions, offlineEntries:publishedEditions, legacyLanguages:hosted?.languages,
       generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
+        if(languageIncludedWithData(entry)) return {id:entry.id,title:entry.title||entry.id,ready:dataReady,
+          downloadable:canInstallGameData(metadata,game),removable:false};
         const source=resolveLanguagePackSource(entry,baseUrl);
         const cached=source && source.packageLocal!==true && languageCache
           ? await languageCache.match(languagePackCacheKey(game,entry.id,source.sha256,baseUrl)).catch(()=>null) : null;
@@ -86,7 +88,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
           downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || host?.shared.resourceMode!=='import' && !!source};
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
-    const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
+    // TH03's built-in FM is not the downloadable Akyu album.
+    const embedded = game !== 'th03' && 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     const music = {id:'music',title:t(game === 'th06' && version === 'original' ? 'installResources.musicTh06' : 'installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
@@ -274,7 +277,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
     };
     const demandMusic=usesOnDemandOgg(generation) && !originalResourcesRequireImport(hostManifest,game);
-    if (job.music && !demandMusic && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+    if (job.music && !demandMusic && (game === 'th03' || !('embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg))) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));
@@ -288,7 +291,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         }
       }
       else if ((!ids.length || ids.some(id=>!generation.files[id]?.objectId)) && hostManifest?.shared.resourceMode!=='import') {
-        generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);ids=runtimeOggFileIds(generation.descriptor);
+        if (!ids.length) generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);
+        ids=runtimeOggFileIds(generation.descriptor);
         const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
         for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
           const installed=await installHostedOgg(generation,[id],{...acquisition,getPackageFetch:()=>packageFetch},t,{signal,onTotals:totals,verifyObject:verifier.verify});
@@ -324,6 +328,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const language of languages??[]) {
       if (game==='th128' && generation.descriptor.components.language?.entries?.some(entry=>entry.id===language && generation.files[entry.file]?.objectId)) continue;
       const entry=catalog.find(entry=>entry.id===language);
+      if (languageIncludedWithData(entry)) continue;
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
       await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});
     }

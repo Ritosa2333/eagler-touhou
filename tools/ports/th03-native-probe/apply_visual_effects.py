@@ -314,8 +314,7 @@ def add_flash_scopes(replace, include):
 			eagler_visual::Blend::flash : eagler_visual::Blend::opaque);
 		const auto clip = common_effect_clips[''')
     boss = 'src/present/main_boss.cpp'
-    replace(boss, '\tif((character == Character::reimu || character == Character::ellen ||',
-            '\t' + scope + '\n\tif((character == Character::reimu || character == Character::ellen ||')
+    # Materialization is the Boss arrival cue; classify only active hit cels as flashes.
     replace(boss, '\t\tif(boss.hit != 0U) {\n\t\t\treturn put(',
             '\t\tif(boss.hit != 0U) {\n\t\t\t' + scope + '\n\t\t\treturn put(', count=3)
     replace(boss, '\t\t} else if(boss.hit != 0U) {\n\t\t\tif(!put(',
@@ -330,17 +329,8 @@ def add_flash_scopes(replace, include):
 				eagler_visual::Blend::flash : eagler_visual::Blend::opaque);
 			return put(body_source, position, clip);
 		}()) {''', count=4)
-    warning = 'src/present/main_warning_gauge.cpp'
-    replace(warning, '\t\tif(gauge.hyper_active != 0U && odd_frame) {',
-            '\t\tif(gauge.hyper_active != 0U && odd_frame) {\n\t\t\t' + scope)
-    replace(warning, '\t\t\tif(!raster_->clear(\n\t\t\t\t{\n\t\t\t\t\tbar_left + charged,',
-            '''			const Rect bar{bar_left + charged, gauge_bar_top, uncharged, gauge_bar_height};
-			if(eagler_options::reduced_flash && color != 9U && !raster_->clear(bar, 9U)) return false;
-			const eagler_visual::Sprite flash(*raster_, color == 9U ?
-				eagler_visual::Blend::opaque : eagler_visual::Blend::flash);
-			if(!raster_->clear(
-				{
-					bar_left + charged,''')
+    # Hyper's alternating gauge background and fill communicate player state.
+    # Leave both in the original, unblended gauge presenter.
     result = 'src/present/main_result.cpp'
     replace(result, '\t\tif(!points_put(\n\t\t\t*raster_,\n\t\t\tscore_font_,\n\t\t\tstatic_cast<std::int32_t>(40U + (player * 320U)),',
             '''		if(eagler_options::reduced_flash && color != 12U && !points_put(

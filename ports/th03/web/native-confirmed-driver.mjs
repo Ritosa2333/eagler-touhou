@@ -1,6 +1,7 @@
 import {FireControl} from './fire-control.js';
 import {unpackTouch,MAX_INPUT} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
+import {versusSystemInput} from './native-versus-input.mjs';
 import {validChargeSample} from './native-charge-history.mjs';
 
 // A per-match replica receives the exact native input accepted by the players.
@@ -40,7 +41,7 @@ export function createConfirmedDriver(engine,options={}){
   const selecting=engine._th03_classic_scene()===3;
   const lanes=inputs.map((bits,index)=>(bits&31)|((selecting?fire[index].selection(!!(bits&512),!!(bits&32)):fire[index].sample(!!(bits&512),!!(bits&32),frame*1000/60,!(bits&1024)))?32:0));
   focus=inputs.map(value=>options.focus!==false&&!!(value&64));engine._th03_classic_assist_pair(focus[0],focus[1]);
-  const system=lanes[0]|((engine._th03_classic_scene()!==9&&(inputs[0]&128))?0x1000:0)|((inputs[0]&256)?0x2000:0);
+  const system=versusSystemInput(engine._th03_classic_scene(),inputs,lanes,options.sharedIntermission);
   const charge=((inputs[0]&32)?1:0)|((inputs[1]&32)?2:0);
   if(engine._th03_classic_charge_enable){engine._th03_classic_charge_enable(charges?1:0);if(charges)charges.forEach((sample,p)=>engine._th03_classic_charge_set(p,1,...sample));}
   const result=engine._th03_classic_step_pair(lanes[0],lanes[1],system,charge);if(result!==0)throw Error('原生对局重放失败：'+result);frame++;return true;

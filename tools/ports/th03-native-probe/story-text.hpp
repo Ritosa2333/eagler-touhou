@@ -5,33 +5,40 @@
 #include <fstream>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "th03/app/classic/persistence/classic_config.hpp"
+#include "th03/eagler_runtime_font.hpp"
 #include "th03/present/graphics_text.hpp"
 
 namespace th03::eagler_story {
 
 constexpr std::size_t scripts = 28, quote_rows = 9 * 11 * 3, quote_cells = 29;
-constexpr std::size_t bitmap_bytes = 32, script_cell_bytes = 1 + bitmap_bytes;
-constexpr std::size_t header_bytes = 12 + 12 * scripts;
+using Glyph = present::GraphicsTextGlyph8x16;
+
+struct Run {
+	std::size_t start, cells;
+	std::string text;
+};
 
 struct Script {
 	std::uint64_t source;
-	std::size_t offset;
 	std::size_t count;
+	std::vector<Run> runs;
 };
 
 struct Pack {
-	std::vector<std::uint8_t> data;
 	std::array<Script, scripts> directory{};
-	std::size_t quote_offset = 0;
+	std::array<std::string, quote_rows> quotes;
 };
 
 using app::ClassicLanguage;
 inline std::array<std::optional<Pack>, 2> packs;
 inline const Pack *active = nullptr;
+inline const Run *last_run = nullptr;
+inline std::vector<Glyph> last_cells;
 
 inline bool is_chinese(ClassicLanguage language) {
 	return language == ClassicLanguage::chinese_simplified ||
@@ -42,47 +49,59 @@ inline std::size_t pack_index(ClassicLanguage language) {
 	return language == ClassicLanguage::chinese_simplified ? 0 : 1;
 }
 
-inline std::uint64_t little(std::span<const std::uint8_t> bytes) {
+inline std::uint64_t little(std::istream &stream, std::size_t count) {
 	std::uint64_t value = 0;
-	for(std::size_t i = 0; i < bytes.size(); ++i) {
-		value |= static_cast<std::uint64_t>(bytes[i]) << (8 * i);
+	for(std::size_t i = 0; i < count; ++i) {
+		const auto next = stream.get();
+		if(next == std::char_traits<char>::eof()) return 0;
+		value |= static_cast<std::uint64_t>(next) << (8 * i);
 	}
 	return value;
+}
+
+inline bool read_text(std::istream &stream, std::string &text) {
+	text.resize(static_cast<std::size_t>(little(stream, 2)));
+	return !!stream.read(text.data(), static_cast<std::streamsize>(text.size())) &&
+		app::valid_new_classic_utf8(text);
 }
 
 inline std::optional<Pack> read_pack(const char *path, std::uint8_t locale) {
 	std::ifstream stream(path, std::ios::binary | std::ios::ate);
 	const auto size = stream.tellg();
-	if(size < static_cast<std::streamoff>(header_bytes) || size > 2 * 1024 * 1024) return {};
+	if(size < 12 || size > 2 * 1024 * 1024) return {};
 	Pack pack;
-	pack.data.resize(static_cast<std::size_t>(size));
 	stream.seekg(0);
-	if(!stream.read(reinterpret_cast<char *>(pack.data.data()), static_cast<std::streamsize>(size))) return {};
-	const auto bytes = std::span<const std::uint8_t>(pack.data);
-	if(std::string_view(reinterpret_cast<const char *>(bytes.data()), 8) != "T3SB0001" ||
-		bytes[8] != locale || bytes[9] != scripts || little(bytes.subspan(10, 2)) != quote_rows) return {};
-	auto offset = header_bytes;
-	for(std::size_t i = 0; i < scripts; ++i) {
-		const auto entry = bytes.subspan(12 + 12 * i, 12);
-		const auto count = static_cast<std::size_t>(little(entry.subspan(8)));
-		if(!count || count > (bytes.size() - offset) / script_cell_bytes) return {};
-		pack.directory[i] = {little(entry.first(8)), offset, count};
-		for(std::size_t j = 0; j < count; ++j) {
-			if(bytes[offset + j * script_cell_bytes] > 1) return {};
+	char magic[8];
+	if(!stream.read(magic, sizeof(magic)) || std::string_view(magic, 8) != "T3ST0001" ||
+		stream.get() != locale || stream.get() != scripts || little(stream, 2) != quote_rows) return {};
+	for(auto &entry : pack.directory) {
+		entry.source = little(stream, 8);
+		entry.count = static_cast<std::size_t>(little(stream, 2));
+		const auto runs = little(stream, 2);
+		if(!stream || !entry.count || runs > entry.count) return {};
+		std::size_t end = 0;
+		for(std::size_t i = 0; i < runs; ++i) {
+			Run run{.start=static_cast<std::size_t>(little(stream, 2)),
+				.cells=static_cast<std::size_t>(little(stream, 2)), .text={}};
+			if(run.start < end || !run.cells || run.start + run.cells > entry.count ||
+				!read_text(stream, run.text)) return {};
+			end = run.start + run.cells;
+			entry.runs.push_back(std::move(run));
 		}
-		offset += count * script_cell_bytes;
 	}
-	if(bytes.size() - offset != quote_rows * quote_cells * bitmap_bytes) return {};
-	pack.quote_offset = offset;
+	for(auto &text : pack.quotes) if(!read_text(stream, text)) return {};
+	if(stream.peek() != std::char_traits<char>::eof()) return {};
 	return pack;
 }
 
 inline void prepare(bool solo) {
 	active = nullptr;
+	last_run = nullptr;
+	last_cells.clear();
 	packs = {};
 	if(solo) {
-		packs[0] = read_pack("/content/story/zh-CN.t3sb", 1);
-		packs[1] = read_pack("/content/story/zh-TW.t3sb", 2);
+		packs[0] = read_pack("/content/story/zh-CN.t3st", 1);
+		packs[1] = read_pack("/content/story/zh-TW.t3st", 2);
 	}
 }
 
@@ -91,6 +110,7 @@ inline bool available(ClassicLanguage language) {
 }
 
 inline void select(ClassicLanguage language) {
+	last_run = nullptr;
 	active = available(language) ? &*packs[pack_index(language)] : nullptr;
 }
 
@@ -98,29 +118,56 @@ inline const Script *script(std::size_t index) {
 	return active ? &active->directory[index] : nullptr;
 }
 
-inline present::GraphicsTextGlyph8x16 glyph(const Pack &pack, std::size_t offset) {
-	present::GraphicsTextGlyph8x16 result{.width = 16};
-	for(std::size_t i = 0; i < result.rows.size(); ++i) {
-		result.rows[i] = static_cast<std::uint16_t>(
-			little(std::span<const std::uint8_t>(pack.data).subspan(offset + 2 * i, 2))
-		);
+inline std::vector<Glyph> render(std::string_view text, std::size_t cells) {
+	std::vector<Glyph> result(cells, Glyph{.width = 16});
+	std::vector<app::NewClassicUnicodeGlyph> letters;
+	std::size_t width = 0;
+	for(std::size_t offset = 0; offset < text.size();) {
+		const auto scalar = app::next_new_classic_utf8_scalar(text, offset);
+		if(!scalar) break;
+		offset += scalar->bytes;
+		auto glyph = eagler_font::font.glyph(scalar->value);
+		if(!glyph) glyph = eagler_font::font.glyph(0xfffd);
+		if(!glyph) continue;
+		letters.push_back(*glyph);
+		width += glyph->width;
+	}
+	const auto target = std::min(width, cells * 16);
+	std::size_t first = 0;
+	for(const auto &glyph : letters) {
+		for(std::size_t x = 0; x < glyph.width; ++x) {
+			const auto dx = (first + x) * target / width;
+			for(std::size_t y = 0; y < 16; ++y) {
+				if(glyph.rows[y] & (0x8000U >> x)) {
+					result[dx / 16].rows[y] |= static_cast<std::uint16_t>(0x8000U >> (dx % 16));
+				}
+			}
+		}
+		first += glyph.width;
 	}
 	return result;
 }
 
 inline bool script_glyph(const Script &entry, std::size_t index, std::array<std::uint16_t, 16> &rows) {
-	const auto offset = entry.offset + index * script_cell_bytes;
-	if(active->data[offset] == 0) return false;
-	rows = glyph(*active, offset + 1).rows;
+	auto run = std::upper_bound(entry.runs.begin(), entry.runs.end(), index,
+		[](std::size_t cell, const Run &item) { return cell < item.start; });
+	if(run == entry.runs.begin()) return false;
+	--run;
+	const auto cell = index - run->start;
+	if(cell >= run->cells) return false;
+	if(last_run != &*run) {
+		last_cells = render(run->text, run->cells);
+		last_run = &*run;
+	}
+	rows = last_cells[cell].rows;
 	return true;
 }
 
 inline std::expected<present::PreparedGraphicsText8x16, present::GraphicsTextError>
 prepare_quote(std::size_t character, std::size_t block, std::size_t line) {
-	std::array<present::GraphicsTextGlyph8x16, quote_cells> cells;
-	const auto offset = active->quote_offset + ((character * 11 + block) * 3 + line) * quote_cells * bitmap_bytes;
-	for(std::size_t i = 0; i < cells.size(); ++i) cells[i] = glyph(*active, offset + i * bitmap_bytes);
-	return present::prepare_graphics_glyphs_8x16(cells);
+	return present::prepare_graphics_glyphs_8x16(render(
+		active->quotes[(character * 11 + block) * 3 + line], quote_cells
+	));
 }
 
 } // namespace th03::eagler_story

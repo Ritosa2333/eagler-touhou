@@ -2,6 +2,7 @@ import {NativeLockstep} from './native-lockstep.mjs';
 import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
+import {versusSystemInput} from './native-versus-input.mjs';
 
 // Both peers drive the complete native lifecycle using the same accepted ticks.
 export function createNativeMatch({seat, channel, engine, sample, options = {}, onFrame = () => {}, onConfirmedInput = () => {}, onError = () => {}, now = () => performance.now()}) {
@@ -25,11 +26,11 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
       return (bits & 31) | (shot ? 32 : 0);
     });
     engine._th03_classic_assist_pair(options.focus !== false && !!(inputs[0]&64), options.focus !== false && !!(inputs[1]&64));
-    const system = lanes[0] | ((engine._th03_classic_scene?.()!==9 && (inputs[0]&128)) ? 0x1000 : 0) | ((inputs[0]&256) ? 0x2000 : 0);
+    const system = versusSystemInput(engine._th03_classic_scene?.(), inputs, lanes);
     const charge = ((inputs[0]&32)?1:0) | ((inputs[1]&32)?2:0);
     const result = engine._th03_classic_step_pair(lanes[0],lanes[1],system,charge);
     if (result !== 0) { running = false; onError(Error('游戏结束或同步失败：'+result)); }
-    frames++; lastProgress=now(); onConfirmedInput(frame,recordedInputs,{...metadata(),native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined});onFrame(frame,undefined,engine.HEAPU8?.slice(engine._th03_classic_audio_commands?.(),(engine._th03_classic_audio_commands?.()??0)+(engine._th03_classic_audio_command_count?.()??0)*4));
+    frames++; lastProgress=now(); onConfirmedInput(frame,recordedInputs,{...metadata(),selection:selecting?engine._th03_classic_selection_state?.():undefined,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined});onFrame(frame,undefined,engine.HEAPU8?.slice(engine._th03_classic_audio_commands?.(),(engine._th03_classic_audio_commands?.()??0)+(engine._th03_classic_audio_command_count?.()??0)*4));
   }});
   channel.onmessage = event=>sync.receive(event.data);
   channel.onclose = () => { if (running) {running=false;onError(Error('另一位玩家已断开'));} };
