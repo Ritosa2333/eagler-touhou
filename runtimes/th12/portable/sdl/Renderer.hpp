@@ -107,7 +107,8 @@ private:
 #if defined(PORT_TITLE) && PORT_TITLE == 14
     void resolve_color_clear(GPU&);
 #endif
-    void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32,bool clippedGeometry=false);
+    void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32,
+               bool clippedGeometry=false,bool expandedInstances=false);
     void bind_texture(GLuint);void bind_framebuffer(GLenum,GLuint);
     GLuint link_program(const ProgramKey&);
     Program program_uniforms(GLuint);
