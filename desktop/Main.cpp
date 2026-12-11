@@ -395,8 +395,16 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
 }
 
 int run_replay(Application* app){
-    for(unsigned i=0;i<3600&&!eagler_replay_ready();++i)
+    // The title loader waits on wall time, as it does in the browser.
+    eagler::presentation::SdlPresentationPacer startup(SDL_GL_GetCurrentWindow(),true);
+    for(unsigned ticks=0;!eagler_replay_ready();++ticks){
+        if(ticks==1800){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay title preparation timed out");
+            return 1;
+        }
+        startup.Wait();
         if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok())return 1;
+    }
     if(!eagler_replay_open("/replay/th10_native.rpy",options.stage)){
         std::fprintf(stderr,"%s\n",eagler_replay_error());
         return 1;
