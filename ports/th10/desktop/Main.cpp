@@ -72,7 +72,10 @@ struct Options {
     u32 stage=1;
     bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false,fullscreen=false;
     int locale=0;
+    bool no_vsync=false;
 } options;
+
+constexpr int android_compositor_lead_percent=70;
 bool stopping=false;
 int exit_code=0;
 #ifdef __ANDROID__
@@ -114,7 +117,12 @@ void usage(){
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
-        if(name=="--no-vsync")continue;
+        if(name=="--no-vsync"){
+#ifdef __ANDROID__
+            options.no_vsync=true;
+#endif
+            continue;
+        }
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--fullscreen"){options.fullscreen=true;continue;}
         if(name=="--no-music"){options.music=false;continue;}
@@ -249,7 +257,7 @@ int run_replay(Application& app){
     std::vector<FrameSample> times;
     if(!options.frame_times.empty())times.reserve(160000);
     const auto start=SDL_GetTicksNS();
-    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,android_compositor_lead_percent);
     if(options.pace_replay)sdl_loop_start(&app);
     Uint64 previous=0;
     unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
@@ -387,8 +395,9 @@ int main(int argc,char** argv){
             sdl_game_close();SDL_Quit();return 1;
         }
     }
-    if(!options.replay.empty()&&!options.pace_replay&&!eagler::presentation::ConfigureSwapSynchronization(true)){
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot configure unpaced replay: %s",SDL_GetError());
+    const bool unpaced_replay=!options.replay.empty()&&!options.pace_replay;
+    if((options.no_vsync||unpaced_replay)&&!eagler::presentation::ConfigureSwapSynchronization(true)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot turn off VSync: %s",SDL_GetError());
         sdl_game_close();SDL_Quit();return 1;
     }
 #ifdef __ANDROID__
@@ -408,7 +417,7 @@ int main(int argc,char** argv){
     if(!options.replay.empty())exit_code=run_replay(*app);
     else{
         sdl_loop_start(app);
-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,android_compositor_lead_percent);
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;

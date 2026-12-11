@@ -57,6 +57,37 @@ void main() {
 
   tearDown(() => controller.dispose());
 
+  test('Android VSync defaults on and keeps a saved false value', () async {
+    const th10 = Game(
+      id: 'th10',
+      number: '10',
+      title: 'th10',
+      subtitle: '',
+      category: BookCategory.windows,
+      nameOrder: 0,
+      multiplayer: false,
+      settings: GameSettingsCatalog(
+        highRefresh: true,
+        features: ['androidVsync'],
+      ),
+    );
+    const vsync = GameToggle.vsyncEnabled;
+    final legacy = GamePreferences.resolve(
+      th10,
+      multiplayer: false,
+      stored: {'frameLimit60Enabled': true},
+    );
+    expect(legacy.enabled(vsync), isTrue);
+    await store.save(th10, vsync.name, false, multiplayer: false);
+
+    final reopened = await GamePreferenceStore(KeyValueStore())
+        .load(th10, multiplayer: false);
+    expect(reopened.enabled(vsync), isFalse);
+    expect(reopened.enabled(GameToggle.frameLimit60Enabled), isTrue);
+    expect(vsync.available(game, multiplayer: false), isFalse);
+    expect(vsync.available(th10, multiplayer: true), isFalse);
+  });
+
   test(
     'save stores the value, publishes it and clears the saving flag',
     () async {

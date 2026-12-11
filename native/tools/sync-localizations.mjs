@@ -868,6 +868,7 @@ const native = {
   replayImport: ["导入录像","Import replay","リプレイをインポート"],
   replayActions: ["录像操作","Replay actions","リプレイの操作"],
   replayFolderCount: ["{count} 个文件","{count, plural, one{{count} file} other{{count} files}}","{count} 件のファイル"],
+  gameVsync: ["垂直同步","Vertical sync","垂直同期"],
   gameHighRefreshHint: ["提高画面呈现频率，游戏逻辑保持 60 Hz","Renders at a higher refresh rate while the game logic stays at 60 Hz","描画頻度を上げます。ゲーム処理は 60 Hz のままです。"],
   gameMusicStream: ["OGG | 流式解码","OGG | Stream","OGG | ストリーム"],
   gameMusicFull: ["OGG | 全量解码","OGG | Predecode","OGG | 事前デコード"],

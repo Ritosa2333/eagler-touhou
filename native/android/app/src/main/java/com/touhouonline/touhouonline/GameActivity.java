@@ -47,8 +47,18 @@ public final class GameActivity extends SDLActivity {
         }
         WindowManager.LayoutParams attributes=getWindow().getAttributes();
         attributes.preferredRefreshRate=presentationRate;
+        Display display=getWindowManager().getDefaultDisplay();
+        Display.Mode current=display.getMode();
+        Display.Mode target=null;
+        for (Display.Mode mode:display.getSupportedModes()) {
+            if (mode.getPhysicalWidth()!=current.getPhysicalWidth() || mode.getPhysicalHeight()!=current.getPhysicalHeight()) continue;
+            if (presentationRate<=60.0f) {
+                if (target==null || Math.abs(mode.getRefreshRate()-60.0f)<Math.abs(target.getRefreshRate()-60.0f)) target=mode;
+            } else if (target==null || mode.getRefreshRate()>target.getRefreshRate()) target=mode;
+        }
+        if (target!=null) attributes.preferredDisplayModeId=target.getModeId();
         getWindow().setAttributes(attributes);
-        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
+        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + (target==null?current.getModeId():target.getModeId()));
     }
     @Keep public void touchPreferences(int music,int effects,boolean fire){
         final JSONObject values=new JSONObject();
@@ -99,6 +109,7 @@ public final class GameActivity extends SDLActivity {
                 "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
             if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
             if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
+            if (!preferences.optBoolean("vsyncEnabled", true)) args.add("--no-vsync");
             if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
             if ("none".equals(preferences.optString("music"))) args.add("--no-music");
             if (!launch.isNull("replayPath")) {

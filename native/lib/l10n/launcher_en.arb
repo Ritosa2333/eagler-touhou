@@ -860,6 +860,7 @@
   "replayImport": "Import replay",
   "replayActions": "Replay actions",
   "replayFolderCount": "{count, plural, one{{count} file} other{{count} files}}",
+  "gameVsync": "Vertical sync",
   "gameHighRefreshHint": "Renders at a higher refresh rate while the game logic stays at 60 Hz",
   "gameMusicStream": "OGG | Stream",
   "gameMusicFull": "OGG | Predecode",

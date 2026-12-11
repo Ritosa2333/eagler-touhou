@@ -860,6 +860,7 @@
   "replayImport": "リプレイをインポート",
   "replayActions": "リプレイの操作",
   "replayFolderCount": "{count} 件のファイル",
+  "gameVsync": "垂直同期",
   "gameHighRefreshHint": "描画頻度を上げます。ゲーム処理は 60 Hz のままです。",
   "gameMusicStream": "OGG | ストリーム",
   "gameMusicFull": "OGG | 事前デコード",

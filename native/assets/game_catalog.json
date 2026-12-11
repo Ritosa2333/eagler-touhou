@@ -640,7 +640,8 @@
       "highRefresh": true,
       "features": [
         "thprac",
-        "languages"
+        "languages",
+        "androidVsync"
       ],
       "languages": [
         {

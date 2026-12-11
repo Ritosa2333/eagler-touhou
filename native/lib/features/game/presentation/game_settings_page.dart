@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -185,6 +186,12 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               inverted: true,
               description: strings.gameHighRefreshHint,
             ),
+          if (defaultTargetPlatform == TargetPlatform.android &&
+              GameToggle.vsyncEnabled.available(
+                game,
+                multiplayer: widget.multiplayer,
+              ))
+            _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
           if (layout.renderScales.isNotEmpty)
             _choice<int>(
               preferences,

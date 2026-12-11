@@ -860,6 +860,7 @@
   "replayImport": "导入录像",
   "replayActions": "录像操作",
   "replayFolderCount": "{count} 个文件",
+  "gameVsync": "垂直同步",
   "gameHighRefreshHint": "提高画面呈现频率，游戏逻辑保持 60 Hz",
   "gameMusicStream": "OGG | 流式解码",
   "gameMusicFull": "OGG | 全量解码",

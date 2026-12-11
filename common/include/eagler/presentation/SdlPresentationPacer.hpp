@@ -5,6 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#ifdef __ANDROID__
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <time.h>
+#endif
 
 namespace eagler::presentation {
 
@@ -16,7 +21,11 @@ inline bool SwapPacesFrames(SDL_Window* window) {
 class SdlPresentationPacer
 {
 public:
-    SdlPresentationPacer(SDL_Window* window, bool limitTo60):window_(window)
+    SdlPresentationPacer(SDL_Window* window, bool limitTo60,
+                         [[maybe_unused]] int compositorLeadPercent=0):window_(window)
+#ifdef __ANDROID__
+        ,compositor_lead_percent_(compositorLeadPercent)
+#endif
     {
         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
         const float rate = display && display->refresh_rate > 60.0f
@@ -27,12 +36,73 @@ public:
     void Wait()
     {
         if(SwapPacesFrames(window_)){next_=0;return;}
+#ifdef __ANDROID__
+        if(compositor_lead_percent_>0&&WaitDeadline())return;
+#endif
         const auto now = SDL_GetTicksNS();
         if (now < next_) SDL_DelayPrecise(next_ - now);
         next_ = SDL_GetTicksNS() + interval_;
     }
 
 private:
+#ifdef __ANDROID__
+    bool WaitDeadline()
+    {
+        if(deadline_failed_)return false;
+        static const auto query=reinterpret_cast<PFNEGLGETCOMPOSITORTIMINGANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetCompositorTimingANDROID"));
+        static const auto surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
+        const EGLint names[]={EGL_COMPOSITE_DEADLINE_ANDROID,EGL_COMPOSITE_INTERVAL_ANDROID,EGL_COMPOSITE_TO_PRESENT_LATENCY_ANDROID};
+        EGLnsecsANDROID values[3]{};
+        const auto display=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
+        const auto draw_surface=surface?surface(EGL_DRAW):EGL_NO_SURFACE;
+        if(draw_surface==EGL_NO_SURFACE){last_target_=0;SDL_Delay(10);return true;}
+        if(draw_surface!=deadline_surface_) {
+            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
+            if(!attrib||!attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: cannot enable surface timing");
+                deadline_failed_=true;return false;
+            }
+            deadline_surface_=draw_surface;last_target_=0;
+        }
+        bool timing_ready=query&&surface&&query(display,draw_surface,3,names,values);
+        if(!timing_ready&&query&&surface) {
+            static const auto error=reinterpret_cast<PFNEGLGETERRORPROC>(SDL_EGL_GetProcAddress("eglGetError"));
+            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
+            if(error&&error()==EGL_BAD_SURFACE&&attrib&&attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
+                timing_ready=query(display,draw_surface,3,names,values);
+                if(timing_ready)last_target_=0;
+            }
+        }
+        if(!timing_ready) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: timing query unavailable");
+            deadline_failed_=true;return false;
+        }
+        timespec stamp{};clock_gettime(CLOCK_MONOTONIC,&stamp);
+        const EGLnsecsANDROID now=EGLnsecsANDROID(stamp.tv_sec)*1000000000LL+stamp.tv_nsec;
+        const auto period=values[1];
+        if(period<4000000||period>40000000||values[0]<now-period*4||values[0]>now+period*4) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid clock");
+            deadline_failed_=true;return false;
+        }
+        const EGLnsecsANDROID margin=period*compositor_lead_percent_/100;
+        auto target=values[0]-margin;
+        while(target<last_target_+period/2||target<now-period)target+=period;
+        if(target-now>period*2) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid wait");
+            deadline_failed_=true;return false;
+        }
+        if(!deadline_logged_) {
+            SDL_Log("Compositor deadline: period_ns=%lld; margin_ns=%lld; to_present_ns=%lld; swap_interval=0",(long long)period,(long long)margin,(long long)values[2]);
+            deadline_logged_=true;
+        }
+        if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
+        return true;
+    }
+    int compositor_lead_percent_;
+    EGLnsecsANDROID last_target_=0;
+    EGLSurface deadline_surface_=EGL_NO_SURFACE;
+    bool deadline_logged_=false,deadline_failed_=false;
+#endif
     SDL_Window* window_;
     Uint64 interval_;
     Uint64 next_ = 0;

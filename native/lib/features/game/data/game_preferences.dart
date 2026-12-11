@@ -10,6 +10,7 @@ import 'package:touhouonline/core/storage/key_value_store.dart';
 
 enum GameToggle {
   frameLimit60Enabled(true),
+  vsyncEnabled(true),
   pixelPerfectEnabled(false),
   focusHitboxEnabled(false),
   faithBarEnabled(false),
@@ -30,6 +31,8 @@ enum GameToggle {
 
   bool available(Game game, {required bool multiplayer}) => switch (this) {
     frameLimit60Enabled => game.settings.highRefresh,
+    vsyncEnabled =>
+      !multiplayer && game.settings.features.contains('androidVsync'),
     focusHitboxEnabled => game.settings.features.contains('focusHitbox'),
     faithBarEnabled => game.id == 'th10',
     th02RapidFire => game.id == 'th02',
