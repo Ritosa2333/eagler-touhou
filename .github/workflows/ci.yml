@@ -107,7 +107,7 @@ jobs:
     - name: Verify Runtime manifest publication
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
-        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish|Launcher refresh restores th16 built-in thprac'
+        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish'
     - name: Verify release change planning
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
@@ -120,7 +120,7 @@ jobs:
       run: >-
         bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/refresh-react-artifact.test.mjs
-        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
+        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift|restores th16 built-in thprac'
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:

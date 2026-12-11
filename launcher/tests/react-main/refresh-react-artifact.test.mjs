@@ -31,6 +31,7 @@ import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs
 import { ensureContractsBuild } from '../../lib/contracts-build.mjs';
 import { writeSyntheticRuntimeRelease } from '../support/runtime-release-fixture.mjs';
 import { PRODUCT_CONTENT } from '../../lib/content-definition.mjs';
+import { createPublicationHostSeed } from '../../lib/publication-host-seed.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const execute = promisify(execFile),
@@ -242,6 +243,40 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       const { cache, temporary } = context;
       await rm(temporary, { recursive: true, force: true });
     }
+  });
+  test('Launcher refresh restores th16 built-in thprac without replacing the Runtime', async () => {
+    const { temporary, artwork, build, nextBuild, selected, refresh } = context;
+    const release = resolve(temporary, 'th16-runtime-release');
+    const output = resolve(temporary, 'th16-site');
+    const runtime = await writeSyntheticRuntimeRelease(release, {th16Thprac: true});
+    const seed = createPublicationHostSeed('web-validation-generations', ['th16']);
+    const sha256 = 'a'.repeat(64);
+    seed.schema = 'eagler-touhou/site-manifest/1';
+    seed.shared = {resourceMode: 'hosted', vanillaFont: 'shared/msgothic.ttc', unicodeFont: 'shared/unifont.otf'};
+    Object.assign(seed.games.th16, {
+      runtime: 'runtime/th16/th16.html?hosted=1',
+      gameData: {path: 'th16.dat', bytes: 4, sha256, version: `sha256-${sha256}`, layout: runtime.games.th16.dataLayout},
+      features: {thprac: false, focusHitbox: false},
+      music: {midi: {files: [], supported: false}},
+    });
+    const seedPath = resolve(temporary, 'th16-seed.json');
+    const featuresPath = resolve(temporary, 'th16-features.json');
+    await writeJson(seedPath, seed);
+    await writeJson(featuresPath, {schema: 'eagler-touhou/server-features/1',
+      resourceMode: 'import', games: {th16: {languages: ['ja'], thprac: false}}});
+    await command(['scripts/package-server.mjs', `--output=${output}`, `--runtime-release=${release}`,
+      `--site-manifest=${seedPath}`, `--feature-config=${featuresPath}`, `--artwork-dir=${artwork}`,
+      '--profile=web-validation-generations', '--games=th16', '--test-build=1', '--music=midi'], selected(build));
+    const sitePath = resolve(output, 'site-manifest.json'), hostPath = resolve(output, 'host-manifest.json');
+    const site = await json(sitePath), host = await json(hostPath);
+    const previousRuntime = await readRuntimeManifest(output);
+    assert.equal(site.games.th16.features.thprac, false);
+    await refresh(output, ['--frontend'], selected(nextBuild));
+    site.games.th16.features.thprac = true;
+    host.games.th16.features.thprac = true;
+    assert.deepEqual(await json(sitePath), site);
+    assert.deepEqual(await json(hostPath), host);
+    assert.deepEqual(await readRuntimeManifest(output), previousRuntime);
   });
   test('unset shell-only React refresh ignores inherited main contracts and uses current source without an artifact', async () => {
     const { temporary, isolated, verify } = context;

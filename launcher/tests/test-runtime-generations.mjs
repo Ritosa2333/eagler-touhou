@@ -54,52 +54,6 @@ test("portable Runtime checks revalidate changed code and dependency sets", () =
   assert.throws(() => assertPortableRuntimeSources(sources), /escapes/);
 });
 
-test("Launcher refresh restores th16 built-in thprac without replacing the Runtime", async () => {
-  const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
-  const temp = await mkdtemp(join(tmpdir(), "eagler-th16-thprac-"));
-  const run = promisify(execFile);
-  const command = (...args) => run(process.execPath, args, {cwd: project});
-  const readManifest = async path => JSON.parse(await readFile(path, "utf8"));
-  try {
-    const release = resolve(temp, "release"), output = resolve(temp, "output");
-    const runtime = await writeSyntheticRuntimeRelease(release, {th16Thprac: true});
-    const seed = createPublicationHostSeed("web-validation-generations", ["th16"]);
-    const sha256 = "a".repeat(64);
-    seed.schema = "eagler-touhou/site-manifest/1";
-    seed.shared = {resourceMode: "hosted", vanillaFont: "shared/msgothic.ttc", unicodeFont: "shared/unifont.otf"};
-    Object.assign(seed.games.th16, {
-      runtime: "runtime/th16/th16.html?hosted=1",
-      gameData: {path: "th16.dat", bytes: 4, sha256, version: `sha256-${sha256}`, layout: runtime.games.th16.dataLayout},
-      features: {thprac: false, focusHitbox: false},
-      music: {midi: {files: [], supported: false}},
-    });
-    await writeFile(resolve(temp, "seed.json"), JSON.stringify(seed));
-    await writeFile(resolve(temp, "features.json"), JSON.stringify({schema: "eagler-touhou/server-features/1",
-      resourceMode: "import", games: {th16: {languages: ["ja"], thprac: false}}}));
-    const artwork = resolve(temp, "artwork");
-    await mkdir(resolve(artwork, "pwa"), {recursive: true});
-    await writeFile(resolve(artwork, "pwa/apple-touch-icon.png"), Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPVcAAAAASUVORK5CYII=", "base64"));
-    await command("scripts/package-server.mjs", `--output=${output}`, `--runtime-release=${release}`,
-      `--site-manifest=${resolve(temp, "seed.json")}`, `--feature-config=${resolve(temp, "features.json")}`,
-      `--artwork-dir=${artwork}`, "--profile=web-validation-generations", "--games=th16", "--test-build=1", "--music=midi");
-    const sitePath = resolve(output, "site-manifest.json");
-    const hostPath = resolve(output, "host-manifest.json");
-    const before = await readManifest(sitePath);
-    const hostBefore = await readManifest(hostPath);
-    const runtimeBefore = await readRuntimeManifest(output);
-    assert.equal(before.games.th16.features.thprac, false);
-    await command("scripts/refresh-deployment-app-shell.mjs", output, "--frontend");
-    before.games.th16.features.thprac = true;
-    hostBefore.games.th16.features.thprac = true;
-    assert.deepEqual(await readManifest(sitePath), before);
-    assert.deepEqual(await readManifest(hostPath), hostBefore);
-    assert.deepEqual(await readRuntimeManifest(output), runtimeBefore);
-  } finally {
-    await rm(temp, {recursive: true, force: true});
-  }
-});
-
 test("runtime generations", async () => {
 /** Reproducible publication/format tests. Synthetic programs/data only; this is
  * not gameplay or real browser acceptance. Exercises the actual generators. */
