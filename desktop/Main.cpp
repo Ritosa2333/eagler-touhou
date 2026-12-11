@@ -299,7 +299,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     if(join&&!sdl_room_preview(app))return 1;
 #if defined(__ANDROID__) || defined(_WIN32)
     if(room&&room->roomHost)
-        eagler::overlay::AttachRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
+        eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
 #endif
     constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
     auto next=SDL_GetTicksNS();
