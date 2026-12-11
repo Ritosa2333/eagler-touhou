@@ -16,10 +16,7 @@ enum class RoomPhase { idle, connecting, synchronizing, selection, playing, load
 void SetRoomPhase(RoomPhase phase, unsigned completed = 0, unsigned total = 0);
 void SetTransportRecovering(bool recovering);
 void SetConnectionStatus(ConnectionStatus status);
-struct MatchStats {
-    unsigned rollbackDepth, rollbackLimit, inputDelay;
-    std::optional<unsigned> lossPermille;
-};
+using eagler::overlay::MatchStats;
 void SetMatchStats(std::optional<MatchStats> stats);
 void SetEscapeAvailable(bool available);
 bool TakeEscapeRequest();

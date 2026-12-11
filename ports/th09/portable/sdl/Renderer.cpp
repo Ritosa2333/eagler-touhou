@@ -464,7 +464,7 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
 #endif
  glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
- eagler::overlay::DrawRoomChat(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
+ eagler::overlay::DrawRoomHud(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
 #endif
  TH09_PERF_STOP(blit_cost);
 #if TH09_NATIVE_OVERLAY

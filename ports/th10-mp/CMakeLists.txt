@@ -71,7 +71,7 @@ if(EAGLER_BUILD_SDL_HOST)
     option(TH10_MP_CHAT_PREVIEW "Build the local chat placement preview" OFF)
     if(WIN32 OR TH10_MP_CHAT_PREVIEW)
         target_sources(th10-mp PRIVATE
-            "${EAGLER_COMMON_ROOT}/src/overlay/ChatHud.cpp"
+            "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
             "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
             "${imgui}/backends/imgui_impl_opengl3.cpp")
         target_include_directories(th10-mp PRIVATE "${imgui}/backends")

@@ -83,6 +83,7 @@ class RollbackCore
 public:
     bool Reset(const CoreConfig &config);
     void Clear();
+    const CoreConfig &Configuration() const { return config_; }
 
     // Physical input captured on captureFrame becomes the local input for
     // captureFrame + inputDelay. Frames introduced by delay are neutral.

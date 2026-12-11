@@ -1,8 +1,10 @@
 #include <eagler/overlay/ChatHud.hpp>
+#include <eagler/overlay/ConnectionStatus.hpp>
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -50,6 +52,51 @@ void DrawHudText(ImDrawList& draw, ImVec2 at, float size, ImU32 color, std::stri
         draw.AddText(font,size,{at.x + offset[0] * stroke,at.y + offset[1] * stroke},
             IM_COL32_BLACK,text.data(),end);
     draw.AddText(font,size,at,color,text.data(),end);
+}
+
+void DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string& name,
+                    std::optional<int> rating, const PeerHudStatus& status, const ImFont* bold) {
+    const auto* regular = ImGui::GetFont();
+    if (!bold) bold = regular;
+    const float size = hudLabelSize * scale;
+    const auto label = "[" + CompactHudText(name,12);
+    const std::string rtt = status.rtt >= 0 ? std::to_string(status.rtt) + "ms" :
+        status.probesUnanswered ? "超时" : "--ms";
+    DrawHudText(draw,at,size,hudWhite,label,bold);
+    at.x += bold->CalcTextSizeA(size,FLT_MAX,0,label.c_str()).x;
+    if (rating) {
+        const auto text = std::to_string(*rating);
+        at.x += 3 * scale;
+        DrawHudText(draw,at,size,hudWhite,text,regular);
+        at.x += regular->CalcTextSizeA(size,FLT_MAX,0,text.c_str()).x;
+    }
+    constexpr char bracket[] = "]";
+    DrawHudText(draw,at,size,hudWhite,bracket,bold);
+    at.x += bold->CalcTextSizeA(size,FLT_MAX,0,bracket).x + 10 * scale;
+    DrawHudText(draw,at,size,status.variation > 50 ? IM_COL32(255,88,88,255) : hudWhite,rtt,bold);
+    at.x += bold->CalcTextSizeA(size,FLT_MAX,0,rtt.c_str()).x + 2 * scale;
+    DrawHudText(draw,at,size,hudWhite,"(" + std::string(status.route) + ")",regular);
+}
+
+void DrawMatchStats(ImDrawList& draw, ImVec2 at, float scale, const MatchStats& stats, const ImFont* bold) {
+    if (!bold) bold = ImGui::GetFont();
+    std::string loss = "--";
+    if (stats.lossPermille) {
+        const auto rate = *stats.lossPermille;
+        loss = std::to_string(rate / 10) + "." + std::to_string(rate % 10) + "%";
+    }
+    const std::array fields{
+        std::pair{"rb",std::to_string(stats.rollbackDepth) + "/" + std::to_string(stats.rollbackLimit)},
+        std::pair{"lt",std::to_string(stats.inputDelay) + "f"},
+        std::pair{"plr",std::move(loss)},
+    };
+    const float size = hudLabelSize * scale;
+    for (const auto& [label,value] : fields) {
+        DrawHudText(draw,at,size,hudWhite,label,bold);
+        at.x += bold->CalcTextSizeA(size,FLT_MAX,0,label).x + 3 * scale;
+        DrawHudText(draw,at,size,IM_COL32(174,196,224,255),value,bold);
+        at.x += bold->CalcTextSizeA(size,FLT_MAX,0,value.c_str()).x + 7 * scale;
+    }
 }
 
 namespace {

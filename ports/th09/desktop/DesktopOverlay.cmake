@@ -23,7 +23,7 @@ target_sources(th09 PRIVATE desktop/DesktopOverlay.cpp "${quick_chat_header}")
 set(account_imgui "${EAGLER_COMMON_ROOT}/third_party/imgui")
 target_sources(th09 PRIVATE
     "${EAGLER_COMMON_ROOT}/src/overlay/AccountPanel.cpp"
-    "${EAGLER_COMMON_ROOT}/src/overlay/ChatHud.cpp"
+    "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
     "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
     "${account_imgui}/imgui.cpp" "${account_imgui}/imgui_draw.cpp" "${account_imgui}/imgui_widgets.cpp"
     "${account_imgui}/imgui_tables.cpp" "${account_imgui}/imgui_freetype.cpp"

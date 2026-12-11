@@ -14,6 +14,7 @@ SdlImGuiOverlay overlay;
 ChatHud chat;
 RoomChatTransport transport;
 RoomChatView view;
+std::optional<MatchStats> matchStats;
 SDL_Window* window = nullptr;
 std::optional<SDL_FingerID> finger;
 std::string font;
@@ -21,7 +22,7 @@ std::array<char, 513> draft{};
 HudRect canvas;
 ChatHudHitboxes hits;
 float inset = 0, scale = 1;
-bool attempted = false, expanded = false, editing = false, returnRequested = false;
+bool attempted = false, chatAvailable = false, expanded = false, editing = false, returnRequested = false;
 
 void Send(RoomChatAction action, std::string_view value) {
     if (view.round && transport.send) transport.send(view.round,action,value);
@@ -54,6 +55,14 @@ void Picker(float width, float density) {
 }
 
 void Draw() {
+    if (matchStats) {
+        auto& draw = *ImGui::GetBackgroundDrawList();
+        draw.PushClipRect(canvas.min,canvas.max,true);
+        DrawMatchStats(draw,{canvas.min.x + 10 * scale,canvas.min.y + scale},
+            scale,*matchStats,overlay.BoldFont());
+        draw.PopClipRect();
+    }
+    if (!chatAvailable) return;
     hits = chat.Draw(canvas,canvas.max.x - 10 * scale,canvas.max.y - inset * scale,
         scale,view.messages,overlay.BoldFont(),expanded,Picker);
     if (hits.togglePressed) {
@@ -70,6 +79,10 @@ void AttachRoomChat(RoomChatTransport source, std::string path, float insetPixel
     inset = insetPixels;
 }
 
+void SetRoomMatchStats(std::optional<MatchStats> stats) {
+    matchStats = stats;
+}
+
 void DetachRoomChat() {
     transport = {};
     window = nullptr;
@@ -78,12 +91,21 @@ void DetachRoomChat() {
     hits = {};
     draft.fill(0);
     view = {};
-    attempted = expanded = editing = returnRequested = false;
+    matchStats.reset();
+    attempted = chatAvailable = expanded = editing = returnRequested = false;
     chat.ResetScroll();
 }
 
-void DrawRoomChat(SDL_Window* owner, int x, int y, int width, int height) {
-    if (!transport.poll || !transport.poll(view)) return;
+void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
+    const bool available = transport.poll && transport.poll(view);
+    if (chatAvailable && !available) {
+        expanded = editing = false;
+        hits = {};
+        finger.reset();
+        overlay.SuspendInput();
+    }
+    chatAvailable = available;
+    if (!chatAvailable && !matchStats) return;
     if (!window) {
         if (attempted) return;
         attempted = true;
@@ -102,7 +124,7 @@ void DrawRoomChat(SDL_Window* owner, int x, int y, int width, int height) {
 }
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
-    if (!window) return false;
+    if (!window || !chatAvailable) return false;
     if (event.type == SDL_EVENT_KEY_UP && event.key.scancode == SDL_SCANCODE_LALT) {
         expanded = !expanded;
         if (!expanded) editing = false;

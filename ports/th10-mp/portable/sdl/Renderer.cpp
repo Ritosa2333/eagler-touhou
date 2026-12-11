@@ -371,14 +371,14 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  glBlitFramebuffer(0,0,s.width,s.height,viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,
      flip_present_y?top:bottom,GL_COLOR_BUFFER_BIT,GL_LINEAR);
  eagler::touch::Render(window);
- eagler::overlay::DrawRoomChat(window,viewport.x,viewport.y,viewport.width,viewport.height);
+ eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
  drawState=DrawStateCache{};
 #else
  glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #ifdef _WIN32
  int width = 0, height = 0;
  if (SDL_GetWindowSizeInPixels(window,&width,&height))
-     eagler::overlay::DrawRoomChat(window,0,std::max(0,height-480),std::min(640,width),std::min(480,height));
+     eagler::overlay::DrawRoomHud(window,0,std::max(0,height-480),std::min(640,width),std::min(480,height));
 #endif
 #endif
 #ifdef TH10_MP_CHAT_PREVIEW

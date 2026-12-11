@@ -259,29 +259,8 @@ void drawConnection(ImDrawList& draw, float left, float bottom, float scale) {
         }
         if (name.empty()) name = "P" + std::to_string(status.player);
     }
-    const auto label = "[" + eagler::overlay::CompactHudText(name,12);
-    const std::string rtt = status.rtt >= 0 ? std::to_string(status.rtt) + "ms" :
-        status.probesUnanswered ? "超时" : "--ms";
-    const float size = hudLabelSize * scale;
-    const float y = bottom + 2 * scale;
-    const auto* font = lobbyGui.BoldFont();
-    if (!font) font = ImGui::GetFont();
-    const auto* regular = ImGui::GetFont();
-    eagler::overlay::DrawHudText(draw,{left,y},size,hudWhite,label,font);
-    float identityEnd = left + font->CalcTextSizeA(size,FLT_MAX,0,label.c_str()).x;
-    if (whr) {
-        const auto rating = std::to_string(*whr);
-        const float ratingX = identityEnd + 3 * scale;
-        eagler::overlay::DrawHudText(draw,{ratingX,y},size,hudWhite,rating,regular);
-        identityEnd = ratingX + regular->CalcTextSizeA(size,FLT_MAX,0,rating.c_str()).x;
-    }
-    constexpr char bracket[] = "]";
-    eagler::overlay::DrawHudText(draw,{identityEnd,y},size,hudWhite,bracket,font);
-    const float rttX = identityEnd + font->CalcTextSizeA(size,FLT_MAX,0,bracket).x + 10 * scale;
-    eagler::overlay::DrawHudText(draw,{rttX,y},size,status.variation > 50 ? IM_COL32(255,88,88,255) : hudWhite,rtt,font);
-    const float routeX = rttX + font->CalcTextSizeA(size,FLT_MAX,0,rtt.c_str()).x + 2 * scale;
-    const auto route = "(" + std::string(status.route) + ")";
-    eagler::overlay::DrawHudText(draw,{routeX,y},size,hudWhite,route,regular);
+    eagler::overlay::DrawPeerStatus(draw,{left,bottom + 2 * scale},scale,name,whr,
+        {status.route,status.rtt,status.variation,status.probesUnanswered},lobbyGui.BoldFont());
 }
 
 void drawMatchStats(ImDrawList& draw, float left, float scale) {
@@ -290,28 +269,7 @@ void drawMatchStats(ImDrawList& draw, float left, float scale) {
         preview.enabled ? std::optional<MatchStats>(preview.stats) :
 #endif
         matchStats;
-    if (!stats) return;
-    std::string loss = "--";
-    if (stats->lossPermille) {
-        const auto rate = *stats->lossPermille;
-        loss = std::to_string(rate / 10) + "." + std::to_string(rate % 10) + "%";
-    }
-    const std::array fields{
-        std::pair{"rb",std::to_string(stats->rollbackDepth) + "/" + std::to_string(stats->rollbackLimit)},
-        std::pair{"lt",std::to_string(stats->inputDelay) + "f"},
-        std::pair{"plr",std::move(loss)},
-    };
-    constexpr auto valueColor = IM_COL32(174,196,224,255);
-    const float size = hudLabelSize * scale, y = canvas.min.y + scale;
-    const auto* font = lobbyGui.BoldFont();
-    if (!font) font = ImGui::GetFont();
-    float x = left;
-    for (const auto& [label,value] : fields) {
-        eagler::overlay::DrawHudText(draw,{x,y},size,hudWhite,label,font);
-        x += font->CalcTextSizeA(size,FLT_MAX,0,label).x + 3 * scale;
-        eagler::overlay::DrawHudText(draw,{x,y},size,valueColor,value,font);
-        x += font->CalcTextSizeA(size,FLT_MAX,0,value.c_str()).x + 7 * scale;
-    }
+    if (stats) eagler::overlay::DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,lobbyGui.BoldFont());
 }
 
 void drawPhraseLabel(unsigned key, std::string_view text, float scale) {

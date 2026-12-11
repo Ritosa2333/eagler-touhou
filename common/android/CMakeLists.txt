@@ -103,7 +103,7 @@ if(EAGLER_ANDROID_TH09_ROOM_MANIFEST OR "th10mp" IN_LIST EAGLER_ANDROID_PORT)
         PRIVATE SDL3::SDL3 ${android_room_components})
     include("../cmake/RoomChat.cmake")
     add_library(eagler_android_room_chat SHARED
-        "../src/overlay/ChatHud.cpp" "../src/overlay/SdlImGuiOverlay.cpp")
+        "../src/overlay/RoomHud.cpp" "../src/overlay/SdlImGuiOverlay.cpp")
     eagler_add_room_chat(eagler_android_room_chat)
     target_compile_definitions(eagler_android_room_chat PRIVATE IMGUI_IMPL_OPENGL_ES3)
     target_link_libraries(eagler_android_room_chat PUBLIC eagler_android_room_host PRIVATE SDL3::SDL3 eagler_android_imgui)
