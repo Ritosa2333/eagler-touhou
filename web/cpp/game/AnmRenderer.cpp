@@ -64,7 +64,12 @@ int AnmRenderer::shape(AnmVm& vm){
     if(logical_only)return 0;
     const u32 opacity=draw_opacity(vm);
     const auto& v=vm.visual;const u32 mode=v.draw_mode();float width=float(v.sprite_size.x*v.scale.x),height=float(v.sprite_size.y*v.scale.y),angle=vm.variables.rotation.z;Vec3 center;if(!anm_position(vm,center)){error="Primitive animation position unavailable";return -2;}
-    const u32 primary=fade_alpha(v.color,opacity),secondary=fade_alpha(v.secondary_color,opacity);
+    const auto shape_color=[&](u32 color){
+        // Keep the spectator's timer legible during its opening fade.
+        if(&vm==opening_roaring_fill)color=(color&0x00ffffffu)|(std::max(color>>24,128u)<<24);
+        return fade_alpha(color,opacity);
+    };
+    const u32 primary=shape_color(v.color),secondary=shape_color(v.secondary_color);
     if(vm.creation_parent&&!(v.render_flags&0x10000)){const auto& parent=*vm.creation_parent;width=float(parent.visual.scale.x*width);height=float(parent.visual.scale.y*height);angle=float(parent.variables.rotation.z+angle);}
     const u32 resolution=v.render_flags>>20&7;if(resolution==1||resolution==2){if(!vm.environment){error="Primitive animation scene scale unavailable";return -2;}const float factor=resolution==1?vm.environment->resolution_scale:float(vm.environment->resolution_scale*.5f);width=float(factor*width);height=float(factor*height);}
     flush();if(!material(vm,false))return -2;auto& state=render_state;state.textureTransform=false;state.color.operation=state.alpha.operation=ColorOperation::First;state.color.first=state.alpha.first={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColor);
