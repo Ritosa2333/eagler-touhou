@@ -9,7 +9,9 @@ import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/data/touch_preferences.dart';
 import 'package:touhouonline/features/game/presentation/touch_layout_editor.dart';
+import 'package:touhouonline/features/game/presentation/touch_layout_geometry.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -26,6 +28,47 @@ void main() {
       Directory(output).createSync(recursive: true);
       await loadFonts();
     }
+  });
+  testWidgets('th10 preview uses the same safe area as the game surface', (
+    tester,
+  ) async {
+    const size = Size(800, 360);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final prefs = GamePreferenceStore(KeyValueStore());
+    final touch = await prefs.touch.load('th10');
+    final template = touch.templates[Orientation.landscape]!;
+    final oldProfile = responsiveTouchDefaults(
+      template,
+      size,
+      const Rect.fromLTWH(8, 8, 784, 344),
+    );
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          systemGestureInsets: EdgeInsets.fromLTRB(24, 36, 24, 32),
+        ),
+        child: Builder(
+          builder: (context) {
+            final safe = touchSafeArea(context, size);
+            expect(safe, const Rect.fromLTWH(24, 36, 752, 292));
+            final focus = touchControlRect(
+              TouchControl.focus,
+              size,
+              safe,
+              template,
+              oldProfile,
+            );
+            expect(focus.left * 3, closeTo(202, 1));
+            expect(focus.top * 3, 462);
+            expect(focus.size, const Size(136, 56));
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
   for (final (size, language) in [
     (const Size(800, 360), LauncherLanguage.simplifiedChinese),

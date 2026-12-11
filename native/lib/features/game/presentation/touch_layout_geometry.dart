@@ -3,16 +3,31 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
+Rect touchSafeArea(BuildContext context, Size size) {
+  final padding = MediaQuery.viewPaddingOf(context);
+  final gestures = MediaQuery.systemGestureInsetsOf(context);
+  double inset(double padding, double gesture) =>
+      math.max(8, math.max(padding, gesture));
+  final left = inset(padding.left, gestures.left);
+  final top = inset(padding.top, gestures.top);
+  final right = inset(padding.right, gestures.right);
+  final bottom = inset(padding.bottom, gestures.bottom);
+  return Rect.fromLTWH(
+    left,
+    top,
+    math.max(1, size.width - left - right),
+    math.max(1, size.height - top - bottom),
+  );
+}
+
 // Web's authored defaults use edge/centre anchors. A captured desktop
 // coordinate table cannot be scaled into a phone's landscape layout.
-TouchProfile responsiveTouchDefaults(TouchTemplate template, Size size) {
+TouchProfile responsiveTouchDefaults(
+  TouchTemplate template,
+  Size size,
+  Rect safe,
+) {
   final portrait = size.height > size.width;
-  final safe = Rect.fromLTWH(
-    8,
-    8,
-    math.max(1, size.width - 16),
-    math.max(1, size.height - 16),
-  );
   final controls = {...template.defaultProfile.controls};
   void place(
     TouchControl control,
@@ -82,12 +97,18 @@ TouchProfile responsiveTouchDefaults(TouchTemplate template, Size size) {
   return TouchProfile(controls);
 }
 
-Rect touchUtilityBounds(Size size, bool magnifier) {
-  final length = 52.0 * (magnifier ? 2 : 1);
+Rect touchUtilityBounds(
+  Size size,
+  Rect safe, {
+  required bool magnifier,
+  required bool showSettings,
+}) {
+  final count = 1 + (magnifier ? 1 : 0) + (showSettings ? 1 : 0);
+  final length = 52.0 * count;
   final portrait = size.height > size.width;
   return Rect.fromLTWH(
-    size.width - (portrait ? length + 8 : 60),
-    8,
+    safe.right - (portrait ? length : 52),
+    safe.top,
     portrait ? length : 52,
     portrait ? 52 : length,
   );
@@ -106,17 +127,12 @@ Size touchControlSize(
 Rect touchControlRect(
   TouchControl control,
   Size area,
+  Rect safe,
   TouchTemplate template,
   TouchProfile profile,
 ) {
   final placement = profile.controls[control]!;
   final base = touchControlSize(template, control, area);
-  final safe = Rect.fromLTWH(
-    8,
-    8,
-    math.max(1, area.width - 16),
-    math.max(1, area.height - 16),
-  );
   final scale = math.min(
     placement.scale,
     math.min(
@@ -125,18 +141,15 @@ Rect touchControlRect(
     ),
   );
   final size = base * scale;
+  double offset(double position, double extent, double span) {
+    final margin = math.min(span / 2, extent / 2 + 6);
+    return (position * span).clamp(margin, span - margin);
+  }
+
   return Rect.fromCenter(
     center: Offset(
-      safe.left +
-          (placement.position.dx * safe.width).clamp(
-            size.width / 2 + 6,
-            math.max(size.width / 2 + 6, safe.width - size.width / 2 - 6),
-          ),
-      safe.top +
-          (placement.position.dy * safe.height).clamp(
-            size.height / 2 + 6,
-            math.max(size.height / 2 + 6, safe.height - size.height / 2 - 6),
-          ),
+      safe.left + offset(placement.position.dx, size.width, safe.width),
+      safe.top + offset(placement.position.dy, size.height, safe.height),
     ),
     width: size.width,
     height: size.height,

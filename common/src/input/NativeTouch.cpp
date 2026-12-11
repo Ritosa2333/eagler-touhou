@@ -80,6 +80,10 @@ void Geometry(SDL_Window* window){
     const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
     const float sw=std::max(1.f,width-sx-std::max(8.f,(pixelsW-safePixels.x-safePixels.w)/state.density));
     const float sh=std::max(1.f,height-sy-std::max(8.f,(pixelsH-safePixels.y-safePixels.h)/state.density));
+    const auto offset = [](float center, float extent, float span) {
+        const float margin = std::min(span / 2, extent / 2 + 6);
+        return std::clamp(center,margin,span-margin)-extent/2;
+    };
     const auto& controls=profile.at("controls");
     for(int i=0;i<9;++i){
         const auto& item=controls.at(names[i]);auto& b=state.boxes[i];
@@ -87,14 +91,20 @@ void Geometry(SDL_Window* window){
         const float bw=responsive?responsive:Number(item,"width",44,1,500),bh=responsive?responsive:Number(item,"height",44,1,500);
         b.scale=std::min({Number(item,"scale",1,.6f,3),std::max(1.f,sw-12)/bw,std::max(1.f,sh-12)/bh});
         b.w=bw*b.scale;b.h=bh*b.scale;
-        b.x=sx+std::clamp(Number(item,"x",.5f,0,1)*sw,b.w/2+6,std::max(b.w/2+6,sw-b.w/2-6))-b.w/2;
-        b.y=sy+std::clamp(Number(item,"y",.5f,0,1)*sh,b.h/2+6,std::max(b.h/2+6,sh-b.h/2-6))-b.h/2;
+        b.x=sx+offset(Number(item,"x",.5f,0,1)*sw,b.w,sw);
+        b.y=sy+offset(Number(item,"y",.5f,0,1)*sh,b.h,sh);
         b.priority=Number(item,"priority",float(i),0,100);
         b.visible=state.controls.enabled;
     }
     if(!profile.value("custom",false)){
         const bool portrait=height>width;const float left=portrait?8.f:56.f;
-        const auto place=[&](Control c,float x,float y,float w,float h){auto& b=state.boxes[c];b.x=x;b.y=y;b.w=w;b.h=h;};
+        const auto place=[&](Control c,float x,float y,float w,float h){
+            auto& b=state.boxes[c];
+            b.w=w;
+            b.h=h;
+            b.x=sx+offset(x-sx+w/2,w,sw);
+            b.y=sy+offset(y-sy+h/2,h,sh);
+        };
         place(Focus,left,portrait?height-176:height/2-28,136,56);
         place(Fire,left,portrait?height-244:height/2-96,64,60);
         place(Bomb,left,portrait?height-112:height/2+36,96,96);

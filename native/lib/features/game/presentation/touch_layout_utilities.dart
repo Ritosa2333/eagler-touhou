@@ -14,8 +14,13 @@ final _utilityStyle = IconButton.styleFrom(
 );
 
 class TouchUtilityPreview extends StatelessWidget {
-  const TouchUtilityPreview({super.key, required this.magnifier});
+  const TouchUtilityPreview({
+    super.key,
+    required this.magnifier,
+    required this.showSettings,
+  });
   final bool magnifier;
+  final bool showSettings;
   @override
   Widget build(BuildContext context) => Flex(
     direction: MediaQuery.orientationOf(context) == Orientation.portrait
@@ -33,6 +38,7 @@ class TouchUtilityPreview extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
+        if (showSettings) const Icon(Icons.settings_outlined, size: 24),
       ])
         IgnorePointer(
           child: IconButton.outlined(

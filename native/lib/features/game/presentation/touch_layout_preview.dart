@@ -51,6 +51,7 @@ class TouchLayoutPreview extends StatelessWidget {
     required this.options,
     required this.template,
     required this.profile,
+    required this.safeArea,
     required this.controls,
     required this.selected,
     required this.opacity,
@@ -68,6 +69,7 @@ class TouchLayoutPreview extends StatelessWidget {
   final TouchOptions options;
   final TouchTemplate template;
   final TouchProfile profile;
+  final Rect safeArea;
   final List<TouchControl> controls;
   final TouchControl selected;
   final double opacity;
@@ -88,7 +90,7 @@ class TouchLayoutPreview extends StatelessWidget {
       final strings = context.strings;
       final rects = <TouchControl, Rect>{
         for (final control in controls)
-          control: touchControlRect(control, size, template, profile),
+          control: touchControlRect(control, size, safeArea, template, profile),
       };
       final sorted = [...controls]
         ..sort(
@@ -119,10 +121,10 @@ class TouchLayoutPreview extends StatelessWidget {
                     ),
             ),
             Positioned.fill(
-              left: 8,
-              top: 8,
-              right: 8,
-              bottom: 8,
+              left: safeArea.left,
+              top: safeArea.top,
+              right: size.width - safeArea.right,
+              bottom: size.height - safeArea.bottom,
               child: IgnorePointer(
                 child: CustomPaint(
                   painter: const DashedOutline(Color(0x2effffff), 12),
@@ -135,7 +137,11 @@ class TouchLayoutPreview extends StatelessWidget {
                 size: size,
                 gain: gain,
               ),
-            Positioned(right: 12, top: 12, child: utilities),
+            Positioned(
+              right: size.width - safeArea.right + 4,
+              top: safeArea.top + 4,
+              child: utilities,
+            ),
             if (adjustingViewport)
               GestureDetector(
                 key: const ValueKey('touch-viewport-gesture'),
@@ -223,8 +229,8 @@ class TouchLayoutPreview extends StatelessWidget {
                   (delta) => onMove(
                     control,
                     Offset(
-                      delta.dx / math.max(1, size.width - 16),
-                      delta.dy / math.max(1, size.height - 16),
+                      delta.dx / safeArea.width,
+                      delta.dy / safeArea.height,
                     ),
                   ),
                 );

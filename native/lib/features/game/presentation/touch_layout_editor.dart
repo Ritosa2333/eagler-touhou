@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -83,9 +82,16 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
       _draft.entries.any((entry) => !entry.value.matches(_saved[entry.key]));
 
   TouchTemplate get _template => _configuration!.templates[_orientation]!;
-  TouchProfile get _defaults => widget.game.id == 'th10'
-      ? responsiveTouchDefaults(_template, MediaQuery.sizeOf(context))
-      : _template.defaultProfile;
+  TouchProfile get _defaults {
+    if (widget.game.id != 'th10') return _template.defaultProfile;
+    final size = MediaQuery.sizeOf(context);
+    return responsiveTouchDefaults(
+      _template,
+      size,
+      touchSafeArea(context, size),
+    );
+  }
+
   TouchProfile get _profile => _draft[_orientation] ?? _defaults;
 
   @override
@@ -295,37 +301,28 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
   }
 
   void _place(TouchControl control, {Offset? position, double? scale}) {
-    final previous = _profile.controls[control]!;
-    final point = position ?? previous.position;
+    final profile = _profile;
+    final previous = profile.controls[control]!;
     final area = MediaQuery.sizeOf(context);
-    final base = touchControlSize(_template, control, area);
+    final safe = touchSafeArea(context, area);
+    final catalog = _configuration!.catalog;
     final nextScale = (scale ?? previous.scale).clamp(
-      _configuration!.catalog.minScale,
-      _configuration!.catalog.maxScale,
+      catalog.minScale,
+      catalog.maxScale,
     );
-    final safeW = math.max(1.0, area.width - 16),
-        safeH = math.max(1.0, area.height - 16);
-    final effective = math.min(
-      nextScale,
-      math.min(
-        math.max(1, safeW - 12) / base.width,
-        math.max(1, safeH - 12) / base.height,
-      ),
-    );
-    final minX = (base.width * effective / 2 + 6) / safeW,
-        minY = (base.height * effective / 2 + 6) / safeH;
+    final draft = profile.update(control, (
+      position: position ?? previous.position,
+      scale: nextScale,
+      priority: previous.priority,
+    ));
+    final rect = touchControlRect(control, area, safe, _template, draft);
     _edit(
-      _profile.update(control, (
+      profile.update(control, (
         position: Offset(
-          point.dx.clamp(minX, math.max(minX, 1 - minX)),
-          point.dy.clamp(minY, math.max(minY, 1 - minY)),
+          (rect.center.dx - safe.left) / safe.width,
+          (rect.center.dy - safe.top) / safe.height,
         ),
-        scale:
-            scale?.clamp(
-              _configuration!.catalog.minScale,
-              _configuration!.catalog.maxScale,
-            ) ??
-            previous.scale,
+        scale: nextScale,
         priority: previous.priority,
       )),
     );
@@ -433,6 +430,8 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
+        final safe = touchSafeArea(context, size);
+        final showRuntimeSettings = widget.game.id == 'th10';
         final (
           :panelWidth,
           :maximumHeight,
@@ -456,6 +455,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                 options: options,
                 template: _template,
                 profile: _profile,
+                safeArea: safe,
                 controls: visible,
                 selected: selected,
                 opacity: (_opacityDraft ?? options.opacity) / 100,
@@ -476,8 +476,14 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                     _edit(_profile.moveViewport(_profile.viewportX + delta)),
                 utilities: TouchUtilityPreview(
                   magnifier: widget.magnifierEnabled,
+                  showSettings: showRuntimeSettings,
                 ),
-                reserved: touchUtilityBounds(size, widget.magnifierEnabled),
+                reserved: touchUtilityBounds(
+                  size,
+                  safe,
+                  magnifier: widget.magnifierEnabled,
+                  showSettings: showRuntimeSettings,
+                ),
               ),
             ),
             if (_adjustingViewport)
