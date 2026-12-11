@@ -107,7 +107,7 @@ jobs:
     - name: Verify Runtime manifest publication
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
-        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish'
+        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish|Launcher refresh restores th16 built-in thprac'
     - name: Verify release change planning
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
