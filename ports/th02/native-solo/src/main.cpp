@@ -1803,7 +1803,8 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     if(id==5&&!extra&&!app.smoke&&app.gameplay_audio_enabled)throw std::runtime_error("Extra is not enabled in this build mode");
     if(extra&&!app.local_coop&&!app.extra_trial&&!app.replay_playback&&(!app.menu.extra_mode||!app.menu.unlocked))throw std::runtime_error("Extra is locked");
     const auto seed=app.confirmed_coop?app.confirmed_coop->seed:1234u;
-    const bool reduced=!app.confirmed_coop&&app.menu.reduced;
+    // Players and input-only spectators share the same reduced-effects world.
+    const bool reduced=app.confirmed_coop||app.menu.reduced;
     auto config=app.replay_playback?app.replay_playback->config:soew::NativeReplayConfig{seed,id,rules.shot,rules.rank,rules.lives,rules.bombs,app.menu.replay_music(),reduced,app.menu.autofire,stage4_trial,id==4&&(app.local_coop||app.stage5_trial),bool(app.local_coop)||app.stage5_mainline,extra};
     const auto language=app.confirmed_coop?soew::Language::Japanese:soew::simulation_language(app.menu.language);
     if(app.story_seed&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&id==0&&!stage4_trial&&!extra){
