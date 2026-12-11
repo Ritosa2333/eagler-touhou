@@ -2,6 +2,9 @@ import {th128Languages} from './th128-cloud-language';
 import {legacyPreloadGameData} from '../../src/contracts/legacy-preload.mts';
 import {loadGameVersion, descriptorGameVersion} from "../../package/game-version.mjs";
 import {loadRemoteMetadata} from '../../src/launcher/remote-metadata.mts';
+import {canonicalRuntimePayload, parseRuntimeGenerationPath, RUNTIME_MANIFEST_FILE, RUNTIME_PROTOCOL,
+  validateRuntimeManifest} from '../../src/contracts/runtime-generations.mts';
+import {sha256Hex} from '../../src/launcher/sha256.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,
   isMultiplayerProductId, productEnabledForBuild, languagePriority,
   productRequiresImport, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
@@ -137,7 +140,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
       }
     }));
   }
-  async function fetchJson(file: string): Promise<unknown> {
+  async function fetchMetadata<T>(file: string | URL, read: (response: Response) => Promise<T>): Promise<T> {
     const controller = new AbortController();
     controllers.add(controller);
     const timer = setTimeout(() => controller.abort(), 12000);
@@ -146,10 +149,10 @@ export function createMetadataService(options: MetadataServiceOptions) {
         cache: 'no-store', signal: controller.signal,
       });
       if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
-      return await response.json();
+      return await read(response);
     } catch (error) {
       if (controller.signal.aborted && !disposed) {
-        throw new Error(options.translate(options.locale?.() ?? 'zh', 'runtime.requestTimeoutDetail', {path: file, seconds: 12}));
+        throw new Error(options.translate(options.locale?.() ?? 'zh', 'runtime.requestTimeoutDetail', {path: String(file), seconds: 12}));
       }
       throw error;
     } finally {
@@ -157,6 +160,32 @@ export function createMetadataService(options: MetadataServiceOptions) {
       controllers.delete(controller);
     }
   }
+  const fetchJson = (file: string): Promise<unknown> => fetchMetadata(file, response => response.json());
+
+  // Some published th16 manifests predate the built-in practice capability.
+  // Restore it only for the exact immutable program selected by the site.
+  async function restoreTh16Thprac(site: SiteManifest) {
+    const game = site.games.th16;
+    if (!(testBuild || site.shared.testBuild) || game?.features?.thprac !== false ||
+        site.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) return;
+    const mount = new URL('.', base), url = new URL(game.runtime, mount);
+    if (url.origin !== mount.origin || !url.pathname.startsWith(mount.pathname)) return;
+    const entry = parseRuntimeGenerationPath(url.pathname.slice(mount.pathname.length));
+    if (entry?.root !== 'runtime/th16/' || entry.file !== 'th16.html') return;
+    const catalog = validateRuntimeManifest(await fetchJson(RUNTIME_MANIFEST_FILE));
+    const group = catalog.groups.find(candidate => candidate.root === entry.root);
+    const generation = group && [group.current, ...group.previous].find(candidate => candidate.generation === entry.generation);
+    const manifest = generation?.files.find(file => file.path === 'manifest.json');
+    if (!generation || generation.entry !== entry.file || !manifest || manifest.bytes > 65536 ||
+        await sha256Hex(new TextEncoder().encode(canonicalRuntimePayload(generation.entry, generation.files))) !== entry.generation) return;
+    const bytes = await fetchMetadata(new URL('manifest.json', url), response => response.arrayBuffer());
+    if (bytes.byteLength !== manifest.bytes || await sha256Hex(bytes) !== manifest.sha256) return;
+    const declaration = JSON.parse(new TextDecoder().decode(bytes));
+    if (declaration?.game !== 'th16' || declaration.protocol !== RUNTIME_PROTOCOL || declaration.features?.thprac !== true ||
+        snapshot.siteManifest !== site) return;
+    publish({siteManifest: {...site, games: {...site.games, th16: {...game, features: {...game.features, thprac: true}}}}});
+  }
+
   function initialize(): Promise<void> {
     if (disposed) return Promise.resolve();
     if (initialization) return initialization;
@@ -164,7 +193,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     // Local package availability never waits for either network request, and a
     // slow/unavailable IndexedDB cannot hold remote metadata initialization.
     void refreshInstalled();
-    initialization = loadRemoteMetadata(fetchJson).then(result => {
+    initialization = loadRemoteMetadata(fetchJson).then(async result => {
       if (disposed) return;
       const siteManifest = result.siteManifest.ok ? result.siteManifest.value : snapshot.siteManifest;
       const releaseCatalog = result.releaseCatalog.ok ? result.releaseCatalog.value : snapshot.releaseCatalog;
@@ -174,6 +203,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
       publish({phase: 'ready', siteManifest, releaseCatalog, products: availableProducts(siteManifest), metadataErrors,
         siteManifestError: result.siteManifest.ok ? null : result.siteManifest.error,
         releaseCatalogError: result.releaseCatalog.ok ? null : result.releaseCatalog.error});
+      if (result.siteManifest.ok) await restoreTh16Thprac(result.siteManifest.value).catch(() => {});
     }).finally(() => {initialization = null;});
     return initialization;
   }

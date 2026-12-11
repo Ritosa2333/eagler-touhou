@@ -50,7 +50,7 @@ return parentWindow.__eaglerPrepareManagedRuntimeDataV1({game,generation:"fixtur
 
 // Workspace Host integration may substitute real preload programs. Other
 // registered products remain synthetic and are never presented as game proof.
-export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, legacyTh09 = false, requiredGames, th16Thprac = false} = {}) {
+export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, legacyTh09 = false, requiredGames} = {}) {
   const games = {};
   for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     if (!PRODUCT_CONTENT[game] || (requiredGames && !requiredGames.includes(game))) continue;
@@ -64,7 +64,7 @@ export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, le
     const entry = {
       dataProvider: product.dataProvider,
       dataLayout,
-      features: { thprac: game === "th16" && th16Thprac, languages: false, focusHitbox: false },
+      features: { thprac: false, languages: false, focusHitbox: false },
     };
     if (preloadBuilds[game] && product.features.focusHitbox) {
       const layout = extractGameDataLayout(await readFile(resolve(preloadBuilds[game].runtime, `${stem}.js`), "utf8"), game);
@@ -82,7 +82,6 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
       const payloads = product.runtimeFileLayout === "directory"
         ? Object.fromEntries((variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets).map(name => [name,
           name === `${stem}.html` ? html :
-          (game === "th16" && name === "manifest.json") ? Buffer.from(JSON.stringify({game, protocol: "eagler-touhou/1", features: entry.features})) :
           (["shell.mjs", "managed-shell.mjs"].includes(name) || name.endsWith("runtime/launcher-session.mjs")) ? Buffer.from(directoryProtocolFixture(game)+(game==='th075'?'\nconst resourceCapabilityFixture={th075Resources:1};':'')) :
           (["eagler-host.mjs", "managed-data.mjs"].includes(name) || name.endsWith("runtime/managed-dat-owner.mjs")) ? Buffer.from(directoryManagedDataFixture()) :
           Buffer.from(name.endsWith(".mjs") || name.endsWith(".js") ? `// ${game}:${variant}:${name}\n` : `${game}:${variant}:${name}`)]))

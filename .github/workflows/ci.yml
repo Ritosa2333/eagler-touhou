@@ -93,6 +93,10 @@ jobs:
         tests/react-main/static-entrypoints.test.mjs
         tests/react-main/game-data-picker.test.mjs
         tests/react-main/book-library.test.mjs
+    - name: Verify th16 practice capability
+      run: >-
+        bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
+        -t 'th16 restores the built-in practice option'
     - name: Verify room installation lifecycle
       run: >-
         bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
@@ -120,7 +124,7 @@ jobs:
       run: >-
         bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/refresh-react-artifact.test.mjs
-        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift|restores th16 built-in thprac'
+        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:

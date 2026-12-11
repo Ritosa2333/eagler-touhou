@@ -6,6 +6,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, beforeAll as before, afterAll as after, vi} from 'vitest';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -93,6 +94,40 @@ test('metadata: construction is side-effect free; concurrent initialize shares a
   const first = service.initialize(), second = service.initialize(); assert.equal(first, second);
   await first; assert.equal(net.calls.length, 2); assert.equal(service.getSnapshot().phase, 'ready');
   assert.ok(notifications >= 2); unsubscribe(); service.dispose();
+});
+test('th16 restores the built-in practice option only for its verified published program', async () => {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  for (const {supported, corrupt, testBuild, available} of [
+    {supported: true, corrupt: false, testBuild: true, available: true},
+    {supported: true, corrupt: true, testBuild: true, available: false},
+    {supported: false, corrupt: false, testBuild: true, available: false},
+    {supported: true, corrupt: false, testBuild: false, available: false},
+  ]) {
+    const payload = JSON.stringify({game: 'th16', protocol: 'eagler-touhou/1', features: {thprac: supported}});
+    const files = [{path: 'manifest.json', bytes: Buffer.byteLength(payload), sha256: digest(payload)},
+      {path: 'th16.html', bytes: 1, sha256: hash}];
+    const generation = digest(JSON.stringify(['eagler-touhou/runtime-generation/1', 'th16.html',
+      files.map(({path, bytes, sha256}) => [path, bytes, sha256])]));
+    const runtime = `runtime/th16/${generation}/th16.html?hosted=1`;
+    const manifest = host({th16: hostGame('th16', {runtime, features: {thprac: false, focusHitbox: false},
+      gameData: {...hostGame('th16').gameData, path:'th16.dat'}})}, {runtimeManifest:'runtime-manifest.json'});
+    const net = network(manifest), calls = [];
+    const fetchImpl = async (url, init) => {
+      const path = new URL(url).pathname;
+      calls.push(path);
+      if (path === '/deploy/runtime-manifest.json') return Response.json({schema:'eagler-touhou/runtime-manifest/1',
+        protocol:'eagler-touhou/1', groups:[{root:'runtime/th16/', current:{generation, entry:'th16.html', files}, previous:[]}]});
+      if (path === `/deploy/runtime/th16/${generation}/manifest.json`) return new Response(corrupt ? payload + ' ' : payload);
+      return net.fetch(url, init);
+    };
+    const service = fixture(net, {testBuild, fetchImpl});
+    await service.initialize();
+    assert.deepEqual(service.settingsContext('th16','en').hostFeatures, {thprac: available, focusHitbox: false});
+    assert.equal(calls.includes('/deploy/runtime-manifest.json'), testBuild);
+    assert.equal(service.getSnapshot().siteManifest.games.th16.runtime, runtime);
+    assert.equal(manifest.games.th16.features.thprac, false);
+    service.dispose();
+  }
 });
 test('TH03 multiplayer pause languages do not depend on the solo story packs', async () => {
   const service = fixture(network(host({th03: hostGame('th03', {
