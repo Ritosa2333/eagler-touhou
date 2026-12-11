@@ -91,7 +91,7 @@ public:
             circle(256-f*8,unsigned(f),15);return;
         }
         if(b.visual==BombCore::Mask){const unsigned cel=unsigned(f-1)/2;
-            const auto rgb=color(b.shot_type==0?3:b.shot_type==1?15:2);
+            const auto rgb=reduced&&b.shot_type==1?toned(color(15),40):color(b.shot_type==0?3:b.shot_type==1?15:2);
             for(unsigned y=0;y<23;++y)for(unsigned x=0;x<24;++x)if(masks[cel][y]&(1u<<x))
                 for(unsigned py=0;py<16;++py)std::fill_n(pixels.begin()+(16+y*16+py)*640+32+x*16,16,rgb);
             return;
@@ -100,17 +100,19 @@ public:
             for(unsigned y=0;y<image_h;++y)for(unsigned x=0;x<image_w;++x){
                 auto rgb=color(portrait[y*image_w+x]);
                 // The source portraits contain large white backdrops too.
-                if(reduced&&b.shot_type==0&&(rgb>>16)>=160&&((rgb>>8)&255)>=160&&(rgb&255)>=160)rgb=toned(rgb,40);
+                if(reduced&&(rgb>>16)>=160&&((rgb>>8)&255)>=160&&(rgb&255)>=160)rgb=toned(rgb,40);
                 put(left+int(x),top+int(y),rgb);
             }
         };
         // th02_main.asm loc_E6CC, loc_EB32, loc_E915: three separate graphics
         // programs. Their white fills and skipped PI puts are intentional.
-        if(reduced&&b.shot_type==0){
+        if(reduced){
             // Steady artwork on a dark backing, rather than alternating a
             // white fill and a portrait (including A's frame-70 omission).
-            fill(0);
-            if(f>=64&&f<136)image(112,90);
+            fill(b.shot_type==2&&f<100?color(2):0);
+            if(b.shot_type==0&&f>=64&&f<136)image(112,90);
+            else if(b.shot_type==1&&f>=133&&f<164)image(32,84);
+            else if(b.shot_type==2&&f>=100&&f<112)image(32,16);
         }else if(b.shot_type==0&&f<136){
             fill(color(f>64?11:0));
             if(f>64&&f!=70)image(112,90);
@@ -140,7 +142,7 @@ public:
         if(!b.active)return;
         // master.lib palette_show: reduce to four bits *before* integer
         // multiplication, complementing at tones 101–200.
-        const unsigned t=std::clamp(b.palette_tone,0,reduced&&b.shot_type==0?100:200);
+        const unsigned t=std::clamp(b.palette_tone,0,reduced?100:200);
         std::array<unsigned,16> dac{};
         for(unsigned ch=0;ch<dac.size();++ch)dac[ch]=dac_component(ch,t);
         for(int y=16;y<384;++y)for(auto &pixel:pixels.subspan(y*640+32,384))

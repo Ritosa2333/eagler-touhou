@@ -1446,8 +1446,7 @@ public:
             }
         }
         dialogue_art->render(pixels,background,bank,dialogue);
-        if(reduced_effects&&tone>100)tone=100+(tone-100)/4;
-        apply_mima_tone(pixels,tone);
+        apply_mima_tone(pixels,flash_tone(tone));
         if(appearing){
             const auto amount=StageDialogue::appearance_white_mix(unsigned(stage),dialogue.current,appearance_frame,reduced_effects);
             if(amount)for(int y=16;y<384;++y)for(int x=32;x<416;++x){
@@ -1461,6 +1460,7 @@ public:
         using P=SigmaCore::Paint;
         const auto &art=*sigma_art;
         const auto palette=BombRenderer::palette(background.palette,bomb,reduced_effects);
+        constexpr std::uint32_t soft_fill=0x223344,soft_edge=0x88aacc;
         for(std::size_t i=0;i<=sigma.paints.size();++i){
             if(sigma.visible&&i==sigma.body_paint_index){
                 const auto p=motion.at(MotionTrack::Sigma,0,sigma.left[rendered_page],sigma.top[rendered_page]);
@@ -1469,6 +1469,11 @@ public:
             }
             if(i==sigma.paints.size())break;
             const auto &p=sigma.paints[i];
+            // Original burst fills belong to alternating VRAM pages. In reduced
+            // mode reconstruct the active disc on every frame below instead.
+            if(reduced_effects&&p.kind==P::Disc&&std::any_of(sigma.bursts.begin(),sigma.bursts.end(),[&](const auto &burst){
+                return (burst.state==3||burst.state==4)&&burst.x==p.x&&burst.y==p.y;
+            }))continue;
             const RenderEffect now{unsigned(p.kind),p.color,p.x,p.y,p.a,p.b};
             const auto &old=motion.previous?motion.effect(motion.previous->sigma_effects,sigma.paints.size(),i,now):now;
             const auto pos=motion_lerp(RenderPoint::pixels(old.x,old.y),RenderPoint::pixels(p.x,p.y),motion.phase);
@@ -1477,10 +1482,28 @@ public:
             const auto q=pos.nearest();const int x=q.x/256,y=q.y/256;
             const int a=motion_lerp(old.a*256,p.a*256,motion.phase),b=motion_lerp(old.b*256,p.b*256,motion.phase);
             if(p.kind==P::Box){
-                for(int yy=std::max(16,y);yy<=std::min(383,RenderPoint::floor(b+128));++yy)
-                    for(int xx=std::max(32,x);xx<=std::min(415,RenderPoint::floor(a+128));++xx)pixels[yy*640+xx]=color;
+                const int right=RenderPoint::floor(a+128),bottom=RenderPoint::floor(b+128);
+                for(int yy=std::max(16,y);yy<=std::min(383,bottom);++yy)
+                    for(int xx=std::max(32,x);xx<=std::min(415,right);++xx)
+                        pixels[yy*640+xx]=reduced_effects&&p.color==SigmaCore::white?
+                            (xx==x||xx==right||yy==y||yy==bottom?soft_edge:soft_fill):color;
             }else if(p.kind==P::Dot)blit_motion_sprite(pixels,pos,p.a,p.a,[&](int,int){return color;});
-            else paint_mima(pixels,{p.kind==P::Circle?MimaPaint::Circle:MimaPaint::Fill,x,y,RenderPoint::floor(a+128),0,p.color},color);
+            else{
+                const int radius=RenderPoint::floor(a+128);
+                const bool soft=reduced_effects&&p.color==SigmaCore::white;
+                paint_mima(pixels,{p.kind==P::Circle?MimaPaint::Circle:MimaPaint::Fill,x,y,radius,0,p.color},
+                    soft?(p.kind==P::Circle?soft_edge:soft_fill):color);
+                if(soft&&p.kind==P::Disc)paint_mima(pixels,{MimaPaint::Circle,x,y,radius,0,p.color},soft_edge);
+            }
+        }
+        if(reduced_effects)for(const auto &burst:sigma.bursts)if(burst.state==3||burst.state==4){
+            const int radius=burst.state==3?burst.radius:burst.target_radius;
+            paint_mima(pixels,{MimaPaint::Fill,burst.x,burst.y,radius,0,15},soft_fill);
+            paint_mima(pixels,{MimaPaint::Circle,burst.x,burst.y,radius,0,15},soft_edge);
+            if(burst.state==4){
+                paint_mima(pixels,{MimaPaint::Fill,burst.x,burst.y,burst.radius,0,0},stage5_rgb(palette[0]));
+                paint_mima(pixels,{MimaPaint::Circle,burst.x,burst.y,burst.radius,0,15},soft_edge);
+            }
         }
     }
     bool motion_active()const{

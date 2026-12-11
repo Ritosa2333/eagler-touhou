@@ -1290,7 +1290,7 @@ void host_perf_resources(App &app){
 Frame opening_frame(const App &app) {
     const HostPerf::Span span(app.host_perf.get(),HostPerf::Metric::OpeningFrame);
     const auto f=app.opening.frame;
-    const auto white=app.opening.white();
+    const auto white=app.opening.white(app.menu.reduced);
     if(f>=Opening::flash_end){
         Frame title=app.frames[0];
         if(f<Opening::end)draw_title_credit(title.pixels,app.font);
@@ -1346,6 +1346,14 @@ void test_opening_composition(){
         const auto start_color=f<Opening::end?opening_tone(0x102040,white,true):0xffffff;
         if(page.pixels[start]!=start_color||page.pixels[credit]!=opening_tone(0xffff00,white,true))
             throw std::runtime_error("Opening fade must show the title before the menu labels");
+    }
+    app->menu.reduced=true;
+    for(unsigned f=0;f<=Opening::end;++f){
+        app->opening.frame=f;
+        if(app->opening.white(true)!=0)throw std::runtime_error("Reduced opening retained white lighting");
+        const auto page=opening_frame(*app);
+        if(f>=Opening::flash_end&&page.pixels[credit]!=0xffff00)
+            throw std::runtime_error("Reduced opening changed the title palette");
     }
 }
 Frame zunsoft_frame(const ZunSoftAssets &assets,const soew::ZunSoftOpening &animation){

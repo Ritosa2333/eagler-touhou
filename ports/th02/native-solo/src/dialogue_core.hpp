@@ -41,19 +41,20 @@ struct StageDialogue {
     static constexpr unsigned face_col_0=255;
     // Presentation only: never apply the short Meira pulse to the 190-tick reveal.
     static constexpr unsigned appearance_white_mix(unsigned stage,unsigned box,unsigned frame,bool reduced){
+        if(reduced)return 0;
         if(stage==1){
             const unsigned f=frame<32?frame:32;
-            return (f<=16?f:32-f)*(reduced?64u:255u)/16;
+            return (f<=16?f:32-f)*255u/16;
         }
         if(stage==3&&box==stage4_generic_end&&frame<10){
             const unsigned envelope=frame<=5?frame:10-frame;
-            return envelope*(reduced?48u:192u)/5;
+            return envelope*192u/5;
         }
         // Sigma: one initial sync per fade, then 17 six-tone steps.
         if(stage==5&&box==extra_intro_end&&frame<extra_appearance_end){
             const unsigned tone=frame<2?0:frame<extra_appearance_peak?(frame-1)*6:
                 frame<=extra_appearance_peak+1?100:100-(frame-extra_appearance_peak-1)*6;
-            return tone*(reduced?64u:255u)/100;
+            return tone*255u/100;
         }
         return 0;
     }

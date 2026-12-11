@@ -59,9 +59,8 @@ void check_art(const char *root){
                 check(std::count(pixels.begin(),pixels.end(),BombRenderer::reverse_red)==0);
             }
             if(b.visual==BombCore::Body&&b.frame==150&&type==1){
-                render(true); // An even reduced-effects frame contains the ring, not the PI.
-                check(lit(14)!=0xffffff&&color(286,199)==lit(14)&&
-                      color(285,199)==0xffffff&&color(224,200)==0xffffff);
+                render(true);
+                check(color(415,383)==0); // No white backing on an even frame.
             }
             if(b.visual==BombCore::Body&&b.frame==80&&type==2){
                 render();
@@ -89,17 +88,18 @@ void check_art(const char *root){
             if(b.visual==BombCore::Body&&b.frame==recovery[type]){
                 render();check(color(32,16)==0xffffff&&color(416,16)==terrain);peak=true;
             }
-            if(type==0){
+            {
                 render(true);
                 check(std::count(pixels.begin(),pixels.end(),0xffffff)<5000);
                 check(color(416,16)==terrain&&color(32,15)==terrain);
-                if(b.visual==BombCore::Body&&b.frame>=64&&b.frame<136){
+                constexpr int reveal[]={64,133,100},end[]={136,164,112};
+                if(b.visual==BombCore::Body&&b.frame>=reveal[type]&&b.frame<end[type]){
                     const auto colors=BombRenderer::palette(raw,b,true);
                     unsigned matches=0;
                     for(unsigned y=0;y<art.image_h;++y)for(unsigned x=0;x<art.image_w;++x){
                         auto rgb=soew::EncounterScene::stage5_rgb(colors[art.portrait[y*art.image_w+x]]);
                         if((rgb>>16)>=160&&((rgb>>8)&255)>=160&&(rgb&255)>=160)rgb=BombRenderer::toned(rgb,40);
-                        matches+=color(112+int(x),90+int(y))==BombRenderer::toned(rgb,std::min(b.palette_tone,100));
+                        matches+=color(portrait_x[type]+int(x),portrait_y[type]+int(y))==BombRenderer::toned(rgb,std::min(b.palette_tone,100));
                     }
                     // Includes even frames and the original frame-70 omission.
                     check(matches*100>art.image_w*art.image_h*95);

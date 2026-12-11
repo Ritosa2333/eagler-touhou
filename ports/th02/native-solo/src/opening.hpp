@@ -68,7 +68,8 @@ struct Opening {
     void restart(){frame=0;active=true;}
     int exposed_columns()const{return std::min(40u,frame+1)*8;}
     unsigned strip()const{return std::min(2u,(frame-hold_end)/5);}
-    unsigned white()const{
+    unsigned white(bool reduced=false)const{
+        if(reduced)return 0;
         if(frame<door_end)return 55*(door_end-frame)/door_end;
         if(frame<hold_end)return 0;
         // One lift into the title cut instead of the original rapid 100/150

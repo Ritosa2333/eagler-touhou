@@ -4,8 +4,11 @@
 #include "shot_input.hpp"
 #include <algorithm>
 #include <iostream>
+#include <source_location>
 #include <tuple>
-unsigned checks=0;void check(bool v){++checks;if(!v)throw std::runtime_error("dialogue contract failed="+std::to_string(checks));}
+unsigned checks=0;void check(bool v,std::source_location where=std::source_location::current()){
+    ++checks;if(!v)throw std::runtime_error("dialogue contract failed="+std::to_string(checks)+" line="+std::to_string(where.line()));
+}
 
 void test_autofire_isolation(){
     using namespace soew;
@@ -207,6 +210,9 @@ int main(int argc,char**argv){try{if(argc<2)throw std::runtime_error("need resou
  test_autofire_isolation();
  test_mima_tap();
  auto raw3=soew::StageScene::read(std::filesystem::path(argv[1])/"STAGE2.TXT");
+ // Web staging removes the optional source trailer. Restore it in these
+ // decoder fixtures so both source and packaged assets exercise rejection.
+ if(raw3.size()==880)raw3.push_back(std::byte{0x20});
  check(raw3.size()==881&&raw3.back()==std::byte{0x20});
  auto third=soew::StageDialogue::decode(raw3);third.configure(2);
  check(third.trailing_space&&third.boxes.size()==11&&third.pre_count==8&&third.total_count==11);
@@ -224,6 +230,7 @@ int main(int argc,char**argv){try{if(argc<2)throw std::runtime_error("need resou
  third.start_postboss();play(8,11);check(third.postboss_complete());
  raw3.back()=std::byte{0};bool bad3=false;try{soew::StageDialogue::decode(raw3);}catch(const std::runtime_error&){bad3=true;}check(bad3);
  auto raw4=soew::StageScene::read(std::filesystem::path(argv[1])/"STAGE3.TXT");
+ if(raw4.size()==4160)raw4.push_back(std::byte{0x20});
  check(raw4.size()==4161&&raw4.back()==std::byte{0x20});
  auto fourth=soew::StageDialogue::decode(raw4);fourth.configure(3);
  check(fourth.trailing_space&&fourth.boxes.size()==52&&fourth.pre_count==35);
@@ -254,10 +261,16 @@ int main(int argc,char**argv){try{if(argc<2)throw std::runtime_error("need resou
  raw4.back()=std::byte{0};bool bad4=false;try{soew::StageDialogue::decode(raw4);}catch(const std::runtime_error&){bad4=true;}check(bad4);
  using D=soew::StageDialogue;
  check(D::appearance_white_mix(1,2,16,false)==255&&D::appearance_white_mix(1,2,33,false)==0);
- for(unsigned f=0;f<191;++f){check(D::appearance_white_mix(3,8,f,false)==0);check(D::appearance_white_mix(3,24,f,true)<=48);}
+ for(unsigned f=0;f<191;++f){
+     check(D::appearance_white_mix(3,8,f,false)==0);
+     for(const auto [stage,box]:{std::pair{1u,2u},std::pair{3u,8u},std::pair{3u,24u},std::pair{5u,3u}})
+         check(D::appearance_white_mix(stage,box,f,true)==0);
+ }
  check(D::appearance_white_mix(3,24,5,false)==192&&D::appearance_white_mix(3,24,10,false)==0);
+ auto raw5=soew::StageScene::read(std::filesystem::path(argv[1])/"STAGE4.TXT");
+ if(raw5.size()==4560)raw5.push_back(std::byte{0x20});
  for(unsigned used:{0u,1u}){
-     auto fifth=D::decode(soew::StageScene::read(std::filesystem::path(argv[1])/"STAGE4.TXT"));fifth.configure(4);
+     auto fifth=D::decode(raw5);fifth.configure(4);
      check(fifth.trailing_space&&fifth.boxes.size()==57);fifth.continues_used=used;
      const auto run5=[&]{
          std::vector<unsigned> shown;
@@ -306,7 +319,7 @@ int main(int argc,char**argv){try{if(argc<2)throw std::runtime_error("need resou
  check(D::appearance_white_mix(5,3,0,false)==0&&D::appearance_white_mix(5,3,18,false)==255);
  check(D::appearance_white_mix(5,3,17,false)==244&&D::appearance_white_mix(5,3,20,false)==239);
  check(D::appearance_white_mix(5,3,36,false)==0&&D::appearance_white_mix(5,4,18,false)==0);
- for(unsigned i=0;i<=D::extra_appearance_end;++i)check(D::appearance_white_mix(5,3,i,true)<=64);
+ for(unsigned i=0;i<=D::extra_appearance_end;++i)check(D::appearance_white_mix(5,3,i,true)==0);
  // Use a non-black index 0 and nonempty portrait tiles so the blank slot can
  // only pass by explicitly clearing the 48x48 rectangle with palette index 0.
  soew::DialogueRenderer portrait;portrait.tiles.resize(256);

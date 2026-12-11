@@ -59,9 +59,43 @@ void check_sigma_bomb_layers(const std::filesystem::path &root,int shot){
     s.render(pixels);check(pixels==expected);
 }
 
+void check_reduced_sigma(const std::filesystem::path &root){
+    auto s=EncounterScene::load(root,5,0,4,2,1);s.enable_extra();
+    s.sigma.visible=false;
+    std::vector<std::uint32_t> normal(640*400),reduced(normal.size()),repeat(normal.size());
+    using P=SigmaCore::Paint;
+    s.sigma.paints={{P::Disc,224,200,96,0,15}};
+    s.draw_sigma(normal,{});check(normal[200*640+224]==0xffffff);
+    s.reduced_effects=true;s.draw_sigma(reduced,{});
+    check(reduced[200*640+224]==0x223344&&reduced[200*640+320]==0x88aacc);
+    check(std::count(reduced.begin(),reduced.end(),0xffffff)==0);
+    s.sigma.paints={{P::Box,64,16,383,383,15}};
+    std::fill(reduced.begin(),reduced.end(),0);s.draw_sigma(reduced,{});
+    check(reduced[200*640+64]==0x88aacc&&reduced[200*640+65]==0x223344&&
+        reduced[200*640+383]==0x88aacc&&reduced[200*640+384]==0);
+    s.sigma.bursts[0]={3,10,26,96,224,200,96};
+    // Either page may contain a source fill or no fill at all. The reduced
+    // image must show the same continuous danger disc without touching state.
+    s.sigma.paints.clear();
+    std::fill(reduced.begin(),reduced.end(),0);s.draw_sigma(reduced,{});
+    s.sigma.paints={{P::Disc,224,200,80,0,15}};
+    s.draw_sigma(repeat,{});check(repeat==reduced);
+    check(s.sigma.bursts[0].state==3&&s.sigma.bursts[0].radius==96&&s.sigma.bursts[0].age==10);
+    s.sigma.bursts[0].state=4;s.sigma.bursts[0].radius=32;
+    std::fill(reduced.begin(),reduced.end(),0);s.draw_sigma(reduced,{});
+    check(reduced[200*640+224]==EncounterScene::stage5_rgb(s.background.palette[0])&&
+        reduced[200*640+256]==0x88aacc&&reduced[200*640+320]==0x88aacc);
+    s.dialogue_snapshot.resize(640*400);s.dialogue.postboss=false;
+    s.dialogue.current=StageDialogue::extra_intro_end;s.dialogue.phase=StageDialogue::Phase::IntroAppearance;
+    for(unsigned frame=0;frame<=StageDialogue::extra_appearance_end;++frame){
+        s.appearance_frame=frame;s.render(reduced);check(reduced[0]==0);
+    }
+}
+
 int wmain(int argc,wchar_t **argv){try{
     if(argc!=2)throw std::runtime_error("Expected original asset directory");
     const std::filesystem::path root=argv[1];
+    check_reduced_sigma(root);
     for(int shot=0;shot<3;++shot){
         check_sigma_bomb_layers(root,shot);
         auto s=EncounterScene::load(root,5,shot,4,2,1);

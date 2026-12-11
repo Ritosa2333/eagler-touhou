@@ -394,14 +394,16 @@ test('Full SoEW shows A’s purple-to-white flash and C’s columns-to-portrait 
     }
 });
 
-test('Reduced A bomb keeps its portrait without full-field white frames', {timeout:35_000}, async () => {
+test('Reduced A B C bombs keep their portraits without full-field white frames', {timeout:75_000}, async () => {
     const [out]=process.argv.slice(2);
     const server=previewServer(out);
     let browser;
     try{
         await new Promise(done=>server.listen(0,'127.0.0.1',done));
         browser=await launchBrowser();
-        const page=await browser.newPage(),errors=[];
+        for(const shot of ['A','B','C']){
+        const context=await browser.createBrowserContext();
+        const page=await context.newPage(),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
         await page.setViewport({width:640,height:400});
         await page.setRequestInterception(true);
@@ -422,7 +424,9 @@ test('Reduced A bomb keeps its portrait without full-field white frames', {timeo
         await press('Escape');await pause(1000);
         for(let i=0;i<4;++i)await press('ArrowUp');
         await press('Enter');await page.waitForFunction(()=>/choose shot/.test(document.title));
-        await pause(750);await press('ArrowLeft');await press('Enter');
+        await pause(750);
+        if(shot!=='B')await press(shot==='A'?'ArrowLeft':'ArrowRight');
+        await press('Enter');
         await page.waitForFunction(()=>/Esc: Pause/.test(document.title));
         await page.waitForFunction(()=>{
             const ctx=document.querySelector('canvas').getContext('2d');
@@ -447,11 +451,18 @@ test('Reduced A bomb keeps its portrait without full-field white frames', {timeo
             requestAnimationFrame(sample);
         });
         await press('KeyX');
+        if(process.env.SOEW_UI_EVIDENCE){
+            await page.waitForFunction(()=>window.reducedBomb.portraitFrames>2,{timeout:8000});
+            await page.screenshot({path:resolve(process.env.SOEW_UI_EVIDENCE,'reduced-bomb-'+shot+'.png')});
+        }
         await page.waitForFunction(()=>window.reducedBomb.done,{timeout:8000});
         const stats=await page.evaluate(()=>window.reducedBomb);
-        assert(stats.frames>100&&stats.portraitFrames>10,JSON.stringify(stats));
-        assert(stats.peakWhite<10000,'Reduced A bomb flashed white: '+JSON.stringify(stats));
+        assert(stats.frames>100&&stats.portraitFrames>2,shot+': '+JSON.stringify(stats));
+        assert(stats.peakWhite<10000,'Reduced '+shot+' bomb flashed white: '+JSON.stringify(stats));
         assert.deepEqual(errors,[]);
+        console.log('reduced_bomb='+shot+' '+JSON.stringify(stats));
+        await context.close();
+        }
     }finally{
         await browser?.close();
         await new Promise(done=>server.close(done));
