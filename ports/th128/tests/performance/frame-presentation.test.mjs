@@ -90,7 +90,7 @@ function presentationHarness({endWithPostrun=false,handoffAt=0}={}){
  const construct=new Function('state','menu','document','WorldPresentationInterpolator','clock','originalMenuClock','originalPresentationFPS',
  'renderInterpolationPhase','stageIntroDrawFailure','advance','advanceNormalPostrun','advanceOriginalEnding','maybeAutoHandoff',
  'syncGameplayFrameUI','requestAnimationFrame','performance','pause','status','error','calls','pollLocalBindings','practiceMenu','thpracToolsPanel','pollStageGamepad','renderThpracUi',
- hfrSource+'\n'+presentSource+'\n'+drawSource);
+ 'const sharedReplay=null;\n'+hfrSource+'\n'+presentSource+'\n'+drawSource);
  const tick=async()=>{calls.inputs.push(state.frame);calls.ticks++;state.frame++;};
  const ending=async()=>{state.endingHost=null;state.normalPostrun={redraw(){calls.presentations.push('postrun');}};
   state.module._th128_world_bullet_draw_error=()=> 'geometry526 requires a loaded, non-reentrant text host';};
