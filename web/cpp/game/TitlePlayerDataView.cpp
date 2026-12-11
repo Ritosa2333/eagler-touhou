@@ -123,10 +123,10 @@ bool TitlePlayerDataView::draw(const TitlePlayerDataMenu& menu, HudDrawServices&
             const u32 shade = 255u - u32(i) * 16u;
             style.color = 0xff0000ffu | (shade << 16) | (shade << 8);
             if (!summary.available || !record.available) {
-                std::snprintf(text, sizeof text, "%2d  --------  -----------  ----/--/-- --:--  Stage -  ---%%",
+                std::snprintf(text, sizeof text, "%2d  --------  ----------  ----/--/-- --:--  Stage -  ---%%",
                               i32(i) + 1);
             } else if (record.timestamp == 0) {
-                std::snprintf(text, sizeof text, "%2d  %s  %9d%d  ----/--/-- --:--  Stage -  ---%%", i32(i) + 1,
+                std::snprintf(text, sizeof text, "%2d  %-8.8s  %9d%d  ----/--/-- --:--  Stage -  ---%%", i32(i) + 1,
                               record.name.c_str(), record.score, record.continues);
             } else {
                 const std::time_t clock = std::time_t(record.timestamp);
@@ -135,7 +135,7 @@ bool TitlePlayerDataView::draw(const TitlePlayerDataMenu& menu, HudDrawServices&
                 static constexpr const char* stages[] = {"test   ", "Stage 1", "Stage 2", "Stage 3", "Stage 4",
                                                          "Stage 5", "Stage 6", "Extra  ", "Clear  ", "ExClear"};
                 if (record.stage < 0 || record.stage >= 10) return fail("Player data score stage out of range");
-                std::snprintf(text, sizeof text, "%2d  %s  %9d%d  %.4d/%.2d/%.2d %.2d:%.2d  %s  %2.1f%%", i32(i) + 1,
+                std::snprintf(text, sizeof text, "%2d  %-8.8s  %9d%d  %.4d/%.2d/%.2d %.2d:%.2d  %s  %2.1f%%", i32(i) + 1,
                               record.name.c_str(), record.score, record.continues, date->tm_year + 1900,
                               date->tm_mon + 1, date->tm_mday, date->tm_hour, date->tm_min, stages[record.stage],
                               double(record.progress_percent));
