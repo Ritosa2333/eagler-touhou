@@ -4,6 +4,10 @@
 #include <SDL3/SDL.h>
 #include <eagler/io/SdlReadFile.hpp>
 #include "Host.hpp"
+#ifdef EAGLER_NATIVE_TOUCH
+#include "TouchHost.hpp"
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #include <filesystem>
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +27,9 @@
 namespace th09::sdl {
 int run_desktop();
 void set_launch_resources(std::string archive, std::string save, bool music_enabled);
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(float music, float effects);
+#endif
 }
 
 namespace {
@@ -179,6 +186,9 @@ int app_main(int argc, char** argv) {
     }
 #endif
     std::filesystem::path replay;
+#ifdef EAGLER_NATIVE_TOUCH
+    std::filesystem::path touch_config;
+#endif
 #if defined(__ANDROID__) || (defined(_WIN32) && TH09_NATIVE_ROOM)
     std::filesystem::path archive, save, content;
     bool music_enabled = true;
@@ -208,6 +218,10 @@ int app_main(int argc, char** argv) {
         else if (option == "--room" && i + 1 < argc && room.empty())
             room = argv[++i];
 #endif
+#ifdef EAGLER_NATIVE_TOUCH
+        else if (option == "--touch-config" && i + 1 < argc && touch_config.empty())
+            touch_config = std::filesystem::u8path(argv[++i]);
+#endif
 #endif
         else if (option == "--uncapped") uncapped = true;
         else if (option == "--frame-times") frame_times = true;
@@ -225,6 +239,12 @@ int app_main(int argc, char** argv) {
     }
     SDL_SetHint("TH09_LAUNCHER_CONTENT", content.u8string().c_str());
     th09::sdl::set_launch_resources(archive.u8string(), save.u8string(), music_enabled);
+#ifdef EAGLER_NATIVE_TOUCH
+    initialize_android_touch(th09::sdl::set_touch_volume);
+    constexpr auto touch_controls = eagler::touch::GameControls{eagler::touch::FireMode::Held,false};
+    if (!eagler::touch::Configure(touch_config.u8string().c_str(),touch_controls)) return 2;
+    eagler::touch::SetReplayMode(!replay.empty());
+#endif
     if (!room.empty()) {
 #if TH09_NATIVE_ROOM
         if (!replay.empty()) return 2;

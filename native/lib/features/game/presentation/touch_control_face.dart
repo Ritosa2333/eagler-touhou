@@ -28,7 +28,8 @@ class TouchControlFace extends StatelessWidget {
         control == TouchControl.bomb ||
         control == TouchControl.joystick ||
         control == TouchControl.function;
-    final on = gameId != 'th075' && control == TouchControl.fire;
+    final heldFire = gameId == 'th09';
+    final on = gameId != 'th075' && !heldFire && control == TouchControl.fire;
     final foreground = on ? const Color(0xff32243d) : const Color(0xffe8e6e8);
     final background = control == TouchControl.joystick
         ? const Color(0xb32a2232)
@@ -65,7 +66,9 @@ class TouchControlFace extends StatelessWidget {
                 Text(label, style: type(17)),
                 SizedBox(height: 5 * scale),
                 Text(
-                  strings.touchActionToggle,
+                  heldFire
+                      ? strings.touchActionHold
+                      : strings.touchActionToggle,
                   style: type(10, FontWeight.w500),
                 ),
               ],

@@ -142,11 +142,11 @@ th10 普通版经共享 Flutter 启动器，在 Android 11 arm64 的 60、90 Hz 
 
 ## 触控布局与运行时输入
 
-使用范围为启动器中编辑、预览和保存，进入游戏验证。复用 Flutter 的 `TouchLayoutEditor`、`TouchPreferenceStore` 与启动参数中的 `TouchConfiguration`；普通作品共用布局，横竖屏分别保存。th10 Android 首版已接收配置，正在执行实机回归，其余作品待接入。
+在启动器中编辑、预览和保存，进入游戏验证。复用 Flutter 的 `TouchLayoutEditor`、`TouchPreferenceStore` 与启动参数中的 `TouchConfiguration`。普通作品共用布局，横竖屏分别保存。Android 11 已验 th10 单机布局对照和低速按放，th09 已验横屏位置、菜单确认和双画面实战蓄力。th10mp 的同机布局和联机触控继续回归。
 
 原生功能核对以现有 Web 的完整触控行为为参照，覆盖布局、移动模式、多指、按住与切换、练习快捷键、取消及会话输入权限。窗口控件的布局、命中与指针归属由共用宿主管理，各作沿既有输入入口消费动作。自动射击选择属于启动器会话，按住与拖动状态随取消清理，独立游戏进程需承接这组生命周期。[Web 控件状态](../../launcher/app/services/player-touch.ts) | [布局格式](../../launcher/src/launcher/touch-layout-model.mts)
 
-游戏进程接收启动时的资源、偏好和布局快照，游戏内不启动 Flutter 引擎。音量预览在游戏线程生效，提交由后台任务保存自有字节，启动器通过既有偏好库接收回执。指针取消恢复未提交的音量。自动射击选择只在本次启动器会话中流转。
+Android 统一使用全屏、高像素密度窗口，布局预览和游戏都按全屏安全区换算。游戏进程接收资源、偏好和布局快照。音量预览在游戏线程生效，提交由后台任务保存自有字节，启动器按作品接收回执。指针取消恢复未提交的音量。th09 开火键按住蓄力，th10 开火键切换自动射击，沿用各作 Web 行为。
 
 音量回执在正常返回或下次启动时恢复。启动器已另存的新值优先，保存成功后才清除回执。文件准备使用 App 级单一 IO 队列，Activity 销毁不会增加第二个写入方。游戏运行期间由子进程写回执，退出后启动器读取；`AtomicFile` 保证完整提交，调用方仍需管理并发。[Android 文件接口](https://developer.android.com/reference/android/util/AtomicFile)
 

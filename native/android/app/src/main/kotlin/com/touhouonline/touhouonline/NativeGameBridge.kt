@@ -51,7 +51,7 @@ class NativeGameBridge(
                 try {
                     if(disposed)return@execute
                     check(!gameRunning()) { "Game process is still running" }
-                    val root=File(activity.filesDir,"native-runtime/shared")
+                    val root=touchSessionDirectory(call.arguments as? String ?: "th10")
                     val file=File(root,"touch-state.json")
                     val snapshot=if(call.method=="completePreferences") {
                         AtomicFile(file).delete(); emptyMap<String,Int>()
@@ -106,17 +106,17 @@ class NativeGameBridge(
                     it.optString("signal").startsWith("wss://") || it.optString("gameplay").startsWith("wss://")
                 } == true)
                     launch.put("caBundle", prepareCaBundle(root).path)
-                if (game == "th10") {
-                    val touch = launch.getJSONObject("touch")
+                launch.optJSONObject("touch")?.let { touch ->
+                    val session = touchSessionDirectory(game)
                     val language = touch.optInt("locale")
                     touch.put("fontPrefix", File(root, "touch-${if (language == 2) "jp" else "sc"}").path)
                     val preferences = launch.getJSONObject("preferences")
                     touch.put("bgmVolume", preferences.optInt("bgmVolume",100)).put("sfxVolume", preferences.optInt("sfxVolume",100))
-                    val uiState = File(root,"touch-state.json")
+                    val uiState = File(session,"touch-state.json")
                     stateFile=uiState
                     write(uiState, JSONObject().put("bgmVolume",touch.getInt("bgmVolume")).put("sfxVolume",touch.getInt("sfxVolume")).put("fireEnabled",touch.optBoolean("fireEnabled",true)).toString().toByteArray())
                     launch.put("uiState",uiState.path)
-                    val config = File(root, "touch-session.json")
+                    val config = File(session, "touch-session.json")
                     write(config, touch.toString().toByteArray(Charsets.UTF_8))
                     launch.put("touchConfig", config.path)
                     launch.put("locale", if (language == 2) "ja" else if (language == 1) "en" else "zh-CN")
@@ -203,6 +203,11 @@ class NativeGameBridge(
     }
     private fun hasRuntime(game: String): Boolean =
         (activity.classLoader as? BaseDexClassLoader)?.findLibrary(game) != null
+    private fun touchSessionDirectory(game: String): File = when (game) {
+        "th10" -> File(activity.filesDir, "native-runtime/shared")
+        "th09" -> File(activity.filesDir, "native-runtime/th09")
+        else -> throw IllegalArgumentException("Unsupported game")
+    }
     private fun roomLibrary(game: String?): String? = when (game) {
         "th09" -> "th09"
         "th10" -> "th10mp"

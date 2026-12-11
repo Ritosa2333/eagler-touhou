@@ -33,16 +33,10 @@ class NativeGameSession {
       'preferences': preferences,
       if (roomStart != null) 'roomStart': roomStart,
     };
-    if (game == 'th09') {
-      final result = await _channel.invokeMapMethod<String, Object?>(
-        'launch',
-        launch,
-      );
-      return result?['started'] == true;
-    }
     final effectivePreferences = {...preferences};
     final recovered = await _channel.invokeMapMethod<String, Object?>(
       'recoverPreferences',
+      game,
     );
     final restored = <String, Object>{};
     for (final key in const ['bgmVolume', 'sfxVolume']) {
@@ -54,7 +48,7 @@ class NativeGameSession {
       }
     }
     if (restored.isNotEmpty) await onPreferencesChanged?.call(restored);
-    await _channel.invokeMethod<void>('completePreferences');
+    await _channel.invokeMethod<void>('completePreferences', game);
     Map<String, Object?>? result;
     PlatformException? failure;
     try {
@@ -91,7 +85,7 @@ class NativeGameSession {
         for (final key in const ['bgmVolume', 'sfxVolume'])
           if (result[key] case final int value) key: value,
       });
-      await _channel.invokeMethod<void>('completePreferences');
+      await _channel.invokeMethod<void>('completePreferences', game);
     }
     if (failure != null) throw failure;
     return result?['started'] == true;

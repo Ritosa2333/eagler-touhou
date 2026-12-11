@@ -431,7 +431,10 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
       builder: (context, constraints) {
         final size = constraints.biggest;
         final safe = touchSafeArea(context, size);
-        final showRuntimeSettings = widget.game.id == 'th10';
+        final showRuntimeSettings = const {
+          'th09',
+          'th10',
+        }.contains(widget.game.id);
         final (
           :panelWidth,
           :maximumHeight,

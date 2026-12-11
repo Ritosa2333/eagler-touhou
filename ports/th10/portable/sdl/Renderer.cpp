@@ -1,8 +1,6 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
-#ifndef __EMSCRIPTEN__
 #include <eagler/presentation/SdlGameViewport.hpp>
-#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -81,11 +79,7 @@ bool Renderer::initialize(){
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
-#ifdef __ANDROID__
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL|SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY);
-#else
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);
-#endif
+ window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,eagler::presentation::SdlGameWindowFlags);
  if(!window){failure=SDL_GetError();return false;}
 #ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);

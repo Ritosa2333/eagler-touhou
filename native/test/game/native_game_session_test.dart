@@ -35,20 +35,32 @@ void main() {
     onPreferencesChanged: save,
   );
 
-  test('th09 passes its archive and leaves the th10 touch receipt alone', () async {
-    final calls = <MethodCall>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return {'started': true};
-    });
-    expect(await launch(game: 'th09'), isTrue);
-    final call = calls.single;
-    expect(call.method, 'launch');
-    final values = call.arguments as Map;
-    expect(values['game'], 'th09');
-    expect(values['dataPath'], endsWith('/th09.data'));
-    expect(values.containsKey('touch'), isFalse);
-  });
+  test(
+    'th09 starts with its own touch layout and preference receipt',
+    () async {
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return call.method == 'launch' ? {'started': true} : null;
+      });
+      expect(await launch(game: 'th09'), isTrue);
+      final values =
+          calls.singleWhere((call) => call.method == 'launch').arguments as Map;
+      expect(values['game'], 'th09');
+      expect(values['dataPath'], endsWith('/th09.data'));
+      expect((values['touch'] as Map)['enabled'], isTrue);
+      expect((values['touch'] as Map)['profiles'].keys, [
+        'portrait',
+        'landscape',
+      ]);
+      expect(
+        calls
+            .where((call) => call.method != 'launch')
+            .map((call) => call.arguments),
+        everyElement('th09'),
+      );
+    },
+  );
 
   test('restores committed volume after parent death, preserving App-lived fire choice', () async {
     final launches = <Map>[], saved = <Map<String, Object>>[];

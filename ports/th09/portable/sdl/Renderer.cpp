@@ -2,6 +2,10 @@
 #include "../../desktop/DesktopOverlay.hpp"
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
 #include <eagler/overlay/RoomChat.hpp>
 #endif
@@ -154,8 +158,10 @@ bool Renderer::initialize(const char* title){
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(title?title:(version==8?"Touhou 08":"Touhou 10"),640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow(title?title:(version==8?"Touhou 08":"Touhou 10"),640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
+#ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
+#endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
  apply_desktop_display_mode(window);
@@ -449,12 +455,17 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  #if TH09_NATIVE_OVERLAY || (defined(__ANDROID__) && TH09_NATIVE_ROOM)
     windowHeight=pixelsHigh;
  #endif
+#ifdef EAGLER_NATIVE_TOUCH
+    const auto viewport=eagler::presentation::SdlGameViewport(window);
+    gameX=viewport.x;gameTop=pixelsHigh-viewport.y;gameBottom=gameTop-viewport.height;gameWidth=viewport.width;
+#else
     const int scale=std::min(pixelsWide/4,pixelsHigh/3);
     if(scale<=0)return false;
     const int viewWidth=scale*4,viewHeight=scale*3;
     gameX=(pixelsWide-viewWidth)/2;gameBottom=(pixelsHigh-viewHeight)/2;
     gameWidth=viewWidth;gameTop=gameBottom+viewHeight;
-    if(gameWidth!=pixelsWide||gameTop-gameBottom!=pixelsHigh){
+#endif
+    if(gameX!=0||gameBottom!=0||gameWidth!=pixelsWide||gameTop!=pixelsHigh){
         const GLfloat black[]={0,0,0,1};
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glClearBufferfv(GL_COLOR,0,black);
@@ -463,6 +474,10 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  }
 #endif
  glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef EAGLER_NATIVE_TOUCH
+ eagler::touch::Render(window);
+ drawState=DrawStateCache{};
+#endif
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
  eagler::overlay::DrawRoomHud(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
 #endif

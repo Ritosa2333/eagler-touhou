@@ -89,8 +89,8 @@ public final class GameActivity extends SDLActivity {
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
             final String game = launch.getString("game");
-            if ("th10".equals(game)) preferenceFile=new File(launch.getString("uiState"));
-            else if (!"th09".equals(game)) throw new IllegalArgumentException("Unsupported game");
+            if (!"th10".equals(game) && !"th09".equals(game)) throw new IllegalArgumentException("Unsupported game");
+            if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
             configurePresentationRate();
         }
         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
@@ -125,6 +125,9 @@ public final class GameActivity extends SDLActivity {
                 Collections.addAll(args, "--archive", launch.getString("dataPath"),
                     "--save", launch.getString("userDataPath"),
                     "--content", launch.getString("content"), "--no-music");
+                if (!launch.isNull("touchConfig")) {
+                    Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
+                }
                 if (!launch.isNull("replayPath")) {
                     Collections.addAll(args, "--replay", launch.getString("replayPath"));
                 }

@@ -32,6 +32,8 @@ using ContactKey=std::tuple<bool,Uint64,Uint64>;
 struct Pinch {bool active=false;ContactKey a{},b{};float distance=1,scale=1,x=0,y=0;};
 struct State {
     Controls controls;
+    GameControls game;
+    bool autoFire=true,firePressed=false;
     Json profiles;
     std::array<Box,Count> boxes{};
     std::map<ContactKey,Contact> contacts;
@@ -96,7 +98,7 @@ void Geometry(SDL_Window* window){
         b.priority=Number(item,"priority",float(i),0,100);
         b.visible=state.controls.enabled;
     }
-    if(!profile.value("custom",false)){
+    if(state.game.responsiveDefaults&&!profile.value("custom",false)){
         const bool portrait=height>width;const float left=portrait?8.f:56.f;
         const auto place=[&](Control c,float x,float y,float w,float h){
             auto& b=state.boxes[c];
@@ -131,7 +133,13 @@ void Geometry(SDL_Window* window){
 }
 void Pulse(int key){state.pulses[key]=SDL_GetTicks()+70;}
 void Activate(Control control){
-    if(control==Fire)state.controls.fire=!state.controls.fire;
+    if(control==Fire){
+        if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=true;
+        else{
+            state.controls.fire=state.autoFire=!state.autoFire;
+            if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.autoFire);
+        }
+    }
     if(control==Focus)state.controls.focus=state.focusMode=="toggle-button"?!state.controls.focus:true;
     if(control==Bomb)++state.controls.bomb;
     if(control==Escape){if(state.practiceOpen)Pulse(27);else ++state.controls.escape;}
@@ -141,12 +149,14 @@ void Activate(Control control){
     if(control==Settings)state.panels.ToggleSettings();
     if(control==Rotate&&state.rotate)state.rotate();
     if(control==Exit){SDL_Event event{};event.type=SDL_EVENT_QUIT;SDL_PushEvent(&event);}
-    if(control==Fire&&state.preferences)state.preferences(state.panels.music,state.panels.effects,state.controls.fire);
     if(state.panels.Open()){
         state.uiKeys.fill(false);state.uiPressed.fill(false);
         const auto* keys=SDL_GetKeyboardState(nullptr);for(int i=0;i<SDL_SCANCODE_COUNT;++i)state.suppressedKeys[i]=state.suppressedKeys[i]||keys[i];
         state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};
-        for(auto& entry:state.contacts)if(entry.second.control==Count)entry.second.control=Function;
+        if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=false;
+        for(auto& entry:state.contacts)
+            if(entry.second.control==Count||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
+                entry.second.control=Function;
     }
 }
 void Stick(const Contact& contact){
@@ -199,7 +209,10 @@ void DrawButton(ImDrawList* list,Control control){
         auto* font=state.buttonFont;const auto titleSize=font->CalcTextSizeA(18*scale,FLT_MAX,0,title),modeSize=font->CalcTextSizeA(10*scale,FLT_MAX,0,mode);
         const float x=b.x+(b.w-titleSize.x-modeSize.x-scale)/2,y=b.y+(b.h-titleSize.y)/2;
         list->AddText(font,18*scale,{x,y},fg,title);list->AddText(font,10*scale,{x+titleSize.x+scale,y+8*scale},fg,mode);
-    }else if(control==Fire){Text(list,b,Tr("touch_fire"),17*scale,fg,-7.5f*scale);Text(list,b,Tr("touch_actionToggle"),10*scale,fg,12.3f*scale);}
+    }else if(control==Fire){
+        Text(list,b,Tr("touch_fire"),17*scale,fg,-7.5f*scale);
+        Text(list,b,Tr(state.game.fire==FireMode::Held?"touch_actionHold":"touch_actionToggle"),10*scale,fg,12.3f*scale);
+    }
     else if(control==Joystick){
         const ImVec2 center{b.x+b.w/2,b.y+b.h/2};list->AddCircle(center,std::min(b.w,b.h)*.36f,Color(231,214,239,51),48,scale);
         ImVec2 knob=center;bool active=false;
@@ -260,7 +273,7 @@ bool Initialize(){
     return ok;
 }
 }
-bool Configure(const char* path){
+bool Configure(const char* path, GameControls game){
     if(!path||!*path)return true;
     try{
         std::ifstream input(path);const auto config=Json::parse(input);
@@ -269,7 +282,9 @@ bool Configure(const char* path){
         state.panels.music=int(Number(config,"bgmVolume",100,0,100));state.panels.effects=int(Number(config,"sfxVolume",100,0,100));
         state.locale=int(Number(config,"locale",0,0,2));state.density=Number(config,"density",1,1,8);
         const auto& options=config.at("options");const auto movement=options.value("touchMovementMode",std::string("touch-unlimited"));
-        state.controls.enabled=config.value("enabled",true);state.magnifier=config.value("magnifierEnabled",false);state.controls.fire=config.value("fireEnabled",true);
+        state.controls.enabled=config.value("enabled",true);state.magnifier=config.value("magnifierEnabled",false);
+        state.game=game;state.autoFire=config.value("fireEnabled",true);
+        state.controls.fire=state.game.fire==FireMode::Toggle&&state.autoFire;
         state.controls.mode=movement=="joystick-free"?3:movement=="joystick"?2:movement=="touch-unlimited"?1:0;
         state.focusMode=options.value("touchFocusMode",std::string("hold-button"));
         state.controls.twoFinger=state.controls.mode<2&&state.focusMode=="two-finger";
@@ -278,8 +293,8 @@ bool Configure(const char* path){
         state.opacity=Number(options,"touchControlOpacity",100,20,100)/100;
         state.restart=options.value("restartButtonEnabled",false);state.thprac=options.value("thpracTouchControlsEnabled",false);
         state.panels.locale=state.locale;
-        state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.controls.fire);};
-        if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.controls.fire);
+        state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.autoFire);};
+        if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.autoFire);
         for(const char* direction:{"portrait","landscape"})for(const char* name:names){const auto& item=state.profiles.at(direction).at("controls").at(name);if(!item.is_object())throw std::runtime_error("Missing touch placement");}
         return true;
     }catch(const std::exception& error){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
@@ -365,12 +380,21 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
         if(owner==Focus&&state.focusMode=="hold-button"){
             state.controls.focus=false;for(const auto& item:state.contacts)state.controls.focus|=item.second.control==Focus;
         }
+        if(owner==Fire&&state.game.fire==FireMode::Held){
+            state.controls.fire=false;for(const auto& item:state.contacts)state.controls.fire|=item.second.control==Fire;
+        }
         BeginPinch();
     }
     return true;
 }
 bool Healthy(){return !state.failed;}
-Controls Sample(){auto controls=state.controls;if(state.replay||CapturesInput()){controls.enabled=false;controls.fire=controls.focus=false;controls.joystickX=controls.joystickY=0;}return controls;}
+Controls Sample(){
+    auto controls=state.controls;
+    controls.fire|=state.firePressed;
+    state.firePressed=false;
+    if(state.replay||CapturesInput()){controls.enabled=false;controls.fire=controls.focus=false;controls.joystickX=controls.joystickY=0;}
+    return controls;
+}
 bool KeyDown(int key){return key>=0&&key<256&&state.pulses[key]>SDL_GetTicks();}
 bool KeyAllowed(SDL_Scancode key){return key<0||key>=SDL_SCANCODE_COUNT||!state.suppressedKeys[key];}
 bool PracticePanelsVisible(){return PracticePanelsEnabled()&&state.menu;}
@@ -379,7 +403,7 @@ bool DisplayTimingVisible(){return state.configured&&!state.failed&&state.panels
 void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals){
     state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals};
 }
-void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.panels.Cancel();}
+void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.firePressed=false;if(state.game.fire==FireMode::Held)state.controls.fire=false;state.panels.Cancel();}
 void Render(SDL_Window* window){
     if(!state.configured||state.failed)return;Geometry(window);
     if(!state.context&&!Initialize())return;

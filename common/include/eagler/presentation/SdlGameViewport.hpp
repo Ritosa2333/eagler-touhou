@@ -5,6 +5,12 @@
 
 namespace eagler::presentation {
 
+#ifdef __ANDROID__
+inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL|SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#else
+inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL;
+#endif
+
 struct NativeViewportTransform {float offsetX=0,scale=1,panX=0,panY=0;};
 inline NativeViewportTransform nativeViewport;
 
