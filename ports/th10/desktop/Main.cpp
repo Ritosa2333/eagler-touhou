@@ -231,13 +231,20 @@ int run_replay(Application& app){
     eagler::touch::SetReplayMode(true);
     eagler::touch::SetGameState(true,app.state.practice.enabled,false);
 #endif
-    for(unsigned ticks=0;ticks<6000&&!eagler_replay_ready();){
+    // The title loader waits on wall time, as it does in the browser.
+    eagler::presentation::SdlPresentationPacer startup(SDL_GL_GetCurrentWindow(),true);
+    for(unsigned ticks=0;!eagler_replay_ready();){
         if(closed())return 0;
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())return 1;
         if(android_lifecycle.paused){SDL_Delay(10);continue;}
 #endif
-        ++ticks;if(sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
+        if(ticks++==1800){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay title preparation timed out");
+            return 1;
+        }
+        startup.Wait();
+        if(sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
     }
     const std::string path="/"+std::string(replay_name);
     if(!eagler_replay_open(path.c_str(),options.stage)){
