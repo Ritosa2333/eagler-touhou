@@ -450,6 +450,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th08/multiplayer/th08.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th08mp",
+            gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             inputTiming: Object.freeze({ rollbackLimit: 8, sendPredictionLimit: 8, measuredStartup: true }),
