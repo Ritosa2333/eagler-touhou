@@ -170,6 +170,8 @@ th10 普通版经共享 Flutter 启动器，在 Android 11 arm64 的 60、90 Hz 
 
 当前 Web 实际组件采集、三语与窄屏编辑器截图，以及 Android 余项见[触控页面对照](../../archive/touch-controls-20261206/README.md)。
 
+th10 Web 用真实双人房验证了编辑器到实战的布局。横竖屏分别调整并保存低速键，旋转后恢复各自的位置，实际触点按住和松开正常。固定游戏窗口禁止焦点变化引发内部滚动，编辑器与实战使用同一安全区。Flutter 编辑器在三种语言、四组视口通过对照检查。
+
 触控与 thprac 分别拥有 context、字体图集和 GPU 纹理，所有 ImGui 调用在呈现线程执行。创建 context 后必须立即选中，再修改 IO 或创建字体。触控在游戏与练习画面合成后绘制，调用结束恢复原 context 与 GL 状态。版本适配集中在共用后端，遵守仓库的 BGRA 顶点色与 32 位索引约定。[定制核对](../../archive/touch-controls-20261205/README.md#定制差异核对)
 
 Android 11 探针已验证中文字体、颜色、层级、后台与熄屏恢复；开启 thprac 的完整录像 7057 行状态轨迹与既有结果一致。此验收尚不覆盖完整触控与正式启动器，实战耗时 P95 23.398 ms 仍未达标。[共存证据](../../archive/touch-controls-20261205/coexistence-check.json)
