@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
+  <meta name="eagler-data-provider" content="original-files">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <link rel="icon" href="data:,">
@@ -1390,24 +1391,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
       const runtime = document.createElement("script");
       for (const attr of generated.attributes) runtime.setAttribute(attr.name, attr.value);
       const src = generated.getAttribute("src");
-      const managedData = window.__eaglerManagedDataState;
-      if (managedData?.enabled) {
-        const prepare = window.parent.__eaglerPrepareManagedRuntimeDataV1;
-        if (typeof prepare !== "function") throw new Error("Managed DATA provider is unavailable");
-        const runtimeEpoch = Number(window.__eaglerRuntimeEpochV1);
-        if (!Number.isSafeInteger(runtimeEpoch) || runtimeEpoch <= 0) throw new Error("Managed DATA Runtime epoch is unavailable");
-        const payload = await prepare({ game: managedData.game, generation: managedData.generation, epoch: runtimeEpoch });
-        if (!payload?.buffer || typeof payload.buffer.byteLength !== "number" || payload.buffer.byteLength !== Number(payload.bytes)) {
-          throw new Error("Managed DATA payload is invalid");
-        }
-        const preparedData = new Uint8Array(payload.buffer).slice().buffer;
-        Module.getPreloadedPackage = (_name, expectedBytes) => {
-          if (Number(expectedBytes) > 0 && preparedData.byteLength !== Number(expectedBytes)) {
-            throw new Error(`Managed DATA size mismatch: ${preparedData.byteLength}/${expectedBytes}`);
-          }
-          return preparedData;
-        };
-      }
       if (src) {
         runtime.setAttribute("src", src);
       } else runtime.textContent = generated.textContent;

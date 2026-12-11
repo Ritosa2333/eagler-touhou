@@ -305,19 +305,19 @@ std::string TitleResultEntry::score_row_text(const TitlePlayerDataScore& record,
     if (name.empty()) name = fallback_name;
     if (name.empty()) name = "--------";
     if (!record.available) {
-        return format("%2d  --------  -----------  ----/--/-- --:--  Stage -  ---%%", ordinal + 1);
+        return format("%2d  --------  ----------  ----/--/-- --:--  Stage -  ---%%", ordinal + 1);
     }
     if (record.timestamp == 0) {
-        return format("%2d  %s  %9d%d  ----/--/-- --:--  Stage -  ---%%", ordinal + 1, name.c_str(), record.score,
+        return format("%2d  %-8.8s  %9d%d  ----/--/-- --:--  Stage -  ---%%", ordinal + 1, name.c_str(), record.score,
                       record.continues);
     }
     const std::time_t clock = std::time_t(record.timestamp);
     const std::tm* date = std::localtime(&clock);
     if (!date || record.stage < 0 || record.stage >= 10) {
-        return format("%2d  %s  %9d%d  ----/--/-- --:--  Stage -  ---%%", ordinal + 1, name.c_str(), record.score,
+        return format("%2d  %-8.8s  %9d%d  ----/--/-- --:--  Stage -  ---%%", ordinal + 1, name.c_str(), record.score,
                       record.continues);
     }
-    return format("%2d  %s  %9d%d  %.4d/%.2d/%.2d %.2d:%.2d  %s  %2.1f%%", ordinal + 1, name.c_str(), record.score,
+    return format("%2d  %-8.8s  %9d%d  %.4d/%.2d/%.2d %.2d:%.2d  %s  %2.1f%%", ordinal + 1, name.c_str(), record.score,
                   record.continues, date->tm_year + 1900, date->tm_mon + 1, date->tm_mday, date->tm_hour, date->tm_min,
                   kStageNames[record.stage], double(record.progress_percent));
 }
@@ -341,8 +341,6 @@ bool TitleResultEntry::draw_score_rows(HudDrawServices& draw, const TitleResultS
         auto record = data.records[size_t(i)];
         if (i == data.rank)
             record.name.assign(8, ' ');
-        else if (record.available)
-            record.name.resize(8, ' ');
         const std::string text = score_row_text(record, i, {});
         if (!put(48, 160 + float(i) * 18, color, text)) return false;
     }
@@ -396,12 +394,12 @@ std::string replay_save_slot_row(i32 slot, const ReplayFile* file, bool compact)
     const i32 route = std::clamp(read_i32(top + 0x68), 0, 9);
     if (compact) {
         if ((top[0xA] & 2) && file->top_header.size() >= 0x74)
-            return format("No.%.2d %s %.2d/%.2d/%.2d %s Sp %3d", slot, file->player_name.c_str(), year, month, day,
+            return format("No.%.2d %-8.8s %.2d/%.2d/%.2d %s Sp %3d", slot, file->player_name.c_str(), year, month, day,
                           kCharacterNames[character], wrapping_add(read_i32(top + 0x70), 1));
-        return format("No.%.2d %s %.2d/%.2d/%.2d %s %s %s", slot, file->player_name.c_str(), year, month, day,
+        return format("No.%.2d %-8.8s %.2d/%.2d/%.2d %s %s %s", slot, file->player_name.c_str(), year, month, day,
                       kCharacterNames[character], kDifficultyNames[difficulty], kRouteNames[route]);
     }
-    return format("No.%.2d %s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", slot, file->player_name.c_str(), year, month,
+    return format("No.%.2d %-8.8s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", slot, file->player_name.c_str(), year, month,
                   day, hour, minute, kCharacterNames[character], kDifficultyNames[difficulty], kRouteNames[route],
                   double(file->slow_rate));
 }
@@ -431,13 +429,12 @@ bool TitleResultEntry::draw_slot_selected(HudDrawServices& draw) {
     style.shadow = true;
     style.color = kResultColorSelected;
     std::string text = slot_row_text(state.result_slot);
-    std::string slot_name = state.result_slot_name;
-    if (slot_name.size() < 8) slot_name.resize(8, ' ');
     if (data_loaded_ && data_.current.available) {
         const std::time_t stamp = std::time_t(data_.current.timestamp);
         const std::tm* date = std::localtime(&stamp);
         if (!date) return fail("Recording timestamp unavailable");
-        text = format("No.%.2d %s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", state.result_slot + 1, slot_name.c_str(),
+        text = format("No.%.2d %-8.8s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", state.result_slot + 1,
+                      state.result_slot_name.c_str(),
                       date->tm_year % 100, date->tm_mon + 1, date->tm_mday, date->tm_hour, date->tm_min,
                       kCharacterNames[data_.character], kDifficultyNames[data_.difficulty], "All",
                       double(data_.current.progress_percent));

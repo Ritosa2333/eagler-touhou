@@ -162,6 +162,12 @@ public:
         if (!Event(event, send, PublishFailure::None, PublishFailure::None, nullptr)) return false;
         ended_ = true; return true;
     }
+    template<class Send> bool FinishSegment(Send send) {
+        if(ended_ || !checkpoint_ || phase_)return false;
+        auto event=identity_;event.kind=SpectatorEventKind::SegmentEnd;event.frame=next_;
+        event.stage=stage_;event.serial=serial_+1;
+        return Event(event,send,PublishFailure::None,PublishFailure::None,nullptr);
+    }
     std::uint32_t Published() const {return next_;}
     std::uint32_t Serial() const {return serial_;}
 private:

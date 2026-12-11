@@ -3,7 +3,7 @@ import {isSafeStoredZipName} from '../../package/stored-zip.mjs';
 export const archiveLimit = 1536 * 1024 * 1024;
 
 export function selectRetailArchiveEntries<T>(entries: Iterable<T>, limits: Record<string, number>,
-  identify: (entry: T) => {path: string; size: number}) {
+  identify: (entry: T) => {path: string; size: number}, onlyNames?: readonly string[]) {
   const selected: {entry: T; path: string; size: number}[] = [];
   let total = 0, count = 0;
   for (const entry of entries) {
@@ -17,5 +17,7 @@ export function selectRetailArchiveEntries<T>(entries: Iterable<T>, limits: Reco
       throw Error(name + ': game archive entry is too large');
     selected.push({entry, path, size});
   }
+  // A supplement must not bypass the normal import checks for a full or partial DATA selection.
+  if (onlyNames && selected.some(({path}) => !onlyNames.includes(path.split('/').at(-1)!.toLowerCase()))) return [];
   return selected;
 }

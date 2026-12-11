@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { runtimeDataProvider } from "./runtime-data-provider.mjs";
 
 export function extractGameDataLayout(runtimeScript, game) {
-  if (typeof runtimeScript !== "string" || runtimeDataProvider(game).layout !== "emscripten-load-package") {
+  if (typeof runtimeScript !== "string") {
     throw new Error("invalid runtime layout input");
   }
   const marker = runtimeScript.match(/loadPackage\(\{files:(\[[\s\S]*?\]),remote_package_size:(\d+)/);

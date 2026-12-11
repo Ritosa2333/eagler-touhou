@@ -22,7 +22,7 @@ async function fileIdentity(path) {
 async function dataIdentity(game, declaration, sourceRoot) {
   if (declaration.identity) return { ...declaration.identity };
   const identity = await fileIdentity(resolve(sourceRoot, declaration.source));
-  if (PRODUCT_GAMES[game].dataProvider === "retail-memory") {
+  if (PRODUCT_GAMES[game].dataProvider !== "emscripten-preload") {
     if (!declaration.layout || declaration.layout !== PRODUCT_CONTENT[game]?.dataLayout) throw new Error(`${game}: invalid declared DATA layout`);
     return { ...identity, layout: declaration.layout };
   }

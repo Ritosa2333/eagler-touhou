@@ -120,7 +120,8 @@ bool NetplayRuntime::Connect(const char* relay_url) {
         error_ = "connect before configure";
         return false;
     }
-    if (!transport_.Connect(relay_url, std::uint8_t(setup_.local_player), std::uint8_t(setup_.player_count), true)) {
+    if (!transport_.Connect(relay_url, std::uint8_t(setup_.local_player),
+                           std::uint8_t(setup_.player_count), true)) {
         error_ = "transport connect failed";
         return false;
     }
@@ -129,7 +130,8 @@ bool NetplayRuntime::Connect(const char* relay_url) {
     return true;
 }
 
-bool NetplayRuntime::ConnectSpectator(const char* relay_url, const char* spectator_id) {
+bool NetplayRuntime::ConnectSpectator(const char* relay_url,
+                                      const char* spectator_id) {
     if (!configured_ || !relay_url || !*relay_url || !spectator_id || !*spectator_id) {
         error_ = "invalid spectator admission";
         return false;
@@ -148,13 +150,16 @@ bool NetplayRuntime::ConnectSpectator(const char* relay_url, const char* spectat
     return true;
 }
 
-bool NetplayRuntime::RecordSpectatorFrame(std::uint32_t frame, std::uint32_t stage, const Netplay::FrameInput* inputs,
-                                          unsigned count, const std::vector<std::uint8_t>* initializer) {
-    if (!configured_ || spectator_ || setup_.local_player != 0 || publish_failed_) return true;
+bool NetplayRuntime::RecordSpectatorFrame(
+    std::uint32_t frame, std::uint32_t stage, const Netplay::FrameInput* inputs,
+    unsigned count, const std::vector<std::uint8_t>* initializer) {
+    if (!configured_ || spectator_ || setup_.local_player != 0 || publish_failed_)
+        return true;
     if (!publish_started_) {
         if (!initializer || initializer->empty()) return true;
-        if (!stage_publisher_.Reset(SpectatorJournal::kGame, std::uint8_t(setup_.player_count), setup_.session_id,
-                                    GameplayAbi(setup_), frame)) {
+        if (!stage_publisher_.Reset(SpectatorJournal::kGame,
+                                    std::uint8_t(setup_.player_count),
+                                    setup_.session_id, GameplayAbi(setup_), frame)) {
             publish_failed_ = true;
             transport_.StopSpectators();
             return true;
@@ -178,8 +183,11 @@ bool NetplayRuntime::RecordSpectatorFrame(std::uint32_t frame, std::uint32_t sta
     return true;
 }
 
-bool NetplayRuntime::PublishSpectator(std::uint32_t confirmed, std::uint32_t simulated) {
-    if (!publish_started_ || publish_failed_ || spectator_ || setup_.local_player != 0) return true;
+bool NetplayRuntime::PublishSpectator(std::uint32_t confirmed,
+                                      std::uint32_t simulated) {
+    if (!publish_started_ || publish_failed_ || spectator_ ||
+        setup_.local_player != 0)
+        return true;
     if (transport_.SpectatorState() < 0) {
         publish_failed_ = true;
         transport_.StopSpectators();
@@ -226,7 +234,6 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
         setup_ = setup;
         spectator_frames_.clear();
         stage_playback_.Clear();
-        stage_view_.Clear();
         stage_received_ = false;
         receive_frame_ = 0;
         spectator_deadline_ms_ = now_ms + 90'000;
@@ -331,7 +338,8 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_i
             return false;
         }
     }
-    if (channel_.Active() && !channel_.Pump(gate_, core_, now_ms, world_ready && expects_input)) {
+    if (channel_.Active() &&
+        !channel_.Pump(gate_, core_, now_ms, world_ready && expects_input)) {
         error_ = channel_.ErrorText();
         return false;
     }
@@ -397,8 +405,9 @@ bool NetplayRuntime::Capture(std::uint32_t capture_frame, const Netplay::FrameIn
 }
 
 bool NetplayRuntime::BeginCorrection(std::uint32_t first) {
-    if (!configured_ || !(CanStart() || local_simulation_) || Correcting() || first != core_.RollbackFrame() ||
-        first >= next_frame_ || next_frame_ - first > setup_.prediction_limit)
+    if (!configured_ || !(CanStart() || local_simulation_) || Correcting() ||
+        first != core_.RollbackFrame() || first >= next_frame_ ||
+        next_frame_ - first > setup_.prediction_limit)
         return false;
     const auto end = next_frame_;
     if (!core_.RewindSimulationTo(first)) return false;
@@ -422,7 +431,8 @@ bool NetplayRuntime::EndCorrection() {
     return true;
 }
 
-bool NetplayRuntime::SendDigestControl(std::uint32_t frame, std::uint32_t digest) {
+bool NetplayRuntime::SendDigestControl(std::uint32_t frame,
+                                       std::uint32_t digest) {
     if (!configured_) {
         error_ = "digest before configure";
         return false;

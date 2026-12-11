@@ -1,7 +1,7 @@
 import type {MidiSynthConstructor} from '../../src/launcher/app-types.mts';
 import type imageCompression from 'browser-image-compression';
 
-export const originalGameFileAccept = '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf,application/zip';
+export const originalGameFileAccept = '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.png,.ttc,.otf,.ttf,application/zip';
 
 export function gameDataFileAccept(navigator: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>, desktopAccept = originalGameFileAccept): string | undefined {
   // iOS Files can grey out game archives and DAT files when given extension filters.

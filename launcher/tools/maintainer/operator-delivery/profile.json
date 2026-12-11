@@ -2,7 +2,6 @@
   "schema": "eagler-touhou/internal-operator-profile/1",
   "resourceMode": "hosted",
   "requireGameDataFallback": true,
-  "originMigration": "http-to-https",
   "netplayRelay": "absent",
   "games": {
     "th05": {

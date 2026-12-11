@@ -77,6 +77,19 @@ function freeze(value) {
   return value;
 }
 
+export function* htmlResourceReferences(node) {
+  const attributes = node.attrs ?? [];
+  const legacyPlaceholder = node.tagName === "a" &&
+    attributes.some(({name, value}) => name === "id" && value === "originMigrationOpen") &&
+    attributes.some(({name}) => name === "hidden");
+  for (const {name, value} of attributes) {
+    if (name === "href" && legacyPlaceholder && value === "migrate.html") continue;
+    if (name === "src" || name === "href") yield value;
+  }
+  for (const child of node.childNodes ?? []) yield* htmlResourceReferences(child);
+  if (node.content) yield* htmlResourceReferences(node.content);
+}
+
 // Match the existing build's HTML parser; comments and script text cannot
 // masquerade as entrypoints or App Shell configuration.
 function documentTags(html, parse) {
@@ -197,7 +210,9 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
     ? await browserModuleClosure({root, entries: compatibilityEntries, resolveFile})
     : graph.shellFiles.filter(path => /^legacy\/.*\.m?js$/.test(path));
   if (compatibility.some(path => !path.startsWith("legacy/"))) throw new Error("React compatibility module escapes its bounded legacy publication");
-  const packageFiles = publication ? [...new Set([...shellFiles, ...[...generated].filter(isOnDemandFrontendAsset)])].sort()
+  // Old releases owned the standalone page outside their App Shell graph.
+  const retiredFiles = publication?.has("migrate.html") ? ["migrate.html"] : [];
+  const packageFiles = publication ? [...new Set([...shellFiles, ...retiredFiles, ...[...generated].filter(isOnDemandFrontendAsset)])].sort()
     : [...new Set([...STATIC_FRONTEND_PACKAGE_FILES, ...previewFiles, ...generated, ...compatibility])].sort();
   for (const path of packageFiles) resolveFile(artifactPath(path));
   const browserModules = [...new Set([...generatedModules, ...compatibility])].sort();
@@ -215,29 +230,13 @@ export async function readReactFrontendArtifact({directory, metadata = null, exp
 
 export async function assertReactFrontendSyntax(artifact, sharedFontMounts = []) {
   const {parse} = await import("acorn");
-  // React's document is hydrated, so its inert entry belongs to emitted JSX,
-  // not static index markup. Inspect syntax rather than executing UI code or
-  // accepting a copied legacy app.js as proof of the selected implementation.
   const constants = new Set();
-  let inertMigrationEntry = false;
   const constant = node => node?.type === "Literal" ? node.value
     : node?.type === "TemplateLiteral" && node.expressions.length === 0 ? node.quasis[0].value.cooked : undefined;
-  const member = node => node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier"
-    ? `${node.object.name}.${node.property.name}` : null;
   function visit(node) {
     if (!node || typeof node !== "object") return;
     const value = constant(node);
     if (typeof value === "string") constants.add(value);
-    if (node.type === "CallExpression" && constant(node.arguments[0]) === "a" && node.arguments[1]?.type === "ObjectExpression") {
-      const properties = new Map(node.arguments[1].properties.filter(item => item.type === "Property" && !item.computed)
-        .map(item => [item.key.name ?? constant(item.key), item.value]));
-      const href = properties.get("href"), hidden = properties.get("hidden"), policy = properties.get("data-policy");
-      if (constant(properties.get("id")) === "originMigrationOpen" && href?.type === "LogicalExpression" && href.operator === "??" &&
-          constant(href.right) === "migrate.html" && member(href.left) && hidden?.type === "UnaryExpression" && hidden.operator === "!" &&
-          member(hidden.argument) === member(href.left) && policy?.type === "ConditionalExpression" &&
-          constant(policy.consequent) === "host-manifest-origin-migration-policy/1" && member(policy.test) &&
-          policy.alternate?.type === "UnaryExpression" && policy.alternate.operator === "void") inertMigrationEntry = true;
-    }
     for (const child of Object.values(node)) {
       if (Array.isArray(child)) child.forEach(visit);
       else if (child && typeof child === "object") visit(child);
@@ -246,6 +245,5 @@ export async function assertReactFrontendSyntax(artifact, sharedFontMounts = [])
   for (const path of artifact.browserModules.filter(path => !path.startsWith("legacy/"))) {
     visit(parse(await readFile(artifact.resolveSource(path), "utf8"), {ecmaVersion: "latest", sourceType: "module"}));
   }
-  if (!inertMigrationEntry) throw new Error("React UI is missing its inert Site Manifest governed origin migration entry");
   for (const mount of sharedFontMounts) if (!constants.has(mount)) throw new Error(`host shared font target mismatch: ${mount}`);
 }

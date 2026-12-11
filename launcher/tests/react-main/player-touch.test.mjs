@@ -225,6 +225,23 @@ test('joystick uses original dead zone and signed axes; cancellation cannot rest
   assert.equal(f.sent.at(-1).joystickX, 0); assert.equal(f.sent.at(-1).joystickY, 0);
   assert.equal(f.elements.joystickKnob.style.transform, 'translate(-50%,-50%)');
 });
+test('fighter stick releases outside the joystick when pointer capture fails', async () => {
+  const f = fixture({game: 'th075', movement: 'joystick'});
+  f.elements.joystick.setPointerCapture = () => {throw new Error('capture unavailable');};
+  f.pointer('joystick', 'pointerdown', {clientX: 16, clientY: 16});
+  await wait(25);
+  assert.ok(f.sent.at(-1).joystickX < 0 && f.sent.at(-1).joystickY < 0);
+  f.pointer('fire', 'pointerdown', {pointerId: 2});
+  f.pointer('frame', 'pointerup', {pointerId: 3});
+  assert.ok(f.sent.at(-1).joystickX < 0);
+  f.pointer('frame', 'pointerup');
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, f.sent.at(-1).actionButtons], [0, 0, 1]);
+  f.pointer('joystick', 'pointerdown', {pointerId: 4, clientX: 84, clientY: 50});
+  await wait(25);
+  assert.equal(f.sent.at(-1).joystickX, 32767);
+  f.edit(true);
+  assert.equal(f.sent.at(-1).joystickX, 0);
+});
 test('TH15 U pulse keeps original key identity and stale epoch timer cannot release into replacement', async () => {
   const f = fixture({game: 'th15'}); f.touch.pulseThprac('U'); f.epoch(2); await wait(80);
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down, x.epoch]), [['KeyU', true, 1]]);

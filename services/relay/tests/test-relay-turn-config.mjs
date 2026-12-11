@@ -96,8 +96,9 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
       const peers = await signal.wait(m => m.type === 'peers');
       const diagnostic = connect({diagnostic: '1'});
       const ready = await diagnostic.wait(m => m.type === 'diagnostic-ready');
-      for (const [servers, expectedBackups] of [[state.roomProbe.iceServers, []],
-        [peers.iceServers, backups], [ready.iceServers, backups]]) {
+      const pong = await send(diagnostic, {type: 'diagnostic-ping', nonce: 'turn-config-test'}, m => m.type === 'diagnostic-pong');
+      assert.equal(pong.nonce, 'turn-config-test');
+      for (const [servers, expectedBackups] of [[state.roomProbe.iceServers, []], [peers.iceServers, backups], [ready.iceServers, backups]]) {
         assert.equal(servers.length, 1 + expectedBackups.length);
         for (const [index, backup] of expectedBackups.entries()) {
           const entry = servers[index + 1];

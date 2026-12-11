@@ -11,7 +11,7 @@ function setup(options={}){
   keyboardClear(){calls.clear++;},async exit(){calls.exit++;}
  };
  Object.assign(hooks,options.hooks);
- const session=product.mountLauncherSession({window:env.win,document:env.win.document,location:env.win.location,hooks});
+ const session=product.mountLauncherSession({window:env.win,document:env.win.document,location:env.win.location,hooks,room:options.room});
  const reply=request=>env.messages.map(x=>x.data).find(x=>x.request===request);
  const events=name=>env.messages.map(x=>x.data).filter(x=>x.event===name);
  return{...env,calls,hooks,session,reply,events};
@@ -75,6 +75,18 @@ test('resources use the wire array shape and await the bridge commit',async()=>{
  e.send(envelope('resources','files',{resources:[{path:'/th128.dat'}]}));await flush();assert.equal(e.reply('files'),undefined);
  resolve();await flush();assert.equal(e.reply('files').ok,true);assert.equal(e.calls.resources.length,1);
 });
+test('a pending optional music mount does not block starting a prepared room',async()=>{
+ let commit;
+ const e=setup({room:{prepare:()=>true,restore:()=>true},hooks:{acceptLiveResources:()=>true,resources:()=>new Promise(resolve=>{commit=resolve;})}});
+ e.session.markReady();
+ e.send(envelope('configure','title',{music:'ogg'}));await flush();
+ e.send(envelope('prepare-room','show'));await flush();assert.equal(e.reply('show').ok,true);
+ e.send(envelope('resources','music',{resources:[{path:'/music/th128_00.ogg'}]}));await flush();
+ assert.equal(e.reply('music'),undefined);
+ e.send(envelope('configure','match',{music:'ogg'}));await flush();assert.equal(e.reply('match').ok,true);
+ e.send(envelope('launch','start',{launchSerial:7}));await flush();assert.equal(e.reply('start').ok,true);
+ commit();await flush();assert.equal(e.reply('music').ok,true);
+});
 test('missing resource and file hooks are unavailable rather than hollow success',async()=>{
  const e=setup({hooks:{resources:undefined}});e.session.markReady();e.send(envelope('resources','files',{resources:[]}));
  for(const name of ['read','write','list','sync','remove'])e.send(envelope(name,name,{path:'/score.dat',bytes:[1]}));
@@ -99,7 +111,7 @@ test('a failed launch never reports first-frame or successful launch and may ret
 });
 test('keyboard is not buffered before launch and only declared runtime keys reach the hook',async()=>{
  const e=setup();e.session.markReady();e.send(envelope('keyboard','early',{down:true,code:'KeyZ'}));await flush();assert.equal(e.calls.keys.length,0);
- await running(e);e.send(envelope('keyboard','key',{down:true,code:'KeyZ'}));e.send(envelope('keyboard','bad',{down:true,code:'F8'}));await flush();
+ await running(e);e.send(envelope('keyboard','key',{down:true,code:'KeyZ'}));e.send(envelope('keyboard','bad',{down:true,code:'F11'}));await flush();
  assert.deepEqual(e.calls.keys,[{down:true,code:'KeyZ',repeat:false,inputSource:'physical'}]);assert.equal(e.reply('bad').ok,false);
 });
 test('keyboard clear only calls the injected input lease and never claims absent network or playback modes',async()=>{

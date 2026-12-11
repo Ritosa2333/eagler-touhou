@@ -286,16 +286,16 @@ bool TitleReplayMenu::file_row_text(i32 index, std::string& out) {
     if (page_index == 0) {
         if (spell_practice(*file)) {
             const i32 practice = read_i32(top + 0x70) + 1;
-            out = format("No.%s %s %.2d/%.2d/%.2d %.2d:%.2d %s SpellPr %3d %2.1f%%", number_label(index).c_str(),
+            out = format("No.%s %-8.8s %.2d/%.2d/%.2d %.2d:%.2d %s SpellPr %3d %2.1f%%", number_label(index).c_str(),
                          file->player_name.c_str(), year2, month, day, hour, minute, kCharacterNames[character],
                          practice, slow);
         } else {
-            out = format("No.%s %s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", number_label(index).c_str(),
+            out = format("No.%s %-8.8s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%", number_label(index).c_str(),
                          file->player_name.c_str(), year2, month, day, hour, minute, kCharacterNames[character],
                          kDifficultyNames[difficulty], kRouteNames[route], slow);
         }
     } else {
-        out = format("%s  %s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%",
+        out = format("%-4.4s  %-8.8s %.2d/%.2d/%.2d %.2d:%.2d %s %s %s %2.1f%%",
                      file_identifier(replay_host.replay_filename(index)).c_str(), file->player_name.c_str(), year2,
                      month, day, hour, minute, kCharacterNames[character], kDifficultyNames[difficulty],
                      kRouteNames[route], slow);

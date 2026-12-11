@@ -23,7 +23,8 @@ export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexe
   });return opening;
  }
  signal.addEventListener('abort',()=>{closed=true;void opening?.then(db=>db.close(),()=>{});},{once:true});
- const matches=row=>row&&row.core===build.coreSHA256&&row.resource===build.resourceSHA256;
+ const matches=row=>row&&row.core===build.coreSHA256&&
+  (row.resource===build.resourceSHA256||row.resource===build.legacyResourceSHA256);
  return Object.freeze({async save(file,placement=null){
    if(!(file instanceof File)||file.size<1||file.size>maxFile||!file.name.endsWith('.th128mp'))throw Error('Invalid multiplayer replay slot');
    const operation=placement?.signal;operation?.throwIfAborted();
@@ -49,7 +50,12 @@ export function createCoopLocalReplays({build,signal,indexedDB=globalThis.indexe
      }
      await done;return row;
    }finally{operation?.removeEventListener('abort',cancel);}
-  },async list(){const db=await open();signal.throwIfAborted();const rows=await request(db.transaction('slots').objectStore('slots').getAll());return rows.filter(matches).sort(shelfSort);},
+  },async list(){
+   const db=await open();signal.throwIfAborted();
+   const rows=(await request(db.transaction('slots').objectStore('slots').getAll())).filter(matches);
+   const currentSlots=new Set(rows.filter(row=>row.resource===build.resourceSHA256).map(row=>row.slot));
+   return rows.filter(row=>!Number.isInteger(row.slot)||row.resource===build.resourceSHA256||!currentSlots.has(row.slot)).sort(shelfSort);
+  },
   async get(id){if(typeof id!=='string'||(!hash.test(id)&&!(/^[a-f0-9]{64}:[a-f0-9]{64}:(?:[0-9]|1[0-9]|2[0-4])$/).test(id)))return null;
    const db=await open();signal.throwIfAborted();const tx=db.transaction(['slots','tapes']);
    const [row,blob]=await Promise.all([request(tx.objectStore('slots').get(id)),request(tx.objectStore('tapes').get(id))]);

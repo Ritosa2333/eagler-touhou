@@ -77,6 +77,10 @@ function validateRuntime(runtime, files, supportedRuntimeTypes, label) {
 }
 
 function validateRuntimeRequirement(requirement, files) {
+  if (requirement?.dataFiles !== undefined) {
+    assertFileRefs(requirement.dataFiles, files, 'runtime data');
+    if (!requirement.dataFiles.includes(requirement.dataFile)) throw new Error('runtime data must include its primary file');
+  }
   if (!isPlainObject(requirement) || typeof requirement.protocol !== "string" || !requirement.protocol ||
       typeof requirement.target !== "string" || !isGameId(requirement.target) ||
       typeof requirement.dataFile !== "string" || !Object.hasOwn(files, requirement.dataFile) ||

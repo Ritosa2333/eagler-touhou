@@ -170,6 +170,9 @@ const migration = await migrateLegacyStoredImport("th07", {
 assert.equal(migration.status, "migrated");
 assert.equal(installedMigration.descriptor.schema, "eagler-touhou/package/1");
 assert.equal(installedMigration.descriptor.runtimeRequirement.dataLayout, layout);
+assert.equal(installedMigration.descriptor.files['game-data'].target, '/th07.data');
+assert.equal(new URL(localGameDataCacheUrl(origin, 'th07', version)).pathname,
+  `/.eagler-local/game-data/th07/${version}/th07.data`);
 assert.deepEqual(installedMigration.descriptor.components.ogg.files, ["ogg:th07_01.ogg"]);
 assert.equal(installedMigration.descriptor.components.language.entries[0].id, "lang_zh-hans");
 assert.equal(storage.getItem(importedGameDataMetadataKey("th07")), null);

@@ -58,13 +58,14 @@ test('speculative native shot is emitted once and correction keeps the confirmed
   _th03_classic_audio_commands:()=>0,_th03_classic_audio_command_count(){return this.count;},
   _th03_classic_step_pair(_first,second){this.count=second===4?2:1;this.HEAPU8.set(second===4?[8,0,18,0,8,1,1,0]:[8,1,1,0]);return 0;}
  };
- const channel={send(){}},shots=[],commands=[];
+ const channel={send(){}},shots=[],commands=[],tasks=[];
  const audio={push(data){commands.push([...data]);},flush(){},stop(){}};
- const match=createRollbackMatch({seat:0,channel,engine:native,now:()=>0,sample:()=>0,confirmedAudio:audio,onShot:frame=>{shots.push(frame);return true;}});
+ const match=createRollbackMatch({seat:0,channel,engine:native,now:()=>0,sample:()=>0,schedule:fn=>tasks.push(fn),confirmedAudio:audio,onShot:frame=>{shots.push(frame);return true;}});
  match.tick();
  assert.deepEqual(shots,[0]);assert.deepEqual(commands,[]);
  channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame:0,input:4})});
  match.tick();
+ tasks.shift()();
  assert.equal(match.rollbacks,1);
  assert.deepEqual(shots,[0,1],'rewinding frame zero does not replay its shot');
  assert.deepEqual(commands,[[8,0,18,0]],'an inserted confirmed Bomb command is kept even though the shot moved to a new slot');

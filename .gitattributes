@@ -7,3 +7,8 @@ ports/th09/web/sdl-runtime/replay-player.mjs text eol=lf
 # Unified patches carry a context prefix before source indentation and blank lines.
 common/third_party/libdatachannel/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 archive/**/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+
+# Generated audio declarations are compared byte-for-byte by the source builder.
+ports/th05/web/audio-layout.mjs text eol=lf
+ports/th05-mp/web/audio-layout.mjs text eol=lf
+launcher/lib/th05-audio-layout.mjs text eol=lf

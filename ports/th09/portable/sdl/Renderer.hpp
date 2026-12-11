@@ -28,6 +28,8 @@ public:
     Statistics stats{};State state{};bool defer=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize(const char* title=nullptr);void flush();void discard();bool commit();
+    void track_present_completion(bool enabled);
+    bool can_present_extra()const;
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
@@ -45,6 +47,10 @@ private:
     struct Program {GLuint id=0;std::array<Uniform,28> uniforms{};};
     struct Stream {GLuint id=0;u32 size=0,used=0,frame=~0u;};
     SDL_Window* window=nullptr;SDL_GLContext context=nullptr;
+#ifdef __EMSCRIPTEN__
+    bool trackCompletion=false;
+    GLsync presentFence=nullptr;
+#endif
     std::map<u32,GPU> surfaces;std::map<u32,Depth> depths;std::map<std::array<u32,10>,Program> programs;
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
     struct Layout {GLuint id=0;u32 base=~0u;};

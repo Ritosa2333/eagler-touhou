@@ -96,7 +96,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const direct = bindPlayerDirectTouch({surface: el.directSurface, frame: el.frame, ios, zoom: options.zoom, context, allowed});
   const joystick = bindPlayerJoystick({element: el.joystick, knob: el.joystickKnob, allowed,
     movement: () => settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
-    axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, schedule: queueControls});
+    axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, schedule: queueControls, flush: syncControls});
   function refocus() {if (!(ios && direct.hasPointers())) options.refocus();}
   const ordinaryFunctionOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(functionKeySpec, down);});
   const th19ChargeOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(th19ChargeKeySpec, down);}, 'hold');
@@ -245,7 +245,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
     if (disposed) return;
     const current = runtime.getInputContext();
     if (identity.epoch !== current.epoch || identity.target !== current.target || identity.game !== current.game) {reset(false); identity = current;}
-    if (!allowed()) {clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(); joystick.reset(false);}
+    if (!allowed()) {clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(); joystick.reset();}
     const next = runtime.getMidiEventContext();
     if (native?.epoch !== next?.epoch || native?.document !== next?.document || native?.target !== next?.target) {
       unbindNative?.(); unbindNative = null; native = next;

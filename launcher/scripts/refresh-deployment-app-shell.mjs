@@ -133,7 +133,16 @@ async function inventoryTree(directory, {sidecars = false, retainedOnly = resolv
     const path = prefix + item.name;
     if (retainedOnly && !retainedPath(item.isDirectory() ? `${path}/${RUNTIME_GENERATION_FILE}` : path)) {
       if (item.isDirectory()) {
-        const descriptor = JSON.parse(await readFile(resolve(directory, item.name, RUNTIME_GENERATION_FILE), "utf8"));
+        const archive = resolve(directory, item.name);
+        let descriptor;
+        try {descriptor = JSON.parse(await readFile(resolve(archive, RUNTIME_GENERATION_FILE), "utf8"));}
+        catch (error) {
+          // File-based cleanup of older publications can leave empty folders.
+          // Only an entirely empty, unreferenced tree can omit its descriptor.
+          if (error.code !== "ENOENT" || (await readdir(archive, {recursive: true, withFileTypes: true}))
+            .some(entry => !entry.isDirectory())) throw error;
+          continue;
+        }
         if (descriptor.generation !== item.name) throw new Error(`Runtime archive directory identity mismatch: ${path}`);
       }
       continue;
@@ -249,7 +258,37 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
+      if (['th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+        if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
+        const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
+        const previous=hostManifest.games[game];
+        const before=JSON.parse(await readFile(resolve(appRoot,previous.package.descriptor),'utf8'));
+        const descriptorBytes=await readFile(resolve(resources,entry.package.descriptor));
+        const descriptor=JSON.parse(descriptorBytes);
+        const inventory=JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)),'utf8'));
+        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory});
+        await writeFile(resolve(appRoot,entry.package.descriptor),descriptorBytes);
+        hostManifest.games[game]=entry;catalog.games[game]=entry.package;
+        continue;
+      }
       if (game === "th075" && Object.hasOwn(hostManifest.games, game) && Object.hasOwn(runtimeRelease.games, game)) {
+        if (entry.gameData.path === 'th075.resources.json') {
+          if (!externalInventoryOption) throw Error('th075: independent resources require verified external inventory');
+          const {assertTh075ResourceUpdate} = await import('../lib/th075-resource-parameters.mjs');
+          const descriptorBytes = await assertTh075ResourceUpdate({site: appRoot, resources,
+            previous: hostManifest.games[game], entry, runtime: runtimeRelease.games[game]});
+          const approved = JSON.parse(await readFile(resolve(resources, 'resource-inventory.json'), 'utf8'));
+          const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+          for (const file of Object.values(JSON.parse(descriptorBytes).files)) {
+            if (!isDeepStrictEqual(approved['/' + file.source], inventory['/' + file.source])) {
+              throw Error('th075: supplied inventory differs from approved resource inventory');
+            }
+          }
+          await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
+          hostManifest.games[game] = entry;
+          catalog.games[game] = entry.package;
+          continue;
+        }
         const {validatePackageDescriptor} = await import('../package/package-descriptor.mjs');
         const old = hostManifest.games[game];
         const previous = old.th075MultiplayerAssets;
@@ -296,11 +335,41 @@ if (runtimeOption) {
         catalog.games[game] = entry.package;
         continue;
       }
-      if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
+      if (Object.hasOwn(hostManifest.games, game)) {
+        const {assertPackageIdentityRepair} = await import('../lib/package-identity-repair.mjs');
+        const bytes = await assertPackageIdentityRepair({site: appRoot, resources, game,
+          previous: hostManifest.games[game], entry});
+        await writeFile(resolve(appRoot, entry.package.descriptor), bytes);
+        hostManifest.games[game] = entry;
+        catalog.games[game] = entry.package;
+        continue;
+      }
+      if (!Object.hasOwn(runtimeRelease.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
       }
-      await copyFile(resolve(resources, entry.package.descriptor), resolve(appRoot, entry.package.descriptor));
+      if (!externalInventoryOption) throw new Error(`${game}: first publication requires verified resource inventory`);
+      const {validatePackageDescriptor, canonicalPackagePayload} = await import('../package/package-descriptor.mjs');
+      const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+      const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+      const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+      const product = PRODUCT_GAMES[game];
+      const data = descriptor.files[product.package.dataFileId];
+      if (descriptor.game !== game || descriptor.revision !== entry.package.revision ||
+          descriptor.runtimeRequirement?.protocol !== runtimeRelease.protocol || descriptor.runtimeRequirement?.target !== game ||
+          descriptor.revision !== createHash('sha256').update(canonicalPackagePayload(descriptor)).digest('hex').slice(0, 16) ||
+          descriptor.runtimeRequirement?.dataLayout !== runtimeRelease.games[game].dataLayout ||
+          descriptor.runtimeRequirement?.dataFile !== product.package.dataFileId ||
+          data?.target !== product.package.dataTarget || data.bytes !== entry.gameData.bytes || data.sha256 !== entry.gameData.sha256) {
+        throw new Error(`${game}: first publication resources disagree with its Runtime or DATA identity`);
+      }
+      for (const file of Object.values(descriptor.files).flatMap(file => [file, ...(file.parts || [])])) {
+        if ((!file.source.startsWith(`games/${game}/`) && !file.source.startsWith('shared/')) ||
+            !isDeepStrictEqual(inventory['/' + file.source], {bytes:file.bytes, sha256:file.sha256})) {
+          throw new Error(`${game}: first publication resource is missing from verified inventory: ${file.source}`);
+        }
+      }
+      await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
       hostManifest.games[game] = entry;
       catalog.games[game] = entry.package;
     }
@@ -314,17 +383,17 @@ if (runtimeOption) {
       const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
       hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
       assertReactFrontendGameCoverage(selectedArtifact, [game]);
-      if (product.cardArtwork) {
-        const path = `assets/${product.cardArtwork}`;
-        if (!deployment.files.some(file => file.path === path)) {
-          const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
-          if (!source) throw new Error(`${game}: missing bundled host artwork`);
-          const target = resolve(appRoot, path);
-          await mkdir(dirname(target), {recursive: true});
-          await copyFile(resolve(project, source), target);
-          deployment.files.push({path, ...await fileIdentity(target)});
-          addedArtwork.add(product.cardArtwork);
-        }
+    }
+    if (product.cardArtwork) {
+      const path = `assets/${product.cardArtwork}`;
+      if (!deployment.files.some(file => file.path === path)) {
+        const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
+        if (!source) throw new Error(`${game}: missing bundled host artwork`);
+        const target = resolve(appRoot, path);
+        await mkdir(dirname(target), {recursive: true});
+        await copyFile(resolve(project, source), target);
+        deployment.files.push({path, ...await fileIdentity(target)});
+        addedArtwork.add(product.cardArtwork);
       }
     }
     const host = hostManifest.games[game];
@@ -382,6 +451,8 @@ if (th128OriginalPackage) {
   await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
   hostManifest = validateSiteManifest(hostManifest);
 }
+
+if (refreshFrontend) delete hostManifest.shared.originMigration;
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.

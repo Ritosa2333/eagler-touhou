@@ -66,6 +66,11 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
       : ws("dependencies", "unifont-15.1.05", "unifont-15.1.05.otf"),
   }),
   games: Object.freeze({
+    th143: Object.freeze({
+      runtime: `${ws("th143", "web", "th143.html")}?hosted=1`,
+      data: Object.freeze({source: ws("th143", "content", "th143.dat"), layout: PRODUCT_CONTENT.th143.dataLayout}),
+      music: availableMusic({ogg: Object.freeze({base: wsDir("th143", "content", "music"), ...PRODUCT_CONTENT.th143.music.ogg})}),
+    }),
     th01: Object.freeze({
       runtime: `${ws('th01','build-eagler','th01.html')}?hosted=1`,
       multiplayerRuntime: `${ws('th01','build-eagler','th01.html')}?hosted=1&runtimeVariant=multiplayer`,

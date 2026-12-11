@@ -60,8 +60,9 @@ public:
     bool SpectatorControl(const char* run, const char* action, std::uint32_t frame) {
         return StagePlaybackReady() && stage_view_.Control(stage_playback_, run, action, frame);
     }
-    bool RecordSpectatorFrame(std::uint32_t frame, std::uint32_t stage, const Netplay::FrameInput* inputs,
-                              unsigned count, const std::vector<std::uint8_t>* initializer);
+    bool RecordSpectatorFrame(std::uint32_t frame, std::uint32_t stage,
+                              const Netplay::FrameInput* inputs, unsigned count,
+                              const std::vector<std::uint8_t>* initializer);
     bool PublishSpectator(std::uint32_t confirmed, std::uint32_t simulated);
     bool FinishSpectator(std::uint32_t end_frame);
     bool SpectatorPublishFailed() const { return publish_failed_; }
@@ -71,15 +72,20 @@ public:
         if (!publish_started_) return Requirement::Required;
         return stage_publisher_.NeedsCheckpoint(frame, stage);
     }
-    std::uint32_t SpectatorBacklog() const { return static_cast<std::uint32_t>(spectator_frames_.size()); }
-    bool SpectatorStreamEnded() const { return stage_received_ && stage_playback_.History().Ended(); }
+    std::uint32_t SpectatorBacklog() const {
+        return static_cast<std::uint32_t>(spectator_frames_.size());
+    }
+    bool SpectatorStreamEnded() const {
+        return stage_received_ && stage_playback_.History().Ended();
+    }
 
     bool Pump(bool world_ready, std::uint64_t now_ms, bool expects_input = true);
     bool PumpTerminal(std::uint64_t now_ms);
     bool TerminalReleased() const { return terminal_released_; }
     void NoteInputStarved();
 
-    bool Capture(std::uint32_t capture_frame, const Netplay::FrameInput& input, std::uint64_t now_ms);
+    bool Capture(std::uint32_t capture_frame, const Netplay::FrameInput& input,
+                 std::uint64_t now_ms);
     std::uint32_t CaptureFrame() const { return next_capture_; }
     void AdvanceCapturePhase() { ++next_capture_; }
 
@@ -99,13 +105,13 @@ public:
     void MarkLocalReady() { gate_.MarkLocalReady(); }
     bool LocalReady() const { return gate_.LocalReady(); }
 
-    Netplay::FrameDecision Prepare(std::uint32_t frame) const { return core_.PrepareFrame(frame); }
+    Netplay::FrameDecision Prepare(std::uint32_t frame) const {
+        return core_.PrepareFrame(frame);
+    }
     bool MarkSimulated(std::uint32_t frame, const Netplay::FrameDecision& decision) {
         if (!core_.MarkSimulated(frame, decision)) return false;
-        if (!Correcting())
-            ++next_frame_;
-        else if (next_frame_ < correction_end_)
-            ++next_frame_;
+        if (!Correcting()) ++next_frame_;
+        else if (next_frame_ < correction_end_) ++next_frame_;
         return true;
     }
     bool ConfirmedInputs(std::uint32_t frame, std::array<Netplay::FrameInput, 3>& out) const {
@@ -113,7 +119,8 @@ public:
     }
 
     const SessionSetup& Setup() const { return setup_; }
-    Netplay::RemoteInputResult SubmitRemote(unsigned seat, std::uint32_t frame, const Netplay::FrameInput& input) {
+    Netplay::RemoteInputResult SubmitRemote(unsigned seat, std::uint32_t frame,
+                                            const Netplay::FrameInput& input) {
         return core_.SubmitRemoteInput(std::uint8_t(seat), frame, input);
     }
     double IntervalScale() const { return channel_.IntervalScale(); }

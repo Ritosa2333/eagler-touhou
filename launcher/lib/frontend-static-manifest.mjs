@@ -66,7 +66,6 @@ const entries = [
   // Origin migration must always use the current network document. Caching it
   // in the App Shell could leave either side of a cutover on stale protocol
   // code even when the server correctly marks the page for revalidation.
-  ['migrate.html', false],
   ['legacy-mount-retirement-sw.js', false],
   ['runtime-program-sw.js', false],
   // Bounded read-only compatibility for previously published game packs and

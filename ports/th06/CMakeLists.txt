@@ -11,9 +11,9 @@ set(EAGLER_COMMON_ROOT "${CMAKE_SOURCE_DIR}/../../common"
 
 set(TH_GOTHIC_FONT_FILE "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" CACHE FILEPATH "Shared Ume Gothic runtime font")
 
-option(TH_EXTERNAL_ASSETS "Do not bundle original game assets" OFF)
+option(TH_EXTERNAL_ASSETS "Do not bundle original game assets" ${EMSCRIPTEN})
 option(TH_DEV_TOOLS "Enable developer-only tools (e.g. F5 logic fast-forward). Keep OFF in release builds." OFF)
-option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" OFF)
+option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" ${EMSCRIPTEN})
 option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
 option(TH_ENABLE_THCRAP "Build the archived thcrap localization integration" OFF)
 option(TH_ENABLE_NETPLAY "Build the isolated TH06 rollback-netplay runtime" OFF)
@@ -24,7 +24,7 @@ set_property(CACHE TH_WEB_MUSIC PROPERTY STRINGS BASE MIDI WAV OGG)
 set(TH06_ASSET_ROOT "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "TH06 original asset directory")
 set(TH06_OGG_ROOT "${CMAKE_SOURCE_DIR}/assets-ogg" CACHE PATH "TH06 generated OGG asset directory")
 set(TH_UNIFONT_FILE "${CMAKE_SOURCE_DIR}/../../dependencies/unifont-15.1.05/unifont-15.1.05.otf" CACHE FILEPATH "GNU Unifont OTF used by localized text and thprac")
-if((TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC) AND NOT EXISTS "${TH_UNIFONT_FILE}")
+if((TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC) AND NOT (EMSCRIPTEN AND TH_WEB_SHARED_FONT) AND NOT EXISTS "${TH_UNIFONT_FILE}")
     message(FATAL_ERROR "GNU Unifont is required: ${TH_UNIFONT_FILE}")
 endif()
 
@@ -228,10 +228,9 @@ if(TH_DEV_TOOLS)
 endif()
 
 if(EMSCRIPTEN)
-    if(NOT TH_EXTERNAL_ASSETS AND NOT EXISTS "${TH06_ASSET_ROOT}")
-        message(FATAL_ERROR "TH06_ASSET_ROOT is required for a bundled local Web build; use -DTH_EXTERNAL_ASSETS=ON for source-only builds")
+    if(NOT TH_EXTERNAL_ASSETS OR NOT TH_WEB_SHARED_FONT)
+        message(FATAL_ERROR "Web programs use Launcher resources; enable TH_EXTERNAL_ASSETS and TH_WEB_SHARED_FONT")
     endif()
-
     set(CMAKE_EXECUTABLE_SUFFIX ".html")
     target_compile_options(th06 PRIVATE -O2)
     target_link_options(th06 PRIVATE
@@ -256,53 +255,7 @@ if(EMSCRIPTEN)
     add_custom_command(TARGET th06 PRE_LINK COMMAND "${CMAKE_COMMAND}"
         "-DOUTPUT=${TH_STARTUP_BUILD_TIME}" -P "${CMAKE_SOURCE_DIR}/resources/write-build-time.cmake")
     target_link_options(th06 PRIVATE --post-js "${TH_STARTUP_BUILD_TIME}")
-    if(NOT TH_EXTERNAL_ASSETS)
-        set(TH06_WEB_ASSET_STAGE "${CMAKE_BINARY_DIR}/web-assets-${TH_WEB_MUSIC}")
-        file(REMOVE_RECURSE "${TH06_WEB_ASSET_STAGE}")
-        file(MAKE_DIRECTORY "${TH06_WEB_ASSET_STAGE}")
-        set(TH06_WEB_BASE_ASSETS
-            紅魔郷CM.DAT
-            紅魔郷ED.DAT
-            紅魔郷IN.DAT
-            紅魔郷MD.DAT
-            紅魔郷ST.DAT
-            紅魔郷TL.DAT
-        )
-        if(EXISTS "${TH06_ASSET_ROOT}/eagler-hitbox.png")
-            list(APPEND TH06_WEB_BASE_ASSETS eagler-hitbox.png)
-        endif()
-        foreach(asset IN LISTS TH06_WEB_BASE_ASSETS)
-            if(NOT EXISTS "${TH06_ASSET_ROOT}/${asset}")
-                message(FATAL_ERROR "Missing Web asset: ${TH06_ASSET_ROOT}/${asset}")
-            endif()
-            file(COPY_FILE "${TH06_ASSET_ROOT}/${asset}" "${TH06_WEB_ASSET_STAGE}/${asset}")
-        endforeach()
-        if(NOT TH_WEB_SHARED_FONT)
-            file(COPY_FILE "${TH_GOTHIC_FONT_FILE}" "${TH06_WEB_ASSET_STAGE}/msgothic.ttc")
-            file(COPY_FILE "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html" "${TH06_WEB_ASSET_STAGE}/Umefont.LICENSE.html")
-            if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
-                file(COPY_FILE "${TH_UNIFONT_FILE}" "${TH06_WEB_ASSET_STAGE}/unifont.otf")
-            endif()
-        endif()
 
-        if(TH_WEB_MUSIC STREQUAL "WAV")
-            if(NOT EXISTS "${TH06_ASSET_ROOT}/bgm")
-                message(FATAL_ERROR "TH_WEB_MUSIC=WAV requires ${TH06_ASSET_ROOT}/bgm")
-            endif()
-            file(COPY "${TH06_ASSET_ROOT}/bgm" DESTINATION "${TH06_WEB_ASSET_STAGE}")
-        elseif(TH_WEB_MUSIC STREQUAL "OGG")
-            if(NOT EXISTS "${TH06_OGG_ROOT}/bgm")
-                message(FATAL_ERROR "TH_WEB_MUSIC=OGG requires generated ${TH06_OGG_ROOT}/bgm (see PORTING.md)")
-            endif()
-            file(COPY "${TH06_OGG_ROOT}/bgm" DESTINATION "${TH06_WEB_ASSET_STAGE}")
-        elseif(TH_WEB_MUSIC STREQUAL "MIDI" OR TH_WEB_MUSIC STREQUAL "BASE")
-            # MIDI is stored in the original archives. BASE intentionally ships
-            # no streamed BGM; the Web host may install WAV/OGG files at run time.
-        else()
-            message(FATAL_ERROR "Unsupported TH_WEB_MUSIC=${TH_WEB_MUSIC}; expected BASE, MIDI, WAV, or OGG")
-        endif()
-        target_link_options(th06 PRIVATE --preload-file "${TH06_WEB_ASSET_STAGE}@/")
-    endif()
 endif()
 
 # Emscripten has no maintained SDL3_image port, matching th07 reallyportable we

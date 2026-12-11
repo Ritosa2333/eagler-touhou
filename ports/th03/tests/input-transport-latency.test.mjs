@@ -84,6 +84,29 @@ test('th03 delivers recovered inputs together before their fenced control', () =
   } finally {f.close();}
 });
 
+test('th03 coalesces each native tick, repeats recent input, and repairs an older gap', () => {
+  const f=setup(Object.fromEntries(transports).th03);
+  try {
+    const sender=f.peers[0];
+    for(let frame=0;frame<8;frame++){
+      sender.batchInputs(()=>{
+        sender.send(JSON.stringify({type:'native-rollback-input',frame,input:frame}));
+        assert.equal(f.queues[1].length,0);
+        sender.send(JSON.stringify({type:'native-charge',frame,sample:[0,0,-1,0]}));
+      });
+      assert.equal(f.queues[1].length,1);
+      const packet=JSON.parse(f.queues[1][0].data);
+      assert.deepEqual(packet.entries.map(e=>e.id),Array.from({length:Math.min(4,(frame+1)*2)},(_,i)=>Math.max(1,frame*2-1)+i));
+      if(frame<2)f.queues[1].length=0;else f.deliver(1);
+    }
+    assert.equal(f.received[1].length,14);
+    f.time(80);sender.pump();f.deliver(1);
+    assert.equal(f.received[1].length,16);
+    assert.equal(sender.transportStats.reliableRepairs,1);
+    f.deliver(0);
+  }finally{f.close();}
+});
+
 test('th03 still delivers fast input while a reliable proof is delayed', () => {
   const f=setup(transports.find(([game])=>game==='th03')[1]);
   try {
@@ -92,7 +115,8 @@ test('th03 still delivers fast input while a reliable proof is delayed', () => {
     const proof={type:'native-rollback-proof',frame:119,proof:123};
     const next={type:'native-rollback-input',frame:120,input:8};
     const charge={type:'native-charge',frame:120,sample:[0,0,-1,0]};
-    for(const message of [first,proof,next,charge])sender.send(JSON.stringify(message));
+    for(const message of [first,proof])sender.send(JSON.stringify(message));
+    sender.batchInputs(()=>{for(const message of [next,charge])sender.send(JSON.stringify(message));});
     const held=f.queues[1].splice(1,1)[0];
     assert.equal(held.fast,false);
     f.deliver(1);

@@ -20,11 +20,11 @@ export async function preparePc98CandidateInputs({root, game, directory, descrip
     for (const name of upstream.resources) {
       if (content.files.has(name)) continue;
       const music = /^bgm\/akyu\/(\d{2})\.opus$/.exec(name);
-      const item = music && descriptor.files[`ogg:${music[1]}.ogg`];
-      if (music && !item) throw Error(`${game}: published music input is missing: ${name}`);
+      // Album bodies are a Package component, not an input to its programs.
+      if (music) continue;
       const target = resolve(assets, name);
       await mkdir(dirname(target), {recursive:true});
-      await writeFile(target, music ? await readResource(item) : await readRuntime(name));
+      await writeFile(target, await readRuntime(name));
     }
   }
   return {assets, content};

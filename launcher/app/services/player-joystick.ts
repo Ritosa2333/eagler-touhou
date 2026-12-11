@@ -1,16 +1,24 @@
 import {touchMovementUsesJoystick, type TouchMovementMode} from '../../src/launcher/game-preferences.mts';
 /** Original .34 travel and .16 radial dead-zone; native adapters own thresholds. */
-export function bindPlayerJoystick({element, knob, allowed, movement, axes, schedule}: {
+export function bindPlayerJoystick({element, knob, allowed, movement, axes, schedule, flush}: {
   element: HTMLElement; knob: HTMLElement; allowed(): boolean; movement(): TouchMovementMode;
-  axes(x: number, y: number): void; schedule(): void;
+  axes(x: number, y: number): void; schedule(): void; flush(): void;
 }) {
   let pointer: number | null = null;
   const cleanup: (() => void)[] = [];
-  function on(type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'lostpointercapture', listener: (event: PointerEvent) => void) {
-    element.addEventListener(type, listener); cleanup.push(() => element.removeEventListener(type, listener));
+  function on(type: 'pointerdown' | 'pointermove' | 'pointerleave', listener: (event: PointerEvent) => void) {
+    element.addEventListener(type, listener);
+    cleanup.push(() => element.removeEventListener(type, listener));
   }
   function reset(sync = true) {
-    pointer = null; axes(0, 0); knob.style.transform = 'translate(-50%,-50%)'; element.classList.remove('active'); if (sync) schedule();
+    if (pointer === null) return;
+    const released = pointer;
+    pointer = null;
+    if (element.hasPointerCapture(released)) element.releasePointerCapture(released);
+    axes(0, 0);
+    knob.style.transform = 'translate(-50%,-50%)';
+    element.classList.remove('active');
+    if (sync) flush();
   }
   function update(event: PointerEvent) {
     if (event.pointerId !== pointer) return;
@@ -28,8 +36,16 @@ export function bindPlayerJoystick({element, knob, allowed, movement, axes, sche
     event.preventDefault(); pointer = event.pointerId; element.classList.add('active');
     try {element.setPointerCapture(event.pointerId);} catch {} update(event);
   });
-  on('pointermove', event => {if (pointer !== null) {event.preventDefault(); update(event);}});
-  const release = (event: PointerEvent) => {if (event.pointerId !== pointer) return; event.preventDefault(); reset();};
-  on('pointerup', release); on('pointercancel', release); on('lostpointercapture', release);
+  on('pointermove', event => {
+    if (event.pointerId !== pointer) return;
+    event.preventDefault(); update(event);
+  });
+  const release = (event: PointerEvent) => {if (event.pointerId === pointer) reset();};
+  const document = element.ownerDocument;
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    document.addEventListener(type, release, true);
+    cleanup.push(() => document.removeEventListener(type, release, true));
+  }
+  on('pointerleave', event => {if (!element.hasPointerCapture(event.pointerId)) release(event);});
   return {reset, dispose() {reset(false); for (const off of cleanup) off();}};
 }

@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import {createLocalReplay} from '../browser/local-replay.mjs';
 import {createNativeLocalReplay} from '../browser/local-replay-native.mjs';
 
+test('asynchronous native steps wait for assets and serialize pause commands',async()=>{
+  let callback,frame=0,time=0,finish,entered=0,serial=0;
+  const errors=[];
+  const player=createLocalReplay({inspect:()=>({stages:[{id:0}]}),open(){},stopLoop(){},
+    step(){entered++;return new Promise(resolve=>{finish=()=>{frame++;resolve(true);};});},
+    state:()=>({frame,total:10,ended:false,stage:0,startStage:0}),onError:error=>errors.push(error),
+    raf:fn=>{callback=fn;return ++serial;},cancel:()=>{callback=null;},now:()=>time,hidden:()=>false});
+  await player.command({action:'open',path:'story.rep'});
+  await callback(time=0);const pending=callback(time=17);assert.equal(entered,1);
+  let paused=false;const pause=player.command({action:'pause'}).then(()=>{paused=true;});
+  await Promise.resolve();assert.equal(paused,false);time=2000;finish();await pending;await pause;
+  assert.equal(frame,1);await callback(time=2017);assert.equal(entered,1);assert.deepEqual(errors,[]);player.close();
+});
+
+test('immediately resolved native steps retain sixty-hertz cadence',async()=>{
+  let callback,frame=0,time=0,serial=0;
+  const player=createLocalReplay({inspect:()=>({stages:[{id:0}]}),open(){},stopLoop(){},step:async()=>{frame++;return true;},
+    state:()=>({frame,total:100,ended:false,stage:0,startStage:0}),raf:fn=>{callback=fn;return ++serial;},cancel(){},now:()=>time,hidden:()=>false});
+  await player.command({action:'open',path:'story.rep'});
+  for(let n=0;n<=60;n++)await callback(time=n*1000/60);
+  assert.equal(frame,60);player.close();
+});
+
 function clock({bootstrap=0,prepare=async()=>{},openError=false,prepareTicks=0,relocate}={}) {
   let frame=0,ended=false,callback=null,serial=0,time=0,opens=0,stops=0,preparing=0;
   const reports=[],errors=[],paths=[],description={character:0,difficulty:1,stages:[{id:3,score:123456}]};

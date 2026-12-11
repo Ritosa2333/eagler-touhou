@@ -28,9 +28,7 @@ $cmakeGames = @(
 if ($cmakeGames.Count -eq 0) { throw 'Runtime build config declares no CMake products' }
 foreach ($game in $cmakeGames) {
     $entry = $runtimeBuildConfig.games.$game
-    if (-not $entry.variants.development -or -not $entry.variants.external) {
-        throw "$game CMake workspace build requires development and external Runtime variants"
-    }
+    if (-not $entry.variants.normal) { throw "$game normal Runtime profile is missing" }
 }
 if (-not $EmsdkDirectory) { $EmsdkDirectory = Get-EaglerWorkspacePath $workspaceLayout 'toolchains' 'emsdk' }
 $emsdk = (Resolve-Path -LiteralPath $EmsdkDirectory).Path
@@ -52,64 +50,15 @@ function Find-BuildTool([string] $Value, [string] $Name, [string] $VisualStudioP
 $CMake = Find-BuildTool $CMake 'CMake' 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 $Ninja = Find-BuildTool $Ninja 'Ninja' 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
 
-function Resolve-RuntimeBuildPlan([string] $Game, [string] $Variant, [string] $AssetRoot) {
-    $resolver = Join-Path $project 'scripts\resolve-runtime-build.mjs'
-    $resolverArgs = @($resolver, "--game=$Game", "--variant=$Variant", '--runtime-extension=')
-    if ($AssetRoot) { $resolverArgs += "--asset-root=$AssetRoot" }
-    $json = & node @resolverArgs
-    if ($LASTEXITCODE -ne 0) { throw "$Game/$Variant Runtime build profile resolution failed: $LASTEXITCODE" }
-    return $json | ConvertFrom-Json
+if ($EmbedLocalAssets -or $GameAssetDirectories -or $Th06AssetDirectory -or $Th07AssetDirectory) {
+    throw 'Game resources are installed by Launcher. Build programs without -EmbedLocalAssets, then pass resources to host.'
 }
-
-if (-not $GameAssetDirectories) { $GameAssetDirectories = @{} }
-$legacyAssetDirectories = @{
-    th06 = $Th06AssetDirectory
-    th07 = $Th07AssetDirectory
-}
-foreach ($game in $legacyAssetDirectories.Keys) {
-    if (-not $GameAssetDirectories.ContainsKey($game) -and $legacyAssetDirectories[$game]) {
-        $GameAssetDirectories[$game] = $legacyAssetDirectories[$game]
-    }
-}
-if (-not $EmbedLocalAssets -and $GameAssetDirectories.Count -gt 0) {
-    throw 'Asset directories require -EmbedLocalAssets'
-}
-$assetDirectories = @{}
-if ($EmbedLocalAssets) {
-    foreach ($game in $cmakeGames) {
-        $profile = $runtimeBuildConfig.games.$game
-        $directory = if ($GameAssetDirectories.ContainsKey($game) -and $GameAssetDirectories[$game]) {
-            [string]$GameAssetDirectories[$game]
-        } else {
-            Get-EaglerWorkspacePath $workspaceLayout ([string]$profile.workspaceRepository) 'assets'
-        }
-        $assetDirectories[$game] = (Resolve-Path -LiteralPath $directory).Path
-    }
-}
-
 foreach ($game in $cmakeGames) {
-    $variant = if ($EmbedLocalAssets) { 'development' } else { 'external' }
-    $profileAssetRoot = if ($EmbedLocalAssets) { $assetDirectories[$game] } else { $null }
-    $plan = Resolve-RuntimeBuildPlan $game $variant $profileAssetRoot
-    $source = Get-EaglerWorkspacePath $workspaceLayout $plan.workspaceRepository
-    if (-not (Test-Path -LiteralPath (Join-Path $source 'CMakeLists.txt') -PathType Leaf)) {
-        throw "Runtime source not found: $source"
-    }
-    # Source-only and playable development builds must never share a CMake cache.
-    # Reconfiguring one directory between TH_EXTERNAL_ASSETS=ON/OFF leaves the
-    # development host pointing at a runtime with no game archives.
-    $buildName = if ($EmbedLocalAssets) { 'build-web-eagler-default' } else { 'build-web-eagler-external' }
-    $build = Join-Path $source $buildName
-    $configureArguments = @(
-        '-S', $source, '-B', $build, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$Ninja",
-        @($plan.cmakeArguments)
-    )
-    & $emcmake $CMake @configureArguments
-    if ($LASTEXITCODE -ne 0) { throw "$game Web configure failed: $LASTEXITCODE" }
-    & $CMake --build $build --parallel $Parallel
+    $source = Get-EaglerWorkspacePath $workspaceLayout ([string]$runtimeBuildConfig.games.$game.workspaceRepository)
+    $build = Join-Path $source 'build-web-eagler-external'
+    & node (Join-Path $project 'scripts/build-runtime.mjs') "--game=$game" '--variant=normal' `
+        "--emsdk=$EmsdkDirectory" "--cmake=$CMake" "--ninja=$Ninja" "--jobs=$Parallel" `
+        "--build-directory=$build" '--thprac=off'
     if ($LASTEXITCODE -ne 0) { throw "$game Web build failed: $LASTEXITCODE" }
 }
-
-$kind = if ($EmbedLocalAssets) { 'playable local development' } else { 'source-only external-assets' }
-$labels = @($cmakeGames | ForEach-Object { $_.ToUpperInvariant() })
-Write-Host "$([string]::Join(', ', $labels)) $kind Web runtimes are ready."
+Write-Host 'Web programs are ready. Install original resources through Launcher.'

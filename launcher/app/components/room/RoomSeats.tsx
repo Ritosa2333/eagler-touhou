@@ -116,7 +116,7 @@ function RoomSeat({
               ? 100
               : state.preparation.status === 'preparing' && state.preparation.total
                 ? Math.round(((state.preparation.loaded || 0) / state.preparation.total) * 100)
-                : null,
+                : state.preparation.percent,
         }
       : seat?.resource;
   const resourceLabel = !resource
@@ -129,11 +129,13 @@ function RoomSeat({
           ? t('room.resourcesCancelled')
           : resource.status === 'importing'
             ? t('package.importingSimple')
-            : resource.stage === 'runtime'
-              ? t('room.preparingRuntime')
-              : resource.percent == null
-                ? t('room.preparingResources')
-                : t('room.peerDownloading', { percent: resource.percent });
+            : state.seat === index && state.preparation?.title && !state.preparation.total
+              ? state.preparation.title
+              : resource.stage === 'runtime'
+                ? t('room.preparingRuntime')
+                : resource.percent == null
+                  ? t('room.preparingResources')
+                  : t('room.peerDownloading', { percent: resource.percent });
   const resourceStopped = resource?.status === 'failed' || resource?.status === 'cancelled';
   const duel = state.product === 'th09mp';
   const ratingGame=ratingGameForProduct(state.product);

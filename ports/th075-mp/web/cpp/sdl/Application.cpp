@@ -38,7 +38,7 @@ bool Application::initialize(u32 scale){if(initialized)return true;// The host s
 // yield uses emscripten_sleep(0), whose timer can be deferred during mobile taps.
 SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY,"0");SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,"#canvas");if(!graphics.initialize(scale)){error=graphics.error;return false;}if(!fonts.initialize()){error=fonts.error;return false;}if(!audio.initialize(resources)){error=audio.error;return false;}mkdir("/save",0777);mkdir("/save/replay",0777);std::vector<u8> bytes;if(FileResources::read_file("/save/score.dat",bytes)&&!profile.load(bytes.data(),bytes.size())){error=profile.error;return false;}if(FileResources::read_file("/save/config.dat",bytes)&&!settings.load(bytes.data(),bytes.size())){error="Invalid config.dat";return false;}if(!FileResources::read_file("/save/config.dat",bytes)){settings.mappings[0].bindings={0xcb,0xcd,0xc8,0xd0,0x2c,0x2d,0x2e,0x2f,0x1c};settings.mappings[1].bindings={0x1e,0x20,0x11,0x1f,0x24,0x25,0x26,0x17,0x12};}audio.musicVolume=settings.musicVolume;audio.soundVolume=settings.soundVolume;loadingReplay.random.state=u32(std::time(nullptr));selection.difficulty=settings.difficulty;
  dialogueTexture=graphics.create_surface(1024,256);if(!FileResources::on_demand()&&(!prepare_battle_assets()||!warm_menu_images()))return false;initialized=true;sceneCode=0x2004;return enter(4);}
-bool Application::save_scores(){if(!initialized)return true;if(battle&&selection.mode==GameMode::Story&&battle->session.replayMode!=2&&battle->session.replayMode!=4)profile.store_spell_records(battle->simulation.rules);if(battle&&battle->session.replayMode!=2&&battle->session.replayMode!=4){for(u8 a=0;a<11;a++)for(u8 b=0;b<11;b++)profile.victories[a][b]=u32(battle->session.victories[a][b]);}auto b=profile.encode();if(!FileResources::write_file("/save/score.dat",b.data(),u32(b.size()))){error="Unable to save score.dat";return false;}auto cfg=settings.save();if(!FileResources::write_file("/save/config.dat",cfg.data(),u32(cfg.size()))){error="Unable to save config.dat";return false;}return true;}
+bool Application::save_scores(){if(!initialized||spectatorReplica)return true;if(battle&&selection.mode==GameMode::Story&&battle->session.replayMode!=2&&battle->session.replayMode!=4)profile.store_spell_records(battle->simulation.rules);if(battle&&battle->session.replayMode!=2&&battle->session.replayMode!=4){for(u8 a=0;a<11;a++)for(u8 b=0;b<11;b++)profile.victories[a][b]=u32(battle->session.victories[a][b]);}auto b=profile.encode();if(!FileResources::write_file("/save/score.dat",b.data(),u32(b.size()))){error="Unable to save score.dat";return false;}auto cfg=settings.save();if(!FileResources::write_file("/save/config.dat",cfg.data(),u32(cfg.size()))){error="Unable to save config.dat";return false;}return true;}
 void Application::release_battle(bool characters){
  if(battle)pendingSession=battle->session;
  battleRenderer.reset();
@@ -63,7 +63,7 @@ bool Application::enter(u8 next){scene=next;sceneStart=now;loaderReady=false;sce
 bool Application::restart(){if(!battle)return false;return_title();change(0x2203);return true;}
 bool Application::prepare_multiplayer(u32 seed,u8 first,u8 other,u8 firstCards,u8 otherCards,u8 difficulty){
  if(first>10||other>10||firstCards>8||otherCards>8||difficulty>3)return false;
- roomMatchSelection=false;playerSettings={};selection={};
+ spectatorReplica=false;roomMatchSelection=false;playerSettings={};selection={};
  selection.mode=GameMode::VersusCpu;selection.activePlayer=0;selection.character={first,other};selection.difficulty=difficulty;
  selection.firstSpell={u8(firstCards%3),u8(otherCards%3)};selection.secondSpell={u8(firstCards/3),u8(otherCards/3)};
  selection.alternatePalette[1]=first==other?1:0;selection.background=0;
@@ -71,6 +71,7 @@ bool Application::prepare_multiplayer(u32 seed,u8 first,u8 other,u8 firstCards,u
 }
 bool Application::prepare_multiplayer_selection(u32 seed,u8 difficulty){
  if(difficulty>3)return false;
+ spectatorReplica=false;
  // This direct transition to selection has no fade that reads the old frame.
  release_battle(true);
  if(captureTexture){graphics.destroy(captureTexture);captureTexture=0;}
@@ -105,6 +106,7 @@ bool Application::start_multiplayer_battle(u32 seed){
 }
 bool Application::show_replays(){release_battle(true);sceneCode=5;return enter(5);}
 bool Application::save_multiplayer_replay(){
+ if(spectatorReplica)return true;
  if(recording.rounds.empty())return roomMatchSelection;
  if(battle)finish_replay_round();choose_replay_name();save_replay_name();return error.empty();
 }

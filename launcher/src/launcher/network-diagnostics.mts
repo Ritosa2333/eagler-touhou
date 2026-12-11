@@ -443,11 +443,12 @@ export function createNetworkDiagnosticsState(options: NetworkDiagnosticsStateOp
         settle({ kind: "ws", good: false, value: options.translate("networkCheck.failed") });
       }
 
-      const turnPromise = relay ? probeTurnLatency(relay.iceServers).then(latency => {
+      const turnPromise = relay && turnServers(relay.iceServers).length ? probeTurnLatency(relay.iceServers).then(latency => {
         settle({ kind: "turn", good: latency < 180 ? true : null, value: options.translate("networkCheck.turnLatency", { latency }) });
       }).catch(error => {
         settle({ kind: "turn", good: false, value: options.translate(String(error).includes("unavailable") ? "networkCheck.unavailable" : "networkCheck.failed") });
-      }) : Promise.resolve(settle({ kind: "turn", good: false, value: options.translate("networkCheck.unavailable") }));
+      }) : Promise.resolve(settle({ kind: "turn", good: relay ? null : false,
+        value: options.translate(relay ? "networkCheck.undetermined" : "networkCheck.unavailable") }));
 
       const candidates = await candidatesPromise;
       const mapping = classifyIpv4Mapping(candidates);

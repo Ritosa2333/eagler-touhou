@@ -1,5 +1,6 @@
 // Each run retains its E?SV version while published v1 and v2 clients coexist.
 export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze({
+  th075mp: 0x50,
   th128mp: 0x48,
   th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th17mp: 0x47,
 });
@@ -23,7 +24,7 @@ export function parseSpectatorStageEvent(payload, marker, count) {
     if (payload.length !== 40 || !v.getUint32(32, true) || payload[38] || payload[39] ||
         !(payload[36] === 1 && !payload[37] || payload[36] === 2 && payload[37])) return null;
     event.checkpoint = v.getUint32(32, true); event.node = payload[36]; event.bossSlots = payload[37];
-  } else if (![3, 4].includes(event.kind) || payload.length !== 32) return null;
+  } else if (![3, 4, 5].includes(event.kind) || payload.length !== 32) return null;
   return event;
 }
 
@@ -33,7 +34,7 @@ export class SpectatorStageRelay {
     this.marker = marker; this.count = count; this.limits = limits;
     this.history = []; this.bytes = 0; this.frames = 0;
     this.session = 0n; this.version = 0; this.abi = this.next = this.stage = this.serial = this.checkpoint = 0;
-    this.timing = null; this.ended = false;
+    this.timing = null; this.ended = false;this.waiting=false;
     this.retainsRun = false;
     this.frameLimit = limits.historyFrames;
   }
@@ -47,6 +48,7 @@ export class SpectatorStageRelay {
           event.frame !== this.next || event.serial <= this.serial ||
           event.kind !== 1 && event.stage !== this.stage)) throw Error('spectator stage identity or order mismatch');
       if (!this.session && event.kind !== 1) throw Error('spectator stage initializer missing');
+      if (this.waiting && event.kind !== 1 && event.kind !== 3) throw Error('spectator match already ended');
       if (event.kind === 1) {
         if (this.session && event.frame <= this.checkpointFrame) throw Error('spectator stage did not advance');
         if (this.timing) {
@@ -76,6 +78,7 @@ export class SpectatorStageRelay {
         const replacement = this.timing ? [owned(this.timing), owned(payload)] : [owned(payload)];
         const bytes = replacement.reduce((sum, row) => sum + row.length, 0);
         if (bytes > this.limits.historyBytes) throw Error('spectator stage history limit');
+        this.waiting=false;
         this.history = replacement; this.bytes = bytes; this.frames = 0; this.retainsRun = retainsRun;
         this.frameLimit = this.limits.historyFrames;
         if (this.limits === SPECTATOR_STAGE_LIMITS) {
@@ -90,9 +93,10 @@ export class SpectatorStageRelay {
       if (event.kind === 2 && event.checkpoint !== this.checkpoint) throw Error('spectator node dependency mismatch');
       this.append(payload); this.serial = event.serial;
       if (event.kind === 3) this.ended = true;
-      return event.kind === 2 ? 'node' : 'end';
+      if (event.kind === 5) this.waiting = true;
+      return event.kind === 2 ? 'node' : event.kind===5?'segment-end':'end';
     }
-    if (!this.session || payload.length !== 24 + this.count * 12 || payload[0] !== 69 ||
+    if (this.waiting || !this.session || payload.length !== 24 + this.count * 12 || payload[0] !== 69 ||
         payload[1] !== this.marker || payload[2] !== 78 || payload[3] !== 80 || payload[4] !== 4 ||
         payload[5] !== 3 || payload[6] !== this.count || payload[7]) throw Error('invalid spectator stage payload');
     const input = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);

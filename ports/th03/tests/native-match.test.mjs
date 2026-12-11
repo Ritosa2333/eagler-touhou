@@ -4,6 +4,27 @@ import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
+import {createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
+
+test('spectator uses normalized confirmed inputs independently of the room autofire clock',()=>{
+ const calls=[];
+ const replica=createConfirmedReplica({
+  _th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,
+  _th03_classic_surrender:(...args)=>calls.push(['surrender',...args]),
+  _th03_classic_touch:(...args)=>calls.push(['touch',...args]),
+  _th03_classic_assist_pair:(...args)=>calls.push(['focus',...args]),
+  _th03_classic_charge_enable:value=>calls.push(['charge',value]),
+  _th03_classic_step_pair:(...args)=>{calls.push(['step',...args]);return 0;},
+ });
+ replica.step({inputs:[512,0],native:[0,32,0,0],appliedInputs:[512,0]});
+ assert.deepEqual(calls.at(-1),['step',0,32,0,0],'accepted native lanes take precedence over raw autofire input');
+ const before=calls.length;replica.step({inputs:[128,0],native:null});
+ assert.equal(calls.length,before,'a confirmed pause tick does not advance the native game');
+ replica.step({inputs:[0,0],native:[0,0,0,0],appliedInputs:[0,0],surrender:[1,true]});
+ assert.ok(calls.some(row=>row[0]==='surrender'&&row[1]===1&&row[2]===true));
+ assert.equal(replica.frame,3);
+ assert.throws(()=>replica.step({inputs:[0,0],native:[64,0,0,0],appliedInputs:[0,0]}),/原生确认输入/);
+});
 
 test('Japanese pause glyph keeps the strokes in 背 separate',()=>{
  const menu=createVersusPause(),rows=[];menu.advance([128,0],9,true);
@@ -79,7 +100,7 @@ for(const [mode,factory] of [['lockstep',createNativeMatch],['rollback',createRo
   const peers=channels.map((channel,seat)=>factory({seat,channel,sample:()=>512,
    options:seat?{rapid:false}:{},onError:error=>errors.push(error),engine:{
     HEAPU8:new Uint8Array(16),HEAP32:new Int32Array(4),
-    _th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>0,_th03_classic_assist_pair(){},
+    _th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>0,_th03_classic_paused:()=>0,_th03_classic_capture:()=>0,_th03_classic_assist_pair(){},
     _th03_classic_touch(){},_th03_classic_defer_audio(){},_th03_classic_speculative(){},
     _th03_semantic_replay_samples:()=>0,_th03_classic_audio_commands:()=>0,_th03_classic_audio_command_count:()=>0,
     _th03_classic_audio_commit:()=>0,_th03_classic_audio:()=>0,_th03_classic_audio_frames:()=>0,
@@ -190,14 +211,16 @@ test('battle stalls do not queue a long history of stale local controls',()=>{
  assert.deepEqual(sent.filter(m=>m.type==='native-rollback-input').map(m=>m.frame),[0]);
 });
 
-test('battle coalesces successive corrections and sends fresh input before replay',()=>{
- const events=[],confirmed=[];
- let clock=0,stepTime=0;
+for(const surrender of [0,1])test(`a scheduled correction preserves the paint tick (surrender=${surrender})`,()=>{
+ const events=[],confirmed=[],presentations=[];
+ const peerFrames=[];
+ let clock=0,stepTime=0,historical=0;
  const engine={HEAPU8:new Uint8Array(16),HEAP32:new Int32Array(4),_th03_classic_scene:()=>9,
-  _th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,_th03_classic_defer_audio(){},
+  _th03_classic_peer_frame(frame,cursor){peerFrames.push([frame,cursor]);},
+  _th03_classic_surrender_allowed:()=>surrender,_th03_classic_paused:()=>0,_th03_classic_defer_audio(){},
   _th03_classic_capture:()=>1,_th03_classic_restore(){events.push('restore');return 1;},
-  _th03_classic_touch(){},_th03_classic_assist_pair(){},_th03_classic_speculative(){},
-  _th03_classic_boundary:()=>0,_th03_classic_step_pair:()=>{clock+=stepTime;return 0;},_th03_classic_audio_commands:()=>0,
+  _th03_classic_touch(){},_th03_classic_assist_pair(){},_th03_classic_speculative(_speculative,replaying){historical=replaying;},
+  _th03_classic_boundary:()=>0,_th03_classic_step_pair:()=>{presentations.push(historical);clock+=stepTime;return 0;},_th03_classic_audio_commands:()=>0,
   _th03_classic_audio_command_count:()=>0,_th03_classic_audio_commit:()=>0,_th03_classic_audio:()=>0,
   _th03_classic_audio_frames:()=>0,_th03_semantic_replay_samples:()=>0};
  const channel={send:text=>events.push(JSON.parse(text).frame)};
@@ -208,8 +231,15 @@ test('battle coalesces successive corrections and sends fresh input before repla
  for(let i=0;i<8;i++)match.tick();
  for(const [frame,value] of [[2,8],[0,4],[1,4]])channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame,input:value})});
  assert.equal(match.frame,8);assert.equal(match.rollbacks,0);assert.deepEqual(confirmed,[]);
+ assert.equal(tasks.length,1,'incoming corrections coalesce into one recovery task');
  input=2;match.tick();
- assert.deepEqual(events,[0,1,2,3,4,5,6,7,8,'restore']);
+ assert.deepEqual(events,[0,1,2,3,4,5,6,7,8]);
+ assert.equal(match.frame,9,'the new game frame is available before recovery starts');
+ assert.equal(match.recovering,false);
+ assert.deepEqual(confirmed,[],'the pending correction blocks publication of stale confirmed state');
+ assert.deepEqual(presentations.splice(0),Array(9).fill(0),'forward prediction keeps the live display clock');
+ tasks.shift()();
+ assert.equal(events.at(-1),'restore');
  assert.equal(match.frame,4);assert.equal(match.rollbacks,1);assert.equal(match.recovering,true);
  assert.equal(tasks.length,1);
  assert.deepEqual(confirmed,[[0,[0,4]],[1,[0,4]],[2,[0,8]]]);
@@ -228,5 +258,10 @@ test('battle coalesces successive corrections and sends fresh input before repla
  tasks.shift()();
  assert.equal(match.frame,9);assert.equal(match.recovering,false);assert.equal(tasks.length,0);
  assert.deepEqual(confirmed.at(-1),[8,[2,4]]);
+ assert.ok(presentations.length&&presentations.every(replaying=>replaying===1),'all recovery slices use the historical display clock');
  assert.equal(events.filter(value=>value===8).length,1);
+ assert.ok(peerFrames.every(([,cursor])=>cursor===-1),'recovery cannot advance the visible opponent cursor');
+ peerFrames.length=0;stepTime=0;
+ for(let i=0;i<5;i++)match.tick();
+ assert.deepEqual(peerFrames,[[9,40],[10,48],[11,56],[12,64],[13,64]],'the display never reads an unconfirmed pose');
 });

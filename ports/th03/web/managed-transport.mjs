@@ -182,6 +182,7 @@ export function createManagedTransport(options, roles, fail, environment = globa
       label:'th03-inputs', readyState:'connecting',
       get bufferedAmount() { return route === 'rtc' ? peer.rtc?.bufferedAmount ?? 0 : data?.bufferedAmount ?? 0; },
       get transportStats() { return route === 'rtc' ? peer.rtc?.transportStats : {route:'relay'}; },
+      batchInputs(run) { return route === 'rtc' ? peer.rtc.batchInputs(run) : run(); },
       send(text) {
         if (closed || this.readyState !== 'open') throw Error('数据通道未打开');
         const bytes = encoder.encode(text);

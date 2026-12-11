@@ -3,6 +3,7 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:5185/');
+const useLocalPortraits = process.argv.includes('--local-portraits');
 const rating = {rating:2100, interval_halfwidth:160, status:'active', games:50, wins:30,
   opponents:8, connected_group:1, last_at:Date.UTC(2026, 10, 25)};
 const top = [{character:0,games:34},{character:1,games:12},{character:2,games:4}];
@@ -25,7 +26,8 @@ try {
   await page.setRequestInterception(true);
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (/^\/assets\/th09-portraits\/\d+\.webp$/.test(path)) return request.respond({status:200, contentType:'image/svg+xml',
+    if (useLocalPortraits && /^\/assets\/(th03|th075)-portraits\/\d+\.webp$/.test(path)) return request.continue();
+    if (/^\/assets\/(th03|th075|th09)-portraits\/\d+\.webp$/.test(path)) return request.respond({status:200, contentType:'image/svg+xml',
       body:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10"/></svg>'});
     if (!path.startsWith('/api/')) return request.continue();
     accountPaths.push(path);
@@ -39,12 +41,12 @@ try {
   const avatar = '.th09-character-avatar';
   const scope = '#rating-board-scope-trigger';
   const shown = selector => page.$eval(selector, node => node.getBoundingClientRect().width > 0);
-  const checkAvatar = async (selector, size) => {
+  const checkAvatar = async (selector, size, zoomed = true) => {
     const box = await page.$eval(selector, node => {
       const style = getComputedStyle(node);
       return [node.offsetWidth, node.offsetHeight, style.borderRadius, style.overflow, node.firstElementChild.offsetWidth > node.offsetWidth];
     });
-    assert.deepEqual(box, [size, size, '50%', 'hidden', true]);
+    assert.deepEqual(box, [size, size, '50%', 'hidden', zoomed]);
   };
   await page.setViewport({width:1707, height:819});
   await page.goto(new URL('ratings.html?lang=zh-CN', base), {waitUntil:'domcontentloaded'});
@@ -129,13 +131,30 @@ try {
   assert.equal(await page.$(compact), null);
   assert.equal(accountPaths.some(path => path.startsWith('/api/v1/profiles/')), false, 'no per-player requests are needed');
   await page.setViewport({width:1707,height:819});
-  for(const [game,name]of [['th03','博丽灵梦'],['th075','博丽灵梦']]){
-    await page.goto(new URL('ratings.html?lang=zh-CN&game='+game,base),{waitUntil:'domcontentloaded'});
-    await page.waitForSelector(main,{visible:true});
-    assert.ok((await page.$eval(rows,node=>node.textContent)).includes(name));
-    assert.ok(accountPaths.includes('/api/v1/'+game+'/ratings/board'));
-    assert.equal(new URL(await page.$eval('.rating-player-name',node=>node.href)).searchParams.get('game'),game);
-    assert.equal(await page.$('.rating-main-characters .th09-character-portrait'),null,'another game does not reuse th09 portraits');
+  for (const [game, count] of [['th03', 9], ['th075', 11]]) {
+    await page.goto(new URL('ratings.html?lang=zh-CN&game=' + game, base), {waitUntil:'domcontentloaded'});
+    await page.waitForSelector(main + ' img', {visible:true});
+    assert.ok((await page.$eval(rows, node => node.textContent)).includes('博丽灵梦'));
+    assert.ok(accountPaths.includes('/api/v1/' + game + '/ratings/board'));
+    assert.equal(new URL(await page.$eval('.rating-player-name', node => node.href)).searchParams.get('game'), game);
+    assert.deepEqual(await page.$$eval(rows + ':first-child td' + main + ' img', images => images.map(img => new URL(img.src).pathname)),
+      [0, 1, 2].map(id => `/assets/${game}-portraits/${id}.webp`));
+    await checkAvatar(main + ' ' + avatar, 24, false);
+    await page.click(scope);
+    await page.waitForSelector(option + ' ' + avatar, {visible:true});
+    assert.deepEqual(await page.$$eval(option + ' ' + avatar + ' img', images => images.map(img => new URL(img.src).pathname)),
+      Array.from({length:count}, (_, id) => `/assets/${game}-portraits/${id}.webp`));
+    if (useLocalPortraits) {
+      assert.deepEqual(await page.$$eval(option + ' ' + avatar + ' img', async images => Promise.all(images.map(async img => {
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+      }))), Array.from({length:count}, () => [256, 256]));
+    }
+    await checkAvatar(option + '[data-value="0"] ' + avatar, 26, false);
+    await page.keyboard.press('Escape');
+    await page.setViewport({width:390,height:819});
+    await checkAvatar(compact + ' ' + avatar, 20, false);
+    await page.setViewport({width:1707,height:819});
   }
-  console.log('PASS: th03, th075, th09 rankings, per-game character names, desktop and mobile');
+  console.log('PASS: th03, th075, th09 rankings, per-game character portraits, desktop and mobile');
 } finally {await browser.close();}

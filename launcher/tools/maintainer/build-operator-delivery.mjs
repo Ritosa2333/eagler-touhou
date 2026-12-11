@@ -85,8 +85,6 @@ try {
   await copyFile(profilePath, resolve(candidate, "operator-profile.json"));
   await copyFile(resolve(formalRelease, "verification-report.json"), resolve(candidate, "verification-report.json"));
 
-  await copyFile(resolve(assets, "nginx.migration-window.conf.example"),
-    resolve(candidate, "services/nginx/nginx.migration-window.conf.example"));
   await copyFile(resolve(assets, "nginx.final-https.conf.example"),
     resolve(candidate, "services/nginx/nginx.final-https.conf.example"));
   await copyFile(resolve(project, "../services/relay/deploy/relay.env.example"), resolve(candidate, "services/relay/relay.env.example"));
@@ -96,7 +94,6 @@ try {
   const mappings = [
     ["../services/turn/render-coturn-config.cjs", "services/turn/render-coturn-config.cjs"],
     ["../services/turn/turn.env.example", "services/turn/turn.env.example"],
-    ["scripts/verify-origin-cutover.mjs", "services/verify/verify-origin-cutover.mjs"],
     ["scripts/verify-hsts-cutover.mjs", "services/verify/verify-hsts-cutover.mjs"],
     ["tools/maintainer/verify-public-relay-fallback.mjs", "services/verify/verify-public-relay-fallback.mjs"],
     ["tools/maintainer/verify-public-targeted-relay.mjs", "services/verify/verify-public-targeted-relay.mjs"],

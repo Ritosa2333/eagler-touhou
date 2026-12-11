@@ -20,6 +20,7 @@ struct WorldStateEnemyCaptureTest {
         state.ResetEnemyCapture();
         state.enemyRanges={{{firstPrototype,firstPool},{secondPrototype,secondPool}}};
         state.ownedBytes=0;state.hashEnabled=hash;state.hashParts.clear();state.digest={};
+        state.externalUndo=false;state.undo.clear();
         state.good=state.journal.BeginFrame(0);CHECK(state.good);
     }
     static std::size_t Count(const WorldState& state){return state.enemyCount;}
@@ -137,7 +138,48 @@ void verify(WorldState& state,LinearOracle& oracle,bool hash){
     }
 }
 
+void restore_chain_gate(){
+    auto pool=std::make_unique<Pool>();std::array<EclVm,2> unknown;
+    std::array<std::unique_ptr<WorldState>,8> records;
+    for(auto& record:records)record=std::make_unique<WorldState>();
+    for(unsigned cycle=0;cycle<32;++cycle)for(bool callbacks:{false,true}){
+        std::vector<int> reference;
+        for(bool batched:{false,true}){
+            std::vector<EclVm*> owners;owners.push_back(&pool->prototype);
+            for(unsigned i=0;i<17;++i)owners.push_back(&pool->slots[i]);
+            for(auto& e:unknown)owners.push_back(&e);
+            std::vector<std::vector<unsigned char>> expected;
+            for(unsigned i=0;i<owners.size();++i){seed(*owners[i],cycle*100+i);expected.push_back(complete_bytes(*owners[i]));}
+            int scalar=int(cycle);std::vector<int> observations;
+            for(unsigned frame=0;frame<records.size();++frame){
+                auto& record=*records[frame];Access::Begin(record,&pool->prototype,pool->slots.data());record.Fields(scalar);
+                for(unsigned i=0;i<owners.size();++i){
+                    // Repeated, late-born, old-only and unknown owner paths.
+                    const bool writes=i==0||(i==1?frame>=3:i==2?frame==0||frame==7:i==3?frame==5:(i+frame*3+cycle)%5<2);
+                    if(writes){record.BeforeEnemy(*owners[i]);seed(*owners[i],10000+cycle*100+frame*20+i);}
+                }
+                scalar+=int(frame+7);
+                if(callbacks&&(frame==2||frame==5))record.AfterRestore([&]{observations.push_back(pool->prototype.primary.locals.integers[0]);});
+                CHECK(record.Seal());
+            }
+            std::array<WorldState*,8> chain;for(unsigned i=0;i<chain.size();++i)chain[i]=records[7-i].get();
+            if(batched)CHECK(WorldState::RestoreAll(chain.data(),chain.size()));
+            else for(auto* record:chain)CHECK(record->Restore());
+            CHECK(scalar==int(cycle));
+            for(unsigned i=0;i<owners.size();++i)CHECK(complete_bytes(*owners[i])==expected[i]);
+            if(!batched)reference=observations;else CHECK(observations==reference);
+            CHECK(!WorldState::RestoreAll(chain.data(),chain.size()));
+        }
+    }
+    WorldState state;seed(pool->prototype,42);Access::Begin(state,&pool->prototype,pool->slots.data());
+    state.BeforeEnemy(pool->prototype);seed(pool->prototype,99);CHECK(state.Seal());
+    const auto current=complete_bytes(pool->prototype);WorldState* duplicate[]{&state,&state};
+    CHECK(!WorldState::RestoreAll(duplicate,2));CHECK(complete_bytes(pool->prototype)==current);
+    CHECK(!WorldState::RestoreAll(nullptr,1));CHECK(WorldState::RestoreAll(nullptr,0));CHECK(state.Restore());
+    std::puts("Eight-checkpoint restore matches independent reverse undo for full bytes, cold/unknown owners, callback observations and consumed/duplicate rejection: PASS");
+}
 int main(){
+    restore_chain_gate();
     auto first=std::make_unique<Pool>(),second=std::make_unique<Pool>();EclVm external;
     const auto all=owners(*first,*second,external);
     CHECK(all.size()==265);

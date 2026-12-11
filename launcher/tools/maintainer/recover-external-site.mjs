@@ -24,7 +24,7 @@ function parseArgs(values) {
   }
   const allowed = new Set([
     "source", "runtime-release", "output", "profile", "games", "test-build",
-    "netplay-relay", "origin-migration",
+    "netplay-relay",
   ]);
   const unsupported = Object.keys(args).find(key => !allowed.has(key));
   if (unsupported) throw new Error(`unsupported argument: --${unsupported}`);
@@ -50,13 +50,6 @@ function resolveRelay(value, inherited) {
     throw new Error("--netplay-relay must be a plain ws:// or wss:// URL without credentials or fragment");
   }
   return url.href;
-}
-
-function resolveOriginMigration(value, inherited) {
-  if (value == null || value === "" || value === "inherit") return inherited || null;
-  if (["none", "disable"].includes(value)) return null;
-  if (value === "http-to-https") return { mode: "http-to-https" };
-  throw new Error("--origin-migration must be inherit, none/disable, or http-to-https");
 }
 
 function packageGenerationView(entry) {
@@ -124,13 +117,11 @@ for (const game of games) {
 }
 
 const relay = resolveRelay(args["netplay-relay"], sourceManifest.shared.netplayRelay);
-const originMigration = resolveOriginMigration(args["origin-migration"], sourceManifest.shared.originMigration);
 const featureConfig = resolve(tmpdir(), `eagler-touhou-maintainer-external-${randomUUID()}.json`);
 const recoveryContext = resolve(tmpdir(), `eagler-touhou-external-recovery-${randomUUID()}.json`);
 const candidate = resolve(dirname(output), `.${basename(output)}.recovery-${randomUUID()}`);
 const requestedOverrides = {
   netplayRelay: args["netplay-relay"] ?? "inherit",
-  originMigration: args["origin-migration"] ?? "inherit",
   testBuild: args["test-build"] ?? "0",
 };
 
@@ -144,7 +135,6 @@ try {
     }])),
     ...(relay ? { netplayRelay: relay } : {}),
     ...(sourceManifest.shared.gameDataFallback ? { gameDataFallback: sourceManifest.shared.gameDataFallback } : {}),
-    ...(originMigration ? { originMigration } : {}),
   }, null, 2)}\n`);
   await writeFile(recoveryContext, `${JSON.stringify({
     schema: "eagler-touhou/external-recovery-request/1",
@@ -167,7 +157,6 @@ try {
   const candidateManifest = validateSiteManifest(JSON.parse(await readFile(resolve(candidate, "site-manifest.json"), "utf8")));
   if (candidateManifest.shared.resourceMode !== RESOURCE_MODE_EXTERNAL ||
       (candidateManifest.shared.netplayRelay || null) !== relay ||
-      !isDeepStrictEqual(candidateManifest.shared.originMigration || null, originMigration) ||
       !isDeepStrictEqual(candidateManifest.shared.gameDataFallback || null, sourceManifest.shared.gameDataFallback || null)) {
     throw new Error("External deployment overrides were not materialized as requested");
   }
@@ -204,7 +193,6 @@ try {
     requestedOverrides,
     effectiveDeployment: {
       netplayRelay: relay,
-      originMigration,
       testBuild: args["test-build"] === "1",
     },
   };
@@ -215,7 +203,7 @@ try {
   await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), candidate], { cwd: project });
   await rename(candidate, output);
   const release = await verifyReleaseManifest(output);
-  console.log(JSON.stringify({ output, releaseId: release.releaseId, games, netplayRelay: relay, originMigration }));
+  console.log(JSON.stringify({ output, releaseId: release.releaseId, games, netplayRelay: relay }));
 } finally {
   await bestEffortCleanup(featureConfig, { force: true });
   await bestEffortCleanup(recoveryContext, { force: true });

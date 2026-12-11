@@ -2,7 +2,7 @@
 // Source identity for ports:check, and the Windows publish + stage entry.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,8 +46,23 @@ if (process.argv.includes("--print-inputs")) {
   process.exit(0);
 }
 
-execFileSync("dotnet", ["publish", "THSSS.Browser/THSSS.Browser.csproj", "-c", "Release"], {
+const installed = execFileSync('dotnet', ['--list-sdks'], {cwd: port, encoding: 'utf8'}).split(/\r?\n/)
+  .map(line => /^10\.[\d.]+\s+\[(.+)\]$/.exec(line)).filter(Boolean).at(-1);
+if (!installed) throw Error('thsss requires the .NET 10 SDK');
+const packs = resolve(installed[1], '..', 'packs');
+const host = process.platform === 'win32' ? 'win-x64' : 'linux-x64';
+const packRoots = ['Sdk', 'Node', 'Cache', ...(host === 'win-x64' ? ['Python'] : [])]
+  .map(kind => resolve(packs, `Microsoft.NET.Runtime.Emscripten.3.1.56.${kind}.${host}`));
+const versions = existsSync(packRoots[0]) ? readdirSync(packRoots[0]).filter(version => /^\d+\.\d+\.\d+$/.test(version)
+  && packRoots.every(root => existsSync(resolve(root, version, 'tools')))) : [];
+const version = versions.sort((a, b) => a.localeCompare(b, 'en', {numeric: true})).at(-1);
+if (!version) throw Error('Install the .NET 10 wasm-tools workload before building thsss');
+const publishArgs = ['publish', 'THSSS.Browser/THSSS.Browser.csproj', '-c', 'Release', `-p:_EmscriptenPackVersion=${version}`];
+if (process.env.EAGLER_THSSS_SKIP_ASSETS === '1') publishArgs.push('-p:StageGameAssets=false');
+if (process.env.THSSS_PUBLISH_DIR) publishArgs.push('-o', resolve(process.env.THSSS_PUBLISH_DIR));
+console.log(`thsss | Emscripten workload ${version}`);
+execFileSync("dotnet", publishArgs, {
   cwd: port,
   stdio: "inherit",
 });
-execFileSync("npm", ["run", "stage:eagler"], { cwd: port, stdio: "inherit" });
+execFileSync(process.execPath, ['THSSS.Browser/stage-eagler-runtime.mjs'], {cwd: port, stdio: 'inherit'});

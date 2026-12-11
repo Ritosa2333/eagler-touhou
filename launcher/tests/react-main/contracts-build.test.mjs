@@ -132,8 +132,8 @@ test('published-only Node distribution reads contracts and worker without source
   await cp(resolve(cold, 'lib/node-runtime.mjs'), resolve(distribution, 'lib/node-runtime.mjs'));
   await cp(resolve(cold, 'lib/shared-contract-sources.mjs'), resolve(distribution, 'lib/shared-contract-sources.mjs'));
   await cp(built.contractsDirectory, resolve(distribution, 'assets/contracts'), {recursive: true});
-  const result = JSON.parse(await run(distribution, `import{readFile}from'node:fs/promises';import{DEFAULT_PRODUCT_ID}from'./lib/contracts/product-catalog.mjs';import{resolveRuntimeGenerationWorkerSource,ensureContractsBuild}from'./lib/contracts-build.mjs';console.log(JSON.stringify({product:DEFAULT_PRODUCT_ID,worker:(await readFile(await resolveRuntimeGenerationWorkerSource(),'utf8')).includes('EaglerRuntimeGenerations'),mode:(await ensureContractsBuild()).mode}));`, {EAGLER_FRONTEND: 'react'}));
-  assert.deepEqual(result, {product: 'th06', worker: true, mode: 'prebuilt'});
+  const result = JSON.parse(await run(distribution, `import{readFile}from'node:fs/promises';import{DEFAULT_PRODUCT_ID}from'./lib/contracts/product-catalog.mjs';import{SITE_MANIFEST_SCHEMA}from'./lib/contracts/site-manifest.mjs';import{legacyPreloadPath}from'./lib/contracts/legacy-preload.mjs';import{resolveRuntimeGenerationWorkerSource,ensureContractsBuild}from'./lib/contracts-build.mjs';console.log(JSON.stringify({product:DEFAULT_PRODUCT_ID,host:SITE_MANIFEST_SCHEMA,legacy:legacyPreloadPath('th07','th07.data'),worker:(await readFile(await resolveRuntimeGenerationWorkerSource(),'utf8')).includes('EaglerRuntimeGenerations'),mode:(await ensureContractsBuild()).mode}));`, {EAGLER_FRONTEND: 'react'}));
+  assert.deepEqual(result, {product: 'th06', host:'eagler-touhou/site-manifest/1',legacy:true,worker: true, mode: 'prebuilt'});
   for (const path of ['src', 'node_modules', 'lib/frontend-assets.mjs', '.cache']) assert.equal(existsSync(resolve(distribution, path)), false);
 });
 

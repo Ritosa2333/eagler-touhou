@@ -105,7 +105,6 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
       interactive={false}
       onSelect={inactive}
       onActivate={inactive}
-      guideHref={null}
       rankingsHref={base + TH09_RATINGS_DOCUMENT.file}
       onNetwork={inactive}
       roomTools={<LobbyRoomTools disabled />}

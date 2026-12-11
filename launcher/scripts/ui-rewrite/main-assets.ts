@@ -26,19 +26,19 @@ export function mainAssets(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const pathname = req.url?.split('?')[0];
         const asset = pathname?.startsWith(deployment.mountPath) ? pathname.slice(deployment.mountPath.length) : '';
-        const privateImage = asset.startsWith('assets/th09-portraits/') ? privateFrontendAssetSource(asset) : null;
+        const privateImage = privateFrontendAssetSource(asset);
         if (privateImage && existsSync(privateImage)) {
           res.setHeader('Content-Type','image/webp');res.setHeader('Cache-Control','no-cache');res.end(readFileSync(privateImage));return;
         }
         // publicDir is disabled: serve the same explicit static asset inventory
         // in development that closeBundle copies into the production artifact.
-        if (['migrate.html', 'compatibility.html', 'compatibility.en.html', 'compatibility.ja.html'].includes(asset)) {
+        if (['compatibility.html', 'compatibility.en.html', 'compatibility.ja.html'].includes(asset)) {
           res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');res.end(readFileSync(resolve(root,'public',asset)));return;
         }
-        if ((asset.startsWith('assets/') || asset.startsWith('content/')) && STATIC_FRONTEND_PACKAGE_FILES.includes(asset)) {
+        if (/^(assets|content|vendor)\//.test(asset) && STATIC_FRONTEND_PACKAGE_FILES.includes(asset)) {
           try {
             const source = resolvePublicOrRepositorySource(asset);
-            res.setHeader('Content-Type', asset.endsWith('.html') ? 'text/html; charset=utf-8' : asset.endsWith('.mjs') ? 'application/javascript' : asset.endsWith('.svg') ? 'image/svg+xml' : asset.endsWith('.png') ? 'image/png' : asset.endsWith('.webp') ? 'image/webp' : asset.endsWith('.ico') ? 'image/x-icon' : 'application/octet-stream');
+            res.setHeader('Content-Type', asset.endsWith('.html') ? 'text/html; charset=utf-8' : /\.m?js$/.test(asset) ? 'application/javascript' : asset.endsWith('.svg') ? 'image/svg+xml' : asset.endsWith('.png') ? 'image/png' : asset.endsWith('.webp') ? 'image/webp' : asset.endsWith('.ico') ? 'image/x-icon' : 'application/octet-stream');
             res.setHeader('Cache-Control', 'no-cache');
             res.end(readFileSync(source));
           } catch (error) {next(error);}

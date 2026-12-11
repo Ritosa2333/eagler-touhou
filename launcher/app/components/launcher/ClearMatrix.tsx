@@ -6,7 +6,7 @@ import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {Popover, PopoverContent, PopoverTrigger} from '../../ui/popover';
 import {useLocale, type Translate, type UiMessageKey} from '../../i18n';
-import {bookGameArtwork} from './game-book-artwork';
+import {bookGameArtwork} from './book-artwork';
 import '../../ui/menu-motion.css';
 import './clear-matrix.css';
 
@@ -125,6 +125,8 @@ export function ClearMatrix(props: MatrixProps) {
   const works = 'works' in props ? props.works : [];
   const chooseWork = 'onSelectWork' in props ? props.onSelectWork : undefined;
   const progress = work?.progress.filter(item => !item.mode || item.mode === mode) ?? [];
+  const definition = work && PRODUCT_GAMES[work.game];
+  const matrix = definition && 'scoreMatrix' in definition ? definition.scoreMatrix : undefined;
   const selected = !interactive ? undefined : selection && progress.includes(selection) ? selection :
     progress.reduce<SaveProgress | undefined>((best, item) =>
       !best || (item.playCount ?? 0) > (best.playCount ?? 0) ? item : best, undefined);
@@ -149,8 +151,8 @@ export function ClearMatrix(props: MatrixProps) {
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users can scroll the matrix on narrow screens. */}
       <section className="clear-matrix-scroll" aria-label={t('game.clearProgress')} tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">{t(work ? 'game.matrixLoadout' : 'game.matrixWork')}</th>
-            {options.map(difficulty => <th key={difficulty} scope="col" data-difficulty={difficulty}>{difficultyName[difficulty]}</th>)}
+          <thead><tr><th scope="col">{matrix?.rowLabel ?? t(work ? 'game.matrixLoadout' : 'game.matrixWork')}</th>
+            {matrix ? matrix.columns.map(column => <th key={column.value} scope="col">{column.label}</th>) : options.map(difficulty => <th key={difficulty} scope="col" data-difficulty={difficulty}>{difficultyName[difficulty]}</th>)}
           </tr></thead>
           <tbody>
             {workRows.map(entry => {
@@ -165,11 +167,17 @@ export function ClearMatrix(props: MatrixProps) {
                   : <td className="clear-unread-state" colSpan={options.length}>{t('profile.clear.unread')}</td>}
               </tr>;
             })}
-            {work && groups.length === 0 && <tr>
+            {matrix?.rows.map(row => <tr key={row.value}><th scope="row">{row.label}</th>{matrix.columns.map(column => {
+              if (!row.columns.includes(column.value)) return <td key={column.value} aria-label="—"/>;
+              const item=progress.find(record=>record.character===row.value&&record.shot===column.value);
+              return <MatrixCell key={column.value} difficulty="normal" records={item?[item]:[]} active={!!item&&selected===item} showUnread
+                onSelect={item&&interactive ? ()=>setSelected(item) : undefined}/>;
+            })}</tr>)}
+            {work && !matrix && groups.length === 0 && <tr>
               <th scope="row">{t('profile.clear.unread')}</th>
               {options.map(difficulty => <MatrixCell key={difficulty} difficulty={difficulty} records={[]} showUnread/>)}
             </tr>}
-            {work && groups.map(([character, shots]) => {
+            {work && !matrix && groups.map(([character, shots]) => {
               const namedBranches = gameLoadouts(work.game).some(item => item.character === character && item.selection?.length === 2);
               const grouped = shots.size > 1 && (letterShots.has(work.game) || namedBranches);
               const entries = [...shots].sort(([left], [right]) => (left ?? -1) - (right ?? -1));
@@ -197,11 +205,11 @@ export function ClearMatrix(props: MatrixProps) {
         </table>
       </section>
       <div className="clear-matrix-legend">{Object.entries(statusLabels)
-        .filter(([status]) => (work || status !== 'unread') && (showUnattempted || status !== 'not-attempted'))
+        .filter(([status]) => (!matrix || status !== 'one-credit') && (work || status !== 'unread') && (showUnattempted || status !== 'not-attempted'))
         .map(([status, label]) =>
         <span key={status}><i className="clear-mark" data-status={status} aria-hidden="true"/>{t(label)}</span>)}</div>
     </div>
     {work && selected && renderDetails?.(selected,
-      loadoutLabel(work.game, selected.character, selected.shot, t) + ' | ' + difficultyName[selected.difficulty])}
+      matrix ? `${matrix.rowLabel} ${selected.character + 1} / ${Number(selected.shot) + 1}` : loadoutLabel(work.game, selected.character, selected.shot, t) + ' | ' + difficultyName[selected.difficulty])}
   </>;
 }

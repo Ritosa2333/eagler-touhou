@@ -8,7 +8,7 @@ const {renderLocalReplayShell}=await import(pathToFileURL(resolve(process.env.EA
 const game='th10';
 const presentationLab=process.argv.includes('--presentation-lab');
 const out=process.env.EAGLER_RUNTIME_OUTPUT?resolve(process.env.EAGLER_RUNTIME_OUTPUT):presentationLab?resolve(root,'artifacts/presentation-lab/runtime'):resolve(root,'build-eagler');
-const buildRoot=resolve(root,'web/artifacts',presentationLab?'presentation-lab':'sdl3');
+const buildRoot=process.env.TH10_OUTPUT?resolve(process.env.TH10_OUTPUT):resolve(root,'web/artifacts',presentationLab?'presentation-lab':'sdl3');
 const fonts=process.env.EAGLER_FONT_ROOT;
 if(!fonts)throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 const hash=b=>createHash('sha256').update(b).digest('hex');

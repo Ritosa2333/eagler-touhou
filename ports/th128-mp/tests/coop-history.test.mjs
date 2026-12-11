@@ -16,3 +16,13 @@ for(const players of [2,3])test(`sealed ${players}-seat cooperation replay and n
  for(const variant of [{...file,schema:'th128-mp-replay/1'},{...file,held:file.held.slice(0,-1)},{...file,header:{...file.header,schema:'th128-mp-history/1'}}])await assert.rejects(readMultiplayerReplay(new TextEncoder().encode(JSON.stringify(variant)),build));
  const mismatch=createTh128SpectatorDecoder({build,matchId,expectedRules:makeCoopRules({...old.rules,challengeMode:false})});mismatch.announce(wire.announce());await assert.rejects(mismatch.accept(head));
 });
+
+test('replays can use the previous soundtrack-inclusive resource hash without allowing it in a live timeline',async()=>{
+ const rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId,epoch:1,players:3,route:'A',difficulty:1,
+  challengeMode:false,inputDelay:0,rollbackWindow:2,seed:482,...build});
+ const log=await createConfirmedHistory({rules,allowedMask:763});
+ log.seal('completed');
+ const current={...build,resourceSHA256:'b'.repeat(64),legacyResourceSHA256:build.resourceSHA256};
+ assert.equal((await readMultiplayerReplay(log.replayBytes(),current)).header.rules.resourceSHA256,build.resourceSHA256);
+ await assert.rejects(openConfirmedTimeline(log.header,current),/resource mismatch/);
+});

@@ -35,15 +35,23 @@ async function requireDirectory(path, label) {
   return path;
 }
 
-async function preparedAlternativeReady(gameRoot, alternative, markerFiles = alternative?.markerFiles) {
-  if (!alternative?.directory || !Array.isArray(markerFiles) || !markerFiles.length) return false;
+async function preparedAlternativeReady(gameRoot, alternative, additionalMarkers) {
+  if (!alternative?.directory) return false;
   const root = resolve(gameRoot, alternative.directory);
-  for (const marker of markerFiles) {
-    let info;
-    try { info = await stat(resolve(root, marker)); } catch { return false; }
-    if (!info.isFile() || info.size <= 0) return false;
+  const markerSets = [additionalMarkers, alternative.markerFiles, ...(alternative.legacyMarkerFiles || [])];
+  for (const markers of markerSets) {
+    if (!markers?.length) continue;
+    let ready = true;
+    for (const marker of markers) {
+      const info = await stat(resolve(root, marker)).catch(() => null);
+      if (!info?.isFile() || info.size <= 0) {
+        ready = false;
+        break;
+      }
+    }
+    if (ready) return true;
   }
-  return true;
+  return false;
 }
 
 export function hostWorkspacePaths(root, games) {
@@ -82,8 +90,7 @@ export async function inspectHostWorkspace(root, { music = ["midi", "ogg"], game
       await requireFile(resolve(layout.games[game], name), `${game.toUpperCase()} ${name}`);
     }
     const markers = game === "th13" ? TH13_PREPARED_CONTENT_MARKERS : undefined;
-    const prepared = await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative, markers) ||
-      (game === "th13" && await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative));
+    const prepared = await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative, markers);
     if (modes.includes("ogg") && !prepared) {
       for (const name of declaration.oggSourceFiles || []) {
         await requireFile(resolve(layout.games[game], name), `${game.toUpperCase()} OGG source ${name}`);

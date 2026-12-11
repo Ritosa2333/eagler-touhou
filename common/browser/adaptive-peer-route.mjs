@@ -679,6 +679,9 @@ export function createAdaptivePeerRoute(options) {
     return {
         beginStartup() {
             startup = true;
+            // The relay starts every survey with serial 1. A later run may reuse
+            // this peer, so the previous run's dedupe marker must not swallow it.
+            standbySerial = 0;
             if (!started) {
                 started = true;
                 lastTick = now();

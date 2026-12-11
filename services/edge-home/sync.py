@@ -170,7 +170,9 @@ def download_resource(source, relative, entry, origins, destination, local_sourc
         if not origin.startswith('https://'):
             raise ValueError('HTTPS resource origin required')
         try:
-            with OPENER.open(origin + '/' + urllib.parse.quote(relative), timeout=120) as response:
+            request = urllib.request.Request(origin + '/' + urllib.parse.quote(relative),
+                                             headers={'User-Agent': 'curl/8.14.1'})
+            with OPENER.open(request, timeout=120) as response:
                 if response.status != 200 or int(response.headers.get('Content-Length', -1)) != entry['bytes']:
                     continue
                 with destination.open('wb') as output:
@@ -518,7 +520,8 @@ def prepare_import_only_files(files, source):
             ids.update(id for id, file in descriptor['files'].items() if file.get('target') == data_target)
             for component in descriptor['components'].values():
                 kind = component['type']
-                if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):
+                if (kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav')
+                        or kind == 'resource' and descriptor.get('runtimeRequirement', {}).get('th075Resources') == 1):
                     ids.update(component.get('files', []))
                     ids.update(entry['file'] for entry in component.get('entries', []))
             descriptor_url = '/' + name.lstrip('/')

@@ -155,3 +155,48 @@ test('TH075 keeps the Wasm abort and configuration without reentering the core',
   assert.equal(api.report().gameState.music,'none');
   assert.equal(api.report().wasmMemoryBytes,256);
 });
+
+test('shared reporter leaves known interruptions to existing title lifecycle across all its consumers',()=>{
+  const messages=[
+    'Confirmed peer input stopped advancing',
+    'Confirmed peer input stopped advancing (seat 0, next 42, confirmed [41,30,-1], peer next [42,31,-1], capture 41, sent 10, recv 9, repair 0, queued 0, screen 2->2)',
+    'Peer session handshake timed out','Peer transport disconnected','RTC peer P2 disconnected',
+    'RTC peer P3 ICE restart exhausted','RTC peer P2 standby path unavailable',
+    'WebRTC transport replacement timed out','WebRTC transport replacement failed',
+    'WebRTC connection unavailable','WebRTC connection unavailable; WebSocket gameplay fallback is disabled',
+    'WebRTC signaling unavailable','WebSocket relay error','WebSocket relay session ended',
+    'Spectator relay error','Spectator relay closed','Spectator fell too far behind',
+    '运行中断：Confirmed peer input stopped advancing',
+  ];
+  for(const game of ['th075','th12','th14','th15']) {
+    const {api,shown,requests,listeners}=fixture(game,true);
+    for(const message of messages) {
+      api.fatal(new Error(message));
+      listeners.get('unhandledrejection')({reason:new Error(message)});
+    }
+    assert.equal(api.report(),undefined,game);assert.equal(shown.length,0,game);
+    if(game==='th075')assert.equal(requests.length,0,'interruptions need no crash metadata');
+    api.fatal(new Error('Missing resource: data/system/selectbg.dat'));
+    assert.equal(shown.length,1,'later genuine errors remain visible');
+    assert(api.report().logs.some(l=>l.level==='warn'));
+  }
+});
+
+test('explicit task retirement is quiet, but generic aborts and protocol failures remain errors',()=>{
+  for(const message of ['EAGLER_RUNTIME_SESSION_SUPERSEDED','Managed TH128 multiplayer resources were retired','标题已关闭']) {
+    const {api,shown}=fixture();const error=new Error(message);error.name='AbortError';api.fatal(error);
+    assert.equal(shown.length,0);assert.equal(api.report(),undefined);
+  }
+  for(const message of ['Invalid peer packet','Peer gameplay contracts differ','Peer changed a confirmed input',
+    'Invalid peer seat','Peer receive queue limit exceeded','RTC peer P2 control channel error',
+    'Unknown netplay failure','Missing resource: data/system/selectbg.dat','Confirmed peer input stopped advancing unexpectedly']) {
+    const {api,shown}=fixture();api.fatal(new Error(message));assert.equal(shown.length,1,message);
+  }
+  for(const source of ['wasm-abort','runtime-fatal']) {
+    const {api,shown}=fixture();const error=new Error('Peer transport disconnected');
+    if(source==='runtime-fatal')error.name='RuntimeError';api.fatal(error,{source});
+    assert.equal(shown.length,1,'actual engine abort must not be hidden by network wording');
+  }
+  const {api,shown}=fixture();const error=new Error('User cancelled an unknown operation');error.name='AbortError';api.fatal(error);
+  assert.equal(shown.length,1);
+});

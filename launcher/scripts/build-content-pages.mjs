@@ -173,10 +173,10 @@ export async function buildContentPages({project = defaultProject, check = false
     }
     await emit(catalogPath, JSON.stringify(catalog, null, 2) + '\n', `${locale} document messages are stale; run bun run build:content`);
   }
-  const migrationTokens=await readFile(resolve(project,'app/ui/tokens.css'),'utf8');
+  const themeTokens=await readFile(resolve(project,'app/ui/tokens.css'),'utf8');
   const compatibilityPath = resolve(project, 'public/compatibility.html');
   const documentControls = await readFile(resolve(project, 'app/ui/document-controls.css'), 'utf8');
-  const compatibilitySource = compatibilityThemeHtml(await readFile(compatibilityPath, 'utf8'), migrationTokens, documentControls);
+  const compatibilitySource = compatibilityThemeHtml(await readFile(compatibilityPath, 'utf8'), themeTokens, documentControls);
   await emit(compatibilityPath, compatibilitySource, 'Compatibility theme is stale; run npm run build:content');
   const compatibilityText = await loadCompatibilityTranslations();
   for (const locale of ['en', 'ja']) {
@@ -185,13 +185,6 @@ export async function buildContentPages({project = defaultProject, check = false
   }
   const brandModule=await readFile(resolve(project,'lib/site-brand.mjs'),'utf8');
   await emit(resolve(project,'public/assets/site-brand.mjs'),brandModule+'\ninitializeStaticSiteBrand(document,import.meta.url);\n',"Site brand initializer is stale; run npm run build:content");
-  const migrationPath=resolve(project,'public/migrate.html');
-  const brandFallback=Buffer.from((await readFile(resolve(project,'public/assets/brand/face-F02B.svg'),'utf8')).replace(/\r\n?/g,'\n')).toString('base64');
-  const migration=(await readFile(migrationPath,'utf8'))
-    .replace(/<style id="siteTheme">[\s\S]*?<\/style>/,()=>'<style id="siteTheme">'+migrationTokens+'</style>')
-    .replace(/<script id="siteBrand">[\s\S]*?<\/script>/,()=>'<script id="siteBrand">(function(){'+brandModule.replace(/^export /gm,'')+'\ninitializeStaticSiteBrand(document,new URL("assets/site-brand.mjs",document.baseURI).href);})();</script>')
-    .replace(/<img[^>]*data-site-brand[^>]*>/,image=>image.replace(/src="[^"]*"/,'src="data:image/svg+xml;base64,'+brandFallback+'"'));
-  await emit(migrationPath,migration,"Migration theme is stale; run npm run build:content");
   if (!quiet) console.log(`Content pages: ${check ? "PASS" : "built"} (FAQ + First-use Notice + Multiplayer Guide + Compatibility)`);
   } finally {await release();}
 }

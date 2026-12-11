@@ -1,5 +1,4 @@
 import {installedGamePlayable} from './metadata';
-import {usesLazyResources, resourcePreparationModes} from './resource-preparation';
 import {gameIdForProduct} from '../../src/contracts/product-catalog.mts';
 import {createNetworkActivityTracker, type NetworkActivitySnapshot} from '../../src/launcher/network-activity.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
@@ -72,16 +71,13 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       if (!acquisition.getMetadata().siteManifest) {try {await options.metadataReady();} catch {}}
       if (!context.isCurrent()) return;
       const gameVersion = acquisition.getGameVersion(game);
-      if (!resourcePreparationModes(context.product, acquisition.getMetadata().siteManifest).length) throw Error(t('room.resourcesUnavailable'));
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
-      const lazy = () => gameVersion === 'original' && usesLazyResources(context.product, acquisition.getMetadata().siteManifest, installed, acquisition.getResourceMode?.(context.product));
-      if (!lazy() &&
-          !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
+      if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
         await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
         installed = await acquisition.readCurrent(game, {gameVersion});
-        if (!lazy() && !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+        if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
       }
       if (!context.isCurrent()) return;
       // Publication is a hint read; canonical committed generation stays authority.

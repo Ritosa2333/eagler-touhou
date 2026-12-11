@@ -13,12 +13,23 @@
 #pragma clang diagnostic ignored "-Wimplicit-fallthrough"
 #pragma clang diagnostic ignored "-Wshadow"
 #pragma clang diagnostic ignored "-Wtautological-compare"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #pragma clang diagnostic pop
 
 #include "AudioDevice.hpp"
+#include <eagler/audio/MusicFile.hpp>
 #if TH_ENABLE_THPRAC
 #include "BgmPitch.hpp"
 #endif
@@ -607,6 +618,13 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
 void AudioDevice::open_stream(const BgmEntry& entry) {
     Impl& a = *impl;
     Impl::Stream& s = a.stream;
+    if (!a.music_on) {
+        const auto guard = a.lock();
+        s.close();
+        s.entry = entry;
+        error.clear();
+        return;
+    }
     const u32 block = std::max<u32>(1, entry.block_align);
     const u64 frames = u64(entry.size) / block;
     auto next = std::make_unique<Impl::TrackSource>();
@@ -653,6 +671,13 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     }
     if (!opened) {
         const std::string path = music_directory + "/" + stem_of(entry.name) + ".ogg";
+        if (eagler::audio::music_file_missing(path.c_str())) {
+            const auto guard = a.lock();
+            s.close();
+            s.entry = entry;
+            error.clear();
+            return;
+        }
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, entry.channels, entry.sample_rate);
 #if defined(TH16_DEVICE_AUDIO)
         if (FILE* file = std::fopen(path.c_str(), "rb")) {

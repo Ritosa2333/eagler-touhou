@@ -66,7 +66,7 @@ def validate_catalog(catalog):
     return catalog
 
 
-def catalog(config):
+def catalog_source(config):
     source = Path(config['source']).resolve(strict=True)
     metadata = {}
 
@@ -89,23 +89,50 @@ def catalog(config):
             raise ValueError('Conflicting resource: ' + path)
         files[path] = value
 
+    def declaration(entry, original, directory=''):
+        for item in entry.get('parts') or [entry]:
+            add(str(PurePosixPath(directory) / item['source'].lstrip('/')), item, original)
+
     for game in manifest['games'].values():
         if package := game.get('package'):
             relative = PurePosixPath(package['descriptor'])
             if relative.is_absolute() or '..' in relative.parts:
                 raise ValueError('Invalid package path')
             descriptor = document(str(relative))
-            original = {descriptor.get('runtimeRequirement', {}).get('dataFile')}
+            requirement = descriptor.get('runtimeRequirement', {})
+            original = {requirement.get('dataFile'), *requirement.get('dataFiles', [])}
             for component in descriptor['components'].values():
                 kind = component['type']
-                if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):
+                if (kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav')
+                        or kind == 'resource' and requirement.get('th075Resources') == 1):
                     original.update(component.get('files', []))
                     original.update(entry['file'] for entry in component.get('entries', []))
             for key, entry in descriptor['files'].items():
-                add(entry['source'], entry, key in original)
+                declaration(entry, key in original)
         for language in game.get('languages', []):
             if pack := language.get('pack'):
                 add(pack['url'], pack, False)
+        if packs := game.get('th128LanguagePacks'):
+            for relative in dict.fromkeys([*packs.get('normal', {}).values(), packs.get('multiplayer')]):
+                if not relative:
+                    continue
+                path = resource_path(relative).lstrip('/')
+                if not (source / path).is_file() and config.get('th128LanguageInventory'):
+                    published = read(config['th128LanguageInventory'])
+                    directory = '/' + str(PurePosixPath(path).parent) + '/objects/'
+                    matching = {key: entry for key, entry in published.items()
+                                if key == '/' + path or key.startswith(directory)}
+                    if '/' + path not in matching or len(matching) < 2:
+                        raise ValueError('Incomplete language inventory: ' + path)
+                    for key, entry in matching.items():
+                        add(key.lstrip('/'), entry, False)
+                    continue
+                pack = document(path)
+                if (pack.get('schema') != 'eagler-touhou/th128-language/1' or pack.get('game') != 'th128'
+                        or pack.get('revision') != PurePosixPath(path).parent.name):
+                    raise ValueError('Invalid language package: ' + path)
+                add(path, dict(bytes=len(metadata[path]), sha256=hashlib.sha256(metadata[path]).hexdigest()), False)
+                declaration(pack['file'], False, str(PurePosixPath(path).parent))
     for entry in document('deployment.json')['files']:
         if entry['path'].startswith('runtime/') and '/fonts/' in entry['path']:
             add(entry['path'], entry, False)
@@ -113,10 +140,26 @@ def catalog(config):
     validate_catalog(result)
     if source != Path(config['source']).resolve() or any((source / p).read_bytes() != data for p, data in metadata.items()):
         raise RuntimeError('Authority changed during catalog preparation')
+    return result
+
+
+def catalog(config):
+    result = catalog_source(config)
+    sources = config.get('additionalSources', [])
+    if not isinstance(sources, list) or len(sources) > 3:
+        raise ValueError('Invalid additional active resource sources')
+    for source in sources:
+        extra = catalog_source({**config, 'source': source})
+        for path, entry in extra['files'].items():
+            if path in result['files'] and result['files'][path] != entry:
+                raise ValueError('Conflicting active resource: ' + path)
+            result['files'][path] = entry
+    result['catalogId'] = identity(result['files'])
+    validate_catalog(result)
     atomic(config['output'], result)
     for output in config.get('exports', []):
         atomic(output, result)
-    return {'catalogId': result['catalogId'], 'resources': len(files)}
+    return {'catalogId': result['catalogId'], 'resources': len(result['files'])}
 
 
 @contextmanager
@@ -350,6 +393,11 @@ def node_inventory(source, origin, authority):
 
 
 def routes(config):
+    if filename := config.get('catalogConfig'):
+        authority_config = read(filename)
+        with open(authority_config['lock'], 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            catalog(authority_config)
     authority = validate_catalog(read(config['catalog']))
     results = []
     coverage = set()

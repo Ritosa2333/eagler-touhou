@@ -1,5 +1,6 @@
 import {createEncoder} from 'wasm-media-encoders/esnext';
 import {zlibSync} from 'fflate';
+import {RESOURCE_COMPRESSION_OPTIONS} from '../../src/contracts/th075-content.mts';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 
 import {encodeRetailVorbis} from './retail-vorbis';
@@ -12,7 +13,7 @@ self.onmessage = async ({data}: MessageEvent<{input: Blob; kind?: 'ogg' | 'compr
   try {
     if (data.kind === 'compress') {
       const bytes = new Uint8Array(await data.input.arrayBuffer()), sha256 = await sha256Hex(bytes);
-      const packed = zlibSync(bytes, {level:1});
+      const packed = zlibSync(bytes, RESOURCE_COMPRESSION_OPTIONS);
       self.postMessage({blob:new Blob([packed]), sha256});return;
     }
     core ??= createEncoder('audio/ogg', data.wasmUrl);

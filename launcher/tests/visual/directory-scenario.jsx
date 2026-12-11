@@ -43,7 +43,7 @@ function Scenario(){
   useEffect(()=>{document.documentElement.dataset.bookTheme=theme;document.documentElement.className=theme;},[theme]);
   return <LocaleProvider locale="zh-CN"><MemoryRouter><header className="book-masthead" hidden aria-hidden="true"/>
     <LobbyDirectoryView service={model.service} assetUrl={assetUrl} masthead={null} products={products} interactive
-      onSelect={model.select} onActivate={model.select} onGuide={null} onNetwork={null}
+      onSelect={model.select} onActivate={model.select} onNetwork={null}
       onOpenForm={mode=>{if(model.service.prepareForm(mode))setFormOpen(true);}}/>
     <DirectoryRoomDialog service={model.service} assetUrl={assetUrl} open={formOpen} onCloseRequest={()=>setFormOpen(false)}/>
     <aside className="directory-specimen-note">本地房间数据 | 无真实联机 <button onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?'深色':'亮色'}</button><button onClick={model.toggleEmpty}>切换空列表</button></aside>

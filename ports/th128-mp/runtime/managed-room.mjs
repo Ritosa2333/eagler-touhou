@@ -94,6 +94,7 @@ export function mountManagedTh128Room({window,document,location,identity,verifyM
       session.signal.throwIfAborted();await configureLocal(config,session.signal);session.signal.throwIfAborted();room=owned;
       if(!owned)localTitleConfig=config;
     },
+    acceptLiveResources:()=>true,
     resources:rows=>verifyMounts(rows,session.signal),
     async launch({config,launchSerial,signal}){
       if(!room||!localTitleConfig||!int(launchSerial,1,Number.MAX_SAFE_INTEGER)||active)throw invalid('No owned TH128 multiplayer room launch serial');

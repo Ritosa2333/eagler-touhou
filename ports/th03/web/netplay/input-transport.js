@@ -1,6 +1,7 @@
 // TH03 input transport; keep protocol compatibility with the other PC-98 titles.
 const WIRE='pc98-input/1',RETRY_MS=16,REPAIR_MS=80;
 const MAX_PENDING=256,MAX_BYTES=262144,PACKET_BYTES=1150,REPAIR_BYTES=16384;
+const RECENT_INPUTS=4;
 const states=new WeakMap();
 const encoder=new TextEncoder();
 const bytes=value=>encoder.encode(value).length;
@@ -19,6 +20,7 @@ export class InputTransport {
     this.pending=new Map();this.incoming=new Map();this.received=new Set();this.delivered=new Set();this.controls=new Map();
     this.pendingBytes=0;this.nextRetry=0;this.lastProgress=now();this.lastRepair=now();this.lastAckRepair=now();
     this.ackDirty=false;this.ackRepair=false;this.draining=false;this.timer=null;
+    this.compactInput=false;this.batching=false;this.batchLast=0;
     this.stats={fastSent:0,fastReceived:0,reliableRepairs:0,ackRepairs:0,duplicates:0,retransmitted:0,received:0};
   }
   get bufferedAmount(){return (this.control?.bufferedAmount||0)+(this.fast?.bufferedAmount||0);}
@@ -48,6 +50,14 @@ export class InputTransport {
     this.timer=this.repeat(()=>this.guard(()=>this.pump()),8);
     this.onopen?.();this.drain();
   }
+  batchInputs(run){
+    this.compactInput=true;
+    this.batching=true;
+    try{return run();}finally{
+      this.batching=false;
+      if(this.batchLast){const last=this.batchLast;this.batchLast=0;this.transmit(false,last);}
+    }
+  }
   send(text){
     if(this.readyState!=='open')throw Error('Input transport is not open');
     if(typeof text!=='string'||bytes(text)>65536)throw Error('Invalid input transport message');
@@ -60,7 +70,8 @@ export class InputTransport {
       const entry={id:++this.sentInput,barrier:this.inputBarrier,data:text,size};
       entry.wireSize=bytes(JSON.stringify({id:entry.id,barrier:entry.barrier,data:entry.data}));
       this.pending.set(entry.id,entry);this.pendingBytes+=size;
-      this.transmit(false,entry.id);
+      if(this.batching)this.batchLast=entry.id;
+      else this.transmit(false,entry.id);
     }else{
       const id=this.sentControl+1;
       this.control.send(JSON.stringify({wire:WIRE,kind:'control',id,fence:this.sentInput,data:text}));
@@ -70,7 +81,7 @@ export class InputTransport {
       if(message.type!=='native-rollback-proof')this.inputBarrier=id;
     }
   }
-  packet(limit,preferred){
+  packet(limit,preferred,compact=false){
     const entries=[];
     const envelope=()=>({wire:WIRE,kind:'inputs',ack:this.receivedInput,entries});
     let packetSize=bytes(JSON.stringify(envelope()));
@@ -81,6 +92,16 @@ export class InputTransport {
       entries.push(value);packetSize=nextSize;
       return true;
     };
+    if(compact){
+      // New input and charge are sent as one recent window. On an idle retry
+      // also cover the oldest hole; reliable repair still walks the full queue.
+      const recent=[...this.pending.values()].slice(-RECENT_INPUTS);
+      const oldest=this.pending.values().next().value;
+      if(!preferred&&oldest&&!recent.includes(oldest)){add(oldest);recent.shift();}
+      for(let i=recent.length-1;i>=0;i--)if(!add(recent[i]))break;
+      entries.sort((a,b)=>a.id-b.id);
+      return envelope();
+    }
     if(preferred&&this.pending.has(preferred))add(this.pending.get(preferred));
     for(const entry of this.pending.values())if(entry.id!==preferred&&!add(entry))break;
     return envelope();
@@ -88,7 +109,7 @@ export class InputTransport {
   transmit(reliable,preferred){
     const lane=reliable?this.control:this.fast;
     if(lane?.readyState!=='open'||lane.bufferedAmount>(reliable?32768:65536))return false;
-    const packet=this.packet(reliable?REPAIR_BYTES:PACKET_BYTES,preferred);
+    const packet=this.packet(reliable?REPAIR_BYTES:PACKET_BYTES,preferred,!reliable&&this.compactInput);
     // Oversized input is retained and delivered on the reliable repair lane.
     if(this.pending.size&&!packet.entries.length&&!this.ackDirty)return false;
     lane.send(JSON.stringify(packet));

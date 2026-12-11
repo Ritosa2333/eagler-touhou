@@ -11,6 +11,10 @@ struct SoundOutput {
     virtual void sound_pan(u32,i32)=0;
     virtual void sound_volume(u32,i32)=0;
     virtual void sound_play(u32)=0;
+    virtual void sound_restart(u32 buffer,i32 pan,i32 volume){
+        sound_stop(buffer);sound_position(buffer,0);sound_pan(buffer,pan);
+        sound_volume(buffer,volume);sound_play(buffer);
+    }
 };
 struct SoundQueue {i32 metadata[128]{},indices[12]{},counts[12]{},pans[12][128]{};};
 class SoundEffects {

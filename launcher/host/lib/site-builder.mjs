@@ -312,7 +312,7 @@ async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
     const supplied = resolve(layout.games[game], declaration.directory);
     const markerFiles = game === "th13" ? TH13_PREPARED_CONTENT_MARKERS : declaration.markerFiles;
     const markers = await Promise.all(markerFiles.map(name => fileExists(resolve(supplied, name))));
-    if (markers.length > 0 && markers.every(Boolean)) {
+    if (game !== 'th075' && markers.length > 0 && markers.every(Boolean)) {
       await cp(supplied, output, { recursive: true });
       prepared[game] = output;
       continue;
@@ -337,19 +337,21 @@ async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, pre
   for (const game of Object.keys(layout.games)) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.dataAssets;
     if (!declaration) continue;
+    if (declaration.kind === "original-file") {
+      prepared[game] = layout.games[game];
+      continue;
+    }
     if (declaration.kind === "prepared-content") {
       if (!preparedContent[game]) throw new Error(`${game}: prepared DATA content is unavailable`);
       prepared[game] = preparedContent[game];
       continue;
     }
-    if (declaration.kind !== "legacy-preload-with-focus-hitbox") {
+    if (declaration.kind !== "original-files-with-focus-hitbox") {
       throw new Error(`${game}: unsupported Host DATA preparation kind ${declaration.kind}`);
     }
     const output = resolve(layout.root, ".cache", "generated", `${game}-data-assets`);
     await rm(output, { recursive: true, force: true });
     await mkdir(output, { recursive: true });
-    await cp(fonts.unicode, resolve(output, "unifont.otf"));
-    await cp(fonts.japanese, resolve(output, "msgothic.ttc"));
     for (const name of PRODUCT_CONTENT[game].original.files) await cp(resolve(layout.games[game], name), resolve(output, name));
 
     const focus = declaration.focusHitbox;

@@ -37,6 +37,23 @@ function fixture(productId = 'th06') {
   return {model, context, changes, reset: () => api.settingsChangeResetsRuntime(changes.at(-1))};
 }
 
+test('th03 flashing preference applies live and persists locally across reopening', () => {
+  const values = new Map(), changes = [];
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  const context = fixture('th03mp').context;
+  const model = api.createGameSettingsModel({storage, onChange: change => changes.push(change)});
+  model.hydrate(context);
+  assert.equal(model.getSnapshot().options.th03ReducedFlash, true);
+  model.setOption('th03ReducedFlash', false);
+  assert.equal(api.settingsChangeResetsRuntime(changes.at(-1)), false);
+  const reopened = api.createGameSettingsModel({storage});
+  reopened.hydrate(context);
+  assert.equal(reopened.getSnapshot().options.th03ReducedFlash, false);
+  const otherBrowser = api.createGameSettingsModel({storage: null});
+  otherBrowser.hydrate(context);
+  assert.equal(otherBrowser.getSnapshot().options.th03ReducedFlash, true);
+});
+
 test('recommended OGG can request preparation before tracks arrive and still needs WebAudio',()=>{
   const {model,context}=fixture();
   model.hydrate({...context,musicAvailability:{audio:true,midiAvailable:false,importServer:true,remoteOggAdvertised:false}});

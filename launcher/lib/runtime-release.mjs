@@ -58,7 +58,7 @@ export async function directoryFeatureAttestation(game, build) {
 
 // A directory runtime remains a closed, hash-identified code/resource set. It does
 // not relax the old Emscripten contract or allow original EXE/DAT/DLL content.
-export function runtimeFileNames(game, files, variant = "normal") {
+export function runtimeFileNames(game, files, variant = "normal", {published = false} = {}) {
   const product = PRODUCT_GAMES[game], stem = runtimeStem(game);
   if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error(`${game}: missing Runtime file identities`);
   const names = Object.keys(files);
@@ -69,14 +69,19 @@ export function runtimeFileNames(game, files, variant = "normal") {
     return names;
   }
   const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
-  if (names.length > 2048 || required.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
+  // Published th13 generations used this adapter before the context split.
+  // New Runtime packages must supply the current adapter.
+  const requiredFiles = published && game === 'th13' && !Object.hasOwn(files, 'context-attributes.mjs') &&
+    Object.hasOwn(files, 'low-latency-canvas.mjs')
+    ? required.map(name => name === 'context-attributes.mjs' ? 'low-latency-canvas.mjs' : name) : required;
+  if (names.length > 2048 || requiredFiles.some(name => !Object.hasOwn(files, name))) throw new Error(`${game}: incomplete directory Runtime`);
   for (const name of names) {
     if (game === 'th128' && variant === 'multiplayer' && /^ports\/th128-mp\/site\/palettes\/cirno-0[1-6]\.bin$/.test(name)) continue;
     if (game === 'th03' && /^bgm\/akyu\/[0-9]{2}\.opus$/.test(name)) continue;
     if (product.runtimeFileTree === true && isCanonicalRelativePath(name) &&
         /^(?:[a-z0-9._-]+\/)*[a-z0-9._-]+\.(?:html|js|mjs|css|wasm|json|txt|png|jpe?g|webp|gif)$/i.test(name)) continue;
     if (!isCanonicalRelativePath(name) || !(
-      name === `${stem}.html` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
+      name === `${stem}.html` || name === `${stem}.js` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
       /^[a-z0-9._-]+\.mjs$/i.test(name) ||
       /^[a-z0-9._-]+\.css$/i.test(name) ||
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
@@ -201,7 +206,7 @@ export async function verifyRuntimeRelease(root, options) {
         if (variant === "normal") normalLayout = layout;
       }
     }
-    if (entry.dataProvider === "retail-memory") {
+    if (entry.dataProvider === "retail-memory" || entry.dataProvider === "original-files") {
       const declaredLayout = PRODUCT_CONTENT[game]?.dataLayout;
       if (!declaredLayout || entry.dataLayout !== declaredLayout) {
         throw new Error(`${game}: Runtime Release DATA layout does not match declared content`);

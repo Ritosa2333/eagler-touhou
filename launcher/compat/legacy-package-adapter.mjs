@@ -1,5 +1,6 @@
 import { PACKAGE_DESCRIPTOR_SCHEMA, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { PRODUCT_GAMES } from "../product-catalog.mjs";
+import {legacyPreloadPath} from '../lib/contracts/legacy-preload.mjs';
 import { localOggCacheUrl } from "./legacy-import-storage.mjs";
 
 function normalizedMount(value) {
@@ -27,6 +28,7 @@ export function adaptLegacyStoredImportToPackage(state, { protocol, origin } = {
   }
   const { gameData, ogg } = state;
   const game = gameData.game;
+  const dataTarget = legacyPreloadPath(game,`${game}.data`) ? `/${game}.data` : PRODUCT_GAMES[game].package.dataTarget;
   const files = {};
   const parsedFiles = new Map();
   const baseFiles = [];
@@ -41,8 +43,8 @@ export function adaptLegacyStoredImportToPackage(state, { protocol, origin } = {
   };
 
   baseFiles.push(declare("game-data", {
-    source: PRODUCT_GAMES[game].package.dataTarget.slice(1),
-    target: PRODUCT_GAMES[game].package.dataTarget,
+    source: dataTarget.slice(1),
+    target: dataTarget,
     key: state.dataKey,
     bytes: gameData.bytes,
     revision: revisionFromSha256(gameData.sha256),

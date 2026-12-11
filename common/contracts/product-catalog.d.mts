@@ -150,10 +150,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th06";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th06.data";
+            dataTarget: "/紅魔郷CM.DAT";
             musicSourceDirectories: Readonly<{
                 wav: "bgm";
                 ogg: "bgm";
@@ -236,10 +238,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th07";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th07.data";
+            dataTarget: "/th07.dat";
             musicSourceDirectories: Readonly<{
                 wav: ".";
                 ogg: "bgm-ogg";
@@ -908,6 +912,22 @@ export declare const PRODUCT_GAMES: Readonly<{
         thpracExtraFunctionKeys: readonly ["U"];
         features: Readonly<{thprac:true;languages:true;focusHitbox:false}>;
     }>;
+    th143: Readonly<{
+        testOnly: true;
+        scoreMatrix: Readonly<{rowLabel: string; columns: readonly Readonly<{value: number; label: string}>[]; rows: readonly Readonly<{value: number; label: string; columns: readonly number[]}>[]}>;
+        number: "14.3"; title: "弾幕アマノジャク"; subtitle: "Impossible Spell Card"; cardArtwork: "th143-card.webp";
+        storage: Readonly<{saveRoot: "/savesth143"; scoreFile: "scoreth143.dat"; configFiles: readonly string[]}>;
+        runtime: "./runtime/th143/th143.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
+        requiredShared: readonly string[]; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/th143.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "music"}>; musicMounts: Readonly<{ogg: "/music"}>}>;
+        musicCapabilities: Readonly<{midi: false}>;
+        musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"; startupTracks: readonly string[]}>;
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: false}>;
+        replay: Readonly<{prefix: "th143"; slotPrefix: "th143_"; slots: 25; extensions: readonly ["rpy", "rpyx"]}>;
+        thpracRuntime: Readonly<{session: "native"}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
+    }>;
     th15: Readonly<{
         number: "15";
         title: "東方紺珠伝";
@@ -1151,7 +1171,6 @@ export interface MultiplayerInputTimingConfig {
     manualDelayLimit?: number;
 }
 export interface MultiplayerProductConfig {
-    resourcePreparation?: Readonly<{modes: readonly ('lazy' | 'normal')[]; manifest: 'th075MultiplayerAssets'}>;
     challengeMode?: boolean;
     challengeKeepBullets?: boolean;
     relaySourceEnvelope?: boolean;

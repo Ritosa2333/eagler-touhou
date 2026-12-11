@@ -16,21 +16,24 @@ await page.evaluateOnNewDocument(()=>{addEventListener('message',e=>{if(e.data?.
 try{
   await page.goto(base+'?test=th01');
   await page.waitForFunction(()=>window.__eaglerBoot?.done===true,{timeout:45000});
-  await page.waitForSelector('.game[data-game="th01"]',{timeout:45000});
-  await page.evaluate(()=>document.querySelector('#firstUseNoticeDialog')?.close());
+  const card='#bookGameGrid .book-game-link[data-game="th01"]';
+  await page.waitForSelector(card,{timeout:45000});
+  await page.evaluate(()=>document.querySelector('#firstUseNoticeDialog[open] #firstUseNoticeCloseHint')?.click());
+  await page.waitForFunction(()=>!document.querySelector('#firstUseNoticeDialog')?.open);
   console.log('Launcher TH01 card ready');
-  await page.click('.game[data-game="th01"]:not([data-product])');
-  await page.waitForSelector('.tools.is-open',{visible:true});
-  await page.$eval('.tools.is-open',async panel=>{await Promise.all(panel.getAnimations().map(animation=>animation.finished.catch(()=>{})));});
-  await page.waitForSelector('#musicSelect');
-  console.log('music',await page.$$eval('#musicSelect option',nodes=>nodes.map(n=>({value:n.value,disabled:n.disabled}))));
-  const music=await page.$$eval('#musicSelect option',nodes=>nodes.find(n=>!n.disabled&&n.value!=='none')?.value);
-  await page.select('#musicSelect',music);
+  await page.click(card);
+  await page.waitForSelector('article[data-game-detail="th01"] #launch',{visible:true});
   await page.waitForFunction(()=>document.querySelector('#launch')?.disabled===false);
   await page.click('#launch');
+  const download='[data-install-action="download"]:not(:disabled)';
+  await page.waitForSelector(download,{visible:true});
+  await page.click(download);
   const deadline=Date.now()+120000;let lastLog=0;
   while(Date.now()<deadline&&!events.some(e=>e.event==='first-frame')){
-    await page.evaluate(()=>{document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();document.querySelector('#touchHelpClose')?.click();});
+    await page.evaluate(()=>{document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();document.querySelector('#touchHelpClose')?.click();
+      const play=document.querySelector('#launch[data-action-icon="play"]:not(:disabled)');
+      if(play&&!document.querySelector('#gameFrame')?.getAttribute('src'))play.click();
+    });
     if(events.some(e=>e.event==='error'))throw Error(JSON.stringify(events.filter(e=>e.event==='error')));
     if(Date.now()-lastLog>10000){console.log('Launcher status',await page.evaluate(()=>document.body.innerText.slice(-1200)));lastLog=Date.now();}
     await new Promise(r=>setTimeout(r,200));
@@ -51,8 +54,38 @@ try{
   if(!await page.evaluate(()=>!!document.fullscreenElement))await page.click('#fullscreenToggle');
   await page.waitForFunction(()=>!!document.fullscreenElement,{timeout:5000});
   await checkRatio();await page.screenshot({path:resolve(out,'solo.png')});
-  await frame.$eval('#game',node=>node.focus());await page.keyboard.press('KeyZ',{delay:100});
-  await frame.waitForFunction(async()=> (await import('./app.js')).managedAPI.health().menu===0,{timeout:5000});
+  await frame.$eval('#game',node=>node.focus());
+  const opening=await health();
+  if(process.env.PC98_TH01_ORIGINAL_DISC)assert.ok(opening.opening,'original-disc package includes the opening');
+  if(opening.opening){
+    if(opening.opening==='logo'){
+      await page.keyboard.press('KeyZ',{delay:100});
+      await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().opening==='title');
+    }
+    if((await health()).opening==='title'){
+      await page.keyboard.press('KeyZ',{delay:100});
+      assert.equal((await health()).opening,'hit-key');
+    }
+    await page.keyboard.press('KeyZ',{delay:100});
+    assert.equal((await health()).transition,'title-window');
+    await frame.waitForFunction(async()=>(await import('./app.js')).managedAPI.health().transition===null);
+    assert.equal((await health()).menu,1,'HIT KEY opens the menu without activating START');
+  }
+  await page.keyboard.press('ArrowUp',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(51,0)===5);
+  await page.keyboard.press('KeyZ',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(50,0)===14);
+  await page.screenshot({path:resolve(out,'about.png')});
+  await page.keyboard.press('KeyX',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(50,0)===1);
+  await page.keyboard.press('ArrowDown',{delay:100});
+  await frame.waitForFunction(()=>th01Native.core.th_get(51,0)===0);
+  await page.keyboard.press('KeyZ',{delay:100});
+  assert.equal((await health()).transition,'start-out');
+  await frame.waitForFunction(async()=> {
+    const state=(await import('./app.js')).managedAPI.health();
+    return state.menu===0&&!state.transition;
+  },{timeout:5000});
   assert.deepEqual(errors,[]);
   console.log('PASS full Launcher Package Store installation and TH01 solo presentation');
 }catch(error){await page.screenshot({path:resolve(out,'failure.png')});console.error(await page.evaluate(()=>document.body.innerText.slice(-3500)));throw error;}

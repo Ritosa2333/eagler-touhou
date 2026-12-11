@@ -325,7 +325,7 @@ test('duplicate runs settle as original no-ops while the original run remains pe
   assert.equal(publications.length, 1, 'The duplicate-run no-op does not republish a snapshot');
   await f.ready(undefined, []); await step(() => f.peers[0].gather([])); complete(first);
   assert.deepEqual(pending.rows, pendingRows('en'), 'Earlier snapshots remain unchanged after later results');
-  assert.deepEqual(model.getSnapshot().rows.turn, {state: 'bad', value: 'Unavailable'});
+  assert.deepEqual(model.getSnapshot().rows.turn, {state: 'warning', value: t('en', 'networkCheck.undetermined')});
   let next; await step(() => {next = operation(() => model.run());});
   assert.deepEqual(model.getSnapshot().rows, pendingRows('en')); assert.equal(model.getSnapshot().running, true);
   assert.deepEqual(calls, {relay: 2, fallback: 2}); assert.equal(f.sockets.length, 2);
@@ -350,7 +350,7 @@ test('dedicated timeout uses original isolated legacy handshake and reports miss
   assert.equal(legacy.searchParams.get('player'), '0'); assert.equal(legacy.searchParams.get('signal'), '1'); assert.equal(legacy.searchParams.get('keep'), 'fixture');
   await step(() => f.sockets[1].receive({type: 'peers', iceServers: []}));
   await step(() => f.peers[0].gather([candidate('203.0.113.8', {type: 'host'})])); complete(run);
-  assert.deepEqual(model.getSnapshot().rows, {ws: {state: 'good', value: '1 ms'}, turn: {state: 'bad', value: 'Unavailable'},
+  assert.deepEqual(model.getSnapshot().rows, {ws: {state: 'good', value: '1 ms'}, turn: {state: 'warning', value: t('en', 'networkCheck.undetermined')},
     nat: {state: 'warning', value: t('en', 'networkCheck.undetermined')}, ipv6: {state: 'bad', value: 'Unavailable'}});
 });
 

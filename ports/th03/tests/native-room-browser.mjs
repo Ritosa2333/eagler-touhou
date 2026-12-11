@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url)),puppeteer=require('puppeteer-core');
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18330/';
-const out=resolve(import.meta.dirname,'../.cache/launcher-room');await mkdir(out,{recursive:true});
+const out=resolve(process.env.TH03_TEST_OUTPUT_DIR||resolve(import.meta.dirname,'../.cache/launcher-room'));await mkdir(out,{recursive:true});
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const pages=[],errors=[],events=[[],[]],touchQa=process.env.TH03_ROOM_TOUCH_QA==='1';
 const sharedContext=process.env.PC98_SAME_BROWSER==='1'?await browser.createBrowserContext():null;
@@ -15,7 +15,7 @@ async function navigate(page,url){
   await page.evaluate(()=>document.querySelector('#firstUseNoticeDialog')?.close());
 }
 async function open(seat,url){
-  const context=sharedContext??await browser.createBrowserContext(),page=await context.newPage();pages.push(page);await page.setViewport({width:Number(process.env.TH03_TEST_WIDTH||1400),height:900});
+  const context=sharedContext??await browser.createBrowserContext(),page=await context.newPage();pages.push(page);await page.setViewport({width:Number(process.env.TH03_TEST_WIDTH||1400),height:900,...(touchQa?{hasTouch:true,isMobile:true}:{})});
   page.on('pageerror',e=>errors.push(e.message));
   if(process.env.TH03_MUSIC_QA==='1')await page.evaluateOnNewDocument(()=>{
     const Original=window.AudioWorkletNode;
@@ -259,7 +259,10 @@ try{
     }
     console.log('PASS release stops rapid fire after rollback');
     if(touchQa)await frames[0].evaluate(()=>__eaglerPC98Options().touchEnabled=true);
-    await host.bringToFront();await host.keyboard.down('Escape');await new Promise(r=>setTimeout(r,300));await host.keyboard.up('Escape');
+    await host.bringToFront();
+    if(touchQa)await host.tap('#touchEscape');
+    else {await host.keyboard.down('Escape');await new Promise(r=>setTimeout(r,300));await host.keyboard.up('Escape');}
+    assert.equal(await host.$('.room-pause-menu'),null,'versus touch Escape must not open the restart-vote menu');
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().paused)))).every(Boolean),'synchronized native pause',15000);
     assert((await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().pause.owner)))).every(owner=>owner===0));
     await pages[1].bringToFront();await pages[1].keyboard.press('ArrowDown',{delay:250});await new Promise(r=>setTimeout(r,500));
@@ -283,7 +286,7 @@ try{
     await wait(async()=>(await Promise.all(frames.map(frame=>frame.evaluate(async()=>(await import('./managed-native-room.mjs')).managedAPI.health().scene!==9)))).every(Boolean),'match result transition',30000);
     for(let i=0;i<25;i++){for(const page of pages){await page.bringToFront();await page.keyboard.press('KeyZ',{delay:120});}await new Promise(r=>setTimeout(r,500));if(await frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))))break;}
     await wait(async()=>frames[0].evaluate(()=>[...__eaglerPC98Files.memory.keys()].some(k=>k.endsWith('.th03r'))),'native replay persisted',15000);
-    const results=events[0].filter(e=>e.event==='runtime-info'&&e.th03Match?.winner!==undefined);assert.equal(results.length,1,'one score update for completed match');assert.equal(results[0].th03Match.winner,0,'guest match surrender gives host the win');
+    const results=events[0].filter(e=>e.event==='runtime-info'&&e.match?.game==='th03'&&e.match?.winner!==undefined);assert.equal(results.length,1,'one score update for completed match');assert.equal(results[0].match.winner,0,'guest match surrender gives host the win');
     await lobbyScore('1:0');await lobby.close();
     console.log('PASS the same lobby receives VS, 0:0 and then 1:0 without reloading');
     for(const frame of frames){const replay=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r'));if(!path)return null;const data=await (await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,rows:data.rows.length,native:data.native.length};});assert(replay?.rows>0&&replay.native>0,'native replay contains input stream and V14 document');}

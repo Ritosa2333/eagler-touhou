@@ -14,7 +14,7 @@ export function packageNetworkMetadata(gameId: GameId, input: RequestInfo | URL,
   const file = decodeURIComponent(pathname.split('/').at(-1) || pathname || t('transfer.resourceFallback'));
   const game = String(gameId || 'game');
   if (/\.package\.json$/i.test(pathname)) return {title: t('transfer.fetchingGameInfo'), label: t('transfer.versionDescriptor', {game}), kind: 'descriptor'};
-  if (/\.data$/i.test(pathname)) return {title: t('transfer.gameDownloading'), label: `${game} ${file}`, kind: 'game'};
+  if (/\.(?:data|z)$/i.test(pathname) || /\/th075\.resources\.json$/i.test(pathname)) return {title: t('transfer.gameDownloading'), label: `${game} ${file}`, kind: 'game'};
   if (/\.wasm$/i.test(pathname)) return {title: t('transfer.runtimeDownloading'), label: `${game} WebAssembly`, kind: 'runtime'};
   if (/\.m?js$/i.test(pathname)) return {title: t('transfer.runtimeDownloading'), label: t('transfer.runtimeScript', {game}), kind: 'runtime'};
   if (/\.html$/i.test(pathname)) return {title: t('transfer.runtimeDownloading'), label: t('transfer.runtimePage', {game}), kind: 'runtime'};

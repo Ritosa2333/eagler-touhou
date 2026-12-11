@@ -35,7 +35,7 @@ async function sameContent(a,b){
  for(const name of generated)if(!(await readFile(join(a,name))).equals(await readFile(join(b,name))))return false;
  return true;
 }
-const cache=resolve(port,'.cache');await mkdir(cache,{recursive:true});const stage=await mkdtemp(resolve(cache,'native-build-')),output=resolve(stage,'build-eagler'),content=resolve(stage,'content');
+const cache=resolve(args['output-root']||port,'.cache');await mkdir(cache,{recursive:true});const stage=await mkdtemp(resolve(cache,'native-build-')),output=resolve(stage,'build-eagler'),content=resolve(stage,'content');
 try{
  await mkdir(output,{recursive:true});await mkdir(content,{recursive:true});
  const runtime=[];
@@ -49,7 +49,7 @@ try{
  if(albumSource||(await readdir(albumRoot)).some(name=>/^\d{2}\.opus$/.test(name))){
   const {tracks}=JSON.parse(await readFile(resolve(output,albumPath),'utf8'));
   for(const {url,bytes,audioSha256} of Object.values(tracks)){
-   const name=url.slice('akyu/'.length),target='bgm/'+url;
+   const name=url.slice('akyu/'.length),target='bgm/'+url.replace(/\.opus$/,'.ogg');
    const audio=await readFile(resolve(albumRoot,name));
    if(audio.length!==bytes||hash(audio)!==audioSha256)throw Error('TH03 Akyu track identity mismatch: '+name);
    await writeFile(resolve(output,target),audio);runtime.push(target);

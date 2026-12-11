@@ -1,0 +1,848 @@
+{
+  "schema": "eagler-touhou/source-snapshot/1",
+  "game": "th143",
+  "source": "TH143-v1.00a-web-development-20261206",
+  "sourceCommit": null,
+  "sourceKind": "development-delivery-without-git",
+  "destination": "ports/th143",
+  "sourceManifest": {
+    "path": "archive/th143-integration-20261206/FILE-SHA256.json",
+    "sha256": "41b3f8522dad5353ebf34eaf1a0feba219e1d55865b8e74c706386efd52e83b0"
+  },
+  "files": [
+    {
+      "source": ".gitignore",
+      "destination": "ports/th143/.gitignore",
+      "bytes": 99,
+      "sha256": "02e994406e625a00082f5220f659414190522a70dd54f65cb3aeb76ff46d6ffb"
+    },
+    {
+      "source": "ADAPTATION.md",
+      "destination": "ports/th143/ADAPTATION.md",
+      "bytes": 14563,
+      "sha256": "9da11f6b5bd57704da70109874459c6a187aae6db70b5fd7dcb8ab18fe31eed0"
+    },
+    {
+      "source": "README.md",
+      "destination": "ports/th143/README.md",
+      "bytes": 2422,
+      "sha256": "28f684ee3f887d7bedcc60b58db85cc7ffd071952a4b572c4d9461eac1c1919e"
+    },
+    {
+      "source": "cpp/core/Achievement.hpp",
+      "destination": "ports/th143/cpp/core/Achievement.hpp",
+      "bytes": 1109,
+      "sha256": "d932458ded0ac1b77270c44fe2bc586cd9b4573384150341bec81cd4a3ca659a"
+    },
+    {
+      "source": "cpp/core/ArchiveStageData.hpp",
+      "destination": "ports/th143/cpp/core/ArchiveStageData.hpp",
+      "bytes": 4705,
+      "sha256": "a88df7e041edfb99a193e26f50da141ca4f032c34119e728c1c15c70e393b2e6"
+    },
+    {
+      "source": "cpp/core/BackgroundTransition.hpp",
+      "destination": "ports/th143/cpp/core/BackgroundTransition.hpp",
+      "bytes": 6795,
+      "sha256": "0fd41dc82c50d9ce22b685cad57aedce85c7a2584c9658e7eb1fef7c472e307e"
+    },
+    {
+      "source": "cpp/core/BattleData.hpp",
+      "destination": "ports/th143/cpp/core/BattleData.hpp",
+      "bytes": 2369,
+      "sha256": "7173de0f71e3ed1e4f0fa4ed0992c2a023ef4c48e7c7966d0d484d290b7a1d1e"
+    },
+    {
+      "source": "cpp/core/BootRuntime.cpp",
+      "destination": "ports/th143/cpp/core/BootRuntime.cpp",
+      "bytes": 58698,
+      "sha256": "3c61a30f137574ed1294cda2eb56bf1eb8059aaecca087e261c3e23f10ae1f4c"
+    },
+    {
+      "source": "cpp/core/BulletCancel.hpp",
+      "destination": "ports/th143/cpp/core/BulletCancel.hpp",
+      "bytes": 1669,
+      "sha256": "ead1f22e72fe3915755298fc401b31dc5ae8bd169a0ef011ecf015eaeed2405b"
+    },
+    {
+      "source": "cpp/core/BulletDrops.hpp",
+      "destination": "ports/th143/cpp/core/BulletDrops.hpp",
+      "bytes": 705,
+      "sha256": "dc36ad3fdb16ff18a39d3bc81ca93207ad7e62bb65d65a9ae89b388b02329b2f"
+    },
+    {
+      "source": "cpp/core/BulletState.hpp",
+      "destination": "ports/th143/cpp/core/BulletState.hpp",
+      "bytes": 600,
+      "sha256": "159e8cb0447f3bf00aa0fbf59aa1fe6ee02834494e9b63c2d7bef9447304c36b"
+    },
+    {
+      "source": "cpp/core/DamageAreas.hpp",
+      "destination": "ports/th143/cpp/core/DamageAreas.hpp",
+      "bytes": 1842,
+      "sha256": "9c7a11b419e9c53b058922735220afa8692fa02bacf0d12c6cba12f22c5aa9f5"
+    },
+    {
+      "source": "cpp/core/EnemyAnimations.hpp",
+      "destination": "ports/th143/cpp/core/EnemyAnimations.hpp",
+      "bytes": 2310,
+      "sha256": "7ac5e8fc4de1fd66307e43d84ef17a3424e6519b213b30d704010e8412bb03f5"
+    },
+    {
+      "source": "cpp/core/EnemyCallbacks.hpp",
+      "destination": "ports/th143/cpp/core/EnemyCallbacks.hpp",
+      "bytes": 2616,
+      "sha256": "05432f0f88327019df5feee2f3194aa80c67ce43707bbc500cda6e744fc1f718"
+    },
+    {
+      "source": "cpp/core/EnemyCombat.hpp",
+      "destination": "ports/th143/cpp/core/EnemyCombat.hpp",
+      "bytes": 9709,
+      "sha256": "18d21f7b8ccebeaef6c0efc1c557096a4a95d76be840e4d1b9a3860d777f2b50"
+    },
+    {
+      "source": "cpp/core/EnemyMovement.hpp",
+      "destination": "ports/th143/cpp/core/EnemyMovement.hpp",
+      "bytes": 4336,
+      "sha256": "f5502c438cacc29b879c477d18ce1b60c5878335d7874c5817fd1eb97cf2db0a"
+    },
+    {
+      "source": "cpp/core/GameTime.hpp",
+      "destination": "ports/th143/cpp/core/GameTime.hpp",
+      "bytes": 530,
+      "sha256": "d4a07f0c39603a1f43563799d374e79b1debfab3ff42b712446c4f8b952f2094"
+    },
+    {
+      "source": "cpp/core/HostInput.hpp",
+      "destination": "ports/th143/cpp/core/HostInput.hpp",
+      "bytes": 1063,
+      "sha256": "ea255f437c6cc1c9159dcc3d3240f31ac2c34880b4ab7f9f8267a6632897712e"
+    },
+    {
+      "source": "cpp/core/ItemData.hpp",
+      "destination": "ports/th143/cpp/core/ItemData.hpp",
+      "bytes": 741,
+      "sha256": "8c176421964b2de0ded14813754cebf7987c6ac768b49a5c152bde45e3405fe5"
+    },
+    {
+      "source": "cpp/core/ItemFlow.hpp",
+      "destination": "ports/th143/cpp/core/ItemFlow.hpp",
+      "bytes": 6648,
+      "sha256": "70ef1bf7a3659df419d533dc87a261311afabe838625a670fd5c9c89042aa74c"
+    },
+    {
+      "source": "cpp/core/LaserCancel.hpp",
+      "destination": "ports/th143/cpp/core/LaserCancel.hpp",
+      "bytes": 6685,
+      "sha256": "fa7926c4c1a6efeb988b02703b5cde27ebb7c0dfee15350c0ace12684b58fd11"
+    },
+    {
+      "source": "cpp/core/ManualFlow.hpp",
+      "destination": "ports/th143/cpp/core/ManualFlow.hpp",
+      "bytes": 2911,
+      "sha256": "fbbb250db91f0b2cef16a48dfbc020cb8c0d0e1bba24fee67216821913cdfbc6"
+    },
+    {
+      "source": "cpp/core/MenuData.hpp",
+      "destination": "ports/th143/cpp/core/MenuData.hpp",
+      "bytes": 3917,
+      "sha256": "f798497df35d30d6587faeec50d5eaa5cc3297629887a5ff199421199561cfa3"
+    },
+    {
+      "source": "cpp/core/MenuFlow.hpp",
+      "destination": "ports/th143/cpp/core/MenuFlow.hpp",
+      "bytes": 23162,
+      "sha256": "a9537b6918bd935bbea4f9c237e57a26eb3fcfa7416f0a2829796539364ce58b"
+    },
+    {
+      "source": "cpp/core/NativeEffects.hpp",
+      "destination": "ports/th143/cpp/core/NativeEffects.hpp",
+      "bytes": 3206,
+      "sha256": "a0b5636c629dfc98cac1aba4936b5db3c371275e097b7b19275bb38127e3f273"
+    },
+    {
+      "source": "cpp/core/NativeIntersection.hpp",
+      "destination": "ports/th143/cpp/core/NativeIntersection.hpp",
+      "bytes": 1285,
+      "sha256": "3d466e864860b7a7df2d494639daf4c7961558a8537275888947e5d54e7ecbbf"
+    },
+    {
+      "source": "cpp/core/NativePlayerCollision.hpp",
+      "destination": "ports/th143/cpp/core/NativePlayerCollision.hpp",
+      "bytes": 2918,
+      "sha256": "24a22b8c9c1e91fa7221713756034017b8fe6f8de90afe305aee15122d182aee"
+    },
+    {
+      "source": "cpp/core/NativeReplayConfig.hpp",
+      "destination": "ports/th143/cpp/core/NativeReplayConfig.hpp",
+      "bytes": 1533,
+      "sha256": "b0e97b8a1f2f5a59238415dffd62591abbb18478c212c5740f8f5a4740c23f55"
+    },
+    {
+      "source": "cpp/core/NativeReplayTime.hpp",
+      "destination": "ports/th143/cpp/core/NativeReplayTime.hpp",
+      "bytes": 1892,
+      "sha256": "a20019031288efc6221771a4fd6233739c9d9d4a9799409c1124483b7605b80f"
+    },
+    {
+      "source": "cpp/core/NativeScore.hpp",
+      "destination": "ports/th143/cpp/core/NativeScore.hpp",
+      "bytes": 707,
+      "sha256": "2fa55fed1cb5d79610c062dc006d67d48948e33e7d445674098f6a27a6a35b43"
+    },
+    {
+      "source": "cpp/core/NativeScreenShake.hpp",
+      "destination": "ports/th143/cpp/core/NativeScreenShake.hpp",
+      "bytes": 2464,
+      "sha256": "69bdc3ea0a06412ec42423da8295dd3539eae4ce026718a042186a20c463d385"
+    },
+    {
+      "source": "cpp/core/NativeTables.hpp",
+      "destination": "ports/th143/cpp/core/NativeTables.hpp",
+      "bytes": 12423,
+      "sha256": "75b02387b951c91fd30e31c9b8df8bcd6e108e360bd6916fb7145402e32fdd18"
+    },
+    {
+      "source": "cpp/core/NoticeFlow.hpp",
+      "destination": "ports/th143/cpp/core/NoticeFlow.hpp",
+      "bytes": 1690,
+      "sha256": "0a592ba618ea14ec3dcb89c449e05d240799bf50a05c606a821eb4e1e0ee83dc"
+    },
+    {
+      "source": "cpp/core/PlayerDeath.hpp",
+      "destination": "ports/th143/cpp/core/PlayerDeath.hpp",
+      "bytes": 1557,
+      "sha256": "98be966f3a58ac2fcbb1bed85d46661c7d260474a72d6e9e222a4fae425dcf61"
+    },
+    {
+      "source": "cpp/core/Progress.hpp",
+      "destination": "ports/th143/cpp/core/Progress.hpp",
+      "bytes": 7764,
+      "sha256": "75dbc57ad3d568599231b5a16ed294f1ac832fff99df1e18af53b3185239044a"
+    },
+    {
+      "source": "cpp/core/ReplayMenu.hpp",
+      "destination": "ports/th143/cpp/core/ReplayMenu.hpp",
+      "bytes": 3078,
+      "sha256": "b6ace71526add20de48d871b23c4ddab5d5367b9f902882f27217badc293ecae"
+    },
+    {
+      "source": "cpp/core/ReplayRuntime.hpp",
+      "destination": "ports/th143/cpp/core/ReplayRuntime.hpp",
+      "bytes": 5646,
+      "sha256": "cc7c5ad3ab259fac4bb05aaa6d960739678121537f9b77aedc5c2458a36cf638"
+    },
+    {
+      "source": "cpp/core/ScreenTransition.hpp",
+      "destination": "ports/th143/cpp/core/ScreenTransition.hpp",
+      "bytes": 4600,
+      "sha256": "4a155fd5fa2e6451f94cc67baa01f8cb90b8c01bc1db375fe3967487fdcb1955"
+    },
+    {
+      "source": "cpp/core/SelectorFlow.hpp",
+      "destination": "ports/th143/cpp/core/SelectorFlow.hpp",
+      "bytes": 7456,
+      "sha256": "104f9d2357c30bb0adc0b6369b64bf1d6462a4919c5f22c65609ab09c525c277"
+    },
+    {
+      "source": "cpp/core/SkillCamera.hpp",
+      "destination": "ports/th143/cpp/core/SkillCamera.hpp",
+      "bytes": 6129,
+      "sha256": "7c27ede558b2eeec933e1fc56ac3c6dc4373c1483ea6feee2e510ccd7ef44f44"
+    },
+    {
+      "source": "cpp/core/SkillDisplay.hpp",
+      "destination": "ports/th143/cpp/core/SkillDisplay.hpp",
+      "bytes": 2348,
+      "sha256": "ecc35a0bbd6a132f7f172dbc05725d75dcce27c2880de7fe46032c5738da3bf2"
+    },
+    {
+      "source": "cpp/core/SkillPrimary.hpp",
+      "destination": "ports/th143/cpp/core/SkillPrimary.hpp",
+      "bytes": 11793,
+      "sha256": "9175c61acfbaa72eaae685ad3ab16fc35a4c36f2dd6f4573da2a746b6a4138e4"
+    },
+    {
+      "source": "cpp/core/SkillSecondary.hpp",
+      "destination": "ports/th143/cpp/core/SkillSecondary.hpp",
+      "bytes": 7049,
+      "sha256": "d431d02bdedd41af80ff126dd5250fe22bbc9bc5f773f47dd54910095be24dc0"
+    },
+    {
+      "source": "cpp/core/SoundEvents.hpp",
+      "destination": "ports/th143/cpp/core/SoundEvents.hpp",
+      "bytes": 2067,
+      "sha256": "7aa1c243a1ff9b3ada61cc99a682f53197bf9d02313ae68e8395ddd676e80c8a"
+    },
+    {
+      "source": "cpp/core/StageBackground.hpp",
+      "destination": "ports/th143/cpp/core/StageBackground.hpp",
+      "bytes": 15567,
+      "sha256": "f08c2c3bc77a5187ca69ea93ba59ff14943acf074a235ebebdf97fcf9333112f"
+    },
+    {
+      "source": "cpp/core/StageBullets.hpp",
+      "destination": "ports/th143/cpp/core/StageBullets.hpp",
+      "bytes": 12461,
+      "sha256": "877ac8f0f5eb18cb3a7a0ec2b2c235618373a8cdca864012e0bf8f77c7db3094"
+    },
+    {
+      "source": "cpp/core/StageData.hpp",
+      "destination": "ports/th143/cpp/core/StageData.hpp",
+      "bytes": 21363,
+      "sha256": "91078fe5a126261ff666157514ec2537c14bc5356b734a7e3c428f12f4b92849"
+    },
+    {
+      "source": "cpp/core/StageEntities.hpp",
+      "destination": "ports/th143/cpp/core/StageEntities.hpp",
+      "bytes": 10980,
+      "sha256": "510875f4f396f065d5544ea609e7caff3616f10f9804e9f543204943607c85f7"
+    },
+    {
+      "source": "cpp/core/StageItems.hpp",
+      "destination": "ports/th143/cpp/core/StageItems.hpp",
+      "bytes": 6681,
+      "sha256": "f75a40934dc823385059870f684b95636bdc5408c81d73aa48de7511c2228803"
+    },
+    {
+      "source": "cpp/core/StageLasers.hpp",
+      "destination": "ports/th143/cpp/core/StageLasers.hpp",
+      "bytes": 18840,
+      "sha256": "1625c05857715e5e65945a98569d7ceff89877d34fd164b65a58c2618b4cdd69"
+    },
+    {
+      "source": "cpp/core/StagePanels.hpp",
+      "destination": "ports/th143/cpp/core/StagePanels.hpp",
+      "bytes": 16945,
+      "sha256": "df52295498a098f25348769f41f0aa439bb0aa8ec179f7dcca1d6e52bfa41eab"
+    },
+    {
+      "source": "cpp/core/StageReplay.hpp",
+      "destination": "ports/th143/cpp/core/StageReplay.hpp",
+      "bytes": 3729,
+      "sha256": "0858bdac3654c2c43b4a14deee6c66fc773ea7c42cad33475ff307d4de0d36cd"
+    },
+    {
+      "source": "cpp/core/StageReplayIntegration.hpp",
+      "destination": "ports/th143/cpp/core/StageReplayIntegration.hpp",
+      "bytes": 4584,
+      "sha256": "804a59410304dca58c3e6c8ebc1b07d50b410036686e04043d654e7509a7afc7"
+    },
+    {
+      "source": "cpp/core/StageRuntime.hpp",
+      "destination": "ports/th143/cpp/core/StageRuntime.hpp",
+      "bytes": 48259,
+      "sha256": "49ea0c19420d221039831d65aac7ec16f831cca5633fbfa7cfc69afee193cdea"
+    },
+    {
+      "source": "cpp/core/StageSkills.hpp",
+      "destination": "ports/th143/cpp/core/StageSkills.hpp",
+      "bytes": 3601,
+      "sha256": "25b6af2647cbac2ab11f3fd4b1c926c3366b82f06799fcbc40455bb1cea80512"
+    },
+    {
+      "source": "cpp/core/StageSpell.hpp",
+      "destination": "ports/th143/cpp/core/StageSpell.hpp",
+      "bytes": 5559,
+      "sha256": "6d9d78bce91c6b87466e0891067bbd85aa340a6d083b353e1509df3e12d2b441"
+    },
+    {
+      "source": "cpp/core/StageTitle.hpp",
+      "destination": "ports/th143/cpp/core/StageTitle.hpp",
+      "bytes": 574,
+      "sha256": "60e0a4e14cbb086e0e8c2e18810b7b0905775abdc3bcf882e242de7157b0660a"
+    },
+    {
+      "source": "cpp/core/StageTransition.hpp",
+      "destination": "ports/th143/cpp/core/StageTransition.hpp",
+      "bytes": 5572,
+      "sha256": "f50be028212632c140096436dd8c2ced918e649793c02700fa2fe79cd5b45f69"
+    },
+    {
+      "source": "cpp/core/StoryFlow.hpp",
+      "destination": "ports/th143/cpp/core/StoryFlow.hpp",
+      "bytes": 8734,
+      "sha256": "d67b16f518dc5c1ffe520973b314b9ae887fdf8059f394d73884d89b2e4f3a60"
+    },
+    {
+      "source": "cpp/core/Th143Game.cpp",
+      "destination": "ports/th143/cpp/core/Th143Game.cpp",
+      "bytes": 2255,
+      "sha256": "b0d7bbb43307ea93e1b216c017f579a8bae486da3051ac9ae32c1cdf166ce6f7"
+    },
+    {
+      "source": "cpp/core/Th143Game.hpp",
+      "destination": "ports/th143/cpp/core/Th143Game.hpp",
+      "bytes": 893,
+      "sha256": "3eef0f70c23eb1099fd5308d989c74dc32c2c15527adcd2c6fff3e4a4b15b9f5"
+    },
+    {
+      "source": "cpp/core/Thprac.hpp",
+      "destination": "ports/th143/cpp/core/Thprac.hpp",
+      "bytes": 343,
+      "sha256": "19c378bd60ae70434c4f6c66658fe13d542d725aab531077760407ec3484aae4"
+    },
+    {
+      "source": "cpp/core/ThpracOriginalUi.inc",
+      "destination": "ports/th143/cpp/core/ThpracOriginalUi.inc",
+      "bytes": 58843,
+      "sha256": "077f86047d4a5a36310e35823d7b54e5c17dc2e0c573aa0d5cf08266f6f2d0cc"
+    },
+    {
+      "source": "cpp/core/ThpracSource.hpp",
+      "destination": "ports/th143/cpp/core/ThpracSource.hpp",
+      "bytes": 4430,
+      "sha256": "2bc9f5c4f19eddcadfa471a246c3464dc55d611f83d5fe207628f24ebdb4fea5"
+    },
+    {
+      "source": "cpp/core/ThpracSpeed.inc",
+      "destination": "ports/th143/cpp/core/ThpracSpeed.inc",
+      "bytes": 4505,
+      "sha256": "25f1e4c2266ae7b552b2389a2ff85f3ce69adad7537f6ad1db74ed0fed92f574"
+    },
+    {
+      "source": "cpp/core/ThpracUi.cpp",
+      "destination": "ports/th143/cpp/core/ThpracUi.cpp",
+      "bytes": 7897,
+      "sha256": "8f78878163dbc7743a1fe640fe4ce7883d63d69e472fd43b250d6021f8f2b9eb"
+    },
+    {
+      "source": "cpp/native/smoke_main.cpp",
+      "destination": "ports/th143/cpp/native/smoke_main.cpp",
+      "bytes": 340,
+      "sha256": "cd41b609b9e6e39e36c394e3bb2a077d414a8698871b7e00d194b9aee9cf9b0b"
+    },
+    {
+      "source": "cpp/third_party/imgui/imconfig.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imconfig.h",
+      "bytes": 5872,
+      "sha256": "0572d35d48aff265ca1a6791ee275bda589bc4f23653fa0a23cd352dda5262a0"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui.cpp",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui.cpp",
+      "bytes": 565414,
+      "sha256": "c84dbfe0f73d5f708d9b2cf2fc9bc3a16fcbce4afda7b826a7fcffb02753e4b5"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui.h",
+      "bytes": 272649,
+      "sha256": "df80ab4c641c6e55dcb30f73c61beae0efe93e7f5a6578d7462353b520f48449"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_draw.cpp",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_draw.cpp",
+      "bytes": 208787,
+      "sha256": "87ff88f2abf632c566627b5466e20e2f5bf38382449149eea1d06a3069318050"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_freetype.cpp",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_freetype.cpp",
+      "bytes": 37545,
+      "sha256": "aede42cbf7c3381b46530080d3499d73582d76e0126c66905236fddd95d8483e"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_freetype.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_freetype.h",
+      "bytes": 3544,
+      "sha256": "83880cad1a51b16efcd66fbb19602b4bfd7b49975afac1853aabe4de7d27cd4e"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_internal.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_internal.h",
+      "bytes": 185612,
+      "sha256": "5017ae504f9d515f338cd6edcf918b87187cc34ea1e8df77d2a9cdd91af5367f"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_tables.cpp",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_tables.cpp",
+      "bytes": 209385,
+      "sha256": "70b9be24c67f603423c7e2da8e00023b5468d8604c99017d3e46a72f2488c4c4"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_user.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_user.h",
+      "bytes": 3799,
+      "sha256": "916716a788e74aa2d2e1a8e23675b10a2296afaff5725b1451bd5e4e715f589c"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_user.inl",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_user.inl",
+      "bytes": 12439,
+      "sha256": "b5dfdcbe9ee79743a73f6d753ed85cc88eef0c711946c2f173730a1d7d4e3886"
+    },
+    {
+      "source": "cpp/third_party/imgui/imgui_widgets.cpp",
+      "destination": "ports/th143/cpp/third_party/imgui/imgui_widgets.cpp",
+      "bytes": 389967,
+      "sha256": "79df8eeb9a2ae61e801ef63cca44b5433ae09f7ddfd7c9f1b3ea35831e0b731c"
+    },
+    {
+      "source": "cpp/third_party/imgui/imstb_rectpack.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imstb_rectpack.h",
+      "bytes": 20540,
+      "sha256": "61eb7950e45d4831faac6629a727ac464ddcfcf199eb27a7b47de02b898ab6ef"
+    },
+    {
+      "source": "cpp/third_party/imgui/imstb_textedit.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imstb_textedit.h",
+      "bytes": 54923,
+      "sha256": "fd8408584842d13ca4a3f5b002a77c80491626d289a96463ba52c11981816024"
+    },
+    {
+      "source": "cpp/third_party/imgui/imstb_truetype.h",
+      "destination": "ports/th143/cpp/third_party/imgui/imstb_truetype.h",
+      "bytes": 192489,
+      "sha256": "bb24084056cd1fe17078b755cbd600d23449173d6a927ad7f067d3ce6fbdd1f0"
+    },
+    {
+      "source": "cpp/wasm/exports.cpp",
+      "destination": "ports/th143/cpp/wasm/exports.cpp",
+      "bytes": 952,
+      "sha256": "5a8194439062dec53dc5172263d17bb97132f59957de134bc1c2bc77bbdd1c63"
+    },
+    {
+      "source": "package-lock.json",
+      "destination": "ports/th143/package-lock.json",
+      "bytes": 2237,
+      "sha256": "4e5251534b5858cc9a1f205cbf361ae67533df3692730697c1ca484d8309aee4"
+    },
+    {
+      "source": "package.json",
+      "destination": "ports/th143/package.json",
+      "bytes": 141,
+      "sha256": "a8de59eae44f648fb755078a03c9fc520f53a578de0d6670089247768a3e1973"
+    },
+    {
+      "source": "tools/build-audio.mjs",
+      "destination": "ports/th143/tools/build-audio.mjs",
+      "bytes": 991,
+      "sha256": "cadf6fbac7a809350723bcddcf9cae22ce58225a695c3a969d64f4992f302847"
+    },
+    {
+      "source": "tools/build-eagler.mjs",
+      "destination": "ports/th143/tools/build-eagler.mjs",
+      "bytes": 629,
+      "sha256": "b63bdc5615dc575180eb0451ee710f86ee962fa32e958b507364a8fb5567924c"
+    },
+    {
+      "source": "tools/build_boot.py",
+      "destination": "ports/th143/tools/build_boot.py",
+      "bytes": 4395,
+      "sha256": "5af2af1c709e1876c5c7af4451d2a75e883ed90f9514970bf1bf5f814cf13fd8"
+    },
+    {
+      "source": "tools/check-dat.mjs",
+      "destination": "ports/th143/tools/check-dat.mjs",
+      "bytes": 484,
+      "sha256": "1f4baea78f847dfdf57615b77a2239fa797c558c47d1d14ff8cb68df145a7951"
+    },
+    {
+      "source": "tools/convert-music.mjs",
+      "destination": "ports/th143/tools/convert-music.mjs",
+      "bytes": 3101,
+      "sha256": "3b813cd7efccb78b032ecde22a150061cfc67057f9e173f02f6cfdcb41a52766"
+    },
+    {
+      "source": "tools/inspect-content.mjs",
+      "destination": "ports/th143/tools/inspect-content.mjs",
+      "bytes": 1000,
+      "sha256": "876f8d0fad3003c79ee082a9cc8378180fe30b45e7d51ccc4ec2c669dcf462e5"
+    },
+    {
+      "source": "tools/ogg-stream-worker.entry.mjs",
+      "destination": "ports/th143/tools/ogg-stream-worker.entry.mjs",
+      "bytes": 1956,
+      "sha256": "b6971b2f7fab0945e23a6ed121755adbe0653204ab0d9b78a08ccbb4f946ec0d"
+    },
+    {
+      "source": "tools/prepare-shell.mjs",
+      "destination": "ports/th143/tools/prepare-shell.mjs",
+      "bytes": 678,
+      "sha256": "2f8edb60d7af4d2a7df770d2faac4d0a70e9f0c3f748b76298946aab7f4990fc"
+    },
+    {
+      "source": "web/achievement-text.mjs",
+      "destination": "ports/th143/web/achievement-text.mjs",
+      "bytes": 656,
+      "sha256": "03c8073bba161be8bf5c08a4d3011f9f60015c24a09cfe244324b6c3f8ab148c"
+    },
+    {
+      "source": "web/archive.mjs",
+      "destination": "ports/th143/web/archive.mjs",
+      "bytes": 9947,
+      "sha256": "9743b406fea15bb599177b09ade7ad8b02959836c72c990236e95b16eb4716d1"
+    },
+    {
+      "source": "web/audio-worker.mjs",
+      "destination": "ports/th143/web/audio-worker.mjs",
+      "bytes": 774,
+      "sha256": "ce257eb6349c6d7ed3abc2a1b9b5784b997eb10bd863de9103bfaaed2d477f2d"
+    },
+    {
+      "source": "web/audio.mjs",
+      "destination": "ports/th143/web/audio.mjs",
+      "bytes": 3289,
+      "sha256": "e344d129e978a7bdfa0d4f3b50fd4a86913d2cc8ebe2a8b0303e06a3937aa667"
+    },
+    {
+      "source": "web/host-files.mjs",
+      "destination": "ports/th143/web/host-files.mjs",
+      "bytes": 7113,
+      "sha256": "14ad55036f112305f3300025e7f5597b68d53d2518060b4ae3d256fc03e98bc0"
+    },
+    {
+      "source": "web/host-motion.mjs",
+      "destination": "ports/th143/web/host-motion.mjs",
+      "bytes": 3273,
+      "sha256": "325abd16e9f70f11fe6e9ff6d83f46a8a0d6bb74875d761f9c11c2c9095c4a85"
+    },
+    {
+      "source": "web/launcher-statistics.d.mts",
+      "destination": "ports/th143/web/launcher-statistics.d.mts",
+      "bytes": 207,
+      "sha256": "260b87f29f196a2844e0e92d367f398227f632d9f788e02e74ee32430f07c9cb"
+    },
+    {
+      "source": "web/launcher-statistics.mjs",
+      "destination": "ports/th143/web/launcher-statistics.mjs",
+      "bytes": 1376,
+      "sha256": "ca4534a2abd7db8c6b718730885fd639e967b12b5d059675b7082604ddc5059f"
+    },
+    {
+      "source": "web/licenses/freetype-FTL.txt",
+      "destination": "ports/th143/web/licenses/freetype-FTL.txt",
+      "bytes": 6743,
+      "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f"
+    },
+    {
+      "source": "web/licenses/imgui-MIT.txt",
+      "destination": "ports/th143/web/licenses/imgui-MIT.txt",
+      "bytes": 1083,
+      "sha256": "fbb51424cf27ca216445d4b472c6aac187ebd8200f7ef41bd845a7d36d54e2c4"
+    },
+    {
+      "source": "web/licenses/thprac-MIT.txt",
+      "destination": "ports/th143/web/licenses/thprac-MIT.txt",
+      "bytes": 1059,
+      "sha256": "a7bab1bff60ef24bdae2eefe674a149370e686e80185696c23c305f3d242203c"
+    },
+    {
+      "source": "web/main.js",
+      "destination": "ports/th143/web/main.js",
+      "bytes": 27736,
+      "sha256": "99c83f7afb67a8100476cf7d87626dc7c546db280dcb6cb36ff5cb7844ed29a2"
+    },
+    {
+      "source": "web/managed.css",
+      "destination": "ports/th143/web/managed.css",
+      "bytes": 456,
+      "sha256": "a3d4e4278731716f6fab50ef1175f2a266fa05bff3179599fdc11ebdd471697f"
+    },
+    {
+      "source": "web/menu-input.mjs",
+      "destination": "ports/th143/web/menu-input.mjs",
+      "bytes": 743,
+      "sha256": "dacfef7509b03056d044382662aabaae4c22558f8bb9846db01f7ce20e64dfb2"
+    },
+    {
+      "source": "web/native-blend.mjs",
+      "destination": "ports/th143/web/native-blend.mjs",
+      "bytes": 796,
+      "sha256": "d24cdcc3e484be2a4c154b60563952be44de245c56980578d112065d20af5140"
+    },
+    {
+      "source": "web/native-frame-scheduler.mjs",
+      "destination": "ports/th143/web/native-frame-scheduler.mjs",
+      "bytes": 2316,
+      "sha256": "65a7059fae24f042b988219c13426d7c43b93d33dc4e438fc13a93f00f524c2f"
+    },
+    {
+      "source": "web/native-shake.mjs",
+      "destination": "ports/th143/web/native-shake.mjs",
+      "bytes": 870,
+      "sha256": "d8b032f53a354b0cedb06fac497da25f2699b3f881fd76406b5e5739057b3e8e"
+    },
+    {
+      "source": "web/native-sounds.mjs",
+      "destination": "ports/th143/web/native-sounds.mjs",
+      "bytes": 13427,
+      "sha256": "52337024ef26310244da7c50d93df82cd3eb3091851ec190e26614702b6aa51d"
+    },
+    {
+      "source": "web/native-text.mjs",
+      "destination": "ports/th143/web/native-text.mjs",
+      "bytes": 726,
+      "sha256": "4b3dae50f30b1a20c3d6cf8e36a53aa2d2025013384de3fc1cc85fd63d1c5a9e"
+    },
+    {
+      "source": "web/nickname-text.mjs",
+      "destination": "ports/th143/web/nickname-text.mjs",
+      "bytes": 1194,
+      "sha256": "7420d53b83d71a3a33273097ab23bad32eee99b0e66cf06bddf16b5bf268a000"
+    },
+    {
+      "source": "web/ogg-audio.mjs",
+      "destination": "ports/th143/web/ogg-audio.mjs",
+      "bytes": 4452,
+      "sha256": "e16edec9a0d26c7a5f02a8b5faf97af693dc4e43437f8ee4184a386bcc04f839"
+    },
+    {
+      "source": "web/ogg-stream.mjs",
+      "destination": "ports/th143/web/ogg-stream.mjs",
+      "bytes": 3006,
+      "sha256": "0666bffac36fe49ee1029402f86cd2196e15a7c2b688a9181204109378a37d54"
+    },
+    {
+      "source": "web/original-code.mjs",
+      "destination": "ports/th143/web/original-code.mjs",
+      "bytes": 6545,
+      "sha256": "6228abb79cdb367ec36b3a9a7871611d1a87e25cc582c4d07b0044b3cf1e87c0"
+    },
+    {
+      "source": "web/pcm.mjs",
+      "destination": "ports/th143/web/pcm.mjs",
+      "bytes": 430,
+      "sha256": "73aa9774e1790f8a41f9d5020e2df51bc1fbb018fc2208492c09e4b0cb0e885b"
+    },
+    {
+      "source": "web/progress-store.mjs",
+      "destination": "ports/th143/web/progress-store.mjs",
+      "bytes": 1402,
+      "sha256": "0545d49fb72b416d1fdcc7287ee61ccb2915544ea79a041b90bad7aa84e63f83"
+    },
+    {
+      "source": "web/renderer-native-raster.mjs",
+      "destination": "ports/th143/web/renderer-native-raster.mjs",
+      "bytes": 25007,
+      "sha256": "4cc14883307fbc3fd95aa3ffe8f15cf30eed22e20313d76aeda6bc6929238c96"
+    },
+    {
+      "source": "web/renderer.mjs",
+      "destination": "ports/th143/web/renderer.mjs",
+      "bytes": 25219,
+      "sha256": "ed224c72fb8e08fe133e4a76f6ba051a1abf30d09ad9cb74b8cd1cf1340d6747"
+    },
+    {
+      "source": "web/replay-codec.mjs",
+      "destination": "ports/th143/web/replay-codec.mjs",
+      "bytes": 6733,
+      "sha256": "c32b57abac66455239789ca74ad9aa58da8638aad39943bb8967332822f0b01e"
+    },
+    {
+      "source": "web/replay-store.mjs",
+      "destination": "ports/th143/web/replay-store.mjs",
+      "bytes": 5207,
+      "sha256": "36bd80413f8b816b308954cab48dc87dc8da13d5934c1b8c2a8071b36bdd93c7"
+    },
+    {
+      "source": "web/replay-timing.mjs",
+      "destination": "ports/th143/web/replay-timing.mjs",
+      "bytes": 1575,
+      "sha256": "0b9b8080a385d966685e65e4618dda70a147f3f722becd303718c0aa91718115"
+    },
+    {
+      "source": "web/resource-worker.mjs",
+      "destination": "ports/th143/web/resource-worker.mjs",
+      "bytes": 2559,
+      "sha256": "987becac4473e2465a65e4acb19b22ebe6c42db46d7d67a1388825e0210e0ade"
+    },
+    {
+      "source": "web/resources.mjs",
+      "destination": "ports/th143/web/resources.mjs",
+      "bytes": 3199,
+      "sha256": "ea7596609f54e9542e1487a4d9fd380b41cf217797cf4fbcb99d9d13d038c8d7"
+    },
+    {
+      "source": "web/scene-loader.mjs",
+      "destination": "ports/th143/web/scene-loader.mjs",
+      "bytes": 1732,
+      "sha256": "821dd01eb01a4eb34c0cd4c1ddb222991336e95c718081f6dbe83ddde5dea2c3"
+    },
+    {
+      "source": "web/scene-preview-store.mjs",
+      "destination": "ports/th143/web/scene-preview-store.mjs",
+      "bytes": 2715,
+      "sha256": "692fae9434aba18c914a7e44570476bdccf9cb4a171e326b873ee62ad4949bbb"
+    },
+    {
+      "source": "web/scene-records.mjs",
+      "destination": "ports/th143/web/scene-records.mjs",
+      "bytes": 2856,
+      "sha256": "58ec430e932f110bb5830fc01d7c6033527bf546771a613b01018f5eafcf1a06"
+    },
+    {
+      "source": "web/score-codec.mjs",
+      "destination": "ports/th143/web/score-codec.mjs",
+      "bytes": 12613,
+      "sha256": "68d9d844520c84b4868f17d17bd6666e905e0ff2b47063a78cbcc20c0557e677"
+    },
+    {
+      "source": "web/score-store.mjs",
+      "destination": "ports/th143/web/score-store.mjs",
+      "bytes": 5186,
+      "sha256": "8978bb2ad3d2a307ee5b42969f44d4569a8b88a4ef1991875cf4ae51e5a3eefb"
+    },
+    {
+      "source": "web/screen-transition-pass.mjs",
+      "destination": "ports/th143/web/screen-transition-pass.mjs",
+      "bytes": 2552,
+      "sha256": "3ae99415e0dd6352b316dc87639a3bb25b4a9025cdae03b68f408f8f177c948a"
+    },
+    {
+      "source": "web/shell.mjs",
+      "destination": "ports/th143/web/shell.mjs",
+      "bytes": 8215,
+      "sha256": "acac7985bd1e073fe9ae8fe82a2f77ff49fe42df464545d7bf10bd81ce720be7"
+    },
+    {
+      "source": "web/sound-effects.mjs",
+      "destination": "ports/th143/web/sound-effects.mjs",
+      "bytes": 8998,
+      "sha256": "78a00436ca7a23ca55161a17bff61c5294841d70f4322db5aa68d41d8c0e3af5"
+    },
+    {
+      "source": "web/stage-background.js",
+      "destination": "ports/th143/web/stage-background.js",
+      "bytes": 6463,
+      "sha256": "f0711d3799c7ac8202b88691a9fb8dbe053f5aabb38648e9196b9341162ec5a0"
+    },
+    {
+      "source": "web/stage-data.mjs",
+      "destination": "ports/th143/web/stage-data.mjs",
+      "bytes": 6957,
+      "sha256": "77f85953dc1c594e755ab0bd558013a2fdab95e78f85756c362a2d9fa2d99d47"
+    },
+    {
+      "source": "web/story-data.mjs",
+      "destination": "ports/th143/web/story-data.mjs",
+      "bytes": 3278,
+      "sha256": "f9f119bb99cacd8e9a23c8641a28005716194c91705c5d58c44b6a05f04a0d97"
+    },
+    {
+      "source": "web/story-text.mjs",
+      "destination": "ports/th143/web/story-text.mjs",
+      "bytes": 464,
+      "sha256": "633cfcdd73d912891a6c75e12827dcf26b6c62bbc76385392bfb8d5dd4596ae8"
+    },
+    {
+      "source": "web/style.css",
+      "destination": "ports/th143/web/style.css",
+      "bytes": 477,
+      "sha256": "f15773fe4ebe37da4015a867987b4c0feb1e733e6fab75d52c0f76cfdc9c35e5"
+    },
+    {
+      "source": "web/th143.html",
+      "destination": "ports/th143/web/th143.html",
+      "bytes": 443,
+      "sha256": "25861170c4bb9d9588693baac0ff8066afdb9f49cfafc11c3d8571aec755e9cd"
+    },
+    {
+      "source": "web/thprac.mjs",
+      "destination": "ports/th143/web/thprac.mjs",
+      "bytes": 7480,
+      "sha256": "612c6be75d1d518082f2470b86213ee93be734b75896257b0ca556732348a42c"
+    }
+  ]
+}

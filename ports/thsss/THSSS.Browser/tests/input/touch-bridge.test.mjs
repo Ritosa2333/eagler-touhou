@@ -3,7 +3,7 @@ import test from "node:test";
 import { createKeyOwners } from "../../wwwroot/host/input/key-owners.mjs";
 import { createTouchBridge } from "../../wwwroot/host/input/touch-bridge.mjs";
 
-function harness(options = {}, surface = "play") {
+function harness(options = {}, surface = "play", viewport) {
   const sent = [];
   const keys = createKeyOwners((name, down) => sent.push([name, down]));
   const shifts = [];
@@ -14,6 +14,7 @@ function harness(options = {}, surface = "play") {
     keys,
     surface: () => scene.value,
     options: () => options,
+    viewport,
     shift(x, y, unlimited) {
       shifts.push([x, y, !!unlimited]);
       return acceptShift;
@@ -87,34 +88,88 @@ test("a play drag shifts along the path and clears on lift", () => {
   assert.equal(play.shifts.length, 1);
 });
 
-test("a wall returns the unapplied step to the next drain", () => {
-  const sent = [];
-  const keys = createKeyOwners(() => {});
-  let pending = null;
-  const bridge = createTouchBridge({
-    keys,
-    surface: () => "play",
-    options: () => ({ touchMovementMode: "touch", touchSensitivity: 100 }),
-    shift(x) {
-      sent.push(x);
-      pending = { x, y: 0 };
-      return true;
-    },
-    residual() {
-      const value = pending;
-      pending = null;
-      return value;
-    },
-    now: () => 0,
-  });
+test("equal screen drags have equal sensitivity in every playfield direction", () => {
+  for (const [width, height] of [[390, 720], [920, 420], [640, 480]]) {
+    const fit = Math.min(width / 640, height / 480);
+    for (const mode of ["touch", "touch-unlimited"]) {
+      for (const focus of [false, true]) {
+        const { bridge, shifts } = harness({ touchMovementMode: mode, touchSensitivity: 100 }, "play", () => ({ width, height }));
+        bridge.controls({ focusEnabled: focus });
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
+          const x = 0.5 + dx / width;
+          const y = 0.5 + dy / height;
+          bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+          bridge.direct({ type: "move", id: 1, x, y });
+          bridge.presented();
+          bridge.finishStep();
+          bridge.direct({ type: "up", id: 1, x, y });
+          const [actualX, actualY] = shifts.at(-1);
+          const scale = (focus && mode === "touch" ? 2 / 4.5 : 1) / fit;
+          assert.ok(Math.abs(actualX - dx * scale) < 0.001);
+          assert.ok(Math.abs(actualY - dy * scale) < 0.001);
+        }
+        assert.equal(shifts.length, 3);
+      }
+    }
+  }
+});
+
+test("menu swipe thresholds use the same screen distance on both axes", () => {
+  const [width, height] = [390, 720];
+  const { bridge, keys } = harness({}, "menu", () => ({ width, height }));
   bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
-  bridge.direct({ type: "move", id: 1, x: 0.501, y: 0.5 });
-  bridge.presented();
-  assert.equal(sent.length, 1);
-  assert.ok(sent[0] > 0 && sent[0] < 4.5);
-  bridge.presented();
-  assert.equal(sent.length, 2);
-  assert.ok(Math.abs(sent[1] - sent[0]) < 0.001);
+  bridge.direct({ type: "move", id: 1, x: 0.5 + 16 / width, y: 0.5 });
+  assert.equal(keys.isDown("Right"), true);
+  bridge.direct({ type: "move", id: 1, x: 0.5, y: 0.5 + 16 / height });
+  assert.equal(keys.isDown("Right"), false);
+  assert.equal(keys.isDown("Down"), true);
+});
+
+test("focused drags reverse off a wall on the next step while still moving along it", () => {
+  for (const direction of [-1, 1]) {
+    const keys = createKeyOwners(() => {});
+    const position = { x: direction < 0 ? 0 : 640, y: 200 };
+    const moves = [];
+    let blocked = null;
+    const bridge = createTouchBridge({
+      keys,
+      surface: () => "play",
+      options: () => ({ touchMovementMode: "touch", touchSensitivity: 100 }),
+      shift(x, y) {
+        moves.push(x);
+        const nextX = Math.max(0, Math.min(640, position.x + x));
+        blocked = { x: x - (nextX - position.x), y: 0 };
+        position.x = nextX;
+        position.y += y;
+        return true;
+      },
+      residual() {
+        const current = blocked;
+        blocked = null;
+        return current;
+      },
+    });
+    const frame = () => {
+      bridge.presented();
+      bridge.finishStep();
+    };
+    bridge.controls({ focusEnabled: true });
+    const wall = position.x;
+    bridge.direct({ type: "down", id: 1, x: 0.5, y: 0.5 });
+    bridge.direct({ type: "move", id: 1, x: 0.5 + direction * 0.25, y: 0.6 });
+    frame();
+    assert.equal(position.x, wall);
+    assert.ok(position.y > 200);
+    const y = position.y;
+    frame();
+    assert.equal(moves.at(-1), 0);
+    assert.ok(position.y > y);
+    bridge.direct({ type: "move", id: 1, x: 0.5 + direction * 0.24, y: 0.6 });
+    const beforeReverse = { ...position };
+    frame();
+    assert.ok((position.x - wall) * direction < 0);
+    assert.ok(Math.hypot(position.x - beforeReverse.x, position.y - beforeReverse.y) <= 2.00001);
+  }
 });
 
 test("touch sensitivity stays inside the shared 100-300 contract", () => {

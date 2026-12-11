@@ -118,8 +118,8 @@ public:
     }
     std::uint32_t Edge() const {
         if (history_.Segments().empty()) return 0;
-        const auto min = history_.Segments().front().checkpoint.frame, received = history_.Received();
-        return history_.Ended() ? received : received - std::min(BufferFrames, received - min);
+        const auto min = history_.Segments().back().checkpoint.frame, received = history_.Received();
+        return history_.Ended() || history_.Waiting() ? received : received - std::min(BufferFrames, received - min);
     }
     std::uint32_t Position() const {return position_;}
     std::uint32_t Target() const {return target_;}
@@ -136,10 +136,11 @@ public:
     // live edge. Paused, seeking, historical playback and a completed stream
     // are all intentional states that may outlast the live-input deadline.
     bool WaitingForLiveInput() const {
-        return Ready() && Following() && !Paused() && !Seeking() && !history_.Ended() && Position() >= Edge();
+        return Ready() && Following() && !Paused() && !Seeking() && !history_.Ended() && !history_.Waiting() && Position() >= Edge();
     }
     bool Failed() const {return failed_;}
     const SpectatorStageHistory& History() const {return history_;}
+    void DiscardPlayedMatches() {if(has_restored_checkpoint_)history_.DiscardBefore(restored_checkpoint_serial_);}
     void Clear() {*this = SpectatorStagePlayback(mode_, history_.FrameLimit(), join_live_);}
 private:
     explicit SpectatorStagePlayback(RestoreMode mode, std::size_t frame_limit, bool joinLive)

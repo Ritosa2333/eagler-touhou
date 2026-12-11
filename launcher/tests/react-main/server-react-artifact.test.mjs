@@ -399,22 +399,18 @@ describe('opt-in React artifacts use the actual server packager and generic veri
       /exact isolated origin and mount/,
     );
   });
-  test('missing inert React migration entry fails structural verification', async () => {
+  test('invalid React module fails structural verification', async () => {
     const { plain, rejectsMutation } = context;
     await rejectsMutation(
-      'missing inert React migration entry fails structural verification',
+      'invalid React module fails structural verification',
       plain,
       async (directory, deployment) => {
-        for (const item of deployment.files.filter((item) => /^assets\/.+\.js$/.test(item.path))) {
-          const source = await readFile(resolve(directory, item.path), 'utf8');
-          if (source.includes('originMigrationOpen'))
-            await writeFile(
-              resolve(directory, item.path),
-              source.replaceAll('originMigrationOpen', 'missingMigrationOpen'),
-            );
-        }
+        const entry = deployment.files.find(item => /^assets\/.+\.js$/.test(item.path));
+        assert.ok(entry);
+        const path = resolve(directory, entry.path);
+        await writeFile(path, (await readFile(path, 'utf8')) + '\nvoid (\n');
       },
-      /React UI is missing its inert Site Manifest governed origin migration entry/,
+      /Unexpected token/,
     );
   });
   test('hosted shared-font targets remain a required React UI contract', async () => {

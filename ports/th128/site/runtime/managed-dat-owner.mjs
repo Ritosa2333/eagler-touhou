@@ -116,13 +116,22 @@ export async function openManagedDatPackage(options={}){
   need(bundle?.version===PACKAGE_VERSION&&bundle.generation===identity.generation&&bundle.epoch===identity.epoch&&typeof bundle.readFile==='function','parent package identity mismatch');
   const descriptorBytes=ownedBytes(bundle.descriptor,null,1024*1024),descriptor=readDatOggDescriptor(descriptorBytes);
   const id='game-data',data=descriptor.files[id],files=new Map([[id,fileBytes(result,id,data,false)]]),reader=bundle.readFile;
+  const optionalOgg=new Set(descriptor.components.ogg?.files);
   for(const [fileId,row] of Object.entries(descriptor.files)){
-   // The managed TH128 package owns its installed OGG tracks as well as DATA and language.
    if(fileId===id)continue;
    current();const receipt=await lease.waitOwned(reader.call(bundle,fileId));current();
+   if(optionalOgg.has(fileId)){
+    if(receipt===null)continue;
+    if(row.bytes==null&&row.sha256==null){
+     need(Number.isSafeInteger(receipt?.bytes)&&receipt.bytes>0&&receipt.bytes<=128*1024*1024&&
+      typeof receipt.sha256==='string'&&/^[a-f0-9]{64}$/.test(receipt.sha256),'invalid imported OGG receipt');
+     row.bytes=receipt.bytes;row.sha256=receipt.sha256;
+    }
+   }
    files.set(fileId,fileBytes(receipt,fileId,row,true));
   }
-  provider=await createDatOggProviderFromFiles(descriptorBytes,files,{origin:lease.page.origin,signal:controller.signal,
+  const preparedDescriptor=new TextEncoder().encode(JSON.stringify(descriptor));
+  provider=await createDatOggProviderFromFiles(preparedDescriptor,files,{origin:lease.page.origin,signal:controller.signal,
    isCurrent:()=>{current();return true;},onProgress:options.onProgress});current();
   const dataReceipt=Object.freeze({fileId:id,bytes:data.bytes,sha256:data.sha256});
   return Object.freeze({provider,owner:resourceOwner(lease,provider,descriptor,dataReceipt)});

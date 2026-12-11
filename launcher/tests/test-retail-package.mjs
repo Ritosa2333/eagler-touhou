@@ -1,15 +1,15 @@
 import {oggStartup, requiresCompleteOgg} from '../app/services/game-music-selection';
 import assert from 'node:assert/strict';
-import {test} from 'vitest';
+import {test, vi} from 'vitest';
 import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
+import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createRetailPackage, retailArchiveLimits, retailFontTargets, retailRequiredFiles} from '../src/launcher/retail-package.mjs';
 import {installPackageFromAcquisition} from '../package/package-installer.mjs';
 import {readPackageObject} from '../package/package-store.mjs';
 import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
-import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createGameInstallation} from '../app/services/game-installation.ts';
 import {canInstallGameData, requiresLocalGameData} from '../app/services/metadata.ts';
 import {originalResourcesRequireImport} from '../src/contracts/resource-mode.mts';
@@ -17,12 +17,45 @@ import {ensureOggStartup, declareHostedOgg, installHostedOgg, remoteMusicResourc
 import {createGameDownloads} from '../app/models/game-downloads';
 import {startPreparedGameBackground} from '../app/services/game-preparation-background';
 import {prepareGame} from '../app/services/game-preparation';
+import {readCurrentPackageGeneration} from '../package/package-store.mjs';
+import {readPreloadOriginalFiles, isLegacyPreloadPackage} from '../compat/preload-original-files.mjs';
 
 test('TH16 original import recognizes its DATA, soundtrack and shared fonts', () => {
   assert.deepEqual(retailRequiredFiles('th16'), ['th16.dat']);
   const limits = retailArchiveLimits('th16');
   for (const file of ['th16.dat', 'thbgm.dat', 'th16_01.ogg', 'th128_08.ogg']) assert.ok(limits[file] > 0, file);
   assert.deepEqual(retailFontTargets('th16'), {fontTargets: ['/msgothic.ttc', '/unifont.otf'], optionalFontTargets: []});
+});
+
+test('th06 imports hitbox.png from the original archive as an optional independent file', async () => {
+  const originals = Object.fromEntries(PRODUCT_CONTENT.th06.original.files.map(name =>
+    ['game/' + name, new TextEncoder().encode('PBG3' + '\0'.repeat(12))]));
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const importZip = async entries => createRetailPackage({game: 'th06', inputs:
+    await expandRetailInputs([new File([zipSync(entries)], 'th06.zip')], retailArchiveLimits('th06'), '')});
+  const {descriptor, payloads} = await importZip({...originals, 'game/hitbox.png': png});
+  const id = descriptor.components['extra-resources'].files[0];
+  assert.equal(descriptor.files[id].target, '/hitbox.png');
+  assert.deepEqual(new Uint8Array(await payloads.get(id).arrayBuffer()), png);
+  assert.ok(descriptor.runtimeRequirement.dataFiles.includes(id));
+  assert.equal(Object.values(descriptor.files).some(file => file.target.endsWith('.data')), false);
+
+  const without = await importZip(originals);
+  assert.equal(without.descriptor.runtimeRequirement.dataFiles.length, 6);
+  assert.equal(without.descriptor.components['extra-resources'], undefined);
+  await assert.rejects(importZip({...originals, 'game/hitbox.png': new Uint8Array(8)}), /Invalid PNG/);
+});
+
+test('th06 DATA conversion emits hitbox.png with the extracted bytes', async () => {
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const sizes = [935275, 2017777, 760223, 306003, 2964458, 1040706];
+  const parts = [png, new Uint8Array(40500 - png.length), ...sizes.flatMap(bytes =>
+    [new TextEncoder().encode('PBG3'), new Uint8Array(bytes - 4)])];
+  const files = await readPreloadOriginalFiles('th06', new Blob(parts));
+  assert.equal(files.size, 7);
+  assert.ok(files.has('/hitbox.png'));
+  assert.deepEqual(new Uint8Array(await files.get('/hitbox.png').slice(0, 8).arrayBuffer()), png);
+  for (const name of PRODUCT_CONTENT.th06.original.files) assert.ok(files.has('/' + name));
 });
 
 for (const game of ['th14','th15','th16']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
@@ -84,24 +117,72 @@ function th07(marker = 'th07_0100b.ver', tracks = 1) {
   return new File([header, packed, version, literals(entries)], 'th07.dat');
 }
 
+for (const mode of ['commit', 'quota', 'concurrent']) test(`old IndexedDB DATA migration: ${mode}`, async () => {
+  const previous = globalThis.indexedDB, previousRange = globalThis.IDBKeyRange;
+  globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
+  try {
+    const archive = th07(), original = new Uint8Array(await archive.arrayBuffer());
+    const header = new DataView(original.buffer), table = header.getUint32(8, true), padding = 23829135 - original.length;
+    header.setUint32(8, table + padding, true);
+    const data = new Blob([original.subarray(0, table), new Uint8Array(padding), original.subarray(table)]);
+    const hash = await sha256Hex(data), extras = {music: new Blob(['OggS old music']), language: new Blob(['language pack']), font: new Blob(['OTTO font'])};
+    const descriptor = {schema:'eagler-touhou/package/1',game:'th07',revision:'old',
+      runtimeRequirement:{protocol:'eagler-touhou/1',target:'th07',dataFile:'game-data',dataLayout:'sha256-4b437bfce0ee44c23ab95d7ede7a00cfefdf980df10a006c6e2ab9875c183433'},
+      files:{'game-data':{source:'games/th07/th07.data',target:'/th07.data',bytes:data.size,sha256:hash,revision:hash.slice(0,16)},
+        ...Object.fromEntries(await Promise.all(Object.entries(extras).map(async([id,blob])=>[id,{source:id,target:id==='music'?'/bgm-ogg/th07_01.ogg':id==='font'?'/unifont.otf':'/language.zip',bytes:blob.size,sha256:await sha256Hex(blob),revision:'old-'+id}])))},
+      base:{files:['game-data','font']},components:{ogg:{type:'ogg',files:['music']},language:{type:'resource',files:['language']}}};
+    const install = revision => installPackageFromAcquisition({descriptor:{...descriptor,revision},desiredFileIds:Object.keys(descriptor.files),source:'local',reuseCurrent:true,
+      acquire:async id=>id==='game-data'?data:extras[id]});
+    const old = (await install('old')).generation;
+    let current = old;
+    const acquisition = createPackageAcquisition({baseUrl:'https://offline.invalid/',translate:key=>key,
+      metadata:{getSnapshot:()=>({siteManifest:null,releaseCatalog:null}),initialize:async()=>{}},
+      fetchImpl:async()=>{throw Error('Migration must be offline');},
+      ...(mode==='commit'?{}:{dependencies:{installAcquired:async()=>{
+        if(mode==='concurrent') current=(await install('other-tab')).generation;
+        throw new DOMException('Full or replaced','QuotaExceededError');
+      }}})});
+    const result = await acquisition.acquire({productId:'th07',music:'none',language:'ja'});
+    assert.equal(result.kind,'managed');
+    const stored = (await readCurrentPackageGeneration('th07')).generation;
+    assert.equal(stored.id,result.generation.id);
+    for(const id of Object.keys(extras)) assert.equal(stored.files[id].objectId,old.files[id].objectId);
+    assert.equal(stored.files['game-data'].objectId,old.files['game-data'].objectId);
+    if(mode==='commit') {
+      assert.equal(isLegacyPreloadPackage(stored),false);
+      assert.equal(stored.descriptor.files['game-data'].target,'/th07.dat');
+      assert.equal(stored.descriptor.runtimeRequirement.dataLayout,PRODUCT_CONTENT.th07.dataLayout);
+    } else {
+      assert.equal(stored.id,current.id);
+      assert.equal(isLegacyPreloadPackage(stored),true);
+      const object = await readPackageObject(stored.files['game-data'].objectId);
+      const decoded = await readPreloadOriginalFiles('th07',object.blob ?? new Blob([object.data]));
+      assert.equal(await sha256Hex(decoded.get('/th07.dat')),hash);
+    }
+  } finally {
+    if(previous===undefined) delete globalThis.indexedDB; else globalThis.indexedDB=previous;
+    if(previousRange===undefined) delete globalThis.IDBKeyRange; else globalThis.IDBKeyRange=previousRange;
+  }
+});
+
 test('original DAT and separate BGM installable payload preserves DATA and converts music', async () => {
   const game = 'th07';
-  const bytes = 23829135;
-  const layout = `sha256-${await sha256Hex(new TextEncoder().encode(JSON.stringify([['/th07.dat', 0, bytes]])))}`;
-  const expected = {bytes, layout};
+  const expected = {layout: PRODUCT_CONTENT.th07.dataLayout};
   const pcm = Uint8Array.of(20, 30, 40, 50, 60, 70, 80, 90);
   const header = Uint8Array.of(90, 87, 65, 86, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   const bgm = new File([header, pcm], 'thbgm.dat');
   const archive = th07();
   const font = new File(['OTTO test'], 'unifont.otf');
   const {descriptor, payloads} = await createRetailPackage({game, expected, inputs: [archive, bgm], fontTargets: ['/unifont.otf'],
-    loadFont(target) {assert.equal(target, '/unifont.otf'); return font;},
+    loadResource(target) {assert.equal(target, '/unifont.otf'); return font;},
     async encodeOgg(input, options) {
       assert.equal(options.pcm, true);
       assert.deepEqual(new Uint8Array(await input.arrayBuffer()), pcm);
       return new Blob(['OggS synthetic']);
     }});
-  assert.equal(descriptor.files['game-data'].bytes, bytes);
+  assert.equal(descriptor.files['game-data'].bytes, archive.size);
+  assert.equal(descriptor.files['game-data'].target, '/th07.dat');
+  assert.equal(Object.values(descriptor.files).some(file => file.target.endsWith('.data')), false);
   const replacement = Object.keys(descriptor.files).find(id => descriptor.files[id].target === '/th07.dat');
   assert.deepEqual(await payloads.get(replacement).arrayBuffer(), await archive.arrayBuffer());
   assert.equal(descriptor.files[descriptor.components.ogg.files[0]].target, '/bgm-ogg/th07_01.ogg');
@@ -152,7 +233,7 @@ test('original resource import takes fonts from the local archive without a font
   })], 'game.zip');
   const inputs = await expandRetailInputs([zip], retailArchiveLimits('th07'), '');
   const {descriptor, payloads} = await createRetailPackage({game: 'th07', inputs, fontTargets: ['/unifont.otf'],
-    loadFont() {assert.fail('local font should take precedence');}});
+    loadResource() {assert.fail('local font should take precedence');}});
   const font = descriptor.base.files.find(id => descriptor.files[id].target === '/unifont.otf');
   assert.equal(await payloads.get(font).text(), 'OTTO local font');
 });
@@ -163,11 +244,11 @@ test('retail imports follow declared font requirements and keep legacy fallback 
   assert.deepEqual(retailFontTargets('th08').fontTargets, ['/msgothic.ttc','/unifont.otf']);
   const options = retailFontTargets('th07');
   assert.deepEqual(options.fontTargets, []);
-  const value = await createRetailPackage({game:'th07',inputs:[th07()],...options,loadFont:async()=>null});
+  const value = await createRetailPackage({game:'th07',inputs:[th07()],...options,loadResource:async()=>null});
   assert.ok(value.descriptor.files['game-data']);
   assert.equal(Object.values(value.descriptor.files).some(file=>file.target.endsWith('.ttc')||file.target.endsWith('.otf')),false);
   await assert.rejects(createRetailPackage({game:'th07',inputs:[th07()],fontTargets:['/msgothic.ttc'],
-    optionalFontTargets:['/unifont.otf'],loadFont:async()=>null}), /Missing shared font: msgothic.ttc/);
+    optionalFontTargets:['/unifont.otf'],loadResource:async()=>null}), /Missing shared font: msgothic.ttc/);
 });
 
 // Real acquisition/Store, independent tiny PBG3 archives and synthetic font
@@ -235,6 +316,64 @@ test('separate original selections preserve earlier tracks when generated file I
   });
 });
 
+test('TH06 can add WAV tracks to an installed base without reimporting the DAT files',async()=>{
+  const encoder=vi.spyOn(await import('../app/services/retail-package.ts'),'encodeRetailWavs');
+  encoder.mockImplementation(async files=>files.map(file=>new File(['OggS encoded'],file.name.toLowerCase().replace(/\.wav$/,'.ogg'))));
+  try {
+    await withFontAcquisition(async({acquisition,files})=>{
+      const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+      const wav=new File(['test WAV input'],'TH06_02.WAV');
+      await assert.rejects(service.importFiles('th06','original',[wav]),/installResources.dataFirst/);
+      assert.equal(encoder.mock.calls.length,0);
+      const original=await acquisition.importFiles('th06',files);
+      await acquisition.getOriginalMusicTask('th06').done;
+      const ogg=new File(['OggS title'],'th06_01.ogg');
+      await service.importFiles('th06','original',[ogg]);
+      await service.importFiles('th06','original',[wav]);
+      const {generation}=await acquisition.readCurrent('th06');
+      for (const id of original.descriptor.base.files) assert.deepEqual(generation.files[id],original.files[id]);
+      const tracks=generation.descriptor.components.ogg.files;
+      assert.deepEqual(tracks.map(id=>generation.descriptor.files[id].target),['/bgm/th06_01.ogg','/bgm/th06_02.ogg']);
+      for (const id of tracks) assert.ok(generation.files[id].objectId);
+      const plan=await service.plan('th06','original');
+      assert.equal(plan.music.title,'installResources.musicTh06');
+      assert.equal(plan.dataReady,true);
+      assert.deepEqual(encoder.mock.calls[0][0],[wav]);
+    });
+  } finally {encoder.mockRestore();}
+});
+
+test('TH06 imports a soundtrack ZIP without touching the installed DAT or earlier tracks',async()=>{
+  const encoder=vi.spyOn(await import('../app/services/retail-package.ts'),'encodeRetailWavs');
+  const encode=async files=>files.map(file=>new File(['OggS encoded'],file.name.toLowerCase().replace(/\.wav$/,'.ogg')));
+  encoder.mockImplementation(encode);
+  try {
+    await withFontAcquisition(async({acquisition,files})=>{
+      const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+      const tracks={'game/bgm/TH06_02.WAV':new TextEncoder().encode('fixture WAV')};
+      const soundtrack=new File([zipSync(tracks)],'bgm.zip');
+      await assert.rejects(service.importFiles('th06','original',[soundtrack]),/installResources.dataFirst/);
+      const originals=Object.fromEntries(await Promise.all(files.map(async file=>['game/'+file.name,new Uint8Array(await file.arrayBuffer())])));
+      await service.importFiles('th06','original',[new File([zipSync(originals)],'th06.zip')]);
+      await acquisition.getOriginalMusicTask('th06').done;
+      const earlier=await service.importFiles('th06','original',[new File(['OggS earlier'],'th06_01.ogg')]);
+      const firstDat='game/'+files[0].name;
+      const incomplete=new File([zipSync({[firstDat]:originals[firstDat],...tracks})],'incomplete.zip');
+      await assert.rejects(service.importFiles('th06','original',[incomplete]),/Missing game files/);
+      const controller=new AbortController();
+      encoder.mockImplementationOnce(async (_files,signal)=>{controller.abort();signal.throwIfAborted();});
+      await assert.rejects(service.importFiles('th06','original',[soundtrack],controller.signal),{name:'AbortError'});
+      assert.equal((await acquisition.readCurrent('th06')).generation.id,earlier.generation.id);
+      const {generation}=await service.importFiles('th06','original',[soundtrack]);
+      for (const id of [...earlier.generation.descriptor.base.files,...earlier.generation.descriptor.components.ogg.files]) {
+        assert.deepEqual(generation.files[id],earlier.generation.files[id]);
+      }
+      assert.ok(generation.files['ogg:th06_02.ogg'].objectId);
+      assert.equal(generation.descriptor.files['ogg:th06_02.ogg'].target,'/bgm/th06_02.ogg');
+    });
+  } finally {encoder.mockRestore();}
+});
+
 test('resource removal keeps DATA until explicit uninstall and permits reimport',async()=>{
   await withFontAcquisition(async({acquisition,files})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
@@ -283,7 +422,7 @@ test('fully import-only sites never fetch fonts implicitly', async () => {
     responses.set('https://launcher.invalid/th06.package.json',JSON.stringify(generation.descriptor));
     const plan=await createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key}).plan('th06','original');
     assert.ok(plan.required.every(resource=>resource.downloadable===false));
-    assert.equal(plan.required[0].bytes,generation.descriptor.files['game-data'].bytes);
+    assert.equal(plan.required[0].bytes,generation.descriptor.runtimeRequirement.dataFiles.reduce((sum,id)=>sum+generation.descriptor.files[id].bytes,0));
   },'import');
 });
 

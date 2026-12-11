@@ -3,6 +3,7 @@ import {useHref, useLocation, useNavigate} from 'react-router';
 import {LauncherMasthead} from './components/launcher/LauncherMasthead';
 import {MainSelect} from './components/launcher/MainSelect';
 import {DonationDialog} from './components/notices/DonationDialog';
+import {CommunityDialog} from './components/notices/CommunityDialog';
 import {LoadingActivity} from './ui/loading-activity';
 import {FirstUseNotice, type FirstUseNoticeHandle} from './components/notices/FirstUseNotice';
 import {LocaleProvider, translate, useLocale, type UiMessageKey} from './i18n';
@@ -13,7 +14,6 @@ import {documentPageContent} from './navigation/page-entrance';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, readUiLocalePreference, saveUiLocalePreference, withUiLanguage} from '../src/launcher/i18n.mts';
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from './models/site-preferences';
 import {RUNTIME_DIAGNOSTICS_STORAGE_KEY} from './models/runtime-diagnostics';
-import {validateSiteManifest, siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {createBrandUpdateAge, type BrandUpdateAgeSnapshot} from './models/brand-update-age';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
 
@@ -44,8 +44,8 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
   });
   const attachContent = useCallback((element: HTMLElement | null) => {content.current = element;}, [content]);
   const [menu, setMenu] = useState(false), [donation, setDonation] = useState(false), [notice, setNotice] = useState(false);
+  const [community, setCommunity] = useState(false);
   const [donationAvailable, setDonationAvailable] = useState(true), [diagnostics, setDiagnostics] = useState(false);
-  const [migration, setMigration] = useState({known: false, available: false});
   const firstUse = useRef<FirstUseNoticeHandle>(null);
   const [updatedAge, setUpdatedAge] = useState<BrandUpdateAgeSnapshot>();
   useEffect(() => {
@@ -74,24 +74,15 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
     document.documentElement.dataset.uiLocale = locale;
     document.title = sitePageTitle(t(titleKey));
   }, [locale, t, titleKey]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(base + 'site-manifest.json', {signal: controller.signal}).then(async response => {
-      if (!response.ok) return;
-      const site = validateSiteManifest(await response.json());
-      if (!controller.signal.aborted) setMigration({known: true, available: siteOriginMigrationAvailable(site, window.location.protocol)});
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [base]);
   const Main=mainClassName==='documentation-shell'?'div':'main';
   return <div className="standalone-page-shell">
     <StandaloneSurfaceLayers><LauncherMasthead variant="help" nativeLinks updatedAge={updatedAge} assetUrl={assetUrl} launcherHref={assetUrl(localeHome(locale))}
       faqHref={withUiLanguage(assetUrl('faq.html'), locale)} aboutHref={withUiLanguage(assetUrl('about.html'), locale)}
-      migrationPolicyKnown={migration.known} migrationHref={migration.available ? assetUrl('migrate.html') : undefined}
       menuOpen={menu} onMenuOpenChange={setMenu} lessMotion={prefs.lessMotion} onToggleMotion={preferences.toggleMotion}
       diagnosticsEnabled={diagnostics}
       onToggleDiagnostics={() => {const next = !diagnostics; try {localStorageOrNull()?.setItem(RUNTIME_DIAGNOSTICS_STORAGE_KEY, next ? '1' : '0');} catch {} setDiagnostics(next);}}
       onDonation={() => setDonation(true)} donationAvailable={donationAvailable} onFirstUse={() => {void firstUse.current?.showManual();}}
+      onCommunity={() => setCommunity(true)}
       languageControl={<MainSelect id="uiLanguageSelect" density="compact" aria-label={t('ui.language')} value={locale} onChange={event => {
         const value = event.target.value;
         if (!isUiLocale(value)) return;
@@ -100,6 +91,7 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
       }}>{UI_LOCALES.map(value => <option key={value} value={value}>{t(UI_LOCALE_LABELS[value])}</option>)}</MainSelect>}/></StandaloneSurfaceLayers>
     <Main ref={attachContent} className={mainClassName}>{children}</Main>
     <DonationDialog open={donation} onCloseRequest={() => setDonation(false)} assetUrl={assetUrl} onArtworkUnavailable={() => setDonationAvailable(false)}/>
+    <CommunityDialog open={community} onCloseRequest={() => setCommunity(false)}/>
     <FirstUseNotice ref={firstUse} open={notice} onOpenRequest={() => setNotice(true)} onCloseRequest={() => setNotice(false)} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={false}/>
   </div>;
 }
