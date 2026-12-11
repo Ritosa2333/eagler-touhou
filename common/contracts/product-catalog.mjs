@@ -857,7 +857,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th15" }),
         multiplayerRuntime: "./runtime/th15/multiplayer/th15.html",
         multiplayer: Object.freeze({
-            titleKey: "game.title.th15mp",
+            titleKey: "game.title.th15mp", gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
