@@ -25,6 +25,8 @@ struct SdlImGuiOverlay::State {
     ImVector<ImWchar> glyphRanges;
     ImGuiContext* context = nullptr;
     ImFont* bold = nullptr;
+    bool leftDown = false;
+    bool leftPressed = false;
 };
 
 SdlImGuiOverlay::SdlImGuiOverlay() = default;
@@ -109,6 +111,7 @@ void SdlImGuiOverlay::SuspendInput() {
     auto& io = ImGui::GetIO();
     std::fill(std::begin(io.KeysDown), std::end(io.KeysDown), false);
     std::fill(std::begin(io.MouseDown), std::end(io.MouseDown), false);
+    state->leftDown = state->leftPressed = false;
     io.KeyCtrl = io.KeyShift = io.KeyAlt = io.KeySuper = false;
     io.MouseWheel = io.MouseWheelH = 0;
     io.ClearInputCharacters();
@@ -146,7 +149,10 @@ bool SdlImGuiOverlay::HandleEvent(const SDL_Event& event) {
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (event.button.windowID != id) return false;
         io.MousePos = {event.button.x, event.button.y};
-        if (event.button.button == SDL_BUTTON_LEFT) io.MouseDown[0] = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        if (event.button.button == SDL_BUTTON_LEFT) {
+            state->leftDown = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+            if (state->leftDown) state->leftPressed = true;
+        }
         return true;
     case SDL_EVENT_MOUSE_WHEEL:
         if (event.wheel.windowID != id) return false;
@@ -169,6 +175,9 @@ void SdlImGuiOverlay::Draw(void (*contents)()) {
     auto& io = ImGui::GetIO();
     io.DisplaySize = {float(width), float(height)};
     io.DisplayFramebufferScale = {float(pixelWidth) / width, float(pixelHeight) / height};
+    // Legacy ImGui samples buttons once per frame. A short tap still needs a down frame.
+    io.MouseDown[0] = state->leftDown || state->leftPressed;
+    state->leftPressed = false;
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
     contents();
