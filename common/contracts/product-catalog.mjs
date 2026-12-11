@@ -613,6 +613,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th11/multiplayer/th11.html",
         multiplayer: Object.freeze({
             titleKey: "game.title.th11mp",
+            gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
             inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
