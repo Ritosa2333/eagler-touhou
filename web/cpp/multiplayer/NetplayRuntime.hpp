@@ -171,6 +171,7 @@ public:
         return core_.ConfirmedInputs(frame,out);
     }
     const Netplay::SessionConfig& Config() const { return gate_.Config(); }
+    const Netplay::CoreConfig& InputConfiguration() const { return core_.Configuration(); }
     bool Configured() const { return configured_; }
 
     bool Connect(const char* relayUrl);

@@ -300,12 +300,31 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
 #if defined(__ANDROID__) || defined(_WIN32)
     if(room&&room->roomHost)
         eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
+    Uint64 nextLinkSample = 0;
+    std::optional<unsigned> packetLoss;
 #endif
     constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
     auto next=SDL_GetTicksNS();
     sdl_loop_start(app);
     while(!closing){
         const auto now=SDL_GetTicksNS();
+#if defined(__ANDROID__) || defined(_WIN32)
+        if(room&&room->roomHost){
+            const auto& runtime=app->state.netplay_runtime;
+            std::optional<eagler::overlay::MatchStats> stats;
+            if(runtime.NetworkEnabled()&&!runtime.Spectator()&&active_gameplay(*app)){
+                if(now>=nextLinkSample){
+                    packetLoss=runtime.Transport().LinkStatus().lossPermille;
+                    nextLinkSample=now+500*SDL_NS_PER_MS;
+                }
+                const auto& input=runtime.InputConfiguration();
+                const unsigned limit=input.allowPrediction?input.maxRollbackFrames:0;
+                stats=eagler::overlay::MatchStats{std::min(runtime.MissingRemoteInputs(),limit),
+                    limit,input.inputDelay,packetLoss};
+            }
+            eagler::overlay::SetRoomMatchStats(stats);
+        }
+#endif
         if(!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&now<next)SDL_DelayPrecise(next-now);
         next=(now>next+interval?now:next)+interval;
         const bool alive=sdl_desktop_frame();
