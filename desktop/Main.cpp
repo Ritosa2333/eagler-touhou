@@ -23,6 +23,7 @@
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 
 #include <charconv>
@@ -40,7 +41,9 @@ extern "C" {
 Application* sdl_game_open(u32 chinese,u32 seed);
 void sdl_game_close();
 void sdl_music_enabled(u32 enabled);
+void sdl_ogg_decode_mode(u32 full);
 #ifdef __ANDROID__
+void application_touch_display(Application*,int);
 void sdl_room_volume(float music,float effects);
 void sdl_keys_clear();
 void sdl_loop_pause(u32);
@@ -96,7 +99,10 @@ struct Options {
     fs::path content,save,room,replay,timing,archive,touchConfig;
     std::string roomJson;
     u32 stage=1;
-    bool music=true,chinese=false,uncapped=false;
+    bool music=true,chinese=false,uncapped=false,decode_full=false;
+#ifdef __ANDROID__
+    bool limit=false,no_vsync=false,always_hitbox=false;
+#endif
 } options;
 struct Room {
     std::vector<u32> words;
@@ -129,6 +135,12 @@ bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view key(argv[i]);
         if(key=="--no-music"){options.music=false;continue;}
+        if(key=="--ogg-full"){options.decode_full=true;continue;}
+#ifdef __ANDROID__
+        if(key=="--always-hitbox"){options.always_hitbox=true;continue;}
+        if(key=="--no-vsync"){options.no_vsync=true;continue;}
+        if(key=="--limit-presentation-to-60"){options.limit=true;continue;}
+#endif
         if(key=="--uncapped"){options.uncapped=true;continue;}
 #ifdef _WIN32
         if(key=="--launcher-room"&&options.roomJson.empty()){
@@ -316,8 +328,12 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     Uint64 nextLinkSample = 0;
     std::optional<unsigned> packetLoss;
 #endif
+#ifdef __ANDROID__
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+#else
     constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
     auto next=SDL_GetTicksNS();
+#endif
     sdl_loop_start(app);
     while(!closing){
 #ifdef __ANDROID__
@@ -341,8 +357,14 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
             eagler::overlay::SetRoomMatchStats(stats);
         }
 #endif
+#ifdef __ANDROID__
+        // The suspended callback still pumps the network and room handoff.
+        if(android_lifecycle.IsPaused())SDL_Delay(10);
+        else pacer.Wait();
+#else
         if(!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&now<next)SDL_DelayPrecise(next-now);
         next=(now>next+interval?now:next)+interval;
+#endif
         const bool alive=sdl_desktop_frame();
         if(!graphics_ok())return 1;
         if(!alive)break;
@@ -490,6 +512,13 @@ int run_replay(Application* app){
 }
 }
 
+bool limit_presentation(){
+#ifdef __ANDROID__
+    return options.limit;
+#else
+    return true;
+#endif
+}
 void handle_event(const SDL_Event& event){
 #ifdef TH10_MP_CHAT_PREVIEW
     if(chat_preview_event(event))return;
@@ -550,7 +579,7 @@ static int app_main(int argc,char** argv){
     const bool help=argc==2&&std::string_view(argv[1])=="--help";
     try{
         if(help||!parse(argc,argv)){
-            std::fputs("th10-mp --content DIR [--save DIR] [--no-music] [--frame-times CSV]\n"
+            std::fputs("th10-mp --content DIR [--save DIR] [--no-music] [--ogg-full] [--frame-times CSV]\n"
                        "        [--room JSON | --replay FILE [--stage 1..7] [--uncapped]]\n",help?stdout:stderr);
             return help?0:2;
         }
@@ -573,10 +602,16 @@ static int app_main(int argc,char** argv){
 #endif
         SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
         sdl_music_enabled(options.music);
+        sdl_ogg_decode_mode(options.decode_full);
         const u32 seed=room.words.empty()?u32(SDL_GetPerformanceCounter())&65535u:room.words[4];
         activeApp=sdl_game_open(0,seed);
         int result=1;
-        if(activeApp){
+        bool ready=activeApp!=nullptr;
+#ifdef __ANDROID__
+        if(ready&&options.no_vsync)ready=eagler::presentation::ConfigureSwapSynchronization(true);
+        if(ready)application_touch_display(activeApp,options.always_hitbox?1:0);
+#endif
+        if(ready){
             SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"th10-mp | Eagler Touhou");
 #ifdef TH10_MP_CHAT_PREVIEW
             if(options.roomJson.empty())open_chat_preview(SDL_GL_GetCurrentWindow());

@@ -52,7 +52,7 @@ EM_JS(int, th10_raf_guard_visible, (), {
 #endif
 #else
 int browser_prepare_frame(){return 1;}
-int th10_limit_presentation_to_60(){return 1;}
+int th10_limit_presentation_to_60(){return th10::desktop::limit_presentation();}
 void browser_finish_frame(int result,double milliseconds){th10::desktop::frame_finished(result,milliseconds);}
 void browser_loop_stopped(){}
 #endif
