@@ -1,0 +1,459 @@
+{
+  "input": {
+    "game": "th09",
+    "dat": {
+      "bytes": 88180006,
+      "sha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0"
+    },
+    "seed": 1234,
+    "difficulty": 1,
+    "loadouts": [
+      [0,0],
+      [1,1]
+    ],
+    "delay": 0,
+    "autoDelay": false,
+    "predictionLimit": 8,
+    "reserve": 2,
+    "browser": "Chromium headless | two managed frames | loopback Relay | room-handoff-socket",
+    "stun": false,
+    "turn": false,
+    "faults": {
+      "long": "Terminate P1 signal and reject signal retries for 5000 ms, sample at 4300 ms, restore signal, close P1 input.",
+      "cancel": "Terminate P1 signal and return during the first scheduled retry. Count all P1 signal admissions including startup.",
+      "replace": "Advertise nativeRuntime on P2 in set-ready (both are browsers), drop both signals, then close P1 input after both reconnect.",
+      "relay": "Disable RTC and allow gameplay fallback, terminate P1 gameplay WebSocket.",
+      "rtc": "Restore RTC, drop P1 signal, close P1 input after signaling resumes."
+    },
+    "samples": {
+      "pairs": ["P1","P2"],
+      "frontier": "th09_rollback_info()[1]",
+      "announcedAgain": "P1 directMatchReport cleared locally before signal drop and observed after new peers message",
+      "retired": ["signal.readyState","pc.signalingState","input.readyState","pc.ondatachannel present","input.onmessage present"],
+      "finalChannels": ["input","control"],
+      "cleanupAfterReturnMs": 700,
+      "sockets": ["original signal (3 if absent)","original relay (3 if absent)"],
+      "handlers": ["signal.onmessage","relay.onmessage","pc.onicecandidate","input.onmessage"],
+      "timers": ["signalConnectTimer","signalReconnectTimer","rtcHealthTimer","rtcReplaceTimer"]
+    }
+  },
+  "builds": {
+    "sha256": {
+      "baseline": {
+        "th09.wasm": "75e8578369d48d842e5d7ac330e6033e6c9356f48365bd6429818bcb71ae3cc7",
+        "th09.mjs": "0f189cbc50f382e9e730dbb3ca1f93298a680774b31e1eb86d8dadea6341ec4b",
+        "shared-netplay.mjs": "4a8283c0338c7e2068b9af5471b92504c0a73fd313cb3044febca67071c4240d"
+      },
+      "incremental": {
+        "th09.wasm": "17cff23803b4d94ad572661eab3abaefc7e6d7f24d9614b0b9cd882bc884406f",
+        "th09.mjs": "8ef5d676e44d9adfb29fc6876c3c608449088c31586b2756da03944fe2f4a8b3",
+        "shared-netplay.mjs": "873bfd0f096ab2fa20125db2ec476db805e8c9e3e5a733b5902d7a714ae220fd"
+      },
+      "clean": {
+        "th09.wasm": "b3eb3acda99b6fb06eadb24f0cceb62f34a91bb27a2d350fff3692c4e9f192e3",
+        "th09.mjs": "aebab3b49930e923228d3ba0c09c018e428dad368f0f7ee3121554994e341c99",
+        "shared-netplay.mjs": "873bfd0f096ab2fa20125db2ec476db805e8c9e3e5a733b5902d7a714ae220fd"
+      }
+    },
+    "incremental": {
+      "changedInputs": ["../../common/platform/web/netplay/BrowserPeerBridge.inc"],
+      "changedKeys": ["../../common/platform/web/netplay/BrowserPeerTransport.cpp"],
+      "units": 129,
+      "bridgeSha256": "17dc3c34ad1f3b9bbeceab6fe9cf0e27acc549bfc3f68951303438d5d9b0f124",
+      "previousWasm": "7c5192387495cd981243babb75c5079f94b5642050e7cf2bcaafe1a033f9fe66"
+    },
+    "clean": {
+      "units": 129,
+      "reportedInputsCompared": 401,
+      "hashMismatches": 0,
+      "objectPathsInSources": 0
+    },
+    "multiplayer": [
+      {
+        "game": "th05",
+        "command": "node scripts/build-eagler.mjs --print-inputs",
+        "dependencies": ["JournalMemory.hpp","JournalCopy.inc"]
+      },
+      {
+        "game": "th10",
+        "command": "node portable/build.mjs --multiplayer --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th09",
+        "command": "node web/scripts/build-sdl.mjs --release --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th075",
+        "command": "node web/scripts/build-sdl.mjs --release --eagler --multiplayer --print-inputs",
+        "dependencies": ["BrowserPeerBridge.inc"]
+      },
+      {
+        "game": "th08",
+        "command": "node portable/build.mjs --th08 --multiplayer --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th11",
+        "command": "node portable/build.mjs --multiplayer --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th15",
+        "command": "node web/scripts/build-sdl-application.mjs --release --multiplayer --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th12",
+        "command": "node scripts/build-eagler.mjs --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th128",
+        "command": "node tools/package-launcher-runtime.mjs --print-inputs",
+        "dependencies": ["BrowserPeerBridge.inc"]
+      },
+      {
+        "game": "th13",
+        "command": "node portable/build-eagler.mjs --multiplayer --print-inputs",
+        "dependencies": ["JournalMemory.hpp","BrowserPeerBridge.inc","JournalCopy.inc"]
+      },
+      {
+        "game": "th17",
+        "command": "node web/scripts/build-sdl-application.mjs --release --multiplayer --print-inputs",
+        "dependencies": ["BrowserPeerBridge.inc"]
+      }
+    ],
+    "th128Peer": {
+      "schema": "th128-coop-peer/2",
+      "compiler": "4.0.22",
+      "inputs": "0146e0bd1c089f0c2d173d374f834f713a24d12b1116e6ff3b71969d6cda93c7",
+      "generation": "6bf3703607cf68931bf160399805f4cf530b3736adff30eb1f985d7d95c1b6ea",
+      "artifacts": {
+        "author-peer.mjs": {
+          "bytes": 84285,
+          "sha256": "a0a141709784e0ec1a3ea7d6d8e7fd2aeb1101caad10edb30a9b5f5a528c52dc"
+        },
+        "author-peer.wasm": {
+          "bytes": 13157,
+          "sha256": "b6311ba8ff9a41b557bf2c8f5db50a77a0270cd170e6ab264517c0901d36ec68"
+        }
+      }
+    }
+  },
+  "baseline": [
+    {
+      "serial": 1,
+      "mode": "rtc",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [63,64],
+      "during": [82,82],
+      "afterSignal": [118,118],
+      "announcedAgain": false,
+      "sameChannel": true,
+      "stop": [118,118],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        ["closed","open"],
+        ["closed","open"]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[true,true,true,true],"timers":[false,false,true,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[true,true,true,true],"timers":[false,false,true,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 2,
+      "mode": "replace",
+      "route": "rtc",
+      "replaceCapable": [true,true],
+      "frames": [63,63],
+      "during": [82,82],
+      "afterSignal": [117,117],
+      "announcedAgain": false,
+      "sameChannel": true,
+      "resumed": [173,173],
+      "retired": [
+        [3,"closed","closed",false,true],
+        [3,"closed","closed",true,true]
+      ],
+      "generation": [1,1],
+      "recovering": [false,false],
+      "ended": [false,false],
+      "finalChannels": [
+        ["open","open"],
+        ["open","open"]
+      ],
+      "roomReturnPrompt": [false,false],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[true,true,true,true],"timers":[false,false,true,true],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[true,true,true,true],"timers":[false,false,true,true],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 3,
+      "mode": "relay",
+      "route": "relay",
+      "replaceCapable": [false,false],
+      "frames": [65,65],
+      "stop": [66,66],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        [null,null],
+        [null,null]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,true,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,true,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    }
+  ],
+  "incremental": [
+    {
+      "serial": 1,
+      "mode": "long",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [64,64],
+      "during": [323,323],
+      "afterSignal": [398,398],
+      "interruptedRetries": 9,
+      "announcedAgain": true,
+      "sameChannel": true,
+      "stop": [399,399],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        ["closed","open"],
+        ["closed","open"]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 2,
+      "mode": "cancel",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [66,66],
+      "cancelDuringRetry": true,
+      "signalCount": 1,
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [false,false],
+      "finalChannels": [
+        ["open","open"],
+        ["open","open"]
+      ],
+      "roomReturnPrompt": [false,false],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 3,
+      "mode": "replace",
+      "route": "rtc",
+      "replaceCapable": [true,true],
+      "frames": [64,64],
+      "during": [83,83],
+      "afterSignal": [119,119],
+      "announcedAgain": true,
+      "sameChannel": true,
+      "resumed": [175,175],
+      "retired": [
+        [3,"closed","closed",false,false],
+        [3,"closed","closed",false,false]
+      ],
+      "generation": [1,1],
+      "recovering": [false,false],
+      "ended": [false,false],
+      "finalChannels": [
+        ["open","open"],
+        ["open","open"]
+      ],
+      "roomReturnPrompt": [false,false],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 4,
+      "mode": "relay",
+      "route": "relay",
+      "replaceCapable": [false,false],
+      "frames": [66,65],
+      "stop": [66,66],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        [null,null],
+        [null,null]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 5,
+      "mode": "rtc",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [64,64],
+      "during": [83,83],
+      "afterSignal": [119,119],
+      "announcedAgain": true,
+      "sameChannel": true,
+      "stop": [120,120],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        ["closed","open"],
+        ["closed","open"]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    }
+  ],
+  "clean": [
+    {
+      "serial": 1,
+      "mode": "long",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [107,107],
+      "during": [379,379],
+      "afterSignal": [460,460],
+      "interruptedRetries": 9,
+      "announcedAgain": true,
+      "sameChannel": true,
+      "stop": [461,461],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        ["closed","open"],
+        ["closed","open"]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 2,
+      "mode": "cancel",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [63,63],
+      "cancelDuringRetry": true,
+      "signalCount": 1,
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [false,false],
+      "finalChannels": [
+        ["open","open"],
+        ["open","open"]
+      ],
+      "roomReturnPrompt": [false,false],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 3,
+      "mode": "replace",
+      "route": "rtc",
+      "replaceCapable": [true,true],
+      "frames": [64,64],
+      "during": [82,82],
+      "afterSignal": [118,118],
+      "announcedAgain": true,
+      "sameChannel": true,
+      "resumed": [176,176],
+      "retired": [
+        [3,"closed","closed",false,false],
+        [3,"closed","closed",false,false]
+      ],
+      "generation": [1,1],
+      "recovering": [false,false],
+      "ended": [false,false],
+      "finalChannels": [
+        ["open","open"],
+        ["open","open"]
+      ],
+      "roomReturnPrompt": [false,false],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 4,
+      "mode": "relay",
+      "route": "relay",
+      "replaceCapable": [false,false],
+      "frames": [68,68],
+      "stop": [68,68],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        [null,null],
+        [null,null]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    },
+    {
+      "serial": 5,
+      "mode": "rtc",
+      "route": "rtc",
+      "replaceCapable": [false,false],
+      "frames": [64,65],
+      "during": [85,85],
+      "afterSignal": [120,120],
+      "announcedAgain": true,
+      "sameChannel": true,
+      "stop": [120,120],
+      "generation": [0,0],
+      "recovering": [false,false],
+      "ended": [true,true],
+      "finalChannels": [
+        ["closed","open"],
+        ["closed","open"]
+      ],
+      "roomReturnPrompt": [true,true],
+      "cleanup": [
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true},
+        {"globalsGone":true,"closed":true,"peers":0,"sockets":[3,3],"handlers":[false,false,false,false],"timers":[false,false,false,false],"sameCore":true}
+      ]
+    }
+  ]
+}
