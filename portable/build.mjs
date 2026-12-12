@@ -1,6 +1,6 @@
 import {commonInclude,commonThpracHeaders} from './common-root.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn} from 'node:child_process';
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
@@ -91,12 +91,13 @@ for(const path of roomHudInputs)hudDigest.update(path).update(observed(path));
 const hudKey=hudDigest.digest('hex');
 if(multiplayer)hud.generate();
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(observed(path));
+const embedded=embeddedInputs(sources,root,observed);
 const prefix=JSON.stringify([flags,hash.digest('hex')]);
 // Default fixture builds share the multiplayer cache and run sequentially.
 // An explicit output directory owns its object cache.
 const objects=resolve(process.env.TH10_OUTPUT?out:resolve(root,'artifacts',fixtures?'multiplayer':profile),'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 async function compile(source,c=false){
- const object=sourceObjectPath(objects,workspace,source),inputs=createHash('sha256').update(prefix).update(observed(source));
+ const object=sourceObjectPath(objects,workspace,source),inputs=createHash('sha256').update(prefix).update(embedded.key(source)).update(observed(source));
  if(multiplayer&&hud.sources.includes(source))inputs.update(hudKey);
  if(multiplayer&&source===resolve(hud.overlay,'RoomChat.cpp'))inputs.update(observed(hud.header));
  const key=inputs.digest('hex');
@@ -115,7 +116,7 @@ const hostImports=[];
 const library=resolve(out,'browser-services.js');writeFileSync(library,'addToLibrary({\n'+hostImports.map(i=>`${JSON.stringify(i.name)}: function() { return Module['services'][${JSON.stringify(i.module)}][${JSON.stringify(i.name)}].apply(null, arguments); }`).join(',\n')+'\n});\n');
 await run([...flags,...linkFlags,'--emit-symbol-map','--js-library',library,'-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',...outputs,rendererObject,softObject,'-o',output]);
 const wasm=readFileSync(output.replace('.mjs','.wasm')),module=new WebAssembly.Module(wasm),sha=x=>createHash('sha256').update(x).digest('hex');
-const sourceFiles=[...sources.map(p=>resolve(root,p)),...headers,renderer,soft,resolve(workspace,'portable',game+'-services.json'),...(existsSync(resolve(root,'cpp/game/THPRAC-LICENSE.txt'))?[resolve(root,'cpp/game/THPRAC-LICENSE.txt')]:[]),fileURLToPath(import.meta.url),fileURLToPath(new URL('../../../tools/build/source-object.mjs',import.meta.url))].sort();
+const sourceFiles=[...sources.map(p=>resolve(root,p)),...embedded.files,...headers,renderer,soft,resolve(workspace,'portable',game+'-services.json'),...(existsSync(resolve(root,'cpp/game/THPRAC-LICENSE.txt'))?[resolve(root,'cpp/game/THPRAC-LICENSE.txt')]:[]),fileURLToPath(import.meta.url),fileURLToPath(new URL('../../../tools/build/source-object.mjs',import.meta.url))].sort();
 sourceFiles.push(resolve(workspace,'portable/response-file.mjs'),...roomHudInputs);sourceFiles.sort();
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(observed(p))]));
 for(const [path,expected] of capturedInputs)if(digest(readFileSync(path))!==expected)throw Error('Source changed during compilation; do not publish mixed build: '+path);
