@@ -1,5 +1,7 @@
+#include "../overlay/ImGuiHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
 #include "TouchPanels.hpp"
+#include "TouchLayer.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
 #include <imgui.h>
 #include <imgui_freetype.h>
@@ -48,7 +50,7 @@ struct State {
     std::array<bool,SDL_SCANCODE_COUNT> suppressedKeys{};
     std::array<bool,SDL_SCANCODE_COUNT> uiKeys{},uiPressed{};
     ImGuiContext* context=nullptr;
-    SDL_GLContext gl=nullptr;
+    overlay::detail::WindowBinding binding;
     ImFont* buttonFont=nullptr;
     ImFont* largeFont=nullptr;
     std::string fontPrefix,focusMode="hold-button";
@@ -261,8 +263,16 @@ void DrawButton(ImDrawList* list,Control control){
     }
     else Text(list,b,control==Escape?"ESC":"R",12,fg);
 }
-bool Initialize(){
-    auto* previous=ImGui::GetCurrentContext();state.context=ImGui::CreateContext();ImGui::SetCurrentContext(state.context);
+void DrawButtons(){
+    auto* list=ImGui::GetBackgroundDrawList();
+    std::array<int,Count> order{};for(int i=0;i<Count;++i)order[i]=i;
+    std::stable_sort(order.begin(),order.end(),[](int a,int b){return state.boxes[a].priority<state.boxes[b].priority;});
+    for(int i:order)DrawButton(list,Control(i));
+}
+bool Initialize(SDL_Window* window){
+    if(!state.binding.Bind(window))return false;
+    overlay::detail::ContextScope scope;
+    state.context=ImGui::CreateContext();ImGui::SetCurrentContext(state.context);
     auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
     constexpr SDL_Scancode keys[]={SDL_SCANCODE_TAB,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,
@@ -271,8 +281,17 @@ bool Initialize(){
         SDL_SCANCODE_A,SDL_SCANCODE_C,SDL_SCANCODE_V,SDL_SCANCODE_X,SDL_SCANCODE_Y,SDL_SCANCODE_Z};
     static_assert(std::size(keys)==ImGuiKey_COUNT);
     for(int i=0;i<ImGuiKey_COUNT;++i)io.KeyMap[i]=keys[i];
-    // Font data and GL texture belong only to the touch context. Practice owns
-    // its existing Unifont atlas and renderer independently.
+    const bool fontsReady=detail::AddControlFonts(*io.Fonts);
+    io.FontDefault=state.buttonFont;
+    io.FontGlobalScale=1/state.density;
+    bool ok=fontsReady&&ImGuiFreeType::BuildFontAtlas(io.Fonts,0);
+    if(ok)ok=ImGui_ImplOpenGL3_Init("#version 300 es");
+    if(!ok){state.failed=true;SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);ImGui::DestroyContext(state.context);state.context=nullptr;SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot initialize touch font or renderer");}
+    return ok;
+}
+}
+bool detail::AddControlFonts(ImFontAtlas& atlas){
+    if(!state.configured || state.failed || atlas.Locked)return false;
     const auto& stem=state.fontPrefix;
     ImFontConfig buttonConfig,largeConfig;
     // 1.82 FreeType selects NOMINAL sizing with Bitmap. The bundled Noto
@@ -280,17 +299,62 @@ bool Initialize(){
     buttonConfig.FontBuilderFlags=largeConfig.FontBuilderFlags=ImGuiFreeTypeBuilderFlags_Bitmap;
     buttonConfig.GlyphOffset.y=-.28f*14*state.density;
     largeConfig.GlyphOffset.y=-.28f*36*state.density;
-    state.buttonFont=io.Fonts->AddFontFromFileTTF((stem+"-600.ttf").c_str(),14*state.density,&buttonConfig,io.Fonts->GetGlyphRangesChineseFull());
-    io.FontDefault=state.buttonFont;
-    state.largeFont=io.Fonts->AddFontFromFileTTF((stem+"-700.ttf").c_str(),36*state.density,&largeConfig,io.Fonts->GetGlyphRangesDefault());
-    io.FontGlobalScale=1/state.density;
-    bool ok=io.FontDefault&&state.buttonFont&&state.largeFont&&ImGuiFreeType::BuildFontAtlas(io.Fonts,0);
+    state.buttonFont=atlas.AddFontFromFileTTF((stem+"-600.ttf").c_str(),14*state.density,&buttonConfig,atlas.GetGlyphRangesChineseFull());
+    state.largeFont=atlas.AddFontFromFileTTF((stem+"-700.ttf").c_str(),36*state.density,&largeConfig,atlas.GetGlyphRangesDefault());
     state.panels.labelFont=state.buttonFont;
-    if(ok)ok=ImGui_ImplOpenGL3_Init("#version 300 es");
-    state.gl=SDL_GL_GetCurrentContext();ImGui::SetCurrentContext(previous);
-    if(!ok){state.failed=true;SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);ImGui::DestroyContext(state.context);state.context=nullptr;SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot initialize touch font or renderer");}
-    return ok;
+    return state.buttonFont && state.largeFont;
 }
+
+namespace {
+void PrepareInput(ImGuiIO& io){
+    if(!state.panels.Open()){state.uiKeys.fill(false);state.uiPressed.fill(false);}
+    static_assert(sizeof(io.KeysDown)/sizeof(io.KeysDown[0])==SDL_SCANCODE_COUNT);
+    for(int i=0;i<SDL_SCANCODE_COUNT;++i)io.KeysDown[i]=state.uiKeys[i]||state.uiPressed[i];
+    state.uiPressed.fill(false);
+    io.KeyCtrl=io.KeysDown[SDL_SCANCODE_LCTRL]||io.KeysDown[SDL_SCANCODE_RCTRL];io.KeyShift=io.KeysDown[SDL_SCANCODE_LSHIFT]||io.KeysDown[SDL_SCANCODE_RSHIFT];
+    io.KeyAlt=io.KeysDown[SDL_SCANCODE_LALT]||io.KeysDown[SDL_SCANCODE_RALT];io.KeySuper=io.KeysDown[SDL_SCANCODE_LGUI]||io.KeysDown[SDL_SCANCODE_RGUI];
+    state.panels.FrameInput();
+}
+
+void DrawLayer(ImGuiIO& io){
+    DrawButtons();
+    state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+    if(state.panels.timingAvailable&&state.panels.timingVisible){
+        const auto& timing=state.displayTiming;
+        char lines[4][96]{};int count=0;
+        if(timing.ready){
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
+        }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
+        int swapInterval=0;
+        if(SDL_GL_GetSwapInterval(&swapInterval))
+            SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
+        constexpr float size=12,padding=8,lineHeight=18;
+        float width=0;
+        for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
+        const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
+        auto* overlay=ImGui::GetForegroundDrawList();
+        overlay->AddRectFilled(pos,{pos.x+width+padding*2,pos.y+lineHeight*count+padding*2},IM_COL32(24,24,27,232),8);
+        for(int i=0;i<count;++i)overlay->AddText(state.buttonFont,size,{pos.x+padding,pos.y+padding+i*lineHeight},i&&timing.longs?IM_COL32(248,113,113,255):IM_COL32(228,228,231,255),lines[i]);
+    }
+}
+}
+
+void detail::PreparePanelInput(){
+    if(!state.context && state.panels.Open())PrepareInput(ImGui::GetIO());
+}
+
+bool detail::DrawControls(SDL_Window* window){
+    if(!window || !state.configured || state.failed || state.context)return false;
+    auto& io=ImGui::GetIO();
+    if(!io.Fonts->Fonts.contains(state.buttonFont) || !io.Fonts->Fonts.contains(state.largeFont))return false;
+    Geometry(window);
+    if(io.DisplaySize.x!=state.width/state.density || io.DisplaySize.y!=state.height/state.density)return false;
+    const auto previous=ImGui::GetStyle();
+    DrawLayer(io);
+    ImGui::GetStyle()=previous;
+    return true;
 }
 bool Configure(const char* path, GameControls game){
     if(state.configured||state.failed)Shutdown();
@@ -445,45 +509,25 @@ void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,do
 }
 void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.firePressed=false;if(state.game.fire==FireMode::Held)state.controls.fire=false;state.panels.Cancel();}
 void Render(SDL_Window* window){
-    if(!state.configured||state.failed)return;Geometry(window);
-    if(!state.context&&!Initialize())return;
-    auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);
-    auto& io=ImGui::GetIO();io.DisplaySize={state.width/state.density,state.height/state.density};io.DisplayFramebufferScale={state.density,state.density};
-    if(!state.panels.Open()){state.uiKeys.fill(false);state.uiPressed.fill(false);}
-    static_assert(sizeof(io.KeysDown)/sizeof(io.KeysDown[0])==SDL_SCANCODE_COUNT);
-    for(int i=0;i<SDL_SCANCODE_COUNT;++i)io.KeysDown[i]=state.uiKeys[i]||state.uiPressed[i];
-    state.uiPressed.fill(false);
-    io.KeyCtrl=io.KeysDown[SDL_SCANCODE_LCTRL]||io.KeysDown[SDL_SCANCODE_RCTRL];io.KeyShift=io.KeysDown[SDL_SCANCODE_LSHIFT]||io.KeysDown[SDL_SCANCODE_RSHIFT];
-    io.KeyAlt=io.KeysDown[SDL_SCANCODE_LALT]||io.KeysDown[SDL_SCANCODE_RALT];io.KeySuper=io.KeysDown[SDL_SCANCODE_LGUI]||io.KeysDown[SDL_SCANCODE_RGUI];
-    const auto now=SDL_GetTicksNS();io.DeltaTime=state.lastFrame?std::clamp(float(now-state.lastFrame)/1e9f,.000001f,.1f):1.f/60;state.lastFrame=now;
-    state.panels.FrameInput();ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();auto* list=ImGui::GetBackgroundDrawList();
-    std::array<int,Count> order{};for(int i=0;i<Count;++i)order[i]=i;
-    std::stable_sort(order.begin(),order.end(),[](int a,int b){return state.boxes[a].priority<state.boxes[b].priority;});
-    for(int i:order)DrawButton(list,Control(i));
-    state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
-    if(state.panels.timingAvailable&&state.panels.timingVisible){
-        const auto& timing=state.displayTiming;
-        char lines[4][96]{};int count=0;
-        if(timing.ready){
-            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
-            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
-            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
-        }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
-        int swapInterval=0;
-        if(SDL_GL_GetSwapInterval(&swapInterval))
-            SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
-        constexpr float size=12,padding=8,lineHeight=18;
-        float width=0;
-        for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
-        const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
-        auto* overlay=ImGui::GetForegroundDrawList();
-        overlay->AddRectFilled(pos,{pos.x+width+padding*2,pos.y+lineHeight*count+padding*2},IM_COL32(24,24,27,232),8);
-        for(int i=0;i<count;++i)overlay->AddText(state.buttonFont,size,{pos.x+padding,pos.y+padding+i*lineHeight},i&&timing.longs?IM_COL32(248,113,113,255):IM_COL32(228,228,231,255),lines[i]);
+    if(!state.configured||state.failed||!window||window!=SDL_GL_GetCurrentWindow())return;
+    Geometry(window);
+    if(state.context&&!state.binding.Current()){
+        Cancel();
+        state.binding.Destroy(state.context);
+        state.panels.labelFont=state.buttonFont=state.largeFont=nullptr;
+        state.lastFrame=0;
     }
-    ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());ImGui::SetCurrentContext(previous);
+    if(!state.context&&!Initialize(window))return;
+    overlay::detail::ContextScope scope(state.context);
+    auto& io=ImGui::GetIO();io.DisplaySize={state.width/state.density,state.height/state.density};io.DisplayFramebufferScale={state.density,state.density};
+    PrepareInput(io);
+    const auto now=SDL_GetTicksNS();io.DeltaTime=state.lastFrame?std::clamp(float(now-state.lastFrame)/1e9f,.000001f,.1f):1.f/60;state.lastFrame=now;
+    ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();
+    DrawLayer(io);
+    ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 void Shutdown(){
-    if(state.context){auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);if(state.gl==SDL_GL_GetCurrentContext())ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext(state.context);ImGui::SetCurrentContext(previous==state.context?nullptr:previous);state.context=nullptr;}
+    state.binding.Destroy(state.context);
     Cancel();
     state=State{};
 }

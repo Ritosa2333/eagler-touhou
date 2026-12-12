@@ -1,3 +1,4 @@
+#include "ImGuiHost.hpp"
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 
 #include <SDL3/SDL.h>
@@ -9,17 +10,11 @@
 #include <limits>
 
 namespace eagler::overlay {
-namespace {
-struct ContextScope {
-    ImGuiContext* previous = ImGui::GetCurrentContext();
-    explicit ContextScope(ImGuiContext* context) { ImGui::SetCurrentContext(context); }
-    ~ContextScope() { ImGui::SetCurrentContext(previous); }
-};
-}
+using detail::ContextScope;
 
 struct SdlImGuiOverlay::State {
     SDL_Window* window = nullptr;
-    SDL_GLContext gl = nullptr;
+    detail::WindowBinding binding;
     std::unique_ptr<void, decltype(&SDL_free)> font{nullptr, SDL_free};
     std::unique_ptr<char, decltype(&SDL_free)> clipboard{nullptr, SDL_free};
     ImVector<ImWchar> glyphRanges;
@@ -32,14 +27,14 @@ struct SdlImGuiOverlay::State {
 SdlImGuiOverlay::SdlImGuiOverlay() = default;
 SdlImGuiOverlay::~SdlImGuiOverlay() { Close(); }
 
-bool SdlImGuiOverlay::Open(SDL_Window* window, const std::string& fontPath, std::string_view extraGlyphs, bool boldFont) {
-    if (state) return true;
-    const auto gl = SDL_GL_GetCurrentContext();
-    if (!window || !gl) return false;
+bool SdlImGuiOverlay::Open(SDL_Window* window, const std::string& fontPath, std::string_view extraGlyphs, bool boldFont, PrepareAtlas prepare) {
+    if (state && state->window == window && state->binding.Current()) return true;
+    if (!window || !SDL_GL_GetCurrentContext() || SDL_GL_GetCurrentWindow() != window) return false;
+    Close();
     auto panel = std::make_unique<State>();
+    if (!panel->binding.Bind(window)) return false;
     panel->window = window;
-    panel->gl = gl;
-    ContextScope scope(ImGui::GetCurrentContext());
+    ContextScope scope;
     panel->context = ImGui::CreateContext();
     ImGui::SetCurrentContext(panel->context);
     auto& io = ImGui::GetIO();
@@ -82,7 +77,9 @@ bool SdlImGuiOverlay::Open(SDL_Window* window, const std::string& fontPath, std:
                 &config, panel->glyphRanges.Data);
         }
     }
-    if (!io.FontDefault || !io.Fonts->Build() || !ImGui_ImplOpenGL3_Init("#version 300 es")) {
+    const bool ready = io.FontDefault && (!prepare || prepare(*io.Fonts));
+    if (!ready || !(prepare ? ImGuiFreeType::BuildFontAtlas(io.Fonts,0) : io.Fonts->Build()) ||
+        !ImGui_ImplOpenGL3_Init("#version 300 es")) {
         ImGui::DestroyContext(panel->context);
         return false;
     }
@@ -96,12 +93,7 @@ ImFont* SdlImGuiOverlay::BoldFont() const { return state ? state->bold : nullptr
 
 void SdlImGuiOverlay::Close() {
     if (!state) return;
-    auto* previous = ImGui::GetCurrentContext();
-    ImGui::SetCurrentContext(state->context);
-    SDL_StopTextInput(state->window);
-    if (SDL_GL_GetCurrentContext() == state->gl) ImGui_ImplOpenGL3_Shutdown();
-    ImGui::DestroyContext(state->context);
-    ImGui::SetCurrentContext(previous == state->context ? nullptr : previous);
+    state->binding.Destroy(state->context);
     state.reset();
 }
 
@@ -115,11 +107,11 @@ void SdlImGuiOverlay::SuspendInput() {
     io.KeyCtrl = io.KeyShift = io.KeyAlt = io.KeySuper = false;
     io.MouseWheel = io.MouseWheelH = 0;
     io.ClearInputCharacters();
-    SDL_StopTextInput(state->window);
+    state->binding.TextInput(false);
 }
 
 bool SdlImGuiOverlay::HandleEvent(const SDL_Event& event) {
-    if (!state) return false;
+    if (!state || !state->binding.Window()) return false;
     ContextScope scope(state->context);
     auto& io = ImGui::GetIO();
     const auto id = SDL_GetWindowID(state->window);
@@ -136,11 +128,11 @@ bool SdlImGuiOverlay::HandleEvent(const SDL_Event& event) {
         return true;
     }
     case SDL_EVENT_TEXT_INPUT:
-        if (event.text.windowID != id) return false;
+        if (event.text.windowID != id || !state->binding.OwnsText()) return false;
         io.AddInputCharactersUTF8(event.text.text);
         return true;
     case SDL_EVENT_TEXT_EDITING:
-        return event.edit.windowID == id;
+        return event.edit.windowID == id && state->binding.OwnsText();
     case SDL_EVENT_MOUSE_MOTION:
         if (event.motion.windowID != id) return false;
         io.MousePos = {event.motion.x, event.motion.y};
@@ -166,8 +158,8 @@ bool SdlImGuiOverlay::HandleEvent(const SDL_Event& event) {
     }
 }
 
-void SdlImGuiOverlay::Draw(void (*contents)()) {
-    if (!state) return;
+void SdlImGuiOverlay::Draw(void (*contents)(), void (*prepareInput)()) {
+    if (!state || !state->binding.Current()) return;
     int width = 0, height = 0, pixelWidth = 0, pixelHeight = 0;
     if (!SDL_GetWindowSize(state->window, &width, &height) || !SDL_GetWindowSizeInPixels(state->window, &pixelWidth, &pixelHeight) ||
         width <= 0 || height <= 0 || pixelWidth <= 0 || pixelHeight <= 0) return;
@@ -178,14 +170,14 @@ void SdlImGuiOverlay::Draw(void (*contents)()) {
     // Legacy ImGui samples buttons once per frame. A short tap still needs a down frame.
     io.MouseDown[0] = state->leftDown || state->leftPressed;
     state->leftPressed = false;
+    if (prepareInput) prepareInput();
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
     contents();
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     const bool wantsText = io.WantTextInput && (SDL_GetWindowFlags(state->window) & SDL_WINDOW_INPUT_FOCUS);
-    if (wantsText && !SDL_TextInputActive(state->window)) SDL_StartTextInput(state->window);
-    else if (!wantsText && SDL_TextInputActive(state->window)) SDL_StopTextInput(state->window);
+    state->binding.TextInput(wantsText);
 }
 
 }

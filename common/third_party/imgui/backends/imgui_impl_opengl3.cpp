@@ -251,9 +251,15 @@ bool    ImGui_ImplOpenGL3_Init(const char* glsl_version)
 
 void    ImGui_ImplOpenGL3_Shutdown()
 {
+    ImGui_ImplOpenGL3_DestroyDeviceObjects();
+    ImGui_ImplOpenGL3_AbandonContext();
+}
+
+void    ImGui_ImplOpenGL3_AbandonContext()
+{
     auto* bd = ImGui_ImplOpenGL3_GetBackendData();
     IM_ASSERT(bd != NULL && "No renderer backend to shut down");
-    ImGui_ImplOpenGL3_DestroyDeviceObjects();
+    ImGui::GetIO().Fonts->SetTexID(0);
     ImGuiIO& io = ImGui::GetIO();
     io.BackendRendererName = NULL;
     io.BackendRendererUserData = NULL;
