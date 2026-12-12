@@ -64,6 +64,9 @@ function(eagler_install_native_runtime target)
         set(runtime_executable "$<TARGET_FILE:${target}>")
         set(runtime_scan_directory "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${target}-runtime-scan")
         set(runtime_roots "${EAGLER_NATIVE_GLES_RUNTIME_DIR}/libEGL.dll;${EAGLER_NATIVE_GLES_RUNTIME_DIR}/libGLESv2.dll")
+        # Stage the actual linked files before searching directories for other
+        # imports. Two SDKs can ship different builds of a DLL with the same name.
+        set(runtime_linked "$<TARGET_RUNTIME_DLLS:${target}>")
         set(runtime_directories "$<TARGET_RUNTIME_DLL_DIRS:${target}>;${EAGLER_NATIVE_RUNTIME_DIRS}")
         get_filename_component(compiler_directory "${CMAKE_CXX_COMPILER}" DIRECTORY)
         list(APPEND runtime_directories "${EAGLER_NATIVE_GLES_RUNTIME_DIR}" "${compiler_directory}")
