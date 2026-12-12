@@ -77,6 +77,20 @@ def library_info(archive, entry, expected_machine, readelf, scratch):
     return info, definitions
 
 
+def check_launch_options(archive, catalog, runtimes):
+    games = json.loads(archive.read("assets/flutter_assets/assets/game_catalog.json"))
+    options = {game["id"]: game["settings"].get("androidLaunch", {}) for game in games}
+    for runtime in runtimes:
+        entry = catalog[runtime]
+        expected = {key for key, enabled in entry["launch"].items() if enabled is True}
+        for mode, excluded in (("single", "required"), ("multiplayer", "none")):
+            if entry["room"] == excluded:
+                continue
+            actual = options.get(entry["game"], {}).get(mode)
+            if actual is None or set(actual) != expected:
+                raise ValueError(f"{runtime}: stale Flutter {mode} options {actual}, expected {sorted(expected)}")
+
+
 def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None):
     report = {}
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as directory:
@@ -84,6 +98,7 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
         for runtime in runtime_names:
             if runtime not in catalog:
                 raise ValueError(f"Runtime absent from Android catalog: {runtime}")
+        check_launch_options(archive, catalog, runtime_names)
         for abi in abis:
             prefix = f"lib/{abi}/"
             entries = [entry for entry in archive.infolist()

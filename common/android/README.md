@@ -16,7 +16,7 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
-验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。每次给出同一 ABI 的 CMake 构建目录与实际作品列表。检查器匹配 Build ID，核对未剥离符号、动态依赖和每个运行库的体积。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，此时无法检查库内私有符号。
+验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。每次给出同一 ABI 的 CMake 构建目录与实际作品列表。检查器比对包内 Flutter 设置与运行库参数，匹配 Build ID，核对未剥离符号、动态依赖和每个运行库的体积。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，此时无法检查库内私有符号。
 
 SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访问 FreeType，HarfBuzz 只供库内使用。升级后实机核对游戏文字、触控和聊天。作品专用许可由目标属性 `EAGLER_ANDROID_LICENSES` 声明，同名文件的内容须一致。
 

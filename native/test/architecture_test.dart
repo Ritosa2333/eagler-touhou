@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// Structural rules for `lib/`. docs/architecture.md describes the layout these
+// Structural rules for the launcher. docs/architecture.md describes the layout these
 // rules protect; each allowlist below is a ceiling that only shrinks.
 
 final _lib = Directory('lib');
@@ -316,6 +316,15 @@ const _sizeCeilings = <String, int>{
 };
 
 void main() {
+  test('Android build delegates port inputs and licenses to each target', () {
+    final cmake = File('../common/android/CMakeLists.txt')
+        .readAsLinesSync()
+        .map((line) => line.split('#').first.replaceAll(r'\', '/'))
+        .join('\n');
+    final paths = RegExp(r'\bports/[^"\s)]+').allMatches(cmake);
+    expect(paths.map((match) => match[0]), [r'ports/${target}']);
+  });
+
   test('main.dart stays a bootstrap entry', () {
     expect(_lineCount(_sources['main.dart']!), lessThanOrEqualTo(150));
   });
