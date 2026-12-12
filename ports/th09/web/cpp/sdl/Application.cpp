@@ -16,10 +16,10 @@
 #include "RuntimePath.hpp"
 #ifndef __EMSCRIPTEN__
 #include "../../../desktop/Host.hpp"
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
-#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #include "../game/GamePresentation.hpp"
 #include "../game/BulletDraw.hpp"
@@ -59,12 +59,10 @@ Netplay::PeerTransport& th09_shared_transport();
 #include "../../../desktop/MatchServices.hpp"
 #include "netplay/NetplayTransportConfig.hpp"
 #include <nlohmann/json.hpp>
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
 #include <eagler/netplay/RoomHost.hpp>
-#endif
 Netplay::NativeRoomTransport& th09_native_room_transport();
 #endif
-#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
@@ -923,7 +921,7 @@ void collect_input_events(){
     if(eagler::touch::SetGameState(probe&&probe->session&&probe->session->is_replay,false,false))gestures.reset();
 #endif
     SDL_Event e;while(SDL_PollEvent(&e)){
-#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
         if (eagler::overlay::HandleRoomChatEvent(e)) continue;
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -971,7 +969,7 @@ void sample_keys(u16 (&out)[3]){
 #if TH09_NATIVE_OVERLAY
     if (Th09Overlay::CapturesKeyboard()) physical = nullptr;
 #endif
-#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
     if (eagler::overlay::RoomChatCapturesKeyboard()) physical = nullptr;
 #endif
     for (auto& key : keyboard_map) {
@@ -2403,7 +2401,7 @@ static void present_motion_midpoint(){
     probe->motion_extra_cost=now_ms()-now;
 }
 
-int run_desktop([[maybe_unused]] bool no_vsync) {
+int run_desktop(bool no_vsync) {
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
 #if TH09_NATIVE_OVERLAY
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
@@ -2420,13 +2418,11 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
         th09_game_close();
         return 1;
     }
-#ifdef __ANDROID__
     if (no_vsync && !eagler::presentation::ConfigureSwapSynchronization(true)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", SDL_GetError());
         th09_game_close();
         return 1;
     }
-#endif
 #if defined(TH09_DESKTOP_MOTION_SMOOTHING)
     const auto* motion=SDL_getenv("EAGLER_TH09_MOTION_SMOOTHING");
     const auto* display=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(SDL_GL_GetCurrentWindow()));
@@ -2444,9 +2440,7 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
 #if TH09_NATIVE_ROOM
     auto& room = th09_native_room_transport();
     nlohmann::json start;
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
     std::unique_ptr<eagler::netplay::RoomHost> roomHost;
-#endif
     bool waiting = false;
     bool match_finished = false;
     bool viewing = false;
@@ -2457,14 +2451,14 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
     const bool traceSpectator = SDL_getenv("TH09_TEST_SPECTATOR_TRACE") != nullptr;
     u32 lastSpectatorTrace = 0;
 #endif
+    Uint64 nextConnectionStatus = 0;
+    std::optional<unsigned> packetLoss;
 #if TH09_NATIVE_OVERLAY
     Netplay::ConfirmedInputWatchdog peerWait;
-    Uint64 nextConnectionStatus = 0;
     auto sampledRoute = Netplay::NativeRoomTransport::Route::Connecting;
     std::uint64_t sampledRevision = 0;
     std::array<unsigned,20> recentRtts{};
     unsigned rttCount = 0, rttSlot = 0;
-    std::optional<unsigned> packetLoss;
 #endif
     auto closeRoom = [&] {
         pendingSpectatorPacket.clear();
@@ -2476,13 +2470,14 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
 #if TH09_NATIVE_ROOM_TEST
         lastSpectatorTrace = 0;
 #endif
+        nextConnectionStatus = 0;
+        packetLoss.reset();
+        eagler::overlay::SetRoomMatchStats({});
 #if TH09_NATIVE_OVERLAY
         peerWait.Disarm();
-        nextConnectionStatus = 0;
         sampledRoute = Netplay::NativeRoomTransport::Route::Connecting;
         sampledRevision = 0;
         rttCount = rttSlot = 0;
-        packetLoss.reset();
         Th09Overlay::SetConnectionStatus({});
         Th09Overlay::SetMatchStats({});
 #endif
@@ -2498,12 +2493,7 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
             ? "对手的输入长时间没有更新，已结束本局。" : message, showRoom);
 #endif
     };
-    const bool launcherRoom =
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
-        SDL_GetHint("TH09_LAUNCHER_ROOM") != nullptr;
-#else
-        false;
-#endif
+    const bool launcherRoom = SDL_GetHint("TH09_LAUNCHER_ROOM") != nullptr;
     auto recoverRoom = [&](std::string message, bool restoreTitle, bool showRoom = true) {
         closeRoom();
         if (launcherRoom) {
@@ -2601,7 +2591,6 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
     auto startRoom = [&](const std::string& options) {
         if (!connect_room(options)) return false;
         if (waiting || viewing) {
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
             if (launcherRoom && !start.contains("udp")) {
                 roomHost = std::make_unique<eagler::netplay::RoomHost>("th09mp",
                     start.at("netplayUrl").get<std::string>(),start.at("lobbyClientId").get<std::string>(),
@@ -2609,7 +2598,6 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
                 if (const auto* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
                     eagler::overlay::AttachNativeRoomChat(*roomHost,std::string(content)+"/unifont.otf",4);
             }
-#endif
 #if TH09_DESKTOP_LOBBY
             if (!launcherRoom && !start.contains("roomHandoffTicket")) th09::desktop::room_lobby().Adopt(start);
 #endif
@@ -2755,11 +2743,9 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
             start.erase("roomHandoffTicket");
         }
 #endif
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
         if (roomHost) roomHost->Pump(
             (network.active && rollback_active && rollback.Ready()) || (viewing && !probe->in_title));
         if (eagler::overlay::TakeRoomReturnRequest() && !recoverRoom({},viewing)) break;
-#endif
         if (!publishedTiming && rollback_active && network.active && network.side == 0 &&
             start.value("netplaySpectatorTimeline", false) && rollback.Mode() != Netplay::AdonisMode::Rollback) {
             const auto* timing = th09_startup_info();
@@ -2777,11 +2763,13 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
         if (Th09Overlay::TakeRouteSwitchRequest() && network.active) room.ConfirmRouteSwitch();
         const auto routeSwitch = network.active ? room.SwitchStatus() : Netplay::RouteSwitchStatus{};
         Th09Overlay::SetRouteSwitch(routeSwitch.from, routeSwitch.fromMs, routeSwitch.to, routeSwitch.toMs, routeSwitch.switching);
+#endif
         const auto statusNow = SDL_GetTicks();
         if ((waiting || network.active) && statusNow >= nextConnectionStatus) {
-            using Route = Netplay::NativeRoomTransport::Route;
             const auto link = room.LinkStatus();
             packetLoss = link.lossPermille;
+#if TH09_NATIVE_OVERLAY
+            using Route = Netplay::NativeRoomTransport::Route;
             const char* label = link.route == Route::Udp ? "UDP" : link.route == Route::Direct ? "direct" : link.route == Route::Nat4 ? "nat4" :
                 link.route == Route::Swarm ? "Swarm" : link.route == Route::Turn ? "turn" :
                 link.route == Route::Reconnecting ? "重连中" : "连接中";
@@ -2804,15 +2792,18 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
                 }
             }
             Th09Overlay::SetConnectionStatus(status);
+#endif
             nextConnectionStatus = statusNow + 500;
         }
-        std::optional<Th09Overlay::MatchStats> stats;
+        std::optional<eagler::overlay::MatchStats> stats;
+        const auto depth = rollback.TakeRollbackDepth();
         if (network.active && rollback_active && rollback.Ready() && !probe->in_title && !match_finished) {
             const auto limit = rollback.Mode() == Netplay::AdonisMode::Delay ? 0u : multiplayer::RollbackSession::History;
-            stats = Th09Overlay::MatchStats{std::min(rollback.MissingRemoteInputs(),limit),limit,
-                rollback.InputDelay(),packetLoss};
+            stats = eagler::overlay::MatchStats{depth,limit,rollback.InputDelay(),packetLoss};
         }
-        Th09Overlay::SetMatchStats(stats);
+        if (roomHost) eagler::overlay::SetRoomMatchStats(stats);
+#if TH09_NATIVE_OVERLAY
+        else Th09Overlay::SetMatchStats(stats);
         if (waiting) Th09Overlay::SetRoomPhase(RoomPhase::connecting);
         else if (viewing) Th09Overlay::SetRoomPhase(roomDeadline ? RoomPhase::loadingSpectator : RoomPhase::spectating);
         else if (match_finished) Th09Overlay::SetRoomPhase(RoomPhase::results);
@@ -2908,7 +2899,7 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", th09_error());
         ok = false;
     }
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#if TH09_NATIVE_ROOM
     if (roomHost) roomHost->Finish();
     eagler::overlay::DetachRoomChat();
 #endif

@@ -156,9 +156,7 @@ bool AudioDevice::music(i32 track){
         a.track=-1;
         return true;
     }
-    // A muted host transfers no OGG at all, so selecting the track must not open
-    // the decoder; otherwise the title and every match fail on a missing file.
-    if(!music_enabled){
+    auto select_silent_track=[&](){
         std::unique_ptr<Impl::Voice> previous;
         {
             const MixerLock lock(a.stream);
@@ -169,7 +167,8 @@ bool AudioDevice::music(i32 track){
         }
         error.clear();
         return true;
-    }
+    };
+    if(!music_enabled)return select_silent_track();
     const char* stem=nullptr;for(const auto& t:music_tracks)if(t.cue==track){stem=t.file;break;}if(!stem){error="Unknown TH09 music cue";return false;}
     const auto filename=std::string(stem)+".wav";const u8* format=nullptr;
     for(u32 n=0;n+52<=a.formats.size();n+=52)if(std::strncmp(reinterpret_cast<const char*>(a.formats.data()+n),filename.c_str(),16)==0){format=a.formats.data()+n;break;}
@@ -186,7 +185,7 @@ bool AudioDevice::music(i32 track){
     }
     auto next=std::make_unique<Impl::Voice>();
     auto path=std::string(runtime_path("/music/"))+stem+".ogg";
-#ifdef __ANDROID__
+#ifndef __EMSCRIPTEN__
     if(const char* root=SDL_GetHint("TH09_LAUNCHER_CONTENT"))path=std::string(root)+"/"+path;
 #endif
     const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
@@ -201,12 +200,11 @@ bool AudioDevice::music(i32 track){
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);
     if(decoded!=MA_SUCCESS&&read_file(loose.c_str(),next->music_bytes))
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);
+    if(decoded!=MA_SUCCESS&&eagler::audio::music_file_missing(path.c_str())&&
+        eagler::audio::music_file_missing("thbgm.dat")&&eagler::audio::music_file_missing(loose.c_str()))
+        return select_silent_track();
 #else
-    if(eagler::audio::music_file_missing(path.c_str())){
-        std::unique_ptr<Impl::Voice> previous;
-        {const MixerLock lock(a.stream);previous=a.detach_music();a.track=track;a.fade=0;a.music_paused=false;}
-        error.clear();return true;
-    }
+    if(eagler::audio::music_file_missing(path.c_str()))return select_silent_track();
     if(decoded!=MA_SUCCESS)decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
 #endif
     if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;TH09_PERF_COUNT(MusicDecoderOpens,1);

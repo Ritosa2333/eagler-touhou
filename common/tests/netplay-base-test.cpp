@@ -243,7 +243,11 @@ void TestConfirmedHoldThroughReorderedInput()
     // Frame 1 matches and frame 2 was simulated exactly. The new confirmed
     // direction still changes frame 3 onward, only for the affected seat.
     assert(core.SubmitRemoteInput(1, 1, 0x10) == RemoteInputResult::RollbackRequired);
+    assert(core.TakeRollbackDepth() == 0);
+    assert(!core.RewindSimulationTo(4) && core.TakeRollbackDepth() == 0);
     assert(core.RollbackFrame() == 3 && core.RewindSimulationTo(3));
+    assert(core.TakeRollbackDepth() == 6);
+    assert(core.TakeRollbackDepth() == 0);
     for (unsigned f = 3; f <= 8; ++f)
     {
         const auto d = core.PrepareFrame(f);
@@ -257,6 +261,7 @@ void TestConfirmedHoldThroughReorderedInput()
         if (f != 5) core.SubmitRemoteInput(2, f, f < 5 ? 0x40 : 0x80);
     }
     assert(core.RollbackFrame() == 6 && core.RewindSimulationTo(6));
+    assert(core.TakeRollbackDepth() == 3);
     for (unsigned f = 6; f <= 8; ++f)
         assert(core.MarkSimulated(f, core.PrepareFrame(f)));
     for (unsigned f = 0; f <= 8; ++f)

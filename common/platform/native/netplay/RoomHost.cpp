@@ -3,11 +3,17 @@
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
 #include <jni.h>
-#elif defined(_WIN32)
+#else
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#else
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -56,9 +62,11 @@ struct ActivityPort {
     }
 };
 }
-#elif defined(_WIN32)
+#else
 struct RoomHost::Port {
+#ifdef _WIN32
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+#endif
     std::string buffered;
     static constexpr size_t maxFrame = 128 * 1024;
     void Publish(const Json& frame) const {
@@ -69,12 +77,20 @@ struct RoomHost::Port {
     }
     Json Take() {
         if (buffered.find('\n') == std::string::npos) {
-            DWORD available = 0, read = 0;
             std::array<char, 4096> chunk;
+#ifdef _WIN32
+            DWORD available = 0, read = 0;
             if (input && input != INVALID_HANDLE_VALUE &&
                 PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr) && available &&
                 ReadFile(input, chunk.data(), (std::min)(available, DWORD(chunk.size())), &read, nullptr))
                 buffered.append(chunk.data(), read);
+#else
+            pollfd input{STDIN_FILENO, POLLIN, 0};
+            if (poll(&input, 1, 0) > 0 && (input.revents & POLLIN)) {
+                const auto count = read(input.fd, chunk.data(), chunk.size());
+                if (count > 0) buffered.append(chunk.data(), size_t(count));
+            }
+#endif
         }
         const auto end = buffered.find('\n');
         if (end == std::string::npos) {
@@ -88,8 +104,15 @@ struct RoomHost::Port {
 };
 
 std::string RoomHost::ReadLaunch() {
+#ifdef _WIN32
     if (GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE)
+#else
+    struct stat input{};
+    if (fstat(STDIN_FILENO, &input) || !(S_ISFIFO(input.st_mode) || S_ISSOCK(input.st_mode)))
+#endif
         throw std::runtime_error("The launcher must provide the room through its child process pipe");
+    // Do not let fgets buffer a following control frame beyond the OS pipe.
+    std::setvbuf(stdin, nullptr, _IONBF, 0);
     std::array<char, 32 * 1024 + 2> line{};
     if (!std::fgets(line.data(), int(line.size()), stdin))
         throw std::runtime_error("Missing launcher room parameters");

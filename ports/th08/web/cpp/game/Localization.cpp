@@ -9,6 +9,7 @@
 #include "JapaneseFonts.hpp"
 #ifdef TH_NATIVE_PLATFORM
 #include "RuntimeHost.hpp"
+#include <eagler/text/Cp932Table.hpp>
 #define TH08_LOCALIZATION_LOG(...) RuntimeHost::Log(__VA_ARGS__)
 #else
 #define TH08_LOCALIZATION_LOG(...) ((void)0)
@@ -702,8 +703,10 @@ const char* Localization::Utf8(const char* text)
     {
         ready=true;
         std::vector<u8> bytes;
-        if(RuntimeHost::ReadFile("/fonts/cp932.bin",bytes))
-            table.load(bytes.data(),u32(bytes.size()));
+        if(eagler::text::ReadCp932Table([&](const char* path,std::size_t size){
+            return RuntimeHost::ReadFile(path,bytes)&&bytes.size()==size;
+        }))
+            table.load(bytes.data(),eagler::text::cp932Bytes);
     }
     if(!table.loaded())
         return text;

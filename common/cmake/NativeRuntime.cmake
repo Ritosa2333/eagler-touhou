@@ -87,6 +87,14 @@ function(eagler_install_native_runtime target)
         install(SCRIPT "${runtime_script}" COMPONENT NativeRuntime)
     endif()
     install(TARGETS ${target} RUNTIME DESTINATION bin COMPONENT NativeRuntime)
+    if("FONTS" IN_LIST ARGN)
+        set(fonts "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../fonts")
+        install(FILES "${fonts}/msgothic.ttc" "${fonts}/Umefont.LICENSE.html"
+            "${fonts}/blend.bin" "${fonts}/codepages.bin"
+            DESTINATION bin/fonts COMPONENT NativeRuntime)
+        install(FILES "${fonts}/unifont.otf" "${fonts}/OFL-Unifont.txt"
+            DESTINATION bin COMPONENT NativeRuntime)
+    endif()
     _eagler_native_runtime_files(runtime_files "${target}")
     if(runtime_files)
         install(FILES ${runtime_files} DESTINATION bin COMPONENT NativeRuntime)

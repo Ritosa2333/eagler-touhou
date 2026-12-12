@@ -15,15 +15,13 @@
 #if TH10_MP_ROOM_TEST
 #include "../../../common/tests/NativeRoomHandoffAutomation.hpp"
 #endif
-#if defined(__ANDROID__) || defined(_WIN32)
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/overlay/RoomChat.hpp>
-#endif
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
-#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 
 #include <charconv>
@@ -42,8 +40,8 @@ Application* sdl_game_open(u32 chinese,u32 seed);
 void sdl_game_close();
 void sdl_music_enabled(u32 enabled);
 void sdl_ogg_decode_mode(u32 full);
-#ifdef __ANDROID__
 void application_touch_display(Application*,int);
+#ifdef __ANDROID__
 void sdl_room_volume(float music,float effects);
 void sdl_keys_clear();
 void sdl_loop_pause(u32);
@@ -100,18 +98,14 @@ struct Options {
     std::string roomJson;
     u32 stage=1;
     bool music=true,chinese=false,uncapped=false,decode_full=false;
-#ifdef __ANDROID__
     bool limit=false,no_vsync=false,always_hitbox=false;
-#endif
 } options;
 struct Room {
     std::vector<u32> words;
     std::string relay,viewer;
     std::string lobbyClient, handoffTicket;
     std::unique_ptr<Netplay::NativeLobby> lobby;
-#if defined(__ANDROID__) || defined(_WIN32)
     std::unique_ptr<eagler::netplay::RoomHost> roomHost;
-#endif
 
     bool connect(Application* app) const {
         return multiplayer_configure(app,words.data(),u32(words.size()))&&
@@ -136,13 +130,11 @@ bool parse(int argc,char** argv){
         const std::string_view key(argv[i]);
         if(key=="--no-music"){options.music=false;continue;}
         if(key=="--ogg-full"){options.decode_full=true;continue;}
-#ifdef __ANDROID__
         if(key=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(key=="--no-vsync"){options.no_vsync=true;continue;}
         if(key=="--limit-presentation-to-60"){options.limit=true;continue;}
-#endif
         if(key=="--uncapped"){options.uncapped=true;continue;}
-#ifdef _WIN32
+#ifndef __ANDROID__
         if(key=="--launcher-room"&&options.roomJson.empty()){
             options.roomJson=eagler::netplay::RoomHost::ReadLaunch();
             continue;
@@ -167,6 +159,11 @@ bool parse(int argc,char** argv){
             if(parsed.ec!=std::errc{}||parsed.ptr!=end||options.stage<1||options.stage>7)return false;
         }else return false;
     }
+#ifndef __ANDROID__
+    // Standalone desktop runs historically default to 60. Launcher rooms
+    // carry the same explicit limit flag as Android.
+    if(options.roomJson.empty())options.limit=true;
+#endif
     if(eagler::io::OutputAliasesInput(options.timing,
                                     {options.replay, options.room, options.archive})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
@@ -177,7 +174,6 @@ bool parse(int argc,char** argv){
         (!options.replay.empty()||(!options.uncapped&&options.stage==1));
 }
 
-#if defined(__ANDROID__) || defined(_WIN32)
 Json pack_room_setup(const Json& launch, const eagler::io::NativeRuntime& installed) {
     const auto& room=launch.at("room");
     const auto& seats=room.at("seats");
@@ -210,15 +206,12 @@ Json pack_room_setup(const Json& launch, const eagler::io::NativeRuntime& instal
     return {{"runtimeGeneration",room.at("runtimeGeneration")},{"setup",std::move(words)},
         {"relay",launch.at("gameplay")},{"spectator",viewer?client:std::string{}},{"lobbyClientId",client},{"run",run}};
 }
-#endif
 
-Json read_room([[maybe_unused]] const eagler::io::NativeRuntime& installed){
-#if defined(__ANDROID__) || defined(_WIN32)
+Json read_room(const eagler::io::NativeRuntime& installed){
     if (!options.roomJson.empty()) {
         if (options.roomJson.size()>32*1024) throw std::runtime_error("Room setup is too large");
         return pack_room_setup(Json::parse(options.roomJson),installed);
     }
-#endif
     std::ifstream file(options.room,std::ios::binary|std::ios::ate);
     const auto size=file.tellg();
     if(size<=0||size>std::streamoff(32*1024))throw std::runtime_error("Room setup is missing or too large");
@@ -244,12 +237,10 @@ Room load_room(const eagler::io::NativeRuntime& installed){
         throw std::runtime_error("th10 room requires the prepared Runtime build");
     room.relay=data.at("relay").get<std::string>();
     room.viewer=data.value("spectator",std::string{});
-#if defined(__ANDROID__) || defined(_WIN32)
     if (!options.roomJson.empty()) {
         room.roomHost=std::make_unique<eagler::netplay::RoomHost>(
             "th10mp",room.relay,data.at("lobbyClientId").get<std::string>(),data.at("run").get<u32>());
     }
-#endif
     if (data.contains("roomHandoffTicket")) {
         room.handoffTicket=data.at("roomHandoffTicket").get<std::string>();
         room.lobbyClient=data.at("lobbyClientId").get<std::string>();
@@ -322,27 +313,20 @@ void spectator_command(Application* app,SDL_Scancode key){
 int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& installed){
     bool join=room!=nullptr;
     if(join&&!sdl_room_preview(app))return 1;
-#if defined(__ANDROID__) || defined(_WIN32)
     if(room&&room->roomHost)
         eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
     Uint64 nextLinkSample = 0;
     std::optional<unsigned> packetLoss;
-#endif
-#ifdef __ANDROID__
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
-#else
-    constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
-    auto next=SDL_GetTicksNS();
-#endif
     sdl_loop_start(app);
     while(!closing){
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())return 1;
 #endif
         const auto now=SDL_GetTicksNS();
-#if defined(__ANDROID__) || defined(_WIN32)
         if(room&&room->roomHost){
-            const auto& runtime=app->state.netplay_runtime;
+            auto& runtime=app->state.netplay_runtime;
+            const auto depth=runtime.TakeRollbackDepth();
             std::optional<eagler::overlay::MatchStats> stats;
             if(runtime.NetworkEnabled()&&!runtime.Spectator()&&active_gameplay(*app)){
                 if(now>=nextLinkSample){
@@ -351,19 +335,16 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
                 }
                 const auto& input=runtime.InputConfiguration();
                 const unsigned limit=input.allowPrediction?input.maxRollbackFrames:0;
-                stats=eagler::overlay::MatchStats{std::min(runtime.MissingRemoteInputs(),limit),
-                    limit,input.inputDelay,packetLoss};
+                stats=eagler::overlay::MatchStats{depth,limit,input.inputDelay,packetLoss};
             }
             eagler::overlay::SetRoomMatchStats(stats);
         }
-#endif
 #ifdef __ANDROID__
         // The suspended callback still pumps the network and room handoff.
         if(android_lifecycle.IsPaused())SDL_Delay(10);
         else pacer.Wait();
 #else
-        if(!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&now<next)SDL_DelayPrecise(next-now);
-        next=(now>next+interval?now:next)+interval;
+        pacer.Wait();
 #endif
         const bool alive=sdl_desktop_frame();
         if(!graphics_ok())return 1;
@@ -388,14 +369,10 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         }
         if(app->error)break;
         if(finished||action==SDL_SCANCODE_F9
-#if defined(__ANDROID__) || defined(_WIN32)
             ||eagler::overlay::TakeRoomReturnRequest()
-#endif
         ){
             if(!room)break;
-#if defined(__ANDROID__) || defined(_WIN32)
             if(room->roomHost)break;
-#endif
             sdl_loop_stop();
             if(!sdl_room_return(app))return 1;
             finished=false;
@@ -431,9 +408,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
                 std::fputs("Room chat connection handoff failed\n",stderr);
             }
         }
-#if defined(__ANDROID__) || defined(_WIN32)
         if(room&&room->roomHost)room->roomHost->Pump(app->state.netplay_runtime.CanStart());
-#endif
 #if TH10_MP_ROOM_TEST
         if (room && room->lobby) {
             static const auto* automation = SDL_getenv("TH10_MP_ROOM_AUTOMATION");
@@ -441,9 +416,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         }
 #endif
     }
-#if defined(__ANDROID__) || defined(_WIN32)
     if(room&&room->roomHost)room->roomHost->Finish();
-#endif
     if(app->error){
         std::fprintf(stderr,"th10 runtime error %d: %s\n",app->error,multiplayer_error_detail(app));
         return 1;
@@ -513,11 +486,7 @@ int run_replay(Application* app){
 }
 
 bool limit_presentation(){
-#ifdef __ANDROID__
     return options.limit;
-#else
-    return true;
-#endif
 }
 void handle_event(const SDL_Event& event){
 #ifdef TH10_MP_CHAT_PREVIEW
@@ -551,8 +520,8 @@ std::string sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     if(name=="/game/th10.dat"&&!desktop::options.archive.empty())return desktop::options.archive.u8string();
-#ifdef _WIN32
-    if(!desktop::options.roomJson.empty()&&name.substr(0,7)=="/fonts/")
+#ifndef __ANDROID__
+    if(!desktop::options.archive.empty()&&name.substr(0,7)=="/fonts/")
         return (desktop::options.content/std::filesystem::u8path(name.substr(7))).u8string();
 #endif
     constexpr std::string_view prefix="/savesth10-multiplayer/";
@@ -565,7 +534,7 @@ std::string sdl_host_path(const char* path){
 static int app_main(int argc,char** argv){
     using namespace th10::desktop;
     std::setvbuf(stdout,nullptr,_IONBF,0);
-#ifdef _WIN32
+#ifndef __ANDROID__
     if(argc==2&&std::string_view(argv[1])=="--room-generation"){
         try{
             const auto installed=eagler::io::ReadDesktopNativeRuntime("th10mp",EAGLER_NATIVE_TARGET);
@@ -607,10 +576,8 @@ static int app_main(int argc,char** argv){
         activeApp=sdl_game_open(0,seed);
         int result=1;
         bool ready=activeApp!=nullptr;
-#ifdef __ANDROID__
         if(ready&&options.no_vsync)ready=eagler::presentation::ConfigureSwapSynchronization(true);
         if(ready)application_touch_display(activeApp,options.always_hitbox?1:0);
-#endif
         if(ready){
             SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"th10-mp | Eagler Touhou");
 #ifdef TH10_MP_CHAT_PREVIEW
@@ -622,9 +589,7 @@ static int app_main(int argc,char** argv){
         android_lifecycle.Stop();
 #endif
         sdl_loop_stop();
-#if defined(__ANDROID__) || defined(_WIN32)
         eagler::overlay::DetachRoomChat();
-#endif
 #ifdef TH10_MP_CHAT_PREVIEW
         close_chat_preview();
 #endif

@@ -71,7 +71,7 @@ if(EAGLER_BUILD_SDL_HOST)
         set_property(SOURCE desktop/Main.cpp APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_ROOM_TEST=1)
     endif()
     option(TH10_MP_CHAT_PREVIEW "Build the local chat placement preview" OFF)
-    if(WIN32 OR TH10_MP_CHAT_PREVIEW)
+    if(NOT ANDROID)
         target_sources(th10-mp PRIVATE
             "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
             "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
@@ -86,7 +86,7 @@ if(EAGLER_BUILD_SDL_HOST)
         set_property(SOURCE desktop/Main.cpp desktop/ChatPreview.cpp portable/sdl/Renderer.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_CHAT_PREVIEW=1)
     endif()
-    if(WIN32)
+    if(NOT ANDROID)
         target_sources(th10-mp PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
         include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
         eagler_add_room_chat(th10-mp)

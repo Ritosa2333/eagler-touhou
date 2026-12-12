@@ -53,6 +53,7 @@ public:
     std::uint32_t PredictionFrontier() const { return next_ > replayEnd_ ? next_ : replayEnd_; }
     std::uint32_t RemoteInputFrontier() const;
     std::uint32_t MissingRemoteInputs() const;
+    std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
     double PacedElapsedMs(double elapsedMs);
     Netplay::AdonisMode Mode() const { return mode_; }
     unsigned InputDelay() const { return inputDelay_; }

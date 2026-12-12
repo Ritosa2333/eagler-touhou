@@ -1,6 +1,7 @@
 #include <eagler/netplay/NetplayCore.hpp>
 
 #include <algorithm>
+#include <utility>
 
 namespace Netplay
 {
@@ -61,6 +62,7 @@ void RollbackCore::Clear()
     touchVelocity_ = {};
     peerAckOfLocal_.fill(INVALID_FRAME);
     lastSimulatedFrame_ = INVALID_FRAME;
+    rollbackDepth_ = 0;
     ClearRollbackRequest();
 }
 
@@ -615,9 +617,15 @@ bool RollbackCore::RewindSimulationTo(std::uint32_t firstFrame)
         if (frame == lastSimulatedFrame_)
             break;
     }
+    rollbackDepth_ = std::max(rollbackDepth_, lastSimulatedFrame_ - firstFrame + 1);
     lastSimulatedFrame_ = firstFrame == 0 ? INVALID_FRAME : firstFrame - 1;
     ClearRollbackRequest();
     return true;
+}
+
+std::uint32_t RollbackCore::TakeRollbackDepth()
+{
+    return std::exchange(rollbackDepth_, 0u);
 }
 
 void RollbackCore::AdvanceConfirmedThrough(std::uint8_t player)

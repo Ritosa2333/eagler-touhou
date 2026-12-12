@@ -128,6 +128,10 @@ public:
     // invalid calls leave all state unchanged. Does not restore title memory.
     bool RewindSimulationTo(std::uint32_t firstFrame);
 
+    // Deepest successful rewind since the previous sample. Unconfirmed inputs
+    // and pending requests have not discarded any simulated frames yet.
+    std::uint32_t TakeRollbackDepth();
+
     bool HasRollbackRequest() const { return RollbackFrame() != INVALID_FRAME; }
     std::uint32_t RollbackFrame() const;
     void ClearRollbackRequest();
@@ -216,6 +220,7 @@ private:
     std::array<TouchVelocity, MAX_PLAYERS> touchVelocity_{};
     std::array<std::uint32_t, MAX_PLAYERS> peerAckOfLocal_{};
     std::uint32_t lastSimulatedFrame_ = INVALID_FRAME;
+    std::uint32_t rollbackDepth_ = 0;
     // Actual mismatches cannot be canceled by another packet. A changed
     // forecast can be superseded before we use it to request a rewind.
     std::uint32_t rollbackFrame_ = INVALID_FRAME;

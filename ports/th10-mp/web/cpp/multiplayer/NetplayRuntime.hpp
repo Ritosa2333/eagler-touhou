@@ -125,6 +125,7 @@ public:
     bool HasRollbackRequest() const { return configured_ && core_.HasRollbackRequest(); }
     std::uint32_t RollbackFrame() const { return core_.RollbackFrame(); }
     void ClearRollbackRequest() { core_.ClearRollbackRequest(); }
+    std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
     std::uint32_t LastSimulatedFrame() const { return core_.LastSimulatedFrame(); }
     bool RewindSimulationTo(std::uint32_t frame) {
         return configured_&&core_.RewindSimulationTo(frame);

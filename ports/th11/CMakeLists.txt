@@ -36,5 +36,5 @@ eagler_link_native_gles(th11 TH11_GLES)
 eagler_configure_native_compiler(th11)
 
 if(NOT ANDROID)
-    eagler_install_native_runtime(th11)
+    eagler_install_native_runtime(th11 FONTS)
 endif()

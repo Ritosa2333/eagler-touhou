@@ -69,7 +69,9 @@ void sdl_fonts_shutdown(){for(auto& face:faces)TTF_CloseFont(face.second);faces.
     if(started)TTF_Quit();started=false;}
 bool BrowserRuntime::native_fonts(){
     std::vector<u8> bytes;
-    if(!RuntimeHost::ReadFile(eagler::text::cp932Path,bytes)||bytes.size()!=eagler::text::cp932FileBytes)
+    if(!eagler::text::ReadCp932Table([&](const char* path,size_t size){
+        return RuntimeHost::ReadFile(path,bytes)&&bytes.size()==size;
+    }))
         return SDL_SetError("Missing or invalid CP932 mapping");
     if(!put_font(0,bytes.data(),eagler::text::cp932Bytes))return SDL_SetError("Invalid CP932 table");
     if(!RuntimeHost::ReadFile("/fonts/blend.bin",bytes)||!put_font(1,bytes.data(),bytes.size()))

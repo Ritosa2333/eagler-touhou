@@ -35,13 +35,13 @@ target_link_libraries(th09 PRIVATE Freetype::Freetype)
 target_compile_definitions(th09 PRIVATE TH09_NATIVE_OVERLAY=1)
 if(WIN32)
     target_compile_definitions(th09 PRIVATE _WIN32_WINNT=0x0A00)
-    target_sources(th09 PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
-    include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
-    eagler_add_room_chat(th09)
-    set_property(TARGET th09 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
-        "${EAGLER_COMMON_ROOT}/fonts/blend.bin" "${EAGLER_COMMON_ROOT}/fonts/codepages.bin"
-        "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html")
 endif()
+target_sources(th09 PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
+include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
+eagler_add_room_chat(th09)
+set_property(TARGET th09 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
+    "${EAGLER_COMMON_ROOT}/fonts/blend.bin" "${EAGLER_COMMON_ROOT}/fonts/codepages.bin"
+    "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html")
 option(TH09_NATIVE_ROOM_TEST "Enable unattended native room validation" OFF)
 if(TH09_NATIVE_ROOM_TEST)
     target_compile_definitions(th09 PRIVATE TH09_NATIVE_ROOM_TEST=1)

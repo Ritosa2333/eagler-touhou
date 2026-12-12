@@ -98,12 +98,7 @@ void usage(){
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
-        if(name=="--no-vsync"){
-#ifdef __ANDROID__
-            options.no_vsync=true;
-#endif
-            continue;
-        }
+        if(name=="--no-vsync"){options.no_vsync=true;continue;}
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--fullscreen"){options.fullscreen=true;continue;}
         if(name=="--no-music"){options.music=false;continue;}

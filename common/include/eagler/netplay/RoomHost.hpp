@@ -7,7 +7,7 @@ namespace eagler::netplay {
 
 class RoomHost {
 public:
-#ifdef _WIN32
+#ifndef __ANDROID__
     static std::string ReadLaunch();
 #endif
     RoomHost(std::string product, std::string gameplayUrl, std::string client, unsigned serial);

@@ -19,7 +19,7 @@ namespace {
 std::string bundled_font_path(const char* name) {
 #ifndef __EMSCRIPTEN__
     if (const char* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
-#ifdef _WIN32
+#ifndef __ANDROID__
         return std::string(content) + "/" + name;
 #else
         return std::string(content) + "/fonts/" + name;
