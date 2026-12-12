@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unicorn oracle：直接执行原版 th16.exe 的 RNG 函数，导出 golden 序列。
 
-用法：python ports/th16/tools/oracle/rng-oracle.py [--exe games/th16/original/th16.exe] [--out ports/th16/tests/golden/rng.json]
+用法：python ports/th16-mp/tools/oracle/rng-oracle.py [--exe games/th16/original/th16.exe] [--out ports/th16-mp/tests/golden/rng.json]
 
 执行 0x402b70（step16）、0x402be0（step32）与 0x402c70/0x402cb0/0x402cf0（浮点化）。
 .data 全零 → DAT_004c10b6 为 0，不进入临界区分支。浮点结果经返回桩 fstp dword 按 float 落位（IEEE 位型记录）。
@@ -49,7 +49,7 @@ def call(uc, fn, seed, calls):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--exe', default=str(ROOT / 'games/th16/original/th16.exe'))
-    ap.add_argument('--out', default=str(ROOT / 'ports/th16/tests/golden/rng.json'))
+    ap.add_argument('--out', default=str(ROOT / 'ports/th16-mp/tests/golden/rng.json'))
     ap.add_argument('--steps', type=int, default=64)
     a = ap.parse_args()
     uc = load(pathlib.Path(a.exe))

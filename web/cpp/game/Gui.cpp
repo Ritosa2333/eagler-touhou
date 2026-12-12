@@ -70,11 +70,9 @@ bool Gui::init(AnmManager& anm, AnmFile* front_anm, AnmFile* logo_anm, const Sta
     // HUD 字段（上一局的 VM 已随 shutdown 标删，指针不能带入新局）
     hud_frame_vm = boss_indicator_vm = notice_vm = notice_small_vm = 0;
     difficulty_label_vm = difficulty_badge_vm = panel_vm = notice_label_vm = 0;
-    gauge_level_shown = bomb_ready_shown = notice_label_active = spell_star_count = 0;
-    for (int i = 0; i < kResourceSlots; ++i) {
-        life_vm_ids[i] = bomb_vm_ids[i] = 0;
-        life_vms[i] = bomb_vms[i] = nullptr;
-    }
+    gauge_level_shown = bomb_ready_shown = false;
+    notice_label_active = spell_star_count = 0;
+    for (auto& panel : hud) panel = PilotHud{};
     boss_timer_vm_ids[0] = boss_timer_vm_ids[1] = 0;
     boss_timer_vms[0] = boss_timer_vms[1] = nullptr;
     for (u32& id : notice_digit_vms) id = 0;
@@ -297,10 +295,7 @@ void Gui::shutdown() {
     boss_timer_vms[0] = boss_timer_vms[1] = nullptr;
     if (front != nullptr) animations->kill_file(front->slot);
     hud_frame_vm = boss_indicator_vm = difficulty_badge_vm = panel_vm = notice_label_vm = 0;
-    for (int i = 0; i < kResourceSlots; ++i) {
-        life_vm_ids[i] = bomb_vm_ids[i] = 0;
-        life_vms[i] = bomb_vms[i] = nullptr;
-    }
+    for (auto& panel : hud) panel = PilotHud{};
 }
 
 // 0x42c240：场景请求 8 与 DAT_004a5bec bit6 时不建

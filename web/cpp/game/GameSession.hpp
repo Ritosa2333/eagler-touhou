@@ -43,6 +43,26 @@ namespace th16 {
 
 class GameSession {
 public:
+    struct CoopStart {
+        int count = 0;
+        int difficulty = 1;
+        u32 seed = 0;
+        int shot[GameGlobals::kMaxPlayers] = {};
+        int season[GameGlobals::kMaxPlayers] = {};
+        bool valid() const;
+    };
+    struct CoopInput {
+        u32 held = 0;
+        PlayerTouch touch;
+    };
+    CoopInput coop_input[GameGlobals::kMaxPlayers];
+    int coop_viewer() const {
+        return game.gui.viewer >= 0 && game.gui.viewer < globals.player_count ? game.gui.viewer : 0;
+    }
+    std::function<void()> request_restart;
+    ReplayStore* coop_replays = nullptr;
+    bool start_coop(const CoopStart& start, bool high_resolution_ascii = false);
+    InputState& pilot_input(int seat) { return seat == 0 ? game_input : game.partners[seat - 1]->input; }
     // 资源装入后的回调（浏览器端建纹理；无头端空）
     using OnResourceLoaded = std::function<bool(AnmResource&)>;
 
@@ -210,6 +230,8 @@ private:
     bool load_help_page(i32 page);
     bool load_boot_banks(bool high_resolution_ascii = false);            // 0x43adc0 / 0x407cb0 / 0x43ad20 / 0x418790 的同步装载部分
     bool create_player();              // 0x42cb60 新游戏段：0x441c60 + 火力/量表初值 + 0x4440e0
+    bool load_pilot(int seat);
+    bool register_player_chains();
     bool enter_title_assets();
     bool activate_title_menu();
     void leave_title();

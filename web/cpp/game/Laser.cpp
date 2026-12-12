@@ -4,6 +4,7 @@
 #include "AnmRenderer.hpp"
 #include "Effect.hpp"
 #include "Enemy.hpp"
+#include "GameGlobals.hpp"
 #include "Motion.hpp"
 #include "Player.hpp"
 #include <cmath>
@@ -452,12 +453,21 @@ bool LaserManager::step(Laser& l) {
 }
 
 void LaserManager::collide_player(Laser& l, bool force_graze) {
-    switch (l.kind) {
+    auto collide = [&]() {
+        switch (l.kind) {
         case LaserKind::Line: collide_player_line(l, force_graze); break;
         case LaserKind::Infinite: collide_player_infinite(l, force_graze); break;
         case LaserKind::Curve: collide_player_curve(l, force_graze); break;
         case LaserKind::Beam: break;
-    }
+        }
+    };
+    if (!bullets || !bullets->globals || bullets->globals->player_count == 1) return collide();
+    Player* primary = player;
+    bullets->globals->for_each_player(primary, [&](Player& pilot, int) {
+        player = &pilot;
+        collide();
+    });
+    player = primary;
 }
 
 // =============================================================================================
@@ -609,7 +619,7 @@ bool LaserManager::step_line(Laser& l) {
     }
     if (!skip_timers && 0 < l.invuln_timer.current) l.invuln_timer.untick(game_speed);
 
-    collide_player_line(l, false);
+    collide_player(l, false);
     sync_beam_scale(l);
     animations->run(l.vm_beam);
     if (l.start_drawn_len == 0.0f) animations->run(l.vm_origin);
@@ -857,7 +867,7 @@ void LaserManager::graze_at_player_foot(const Vec3& seg_origin, float seg_angle,
     const float perpendicular = wrap_angle(seg_angle + kHalfPi);
     Vec2 foot;
     intersect_lines(foot, seg_origin, seg_angle, player->pos, perpendicular);
-    if (bullets) bullets->graze(Vec3{foot.x, foot.y, graze_z});
+    if (bullets) bullets->graze(Vec3{foot.x, foot.y, graze_z}, player);
 }
 
 // 0x433510：直线激光默认跳过前 1/10 长度、只取 4/5 长参与判定（flags bit1 = 全长）
@@ -980,7 +990,7 @@ bool LaserManager::step_infinite(Laser& l) {
             break;
         default: break;
     }
-    collide_player_infinite(l, false);
+    collide_player(l, false);
     sync_beam_scale(l);
     animations->run(l.vm_beam);
     if (l.start_drawn_len == 0.0f) animations->run(l.vm_origin);
@@ -1346,7 +1356,7 @@ bool LaserManager::step_curve(Laser& l) {
     } else {
         l.spawn_grace_timer.untick(game_speed);
     }
-    collide_player_curve(l, false);
+    collide_player(l, false);
     animations->run(l.vm_beam);
     animations->run(l.vm_origin);
     l.frame_timer.tick(game_speed);
@@ -1374,7 +1384,7 @@ void LaserManager::collide_player_curve(Laser& l, bool force_graze) {
                 graze_recorded = true;
             }
         }
-        if (graze_recorded && bullets) bullets->graze(graze_pos);
+        if (graze_recorded && bullets) bullets->graze(graze_pos, player);
     }
     l.graze_timer.tick(game_speed);
 }

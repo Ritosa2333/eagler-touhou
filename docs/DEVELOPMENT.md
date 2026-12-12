@@ -22,13 +22,13 @@
 
 ## 容器内开发
 
-上表工具链全部固定在 `container/Dockerfile`，本机不安装任何依赖：构建、oracle 与测试都在 `podman run --rm` 的临时容器中进行。仓库根挂载为 `/work`，容器退出即销毁；落在挂载卷里的只有 git 忽略的产物（`.cache/emscripten`、`artifacts/`、`ports/th16/tests/build/`、`ports/th16/web/artifacts/`）。镜像与 `ports/th13/container` 同构，相同阶段共享层缓存。
+上表工具链全部固定在 `container/Dockerfile`，本机不安装任何依赖：构建、oracle 与测试都在 `podman run --rm` 的临时容器中进行。仓库根挂载为 `/work`，容器退出即销毁；落在挂载卷里的只有 git 忽略的产物（`.cache/emscripten`、`artifacts/`、`ports/th16-mp/tests/build/`、`ports/th16-mp/web/artifacts/`）。镜像与 `ports/th13/container` 同构，相同阶段共享层缓存。
 
 ```bash
-ports/th16/container/podman.sh bash ports/th16/tools/thtk-dumps.sh    # thtk 对照基准：artifacts/th16/{dat,dumps/anm}
-ports/th16/container/podman.sh bash -lc 'bash ports/th16/tests/run.sh'        # 首次运行自动构建镜像 th16-dev
-ports/th16/container/podman.sh bash -lc 'node ports/th16/web/scripts/cpp/analyze.mjs'
-ports/th16/container/podman.sh bash -lc 'cd ports/th16 && node portable/build.mjs && node portable/build-harness.mjs'
+ports/th16-mp/container/podman.sh bash ports/th16-mp/tools/thtk-dumps.sh    # thtk 对照基准：artifacts/th16/{dat,dumps/anm}
+ports/th16-mp/container/podman.sh bash -lc 'bash ports/th16-mp/tests/run.sh'        # 首次运行自动构建镜像 th16-dev
+ports/th16-mp/container/podman.sh bash -lc 'node ports/th16-mp/web/scripts/cpp/analyze.mjs'
+ports/th16-mp/container/podman.sh bash -lc 'cd ports/th16-mp && node portable/build.mjs && node portable/build-harness.mjs'
 ```
 
 容器以仓库根为工作目录，镜像内已设好 `EMSDK`、`WASI_SDK_PATH`、`TH16_PYTHON`（`/opt/venv`）与 `TH16_DECOMP_TOOLS`（Ghidra 12.1.3 + JDK 21），thtk 各工具在 `PATH` 上。下文各命令在容器里运行时，去掉 `toolchains/venv/bin/python`、`EMSDK=`、`WASI_SDK_PATH=` 这几处前缀即可；原版文件仍放在 `games/th16/original/`。
@@ -36,7 +36,7 @@ ports/th16/container/podman.sh bash -lc 'cd ports/th16 && node portable/build.mj
 ## 构建
 
 ```bash
-EMSDK=../../toolchains/emsdk node portable/build.mjs            # web/artifacts/sdl3/th16-sdl.{mjs,wasm} + build.json
+EMSDK=../../toolchains/emsdk node portable/build.mjs            # web/artifacts/sdl3-multiplayer/th16-sdl.{mjs,wasm} + build.json
 WASI_SDK_PATH=../../toolchains/wasi-sdk node portable/build-harness.mjs   # web/artifacts/wasi/th16-harness.wasm
 node tools/run-harness.mjs anm games/th16/original/th16.dat title.anm      # 与 tests/build/harness 同参数
 ```
@@ -76,7 +76,7 @@ toolchains/venv/bin/python tools/oracle/thtx-compare.py tests/build/harness game
 
 ```bash
 # Unicorn 直跑原版：构造 AnmManager(0x46a3a0) → ascii.anm 进槽 2 → 装载目标 ANM → 每个脚本 spawn(0x406380) + 60 帧 tick(0x46e340)
-toolchains/venv/bin/python ports/th16/tools/oracle/anm-oracle.py games/th16/original/th16.exe title.anm \
+toolchains/venv/bin/python ports/th16-mp/tools/oracle/anm-oracle.py games/th16/original/th16.exe title.anm \
     artifacts/th16/dat/title.anm all 60 artifacts/th16/oracle/title.json --extra 2:ascii.anm:artifacts/th16/dat/ascii.anm
 node tools/oracle/anm-golden.mjs ../../artifacts/th16/oracle/*.json      # 压成 tests/golden/anm-vm.json（每脚本 sha256）
 tests/build/harness anm-run ../../games/th16/original/th16.dat title.anm all 60   # 本实现的同格式快照
@@ -93,7 +93,7 @@ oracle 只桩掉堆分配、档案读取、D3D 纹理（按 THTX 头尺寸回报
 
 ```bash
 # 原版：--draw 让每帧按 0x45a8a0 顺序跑绘制链，D3D 调用由 tools/oracle/d3d-recorder.py 录成 JSON Lines
-toolchains/venv/bin/python ports/th16/tools/oracle/game-oracle.py games/th16/original/th16.exe artifacts/th16/dat 820 \
+toolchains/venv/bin/python ports/th16-mp/tools/oracle/game-oracle.py games/th16/original/th16.exe artifacts/th16/dat 820 \
     /tmp/st1.json --stage 1 --shot 1 --season 2 --difficulty 1 --lives 8 --draw --draw-out /tmp/st1.draw.jsonl --draw-from 800
 # 移植版：game-draw 与 game-run 同参，末尾加 <out.jsonl> [from_frame] [--draw-only | --state-digest]
 tests/build/harness game-draw ../../games/th16/original/th16.dat 1 1 2 820 "" "" "" 1 -1 8 0 0 /tmp/st1.port.jsonl 800 --draw-only
@@ -146,9 +146,9 @@ python3 tools/oracle/draw-compare.py /tmp/st1.draw.jsonl /tmp/st1.port.jsonl --f
 
 ```bash
 # 原版：--draw-ops - 把折叠后的逐帧操作流写上标准输出，交给 Node 折摘要（重弹幕帧上 Python 逐字折要慢一个量级）
-toolchains/venv/bin/python ports/th16/tools/oracle/game-oracle.py games/th16/original/th16.exe artifacts/th16/dat 23000 \
+toolchains/venv/bin/python ports/th16-mp/tools/oracle/game-oracle.py games/th16/original/th16.exe artifacts/th16/dat 23000 \
     /tmp/st1.json --stage 1 --shot 0 --season 0 --difficulty 0 --lives 8 --refill-lives --input 0:0 --every 1000000 \
-    --draw --draw-ops - 2> /tmp/st1.oracle.log | node ports/th16/tools/draw-digest.mjs - /tmp/st1.oracle.digest.jsonl
+    --draw --draw-ops - 2> /tmp/st1.oracle.log | node ports/th16-mp/tools/draw-digest.mjs - /tmp/st1.oracle.digest.jsonl
 # 移植版：harness 内直接折（输出路径写成 digest:<dst>；dst 可为 fd:<n>）
 tests/build/harness game-draw ../../games/th16/original/th16.dat 1 0 0 23000 "0:0" "" "" 0 -1 8 1 0 digest:/tmp/st1.port.digest.jsonl 1 --draw-only
 # 逐帧比摘要：结构相同且顶点在网格 a 或 b 之一同格即通过；--golden-segments 把通过帧按网格折成段表
@@ -165,7 +165,7 @@ python3 tools/oracle/draw-compare.py /tmp/st1.oracle.digest.jsonl /tmp/st1.port.
 
 结局交接可用 `ending-oracle.py --shot 0 --difficulty 0 --normal-clear-at 100 --z-pulses` 快速复现。第六面触发过关奖励后，原版第 481 帧进入结局，第 3607 帧结束。
 
-第六面自然通关用 `ending-oracle.py --shot 0 --difficulty 0 --stage6-input ports/th16/tests/fixtures/st6-reimu-tap.input --refill-lives 8 --z-pulses`。输入脚本中的按键保持到下一条记录。Oracle 运行原版关卡结算，进入结局后再按隔帧 Z 推进对白。`tests/ending.test.mjs` 核对第 39121 帧进入结局和第 42247 帧结束的时序，以及中间全部 3126 帧绘制结构和顶点字。
+第六面自然通关用 `ending-oracle.py --shot 0 --difficulty 0 --stage6-input ports/th16-mp/tests/fixtures/st6-reimu-tap.input --refill-lives 8 --z-pulses`。输入脚本中的按键保持到下一条记录。Oracle 运行原版关卡结算，进入结局后再按隔帧 Z 推进对白。`tests/ending.test.mjs` 核对第 39121 帧进入结局和第 42247 帧结束的时序，以及中间全部 3126 帧绘制结构和顶点字。
 
 ## 页面壳
 
@@ -183,11 +183,13 @@ python3 tools/oracle/draw-compare.py /tmp/st1.oracle.digest.jsonl /tmp/st1.port.
 
 键盘键位固定（0x401d50：Z / X / Shift / Ctrl / C / 方向 / Esc / Q / S / P / Enter / D / R / F10），标题 Key Config（0x44e930）配置的是**手柄按钮号**：每帧取 0x401c30 快照中首个按下的按钮写入光标槽并对调冲突槽（0x44f710），Default 重载全局表，Quit 写回；0x4018e0 按表把按钮位图合成 Shot / Bomb / Slow / Pause / Release 位。宿主 `sdl/Application.cpp` 用 SDL_Gamepad 采样按钮位图（标准布局序 = 按钮号）交给 `GameSession::pad_buttons`，左摇杆按原版“中心 ± 1/4 量程”出方向位（POV 帽原版不读，端口把十字键一并映射）；物理键盘（SDL_Scancode）与启动器托管键（DOM `KeyboardEvent.code`，`ScancodeMap.hpp`）先折成 0x402130 的 DIK 快照，再由 `keyboard_input_bits` 按 DirectInput 分支合成输入位。harness `scene-boot` 以 `Pf:button` 注入手柄按钮、`config=<path>` 走开机读写；`pad-input-bits` / `config-file` 为单元入口。
 
-## 启动器接入（eagler-touhou/1）
+## 多人运行包
 
-`web/sdl-runtime/th16.html` + `shell.mjs`（传输层 `eagler-host.mjs`、键盘桥 `directory-keyboard.mjs` 与 th20 同源）实现启动器协议：命令 configure / resources / keyboard / keyboard-clear / touch-controls / touch-cancel / direct-touch / launch / list / read / write / remove / sync，事件 ready / transfer / first-frame / runtime-info / frame-health / audio-health / exit / error，消息绑定 `runtimeEpoch`。数据：启动器经 `__eaglerPrepareManagedRuntimeDataV1` 交付 th16.dat → MEMFS `/game/th16.dat`；OGG 乐曲 `/bgm-ogg/<曲名>.ogg`（含 th128_08）；共享字体 `/msgothic.ttc`、`/unifont.otf`；存档根 `/savesth16/<jp|chs>`（IDBFS）。原生导出见 `web/cpp/sdl/BrowserRuntime.cpp`（`sdl_game_open` / `sdl_loop_*` / `sdl_key` / `sdl_touch_controls` / `application_save` / `sdl_game_status` / `sdl_audio_stats` …；`sdl_canvas` / `sdl_stats` 来自共享 `portable/sdl/Renderer.cpp`）。画面上的触点手势只接收不解释（th16 的移动是按位输入，不接受位置注入）；触屏按钮与虚拟摇杆经 `sdl_touch_controls` 合成输入位。
+启动器从 `th16mp` 工作区构建。运行 `node portable/build.mjs` 生成 `web/artifacts/sdl3-multiplayer` 下的 Wasm 和加载器，再用 `node portable/package-eagler.mjs` 生成 `build-eagler-multiplayer/`。浏览器入口是 `web/sdl-runtime/th16.html`，多人资源清单由产品目录的 `multiplayerRuntimeAssets` 定义。
 
-`node portable/package-eagler.mjs` 把 `web/artifacts/sdl3` 的 wasm / loader 与壳文件打成启动器运行时目录 `build-eagler/`（`manifest.json`、`resources.json`、`runtime-files.json`）。
+`web/sdl-runtime/shell.mjs` 按启动参数选择房间、预检或本地录像播放。房间入口把已确认的按键和触屏位置交给 `web/cpp/multiplayer/Room.cpp`，结局翻页由各端独立处理。观战和回放均不写入录像。
+
+`ReplayArchive.cpp` 保存每位玩家的输入、机体、副季节及关卡起点。日文和英文录像写入 `/savesth16mp/jp/replay`，简中写入 `/savesth16mp/chs/replay`。本地回放会检查多人运行包的构建标识。
 
 ## 代码质量与可读性标准
 

@@ -14,7 +14,7 @@ const builtAt = new Date().toISOString();
 const workspace = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const game = 'th16';
 const root = resolve(workspace, 'web');
-const out = resolve(root, 'artifacts', process.env.TH16_OUTPUT || 'sdl3');
+const out = resolve(root, 'artifacts', process.env.TH16_OUTPUT || 'sdl3-multiplayer');
 const output = resolve(out, game + '-sdl.mjs');
 const wasmOutput = output.replace('.mjs', '.wasm');
 const manifest = resolve(out, 'build.json');
@@ -41,26 +41,28 @@ const run = (args) => new Promise((done, reject) => {
 
 // -ffp-contract=off：th16 原版为 SSE2 标量单精度，禁 FMA 融合才能逐位对齐。
 const sharedRoot = resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(workspace, '../../common'));
-const thprac = process.env.TH_ENABLE_THPRAC !== '0';
 const common = ['-O2', '-g0', '-fno-strict-aliasing', '-ffp-contract=off',
   '-DTH_SDL3=1', '-DTH_NATIVE_PLATFORM=1', '--use-port=sdl3',
   '-DTH16_HAS_TTF=1', '--use-port=sdl3_ttf',  // 0x459240 字形光栅（字体文件由宿主装入 MEMFS）
   '-I' + resolve(root, 'cpp'), '-I' + resolve(sharedRoot, 'include')];
-const imgui = resolve(sharedRoot, 'third_party/imgui');
-const flags = [...common, '-DTH_ENABLE_THPRAC=' + Number(thprac),
-  ...(thprac ? ['-sUSE_FREETYPE=1', '-I' + imgui] : []), '-std=c++17', '-fno-exceptions', '-fno-rtti'];
+// 与 th13-mp 一样，映射第三方源码中的 __FILE__，避免目录拆分改变同一工作区的录像构建标识。
+const flags = [...common, '-DTH_ENABLE_THPRAC=0', '-DTH16_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
+  '-ffile-prefix-map=' + workspace + '=' + resolve(workspace, '../th16'),
+  '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 
 const sources = [
+  'cpp/multiplayer/Room.cpp', 'cpp/multiplayer/ReplayArchive.cpp',
+  ...['BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayProtocol',
+    'NetplaySession', 'SessionChannel', 'WebSocketTransport'].map(name => resolve(sharedRoot, 'src/netplay', name + '.cpp')),
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
-  ...(thprac ? ['imgui.cpp', 'imgui_draw.cpp', 'imgui_widgets.cpp', 'imgui_tables.cpp', 'imgui_freetype.cpp'].map(name => resolve(imgui, name)) : []),
   '../portable/sdl/Renderer.cpp',  // 语义 GLES 渲染后端（与 th13/th15 同源）
 ];
 
 const allHeaders = [
-  ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input'),
-    ...(thprac ? [imgui, resolve(sharedRoot, 'include/eagler/thprac')] : [])),
+  ...headerInputs(resolve(sharedRoot, 'include/eagler/netplay'), resolve(sharedRoot, 'include/eagler/replay')),
+  ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input')),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
@@ -111,7 +113,7 @@ const linkFlags = [...flags, '--emit-symbol-map', '-sDEFAULT_TO_CXX=1', '--no-en
   '-sMAXIMUM_MEMORY=1073741824', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0',
   '-sMIN_WEBGL_VERSION=2', '-sMAX_WEBGL_VERSION=2', '-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',
   '-lidbfs.js', '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,UTF8ToString,HEAPU8',  // th16-dev.html / shell.mjs：th16.dat 进 MEMFS、存档挂 IDBFS、错误文本解码
-  '-sEXPORTED_FUNCTIONS=_malloc,_free',
+  '-sEXPORTED_FUNCTIONS=_malloc,_free', '-lwebsocket.js',
   ...outputs, '-o', output];
 await run(linkFlags);
 const wasm = readFileSync(wasmOutput);
@@ -121,7 +123,7 @@ for (const path of sourceFiles) if (sha(readFileSync(path)) !== inventory[path])
 const module = new WebAssembly.Module(wasm);
 // features / architecture / exports 供 portable/package-eagler.mjs 生成启动器 manifest.json（eagler-touhou/1）
 const report = {builtAt, game, kind: 'cpp-sdl3', version: '1.0.0-sdl3',
-  features: {thprac, languages: true, focusHitbox: false},
+  features: {thprac: false, languages: true, focusHitbox: false, multiplayer: true},
   architecture: {loop: 'cpp-frameclock-60hz-catchup', audio: 'miniaudio-sdl3', renderer: 'cpp-gles-semantic-batched',
     files: 'sdl-io-idbfs', fonts: 'sdl3-ttf', input: 'cpp-sdl-gamepad-hosted-keyboard', launcher: 'eagler-touhou/1'},
   sources, sourceFiles: inventory, bytes: wasm.length, sha256: sha(wasm),

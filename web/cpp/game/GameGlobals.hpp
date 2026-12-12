@@ -5,14 +5,69 @@
 
 namespace th16 {
 
-struct GameGlobals {
+class Player;
+
+struct PilotStock {
+    i32 shot = 0;                // DAT_004a57a4 机体（0 灵梦 1 琪露诺 2 文 3 魔理沙）
+    i32 shot_aux = 0;            // DAT_004a57a8
+    i32 season = 0;              // DAT_004a57ac 子季节（0 春 1 夏 2 秋 3 冬 4 土用=Extra）
+    // 机体资源（0x42cb60 装载段 / 0x440fb0 置）
+    i32 power = 0;               // DAT_004a57e4
+    i32 power_max = 0;           // DAT_004a57e8 = 每级火力 × 最大等级
+    i32 power_per_level = 0;     // DAT_004a57ec
+    i32 lives = 2;               // DAT_004a57f4
+    i32 life_fragments = 0;      // DAT_004a57f8
+    i32 bombs = 3;               // DAT_004a5800
+    i32 bomb_fragments = 0;      // DAT_004a5804
+    i32 season_gauge = 0;        // DAT_004a5808：子季节量表（0x4440e0 以阈值表决定子机数）
+    i32 season_gauge_max = 0;    // DAT_004a580c = season_threshold[7]
+    bool eliminated = false;
+};
+
+struct GameGlobals : PilotStock {
+    static constexpr int kMaxPlayers = 3;
+    int player_count = 1;
+    int active_seat = 0;
+    Player* pilots[kMaxPlayers] = {};
+    PilotStock inactive[kMaxPlayers];
+
+    PilotStock& stock(int seat) { return seat == active_seat ? static_cast<PilotStock&>(*this) : inactive[seat]; }
+    const PilotStock& stock(int seat) const { return seat == active_seat ? static_cast<const PilotStock&>(*this) : inactive[seat]; }
+    int live_count() const {
+        int count = 0;
+        for (int seat = 0; seat < player_count; ++seat) if (!stock(seat).eliminated) ++count;
+        return count;
+    }
+    bool extend_players() {
+        bool extended = false;
+        for (int seat = 0; seat < player_count; ++seat) {
+            auto& pilot = stock(seat);
+            if (pilot.eliminated || pilot.lives >= 8) continue;
+            ++pilot.lives;
+            extended = true;
+        }
+        return extended;
+    }
+    float spawn_x() const { return float(2 * active_seat + 1 - player_count) * 32.0f; }
+    Player* aim_target(Player* primary) const {
+        if (player_count > 1 && stock(0).eliminated) {
+            for (int seat = 1; seat < player_count; ++seat) {
+                if (pilots[seat] && !stock(seat).eliminated) return pilots[seat];
+            }
+        }
+        return primary;
+    }
+    template <class Action>
+    void for_each_player(Player* primary, Action action) {
+        for (int seat = 0; seat < player_count; ++seat) {
+            Player* pilot = seat == 0 ? primary : pilots[seat];
+            if (pilot && !stock(seat).eliminated) action(*pilot, seat);
+        }
+    }
     static constexpr u32 kModeMask = 0x30;  // DAT_004a5bec bit4-5：0 普通 / 1 练习 / 2 符卡练习（0x449190）
 
     i32 stage = 0;               // DAT_004a5790
     i32 stage_copy = 0;          // DAT_004a5794
-    i32 shot = 0;                // DAT_004a57a4 机体（0 灵梦 1 琪露诺 2 文 3 魔理沙）
-    i32 shot_aux = 0;            // DAT_004a57a8
-    i32 season = 0;              // DAT_004a57ac 子季节（0 春 1 夏 2 秋 3 冬 4 土用=Extra）
     i32 difficulty = 1;          // DAT_004a57b4（初值 1 = Normal；4 = Extra）
     i32 replay_slot = 0;         // DAT_004a57c8
     u32 flags = 0;               // DAT_004a5bec（bit4-5 模式；bit6 demo 返回；bit7）
@@ -38,16 +93,6 @@ struct GameGlobals {
     i32 game_frame = 0;          // DAT_004a579c：本局帧计数（0x42d7b0 每帧 +1，0x42dc50 清零）
     i32 stage_frame = 0;         // DAT_004a57a0：本关帧计数
 
-    // 机体资源（0x42cb60 装载段 / 0x440fb0 置）
-    i32 power = 0;               // DAT_004a57e4
-    i32 power_max = 0;           // DAT_004a57e8 = 每级火力 × 最大等级
-    i32 power_per_level = 0;     // DAT_004a57ec
-    i32 lives = 2;               // DAT_004a57f4
-    i32 life_fragments = 0;      // DAT_004a57f8
-    i32 bombs = 3;               // DAT_004a5800
-    i32 bomb_fragments = 0;      // DAT_004a5804
-    i32 season_gauge = 0;        // DAT_004a5808：子季节量表（0x4440e0 以阈值表决定子机数）
-    i32 season_gauge_max = 0;    // DAT_004a580c = season_threshold[7]
     i32 season_step[8] = {};     // DAT_004a5810：0x43deb0 参数
     i32 season_threshold[8] = {};// DAT_004a5838：0x43deb0 前缀和；DAT_004a583c.. = [1..6] 为子机数阈值
 
@@ -195,8 +240,7 @@ struct GameGlobals {
         } else score += value / 10;
         i32 extends = 0;
         while ((!uncapped || extend_index < 238) && (uncapped || score >= 0) && u32(score) >= extend_threshold()) {
-            if (lives < 8) {
-                lives = lives + 1 > 8 ? 8 : lives + 1;
+            if (extend_players()) {
                 ++extends;
                 on_extend();
             }
@@ -213,6 +257,22 @@ struct GameGlobals {
         flags = (((u32(mode) << 4) ^ flags) & kModeMask) ^ flags;
     }
     i32 mode() const { return i32((flags & kModeMask) >> 4); }
+};
+
+class PilotScope {
+    GameGlobals& globals;
+    const int previous;
+    void select(int seat) {
+        if (globals.active_seat == seat) return;
+        globals.inactive[globals.active_seat] = static_cast<PilotStock&>(globals);
+        static_cast<PilotStock&>(globals) = globals.inactive[seat];
+        globals.active_seat = seat;
+    }
+public:
+    PilotScope(GameGlobals& state, int seat) : globals(state), previous(state.active_seat) { select(seat); }
+    ~PilotScope() { select(previous); }
+    PilotScope(const PilotScope&) = delete;
+    PilotScope& operator=(const PilotScope&) = delete;
 };
 
 }  // namespace th16

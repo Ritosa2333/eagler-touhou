@@ -65,7 +65,7 @@ public:
     // 其余归 0x26）；两段共用一组哨兵（+0x1c6fc30 起每层 0x5fc）
     static constexpr int kWorldLayerCount = 0x24;
     static constexpr int kLayerCount = 0x2b;
-    static constexpr int kBankSlots = 31;
+    static constexpr int kBankSlots = 35;
     static constexpr int kAsciiSlot = 2;   // AsciiManager（DAT_004a6d98，0x407cb0）把 ascii*.anm 装入槽 2
 
     AnmManager();
@@ -91,6 +91,9 @@ public:
     // 插入后清 flags_hi 的 0x4000 | 0x8000。UI 链表由更新链 9（0x46e740 → 0x46e490）推进，暂停期间照常运行。
     // 0x42c920（HUD 残机 / 炸弹格）是同一流程外加 out_vm 出参
     u32 spawn_ui(AnmFile& file, int script, AnmVm** out_vm = nullptr);
+    AnmVm* spawn_ui_child(AnmFile& file, int script, AnmVm& parent) {
+        return create_child(file, script, parent, 4, nullptr);
+    }
     // 以上三者及 0x41dcb0 op 307/315/338、0x41bb50 朝向切换等内联展开的公共形：
     // 池取 → 模板复制 → flags_hi |= 0x400 → layer（≥0 才设；<0x18 时 flags_hi=(hi&~0x80000)|0x40400）
     // → entity_offset / rotation.z → 首帧 run → creation_flags → 插入世界链表（front/back）

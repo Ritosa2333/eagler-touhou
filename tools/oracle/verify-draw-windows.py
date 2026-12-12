@@ -24,7 +24,7 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=2)
-    parser.add_argument('--harness', default='ports/th16/tests/build/harness')
+    parser.add_argument('--harness', default='ports/th16-mp/tests/build/harness')
     parser.add_argument('--output', default='artifacts/th16/merge-readiness/draw-windows')
     parser.add_argument('--file', action='append')
     parser.add_argument('--resume', action='store_true')
@@ -33,7 +33,7 @@ def main():
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     os.chdir(Path(__file__).resolve().parents[4])
-    directory = Path('ports/th16/tests/golden')
+    directory = Path('ports/th16-mp/tests/golden')
     files = [directory / f for f in args.file] if args.file else sorted(directory.glob('draw-*.json'))
     fixtures = []
     for file in files:

@@ -105,8 +105,9 @@ void BulletManager::unlink_active(Bullet& b) {
 
 // 0x443840
 float BulletManager::angle_to_player(const Vec3& from) const noexcept {
-    const float dy = player->pos.y - from.y;
-    const float dx = player->pos.x - from.x;
+    const auto* target = globals->aim_target(player);
+    const float dy = target->pos.y - from.y;
+    const float dx = target->pos.x - from.x;
     if (dy == 0.0f && dx == 0.0f) return kHalfPi;
     return atan2_f(dy, dx);
 }
@@ -305,9 +306,13 @@ int BulletManager::spawn_single(const EtShooter& sh, i32 way_idx, i32 stack_idx,
     b.scale = 1.0f;
     b.scale_interp.end_time = 0;
     if (safe_radius_sq > 0.0f) {
-        const float dx = b.pos.x - player->pos.x;
-        const float dy = b.pos.y - player->pos.y;
-        if (dx * dx + dy * dy < safe_radius_sq) {
+        bool too_close = false;
+        globals->for_each_player(player, [&](const Player& pilot, int) {
+            const float dx = b.pos.x - pilot.pos.x;
+            const float dy = b.pos.y - pilot.pos.y;
+            if (dx * dx + dy * dy < safe_radius_sq) too_close = true;
+        });
+        if (too_close) {
             release_bullet(b);
             return -1;
         }
@@ -548,7 +553,7 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
     if ((flags & Bullet::kFlagCollidable) == 0 || b.hitbox.x <= 0.0f) return 0;
 
     // 0x4438c0：矩形判定（判定框 size）；0x4439e0：圆形判定（半径 r）
-    auto rect_test = [&](const Vec2& size) -> int {
+    auto rect_test = [&](Player* player, const Vec2& size) -> int {
         const float bx = b.pos.x, by = b.pos.y;
         const float left = bx - size.x * 0.5f;
         const float top = by - size.y * 0.5f;
@@ -567,7 +572,7 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
         }
         return 0;
     };
-    auto circle_test = [&](float r) -> int {
+    auto circle_test = [&](Player* player, float r) -> int {
         const float dx = player->pos.x - b.pos.x;
         const float dy = player->pos.y - b.pos.y;
         float hr = player->sht.hitbox;
@@ -588,15 +593,15 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
         return 0;
     };
 
-    int result;
-    if ((flags & Bullet::kFlagScaled) == 0) {
-        if ((flags & Bullet::kFlagCircle) == 0) result = rect_test(b.hitbox);
-        else result = circle_test(b.hitbox.x);
-    } else if ((flags & Bullet::kFlagCircle) == 0) {
-        result = rect_test({b.hitbox.x * b.scale, b.hitbox.y * b.scale});
-    } else {
-        result = circle_test(b.hitbox.x * b.scale);
-    }
+    Vec2 size = b.hitbox;
+    if ((flags & Bullet::kFlagScaled) != 0) size = {size.x * b.scale, size.y * b.scale};
+    int result = 0;
+    Player* grazed = nullptr;
+    globals->for_each_player(player, [&](Player& pilot, int) {
+        const int hit = (flags & Bullet::kFlagCircle) == 0 ? rect_test(&pilot, size) : circle_test(&pilot, size.x);
+        if (hit == 1) result = 1;
+        if (hit == 2 && !result) { result = 2; grazed = &pilot; }
+    });
 
     if (result == 1) {
         if (b.cancel_immunity == 0) {
@@ -604,7 +609,7 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
             start_hit_dissolve(b, gs);
         }
     } else if (result == 2 && (b.flags & Bullet::kFlagGrazed) == 0) {
-        graze(b.pos);
+        graze(b.pos, grazed);
         b.flags |= Bullet::kFlagGrazed;
         return 2;
     }
@@ -612,9 +617,10 @@ int BulletManager::check_player_collision(Bullet& b, bool force_graze, float gs)
 }
 
 // 0x444cf0：Player::graze（计数、特效、音效）后生成得点道具 0x10（0x430960）
-void BulletManager::graze(const Vec3& pos) {
-    player->graze(*animations, effect_anm, *globals, pos);
-    const float angle = atan2_f(pos.y - player->pos.y, pos.x - player->pos.x);
+void BulletManager::graze(const Vec3& pos, Player* target) {
+    if (!target) target = player;
+    target->graze(*animations, effect_anm, *globals, pos);
+    const float angle = atan2_f(pos.y - target->pos.y, pos.x - target->pos.x);
     spawn_item(0x10, pos, angle, 1.9f, 0);
 }
 
@@ -691,7 +697,8 @@ void BulletManager::convert_cancel_item(const Vec3& pos, i32 mode) {
         const float a = float(rng->signed_unit() * kSpread) - kHalfPi;
         spawn_item(0x10, pos, a, 2.2f, 1);
         // 0x416bc2：解放首帧也在敌机 / 弹幕更新之前消弹，直接读取解放对象。
-        const Bomb* release = player != nullptr ? player->season_release : nullptr;
+        Player* owner = globals && globals->active_seat != 0 ? globals->pilots[globals->active_seat] : player;
+        const Bomb* release = owner ? owner->season_release : nullptr;
         if (release != nullptr && release->active == 1) {
             const float a2 = float(rng->signed_unit() * kSpread) - kHalfPi;
             spawn_item(release->release_level + 8, pos, a2, 2.2f, 0);

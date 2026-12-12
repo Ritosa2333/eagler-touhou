@@ -28,6 +28,7 @@
 
 #include "AnmRenderer.hpp"
 #include "AnmVm.hpp"
+#include "GameGlobals.hpp"
 #include "Music.hpp"
 #include "Sound.hpp"
 #include "TextPaint.hpp"
@@ -40,7 +41,6 @@ struct AnmGeometry;
 class BulletManager;
 class EnemyManager;
 class LaserManager;
-struct GameGlobals;
 struct InputState;
 class Player;
 struct ScoreFile;
@@ -170,10 +170,14 @@ public:
     };
 
     u32 hud_frame_vm = 0;                        // +0x150
-    u32 life_vm_ids[kResourceSlots]{};           // +0xc..+0x28
-    AnmVm* life_vms[kResourceSlots]{};           // +0x54..+0x70（0x42c280 直接按指针操作）
-    u32 bomb_vm_ids[kResourceSlots]{};           // +0x2c..+0x48
-    AnmVm* bomb_vms[kResourceSlots]{};           // +0x74..+0x90
+    struct PilotHud {
+        AnmVm* life_vms[kResourceSlots]{};
+        AnmVm* bomb_vms[kResourceSlots]{};
+    } hud[GameGlobals::kMaxPlayers];
+    int viewer = 0;
+    u32 panel_vm = 0;
+    bool gauge_level_shown = false;
+    bool bomb_ready_shown = false;
     u32 boss_timer_vm_ids[2]{};                  // +0x4c / +0x50：ascii.anm 2 / 3——十位 / 个位
     AnmVm* boss_timer_vms[2]{};                  // +0x94 / +0x98
     u32 boss_indicator_vm = 0;                   // +0x9c
@@ -184,9 +188,6 @@ public:
     u32 spell_star_vms[kSpellStarSlots]{};       // +0xdc..+0x100
     u32 difficulty_label_vm = 0;                 // +0x104
     u32 difficulty_badge_vm = 0;                 // +0x108
-    u32 panel_vm = 0;                            // +0x10c
-    i32 gauge_level_shown = 0;                   // +0x114：量表等级 VM 当前是否展开（0x42c600 的中断 2 / 3 切换）
-    i32 bomb_ready_shown = 0;                    // +0x118：炸弹可用标当前是否点亮（中断 2 / 3）
     u32 notice_label_vm = 0;                     // +0x128
     i32 notice_label_active = 0;                 // +0x14c：0x428e70 在 notice_label_vm 上画奖励文字
     i32 spell_star_count = 0;                    // +0x188（ECL 540）
@@ -306,6 +307,10 @@ public:
     void draw_hud_text(AsciiManager& text);
 
 private:
+    float row_offset(int seat) const;
+    float point_row() const;
+    void layout_team(AnmVm& root);
+    void draw_stock(AsciiManager& text, int seat);
     // 0x427cf0 的 HUD 段，按原版顺序由 update 调用
     void update_notice_label();        // +0x14c / +0x128：文字底 VM 消失后停止画字
     void slide_hud_for_player();       // 自机在面板附近（y > 400 且 x < -64）时面板中断 5 让位、离开中断 4

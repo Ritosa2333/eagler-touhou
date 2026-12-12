@@ -126,11 +126,17 @@ const char* Enemy::routine_name() const noexcept {
     return program->subroutine(u32(primary.routine)).name.c_str();
 }
 
+Vec3 Enemy::target_position() const noexcept {
+    const auto* target = globals ? globals->aim_target(player) : player;
+    return target ? target->pos : Vec3{};
+}
+
 // 0x443840：自机相对 from 的方向角；重合时返回 π/2（DAT_00494534）
 float Enemy::angle_to_player(const Vec3& from) const noexcept {
     if (player == nullptr) return kHalfPi;
-    const float dy = player->pos.y - from.y;
-    const float dx = player->pos.x - from.x;
+    const auto target = target_position();
+    const float dy = target.y - from.y;
+    const float dx = target.x - from.x;
     if (dy == 0.0f && dx == 0.0f) return kHalfPi;
     return atan2_f(dy, dx);
 }
@@ -150,8 +156,8 @@ bool Enemy::integer(i32 var, i32& value) {
         case -9994: case -9974: value = truncate_int(motion1.pos.y); return true;
         case -9993: case -9973: value = truncate_int(motion2.pos.x); return true;
         case -9992: case -9972: value = truncate_int(motion2.pos.y); return true;
-        case -9991: case -9965: value = truncate_int(player ? player->pos.x : 0); return true;
-        case -9990: case -9964: value = truncate_int(player ? player->pos.y : 0); return true;
+        case -9991: case -9965: value = truncate_int(target_position().x); return true;
+        case -9990: case -9964: value = truncate_int(target_position().y); return true;
         case -9988: value = life_timer.current; return true;
         case -9987: value = rng ? truncate_int(rng->signed_unit()) : 0; return true;
         case -9986: value = (flags >> 24) & 1; return true;
@@ -219,8 +225,8 @@ bool Enemy::floating(i32 var, float& value) {
         case -9994: case -9974: value = motion1.pos.y; return true;
         case -9993: case -9973: value = motion2.pos.x; return true;
         case -9992: case -9972: value = motion2.pos.y; return true;
-        case -9991: case -9965: value = player ? player->pos.x : 0; return true;
-        case -9990: case -9964: value = player ? player->pos.y : 0; return true;
+        case -9991: case -9965: value = target_position().x; return true;
+        case -9990: case -9964: value = target_position().y; return true;
         case -9988: value = life_timer.current_f; return true;
         case -9987: value = rng ? rng->signed_unit() : 0; return true;
         case -9981: value = float_regs[0]; return true;
@@ -380,6 +386,7 @@ bool Enemy::init(EnemyManager& mgr, EclProgram& prog, const char* sub, const Ene
     life_budget = 0;  // 0x41aa70 不预置血量池（op 511 / 522 族才写 life × 7）
     life_flags = 0;
     damage_accum = 0;
+    coop_damage_remainder = 0;
     damage_rate = 1.0f;
     season_item_step = season_item_next = 0;
     hit_timer = Timer{};
@@ -750,14 +757,17 @@ int Enemy::run_frame_hook(FrameHook hook) {
     switch (hook) {
         case FrameHook::TriggerBulletsNearPlayer:  // 0x4252d0：半径取 F0（EnemyInf+0x29c）
             if (manager != nullptr && manager->bullets != nullptr && player != nullptr)
-                manager->bullets->trigger_ex_param_near(player->pos, float_regs[0]);
+                manager->bullets->trigger_ex_param_near(target_position(), float_regs[0]);
             return 0;
         case FrameHook::DrainPowerAndSeason:  // 0x4253b0：min(上限, 0)——上限非负时即归零；随后 0x4440e0 重建子机、0x42c600 刷 HUD
-            if (globals != nullptr) {
+            if (!globals) return 0;
+            for (int seat = 0; seat < globals->player_count; ++seat) {
+                PilotScope scope(*globals, seat);
+                Player* pilot = seat == 0 ? player : globals->pilots[seat];
                 globals->season_gauge = globals->season_gauge_max < 0 ? globals->season_gauge_max : 0;
                 globals->power = globals->power_max < 0 ? globals->power_max : 0;
-                if (player != nullptr && manager != nullptr && manager->animations != nullptr)
-                    player->setup_options(*manager->animations, *globals);
+                if (pilot && !globals->eliminated && manager && manager->animations)
+                    pilot->setup_options(*manager->animations, *globals);
                 // 量表归零当帧就刷量表条与等级图标（0x42c600）
                 if (manager != nullptr && manager->gui != nullptr) manager->gui->refresh_season_gauge();
             }
@@ -930,10 +940,33 @@ int Enemy::resolve_hits(float game_speed) {
     }
 
     if (globals && globals->practice_tools && globals->practice_tools->enemy_invincible) return 0;
+    auto collect_damage = [&](bool probe, bool& bomb_hit) {
+        const bool boss = (flags & 0x40800000u) != 0;
+        const bool team_bomb = boss && globals->player_count > 1 && manager->bomb_active;
+        i32 total = 0;
+        int live = 0;
+        globals->for_each_player(player, [&](Player& pilot, int seat) {
+            PilotScope scope(*globals, seat);
+            ++live;
+            bool contact = false;
+            i32 damage = pilot.apply_damage_sources(*anm, *globals, pos, hitbox.x * 0.5f, id, &hit_pos,
+                                                     &contact, probe, team_bomb);
+            if (!probe || globals->player_count > 1) {
+                damage = i32(float(damage) * pilot.scale2);
+                if (pilot.state == Player::kRespawnWait || pilot.state == Player::kEnter) damage /= 5;
+            }
+            total += damage;
+            bomb_hit |= contact && (globals->player_count == 1 || damage > 0);
+        });
+        if (!boss || live <= 1 || total <= 0) return total;
+        const u64 scaled = u64(total) * (live == 3 ? 9 : 12) + coop_damage_remainder;
+        if (!probe) coop_damage_remainder = u32(scaled % 20);
+        return i32(scaled / 20);
+    };
     // flags & 0x800：被炸弹类伤害源碰到即死（只判定不结算）
     if ((flags & 0x800u) != 0 && player != nullptr && anm != nullptr && globals != nullptr) {
         bool bomb_hit = false;
-        const i32 probe = player->apply_damage_sources(*anm, *globals, pos, hitbox.x * 0.5f, id, &hit_pos, &bomb_hit, true);
+        const i32 probe = collect_damage(true, bomb_hit);
         if (probe != 0 && bomb_hit) { die(game_speed); return 1; }
     }
 
@@ -948,11 +981,9 @@ int Enemy::resolve_hits(float game_speed) {
     if ((before & 0x21u) == 0) {
         i32 dmg = 0;
         if (hitbox.x > 0.0f && player != nullptr && anm != nullptr && globals != nullptr) {
-            dmg = player->apply_damage_sources(*anm, *globals, pos, hitbox.x * 0.5f, id, &hit_pos, &bomb_hit);
-            dmg = i32(float(dmg) * player->scale2);
+            dmg = collect_damage(false, bomb_hit);
         }
         // +0x4520 伤害回调 / +0x3fe0 待加伤害：无 ECL 写入路径，恒 0
-        if (player != nullptr && (player->state == 2 || player->state == 0)) dmg /= 5;
         i32 applied = manager->dialogue_active() ? 0 : dmg;
         if (applied > 0) {
             if (!bomb_hit) {
@@ -1005,11 +1036,11 @@ int Enemy::resolve_hits(float game_speed) {
 
     // 体碰撞（0x4439e0；flags & 0x1000 的矩形体碰撞 0x443af0 无 ECL 设置路径）与擦弹（flags & 0x200）
     if ((flags & 0x22u) == 0 && no_hit_timer.current < 1 && (flags & 0x4000000u) == 0 && player != nullptr) {
-        int hit = 0;
-        if (anm != nullptr)
-            hit = player->collide_body(*anm, anm_file(1), pos, hurtbox.x * 0.5f, manager->dialogue_active(), false);
-        if ((flags & 0x200u) != 0 && hit == 2 && life_timer.current % 6 == 0 && bullets != nullptr)
-            bullets->graze(player->pos);
+        if (anm && globals) globals->for_each_player(player, [&](Player& pilot, int) {
+            const int hit = pilot.collide_body(*anm, anm_file(1), pos, hurtbox.x * 0.5f, manager->dialogue_active(), false);
+            if ((flags & 0x200u) != 0 && hit == 2 && life_timer.current % 6 == 0 && bullets != nullptr)
+                bullets->graze(pilot.pos, &pilot);
+        });
     }
 
     update_hit_flash();
@@ -1779,7 +1810,7 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             else {
                 angle = float(float(rng->signed_unit() * kPi) * 0.25f);
                 const u16 w = rng->next16();
-                const float px = player ? player->pos.x : 0.0f;
+                const float px = target_position().x;
                 if (px > x ? (w % 3 == 0) : (w % 3 != 0)) angle = float(angle + kPi);
             }
             const float qh = bound_size.y * 0.25f, y = pos.y;
@@ -2249,10 +2280,9 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             return 0;
         }
         case 623: {  // 0x4225d1：(x,y) → 自机方向角
-            const float px = player ? player->pos.x : 0.0f;
-            const float py = player ? player->pos.y : 0.0f;
-            const float dx = px - farg(1);
-            const float dy = py - farg(2);
+            const auto target = target_position();
+            const float dx = target.x - farg(1);
+            const float dy = target.y - farg(2);
             const float a = float(std::atan2(double(dy), double(dx)));
             float* dst = ctx.float_destination(0);
             if (!dst) return -2;
@@ -2728,11 +2758,11 @@ void EnemyManager::update(float game_speed) {
         it = next;
     }
     // 自机伤害倍率（0x2c7cc）每帧复位为 1；> 1.01 时置 Player flags & 0x20
-    if (player != nullptr) {
-        if (player->scale2 <= 1.01f) player->flags &= ~0x20u;
-        else player->flags |= 0x20u;
-        player->scale2 = 1.0f;
-    }
+    if (globals) globals->for_each_player(player, [](Player& pilot, int) {
+        if (pilot.scale2 <= 1.01f) pilot.flags &= ~0x20u;
+        else pilot.flags |= 0x20u;
+        pilot.scale2 = 1.0f;
+    });
     timer.tick(global_game_speed != nullptr ? *global_game_speed : game_speed);
 }
 

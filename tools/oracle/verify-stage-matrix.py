@@ -25,7 +25,7 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=2)
-    parser.add_argument('--harness', default='ports/th16/tests/build/harness')
+    parser.add_argument('--harness', default='ports/th16-mp/tests/build/harness')
     parser.add_argument('--python', default=sys.executable)
     parser.add_argument('--output', default='artifacts/th16/merge-readiness/matrix')
     parser.add_argument('--file', action='append', help='Golden filenames; default: all stage matrices')
@@ -41,11 +41,11 @@ def main():
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     harness = Path(args.harness).resolve()
-    oracle_dir = Path('ports/th16/tools/oracle')
+    oracle_dir = Path('ports/th16-mp/tools/oracle')
     oracle = oracle_dir / ('game-digest-oracle.py' if args.stream else 'game-oracle.py')
     exe = Path('games/th16/original/th16.exe')
     dat = exe.with_suffix('.dat')
-    golden_dir = Path('ports/th16/tests/golden')
+    golden_dir = Path('ports/th16-mp/tests/golden')
     files = [golden_dir / name for name in args.file] if args.file else sorted(golden_dir.glob('stage-matrix-st*.json'))
     sources = [oracle_dir / 'game-oracle.py', oracle_dir / 'anm-oracle.py']
     if args.stream:

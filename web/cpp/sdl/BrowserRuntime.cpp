@@ -1,7 +1,7 @@
 // th16 浏览器宿主：Emscripten 导出集中一处。
 //
 // 启动器协议 eagler-touhou/1（web/sdl-runtime/shell.mjs 调用，与 ports/th20 同一组原生入口）：
-//   sdl_game_open(chinese, seed, render_scale) → 句柄  打开 /game/th16.dat，存档根 /savesth16/<jp|chs>，乐曲 /bgm-ogg
+//   sdl_game_open(chinese, seed, render_scale) → 句柄  打开 /game/th16.dat，单人 /savesth16、多人 /savesth16mp 下按 jp / chs 分开存档
 //   sdl_loop_start / sdl_loop_stop / sdl_loop_pause   rAF 主循环；每帧先问 Module.runtimePrepare，末尾回 Module.runtimeFinish
 //   sdl_key(code, down) / sdl_keys_clear              启动器托管键盘（DOM KeyboardEvent.code）
 //   sdl_touch_controls / sdl_touch* / sdl_touch_options 触屏按钮、虚拟摇杆与画面手势
@@ -11,6 +11,9 @@
 // 开发页 th16-dev.html 仍用 th16_* 一族：th16_initialize 打开 /assets/th16.dat（存档根 /save），th16_loop_start 起 rAF，
 // th16_frame_tick 手动泵一帧，其余为观测面（场景 / 标题光标 / 全局难度等）。两套入口共用同一个 Application。
 #include "Application.hpp"
+#if TH16_MULTIPLAYER
+#include <eagler/replay/Workspace.hpp>
+#endif
 
 #include <emscripten/emscripten.h>
 #include <emscripten/html5.h>
@@ -38,7 +41,8 @@ EM_JS(void, browser_file_changed, (), { if (Module['runtimeFileChanged']) Module
 
 bool create_app(const char* archive, const std::string& save_root, const std::string& music_directory,
                 unsigned render_scale) {
-    app = std::make_unique<th16::sdl::Application>();
+    last_error.clear();
+    if (!app) app = std::make_unique<th16::sdl::Application>();
     app->session.save_directory = save_root;
     app->music_directory = music_directory;
     // scoreth16.dat / th16.cfg / replay/th16_XX.rpy 写盘后由壳回写 IndexedDB
@@ -78,10 +82,108 @@ extern "C" {
 
 // ---------- 启动器协议 eagler-touhou/1 ----------
 
+#if TH16_MULTIPLAYER
+EMSCRIPTEN_KEEPALIVE const char* eagler_replay_inspect(const th16::u8* bytes, unsigned size) {
+    th16::ReplayArchive::Metadata meta;
+    Netplay::InputReplayInfo info;
+    if (!th16::ReplayArchive::inspect(bytes, size, meta, info)) return nullptr;
+    eagler::replay::Description description;
+    description.encoded_name(meta.summary.name, 8);
+    description.number("character", meta.summary.shot);
+    description.number("shot", meta.summary.season);
+    description.number("difficulty", meta.summary.difficulty);
+    description.number("score", double(meta.score) * 10);
+    description.number("timestamp", meta.summary.timestamp);
+    for (unsigned i = 0; i < info.chapterCount; ++i) {
+        const auto& chapter = info.chapters[i];
+        const auto end = i + 1 < info.chapterCount ? info.chapters[i + 1].firstFrame : info.frameCount;
+        description.stage_without_score(chapter.label, end - chapter.firstFrame,
+            chapter.label == 7 ? "EXTRA" : "STAGE " + std::to_string(chapter.label));
+    }
+    static std::string result;
+    result = description.finish();
+    return result.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE int th16_mp_replay_load(const th16::u8* bytes, unsigned size, const unsigned* build, unsigned stage) {
+    if (app || running) return 0;
+    auto candidate = std::make_unique<th16::sdl::Application>();
+    if (!candidate->room.load_replay(bytes, size, build, stage)) {
+        last_error = candidate->room.error;
+        return 0;
+    }
+    app = std::move(candidate);
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE const unsigned* eagler_replay_state() {
+    static std::array<unsigned, 6> state;
+    state = {};
+    if (app && app->initialized && app->room.playing()) {
+        const auto& room = app->room;
+        const auto total = room.replay.info().frameCount;
+        state = {room.frame(), total, unsigned(room.frame() >= total), unsigned(app->session.globals.stage),
+                 room.replay_stage, room.replay_target};
+    }
+    return state.data();
+}
+
+EMSCRIPTEN_KEEPALIVE int eagler_replay_step(unsigned render) {
+    if (!app || !app->initialized || !app->room.playing()) return 0;
+    if (!app->room.advance(app->session, 0) || !app->session.logic_step()) {
+        last_error = app->room.error.empty() ? app->session.failure : app->room.error;
+        return 0;
+    }
+    if (render) app->graphics.present();
+    ++app->frames;
+    last_error = app->graphics.error;
+    return last_error.empty();
+}
+
+EMSCRIPTEN_KEEPALIVE void eagler_replay_present() { if (app && app->room.playing()) app->graphics.present(); }
+EMSCRIPTEN_KEEPALIVE void eagler_replay_audio_pump() { if (app && app->room.playing()) app->audio.pump(); }
+EMSCRIPTEN_KEEPALIVE const char* eagler_replay_error() { return last_error.c_str(); }
+
+EMSCRIPTEN_KEEPALIVE int th16_room_open(const unsigned* words, unsigned count, const char* url, const char* viewer) {
+    if (app || running) return 0;
+    auto candidate = std::make_unique<th16::sdl::Application>();
+    if (!candidate->room.open(words, count, url, viewer, th16::u64(emscripten_get_now()))) return 0;
+    app = std::move(candidate);
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE const int* th16_room_status() {
+    static int values[4 + th16::GameGlobals::kMaxPlayers * 7];
+    if (!app || !app->initialized || !app->room.configured()) return nullptr;
+    const auto& globals = app->session.globals;
+    values[0] = int(app->room.frame());
+    values[1] = globals.stage;
+    values[2] = globals.score;
+    values[3] = globals.player_count;
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        const auto& stock = globals.stock(seat);
+        const auto* pilot = globals.pilots[seat];
+        int* row = values + 4 + 7 * seat;
+        row[0] = pilot ? pilot->fixed_x : 0;
+        row[1] = pilot ? pilot->fixed_y : 0;
+        row[2] = stock.lives;
+        row[3] = stock.bombs;
+        row[4] = stock.power;
+        row[5] = stock.season;
+        row[6] = stock.season_gauge;
+    }
+    return values;
+}
+#endif
+
 EMSCRIPTEN_KEEPALIVE unsigned sdl_game_open(unsigned chinese, unsigned /*seed*/, unsigned render_scale) {
     // 原版随机种子来自 timeGetTime（0x45a8a0 入口）；GameSession 自己取墙钟，这里不消费 seed
     if (app && app->initialized) return kHandle;
+#if TH16_MULTIPLAYER
+    const std::string root = std::string("/savesth16mp/") + (chinese ? "chs" : "jp");
+#else
     const std::string root = std::string("/savesth16/") + (chinese ? "chs" : "jp");
+#endif
     return create_app("/game/th16.dat", root, "/bgm-ogg", render_scale) ? kHandle : 0;
 }
 
@@ -102,8 +204,12 @@ EMSCRIPTEN_KEEPALIVE void sdl_loop_start(unsigned /*handle*/) {
         [](double time_ms, void* epoch) -> EM_BOOL {
             if (!running || uintptr_t(epoch) != loop_epoch) return EM_FALSE;
             callback_begin = emscripten_get_now();
+#if TH16_MULTIPLAYER
+            time_ms = callback_begin;
+#endif
             const int result = host_frame(time_ms);
             browser_finish_frame(result, emscripten_get_now() - callback_begin);
+            if (result < 0) stop_loop();
             return running ? EM_TRUE : EM_FALSE;
         },
         reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
@@ -124,11 +230,16 @@ EMSCRIPTEN_KEEPALIVE void sdl_loop_pause(unsigned pause) {
     }
 }
 
-// 落盘：scoreth16.dat（0x449a00）与 th16.cfg（0x459830 退出时写）——页面隐藏 / 退出前由壳调用
-EMSCRIPTEN_KEEPALIVE void application_save(unsigned /*handle*/) {
-    if (!app || !app->initialized) return;
+// 页面隐藏或退出前由壳调用。单人写分数和配置，联机玩家保存本局输入，观战和回放不写入。
+EMSCRIPTEN_KEEPALIVE int application_save(unsigned /*handle*/) {
+    if (!app || !app->initialized) return 1;
+#if TH16_MULTIPLAYER
+    return app->room.replay.autosave();
+#else
     app->session.save_scores();
     app->session.save_config();
+    return 1;
+#endif
 }
 
 // 0 = 无致命错误；1 = 初始化 / 帧推进失败（文本见 th16_error）

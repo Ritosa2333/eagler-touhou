@@ -9,6 +9,9 @@
 #endif
 #include "../game/FrameClock.hpp"
 #include "../game/GameSession.hpp"
+#if TH16_MULTIPLAYER
+#include "../multiplayer/Room.hpp"
+#endif
 #include "../../../portable/input/TouchController.hpp"
 
 #include <string>
@@ -30,6 +33,9 @@ public:
     AudioDevice audio;
     FontPainter fonts;
     GameSession session;
+#if TH16_MULTIPLAYER
+    Room room;
+#endif
     FrameClock clock;
     std::string failure;
     unsigned frames = 0;

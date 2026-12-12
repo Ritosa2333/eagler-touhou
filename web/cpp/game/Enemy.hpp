@@ -153,6 +153,7 @@ public:
     i32 hit_sfx = -1;           // +0x3ff8
     i32 death_sfx = -1;         // +0x3fe4 / +0x51f0（(id & 1) + 3）
     i32 boss_slot = -1;
+    u32 coop_damage_remainder = 0;
     float rate = 0;             // +0x14f0
     Vec2 sprite_size{};         // EnemyInf+0x3f58..0x3f5c：主 VM 的 |sprite_size.y×scale.y| / |sprite_size.x×scale.x|
     Vec2 bound_center{};        // EnemyInf+0x3f60..0x3f64（op 504）
@@ -230,6 +231,7 @@ public:
     // ECL 601 / 702 / 703 / 711 / 713 共用：发射器实际发射坐标（ECL 628 绝对坐标优先，否则敌机坐标 + 偏移）
     Vec3 shooter_origin(int slot) const noexcept;
     // EclVariables：0x423810 / 0x423f80（先覆盖 st01 前段用到的）
+    Vec3 target_position() const noexcept;
     float angle_to_player(const Vec3& from) const noexcept;
     Enemy* boss(int slot) const;
     bool integer(i32 id, i32& value) override;

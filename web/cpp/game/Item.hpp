@@ -133,9 +133,7 @@ private:
     void collect_point(Item& it);                       // 0x430620
     void collect_big_power(Item& it);                   // 0x4304a0
     void collect_full_power(Item& it);                  // 0x4303a0
-    bool add_life();                                    // 0x43df70
-    void add_bomb_fragment();                           // 0x43dff0
-    void add_bomb();                                    // 0x43dfb0
+    void collect_bomb(bool fragment);
     void notify_full_power();                           // 0x42bcf0(0, 2)：火力到顶时的弹出
     void add_point_value(float value);                  // 0x430dc0
     bool add_season_gauge();                            // 0x43de50

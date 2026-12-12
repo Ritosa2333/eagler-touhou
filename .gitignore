@@ -29,4 +29,4 @@ tests/build/
 web/sdl-runtime/assets/
 
 # 启动器运行时目录（portable/package-eagler.mjs 产物）
-build-eagler/
+build-eagler-multiplayer/
