@@ -570,6 +570,7 @@ static int app_main(int argc,char** argv){
         initialize_android_touch(sdl_room_volume);
         if(!eagler::touch::Configure(options.touchConfig.u8string().c_str()))
             throw std::runtime_error("Invalid touch configuration");
+        eagler::touch::SetReplayMode(!options.replay.empty());
         if(!android_lifecycle.Start())
             throw std::runtime_error(SDL_GetError());
 #endif
