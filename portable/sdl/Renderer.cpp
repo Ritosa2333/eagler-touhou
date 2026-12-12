@@ -385,8 +385,14 @@ bool Renderer::commit(){
  glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,
      viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,flip_present_y?top:bottom,
      GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef __ANDROID__
+ display_timing.BeforeSwap(window);
+#endif
  eagler::touch::Render(window);
  const bool presented=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+ display_timing.AfterSwap(presented);
+#endif
  drawState=DrawStateCache{};
  currentProgram=currentLayout=0;
  boundTexture=readFramebuffer=drawFramebuffer=~0u;
