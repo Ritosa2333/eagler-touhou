@@ -1,7 +1,4 @@
 #include "LaserScene.hpp"
-#if TH17_MULTIPLAYER
-#include "../multiplayer/FrameImage.hpp"
-#endif
 #include <cmath>
 namespace th17 {
 namespace {
@@ -175,40 +172,4 @@ CurveProgram* LaserScene::curve_program(u32 id)noexcept{auto* object=manager.fin
 namespace th17 {
 u32 LaserScene::create_segmented(const SegmentedLaserRequest& request){error.clear();if(manager.count()>=LaserManager::capacity)return 0;auto object=std::make_unique<SegmentedLaser>(request);auto* laser=object.get();const u32 generation=manager.insert(std::move(object));laser->id=request.id;return generation;}
 MovingLaserMotion* LaserScene::segmented_motion(u32 id)noexcept{auto* object=manager.find(id);return object&&object->kind==LaserKind::segmented?&static_cast<SegmentedLaser*>(object)->motion:nullptr;}
-#if TH17_MULTIPLAYER
-void LaserScene::save_rollback(multiplayer::FrameImage& image){
-    image.save(error,rate,manager.generation,manager.query_position,manager.query_size,manager.query_count,manager.error);
-    image.restore_with([this,owners=manager.objects]{
-        for(auto& object:manager.objects){
-            // Graph restoration removes the abandoned links as a unit.
-            switch(object->kind){
-            case LaserKind::moving:static_cast<MovingLaser&>(*object).visual.linked=false;break;
-            case LaserKind::stationary:static_cast<StationaryLaser&>(*object).visual.linked=false;break;
-            case LaserKind::curved:static_cast<CurveLaser&>(*object).visual.linked=false;break;
-            case LaserKind::segmented:break;
-            }
-        }
-        manager.objects=owners;
-        return true;
-    });
-    const auto save_laser=[&](auto& laser){
-        auto& v=laser.visual;
-        image.save(laser.request,laser.motion,laser.program,laser.contact,laser.partner_contacts,laser.cancellation.error);
-        image.save(v.body,v.head,v.tip,v.type,v.color,v.curve_source,v.linked,v.retain_children_on_retire,v.error);
-    };
-    manager.each([&](LaserObject& laser){
-        image.save(laser.flags,laser.id,laser.state,laser.age,laser.outside_delay,laser.outside_count,laser.error);
-        switch(laser.kind){
-        case LaserKind::moving:save_laser(static_cast<MovingLaser&>(laser));break;
-        case LaserKind::stationary:save_laser(static_cast<StationaryLaser&>(laser));break;
-        case LaserKind::curved:save_laser(static_cast<CurveLaser&>(laser));break;
-        case LaserKind::segmented:{
-            auto& segment=static_cast<SegmentedLaser&>(laser);
-            image.save(segment.request,segment.motion,segment.script_vector,segment.script_width,segment.history);
-            break;
-        }
-        }
-    });
-}
-#endif
 }

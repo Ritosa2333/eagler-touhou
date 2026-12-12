@@ -49,9 +49,6 @@ bool ApplicationState::step_loading(){
  loading_visual=visual;loading_game=environment.game_rng;visual=cosmetic;environment.game_rng=game;
  if(!updated)return fail(animations.error);
  if(!draw_loading())return false;
-#if TH17_MULTIPLAYER
- if(!room_sounds)
-#endif
   audio_device.update();
  audio_device.pump();if(!audio_device.error.empty())return fail(audio_device.error);
  ++frames;if(++loading_frames<loading_duration)return true;
