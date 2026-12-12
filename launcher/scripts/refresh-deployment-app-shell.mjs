@@ -266,7 +266,8 @@ if (runtimeOption) {
         const descriptorBytes=await readFile(resolve(resources,entry.package.descriptor));
         const descriptor=JSON.parse(descriptorBytes);
         const inventory=JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)),'utf8'));
-        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory});
+        const sharedFonts=game==='th02' ? JSON.parse(await readFile(resolve(appRoot,hostManifest.games.th13.package.descriptor),'utf8')).files : undefined;
+        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory,sharedFonts});
         await writeFile(resolve(appRoot,entry.package.descriptor),descriptorBytes);
         hostManifest.games[game]=entry;catalog.games[game]=entry.package;
         continue;

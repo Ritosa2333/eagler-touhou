@@ -5,7 +5,7 @@ import {canonicalPackagePayload, validatePackageDescriptor} from '../package/pac
 import {createHash} from 'node:crypto';
 
 /** Replace DATA while preserving the other installed resources. */
-export function assertOriginalResourceUpdate({game, previous, next, before, descriptor, runtime, inventory}) {
+export function assertOriginalResourceUpdate({game, previous, next, before, descriptor, runtime, inventory, sharedFonts}) {
   const content = PRODUCT_CONTENT[game];
   const oldLayout = previous.gameData.layout;
   const eligible = game === 'th02'
@@ -35,8 +35,12 @@ export function assertOriginalResourceUpdate({game, previous, next, before, desc
   for (const [id, old] of Object.entries(before.files)) {
     if (id !== primary && !isDeepStrictEqual(old, descriptor.files[id])) throw Error('Existing support resource changed: '+id);
   }
-  if (extras.some(id=>!ids.includes(id)) || Object.keys(before.files).some(id=>!descriptor.files[id])) throw Error('Unexpected Package file change');
-  if (!isDeepStrictEqual(descriptor.base.files, [...before.base.files,...ids.filter(id=>id!==primary)])) throw Error('Unexpected base resource change');
+  const fonts = game === 'th02' ? ['shared-msgothic','shared-unifont'] : [];
+  for (const id of fonts) {
+    if (!sharedFonts?.[id] || !isDeepStrictEqual(descriptor.files[id],sharedFonts[id])) throw Error('Shared font mismatch: '+id);
+  }
+  if (extras.some(id=>!ids.includes(id) && !fonts.includes(id)) || Object.keys(before.files).some(id=>!descriptor.files[id])) throw Error('Unexpected Package file change');
+  if (!isDeepStrictEqual(descriptor.base.files, [...before.base.files,...ids.filter(id=>id!==primary),...fonts])) throw Error('Unexpected base resource change');
   const components = {...descriptor.components};
   if (components['focus-hitbox'] && !before.components['focus-hitbox']) delete components['focus-hitbox'];
   if (!isDeepStrictEqual(components,before.components)) throw Error('Existing Package components changed');
@@ -44,7 +48,8 @@ export function assertOriginalResourceUpdate({game, previous, next, before, desc
     const entry = descriptor.files[id];
     if (entry.source !== originalResourcePath(game,entry.target.slice(1),entry.sha256) || entry.revision !== entry.sha256.slice(0,16)) throw Error('Original resource must use immutable names');
   }
-  for (const entry of Object.values(descriptor.files)) {
+  for (const [id,entry] of Object.entries(descriptor.files)) {
+    if (fonts.includes(id) && entry.source.startsWith('assets/fonts/')) continue;
     const available = inventory['/'+entry.source];
     if (available?.bytes !== entry.bytes || available?.sha256 !== entry.sha256) throw Error('Original Package inventory mismatch: '+entry.source);
   }
