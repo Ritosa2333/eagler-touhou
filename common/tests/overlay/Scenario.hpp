@@ -13,7 +13,7 @@ void settings(bool visible);
 void capture(const char* file);
 void describe(nlohmann::json& result);
 void exercise(nlohmann::json& result, const char* font);
-void checkIsolation(SDL_Window* other);
+void checkIsolation(SDL_WindowID other);
 void recreate(SDL_Window* window, const char* font);
 void close();
 }

@@ -13,6 +13,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -151,9 +152,10 @@ void poll(){if(!runtime)return;
     sync_native_touch();
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+    if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::ProcessEvent(event,pointer))continue;
-    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel_touch();
+    if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel_touch();
 #endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
@@ -162,7 +164,7 @@ void poll(){if(!runtime)return;
     eagler::input::Gamepads().Handle(event);
 #endif
     ThpracUi::process_event(event);
-    if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
+    if(eagler::input::CancelsPointerInput(event))cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}

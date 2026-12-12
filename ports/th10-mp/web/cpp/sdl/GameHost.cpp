@@ -10,6 +10,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef __ANDROID__
 #include <eagler/input/NativeTouch.hpp>
@@ -143,6 +144,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+        if(!eagler::input::IsGameWindowEvent(event))continue;
 #if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
         if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
@@ -159,7 +161,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #ifdef TH_ENABLE_THPRAC
         ThpracUi::process_event(event);
 #endif
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel();continue;}
+        if(eagler::input::CancelsPointerInput(event)){cancel();continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);

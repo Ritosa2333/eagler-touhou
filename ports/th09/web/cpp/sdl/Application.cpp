@@ -47,6 +47,7 @@
 #include <optional>
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -920,6 +921,7 @@ void collect_input_events(){
     if(eagler::touch::SetGameState(probe&&probe->session&&probe->session->is_replay,false,false))gestures.reset();
 #endif
     SDL_Event e;while(SDL_PollEvent(&e)){
+        if(!eagler::input::IsGameWindowEvent(e))continue;
 #if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
         if (eagler::overlay::HandleRoomChatEvent(e)) continue;
 #endif
@@ -927,9 +929,9 @@ void collect_input_events(){
         if(eagler::touch::ProcessEvent(e,[](int type,int id,float x,float y){
             gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
         }))continue;
-        if(e.type==SDL_EVENT_FINGER_CANCELED||e.type==SDL_EVENT_WINDOW_FOCUS_LOST||e.type==SDL_EVENT_WILL_ENTER_BACKGROUND)
-            gestures.reset();
 #endif
+        if(eagler::input::CancelsPointerInput(e))
+            gestures.reset();
 #if TH09_NATIVE_OVERLAY
         const bool focused = Th09Overlay::CapturesKeyboard();
         const bool consumed = Th09Overlay::HandleEvent(e);
@@ -2628,10 +2630,14 @@ int run_desktop(bool no_vsync) {
 #else
         SDL_PumpEvents();
 #endif
-        if (SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED)) break;
+        if (SDL_HasEvent(SDL_EVENT_QUIT)) break;
 #if TH09_NATIVE_OVERLAY
         collect_input_events();
+#else
+        // Active gameplay polls in sample_keys. A queued close needs its window ID checked even while waiting.
+        if (!running || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED)) collect_input_events();
 #endif
+        if (desktop_quit_requested) break;
 #if TH09_NATIVE_ROOM
 #if TH09_DESKTOP_LOBBY
         [[maybe_unused]] const bool newLobbySnapshot = desktopLobby.Poll();
@@ -2880,8 +2886,7 @@ int run_desktop(bool no_vsync) {
 #endif
             wait_display_deadline();
         } else {
-            SDL_Event event;
-            if (SDL_WaitEventTimeout(&event, 50) && desktop_close_event(event.type)) break;
+            SDL_WaitEventTimeout(nullptr, 50);
         }
     }
 

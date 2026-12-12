@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {QUICK_CHAT_PHRASES} from '../../../../common/contracts/multiplayer-quick-chat.mjs';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {randomInt} from 'node:crypto';
@@ -144,6 +145,26 @@ try {
     clients[0].send({type:'quick-chat',phrase:'follow-me',serial:initial.serial});
     await until(()=>guest.events.some(row=>row.type==='quick-chat'&&row.clientId===host.client&&row.phrase==='follow-me'),
         'frontend fixture forwards a message through the game owner');
+    // Leave the guest in the lobby so the receiving end is independent of
+    // both the sending process and its launcher pipe.
+    const hud = clients[0];
+    async function toggleChat() {
+        await post(hud,0x104,18,0x20380001); // Alt down
+        await post(hud,0x105,18,0xc0380001);
+    }
+    const firstPhrase=QUICK_CHAT_PHRASES[0].id;
+    const beforeShortcut=guest.events.length;
+    const received=()=>guest.events.slice(beforeShortcut).some(row=>row.type==='quick-chat'&&row.clientId===host.client&&row.phrase===firstPhrase);
+    // Room handoff can precede the first HUD frame. Repeat the gesture while
+    // the game initializes its fonts, stopping as soon as the peer confirms.
+    for(let attempt=0;attempt<4&&!received();attempt++){
+        await toggleChat();
+        await post(hud,0x100,49,0x00020001); // first quick-chat slot
+        await post(hud,0x101,49,0xc0020001);
+        for(let i=0;i<25&&!received();i++) await sleep(40);
+    }
+    assert.ok(received(),'guest receives the in-game HUD shortcut');
+    await toggleChat();
     const guestHandoffMs=await takeRoom(1);
     for(let tap=0;tap<8&&!clients.every(c=>c.log.includes('UDP_FRAME'));tap++){
         for(const player of clients) await post(player,0x100,90,0x002c0001);
@@ -195,7 +216,7 @@ try {
     for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
     const report={product,hostLeavesFirst,playerFrameHashes,generation,realNativeProcesses:3,spectatorFrameCount:watcher.log.match(/TH09_TEST_SPECTATOR_FRAME (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
         oldSocketClose:host.closed,seatContinuous:true,handbackMs,guestHandoffMs,guestHandbackMs,
-        frontendChatForwarded:true,returnedFromMatch:true,normalExitCodes:exits,
+        frontendChatForwarded:true,hudShortcut:firstPhrase,returnedFromMatch:true,normalExitCodes:exits,
         roomAdapter:'desktop launcher stdin and stdout protocol',relayUdpOffsetFixture:false};
     writeFileSync(join(work,'result.json'),JSON.stringify(report,null,2)+'\n');
     console.log(JSON.stringify(report));

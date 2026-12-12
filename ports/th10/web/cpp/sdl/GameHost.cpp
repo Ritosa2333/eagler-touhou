@@ -10,6 +10,7 @@
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -149,9 +150,10 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     bool backPressed=false;
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+        if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch))continue;
-        if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel();
+        if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel();
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)continue;
 #endif
 #ifndef __EMSCRIPTEN__
@@ -179,7 +181,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
         ThpracUi::process_event(practiceEvent);
 #endif
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel();continue;}
+        if(eagler::input::CancelsPointerInput(event)){cancel(false);continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);

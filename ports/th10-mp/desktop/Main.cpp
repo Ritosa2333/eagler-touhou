@@ -1,3 +1,4 @@
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/netplay/NativeLobby.hpp>
@@ -459,7 +460,9 @@ int run_replay(Application* app){
             next=(now>next+interval?now:next)+interval;
         }
         SDL_Event event;
-        while(SDL_PollEvent(&event))handle_event(event);
+        while(SDL_PollEvent(&event)){
+            if(eagler::input::IsGameWindowEvent(event))handle_event(event);
+        }
         if(closing)break;
 #ifdef __ANDROID__
         if(android_lifecycle.IsPaused()){

@@ -39,6 +39,7 @@ PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通�
 | [`tests/`](tests/) 与 [`tools/`](tools/) | C++/浏览器行为测试和生成工具 |
 | [`cmake/NativeCompiler.cmake`](cmake/NativeCompiler.cmake) 与 [`NativeGles.cmake`](cmake/NativeGles.cmake) | th08、th11、th13、th14、th15、th17 普通版与联机版共用的编译策略、架构识别和 GLES 包接线 |
 | [`cmake/NativeRuntime.cmake`](cmake/NativeRuntime.cmake) | 17 个 Windows 候选共用的安装入口，收集依赖并核对架构及交付内容；th08、th11、th12、th13、th14、th15、th17 的 Linux 入口安装可执行文件 |
+| [`input/SdlWindowInput.hpp`](include/eagler/input/SdlWindowInput.hpp) | SDL 游戏循环在分派输入和关窗请求前核对窗口编号。失焦只清理本窗输入，应用进入后台时取消所有手势。触控层按上次绘制的窗口编号拒收已销毁窗口的事件 |
 | [`io/SdlReadFile.hpp`](include/eagler/io/SdlReadFile.hpp) | th11 两版、th15 多人入口及原生准备的限额 SDL 文件读取，分配前检查大小，独立关闭每个流；调用方先解析资源别名或传入本机文件路径 |
 | [`io/NativeRuntime.hpp`](include/eagler/io/NativeRuntime.hpp) 与 [`src/io/`](src/io/) | th11、th15 多人版共用的准备声明、文件哈希、运行模块绑定与输出路径检查 |
 | [`wasm/Export.hpp`](include/eagler/wasm/Export.hpp) | 平台接口的 Wasm 导出声明，支持 Emscripten、WASI，原生编译使用普通 C++ 声明 |

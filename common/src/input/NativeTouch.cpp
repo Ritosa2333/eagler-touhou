@@ -1,5 +1,6 @@
 #include "../overlay/ImGuiHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include "TouchPanels.hpp"
 #include "TouchLayer.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
@@ -422,10 +423,8 @@ void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),voi
 bool CapturesInput(){return state.panels.Open();}
 bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!state.configured)return false;
-    // Both standalone and composed controls use the last rendered viewport.
-    // Global background events have no window and must still cancel input.
-    auto* window=SDL_GetWindowFromEvent(&event);
-    if(window && state.inputWindow && SDL_GetWindowID(window)!=state.inputWindow)return false;
+    const auto eventWindow=input::InputWindowID(event);
+    if(eventWindow && state.inputWindow && eventWindow!=state.inputWindow)return false;
     if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP){
         const auto key=event.key.scancode;
         if(key>=0&&key<SDL_SCANCODE_COUNT&&state.suppressedKeys[key]){
@@ -445,7 +444,7 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     }
     if((event.type==SDL_EVENT_MOUSE_MOTION&&(event.motion.which==SDL_TOUCH_MOUSEID||event.motion.which==SDL_PEN_MOUSEID))||
        ((event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)&&(event.button.which==SDL_TOUCH_MOUSEID||event.button.which==SDL_PEN_MOUSEID)))return true;
-    if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND){
+    if(eagler::input::CancelsPointerInput(event)){
         if(event.type!=SDL_EVENT_FINGER_CANCELED)state.suppressedKeys.fill(false);
         Cancel();return false;
     }
@@ -457,7 +456,9 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!mouse&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_MOTION&&event.type!=SDL_EVENT_FINGER_UP)return false;
     if(mouse&&!motion&&event.button.button!=SDL_BUTTON_LEFT)return state.panels.Open();
     if(!mouse&&event.tfinger.touchID==SDL_MOUSE_TOUCHID)return true;
-    if(!window)return false;Geometry(window);
+    auto* window=SDL_GetWindowFromEvent(&event);
+    if(!window)return false;
+    Geometry(window);
     int windowW=1,windowH=1;if(mouse)SDL_GetWindowSize(window,&windowW,&windowH);
     const float nx=mouse?(motion?event.motion.x:event.button.x)/std::max(1,windowW):event.tfinger.x;
     const float ny=mouse?(motion?event.motion.y:event.button.y)/std::max(1,windowH):event.tfinger.y;

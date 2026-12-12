@@ -34,6 +34,7 @@
 #include "TouchHost.hpp"
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -494,6 +495,7 @@ bool sample_and_tick(){
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+        if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
         eagler::input::Keyboard().Handle(event);
@@ -511,7 +513,7 @@ bool sample_and_tick(){
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
@@ -926,6 +928,7 @@ int run_replay(){
         }
         SDL_Event event;
         while(SDL_PollEvent(&event)){
+            if(!eagler::input::IsGameWindowEvent(event))continue;
             if(window_closed(event))return 1;
 #ifdef EAGLER_NATIVE_TOUCH
             eagler::touch::ProcessEvent(event,nullptr);

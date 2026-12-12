@@ -4,6 +4,7 @@
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #ifndef PROBE_BASELINE
 #include "input/TouchLayer.hpp"
+#include <eagler/input/SdlWindowInput.hpp>
 #include "overlay/ImGuiHost.hpp"
 #endif
 #include <GLES3/gl3.h>
@@ -311,23 +312,43 @@ void exercise(Json& result, const char* font) {
 }
 
 #ifndef PROBE_BASELINE
-void checkIsolation(SDL_Window* other) {
+void checkIsolation(SDL_WindowID other) {
     finger(SDL_EVENT_FINGER_DOWN,1,82,458);
     finger(SDL_EVENT_FINGER_MOTION,1,117,458);
     check(touch::Sample().joystickX>0,"primary contact");
     SDL_Event loss{};
     loss.type=SDL_EVENT_WINDOW_FOCUS_LOST;
-    loss.window.windowID=SDL_GetWindowID(other);
+    loss.window.windowID=other;
+    check(!input::IsGameWindowEvent(loss),"foreign focus routed to game");
+    SDL_Event close=loss;
+    close.type=SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+    check(!input::IsGameWindowEvent(close),"foreign close routed to game");
+    close.window.windowID=SDL_GetWindowID(window);
+    check(input::IsGameWindowEvent(close),"local close ignored");
+    SDL_Event press{};
+    press.type=SDL_EVENT_MOUSE_BUTTON_DOWN;
+    press.button.windowID=other;
+    check(!input::IsGameWindowEvent(press),"foreign pointer routed to practice");
+    press.button.windowID=SDL_GetWindowID(window);
+    check(input::IsGameWindowEvent(press),"local pointer lost");
     touch::ProcessEvent(loss,nullptr);
     check(touch::Sample().joystickX>0,"foreign focus loss cancelled movement");
     finger(SDL_EVENT_FINGER_CANCELED,1,117,458);
     check(touch::Sample().joystickX==0,"local contact cancellation");
+    finger(SDL_EVENT_FINGER_DOWN,1,82,458);
+    finger(SDL_EVENT_FINGER_MOTION,1,117,458);
+    check(touch::Sample().joystickX>0,"contact before background");
+    SDL_Event background{};
+    background.type=SDL_EVENT_WILL_ENTER_BACKGROUND;
+    check(input::IsGameWindowEvent(background) && input::CancelsPointerInput(background),"global background ignored");
+    touch::ProcessEvent(background,nullptr);
+    check(touch::Sample().joystickX==0,"background left movement active");
     settings(true);
     SDL_Event key{};
     key.type=SDL_EVENT_KEY_DOWN;
     key.key.key=SDLK_ESCAPE;
     key.key.scancode=SDL_SCANCODE_ESCAPE;
-    key.key.windowID=SDL_GetWindowID(other);
+    key.key.windowID=other;
     check(!touch::ProcessEvent(key,nullptr) && touch::CapturesInput(),"foreign escape closed settings");
     settings(false);
     finger(SDL_EVENT_FINGER_DOWN,1,82,458);

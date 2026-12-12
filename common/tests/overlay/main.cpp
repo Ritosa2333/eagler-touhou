@@ -121,8 +121,10 @@ int main(int argc, char** argv) try {
 #ifndef PROBE_BASELINE
     auto* other=SDL_CreateWindow("Other window",320,240,SDL_WINDOW_HIDDEN);
     check(other!=nullptr,"secondary window");
-    checkIsolation(other);
+    const auto otherId=SDL_GetWindowID(other);
+    checkIsolation(otherId);
     SDL_DestroyWindow(other);
+    checkIsolation(otherId);
     result["windowIsolation"]=true;
 #endif
     exercise(result,argv[3]);
