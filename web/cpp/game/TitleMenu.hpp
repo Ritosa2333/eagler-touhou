@@ -69,6 +69,11 @@ public:
     void change(TitleScreen);
     void step(i32);
     bool unlocked()const;
+    void set_music_volume(u8 value){
+        if(config.music_volume()==value)return;
+        config.set_music_volume(value);
+        if(screen==TitleScreen::Options)refresh_options();
+    }
     bool available(i32 character,i32 partner)const;
 private:
     AnmManager& animations;AnmResource& title;AnmResource& variant;AnmResource& ascii;ScoreFile& scores;

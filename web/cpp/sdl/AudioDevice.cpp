@@ -42,7 +42,7 @@ struct AudioDevice::Impl {
     struct Voice {
         ma_decoder decoder{};ma_sound sound{};
         float level=1;
-        void set_level(float value,float gain){
+        void set_level(float value,float gain=1.f){
             level=value;
             ma_sound_set_volume(&sound,level*gain);
         }
@@ -52,7 +52,7 @@ struct AudioDevice::Impl {
         bool decoded=false,attached=false;
         ~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}
     };
-    float music_gain=1,effects_gain=1;
+    float effects_gain=1;
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool engine_ready=false,ready=false,suspended=false,refill=true,music_paused=false;
     std::array<std::unique_ptr<Voice>,56> sounds;std::array<std::vector<u8>,46> samples;std::unique_ptr<Voice> music;
     std::vector<u8> formats;i32 track=-1,pending_track=-1,fade=0,fade_total=0;ma_uint64 pending_frames=0;bool music_retry=false;mutable u32 stats[9]{};
@@ -94,9 +94,7 @@ struct AudioDevice::Impl {
 };
 AudioDevice::AudioDevice():impl(std::make_unique<Impl>()){
 #ifndef __EMSCRIPTEN__
-    const auto volume=eagler::audio::LauncherVolume::Read();
-    impl->music_gain=volume.music;
-    impl->effects_gain=volume.effects;
+    impl->effects_gain=eagler::audio::LauncherVolume::Percent("EAGLER_SFX_VOLUME").value_or(100)/100.f;
 #endif
 }
 AudioDevice::~AudioDevice()=default;
@@ -143,7 +141,7 @@ bool AudioDevice::music(i32 track,bool restore_pending){
     const auto filename=std::string(stem)+".wav";const u8* format=nullptr;
     for(u32 n=0;n+52<=a.formats.size();n+=52)if(std::strncmp(reinterpret_cast<const char*>(a.formats.data()+n),filename.c_str(),16)==0){format=a.formats.data()+n;break;}
     if(!format){error="Music layout entry not found";return false;}
-    {const MixerLock lock(a.stream);if(a.track==track&&a.music){a.fade=0;a.music_paused=false;ma_sound_seek_to_pcm_frame(&a.music->sound,0);a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f,a.music_gain);ma_sound_start(&a.music->sound);return true;}}
+    {const MixerLock lock(a.stream);if(a.track==track&&a.music){a.fade=0;a.music_paused=false;ma_sound_seek_to_pcm_frame(&a.music->sound,0);a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f);ma_sound_start(&a.music->sound);return true;}}
     auto next=std::make_unique<Impl::Voice>();const auto path=sdl_host_path((std::string("/music/")+stem+".ogg").c_str());const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
     if(!align||!rate||!channels||intro>=total){error="Invalid music loop";return false;}
     // Match TH08/TH10's progressive OGG contract: missing music is silence,
@@ -186,7 +184,7 @@ bool AudioDevice::music(i32 track,bool restore_pending){
 #ifndef __EMSCRIPTEN__
     const auto cursor=a.pending_frames;const auto fade=a.fade,total_fade=a.fade_total;const bool paused=a.music_paused;
 #endif
-    if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);next->set_level(music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f,a.music_gain);
+    if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);next->set_level(music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f);
     a.music=std::move(next);a.track=track;a.pending_track=-1;a.music_retry=false;a.fade=0;a.music_paused=false;ma_sound_start(&a.music->sound);
 #ifndef __EMSCRIPTEN__
     if(restore_pending){
@@ -206,13 +204,11 @@ void AudioDevice::refresh_volume(){auto& a=*impl;const MixerLock lock(a.stream);
 #ifndef __EMSCRIPTEN__
  a.pending_enabled=music_enabled;
 #endif
- if(a.music)a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f,a.music_gain);}
-void AudioDevice::set_master_volume(float music,float effects){
+ if(a.music)a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f);}
+void AudioDevice::set_effects_gain(float effects){
     auto& a=*impl;
     const MixerLock lock(a.stream);
-    a.music_gain=std::clamp(music,0.f,1.f);
     a.effects_gain=std::clamp(effects,0.f,1.f);
-    if(a.music)a.music->set_level(a.music->level,a.music_gain);
     for(auto& sound:a.sounds)if(sound)sound->set_level(sound->level,a.effects_gain);
 }
 void AudioDevice::resource_changed(){const MixerLock lock(impl->stream);if(impl->pending_track>=0)impl->music_retry=true;}
