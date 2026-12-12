@@ -16,7 +16,7 @@ import {linkAbortSignals} from './abort-signals';
 import {prepareLanguagePack, type PreparedLanguagePack} from './language-pack';
 import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, type PackageAcquisition,
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
-import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
+import {deferredOggSources, declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
 import {startPreparedGameBackground} from './game-preparation-background';
 import {oggStartup, requiresCompleteOgg, runtimeOggFileIds, usesOnDemandOgg} from './game-music-selection';
@@ -174,7 +174,6 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
   if (isMultiplayer && !multiplayer) throw new Error('Multiplayer launch requires a room, Replay or game-check intent');
   if (!isMultiplayer && multiplayer) throw new Error('A single-player Runtime cannot use multiplayer launch options');
   return {limitPresentationTo60: !product.support.highRefreshRate || options.frameLimit60Enabled,
-    ...(game === 'th02' ? {th02RapidFire: options.th02RapidFire} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03RapidFire: options.th03RapidFire} : {}),
     ...(game === 'th03' ? {th03ReducedFlash:options.th03ReducedFlash} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03PauseLocale: settings.context.uiLocale} : {}),
@@ -233,6 +232,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     input.replayWorkspace === true || input.replayPath !== undefined);
   guard();
   const musicPolicy=PRODUCT_GAMES[input.settings.gameId].musicRuntime;
+  const onDemandOgg = 'onDemandOgg' in musicPolicy && musicPolicy.onDemandOgg;
   // Imported DATA has an independent revision. Its hosted soundtrack is
   // validated by target/hash at acquisition instead of the DATA catalog revision.
   if (generation && settings.context.musicAvailability.audio && oggMusic(settings.musicPreference)
@@ -250,7 +250,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     replay: input.replayPath !== undefined || input.replayWorkspace === true,
   });
   if (input.optionalDownloadSignal?.aborted) music = 'none';
-  const demandMusic = usesOnDemandOgg(generation,input.productId);
+  const demandMusic = onDemandOgg || usesOnDemandOgg(generation,input.productId);
   if (!demandMusic) ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
     completeSet: completeOgg,
     downloadSignal: input.optionalDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,
@@ -273,6 +273,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   const shared = await sharedResources({game: settings.gameId, generation, host, language,
     thprac: settings.options.thpracEnabled, baseUrl: input.baseUrl, translate: t, acquisition, signal: input.signal});
   const plan: RuntimePlan = {...initial, ...(generation && generation !== initial.generation ? {resourceGeneration: generation} : {}),
+    ...(onDemandOgg?{deferredOgg:deferredOggSources(settings.gameId,input.productId,generation,host,metadata.releaseCatalog,acquisition.catalogUrl,input.baseUrl,t)}:{}),
     configure: th128?.configure ?? {language, music: musicTransport(music), resources: demandMusic || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
       runtimeResources: remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
     ...(generation ? {resourceFileIds: packageResourceIds(generation)} : {}),

@@ -77,11 +77,13 @@ export interface RuntimeFrame {
 }
 export interface ManagedDataRequest { game: string; generation: string; epoch: number; preferBlob?: boolean; packageVersion?: string; th075Resources?: 1 }
 type ManagedDataReceipt = Awaited<ReturnType<typeof readManagedRuntimeData>> & {managedPackage?: Th128ManagedPackage; th075Resources?: Awaited<ReturnType<typeof openTh075ManagedResources>>};
+interface ManagedMusicRequest extends ManagedDataRequest {path: string; signal?: AbortSignal}
 export interface RuntimeHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
+  __eaglerReadRuntimeMusicV1?: (request: ManagedMusicRequest) => Promise<ArrayBuffer>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
   __eaglerCaptureReplayV1?: (input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array})=>void;
 }
@@ -129,6 +131,8 @@ export interface RuntimePlan {
   /** Verified managed OGG; fallback permission is attested by the acquisition
    * owner against the validated Host and successfully prepared MIDI bridge. */
   localOgg?: {fileIds: readonly string[]; fallbackToMidi: boolean};
+  /** Optional tracks bound to this Runtime's Package and resolved on selection. */
+  deferredOgg?: Readonly<Record<string,{id?:string;url?:string;bytes?:number;sha256?:string}>>;
   /** Click-time Launcher-only controls, never added to native configure wire. */
   launcherControls?: RuntimeLauncherControls;
 }
@@ -608,6 +612,25 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       const failure = new GameDataAcquisitionError(errorText(error), {cause: error});
       fail(failure); throw failure;
     }
+  };
+  const provideMusic: NonNullable<RuntimeHost['__eaglerReadRuntimeMusicV1']> = async request => {
+    const token=sessions.current(), plan=preparedPlan;
+    if(!token||request?.epoch!==token.id||!plan||!launchRequested||closing)throw new RuntimeSessionSupersededError();
+    const generation=generations.resolve(request), before=runtimeIdentity(token);
+    const path=request.path, entry=plan.deferredOgg && Object.hasOwn(plan.deferredOgg,path)?plan.deferredOgg[path]:null;
+    if(!entry)throw new Error(options.translate('runtime.resourceDamaged',{path}));
+    request.signal?.throwIfAborted();
+    let buffer=entry.id?(await deps.readResource(generation,entry.id))?.buffer:undefined;
+    if(!buffer&&entry.url){
+      const response=await network.fetch(entry.url,{signal:request.signal},packageNetworkMetadata(plan.game,entry.url,baseUrl,options.translate));
+      if(response.ok)buffer=await response.arrayBuffer();
+    }
+    if(!buffer||entry.bytes&&buffer.byteLength!==entry.bytes||entry.sha256&&await sha256Hex(buffer)!==entry.sha256.toLowerCase())
+      throw new Error(options.translate('runtime.resourceDamaged',{path}));
+    const after=runtimeIdentity(token);
+    if(after.document!==before.document||preparedPlan!==plan||closing)throw new RuntimeSessionSupersededError();
+    request.signal?.throwIfAborted();
+    return buffer;
   };
   function onMessage(event: MessageEvent) {
     const token = sessions.current();
@@ -1602,6 +1625,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (host.__eaglerPrepareManagedRuntimeDataV1 === provideData) delete host.__eaglerPrepareManagedRuntimeDataV1;
     if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
     for(const queue of replayUploads.values())queue.close();
+    if (host.__eaglerReadRuntimeMusicV1 === provideMusic) delete host.__eaglerReadRuntimeMusicV1;
     if (host.__eaglerUploadTh09ReplayV1 === uploadTh09Replay) delete host.__eaglerUploadTh09ReplayV1;
     listeners.clear();
     eventListeners.clear();
@@ -1636,6 +1660,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (hadSession) warn(failure);
   }
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
+  host.__eaglerReadRuntimeMusicV1 = provideMusic;
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);

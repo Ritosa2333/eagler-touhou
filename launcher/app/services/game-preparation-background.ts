@@ -32,6 +32,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     productId: input.productId, gameVersion: input.settings.gameVersion, music: prepared.music, language: input.settings.language,
     onUpdateReady: () => input.onUpdateReady?.(epoch),
   }).catch(error => {input.onBackgroundError?.(error, `${game}: background Package update failed${deferredUpdate.installation?.source === 'local' ? ' for local install' : ''}`);}) : Promise.resolve();
+  if (prepared.plan.deferredOgg) {await backgroundUpdate; return;}
   if (!loaded || !resources || !oggMusic(prepared.music) || !currentOgg() || ((['th01','th02','th03','th04'].includes(game)) && prepared.music !== 'ogg-akyu')) {await backgroundUpdate; return;}
   if (usesOnDemandOgg(resources,input.productId) && !original) {
     await backgroundUpdate;return;

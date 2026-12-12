@@ -214,6 +214,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     const game = hostGame ?? local.games[gameId];
     const generation = snapshot.installed.get(gameId) ?? null;
     const music = hostGame?.music;
+    const builtinLanguages='builtinLanguages' in product?product.builtinLanguages:[];
     const importServer = productRequiresImport(gameId);
     // A product with a fixed import catalog mounts its own game language.
     const importLanguages = importServer && 'localLanguageOptions' in product ? product.localLanguageOptions : null;
@@ -239,7 +240,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
         translate: key => options.translate(locale, key), priority: languagePriority,
       }) : packagedLanguages?.map(entry => ({...entry})) ?? buildLanguageCatalog({
         languageOptions: game?.languageOptions, legacyLanguages: hostGame?.languages,
-        offlineEntries: loadOfflineLanguageIndex(options.storage, gameId), generation,
+        offlineEntries: [...builtinLanguages,...loadOfflineLanguageIndex(options.storage, gameId)], generation,
         translate: key => options.translate(locale, key), priority: languagePriority,
       }),
       musicAvailability: {

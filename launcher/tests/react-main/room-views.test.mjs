@@ -113,6 +113,7 @@ function fixture({product = 'th06mp', locale = 'en', created = true, checkGame =
     get id() {return identity.lobbyClientId(product);}, get socket() {return sockets.at(-1);},
     async enter() {await act(() => service.enterRoom(product, '1234', created)); return f;},
     async receive(patch = {}) {await act(() => f.socket.message({code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', inputDelay: 0, startSerial: 0,
+      ...(product === 'th02mp' ? {adonisMode: 1, predictionLimit: 0} : {}),
       ...(product === 'th11mp' ? {adonisMode: 0, predictionLimit: 12} : {}),
       ...(['th12mp', 'th15mp'].includes(product) ? {adonisMode: 0, predictionLimit: 12} : {}),
       seats: [{clientId: f.id, name: 'A', loadout: 0, ready: false, controlMode: 'normal'}, null], spectators: [], ...patch})); return f;},
@@ -216,15 +217,17 @@ test('TH03 focus rule belongs to the host and reaches runtime options',async()=>
   await f.receive({disableFocus:false,phase:'running'});assert.equal(toggle.disabled,true);
   const count=f.socket.sent.length;await act(()=>f.service.setRoomSettings({disableFocus:true}));assert.equal(f.socket.sent.length,count);
 });
-test('TH02 disabling focus is a host-controlled special rule',async()=>{
+test('TH02 rapid fire is on by default and the host can disable it',async()=>{
   const f=await fixture({product:'th02mp',locale:'zh-CN'}).live();await mountRoom(f,{panel:{kind:'game'}});
-  const toggle=n('#mpTh02DisableFocus');assert.equal(toggle.getAttribute('aria-checked'),'false');
-  assert.equal(f.service.runtimeOptions().netplayDisableFocus,false);
-  await click('#mpTh02DisableFocus');assert.equal(f.socket.sent.findLast(m=>m.type==='settings').disableFocus,true);
-  await f.receive({disableFocus:true});assert.equal(toggle.getAttribute('aria-checked'),'true');
-  assert.equal(f.service.runtimeOptions().netplayDisableFocus,true);
-  assert.equal(n('.room-workspace-meta .room-challenge-on').textContent,'禁用低速');
-  await f.receive({disableFocus:true,phase:'running'});assert.equal(toggle.disabled,true);
+  const toggle=n('#mpTh02RapidFire');
+  assert.equal(toggle.getAttribute('aria-label'),'启用连射');
+  assert.equal(toggle.getAttribute('aria-checked'),'true');
+  assert.equal(f.service.runtimeOptions().netplayRapidFire,true);
+  await click('#mpTh02RapidFire');assert.equal(f.socket.sent.findLast(m=>m.type==='settings').rapidFire,false);
+  await f.receive({rapidFire:false});assert.equal(toggle.getAttribute('aria-checked'),'false');
+  assert.equal(f.service.runtimeOptions().netplayRapidFire,false);
+  assert.equal(n('.room-workspace-meta .room-challenge-on').textContent,'禁用连射');
+  await f.receive({rapidFire:false,phase:'running'});assert.equal(toggle.disabled,true);
 });
 test('TH03 room defaults to Lunatic and host can choose difficulty',async()=>{
   const f=await fixture({product:'th03mp',locale:'zh-CN'}).enter();

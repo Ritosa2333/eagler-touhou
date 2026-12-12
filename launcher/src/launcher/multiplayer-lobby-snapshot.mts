@@ -75,6 +75,7 @@ export interface NormalizedMultiplayerLobbySnapshot {
   disableLocalChargePriority?: boolean;
   reworkPoFV?: boolean;
   disableFocus?: boolean;
+  rapidFire?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;
@@ -137,6 +138,7 @@ export function normalizeMultiplayerLobbySnapshot(
   const source = record(value);
   if(source?.ballCount!==undefined && ![1,2,3,4,6,8,9].includes(source.ballCount as number))return null;
   if(source?.disableFocus!==undefined&&typeof source.disableFocus!=='boolean')return null;
+  if(source?.rapidFire!==undefined&&typeof source.rapidFire!=='boolean')return null;
   if(source?.randomCirnoPalette!==undefined&&typeof source.randomCirnoPalette!=='boolean')return null;
   if(source?.freezeMotivationMultiplier!==undefined&&!validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier))return null;
   if(source?.showHitboxes!==undefined&&typeof source.showHitboxes!=='boolean')return null;
@@ -276,6 +278,7 @@ export function normalizeMultiplayerLobbySnapshot(
     ...(typeof source.challengeKeepBullets === "boolean" ? { challengeKeepBullets: source.challengeMode === true && source.challengeKeepBullets } : {}),
     ...(source.ballCount !== undefined ? {ballCount:source.ballCount as number} : {}),
     ...(source.disableFocus !== undefined ? {disableFocus:source.disableFocus===true} : {}),
+    ...(source.rapidFire !== undefined ? {rapidFire:source.rapidFire} : {}),
     ...(source.showHitboxes !== undefined ? {showHitboxes:source.showHitboxes===true} : {}),
     ...(source.prankMode !== undefined ? { prankMode: false } : {}),
     difficulty,
