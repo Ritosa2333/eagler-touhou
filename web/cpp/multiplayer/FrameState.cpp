@@ -153,11 +153,12 @@ struct FrameState::Snapshot {
         cancel_ids = b.cancel_effect_ids;
         if (!save(b.free_head, b.active_head, b.layer_heads, b.layer_tails, b.active_count, b.safe_radius_sq,
                   b.bounce_width, b.bounce_height, b.cancel_item_counter, b.total_canceled, b.spellcard_active,
-                  items.normal_free, items.point_free, items.attract_scale, items.active_count, items.spawn_count,
+                  items.occupied, items.normal_free, items.point_free, items.attract_scale, items.active_count, items.spawn_count,
                   items.point_active, items.serial, items.bomb_attract, items.release_attract, items.dialogue,
                   items.focus_held, items.release_bonus)) return false;
         for (auto* bullet = b.active_head; bullet; bullet = bullet->active_next) if (!save(*bullet)) return false;
-        for (auto& item : items.items) if (item.state && !save(item)) return false;
+        for (int i = items.next_active(0); i < ItemManager::kSlots; i = items.next_active(i + 1))
+            if (!save(items.items[i])) return false;
 
         free_stack = a.free_stack_;
         overflow = a.overflow_;

@@ -1366,16 +1366,23 @@ bool LaserManager::step_curve(Laser& l) {
 // 0x437cf0：逐节点线段判定（累计 16 像素后才开始），擦弹点取首个命中的节点
 void LaserManager::collide_player_curve(Laser& l, bool force_graze) {
     const i32 n = l.curve.node_count;
-    if (n >= 2 && i32(l.curve_nodes.size()) >= n) {
+    if (player && n >= 2 && i32(l.curve_nodes.size()) >= n) {
         float accumulated = 0.0f;
         bool graze_recorded = false;
         Vec3 graze_pos;
+        // 线段起点在半步处。用沿轴、垂轴最远擦弹距离之和做保守包围盒，
+        // 远离自机的采样点无需四次三角函数，近处仍用原来的单精度判定。
+        const float margin = (player->hit_radius.x + player->hit_radius.y) * 16.0f +
+                             std::fabs(l.width) * 0.25f + 1.0f;
         for (i32 i = 0; i < n - 1; ++i) {
             const CurveNode& node = l.curve_nodes[u32(i)];
-            const Vec3 half = polar(node.angle, node.speed * 0.5f);
-            const Vec3 seg_origin{node.pos.x + half.x, node.pos.y + half.y, half.z + node.pos.z};
             accumulated = accumulated + node.speed;
             if (accumulated < 16.0f) continue;
+            const float reach = std::fabs(node.speed) * 1.5f + margin;
+            if (std::fabs(node.pos.x - player->pos.x) > reach ||
+                std::fabs(node.pos.y - player->pos.y) > reach) continue;
+            const Vec3 half = polar(node.angle, node.speed * 0.5f);
+            const Vec3 seg_origin{node.pos.x + half.x, node.pos.y + half.y, half.z + node.pos.z};
             const int r = test_player_segment(seg_origin, node.angle, node.speed, l.width * 0.5f, force_graze);
             if (r == 1) {
                 cancel_curve_rect(l, player->pos, Vec3{32.0f, 32.0f, 0.0f}, 0.0f, 0, true);

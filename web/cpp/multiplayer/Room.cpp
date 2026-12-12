@@ -155,7 +155,7 @@ bool Room::commit() {
     return true;
 }
 
-bool Room::simulate(GameSession& session, bool intermediate) {
+bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     const auto decision = core.PrepareFrame(next_frame);
     if (!decision.canAdvance) return false;
     const auto confirmed = core.ConfirmedThroughAllRemotes();
@@ -169,6 +169,27 @@ bool Room::simulate(GameSession& session, bool intermediate) {
     for (int seat = 0; seat < start.count; ++seat)
         if (!unpack(decision.inputs[seat], inputs[seat], decision.predictedMask & (1u << seat)))
             return fail("Invalid room movement");
+    // 同一回调内不会再收到远端输入。补帧先发送本地输入，只推进已确认帧。
+    // 连续滑动只缺当前坐标时，给已在途的包一次回调机会，落后于队友时直接预测。
+    if (speculative && !replay_end && !catch_up && touch_wait_frame != next_frame &&
+        confirmed != Netplay::INVALID_FRAME && confirmed + 1 == next_frame &&
+        inputs[local()].touch.mode == PlayerTouch::Unlimited) {
+        bool missing_touch = false;
+        bool behind = false;
+        for (unsigned seat = 0; seat < identity.playerCount; ++seat) {
+            if (seat == local()) continue;
+            const auto peer = channel.PeerFrame(seat);
+            behind |= peer != Netplay::INVALID_FRAME && peer > next_frame;
+            missing_touch |= (decision.predictedMask & (1u << seat)) &&
+                             inputs[seat].touch.mode == PlayerTouch::Unlimited;
+        }
+        retry = missing_touch && !behind;
+    }
+    if (speculative && (catch_up || retry)) {
+        touch_wait_frame = next_frame;
+        retry = true;
+        return false;
+    }
     if (speculative && !history->begin(session, next_frame)) return fail("Could not snapshot th16 battle");
     auto& frame = pending[next_frame % pending.size()];
     frame.stage = session.globals.stage;
@@ -187,24 +208,37 @@ bool Room::simulate(GameSession& session, bool intermediate) {
     return commit();
 }
 
-bool Room::step(GameSession& session, u64 now) {
-    if (live_player() && !local_ending) return step_player(session, now);
+bool Room::can_sample_touch(const GameSession& session) const {
+    return history && !local_ending && next_capture == next_frame && !replay_end &&
+           session.host_touch.mode == PlayerTouch::Unlimited && gate.CanStart() &&
+           channel.Active() && FrameState::can_predict(session);
+}
+
+bool Room::send_input(const GameSession& session, u64 now) {
+    if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
+        return fail("Could not schedule room input");
+    capture_clock.Captured(now * 1000);
+    ++next_capture;
+    return true;
+}
+
+bool Room::step(GameSession& session, u64 now, bool catch_up) {
+    retry = false;
+    if (live_player() && !local_ending) return step_player(session, now, catch_up);
     if (configured() && !advance(session)) return false;
     return session.logic_step() || fail(session.failure.c_str());
 }
 
-bool Room::step_player(GameSession& session, u64 now) {
+bool Room::step_player(GameSession& session, u64 now, bool catch_up) {
     if (!channel.Active() || !gate.CanStart()) return false;
     if (!commit()) return false;
     // 物理采样不回退，菜单与切关等待确定输入时也按原频率发送。
     const u32 head = std::max(next_frame, replay_end);
     const bool exact = history && !FrameState::can_predict(session);
-    if (capture_clock.CanCapture(next_capture, head, exact, now * 1000)) {
-        if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
-            return fail("Could not schedule room input");
-        capture_clock.Captured(now * 1000);
-        ++next_capture;
-    }
+    const bool touch_ahead = history && session.host_touch.mode == PlayerTouch::Unlimited &&
+                             next_capture == head + 1;
+    if (capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now * 1000) &&
+        !send_input(session, now)) return false;
     if (core.HasRollbackRequest()) {
         const u32 first = core.RollbackFrame();
         replay_end = head;
@@ -213,15 +247,18 @@ bool Room::step_player(GameSession& session, u64 now) {
         next_frame = first;
         ++corrections;
     }
+    // 有新帧可推进时，最后一步重演也只跑逻辑绘制。若跨场景后不能推进，
+    // 等下次完整画面再提交，不把中间帧当作新画面。
     const bool repairing = next_frame < replay_end;
+    const bool present_repair = repairing && !core.PrepareFrame(replay_end).canAdvance;
     while (next_frame < replay_end) {
-        if (!simulate(session, next_frame + 1 < replay_end)) return false;
+        if (!simulate(session, !present_repair || next_frame + 1 < replay_end)) return false;
         ++resimulated;
         if (session.ending_live || session.quit_requested) break;
     }
     replay_end = 0;
     if (session.ending_live || session.quit_requested) return true;
-    return simulate(session, false) || (repairing && error.empty());
+    return simulate(session, false, catch_up) || (present_repair && error.empty());
 }
 
 bool Room::advance(GameSession& session) {
