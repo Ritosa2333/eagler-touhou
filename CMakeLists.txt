@@ -85,10 +85,10 @@ if(EAGLER_BUILD_SDL_HOST)
     set_property(SOURCE desktop/Main.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp/sdl")
     target_include_directories(th08 PRIVATE desktop portable/sdl "${EAGLER_COMMON_ROOT}/include" "${imgui}")
     target_link_libraries(th08 PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,th08_runtime>"
-        SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}")
+        SDL3::SDL3 SDL3_ttf::SDL3_ttf)
     eagler_link_native_gles(th08 TH08_GLES)
     if(NOT ANDROID)
-        target_link_libraries(th08 PRIVATE RtMidi::rtmidi Threads::Threads)
+        target_link_libraries(th08 PRIVATE RtMidi::rtmidi Threads::Threads "${freetype_target}")
         install(FILES "${EAGLER_COMMON_ROOT}/third_party/rtmidi/LICENSE"
             DESTINATION share/licenses/rtmidi COMPONENT NativeRuntime)
         eagler_install_native_runtime(th08)
