@@ -37,7 +37,7 @@ void applyToolInput(int& held,int& pressed){
 }
 void recordToolTick(int held){
 #if defined(TH12_ENABLE_THPRAC) && TH12_ENABLE_THPRAC
-  if(enabled()&&settings.show_keyboard_monitor)settings.key_monitor.record(12,uint32_t(held));
+  if(enabled()&&settings.show_keyboard_monitor)settings.key_monitor.record({0x8, 0x200},uint32_t(held));
 #else
   (void)held;
 #endif
