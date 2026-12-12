@@ -51,6 +51,7 @@ struct State {
     std::array<bool,SDL_SCANCODE_COUNT> uiKeys{},uiPressed{};
     ImGuiContext* context=nullptr;
     overlay::detail::WindowBinding binding;
+    SDL_WindowID inputWindow=0;
     ImFont* buttonFont=nullptr;
     ImFont* largeFont=nullptr;
     std::string fontPrefix,focusMode="hold-button";
@@ -70,6 +71,12 @@ float Number(const Json& j,const char* key,float fallback,float minimum,float ma
 void Transform(){presentation::nativeViewport={state.viewportX,state.zoom,state.panX*state.density,state.panY*state.density};}
 void Geometry(SDL_Window* window){
     int pixelsW=0,pixelsH=0;if(!window||!SDL_GetWindowSizeInPixels(window,&pixelsW,&pixelsH))return;
+    const auto id=SDL_GetWindowID(window);
+    if(state.inputWindow && state.inputWindow!=id){
+        Cancel();
+        state.suppressedKeys.fill(false);
+    }
+    state.inputWindow=id;
     const float width=pixelsW/state.density,height=pixelsH/state.density;
     if(state.width&&((pixelsW!=state.width)||(pixelsH!=state.height))){Cancel();state.zoom=1;state.panX=state.panY=0;}
     const bool resized=state.width!=pixelsW||state.height!=pixelsH;
@@ -360,7 +367,9 @@ bool Configure(const char* path, GameControls game){
     if(state.configured||state.failed)Shutdown();
     if(!path||!*path)return true;
     try{
-        std::ifstream input(path);const auto config=Json::parse(input);
+        std::ifstream input(path);
+        if(!input)throw std::runtime_error("Cannot open touch configuration");
+        const auto config=Json::parse(input);
         if(config.at("schema")!="eagler-touhou/native-touch/1")throw std::runtime_error("Unsupported touch configuration");
         const auto profiles=config.at("profiles");
         for(const char* direction:{"portrait","landscape"})for(const char* name:names){
@@ -413,6 +422,10 @@ void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),voi
 bool CapturesInput(){return state.panels.Open();}
 bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!state.configured)return false;
+    // Both standalone and composed controls use the last rendered viewport.
+    // Global background events have no window and must still cancel input.
+    auto* window=SDL_GetWindowFromEvent(&event);
+    if(window && state.inputWindow && SDL_GetWindowID(window)!=state.inputWindow)return false;
     if(event.type==SDL_EVENT_KEY_DOWN||event.type==SDL_EVENT_KEY_UP){
         const auto key=event.key.scancode;
         if(key>=0&&key<SDL_SCANCODE_COUNT&&state.suppressedKeys[key]){
@@ -444,7 +457,6 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!mouse&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_MOTION&&event.type!=SDL_EVENT_FINGER_UP)return false;
     if(mouse&&!motion&&event.button.button!=SDL_BUTTON_LEFT)return state.panels.Open();
     if(!mouse&&event.tfinger.touchID==SDL_MOUSE_TOUCHID)return true;
-    auto* window=SDL_GetWindowFromID(mouse?(motion?event.motion.windowID:event.button.windowID):event.tfinger.windowID);
     if(!window)return false;Geometry(window);
     int windowW=1,windowH=1;if(mouse)SDL_GetWindowSize(window,&windowW,&windowH);
     const float nx=mouse?(motion?event.motion.x:event.button.x)/std::max(1,windowW):event.tfinger.x;

@@ -1,6 +1,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #include "NativeQuickChat.hpp"
+#include "SdlWindowContext.hpp"
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -15,7 +16,7 @@ ChatHud chat;
 RoomChatTransport transport;
 RoomChatView view;
 std::optional<MatchStats> matchStats;
-SDL_Window* window = nullptr;
+detail::SdlWindowContext host;
 std::optional<std::pair<SDL_TouchID, SDL_FingerID>> finger;
 std::optional<SDL_MouseID> mouse;
 std::string font;
@@ -23,7 +24,7 @@ ChatComposer composer;
 HudRect canvas;
 ChatHudHitboxes hits;
 float inset = 0, scale = 1;
-bool attempted = false, chatAvailable = false, expanded = false, returnRequested = false;
+bool ready = false, chatAvailable = false, expanded = false, returnRequested = false;
 
 bool HitsChat(float x, float y) {
     return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y);
@@ -93,7 +94,7 @@ void SetRoomMatchStats(std::optional<MatchStats> stats) {
 
 void DetachRoomChat() {
     transport = {};
-    window = nullptr;
+    host = {};
     overlay.Close();
     finger.reset();
     mouse.reset();
@@ -101,7 +102,7 @@ void DetachRoomChat() {
     composer = {};
     view = {};
     matchStats.reset();
-    attempted = chatAvailable = expanded = returnRequested = false;
+    ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
 }
 
@@ -114,14 +115,17 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     }
     chatAvailable = available;
     if (!chatAvailable && !matchStats) return;
-    if (!window) {
-        if (attempted) return;
-        attempted = true;
+    // Retry once on each new window or GL context. The room can stay
+    // attached across recreation, but its old pointer captures cannot.
+    if (host.Window() != owner || !host.Current()) {
+        if (!host.Bind(owner)) return;
+        CancelInput();
+        hits = {};
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言";
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
-        if (!overlay.Open(owner,font,glyphs,true)) return;
-        window = owner;
+        ready = overlay.Open(owner,font,glyphs,true);
     }
+    if (!ready) return;
     int logicalW = 0, logicalH = 0, pixelW = 0, pixelH = 0;
     if (!SDL_GetWindowSize(owner,&logicalW,&logicalH) ||
         !SDL_GetWindowSizeInPixels(owner,&pixelW,&pixelH) || pixelW<=0 || pixelH<=0) return;
@@ -132,13 +136,16 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
 }
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
-    if (!window || !chatAvailable) return false;
+    auto* window = host.Window();
+    if (!ready || !window || !chatAvailable) return false;
     const auto id = SDL_GetWindowID(window);
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
         event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
         CancelInput();
         return false;
     }
+    if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
+        event.key.windowID && event.key.windowID != id) return false;
     if (event.type == SDL_EVENT_KEY_UP &&
         (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
         expanded = !expanded;
@@ -225,7 +232,8 @@ bool RoomChatExpanded() { return expanded; }
 constexpr SDL_TouchID browserForwardedTouch = static_cast<SDL_TouchID>(-3);
 
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y) {
-    if (!window || !chatAvailable || type > 2) return false;
+    auto* window = host.Window();
+    if (!ready || !window || !chatAvailable || type > 2) return false;
     constexpr SDL_EventType events[]{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION,SDL_EVENT_FINGER_UP};
     SDL_Event event{};
     event.tfinger.type = events[type];
@@ -242,6 +250,6 @@ void CancelBrowserRoomTouch() {
 }
 #endif
 
-bool RoomChatCapturesKeyboard() { return composer.editing; }
+bool RoomChatCapturesKeyboard() { return composer.editing && host.Window(); }
 bool TakeRoomReturnRequest() { return std::exchange(returnRequested,false); }
 }

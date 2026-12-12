@@ -6,16 +6,18 @@ import {fileURLToPath} from 'node:url';
 // when the caller is ready to compile into its own output directory.
 export function webRoomHudBuild(root, output) {
   const imgui = resolve(root, 'third_party/imgui');
+  const overlay = resolve(root, 'src/overlay');
   const generator = resolve(root, 'tools/generate-native-quick-chat.mjs');
   const contract = resolve(root, 'contracts/multiplayer-quick-chat.mjs');
   const header = resolve(output, 'NativeQuickChat.hpp');
   return {
     imgui,
+    overlay,
     imguiSources: ['imgui', 'imgui_draw', 'imgui_freetype', 'imgui_tables', 'imgui_widgets']
       .map(name => resolve(imgui, name + '.cpp')),
     sources: [
       ...['RoomChat', 'RoomHud', 'SdlImGuiOverlay', 'WebRoomHud']
-        .map(name => resolve(root, 'src/overlay', name + '.cpp')),
+        .map(name => resolve(overlay, name + '.cpp')),
       resolve(imgui, 'backends/imgui_impl_opengl3.cpp'),
     ],
     flags: ['-DEAGLER_WEB_ROOM_HUD=1', '-DIMGUI_IMPL_OPENGL_ES3', '-I' + resolve(imgui, 'backends'), '-I' + output],

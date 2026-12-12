@@ -71,22 +71,46 @@ if(EAGLER_BUILD_SDL_HOST)
         set_property(SOURCE desktop/Main.cpp APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_ROOM_TEST=1)
     endif()
     option(TH10_MP_CHAT_PREVIEW "Build the local chat placement preview" OFF)
-    if(NOT ANDROID)
-        target_sources(th10-mp PRIVATE
-            "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
-            "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
-            "${imgui}/backends/imgui_impl_opengl3.cpp")
-        target_include_directories(th10-mp PRIVATE "${imgui}/backends")
-        set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
-            "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
+    option(TH10_MP_OVERLAY_PROBE "Measure touch and chat during a desktop replay" OFF)
+    set(overlay_root "${EAGLER_COMMON_ROOT}")
+    if(TH10_MP_OVERLAY_PROBE)
+        if(ANDROID OR TH10_MP_CHAT_PREVIEW)
+            message(FATAL_ERROR "Use the desktop replay probe separately from the chat preview")
+        endif()
+        set(probe "${EAGLER_COMMON_ROOT}/tests/overlay")
+        if(PROBE_BASELINE)
+            # Build the old hosts and their consumers against the same overlay interface.
+            set(overlay_root "${PROBE_BASELINE}")
+            set_property(SOURCE "${probe}/Scenario.cpp" tests/overlay-replay.cpp
+                APPEND PROPERTY COMPILE_DEFINITIONS PROBE_BASELINE)
+            set_property(SOURCE "${probe}/Scenario.cpp" "${EAGLER_COMMON_ROOT}/src/overlay/RoomChat.cpp"
+                "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp" "${overlay_root}/src/input/NativeTouch.cpp"
+                APPEND PROPERTY INCLUDE_DIRECTORIES "${overlay_root}/include")
+        endif()
+        target_sources(th10-mp PRIVATE tests/overlay-replay.cpp "${probe}/Scenario.cpp"
+            "${overlay_root}/src/input/NativeTouch.cpp" "${overlay_root}/src/input/TouchPanels.cpp")
+        set_property(SOURCE tests/overlay-replay.cpp "${probe}/Scenario.cpp"
+            APPEND PROPERTY INCLUDE_DIRECTORIES "${probe}" "${overlay_root}/src")
+        set_property(SOURCE "${overlay_root}/src/input/NativeTouch.cpp" "${probe}/Scenario.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
-    endif()
-    if(TH10_MP_CHAT_PREVIEW)
+        set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
+            APPEND PROPERTY COMPILE_DEFINITIONS ImGui_ImplOpenGL3_RenderDrawData=SubmitOverlayDrawData)
+    elseif(TH10_MP_CHAT_PREVIEW)
         target_sources(th10-mp PRIVATE desktop/ChatPreview.cpp)
+    endif()
+    if(TH10_MP_CHAT_PREVIEW OR TH10_MP_OVERLAY_PROBE)
         set_property(SOURCE desktop/Main.cpp desktop/ChatPreview.cpp portable/sdl/Renderer.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_CHAT_PREVIEW=1)
     endif()
     if(NOT ANDROID)
+        target_sources(th10-mp PRIVATE
+            "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
+            "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp"
+            "${imgui}/backends/imgui_impl_opengl3.cpp")
+        target_include_directories(th10-mp PRIVATE "${imgui}/backends")
+        set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
+            "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp"
+            APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
         target_sources(th10-mp PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
         include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
         eagler_add_room_chat(th10-mp)

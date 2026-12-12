@@ -1,6 +1,6 @@
 include_guard(GLOBAL)
 
-function(eagler_add_room_chat target)
+function(eagler_add_room_chat_ui target)
     set(common "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/${target}-room-chat")
     file(MAKE_DIRECTORY "${generated}")
@@ -13,7 +13,11 @@ function(eagler_add_room_chat target)
         DEPENDS "${generator}" "${contract}" VERBATIM)
     target_sources(${target} PRIVATE
         "${common}/src/overlay/RoomChat.cpp"
-        "${common}/src/overlay/NativeRoomChat.cpp"
         "${header}")
     target_include_directories(${target} PRIVATE "${generated}")
+endfunction()
+
+function(eagler_add_room_chat target)
+    eagler_add_room_chat_ui(${target})
+    target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/overlay/NativeRoomChat.cpp")
 endfunction()

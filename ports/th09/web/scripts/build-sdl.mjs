@@ -39,8 +39,11 @@ if(hud){
  common.push(...hud.flags,'-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+hud.imgui);
  source.push(...hud.sources,...hud.imguiSources);
 }
-const allHeaders=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?allHeaders(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
-const headers=[...(hud?[...hud.inputs,...headerInputs(hud.imgui)]:[]),...allHeaders(resolve(root,'cpp')),resolve(root,'cpp/third_party/miniz/miniz.c'),...allHeaders(resolve(workspace,'portable/sdl')),...allHeaders(resolve(workspace,'portable/input')),...allHeaders(resolve(commonRoot,'include'))].sort();
+const headers=[
+  ...(hud?[...hud.inputs,...headerInputs(hud.imgui,hud.overlay)]:[]),
+  ...headerInputs(resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'),resolve(commonRoot,'include')),
+  resolve(root,'cpp/third_party/miniz/miniz.c'),
+].sort();
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 hud?.generate();
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=createHash('sha256');for(const name of headers)headerHash.update(name).update(readFileSync(name));const settings=JSON.stringify([common,headerHash.digest('hex')]);

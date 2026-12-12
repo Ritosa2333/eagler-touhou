@@ -50,7 +50,8 @@ if(presentationLab)common.push('-DTH_PRESENTATION_AUDIT=1');
 common.push('-I'+resolve(netplayRoot,'include'));
 const excluded=new Set(game==='th10'?['LegacyBridge.cpp','LegacyCallbacks.cpp','Exports.cpp','Freestanding.cpp',thcrap?'LocalizationStub.cpp':'Localization.cpp']:['RuntimeExports.cpp']);
 const sources=readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
-const hud=webRoomHudBuild(netplayRoot,out),roomHudInputs=multiplayer?hud.inputs:[];
+const hud=webRoomHudBuild(netplayRoot,out);
+const roomHudInputs=multiplayer?[...hud.inputs,...headerInputs(hud.overlay)]:[];
 sources.push(...readdirSync(resolve(root,'cpp/platform')).filter(n=>n.endsWith('.cpp')&&!(multiplayer&&n==='WorldPlayer.cpp')).map(n=>'cpp/platform/'+n));
 sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/sdl/'+n));
 if(multiplayer){
@@ -73,18 +74,18 @@ const flags=[...common,'-std=c++17','-fno-exceptions','-fno-rtti'],linkFlags=mul
 // Test fixture setup is linked only into a diagnostic binary in a separate
 // output directory. No fixture mutation exports enter the normal MP Runtime.
 if(fixtures)sources.push('../portable/multiplayer/FixtureExports.cpp');
-await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[wasmExportHeader,compilerHeader,...roomHudInputs,resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/numeric'),resolve(workspace,'portable/input'))],flags});
-if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const netplayHeaders=multiplayer?headers(resolve(netplayRoot,'include')):[];
+await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[wasmExportHeader,compilerHeader,...roomHudInputs,...netplayHeaders,resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/numeric'),resolve(workspace,'portable/input'))],flags});
+if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const capturedInputs=new Map();
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 function observed(path){const bytes=readFileSync(path),value=digest(bytes);if(capturedInputs.has(path)&&capturedInputs.get(path)!==value)throw Error('Source changed during build: '+path);capturedInputs.set(path,value);return bytes;}
 observed(fileURLToPath(import.meta.url));
 observed(resolve(workspace,'portable/response-file.mjs'));
-if(multiplayer){
- for(const path of roomHudInputs)observed(path);
- hud.generate();
-}
+const hudDigest=createHash('sha256');
+for(const path of roomHudInputs)hudDigest.update(path).update(observed(path));
+const hudKey=hudDigest.digest('hex');
+if(multiplayer)hud.generate();
 const dialogueHeaders=[resolve(netplayRoot,'include/eagler/input/DialogueGesture.hpp'),resolve(netplayRoot,'include/eagler/audio/WebSfx.hpp')];
 const hash=createHash('sha256');for(const path of [wasmExportHeader,compilerHeader,...headers(resolve(root,'cpp')),...headers(imgui),...headers(shared),...headers(numeric),...headers(input),...netplayHeaders,...commonThpracHeaders,...headers(resolve(netplayRoot,'include/eagler/thprac')),...dialogueHeaders].sort())hash.update(path).update(observed(path));
 const prefix=JSON.stringify([flags,hash.digest('hex')]);
@@ -93,7 +94,8 @@ const prefix=JSON.stringify([flags,hash.digest('hex')]);
 const objects=resolve(process.env.TH10_OUTPUT?out:resolve(root,'artifacts',fixtures?'multiplayer':profile),'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 async function compile(source,c=false){
  const object=sourceObjectPath(objects,workspace,source),inputs=createHash('sha256').update(prefix).update(observed(source));
- if(multiplayer&&source===resolve(netplayRoot,'src/overlay/RoomChat.cpp'))inputs.update(observed(hud.header));
+ if(multiplayer&&hud.sources.includes(source))inputs.update(hudKey);
+ if(multiplayer&&source===resolve(hud.overlay,'RoomChat.cpp'))inputs.update(observed(hud.header));
  const key=inputs.digest('hex');
  if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
  await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;

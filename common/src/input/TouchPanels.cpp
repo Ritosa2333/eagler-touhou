@@ -15,8 +15,10 @@ constexpr Message timingMessages[]={
     {"timing_wait",{"正在采样","Sampling","計測中"}},
     {"timing_unavailable",{"无显示时间","No display timing","表示時刻なし"}},
 };
+// Touch renders before the room HUD. Focusing its settings must preserve
+// that order when the two layers are drawn in one ImGui context.
 constexpr ImGuiWindowFlags flags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
-    ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings;
+    ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus;
 }
 const char* TouchPanels::Text(const char* key) const {
     for(const auto& item:timingMessages)if(!std::strcmp(item.key,key))return item.values[locale];

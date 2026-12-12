@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL3/SDL.h>
+#include "SdlWindowContext.hpp"
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
 
@@ -17,29 +17,14 @@ struct ContextScope {
     ~ContextScope() { ImGui::SetCurrentContext(previous); }
 };
 
-class WindowBinding {
-    SDL_WindowID id = 0;
-    SDL_GLContext gl = nullptr;
+class WindowBinding : public SdlWindowContext {
     static constexpr const char* textOwner = "eagler.imgui.text-owner";
 
 public:
-    SDL_Window* Window() const { return id ? SDL_GetWindowFromID(id) : nullptr; }
-
-    bool Bind(SDL_Window* window) {
-        if (!window || window != SDL_GL_GetCurrentWindow()) return false;
-        id = SDL_GetWindowID(window);
-        gl = SDL_GL_GetCurrentContext();
-        return id && gl;
-    }
-
-    bool Current() const {
-        auto* window = Window();
-        return window && gl && gl == SDL_GL_GetCurrentContext() && window == SDL_GL_GetCurrentWindow();
-    }
-
     bool OwnsText() const {
         auto* window = Window();
-        return window && SDL_GetPointerProperty(SDL_GetWindowProperties(window), textOwner, nullptr) == this;
+        return window && SDL_TextInputActive(window) &&
+               SDL_GetPointerProperty(SDL_GetWindowProperties(window), textOwner, nullptr) == this;
     }
 
     void TextInput(bool wantsText) {
@@ -72,8 +57,7 @@ public:
         }
         ImGui::DestroyContext(context);
         context = nullptr;
-        id = 0;
-        gl = nullptr;
+        *this = {};
     }
 };
 }

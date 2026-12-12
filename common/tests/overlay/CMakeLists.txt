@@ -19,15 +19,32 @@ target_link_libraries(probe_imgui PUBLIC SDL3::SDL3 Freetype::Freetype "${GLES_L
 # Record submissions from the actual renderers. The instrumentation is local to this executable.
 set_source_files_properties("${backend}" PROPERTIES COMPILE_DEFINITIONS
     "ImGui_ImplOpenGL3_RenderDrawData=SubmitOverlayDrawData")
+include(CTest)
+set(PROBE_LAYOUT "" CACHE FILEPATH "Touch layout used by the GLES interaction tests")
 function(add_probe target root)
-    add_executable(${target} main.cpp
+    add_executable(${target} main.cpp Scenario.cpp
         "${root}/src/overlay/SdlImGuiOverlay.cpp" "${root}/src/overlay/RoomHud.cpp"
         "${root}/src/input/NativeTouch.cpp" "${root}/src/input/TouchPanels.cpp")
     target_include_directories(${target} PRIVATE "${root}/include" "${root}/src" "${common}/include")
     target_link_libraries(${target} PRIVATE probe_imgui)
 endfunction()
+
+function(test_probe target mode)
+    add_test(NAME ${target}.${mode} COMMAND ${target} ${mode} "${PROBE_LAYOUT}"
+        "${common}/fonts/unifont.otf" "${CMAKE_CURRENT_BINARY_DIR}/${target}-${mode}.bmp")
+    set_tests_properties(${target}.${mode} PROPERTIES WORKING_DIRECTORY "${common}/.." RUN_SERIAL TRUE)
+endfunction()
 add_probe(overlay_probe "${common}")
+include("${common}/cmake/RoomChat.cmake")
+eagler_add_room_chat_ui(overlay_probe)
 if(PROBE_BASELINE)
     add_probe(overlay_baseline "${PROBE_BASELINE}")
     target_compile_definitions(overlay_baseline PRIVATE PROBE_BASELINE)
+endif()
+if(BUILD_TESTING AND PROBE_LAYOUT)
+    test_probe(overlay_probe separate)
+    test_probe(overlay_probe combined)
+    if(TARGET overlay_baseline)
+        test_probe(overlay_baseline separate)
+    endif()
 endif()
