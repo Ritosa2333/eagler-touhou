@@ -96,24 +96,81 @@ void finger(SDL_EventType type, SDL_FingerID id, float x, float y) {
     touch::ProcessEvent(event,nullptr);
 }
 
+SDL_Event mouseEvent(SDL_EventType type, float x, float y) {
+    SDL_Event event{};
+    event.type=type;
+    if (type==SDL_EVENT_MOUSE_MOTION) {
+        event.motion.windowID=SDL_GetWindowID(window);
+        event.motion.x=x;
+        event.motion.y=y;
+    } else {
+        event.button.windowID=SDL_GetWindowID(window);
+        event.button.button=SDL_BUTTON_LEFT;
+        event.button.down=type==SDL_EVENT_MOUSE_BUTTON_DOWN;
+        event.button.x=x;
+        event.button.y=y;
+    }
+    return event;
+}
+
 void clickChat(ImGuiContext* previous, float x, float y) {
     for(auto type : {SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
-        SDL_Event event{};
-        event.type=type;
-        if (type==SDL_EVENT_MOUSE_MOTION) {
-            event.motion.windowID=SDL_GetWindowID(window);
-            event.motion.x=x;
-            event.motion.y=y;
-        } else {
-            event.button.windowID=SDL_GetWindowID(window);
-            event.button.button=SDL_BUTTON_LEFT;
-            event.button.x=x;
-            event.button.y=y;
-        }
-        panel.HandleEvent(event);
+        panel.HandleEvent(mouseEvent(type,x,y));
         frame(previous);
     }
 }
+
+#ifndef PROBE_BASELINE
+void exerciseSliderTiming(ImGuiContext* previous, int music, int effects) {
+    // Both sliders were just released at x=851. Start on the music knob so
+    // that losing the last motion would also suppress the change callback.
+    const auto draw = [&] { frame(previous); };
+    auto mouse = [](SDL_EventType type, float x) {
+        check(touch::ProcessEvent(mouseEvent(type,x,134),nullptr),"slider mouse routing");
+    };
+    int endpoint = -1;
+    for (int gaps : {2,1,0}) {
+        touch::SetVolumes(music,effects);
+        const int before = changes;
+        mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,851);
+        if (gaps >= 1) draw();
+        mouse(SDL_EVENT_MOUSE_MOTION,840);
+        mouse(SDL_EVENT_MOUSE_MOTION,826);
+        if (gaps == 2) draw();
+        mouse(SDL_EVENT_MOUSE_BUTTON_UP,826);
+        for (int i=0;i<4;++i) draw();
+        if (gaps == 2) endpoint = musicLevel;
+        check(endpoint < music && musicLevel == endpoint && effectsLevel == effects &&
+              changes == before+1,"slider endpoint and single commit");
+    }
+    const int before = changes;
+    finger(SDL_EVENT_FINGER_DOWN,7,851,178);
+    finger(SDL_EVENT_FINGER_MOTION,7,826,178);
+    finger(SDL_EVENT_FINGER_UP,7,826,178);
+    for (int i=0;i<4;++i) draw();
+    check(changes == before+1 && effectsLevel == endpoint && musicLevel == endpoint,
+          "adjacent touch slider endpoint");
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,851);
+    mouse(SDL_EVENT_MOUSE_MOTION,826);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP,826);
+    draw();
+    check(musicLevel == music,"preview before focus loss");
+    SDL_Event loss{};
+    loss.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    loss.window.windowID = SDL_GetWindowID(window);
+    touch::ProcessEvent(loss,nullptr);
+    for (int i=0;i<3;++i) draw();
+    check(changes == before+1 && musicLevel == endpoint && effectsLevel == endpoint,
+          "focus loss clears pending drag and release");
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,851);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP,851);
+    draw();
+    draw();
+    check(changes == before+2 && musicLevel == music && effectsLevel == endpoint,
+          "short click after cancellation");
+    touch::SetVolumes(music,effects);
+}
+#endif
 
 void openSettings() {
     finger(SDL_EVENT_FINGER_DOWN,4,934,78);
@@ -161,6 +218,7 @@ void exerciseSettings(ImGuiContext* previous) {
     touch::SetVolumes(0,100);
     check(musicLevel==0 && effectsLevel==100 && changes==3,"menu volumes reach host once");
     touch::SetVolumes(music,effects);
+    exerciseSliderTiming(previous,music,effects);
 #endif
     settings(false);
     frame(previous);

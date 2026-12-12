@@ -73,12 +73,17 @@ void TouchPanels::Settings(){
 }
 
 void TouchPanels::FrameInput(){
-    auto& io=ImGui::GetIO();io.MouseDown[0]=down;
-    while(!events.empty()){
-        const auto event=events.front();events.pop_front();io.MousePos=event.point;
-        if(event.down!=down){down=event.down;io.MouseDown[0]=down;break;}
+    auto& io=ImGui::GetIO();
+    // ImGui samples the slider only while held. Coalesce consecutive moves,
+    // leaving the press and release on separate frames from the last move.
+    while(down && events.size()>1 && events[0].down && events[1].down)
+        events.pop_front();
+    if(!events.empty()){
+        io.MousePos=events.front().point;
+        down=events.front().down;
+        events.pop_front();
     }
-    if(!Open())io.MouseDown[0]=false;
+    io.MouseDown[0]=Open() && down;
 }
 void TouchPanels::Draw(float width,float height){
     if(!Open())return;
