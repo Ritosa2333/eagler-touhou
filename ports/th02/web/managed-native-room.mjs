@@ -82,6 +82,14 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                 ending=player.confirmed.ending();
                 if(!ending)exit();
             }
+            function advance(){
+                if(!peer?.ready||ended)return;
+                clock.frame(performance.now(),peer);
+                if(peer.finished){
+                    ended=true;publisher?.kick();
+                    void finish().catch(fail);
+                }
+            }
             canvas=roomCanvas(document.querySelector('#game'));
             player=await playFull(canvas,undefined,{
                 hosted:true,audioLevels,settings:nativeSettings({options,music,language}),confirmedCoop:{rules,seat,music:nativeMusic(music,options)},
@@ -96,12 +104,7 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                         buttons=next;
                         return;
                     }
-                    if(!peer?.ready||ended)return;
-                    clock.frame(performance.now(),peer);
-                    if(peer.finished){
-                        ended=true;publisher?.kick();
-                        void finish().catch(fail);
-                    }
+                    advance();
                 },
             });
             if(closed){player.stop();return;}
@@ -117,6 +120,11 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                 players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
             })}:null;
             peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,rollback,fail,
+                // Background timers can run at 1 Hz. Incoming rows still wake
+                // the room clock; elapsed time, not packet count, drives ticks.
+                onInput(){
+                    if(document.hidden||clock.stepDue>=tickMs)advance();
+                },
                 sample(){
                     const bits=input.sample();
                     const buttons=(bits&15)|((bits&16)<<1)|((bits&32)>>1)|((bits&64)<<4)|((bits&128)>>1)|((bits&256)>>1);
