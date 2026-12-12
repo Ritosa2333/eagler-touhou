@@ -8,6 +8,7 @@ namespace paths {
 #ifndef __EMSCRIPTEN__
 inline std::string assets;
 inline std::string saves;
+inline std::string supplied_archive;
 inline std::string mapping;
 inline std::string gothic;
 inline std::string unifont;
@@ -34,6 +35,7 @@ inline std::string archive() {
 #ifdef __EMSCRIPTEN__
     return "/th15.dat";
 #else
+    if(!supplied_archive.empty())return supplied_archive;
     auto data = asset("th15.data");
     return SDL_GetPathInfo(data.c_str(), nullptr) ? data : asset("th15.dat");
 #endif

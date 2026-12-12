@@ -10,9 +10,12 @@ class NativeGameSession {
   static const _channel = MethodChannel('touhouonline/native-game');
 
   Future<bool> launch({
+    required String game,
     required String dataPath,
     required String userDataPath,
     required String? replayPath,
+    String? musicPath,
+    String? languagePath,
     required Map<String, Object> preferences,
     required Map<String, String> keyboard,
     required TouchConfiguration touch,
@@ -39,10 +42,12 @@ class NativeGameSession {
     PlatformException? failure;
     try {
       result = await _channel.invokeMapMethod<String, Object?>('launch', {
-        'game': 'th10',
+        'game': game,
         'dataPath': dataPath,
         'userDataPath': userDataPath,
         'replayPath': replayPath,
+        if (musicPath != null) 'musicPath': musicPath,
+        if (languagePath != null) 'languagePath': languagePath,
         'preferences': effectivePreferences,
         'keyboard': keyboard,
         'touch': {

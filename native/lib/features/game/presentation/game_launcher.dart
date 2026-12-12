@@ -151,17 +151,26 @@ class NativeGameRuntime implements GameLauncher {
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.android ||
-        game.id != 'th10' ||
+        !const {'th10', 'th11', 'th12', 'th15'}.contains(game.id) ||
         multiplayer ||
         dataPath == null ||
         userDataPath == null) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
+    final nativeResources = game.id == 'th10'
+        ? null
+        : await GameResources.nativeMounts(
+            File(dataPath),
+            preferences.values['language'] as String,
+          );
     final started = await NativeGameSession().launch(
+      game: game.id,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,
       userDataPath: userDataPath,
       replayPath: replayPath,
+      musicPath: nativeResources?.music,
+      languagePath: nativeResources?.language,
       preferences: preferences.values,
       keyboard: keyboardAliases,
       touch: touch,

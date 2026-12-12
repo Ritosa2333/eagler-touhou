@@ -83,8 +83,9 @@ const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 // export names stable when it is linked. Do not set private compiler options
 // or use DECLARE_ASM_MODULE_EXPORTS=0 (which changes module scoping).
 if(lto)linkFlags.push('-lexports.js');
-const audioHeaders=['WebSfx.hpp','SdlStreamLock.hpp'].map(name=>resolve(netplayRoot,'include/eagler/audio',name));
-await printRuntimeInputs({workspace,root,sources:source,headers:[...audioHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
+const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp']
+  .map(name=>resolve(netplayRoot,'include/eagler',name));
+await printRuntimeInputs({workspace,root,sources:source,headers:[...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
     packageDirectory: resolve(workspace, multiplayer ? 'build-eagler-multiplayer' : 'build-eagler'),
@@ -113,7 +114,7 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
   entry.isDirectory() ? ((!multiplayer && (entry.name === 'multiplayer' || entry.name === 'netplay')) ? [] :
     headerFiles(resolve(dir, entry.name))) :
     /\.(h|hpp|inc)$/.test(entry.name) ? [resolve(dir, entry.name)] : []);
-const headers = [...audioHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
+const headers = [...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));

@@ -739,7 +739,8 @@
       "highRefresh": true,
       "features": [
         "thprac",
-        "languages"
+        "languages",
+        "androidVsync"
       ],
       "languages": [
         {
@@ -799,9 +800,9 @@
       }
     },
     "data": {
-      "name": "th12.data",
-      "bytes": 88852083,
-      "sha256": "bedf5456e7aa7a1db673dfca410aa97f35fbefefcd08997b3d64fa62e736fcc4"
+      "name": "th12.dat",
+      "bytes": 31320247,
+      "sha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72"
     },
     "files": {
       "score": "scoreth12.dat",
@@ -837,7 +838,8 @@
       "highRefresh": true,
       "features": [
         "thprac",
-        "languages"
+        "languages",
+        "androidVsync"
       ],
       "languages": [
         {
@@ -856,7 +858,10 @@
           "bytes": 2556399
         }
       ],
-      "renderScales": [],
+      "renderScales": [
+        1,
+        2
+      ],
       "music": [
         "ogg-stream",
         "ogg-full",
@@ -936,7 +941,8 @@
       "highRefresh": true,
       "features": [
         "thprac",
-        "languages"
+        "languages",
+        "androidVsync"
       ],
       "languages": [
         {
@@ -955,7 +961,10 @@
           "bytes": 11538082
         }
       ],
-      "renderScales": [],
+      "renderScales": [
+        2,
+        1
+      ],
       "music": [
         "ogg-stream",
         "ogg-full",

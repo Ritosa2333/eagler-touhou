@@ -3,6 +3,9 @@
 #include "../web/cpp/sdl/HostPaths.hpp"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #include <charconv>
 #include <cstdio>
 #include <cstring>
@@ -14,15 +17,18 @@ namespace fs=std::filesystem;
 Options config;
 
 void usage(){
-    std::puts("th11 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
-              "     [(--replay FILE [--stage 1..7] | --demo 0..3) [--paced] [--frame-times FILE]]\n"
-              "     [--limit-presentation-to-60] [--no-thprac] [--thprac-locale chs|en|ja]");
+    std::puts("th11 --content DIRECTORY [--save DIRECTORY] [--no-music] [--no-vsync] [--always-hitbox]\n"
+              "     [(--replay FILE [--stage 1..7] | --demo 0..3) [--paced] [--logic-only] [--frame-times FILE]]\n"
+              "     [--limit-presentation-to-60] [--no-thprac] [--thprac-locale chs|en|ja]\n"
+              "     [--archive FILE] [--touch-config FILE]");
 }
 
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
-        if(name=="--no-vsync")continue;
+        if(name=="--no-vsync"){config.no_vsync=true;continue;}
+        if(name=="--logic-only"){config.logic_only=true;continue;}
+        if(name=="--always-hitbox"){config.always_hitbox=true;continue;}
         if(name=="--no-music"){config.music=false;continue;}
         if(name=="--paced"){config.pace_replay=true;continue;}
         if(name=="--no-thprac"){config.practice=false;continue;}
@@ -31,6 +37,8 @@ bool parse(int argc,char** argv){
         const std::string_view value=argv[++i];
         if(name=="--content")config.content=fs::u8path(value);
         else if(name=="--save")config.save=fs::u8path(value);
+        else if(name=="--archive")config.archive=fs::u8path(value);
+        else if(name=="--touch-config")config.touch_config=fs::u8path(value);
         else if(name=="--replay")config.replay=fs::u8path(value);
         else if(name=="--frame-times")config.frame_times=fs::u8path(value);
         else if(name=="--demo"&&value.size()==1&&value[0]>='0'&&value[0]<='3')config.demo=value[0]-'0';
@@ -43,12 +51,12 @@ bool parse(int argc,char** argv){
         else return false;
     }
     if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay})){
+                                    {config.replay, config.archive, config.touch_config})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
     return !config.content.empty()&&(config.demo<0||config.replay.empty())&&
-        (!config.stage||!config.replay.empty())&&(config.playback()||(!config.pace_replay&&config.frame_times.empty()));
+        (!config.stage||!config.replay.empty())&&(config.playback()||(!config.pace_replay&&!config.logic_only&&config.frame_times.empty()));
 }
 }
 
@@ -63,6 +71,7 @@ std::string th11::sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     const auto& config=desktop::options();
+    if(name=="/th11.dat"&&!config.archive.empty())return config.archive.u8string();
     if(name=="/save")return config.save.u8string();
     constexpr std::string_view prefix="/save/";
     if(name.substr(0,prefix.size())==prefix)
@@ -73,7 +82,24 @@ std::string th11::sdl_host_path(const char* path){
 int main(int argc,char** argv){
     using namespace th11::desktop;
     if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
+#ifdef __SWITCH__
+    config.content="sdmc:/switch/th11";
+    if(argc>0&&argv[0]){
+        const auto directory=fs::u8path(argv[0]).parent_path();
+        if(!directory.empty()&&SDL_GetPathInfo((directory/"th11.dat").u8string().c_str(),nullptr))
+            config.content=directory;
+    }
+#endif
     if(!parse(argc,argv)){usage();return 2;}
+#ifdef __SWITCH__
+    if(config.save.empty())config.save=config.content/"save";
+#endif
+#ifndef EAGLER_NATIVE_TOUCH
+    if(!config.touch_config.empty()){
+        std::fputs("This host does not use a native touch profile\n",stderr);
+        return 2;
+    }
+#endif
     if(config.save.empty()){
         char* path=SDL_GetPrefPath("Eagler","th11");
         if(!path)return 1;

@@ -25,6 +25,7 @@ const sharedHeaders = Object.fromEntries(readdirSync(sharedDirectory)
   .filter(name => /\.(hpp|inc)$/.test(name))
   .sort()
   .map(name => [name, hash(readFileSync(resolve(sharedDirectory, name)))]));
+sharedHeaders["compiler/Intrinsics.hpp"]=hash(readFileSync(resolve(commonInclude,"eagler/compiler/Intrinsics.hpp")));
 const headersKey=hash(JSON.stringify([headers.map(name=>[name,hash(readFileSync(resolve(root,name)))]),sharedHeaders]));
 const compileFlags=flags.filter(s=>!s.startsWith('-Wl,')&&s!=='-mexec-model=reactor');
 const run=args=>new Promise((accept,reject)=>{const child=spawn(compiler,args,{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);child.on('error',reject);child.on('exit',code=>code?reject(Error(log)):accept());});

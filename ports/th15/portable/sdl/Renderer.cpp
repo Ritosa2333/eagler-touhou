@@ -1,4 +1,8 @@
 #include "Renderer.hpp"
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -355,7 +359,23 @@ bool Renderer::commit(){
  auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
  bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
  int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);
+#ifdef EAGLER_NATIVE_TOUCH
+ const auto viewport=eagler::presentation::SdlGameViewport(window);
+ const int top=viewport.drawableHeight-viewport.y;
+ const int bottom=top-viewport.height;
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ glClearColor(0,0,0,1);
+ glClear(GL_COLOR_BUFFER_BIT);
+ glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,
+     viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,flip_present_y?top:bottom,
+     GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ eagler::touch::Render(window);
+ drawState=DrawStateCache{};
+ currentProgram=currentLayout=0;
+ boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#else
  glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#endif
 #ifdef __EMSCRIPTEN__
  SDL_GL_SwapWindow(window);
 #else

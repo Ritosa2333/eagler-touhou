@@ -61,7 +61,7 @@ bool valid_target(const std::string& target) {
     const auto split = target.find('-');
     if (!split || split == std::string::npos) return false;
     const auto architecture = target.substr(split + 1);
-    return (architecture == "x86" || architecture == "x64" || architecture == "arm64") &&
+    return (architecture == "x86" || architecture == "x64" || architecture == "arm64" || architecture == "arm") &&
         target.front() >= 'a' && target.front() <= 'z' &&
         std::all_of(target.begin(), target.begin() + split, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
 }

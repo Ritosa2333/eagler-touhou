@@ -56,7 +56,8 @@ class LauncherApp extends StatefulWidget {
 }
 
 class _LauncherAppState extends State<LauncherApp> {
-  late final resources = widget.gameResources ?? GameResources();
+  late final resources =
+      widget.gameResources ?? GameResources(origin: lobbyDirectory.origin);
   late final gameFiles = widget.gameUserFiles ?? GameUserFiles();
   late final gameLaunch = GameLaunchService(
     widget.launcher,

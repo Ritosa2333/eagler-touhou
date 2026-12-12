@@ -3,22 +3,33 @@
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
 #include <eagler/io/OutputPath.hpp>
 #include <algorithm>
+#include <charconv>
 #include <memory>
 #include <string_view>
 
 namespace th12host {
 bool DesktopReplay::configure(int argc,char** argv,std::string& error){
+    i32 first_stage=0;
     for(int i=1;i<argc;++i){
         const std::string_view arg=argv[i];
         if(arg=="--uncapped")uncapped=true;
         else if(arg=="--replay"||arg=="--frame-times"){
             if(++i==argc||!*argv[i]){error="Missing value for "+std::string(arg);return false;}
             (arg=="--replay"?file:output)=argv[i];
-        }else if((arg=="--data-dir"||arg=="--save-dir")&&i+1<argc)++i;
+        }else if(arg=="--stage"){
+            if(++i==argc){error="Missing value for --stage";return false;}
+            const auto value=std::string_view(argv[i]);
+            const auto end=value.data()+value.size();
+            const auto parsed=std::from_chars(value.data(),end,first_stage);
+            if(parsed.ec!=std::errc{}||parsed.ptr!=end||first_stage<1||first_stage>7){
+                error="Invalid replay stage";return false;
+            }
+        }else if((arg=="--data-dir"||arg=="--content"||arg=="--save-dir"||arg=="--save"||
+                  arg=="--archive"||arg=="--language-pack"||arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
     }
     if(file.empty()){
-        if(!uncapped&&output.empty())return true;
-        error="Frame timing and uncapped playback require --replay";return false;
+        if(!uncapped&&output.empty()&&!first_stage)return true;
+        error="Stage selection and frame timing require --replay";return false;
     }
     if(file.find_first_of("/\\:")!=std::string::npos||file.find("..")!=std::string::npos){
         error="Use a replay filename from the save directory's replay folder";return false;
@@ -34,8 +45,10 @@ bool DesktopReplay::configure(int argc,char** argv,std::string& error){
     Replay replay;
     if(!parse_replay(bytes,replay,error))return false;
     recorded_score=replay.info.score_stored;
+    if(first_stage&&!replay.stage(first_stage)){error="Requested stage is absent from the replay";return false;}
     std::size_t frames=0;
     for(const auto& stage:replay.stages){
+        if(first_stage&&stage.number<first_stage)continue;
         u32 inputs=0;
         for(;inputs<stage.frames;++inputs){const auto input=replay.input(stage.number,inputs);if(!input||input->end())break;}
         if(!inputs||(!route.empty()&&route.back().number>=stage.number)){
@@ -89,6 +102,11 @@ bool DesktopReplay::advance(Game& game,const ReplayProgress& before,u64 work,u64
     for(const auto& stage:route)host::log("replay stage=%d consumed=%u expected=%u",stage.number,stage.seen,stage.expected);
     host::log("replay complete score=%lld recorded_score=%lld seconds=%.3f",
         static_cast<long long>(last_score)*10,static_cast<long long>(recorded_score)*10,double(began-started_at)/1e9);
+    if(last_score!=recorded_score){
+        if(!write_times()){error="Cannot write replay frame times";return false;}
+        error="Playback score differs from the replay's recorded score";
+        return false;
+    }
     complete=true;
     return true;
 }

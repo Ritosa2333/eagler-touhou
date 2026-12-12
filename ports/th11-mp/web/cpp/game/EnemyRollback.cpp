@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EnemyManager.hpp"
 #ifdef TH11_MULTIPLAYER
 #include <eagler/netplay/RollbackJournal.hpp>
@@ -33,7 +34,7 @@ void EclRollbackAllocator::release(void* pointer){
     const auto found=state_.active.find(pointer);
     // This allocator only receives allocations made by its bound service.
     // A foreign pointer is an ownership error, not a license to free it.
-    if(found==state_.active.end())__builtin_trap();
+    if(found==state_.active.end())eagler::compiler::Trap();
     const auto bytes=found->second.bytes,index=found->second.index;
     state_.active.erase(found);state_.available[bytes].push_back(index);
 }
@@ -67,7 +68,7 @@ std::shared_ptr<EnemyManager::Entry> EnemyManager::acquire_rollback_entry(){
 }
 void EnemyManager::release_rollback_entry(const std::shared_ptr<Entry>& entry){
     const auto found=rollback_slots_.find(&entry->enemy);
-    if(found==rollback_slots_.end())__builtin_trap();
+    if(found==rollback_slots_.end())eagler::compiler::Trap();
     rollback_available_.push_back(found->second);
 }
 bool EnemyManager::BeginRollbackFrame(Netplay::RollbackJournal& journal,EnemyRollbackFrame& frame){

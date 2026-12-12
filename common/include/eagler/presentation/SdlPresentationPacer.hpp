@@ -2,14 +2,18 @@
 
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
-
-#include <algorithm>
-#include <cmath>
 #ifdef __ANDROID__
+#include <eagler/presentation/FrameDeadline.hpp>
+#include <SDL3/SDL_log.h>
+#include <SDL3/SDL_system.h>
+#include <jni.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <time.h>
 #endif
+
+#include <algorithm>
+#include <cmath>
 
 namespace eagler::presentation {
 
@@ -17,6 +21,52 @@ inline constexpr char swapPacingProperty[]="eagler.presentation.swap_paced";
 inline bool SwapPacesFrames(SDL_Window* window) {
     return window&&SDL_GetBooleanProperty(SDL_GetWindowProperties(window),swapPacingProperty,false);
 }
+
+#ifdef __ANDROID__
+// Android can change modes after SDL caches the initial refresh rate.
+inline float AndroidPresentationRate()
+{
+    auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if(!env)return 0.f;
+    const auto activity=static_cast<jobject>(SDL_GetAndroidActivity());
+    if(!activity)return 0.f;
+    const auto type=env->GetObjectClass(activity);
+    const auto method=type?env->GetMethodID(type,"activePresentationRate","()F"):nullptr;
+    const float rate=method?env->CallFloatMethod(activity,method):0.f;
+    const bool failed=env->ExceptionCheck();
+    if(failed)env->ExceptionClear();
+    if(type)env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    return failed?0.f:rate;
+}
+
+class AndroidSwapPacer
+{
+public:
+    void Reset() { nextCheck_=0;deadline_={}; }
+
+    bool Pace60Hz(SDL_Window* window)
+    {
+        const auto now=SDL_GetTicksNS();
+        if(now>=nextCheck_){
+            const float rate=SwapPacesFrames(window)?AndroidPresentationRate():0.f;
+            const bool active=std::abs(rate-SwapFrameDeadline::nominalHz)<SwapFrameDeadline::toleranceHz;
+            if(!nextCheck_||active_!=active)
+                SDL_Log("active display: %.2f Hz, tick per swap: %s",rate,active?"on":"off");
+            active_=active;
+            nextCheck_=now+SDL_NS_PER_SECOND;
+        }
+        if(!active_)return false;
+        if(const auto delay=deadline_.DelayFor60Hz(now))SDL_DelayPrecise(delay);
+        return true;
+    }
+
+private:
+    SwapFrameDeadline deadline_;
+    Uint64 nextCheck_=0;
+    bool active_=false;
+};
+#endif
 
 class SdlPresentationPacer
 {

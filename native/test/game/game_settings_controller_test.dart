@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -58,34 +61,60 @@ void main() {
   tearDown(() => controller.dispose());
 
   test('Android VSync defaults on and keeps a saved false value', () async {
-    const th10 = Game(
-      id: 'th10',
-      number: '10',
-      title: 'th10',
-      subtitle: '',
-      category: BookCategory.windows,
-      nameOrder: 0,
-      multiplayer: false,
-      settings: GameSettingsCatalog(
-        highRefresh: true,
-        features: ['androidVsync'],
+    final catalog = jsonDecode(
+      await rootBundle.loadString('assets/game_catalog.json'),
+    ) as List<dynamic>;
+    const vsync = GameToggle.vsyncEnabled;
+    for (final id in ['th10', 'th11', 'th12', 'th15']) {
+      final entry = Game.fromJson(
+        catalog.cast<Map<String, dynamic>>().firstWhere(
+          (row) => row['id'] == id,
+        ),
+      );
+      final legacy = GamePreferences.resolve(
+        entry,
+        multiplayer: false,
+        stored: {'frameLimit60Enabled': true},
+      );
+      expect(legacy.enabled(vsync), isTrue, reason: id);
+      await store.save(entry, vsync.name, false, multiplayer: false);
+      final reopened = await GamePreferenceStore(KeyValueStore())
+          .load(entry, multiplayer: false);
+      expect(reopened.enabled(vsync), isFalse, reason: id);
+      expect(reopened.enabled(GameToggle.frameLimit60Enabled), isTrue);
+      expect(vsync.available(entry, multiplayer: true), isFalse);
+    }
+    expect(vsync.available(game, multiplayer: false), isFalse);
+  });
+
+  test('native touch defaults on and th15 starts at 2x resolution', () async {
+    final catalog = jsonDecode(
+      await rootBundle.loadString('assets/game_catalog.json'),
+    ) as List<dynamic>;
+    final th15 = Game.fromJson(
+      catalog.cast<Map<String, dynamic>>().firstWhere(
+        (row) => row['id'] == 'th15',
       ),
     );
-    const vsync = GameToggle.vsyncEnabled;
-    final legacy = GamePreferences.resolve(
-      th10,
-      multiplayer: false,
-      stored: {'frameLimit60Enabled': true},
-    );
-    expect(legacy.enabled(vsync), isTrue);
-    await store.save(th10, vsync.name, false, multiplayer: false);
+    final storage = KeyValueStore();
+    final native = GamePreferenceStore(storage, touchByDefault: true);
+    final initial = await native.load(th15, multiplayer: false);
+    expect(initial.enabled(GameToggle.touchEnabled), isTrue);
+    expect(initial.values['renderScale'], 2);
 
-    final reopened = await GamePreferenceStore(KeyValueStore())
-        .load(th10, multiplayer: false);
-    expect(reopened.enabled(vsync), isFalse);
-    expect(reopened.enabled(GameToggle.frameLimit60Enabled), isTrue);
-    expect(vsync.available(game, multiplayer: false), isFalse);
-    expect(vsync.available(th10, multiplayer: true), isFalse);
+    await native.save(
+      th15,
+      GameToggle.touchEnabled.name,
+      false,
+      multiplayer: false,
+    );
+    await native.save(th15, 'renderScale', 1, multiplayer: false);
+    final restored = await GamePreferenceStore(
+      storage,
+      touchByDefault: true,
+    ).load(th15, multiplayer: false);
+    expect(restored.enabled(GameToggle.touchEnabled), isFalse);
+    expect(restored.values['renderScale'], 1);
   });
 
   test(

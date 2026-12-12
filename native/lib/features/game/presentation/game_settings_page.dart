@@ -186,12 +186,6 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               inverted: true,
               description: strings.gameHighRefreshHint,
             ),
-          if (defaultTargetPlatform == TargetPlatform.android &&
-              GameToggle.vsyncEnabled.available(
-                game,
-                multiplayer: widget.multiplayer,
-              ))
-            _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
           if (layout.renderScales.isNotEmpty)
             _choice<int>(
               preferences,
@@ -212,12 +206,10 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               },
               description: _languagePackSize(layout, preferences),
             ),
-          _switch(
-            preferences,
-            GameToggle.pixelPerfectEnabled,
-            strings.gamePixelPerfect,
-          ),
           for (final (toggle, label) in [
+            if (defaultTargetPlatform == TargetPlatform.android)
+              (GameToggle.vsyncEnabled, strings.gameVsync),
+            (GameToggle.pixelPerfectEnabled, strings.gamePixelPerfect),
             (GameToggle.focusHitboxEnabled, strings.gameFocusHitbox),
             (GameToggle.faithBarEnabled, strings.gameFaithBar),
             (GameToggle.th02RapidFire, strings.gameRapidFire),

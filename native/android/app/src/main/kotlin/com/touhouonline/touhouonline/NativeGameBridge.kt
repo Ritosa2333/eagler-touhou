@@ -7,6 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.util.AtomicFile
 import io.flutter.FlutterInjector
 import io.flutter.plugin.common.MethodCall
@@ -62,7 +65,8 @@ class NativeGameBridge(private val activity: Activity) {
                 if(disposed)return@execute
                 check(!gameRunning()) { "Game process is still running" }
                 val launch = JSONObject(values)
-                require(launch.getString("game") == "th10")
+                val game = launch.getString("game")
+                require(game in setOf("th10", "th11", "th12", "th15"))
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)
                 if (!launch.isNull("replayPath")) require(privateFile(launch.getString("replayPath")).isFile)
@@ -79,7 +83,10 @@ class NativeGameBridge(private val activity: Activity) {
                 launch.put("uiState",uiState.path)
                 val config = File(root, "touch-session.json")
                 write(config, touch.toString().toByteArray(Charsets.UTF_8))
-                launch.put("content", root.path).put("touchConfig", config.path)
+                val content = if (game != "th10") {
+                    prepareGameContent(root, game, launch)
+                } else root
+                launch.put("content", content.path).put("touchConfig", config.path)
                 launch.put("locale", if (language == 2) "ja" else if (language == 1) "en" else "zh-CN")
                 activity.runOnUiThread {
                     if (disposed || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
@@ -137,13 +144,37 @@ class NativeGameBridge(private val activity: Activity) {
         require(file.path.startsWith(root.path + File.separator)) { "Game paths must belong to this App" }
         return file
     }
+    private fun prepareGameContent(shared: File, game: String, launch: JSONObject): File {
+        val content = File(shared.parentFile, game).apply { mkdirs() }
+        linkContent(content, "fonts", File(shared, "fonts"))
+        linkContent(content, "unifont.otf", File(shared, "unifont.otf"))
+        if (game == "th12") {
+            val tables = File(content, "native-tables.bin")
+            write(tables, activity.assets.open("native-th12-tables.bin").use { it.readBytes() })
+            linkContent(content, "msgothic.ttc", File(shared, "fonts/msgothic.ttc"))
+        }
+        for ((entry, key) in listOf("music" to "musicPath", "thcrap" to "languagePath")) {
+            val asset = if (launch.isNull(key)) null else privateFile(launch.getString(key))
+            require(asset == null || asset.isDirectory) { "Missing $entry resources" }
+            linkContent(content, entry, asset)
+        }
+        return content
+    }
+    private fun linkContent(content: File, name: String, source: File?) {
+        val link = File(content, name).path
+        try { Os.remove(link) }
+        catch (error: ErrnoException) { if (error.errno != OsConstants.ENOENT) throw error }
+        if (source != null) Os.symlink(source.path, link)
+    }
     private fun prepareFonts(root: File) {
         val stamp = activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime.toString()
         val marker = File(root, "fonts-version")
-        if (marker.isFile && marker.readText() == stamp) return
+        val cp932 = File(root, "fonts/cp932.bin")
+        if (marker.isFile && marker.readText() == stamp && cp932.isFile) return
         for ((asset, target) in listOf("msgothic.ttc" to "fonts/msgothic.ttc", "unifont.otf" to "unifont.otf", "blend.bin" to "fonts/blend.bin", "codepages.bin" to "fonts/codepages.bin")) {
             write(File(root, target), activity.assets.open(asset).use { it.readBytes() })
         }
+        write(cp932, activity.assets.open("cp932.bin").use { it.readBytes() })
         val loader = FlutterInjector.instance().flutterLoader()
         for (language in listOf("sc", "jp")) for (weight in listOf(600,700)) {
             val key = loader.getLookupKeyForAsset("assets/fonts/touch-$language-$weight.ttf")

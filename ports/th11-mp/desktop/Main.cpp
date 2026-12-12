@@ -19,14 +19,16 @@ namespace fs=std::filesystem;
 Options config;
 
 void usage(){
-    std::puts("th11-mp --content DIRECTORY [--save DIRECTORY] [--room FILE | --replay FILE [--uncapped]]\n"
-              "        [--no-music] [--limit-presentation-to-60] [--frame-times FILE]");
+    std::puts("th11-mp --content DIRECTORY [--save DIRECTORY] [--room FILE | --replay FILE [--uncapped] [--logic-only]]\n"
+              "        [--no-music] [--no-vsync] [--always-hitbox] [--limit-presentation-to-60] [--frame-times FILE] [--archive FILE]");
 }
 
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
-        if(name=="--no-vsync")continue;
+        if(name=="--no-vsync"){config.no_vsync=true;continue;}
+        if(name=="--logic-only"){config.logic_only=true;continue;}
+        if(name=="--always-hitbox"){config.always_hitbox=true;continue;}
         if(name=="--no-music"){config.music=false;continue;}
         if(name=="--uncapped"){config.uncapped=true;continue;}
         if(name=="--limit-presentation-to-60"){config.limit=true;continue;}
@@ -35,17 +37,18 @@ bool parse(int argc,char** argv){
         if(name=="--content")config.content=path;
         else if(name=="--save")config.save=path;
         else if(name=="--room")config.room=path;
+        else if(name=="--archive")config.archive=path;
         else if(name=="--replay")config.replay=path;
         else if(name=="--frame-times")config.frame_times=path;
         else return false;
     }
     if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay, config.room})){
+                                    {config.replay, config.room, config.archive})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
     return !config.content.empty()&&(config.room.empty()||config.replay.empty())&&
-        (!config.uncapped||!config.replay.empty());
+        (!(config.uncapped||config.logic_only)||!config.replay.empty());
 }
 
 }
@@ -103,6 +106,7 @@ std::string th11::sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     const auto& config=desktop::options();
+    if(name=="/th11.dat"&&!config.archive.empty())return config.archive.u8string();
     if(name=="/save")return config.save.u8string();
     constexpr std::string_view prefix="/save/";
     if(name.substr(0,prefix.size())==prefix)

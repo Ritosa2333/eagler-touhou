@@ -60,6 +60,7 @@ public:
     bool snapshot(); // '−': BMP into snapshot/
     void flush_profile(){if(menus)save_profile();}
     void suspend_audio(bool paused){audio.suspend(paused);}
+    void set_native_volume(float music,float effects){audio.set_volumes(int(music*100+.5f),int(effects*100+.5f));}
     void refresh_music(){audio.retry_music();}
     void set_motion(int mode,int x,int y){motion_mode=mode;motion_x=x;motion_y=y;}
     const std::string& host_state();

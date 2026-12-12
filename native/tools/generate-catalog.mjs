@@ -22,7 +22,7 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const published=manifest.games[id];
   const languages=(published.languageOptions??[]).map(({id,title,pack})=>({id,title,bytes:pack?.bytes??0}));
   const features=Object.keys(game.features).filter(feature=>published.features?.[feature]??game.features[feature]);
-  if (id==='th10') features.push('androidVsync');
+  if (['th10','th11','th12','th15'].includes(id)) features.push('androidVsync');
   const music=[];
   const {path,bytes,sha256}=published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};

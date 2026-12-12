@@ -87,6 +87,7 @@ class GamePreferences {
     Game game, {
     required bool multiplayer,
     Map<String, dynamic> stored = const {},
+    bool touchByDefault = false,
   }) {
     final capabilities = game.settings;
     final switches = <String, Object>{
@@ -94,7 +95,9 @@ class GamePreferences {
         if (toggle.available(game, multiplayer: multiplayer))
           toggle.name: stored[toggle.name] is bool
               ? stored[toggle.name] as bool
-              : toggle == GameToggle.thpracEnabled || toggle.defaultValue,
+              : toggle == GameToggle.thpracEnabled ||
+                    (toggle == GameToggle.touchEnabled && touchByDefault) ||
+                    toggle.defaultValue,
     };
     final languages = capabilities.languages.map((entry) => entry.id);
     final defaultLanguage = languages.contains('lang_zh-hans')
@@ -153,18 +156,22 @@ class GamePreferences {
 }
 
 class GamePreferenceStore {
-  GamePreferenceStore(this._storage, {ExternalMidi? midi})
-    : midi = midi ?? ExternalMidi(),
-      keyboard = KeyboardLayoutStore(_storage),
-      gamepad = GamepadPreferenceStore(_storage),
-      localDuel = LocalDuelStore(_storage),
-      touch = TouchPreferenceStore(_storage);
+  GamePreferenceStore(
+    this._storage, {
+    ExternalMidi? midi,
+    this.touchByDefault = false,
+  }) : midi = midi ?? ExternalMidi(),
+       keyboard = KeyboardLayoutStore(_storage),
+       gamepad = GamepadPreferenceStore(_storage),
+       localDuel = LocalDuelStore(_storage),
+       touch = TouchPreferenceStore(_storage);
   final KeyValueStore _storage;
   final ExternalMidi midi;
   final KeyboardLayoutStore keyboard;
   final GamepadPreferenceStore gamepad;
   final LocalDuelStore localDuel;
   final TouchPreferenceStore touch;
+  final bool touchByDefault;
   final _writes = <String, Future<GamePreferences>>{};
 
   String _key(Game game, bool multiplayer) =>
@@ -197,6 +204,7 @@ class GamePreferenceStore {
       game,
       multiplayer: multiplayer,
       stored: saved,
+      touchByDefault: touchByDefault,
     );
   }
 

@@ -3,6 +3,11 @@
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include "TouchHost.hpp"
+#endif
 #include <charconv>
 #include <cstdio>
 #include <filesystem>
@@ -19,7 +24,8 @@ std::string dropped_replay;
 struct Options {
     std::string replay, frame_times;
     unsigned stage = 0, scale = 1;
-    bool uncapped = false;
+    bool uncapped = false, music = true;
+    std::string touch_config;
 };
 
 bool argument_number(std::string_view text, unsigned& result, unsigned limit) {
@@ -43,10 +49,15 @@ bool parse(Options& result, int argc, char** argv) {
             result.uncapped = true;
             continue;
         }
+        if(option=="--no-music"){result.music=false;continue;}
         if (++i == argc) return false;
         const std::string_view value(argv[i]);
-        if (option == "--data-dir") paths::assets = value;
-        else if (option == "--save-dir") paths::saves = value;
+        if (option == "--data-dir"||option=="--content") paths::assets = value;
+        else if (option == "--save-dir"||option=="--save") paths::saves = value;
+        else if (option == "--archive") paths::supplied_archive = value;
+#ifdef EAGLER_NATIVE_TOUCH
+        else if (option == "--touch-config") result.touch_config = value;
+#endif
         else if (option == "--font") paths::gothic = value;
         else if (option == "--font-map") paths::mapping = value;
         else if (option == "--unifont") paths::unifont = value;
@@ -59,6 +70,7 @@ bool parse(Options& result, int argc, char** argv) {
         } else return false;
     }
     if (paths::mapping.empty()) paths::mapping = paths::asset("fonts/cp932.bin");
+    if (paths::gothic.empty()) paths::gothic = paths::asset("fonts/msgothic.ttc");
     if (paths::unifont.empty()) paths::unifont = paths::asset("unifont.otf");
     if(eagler::io::OutputAliasesInput(std::filesystem::u8path(result.frame_times),
                                     {std::filesystem::u8path(result.replay)})){
@@ -109,12 +121,24 @@ int run(const Options& options) {
         return 1;
     }
     th15_render_scale(options.scale);
+    th15_music_enabled(options.music);
     if (!th15_initialize()) {
         std::fprintf(stderr, "%s\n", th15_error());
         return 1;
     }
+#ifdef EAGLER_NATIVE_TOUCH
+    initialize_android_touch(th15_set_native_volume);
+    if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the Android touch profile");
+        shutdown();
+        SDL_Quit();
+        return 1;
+    }
+#endif
     th15_loop_start();
+#ifndef __ANDROID__
     if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowTitle(window, "th15 | Drop replay | F9 Title");
+#endif
     const auto start = SDL_GetTicksNS();
     constexpr std::uint64_t interval = 1000000000 / 60;
     auto next = start;

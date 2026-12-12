@@ -22,6 +22,7 @@ void main() {
     int music = 100,
     Future<void> Function(Map<String, Object>)? save,
   }) => NativeGameSession().launch(
+    game: 'th10',
     dataPath: '/data/user/0/com.touhouonline.touhouonline/files/th10.data',
     userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
     replayPath: null,
