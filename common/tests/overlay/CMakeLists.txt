@@ -30,8 +30,14 @@ function(add_probe target root)
 endfunction()
 
 function(test_probe target mode)
-    add_test(NAME ${target}.${mode} COMMAND ${target} ${mode} "${PROBE_LAYOUT}"
-        "${common}/fonts/unifont.otf" "${CMAKE_CURRENT_BINARY_DIR}/${target}-${mode}.bmp")
+    # Pass native paths to the process. Long slash-only command lines can
+    # abort in the Windows D3D11 driver before the first GL context exists.
+    set(font "${common}/fonts/unifont.otf")
+    set(frame "${CMAKE_CURRENT_BINARY_DIR}/${target}-${mode}.bmp")
+    cmake_path(NATIVE_PATH PROBE_LAYOUT layout)
+    cmake_path(NATIVE_PATH font font)
+    cmake_path(NATIVE_PATH frame frame)
+    add_test(NAME ${target}.${mode} COMMAND ${target} ${mode} "${layout}" "${font}" "${frame}")
     set_tests_properties(${target}.${mode} PROPERTIES WORKING_DIRECTORY "${common}/.." RUN_SERIAL TRUE)
 endfunction()
 add_probe(overlay_probe "${common}")
