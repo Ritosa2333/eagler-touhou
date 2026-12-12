@@ -199,7 +199,9 @@ void test_network_gap_tail_preserved_frontier(){
         assert(host.MarkSimulated(frame,decision));
     }
     assert(host.MissingRemoteInputs()==12&&host.PredictionFrontier()==13);
+    assert(host.TakeRollbackDepth()==0);
     host.BeginCorrection(13);assert(host.RewindSimulationTo(5));
+    assert(host.TakeRollbackDepth()==8&&host.TakeRollbackDepth()==0);
     assert(host.NextFrame()==5&&host.MissingRemoteInputs()==12&&!host.CanCapture());
     NetworkInputGapPacing pacing;pacing.Reset(0);
     pacing.Update(350,host.MissingRemoteInputs(),true);assert(pacing.Scale()==8.);

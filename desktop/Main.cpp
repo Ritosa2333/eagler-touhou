@@ -18,6 +18,7 @@
 #endif
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/overlay/RoomChat.hpp>
+#include <eagler/overlay/NativeRoomLink.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
@@ -317,7 +318,7 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     if(room&&room->roomHost)
         eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
     Uint64 nextLinkSample = 0;
-    std::optional<unsigned> packetLoss;
+    eagler::overlay::NativeRoomLink linkHistory;
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
     sdl_loop_start(app);
     while(!closing){
@@ -325,20 +326,14 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         if(!pump_android_lifecycle())return 1;
 #endif
         const auto now=SDL_GetTicksNS();
-        if(room&&room->roomHost){
-            auto& runtime=app->state.netplay_runtime;
-            const auto depth=runtime.TakeRollbackDepth();
-            std::optional<eagler::overlay::MatchStats> stats;
-            if(runtime.NetworkEnabled()&&!runtime.Spectator()&&active_gameplay(*app)){
-                if(now>=nextLinkSample){
-                    packetLoss=runtime.Transport().LinkStatus().lossPermille;
-                    nextLinkSample=now+500*SDL_NS_PER_MS;
-                }
-                const auto& input=runtime.InputConfiguration();
-                const unsigned limit=input.allowPrediction?input.maxRollbackFrames:0;
-                stats=eagler::overlay::MatchStats{depth,limit,input.inputDelay,packetLoss};
+        if(room&&room->roomHost&&now>=nextLinkSample){
+            const auto& runtime=app->state.netplay_runtime;
+            if(runtime.NetworkEnabled()&&!runtime.Spectator()&&runtime.Setup().playerCount==2){
+                const auto link=runtime.Transport().LinkStatus();
+                eagler::overlay::SetRoomPeerLink(1u-runtime.Setup().localPlayer,
+                    linkHistory.Observe(link),link.lossPermille);
+                nextLinkSample=now+500*SDL_NS_PER_MS;
             }
-            eagler::overlay::SetRoomMatchStats(stats);
         }
 #ifdef __ANDROID__
         // The suspended callback still pumps the network and room handoff.
