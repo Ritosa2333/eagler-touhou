@@ -130,7 +130,12 @@ export function PlayerControls({
     state.runtime.spectator === true &&
     state.runtime.game !== 'th09' &&
     !state.replayViewer;
-  const informationColumn = th09Information || cooperativeSpectator;
+  const runtimeHud = useSyncExternalStore(
+    session.room.quickChat.subscribe,
+    () => session.room.quickChat.getSnapshot().context?.runtimeHud === true,
+    () => false,
+  );
+  const informationColumn = th09Information || cooperativeSpectator || runtimeHud;
   useLayoutEffect(() => {
     const player = document.getElementById('player');
     if (!player) return;
@@ -190,7 +195,7 @@ export function PlayerControls({
       )}
       <PlayerInformationColumn
         enabled={informationColumn}
-        className={th09Information ? 'th09-player-information' : undefined}
+        className={runtimeHud ? 'opposite-room-chat' : th09Information ? 'th09-player-information' : undefined}
       >
         {cooperativeSpectator && !roomWorkspace && <SpectatorPlayback session={session} score={th075Score?.wins}
           minutes={th075Score?.minutes} names={names} compact={compactSpectator}/>}
