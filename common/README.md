@@ -20,6 +20,8 @@ cmake --build build/common --config Release
 ctest --test-dir build/common -C Release --output-on-failure
 ```
 
+PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通用逻辑位于 [families/pc98](families/pc98/)。CTest 自动发现系列 JavaScript 测试。配置时找到 Python 和 NASM 会添加[网络暂停补丁对照](tests/test_pc98_pause_overlays.py)，Python 能加载 Unicorn 时再运行 16 位客机测试。也可通过 `EAGLER_COMMON_NASM` 指定汇编器。
+
 ## 组件位置
 
 | 目录 | 用途 |
@@ -97,7 +99,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 原生安装在应用链接完成后登记。动态库目录由 CMake 的传递依赖提供；组件通过目标属性 `EAGLER_NATIVE_RUNTIME_FILES` 声明随应用交付的文件，安装入口按实际链接关系收集。HTTP 组件声明 curl 许可，UDP 组件声明 ENet 许可，作品界面接入声明自身资源与许可。
 
-`EAGLER_COMMON_NATIVE_ROOM` 额外依赖 SDL 3.2 及以上，用 SDL 进程和管道接口启动本地 Swarm TURN 辅助器。连接工作线程发送授权消息并等待就绪，支持取消和两秒超时。房间释放管道后，辅助器通过标准输入 EOF 退出。Windows 在程序目录查找 `eagler-swarm-turn.exe`，Linux 查找 `eagler-swarm-turn`；辅助器缺失或启动失败时沿用现有 TURN 回退。实际辅助器制品及转发链路按目标平台分别验收。[宿主与回归范围](../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖)
+同时启用 `EAGLER_COMMON_NATIVE_ROOM` 和 `EAGLER_COMMON_NATIVE_WEBRTC` 时，额外依赖 SDL 3.2 及以上，用 SDL 进程和管道接口启动本地 Swarm TURN 辅助器。连接工作线程发送授权消息并等待就绪，支持取消和两秒超时。房间释放管道后，辅助器通过标准输入 EOF 退出。Windows 在程序目录查找 `eagler-swarm-turn.exe`，Linux 查找 `eagler-swarm-turn`；辅助器缺失或启动失败时沿用现有 TURN 回退。实际辅助器制品及转发链路按目标平台分别验收。[宿主与回归范围](../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖)
 
 运行期 `Close()` 将连接交给工作线程回收。宿主退出时调用 `Shutdown()` 等待该线程，再销毁 SDL；th09 的游戏关闭入口已按此顺序接入。
 

@@ -342,6 +342,28 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/browser-peer-repair-source-test.cmake
 )
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        find_program(EAGLER_COMMON_NASM NAMES nasm)
+        if(EAGLER_COMMON_NASM)
+            execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "from unicorn import Uc, UC_ARCH_X86"
+                RESULT_VARIABLE unicorn_status ERROR_QUIET)
+            file(GLOB guest_tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_pc98_*.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../families/pc98/test-practice-*.py")
+            foreach(guest_test IN LISTS guest_tests)
+                get_filename_component(name "${guest_test}" NAME_WE)
+                if(unicorn_status EQUAL 0 OR name STREQUAL "test_pc98_pause_overlays")
+                    add_test(NAME "eagler-common.pc98.${name}"
+                        COMMAND "${Python3_EXECUTABLE}" -B "${guest_test}")
+                    set_tests_properties("eagler-common.pc98.${name}" PROPERTIES
+                        ENVIRONMENT "NASM=${EAGLER_COMMON_NASM}")
+                endif()
+            endforeach()
+        endif()
+    endif()
+endif()
+
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
 add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../core/netplay/NetplayProtocol.cpp)
 target_include_directories(eagler_common_adonis_startup_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
@@ -353,6 +375,7 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/*-test.mjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/*-test.cjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/../browser/*.test.mjs"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../families/*.test.mjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/../testkit/*.test.mjs")
     foreach(node_test IN LISTS EAGLER_COMMON_NODE_TESTS)
         if(node_test MATCHES "/fixtures/")
@@ -365,7 +388,6 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
             COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test "${node_test}")
     endforeach()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
-        find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
             add_test(NAME eagler-common.consumers
                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
