@@ -70,9 +70,9 @@ class DesktopGameSession {
   // Read only after a child has stopped, or before starting its replacement.
   // The game publishes by rename so a crash cannot expose half a record.
   @visibleForTesting
-  static Future<int> recoverMusic(
+  static Future<Map<String, int>> recoverVolumes(
     File receipt,
-    int baseline,
+    Map<String, int> baseline,
     bool global,
     Future<void> Function(Map<String, Object>) save,
   ) async {
@@ -85,18 +85,23 @@ class DesktopGameSession {
         // Discard an invalid record. A failed preference save stays retryable.
       }
     }
-    var current = baseline;
-    if (data is Map &&
-        data['global'] == (global ? 1 : 0) &&
-        data['initial'] == baseline) {
-      final value = data['bgmVolume'];
-      if (value is int && value >= 0 && value <= 100 && value != baseline) {
-        await save({'bgmVolume': value});
-        current = value;
+    final changes = <String, int>{};
+    if (data is Map && data['global'] == (global ? 1 : 0)) {
+      for (final key in ['bgmVolume', 'sfxVolume']) {
+        final initial = data[key == 'bgmVolume' ? 'initial' : 'initialSfx'];
+        final value = data[key];
+        if (initial == baseline[key] &&
+            value is int &&
+            value >= 0 &&
+            value <= 100 &&
+            value != initial) {
+          changes[key] = value;
+        }
       }
     }
+    if (changes.isNotEmpty) await save(changes);
     await receipt.delete();
-    return current;
+    return {...baseline, ...changes};
   }
 
   Future<bool> launch({
@@ -127,12 +132,15 @@ class DesktopGameSession {
         throw PlatformException(code: 'invalid_launch');
       }
       final saves = await Directory(userDataPath).create(recursive: true);
-      final receipt = File('${saves.path}/.eagler-bgm.json');
-      var music = preferences['bgmVolume'] as int? ?? 100;
+      final receipt = File('${saves.path}/.eagler-volume.json');
+      var volumes = {
+        for (final key in ['bgmVolume', 'sfxVolume'])
+          key: preferences[key] as int? ?? 100,
+      };
       if (onPreferencesChanged != null) {
-        music = await recoverMusic(
+        volumes = await recoverVolumes(
           receipt,
-          music,
+          volumes,
           useGlobalSettings,
           onPreferencesChanged,
         );
@@ -151,10 +159,10 @@ class DesktopGameSession {
         ),
         workingDirectory: saves.path,
         environment: {
-          'EAGLER_BGM_VOLUME': '$music',
+          'EAGLER_BGM_VOLUME': '${volumes['bgmVolume']}',
           if (onPreferencesChanged != null)
-            'EAGLER_BGM_GLOBAL': useGlobalSettings ? '1' : '0',
-          'EAGLER_SFX_VOLUME': '${preferences['sfxVolume'] ?? 100}',
+            'EAGLER_VOLUME_GLOBAL': useGlobalSettings ? '1' : '0',
+          'EAGLER_SFX_VOLUME': '${volumes['sfxVolume']}',
           'EAGLER_KEYBOARD': keyboard,
           for (final (seat, binding) in gamepads.indexed)
             'EAGLER_PAD_$seat': binding.isEmpty ? 'none' : binding,
@@ -164,11 +172,11 @@ class DesktopGameSession {
           },
         },
       );
-      Future<void> collectMusic() async {
+      Future<void> collectVolumes() async {
         if (onPreferencesChanged != null) {
-          await recoverMusic(
+          await recoverVolumes(
             receipt,
-            music,
+            volumes,
             useGlobalSettings,
             onPreferencesChanged,
           );
@@ -181,7 +189,7 @@ class DesktopGameSession {
         await process.stdin.close();
         final code = await process.exitCode;
         await Future.wait([output, errors]);
-        await collectMusic();
+        await collectVolumes();
         if (code != 0) {
           throw PlatformException(code: 'game_failed', details: code);
         }
@@ -235,7 +243,7 @@ class DesktopGameSession {
         process.stdin.close().then<void>((_) {}, onError: (Object _) {}),
       );
       await Future.wait<void>([read, stderr, inputEnded]);
-      await collectMusic();
+      await collectVolumes();
       if (code != 0) {
         throw PlatformException(code: 'game_failed', details: code);
       }

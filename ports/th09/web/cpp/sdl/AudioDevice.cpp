@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <utility>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/DirectSoundGain.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 #include <eagler/audio/MusicFile.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
@@ -27,7 +28,7 @@ namespace th09::sdl {
 namespace {
 u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
-float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
+float volume(i32 db){return eagler::audio::DirectSoundGain(db);}
 using MixerLock=eagler::audio::SdlStreamLock;
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 bool read_packed_music(const u8* format, std::vector<u8>& wave){
@@ -58,15 +59,10 @@ struct AudioDevice::Impl {
 #ifndef __EMSCRIPTEN__
         std::vector<u8> music_bytes;
 #endif
-        float level=1;
-        void set_level(float value,float gain){
-            level=value;
-            ma_sound_set_volume(&sound,level*gain);
-        }
+        void set_level(float value){ma_sound_set_volume(&sound,value);}
         void detach(){if(attached){ma_sound_uninit(&sound);attached=false;}}
         ~Voice(){web_sfx::erase(&sound);detach();if(decoded)ma_decoder_uninit(&decoder);}
     };
-    float music_gain=1,effects_gain=1;
     static constexpr i32 MixFrames=512,FrameBytes=2*sizeof(float);
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool engine_ready=false,ready=false,suspended=false,music_paused=false;
 #ifdef __EMSCRIPTEN__
@@ -141,7 +137,7 @@ bool AudioDevice::initialize(ResourceReader& resources){
                 web_sfx::upload(&voice->sound,pcm.data(),unsigned(frames),2,44100);
             ma_decoder_seek_to_pcm_frame(&voice->decoder,0);
         }
-        voice->set_level(1,a.effects_gain);
+        voice->set_level(1);
         effects.buffers[n]=n+1;a.sounds[n]=std::move(voice);
     }
     if(!resources.read("thbgm.fmt",a.formats)){error="Missing TH09 music layout";return false;}
@@ -235,17 +231,10 @@ bool AudioDevice::music(i32 track){
 bool AudioDevice::music_file(const char* name){std::string file=name?name:"";const auto slash=file.find_last_of("/\\");if(slash!=std::string::npos)file.erase(0,slash+1);const auto dot=file.find_last_of('.');if(dot!=std::string::npos)file.erase(dot);for(const auto& track:music_tracks)if(file==track.file)return music(track.cue);error="Unknown music filename: "+file;return false;}
 void AudioDevice::fade_music(i32 frames){auto& a=*impl;const MixerLock lock(a.stream);a.fade=a.fade_total=std::max(0,frames);if(!frames&&a.music)ma_sound_stop(&a.music->sound);}
 void AudioDevice::pause_music(bool paused){auto& a=*impl;const MixerLock lock(a.stream);if(!a.music||a.music_paused==paused)return;a.music_paused=paused;if(paused)ma_sound_stop(&a.music->sound);else ma_sound_start(&a.music->sound);}
-void AudioDevice::set_master_volume(float music,float effects){
-    auto& a=*impl;
-    const MixerLock lock(a.stream);
-    a.music_gain=std::clamp(music,0.f,1.f);
-    a.effects_gain=std::clamp(effects,0.f,1.f);
-    for(auto& voice:a.sounds)if(voice)voice->set_level(voice->level,a.effects_gain);
-}
 void AudioDevice::refresh_volume(){
     auto& a=*impl;
     const MixerLock lock(a.stream);
-    if(a.music)a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f,a.music_gain);
+    if(a.music)a.music->set_level(music_enabled?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f);
 }
 void AudioDevice::update(){TH09_PERF_SCOPE(update_cost,AudioUpdate);auto& a=*impl;const MixerLock lock(a.stream);effects.process();if(a.music&&a.fade&&!a.music_paused){--a.fade;if(!a.fade)ma_sound_stop(&a.music->sound);}refresh_volume();}
 void AudioDevice::pump(){
@@ -281,7 +270,7 @@ void AudioDevice::suspend(bool paused){
 void AudioDevice::sound_stop(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::stop(&v->sound);ma_sound_stop(&v->sound);}}
 void AudioDevice::sound_position(u32 n,u32 frame){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::seek(&v->sound,frame,44100);ma_sound_seek_to_pcm_frame(&v->sound,frame);}}
 void AudioDevice::sound_pan(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){const float pan=value>=0?1.f-std::pow(10.f,-float(value)/2000.f):std::pow(10.f,float(value)/2000.f)-1.f;web_sfx::pan(&v->sound,pan);ma_sound_set_pan_mode(&v->sound,ma_pan_mode_balance);ma_sound_set_pan(&v->sound,pan);}}
-void AudioDevice::sound_volume(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::volume(&v->sound,volume(value));v->set_level(volume(value),impl->effects_gain);}}
+void AudioDevice::sound_volume(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::volume(&v->sound,volume(value));v->set_level(volume(value));}}
 void AudioDevice::sound_play(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))if(!web_sfx::play(&v->sound))ma_sound_start(&v->sound);}
 void AudioDevice::sound_restart(u32 n,i32 pan,i32 gain){
 #ifdef __EMSCRIPTEN__

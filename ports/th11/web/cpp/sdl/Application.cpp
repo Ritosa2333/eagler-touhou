@@ -26,7 +26,7 @@
 #include <emscripten/html5.h>
 #else
 #include <eagler/io/OutputPath.hpp>
-#include <eagler/audio/LauncherMusic.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
 #include "Host.hpp"
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -72,16 +72,6 @@ namespace {
 struct Application:StageResourceEffects {
     GraphicsDevice graphics;
     AudioDevice audio;
-#ifdef __ANDROID__
-    std::optional<int> initial_music;
-    void commit_music(int percent){
-        if(!initialized){initial_music=percent;return;}
-        session.config.set_music_volume(u8(percent));
-        if(session.title)session.title->set_music_volume(u8(percent));
-    }
-#elif !defined(__EMSCRIPTEN__)
-    eagler::audio::LauncherMusic launcher_music;
-#endif
 #ifdef TH_ENABLE_THPRAC
     PracticeBgm practice_bgm;
 #endif
@@ -176,10 +166,8 @@ struct Application:StageResourceEffects {
                 audio.music_volume=session.config.music_volume();
                 audio.effects.master_volume=session.config.sound_volume();
                 audio.refresh_volume();
-#ifdef __ANDROID__
-                eagler::touch::SetMusicVolume(audio.music_volume);
-#elif !defined(__EMSCRIPTEN__)
-                launcher_music.Commit(audio.music_volume);
+#ifndef __EMSCRIPTEN__
+                eagler::audio::launcherVolume.Commit(audio.music_volume,audio.effects.master_volume);
 #endif
             }
             session.title->sounds.clear();
@@ -281,10 +269,10 @@ struct Application:StageResourceEffects {
         SDL_CreateDirectory(sdl_host_path("/save/replay").c_str());
         if(SDL_GetPathInfo(sdl_host_path("/save/scoreth11.dat").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/scoreth11.dat",saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error="Invalid scoreth11.dat: "+session.scores.error;return false;}}
         if(SDL_GetPathInfo(sdl_host_path("/save/th11.cfg").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/th11.cfg",saved,60)||!session.config.open(saved.data(),u32(saved.size()))){error="Invalid th11.cfg";return false;}saved_config_state=saved;}
-#ifdef __ANDROID__
-        if(initial_music)session.config.set_music_volume(u8(*initial_music));
-#elif !defined(__EMSCRIPTEN__)
-        if(auto music=launcher_music.Initial())session.config.set_music_volume(u8(*music));
+#ifndef __EMSCRIPTEN__
+        auto music=session.config.music_volume(),effects=session.config.sound_volume();
+        eagler::audio::launcherVolume.Load(music,effects);
+        session.config.set_volumes(u8(music),u8(effects));
 #endif
         audio.music_volume=session.config.music_volume();audio.effects.master_volume=session.config.sound_volume();audio.refresh_volume();
         session.recording_timestamp=u64(std::time(nullptr));
@@ -996,14 +984,17 @@ int run(){
     const auto& config=options();
     app.audio.music_enabled=config.music;
 #ifdef __ANDROID__
-    initialize_android_touch([](float music,float effects){
-        app.audio.music_volume=int(music*100.f+.5f);
+    initialize_android_touch([](int music,int effects,bool committed){
+        if(!app.initialized)return;
+        if(committed){
+            app.session.config.set_volumes(u8(music),u8(effects));
+            if(app.session.title)app.session.title->set_volumes(u8(music),u8(effects));
+        }
+        app.audio.music_volume=music;
+        app.audio.effects.master_volume=effects;
         app.audio.refresh_volume();
-        app.audio.set_effects_gain(effects);
     });
-    eagler::touch::GameControls controls;
-    controls.musicChanged=[](int music){app.commit_music(music);};
-    if(!eagler::touch::Configure(config.touch_config.u8string().c_str(),controls)||!lifecycle.Start())return 1;
+    if(!eagler::touch::Configure(config.touch_config.u8string().c_str())||!lifecycle.Start())return 1;
     eagler::touch::SetReplayMode(config.playback());
 #endif
     if(!th11_initialize()){

@@ -29,7 +29,7 @@ extern "C" void th09_always_hitbox(std::uint32_t enabled);
 int run_desktop(bool no_vsync);
 void set_launch_resources(std::string archive, std::string save, bool music_enabled);
 #ifdef EAGLER_NATIVE_TOUCH
-void set_touch_volume(float music, float effects);
+void set_touch_volume(int music,int effects,bool committed);
 #endif
 }
 

@@ -404,7 +404,6 @@ bool Configure(const char* path, GameControls game){
         state.restart=options.value("restartButtonEnabled",false);state.thprac=options.value("thpracTouchControlsEnabled",false);
         state.panels.locale=state.locale;
         state.panels.changed=[](int music,int effects){
-            if(state.game.musicChanged)state.game.musicChanged(music);
             if(state.preferences)state.preferences(music,effects,state.autoFire);
         };
         state.panels.changed(state.panels.music,state.panels.effects);
@@ -412,11 +411,18 @@ bool Configure(const char* path, GameControls game){
         return true;
     }catch(const std::exception& error){Shutdown();SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
 }
-void SetMusicVolume(int percent){
-    if(!state.configured||state.panels.music==percent)return;
+bool GetVolumes(int& music,int& effects){
+    if(!state.configured)return false;
+    music=state.panels.music;
+    effects=state.panels.effects;
+    return true;
+}
+void SetVolumes(int music,int effects){
+    if(!state.configured||(state.panels.music==music&&state.panels.effects==effects))return;
     state.panels.Cancel();
-    state.panels.music=percent;
-    if(state.preferences)state.preferences(percent,state.panels.effects,state.autoFire);
+    state.panels.music=music;
+    state.panels.effects=effects;
+    if(state.preferences)state.preferences(music,effects,state.autoFire);
 }
 void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){

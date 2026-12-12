@@ -36,6 +36,9 @@ class BrowserRuntime:public ApplicationPlatform {
     InputController input;ControllerSnapshot pad;u8 keys[256]{};
     u32 back=0;JapaneseFonts fonts;std::unique_ptr<AnmText> text;
     std::unique_ptr<GameAudioManager> audio;
+#ifdef TH_NATIVE_PLATFORM
+    bool volumesLoaded=false;
+#endif
     void flush();void readback(u32);
     bool capture(u32,const TextureRect&,const TextureRect&,bool triangle);
     struct PendingCapture {u32 target=0;TextureRect source{},destination{};bool triangle=false;} pending_capture;

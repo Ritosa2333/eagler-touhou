@@ -32,53 +32,61 @@ void main() {
     room: multiplayer && replay == null,
   );
 
-  test(
-    'Desktop music recovery matches the launch and retries a failed save',
-    () async {
-      final root = await Directory.systemTemp.createTemp('native-music-');
-      addTearDown(() => root.delete(recursive: true));
-      final file = File('${root.path}/.eagler-bgm.json');
-      final saved = <Map<String, Object>>[];
-      Future<int> recover() => DesktopGameSession.recoverMusic(
-        file,
-        75,
-        true,
-        (values) async => saved.add(values),
-      );
+  test('Desktop volume recovery matches the launch and retries a failed save', () async {
+    final root = await Directory.systemTemp.createTemp('native-music-');
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/.eagler-volume.json');
+    final saved = <Map<String, Object>>[];
+    const baseline = {'bgmVolume': 75, 'sfxVolume': 80};
+    Future<Map<String, int>> recover() => DesktopGameSession.recoverVolumes(
+      file,
+      baseline,
+      true,
+      (values) async => saved.add(values),
+    );
 
-      for (final invalid in [
-        '{"global":0,"initial":75,"bgmVolume":50}',
-        '{"global":1,"initial":70,"bgmVolume":50}',
-        '{"global":1,"initial":75,"bgmVolume":101}',
-        '{"global":1,"initial":75,"bgmVolume":75}',
-        '{"global":1',
-      ]) {
-        await file.writeAsString(invalid);
-        expect(await recover(), 75);
-        expect(await file.exists(), isFalse);
-      }
-      await file.writeAsBytes([0xff]);
-      expect(await recover(), 75);
-      expect(saved, isEmpty);
-
-      await file.writeAsString('{"global":1,"initial":75,"bgmVolume":0}');
-      await expectLater(
-        DesktopGameSession.recoverMusic(
-          file,
-          75,
-          true,
-          (_) async => throw StateError('save'),
-        ),
-        throwsStateError,
-      );
-      expect(await file.exists(), isTrue);
-      expect(await recover(), 0);
-      expect(saved, [
-        {'bgmVolume': 0},
-      ]);
+    for (final invalid in [
+      '{"global":0,"initial":75,"bgmVolume":50}',
+      '{"global":1,"initial":70,"bgmVolume":50}',
+      '{"global":1,"initial":75,"bgmVolume":101}',
+      '{"global":1,"initial":75,"bgmVolume":75}',
+      '{"global":1',
+    ]) {
+      await file.writeAsString(invalid);
+      expect(await recover(), baseline);
       expect(await file.exists(), isFalse);
-    },
-  );
+    }
+    await file.writeAsBytes([0xff]);
+    expect(await recover(), baseline);
+    expect(saved, isEmpty);
+
+    await file.writeAsString('{"global":1,"initial":75,"bgmVolume":0}');
+    await expectLater(
+      DesktopGameSession.recoverVolumes(
+        file,
+        baseline,
+        true,
+        (_) async => throw StateError('save'),
+      ),
+      throwsStateError,
+    );
+    expect(await file.exists(), isTrue);
+    expect(await recover(), {'bgmVolume': 0, 'sfxVolume': 80});
+    expect(saved, [
+      {'bgmVolume': 0},
+    ]);
+    expect(await file.exists(), isFalse);
+    await file.writeAsString(
+      '{"global":1,"initial":65,"initialSfx":80,"bgmVolume":10,"sfxVolume":0}',
+    );
+    expect(await recover(), {'bgmVolume': 75, 'sfxVolume': 0});
+    expect(saved.last, {'sfxVolume': 0});
+    await file.writeAsString(
+      '{"global":1,"initial":75,"initialSfx":80,"bgmVolume":40,"sfxVolume":20}',
+    );
+    expect(await recover(), {'bgmVolume': 40, 'sfxVolume': 20});
+    expect(saved.last, {'bgmVolume': 40, 'sfxVolume': 20});
+  });
 
   test('Packaged executables match the product and mode', () {
     for (final (id, mp, product, target) in [

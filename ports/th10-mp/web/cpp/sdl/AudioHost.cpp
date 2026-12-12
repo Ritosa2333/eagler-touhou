@@ -40,8 +40,8 @@
 #include <vector>
 #include "MusicLayout.hpp"
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/DirectSoundGain.hpp>
 #ifndef __EMSCRIPTEN__
-#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 #endif
 namespace web_sfx = eagler::audio::web_sfx;
@@ -77,9 +77,6 @@ struct Host {
     std::vector<th10::browser::Audio*> owners;
     u32 next=1,next_event=1;uint64_t millis=1000;ma_engine engine{};
     SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,refilling=true;
-#ifndef __EMSCRIPTEN__
-    eagler::audio::LauncherVolume volume=eagler::audio::LauncherVolume::Read();
-#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // Browser suspension and Replay output suppression are independent
     // owners. Releasing a seek must never release a visibility/manual pause.
@@ -175,14 +172,10 @@ struct Host {
         if(pos>=b.length){b.playing=false;return b.cursor=0;}return u32(pos);
     }
     void controls(Buffer& b){if(!b.sound_ready)return;
-        web_sfx::volume(&b,std::pow(10.f,float(b.volume)/2000.f));
+        const float gain=eagler::audio::DirectSoundGain(b.volume);
+        web_sfx::volume(&b,gain);
         web_sfx::pan(&b,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
         web_sfx::speed(&b,float(b.frequency)/std::max(1u,read32(b.format.data()+4)));
-        float gain=std::pow(10.f,float(b.volume)/2000.f);
-#ifndef __EMSCRIPTEN__
-        // Only the music stream requests CTRLPOSITIONNOTIFY.
-        gain*=b.flags&0x100?volume.music:volume.effects;
-#endif
         ma_sound_set_volume(&b.sound,gain);
         ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);
         ma_sound_set_pan(&b.sound,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
@@ -503,13 +496,6 @@ bool musicClose(void* user){delete static_cast<MusicFile*>(user);return true;}
 }
 extern "C" SDL_IOStream* th10_music_stream(){SDL_IOStreamInterface iface{};SDL_INIT_INTERFACE(&iface);iface.size=musicSize;iface.seek=musicSeek;iface.read=musicRead;iface.close=musicClose;auto* f=new MusicFile();music_streams.push_back(f);auto* io=SDL_OpenIO(&iface,f);if(!io){music_streams.pop_back();delete f;}return io;}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 enabled){music_enabled=enabled!=0;}
-#ifdef __ANDROID__
-extern "C" void sdl_room_volume(float music,float effects){
-    eagler::audio::SdlStreamLock lock(host.stream);
-    host.volume={std::clamp(music,0.f,1.f),std::clamp(effects,0.f,1.f)};
-    for(auto& object:host.objects)host.controls(*object.second);
-}
-#endif
 extern "C" EAGLER_WASM_EXPORT("sdl_ogg_decode_mode") void sdl_ogg_decode_mode(u32 full){ogg_full=full!=0;}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){for(auto* stream:music_streams)stream->resource_changed();}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_stats") const u32* sdl_music_stats(){static u32 out[6]{};out[0]=music_enabled;out[1]=ogg_full;out[2]=music_streams.size();out[3]=out[4]=out[5]=0;for(auto* stream:music_streams){out[3]+=stream->waiting;out[4]+=stream->valid;out[5]+=stream->full_ready;}return out;}

@@ -183,9 +183,6 @@ namespace th09::sdl {
 static std::string host_archive;
 static std::string host_save_root;
 static bool launch_music_enabled = true;
-#ifndef __EMSCRIPTEN__
-static auto launcher_volume=eagler::audio::LauncherVolume::Read();
-#endif
 
 void set_launch_resources(std::string archive, std::string save, bool music_enabled) {
     host_archive = std::move(archive);
@@ -448,7 +445,11 @@ const char* archive = runtime_path("/th09.dat");
 #endif
         std::vector<u8> bytes;
         if(read_file(save_path("th09.cfg").c_str(),bytes))saved_configuration.load(bytes.data(),u32(bytes.size()));
-        saved_configuration.apply(settings);title_configuration();
+        saved_configuration.apply(settings);
+#ifndef __EMSCRIPTEN__
+        eagler::audio::launcherVolume.Load(settings.music_volume,settings.sound_volume);
+#endif
+        title_configuration();
         const auto& config = saved_configuration.data();
         if(!write_file(save_path("th09.cfg").c_str(),config.data(),u32(config.size()))){error="Unable to save configuration";return false;}
         if(read_file(save_path("score.dat").c_str(),bytes))records.load(bytes.data(),u32(bytes.size()));
@@ -549,9 +550,6 @@ const char* archive = runtime_path("/th09.dat");
         audio.music_enabled=host_music_enabled&&settings.music_mode!=0;
         audio.effects.enabled=settings.effects!=0;
         audio.effects.master_volume=settings.sound_volume;
-#ifndef __EMSCRIPTEN__
-        audio.set_master_volume(launcher_volume.music,launcher_volume.effects);
-#endif
         audio.refresh_volume();
     }
     bool write_file(const char* path,const u8* bytes,u32 size){auto* file=SDL_IOFromFile(path,"wb");const bool ok=file&&SDL_WriteIO(file,bytes,size)==size;if(file)SDL_CloseIO(file);if(ok)++storage_revision;return ok;}
@@ -571,7 +569,15 @@ const char* archive = runtime_path("/th09.dat");
         return std::string("/save/") + name;
 #endif
     }
-    void save_configuration(){if(network.active||spectator_mode)return;if(saved_configuration.capture(settings)){title_configuration();const auto& bytes=saved_configuration.data();if(!write_file(save_path("th09.cfg").c_str(),bytes.data(),u32(bytes.size())))error="Unable to save th09.cfg";}}
+    void save_configuration(){
+        if(network.active||spectator_mode||!saved_configuration.capture(settings))return;
+        title_configuration();
+#ifndef __EMSCRIPTEN__
+        eagler::audio::launcherVolume.Commit(settings.music_volume,settings.sound_volume);
+#endif
+        const auto& bytes=saved_configuration.data();
+        if(!write_file(save_path("th09.cfg").c_str(),bytes.data(),u32(bytes.size())))error="Unable to save th09.cfg";
+    }
     u32 title_clear_count(i32 c,i32 d)override{return records.clear_count(c,d);}
     PlayerRecords& title_records()override{return records;}
     void title_save_records()override{if(spectator_mode)return;update_clocks();auto local_random=state.random;auto bytes=records.save(network.active?local_random:state.random);if(!write_file(save_path("score.dat").c_str(),bytes.data(),u32(bytes.size())))error="Unable to save score.dat";}
@@ -1018,9 +1024,15 @@ void sample_keys(u16 (&out)[3]){
 
 }
 #ifdef EAGLER_NATIVE_TOUCH
-void set_touch_volume(float music, float effects) {
-    launcher_volume={music,effects};
-    if(probe)probe->title_configuration();
+void set_touch_volume(int music,int effects,bool committed) {
+    if(!probe)return;
+    if(committed){
+        probe->settings.music_volume=u8(music);
+        probe->settings.sound_volume=u8(effects);
+    }
+    probe->audio.music_volume=music;
+    probe->audio.effects.master_volume=effects;
+    probe->audio.refresh_volume();
 }
 #endif
 extern "C" {

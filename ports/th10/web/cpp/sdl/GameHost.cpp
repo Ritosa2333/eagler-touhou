@@ -271,6 +271,28 @@ EXPORT("sdl_game_open") Application* sdl_game_open(u32 chinese,u32 seed){
 #endif
     return s.app;
 }
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(!session||!session->app)return;
+    auto& app=*session->app;
+    if(committed){
+        auto& config=app.state.configuration;
+        if(config.music_volume==music&&config.effects_volume==effects)return;
+        config.music_volume=static_cast<std::int8_t>(music);
+        config.effects_volume=static_cast<std::int8_t>(effects);
+        if(app.title&&app.title->value&&app.title->value->screen==4&&app.title->value->phase==2){
+            TitleOptions{*app.title->value,app.title->options}.apply_volume();
+            return;
+        }
+    }
+    auto& manager=session->audio->manager;
+    manager.effects_volume=effects;
+    if(manager.music_volume!=music){
+        manager.music_volume=music;
+        manager.queue_music(8,0,"SetVol");
+    }
+}
+#endif
 EXPORT("sdl_game_close") void sdl_game_close(){sdl_keys_clear();
 #ifdef TH_ENABLE_THPRAC
     ThpracUi::shutdown();

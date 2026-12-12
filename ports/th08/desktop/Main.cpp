@@ -54,7 +54,7 @@ void sdl_ogg_decode_mode(u32);
 const u32* sdl_audio_stats();
 const u32* sdl_music_stats();
 #ifdef EAGLER_NATIVE_TOUCH
-void set_touch_volume(float music, float effects);
+void set_touch_volume(int music,int effects,bool committed);
 #endif
 #ifdef TH08_NATIVE_ROOM
 bool sdl_room_preview();

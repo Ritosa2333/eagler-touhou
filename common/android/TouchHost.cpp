@@ -4,7 +4,7 @@
 #include <jni.h>
 
 namespace {
-void (*volume)(float,float)=nullptr;
+void (*volume)(int,int,bool)=nullptr;
 void call(bool rotate,int music=0,int effects=0,bool fire=false){
     auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     if(!env)return;
@@ -20,9 +20,10 @@ void call(bool rotate,int music=0,int effects=0,bool fire=false){
     env->DeleteLocalRef(type);env->DeleteLocalRef(activity);
 }
 }
-void initialize_android_touch(void (*audio)(float,float)){
+void initialize_android_touch(void (*audio)(int,int,bool)){
     volume=audio;
     eagler::touch::SetCallbacks([](int music,int effects,bool fire){
-        volume(music/100.f,effects/100.f);call(false,music,effects,fire);
-    },[](int music,int effects){volume(music/100.f,effects/100.f);},[]{call(true);});
+        volume(music,effects,true);
+        call(false,music,effects,fire);
+    },[](int music,int effects){volume(music,effects,false);},[]{call(true);});
 }

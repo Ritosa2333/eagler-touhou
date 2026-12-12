@@ -1,3 +1,6 @@
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Title.hpp"
@@ -32,7 +35,12 @@ MenuKeys::MenuKeys(Title& o):MenuMain(o){active_bindings=reinterpret_cast<u16*>(
 const u8* MenuKeys::buttons(){return InputDevices{owner.input}.controller_buttons(0);}
 void MenuKeys::bind_digit(AnmVm& vm,i32 sprite){vm.animation_file->bind_sprite(vm,sprite);}
 MenuOptions::MenuOptions(Title& o):MenuMain(o){settings=reinterpret_cast<TitleAudioSettings*>(&o.state.configuration.music_volume);music_volume=&o.audio.manager.music_volume;effects_volume=&o.audio.manager.effects_volume;effects_gain=&o.audio.manager.effects_gain;}
-void MenuOptions::apply_music_volume(){owner.audio.manager.queue_music(8,0,"SetVol");}
+void MenuOptions::apply_music_volume(){
+    owner.audio.manager.queue_music(8,0,"SetVol");
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+    eagler::audio::launcherVolume.Commit(settings->music,settings->effects);
+#endif
+}
 void MenuOptions::bind_digit(AnmVm& vm,i32 sprite){vm.animation_file->bind_sprite(vm,sprite);}
 MenuScores::MenuScores(Title& o):MenuMain(o){
     scores=&o.scores.data;effects=&o.common.value->effects;rows=&o.common.value->text_animations;spell_difficulties=o.scores.spell_difficulties;unknown_spell_format=o.data.unknown_spell;unlock_sequence=o.data.unlock_sequence;

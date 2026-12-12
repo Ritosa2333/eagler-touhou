@@ -1,5 +1,9 @@
 #pragma once
 
+#include <SDL3/SDL.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #include <charconv>
 #include <cstdlib>
 #include <optional>
@@ -7,12 +11,9 @@
 
 namespace eagler::audio {
 
-// Hosts with a native music setting consume its percentage directly.
-// Other mixers continue to read a linear gain.
-struct LauncherVolume {
-    float music = 1.f;
-    float effects = 1.f;
-
+// One game runtime per process. The title mixer owns the gain curves.
+class LauncherVolume {
+#ifndef EAGLER_NATIVE_TOUCH
     static std::optional<int> Percent(const char* key) {
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
         const char* raw = std::getenv(key);
@@ -29,9 +30,50 @@ struct LauncherVolume {
 #endif
     }
 
-    static LauncherVolume Read() {
-        return {Percent("EAGLER_BGM_VOLUME").value_or(100) / 100.f,
-                Percent("EAGLER_SFX_VOLUME").value_or(100) / 100.f};
+    std::optional<int> music_ = Percent("EAGLER_BGM_VOLUME");
+    std::optional<int> effects_ = Percent("EAGLER_SFX_VOLUME");
+    const std::optional<int> initialMusic_ = music_, initialEffects_ = effects_;
+    const std::optional<int> scope_ = Percent("EAGLER_VOLUME_GLOBAL");
+#endif
+
+public:
+    template<class M, class S>
+    void Load(M& music, S& effects) const {
+#ifdef EAGLER_NATIVE_TOUCH
+        int m, s;
+        if (touch::GetVolumes(m, s)) {
+            music = static_cast<M>(m);
+            effects = static_cast<S>(s);
+        }
+#else
+        if (music_) music = static_cast<M>(*music_);
+        if (effects_) effects = static_cast<S>(*effects_);
+#endif
+    }
+
+    void Commit(int music, int effects) {
+#ifdef EAGLER_NATIVE_TOUCH
+        touch::SetVolumes(music, effects);
+#else
+        if (music == music_ && effects == effects_) return;
+        if (!initialMusic_ || !initialEffects_ || !scope_ || *scope_ > 1) return;
+        // Publish both channels together, even on a change back to the initial value.
+        char data[128];
+        const int length = SDL_snprintf(data, sizeof(data),
+            "{\"global\":%d,\"initial\":%d,\"initialSfx\":%d,\"bgmVolume\":%d,\"sfxVolume\":%d}",
+            *scope_, *initialMusic_, *initialEffects_, music, effects);
+        constexpr auto path = ".eagler-volume.json";
+        constexpr auto temp = ".eagler-volume.json.tmp";
+        auto* file = SDL_IOFromFile(temp, "wb");
+        const bool written = file && SDL_WriteIO(file, data, length) == size_t(length);
+        if (!file || !SDL_CloseIO(file) || !written || !SDL_RenamePath(temp, path)) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Saving volumes: %s", SDL_GetError());
+            return;
+        }
+        music_ = music;
+        effects_ = effects;
+#endif
     }
 };
+inline LauncherVolume launcherVolume;
 }
