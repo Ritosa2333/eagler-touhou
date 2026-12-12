@@ -88,6 +88,7 @@ bool NetplayRuntime::InitialInputsReady()const{
 bool NetplayRuntime::Pump(bool ready){
     if(!network_)return error_.empty();now_ms_=clock_us()/1000;
 #ifdef TH15_NATIVE_ROOM
+    transport_.SetAdaptiveRouteActive(ready&&CanStart()&&!ReadOnly()&&!retired_&&!local_results_);
     transport_.Pump();
 #endif
     if(spectator_&&!local_results_)return DrainSpectator();

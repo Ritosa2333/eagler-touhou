@@ -28,7 +28,7 @@ eagler::io::NativeRuntime runtime;
 
 struct Options {
     std::string room,replay,frame_times;
-    unsigned scale=1;
+    unsigned scale=2;
     bool uncapped=false;
 };
 
@@ -48,8 +48,9 @@ bool parse(Options& options,int argc,char** argv){
         }
         if(++i==argc)return false;
         const std::string_view value(argv[i]);
-        if(option=="--data-dir")paths::assets=value;
-        else if(option=="--save-dir")paths::saves=value;
+        if(option=="--data-dir"||option=="--content")paths::assets=value;
+        else if(option=="--save-dir"||option=="--save")paths::saves=value;
+        else if(option=="--language-pack")paths::language=value;
         else if(option=="--font")paths::gothic=value;
         else if(option=="--font-map")paths::mapping=value;
         else if(option=="--unifont")paths::unifont=value;
@@ -315,7 +316,7 @@ int main(int argc,char** argv){
     Options options;
     if(!parse(options,argc,argv)){
         std::fputs("th15-mp [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-            "[--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
+            "[--language-pack DIR] [--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
         return 2;
     }
     try{

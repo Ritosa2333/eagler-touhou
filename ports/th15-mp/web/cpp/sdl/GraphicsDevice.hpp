@@ -27,7 +27,7 @@ public:
     bool initialize();
     void draw_startup_branding(u32 tint);
     void release_startup_branding();
-    bool preload(AnmResource&,bool low_color=false);
+    bool preload(AnmResource&,bool low_color=false,const AnmResource* atlas=nullptr);
     void unload(const AnmResource&);
     u32 texture(const AnmResource&,u32)override;
     TextureImage* pixels(u32 handle){auto it=textures.find(handle);return it==textures.end()?nullptr:&it->second.image;}
