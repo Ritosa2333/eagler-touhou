@@ -1,6 +1,4 @@
-// Standalone deterministic storage workload, not a phone/game FPS claim.
-// g++ -std=c++17 -O2 -Isrc tests/rollback-journal-benchmark.cpp \
-//     src/netplay/RollbackJournal.cpp -o rollback-journal-benchmark
+// Build from common/ with -Iinclude and core/netplay/RollbackJournal.cpp.
 // Pass --require-zero-alloc to enforce allocation-free warmed history reuse.
 #include <eagler/netplay/RollbackJournal.hpp>
 

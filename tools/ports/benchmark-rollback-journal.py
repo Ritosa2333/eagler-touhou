@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible same-compiler before/after journal benchmark.
 
-Read the baseline directly from Git and compile via stdin. No checkout, source
-replacement, worktree copy, or dependence on an old anonymous executable.
-Measures storage workloads only; never interprets these numbers as game FPS.
+Compare storage workloads using a historical journal and the current common source.
 """
 from __future__ import annotations
 
@@ -16,14 +14,39 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent.parent / "tools/build"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
 from emscripten_sdk import cpp_command
-COMMON = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT.parent.parent / "common"))
+COMMON = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT / "common"))
 
 
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8")
+
+
+def baseline(revision: str, directory: Path) -> tuple[Path, Path]:
+    # Old game repositories stored both files together. Common has kept the
+    # public header under include/ across both implementation layouts.
+    paths = set(git("ls-tree", "-r", "--name-only", revision).splitlines())
+    for prefix in ("common/", ""):
+        for folder in ("core", "src"):
+            unit = f"{prefix}{folder}/netplay/RollbackJournal.cpp"
+            if unit not in paths:
+                continue
+            header = f"{prefix}include/eagler/netplay/RollbackJournal.hpp"
+            if header not in paths:
+                header = unit[:-3] + "hpp"
+            files = {f"{folder}/netplay/RollbackJournal.cpp": unit,
+                     "include/eagler/netplay/RollbackJournal.hpp": header}
+            for backend in ("platform/JournalMemory.hpp", "platform/web/netplay/JournalCopy.inc"):
+                if prefix + backend in paths:
+                    files[backend] = prefix + backend
+            for name, path in files.items():
+                target = directory / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(git("show", f"{revision}:{path}"), encoding="utf-8")
+            return directory / folder / "netplay/RollbackJournal.cpp", directory / "include"
+    raise ValueError(f"no rollback journal in {revision}")
 
 
 def main() -> int:
@@ -36,44 +59,28 @@ def main() -> int:
     if args.repeats < 1 or args.repeats > 20:
         parser.error("repeats must be in 1..20")
     revision = git("rev-parse", "--verify", args.before_ref).strip()
-    bench = (ROOT / "tests/rollback-journal-benchmark.cpp").read_text(encoding="utf-8")
-    bench = bench.replace('#include "netplay/RollbackJournal.hpp"', '')
-    bench = bench.replace('#include <eagler/netplay/RollbackJournal.hpp>', '')
-    sources = {}
-    for label in ("before", "after"):
-        def read(name: str) -> str:
-            path = f"src/netplay/RollbackJournal.{name}"
-            if label == "before":
-                return git("show", f"{revision}:{path}")
-            common = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT.parent.parent / "common"))
-            current = common / ("include/eagler/netplay/RollbackJournal.hpp" if name == "hpp"
-                                else "core/netplay/RollbackJournal.cpp")
-            source = current.read_text(encoding="utf-8")
-            # The standalone benchmark concatenates this source in a temporary
-            # directory, so resolve private includes against their owner.
-            return source.replace('"../../platform/JournalMemory.hpp"',
-                                  f'"{(common / "platform/JournalMemory.hpp").resolve().as_posix()}"')
-        journal_cpp = read("cpp").replace('#include "RollbackJournal.hpp"', '')
-        journal_cpp = journal_cpp.replace('#include <eagler/netplay/RollbackJournal.hpp>', '')
-        sources[label] = (read("hpp").replace("#pragma once", "") + "\n" +
-                          journal_cpp + "\n" + bench)
-
+    bench = COMMON / "testkit/rollback-journal-benchmark.cpp"
     env = os.environ.copy()
     if args.toolchain == "wasm":
-        compiler, env = cpp_command(ROOT.parent.parent)
+        compiler, env = cpp_command(ROOT)
     else:
         compiler = [os.environ.get("CXX", "g++")]
     report = {"baseline_revision": revision, "toolchain": args.toolchain,
               "compiler": subprocess.check_output([*compiler, "--version"], cwd=ROOT, env=env, text=True).splitlines()[0],
               "flags": "-std=c++17 -O2", "runs": [], "summary": {}}
-    with tempfile.TemporaryDirectory(prefix="th06-journal-bench-") as directory:
+    with tempfile.TemporaryDirectory(prefix="journal-bench-") as directory:
         binaries = {}
-        for label, source in sources.items():
+        sources = {
+            "before": baseline(revision, Path(directory)),
+            "after": (COMMON / "core/netplay/RollbackJournal.cpp", COMMON / "include"),
+        }
+        for label, (source, include) in sources.items():
             output = Path(directory) / (label + (".cjs" if args.toolchain == "wasm" else ".exe"))
-            command = [*compiler, "-std=c++17", "-O2", "-x", "c++", "-", "-o", str(output)]
+            command = [*compiler, "-std=c++17", "-O2", "-I", str(include),
+                       "-I", str(include / "eagler/netplay"), str(source), str(bench), "-o", str(output)]
             if args.toolchain == "wasm":
                 command += ["-sENVIRONMENT=node", "-sALLOW_MEMORY_GROWTH=1"]
-            subprocess.run(command, input=source, text=True, cwd=ROOT, env=env, check=True, timeout=120)
+            subprocess.run(command, cwd=ROOT, env=env, check=True, timeout=120)
             binaries[label] = ["node", str(output)] if args.toolchain == "wasm" else [str(output)]
         for repeat in range(args.repeats):
             for label in (("before", "after") if repeat % 2 == 0 else ("after", "before")):
