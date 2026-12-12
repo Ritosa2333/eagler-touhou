@@ -9,7 +9,7 @@ test('failed original sound setup releases its context, node and worker',async()
   globalThis.AudioWorkletNode=class {constructor(){this.port={};}connect(){}disconnect(){calls.push('disconnect');}};
   globalThis.Worker=class {terminate(){calls.push('terminate');}};
   try{
-    await assert.rejects(OriginalSfx.create('th02',{find(){throw Error('missing driver');}}),/missing driver/);
+    await assert.rejects(OriginalSfx.create({driver:'TEST/PMD.COM'},{find(){throw Error('missing driver');}}),/missing driver/);
     assert.deepEqual(calls,['terminate','disconnect','close']);
   }finally{for(const [key,value] of Object.entries(old)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });
@@ -17,7 +17,7 @@ test('failed original sound setup releases its context, node and worker',async()
 test('a rejected worklet module closes the newly created audio context',async()=>{
   const old=globalThis.AudioContext;let closed=false;
   globalThis.AudioContext=class {constructor(){this.audioWorklet={addModule:async()=>{throw Error('worklet unavailable');}};}async resume(){}async close(){closed=true;}};
-  try{await assert.rejects(OriginalSfx.create('th04',{}),/worklet unavailable/);assert.equal(closed,true);}
+  try{await assert.rejects(OriginalSfx.create({driver:'TEST/PMD.COM'},{}),/worklet unavailable/);assert.equal(closed,true);}
   finally{if(old===undefined)delete globalThis.AudioContext;else globalThis.AudioContext=old;}
 });
 
@@ -26,7 +26,7 @@ test('a pending audio resume does not block startup or cleanup',async()=>{
   const old=globalThis.AudioContext;let closed=false;
   globalThis.AudioContext=class {constructor(){this.audioWorklet={addModule:async()=>{throw Error('worklet unavailable');}};}resume(){return new Promise(()=>{});}async close(){closed=true;}};
   try{
-    await Promise.race([assert.rejects(OriginalSfx.create('th03',{}),/worklet unavailable/),new Promise((_,reject)=>setTimeout(()=>reject(Error('startup blocked on resume')),100))]);
+    await Promise.race([assert.rejects(OriginalSfx.create({driver:'TEST/PMD.COM'},{}),/worklet unavailable/),new Promise((_,reject)=>setTimeout(()=>reject(Error('startup blocked on resume')),100))]);
     assert.equal(closed,true);
   }finally{if(old===undefined)delete globalThis.AudioContext;else globalThis.AudioContext=old;}
 });

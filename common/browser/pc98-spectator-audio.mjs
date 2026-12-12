@@ -32,11 +32,11 @@ export function createPc98SpectatorAudio(game,music,onError=()=>{},source){
       loading??=(async()=>{
         if(source==='native'){const {LocalAudio}=await load(paths.native);native=new LocalAudio();if(music==='none'){native.track=async()=>{};native.prewarm=()=>{};}await native.unlock();context=native.context;}
         else{
-          const fat=await disk(settings),[{OriginalSfx},{PmdPlayer},{extractOriginalPmd},{LocalBgm}]=await Promise.all([
-            load('./original-sfx.mjs'),load('./pmd-player.mjs'),load('./pmd-archives.mjs'),load(paths.bgm)]);
+          const fat=await disk(settings),[{OriginalSfx},{PmdPlayer},{extractOriginalPmd},{LocalBgm},{audioSource}]=await Promise.all([
+            load('./original-sfx.mjs'),load('./pmd-player.mjs'),load('./pmd-archives.mjs'),load(paths.bgm),load('./pmd-source.mjs')]);
           context=new AudioContext({sampleRate:44100,latencyHint:'interactive'});await context.resume();
-          const [effects,engine]=await Promise.all([OriginalSfx.create('th'+game,fat),PmdPlayer.prepare(context,new URL('./',import.meta.url))]);sfx=effects;
-          bgm=new LocalBgm(context,()=>{});bgm.pmd={tracks:extractOriginalPmd('th'+game,fat),engine};bgm.setVolume(music==='none'?0:.7);
+          const [effects,engine]=await Promise.all([OriginalSfx.create(audioSource,fat),PmdPlayer.prepare(context,new URL('./',import.meta.url))]);sfx=effects;
+          bgm=new LocalBgm(context,()=>{});bgm.pmd={tracks:extractOriginalPmd(audioSource,fat),engine};bgm.setVolume(music==='none'?0:.7);
           await bgm.load({...settings,warmOpening:false});sfx.sequence=sequence;
         }
         if(closed){this.stop();return;}ready=true;for(const event of commands.splice(0))apply(event);appliedMuted=null;this.mode(muted);

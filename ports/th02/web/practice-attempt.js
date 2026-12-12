@@ -1,3 +1,4 @@
+import {audioSource} from './pmd-source.mjs';
 import {loadPracticeResources,installPractice} from './practice-assets.js';
 import {createBrowserSoloRecorder} from './replay/external-recorder.js';
 import {restoreExternalReplayDisk} from './replay/external-codec.js';
@@ -49,9 +50,9 @@ export function createSoloAttempt({canvas,practice,settings,replay=null,standby=
       mark('disk');
       if(audioMode==='independent'){
         const music=attempt.music=new SoloMusic(text=>emit('onStatus',text));
-        music.player.pmd={tracks:extractOriginalPmd('th02',new Fat12(data)),engine:await PmdPlayer.prepare(music.context,import.meta.url)};
+        music.player.pmd={tracks:extractOriginalPmd(audioSource,new Fat12(data)),engine:await PmdPlayer.prepare(music.context,import.meta.url)};
         const fat=new Fat12(data),bridge=replay?fat.find('HUMAROKU/WEBMUSIC.COM',{optional:true}):undefined;
-        if(!replay||bridge!==undefined&&fat.read(bridge).length===883){attempt.sfx??=await OriginalSfx.create('th02',fat);music.sfx=attempt.sfx;}
+        if(!replay||bridge!==undefined&&fat.read(bridge).length===883){attempt.sfx??=await OriginalSfx.create(audioSource,fat);music.sfx=attempt.sfx;}
         // No background audio, including boot/title commands.
         music.suspend();
         if(replay)await music.attachReplay(data);else await music.install(data,'HUMAROKU');

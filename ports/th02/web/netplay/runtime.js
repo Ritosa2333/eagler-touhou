@@ -1,3 +1,4 @@
+import {audioSource} from '../pmd-source.mjs';
 import {prepareHud,stockSlots,bossResistance} from './challenge.mjs';
 import {installBossResistance,updateBossResistance} from '../pc98-boss-resistance.mjs';
 import {installChallengeHud} from '../pc98-challenge-hud-install.mjs';
@@ -99,7 +100,7 @@ async function boot(settings){
  if(!/^[a-f0-9]{64}$/.test(entry.sha256)||!Number.isSafeInteger(entry.size)||entry.size<=0)throw Error('TH02 游戏磁盘清单无效');
  const disk=await assetBytes(entry.file,{hash:entry.sha256,size:entry.size,gzip:true});
  const fat=new Fat12(disk),main=fat.find('HUMAROKU/MAIN.EXE');let exe=fat.read(main);
- endingSignatures=endingMusicSignatures(extractOriginalPmd('th02',fat));endingMatches=[];
+ endingSignatures=endingMusicSignatures(extractOriginalPmd(audioSource,fat));endingMatches=[];
  const {emptyHuuhiScores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('HUMAROKU/HUUHI.DAT'),emptyHuuhiScores());
  if(await sha256(exe)!==entry.mainSha256)throw Error('TH02 主程序校验失败');
  const releaseOverlay=(await get('./native-pause-overlay.json')).languages[config.language];

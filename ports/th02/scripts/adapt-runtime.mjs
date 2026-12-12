@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {installPc98Pmd} from '../../../tools/build/pc98-pmd.mjs';
 import {createHash} from 'node:crypto';
 export async function adaptRuntime({patch,replaceOnce,output,port,web,runtime,repo,files,readInput}){
-await installPc98Pmd(repo,output,runtime);
+await installPc98Pmd(repo,output,runtime,resolve(port,'scripts/pmd-source.mjs'));
 await patch('solo.js',text=>{
   text=replaceOnce(text,'function release(){','function release(){globalThis.__eaglerPC98Input.releaseGameplay();','release managed keys');
   text=replaceOnce(text,"let bits=enabled?keyboardBits(keys,'solo')|padBits(navigator.getGamepads?.()[Number($('gamepad').value)],'solo'):0;",'let bits=enabled?globalThis.__eaglerPC98Input.sample({play:readSoloState()?.mode===1&&!readSoloState()?.hit}):0;','solo input');
@@ -93,7 +93,7 @@ await patch('netplay/runtime.html',text=>replaceOnce(text,'<script>','<script ty
 for(const name of await files(resolve(port,'web'))) if(/^managed-[^/]+\.(?:mjs|js)$/.test(name)&&!name.endsWith('-api.js')) { await copyFile(resolve(port,'web',name),resolve(output,name)); runtime.push(name); }
 {
   const path=resolve(output,'netplay/runtime.json'), manifest=JSON.parse(await readFile(path,'utf8'));
-  for(const name of ['managed-rescue-sound.mjs','managed-rapid-fire.mjs','managed-bomb-background.mjs','managed-gameover.mjs','netplay/ending-music.js','netplay/bonus-confirm.js','pmd-archives.mjs'])manifest.assets[name]=createHash('sha256').update(await readFile(resolve(output,name))).digest('hex');
+  for(const name of ['managed-rescue-sound.mjs','managed-rapid-fire.mjs','managed-bomb-background.mjs','managed-gameover.mjs','netplay/ending-music.js','netplay/bonus-confirm.js','pmd-archives.mjs','pmd-source.mjs'])manifest.assets[name]=createHash('sha256').update(await readFile(resolve(output,name))).digest('hex');
   await writeFile(path,JSON.stringify(manifest,null,2)+'\n');
 }
 for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/families/pc98',source),resolve(output,target));runtime.push(target);}

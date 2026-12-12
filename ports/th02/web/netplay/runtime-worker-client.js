@@ -1,3 +1,4 @@
+import {audioSource} from '../pmd-source.mjs';
 import {Fat12} from '../solo-fat12.js';
 import {extractOriginalPmd} from '../pmd-archives.mjs';
 import {PmdPlayer} from '../pmd-player.mjs';
@@ -42,7 +43,7 @@ function draw(){
  finally{releaseFrame(frame);}
 }
 function prepareMusic(){
- if(!musicTask&&!musicError)musicTask=Promise.resolve().then(async()=>{bgm=new LocalBgm(context,()=>{});bgm.pmd={tracks:extractOriginalPmd('th02',fat),engine:pmd};bgm.setVolume(volume);await bgm.load({warmOpening:false});if(stopped)return;bgm.warmOriginal(`stage${settings.stage??0}-m86`);for(const [ax,name]of pendingMusic.splice(0))bgm.commandTrack(ax,name);}).catch(e=>{musicError=e.message;});
+ if(!musicTask&&!musicError)musicTask=Promise.resolve().then(async()=>{bgm=new LocalBgm(context,()=>{});bgm.pmd={tracks:extractOriginalPmd(audioSource,fat),engine:pmd};bgm.setVolume(volume);await bgm.load({warmOpening:false});if(stopped)return;bgm.warmOriginal(`stage${settings.stage??0}-m86`);for(const [ax,name]of pendingMusic.splice(0))bgm.commandTrack(ax,name);}).catch(e=>{musicError=e.message;});
  return musicTask;
 }
 function music(event){
@@ -77,7 +78,7 @@ async function load(config){
  const audioLoading=(async()=>{
  const patch=await (await fetch(new URL('../local-patch.json',import.meta.url))).json(),entry=patch.disks[config.language];
  fat=new Fat12(await assetBytes(entry.file,{hash:entry.sha256,size:entry.size,gzip:true}));
- [sfx,pmd]=await Promise.all([OriginalSfx.create('th02',fat),PmdPlayer.prepare(context,new URL('../',import.meta.url))]);
+ [sfx,pmd]=await Promise.all([OriginalSfx.create(audioSource,fat),PmdPlayer.prepare(context,new URL('../',import.meta.url))]);
  if(stopped){sfx.dispose();throw Error('TH02 Worker 已停止');}
  void prepareMusic();
  })();

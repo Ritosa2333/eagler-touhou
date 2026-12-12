@@ -1,7 +1,7 @@
 import {extractOriginalEffectBank} from './pmd-archives.mjs';
 
 export class OriginalSfx {
-  static async create(game,fat){
+  static async create(source,fat){
     let context;try{context=new AudioContext({sampleRate:44100,latencyHint:'interactive'});}catch{context=new AudioContext();}
     let node,worker;
     try{
@@ -12,10 +12,9 @@ export class OriginalSfx {
       node=new AudioWorkletNode(context,'pc98-original-effects',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});
       node.connect(context.destination);
       worker=new Worker(new URL('./sfx-worker.mjs',import.meta.url),{type:'module'});
-      const instance=new OriginalSfx(context,node,worker,game);
-      const folder={th02:'HUMAROKU',th03:'YUMEZIKU',th04:'GENSO'}[game];
-      const driver=fat.read(fat.find(folder+'/PMD.COM'));
-      const bank=extractOriginalEffectBank(game,fat).bytes;
+      const instance=new OriginalSfx(context,node,worker,source.effectInterval);
+      const driver=fat.read(fat.find(source.driver));
+      const bank=extractOriginalEffectBank(source,fat).bytes;
       const {sfxDriver:fixture}=await import('./sfx-driver.mjs');
       const response=await fetch(new URL('vendor/dosbox-x/wdosbox-x-rollback.wasm',import.meta.url));
       if(!response.ok)throw Error(`音效引擎加载失败 (${response.status})`);
@@ -32,13 +31,15 @@ export class OriginalSfx {
       throw error;
     }
   }
-  constructor(context,node,worker,game){this.context=context;this.node=node;this.worker=worker;this.game=game;this.lastShot=-Infinity;this.played=0;this.peak=0;this.sequence=0;this.status='原版 FM 音效';
+  constructor(context,node,worker,interval){this.context=context;this.node=node;this.worker=worker;this.interval=interval;this.lastEffect=-Infinity;this.played=0;this.peak=0;this.sequence=0;this.status='原版 FM 音效';
     node.port.onmessage=({data})=>{this.peak=Math.max(this.peak,data.peak);};}
   command(ax){if((ax>>>8)===12)this.play(ax&255);}
   play(id){
-    // TH02's SE 1 is the original shot sound. Full-rate fire can request it
-    // every frame; space out playback without changing the game's shots.
-    if(this.game==='th02'&&id===1){const now=this.context.currentTime;if(now-this.lastShot<0.12)return;this.lastShot=now;}
+    if(this.interval?.id===id){
+      const now=this.context.currentTime;
+      if(now-this.lastEffect<this.interval.seconds)return;
+      this.lastEffect=now;
+    }
     this.worker.postMessage({type:'effect',id});this.played++;
   }
   confirm({sequence,ring}){const count=(sequence-this.sequence)&65535;for(let i=0;i<count;i++)this.play(ring[(this.sequence+i)&7]);this.sequence=sequence;}

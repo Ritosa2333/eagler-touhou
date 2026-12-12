@@ -47,7 +47,7 @@ const staging=await mkdtemp(resolve(cache,'build-')),output=resolve(staging,'bui
 try {
 await mkdir(output,{recursive:true});await mkdir(content,{recursive:true});
 const runtime=[], payload=[], entries=[];let offset=0;
-await installPc98Pmd(repo,output,runtime);
+await installPc98Pmd(repo,output,runtime,resolve(port,'scripts/pmd-source.mjs'));
 for(const item of input) {
   const bytes=await readInput(item.path);
   if(/^bgm\/akyu\/\d{2}\.opus$/.test(item.path)) {
