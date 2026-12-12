@@ -25,7 +25,9 @@ test('TH11 enemy construction and script globals preserve original values, preci
   for(const [dest,offset]of [[0x4a5744,0x24],[0x4a5720,0x28],[0x4a5710,0x2c],[0x4a5714,0x30]])m.write(dest,w.subarray(offset,offset+4));m.write(nm+0x10,w.subarray(0x34,0x40));m.write(nm+0x70,w.subarray(0x40,0x44));
   const si=(random()<<16)>>16;memory(c,sprite,4).set(u32(si));const sb=Buffer.alloc(2);sb.writeInt16LE(si);m.write(vm+0x3a2,sb);
   for(let id=-10002;id<=-9928;++id){
-   m.write(idp,u32(id));m.resetThreadFPU();m.call(wf);const expected=Buffer.from(m.bytes(out,8)).readDoubleLE(),actual=c.enemy_variable(f,id,1);assert.equal(actual,expected,`float ${example}/${id}`);++checks;
+   m.write(idp,u32(id));m.resetThreadFPU();
+   if(id===-9998||id===-9987)m.reg('FPCW',0x007f);
+   m.call(wf);const expected=Buffer.from(m.bytes(out,8)).readDoubleLE(),actual=c.enemy_variable(f,id,1);assert.equal(actual,expected,`float ${example}/${id}`);++checks;
    const ni=m.call(0x416ee0,{ecx:n,args:[id]})|0;assert.equal(c.enemy_variable(f,id,0),ni,`integer ${example}/${id}`);++checks;
    for(const kind of[2,3]){const nr=m.call(kind===2?0x4173a0:0x4179b0,{ecx:n,args:[id]}),cr=c.enemy_variable(f,id,kind);let expected=0;if(nr>=n&&nr<n+SIZE)expected=p+nr-n;else if(nr>=nb&&nr<nb+SIZE)expected=boss+nr-nb;else if(nr>=nm+0x10&&nr<nm+0x1c)expected=world+0x34+nr-(nm+0x10);assert.equal(cr,expected,`reference ${kind}/${id}`);++refChecks;}
    assert.deepEqual(Buffer.from(memory(c,world,8)),Buffer.from(m.bytes(0x4c2f00,8)),`rng ${example}/${id}`);

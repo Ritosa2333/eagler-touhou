@@ -91,6 +91,7 @@ public:
     bool return_to_title();
     bool start_stage(GameResources& source, u32 stage);
     bool draw(AnmRenderer& renderer,AsciiText* overlay=nullptr);
+    void skip_draw();
     bool ready() const noexcept { return error.empty() && state.stage!=0; }
     bool battle_callbacks_attached() const noexcept { return battle_attached; }
     const char* phase_name() const noexcept;

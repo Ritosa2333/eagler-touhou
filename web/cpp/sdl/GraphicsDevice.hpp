@@ -17,7 +17,7 @@ public:
     touhou::sdl::Renderer backend{10,resolve,this};
     static constexpr u32 screen=1,depth=2;
     std::string error;
-    bool initialize();
+    bool initialize(bool unsynchronized=false);
     void draw_startup_branding(u32 tint);
     void release_startup_branding();
     bool preload(AnmResource&,bool low_color=false);

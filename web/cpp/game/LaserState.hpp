@@ -55,7 +55,7 @@ struct LaserWorld {
     virtual bool boss_position(Vec3&){return false;}
     virtual bool cut_infinite(LaserInfinite&,Vec3,Vec3,bool,bool){return false;}
 };
-struct AnmRenderer;
+class AnmRenderer;
 bool laser_line_initialize(LaserLine&,const LaserLineParameters&,AnmResource&,AnmEnvironment&,LaserWorld&,u16 file_id=0);
 bool laser_line_appearance(LaserLine&,i32,AnmResource&,AnmEnvironment&,u16 file_id=0);
 i32 laser_line_update(LaserLine&,AnmEnvironment&,LaserWorld&);

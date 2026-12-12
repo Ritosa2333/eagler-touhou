@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EnemyCommands.hpp"
 #include "SpellController.hpp"
 #include "ScreenShake.hpp"
@@ -8,7 +9,7 @@
 #include "PracticeConfig.hpp"
 namespace th11 {
 namespace {
-template<class T>T& destination(T* p){if(!p)__builtin_trap();return *p;}
+template<class T>T& destination(T* p){if(!p)eagler::compiler::Trap();return *p;}
 i32 drop_type(i32 type,u32 flags){if(flags&0x80000){if(type==1)return 10;if(type==4)return 11;}return type;}
 u32 rank_index(i32 rank){return rank>=600?4:rank>=200?3:rank>=-200?2:rank>=-400?1:0;}
 }

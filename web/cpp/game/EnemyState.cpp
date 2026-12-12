@@ -64,8 +64,12 @@ double EnemyGlobals::floating(i32 id){
     if(auto* p=integer_reference(id))return *p;if(auto* p=float_reference(id))return *p;
     switch(id){
     case -10000:return environment.rng().next32();case -9999:return environment.rng().unit();
-    case -9998:return float(double(environment.rng().signed_unit())*3.1415927410125732421875);
-    case -9987:return environment.rng().signed_unit();
+    case -9998:case -9987:{
+        // The retail x87 path rounds the scaled RNG value before subtracting one.
+        const float scaled=float(double(environment.rng().next32())*0x1p-31);
+        const float signed_value=float(double(scaled)-1);
+        return id==-9998?float(double(signed_value)*3.1415927410125732421875):signed_value;
+    }
     case -9997:case -9977:return enemy.current.position.x;case -9996:case -9976:return enemy.current.position.y;
     case -9995:case -9975:return enemy.absolute.position.x;case -9994:case -9974:return enemy.absolute.position.y;
     case -9993:case -9973:return enemy.relative.position.x;case -9992:case -9972:return enemy.relative.position.y;

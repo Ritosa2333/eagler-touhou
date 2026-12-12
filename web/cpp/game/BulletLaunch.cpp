@@ -15,8 +15,13 @@ bool bullet_launch(const BulletEmitter& e,i32 index,i32 layer,float aim,Rng& rng
         angle=float(double(e.angle)+angle);break;
     case 2:case 3:{
         if(e.aim==2)angle=float(double(aim)+0.);
-        const float ring=float(double(index)*tau/e.count+angle);
-        angle=float(double(e.spread)*layer+e.angle+ring);break;
+        // The retail x87 circular pattern rounds each step to single precision.
+        const float turn=float(double(index)*tau);
+        const float ring_offset=float(double(turn)/e.count);
+        const float ring=float(double(ring_offset)+angle);
+        const float layer_offset=float(double(e.spread)*layer);
+        const float offset=float(double(layer_offset)+e.angle);
+        angle=float(double(offset)+ring);break;
     }
     case 4:case 5:{
         if(e.aim==4)angle=float(double(aim)+0.);

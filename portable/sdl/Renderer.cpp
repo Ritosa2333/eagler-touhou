@@ -9,9 +9,9 @@
 #else
 #include <eagler/presentation/SdlGlesClipControl.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
-#include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #endif
 #include <algorithm>
@@ -73,20 +73,24 @@ bool equal(const State& a,const State& b,bool world=false){
 Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
-bool Renderer::initialize(){
+bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
 #if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
  if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
 #endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow("Touhou 11",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ SDL_WindowFlags flags=SDL_WINDOW_OPENGL;
+#ifdef __ANDROID__
+ flags|=SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+ window=SDL_CreateWindow("Touhou 11",640,480,flags);if(!window){failure=SDL_GetError();return false;}
 #ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
 #endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
- if(!eagler::presentation::ConfigureSwapSynchronization()){
+ if(!eagler::presentation::ConfigureSwapSynchronization(unsynchronized)){
      failure=SDL_GetError();
      return false;
  }
@@ -145,10 +149,10 @@ void Renderer::uniform(int i,int n,const float* p){auto& u=program->uniforms[i];
 void Renderer::integer(int i,int n){auto& u=program->uniforms[i];if(u.location<0)return;float f=float(n);if(u.count==1&&u.value[0]==f)return;u.count=1;u.value[0]=f;glUniform1i(u.location,n);}
 u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 minimum){
  glBindBuffer(target,s.id);stats.vertexUploadBytes+=count;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
  // Replace the backing store for each submitted batch. Updating successive
  // subranges while previous draws still reference the store stalls some mobile
- // WebGL drivers. Draw order, vertex bytes and simulation are unchanged.
+ // GL drivers.
  glBufferData(target,count,bytes,GL_STREAM_DRAW);stats.bufferReplacements++;return 0;
 #else
  u32 offset=(s.used+3)&~3u;
@@ -313,19 +317,22 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
 }
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
 bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
-#ifdef EAGLER_NATIVE_TOUCH
- const auto viewport=eagler::presentation::SdlGameViewport(window);
- const int top=viewport.drawableHeight-viewport.y;
- glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
- glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,GL_COLOR_BUFFER_BIT,GL_LINEAR);
- eagler::touch::Render(window);
- drawState=DrawStateCache{};
-#else
- glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
-#endif
 #ifdef __EMSCRIPTEN__
+ glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
  SDL_GL_SwapWindow(window);
 #else
+ const auto viewport=eagler::presentation::SdlGameViewport(window);
+ const auto top=viewport.drawableHeight-viewport.y;
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+ glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,
+     GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ drawState=DrawStateCache{};
+#ifdef EAGLER_NATIVE_TOUCH
+ eagler::touch::Render(window);
+ // The shared UI uses its own program, vertex array and texture bindings.
+ currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#endif
  if(!SDL_GL_SwapWindow(window)){
   failure=SDL_GetError();
   return false;

@@ -1,9 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {resolve} from 'node:path';
 import {core,oracle,memory,report,root} from './helpers.mjs';import {animationOracle} from './anm-oracle.mjs';
-import {normalizeAnimation,firstDifference} from './shot-oracle.mjs';
+import {normalizeAnimation,firstDifference,useRetailShotPrecision} from './shot-oracle.mjs';
 test('TH11 player shots resolve enemy hits, effects, damage areas and scoring exactly',async()=>{
  const c=await core(),m=await oracle(),o=animationOracle(m);let states=0,animations=0,cases=0,spawns=0,areas=0;
+ useRetailShotPrecision(m);
  let sounds=[];m.replace(0x44a260,'shot sound sink',()=>{sounds.push([m.reg('EDI')|0,m.f32(m.reg('ESP')+4)]);return 0;},1);
  const dv=()=>new DataView(c.memory.buffer),put=(p,v)=>dv().setInt32(p,v,true),flt=(p,v)=>dv().setFloat32(p,v,true),read=p=>dv().getUint32(p,true);
  const spawnCallbacks=[0,0x434e20,0x435210,0x435250],updateCallbacks=[0,0x434e30,0x4352a0,0x435330];

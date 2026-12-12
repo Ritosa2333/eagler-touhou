@@ -31,7 +31,7 @@ test('TH11 Reimu-B bullet conversion matches original filtering, angles and call
     b.writeInt32LE(26,0x464);b.writeInt32LE(27,0x468);b.writeFloatLE(27.5,0x46c);b.writeUInt32LE(i%2,0x474);
     const p=c.bm_bullet(f,i);memory(c,p,0x910).set(b);if(i%2)put(p+0x470,c.bm_data(f,0));b.writeUInt32LE(i%2?0x4a7948:0,0x470);m.write(manager+0x64+i*0x910,b);
    }
-   events=[];m.reg('EBX',+reward);m.call(0x40b210,{args:[origin,bits(radius)]});
+   events=[];m.reg('FPCW',0x007f);m.reg('EBX',+reward);m.call(0x40b210,{args:[origin,bits(radius)]});
    assert.equal(c.bm_convert_area(f,center,radius,+reward,flags,id),1);
    for(let i=0;i<2000;++i){const a=normalize(memory(c,c.bm_bullet(f,i),0x910)),b=normalize(m.bytes(manager+0x64+i*0x910,0x910));assert.equal(firstDifference(a,b),'',`case ${sample} bullet ${i}`);++checks;}
    const ep=c.bm_cancel_events(f),dv=view(),actual=Array.from({length:c.bm_cancel_event_count(f)},(_,i)=>{const p=ep+i*32;return[dv.getInt32(p,true),dv.getInt32(p+4,true),...Array.from({length:3},(_,j)=>dv.getFloat32(p+8+j*4,true)),dv.getUint32(p+20,true),dv.getFloat32(p+24,true),dv.getFloat32(p+28,true)];});

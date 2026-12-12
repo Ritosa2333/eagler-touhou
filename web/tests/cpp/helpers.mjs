@@ -13,6 +13,12 @@ export const memory=(c,p,n)=>new Uint8Array(c.memory.buffer,p,n);
 export async function oracle(){
  const bytes=readFileSync(resolve(root,target.executable));if(sha(bytes)!==target.sha256)throw Error('TH11 target hash mismatch');
  const m=await NativeMachine.create(bytes,{wasmBinary:readFileSync(resolve(root,'reference/native/unicorn-bounded.wasm'))});m.resetThreadFPU();
+ // Use the retail precision for these routines inside the comparison fixtures.
+ for(const [start,ends] of [[0x4090f3,[0x40912a]],[0x435480,[0x4354b1,0x4354d3,0x4354e2]],[0x459748,[0x459760]]]){
+  let callerPrecision;
+  m.hooks.push(m.cpu.hook_add(m.uc.HOOK_CODE,()=>{callerPrecision=m.reg('FPCW');m.reg('FPCW',0x007f);},null,start,start));
+  for(const end of ends)m.hooks.push(m.cpu.hook_add(m.uc.HOOK_CODE,()=>m.reg('FPCW',callerPrecision),null,end,end));
+ }
  m.replace(0x460192,'malloc',()=>m.allocate(m.u32(m.reg('ESP')+4)));
  m.replace(0x45fc3b,'free',()=>0);
  m.replace(0x46d630,'memcpy',()=>{const p=m.u32(m.reg('ESP')+4),q=m.u32(m.reg('ESP')+8),n=m.u32(m.reg('ESP')+12);m.write(p,m.bytes(q,n));return p;});
