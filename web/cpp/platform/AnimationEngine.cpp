@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
 #include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
@@ -97,6 +100,17 @@ bool AnimationEngine::present(AnmVm& copy,const AnmVm& source) const{
 extern "C" void sdl_startup_branding_draw(unsigned tint);
 #endif
 void AnimationEngine::draw(AnmVm& vm){
+#ifdef __ANDROID__
+    if(playerfront::active&&playerfront::pass==playerfront::Base&&vm.id&&playerfront::focusID){
+        auto* node=&vm.child_node;
+        while(node->previous)node=node->previous;
+        if(vm.id==playerfront::focusID||(node->value&&node->value->id==playerfront::focusID)){
+            flush();playerfront::group(playerfront::Focus);
+            draw(vm);
+            flush();playerfront::group(playerfront::Base);return;
+        }
+    }
+#endif
     auto env=renderer();
     // Credits belong to the signature on every presentation, including the
     // interpolated draws between ticks. Use the same displayed fade color.

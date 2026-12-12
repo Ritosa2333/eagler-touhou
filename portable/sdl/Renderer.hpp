@@ -10,6 +10,7 @@
 #include <string>
 #ifdef __ANDROID__
 #include <eagler/presentation/AndroidPresentTrace.hpp>
+#include <eagler/presentation/AndroidFrameTiming.hpp>
 #include <eagler/presentation/AndroidPresentMonitor.hpp>
 #include <memory>
 #endif
@@ -49,6 +50,7 @@ public:
     void release_imgui_texture(u32 texture);
     bool flip_present_y=false;
 #ifdef __ANDROID__
+    eagler::presentation::AndroidFrameTiming timing;
     void configure_display_monitor(bool enabled);
     void begin_present_trace(const std::string& path);
     void begin_presentation_frame(){if(present_trace)present_trace->begin_frame();}

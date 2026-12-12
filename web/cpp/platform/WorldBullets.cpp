@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "GameplayData.hpp"
@@ -43,7 +46,16 @@ bool World::create_bullets(){Resources env(*this);return EnemyBulletManager::cre
 void World::destroy_bullets(EnemyBulletManager* p){Resources env(*this);p->shutdown(env);std::free(p);}
 void World::clear_bullets(){Resources env(*this);actors.bullets->clear(env);}
 i32 World::update_bullets(){for(u32 i=0;i<2000;++i){const auto& b=actors.bullets->pool[i];auto& p=bullet_presentation[i];p.active=b.state!=0;if(p.active)p={b.motion.position,b.motion.angle,b.id,b.state,true};}Bullets env(*this);return actors.bullets->tick(env);}
-i32 World::draw_bullets(){Bullets env(*this);return actors.bullets->render(env);}
+i32 World::draw_bullets(){Bullets env(*this);
+#ifdef __ANDROID__
+    if(playerfront::active){
+        engine.flush();playerfront::group(playerfront::Cover);
+        const auto result=actors.bullets->render(env);
+        engine.flush();playerfront::group(playerfront::Base);return result;
+    }
+#endif
+    return actors.bullets->render(env);
+}
 void World::fire(const BulletEmitter& emitter){Bullets env(*this);emitter.fire(*actors.bullets,env);}
 void World::cancel_bullets(bool protection){Bullets env(*this);actors.bullets->cancel_all(protection,env);}
 void World::cancel_bullet(EnemyBullet& bullet){Bullets env(*this);bullet.cancel(env);}

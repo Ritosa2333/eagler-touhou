@@ -6,6 +6,9 @@
 #include "../web/cpp/platform/Application.hpp"
 #include "../web/cpp/platform/ReplayFiles.hpp"
 #include "../portable/sdl/Renderer.hpp"
+#ifdef __ANDROID__
+#include "../portable/sdl/PlayerFront.hpp"
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
@@ -76,6 +79,10 @@ struct Options {
     bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false,fullscreen=false;
     int locale=0;
     bool no_vsync=false,decode_full=false;
+#ifdef __ANDROID__
+    std::string latency;
+    bool player_front=false;
+#endif
 } options;
 
 bool stopping=false;
@@ -100,6 +107,14 @@ void usage(){
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
+#ifdef __ANDROID__
+        if(name=="--input-latency" && i+1<argc){
+            options.latency=argv[++i];
+            if(options.latency!="stable"&&options.latency!="adaptive"&&options.latency!="front")return false;
+            continue;
+        }
+        if(name=="--player-front-buffer"){options.player_front=true;continue;}
+#endif
         if(name=="--no-vsync"){options.no_vsync=true;continue;}
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--fullscreen"){options.fullscreen=true;continue;}
@@ -358,6 +373,8 @@ int main(int argc,char** argv){
     if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
 #endif
 #ifdef __ANDROID__
+    playerfront::requested=options.player_front&&options.replay.empty()&&
+        (options.latency=="stable"||options.latency=="adaptive");
     if(!android_lifecycle.Start()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot watch Android lifecycle: %s",SDL_GetError());
         return 1;
@@ -410,6 +427,16 @@ int main(int argc,char** argv){
     else{
         sdl_loop_start(app);
         eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+#ifdef __ANDROID__
+        if(!options.latency.empty()){
+            auto& timing=touhou::sdl::current()->timing;
+            timing.adaptive=options.latency=="adaptive";
+            timing.full=options.latency=="front";
+            // Stable uses the normal SDL swap and the game's own clock.
+            if(timing.adaptive||timing.full)pacer.UseTiming(timing);
+            SDL_Log("Input latency: %s player=%d limit60=%d",options.latency.c_str(),playerfront::requested,options.limit);
+        }
+#endif
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;

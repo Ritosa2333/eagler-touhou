@@ -138,16 +138,14 @@ void touch(int type,int id,float x,float y){
     if(begin)forward(0,begin_x,begin_y);forward(type,x,y);
 }
 }
-extern "C" {
-EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
-    if(!session||session->app!=app)return;
+#ifdef __ANDROID__
+static bool backPressed=false;
+#endif
+static void pump_native_events(Application* app){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SetGameState(app->state.practice.replay,app->state.practice.enabled,app->state.practice.menu))cancel(false);
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
     sync_native_touch();
-#endif
-#ifdef __ANDROID__
-    bool backPressed=false;
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
@@ -186,6 +184,32 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     }
+}
+
+extern "C" {
+#ifdef __ANDROID__
+void sdl_touch_preview(Application* app){
+    if(!session||session->app!=app||!app->world||app->world->motion.playing)return;
+    pump_native_events(app);
+    auto& world=*app->world;
+    if(eagler::touch::CapturesInput())return;
+#ifdef TH_ENABLE_THPRAC
+    if(ThpracUi::captures_game_input())return;
+#endif
+    const auto& keys=app->input.snapshot.virtual_keys;
+    if(keys[37]||keys[38]||keys[39]||keys[40])return;
+    float x=0,y=0;
+    if(!gestures.live_drag_target(touch_state(),x,y))return;
+    if(world.motion.active&&x==world.motion.target_x&&y==world.motion.target_y)return;
+    const auto& pos=world.actors.player->position;
+    const float dx=x-pos.x,dy=y-pos.y;
+    const float scale=2.f/std::max(2.f,std::hypot(dx,dy));
+    world.touch_preview={dx*scale,dy*scale};
+}
+#endif
+EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
+    if(!session||session->app!=app)return;
+    pump_native_events(app);
     auto& snapshot=app->input.snapshot;std::memset(&snapshot,0,sizeof(snapshot));snapshot.focused=1;
     const bool* physical=eagler::input::GameplayKeys(th10_browser_keyboard());
     for(auto& k:keyboard_map){
@@ -195,6 +219,9 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
         if(down)key(snapshot,k.scan,k.vk);
     }
+#ifdef __ANDROID__
+    backPressed=false;
+#endif
     const int keyboardDpad=th10_keyboard_gamepad_dpad();if(keyboardDpad&1)key(snapshot,0xc8,38);if(keyboardDpad&2)key(snapshot,0xd0,40);if(keyboardDpad&4)key(snapshot,0xcb,37);if(keyboardDpad&8)key(snapshot,0xcd,39);
     const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());
     if(mappedPad<0)poll_controllers(snapshot);else {
