@@ -15,6 +15,53 @@ static bool check(bool condition, const char* message) {
   return condition;
 }
 int main() {
+  {
+    // Replay 71502, stage 2: ECL -9998 at input 14243 determines the ring fired at 14253.
+    th12::Enemy enemy{};
+    const auto saved = th12::random;
+    th12::random = th12::Random{17262};
+    const float angle = th12::pi + th12::global(enemy, -9998) / 9.f;
+    const auto after = th12::random;
+    th12::random = saved;
+    if (!check(angle == 3.0980868339538574f && after.seed == 49963 && after.calls == 2,
+               "ECL random angle differs from the original ring before cancellation"))
+      return 1;
+  }
+  {
+    // Replay 76761, stage 2, input 14925. Slot 1457 survives the first clear by one ULP.
+    using th12::bullet_cancellation::circleContains;
+    if (!check(!circleContains(-14.0171709f, 126.739449f, -109.839996f, 101.860001f, 96, 6) &&
+                   circleContains(-11.1134491f, 127.49337f, -109.839996f, 101.860001f, 106, 6),
+               "Circular cancellation converted the boundary bullet on the wrong frame"))
+      return 1;
+  }
+  {
+    using namespace th12::item_system;
+    ResourceState resources = ResourceState::initial(3);
+    resources.pointValueStored = 10757000;
+    Entity aggregate;
+    aggregate.aggregateKind = 2;
+    aggregate.bucketB = 527;
+    aggregate.multiplier = 8;
+    // Replay 75405, stage 5 at input 8396: retail awards 453,515,130 displayed points.
+    if (!check(collectAggregate(resources, aggregate).scoreStored == 45351513,
+               "Blue UFO aggregate lost a score unit through excess precision"))
+      return 1;
+  }
+  {
+    // Retail Item22 starts attraction at the rectangle edge in stage 4 of replay01.
+    using namespace th12::item_system;
+    Manager items;
+    FrameView frame;
+    frame.player = PlayerView::native(0, {29, 386}, false, 1);
+    auto* touching = items.spawn(Kind::Power, {59, 385.1897888f});
+    auto* outside = items.spawn(Kind::Power, {59.125f, 385.1897888f});
+    touching->velocity = outside->velocity = {0, 2};
+    items.tick(frame);
+    if (!check(touching->state == State::CollectedNear && outside->state == State::Falling,
+               "Retail power item attraction differs at the rectangle edge"))
+      return 1;
+  }
   // Original41a9f0 accepts damage-immune targets and excludes targeting flags.
   // These samples include the one-tick birth immunity seen in replay01.
   for (const auto flags : {0u, 0x10u, 1u, 0x20u, 0x2000000u, 0x4000000u}) {

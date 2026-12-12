@@ -48,7 +48,24 @@ bool RunSession::transition_banner(){return entry.transition_banner();}
 bool RunSession::reset_bullets(){auto& b=*scene().battle.bullet_scene;b.reset();return b.error.empty()||fail(b.error);}
 bool RunSession::reset_player(){
 #if TH15_MULTIPLAYER
- if(scene().battle.mp_enabled){for(unsigned s=0;s<scene().battle.mp_options.seat_count;++s){auto& pilot=*scene().battle.pilots[s];if(!pilot.ghost&&!pilot.player->reset_for_stage())return fail(pilot.player->error);}return true;}
+ auto& battle=scene().battle;
+ if(battle.mp_enabled){
+  for(unsigned s=0;s<battle.mp_options.seat_count;++s){
+   auto& pilot=*battle.pilots[s];
+   if(!battle.mp_options.replay_legacy_stage_flow){
+    // A viewer creates its pilots at stage activation. Discard only expired
+    // input history and retired shot / damage slots on a retained pilot.
+    if(!pilot.power_taps)pilot.power_gap=0;
+    for(auto& source:pilot.player->damage.sources)if(!(source.flags&1u))source={};
+    for(auto& shot:pilot.player->shots.shots)if(!shot.state){
+     const auto index=shot.index;
+     shot={};shot.index=index;
+    }
+   }
+   if(!pilot.ghost&&!pilot.player->reset_for_stage())return fail(pilot.player->error);
+  }
+  return true;
+ }
 #endif
  auto& p=*scene().battle.player;return p.reset_for_stage()||fail(p.error);}
 bool RunSession::reset_items(){auto& i=*scene().battle.items;return i.reset()||fail(i.error);}

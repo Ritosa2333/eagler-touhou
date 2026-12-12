@@ -1,27 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:touhouonline/features/game/data/game_file_archive.dart' show isGameFilePath;
+import 'package:touhouonline/features/game/data/game_resource_zip.dart';
 import 'package:touhouonline/features/game/data/game_file_picker.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/lobby/data/site_manifest.dart';
 
-enum DataImportError { filename, size, checksum, archive, wrongGame }
+export 'game_resource_zip.dart' show DataImportError, GameDataImportException;
+
+typedef NativeGameResources = ({String? music, String? language});
 
 enum DataImportPhase { copying, extracting, verifying }
 
 typedef DataImportProgress = ({DataImportPhase phase, int? percent});
 typedef GamePackageReference = ({Uri address, String? hint});
-
-class GameDataImportException implements Exception {
-  const GameDataImportException(this.reason);
-  final DataImportError reason;
-}
 
 class GameResources {
   GameResources({
@@ -31,9 +28,9 @@ class GameResources {
     Future<GamePackageReference?> Function()? reference,
   }) : _appDirectory = appDirectory ?? getApplicationSupportDirectory,
        _picker = picker ?? (() => pickGameFile(const ['dat', 'data', 'zip'])),
-       _reference =
-           reference ??
-           (() => _readReference(origin ?? Uri.https('touhouonline.com')));
+       _reference = reference ?? (() => _readReference(origin));
+
+  static final _pendingInstalls = <String, Future<void>>{};
 
   final Future<Directory> Function() _appDirectory;
   final Future<GameFileInput?> Function() _picker;
@@ -42,7 +39,8 @@ class GameResources {
   Future<GameFileInput?> pick() => _picker();
   Future<GamePackageReference?> reference() => _reference();
 
-  static Future<GamePackageReference?> _readReference(Uri origin) async {
+  static Future<GamePackageReference?> _readReference(Uri? origin) async {
+    if (origin == null) return null;
     final client = HttpClient();
     try {
       final manifest = await readSiteManifest(
@@ -86,6 +84,21 @@ class GameResources {
     return await file.exists() && await file.length() == data.bytes
         ? file
         : null;
+  }
+
+  static Future<NativeGameResources> nativeMounts(
+    File data,
+    String language,
+  ) async {
+    final entries = await _resourceIndex(data.parent);
+    String? locate(String key) {
+      final path = entries[key];
+      if (path is! String || !_resourcePath.hasMatch(path)) return null;
+      final dir = Directory.fromUri(data.parent.uri.resolve('resources/$path'));
+      return dir.existsSync() ? dir.path : null;
+    }
+
+    return (music: locate('music'), language: locate(language));
   }
 
   Future<File> importData(
@@ -150,136 +163,96 @@ class GameResources {
           !zipped && bytes != data.bytes) {
         throw const GameDataImportException(DataImportError.size);
       }
+      final staging = Directory.fromUri(transaction.uri.resolve('resources/'));
+      ImportedGameResources imported = (hasData: true, components: {});
       if (zipped) {
         progress((phase: DataImportPhase.extracting, percent: null));
         final archivePath = sourceFile.path;
         final outputPath = draft.path;
-        final gameId = game.id;
-        await Isolate.run(
-          () => _extractData(archivePath, outputPath, gameId, data),
+        final resourcePath = staging.path;
+        imported = await Isolate.run(
+          () =>
+              extractGameResources(archivePath, outputPath, resourcePath, game),
         );
       }
       progress((phase: DataImportPhase.verifying, percent: null));
-      if (!await _verifyData(draft.path, data.sha256)) {
+      if (imported.hasData && !await _verifyData(draft.path, data.sha256)) {
         throw const GameDataImportException(DataImportError.checksum);
       }
-      return await draft.rename(target.path);
+      if (imported.components.isEmpty) return await draft.rename(target.path);
+      final generation = (await sha256.bind(sourceFile.openRead()).first)
+          .toString();
+      await _installResources(
+        target,
+        data,
+        draft,
+        staging,
+        generation,
+        imported,
+      );
+      return target;
     } finally {
-      if (await draft.exists()) await draft.delete();
-      if (zipped && await sourceFile.exists()) await sourceFile.delete();
-      await transaction.delete();
+      await transaction.delete(recursive: true);
+    }
+  }
+
+  Future<void> _installResources(
+    File target,
+    GameData data,
+    File draft,
+    Directory staging,
+    String generation,
+    ImportedGameResources imported,
+  ) async {
+    final previous = _pendingInstalls[target.path];
+    final installation = Completer<void>();
+    _pendingInstalls[target.path] = installation.future;
+    try {
+      await previous;
+      if (!imported.hasData && await installed(data) == null) {
+        throw const GameDataImportException(DataImportError.archive);
+      }
+      final index = await _resourceIndex(target.parent);
+      final components = Directory.fromUri(
+        target.parent.uri.resolve('resources/'),
+      );
+      await components.create(recursive: true);
+      final destination = Directory.fromUri(components.uri.resolve(generation));
+      if (!await destination.exists()) await staging.rename(destination.path);
+      if (imported.hasData) await draft.rename(target.path);
+      for (final entry in imported.components.entries) {
+        index[entry.key] = '$generation/${entry.value}';
+      }
+      final indexDraft = File.fromUri(
+        draft.parent.uri.resolve('resources.json'),
+      );
+      await indexDraft.writeAsString(jsonEncode(index), flush: true);
+      await indexDraft.rename(_resourceIndexFile(target.parent).path);
+    } finally {
+      installation.complete();
+      if (_pendingInstalls[target.path] == installation.future) {
+        _pendingInstalls.remove(target.path);
+      }
     }
   }
 }
 
-const _invalidArchive = GameDataImportException(DataImportError.archive);
+final _resourcePath = RegExp(
+  r'^[a-f0-9]{64}/(?:music|lang_[a-z0-9-]+/thcrap)$',
+);
+
+File _resourceIndexFile(Directory data) =>
+    File.fromUri(data.uri.resolve('resources.json'));
+
+Future<Map<String, Object?>> _resourceIndex(Directory data) async {
+  final file = _resourceIndexFile(data);
+  if (!await file.exists()) return {};
+  return Map<String, Object?>.from(
+    jsonDecode(await file.readAsString()) as Map,
+  );
+}
 
 Future<bool> _verifyData(String path, String expected) => Isolate.run(() async {
   final digest = await sha256.bind(File(path).openRead()).first;
   return digest.toString() == expected;
 });
-
-void _extractData(String source, String target, String game, GameData data) {
-  final archive = InputFileStream(source)..byteOrder = ByteOrder.littleEndian;
-  try {
-    final files = <String, ZipFileHeader>{};
-    final names = <String>{};
-    for (final header in ZipDirectory().headers(archive, verify: true)) {
-      final path = header.filename;
-      final directory = path.endsWith('/');
-      final name = directory ? path.substring(0, path.length - 1) : path;
-      if (!isGameFilePath(name) ||
-          !names.add(name.toLowerCase()) ||
-          names.length > 4096) {
-        throw _invalidArchive;
-      }
-      if (!directory) files[path] = header;
-    }
-
-    final modern = files['package.json'];
-    final definition = modern ?? files['manifest.json'];
-    final meta = _verifiedZipFile(definition, maxBytes: 1024 * 1024);
-    final content = OutputMemoryStream();
-    meta.decompress(content);
-    final manifest = jsonDecode(utf8.decode(content.getBytes()));
-    if (manifest is! Map || manifest['game'] is! String) throw _invalidArchive;
-    if (manifest['game'] != game) {
-      throw const GameDataImportException(DataImportError.wrongGame);
-    }
-    final Object? declaration;
-    final Object? path;
-    if (modern != null) {
-      final requirement = manifest['runtimeRequirement'];
-      final declared = manifest['files'];
-      if (manifest['schema'] != 'eagler-touhou/package/1' ||
-          requirement is! Map ||
-          requirement['protocol'] != 'eagler-touhou/1' ||
-          requirement['target'] != game ||
-          requirement['dataFile'] is! String ||
-          declared is! Map) {
-        throw _invalidArchive;
-      }
-      declaration = declared[requirement['dataFile']];
-      if (declaration is! Map || declaration['target'] != '/${data.name}') {
-        throw _invalidArchive;
-      }
-      path = declaration['source'];
-    } else {
-      if (manifest['schema'] != 'eagler-touhou/game-data-pack/1' &&
-          manifest['schema'] != 'eagler-touhou/offline-game-pack/1') {
-        throw _invalidArchive;
-      }
-      declaration = manifest['data'];
-      if (declaration is! Map) throw _invalidArchive;
-      path = declaration['path'];
-      if (path != data.name) throw _invalidArchive;
-    }
-    final descriptor = declaration;
-    if (path is! String || !isGameFilePath(path)) throw _invalidArchive;
-    if (descriptor['bytes'] != data.bytes ||
-        files[path]?.uncompressedSize != data.bytes) {
-      if (!files.containsKey(path)) throw _invalidArchive;
-      throw const GameDataImportException(DataImportError.size);
-    }
-    final declaredHash = descriptor['sha256'];
-    if ((modern == null || declaredHash != null) &&
-        (declaredHash is! String ||
-            declaredHash.toLowerCase() != data.sha256)) {
-      throw const GameDataImportException(DataImportError.checksum);
-    }
-
-    final file = _verifiedZipFile(files[path], maxBytes: data.bytes);
-    final output = OutputFileStream(target);
-    try {
-      file.decompress(output);
-    } finally {
-      output.closeSync();
-    }
-  } on ArchiveException {
-    throw _invalidArchive;
-  } on FormatException {
-    throw _invalidArchive;
-  } finally {
-    archive.closeSync();
-  }
-}
-
-ZipFile _verifiedZipFile(ZipFileHeader? header, {required int maxBytes}) {
-  if (header == null ||
-      header.uncompressedSize <= 0 ||
-      header.uncompressedSize > maxBytes ||
-      header.generalPurposeBitFlag & 1 != 0 ||
-      header.compressionMethod != 0 && header.compressionMethod != 8) {
-    throw _invalidArchive;
-  }
-  final kind = (header.externalFileAttributes >> 16) & 0xf000;
-  final file = header.file;
-  if (kind != 0 && kind != 0x8000 ||
-      file == null ||
-      file.uncompressedSize != header.uncompressedSize) {
-    throw _invalidArchive;
-  }
-  return file
-    ..verify = true
-    ..throwOnError = true;
-}

@@ -18,6 +18,8 @@ class NativeGameSession {
     required String dataPath,
     required String userDataPath,
     required String? replayPath,
+    String? musicPath,
+    String? languagePath,
     required Map<String, Object> preferences,
     required bool useGlobalSettings,
     required String keyboard,
@@ -34,6 +36,8 @@ class NativeGameSession {
       'dataPath': dataPath,
       'userDataPath': userDataPath,
       'replayPath': replayPath,
+      'musicPath': ?musicPath,
+      'languagePath': ?languagePath,
       'preferences': preferences,
       'roomStart': ?roomStart,
     };

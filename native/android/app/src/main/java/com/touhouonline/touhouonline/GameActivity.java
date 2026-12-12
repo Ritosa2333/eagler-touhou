@@ -55,30 +55,25 @@ public final class GameActivity extends SDLActivity {
         }
     }
     private void configurePresentationRate() throws Exception {
-        presentationRate=60;
-        if (!launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true)) {
-            Display display=getWindowManager().getDefaultDisplay();
-            Display.Mode current=display.getMode();
-            for (Display.Mode mode:display.getSupportedModes()) {
-                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
-                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
-                }
-            }
-        }
-        WindowManager.LayoutParams attributes=getWindow().getAttributes();
-        attributes.preferredRefreshRate=presentationRate;
+        boolean limited=launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true);
         Display display=getWindowManager().getDefaultDisplay();
         Display.Mode current=display.getMode();
-        Display.Mode target=null;
+        Display.Mode target=current;
         for (Display.Mode mode:display.getSupportedModes()) {
             if (mode.getPhysicalWidth()!=current.getPhysicalWidth() || mode.getPhysicalHeight()!=current.getPhysicalHeight()) continue;
-            if (presentationRate<=60.0f) {
-                if (target==null || Math.abs(mode.getRefreshRate()-60.0f)<Math.abs(target.getRefreshRate()-60.0f)) target=mode;
-            } else if (target==null || mode.getRefreshRate()>target.getRefreshRate()) target=mode;
+            if (limited ? Math.abs(mode.getRefreshRate()-60.f)<Math.abs(target.getRefreshRate()-60.f)
+                        : mode.getRefreshRate()>target.getRefreshRate()) target=mode;
         }
-        if (target!=null) attributes.preferredDisplayModeId=target.getModeId();
+        presentationRate=limited?60.f:Math.max(60.f,Math.min(target.getRefreshRate(),240.f));
+        WindowManager.LayoutParams attributes=getWindow().getAttributes();
+        attributes.preferredRefreshRate=presentationRate;
+        attributes.preferredDisplayModeId=target.getModeId();
         getWindow().setAttributes(attributes);
-        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + (target==null?current.getModeId():target.getModeId()));
+        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + target.getModeId());
+    }
+    @Keep public float activePresentationRate() {
+        Display display = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+        return display == null ? 0 : display.getRefreshRate();
     }
     @Keep public void touchPreferences(int music,int effects,boolean fire){
         final JSONObject values=new JSONObject();
@@ -161,6 +156,7 @@ public final class GameActivity extends SDLActivity {
                 }
             }
             JSONObject preferences = launch.getJSONObject("preferences");
+
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             JSONObject replay = capabilities.optJSONObject("replay");
             boolean playingReplay = !launch.isNull("replayPath");
@@ -178,8 +174,11 @@ public final class GameActivity extends SDLActivity {
                 if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
             }
             if (capabilities.optBoolean("hitbox") && preferences.optBoolean("alwaysHitbox")) args.add("--always-hitbox");
-            if (capabilities.optBoolean("limit60") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
+            if (capabilities.optBoolean("limit60") && !capabilities.optBoolean("highRefresh") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
                 args.add("--limit-presentation-to-60");
+            else if (capabilities.optBoolean("highRefresh") && !preferences.optBoolean("frameLimit60Enabled", true)) args.add("--high-refresh");
+            if (capabilities.optBoolean("renderScale"))
+                Collections.addAll(args, "--render-scale", preferences.optInt("renderScale", 1) == 2 ? "2" : "1");
             if (inputLatency != null) {
                 Collections.addAll(args, "--input-latency", inputLatency);
                 if (playerFrontBuffer) args.add("--player-front-buffer");
@@ -187,10 +186,13 @@ public final class GameActivity extends SDLActivity {
                 args.add("--no-vsync");
             }
             String music = preferences.optString("music");
-            if ("none".equals(music)) args.add("--no-music");
+            if ("none".equals(music) || (capabilities.optBoolean("resourceComponents") && launch.isNull("musicPath")))
+                args.add("--no-music");
+            else if (capabilities.optBoolean("fullMusic") && "ogg-full".equals(music)) args.add("--full-music");
             else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");
             if (playingReplay) {
-                Collections.addAll(args, "--replay", launch.getString("replayPath"));
+                String path = launch.getString("replayPath");
+                Collections.addAll(args, "--replay", capabilities.optBoolean("replayFileName") ? new File(path).getName() : path);
                 if (replay != null && diagnostics != null && diagnostics.has("replayStage")) {
                     int stage = diagnostics.getInt("replayStage");
                     if (stage < replay.getInt("firstStage") || stage > replay.getInt("lastStage"))

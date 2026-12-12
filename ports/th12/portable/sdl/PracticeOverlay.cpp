@@ -8,6 +8,9 @@
 #include "imgui.h"
 extern "C" {
 int th12_practice_ui_init(const unsigned char*,int,int);
+#ifndef __EMSCRIPTEN__
+void th12_practice_ui_csv_writer(void (*)(const char*,size_t));
+#endif
 void th12_practice_ui_shutdown();void th12_practice_ui_key(int,int);
 void th12_practice_ui_cancel();void th12_practice_ui_clear_keys();void th12_practice_ui_mobile(int,int);
 int th12_practice_ui_pointer(int,int,float,float,int);int th12_practice_ui_wheel(float,float,float,float);
@@ -27,6 +30,12 @@ void PracticeOverlay::initialize(Renderer& gpu){
     unsigned char* pixels;int width,height;ImGui::GetIO().Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
     texture=gpu.create_texture(unsigned(width),unsigned(height),pixels,true);
     ImGui::GetIO().Fonts->SetTexID(reinterpret_cast<ImTextureID>(uintptr_t(texture)));
+#ifndef __EMSCRIPTEN__
+    th12_practice_ui_csv_writer([](const char* data,size_t size){
+        if(!host::write_file(host::paths().save_file("APS.csv"),reinterpret_cast<const u8*>(data),size))
+            host::log("Cannot export thprac APS.csv");
+    });
+#endif
     th12_practice_enabled(1);
 #else
     (void)gpu;

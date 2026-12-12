@@ -29,6 +29,18 @@ artifacts/native/th12/touhou12 --data-dir /path/to/th12 --save-dir /path/to/save
 
 `TH12_DATA_ROOT` 也可指定数据目录。桌面默认存档位于 SDL 用户目录 `EaglerTouhou/th12`；`--save-dir` 可指定独立目录。成绩、配置与普通键盘／手柄录像沿用原版格式。
 
+## 原生资源
+
+桌面预设提供 Windows x86、x64 和 arm64，以及 Linux x86、x64、arm64 和 armhf。使用 SDL3 和 FreeType 的目标架构开发文件。普通版的 Switch 交付物为 `th12.nro`，使用 devkitPro 和适配 Switch 的 SDL3。
+
+Android 启动器通过现有的资源导入入口安装日文 1.00b 的 `th12.dat`、OGG 音乐和中英文语言 ZIP。完整资源 ZIP 的游戏数据目标为 `/th12.dat`，音乐目标为 `/music/<曲目>.ogg`。早期网页用的 `th12.data` 需要重新导入原版 DAT。
+
+Android 可从共享启动器直接导入网页使用的静态 thcrap 语言 ZIP，或导入包含语言包的完整资源 ZIP。在游戏设置选择语言后重新启动，切回日文即可使用原版资源。桌面可将 ZIP 解压至数据目录，或用 `--language-pack DIRECTORY` 指定解压后的 `thcrap/th12` 目录。
+
+SDL 宿主默认启用 thprac。练习模式中可选关和设置初始状态，F12 打开高级选项。Android 可在触控布局设置中启用 thprac 按键。桌面用 `--no-thprac` 关闭，或用 `--thprac-locale chs|en|ja` 选择练习界面语言。
+
+旧版转换工具生成的 `native-translations.bin` 语言包也可继续使用。
+
 ## Web 构建与验证入口
 
 先按[构建指南](../../../../docs/adaptation/build.md#工具链)准备 SDK，并设置 `EMSDK`，在作品目录运行：

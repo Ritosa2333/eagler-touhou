@@ -10,6 +10,10 @@ class GraphicsDevice final:public ZunGraphics {
     std::map<u32,Texture> textures;
     std::map<const AnmResource*,std::vector<u32>> resources;
     u32 next_handle=3,startup_credit=0;
+#ifdef __ANDROID__
+    u32 background_color=0,background_depth=0,background_target=0,previous_depth=0;
+    std::array<i32,4> background_area{};
+#endif
     static touhou::sdl::Surface resolve(void*,u32);
 public:
     // Profile 10 selects shared float-alpha/D16 precision and world-quad
@@ -24,7 +28,7 @@ public:
     bool initialize();
     void draw_startup_branding(u32 tint);
     void release_startup_branding();
-    bool preload(AnmResource&,bool low_color=false);
+    bool preload(AnmResource&,bool low_color=false,const AnmResource* atlas=nullptr);
     void unload(const AnmResource&);
     u32 texture(const AnmResource&,u32)override;
     TextureImage* pixels(u32 handle){auto it=textures.find(handle);return it==textures.end()?nullptr:&it->second.image;}
@@ -36,6 +40,9 @@ public:
     void triangles(u32 count,const void* data,u32 stride)override{presentation.draw(backend.state,touhou::graphics::Topology::Triangles,count,data,stride,true);backend.draw_batch(count,data,stride);}
     void primitives(touhou::graphics::Topology kind,u32 count,const void* data,u32 stride)override{presentation.draw(backend.state,kind,count,data,stride,false);backend.draw(kind,count,data,stride);}
     bool select_target(const AnmResource*,u32)override;
+#ifdef __ANDROID__
+    void prepare_background(const AnmResource&,u32,const GraphicsViewport&);
+#endif
     bool clear_target(u32,const GraphicsViewport*)override;
     bool clear_depth(const GraphicsViewport*)override;
     bool copy_surface(u32 source,const i32* region,u32 target,const i32* point);

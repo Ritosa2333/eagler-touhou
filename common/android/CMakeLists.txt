@@ -114,11 +114,7 @@ target_link_options(SDL3_ttf-shared PRIVATE
     "LINKER:--undefined=FT_GlyphSlot_Embolden"
     "LINKER:--undefined=FT_GlyphSlot_Oblique")
 
-set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(json
-    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa)
-FetchContent_MakeAvailable(json)
+include("../cmake/NativeJson.cmake")
 
 include("../cmake/NativeGles.cmake")
 set(common_imgui "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/imgui")

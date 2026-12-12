@@ -71,7 +71,7 @@ public:
     // Upstream clearKeys; buttons still held count as held, not as new presses.
     void clear_keys(u32 held=0){previous_held=held;hold_ages.fill(0);}
     void open_title(bool intro=false);
-    void open_pause(const MenuContext& context);
+    void open_pause(const MenuContext& context,bool replay_ended=false);
     void open_continue(const MenuContext& context);
     void open_replay_save(const MenuContext& result,const std::string& name,NameContext context);
     void finish(const MenuContext& result);

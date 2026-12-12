@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:touhouonline/app/app.dart';
 import 'package:touhouonline/app/bootstrap.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
@@ -15,7 +17,10 @@ Future<void> main(List<String> arguments) => bootstrapLauncher(
     launcher: NativeGameRuntime(locale: () => data.preferences.language.tag),
     initialLocation: data.initialLocation,
     lobbyDirectory: data.lobbyDirectory,
-    gamePreferences: GamePreferenceStore(data.storage),
+    gamePreferences: GamePreferenceStore(
+      data.storage,
+      touchByDefault: defaultTargetPlatform == TargetPlatform.android,
+    ),
     accountApi: data.accountApi,
     storage: data.storage,
   ),

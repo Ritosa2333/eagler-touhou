@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AnmVm.hpp"
 #include "AnmPresentation.hpp"
 #include <cmath>
@@ -52,7 +53,7 @@ bool animate(AnmVm& vm,AnmEnvironment& env){
 }
 i32 calculate(i32 a,i32 b,u32 op){
     if(op==0)return b;if(op==1)return wrapping_add(a,b);if(op==2)return wrapping_sub(a,b);if(op==3)return signed_bits(u32(a)*u32(b));
-    if(b==0||(a==INT32_MIN&&b==-1))__builtin_trap();return op==4?a/b:a%b;
+    if(b==0||(a==INT32_MIN&&b==-1))eagler::compiler::Trap();return op==4?a/b:a%b;
 }
 double calculate(double a,double b,u32 op){switch(op){case 0:return b;case 1:return a+b;case 2:return a-b;case 3:return a*b;case 4:return a/b;default:return std::fmod(a,b);}}
 }

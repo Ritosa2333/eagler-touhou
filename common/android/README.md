@@ -2,9 +2,13 @@
 
 Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品加载 SDL 与对应游戏库，回收后再启动下一局。资源、存档和偏好由启动器交接，窗口、输入、音频与 GL 生命周期归游戏宿主管理。
 
-默认 APK 构建 th10。五库合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp,th11`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
+默认 APK 构建 th10。可在作品列表中按需加入 th12 和 th15。五库合包示例为 `-PeaglerAndroidPorts=th08,th09,th10,th10mp,th11`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
 接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。启动器按作品和单人或多人模式选库。离线看多人录像时传 `--replay`，联机时传 `--room-json` 并校验运行库身份。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
+
+th11、th12 和 th15 按组件导入资源。以 th11 为例，在详情页选择「导入」安装含原版 DAT、Ogg 曲目和语言包的 ZIP。已有 DAT 时可以单独导入 thcrap 语言包。下次启动时按「游戏语言」设置加载，选择日本語使用原版文本。
+
+th12 的作品目标将数据表打包为 `native-th12-tables.bin`，宿主按运行库清单挂载。th12 和 th15 支持 1 倍和 2 倍渲染，默认值取自[产品目录](../contracts/product-catalog.mjs)。两作录像默认按正常速度播放，全速验算传 `--uncapped`。th12 的 `--replay` 只接受存档下 `replay/` 中的文件名。
 
 用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 
@@ -12,9 +16,9 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
 
-在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6 与 JDK 21。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
+在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6、JDK 21 与 Node.js 22.18 以上版本。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 
-SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
+[Android 构建配置](CMakeLists.txt)固定 SDL 3.4.12 和 SDL_ttf 3.2.2 的来源及校验值。[NativeJson.cmake](../cmake/NativeJson.cmake) 固定 Android 使用的 json 3.12.0。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
 验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。每次给出同一 ABI 的 CMake 构建目录与实际作品列表。检查器比对包内 Flutter 设置与运行库参数，匹配 Build ID，核对未剥离符号、动态依赖和每个运行库的体积。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，此时无法检查库内私有符号。
 

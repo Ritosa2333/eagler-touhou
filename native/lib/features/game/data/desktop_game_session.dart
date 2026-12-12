@@ -349,9 +349,18 @@ List<String> desktopGameArguments(
     '--content',
     _nativePath(content),
     if (settings['music'] == 'none') '--no-music',
+    if (has('renderScale')) ...[
+      '--render-scale',
+      settings['renderScale'] == 2 ? '2' : '1',
+    ],
+    if (has('highRefresh') && settings['frameLimit60Enabled'] == false)
+      '--high-refresh',
+    if (has('fullMusic') && settings['music'] == 'ogg-full') '--full-music',
     if (has('oggFull') && settings['music'] == 'ogg-full') '--ogg-full',
     if (has('hitbox') && settings['alwaysHitbox'] == true) '--always-hitbox',
-    if (has('limit60') && settings['frameLimit60Enabled'] != false)
+    if (has('limit60') &&
+        !has('highRefresh') &&
+        settings['frameLimit60Enabled'] != false)
       '--limit-presentation-to-60',
     if (has('vsync') && settings['vsyncEnabled'] == false) '--no-vsync',
     if (has('practice')) ...[
@@ -365,7 +374,9 @@ List<String> desktopGameArguments(
     ],
     if (replay != null) ...[
       '--replay',
-      _nativePath(replay),
+      has('replayFileName')
+          ? File(replay).uri.pathSegments.last
+          : _nativePath(replay),
       if (profile.replayTiming == 'uncapped') '--paced',
     ],
     if (touchConfig != null) ...['--touch-config', _nativePath(touchConfig)],

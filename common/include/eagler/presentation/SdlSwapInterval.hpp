@@ -22,14 +22,8 @@ inline bool GlxLacksSwapIntervalControl(SDL_Window *window)
            !SDL_strstr(extensions, "GLX_SGI_swap_control");
 }
 
-inline bool ConfigureSwapSynchronization([[maybe_unused]] bool unpacedReplay = false)
+inline bool SetVerifiedSwapInterval(SDL_Window *window, int requested)
 {
-    SDL_Window *window = SDL_GL_GetCurrentWindow();
-#ifdef _WIN32
-    constexpr int requested = 0;
-#else
-    const int requested = unpacedReplay ? 0 : 1;
-#endif
     if (!SDL_GL_SetSwapInterval(requested)) {
         if (!GlxLacksSwapIntervalControl(window)) return false;
         SDL_Log("GLX exposes no swap interval control; leaving the default");
@@ -39,8 +33,6 @@ inline bool ConfigureSwapSynchronization([[maybe_unused]] bool unpacedReplay = f
     if (!SDL_GL_GetSwapInterval(&interval)) return false;
     if (interval != requested && !(interval == 0 && GlxLacksSwapIntervalControl(window)))
         return SDL_SetError("Expected GL swap interval %d, got %d", requested, interval);
-    if (!SDL_SetBooleanProperty(SDL_GetWindowProperties(window), swapPacingProperty, interval != 0)) return false;
-
     bool eglSurface = SDL_EGL_GetWindowSurface(window) != NULL;
 #ifdef __ANDROID__
     // Android publishes its EGL surface as a property, with no GL_GetEGLSurface hook.
@@ -66,8 +58,27 @@ inline bool ConfigureSwapSynchronization([[maybe_unused]] bool unpacedReplay = f
         SDL_ClearError();
     }
 
+    if (!SDL_SetBooleanProperty(SDL_GetWindowProperties(window), swapPacingProperty, interval != 0)) return false;
     SDL_Log("SDL GL swap interval: %d", interval);
     return true;
+}
+
+inline bool ConfigureSwapSynchronization([[maybe_unused]] bool disableVsync = false)
+{
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+#ifdef _WIN32
+    return SetVerifiedSwapInterval(window, 0);
+#elif defined(__ANDROID__)
+    if (disableVsync) {
+        if (SetVerifiedSwapInterval(window, 0)) return true;
+        // Some Android EGL configs require synchronization even when SDL accepts zero.
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot disable VSync, retrying with interval 1: %s", SDL_GetError());
+        SDL_ClearError();
+    }
+    return SetVerifiedSwapInterval(window, 1);
+#else
+    return SetVerifiedSwapInterval(window, disableVsync ? 0 : 1);
+#endif
 }
 
 } // namespace eagler::presentation

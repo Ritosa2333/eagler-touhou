@@ -807,7 +807,8 @@
             "practice",
             "hitbox",
             "limit60",
-            "vsync"
+            "vsync",
+            "resourceComponents"
           ],
           "replayTiming": "uncapped"
         }
@@ -870,9 +871,9 @@
       }
     },
     "data": {
-      "name": "th12.data",
-      "bytes": 88852083,
-      "sha256": "bedf5456e7aa7a1db673dfca410aa97f35fbefefcd08997b3d64fa62e736fcc4"
+      "name": "th12.dat",
+      "bytes": 31320247,
+      "sha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72"
     },
     "files": {
       "score": "scoreth12.dat",
@@ -910,6 +911,25 @@
         "thprac",
         "languages"
       ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th12",
+          "target": "th12",
+          "flags": [
+            "practice",
+            "hitbox",
+            "limit60",
+            "vsync",
+            "renderScale",
+            "resourceComponents",
+            "nativeTables",
+            "highRefresh",
+            "fullMusic",
+            "replayFileName"
+          ],
+          "replayTiming": "paced"
+        }
+      },
       "languages": [
         {
           "id": "ja",
@@ -927,7 +947,10 @@
           "bytes": 2556399
         }
       ],
-      "renderScales": [],
+      "renderScales": [
+        1,
+        2
+      ],
       "music": [
         "ogg-stream",
         "ogg-full",
@@ -1009,6 +1032,20 @@
         "thprac",
         "languages"
       ],
+      "nativeLaunch": {
+        "single": {
+          "product": "th15",
+          "target": "th15",
+          "flags": [
+            "practice",
+            "hitbox",
+            "vsync",
+            "renderScale",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
+        }
+      },
       "languages": [
         {
           "id": "ja",
@@ -1026,7 +1063,10 @@
           "bytes": 11538082
         }
       ],
-      "renderScales": [],
+      "renderScales": [
+        2,
+        1
+      ],
       "music": [
         "ogg-stream",
         "ogg-full",

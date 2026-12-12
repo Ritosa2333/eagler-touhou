@@ -17,6 +17,7 @@
 #endif
 #include "../game/PracticeBgm.hpp"
 #include "../game/MusicCatalog.hpp"
+#include "../game/RuntimeHost.hpp"
 #include "../game/GameSession.hpp"
 #include "../game/FrameStatistics.hpp"
 #include "../game/AnmRenderer.hpp"
@@ -224,7 +225,20 @@ struct Application:StageResourceEffects {
 
     bool prepare_platform(){
         if(platform_prepared)return true;
-        if(!graphics.initialize()){error=graphics.error;return false;}
+#ifdef TH_ENABLE_THCRAP
+        RuntimeHost::file_reader = [](const char* path, std::vector<u8>& bytes, std::size_t limit) {
+            bool oversized;
+            if (eagler::io::ReadSdlFile(sdl_host_path(path).c_str(), bytes, limit, &oversized))
+                return RuntimeHost::FileResult::Read;
+            return oversized ? RuntimeHost::FileResult::Oversized : RuntimeHost::FileResult::Missing;
+        };
+#endif
+        bool unsynchronized=false;
+#ifndef __EMSCRIPTEN__
+        const auto& options=desktop::options();
+        unsynchronized=options.no_vsync||options.logic_only||(options.playback()&&!options.pace_replay);
+#endif
+        if(!graphics.initialize(unsynchronized)){error=graphics.error;return false;}
         if(!read_archive()){if(error.empty())error=resources.error();return false;}
         platform_prepared=true;return true;
     }
@@ -301,7 +315,7 @@ struct Application:StageResourceEffects {
         return audio_events()&&text_events();
     }
 
-    bool tick(u32 held,bool pause_key=false) {
+    bool tick(u32 held,bool pause_key=false,bool draw=true) {
         if(!initialize())return false;
         const auto before=session.state.phase;
         const GameSessionInput input{held,0,0,pause_key,bool(held&0x100),bool(held&0x2),frame_statistics.fps};
@@ -343,7 +357,9 @@ struct Application:StageResourceEffects {
         if(!audio_events()||!text_events())return false;
         if(!audio.update()){error=audio.error;return false;}audio.pump();
         frame_statistics.sample(double(SDL_GetTicks())*.001,after==GameSessionPhase::stage&&session.battle&&session.battle->stage_active&&!session.state.replay);
-        return draw_session();
+        if(draw)return draw_session();
+        session.skip_draw();
+        return true;
     }
     void presentation_frame(double seconds){
         if(!presentation_origin)presentation_origin=seconds;
@@ -506,6 +522,7 @@ bool sample_and_tick(){
     const auto& practice=app.session.practice;
     if(eagler::touch::SetGameState(app.session.state.replay,practice.enabled,practice.menu))cancel_touch();
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
+    bool android_back=false;
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
@@ -516,16 +533,23 @@ bool sample_and_tick(){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch_event))continue;
+        if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+            eagler::touch::Cancel();cancel_touch();continue;
+        }
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
+        if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
 #ifdef TH_ENABLE_THPRAC
         browser::ThpracUi::process_event(event);
 #endif
+#ifndef EAGLER_NATIVE_TOUCH
         // Canvas gestures belong to SDL; the host bridge handles only gestures
         // originating outside it. Match TH08/TH10's native finger-event path.
         if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
+#endif
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
@@ -544,7 +568,16 @@ bool sample_and_tick(){
     }
 #ifdef EAGLER_NATIVE_TOUCH
     sync_touch();
-    if(eagler::touch::CapturesInput())cancel_touch();
+    if(android_back){keys[27]=true;scans[1]=128;}
+    if(eagler::touch::CapturesInput()){
+        cancel_touch();
+        previous_scans.fill(0);
+        if(auto& title=app.session.title){
+            for(auto& edge:title->key_edges)edge=0;
+            title->number_keys=title->controller_buttons=0;
+        }
+        return app.tick(0);
+    }
 #endif
     const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
     if(app.session.title){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
@@ -754,7 +787,7 @@ EMSCRIPTEN_KEEPALIVE int presentation_lab_replay(const unsigned char* data,unsig
     return app.tick(0)?0:2;
 }
 #endif
-static bool display_frame(double time){
+static bool display_frame(double time,bool follow_vsync=false){
     using namespace th11::sdl;
 #ifdef __EMSCRIPTEN__
     const double begin=emscripten_get_now();
@@ -776,10 +809,11 @@ static bool display_frame(double time){
     const bool limit60=th11_limit_presentation_to_60()!=0;
     const bool ready=interpolation_ready()&&!limit60&&!custom_speed;
     if(ready)presentation.advance(delta);else{app.reset_presentation_frames();presentation.reset();}
+    const auto simulation_delta=follow_vsync&&limit60?touhou::sdl::FrameCadence::interval:delta;
 #ifdef TH_ENABLE_THPRAC
-    const auto ticks=custom_speed?practice_cadence.advance(delta):cadence.advance(delta);
+    const auto ticks=custom_speed?practice_cadence.advance(delta):cadence.advance(simulation_delta);
 #else
-    const auto ticks=cadence.advance(delta);
+    const auto ticks=cadence.advance(simulation_delta);
 #endif
     bool ok=true;app.graphics.backend.defer=true;
     const bool high=presentation.high_refresh&&ready;
@@ -919,7 +953,7 @@ int run_replay(){
     const auto& session=app.session;
     unsigned expected=0;
     for(u32 n=session.state.stage;n<=7;++n)if(session.playback.stage(n))expected|=1u<<n;
-    struct Sample{u32 stage,frame;Uint64 work;bool active;};
+    struct Sample{u32 stage,frame;Uint64 work;bool active;i32 score_stored;};
     std::vector<Sample> samples;
     if(!config.frame_times.empty())samples.reserve(160000);
     unsigned ticks=0,stages=0;
@@ -950,23 +984,26 @@ int run_replay(){
         const auto stage=session.state.stage;
         const bool already_playing=active_gameplay(session);
         const auto before=SDL_GetTicksNS();
-        const bool ok=app.tick(0);
+        const bool ok=app.tick(0,false,!config.logic_only);
         const auto work=SDL_GetTicksNS()-before;
         if(!graphics_ok()||!ok)break;
         ++ticks;
         stages|=1u<<stage;
         const auto cursor=session.playback.frame();
-        if(!config.frame_times.empty())samples.push_back({stage,cursor,work,
-            cursor>1&&already_playing&&active_gameplay(session)&&stage==session.state.stage});
+        // The stage scene changes before the replay switches input streams.
+        if(!config.frame_times.empty())samples.push_back({session.playback.selected_stage(),cursor,work,
+            cursor>1&&already_playing&&active_gameplay(session)&&stage==session.state.stage,
+            session.economy.score_units});
     }
     if(!app.error.empty())SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
     if(!config.frame_times.empty()){
-        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.archive}))return 1;
+        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.archive,config.touch_config}))return 1;
         std::ofstream file(config.frame_times,std::ios::binary|std::ios::trunc);
-        file<<"tick,stage,replay_frame,work_ns,active_gameplay\n";
+        file<<"tick,stage,replay_frame,work_ns,active_gameplay,score_stored\n";
         for(size_t i=0;i<samples.size();++i){
             const auto& sample=samples[i];
-            file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.work<<','<<sample.active<<'\n';
+            file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.work<<','<<sample.active<<','
+                <<sample.score_stored<<'\n';
         }
         file.close();
         if(!file)return 1;
@@ -1003,20 +1040,23 @@ int run(){
     }
     th11_always_hitbox(config.always_hitbox);
     int result=0;
-    if((config.no_vsync||(config.playback()&&!config.pace_replay))&&!eagler::presentation::ConfigureSwapSynchronization(true)){
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
-        result=1;
-    }else if(!config.playback()){
+    if(!config.playback()){
         th11_loop_start();
-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),config.limit);
+        auto* const window=SDL_GL_GetCurrentWindow();
+        eagler::presentation::SdlPresentationPacer pacer(window,config.limit);
+#ifdef __ANDROID__
+        eagler::presentation::AndroidSwapPacer swap_pacer;
+#endif
         while(!closing&&app.session.state.phase!=GameSessionPhase::finished){
+            bool follow_vsync=false;
 #ifdef __ANDROID__
             if(!pump_lifecycle()){result=1;break;}
-            if(lifecycle.IsPaused()){SDL_Delay(10);continue;}
+            if(lifecycle.IsPaused()){swap_pacer.Reset();SDL_Delay(10);continue;}
             const auto presented=app.graphics.backend.stats.presentations;
+            follow_vsync=config.limit&&swap_pacer.Pace60Hz(window);
 #endif
-            pacer.Wait();
-            const bool alive=display_frame(double(SDL_GetTicksNS())/1e6);
+            if(!follow_vsync)pacer.Wait();
+            const bool alive=display_frame(double(SDL_GetTicksNS())/1e6,follow_vsync);
             if(!graphics_ok()||!alive)break;
 #ifdef __ANDROID__
             if(eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&

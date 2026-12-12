@@ -6,14 +6,13 @@ namespace bullet_cancellation {
 inline bool pointVisible(float x, float y) {
   return double(x) + 2 > -192 && double(x) - 2 < 192 && double(y) + 2 > 0 && double(y) - 2 < 448;
 }
-// Original40cb11..40cb62 stores each delta, the expanded radius and the
-// summed squared distance as float, before comparing against radius squared.
+// At 40cb46..40cb5e the x87 rounds each square to single precision before addition.
 inline bool circleContains(float x, float y, float originX, float originY, float radius,
                            float hitbox) {
   const float dx = float(double(x) - originX), dy = float(double(y) - originY);
   const float reach = float(double(radius) + double(hitbox) * .5);
-  const float distance = float(double(dx) * dx + double(dy) * dy);
-  return distance <= double(reach) * reach;
+  const float xx = dx * dx, yy = dy * dy;
+  return xx + yy <= reach * reach;
 }
 inline bool rectangleContains(float x, float y, float originX, float originY, float width,
                               float height) {

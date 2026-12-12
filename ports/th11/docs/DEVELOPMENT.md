@@ -28,18 +28,38 @@ npm --prefix launcher run dev:workspace
 
 ## 原生构建
 
-使用 C++17、CMake 3.27 及以上、SDL 3.2 及以上、SDL_ttf、FreeType 和 GLES 3。SDL 与字体依赖通过目标 SDK 的 CMake 包接入；`TH11_GLES_ROOT` 可指定 GLES SDK，共用接线按实际编译器识别架构。Windows/Linux x64 的构建和运行范围见[平台验收](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)。
+使用 C++17、CMake 3.27 及以上、SDL 3.2 及以上、SDL_ttf、FreeType 和 GLES 3。SDL 与字体依赖通过目标 SDK 的 CMake 包接入；`TH11_GLES_ROOT` 可指定 GLES SDK，共用接线按实际编译器识别架构。前次 Windows/Linux x64 的运行范围见[平台验收](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)。
 
 ```sh
-cmake -S ports/th11 -B build/th11 -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=SDL_SDK;FREETYPE_SDK" -DTH11_GLES_ROOT=GLES_SDK
+cmake --preset linux-x64 -S ports/th11 -B build/th11 "-DCMAKE_PREFIX_PATH=SDL_SDK;FREETYPE_SDK" -DTH11_GLES_ROOT=GLES_SDK
 cmake --build build/th11
 cmake --install build/th11 --prefix PACKAGE --component NativeRuntime
 PACKAGE/bin/th11 --content ASSETS --save PROFILE
 ```
 
-Windows 程序名为 `th11.exe`，配置时另以 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指定同一发行版的 EGL/GLES DLL，依赖随[运行目录](../../../docs/adaptation/build.md#windows-运行目录)安装。Linux 安装可执行文件，依赖由目标系统提供。资源目录放入 `th11.dat`、`music/`、`fonts/cp932.bin`、`fonts/msgothic.ttc` 和 `unifont.otf`。命令行录像路径按本机文件系统读取，资源和存档沿各自目录解析。
+Windows 预设为 `windows-x86`、`windows-x64`、`windows-arm64`，Linux 另有 `linux-x86`、`linux-arm64` 和 `linux-arm32`。通过 `-DEAGLER_BUILD_SDL_HOST=OFF` 可以独立编译同一个游戏核心，再运行 CTest 检查呈现节拍与结局控制。完整宿主的 SDL、字体和 GLES 库需与目标架构匹配。
 
-`--demo 0..3` 运行原版数据内的示范录像。`--replay FILE` 接收外部录像，`--stage` 指定起始关卡。回放默认全速，附加 `--paced` 以 60 Hz 播放。`--frame-times FILE` 记录实战与过渡样本，初始化和转场单列。输出的 `score` 使用内部计分单位，显示分数为其十倍。[既有 Windows 记录](../../../archive/th11-windows-native-20261128/README.md) | [当前 x64 记录](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)
+Windows 程序名为 `th11.exe`，配置时另以 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指定同一发行版的 EGL/GLES DLL，依赖随[运行目录](../../../docs/adaptation/build.md#windows-运行目录)安装。Linux 安装可执行文件，依赖由目标系统提供。资源目录放入 `th11.dat`、`music/`、`fonts/cp932.bin`、`fonts/msgothic.ttc` 和 `unifont.otf`。可用 `--archive FILE` 指定单独存放的原版数据。命令行录像路径按本机文件系统读取，资源和存档沿各自目录解析。
+
+`--demo 0..3` 运行原版数据内的示范录像。`--replay FILE` 接收外部录像，`--stage` 指定起始关卡。回放默认全速，附加 `--paced` 以 60 Hz 播放。`--logic-only` 跳过回放逐帧绘制，便于跨架构对照逻辑游标和结算。`--always-hitbox` 常显判定点。`--no-vsync` 关闭同步交换。`--frame-times FILE` 记录实战与过渡样本，初始化和转场单列。输出的 `score` 使用内部计分单位，显示分数为其十倍。[既有 Windows 记录](../../../archive/th11-windows-native-20261128/README.md) | [当前 x64 记录](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)
+
+## Android
+
+在共用 Flutter 启动器中导入原版数据后，从作品详情启动普通版。游戏在独立进程中运行，沿用触控布局、录入的录像、音量偏好和存档。CMake 提供 `arm64-v8a` 和 `x86_64` 游戏库。[Android 构建与设备验收](../../../common/android/README.md)
+
+## Nintendo Switch
+
+用 devkitPro 的 Switch 工具链与兼容 devkitPro 的 SDL3、SDL3_ttf 静态库构建普通版。FreeType 和 GLES 由 Switch portlibs 提供。
+
+```sh
+cmake -S ports/th11 -B build/th11-switch -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
+  "-DCMAKE_PREFIX_PATH=$SWITCH_SDL_PREFIX;$DEVKITPRO/portlibs/switch" -DBUILD_TESTING=OFF
+cmake --build build/th11-switch
+cmake --install build/th11-switch --prefix PACKAGE --component NativeRuntime
+```
+
+把 `th11.nro` 与准备好的内容放到 `sdmc:/switch/th11/`，从 Homebrew Menu 启动。存档写到同目录的 `save/`。
 
 ## 源码与验证
 

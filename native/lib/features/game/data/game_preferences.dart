@@ -112,6 +112,7 @@ class GamePreferences {
     required bool multiplayer,
     Map<String, dynamic> stored = const {},
     bool useGlobalSettings = true,
+    bool touchByDefault = false,
   }) {
     final capabilities = game.settings;
     final latency =
@@ -132,6 +133,7 @@ class GamePreferences {
                   GameToggle.vsyncEnabled =>
                     defaultTargetPlatform != TargetPlatform.windows,
                   GameToggle.thpracEnabled => true,
+                  GameToggle.touchEnabled => touchByDefault,
                   _ => toggle.defaultValue,
                 },
     };
@@ -206,18 +208,22 @@ class GamePreferences {
 }
 
 class GamePreferenceStore {
-  GamePreferenceStore(this._storage, {ExternalMidi? midi})
-    : midi = midi ?? ExternalMidi(),
-      keyboard = KeyboardLayoutStore(_storage),
-      gamepad = GamepadPreferenceStore(_storage),
-      localDuel = LocalDuelStore(_storage),
-      touch = TouchPreferenceStore(_storage);
+  GamePreferenceStore(
+    this._storage, {
+    ExternalMidi? midi,
+    this.touchByDefault = false,
+  }) : midi = midi ?? ExternalMidi(),
+       keyboard = KeyboardLayoutStore(_storage),
+       gamepad = GamepadPreferenceStore(_storage),
+       localDuel = LocalDuelStore(_storage),
+       touch = TouchPreferenceStore(_storage);
   final KeyValueStore _storage;
   final ExternalMidi midi;
   final KeyboardLayoutStore keyboard;
   final GamepadPreferenceStore gamepad;
   final LocalDuelStore localDuel;
   final TouchPreferenceStore touch;
+  final bool touchByDefault;
   Future<void>? _tail;
 
   // Both modes may update one record. Serialize the read/modify/write, including
@@ -289,6 +295,7 @@ class GamePreferenceStore {
       game,
       multiplayer: multiplayer,
       useGlobalSettings: useGlobal,
+      touchByDefault: touchByDefault,
       stored: {
         ...shared,
         if (multiplayer) ...overrides,
@@ -317,6 +324,7 @@ class GamePreferenceStore {
       game,
       multiplayer: multiplayer,
       useGlobalSettings: useGlobal,
+      touchByDefault: touchByDefault,
       stored: {...current.values, for (final key in keys) key: changes[key]},
     );
     for (final key in keys) {

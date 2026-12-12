@@ -65,7 +65,8 @@ struct Random {
     return u32(a) << 16 | c;
   }
   float unit() { return float(double(next32()) / 4294967296.0); }
-  float signedUnit() { return float(double(next32()) / 2147483648.0 - 1); }
+  // Retail 4645e0 rounds the scaled draw to 24 significant bits before subtracting one.
+  float signedUnit() { return unit() * 2.f - 1.f; }
 };
 struct Program {
   std::vector<std::vector<u8>> files;

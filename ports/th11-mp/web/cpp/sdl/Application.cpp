@@ -6,6 +6,7 @@
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
 #include "HostPaths.hpp"
+#include "../game/RuntimeHost.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
 #include "../game/PracticeSections.hpp"
@@ -40,6 +41,7 @@
 #else
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
+#include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <fstream>
 #define EMSCRIPTEN_KEEPALIVE
 #endif
@@ -411,9 +413,14 @@ struct Application:StageResourceEffects {
         {auto timed=rollback_timer(9);if(!audio.update()){error=audio.error;return false;}}
         if(!historical){auto timed=rollback_timer(12);audio.pump();}
         if(!historical)frame_statistics.sample(double(SDL_GetTicks())*.001,after==GameSessionPhase::stage&&session.battle&&session.battle->stage_active&&!netplay.ReadOnly());
-        frame_text.clear();const auto label=frame_statistics.label();frame_text.add(label.text.c_str(),label.position,label.style);
-        {auto timed=rollback_timer(7);if(!session.draw(renderer,&frame_text)){error=session.error;return false;}}
-        if(!historical)graphics.present();
+#ifndef __EMSCRIPTEN__
+        if(!netplay.Playback()||!desktop::options().logic_only)
+#endif
+        {
+            frame_text.clear();const auto label=frame_statistics.label();frame_text.add(label.text.c_str(),label.position,label.style);
+            {auto timed=rollback_timer(7);if(!session.draw(renderer,&frame_text)){error=session.error;return false;}}
+            if(!historical)graphics.present();
+        }
         if(!netplay.MarkSimulated(frame,decision)){error=netplay.Error();return false;}
         if(netplay.AllowsRollback()&&!(historical?netplay.CommitReconciledPrefix(frame):netplay.SetCommitLimit(frame))){error="TH11 exact boundary commit failed";return false;}
         if(netplay.SpectatorPublisherOwner()&&!netplay.RecordSpectatorFrame(frame,spectator_stage,spectator_initializer,decision.inputs)){
@@ -595,7 +602,20 @@ struct Application:StageResourceEffects {
 
     bool prepare_platform(){
         if(platform_prepared)return true;
-        if(!graphics.initialize()){error=graphics.error;return false;}
+#ifdef TH_ENABLE_THCRAP
+        RuntimeHost::file_reader = [](const char* path, std::vector<u8>& bytes, std::size_t limit) {
+            bool oversized;
+            if (eagler::io::ReadSdlFile(sdl_host_path(path).c_str(), bytes, limit, &oversized))
+                return RuntimeHost::FileResult::Read;
+            return oversized ? RuntimeHost::FileResult::Oversized : RuntimeHost::FileResult::Missing;
+        };
+#endif
+        bool unsynchronized=false;
+#ifndef __EMSCRIPTEN__
+        const auto& options=desktop::options();
+        unsynchronized=options.no_vsync||options.logic_only||options.uncapped;
+#endif
+        if(!graphics.initialize(unsynchronized)){error=graphics.error;return false;}
         if(!read_archive()){if(error.empty())error=resources.error();return false;}
         platform_prepared=true;return true;
     }
@@ -1675,12 +1695,9 @@ bool run_live(std::vector<FrameSample>& samples){
         if(!th11_mp_replay_menu(config.build.data(),unsigned(config.build.size())))return false;
         th11_loop_start();
     }
-    const auto* display=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(SDL_GL_GetCurrentWindow()));
-    const float rate=config.limit||!display?60.f:std::clamp(display->refresh_rate,60.f,240.f);
-    const auto interval=Uint64(SDL_NS_PER_SECOND/rate);
-    auto next=SDL_GetTicksNS();
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(), config.limit);
     while(!closing){
-        pace(next,interval);
+        pacer.Wait();
         poll_input_events();
         if(closing)break;
         const auto key=desktop_command;
@@ -1755,7 +1772,7 @@ bool run_replay(std::vector<FrameSample>& samples){
     auto next=started;
     unsigned stalled=0;
     while(!closing){
-        if(!config.uncapped)pace(next,SDL_NS_PER_SECOND/60);
+        if(!config.uncapped&&!eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow()))pace(next,SDL_NS_PER_SECOND/60);
         poll_input_events();
         if(closing)break;
         const auto before=app.netplay.NextFrame();
@@ -1784,6 +1801,8 @@ bool run_replay(std::vector<FrameSample>& samples){
 int run(){
     const auto& config=options();
     th11_music_enabled(config.music);
+    th11_always_hitbox(config.always_hitbox);
+    th11_mp_always_hitbox(config.always_hitbox);
     if(!th11_initialize()){
         std::fprintf(stderr,"%s\n",th11_error());
         return 1;
@@ -1796,7 +1815,7 @@ int run(){
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     th11_audio_close();
     if(!config.frame_times.empty()){
-        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.room}))return 1;
+        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.room,config.archive}))return 1;
         std::ofstream file(config.frame_times);
         file<<"stage,frame,work_ms,active_gameplay\n";
         for(const auto& row:samples)file<<row.stage<<','<<row.frame<<','<<row.work_ms<<','<<row.active<<'\n';

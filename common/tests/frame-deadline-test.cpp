@@ -7,6 +7,39 @@ int main()
     using eagler::presentation::DueFrameSlots;
     using eagler::presentation::SingleFrameRemainingTime;
     using eagler::presentation::WebFrameEarlyTolerance;
+    // Actual OnePlus swap periods: 60.38 Hz, a 120 Hz burst while the
+    // display still reports 60 Hz, then a long load and normal play.
+    eagler::presentation::SwapFrameDeadline swaps;
+    std::uint64_t time = 0;
+    for (unsigned i = 0; i < 7200; ++i) {
+        time += 16'562'000;
+        assert(swaps.DelayFor60Hz(time) == 0);
+    }
+    for (const auto gap : {8'281'000, 11'111'111, 1'500'000}) {
+        const auto start = time;
+        for (unsigned i = 0; i < 120; ++i) {
+            time += gap;
+            time += swaps.DelayFor60Hz(time);
+        }
+        assert(time - start == 120ULL * (1'000'000'000 / 61));
+    }
+    // Model a bounded swap queue. It must eventually block on every swap,
+    // even if the renderer completed the first few frames in just 2 ms.
+    swaps = {};
+    time = 0;
+    std::uint64_t lastScan = 0;
+    for (unsigned i = 0; i < 7200; ++i) {
+        time += swaps.DelayFor60Hz(time);
+        const auto ready = time + 2'000'000;
+        constexpr std::uint64_t scan = 16'562'000;
+        const auto displayed = std::max(lastScan + scan, (ready / scan + 1) * scan);
+        if (i > 120) assert(displayed - lastScan == scan);
+        time = std::max(ready, lastScan);
+        lastScan = displayed;
+    }
+    time += 132'504'115;
+    assert(swaps.DelayFor60Hz(time) == 0);
+    assert(swaps.DelayFor60Hz(time + 16'562'000) == 0);
     constexpr double period = 1.0 / 60.0;
     const double tolerance = WebFrameEarlyTolerance(period);
     double previous = 0.0;

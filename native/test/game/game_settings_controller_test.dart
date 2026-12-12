@@ -445,6 +445,36 @@ void main() {
     expect(desktop.enabled(limit), isTrue);
   });
 
+  test('native touch defaults on and th15 starts at 2x resolution', () async {
+    final catalog = jsonDecode(
+      await File('assets/game_catalog.json').readAsString(),
+    ) as List<dynamic>;
+    final th15 = Game.fromJson(
+      catalog.cast<Map<String, dynamic>>().firstWhere(
+        (row) => row['id'] == 'th15',
+      ),
+    );
+    final storage = KeyValueStore();
+    final native = GamePreferenceStore(storage, touchByDefault: true);
+    final initial = await native.load(th15, multiplayer: false);
+    expect(initial.enabled(GameToggle.touchEnabled), isTrue);
+    expect(initial.values['renderScale'], 2);
+
+    await native.save(
+      th15,
+      GameToggle.touchEnabled.name,
+      false,
+      multiplayer: false,
+    );
+    await native.save(th15, 'renderScale', 1, multiplayer: false);
+    final restored = await GamePreferenceStore(
+      storage,
+      touchByDefault: true,
+    ).load(th15, multiplayer: false);
+    expect(restored.enabled(GameToggle.touchEnabled), isFalse);
+    expect(restored.values['renderScale'], 1);
+  });
+
   test('Android VSync defaults on and keeps a saved false value', () async {
     const th10 = Game(
       id: 'th10',

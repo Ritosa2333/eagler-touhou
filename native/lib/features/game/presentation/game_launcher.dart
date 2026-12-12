@@ -208,6 +208,17 @@ class NativeGameRuntime implements GameLauncher {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
+    final nativeResources =
+        game.settings
+                .runtime(multiplayer)
+                ?.flags
+                .contains('resourceComponents') !=
+            true
+        ? null
+        : await GameResources.nativeMounts(
+            File(dataPath),
+            preferences.values['language'] as String,
+          );
     final started = await NativeGameSession().launch(
       game: game.id,
       multiplayer: multiplayer,
@@ -217,6 +228,8 @@ class NativeGameRuntime implements GameLauncher {
       userDataPath: userDataPath,
       replayPath: replayPath,
       roomStart: roomStart,
+      musicPath: nativeResources?.music,
+      languagePath: nativeResources?.language,
       preferences: preferences.values,
       keyboard: keyboard,
       gamepads: pads,

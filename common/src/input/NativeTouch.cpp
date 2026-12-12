@@ -58,7 +58,7 @@ struct State {
     ImFont* buttonFont=nullptr;
     ImFont* largeFont=nullptr;
     std::string fontPrefix,focusMode="hold-button";
-    bool failed=false,configured=false,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
+    bool failed=false,configured=false,layoutDirty=true,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
     int locale=0,nextId=1,width=0,height=0;
     SDL_Rect safe{};
     float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
@@ -79,20 +79,25 @@ void Geometry(SDL_Window* window){
         Cancel();
         state.suppressedKeys.fill(false);
     }
+    state.layoutDirty|=state.inputWindow!=id;
     state.inputWindow=id;
     const float width=pixelsW/state.density,height=pixelsH/state.density;
     if(state.width&&((pixelsW!=state.width)||(pixelsH!=state.height))){Cancel();state.zoom=1;state.panX=state.panY=0;}
     const bool resized=state.width!=pixelsW||state.height!=pixelsH;
+    state.layoutDirty|=resized;
     state.width=pixelsW;state.height=pixelsH;
     if(!state.profiles.is_object())return;
-    const auto& profile=state.profiles.at(width>height?"landscape":"portrait");
     int windowW=0,windowH=0;if(!SDL_GetWindowSize(window,&windowW,&windowH)||windowW<=0||windowH<=0)return;
     SDL_Rect safeWindow{};if(!SDL_GetWindowSafeArea(window,&safeWindow))safeWindow={0,0,windowW,windowH};
     // SDL reports the safe area in window coordinates, not drawable pixels.
     const float pixelX=float(pixelsW)/windowW,pixelY=float(pixelsH)/windowH;
     const int safeLeft=std::lround(safeWindow.x*pixelX),safeTop=std::lround(safeWindow.y*pixelY);
     const SDL_Rect safePixels{safeLeft,safeTop,int(std::lround((safeWindow.x+safeWindow.w)*pixelX))-safeLeft,int(std::lround((safeWindow.y+safeWindow.h)*pixelY))-safeTop};
-    if(resized||std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h)){
+    const bool safeChanged=std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h);
+    if(!safeChanged&&!state.layoutDirty)return;
+    state.layoutDirty=false;
+    const auto& profile=state.profiles.at(width>height?"landscape":"portrait");
+    if(resized||safeChanged){
         state.safe=safePixels;SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
     }
     const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
@@ -419,7 +424,7 @@ bool Configure(const char* path, GameControls game){
             if(state.preferences)state.preferences(music,effects,state.autoFire);
         };
         state.panels.changed(state.panels.music,state.panels.effects);
-        state.configured=true;
+        state.configured=true;state.layoutDirty=true;
         return true;
     }catch(const std::exception& error){Shutdown();SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
 }
@@ -436,9 +441,10 @@ void SetVolumes(int music,int effects){
     state.panels.effects=effects;
     if(state.preferences)state.preferences(music,effects,state.autoFire);
 }
-void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
+void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;state.layoutDirty=true;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){
     const bool changed=state.gameReplay!=replay||state.practiceOpen!=practiceOpen;
+    state.layoutDirty|=changed||state.practice!=practice;
     if(changed){
         if(state.panels.Open()){
             state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
@@ -447,7 +453,10 @@ bool SetGameState(bool replay,bool practice,bool practiceOpen){
     state.gameReplay=replay;state.panels.replay=state.replay;state.practice=practice;state.practiceOpen=practiceOpen;
     return changed;
 }
-void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),void (*rotate)()){state.preferences=preferences;state.panels.preview=preview;state.rotate=rotate;}
+void SetCallbacks(void (*preferences)(int,int,bool),void (*preview)(int,int),void (*rotate)()){
+    state.layoutDirty|=(state.rotate!=nullptr)!=(rotate!=nullptr);
+    state.preferences=preferences;state.panels.preview=preview;state.rotate=rotate;
+}
 bool CapturesInput(){return state.panels.Open();}
 bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!state.configured)return false;
@@ -484,7 +493,8 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!mouse&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_MOTION&&event.type!=SDL_EVENT_FINGER_UP)return false;
     if(mouse&&!motion&&event.button.button!=SDL_BUTTON_LEFT)return state.panels.Open();
     if(!mouse&&event.tfinger.touchID==SDL_MOUSE_TOUCHID)return true;
-    auto* window=SDL_GetWindowFromEvent(&event);
+    auto* window=!mouse&&!eventWindow?SDL_GL_GetCurrentWindow():SDL_GetWindowFromEvent(&event);
+    if(window&&state.inputWindow&&SDL_GetWindowID(window)!=state.inputWindow)return false;
     if(!window)return false;
     Geometry(window);
     int windowW=1,windowH=1;if(mouse)SDL_GetWindowSize(window,&windowW,&windowH);

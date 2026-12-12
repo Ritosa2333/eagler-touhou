@@ -48,16 +48,16 @@ npm --prefix launcher run dev:workspace
 沿用[普通版的工具链、SDL、FreeType、GLES 和资源设置](../../th11/docs/DEVELOPMENT.md#原生构建)，另需目标平台的 OpenSSL、libdatachannel、nlohmann-json 与 libcurl。`TH11_LIBDATACHANNEL_SOURCE` 可指向带依赖的 libdatachannel 源码，HTTP SDK 按[共用约定](../../../docs/adaptation/build.md#原生构建)接入。普通版和多人版使用独立的存档目录。
 
 ```sh
-cmake -S ports/th11-mp -B build/th11-mp -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=SDL_SDK;FREETYPE_SDK" -DTH11_GLES_ROOT=GLES_SDK -DTH11_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE
+cmake --preset linux-x64 -S ports/th11-mp -B build/th11-mp "-DCMAKE_PREFIX_PATH=SDL_SDK;FREETYPE_SDK" -DTH11_GLES_ROOT=GLES_SDK -DTH11_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE
 cmake --build build/th11-mp
 cmake --install build/th11-mp --prefix INSTALL --component NativeRuntime
 node launcher/scripts/prepare-native-runtime.mjs package RECIPE.json PACKAGES
 PACKAGES/GENERATION/linux-x64/bin/th11-mp --content ASSETS --save PROFILE --room ROOM.json --frame-times frames.csv
 ```
 
-Windows 程序名为 `th11-mp.exe`，DLL 沿普通版的运行目录约定安装。房间文件的 `relay` 为本局连接地址，`setup` 使用 Launcher 的会话参数生成函数。构建字来自[共用准备流程](../../../docs/adaptation/build.md#原生运行包准备)，启动时核对产品、目标和本机文件，并绑定正在运行的程序。房间会话生成函数使用准备结果的 `buildWords`，Ready、Start 与信令使用 `generation`。观战端同时提供 `spectator` 身份。
+Windows 程序名为 `th11-mp.exe`，DLL 沿普通版的运行目录约定安装。Windows 与 Linux 均有 x86、x64、arm64 构建入口，Linux 另有 arm32。原生玩家在等待输入时保持自适应路径恢复，观战、录像和结算停用该行为。房间文件的 `relay` 为本局连接地址，`setup` 使用 Launcher 的会话参数生成函数。构建字来自[共用准备流程](../../../docs/adaptation/build.md#原生运行包准备)，启动时核对产品、目标和本机文件，并绑定正在运行的程序。房间会话生成函数使用准备结果的 `buildWords`，Ready、Start 与信令使用 `generation`。观战端同时提供 `spectator` 身份。
 
-F7 保存确认录像，F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停、左右键定位、End 返回直播。`--replay FILE` 播放同一声明集合保存的多人录像，默认按 60 Hz 播放，`--uncapped` 取消节拍等待。省略 `--room` 和 `--replay` 时打开录像菜单。
+F7 保存确认录像，F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停、左右键定位、End 返回直播。`--replay FILE` 播放同一声明集合保存的多人录像，默认按 60 Hz 播放，`--uncapped` 取消节拍等待，`--logic-only` 跳过逐帧绘制。`--always-hitbox` 常显判定点。省略 `--room` 和 `--replay` 时打开录像菜单。
 
 `--frame-times` 将初始化和转场与实战分开，房间同时输出确认游标及一次 `TH11_ROOM_RESULTS` 结算边界。日志与录像的 `score` 使用内部计分单位，显示分数为其十倍。源码支持的能力和实际设备范围见[当前平台验收](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)；[既有 Windows 记录](../../../archive/th11-windows-native-20261128/README.md#windows-房间与观战)另存。
 

@@ -1,3 +1,9 @@
+// MinGW exposes FILE_ID_INFO at the Windows 8 SDK API level.
+#if defined(__MINGW32__) && (!defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0602
+#endif
+
 #include <eagler/io/FileIdentity.hpp>
 
 #ifdef _WIN32

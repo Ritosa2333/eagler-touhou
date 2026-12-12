@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EclOwner.hpp"
 #include <cmath>
 namespace th11 {
@@ -12,16 +13,16 @@ enum class Op:u16 {
     NotInt=71,NotFloat=72,LogicalOr=73,LogicalAnd=74,Xor=75,Or=76,And=77,PostDecrement=78,Sin=79,Cos=80,
     Polar=81,NormalizeAngle=82,Wait=83,NegateInt=84,NegateFloatBits=85,LengthSquared=86,AngleTo=87,Sqrt=88
 };
-i32 pop_integer(EclStack& s){u32 b;EclValueType t;if(!s.pop(b,t))__builtin_trap();return t==EclValueType::Float?truncate_int(float_bits(b)):signed_bits(b);}
-float pop_float(EclStack& s){u32 b;EclValueType t;if(!s.pop(b,t))__builtin_trap();return t==EclValueType::Integer?float(signed_bits(b)):float_bits(b);}
+i32 pop_integer(EclStack& s){u32 b;EclValueType t;if(!s.pop(b,t))eagler::compiler::Trap();return t==EclValueType::Float?truncate_int(float_bits(b)):signed_bits(b);}
+float pop_float(EclStack& s){u32 b;EclValueType t;if(!s.pop(b,t))eagler::compiler::Trap();return t==EclValueType::Integer?float(signed_bits(b)):float_bits(b);}
 void push_integer(EclStack& s,i32 v){s.push(EclValueType::Integer,u32(v));}
 void push_float(EclStack& s,float v){s.push(EclValueType::Float,float_bits(v));}
-template<class T>T& destination(T* p){if(!p)__builtin_trap();return *p;}
+template<class T>T& destination(T* p){if(!p)eagler::compiler::Trap();return *p;}
 const EclInstruction* advance(const EclInstruction* p,u32 n){return reinterpret_cast<const EclInstruction*>(reinterpret_cast<const u8*>(p)+signed_bits(n));}
 float normalize(float value){constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;u32 loops=0;while(value>pi){value=float(double(value)-tau);if(loops++>32)break;}while(value<-pi){value=float(double(value)+tau);if(loops++>32)break;}return value;}
 void diagnostic(EclContext& context,EclServices& services){
     const char* cursor=reinterpret_cast<const char*>(context.instruction)+20;u32 index=1,descriptor=0;
-    auto* scratch=static_cast<char*>(services.allocate(1024));if(!scratch)__builtin_trap();scratch[0]=0;
+    auto* scratch=static_cast<char*>(services.allocate(1024));if(!scratch)eagler::compiler::Trap();scratch[0]=0;
     while(const char* marker=std::strchr(cursor,'%')){
         if(marker[1]=='d'||marker[1]=='f'){
             const auto* instruction=context.instruction;const u32 length=instruction->argument();
@@ -65,10 +66,10 @@ i32 EclContext::update(float elapsed,EclServices& services){
                 switch(op){
                 case Op::AddInt:value=wrapping_add(left,right);break;case Op::SubtractInt:value=wrapping_sub(left,right);break;
                 case Op::MultiplyInt:value=signed_bits(u32(left)*u32(right));break;
-                case Op::DivideInt:case Op::Remainder:if(!right||(left==INT32_MIN&&right==-1))__builtin_trap();value=op==Op::DivideInt?left/right:left%right;break;
+                case Op::DivideInt:case Op::Remainder:if(!right||(left==INT32_MIN&&right==-1))eagler::compiler::Trap();value=op==Op::DivideInt?left/right:left%right;break;
                 case Op::EqualInt:value=left==right;break;case Op::NotEqualInt:value=left!=right;break;
                 case Op::LessInt:value=left<right;break;case Op::LessEqualInt:value=left<=right;break;case Op::GreaterInt:value=left>right;break;case Op::GreaterEqualInt:value=left>=right;break;
-                case Op::LogicalOr:value=left||right;break;case Op::LogicalAnd:value=left&&right;break;case Op::Xor:value=left^right;break;case Op::Or:value=left|right;break;case Op::And:value=left&right;break;default:__builtin_unreachable();
+                case Op::LogicalOr:value=left||right;break;case Op::LogicalAnd:value=left&&right;break;case Op::Xor:value=left^right;break;case Op::Or:value=left|right;break;case Op::And:value=left&right;break;default:eagler::compiler::Unreachable();
                 }push_integer(stack,value);break;
             }
             case Op::AddFloat:case Op::SubtractFloat:case Op::MultiplyFloat:case Op::DivideFloat:{const double right=pop_float(stack),left=pop_float(stack);const double value=op==Op::AddFloat?left+right:op==Op::SubtractFloat?left-right:op==Op::MultiplyFloat?left*right:left/right;push_float(stack,float(value));break;}

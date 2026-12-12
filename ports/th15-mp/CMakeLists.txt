@@ -53,7 +53,7 @@ if(EAGLER_BUILD_SDL_HOST)
     eagler_link_native_gles(th15-mp TH15_GLES)
     eagler_configure_native_compiler(th15-mp)
     eagler_configure_native_identity(th15-mp desktop/Main.cpp th15mp)
-    eagler_install_native_runtime(th15-mp)
+    eagler_install_native_runtime(th15-mp FONTS)
 endif()
 
 include(CTest)

@@ -9,6 +9,25 @@ bool valid_utf8(const std::string& text){
   for(int j=0;j<trailing;++j)if((u8(text[p++])&0xc0)!=0x80)return false;
  }return true;
 }
+#ifndef __EMSCRIPTEN__
+// Unpacked web ZIPs have a manifest at the pack root. Older launcher
+// installations put thcrap under the language ID with no runtime marker.
+bool english_pack(){
+ std::error_code ec;
+ const auto dir=std::filesystem::weakly_canonical(std::filesystem::u8path(paths::asset("thcrap/th15/")),ec);
+ if(ec)return false;
+ const auto game=dir.filename().empty()?dir.parent_path():dir;
+ if(game.filename()!="th15"||game.parent_path().filename()!="thcrap")return false;
+ const auto root=game.parent_path().parent_path();
+ if(root.filename()=="lang_en")return true;
+ const auto manifest=(root/"manifest.json").u8string();
+ std::vector<u8> bytes;
+ if(!eagler::io::ReadSdlFile(reinterpret_cast<const char*>(manifest.c_str()),bytes,1024*1024))return false;
+ const auto data=nlohmann::json::parse(bytes,nullptr,false);
+ return data.is_object()&&data.contains("game")&&data["game"]=="th15"&&
+        data.contains("language")&&data["language"]=="lang_en";
+}
+#endif
 std::string pack_font_file(){
  size_t size=0;auto* raw=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th15/localization/options.json").c_str(),&size));if(!raw)return {};
  if(size>65536){SDL_free(raw);return {};}
@@ -29,7 +48,11 @@ bool FontDevice::initialize_localized(){
  if(localization_checked)return true;const auto path=pack_font_file();
  if(!path.empty()){
   size_t locale_size=0;auto* locale=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th15/runtime-language.txt").c_str(),&locale_size));
-  english_details=locale&&locale_size==7&&!std::memcmp(locale,"lang_en",7);SDL_free(locale);
+  english_details=locale&&locale_size==7&&!std::memcmp(locale,"lang_en",7);
+#ifndef __EMSCRIPTEN__
+  if(!locale)english_details=english_pack();
+#endif
+  SDL_free(locale);
   if(!TTF_Init()){error="Unable to initialize THCRAP fonts";return false;}
   // Match TextRaster::font_index and the original 46f6a0 CreateFontA slots.
   // TextStyle::height is the scratch-row/outline size, not the font size.
