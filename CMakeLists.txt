@@ -60,15 +60,12 @@ eagler_configure_native_compiler(th08_runtime)
 if(EAGLER_BUILD_SDL_HOST)
     set(imgui "${EAGLER_COMMON_ROOT}/third_party/imgui")
     set(desktop "${CMAKE_CURRENT_SOURCE_DIR}/../th08/desktop")
-    set(netplay "${EAGLER_COMMON_ROOT}/src/netplay")
     file(GLOB host_sources CONFIGURE_DEPENDS web/cpp/platform/*.cpp web/cpp/sdl/*.cpp)
     add_executable(th08-mp
         "${desktop}/Main.cpp" "${desktop}/Midi.cpp"
         portable/sdl/Renderer.cpp
         "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
         "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
-        "${netplay}/NetplayCore.cpp" "${netplay}/NetplayProtocol.cpp" "${netplay}/NetplaySession.cpp"
-        "${netplay}/SessionChannel.cpp" "${netplay}/RollbackJournal.cpp" "${netplay}/InputReplay.cpp"
         ${host_sources} ${host_multiplayer_sources})
     target_compile_features(th08-mp PRIVATE c_std_11 cxx_std_17)
     target_compile_definitions(th08-mp PRIVATE TH_SDL3=1 NOMINMAX WIN32_LEAN_AND_MEAN IMGUI_DISABLE_WIN32_FUNCTIONS)
@@ -78,7 +75,7 @@ if(EAGLER_BUILD_SDL_HOST)
     # Retain every game object from the former executable.
     target_link_libraries(th08-mp PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,th08_runtime>"
         SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}"
-        eagler::native_peer_transport nlohmann_json::nlohmann_json)
+        eagler::session_channel eagler::input_replay eagler::native_peer_transport nlohmann_json::nlohmann_json)
     eagler_link_native_gles(th08-mp TH08_GLES)
     eagler_configure_native_identity(th08-mp "${desktop}/Main.cpp" th08mp)
     target_link_libraries(th08-mp PRIVATE RtMidi::rtmidi Threads::Threads)
