@@ -6,7 +6,7 @@ import {verifyManagedStage} from './managed-package.integration.mjs';
 const sha=text=>createHash('sha256').update(text).digest('hex');
 
 /** Offline diagnostic only. Does not turn a native menu/fault into a played frame. */
-export async function probeManagedNativeBoundary({maxFrames,holdTail=0,...fixture}){
+export async function probeManagedNativeBoundary({maxFrames,holdTail=0,consumesDeathTick=false,...fixture}){
   assert.ok(Number.isSafeInteger(maxFrames)&&maxFrames>=300&&maxFrames<=7200);
   assert.ok(Number.isSafeInteger(holdTail)&&holdTail>=0&&holdTail<=120);
   const native=[];
@@ -55,7 +55,8 @@ export async function probeManagedNativeBoundary({maxFrames,holdTail=0,...fixtur
           if(!terminal){
             assert.deepEqual(labels,[0,1].map(()=>({reason:'game-over',frame:advanced})));
             assert.deepEqual(native.map(row=>row.stopped),[0,1].map(()=>({result:2,pauseActive:true,detail:''})));
-            assert.equal(pair.state(0).frame,advanced);assert.equal(pair.state(1).frame,advanced);
+            const cursor=advanced+Number(consumesDeathTick);
+            assert.equal(pair.state(0).frame,cursor);assert.equal(pair.state(1).frame,cursor);
             assert.equal(states[0],states[1]);ticksAtHold=native.map(row=>row.ticks);
             terminal={attemptedFrame:advanced,native:native.map(row=>row.stopped),markers:labels,stateSHA256:sha(states[0])};
           }else{

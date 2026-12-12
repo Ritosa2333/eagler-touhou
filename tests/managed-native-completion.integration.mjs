@@ -8,7 +8,9 @@ import {createTh128SpectatorDecoder,createTh128SpectatorEncoder} from '../runtim
 import {verifyManagedStage} from './managed-package.integration.mjs';
 
 /** Exact native pair, emulated opposite wire peer; no Socket, browser or timings claimed. */
-export function probeManagedNativeCompletion(fixture){
+export function probeManagedNativeCompletion({completed=6342,nativeFrame=completed-1,...fixture}){
+  assert.ok(Number.isInteger(completed)&&completed>0&&completed<=6400);
+  assert.ok(nativeFrame===completed||nativeFrame===completed-1);
   return verifyManagedStage({...fixture,async probeStage({preview,identity,signal}){
     const rules=createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:'mp-long-native-boundary',epoch:1,mode:'parallel-stage',
       route:'A1-3',seed:34772,inputDelay:0,rollbackWindow:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.resourceSHA256});
@@ -27,16 +29,16 @@ export function probeManagedNativeCompletion(fixture){
         assert.equal(match.tick(0,{allowPrediction:false}).advanced,true);
         assert.deepEqual(outgoing.shift(),{matchId:rules.matchId,epoch:1,player:0,frame,held:0});
       }
-      assert.deepEqual(match.status().history,{nextFrame:6342,end:'completed'});assert.equal(confirmed,6342);
+      assert.deepEqual(match.status().history,{nextFrame:completed,end:'completed'});assert.equal(confirmed,completed);
       const markers=[0,1].map(seat=>world.terminal(seat)),nativeFrames=[0,1].map(seat=>world.state(seat).frame);
-      assert.deepEqual(markers,[0,1].map(()=>({reason:'game-over',frame:6341})));assert.deepEqual(nativeFrames,[6341,6341]);
+      assert.deepEqual(markers,[0,1].map(()=>({reason:'game-over',frame:completed-1})));assert.deepEqual(nativeFrames,[nativeFrame,nativeFrame]);
       assert.deepEqual(match.replayReceipt(),{epoch:1,end:'completed'});
       const stateSHA256=[0,1].map(seat=>createHash('sha256').update(world.stateText(seat)).digest('hex'));
       assert.equal(stateSHA256[0],stateSHA256[1]);
       assert.deepEqual(match.tick(()=>assert.fail('completed native owner sampled input')),{advanced:false,reason:'round-completed'});
       assert.equal(outgoing.length,0);
       const source=match.spectatorSource(),bytes=match.previousReplay(),replay=await readMultiplayerReplay(bytes,identity);
-      assert.deepEqual(replay.status(),source.status());assert.equal(replay.read(6342),null);
+      assert.deepEqual(replay.status(),source.status());assert.equal(replay.read(completed),null);
       const sender=await createTh128SpectatorEncoder(source.header,identity),receiver=createTh128SpectatorDecoder({build:identity,matchId:rules.matchId});
       receiver.announce(sender.announce());await receiver.accept(sender.open().subarray(1));
       for(let frame=0;frame<confirmed;frame++){

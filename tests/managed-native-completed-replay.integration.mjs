@@ -10,13 +10,12 @@ import {verifyManagedStage} from './managed-package.integration.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const frameTime=1000/60;
 
-/** Reconstitute the exact 1611 completed archive, then verify playback using a
- * real Core127 pair and background on a controlled clock. This is not a UI test. */
-export function probeManagedCompletedReplay({expectedArchiveSHA256,expectedStateSHA256,...fixture}){
+/** Replay the confirmed input rows on both real Worlds with a controlled clock. */
+export function probeManagedCompletedReplay({expectedArchiveSHA256,expectedStateSHA256,completed=6342,nativeFrame=completed-1,...fixture}){
   return verifyManagedStage({...fixture,async probeStage({preview,identity,signal}){
     const rules=createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:'mp-long-native-boundary',epoch:1,mode:'parallel-stage',
       route:'A1-3',seed:34772,inputDelay:0,rollbackWindow:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.resourceSHA256});
-    const completed=6342,history=await createConfirmedHistory({rules,allowedMask:763});
+    const history=await createConfirmedHistory({rules,allowedMask:763});
     const input=Object.freeze([0,1].map(player=>Object.freeze({player,held:0,pressed:0,released:0,predicted:false})));
     for(let frame=0;frame<completed;frame++)history.append({frame,inputs:input});
     history.seal('completed');const bytes=history.replayBytes();assert.equal(sha(bytes),expectedArchiveSHA256);
@@ -34,9 +33,9 @@ export function probeManagedCompletedReplay({expectedArchiveSHA256,expectedState
         assert.equal(background.frame,cursor);
         if(cursor<6||cursor===completed)renders.push([seat,cursor]);
         if(cursor===completed){
-          assert.deepEqual([pair.state(0).frame,pair.state(1).frame],[6341,6341]);
+          assert.deepEqual([pair.state(0).frame,pair.state(1).frame],[nativeFrame,nativeFrame]);
           for(const nativeSeat of [0,1]){
-            assert.deepEqual(pair.terminal(nativeSeat),{reason:'game-over',frame:6341});
+            assert.deepEqual(pair.terminal(nativeSeat),{reason:'game-over',frame:completed-1});
             assert.equal(sha(pair.stateText(nativeSeat)),expectedStateSHA256);
           }
           boundaries.push({seat,cursor,nativeFrame:pair.state(seat).frame});
@@ -54,7 +53,7 @@ export function probeManagedCompletedReplay({expectedArchiveSHA256,expectedState
       assert.equal(await replay.seek(5),true);
       replay.advance(1_000_001);assert.equal(replay.status().phase,'seeking');
       replay.advance(1_000_002);assert.deepEqual(replay.status(),{phase:'paused',seat:1,frame:5,total:completed,end:'completed'});
-      assert.deepEqual(boundaries,[{seat:0,cursor:completed,nativeFrame:6341},{seat:1,cursor:completed,nativeFrame:6341}]);
+      assert.deepEqual(boundaries,[{seat:0,cursor:completed,nativeFrame},{seat:1,cursor:completed,nativeFrame}]);
       assert.deepEqual(renders.at(-1),[1,5]);assert.equal(worldsOpened,2);assert.equal(backgroundTicks,completed+5);
       return {verifiedArchiveSHA256:sha(bytes),frames:completed,backgroundTicks,boundaries,backwardRebuiltFrame:5,worldsOpened};
     }finally{replay.close();}
