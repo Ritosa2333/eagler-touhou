@@ -2783,6 +2783,94 @@
     "id": "game_title_th14mp",
     "params": []
   },
+  "game.title.th16mp": {
+    "id": "game_title_th16mp",
+    "params": []
+  },
+  "multiplayer.subSeason": {
+    "id": "multiplayer_subSeason",
+    "params": []
+  },
+  "multiplayer.season.th16_spring": {
+    "id": "multiplayer_season_th16_spring",
+    "params": []
+  },
+  "multiplayer.season.th16_summer": {
+    "id": "multiplayer_season_th16_summer",
+    "params": []
+  },
+  "multiplayer.season.th16_autumn": {
+    "id": "multiplayer_season_th16_autumn",
+    "params": []
+  },
+  "multiplayer.season.th16_winter": {
+    "id": "multiplayer_season_th16_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_spring": {
+    "id": "multiplayer_loadout_th16_reimu_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_summer": {
+    "id": "multiplayer_loadout_th16_reimu_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_autumn": {
+    "id": "multiplayer_loadout_th16_reimu_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_reimu_winter": {
+    "id": "multiplayer_loadout_th16_reimu_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_spring": {
+    "id": "multiplayer_loadout_th16_cirno_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_summer": {
+    "id": "multiplayer_loadout_th16_cirno_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_autumn": {
+    "id": "multiplayer_loadout_th16_cirno_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_cirno_winter": {
+    "id": "multiplayer_loadout_th16_cirno_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_spring": {
+    "id": "multiplayer_loadout_th16_aya_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_summer": {
+    "id": "multiplayer_loadout_th16_aya_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_autumn": {
+    "id": "multiplayer_loadout_th16_aya_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_aya_winter": {
+    "id": "multiplayer_loadout_th16_aya_winter",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_spring": {
+    "id": "multiplayer_loadout_th16_marisa_spring",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_summer": {
+    "id": "multiplayer_loadout_th16_marisa_summer",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_autumn": {
+    "id": "multiplayer_loadout_th16_marisa_autumn",
+    "params": []
+  },
+  "multiplayer.loadout.th16_marisa_winter": {
+    "id": "multiplayer_loadout_th16_marisa_winter",
+    "params": []
+  },
   "game.title.th17mp": {
     "id": "game_title_th17mp",
     "params": []

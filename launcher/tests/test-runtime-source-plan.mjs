@@ -325,10 +325,12 @@ try {
       plans.push(plan);
     }
   }
-  const th16 = plans.find(plan => plan.game === "th16");
-  assert.equal(th16.variant, "normal");
-  assert.equal(th16.source, layout.path("th16"));
-  assert.equal(th16.steps[0].args[0], resolve(layout.path("th16"), "portable/build.mjs"));
+  const th16 = plans.filter(plan => plan.game === "th16");
+  assert.deepEqual(th16.map(plan => [plan.variant, plan.owner, plan.source, plan.features.thprac]), [
+    ["normal", "th16", resolve(root, "ports/th16"), true],
+    ["multiplayer", "th16mp", resolve(root, "ports/th16-mp"), false],
+  ]);
+  for (const plan of th16) assert.deepEqual(plan.steps[0].args, [resolve(plan.source, "portable/build.mjs")]);
   const th13 = plans.find(plan => plan.game === 'th13');
   assert.equal(th13.variant, 'normal');
   assert.equal(th13.source, layout.path('th13'));

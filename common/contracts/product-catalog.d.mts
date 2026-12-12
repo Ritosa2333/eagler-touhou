@@ -1017,7 +1017,12 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string;adaptationNotice:"early-test"}>;
         package:Readonly<{dataFileId:"game-data";dataTarget:"/th16.dat";musicSourceDirectories:Readonly<{ogg:"bgm-ogg"}>;musicMounts:Readonly<{ogg:"/bgm-ogg"}>;rawDataImport:Readonly<{fileNames:readonly string[]}>}>;
         replay:Readonly<{prefix:"th16"}>;
-        features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
+        multiplayerRuntime: "./runtime/th16/multiplayer/th16.html";
+        multiplayerRuntimeAssets: readonly string[];
+        multiplayer: Readonly<MultiplayerProductConfig & {preflightWithoutRoom: true}>;
+        thpracRuntime: Readonly<{session: "native"}>;
+        thpracExtraFunctionKeys: readonly ["U"];
+        features:Readonly<{thprac:true;languages:true;focusHitbox:false}>;
     }>;
     th17: Readonly<{
         number: "17";

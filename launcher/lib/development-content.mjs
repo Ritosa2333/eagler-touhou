@@ -300,6 +300,7 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
     }),
     th16: Object.freeze({
       runtime: `${ws("th16", "build-eagler", "th16.html")}?hosted=1`,
+      multiplayerRuntime: `${ws("th16mp", "build-eagler-multiplayer", "th16.html")}?hosted=1`,
       data: Object.freeze(th16ContentRoot ? {
         source: projectRelativePath(resolve(th16ContentRoot, "th16.data")),
         layout: PRODUCT_CONTENT.th16.dataLayout,

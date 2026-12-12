@@ -19,6 +19,19 @@ function extendedReplay(magic,version,payload){
   bytes.set(new TextEncoder().encode(magic),end);view.setUint32(end+8,9,true);view.setUint32(end+12,version,true);view.setUint32(end+16,payload.length,true);
   let hash=2166136261;for(let offset=4;offset<end;offset++)hash=Math.imul(hash^bytes[offset],16777619)>>>0;view.setUint32(end+20,hash,true);return bytes;
 }
+test('th16 multiplayer lists only matching multiplayer slots in the active language directory', async () => {
+  const factory = new IDBFactory(), reader = createReplayStorageReader(() => ({indexedDB: factory, keyRange: IDBKeyRange}));
+  await seed(factory, '/savesth16mp', [
+    ['jp/replay/th16mp_01.rpy', Uint8Array.of(1)],
+    ['chs/replay/th16mp_02.rpy', Uint8Array.of(2)],
+    ['chs/replay/th16_03.rpy', Uint8Array.of(3)],
+  ]);
+  await seed(factory, '/savesth16', [['jp/replay/th16_01.rpy', Uint8Array.of(4)]]);
+  assert.deepEqual((await reader.read('th16mp')).map(file => file.path), ['replay/th16mp_01.rpy']);
+  assert.deepEqual((await reader.read('th16mp', {language: 'lang_zh-hans'})).map(file => file.path), ['replay/th16mp_02.rpy']);
+  assert.deepEqual((await reader.read('th16')).map(file => file.path), ['replay/th16_01.rpy']);
+});
+
 function motionReplay(version){
   const payload=new Uint8Array(version===2?92:81),view=new DataView(payload.buffer);
   payload[0]=1;

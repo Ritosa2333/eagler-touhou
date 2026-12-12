@@ -20,7 +20,7 @@ import {
 import { PRODUCT_CONTENT as allProductContent } from "../lib/content-definition.mjs";
 import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 
-const PRODUCT_IDS = allProductIds.filter(id => id !== 'th16');
+const PRODUCT_IDS = allProductIds.filter(id => id !== 'th16' && id !== 'th16mp');
 const {th16, ...PRODUCT_GAMES} = allProductGames;
 const {th16: th16Content, ...PRODUCT_CONTENT} = allProductContent;
 
@@ -29,6 +29,14 @@ test("TH16 product registration", () => {
   assert.deepEqual(allProductIds.slice(start, start + 3), ['th15', 'th16', 'th17']);
   assert.equal(productEnabledForBuild('th16'), false);
   assert.equal(productEnabledForBuild('th16', true), true);
+  assert.equal(multiplayerProductIdForGame('th16'), 'th16mp');
+  assert.equal(productEnabledForBuild('th16mp'), false);
+  assert.equal(productEnabledForBuild('th16mp', true), true);
+  assert.deepEqual(th16.multiplayer.playerCounts, [2, 3]);
+  assert.equal(th16.multiplayer.preflightWithoutRoom, true);
+  assert.deepEqual(th16.multiplayerRuntimeAssets.filter(file => !th16.runtimeAssets.includes(file)),
+    ['local-replay.mjs', 'local-replay-native.mjs']);
+  assert.equal(new Set(th16.multiplayer.loadouts.map(({character, shot}) => `${character}:${shot}`)).size, 16);
   assert.equal(th16.support.highRefreshRate, false);
   assert.ok(th16Content.original.files.includes('th16.dat'));
 });

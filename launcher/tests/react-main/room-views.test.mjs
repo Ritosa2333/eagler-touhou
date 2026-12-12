@@ -746,10 +746,11 @@ for (const product of ['th03mp', 'th075mp', 'th09mp', 'th19mp']) test(product+' 
   assert.equal(m.container.querySelector('[aria-label="Request a restart"]'), null);
 });
 
-test('the room opens a restart vote, submits consent, and launches the authorized successor once', async () => {
-  const f = await fixture().live();
+test.each(['th06mp', 'th16mp'])('%s opens a restart vote, submits consent, and launches the authorized successor once', async product => {
+  const f = await fixture({product}).live();
   const seats = [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}];
-  const state = {playerCount: 2, difficulty: 1, inputDelay: 0, seats, phase: 'starting', startSerial: 1};
+  const state = {playerCount: 2, difficulty: 1, inputDelay: 0, seats, phase: 'starting', startSerial: 1,
+    ...(product === 'th16mp' ? {adonisMode: 1, predictionLimit: 0} : {})};
   const send = message => act(() => f.socket.emit('message', {data: JSON.stringify(message)}));
   await act(() => f.preparations[0].resolve());
   await send({type: 'state', roomDirectory: {version: 1, restartVote: true}, room: state});

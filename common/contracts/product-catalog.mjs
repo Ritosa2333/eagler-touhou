@@ -59,6 +59,18 @@ const TH12_MULTIPLAYER_LOADOUTS = Object.freeze([REIMU_A, REIMU_B, MARISA_A, MAR
     Object.freeze({ labelKey: "multiplayer.loadout.sanaeB", glyph: "早", character: 2, shot: 1 })]);
 const TH13_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "marisa", "sanae", "youmu"].map((name, character) => Object.freeze({ labelKey: `multiplayer.loadout.th13_${name}`, glyph: ["霊", "魔", "早", "妖"][character], character, shot: 0 })));
 const TH15_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "marisa", "sanae", "reisen"].map((name, character) => Object.freeze({ labelKey: `multiplayer.loadout.th15_${name}`, glyph: ["霊", "魔", "早", "鈴"][character], character, shot: 0 })));
+const TH16_RUNTIME_ASSETS = Object.freeze(["th16.html", "manifest.json", "shell.mjs", "directory-keyboard.mjs",
+    "eagler-host.mjs", "th16-sdl.mjs", "th16-sdl.wasm", "resources.json"]);
+const TH16_CHARACTERS = Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+    'multiplayer.support.th11_aya', 'multiplayer.character.marisa']);
+const TH16_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu", "cirno", "aya", "marisa"].flatMap((name, character) =>
+    ["spring", "summer", "autumn", "winter"].map((season, shot) => Object.freeze({
+        labelKey: `multiplayer.loadout.th16_${name}_${season}`, glyph: ["霊", "氷", "文", "魔"][character], character, shot,
+        selection: Object.freeze([
+            Object.freeze({value: character, labelKey: TH16_CHARACTERS[character]}),
+            Object.freeze({value: shot, labelKey: `multiplayer.season.th16_${season}`}),
+        ]),
+    }))));
 const TH17_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu","marisa","youmu"].flatMap((name,character)=>
     ["wolf","otter","eagle"].map((animal,shot)=>Object.freeze({
         labelKey:`multiplayer.loadout.th17_${name}_${animal}`, glyph:["霊","魔","妖"][character],character,shot,
@@ -871,8 +883,7 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
-        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
-            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+        scoreLoadouts: Object.freeze(TH16_CHARACTERS.map((labelKey, character) =>
             Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
             saveRoot: "/savesth16",
@@ -890,16 +901,8 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtimeFileLayout: "directory",
         requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
-        runtimeAssets: Object.freeze([
-            "th16.html",
-            "manifest.json",
-            "shell.mjs",
-            "directory-keyboard.mjs",
-            "eagler-host.mjs",
-            "th16-sdl.mjs",
-            "th16-sdl.wasm",
-            "resources.json",
-        ]),
+        runtimeAssets: TH16_RUNTIME_ASSETS,
+        multiplayerRuntimeAssets: Object.freeze([...TH16_RUNTIME_ASSETS, "local-replay.mjs", "local-replay-native.mjs"]),
         dataProvider: "retail-memory",
         package: Object.freeze({
             dataFileId: "game-data",
@@ -911,6 +914,18 @@ export const PRODUCT_GAMES = Object.freeze({
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
         }),
         replay: Object.freeze({ prefix: "th16" }),
+        multiplayerRuntime: "./runtime/th16/multiplayer/th16.html",
+        multiplayer: Object.freeze({
+            titleKey: "game.title.th16mp", gameplay: "cooperative",
+            playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: TH16_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th16PeerTransport",
+            loadoutFields: Object.freeze([
+                Object.freeze({labelKey: "multiplayer.character"}),
+                Object.freeze({labelKey: "multiplayer.subSeason"}),
+            ]),
+            spectator: true, titleRoomEntry: false, preflightWithoutRoom: true,
+            inputTiming: Object.freeze({rollbackLimit: 0, rollbackDefault: false, manualDelayLimit: 9}),
+        }),
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),

@@ -25,6 +25,17 @@
             "thprac": true
           },
           "cache": {}
+        },
+        "multiplayer": {
+          "workspaceRepository": "th16mp",
+          "sourceBuild": {
+            "commonInputs": ["include/eagler/netplay/SessionChannel.hpp", "src/netplay/BrowserPeerTransport.cpp"]
+          },
+          "features": {
+            "thcrap": true,
+            "thprac": false
+          },
+          "cache": {}
         }
       }
     },

@@ -76,6 +76,15 @@ const th14Room={...base,url:base.url.replace('th06mp','th14mp'),playerCount:3,in
 assert.equal(buildMultiplayerRuntimeOptions(th14Room,th14).netplayInputDelay,0);
 assert.equal(buildMultiplayerRuntimeOptions({...th14Room,adonisMode:1},th14).netplayInputDelay,3);
 assert.throws(()=>buildMultiplayerRuntimeOptions({...th14Room,predictionLimit:8},th14),/12 帧/);
+const th16 = PRODUCT_GAMES.th16.multiplayer;
+const th16Room = {...base, url: base.url.replace('th06mp', 'th16mp'), playerCount: 3, inputDelay: 2,
+  adonisMode: 1, difficulty: 1, loadouts: [{character: 0, shot: 0}, {character: 1, shot: 2}, {character: 3, shot: 3}]};
+const th16Options = buildMultiplayerRuntimeOptions(th16Room, th16);
+assert.equal(th16Options.netplayAdonisMode, 1);
+assert.equal(th16Options.netplayInputDelay, 2);
+assert.equal(th16Options.netplayPredictionLimit, 0);
+assert.deepEqual(th16Options.netplayLoadouts, th16Room.loadouts);
+assert.throws(() => buildMultiplayerRuntimeOptions({...th16Room, adonisMode: 0}, th16), /纯延迟/);
 const th17=PRODUCT_GAMES.th17.multiplayer;
 const th17Room={...base,url:base.url.replace('th06mp','th17mp'),playerCount:3,inputDelay:2,
   loadouts:[{character:0,shot:0},{character:1,shot:1},{character:2,shot:2}]};

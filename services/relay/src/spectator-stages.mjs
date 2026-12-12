@@ -2,7 +2,7 @@
 export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze({
   th075mp: 0x50,
   th128mp: 0x48,
-  th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th17mp: 0x47,
+  th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th16mp: 0x49, th17mp: 0x47,
 });
 const markers = new Set(Object.values(COOPERATIVE_SPECTATOR_MARKERS));
 export const SPECTATOR_STAGE_LIMITS = Object.freeze({ stateBytes: 4 * 1024, historyBytes: 16 * 1024 * 1024, historyFrames: 108000 });
