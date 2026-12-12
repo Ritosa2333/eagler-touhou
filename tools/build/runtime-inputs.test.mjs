@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {embeddedInputs} from './runtime-inputs.mjs';
+
+test('the journal cache follows its private Web implementation independently of the peer bridge',()=>{
+  const root=fileURLToPath(new URL('../../common/',import.meta.url));
+  const journal='core/netplay/RollbackJournal.cpp', peer='platform/web/netplay/BrowserPeerTransport.cpp';
+  const copy=resolve(root,'platform/web/netplay/JournalCopy.inc');
+  const regular=embeddedInputs([journal,peer],root);
+  assert.ok(regular.files.includes(copy));
+  assert.ok(regular.files.includes(resolve(root,'platform/JournalMemory.hpp')));
+  const changed=embeddedInputs([journal,peer],root,path=>path===copy?'changed':readFileSync(path));
+  assert.notEqual(changed.key(journal),regular.key(journal));
+  assert.equal(changed.key(peer),regular.key(peer));
+});
 
 test('large input inventories finish writing to a pipe before the builder exits',()=>{
   const helper=new URL('./runtime-inputs.mjs',import.meta.url).href;

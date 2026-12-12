@@ -19,16 +19,43 @@ export function sdlRuntimeHeaders(commonInclude, files) {
   ])].sort();
 }
 
+// Private platform headers live outside the public include tree. Follow their
+// quoted fragments per translation unit so a bridge edit only rebuilds its owner.
+export function embeddedInputs(sources, root, read = readFileSync) {
+  const bySource = new Map(), files = new Set();
+  for (const source of sources) {
+    const unit = resolve(root, source), dependencies = new Set();
+    function visit(file) {
+      const text = readFileSync(file, 'utf8');
+      for (const [, name] of text.matchAll(/^\s*#\s*include\s+"([\w./-]+)"/gm)) {
+        if (!name.endsWith('.inc') && !/^(?:\.\.\/)+platform\/.*\.hpp$/.test(name)) continue;
+        const path = resolve(dirname(file), name);
+        if (dependencies.has(path) || !existsSync(path)) continue;
+        dependencies.add(path);
+        files.add(path);
+        visit(path);
+      }
+    }
+    visit(unit);
+    if (dependencies.size) bySource.set(unit, dependencies);
+  }
+  return {
+    files: [...files].sort(),
+    key(file) {
+      const paths = bySource.get(resolve(root, file));
+      if (!paths) return '';
+      const hash = createHash('sha256');
+      for (const path of paths) hash.update(path).update(read(path));
+      return hash.digest('hex');
+    },
+  };
+}
+
 export async function printRuntimeInputs({workspace, root, sources, headers, flags}) {
   if (!printingRuntimeInputs) return;
   const name = path => relative(workspace, resolve(root, path)).split(sep).join('/');
   const units = [...new Set(sources.map(name))].sort();
-  // Local include fragments ship inside translation units and affect the runtime cache.
-  const fragments = units.flatMap(unit => {
-    const file = resolve(workspace, unit);
-    return [...readFileSync(file,'utf8').matchAll(/^\s*#include\s+"([\w.-]+\.inc)"/gm)]
-      .map(match => resolve(dirname(file), match[1])).filter(existsSync).map(name);
-  });
+  const fragments = embeddedInputs(sources, root).files.map(name);
   const inputs = [...new Set([...units, ...headers.map(name), ...fragments])].sort();
   const files = Object.fromEntries(inputs.map(path => {
     const bytes = readFileSync(resolve(workspace, path));
