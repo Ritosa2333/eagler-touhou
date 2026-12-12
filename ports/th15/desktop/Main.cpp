@@ -1,4 +1,5 @@
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #include "Host.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
@@ -23,8 +24,8 @@ std::string dropped_replay;
 
 struct Options {
     std::string replay, frame_times;
-    unsigned stage = 0, scale = 1;
-    bool uncapped = false, music = true;
+    unsigned stage = 0, scale = 2;
+    bool uncapped = false, music = true, no_vsync = false;
     std::string touch_config;
 };
 
@@ -49,7 +50,10 @@ bool parse(Options& result, int argc, char** argv) {
             result.uncapped = true;
             continue;
         }
+        if(option=="--no-thprac"){desktop::practice_enabled=false;continue;}
+        if(option=="--always-hitbox"){th15_always_hitbox(1);continue;}
         if(option=="--no-music"){result.music=false;continue;}
+        if(option=="--no-vsync"){result.no_vsync=true;continue;}
         if (++i == argc) return false;
         const std::string_view value(argv[i]);
         if (option == "--data-dir"||option=="--content") paths::assets = value;
@@ -61,6 +65,9 @@ bool parse(Options& result, int argc, char** argv) {
         else if (option == "--font") paths::gothic = value;
         else if (option == "--font-map") paths::mapping = value;
         else if (option == "--unifont") paths::unifont = value;
+        else if (option == "--language-pack") paths::language = value;
+        else if (option == "--thprac-locale" && (value=="chs" || value=="en" || value=="ja"))
+            desktop::practice_locale = value=="ja" ? 2 : value=="en" ? 1 : 0;
         else if (option == "--replay") result.replay = value;
         else if (option == "--frame-times") result.frame_times = value;
         else if (option == "--stage") {
@@ -123,7 +130,15 @@ int run(const Options& options) {
     th15_render_scale(options.scale);
     th15_music_enabled(options.music);
     if (!th15_initialize()) {
-        std::fprintf(stderr, "%s\n", th15_error());
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
+        return 1;
+    }
+    if ((options.no_vsync || options.uncapped) &&
+        eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow()) &&
+        !eagler::presentation::ConfigureSwapSynchronization(true)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot turn off VSync: %s",SDL_GetError());
+        shutdown();
+        SDL_Quit();
         return 1;
     }
 #ifdef EAGLER_NATIVE_TOUCH
@@ -134,8 +149,16 @@ int run(const Options& options) {
         SDL_Quit();
         return 1;
     }
+    eagler::touch::SetReplayMode(benchmark);
+    SDL_Log("th15 render size: %ux%u",640*options.scale,480*options.scale);
 #endif
     th15_loop_start();
+    if (*th15_error()) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
+        shutdown();
+        SDL_Quit();
+        return 1;
+    }
 #ifndef __ANDROID__
     if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowTitle(window, "th15 | Drop replay | F9 Title");
 #endif
@@ -144,6 +167,11 @@ int run(const Options& options) {
     auto next = start;
     bool started = false, completed = false, ok = true;
     unsigned last_stage = 0, steps = 0, next_progress = 6000;
+#ifdef EAGLER_NATIVE_TOUCH
+    auto* window=SDL_GL_GetCurrentWindow();
+    eagler::presentation::AndroidSwapPacer swap_pacer;
+    bool previous_presented=false;
+#endif
     State departing;
     std::vector<Sample> samples;
     if (!options.frame_times.empty()) samples.reserve(120000);
@@ -168,13 +196,22 @@ int run(const Options& options) {
             }
         }
         if (!started || !options.uncapped || before.loading) {
+            bool software_pacing=true;
+#ifdef EAGLER_NATIVE_TOUCH
+            software_pacing=!(previous_presented&&swap_pacer.Pace60Hz(window));
+#endif
             const auto now = SDL_GetTicksNS();
-            if (now < next) SDL_DelayPrecise(next - now);
-            next = (now > next + interval ? now : next) + interval;
+            if (software_pacing&&now<next)SDL_DelayPrecise(next-now);
+            next = (!software_pacing || now > next + interval ? now : next) + interval;
         }
         const auto began = SDL_GetTicksNS();
         FrameTiming timing;
+#ifdef EAGLER_NATIVE_TOUCH
+        ok = frame(benchmark && started, &timing);
+        previous_presented=timing.presented;
+#else
         ok = frame(benchmark && started, options.frame_times.empty() ? nullptr : &timing);
+#endif
         const auto after = state();
         if (started) {
             if (!options.frame_times.empty())
@@ -207,7 +244,7 @@ int run(const Options& options) {
         if (!ok) break;
     }
     const bool saved = th15_save_scores();
-    if ((!ok || !saved) && *th15_error()) std::fprintf(stderr, "%s\n", th15_error());
+    if ((!ok || !saved) && *th15_error()) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
     shutdown();
     SDL_Quit();
     if (!write_frames(options, samples)) {
@@ -241,7 +278,8 @@ int main(int argc, char** argv) {
     Options options;
     if (!parse(options, argc, argv)) {
         std::fputs("th15 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-                   "[--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
+                   "[--language-pack DIR] [--no-thprac] [--thprac-locale chs|en|ja] [--always-hitbox] "
+                   "[--render-scale 1|2] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
         return 2;
     }
     return run(options);

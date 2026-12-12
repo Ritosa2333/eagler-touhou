@@ -16,7 +16,13 @@ namespace PracticeNav = eagler::thprac::navigation;
 #include "imgui_freetype.h"
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 namespace MobileThprac = eagler::thprac::mobile;
+#include "RuntimePaths.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include "../../../desktop/Host.hpp"
+#include <cstring>
+#endif
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>
@@ -27,13 +33,19 @@ namespace MobileThprac = eagler::thprac::mobile;
 #include "../../../portable/sdl/third_party/stb_image.h"
 namespace th15::sdl::ThpracUi {
 namespace {
-bool initialized=false,down[256]{},edge[256]{},armed=false,was_open=false,desktop=false,text_editing=false;
+bool initialized=false,down[256]{},edge[256]{},armed=false,was_open=false,advanced_open=false,desktop=false,text_editing=false;
 float px=-FLT_MAX,py=-FLT_MAX;bool pointer_down=false;int locale=0,index=0;
 struct PointerEdge {bool down;float x,y;};
 std::deque<PointerEdge> pointer_edges;
 bool pointer_sample_down=false;
 unsigned generation=0,draw_generation=~0u;
-void publish_menu(bool open){EM_ASM({const v=!!$0;if(Module.eaglerThpracMenuOpen===v)return;Module.eaglerThpracMenuOpen=v;window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{open:v}}));},int(open));}
+void publish_menu(bool open){
+#ifdef __EMSCRIPTEN__
+ EM_ASM({const v=!!$0;if(Module.eaglerThpracMenuOpen===v)return;Module.eaglerThpracMenuOpen=v;window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{open:v}}));},int(open));
+#else
+ (void)open;
+#endif
+}
 void toggle(ApplicationState& app,u32 bit){if(app.practice.replay)return;app.practice.cheats^=bit;app.practice.assisted|=app.practice.cheats!=0;}
 const char* label(const char* const* values){return values[locale];}
 eagler::thprac::PracticeKeyMonitor key_monitor;
@@ -46,7 +58,7 @@ std::function<unsigned()> practice_random_generator(unsigned minimum,unsigned ma
 THGuiTestReactionTest reaction_test;
 #include <eagler/thprac/PracticeSpeed.inc>
 ImTextureID practice_blind_image(ApplicationState& app,const unsigned char* fallback,size_t length){
- size_t bytes=0;auto* custom=static_cast<unsigned char*>(SDL_LoadFile("/blind.png",&bytes));int w=0,h=0,channels=0;
+ size_t bytes=0;auto* custom=static_cast<unsigned char*>(SDL_LoadFile(paths::asset("blind.png").c_str(),&bytes));int w=0,h=0,channels=0;
  auto* image=custom&&bytes<=64*1024*1024?stbi_load_from_memory(custom,int(bytes),&w,&h,&channels,4):nullptr;SDL_free(custom);
  if(!image)image=stbi_load_from_memory(fallback,int(length),&w,&h,&channels,4);
  if(!image)return nullptr;const auto texture=app.graphics.backend.create_imgui_texture(w,h,image);stbi_image_free(image);return reinterpret_cast<ImTextureID>(uintptr_t(texture));
@@ -66,7 +78,15 @@ void key_monitor_options(ApplicationState& app){
  if(!key_monitor.g_record_key_aps){if(ImGui::Button(label(practice_THPRAC_KB_RECORD_START))){key_monitor.clear_record();key_monitor.g_record_key_aps=true;}}
  else if(ImGui::Button(label(practice_THPRAC_KB_RECORD_STOP)))key_monitor.g_record_key_aps=false;
  ImGui::SameLine();
- if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){const auto csv=key_monitor.csv();EM_ASM({const blob=new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());}
+ if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){
+  const auto csv=key_monitor.csv();
+#ifdef __EMSCRIPTEN__
+  EM_ASM({const blob=new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());
+#else
+  if(!SDL_SaveFile(paths::save("APS.csv").c_str(),csv.data(),csv.size()))
+   SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
+#endif
+ }
  const auto& aps=key_monitor.g_recorded_aps;
  // The upstream lambda casts vector<int> to vector<uint8_t> (undefined
  // behavior). Keep its last-600 sampling, but read the actual element type.
@@ -163,27 +183,55 @@ void tracker(ApplicationState& app){
 }
 bool initialize(ApplicationState& app){
  app.practice.record_keys=[&s=app.practice](u32 held){if(s.show_keyboard_monitor)key_monitor.record(15,held);};
- if(!EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})){app.practice.enabled=false;shutdown();return true;}
+#ifdef __EMSCRIPTEN__
+ const bool enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;});
+ locale=EM_ASM_INT({const l=String(Module.eaglerOptions?.thpracLocale||'');return l.startsWith('ja')?2:l.startsWith('en')?1:0;});
+#else
+ const bool enabled=th15::desktop::practice_enabled;
+ locale=th15::desktop::practice_locale;
+#endif
+ if(!enabled){app.practice.enabled=false;shutdown();return true;}
  if(initialized){app.practice.enabled=true;return true;}IMGUI_CHECKVERSION();ImGui::CreateContext();auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.DisplaySize={640,480};io.IniFilename=nullptr;
  const int codes[]{9,37,39,38,40,33,34,36,35,45,46,8,32,13,27,13,65,67,86,88,89,90};for(int i=0;i<ImGuiKey_COUNT;i++)io.KeyMap[i]=codes[i];
- locale=EM_ASM_INT({const l=String(Module.eaglerOptions?.thpracLocale||'');return l.startsWith('ja')?2:l.startsWith('en')?1:0;});ImGui::StyleColorsDark();ImFontConfig config;config.RasterizerMultiply=1.25f;config.OversampleH=config.OversampleV=5;
+ ImGui::StyleColorsDark();ImFontConfig config;config.RasterizerMultiply=1.25f;config.OversampleH=config.OversampleV=5;
  ImFontGlyphRangesBuilder glyphs;glyphs.AddRanges(io.Fonts->GetGlyphRangesChineseFull());glyphs.AddText("↑←↓→ΔΣ");static ImVector<ImWchar> ranges;glyphs.BuildRanges(&ranges);
- io.FontDefault=io.Fonts->AddFontFromFileTTF("/unifont.otf",16,&config,ranges.Data);if(!io.FontDefault||!ImGuiFreeType::BuildFontAtlas(io.Fonts,0)){ImGui::DestroyContext();return false;}
+#ifdef __EMSCRIPTEN__
+ io.FontDefault=io.Fonts->AddFontFromFileTTF("/unifont.otf",16,&config,ranges.Data);
+#else
+ size_t size=0;
+ if(auto* bytes=SDL_LoadFile(paths::unifont.c_str(),&size)){
+  if(size && size<=32*1024*1024){
+   if(auto* font=ImGui::MemAlloc(size)){
+    std::memcpy(font,bytes,size);
+    io.FontDefault=io.Fonts->AddFontFromMemoryTTF(font,int(size),16,&config,ranges.Data);
+   }
+  }
+  SDL_free(bytes);
+ }
+#endif
+ if(!io.FontDefault||!ImGuiFreeType::BuildFontAtlas(io.Fonts,0)){ImGui::DestroyContext();return false;}
  initialized=app.practice.enabled=true;return true;
 }
-void reset_input(){std::fill(std::begin(down),std::end(down),false);std::fill(std::begin(edge),std::end(edge),false);armed=was_open=text_editing=false;cancel_pointer();draw_generation=~0u;if(initialized){auto& io=ImGui::GetIO();std::fill(std::begin(io.KeysDown),std::end(io.KeysDown),false);std::fill(std::begin(io.MouseDown),std::end(io.MouseDown),false);std::fill(std::begin(io.NavInputs),std::end(io.NavInputs),0.f);io.KeyCtrl=io.KeyShift=io.KeyAlt=io.KeySuper=false;io.MousePos={px,py};io.MouseWheel=io.MouseWheelH=0;io.InputQueueCharacters.clear();}}
-void shutdown(){reset_input();release_blind_image();g_blind_view_opt={};if(auto* renderer=touhou::sdl::current())renderer->flip_present_y=false;if(initialized)ImGui::DestroyContext();initialized=false;generation=0;draw_generation=~0u;desktop=false;key_monitor={};reaction_test.Reset();publish_menu(false);}
+void reset_input(){std::fill(std::begin(down),std::end(down),false);std::fill(std::begin(edge),std::end(edge),false);armed=was_open=advanced_open=text_editing=false;cancel_pointer();draw_generation=~0u;if(initialized){auto& io=ImGui::GetIO();std::fill(std::begin(io.KeysDown),std::end(io.KeysDown),false);std::fill(std::begin(io.MouseDown),std::end(io.MouseDown),false);std::fill(std::begin(io.NavInputs),std::end(io.NavInputs),0.f);io.KeyCtrl=io.KeyShift=io.KeyAlt=io.KeySuper=false;io.MousePos={px,py};io.MouseWheel=io.MouseWheelH=0;io.InputQueueCharacters.clear();}}
+void shutdown(){reset_input();release_blind_image();g_blind_view_opt={};if(auto* renderer=touhou::sdl::current())renderer->flip_present_y=false;if(initialized)ImGui::DestroyContext();initialized=false;generation=0;draw_generation=~0u;desktop=false;key_monitor={};reaction_test.Reset();MobileThprac::reset();publish_menu(false);}
 void mouse(int type,float x,float y){if(auto* renderer=touhou::sdl::current();renderer&&renderer->flip_present_y)y=480-y;px=x;py=y;if(type==1||type==2){const bool pressed=type==1;if(pressed!=pointer_down){if(pointer_edges.size()>=64){cancel_pointer();return;}pointer_edges.push_back({pressed,x,y});pointer_down=pressed;}}}
 void cancel_pointer(){pointer_edges.clear();pointer_down=pointer_sample_down=false;px=py=-FLT_MAX;}
 void process_event(const SDL_Event& e,float scale){if(!initialized)return;if(e.type==SDL_EVENT_MOUSE_MOTION){if(e.motion.which==SDL_TOUCH_MOUSEID)return;desktop=true;mouse(0,e.motion.x/scale,e.motion.y/scale);}else if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP){if(e.button.which==SDL_TOUCH_MOUSEID)return;desktop=true;if(e.button.button==SDL_BUTTON_LEFT)mouse(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN?1:2,e.button.x/scale,e.button.y/scale);}else if(e.type==SDL_EVENT_MOUSE_WHEEL)ImGui::GetIO().MouseWheel+=e.wheel.y;}
 bool passive_pointer(float x,float y){if(!initialized||captures_game_input())return false;if(auto* renderer=touhou::sdl::current();renderer&&renderer->flip_present_y)y=480-y;return MobileThprac::passive_pointer(x,y);}
 bool captures_pointer(float x,float y){if(!initialized)return false;if(auto* renderer=touhou::sdl::current();renderer&&renderer->flip_present_y)y=480-y;if(ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopupId|ImGuiPopupFlags_AnyPopupLevel))return true;for(auto* w:ImGui::GetCurrentContext()->Windows)if(w->Active&&!w->Hidden&&!(w->Flags&ImGuiWindowFlags_NoMouseInputs)&&w->OuterRectClipped.Contains({x,y}))return true;return false;}
-bool captures_game_input(){return initialized&&(was_open||MobileThprac::captures_advanced(false));}
-void update_input(ApplicationState& app,const bool* keys){if(!initialized)return;++generation;const u32 bits=u32(EM_ASM_INT({return Module.eaglerControls?.thpracKeyboardBits|0;}));for(int i=0;i<256;i++){bool held=keys[i]||(i==8&&(bits&1))||(i==9&&(bits&256))||(i>=112&&i<=118&&(bits&(1u<<(i-111))))||(i==123&&(bits&512));edge[i]=held&&!down[i];down[i]=held;}
+bool captures_game_input(){return initialized&&(was_open||MobileThprac::captures_advanced(advanced_open));}
+void update_input(ApplicationState& app,const bool* keys){if(!initialized)return;++generation;
+#ifdef __EMSCRIPTEN__
+ const u32 bits=u32(EM_ASM_INT({return Module.eaglerControls?.thpracKeyboardBits|0;}));
+#else
+ constexpr u32 bits=0;
+#endif
+ for(int i=0;i<256;i++){bool held=keys[i]||(i==8&&(bits&1))||(i==9&&(bits&256))||(i>=112&&i<=118&&(bits&(1u<<(i-111))))||(i==123&&(bits&512));edge[i]=held&&!down[i];down[i]=held;}
  if(edge[9]&&app.scene()&&!ImGui::IsAnyItemActive())app.practice.tracker_visible=!app.practice.tracker_visible;
  if(edge[8]&&!ImGui::IsAnyItemActive())app.practice.menu_visible=!app.practice.menu_visible;
  if(edge[123])app.practice.advanced_visible=!app.practice.advanced_visible;
  if(edge[27]&&app.practice.advanced_visible)app.practice.advanced_visible=false;
+ advanced_open=app.practice.advanced_visible;
  if(app.practice.menu_visible&&app.scene())for(int i: {0,1,2,3,4,5,6})if(edge[112+i])toggle(app,1u<<i);
  if(app.practice.menu_visible&&app.scene()&&edge[85])toggle(app,PracticeEnemyInvincible);
  publish_menu(app.practice.menu_visible);

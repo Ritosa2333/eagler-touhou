@@ -60,7 +60,11 @@ struct AudioDevice::Impl final:MusicCommandOutput {
   if(engine_ready)ma_engine_uninit(&engine);
  }
  bool attach(Voice& v){if(ma_sound_init_from_data_source(&engine,&v.decoder,MA_SOUND_FLAG_NO_SPATIALIZATION,nullptr,&v.sound)!=MA_SUCCESS)return false;v.attached=true;return true;}
- Voice* voice(u32 id){return id<sounds.size()?sounds[id].get():nullptr;}Voice* current(){return track>=0&&u32(track)<music_cache.size()?music_cache[track].get():nullptr;}
+ Voice* voice(u32 id){return id<sounds.size()?sounds[id].get():nullptr;}
+ Voice* current(){
+  auto* playing=track>=0&&u32(track)<music_cache.size()?music_cache[track].get():nullptr;
+  return playing&&playing->attached?playing:nullptr;
+ }
  bool music_ready()const override{return owner.music_enabled&&ready&&command_ready;}bool music_busy()const override{return false;}bool music_has_intro()const override{auto* t=layout.track(u32(selected_track));return t&&t->loop_start!=0;}
  bool release_pending()const override{return false;}bool release_waiting()override{return false;}
  void preload_reset()override{owner.pause_music(true);}
@@ -105,6 +109,14 @@ bool AudioDevice::prepare_music(const std::string& value){
  const auto decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
 #else
  size_t bytes=0;next->ogg.reset(SDL_LoadFile(path.c_str(),&bytes));
+ if(!next->ogg&&!SDL_GetPathInfo(path.c_str(),nullptr)){
+  // An optional OGG can be absent. Keep the original command timing and
+  // cache a silent slot for this launch, leaving other tracks and SFX alone.
+  SDL_Log("Music track unavailable: %s",path.c_str());
+  const MixerLock lock(a.stream);
+  a.music_cache[index]=std::move(next);
+  return true;
+ }
  const auto decoded=next->ogg?ma_decoder_init_memory(next->ogg.get(),bytes,&config,&next->decoder):MA_DOES_NOT_EXIST;
 #endif
  if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=track.frames()){error="Music PCM frame count differs from original: "+path;return false;}ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,track.loop_frame(),track.frames());const MixerLock lock(a.stream);if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);a.music_cache[index]=std::move(next);return true;
@@ -117,12 +129,18 @@ bool AudioDevice::music(i32 index,bool initial){
  // not a file offset or seconds. OGG decode keeps the same PCM frame layout.
  const u32 offset=initial&&initial_music_byte_offset?initial_music_byte_offset():0;
  if(!track->alignment||offset%track->alignment||offset>=track->loop_end){error="Practice music position outside original PCM layout";return false;}
- const MixerLock lock(a.stream);if(auto* previous=a.current())ma_sound_stop(&previous->sound);a.track=a.selected_track=index;a.fade=a.fade_total=0;a.music_paused=false;auto* voice=a.current();if(ma_sound_seek_to_pcm_frame(&voice->sound,offset/track->alignment)!=MA_SUCCESS){error="Music initial PCM seek failed";return false;}refresh_volume();ma_sound_start(&voice->sound);return true;
+ const MixerLock lock(a.stream);if(auto* previous=a.current())ma_sound_stop(&previous->sound);a.track=a.selected_track=index;a.fade=a.fade_total=0;a.music_paused=false;
+ auto* voice=a.current();
+ if(!voice)return true;
+ if(ma_sound_seek_to_pcm_frame(&voice->sound,offset/track->alignment)!=MA_SUCCESS){error="Music initial PCM seek failed";return false;}refresh_volume();ma_sound_start(&voice->sound);return true;
 }
 void AudioDevice::stop_music(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){ma_sound_stop(&voice->sound);ma_sound_seek_to_pcm_frame(&voice->sound,0);}a.track=-1;a.fade=a.fade_total=0;a.music_paused=false;}
 void AudioDevice::fade_music(i32 frames){auto& a=*impl;const MixerLock lock(a.stream);a.fade=a.fade_total=std::max(0,frames);if(!frames)if(auto* voice=a.current())ma_sound_stop(&voice->sound);}
 void AudioDevice::pause_music(bool value){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();if(!voice||a.music_paused==value)return;a.music_paused=value;if(value)ma_sound_stop(&voice->sound);else ma_sound_start(&voice->sound);}
-bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track||!std::isfinite(seconds)||seconds<0||seconds>double(UINT64_MAX)/track->rate){error="Invalid music seek";return false;}u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return ma_sound_seek_to_pcm_frame(&voice->sound,frame)==MA_SUCCESS;}
+bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));
+ if(!track||!std::isfinite(seconds)||seconds<0||seconds>double(UINT64_MAX)/track->rate){error="Invalid music seek";return false;}
+ if(!voice)return true;
+ u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return ma_sound_seek_to_pcm_frame(&voice->sound,frame)==MA_SUCCESS;}
 bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}ma_uint64 cursor=0;if(ma_sound_get_cursor_in_pcm_frames(&voice->sound,&cursor)!=MA_SUCCESS)return false;wave=track->filename;seconds=double(cursor)/track->rate;return true;}
 void AudioDevice::refresh_volume(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){const i32 base=a.fade_total?i32(i64(a.fade)*5000/a.fade_total)-5000:0;ma_sound_set_volume(&voice->sound,music_enabled?amplitude(adjusted_music_volume(base,music_volume)):0.f);}}
 bool AudioDevice::queue_music(i32 code,i32 value,const std::string& text){if(!impl->commands.enqueue(code,value,text)){error=impl->commands.error;return false;}return true;}
