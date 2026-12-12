@@ -13,7 +13,7 @@ void Scene::capture_multiplayer_hud(int frame){
         Pose p;p.kind=Pose::NativeText;p.item=u32(texts.size());texts.push_back(std::move(t));p.has_priority=true;p.priority=priority;p.clip=clip;p.has_order=true;p.order=int(poses.size());poses.push_back(p);
     };
     const auto piece=[](int i,int whole,int fragments){return i<whole?2:i==whole?7+std::clamp(fragments,0,5):3;};
-    text(grouped_number(hud[3]),620,72,3,2);text(grouped_number(hud[40]),620,48,3,2);
+    text(grouped_number(hud_score.value()),620,72,3,2);text(grouped_number(hud_score.high),620,48,3,2);
     for(unsigned seat=0;seat<options.count;++seat){
         const auto& p=pilots[seat];const auto& r=p.resources;const float y=104+seat*80.f,opacity=p.ghost?.55f:1.f;
         text(std::to_string(seat+1)+"P"+(p.ghost?" GHOST":""),428,y-14,1,1,int(seat)==local_seat?0xffffff00:0xffffffff);
