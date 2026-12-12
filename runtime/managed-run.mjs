@@ -4,7 +4,7 @@ import {openCoopSound} from './coop-sound.mjs';
 import {historyRules,historyWire} from './confirmed-history.mjs';
 import {createCoopMatch} from './coop-match.mjs';
 import {TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
-import {analogGamepadDirections,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from '../../th128/site/runtime/gamepad-input.mjs';
+import {analogGamepadDirections,readGamepadCodes} from '../../th128/site/runtime/gamepad-input.mjs';
 import {createPlayerMatch} from './player-match.mjs';
 import {createMatchClock} from './match-clock.mjs';
 import {createSeatInput,TH128_HELD} from './seat-input.mjs';
@@ -15,15 +15,7 @@ import {createManagedSpectatorPlayback} from './managed-spectator-playback.mjs';
 const heldMask=763,controlContact=Number.MIN_SAFE_INTEGER;
 
 const menuDirections=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
-const rawPadKeys=[['KeyZ',0],['KeyX',1],['KeyC',2],['ShiftLeft',4],['Escape',9]];
 function directionCodes(mask){return menuDirections.filter((_,i)=>mask&(16<<i));}
-function padCodes(window){
-  const mapped=mappedGamepadCodes(window);if(mapped!==null)return mapped;
-  const pad=readBrowserGamepad(window.navigator??globalThis.navigator);if(!pad)return [];
-  const directions=directionCodes(rawGamepadDirections(pad));
-  for(const [code,i] of rawPadKeys)if(pad.buttons?.[i]?.pressed||pad.buttons?.[i]?.value>=.5)directions.push(code);
-  return directions;
-}
 export function createManagedMenuInput(send){
   let held=new Set(),blocked=new Set(),touchDirections=0,bombSerial=0,escapeSerial=0,fire=false;
   const directContacts=new Map();
@@ -65,7 +57,8 @@ export function createManagedMenuInput(send){
     else if(type==='up'&&Math.hypot(dx,dy)<.025)send('KeyZ');
     return true;
   }
-  return Object.freeze({gamepad,touch,direct,clearDirect:()=>directContacts.clear(),clearGamepad(){held.clear();blocked.clear();}});
+  return Object.freeze({gamepad,touch,direct,clearDirect(){directContacts.clear();touchDirections=0;fire=false;},
+    clearGamepad(){held.clear();blocked.clear();}});
 }
 
 export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},openEnding=openCoopEnding}){
@@ -121,7 +114,10 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
       state.phase==='paused'||state.phase==='voting'?'paused':'playing';
     sounds.setBattlePhase(phase);
   }
-  function clearInput(){input?.clear();ending?.owner?.reset();contacts.clear();restartHeld=false;padBattle=0;}
+  function clearInput(){
+    input?.clear();ending?.owner?.reset();pauseMenu?.clearInput();replaySave?.menu?.clear();
+    cancelTouch();restartHeld=false;padBattle=0;
+  }
   function adoptPlayerEpoch(state=match?.status()){
     if(!readyClock||!state?.startup.canStart||inputEpoch===state.epoch)return;
     // Ready and restart acknowledgements can commit between animation frames.
@@ -210,7 +206,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
   }
   function pollGamepad(){
     if(document.hidden||document.hasFocus?.()!==true){padBattle=0;return;}
-    padBattle=menuInputs.gamepad(padCodes(window),inMenu());
+    padBattle=menuInputs.gamepad(readGamepadCodes(window),inMenu());
   }
   function sample(){
     if(pauseMenu?.status())return 0;
@@ -223,8 +219,8 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     }
     window.addEventListener('keydown',event=>local(event,true),options);
     window.addEventListener('keyup',event=>local(event,false),options);
-    window.addEventListener('blur',()=>{if(input){input.focusLost();cancelTouch();}ending?.owner?.reset();replaySave?.menu?.clear();restartHeld=false;pauseMenu?.clearInput();},options);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden){resetDraw=true;readyClock?.reset();replaySave?.menu?.clear();clearInput();}},options);
+    window.addEventListener('blur',()=>{if(input){input.focusLost();cancelTouch();}padBattle=0;ending?.owner?.reset();replaySave?.menu?.clear();restartHeld=false;pauseMenu?.clearInput();},options);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){resetDraw=true;readyClock?.reset();clearInput();}},options);
   }
 
   async function startPlayer(){
