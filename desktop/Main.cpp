@@ -7,6 +7,9 @@
 #include <SDL3/SDL_main.h>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlLinkedGles.hpp>
+#ifdef __ANDROID__
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
@@ -38,6 +41,10 @@ bool sdl_game_initialize();
 void sdl_game_close();
 void sdl_loop_start();
 void sdl_loop_stop();
+#ifdef __ANDROID__
+void sdl_loop_pause(u32);
+void sdl_keys_clear();
+#endif
 bool sdl_desktop_frame(bool profile=false);
 i32 sdl_loop_tick(BrowserRuntime*,double,u32);
 void sdl_music_source(u32);
@@ -89,6 +96,22 @@ struct Options {
 bool stopping=false;
 int exit_code=0;
 
+#ifdef __ANDROID__
+eagler::presentation::SdlAndroidLifecycle android_lifecycle;
+bool pump_android_lifecycle(){
+    if(!android_lifecycle.Pump([](bool paused){
+        sdl_keys_clear();
+        sdl_loop_pause(paused);
+    })){
+        exit_code=1;
+        stopping=true;
+    }else if(SDL_HasEvent(SDL_EVENT_QUIT)){
+        stopping=true;
+    }
+    return !stopping;
+}
+#endif
+
 bool graphics_ok(){
     if(const char* error=sdl_error();*error){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error);
@@ -106,6 +129,10 @@ void wait_for_presentation(){
 
 void run_display_loop(){
     while(!stopping){
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())break;
+        if(android_lifecycle.IsPaused()){SDL_Delay(10);continue;}
+#endif
         wait_for_presentation();
         const bool alive=sdl_desktop_frame();
         if(!graphics_ok()||!alive)break;
@@ -339,6 +366,10 @@ int run_replay(BrowserRuntime& runtime){
     u32 final_score=0;
     Uint64 previous_sample=0;
     while(!stopping){
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+        if(android_lifecycle.IsPaused()){SDL_Delay(10);previous_sample=0;continue;}
+#endif
         if(!options.uncapped)wait_for_presentation();
         const auto before=SDL_GetTicksNS();
         const int result=options.uncapped?sdl_loop_tick(&runtime,1./60.,!options.frame_times.empty())
@@ -595,6 +626,12 @@ int main(int argc,char** argv){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot select the linked GLES driver: %s",SDL_GetError());
         return 1;
     }
+#ifdef __ANDROID__
+    if(!android_lifecycle.Start()){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot watch Android lifecycle: %s",SDL_GetError());
+        return 1;
+    }
+#endif
     sdl_music_source(options.music=="midi"?2:1);
     sdl_music_enabled(options.music!="none");
     sdl_ogg_decode_mode(options.decode_full);
@@ -653,6 +690,9 @@ int main(int argc,char** argv){
     const auto* music=sdl_music_stats();
     SDL_LogDebug(SDL_LOG_CATEGORY_AUDIO,"th08: mixed %u frames, audio error %u, BGM ready %u, BGM pending %u",
                  audio[2],audio[4],music[2],music[3]);
+#ifdef __ANDROID__
+    android_lifecycle.Stop();
+#endif
     sdl_game_close();
     return result;
 }
