@@ -17,11 +17,13 @@ const runtimeURL = process.env.TH09_TOUCH_QUEUE_RUNTIME_SOURCE
   : new URL('../../sdl-runtime/managed.mjs', import.meta.url);
 const keyboardURL = new URL('./directory-keyboard.mjs', runtimeURL);
 const replayURL = new URL('./motion-replay.mjs', runtimeURL);
+const hudURL = new URL('../../../../../common/browser/room-hud-bridge.mjs', import.meta.url);
+const {createRoomHudBridge} = await import(hudURL);
 const {createAutoReplay} = await import(new URL('./auto-replay.mjs', runtimeURL));
 const [{createBrowserKeyboard}, {exportReplayName, importReplayName}] =
   await Promise.all([import(keyboardURL.href), import(replayURL.href)]);
 const sourceFiles = [
-  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL],
+  ['managed', runtimeURL], ['keyboard', keyboardURL], ['replay', replayURL], ['hud', hudURL],
   ['test', new URL(import.meta.url)],
 ];
 const sourceTexts = await Promise.all(sourceFiles.map(async ([name, url]) => [name, await readFile(url, 'utf8')]));
@@ -89,7 +91,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
   const elements = new Map();
   document.querySelector = selector => {
     if (selector === 'canvas') return canvas;
-    if (!elements.has(selector)) elements.set(selector, {textContent: ''});
+    if (!elements.has(selector)) elements.set(selector, {...eventTarget(), textContent: ''});
     return elements.get(selector);
   };
   const files = new Set();
@@ -107,6 +109,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
   };
   const memory = new ArrayBuffer(4096);
   const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(memory), HEAP32: new Int32Array(memory), SDL3: {},
+    _eagler_room_hud_buffer: () => 0,
     _th09_title_status: () => 0, _th09_session_status: () => 32, _th09_touch_state: () => 64,
     _th09_error: () => 512, _th09_storage_revision: () => 0,
     _th09_prepare_loading: () => 1, _th09_save_snapshot: () => 1,
@@ -171,7 +174,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
     requestAnimationFrame: callback => schedule(callback, 1000 / 60, 'raf'),
     setTimeout: (callback, delay) => schedule(callback, delay),
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
-    createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
+    createRoomHudBridge, createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},
     SharedNetplay: class {

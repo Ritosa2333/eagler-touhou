@@ -9,6 +9,16 @@ export function headerInputs(...directories) {
     return entry.isDirectory() ? headerInputs(path) : /\.(?:h|hpp|inc)$/.test(entry.name) ? [path] : [];
   }));
 }
+// Feed the same inventory to the object cache, build report and --print-inputs.
+export function sdlRuntimeHeaders(commonInclude, files) {
+  return [...new Set([
+    ...files,
+    ...headerInputs(resolve(commonInclude, 'eagler/input')),
+    resolve(commonInclude, '../browser/browser-gamepad-input.hpp'),
+    resolve(commonInclude, 'eagler/audio/WebSfx.hpp'),
+  ])].sort();
+}
+
 export async function printRuntimeInputs({workspace, root, sources, headers, flags}) {
   if (!printingRuntimeInputs) return;
   const name = path => relative(workspace, resolve(root, path)).split(sep).join('/');

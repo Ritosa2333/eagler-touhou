@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 import {exportReplayName, importReplayName} from '../../sdl-runtime/motion-replay.mjs';
 import {createBrowserKeyboard} from '../../sdl-runtime/directory-keyboard.mjs';
@@ -47,10 +47,13 @@ async function openRuntime(directory, databases, mode) {
     analyzePath(path) { return {exists: files.has(normalize(path))}; },
   };
   const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(2048),
+    _eagler_room_hud_buffer: () => 0,
     _th09_file_buffer: () => 8, _th09_file_valid: () => 1,
     _th09_keys_clear() {}, _th09_loop_pause() {}};
   const element = {addEventListener() {}, focus() {}};
+  const {createRoomHudBridge} = await import(pathToFileURL(join(directory, 'room-hud-bridge.mjs')));
   const context = {
+    createRoomHudBridge,
     console, URLSearchParams, Uint8Array, ArrayBuffer, TextDecoder, performance,
     exportReplayName, importReplayName, createBrowserKeyboard, createAutoReplay, scanCodes: {},
     createModule: async () => core,
