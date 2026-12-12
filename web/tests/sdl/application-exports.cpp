@@ -41,6 +41,17 @@ extern "C" const i32* application_checkpoint_state(){static std::array<i32,9> st
 
 // Exercise actual sprite material with the application's inherited pipeline.
 // Deliberately do not enable blending or change alpha comparison here.
+// Inspect the uploaded image and a small digit repacked in ascii_1280.anm.
+extern "C" EMSCRIPTEN_KEEPALIVE int application_test_ascii_1280(){
+ if(!app)return 0;
+ const auto* bank=app->environment.fallback_sprite_resource;
+ if(!bank||bank->sprites.size()<=270)return 0;
+ const auto& digit=bank->sprites[270];
+ const auto* image=app->graphics.pixels(app->graphics.texture(*bank,digit.texture));
+ return image&&image->width==512&&image->height==512&&digit.width==8&&digit.height==8&&
+        digit.u0==160.f/512&&digit.v0==496.f/512&&digit.u1==176.f/512&&digit.v1==1;
+}
+
 extern "C" const u8* application_test_alpha_pixels(){
  if(!app)return nullptr;auto& g=app->graphics;app->renderer.flush();const auto saved=g.backend.state;
  AnmResource file;AnmTexture texture;texture.name="application-alpha-regression";texture.format=texture.pixel_format=1;texture.width=texture.pixel_width=3;texture.height=texture.pixel_height=1;texture.pixels={40,80,120,0,40,80,120,128,40,80,120,255};file.textures.push_back(std::move(texture));file.sprites.push_back({0,0,0,0,3,1,0,0,1,1});
