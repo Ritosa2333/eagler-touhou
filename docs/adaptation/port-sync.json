@@ -1133,6 +1133,40 @@
               "note": "普通版与多人版对应接入平板默认渲染倍率和绘制前音频补充；保留两侧联机调度与呈现边界。"
             }
           ]
+        },
+        "ascii-atlas": {
+          "paths": [
+            "web/cpp/game/AnmManager.cpp",
+            "web/cpp/game/AnmManager.hpp",
+            "web/cpp/game/AnmResource.cpp",
+            "web/cpp/game/AnmResource.hpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/GraphicsDevice.cpp",
+            "web/cpp/sdl/GraphicsDevice.hpp",
+            "web/tests/sdl/application-exports.cpp",
+            "web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
+          ],
+          "base": "e62ccbb3f3a6b8fcd7e684e33dd4181100603963",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "bf07876fe91e2f5c21805def3bc1d2bd54daf8c9",
+              "source": "e62ccbb3f3a6b8fcd7e684e33dd4181100603963",
+              "targetHead": "2397f2295b9b8bded14f643ee0efbf494e78c2ad",
+              "paths": [
+                "ports/th15-mp/web/cpp/game/AnmManager.cpp",
+                "ports/th15-mp/web/cpp/game/AnmManager.hpp",
+                "ports/th15-mp/web/cpp/game/AnmResource.cpp",
+                "ports/th15-mp/web/cpp/game/AnmResource.hpp",
+                "ports/th15-mp/web/cpp/sdl/Application.cpp",
+                "ports/th15-mp/web/cpp/sdl/GraphicsDevice.cpp",
+                "ports/th15-mp/web/cpp/sdl/GraphicsDevice.hpp",
+                "ports/th15-mp/web/tests/sdl/application-exports.cpp",
+                "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
+              ],
+              "note": "多人版同步高清数字图集与小号数字坐标，沿用联机帧保护。"
+            }
+          ]
         }
       }
     },
