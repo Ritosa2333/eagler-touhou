@@ -3,6 +3,7 @@
 #include "DigestWireFilter.hpp"
 #include "SessionSetup.hpp"
 
+#include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH13_NATIVE_ROOM
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
 #else
@@ -203,9 +204,9 @@ private:
     std::uint32_t correction_end_ = Netplay::INVALID_FRAME;
     Netplay::SessionGate gate_;
 #ifdef TH13_NATIVE_ROOM
-    Netplay::NativeStagePeerTransport transport_{"th13mp"};
+    Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
 #else
-    Netplay::BrowserPeerTransport transport_;
+    Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};
 #endif
     DigestWireFilter digest_filter_{transport_};
     Netplay::SessionChannel channel_{digest_filter_};
