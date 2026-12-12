@@ -349,6 +349,66 @@ void TestAbsoluteTouchTrajectory()
     assert(core.PrepareFrame(9).inputs[1].analogMode == AnalogMode::None);
 }
 
+void TestConfirmedTouchRecoveryBurst()
+{
+    // Received at tick 604 after three dropped intervals. Align frame 599 with
+    // the last history slot to exercise slot reuse during resimulation.
+    CoreConfig config;
+    config.prediction = InputPrediction::ConfirmedHold;
+    config.directTouchIsAbsolute = true;
+    config.predictableButtons = 0xf5;
+    config.directionButtons = 0xf0;
+    RollbackCore core;
+    assert(core.Reset(config));
+
+    InputPacket packet;
+    packet.senderPlayer = 1;
+    packet.playerCount = 2;
+    packet.firstInputFrame = INPUT_HISTORY_SIZE - 1;
+    packet.latestFrame = packet.firstInputFrame + 4;
+    packet.ackFrame = packet.firstInputFrame;
+    packet.inputCount = 5;
+    const float x[]{97, 98, 99, 100, -100};
+    const std::uint16_t buttons[]{65, 65, 65, 67, 64};
+    for (unsigned i = 0; i < packet.inputCount; ++i)
+    {
+        auto& sample = packet.inputs[i];
+        sample.buttons = buttons[i];
+        sample.analogMode = AnalogMode::DirectTouch;
+        sample.touchUsed = true;
+        sample.x = x[i];
+        sample.y = 89;
+    }
+
+    const auto first = packet.firstInputFrame;
+    for (unsigned f = 0; f <= packet.latestFrame; ++f)
+    {
+        assert(core.ScheduleLocalInput(f, 0));
+        if (f <= first)
+            assert(core.SubmitRemoteInput(1, f, f == first ? packet.inputs[0] : FrameInput{}) ==
+                   RemoteInputResult::Accepted);
+        const auto decision = core.PrepareFrame(f);
+        if (f > first)
+            assert(decision.predictedMask == 2 && decision.inputs[1] == packet.inputs[0]);
+        assert(core.MarkSimulated(f, decision));
+    }
+
+    std::array<FrameInput, MAX_PLAYERS> exact;
+    assert(core.ApplyInputPacket(packet));
+    assert(core.RollbackFrame() == first + 1);
+    assert(!core.ConfirmedInputs(first + 1, &exact));
+    assert(core.RewindSimulationTo(first + 1) && core.TakeRollbackDepth() == 4);
+    assert(core.AcknowledgedLocalThrough(1) == first);
+    for (unsigned i = 1; i < packet.inputCount; ++i)
+    {
+        const auto f = first + i;
+        const auto decision = core.PrepareFrame(f);
+        assert(!decision.predictedMask && core.MarkSimulated(f, decision));
+        assert(core.ConfirmedInputs(f, &exact) && exact[1] == packet.inputs[i]);
+    }
+    assert(core.ApplyInputPacket(packet) && !core.HasRollbackRequest());
+}
+
 void TestConfirmedTapPatternReturnsToHold()
 {
     RollbackCore core;
@@ -458,6 +518,7 @@ int main()
     TestConfirmedHoldThroughReorderedInput();
     TestConfirmedHoldTouchSemantics();
     TestAbsoluteTouchTrajectory();
+    TestConfirmedTouchRecoveryBurst();
     TestConfirmedTapPatternReturnsToHold();
     TestConfirmedHoldIgnoresIntermediatePacketAnchors();
     TestForecastRewindCanBeSupersededAcrossPackets();
