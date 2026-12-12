@@ -1,6 +1,9 @@
 #include "Game.hpp"
 #include "RuntimeOptions.hpp"
 #include "BinaryReader.hpp"
+#ifdef TH12_NATIVE_THCRAP
+#include "WebLanguagePack.hpp"
+#endif
 #include "ResourceImages.hpp"
 #include "game/GameState.hpp"
 #include "game/StageFlow.hpp"
@@ -50,6 +53,9 @@ void Game::shutdown(){
 }
 namespace {
 bool read_resource(Archive& archive,const std::string& name,std::vector<u8>& out){
+#ifdef TH12_NATIVE_THCRAP
+    if(const auto* localized=localized_resource(name)){out=*localized;return true;}
+#endif
     if(name.starts_with("st")&&name.ends_with(".msg")&&
        host::read_file(host::paths().language_file("messages/"+name),out,1024*1024))return true;
     return archive.read(name,out);
@@ -99,6 +105,9 @@ bool Game::boot(){
     music_tracks=prepared_music_comments();
     std::vector<u8> comments;
     if(music_tracks.empty()&&archive.read("musiccmt.txt",comments))music_tracks=parse_music_comments(comments);
+#ifdef TH12_NATIVE_THCRAP
+    load_web_language(archive,exe,music_tracks);
+#endif
     scene=std::make_unique<Scene>(gpu,text,banks,exe);
     // 43f320: the original sig.anm splash first, then ascii.anm's indicator.
     if(!load_bank(BankSig,"sig")||!load_bank(BankAscii,"ascii"))return false;
@@ -203,8 +212,9 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
             profile.record_play_start(run.character,run.shot);
         }
         // The HUD's HI SCORE starts from the score file's best (Practice: that stage's).
-        if(run.mode==ModePractice)n.high_score=double(profile.practice_score(run.character,run.shot,difficulty,stage))*10;
-        else n.high_score=double(profile.rankings(run.character,run.shot,difficulty)[0].score());
+        n.hud_score.high=run.mode==ModePractice?i64(profile.practice_score(run.character,run.shot,difficulty,stage))*10
+                                               :profile.rankings(run.character,run.shot,difficulty)[0].score();
+        n.hud_score.synchronize(th12_score_stored());
         n.music_serial=th12_music_serial();session=std::move(n);
         if(!replay)record_stage();
         menus->run=session->run; // upstream model.run: Replay Again restarts from this stage
@@ -278,6 +288,7 @@ void Game::enter_stage(i32 stage){
     auto& s=*session;scene->reset_presentation();s.stage=stage;s.previous=0;s.cursor=0;s.result_key.clear();s.spell_count=0;
     if(s.replay){if(!start_replay_stage(*s.replay,*s.replay->stage(stage),s.run.mode!=ModeDemo,true)){error="replay stage could not start";return;}}
     else{if(th12_start_next_stage()!=1){error="stage carry-over failed";return;}record_stage();save_profile();}
+    s.hud_score.synchronize(th12_score_stored());
     s.music_serial=th12_music_serial();audio.play_music(th12_music_track());if(const auto id=audio.music_name();!s.replay&&!id.empty())profile.unlock_music(id);
     retire_indicator();held_frame=false;phase=Phase::Menu;captured=false;
     host::log("stage %d",stage);
@@ -453,6 +464,14 @@ void Game::game_tick(u32 held,double now,u32 pulses){
         const auto delta=s.replay->extension.delta(s.stage,s.cursor);mode=(delta[0]||delta[1])?4:0;x=delta[0];y=delta[1];++s.cursor;
     }
     if(s.recorder)s.recorder->tools(th12::practice::replayToolState());
+    const auto& flow=th12::fullGameFlow;
+    s.hud_score.continues=s.replay?0:flow.continueCount;
+    // Hold the award during the clear banner. Stage transitions copy the
+    // new total while preserving the rolling speed across the stage load.
+    if(flow.status!=th12::FullGameStatus::StageClear||flow.clearAge>=120)
+        s.hud_score.advance(th12_score_stored());
+    else if(flow.nextStage)
+        s.hud_score.synchronize(th12_score_stored());
     th12_motion(mode,x,y);th12_tick(int(held),int(pressed));++s.hud_age;
     if(!s.replay){
         const int32_t* resolved=th12_practice_input();held=u32(resolved[0]);pressed=u32(resolved[1]);
@@ -678,8 +697,8 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
     game_fps=picture_counter.frame(now,session?session->stage:0,double(th12::frame)+(scene->continuous_motion()&&presentation_alpha<1?presentation_alpha:0),in_game&&menus->state.scene==MenuScene::Playing);
     const bool hide_game=in_game&&menus->state.scene==MenuScene::Playing&&th12::practice::toolSettings().disable_master_display;
     if(in_game&&!captured&&!hide_game){const double t0=host::seconds();
-        scene->capture({game_fps,session->hud_age,session->replay?0:th12::fullGameFlow.continueCount,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
-            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->high_score,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1});
+        scene->capture({game_fps,session->hud_age,session->hud_score,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
+            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1});
         captured=true;++capture_serial;const double t=host::seconds()-t0;timing[1]+=t;frame_timing[1]=t*1000;}
     {const double t0=host::seconds();if(hide_game)gpu.begin({0,0,0,1});else draw();practice_ui.render(gpu);const double t=host::seconds()-t0;timing[2]+=t;frame_timing[2]=t*1000;}
     // Once a minute of play: average CPU time per frame and frame pacing for the log.
