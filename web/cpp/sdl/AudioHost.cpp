@@ -44,7 +44,7 @@ namespace web_sfx = eagler::audio::web_sfx;
 EM_JS(void, th08_midi_event, (int op,const unsigned char* data,unsigned length,unsigned time), {
     if(Module['runtimeMidi'])Module['runtimeMidi'](op,data?HEAPU8.slice(data,data+length):null,time);
 });
-#else
+#elif !defined(__ANDROID__)
 using th08::desktop::th08_midi_event;
 #endif
 namespace th08 {
@@ -67,6 +67,9 @@ struct Buffer {
 struct Audio {
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,music=true,ogg_full=false,refill=true;u32 error=0,pumps=0,mixed=0,min_queue=~0u,resource_changes=0;float rms=0;
     float music_speed=1.f;std::map<u32,std::unique_ptr<Buffer>> buffers;
+#ifdef EAGLER_NATIVE_TOUCH
+    float music_gain=1.f, effects_gain=1.f;
+#endif
     bool initialize(){if(ready)return true;auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&config,&engine)!=MA_SUCCESS){error=1;return false;}
         SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
@@ -83,7 +86,10 @@ struct Audio {
         if(!paused)SDL_ResumeAudioStreamDevice(stream);
         return true;}
     bool attach(Buffer& b,ma_data_source* source){if(ma_sound_init_from_data_source(&engine,source,MA_SOUND_FLAG_NO_SPATIALIZATION,nullptr,&b.sound)!=MA_SUCCESS)return false;b.sound_ready=true;return true;}
-    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);const float gain=std::pow(10.f,float(b.volume)/2000.f),pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
+    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);float gain=std::pow(10.f,float(b.volume)/2000.f);const float pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
+#ifdef EAGLER_NATIVE_TOUCH
+        gain*=b.music?music_gain:effects_gain;
+#endif
         web_sfx::volume(&b.sound,gain);web_sfx::pan(&b.sound,pan);ma_sound_set_volume(&b.sound,gain);ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);ma_sound_set_pan(&b.sound,pan);}
     static constexpr int chunk=1024;
     static constexpr int frame_bytes=2*sizeof(float);
@@ -216,11 +222,24 @@ if(!PcmWave::valid(format)||size%format.align)return -1;
  i32 volume(u32 id,i32 value)override{if(!audio.initialize())return -1;AudioGraphLock lock;if(auto* b=get(id)){b->volume=value;if(b->sound_ready)audio.controls(*b);}return 0;}
  i32 play(u32 id,u32,u32 flags)override{if(!audio.initialize())return -1;AudioGraphLock lock;if(auto* b=get(id)){if(id==1000&&!audio.music)return 0;if(b->pending){b->requested=true;return 0;}if(id!=1000){b->loop=flags&1;ma_sound_set_looping(&b->sound,b->loop);if(web_sfx::play(&b->sound,b->loop))return 0;}return ma_sound_start(&b->sound)==MA_SUCCESS?0:-1;}return 0;}
  void release(u32 id)override{if(audio.initialize()){AudioGraphLock lock;audio.buffers.erase(id);}}
+#ifdef __ANDROID__
+ void midi_open()override{}
+ void midi_close(u32)override{}
+ void midi_message(const u8*,u32,u32)override{}
+#else
  void midi_open()override{th08_midi_event(60,nullptr,0,0);}
  void midi_close(u32 time)override{th08_midi_event(61,nullptr,0,time);}
  void midi_message(const u8* data,u32 size,u32 time)override{th08_midi_event(62,data,size,time);}
+#endif
 };
 SoundDevice& sound_device(){static SDLSound sound;return sound;}
+#ifdef EAGLER_NATIVE_TOUCH
+extern "C" void set_touch_volume(float music,float effects){
+    AudioGraphLock lock;
+    audio.music_gain=music;audio.effects_gain=effects;
+    for(auto& [id,buffer]:audio.buffers)if(buffer->sound_ready)audio.controls(*buffer);
+}
+#endif
 void sdl_audio_pump(){
 #ifdef __EMSCRIPTEN__
     audio.pump();
