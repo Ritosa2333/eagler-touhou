@@ -64,6 +64,7 @@ void ItemManager::reset() {
     serial = 0;
     point_active = 0;
     active_count = 0;
+    occupied.fill(0);
     normal_free = nullptr;
     point_free = nullptr;
     for (int i = 0; i < kSlots; ++i) {
@@ -101,11 +102,13 @@ void ItemManager::unlink(Item*& head, Item& it) {
     else head = it.next;
     it.next = nullptr;
     it.prev = nullptr;
+    occupied[it.index / 32] |= 1u << (it.index % 32);
 }
 
 void ItemManager::release(Item& it) {
     // 0x430d90：state = 0 并回到所属空闲链头
     it.state = 0;
+    occupied[it.index / 32] &= ~(1u << (it.index % 32));
     push_front(it.index < kNormalSlots ? normal_free : point_free, it);
 }
 
@@ -220,8 +223,8 @@ void ItemManager::update(float gs) {
     Player* primary = player;
     const bool force_attract = bomb_attract || release_attract || dialogue;
 
-    for (Item& it : items) {
-        if (it.state == 0) continue;
+    for (int i = next_active(0); i < kSlots; i = next_active(i + 1)) {
+        Item& it = items[i];
         if (it.state == 6) {
             it.counter = it.counter - 1;
             if (it.counter >= 0) continue;
@@ -620,8 +623,9 @@ void ItemManager::collect(Item& it) {
 // 0x4307a0
 
 void ItemManager::draw(AnmRenderer& renderer, bool season_pass) {
-    for (Item& it : items) {
-        if (it.state == 0 || (it.vm.flags_lo & 1u) == 0 || it.counter >= 1) continue;
+    for (int i = next_active(0); i < kSlots; i = next_active(i + 1)) {
+        Item& it = items[i];
+        if ((it.vm.flags_lo & 1u) == 0 || it.counter >= 1) continue;
         if ((it.type == kItemSeason) != season_pass) continue;
         it.vm.entity_offset = it.pos;
         it.vm2.entity_offset = it.pos;

@@ -16,9 +16,12 @@ public:
     bool begin_recording(GameSession& game);
     bool open(const u32* words, u32 count, const char* url, const char* viewer, u64 now);
     bool pump(u64 now);
-    bool step(GameSession& session, u64 now);
+    bool step(GameSession& session, u64 now, bool catch_up = false);
     std::array<u32, 4> timing() const { return {next_frame, next_commit, corrections, resimulated}; }
     void after_step(GameSession& session, u64 now);
+    bool can_sample_touch(const GameSession& session) const;
+    bool send_input(const GameSession& session, u64 now);
+    bool deferred() const { return retry; }
     bool playing() const { return replay_stage != 0; }
     bool live_player() const { return configured() && !spectator && !playing(); }
     u32 replay_stage = 0;
@@ -45,6 +48,8 @@ private:
     u64 retire_until = 0;
     u32 next_frame = 0;
     u32 next_capture = 0;
+    bool retry = false;
+    u32 touch_wait_frame = Netplay::INVALID_FRAME;
     struct Pending {
         u32 stage;
         ReplayArchive::Result result;
@@ -53,9 +58,9 @@ private:
     std::unique_ptr<FrameState> history;
     Netplay::ConfirmedInputClock capture_clock;
     u32 next_commit = 0, replay_end = 0, corrections = 0, resimulated = 0;
-    bool step_player(GameSession& session, u64 now);
+    bool step_player(GameSession& session, u64 now, bool catch_up);
     bool advance(GameSession& session);
-    bool simulate(GameSession& session, bool intermediate);
+    bool simulate(GameSession& session, bool intermediate, bool catch_up = false);
     bool commit();
     bool fail(const char* reason);
 };

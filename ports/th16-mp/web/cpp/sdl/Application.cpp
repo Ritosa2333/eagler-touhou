@@ -306,6 +306,11 @@ bool Application::step_at(double wall_seconds) {
     const u64 now = u64(wall_seconds * 1000.0);
     if (room.configured() && !room.pump(now)) { failure = room.error; return false; }
     const u32 steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
+    // 高刷屏在两次逻辑更新之间发送下一帧的滑动位置，不提前推进模拟。
+    if (!steps && clock.now >= clock.logical && room.can_sample_touch(session)) {
+        sample_input();
+        if (!room.send_input(session, now)) { failure = room.error; return false; }
+    }
 #elif TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
@@ -326,10 +331,12 @@ bool Application::step_at(double wall_seconds) {
             (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
         graphics.set_skip_backbuffer_color(skip_backbuffer_color);
 #if TH16_MULTIPLAYER
-        const bool advanced = room.step(session, now);
+        const bool advanced = room.step(session, now, i != 0);
         graphics.set_skip_backbuffer_color(false);
         if (!advanced) {
             if (!room.error.empty()) { failure = room.error; return false; }
+            // 等输入时不消费这一逻辑步，高刷新率下下一次回调即可重试。
+            if (room.deferred()) clock.logical -= FrameClock::kStep;
             break;
         }
 #else

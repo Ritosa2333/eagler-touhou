@@ -1657,13 +1657,28 @@ int main(int argc, char** argv) {
             const auto seed = session.animations.game_rng.seed;
             globals.season_gauge = globals.season_threshold[1];
             FrameState history;
+            auto check_items = [&] {
+                int slot = game.items->next_active(0);
+                for (const auto& item : game.items->items) {
+                    if (!item.state) continue;
+                    if (slot != item.index) return false;
+                    slot = game.items->next_active(slot + 1);
+                }
+                return slot == ItemManager::kSlots;
+            };
+            if (!game.items->spawn(kItemSeason, {100, 80, 0}, 0, 0, 0) || !check_items())
+                return fail("initial item slots");
+            const auto slots = game.items->occupied;
             for (u32 f = 0; f < FrameState::limit; ++f) {
                 if (!history.begin(session, f)) return fail("snapshot");
                 if (!f) {
+                    if (!game.items->spawn(kItemBomb, game.pilot(0).pos, 0, 0, 0) ||
+                        !game.items->spawn(kItemSeason, {-100, 80, 0}, 0, 0, 0) || !check_items())
+                        return fail("predicted item slots");
                     game.pilot(viewer).hit(session.animations, session.effects.effect_anm);
                     session.coop_input[0].held = InputState::kRelease;
                 }
-                if (!session.logic_step() || !history.end(session)) return fail("prediction");
+                if (!session.logic_step() || !history.end(session) || !check_items()) return fail("prediction");
             }
             if (globals.stock(viewer).misses != 1 || globals.stock(viewer).lives != lives ||
                 globals.season_gauge || !game.pilot_bombs(0).release_active()) return fail("predicted miss and release");
@@ -1671,6 +1686,7 @@ int main(int argc, char** argv) {
                 game.pilot(viewer).state != Player::kNormal || globals.season_gauge != globals.season_threshold[1] ||
                 game.pilot_bombs(0).release_active() || session.animations.game_rng.seed != seed)
                 return fail("restore miss and release");
+            if (!check_items() || game.items->occupied != slots) return fail("restore item slots");
             if (!history.begin(session, 0) || !session.logic_step() || !history.end(session)) return fail("resimulate");
             history.confirm(0);
             if (history.restore(session, 0)) return fail("rewind confirmed frame");

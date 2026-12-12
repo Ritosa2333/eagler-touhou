@@ -17,6 +17,7 @@
 #include "AnmVm.hpp"
 #include "Sound.hpp"
 #include "Types.hpp"
+#include <array>
 #include <vector>
 
 namespace Netplay { class RollbackJournal; }
@@ -82,6 +83,17 @@ public:
     static constexpr float kSideLimit = 200.0f;
 
     std::vector<Item> items;           // +0x14 起 0x1258 项
+    // 按原槽号升序迭代，跳过空块；延迟出现的道具也占用槽位。
+    std::array<u32, (kSlots + 31) / 32> occupied{};
+    int next_active(int first) const {
+        int word = first / 32;
+        u32 bits = occupied[word] & (~u32(0) << (first % 32));
+        while (!bits) {
+            if (++word == int(occupied.size())) return kSlots;
+            bits = occupied[word];
+        }
+        return word * 32 + __builtin_ctz(bits);
+    }
     Item* normal_free = nullptr;       // +0xe4b958 普通池空闲链头
     Item* point_free = nullptr;        // +0xe4b968 得点池空闲链头
     float attract_scale = 1.0f;        // +0xe4b974（th16 无写入路径，恒 1.0；< 1 时按 0.1/帧回升）

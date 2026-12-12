@@ -600,7 +600,7 @@ struct AnmInterpreter {
         const float saved_speed = m.game_speed;
         if (vm.flags_hi & AnmVm::kHiIgnoreSpeed) m.game_speed = 1.0f;
         // 0x406340：沿 root 链取慢放系数
-        const float slow = AnmManager::root_slowdown(vm);
+        const float slow = vm.root ? AnmManager::root_slowdown(vm) : vm.slowdown;
         if (0.0f < slow) {
             float speed = saved_speed - slow * saved_speed;
             if (speed < 0.0f) speed = 0.0f;
@@ -621,7 +621,8 @@ struct AnmInterpreter {
                 m.game_speed = saved_speed;
                 return 0;
             }
-            if (execute) {
+            // 等待下一条定时指令的 VM 不进入分发循环，帧末速度、插值和计时仍正常推进。
+            if (execute && Ins{script_base() + vm.ins_offset}.time() <= vm.time.current) {
                 const int r = execute_instructions();
                 if (r >= 0) { m.game_speed = saved_speed; return r; }
             }
@@ -1119,6 +1120,7 @@ struct AnmInterpreter {
 };
 
 int AnmManager::run(AnmVm& vm) {
+    if (!vm.update_callback && (vm.ins_offset < 0 || (vm.flags_lo & AnmVm::kPaused))) return 0;
     AnmFile* f = file(vm.file_slot);
     if (f == nullptr || vm.script_index < 0 || u32(vm.script_index) >= f->scripts.size()) return 0;
     AnmInterpreter it{*this, vm, *f};
