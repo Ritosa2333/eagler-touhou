@@ -254,7 +254,7 @@ bool GameplayScene::prepare_frame(u16 buttons,float rate,bool force_unit){
     if(recording_game){recording.input.physical=buttons;publish_input(recording.input);}else if(playing_replay)publish_input(playback.input);
     // Practice cheats run after input publication so F6 can press the bomb key.
     update_practice(*this,session);
-    if(session.practice.enabled&&session.practice.show_keyboard_monitor)session.practice.key_monitor.record(8,player_state.input.buttons);
+    if(session.practice.enabled&&session.practice.show_keyboard_monitor)session.practice.key_monitor.record({0x4, 0x100},player_state.input.buttons);
     synchronize();return !invalid();
 }
 bool GameplayScene::update(u16 buttons,float rate,bool force_unit){presentation::CalculationScope presentation_tick;if(!prepare_frame(buttons,rate,force_unit))return false;failed|=chain.run()<0;return !invalid();}

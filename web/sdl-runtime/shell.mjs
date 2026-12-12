@@ -255,7 +255,7 @@ async function launch(){
  if(launched)return;clearKeyboard();
  const {installStartupBranding}=await import('./startup-branding.mjs');
  const build=await(await fetch('./manifest.json')).json();
- await installStartupBranding(Module,{game:'th08',builtAt:build.builtAt});
+ await installStartupBranding(Module,{theme:{ink:'#eaddff',shadow:'#24103e'},builtAt:build.builtAt});
  ensureSharedFontAlias(Module);
  // Localized text falls back to Unifont for glyphs MS Gothic does not carry
  // (sdl/FontHost.cpp). Alias it into the canonical /fonts layout when a
