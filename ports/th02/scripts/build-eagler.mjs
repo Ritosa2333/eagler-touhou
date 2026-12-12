@@ -16,6 +16,7 @@ const shared=['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-own
   'pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs'];
 const network=['managed-transport.mjs','input-transport.mjs'];
 const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-fonts.mjs'],...web.map(name=>[resolve(port,'web',name),name]),
+  ...['rollback-client.mjs','rollback-core.wasm'].map(name=>[resolve(repo,'common/pc98',name),name]),
   ...shared.map(name=>[resolve(repo,'common/browser',name),name]),
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[

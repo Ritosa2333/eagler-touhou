@@ -131,7 +131,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html',
         multiplayer:Object.freeze({titleKey:'game.title.th02mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts:Object.freeze(['fast','balanced','slow'].map((name,shot)=>Object.freeze({labelKey:'multiplayer.loadout.th02_'+name,glyph:'霊',character:0,shot}))),peerTransportGlobal:'__th02PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,challengeKeepBullets:true,
-            inputTiming:Object.freeze({rollbackLimit:0,rollbackDefault:false,runtimeTiming:true})}),
+            inputTiming:Object.freeze({rollbackLimit:6,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     th03: Object.freeze({

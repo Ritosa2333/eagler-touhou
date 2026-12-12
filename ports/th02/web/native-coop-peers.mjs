@@ -15,13 +15,15 @@ const maxPlayoutLead = 12;
 const captureReserve = maxPlayoutLead + 2;
 const stablePlayoutFrames = 120;
 
-export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,checkpoint=()=>{},confirmed=()=>{}}){
+export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
-    const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity]);
+    const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback?.limit??0]);
     const rows = Array.from({length:count},()=>new Map(Array.from({length:delay},(_,i)=>[i,0])));
     const peers = [];
     const hashes = new Map();
-    let frame=0, nextCapture=delay, closed=false, finished=false;
+    let frame=0, settled=0, corrections=0, nextCapture=delay, closed=false, finished=false;
+    const core=rollback?.core, digests=new Map();
+    if(core&&(!integer(rollback.limit,1,6)||delay!==0))throw Error('Invalid TH02 rollback settings');
     const ready = () => !closed && peers.every(peer=>peer.hello);
     const broadcast = message => {
         const text = JSON.stringify(message);
@@ -30,6 +32,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     function close(){
         if(closed)return;
         closed=true;
+        core?.close();
         transport.close();
     }
     const guard = action => (...args) => {
@@ -38,15 +41,21 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         catch(error) {close();fail(error);}
     };
     function insert(owner,at,mask){
-        if(!integer(at,Math.max(frame,delay),frame+maxAhead) || !validCoopInput(mask))
+        if(!integer(at,Math.max(settled,delay),frame+maxAhead) || !validCoopInput(mask))
             throw Error('TH02 input stream is out of sequence');
         const old=rows[owner].get(at);
         if(old!==undefined&&old!==mask)throw Error('Conflicting TH02 seat input');
+        if(old!==undefined)return;
+        if(core){
+            const touch=unpackTouch(mask);
+            core.submit(owner,at,{buttons:mask%4096,mode:touch.active?(touch.begin?4:3):0,
+                x:touch.x,y:touch.y,flags:(touch.unlimited?1:0)|(touch.radial?2:0)});
+        }
         rows[owner].set(at,mask);
     }
     function check(owner,at,hash){
         if(!integer(at,hashInterval,frame+maxAhead) || at%hashInterval || !integer(hash,0,0xffffffff) ||
-            (owner!==seat&&at<=frame&&!hashes.has(at)))
+            (owner!==seat&&at<=settled&&!hashes.has(at)))
             throw Error('Invalid TH02 state check');
         const record=hashes.get(at)??{hash,seats:new Set()};
         if(record.seats.has(owner)||record.hash!==hash)throw Error(`TH02 co-op state diverged at frame ${at}`);
@@ -71,11 +80,58 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             else throw Error('Invalid TH02 peer message');
         });
     }
+    const complete=at=>rows.every(row=>row.has(at));
+    function settle(){
+        while(settled<frame&&complete(settled)){
+            const masks=rows.map(row=>row.get(settled));
+            while(masks.length<3)masks.push(0);
+            if(core)world.confirm(settled);
+            confirmed(settled,masks);
+            for(const row of rows)row.delete(settled);
+            ++settled;
+            if(settled%hashInterval===0){
+                const hash=digests.get(settled);
+                digests.delete(settled);
+                check(seat,settled,hash);
+                broadcast({type:'check',frame:settled,hash});
+            }
+        }
+    }
+    function simulate(){
+        const speculative=settled<frame||!complete(frame);
+        if(speculative&&(!core||frame-settled>=rollback.limit))return false;
+        const decision=core?.prepare(frame);
+        if(core&&!decision)return false;
+        // Never repeat a touch displacement. Only held buttons are predictable.
+        const masks=rows.map((row,i)=>row.get(frame)??decision[i].buttons);
+        while(masks.length<3)masks.push(0);
+        finished=world.step(frame,masks,speculative);
+        core?.commit(frame);
+        ++frame;
+        if(frame%hashInterval===0)digests.set(frame,world.hash());
+        settle();
+        return true;
+    }
+    function reconcile(){
+        if(!core||closed)return;
+        const dirty=core.dirty,end=frame;
+        if(dirty!==null){
+            if(dirty<settled||dirty>=frame)throw Error('TH02 correction outside rollback window');
+            world.restore(dirty);
+            core.rewind(dirty);
+            frame=dirty;
+            finished=false;
+            ++corrections;
+        }
+        settle();
+        while(frame<end&&!finished)if(!simulate())throw Error('TH02 correction stalled');
+    }
     return {
         start:guard(()=>transport.connect()),
+        reconcile:guard(reconcile),
         capture:guard(()=>{
             if(!ready()||finished)return false;
-            if(nextCapture>frame+delay+captureReserve)return false;
+            if(core ? nextCapture!==frame||frame-settled>=rollback.limit : nextCapture>frame+delay+captureReserve)return false;
             const future=nextCapture++,mask=sample();
             insert(seat,future,mask);
             broadcast({type:'input',frame:future,mask});
@@ -83,18 +139,8 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         }),
         advance:guard((keepBufferedFrame=false)=>{
             if(!ready()||finished)return false;
-            if(rows.some(row=>!row.has(frame)||(keepBufferedFrame&&!row.has(frame+1))))return false;
-            const masks=rows.map(row=>row.get(frame));while(masks.length<3)masks.push(0);
-            finished=world.step(frame,masks);
-            confirmed(frame,masks);
-            for(const row of rows)row.delete(frame);
-            ++frame;
-            if(frame%hashInterval===0){
-                const hash=world.hash();
-                check(seat,frame,hash);
-                broadcast({type:'check',frame,hash});
-            }
-            return true;
+            if(keepBufferedFrame&&!complete(frame+1))return false;
+            return simulate();
         }),
         buffered(frames){
             for(let at=frame;at<frame+frames;++at)if(rows.some(row=>!row.has(at)))return false;
@@ -104,7 +150,10 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         get ready(){return ready();},
         get frame(){return frame;},
         get captured(){return nextCapture-delay;},
-        get finished(){return finished;},
+        get rollback(){return !!core;},
+        get confirmedFrame(){return settled;},
+        get corrections(){return corrections;},
+        get finished(){return finished&&settled===frame;},
     };
 }
 
@@ -123,12 +172,27 @@ export class ConfirmedRoomClock {
         this.catchups=0;
     }
     frame(now,peer){
+        peer.reconcile?.();
         const period=this.period;
         const elapsed=this.last===undefined?period:now-this.last;
         this.last=now;
         const delta=elapsed>=4*period?period:elapsed;
-        this.captureDue=Math.min(this.captureDue+delta,4*period);
         this.stepDue=Math.min(this.stepDue+delta,4*period);
+        // D0 samples immediately before simulation. At the prediction ceiling
+        // stop both clocks together, never queue local rows for later playback.
+        if(peer.rollback){
+            for(let ticks=0;ticks<2&&this.stepDue>=period&&!peer.finished;++ticks){
+                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance()){
+                    ++this.waits;
+                    this.stepDue=period;
+                    break;
+                }
+                this.stepDue-=period;
+                if(ticks)++this.catchups;
+            }
+            return;
+        }
+        this.captureDue=Math.min(this.captureDue+delta,4*period);
         for(let ticks=0;ticks<2&&this.captureDue>=period;++ticks){
             this.captureDue-=period;
             if(!peer.capture()){

@@ -4933,6 +4933,48 @@ static int start_browser_coop(int count,int stage,int rank,int spare,int stock,i
         return 1;
     }catch(const std::exception &error){std::cerr<<"Local co-op: "<<error.what()<<'\n';return 0;}
 }
+// Only simulation state is rewound. Audio devices, DOM callbacks and the
+// compositor stay live; effects are released once their input row is final.
+struct CoopSnapshot {
+    soew::EncounterScene scene;
+    soew::ReplaySession session;
+    soew::ConfirmedCoop run;
+    std::vector<unsigned> effects;
+};
+static std::array<std::unique_ptr<CoopSnapshot>,6> coop_history;
+static CoopSnapshot *pending_effects=nullptr;
+extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_save(unsigned frame){
+    auto &app=browser_app;
+    if(!app.confirmed_coop||app.confirmed_coop->frame!=frame)return 0;
+    auto &slot=coop_history[frame%coop_history.size()];
+    if(!slot)slot.reset(new CoopSnapshot{*app.stage_scene,*app.replay_session,*app.confirmed_coop,{}});
+    else {
+        slot->scene=*app.stage_scene;
+        slot->session=*app.replay_session;
+        slot->run=*app.confirmed_coop;
+        slot->effects.clear();
+    }
+    pending_effects=slot.get();
+    return 1;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_restore(unsigned frame){
+    auto &app=browser_app;
+    const auto &slot=coop_history[frame%coop_history.size()];
+    if(!slot||slot->run.frame!=frame)return 0;
+    *app.stage_scene=slot->scene;
+    *app.replay_session=slot->session;
+    *app.confirmed_coop=slot->run;
+    app.confirmed_scroll_us=host_us();
+    InvalidateRect(browser_hwnd,nullptr,FALSE);
+    return 1;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_confirm(unsigned frame){
+    const auto &slot=coop_history[frame%coop_history.size()];
+    if(!slot||slot->run.frame!=frame)return 0;
+    for(auto id:slot->effects)browser_app.stage_scene->sound_output(id);
+    slot->effects.clear();
+    return 1;
+}
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_start_confirmed_coop(int count,int stage,int rank,int spare,int stock,
     int p1,int p2,int p3,std::uint32_t seed,unsigned rules,int lang,int seat,int music,int local_player_guide){
     if(rules>31||(rules&24)==16||lang<0||lang>3||seat< -1||seat>=count||music< -1||music>3)return 0;
@@ -4949,7 +4991,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_start_confirmed_coop(int count,int
     app.stage_scene->local_player_guide=bool(local_player_guide);
     if(!app.effect_bank.empty()&&!app.audio.start(app.songs[0],false,WAVE_MAPPER,{},app.effect_bank,{},true,0,false,app.output_levels()))audio_error(app);
     app.stage_scene->sound.enabled=!app.effect_bank.empty();
-    app.stage_scene->sound_output=[&app](unsigned id){if(!app.coop_effects_gated&&app.audio.active()&&!app.audio.effect(id))audio_error(app);};
+    coop_history={};
+    pending_effects=nullptr;
+    app.stage_scene->sound_output=[&app](unsigned id){
+        if(pending_effects)pending_effects->effects.push_back(id);
+        else if(!app.coop_effects_gated&&app.audio.active()&&!app.audio.effect(id))audio_error(app);
+    };
     return 1;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_paused(){return browser_app.confirmed_coop->paused;}
@@ -4977,6 +5024,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_confirmed_step(unsigned frame,doub
         const auto stage=app.stage_scene->stage;
         const auto scroll=app.stage_scene->scroll;
         const auto step=run.step(*app.stage_scene,*app.replay_session,frame,{std::uint64_t(p1),std::uint64_t(p2),std::uint64_t(p3)});
+        pending_effects=nullptr;
         if(step.status==soew::ReplayStepStatus::Failed||!step.consumed_tick)
             throw std::runtime_error(step.error.empty()?"TH02 confirmed update did not advance":step.error);
         if(app.stage_scene->stage!=stage||app.stage_scene->scroll.cycle!=scroll.cycle)

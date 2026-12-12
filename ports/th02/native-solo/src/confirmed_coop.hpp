@@ -3,8 +3,8 @@
 #include "shot_input.hpp"
 
 namespace soew {
-// Ordered physical masks, not host key events or a prediction of a remote
-// seat. P1 alone controls the original shared dialogue and Continue prompts.
+// The peer clock supplies ordered masks on both forward and replayed ticks.
+// P1 alone controls the original shared dialogue and Continue prompts.
 inline constexpr std::uint16_t coop_play_mask=Up|Down|Left|Right|Shot|Bomb|Cancel|OK|Focus;
 
 inline std::uint16_t sample_coop_seat(LocalCoopState &coop,unsigned seat,ShotInput &fire,
@@ -26,7 +26,7 @@ struct ConfirmedCoop {
     static constexpr unsigned challenge_spares=2;
 
     // This clock is independent of painting, focus, throttling and the PC's
-    // timer. A stalled transport never calls step with a fabricated row.
+    // timer. Restoring a snapshot restores the input edge history as well.
     ReplayStep step(EncounterScene &scene,ReplaySession &session,unsigned at,
                     const std::array<std::uint64_t,3> &masks){
         auto &coop=*scene.coop;

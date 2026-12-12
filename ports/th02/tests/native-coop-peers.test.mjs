@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {Pc98RollbackCore} from '../../../common/pc98/rollback-client.mjs';
+import {packTouch} from '../web/touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../web/native-coop-peers.mjs';
 
-function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck}={}){
+function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];
-    const samples=[0,0];
+    const samples=[0,0],tapes=[[],[]];
     const runs=channels.map((channel,seat)=>{
         channel.send=text=>{
             const {type}=JSON.parse(text);
@@ -15,8 +18,15 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
         return createConfirmedPeerRun({
             count:2,seat,delay,identity:identity[seat],
             transport:{channelFor:()=>channel,connect:()=>channel.onopen(),close(){}},
-            world:{step(frame,masks){assert.equal(frame,frames[seat].length);frames[seat].push(masks);return false;},hash:()=>hash[seat]},
-            sample:()=>++samples[seat]&(seat?7:3),
+            rollback:module?{limit:6,core:new Pc98RollbackCore(module,{players:2,slot:seat,limit:6,held:0x41f,directions:15,directionFrames:2})}:null,
+            world:{
+                step(frame,masks){assert.equal(frame,frames[seat].length);frames[seat].push(masks);return false;},
+                restore(frame){frames[seat].length=frame;},
+                confirm(frame){assert.equal(frame,tapes[seat].length);},
+                hash:()=>hash[seat],
+            },
+            confirmed(frame,masks){assert.equal(frame,tapes[seat].length);tapes[seat].push(masks);},
+            sample:()=>input?input(seat,samples[seat]++):++samples[seat]&(seat?7:3),
             checkpoint:(at,value)=>checks[seat].push([at,value]),
             fail:error=>errors[seat].push(error.message),
         });
@@ -25,9 +35,60 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
     const flush=()=>{for(let seat=0;seat<2;++seat)while(pending[seat].length)deliver(seat);};
     for(const run of runs)run.start();
     if(flushHello)flush();
-    return {runs,frames,errors,checks,samples,deliver,flush,
+    return {runs,frames,errors,checks,samples,deliver,flush,tapes,
         receive:(seat,data)=>channels[seat].onmessage({data})};
 }
+
+test('rollback bounds prediction and publishes corrected touch and button rows once',async()=>{
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const input=(seat,f)=>packTouch(f%11===0?32:seat?16:4,{active:seat===1&&f%5===0,begin:true,x:30,y:-90});
+    const p=pair({delay:0,module,input});
+    for(let batch=0;batch<40;++batch){
+        for(let i=0;i<6;++i)for(const run of p.runs){assert(run.capture());assert(run.advance());}
+        for(const run of p.runs){
+            assert.equal(run.frame-run.confirmedFrame,6);
+            assert.equal(run.advance(),false);
+        }
+        p.deliver(0,4);
+        p.flush();
+        for(const run of p.runs)run.reconcile();
+        p.flush();
+        assert.deepEqual(p.errors,[[],[]]);
+    }
+    const expected=Array.from({length:240},(_,f)=>[input(0,f),input(1,f),0]);
+    for(const [seat,run] of p.runs.entries()){
+        assert(run.corrections>0);
+        assert.equal(p.samples[seat],240);
+        assert.deepEqual(p.frames[seat],expected);
+        assert.deepEqual(p.tapes[seat],expected);
+        assert.deepEqual(p.checks[seat],[[120,42],[240,42]]);
+        run.close();
+    }
+});
+
+test('D0 uses current local input on the first frame and immediately after a network stall',async()=>{
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    let buttons=16;
+    const p=pair({module,delay:0,input:()=>buttons});
+    const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    const tick=now=>p.runs.forEach((run,i)=>clocks[i].frame(now,run));
+    tick(0);
+    assert.equal(p.frames[0][0][0],16);
+    buttons=4;
+    for(let n=1;n<=50;++n)tick(n*10);
+    assert.deepEqual(p.samples,[6,6]);
+    assert.deepEqual(p.runs.map(run=>run.frame),[6,6]);
+    buttons=8;
+    p.flush();
+    tick(501);
+    for(const [i,run] of p.runs.entries()){
+        assert.equal(p.frames[i][6][i],8);
+        assert.equal(run.captured,run.frame);
+        assert.equal(clocks[i].playoutLead,0);
+        run.close();
+    }
+    assert.deepEqual(p.errors,[[],[]]);
+});
 
 test('the relay may deliver an input before the hello without advancing the world',()=>{
     const p=pair({delay:0,flushHello:false}),[host,guest]=p.runs;

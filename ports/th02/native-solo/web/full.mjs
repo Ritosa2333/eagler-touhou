@@ -148,10 +148,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             return ()=>wasm._soew_full_coop_music(-1);
         };
     }
-    function syncConfirmedAudio(){
-        const paused=Boolean(wasm._soew_full_coop_paused());
+    function syncConfirmedAudio(paused=Boolean(wasm._soew_full_coop_paused()),track=wasm._soew_full_coop_track()){
         if(roomPaused!==paused){roomPaused=paused;updateAudioPause();}
-        const track=wasm._soew_full_coop_track();
         wantedTrack=confirmedCoop.music===0||track<0?null:track;
         syncMusic();
     }
@@ -366,12 +364,26 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             musicTrack:wantedTrack,playing:music.playing&&(!confirmedCoop||confirmedCoop.music===3||pcm.playing)&&
                 !roomPaused&&!playbackPaused&&!audioPaused&&audio?.state==='running',
             ...(confirmedCoop?{sfx:wasm._soew_full_coop_effects(),paused:roomPaused}: {})}})};
+    const pendingAudio=new Map();
     if (confirmedCoop) player.confirmed = {
-        step(frame, masks) {
+        restore(frame) {
+            if(!wasm._soew_full_coop_restore(frame))throw Error('SoEW rollback snapshot unavailable');
+            for(const at of pendingAudio.keys())if(at>=frame)pendingAudio.delete(at);
+        },
+        confirm(frame) {
+            const audio=pendingAudio.get(frame);
+            if(!audio)return;
+            if(!wasm._soew_full_coop_confirm(frame))throw Error('SoEW confirmation out of sequence');
+            syncConfirmedAudio(...audio);
+            pendingAudio.delete(frame);
+        },
+        step(frame, masks, speculative=false) {
+            if(speculative&&!wasm._soew_full_coop_save(frame))throw Error('SoEW rollback capture failed');
             wasm._soew_full_coop_audio_gate(playbackPaused);
             const result = wasm._soew_full_confirmed_step(frame,...masks);
             if (!result) throw Error(lastError ?? 'SoEW refused the confirmed frame');
-            syncConfirmedAudio();
+            if(speculative)pendingAudio.set(frame,[Boolean(wasm._soew_full_coop_paused()),wasm._soew_full_coop_track()]);
+            else syncConfirmedAudio();
             return result === 2;
         },
         hash: () => wasm._soew_full_confirmed_hash() >>> 0,

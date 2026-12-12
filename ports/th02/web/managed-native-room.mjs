@@ -1,6 +1,7 @@
 import {playFull} from './native/full.mjs';
 import {createManagedTransport} from './native/network/managed-transport.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun,validCoopInput} from './native-coop-peers.mjs';
+import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
 import {packTouch} from './touch-input.js';
 import {nativeSettings,nativeLanguage,nativeMusic} from './native-settings.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
@@ -8,7 +9,6 @@ import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
 const tickMs=9328*1000/526315;
-const delay=3;
 const roles=['host','guest','guest2'];
 const own=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
 function roomCanvas(host){
@@ -40,7 +40,7 @@ export function createNativeRoomPreview(host){
 }
 
 export function createNativeRoom({input,emit,audioLevels}){
-    let player,peer,transport,publisher,canvas,keys,closed=true;
+    let player,peer,transport,publisher,canvas,keys,delay,closed=true;
     function stop(){
         closed=true;keys?.abort();publisher?.stop();peer?.close();player?.stop();canvas?.remove();
         if(globalThis.__th02PeerTransport===transport?.status)delete globalThis.__th02PeerTransport;
@@ -50,6 +50,11 @@ export function createNativeRoom({input,emit,audioLevels}){
         async start({options,music,language}){
             closed=false;
             const rules=roomRules(options,language),count=rules[0],seat=options.netplayPlayer;
+            const limit=options.netplayAdonisMode===0?options.netplayPredictionLimit:0;
+            if(!own(limit,0,6))throw Error('无效的回滚帧数');
+            delay=limit?0:3;
+            const module=limit?await loadRollbackCore():null;
+            if(closed)return;
             const clock=new ConfirmedRoomClock(tickMs),rows=[];
             let ended=false,checkedFrame=0;
             canvas=roomCanvas(document.querySelector('#game'));
@@ -73,7 +78,10 @@ export function createNativeRoom({input,emit,audioLevels}){
                 const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
                 publisher=createPc98SpectatorPublisher({game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules},tape,()=>status.relay,fail);
             }
-            peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,fail,
+            const rollback=limit?{limit,core:new Pc98RollbackCore(module,{
+                players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
+            })}:null;
+            peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,rollback,fail,
                 sample(){
                     const bits=input.sample();
                     const buttons=(bits&15)|((bits&16)<<1)|((bits&32)>>1)|((bits&64)<<4)|((bits&128)>>1)|((bits&256)>>1);
@@ -82,7 +90,7 @@ export function createNativeRoom({input,emit,audioLevels}){
                 checkpoint(frame){checkedFrame=Math.max(checkedFrame,frame);},
                 confirmed(_frame,masks){if(seat===0){rows.push(masks);publisher.kick();}},
             });
-            status.timing=()=>({frame:peer.frame,checkedFrame,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
+            status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,corrections:peer.corrections,checkedFrame,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
             keys=new AbortController();
             for(const target of [window,parent])target.addEventListener('keydown',player.unlock,{capture:true,signal:keys.signal});
             canvas.focus();player.unlock();peer.start();
@@ -94,7 +102,7 @@ export function createNativeRoom({input,emit,audioLevels}){
             const h=player?.health()??{frames:0,gameFrame:0,audio:{state:'loading'}};
             const running=!!peer?.ready,frame=peer?.frame??0;
             Object.assign(globalThis,{__eaglerNetplayLanActive:running,__eaglerNetplayLanFrame:frame,
-                __eaglerNetplayLanConfirmed:frame,__eaglerNetplayInputDelayFrames:delay});
+                __eaglerNetplayLanConfirmed:peer?.confirmedFrame??0,__eaglerNetplayInputDelayFrames:delay});
             return {...h,frames:running?h.frames:0};
         },
         stop,

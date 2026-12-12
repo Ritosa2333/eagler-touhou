@@ -113,7 +113,7 @@ function fixture({product = 'th06mp', locale = 'en', created = true, checkGame =
     get id() {return identity.lobbyClientId(product);}, get socket() {return sockets.at(-1);},
     async enter() {await act(() => service.enterRoom(product, '1234', created)); return f;},
     async receive(patch = {}) {await act(() => f.socket.message({code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', inputDelay: 0, startSerial: 0,
-      ...(product === 'th02mp' ? {adonisMode: 1, predictionLimit: 0} : {}),
+      ...(product === 'th02mp' ? {adonisMode: 0, predictionLimit: 6} : {}),
       ...(product === 'th11mp' ? {adonisMode: 0, predictionLimit: 12} : {}),
       ...(['th12mp', 'th15mp'].includes(product) ? {adonisMode: 0, predictionLimit: 12} : {}),
       seats: [{clientId: f.id, name: 'A', loadout: 0, ready: false, controlMode: 'normal'}, null], spectators: [], ...patch})); return f;},
@@ -172,8 +172,8 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(all('#mpLocalChargePriority',m.container).length,0);
   assert.equal('netplayDisableLocalChargePriority' in other.service.runtimeOptions(),false);
 });
-test('TH01 rollback is enabled by default and the host can disable it',async()=>{
-  const f=await fixture({product:'th01mp',locale:'zh-CN'}).live({adonisMode:0});
+for(const product of ['th01mp','th02mp'])test(`${product} rollback is enabled by default and the host can disable it`,async()=>{
+  const f=await fixture({product,locale:'zh-CN'}).live({adonisMode:0});
   await mountRoom(f,{panel:{kind:'game'}});
   assert.equal(f.service.getSnapshot().rollbackEnabled,true);
   assert.equal(n('#mpRollbackToggle').getAttribute('aria-checked'),'true');
