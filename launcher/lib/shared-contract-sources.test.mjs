@@ -15,7 +15,12 @@ for (const contractsOnly of [true, false]) {
     for (const file of await readdir(assets, {recursive:true})) {
       if (file.endsWith('.mjs')) await load(file);
     }
-    const {isPc98StockProduct} = await load('contracts/pc98-initial-stock.mjs');
-    assert.deepEqual(['th02mp','th04mp','th02','th05mp'].map(isPc98StockProduct), [true,true,false,false]);
+    const {multiplayerConfigForProduct} = await load('contracts/product-catalog.mjs');
+    const {validInitialStock,initialStockSettings} = await load('contracts/initial-stock.mjs');
+    for (const [id,limit] of [['th02mp',2],['th04mp',2],['th05mp',3],['th10mp',null]]) {
+      const stock=multiplayerConfigForProduct(id).initialStock;
+      assert.equal(validInitialStock(stock,{initialBombs:3}),limit===3);
+      assert.deepEqual(initialStockSettings(stock),limit?{initialSpares:2,initialBombs:limit}:{});
+    }
   });
 }

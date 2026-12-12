@@ -1,7 +1,6 @@
 import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
-import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from '../contracts/pc98-initial-stock.mjs';
+import {validInitialStock,initialStockSettings} from '../contracts/initial-stock.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from './th19-versus-rules.mjs';
-import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
 import {
   validTh15ChapterThreshold,
   defaultTh15ChapterThreshold,
@@ -115,19 +114,21 @@ export function buildMultiplayerRuntimeOptions(
   }
 
   const roomProduct = (url.searchParams.get('room') || '').split('-')[0];
-  if(input.th19Rules!==undefined&&(roomProduct!=='th19mp'||!validTh19VersusRules(input.th19Rules)))throw new Error('TH19 versus rules are invalid');
-  if(input.initialSpares!==undefined&&(isPc98StockProduct(roomProduct)?!validPc98InitialSpares(input.initialSpares):(roomProduct!=='th05mp'||!validTh05InitialSpares(input.initialSpares)))||input.initialBombs!==undefined&&(isPc98StockProduct(roomProduct)?!validPc98InitialBombs(input.initialBombs):(roomProduct!=='th05mp'||!validTh05InitialBombs(input.initialBombs))))throw new Error('TH05 initial stocks are invalid');
+  const policy = multiplayerConfigForProduct(roomProduct);
+  if(input.th19Rules!==undefined&&(!policy?.versusRules||!validTh19VersusRules(input.th19Rules)))throw new Error('TH19 versus rules are invalid');
+  if(!validInitialStock(policy?.initialStock,input))throw new Error('Invalid initial stock');
+  const stock=initialStockSettings(policy?.initialStock,input);
   if (input.allowWebsocketFallback !== undefined && typeof input.allowWebsocketFallback !== 'boolean')
     throw new Error('WebSocket 回退开关必须为布尔值');
   if (input.preferTurn !== undefined && typeof input.preferTurn !== 'boolean')
     throw new Error('TURN 偏好必须为布尔值');
-  const product = multiplayerConfigForProduct(roomProduct) ?? constraints;
+  const product = policy ?? constraints;
   if (input.challengeKeepBullets !== undefined &&
       (typeof input.challengeKeepBullets !== "boolean" ||
         (input.challengeKeepBullets && (input.challengeMode !== true || product.challengeKeepBullets !== true))))
     throw new TypeError("Invalid challenge bullet clearing setting");
-  if(input.randomCirnoPalette!==undefined&&(roomProduct!=='th128mp'||typeof input.randomCirnoPalette!=='boolean'))throw new Error('Invalid Cirno palette room option');
-  if(input.freezeMotivationMultiplier!==undefined&&(roomProduct!=='th128mp'||!validTh128FreezeMotivationMultiplier(input.freezeMotivationMultiplier)))throw new Error('Invalid TH128 freeze motivation multiplier');
+  if(input.randomCirnoPalette!==undefined&&(!policy?.randomPalette||typeof input.randomCirnoPalette!=='boolean'))throw new Error('Invalid Cirno palette room option');
+  if(input.freezeMotivationMultiplier!==undefined&&(!policy?.freezeMotivation||!validTh128FreezeMotivationMultiplier(input.freezeMotivationMultiplier)))throw new Error('Invalid TH128 freeze motivation multiplier');
   if (input.challengeMode !== undefined && typeof input.challengeMode !== 'boolean')
     throw new Error('挑战模式参数无效');
   if(input.reworkPoFV !== undefined && (roomProduct !== 'th09mp' || typeof input.reworkPoFV !== 'boolean'))
@@ -139,7 +140,7 @@ export function buildMultiplayerRuntimeOptions(
   if(input.showHitboxes!==undefined&&(roomProduct!=='th03mp'||typeof input.showHitboxes!=='boolean'))throw new Error('判定点规则参数无效');
   if (
     input.chapterThreshold !== undefined &&
-    (roomProduct !== "th15mp" ||
+    (!policy?.chapterReward ||
       !validTh15ChapterThreshold(input.chapterThreshold))
   )
     throw new Error("奖残所需得分无效");
@@ -186,16 +187,15 @@ export function buildMultiplayerRuntimeOptions(
   });
   if (loadouts.length !== playerCount) throw new Error('LAN 机体配置数量不足');
 
-  const fixedRollbackTitle = product === multiplayerConfigForProduct('th11mp') || product === multiplayerConfigForProduct('th12mp') || roomProduct === 'th14mp' || roomProduct === 'th17mp';
+  const fixedPrediction = policy?.inputTiming?.fixedPrediction === true;
   const th075 = roomProduct === 'th075mp';
-  const th15 = roomProduct === 'th15mp';
-  const requestedMode = input.adonisMode ?? (roomProduct === 'th11mp' || product.inputTiming?.rollbackDefault === false ? 1 : 0);
+  const requestedMode = input.adonisMode ?? (product.inputTiming?.rollbackDefault === false ? 1 : 0);
   const timingPolicy = multiplayerInputTimingPolicy(product);
   const rollback = timingPolicy.rollback && [0, 2].includes(requestedMode);
   const adonisMode = rollback ? 0 : requestedMode;
   const measuredTitle = timingPolicy.measuredStartup;
   if (
-    (fixedRollbackTitle || roomProduct === "th15mp") &&
+    (fixedPrediction) &&
     input.predictionLimit !== undefined &&
     input.predictionLimit !== timingPolicy.predictionLimit &&
     !(adonisMode === 1 && input.predictionLimit === 0)
@@ -233,10 +233,10 @@ export function buildMultiplayerRuntimeOptions(
     throw new Error(`Adonis 输入延迟必须为 0–${timingPolicy.manualDelayLimit} 帧`);
   return {
     netplayMode: 'lan',
-    ...(roomProduct==='th19mp'?{netplayTh19Rules:[...(input.th19Rules??TH19_VERSUS_RULES)]}:{}),
-    ...((roomProduct==='th05mp'||isPc98StockProduct(roomProduct))?{netplayInitialSpares:input.initialSpares??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,netplayInitialBombs:input.initialBombs??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+    ...(policy?.versusRules?{netplayTh19Rules:[...(input.th19Rules??TH19_VERSUS_RULES)]}:{}),
+    ...(policy?.initialStock?{netplayInitialSpares:stock.initialSpares,netplayInitialBombs:stock.initialBombs}:{}),
     ...(product.inGameSelection || roomProduct === 'th075mp' ? { netplayInGameSelection: true } : {}),
-    ...(roomProduct === "th15mp"
+    ...(policy?.chapterReward
       ? {
           netplayChapterThreshold:
             input.chapterThreshold ?? defaultTh15ChapterThreshold(playerCount),
@@ -267,18 +267,18 @@ export function buildMultiplayerRuntimeOptions(
                 : 0,
         }
       : {}),
-    ...(input.adonisMode !== undefined || fixedRollbackTitle || th075 || th15 ? { netplayAdonisMode: adonisMode } : {}),
-    ...(((fixedRollbackTitle || th15) && rollback) || th075 ? { netplayInputDelayAuto: false } : {}),
+    ...(input.adonisMode !== undefined || fixedPrediction || th075 ? { netplayAdonisMode: adonisMode } : {}),
+    ...((fixedPrediction && rollback) || th075 ? { netplayInputDelayAuto: false } : {}),
     ...(measuredTitle && adonisMode
       ? {
           netplayInputDelayAuto: input.inputDelayAuto ?? false,
           netplayPredictionReserve: input.predictionReserve ?? 2,
         }
       : {}),
-    ...(!timingPolicy.rollback || input.predictionLimit !== undefined || fixedRollbackTitle || th075 || th15
+    ...(!timingPolicy.rollback || input.predictionLimit !== undefined || fixedPrediction || th075
       ? {
           netplayPredictionLimit:
-            !timingPolicy.rollback || ((fixedRollbackTitle || th075 || th15) && adonisMode === 1)
+            !timingPolicy.rollback || ((fixedPrediction || th075) && adonisMode === 1)
               ? 0
               : typeof input.predictionLimit === 'number' &&
                   Number.isInteger(input.predictionLimit) &&

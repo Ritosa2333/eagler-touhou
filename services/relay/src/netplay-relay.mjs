@@ -1,7 +1,6 @@
 import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
-import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
-const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
+import {initialStockSettings,validInitialStock} from '../../../common/contracts/initial-stock.mjs';
 const TH075_SPECTATOR_CONTROL = Buffer.from([69, 80, 84, 83, 1]);
 import {Th19SpectatorHistory} from './th19-spectator.mjs';
 import {createRemoteNicknameService} from './account-nickname-source.mjs';
@@ -12,7 +11,6 @@ import {createAccountChatSource} from './account-chat-source.mjs';
 import {createCompetitionOutbox} from './competition-outbox.mjs';
 import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
-import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
 import {
   validTh15ChapterThreshold,
   defaultTh15ChapterThreshold,
@@ -524,7 +522,6 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
   return {
     id,
     chatScope,
-    th15: id.startsWith("th15mp-"),
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     multiplayer,
@@ -537,21 +534,21 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       difficulty: id.startsWith('th03mp-') ? 3 : 1,
       ...(id.startsWith('th03mp-') ? {disableFocus:true,showHitboxes:false} : id.startsWith('th02mp-') ? {disableFocus:false} : {}),
       ...(id.startsWith('th01mp-') ? {ballCount:2} : {}),
-      ...(pc98StockRoom(id)?{initialSpares:PC98_INITIAL_STOCK.spares,initialBombs:PC98_INITIAL_STOCK.bombs}:{}),
-      ...(id.startsWith('th19mp-')?{th19Rules:[...TH19_VERSUS_RULES]}:{}),
+      ...initialStockSettings(multiplayer?.initialStock),
+      ...(multiplayer?.versusRules?{th19Rules:[...TH19_VERSUS_RULES]}:{}),
       visibility: 'public',
       disableCheatMovement: false,
-      ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
       ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:true,reworkPoFV:false} : {}),
-      ...(id.startsWith("th15mp-")
+      ...(multiplayer?.chapterReward
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
               defaultPlayerCount(multiplayer),
             ),
           }
         : {}),
-      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),
+      ...(multiplayer?.randomPalette?{randomCirnoPalette:false}:{}),
+      ...(multiplayer?.freezeMotivation?{freezeMotivationMultiplier:1}:{}),
       challengeMode: false,
       challengeKeepBullets: false,
       prankMode: false,
@@ -663,7 +660,7 @@ function maybeDeleteRun(room, runId, run) {
 function startSpectatorGrace(roomId, room, runId, run) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorTimeline =
-    roomId.startsWith('th19mp-') || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
+    room.multiplayer?.spectatorTimeline === true || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
   run.spectatorAdmissionOpen = true;
   run.onSpectatorAvailabilityChange = run.spectatorTimeline ? () => roomDirectory.changed() : null;
   clearSpectatorHistory(run);
@@ -1058,7 +1055,7 @@ function isNativeUdpRoom(roomId, run) {
 function maybeResolveRoute(roomId, runId, room, run) {
   if (run.route || run.rtcStartup || isNativeUdpRoom(roomId, run) || run.playerCount < 2) return;
   if (run.rtcFailed) {
-    if (run.initialIceRoute || !allowGameplayRelayFallback && !roomId.startsWith('th05mp-')) {
+    if (run.initialIceRoute || !allowGameplayRelayFallback && !room.multiplayer?.allowRelayFallback) {
       failRoute(roomId, runId, run, run.rtcFailureReason ?? 'WebRTC connection unavailable');
       return;
     }
@@ -1860,16 +1857,16 @@ function lobbySnapshot(room) {
     difficulty: room.lobby.difficulty,
     visibility: room.lobby.visibility,
     disableCheatMovement: room.lobby.disableCheatMovement,
-    ...(room.id.startsWith('th05mp-')?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
+    ...initialStockSettings(room.multiplayer?.initialStock, room.lobby),
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
     ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
     ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
-    ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
-    ...(room.id.startsWith('th19mp-')?{th19Rules:[...room.lobby.th19Rules]}:{}),
-    ...(room.th15 ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
-    ...(typeof room.lobby.randomCirnoPalette==='boolean'?{randomCirnoPalette:room.lobby.randomCirnoPalette,freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
+    ...(room.multiplayer?.versusRules?{th19Rules:[...room.lobby.th19Rules]}:{}),
+    ...(room.multiplayer?.chapterReward ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
+    ...(room.multiplayer?.randomPalette?{randomCirnoPalette:room.lobby.randomCirnoPalette}:{}),
+    ...(room.multiplayer?.freezeMotivation?{freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
     challengeMode: room.lobby.challengeMode,
     ...(room.multiplayer?.challengeKeepBullets ? {challengeKeepBullets: room.lobby.challengeKeepBullets} : {}),
     prankMode: room.lobby.prankMode,
@@ -2060,7 +2057,7 @@ function switchLobbyProduct(room, product) {
   next.lobby.challengeKeepBullets = next.lobby.challengeMode && next.multiplayer.challengeKeepBullets === true && previous.challengeKeepBullets;
   next.lobby.startSerial = previous.startSerial;
   if (validPlayerCount(next.multiplayer, previous.playerCount)) next.lobby.playerCount = previous.playerCount;
-  if (next.th15) next.lobby.chapterThreshold = defaultTh15ChapterThreshold(next.lobby.playerCount);
+  if (next.multiplayer?.chapterReward) next.lobby.chapterThreshold = defaultTh15ChapterThreshold(next.lobby.playerCount);
   next.lobby.difficulty = Math.min(previous.difficulty, Math.max(0, next.multiplayer.difficulties.length - 1));
   next.removedMembers = room.removedMembers;
   next.removedClients = room.removedClients;
@@ -2164,9 +2161,15 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
     return;
   }
+  const policy = multiplayerPolicyForRoomId(roomId);
+  if (initialPolicy && !validInitialStock(policy?.initialStock,initialPolicy)) {
+    sendLobby(socket,{type:'error',error:'invalid initial stock'});
+    socket.close(4007,'invalid settings');
+    return;
+  }
   if (
     initialPolicy?.chapterThreshold !== undefined &&
-    (!roomId.startsWith("th15mp-") ||
+    (!policy?.chapterReward ||
       !validTh15ChapterThreshold(initialPolicy.chapterThreshold))
   ) {
     sendLobby(socket, {
@@ -2176,7 +2179,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     socket.close(4007, "invalid settings");
     return;
   }
-  if(initialPolicy?.th19Rules!==undefined&&(!roomId.startsWith('th19mp-')||!validTh19VersusRules(initialPolicy.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});socket.close(4007,'invalid settings');return;}
+  if(initialPolicy?.th19Rules!==undefined&&(!policy?.versusRules||!validTh19VersusRules(initialPolicy.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});socket.close(4007,'invalid settings');return;}
   const existing = rooms.get(roomId);
   if (!existing && intent !== 'join' && !abuseGuard.canCreateRoom(socket.relayAddress)) {
     rejectRoomCreation(socket);
@@ -2221,7 +2224,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   if (!room) return;
   if (code) roomCodes.set(code, roomId);
   if (!existing && intent === 'create') {
-    if(room.id.startsWith('th19mp-'))room.lobby.th19Rules=[...(initialPolicy?.th19Rules??TH19_VERSUS_RULES)];
+    if(room.multiplayer?.versusRules)room.lobby.th19Rules=[...(initialPolicy?.th19Rules??TH19_VERSUS_RULES)];
     room.lobby.visibility = initialPolicy?.visibility === 'private' ? 'private' : 'public';
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
@@ -2230,14 +2233,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
     if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=initialPolicy?.disableFocus===true;
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
-    if(pc98StockRoom(room.id)&&validPc98InitialSpares(initialPolicy?.initialSpares)&&validPc98InitialBombs(initialPolicy?.initialBombs)){room.lobby.initialSpares=initialPolicy.initialSpares;room.lobby.initialBombs=initialPolicy.initialBombs;}
+    Object.assign(room.lobby,initialStockSettings(room.multiplayer?.initialStock,initialPolicy??{}));
     const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
     room.lobby.challengeMode = modesSupported && initialPolicy?.challengeMode === true;
     room.lobby.challengeKeepBullets = room.lobby.challengeMode && room.multiplayer.challengeKeepBullets === true && initialPolicy?.challengeKeepBullets === true;
     room.lobby.prankMode = false;
     if (validPlayerCount(room.multiplayer, initialPolicy?.playerCount))
       room.lobby.playerCount = initialPolicy.playerCount;
-    if (room.th15)
+    if (room.multiplayer?.chapterReward)
       room.lobby.chapterThreshold =
         initialPolicy?.chapterThreshold ??
         defaultTh15ChapterThreshold(room.lobby.playerCount);
@@ -2941,7 +2944,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         sendLobby(socket, { type: 'state', room: lobbySnapshot(room) });
         return;
       }
-      if(message.th19Rules!==undefined&&(!room.id.startsWith('th19mp-')||!validTh19VersusRules(message.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});return;}
+      if(message.th19Rules!==undefined&&(!room.multiplayer?.versusRules||!validTh19VersusRules(message.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});return;}
       const th19Rules=message.th19Rules??room.lobby.th19Rules;
       const playerCount = Number(message.playerCount);
       if (!validPlayerCount(room.multiplayer, playerCount)) {
@@ -2950,11 +2953,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
       const difficulty = Math.max(0, Math.min(difficultyMax, Number(message.difficulty) || 0));
-      if(message.initialSpares!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialSpares(message.initialSpares):pc98StockRoom(room.id)&&validPc98InitialSpares(message.initialSpares))||message.initialBombs!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialBombs(message.initialBombs):pc98StockRoom(room.id)&&validPc98InitialBombs(message.initialBombs))){sendLobby(socket,{type:'error',error:'invalid TH05 initial stocks'});return;}
+      if(!validInitialStock(room.multiplayer?.initialStock,message)){
+        sendLobby(socket,{type:'error',error:'invalid initial stock'});return;
+      }
       const initialSpares=message.initialSpares??room.lobby.initialSpares,initialBombs=message.initialBombs??room.lobby.initialBombs;
       if (
         message.chapterThreshold !== undefined &&
-        (!room.th15 || !validTh15ChapterThreshold(message.chapterThreshold))
+        (!room.multiplayer?.chapterReward || !validTh15ChapterThreshold(message.chapterThreshold))
       ) {
         sendLobby(socket, {
           type: "error",
@@ -2962,7 +2967,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         });
         return;
       }
-      const chapterThreshold = room.th15
+      const chapterThreshold = room.multiplayer?.chapterReward
         ? (message.chapterThreshold ??
           (playerCount !== room.lobby.playerCount
             ? defaultTh15ChapterThreshold(playerCount)
@@ -2991,7 +2996,6 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const showHitboxes=message.showHitboxes??room.lobby.showHitboxes;
       if(message.ballCount!==undefined && (!room.id.startsWith('th01mp-') || ![1,2,3,4,6,8,9].includes(message.ballCount))){sendLobby(socket,{type:'error',error:'invalid ball count'});return;}
       const ballCount=message.ballCount??room.lobby.ballCount;
-      if(pc98StockRoom(room.id)&&(!validPc98InitialSpares(message.initialSpares??room.lobby.initialSpares)||!validPc98InitialBombs(message.initialBombs??room.lobby.initialBombs))){sendLobby(socket,{type:'error',error:'invalid initial stock'});return;}
       if (message.unrated !== undefined && (!room.id.startsWith('th09mp-') || typeof message.unrated !== 'boolean')) {sendLobby(socket,{type:'error',error:'invalid rating setting'});return;}
       const unrated = message.unrated ?? room.lobby.unrated;
       if(message.randomCirnoPalette!==undefined&&(typeof room.lobby.randomCirnoPalette!=='boolean'||typeof message.randomCirnoPalette!=='boolean')){
@@ -3018,7 +3022,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const prankMode = false;
       room.lobby.visibility = visibility;
       if (
-        (room.id.startsWith('th19mp-')&&JSON.stringify(room.lobby.th19Rules)!==JSON.stringify(th19Rules)) ||
+        (room.multiplayer?.versusRules&&JSON.stringify(room.lobby.th19Rules)!==JSON.stringify(th19Rules)) ||
         room.lobby.playerCount !== playerCount ||
         room.lobby.difficulty !== difficulty ||
         room.lobby.disableCheatMovement !== disableCheatMovement ||
@@ -3034,10 +3038,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.challengeKeepBullets !== challengeKeepBullets ||
         room.lobby.prankMode !== prankMode ||
         room.lobby.initialSpares !== initialSpares || room.lobby.initialBombs !== initialBombs ||
-        (room.th15 && room.lobby.chapterThreshold !== chapterThreshold)
+        (room.multiplayer?.chapterReward && room.lobby.chapterThreshold !== chapterThreshold)
       ) {
         invalidateLobbyReady(room);
-        if(room.id.startsWith('th19mp-'))room.lobby.th19Rules=[...th19Rules];
+        if(room.multiplayer?.versusRules)room.lobby.th19Rules=[...th19Rules];
         room.lobby.disableCheatMovement = disableCheatMovement;
         if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=disableFocus;room.lobby.showHitboxes=showHitboxes;}
         room.lobby.unrated = unrated;
@@ -3045,14 +3049,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
         if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=disableFocus;
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
-        if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
         if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
         if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
         room.lobby.challengeMode = challengeMode;
         room.lobby.challengeKeepBullets = challengeKeepBullets;
         room.lobby.prankMode = prankMode;
-        if(room.id.startsWith('th05mp-')){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
-        if (room.th15) room.lobby.chapterThreshold = chapterThreshold;
+        if(room.multiplayer?.initialStock){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
+        if (room.multiplayer?.chapterReward) room.lobby.chapterThreshold = chapterThreshold;
         room.lobby.playerCount = playerCount;
         room.lobby.difficulty = difficulty;
         for (let index = playerCount; index < room.lobby.seats.length; index++)
@@ -3181,7 +3184,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
       room.lobby.predictionReserve = predictionReserve;
       room.lobby.timing = null;
-      if (room.th15) room.lobby.predictionLimit = rollback ? 12 : 0;
+      if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
       else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
       startLobbyRun(room, activeSeats, runtimeGeneration);
       return;
@@ -3766,7 +3769,7 @@ server.on('connection', (socket, request) => {
         }
       return;
     }
-    if (!allowGameplayRelayFallback && !roomId.startsWith('th05mp-')) return;
+    if (!allowGameplayRelayFallback && !room.multiplayer?.allowRelayFallback) return;
     let requestedPeer = null;
     let forwardedPayload = incoming;
     if (incoming.length >= 2 && incoming[0] === targetedEnvelopeMarker) {

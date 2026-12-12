@@ -16,7 +16,7 @@ before(async () => {
   await build({
     absWorkingDir: project,
     stdin: {resolveDir: project, loader: 'ts', contents: `
-      export {TH05_INITIAL_STOCK, validTh05InitialSpares, validTh05InitialBombs} from './src/launcher/th05-initial-stock.mts';
+      export {initialStockSettings, validInitialStock} from './src/contracts/initial-stock.mts';
       export {buildMultiplayerRuntimeOptions} from './src/launcher/multiplayer-runtime-options.mts';
       export {normalizeMultiplayerLobbySnapshot} from './src/launcher/multiplayer-lobby-snapshot.mts';
       export {createMultiplayerRoomSessionStore} from './src/launcher/multiplayer-room-session.mts';
@@ -153,13 +153,13 @@ function roomOwner({product = 'th05mp', storage = new Storage(), clientId = 'sto
 
 test('all 24 TH05 stock combinations normalize and reach Runtime options', () => {
   const config = api.multiplayerConfigForProduct('th05mp');
-  assert.deepEqual(api.TH05_INITIAL_STOCK, {spares: 2, bombs: 3});
+  assert.deepEqual(api.initialStockSettings(config.initialStock), {initialSpares: 2, initialBombs: 3});
   for (let spares = 0; spares <= 5; spares++) {
     for (let bombs = 0; bombs <= 3; bombs++) {
-      assert.equal(api.validTh05InitialSpares(spares), true);
-      assert.equal(api.validTh05InitialBombs(bombs), true);
+      assert.equal(api.validInitialStock(config.initialStock, {initialSpares: spares, initialBombs: bombs}), true);
       const lobby = api.normalizeMultiplayerLobbySnapshot(snapshot({initialSpares: spares, initialBombs: bombs}), {
         localClientId: 'stock_host_1',
+        initialStock: config.initialStock,
         playerCounts: config.playerCounts,
         difficulties: config.difficulties,
         loadouts: config.loadouts,
@@ -186,6 +186,7 @@ test('stock validation rejects bounds, non-integers, and settings from another t
     assert.throws(() => api.buildMultiplayerRuntimeOptions(runtimeInput('th05mp', {[key]: value}), th05));
     assert.equal(api.normalizeMultiplayerLobbySnapshot(snapshot({[key]: value}), {
       localClientId: 'stock_host_1',
+      initialStock: th05.initialStock,
       playerCounts: th05.playerCounts,
       difficulties: th05.difficulties,
       loadouts: th05.loadouts,
@@ -198,8 +199,7 @@ test('stock validation rejects bounds, non-integers, and settings from another t
     assert.equal('netplayInitialSpares' in runtime, false);
     assert.equal('netplayInitialBombs' in runtime, false);
   }
-  assert.equal(api.validTh05InitialSpares(0), true);
-  assert.equal(api.validTh05InitialBombs(0), true);
+  assert.equal(api.validInitialStock(th05.initialStock, {initialSpares: 0, initialBombs: 0}), true);
 });
 
 test('zero stock survives room-session save, reload and host defaults', async () => {

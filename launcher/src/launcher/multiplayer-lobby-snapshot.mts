@@ -1,7 +1,8 @@
 import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import { validTh15ChapterThreshold } from "./th15-chapter-reward.mjs";
-import {validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
+import {validInitialStock} from '../contracts/initial-stock.mjs';
+import type {InitialStock} from '../contracts/product-catalog.mjs';
 import {
   parseMeasuredNetplayTiming,
   resolveAdonisPredictionReserve,
@@ -126,7 +127,9 @@ export function normalizeMultiplayerLobbySnapshot(
     difficulties,
     loadouts,
     inputTiming,
+    initialStock,
   }: {
+    initialStock?: InitialStock;
     localClientId: string;
     playerCounts: readonly (2 | 3)[];
     difficulties: readonly unknown[];
@@ -141,7 +144,7 @@ export function normalizeMultiplayerLobbySnapshot(
   if(source?.freezeMotivationMultiplier!==undefined&&!validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier))return null;
   if(source?.showHitboxes!==undefined&&typeof source.showHitboxes!=='boolean')return null;
   if(source?.th19Rules!==undefined&&!validTh19VersusRules(source.th19Rules))return null;
-  if(source&&(source.initialSpares!==undefined&&!validTh05InitialSpares(source.initialSpares)||source.initialBombs!==undefined&&!validTh05InitialBombs(source.initialBombs)))return null;
+  if(source&&!validInitialStock(initialStock,source))return null;
   if (!source ||
     (source.chapterThreshold !== undefined &&
       !validTh15ChapterThreshold(source.chapterThreshold))

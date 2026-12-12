@@ -60,7 +60,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         replay:Readonly<{prefix:'th02';extensions:readonly string[];naming:'filename'}>;
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html';
-        multiplayer:Readonly<{titleKey:'game.title.th02mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th02PeerTransport'; initialStock: true;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
+        multiplayer:Readonly<{titleKey:'game.title.th02mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th02PeerTransport'; initialStock: InitialStock;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th03: Readonly<{
@@ -89,7 +89,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         replay:Readonly<{prefix:'th04';extensions:readonly string[];naming:'filename'}>;
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html';
-        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport'; initialStock: true;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
+        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport'; initialStock: InitialStock;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th05: Readonly<{
@@ -1014,7 +1014,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th15PeerTransport"; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+            peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1184,6 +1184,8 @@ export interface MultiplayerLoadoutConfig {
     selection?: readonly Readonly<{value: number; labelKey: string}>[];
 }
 export interface MultiplayerInputTimingConfig {
+    fixedPrediction?: boolean;
+    fixedStartPrediction?: boolean;
     runtimeTiming?: boolean;
     rollbackDefault?: boolean;
     /** Zero permits confirmed input only: no prediction, rollback or hybrid mode. */
@@ -1191,6 +1193,13 @@ export interface MultiplayerInputTimingConfig {
     sendPredictionLimit?: number;
     measuredStartup?: boolean;
     manualDelayLimit?: number;
+}
+export interface InitialStock {
+    readonly spares: number;
+    readonly bombs: number;
+    readonly maxSpares: number;
+    readonly maxBombs: number;
+    readonly lockDuringChallenge?: boolean;
 }
 export interface MultiplayerProductConfig {
     challengeMode?: boolean;
@@ -1218,7 +1227,13 @@ export interface MultiplayerProductConfig {
         maxFrames?: number;
         useByteBudget?: boolean;
     }>;
-    initialStock?: boolean;
+    initialStock?: InitialStock;
+    allowRelayFallback?: boolean;
+    versusRules?: boolean;
+    spectatorTimeline?: boolean;
+    chapterReward?: boolean;
+    freezeMotivation?: boolean;
+    randomPalette?: boolean;
     nativeUdp?: boolean;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;
@@ -1975,7 +1990,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th15PeerTransport"; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+                peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
                 spectator: true;
                 titleRoomEntry: false;
             }>;
