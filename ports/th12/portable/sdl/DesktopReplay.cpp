@@ -45,6 +45,7 @@ bool DesktopReplay::configure(int argc,char** argv,std::string& error){
     Replay replay;
     if(!parse_replay(bytes,replay,error))return false;
     recorded_score=replay.info.score_stored;
+    recorded_final_stage=replay.info.final_stage;
     if(first_stage&&!replay.stage(first_stage)){error="Requested stage is absent from the replay";return false;}
     std::size_t frames=0;
     for(const auto& stage:replay.stages){
@@ -62,8 +63,9 @@ bool DesktopReplay::configure(int argc,char** argv,std::string& error){
     return true;
 }
 
-bool DesktopReplay::tick_due(double now){
+bool DesktopReplay::tick_due(double now,bool swap_paced){
     if(uncapped){simulation_time+=FrameClock::interval;return true;}
+    if(swap_paced){next=now+FrameClock::interval;return true;}
     if(now<next)return false;
     if(next<0||now-next>FrameClock::interval)next=now;
     next+=FrameClock::interval;
@@ -95,9 +97,14 @@ bool DesktopReplay::advance(Game& game,const ReplayProgress& before,u64 work,u64
         if(after.cursor!=route[current].seen&&after.cursor!=route[current].seen+1){error="Replay skipped an input cursor";return false;}
         route[current].seen=after.cursor;
         last_score=after.score;
-        return true;
-    }
-    if(std::string_view(game.phase_name())!="title")return true;
+        if(!after.game_over)return true;
+        if(current+1!=route.size()||route[current].seen!=route[current].expected||after.stage!=recorded_final_stage){
+            if(!write_times()){error="Cannot write replay frame times";return false;}
+            error="Replay ended after losing the last life at stage "+std::to_string(after.stage)+
+                ", input "+std::to_string(after.cursor);
+            return false;
+        }
+    }else if(std::string_view(game.phase_name())!="title")return true;
     if(current+1!=route.size()||route[current].seen!=route[current].expected){error="Replay returned early";return false;}
     for(const auto& stage:route)host::log("replay stage=%d consumed=%u expected=%u",stage.number,stage.seen,stage.expected);
     host::log("replay complete score=%lld recorded_score=%lld seconds=%.3f",

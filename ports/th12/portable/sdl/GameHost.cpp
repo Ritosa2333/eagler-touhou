@@ -103,7 +103,8 @@ ReplayProgress Game::replay_progress() const{
     if(!session||!session->replay)return {};
     const bool active=phase==Phase::Menu&&menus->state.scene==MenuScene::Playing&&!external_paused&&
         th12::fullGameFlow.status==th12::FullGameStatus::Playing&&!th12::messageVM.active;
-    return {session->stage,th12_score_stored(),session->cursor,active};
+    return {session->stage,th12_score_stored(),session->cursor,active,
+        th12::fullGameFlow.status==th12::FullGameStatus::GameOver};
 }
 #endif
 void Game::practice_key(int code,bool down){practice_ui.key(code,down);}

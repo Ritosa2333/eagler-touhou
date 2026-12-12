@@ -64,6 +64,22 @@ std::array<double,3> cross(const std::array<double,3>& a,const std::array<double
 std::array<double,3> unit(const std::array<double,3>& a){double n=std::sqrt(dot(a,a));if(!n)n=1;return {a[0]/n,a[1]/n,a[2]/n};}
 }
 
+void HudScore::synchronize(i32 stored){
+    displayed=stored;
+    high=std::max(high,value());
+}
+
+void HudScore::advance(i32 stored){
+    // 420e70 runs before pickups. The rolling speed only falls when the counter catches up.
+    const i64 remaining=i64(stored)-displayed;
+    if(remaining!=0){
+        increment=std::max(increment,i32(std::clamp<i64>(remaining/32,1,578910)));
+        if(remaining<=increment){displayed=stored;increment=0;}
+        else displayed+=increment;
+    }
+    high=std::max(high,value());
+}
+
 std::string grouped_number(double n){
     std::string s=std::to_string(i64(std::max(0.,std::round(n))));for(i64 i=i64(s.size())-3;i>0;i-=3)s.insert(size_t(i),",");return s;
 }
@@ -259,10 +275,7 @@ void Scene::capture(const Options& o){
     poses.clear();texts.clear();dialogues.clear();live_fps_text=-1;
     stage_backdrops.fill(-1);
     const float* raw=th12_hud();std::copy_n(raw,hud.size(),hud.begin());
-    const i32 stored=th12_score_stored();hud[3]=float(double(stored)*10);hud[40]=hud[3];
-    if(o.score_low_digit){hud[3]+=float(o.score_low_digit);hud[40]+=float(o.score_low_digit);}
-    // HI SCORE: the score file's best for this loadout, difficulty (or Practice stage), until beaten.
-    if(o.high_score>double(hud[40]))hud[40]=float(o.high_score);
+    hud_score=o.score;
     const i32 frame=i32(hud[0]);if(frame<last_frame)reset_presentation();
     if(frame!=last_frame){previous_motion.swap(current_motion);current_motion.clear();if(frame!=last_frame+1)previous_motion.clear();}else current_motion.clear();
     last_frame=frame;sampler_.begin_frame();
@@ -678,7 +691,7 @@ void Scene::render(float alpha,float live_fps){
         switch(p.kind){
         case Pose::NativeText:render_text(texts[p.item],pose_shake);break;
         case Pose::HudCounters:{
-            const auto& h=hud;hud_text(grouped_number(h[3]),620,72,1,true);hud_text(grouped_number(h[40]),620,48,1,true);
+            const auto& h=hud;hud_text(grouped_number(hud_score.value()),620,72,1,true);hud_text(grouped_number(hud_score.high),620,48,1,true);
             hud_text(std::to_string(i64(std::floor(h[4]/100.0)))+".",540,152);hud_text(precision_integer(i64(std::round(double(h[4])))%100,2),560,159,.6f);
             hud_text("/4.",574,152);hud_text("00",606,159,.6f);
             hud_text(grouped_number(std::floor(h[20]/100.0/10)*10),620,176,1,true);hud_text(grouped_number(h[7]),620,200,1,true);break;}

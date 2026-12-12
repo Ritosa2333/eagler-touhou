@@ -35,13 +35,11 @@ artifacts/native/th12/touhou12 --data-dir /path/to/th12 --save-dir /path/to/save
 
 Android 启动器通过现有的资源导入入口安装日文 1.00b 的 `th12.dat`、OGG 音乐和中英文语言 ZIP。完整资源 ZIP 的游戏数据目标为 `/th12.dat`，音乐目标为 `/music/<曲目>.ogg`。早期网页用的 `th12.data` 需要重新导入原版 DAT。
 
-仓库根目录执行以下命令，将现有静态语言包转换为原生导入包。脚本复用启动器的 `fflate` 依赖。
+Android 可从共享启动器直接导入网页使用的静态 thcrap 语言 ZIP，或导入包含语言包的完整资源 ZIP。在游戏设置选择语言后重新启动，切回日文即可使用原版资源。桌面可将 ZIP 解压至数据目录，或用 `--language-pack DIRECTORY` 指定解压后的 `thcrap/th12` 目录。
 
-```sh
-node ports/th12/scripts/prepare-native-language.mjs /path/to/th12.dat lang_en.zip native-lang_en.zip
-```
+SDL 宿主默认启用 thprac。练习模式中可选关和设置初始状态，F12 打开高级选项。Android 可在触控布局设置中启用 thprac 按键。桌面用 `--no-thprac` 关闭，或用 `--thprac-locale chs|en|ja` 选择练习界面语言。
 
-在 Android 导入生成的 ZIP 后，从游戏设置选择语言并重新启动。桌面将 ZIP 解压至数据目录，也可用 `--language-pack DIRECTORY` 指定解压后的 `thcrap/th12` 目录。日文使用原版资源。
+旧版转换工具生成的 `native-translations.bin` 语言包也可继续使用。
 
 ## Web 构建与验证入口
 

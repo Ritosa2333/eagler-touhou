@@ -151,7 +151,7 @@ void TitlePresentation::enter(const MenuState& state,const TitleScenes& scenes){
     }else if(paused_page(state)){
         set_heading(std::nullopt);bind("popup-backdrop",75,BankText);capture_pause=true;
     }else if(popup_scene(state.scene)){
-        const i32 script=state.scene==MenuScene::Continue?111:state.scene==MenuScene::ResultMenu?(state.failed?117:116):replay_pause?103:102;
+        const i32 script=state.scene==MenuScene::Continue?111:state.scene==MenuScene::ResultMenu?(state.failed?117:116):replay_pause?(state.failed?104:103):102;
         MenuAnimation* vm=state.scene==MenuScene::ResultMenu&&state.phase==MenuState::Phase::In?nullptr:bind("popup",script,BankFront);
         if(!vm)pending_popup=script;
         bind("popup-backdrop",75,BankText);capture_pause=true;
@@ -186,7 +186,8 @@ void TitlePresentation::select(const MenuState& state,const MenuEvent& event){
         if(state.scene==MenuScene::PauseConfirm)popup->interrupt(15+state.selection);
         else{
             // 432b45 queues only 7+row; the other rows take their fallback IRQ 3.
-            const bool replay=state.context.run.mode==ModeReplay;const i32 row=replay&&state.selection==2?3:state.selection;
+            const bool replay=state.context.run.mode==ModeReplay;
+            const i32 row=replay&&state.failed?1+2*state.selection:replay&&state.selection==2?3:state.selection;
             popup->interrupt((event.type==MenuEvent::Ready?17:7)+row);
             for(i32 i=0;i<i32(state.choices.size());++i)if(state.choices[size_t(i)].disabled)
                 popup->interrupt(14,true,false,state.scene==MenuScene::Continue?107+i:state.scene==MenuScene::ResultMenu?113+i:replay?94+(i==2?3:i):90+i);

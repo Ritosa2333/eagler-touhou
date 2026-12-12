@@ -116,14 +116,21 @@ void input_options(){
   check(practice_TH_ADV_FORCE_SHIFT_KEY,input.force_shiftkey);
   check(practice_THPRAC_FAST_RETRY,input.enable_fast_retry,practice_THPRAC_FAST_RETRY_DESC2);
 }
+#ifndef __EMSCRIPTEN__
+using CsvWriter=void (*)(const char*,size_t);
+CsvWriter write_csv=nullptr;
+#endif
 void key_monitor_options(){
   ImGui::Checkbox(label(practice_THPRAC_KB_OPEN),&toolSettings().show_keyboard_monitor);
   if(!toolSettings().show_keyboard_monitor)return;
   if(!key_monitor.g_record_key_aps){if(ImGui::Button(label(practice_THPRAC_KB_RECORD_START))){key_monitor.clear_record();key_monitor.g_record_key_aps=true;}}
   else if(ImGui::Button(label(practice_THPRAC_KB_RECORD_STOP)))key_monitor.g_record_key_aps=false;
   ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){
+    const auto csv=key_monitor.csv();
 #ifdef __EMSCRIPTEN__
-    const auto csv=key_monitor.csv();EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());
+    EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());
+#else
+    if(write_csv)write_csv(csv.data(),csv.size());
 #endif
   }
   const auto& aps=key_monitor.g_recorded_aps;
@@ -296,6 +303,9 @@ int th12_practice_ui_init(const unsigned char* font,int length,int language){
 }
 const uint32_t* th12_practice_ui_font(){return font_header;}
 void th12_practice_ui_key(int code,int down){if(code<0||code>=256)return;if(down&&!keys[code])pressed[code]=true;keys[code]=down!=0;}
+#ifndef __EMSCRIPTEN__
+void th12_practice_ui_csv_writer(CsvWriter writer){write_csv=writer;}
+#endif
 void th12_practice_ui_mobile(int mode,int visible){
 #ifdef __EMSCRIPTEN__
   EM_ASM({Module.eaglerControls??={};Module.eaglerControls.thpracMobilePanelsEnabled=!!$0;Module.eaglerControls.thpracMobilePanelsVisible=!!$1;},mode,visible);

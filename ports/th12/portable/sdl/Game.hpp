@@ -41,7 +41,7 @@ enum Input:u32 {InShot=1,InBomb=2,InFocus=8,InUp=16,InDown=32,InLeft=64,InRight=
 struct PadSample {u32 buttons=0,directions=0,keyboard=0,pressed=0;};
 
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
-struct ReplayProgress {i32 stage=0,score=0;u32 cursor=0;bool gameplay=false;};
+struct ReplayProgress {i32 stage=0,score=0;u32 cursor=0;bool gameplay=false,game_over=false;};
 #endif
 
 class Game {
@@ -52,7 +52,7 @@ public:
     // One display frame: up to `ticks` logical ticks with this input, then
     // draw. Returns false to quit.
     bool frame(const PadSample& pad,u32 ticks,double now_ms,float alpha=1,bool draw_frame=true);
-    double logical_interval()const;
+    double logical_interval(bool fast=false,bool slow=false,bool debug=false)const;
     bool draw_on_game_tick()const;
     void present(i32 width,i32 height){gpu.present(width,height);}
     void presented(double ms); // present + swap time of the frame just shown (the log)
@@ -71,6 +71,7 @@ public:
 #endif
     void practice_key(int code,bool down);
     void clear_inputs(bool pointers){practice_ui.clear(pointers);}
+    bool practice_menu_open()const{return practice_ui.practice_open();}
     void mobile_panels(bool enabled,bool visible){practice_ui.mobile(enabled,visible);}
     int practice_pointer(int type,int id,float x,float y,bool desktop=true);
     void practice_wheel(float x,float y,float horizontal,float vertical);
@@ -89,6 +90,7 @@ public:
     double frame_timing[3]{}; // the last frame's CPU ms: ticks, capture, draw (tools)
     i32 fixed_seed=-1;        // tools: the RNG seed of new games instead of the clock
 private:
+    friend struct GameHostTest;
     enum class Phase {Startup,Menu,Loading};
     struct Session {
         MenuRun run;i32 stage=1,hud_age=0;u32 previous=0,music_serial=0;
@@ -96,7 +98,7 @@ private:
         std::unique_ptr<ReplayRecorder> recorder;i32 spell_count=0; // recording
         std::optional<std::array<i32,20>> practice_record;
         std::string result_key,card_title;bool clear_recorded=false,result_recorded=false;
-        double high_score=0; // the HUD's HI SCORE before this run beats it
+        HudScore hud_score;
     };
     Archive archive;ExeTables exe;Banks banks;TextRaster text;Audio audio;Profile profile;std::unique_ptr<Scene> scene;
     std::unique_ptr<TitleScenes> menus;std::unique_ptr<TitlePresentation> title;
