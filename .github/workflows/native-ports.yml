@@ -8,6 +8,10 @@ on:
       - 'common/contracts/**'
       - 'common/include/**'
       - 'common/src/**'
+      - 'common/core/**'
+      - 'common/platform/**'
+      - 'common/transport/**'
+      - 'common/third_party/sdl3/**'
       - 'common/tests/**'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
@@ -49,6 +53,11 @@ jobs:
           ref: bdc5ff28e9d3b863144c94a677ecf5bf043aaf15
           submodules: recursive
           path: libdatachannel
+      - uses: actions/checkout@v7
+        with:
+          repository: libsdl-org/SDL
+          ref: f87239e71e42da91ca317a12eefb82cfbf3393eb
+          path: SDL
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -58,11 +67,18 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-sdl3
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-nodejs
             mingw-w64-ucrt-x86_64-nlohmann-json
+      - name: Build Windows SDL with hotplug event cleanup
+        shell: msys2 {0}
+        run: |
+          git -C SDL apply --ignore-space-change "$GITHUB_WORKSPACE/common/third_party/sdl3/windows-hotplug.patch"
+          cmake -S SDL -B "$RUNNER_TEMP/sdl-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/rtc-sdk" \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/sdl-build" --target install --parallel 2
       - name: Build patched SDK and check room TLS
         shell: msys2 {0}
         run: |
@@ -81,7 +97,11 @@ jobs:
           cmake -S common -B "$RUNNER_TEMP/room-tests" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk" \
             -DEAGLER_COMMON_NATIVE_WEBRTC=ON -DEAGLER_COMMON_NATIVE_ROOM=ON
-          cmake --build "$RUNNER_TEMP/room-tests" --target eagler_common_native_stage_transport_test --parallel 2
+          cmake --build "$RUNNER_TEMP/room-tests" --parallel 2 --target \
+            eagler_common_windows_sdl_lifetime_test eagler_common_native_stage_transport_test
+          cp "$RUNNER_TEMP/rtc-sdk/bin/SDL3.dll" "$RUNNER_TEMP/room-tests/tests/"
+          ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
+            -R '^eagler-common\.windows-sdl-lifetime$'
           ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
             -R '^eagler-common\.native-stage-transport$'
           ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
