@@ -697,7 +697,7 @@ export const PRODUCT_GAMES = Object.freeze({
             titleKey: 'game.title.th128mp', gameplay: 'cooperative',
             playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
-            peerTransportGlobal: '__th128PeerTransport', freezeMotivation:true, randomPalette:true, relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
+            peerTransportGlobal: '__th128PeerTransport', pauseMenu:'runtime', freezeMotivation:true, randomPalette:true, relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
             challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
         }),
         requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",

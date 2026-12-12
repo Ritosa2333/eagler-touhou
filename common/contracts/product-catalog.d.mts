@@ -1234,6 +1234,7 @@ export interface MultiplayerProductConfig {
     chapterReward?: boolean;
     freezeMotivation?: boolean;
     randomPalette?: boolean;
+    pauseMenu?: 'launcher' | 'runtime';
     nativeUdp?: boolean;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;
