@@ -8,7 +8,7 @@
 
 namespace th11::desktop {
 struct Options {
-    std::filesystem::path content,save,archive,replay,room,frame_times;
+    std::filesystem::path content,save,archive,language,replay,room,frame_times;
     std::array<std::uint32_t,4> build{};
     bool no_vsync=false,logic_only=false,always_hitbox=false,limit=false,music=true,uncapped=false;
 };
