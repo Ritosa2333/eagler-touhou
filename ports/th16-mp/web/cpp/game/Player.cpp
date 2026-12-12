@@ -103,7 +103,7 @@ bool Player::init(AnmManager& manager, GameGlobals& globals, AnmFile* player_anm
     // 0x407b20 脚本 0 → 自机 VM；回调清零；0x45f980 跑一帧
     manager.init_from_template(*anm, vm, 0);
     manager.run(vm);
-    set_position(0.0f, 400.0f);
+    set_position(globals.spawn_x(), 400.0f);
     speed = i32(sht.speed * 128.0f);
     speed_focus = i32(sht.speed_focus * 128.0f);
     speed_diag = i32(sht.speed_diag * 128.0f);
@@ -382,7 +382,7 @@ void Player::respawn(AnmManager& manager, GameGlobals& globals) {
     globals.bombs = 3;
     if (gui != nullptr) gui->refresh_bombs_display(3, globals.bomb_fragments);
     pos_copy = pos;
-    set_position(0.0f, 480.0f);
+    set_position(globals.spawn_x(), 480.0f);
     invincible.set(0x118);
     state_timer.reset();
 }
@@ -1232,13 +1232,13 @@ i32 Player::hit_laser(AnmManager& manager, const GameGlobals& globals, PlayerBul
 }
 
 i32 Player::apply_damage_sources(AnmManager& manager, GameGlobals& globals, const Vec3& enemy_pos, float radius,
-                                 u32 enemy_id, Vec3* hit_pos, bool* bomb_hit, bool probe) {
+                                 u32 enemy_id, Vec3* hit_pos, bool* bomb_hit, bool probe, bool team_bomb) {
     // 0x445a30
     if (timer3.current == timer3.previous) return 0;
     // Bomb（DAT_004a6da8）vtable+0xc 的炸弹伤害回调：Bomb 接入前为 0
     if (bomb_hit != nullptr) *bomb_hit = false;
 
-    i32 total = 0;
+    i32 total = 0, bomb_damage = 0;
     for (int i = 0; i < kDamageSourceCount; ++i) {
         DamageSource& d = damage_sources[i];
         if ((d.flags & 1u) == 0 || d.timer.current == d.timer.previous) continue;
@@ -1286,12 +1286,17 @@ i32 Player::apply_damage_sources(AnmManager& manager, GameGlobals& globals, cons
             }
         }
         if (!probe) d.f78 += d.damage;
-        total += dmg;
+        if (team_bomb && (d.flags & 4u)) bomb_damage += dmg;
+        else total += dmg;
         if (hit_pos != nullptr) *hit_pos = d.motion.pos;
         if (d.f7c < 9999999 && d.f7c <= d.f78) {
             d.flags &= ~1u;
             d.damage = 0;
         }
+    }
+    if (team_bomb) {
+        const bool duo = globals.player_count == 2;
+        total = i32(float(total) * (duo ? 0.4f : 0.2f)) + i32(float(bomb_damage) * (duo ? 0.65f : 0.25f));
     }
     if (total > sht.damage_cap) total = sht.damage_cap;
     if (!probe && total != 0) {

@@ -24,6 +24,11 @@ constexpr i32 kContinueLives = 2;
 constexpr i32 kContinueBombs = 2;
 constexpr i32 kMaxContinues = 9;
 
+// 单人原版格式不跨续关，多人输入录像包含续关操作。
+bool replay_blocked_by_continue(const GameGlobals& g) {
+    return g.player_count == 1 && g.continues > 0;
+}
+
 // 名字输入字符表末尾三个功能键在 ascii.anm 里的专用字形（0x43e730：空格 0x81、退格 0x7f、结束 0x80）
 constexpr u8 kNameSpaceGlyph = 0x81, kNameBackspaceGlyph = 0x7f, kNameEndGlyph = 0x80;
 // 菜单列表文字的两种颜色：当前行黄、其余灰
@@ -427,6 +432,18 @@ void GameMenu::continue_game() {
         }
     }
     ctx.player->setup_options(*ctx.animations, g);
+    g.eliminated = false;
+    for (int seat = 1; seat < g.player_count; ++seat) {
+        PilotScope scope(g, seat);
+        g.eliminated = false;
+        g.lives = kContinueLives;
+        g.bombs = kContinueBombs;
+        g.life_fragments = g.bomb_fragments = 0;
+        g.power = g.power_max;
+        g.pilots[seat]->setup_options(*ctx.animations, g);
+        ctx.gui->refresh_lives_display(g.lives, g.life_fragments);
+        ctx.gui->refresh_bombs_display(g.bombs, g.bomb_fragments);
+    }
     ctx.gui->refresh_lives_display(g.lives, g.life_fragments);
     ctx.gui->refresh_bombs_display(g.bombs, g.bomb_fragments);
     g.continues = g.continues + 1 > kMaxContinues ? kMaxContinues : g.continues + 1;
@@ -533,7 +550,7 @@ void GameMenu::enter_main_menu_after_rank() {
     const bool spell_practice_result = (flags & kFlagSpellPractice) != 0;
     if (!spell_practice_result && (ctx.globals->flags & GameGlobals::kModeMask) == 0) {
         menu_vm = front != nullptr ? anm.spawn_ui(*front, 0xa0) : 0;
-        if (ctx.globals->continues > 0) cursor.disable(SaveReplay);
+        if (replay_blocked_by_continue(*ctx.globals)) cursor.disable(SaveReplay);
         i32 start = Resume;
         if (ctx.globals->continues_left < 1) {
             cursor.disable(Resume);
@@ -579,8 +596,7 @@ void GameMenu::run_state_machine() {
             cursor.disable(SaveReplay);
             cursor.disable(Manual);
         }
-        if (g.continues > 0) {
-            // 已续关：不能存回放，相关子脚本直接退场
+        if (replay_blocked_by_continue(g)) {
             cursor.disable(SaveReplay);
             cursor_interrupt(7);
             child_interrupt(0x82, 5);
@@ -628,6 +644,16 @@ void GameMenu::run_state_machine() {
         if (cursor_previous != cursor.index) {
             cursor_interrupt(7);
             sfx(10);
+        }
+        // 联机重开由房间投票决定。所有端都停在原菜单，只有发起者送出请求。
+        if (g.player_count > 1) {
+            const bool retry = cursor.index == Restart ||
+                (cursor.index == Resume && mode == Continue && (practice != 0 || g.stage == 7));
+            const u32 trigger = pressed & (InputState::kR | (retry ? InputState::kConfirmMask : 0u));
+            if (trigger) {
+                if (ctx.request_restart) ctx.request_restart(trigger);
+                return;
+            }
         }
         if ((pressed & InputState::kConfirmMask) != 0) {
             sfx(7);
@@ -730,7 +756,7 @@ void GameMenu::run_state_machine() {
             set_state(Execute);
         } else if (cursor.index == 1) {
             cursor.pop();
-            if (g.continues > 0) cursor.disable(SaveReplay);
+            if (replay_blocked_by_continue(g)) cursor.disable(SaveReplay);
             cursor_interrupt(7);
             set_state(MainMenu);
         }

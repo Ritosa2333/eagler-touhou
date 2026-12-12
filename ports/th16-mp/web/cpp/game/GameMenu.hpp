@@ -65,7 +65,7 @@ struct ReplayStore {
     virtual ~ReplayStore() = default;
     virtual bool slot_exists(int slot) = 0;                 // th16_%.2d.rpy 是否存在
     virtual ReplaySummary prepare_save(i32 stage) = 0;    // 写本局元数据，供名字输入和存档共用
-    virtual void save(int slot, const char* name) = 0;      // 以当前记录写入该槽
+    virtual bool save(int slot, const char* name) = 0;      // 以当前记录写入该槽
     // 槽列表一行要显示的头信息；返回 false 表示该槽为空（画 "--------" 占位行）
     virtual bool slot_summary(int slot, ReplaySummary& out) { (void)slot; (void)out; return false; }
 };
@@ -120,6 +120,7 @@ struct GameMenuContext {
     // 0x42dbc0 播放时长结算 / 0x45b130 取时刻重置起点 DAT_004a5c00（宿主墙钟；harness 无墙钟时为空操作）
     std::function<void()> accumulate_play_time;
     std::function<void()> restart_play_clock;
+    std::function<void(u32)> request_restart;
 };
 
 class GameMenu {

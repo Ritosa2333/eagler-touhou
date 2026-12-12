@@ -26,7 +26,7 @@ window.__th16_log = [];
 const note = (kind, text) => { window.__th16_log.push(kind + ' ' + text); if (window.__th16_log.length > 400) window.__th16_log.shift(); };
 try {
   const params = new URLSearchParams(location.search);
-  const artifact = params.get('artifact') || 'sdl3';
+  const artifact = params.get('artifact') || 'sdl3-multiplayer';
   const Module = await import('../artifacts/' + artifact + '/th16-sdl.mjs');
   const canvas = document.getElementById('canvas');
   const mod = await Module.default({

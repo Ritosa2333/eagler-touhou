@@ -234,7 +234,8 @@ public:
     //   总伤害按 .sht 上限截断；非 probe 且有伤害时 0x43e080 加分（total/10+10），extend 音效 0x11 入 sfx_queue
     //   原版 param_2（flags & 0x1000 的矩形判定，0x4049c0）无 ECL 设置路径，未移植
     i32 apply_damage_sources(AnmManager& manager, GameGlobals& globals, const Vec3& enemy_pos, float radius,
-                             u32 enemy_id, Vec3* hit_pos = nullptr, bool* bomb_hit = nullptr, bool probe = false);
+                             u32 enemy_id, Vec3* hit_pos = nullptr, bool* bomb_hit = nullptr, bool probe = false,
+                             bool team_bomb = false);
     // 0x444b20：分配矩形伤害源（size_x × size_y，绕 angle）；返回 1 起的下标，池满返回 0
     i32 alloc_damage_source(const Vec3& pos, float angle, i32 lifetime, i32 damage, float size_x, float size_y);
     // 0x4449b0：分配圆形伤害源（半径 radius，每帧 += growth）；返回 1 起的下标，池满返回 0

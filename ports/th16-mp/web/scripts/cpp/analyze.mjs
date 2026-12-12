@@ -1,5 +1,5 @@
 // th16.exe（v1.00a）Ghidra headless 分析与导出。产物是分析证据，不参与游戏编译。
-// 用法：node ports/th16/web/scripts/cpp/analyze.mjs [--import] [0x地址 ...]
+// 用法：node ports/th16-mp/web/scripts/cpp/analyze.mjs [--import] [0x地址 ...]
 //   TH16_DECOMP_TOOLS  含 Ghidra 12 与 JDK 21 的目录（默认仓库根 toolchains/，接受 ghidra/ 与 jdk/ 或带版本号的目录名）
 //   TH16_ORIGINAL      原版 th16.exe 路径（默认 web/target.json 的 executable）
 //   TH16_DECOMP_OUTPUT 导出目录（默认仓库根 artifacts/th16/decomp，属忽略目录）

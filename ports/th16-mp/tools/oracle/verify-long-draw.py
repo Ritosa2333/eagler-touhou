@@ -44,7 +44,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--case-regex', required=True)
-    parser.add_argument('--harness', default='ports/th16/tests/build/harness')
+    parser.add_argument('--harness', default='ports/th16-mp/tests/build/harness')
     parser.add_argument('--output', default='artifacts/th16/merge-readiness/long-draw')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--update', action='store_true')
@@ -54,7 +54,7 @@ def main():
     os.chdir(Path(__file__).resolve().parents[4])
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
-    golden_path = Path('ports/th16/tests/golden/draw-long.json')
+    golden_path = Path('ports/th16-mp/tests/golden/draw-long.json')
     golden = json.loads(golden_path.read_text(encoding='utf-8'))
     cases = [c for c in golden['cases'] if re.search(args.case_regex, c['name'])]
     if not cases:

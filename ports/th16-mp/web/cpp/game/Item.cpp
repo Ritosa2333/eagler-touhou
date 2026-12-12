@@ -3,6 +3,7 @@
 
 #include "AnmManager.hpp"
 #include "AnmRenderer.hpp"
+#include "Bomb.hpp"
 #include "GameGlobals.hpp"
 #include "Gui.hpp"
 #include "Motion.hpp"
@@ -207,8 +208,7 @@ void ItemManager::update(float gs) {
     point_active = 0;
     active_count = 0;
     const float scale = attract_scale;
-    const float attract_base = player->sht.graze;   // .sht +0x08：吸引初速（四机体同为 5）
-    const bool player_can_collect = player->state != Player::kRespawnWait && player->state != Player::kDying;
+    Player* primary = player;
     const bool force_attract = bomb_attract || release_attract || dialogue;
 
     for (Item& it : items) {
@@ -220,6 +220,28 @@ void ItemManager::update(float gs) {
             continue;   // 出现当帧不推进 VM / 计时
         }
 
+        int owner = 0;
+        if (globals->player_count > 1) {
+            int priority = -1;
+            float distance = 0;
+            globals->for_each_player(primary, [&](Player& pilot, int seat) {
+                if (pilot.state == Player::kRespawnWait || pilot.state == Player::kDying) return;
+                const float dx = pilot.pos.x - it.pos.x, dy = pilot.pos.y - it.pos.y;
+                const float squared = dx * dx + dy * dy;
+                const bool contact = in_rect(it.pos, pilot.item_rect_min, pilot.item_rect_max);
+                const bool above_line = pilot.pos.y < (globals->stock(seat).shot == 3 ? 148.0f : 128.0f);
+                const int rank = contact ? 2 : above_line ? 1 : 0;
+                if (rank > priority || (rank == priority && squared < distance)) {
+                    priority = rank;
+                    distance = squared;
+                    owner = seat;
+                }
+            });
+            player = globals->pilots[owner];
+        }
+        PilotScope scope(*globals, owner);
+        const float attract_base = player->sht.graze;
+        const bool player_can_collect = !globals->eliminated && player->state != Player::kRespawnWait && player->state != Player::kDying;
         enum Flow { kSkip, kCollide, kFalling, kAttract };
         Flow flow = kCollide;
 
@@ -359,7 +381,7 @@ void ItemManager::update(float gs) {
         if (flow == kSkip) continue;
 
         // LAB_0042fd1d：拾取 / 吸引圈判定
-        if (player->state != Player::kRespawnWait) {
+        if (globals->player_count > 1 ? player_can_collect : player->state != Player::kRespawnWait) {
             if (in_rect(it.pos, player->item_rect_min, player->item_rect_max)) {
                 collect(it);
                 play_sfx(0x25, it.pos.x);
@@ -367,7 +389,8 @@ void ItemManager::update(float gs) {
                 continue;
             }
             if (it.state != 5 && it.state != 4 && it.state != 3) {
-                const bool inside = focus_held ? in_rect(it.pos, player->graze_rect_min, player->graze_rect_max)
+                const bool focused = globals->player_count > 1 ? player->focus != 0 : focus_held;
+                const bool inside = focused ? in_rect(it.pos, player->graze_rect_min, player->graze_rect_max)
                                                : in_rect(it.pos, player->item_rect2_min, player->item_rect2_max);
                 if (inside && !is_season_value(it.type)) {
                     it.state = 5;
@@ -380,6 +403,7 @@ void ItemManager::update(float gs) {
         it.timer.tick(gs);
         active_count = active_count + 1;
     }
+    player = primary;
     if (attract_scale < 1.0f) attract_scale = attract_scale + 0.1f;
 }
 
@@ -509,35 +533,25 @@ void ItemManager::collect_full_power(Item& it) {
     }
 }
 
-bool ItemManager::add_life() {
-    // 0x43df70
-    if (globals->lives > 7) return false;
-    globals->lives = globals->lives + 1;
-    if (globals->lives > 8) globals->lives = 8;
-    if (gui != nullptr) gui->refresh_lives_display(globals->lives, globals->life_fragments);
-    return true;
-}
-
-void ItemManager::add_bomb_fragment() {
-    // 0x43dff0：凑满 5 片进一颗（音效 0x2e），进位时与结束时各刷新一次炸弹显示
-    if (globals->bombs > 7) { globals->bomb_fragments = 0; return; }
-    globals->bomb_fragments = globals->bomb_fragments + 1;
-    if (globals->bomb_fragments > 4) {
-        globals->bombs = globals->bombs + 1;
-        globals->bomb_fragments = 0;
-        if (globals->bombs < 9) play_sfx(0x2e);
-        else globals->bombs = 8;
+void ItemManager::collect_bomb(bool fragment) {
+    bool gained_bomb = false;
+    for (int seat = 0; seat < globals->player_count; ++seat) {
+        if (globals->stock(seat).eliminated) continue;
+        PilotScope selected(*globals, seat);
+        if (fragment && globals->bombs >= 8) {
+            globals->bomb_fragments = 0;
+            continue;
+        }
+        if (!fragment || ++globals->bomb_fragments >= 5) {
+            if (fragment) globals->bomb_fragments = 0;
+            if (globals->bombs < 8) {
+                ++globals->bombs;
+                gained_bomb = true;
+            } else globals->bombs = 8;
+        }
         if (gui != nullptr) gui->refresh_bombs_display(globals->bombs, globals->bomb_fragments);
     }
-    if (gui != nullptr) gui->refresh_bombs_display(globals->bombs, globals->bomb_fragments);
-}
-
-void ItemManager::add_bomb() {
-    // 0x43dfb0
-    globals->bombs = globals->bombs + 1;
-    if (globals->bombs < 9) play_sfx(0x2e);
-    else globals->bombs = 8;
-    if (gui != nullptr) gui->refresh_bombs_display(globals->bombs, globals->bomb_fragments);
+    if (gained_bomb) play_sfx(0x2e);
 }
 
 void ItemManager::add_point_value(float value) {
@@ -562,13 +576,13 @@ void ItemManager::collect(Item& it) {
     case kItemPoint: collect_point(it); break;
     case kItemBigPower: collect_big_power(it); break;
     case kItemLife:
-        if (add_life()) {
-            play_sfx(0x11);
-            if (gui != nullptr) gui->show_notice(Gui::Notice::Extend, 0);   // 0x42bcf0(0, 4)
+        if (globals->extend_players()) {
+            if (gui != nullptr) gui->celebrate_extend();
+            else play_sfx(0x11);
         }
         break;
-    case kItemBombFragment: add_bomb_fragment(); break;
-    case kItemBomb: add_bomb(); break;
+    case kItemBombFragment:
+    case kItemBomb: collect_bomb(it.type == kItemBombFragment); break;
     case kItemFullPower: collect_full_power(it); break;
     case kItemSeason:
         if (add_season_gauge()) {
@@ -583,7 +597,8 @@ void ItemManager::collect(Item& it) {
         if (is_season_value(it.type)) {
             const float value = kSeasonValues[it.type - kItemSeasonValue0];
             add_point_value(value);
-            if (release_bonus != nullptr) *release_bonus = *release_bonus + value;
+            if (globals->player_count > 1 && player->season_release) player->season_release->release_bonus += value;
+            else if (release_bonus != nullptr) *release_bonus = *release_bonus + value;
             const i32 q = globals->point_value / 100;
             add_score(((q - q % 10) / 100) * 10);
         }

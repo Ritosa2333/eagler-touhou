@@ -26,9 +26,8 @@ struct DiskReplayStore final : ReplayStore {
     ReplaySummary prepare_save(i32 stage) override {
         return session->prepare_replay_save(stage);
     }
-    void save(int slot, const char* name) override {
-        if (session == nullptr) return;
-        session->save_replay_slot(slot, name);
+    bool save(int slot, const char* name) override {
+        return session && session->save_replay_slot(slot, name);
     }
     bool slot_summary(int slot, ReplaySummary& out) override {
         if (session == nullptr || session->replay_directory().empty()) return false;
@@ -72,11 +71,13 @@ bool GameSession::open(const u8* bytes, u32 size) {
 }
 
 ReplaySummary GameSession::prepare_replay_save(i32 stage) {
+    if (globals.player_count > 1) return coop_replays ? coop_replays->prepare_save(stage) : ReplaySummary{};
     replay_recording_.set_save_metadata(stage, i32(std::time(nullptr)));
     return replay_recording_.summary();
 }
 
 bool GameSession::save_replay_slot(int slot, const char* player_name) {
+    if (globals.player_count > 1) return coop_replays && coop_replays->save(slot, player_name);
     if (replay_directory().empty()) {
         failure = "replay directory empty";
         return false;
@@ -494,24 +495,33 @@ bool GameSession::activate_title_menu() {
 void GameSession::sample_input() {
     // 0x401d50：键盘位（宿主固定映射 + 注入）| 0x4018e0 手柄按钮表合成位
     supervisor.input.held = host_input | injected_input | globals.pad_input_bits(pad_buttons);
+    if (globals.player_count > 1) {
+        if (ending_live || supervisor.requested == SceneId::Ending || globals.scene_request == i32(SceneId::Ending)) {
+            supervisor.input.held = coop_input[coop_viewer()].held;
+        } else {
+            supervisor.input.held = 0;
+            for (int seat = 0; seat < globals.player_count; ++seat) supervisor.input.held |= coop_input[seat].held;
+        }
+    }
     supervisor.input.commit();
 }
 
 bool GameSession::load_config() {
     // 0x43c050：读 <游戏目录>/th16.cfg → 校验（失败整块回默认）→ 无论如何回写一份
     bool valid = false;
-    if (!config_path.empty()) {
-        std::ifstream in(config_path, std::ios::binary);
-        if (in) {
-            const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            valid = config::decode(globals, bytes.data(), u32(bytes.size()));
-        } else {
-            config::reset(globals);
-        }
+    std::ifstream in;
+    if (!config_path.empty()) in.open(config_path, std::ios::binary);
+    if (in.is_open()) {
+        const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        valid = config::decode(globals, bytes.data(), u32(bytes.size()));
+    } else {
+        // 多人对局和多人录像不读写单人配置，也需要默认的按键和音量。
+        config::reset(globals);
     }
     music.volume = globals.bgm_volume;
     sound.master_volume = globals.se_volume;
-    save_config();
+    if (!config_path.empty()) save_config();
     return valid;
 }
 
@@ -561,7 +571,8 @@ bool GameSession::enter_ending(bool extra) {
     ending.create_fade = [this](i32 kind, i32 duration, u32 color) {
         create_screen_fade(kind, duration, color);
     };
-    ending.begin(globals.shot, globals.shot_aux, globals.continues, &scores, globals.difficulty);
+    const auto& pilot = globals.stock(coop_viewer());
+    ending.begin(pilot.shot, pilot.shot_aux, globals.continues, &scores, globals.difficulty);
     ending.music = &music;   // begin 重置了结局对象：乐曲 / 游戏速度指针在此重挂
     ending.game_speed = &supervisor.game_speed;
     {
@@ -624,6 +635,36 @@ void GameSession::leave_title() {
     supervisor.title_assets_ready = false;
 }
 
+bool GameSession::CoopStart::valid() const {
+    if (count < 2 || count > GameGlobals::kMaxPlayers || difficulty < 0 || difficulty > 4 || seed > 65535)
+        return false;
+    for (int seat = 0; seat < count; ++seat) {
+        if (shot[seat] < 0 || shot[seat] > 3 || season[seat] < 0 || season[seat] > 3) return false;
+    }
+    return true;
+}
+
+bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii) {
+    if (!start.valid()) return false;
+    globals.player_count = start.count;
+    globals.set_mode(0);
+    globals.difficulty = start.difficulty;
+    globals.stage_table = start.difficulty == 4 ? 1 : 0;
+    globals.stage = globals.stage_copy = start.difficulty == 4 ? 7 : 1;
+    for (int seat = 0; seat < start.count; ++seat) {
+        auto& loadout = globals.stock(seat);
+        loadout.shot = start.shot[seat];
+        loadout.season = start.difficulty == 4 ? 4 : start.season[seat];
+    }
+    globals.input_config = 0x100;
+    practice_enabled = false;
+    animations.game_rng.seed = animations.visual_rng.seed = start.seed;
+    if (!load_boot_banks(high_resolution_ascii)) return false;
+    enable_ascii_chains();
+    supervisor.current = supervisor.requested = SceneId::Game;
+    return enter_game(0);
+}
+
 bool GameSession::start_game_direct(i32 replay_mode) {
     if (!load_boot_banks()) return false;
     enable_ascii_chains();   // 原版由启动幕 0x43b290 打开；直接进游戏时在此补上
@@ -684,11 +725,23 @@ bool GameSession::create_player() {
     static constexpr i32 kContinues[6] = {5, 5, 5, 5, 0, 0};
     globals.continues_left = kContinues[diff];
 
+    globals.eliminated = false;
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        if (seat != 0) {
+            game.partners[seat - 1] = std::make_unique<GameManager::Partner>();
+            auto& stock = globals.stock(seat);
+            const int shot = stock.shot, season = stock.season;
+            stock = PilotStock{};
+            stock.shot = shot;
+            stock.season = season;
+        }
+        globals.pilots[seat] = &game.pilot(seat);
+        if (!load_pilot(seat)) return false;
+    }
+    game.player_live = true;
+    globals.flags &= ~0x4u;
+
     // 0x440fb0：pl0N.anm → 槽 9（DAT_00492ccc[shot+aux]）、pl0Nsub.anm → 槽 0x1e（DAT_00492cdc[season]）、.sht 两份
-    static constexpr const char* kPlayerAnm[4] = {"pl00.anm", "pl02.anm", "pl03.anm", "pl01.anm"};
-    static constexpr const char* kPlayerSubAnm[5] = {"pl00sub.anm", "pl02sub.anm", "pl03sub.anm", "pl01sub.anm", "pl04sub.anm"};
-    static constexpr const char* kPlayerSht[4] = {"pl00.sht", "pl02.sht", "pl03.sht", "pl01.sht"};
-    static constexpr const char* kPlayerSubSht[5] = {"pl00sub.sht", "pl02sub.sht", "pl03sub.sht", "pl01sub.sht", "pl04sub.sht"};
     const int shot = globals.shot + globals.shot_aux;
     if (shot < 0 || shot > 3 || globals.season < 0 || globals.season > 4) { failure = "player shot/season out of range"; return false; }
     // 0x42cc86：按开局模式读取本机体的榜首、练习关卡或符卡记录。
@@ -704,19 +757,31 @@ bool GameSession::create_player() {
     } else {
         globals.hiscore = i32(records.practice[diff * 8 + stage_entry(globals.stage).index].score);
     }
+    if (globals.player_count > 1) globals.hiscore = globals.hiscore_continues = 0;
+    return register_player_chains();
+}
+
+bool GameSession::load_pilot(int seat) {
+    PilotScope scope(globals, seat);
+    Player& pilot = game.pilot(seat);
+    const int shot = globals.shot + globals.shot_aux;
+    if (shot < 0 || shot > 3 || globals.season < 0 || globals.season > 4) { failure = "player shot/season out of range"; return false; }
+    static constexpr const char* kPlayerAnm[4] = {"pl00.anm", "pl02.anm", "pl03.anm", "pl01.anm"};
+    static constexpr const char* kPlayerSubAnm[5] = {"pl00sub.anm", "pl02sub.anm", "pl03sub.anm", "pl01sub.anm", "pl04sub.anm"};
+    static constexpr const char* kPlayerSht[4] = {"pl00.sht", "pl02.sht", "pl03.sht", "pl01.sht"};
+    static constexpr const char* kPlayerSubSht[5] = {"pl00sub.sht", "pl02sub.sht", "pl03sub.sht", "pl01sub.sht", "pl04sub.sht"};
     AnmResource* pl_res = nullptr;
     AnmResource* sub_res = nullptr;
     if (!load_anm(kPlayerAnm[shot], pl_res)) return false;
     if (!load_anm(kPlayerSubAnm[globals.season], sub_res)) return false;
-    AnmFile* pl_file = animations.load(9, *pl_res);
-    AnmFile* sub_file = animations.load(0x1e, *sub_res);
+    AnmFile* pl_file = animations.load(seat == 0 ? 9 : 29 + seat * 2, *pl_res);
+    AnmFile* sub_file = animations.load(30 + seat * 2, *sub_res);
     if (pl_file == nullptr || sub_file == nullptr) { failure = "player anm load failed"; return false; }
     std::vector<u8> sht_bytes, sub_sht_bytes;
     if (!archive_.read(kPlayerSht[shot], sht_bytes)) { failure = archive_.error; return false; }
     if (!archive_.read(kPlayerSubSht[globals.season], sub_sht_bytes)) { failure = archive_.error; return false; }
-    if (!game.player.init(animations, globals, pl_file, sub_file, sht_bytes.data(), u32(sht_bytes.size()),
-                          sub_sht_bytes.data(), u32(sub_sht_bytes.size()))) { failure = game.player.error; return false; }
-    game.player_live = true;
+    if (!pilot.init(animations, globals, pl_file, sub_file, sht_bytes.data(), u32(sht_bytes.size()),
+                    sub_sht_bytes.data(), u32(sub_sht_bytes.size()))) { failure = pilot.error; return false; }
 
     // 火力 / 季节量表初值
     const i32 per = globals.power_per_level, max = globals.power_max;
@@ -725,7 +790,7 @@ bool GameSession::create_player() {
         if (globals.power <= max) { if (globals.power < per) globals.power = per; }
         else globals.power = max;
     };
-    if (mode == 2) {
+    if (globals.mode() == 2) {
         clamp_full();
         globals.season_gauge = globals.season_gauge_max < 0x186 ? globals.season_gauge_max : 0x186;
     } else if (globals.stage < 2) {
@@ -735,8 +800,22 @@ bool GameSession::create_player() {
         clamp_full();
         globals.season_gauge = globals.season_gauge_max < 0 ? globals.season_gauge_max : 0;
     }
-    game.player.setup_options(animations, globals);   // 0x4440e0
-    globals.flags &= ~0x4u;
+    pilot.setup_options(animations, globals);
+    pilot.sfx_sink = &sfx_events;
+    pilot.on_game_over = [this, seat]() {
+        if (globals.player_count > 1) {
+            PilotScope scope(globals, seat);
+            globals.eliminated = true;
+            game.gui.refresh_lives_display(0, 0);
+            game.gui.refresh_bombs_display(0, 0);
+            if (globals.live_count() != 0) return;
+        }
+        if (menu_live && game.mode != 1) menu.open_continue();
+    };
+    return true;
+}
+
+bool GameSession::register_player_chains() {
 
     // 0x447e20 / 0x447760：回放时以本关段头 +0x14 快照覆盖刚初始化的全局，再按回放槽号定模式（0x449190）；
     // 子机要到首帧 0x448eb0 才按新火力重排。录制时（新开局）在此刻抄快照
@@ -752,6 +831,15 @@ bool GameSession::create_player() {
     replay_ff_counter_ = 0;
     replay_fps_byte_ = 60;
     replay_record_chain_ = chains.create([this]() -> ChainResult {
+        if (globals.player_count > 1) {
+            for (int seat = 0; seat < globals.player_count; ++seat) {
+                InputState& input = pilot_input(seat);
+                input.held = coop_input[seat].held & 0xffffu;
+                input.touch = coop_input[seat].touch;
+                input.commit();
+            }
+            return ChainResult::Continue;
+        }
         game_input.touch = {};
         // 回放 0x448e30→0x448130：从段缓冲取 6 字节；记录 0x448e20→0x447fd0：抄 held。
         if (game.mode == 1) {
@@ -817,10 +905,11 @@ bool GameSession::create_player() {
     }, 0x47, false);
     // 0x440fb0：自机更新链 0x16（0x443720 → 0x442560）与绘制链 0x1d（0x443730）
     // 0x442560：回放中（ReplayManager +0xc == 1）残机耗尽不进续关画面，自机照常复活
-    game.player.on_game_over = [this]() { if (menu_live && game.mode != 1) menu.open_continue(); };
-    game.player.sfx_sink = &sfx_events;
     player_update_chain_ = chains.create([this]() -> ChainResult {
-        game.player.update(animations, globals, game_input, game.world, animations.file(8), geometry, supervisor.game_speed);
+        globals.for_each_player(&game.player, [&](Player& pilot, int seat) {
+            PilotScope scope(globals, seat);
+            pilot.update(animations, globals, pilot_input(seat), game.world, animations.file(8), geometry, supervisor.game_speed);
+        });
         harvest_bomb_events();   // 状态 1 / 决死中发动的炸弹（震屏 / HUD 事件）
         // 入场态 0x416d20 / 0x431a70 的消弹音效（0x47）与炸弹音效已直接进入 sfx_events，自机自身的音效随后并入
         harvest_player_sfx();
@@ -828,7 +917,19 @@ bool GameSession::create_player() {
         return ChainResult::Continue;
     }, 0x16, true);
     player_draw_chain_ = chains.create([this]() -> ChainResult {
-        game.player.draw(renderer);
+        const int viewer = game.gui.viewer;
+        const Player* local = globals.player_count > 1 && viewer >= 0 && !globals.stock(viewer).eliminated
+            ? globals.pilots[viewer] : nullptr;
+        globals.for_each_player(&game.player, [&](Player& pilot, int) {
+            if (!local) return pilot.draw(renderer);
+            if (&pilot == local) return;
+            const float dx = pilot.pos.x - local->pos.x, dy = pilot.pos.y - local->pos.y;
+            const auto alpha = pilot.vm.color[3];
+            pilot.vm.color[3] = u8(alpha * (dx * dx + dy * dy < 2304.0f ? 72 : 160) / 255);
+            pilot.draw(renderer);
+            pilot.vm.color[3] = alpha;
+        });
+        if (local) game.pilot(viewer).draw(renderer);
         return ChainResult::Continue;
     }, 0x1d, false);
     chains.enable(replay_record_chain_);
@@ -927,7 +1028,6 @@ bool GameSession::create_enemies() {
     game.enemies.spellcard = &spellcard;
     game.enemies.stage = game.stage.get();
     game.enemies.render_targets_ready = &compositor.render_targets_ready;
-    game.player.spellcard = &spellcard;
     if (game.enemies_live) {
         // 同一关重开（DAT_004a5bec bit0 / bit3）：0x42cb60 不重建 EnemyManager，只走 0x42ca00 复位管理器计时；
         // 敌机 id 计数、ECL 全局变量、HUD 隐藏位等沿用上一局
@@ -942,11 +1042,15 @@ bool GameSession::create_enemies() {
         if (!apply_practice_patch(game.enemies.program, practice_selection, failure)) return false;
         game.enemies_live = true;
     }
-    game.player.enemies = &game.enemies;
-    game.player.items = game.items.get();
-    game.player.effects = &effects;
-    game.player.bullet_manager = game.bullets.get();
-    game.player.global_game_speed = &supervisor.game_speed;
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        Player& pilot = game.pilot(seat);
+        pilot.spellcard = &spellcard;
+        pilot.enemies = &game.enemies;
+        pilot.items = game.items.get();
+        pilot.effects = &effects;
+        pilot.bullet_manager = game.bullets.get();
+        pilot.global_game_speed = &supervisor.game_speed;
+    }
     game.enemies.global_game_speed = &supervisor.game_speed;
     game.enemies.gui = &game.gui;
     game.enemies.score_popups = game.score_popups_live ? &game.score_popups : nullptr;
@@ -1172,7 +1276,7 @@ bool GameSession::enter_game(i32 replay_mode) {
                             game.player_live ? &game.player : nullptr, &game.enemies, &effects, &game.world);
         game.lasers->sfx_sink = &sfx_events;
         game.lasers_live = true;
-        game.player.laser_manager = game.lasers.get();
+        for (int seat = 0; seat < globals.player_count; ++seat) game.pilot(seat).laser_manager = game.lasers.get();
         // Ex 0x8000000 在 0x413860 内当场建激光（同帧挂入激光链尾，下一帧起推进）
         game.bullets->on_laser_request = [this](const BulletLaserRequest& req) {
             if (game.lasers_live) game.lasers->spawn_from_bullet(req);
@@ -1202,7 +1306,7 @@ bool GameSession::enter_game(i32 replay_mode) {
         game.score_popups.player = game.player_live ? &game.player : nullptr;
         game.score_popups_live = true;
         if (game.items) game.items->score_popups = &game.score_popups;
-        game.player.score_popups = &game.score_popups;
+        for (int seat = 0; seat < globals.player_count; ++seat) game.pilot(seat).score_popups = &game.score_popups;
         popup_update_chain_ = chains.create([this]() -> ChainResult {
             if (game.score_popups_live) game.score_popups.update(supervisor.game_speed);
             return ChainResult::Continue;
@@ -1238,7 +1342,7 @@ bool GameSession::enter_game(i32 replay_mode) {
         game.gui.scores = &scores;
         game.gui.music = &music;
         // 各子系统反向持有 Gui：残机 / 炸弹格刷新、弹出通知、extend 都在原版调用点直接发生
-        game.player.gui = &game.gui;
+        for (int seat = 0; seat < globals.player_count; ++seat) game.pilot(seat).gui = &game.gui;
         if (game.items) game.items->gui = &game.gui;
         spellcard.gui = &game.gui;
         game.gui.on_continue_screen = [this]() { if (menu_live) menu.open_continue(); };
@@ -1450,7 +1554,6 @@ void GameSession::create_bombs() {
     destroy_bombs();
     BombContext context;
     context.animations = &animations;
-    context.player = &game.player;
     context.globals = &globals;
     context.enemies = &game.enemies;
     context.bullets = game.bullets.get();
@@ -1460,30 +1563,33 @@ void GameSession::create_bombs() {
     context.sfx_sink = &sfx_events;
     context.world = &game.world;
     context.gui = &game.gui;
-    game.bombs.create(std::move(context));
-    game.player.bomb = game.bombs.main();
-    game.player.season_release = game.bombs.release();
+    game.each_bomb(globals, [&](BombManager& bombs, Player& pilot) {
+        context.player = &pilot;
+        bombs.create(context);
+        pilot.bomb = bombs.main();
+        pilot.season_release = bombs.release();
+    });
     game.gui.season_release = game.bombs.release();
     if (game.items_live) game.items->release_bonus = &game.bombs.release()->release_bonus;
 
     // 0x40d600：更新链 0x18 / 0x19（0x40dd00），绘制链 0x28 / 0x29（0x40da70）
     // 0x40d600 建链时即置启用位（与 Enemy / Spellcard 链等到 0x42dee0 才启用不同），不看换关状态
     bomb_update_chain_ = chains.create([this]() -> ChainResult {
-        game.bombs.update_main(supervisor.game_speed);
+        game.each_bomb(globals, [&](BombManager& bombs, Player&) { bombs.update_main(supervisor.game_speed); });
         harvest_bomb_events();
         return ChainResult::Continue;
     }, 0x18, true);
     release_update_chain_ = chains.create([this]() -> ChainResult {
-        game.bombs.update_release(supervisor.game_speed);
+        game.each_bomb(globals, [&](BombManager& bombs, Player&) { bombs.update_release(supervisor.game_speed); });
         harvest_bomb_events();
         return ChainResult::Continue;
     }, 0x19, true);
     bomb_draw_chain_ = chains.create([this]() -> ChainResult {
-        game.bombs.draw_main(ascii, supervisor.game_speed);
+        game.each_bomb(globals, [&](BombManager& bombs, Player&) { bombs.draw_main(ascii, supervisor.game_speed); });
         return ChainResult::Continue;
     }, 0x28, false);
     release_draw_chain_ = chains.create([this]() -> ChainResult {
-        game.bombs.draw_release(ascii, supervisor.game_speed);
+        game.each_bomb(globals, [&](BombManager& bombs, Player&) { bombs.draw_release(ascii, supervisor.game_speed); });
         return ChainResult::Continue;
     }, 0x29, false);
     chains.enable(bomb_update_chain_);
@@ -1497,35 +1603,49 @@ void GameSession::destroy_bombs() {
         if (*entry != nullptr) { chains.remove(*entry); *entry = nullptr; }
     }
     if (game.bombs.main() == nullptr) return;
-    game.bombs.destroy();
-    game.player.bomb = nullptr;
-    game.player.season_release = nullptr;
+    game.each_bomb(globals, [](BombManager& bombs, Player& pilot) {
+        bombs.destroy();
+        pilot.bomb = nullptr;
+        pilot.season_release = nullptr;
+    });
     if (game.items_live) game.items->release_bonus = nullptr;
 }
 
 void GameSession::sync_bomb_state() {
-    const Bomb* main = game.bombs.main();
-    const Bomb* release = game.bombs.release();
-    const bool main_active = main != nullptr && main->active == 1;
-    const bool release_active = release != nullptr && release->active == 1;
-    game.enemies.bomb_active = main_active;
-    game.enemies.release_active = release_active;
-    if (game.items_live) {
-        game.items->bomb_attract = main_active && main->timer.current < 0x3c;
-        game.items->release_attract = release_active && release->timer.current < 10000;
+    game.enemies.bomb_active = game.enemies.release_active = false;
+    if (game.items_live) game.items->bomb_attract = game.items->release_attract = false;
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        auto& bombs = game.pilot_bombs(seat);
+        const Bomb* main = bombs.main();
+        const Bomb* release = bombs.release();
+        const bool main_active = main && main->active == 1;
+        const bool release_active = release && release->active == 1;
+        game.enemies.bomb_active |= main_active;
+        game.enemies.release_active |= release_active;
+        if (game.items_live) {
+            game.items->bomb_attract |= main_active && main->timer.current < 0x3c;
+            game.items->release_attract |= release_active && release->timer.current < 10000;
+        }
+    }
+    if (globals.player_count > 1 && game.enemies.bomb_active) {
+        globals.for_each_player(&game.player, [](Player& pilot, int) {
+            if (pilot.invincible.current < 2) pilot.invincible.set(2);
+        });
     }
 }
 
 void GameSession::harvest_bomb_events() {
-    BombContext& context = game.bombs.context();
-    for (const BombShakeRequest& request : context.shake_requests) {
-        if (request.kind == BombShakeRequest::kLinear) {
-            create_screen_shake(EnemyManager::ShakeRequest{request.a, request.b, request.c});
-        } else {
-            create_screen_shake_envelope(request);
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        auto& requests = game.pilot_bombs(seat).context().shake_requests;
+        for (const BombShakeRequest& request : requests) {
+            if (request.kind == BombShakeRequest::kLinear) {
+                create_screen_shake(EnemyManager::ShakeRequest{request.a, request.b, request.c});
+            } else {
+                create_screen_shake_envelope(request);
+            }
         }
+        requests.clear();
     }
-    context.shake_requests.clear();
 }
 
 // 0x45d150(8, amplitude, attack, sustain, decay) + 0x45d1a0：更新链 0x13（0x45cf10）
@@ -1682,7 +1802,7 @@ void GameSession::restart_play_clock() {
 }
 
 bool GameSession::save_scores() {
-    if (score_path.empty()) return false;
+    if (globals.player_count > 1 || score_path.empty()) return false;
     const std::vector<u8> bytes = scores.save_image();
     std::ofstream out(score_path, std::ios::binary);
     if (!out) return false;
@@ -1760,11 +1880,17 @@ void GameSession::leave_game() {
         animations.kill_file(0x1e);
         animations.unload(9);
         animations.unload(0x1e);
+        for (int slot = 31; slot < 29 + globals.player_count * 2; ++slot) {
+            animations.kill_file(slot);
+            animations.unload(slot);
+        }
+        for (auto& pilot : globals.pilots) pilot = nullptr;
     }
     // (DAT_004a5bec & 9) != 0 —— 同一关快速重开 / Extra 续关：EnemyManager 走 0x4185b0 复位而非 0x41b1a0 析构，
     // 留给下一局沿用（0x42cb60 以 0x42ca00 接手）；Loading VM 属 AsciiManager，不随 GameManager 消失
     const bool keep_enemies = (globals.flags & 9u) != 0 && game.enemies_live;
     const u32 loading_vm = game.loading_vm;
+    const int viewer = game.gui.viewer;
     if (game.enemies_live) {
         if (keep_enemies) game.enemies.reset();
         else game.enemies.destroy();
@@ -1781,6 +1907,8 @@ void GameSession::leave_game() {
     } else {
         game = GameManager{};
     }
+    for (auto& pilot : globals.pilots) pilot = nullptr;
+    game.gui.viewer = viewer;
     game.loading_vm = loading_vm;
     game_live = false;
     unload_bgm();      // 0x45ed00(3) + DAT_004dc0f0 清空（符卡练习重开 / 回放 / 换关过场除外）
@@ -1812,12 +1940,15 @@ void GameSession::create_menu() {
     menu.ctx.music = &music;
     menu.ctx.sfx_sink = &sfx_events;
     menu.ctx.sound = &sound;
-    if (!replay_store_) {
+    if (globals.player_count == 1 && !replay_store_) {
         auto store = std::make_unique<DiskReplayStore>();
         store->session = this;
         replay_store_ = std::move(store);
     }
-    menu.ctx.replays = replay_store_.get();
+    menu.ctx.replays = globals.player_count > 1 ? coop_replays : replay_store_.get();
+    if (request_restart) menu.ctx.request_restart = [this](u32 trigger) {
+        if (coop_input[coop_viewer()].held & trigger) request_restart();
+    };
     // 0x42e760：help.anm → 槽 0x13（原版由装载线程异步完成；这里同步装入）
     menu.ctx.accumulate_play_time = [this]() { accumulate_play_time(); };
     menu.ctx.restart_play_clock = [this]() { restart_play_clock(); };
@@ -1873,8 +2004,11 @@ void GameSession::drain_sound() {
 
 // 自机音效已随 Player::play_sfx 直接进入 sfx_events；这里只取走自机子集（harness 的 player.sfx 字段）
 void GameSession::harvest_player_sfx() {
-    player_sfx_events.insert(player_sfx_events.end(), game.player.sfx_queue.begin(), game.player.sfx_queue.end());
-    game.player.sfx_queue.clear();
+    for (int seat = 0; seat < globals.player_count; ++seat) {
+        auto& queue = game.pilot(seat).sfx_queue;
+        player_sfx_events.insert(player_sfx_events.end(), queue.begin(), queue.end());
+        queue.clear();
+    }
 }
 
 bool GameSession::logic_step() {

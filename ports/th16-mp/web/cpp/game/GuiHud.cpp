@@ -14,6 +14,7 @@
 // 原版 Gui+0x1ac bit11 / bit12（符卡奖励滚动显示，0x42c4f0 收尾）在 th16 没有任何置位方，属前作遗留的死代码，不移植。
 #include "Gui.hpp"
 
+#include "AnmGeometry.hpp"
 #include "AnmManager.hpp"
 #include "Ascii.hpp"
 #include "Bomb.hpp"
@@ -35,6 +36,10 @@ constexpr float kBossBarApproachStep = 0.025f;
 constexpr float kBossBarFadeDistanceSq = 6400.0f;
 constexpr float kBossBarRestoreDistanceSq = 9216.0f;
 
+void move_row(AnmVm& vm, float offset) {
+    vm.entity_offset.y += offset / AnmGeometry::scale_factor(vm, 1.0f);
+}
+
 }  // namespace
 
 u32 Gui::spawn_world(AnmFile& file, i32 script) {
@@ -55,20 +60,60 @@ AnmVm* Gui::panel_child(i32 script) {
     return panel != nullptr ? AnmManager::find_child(*panel, script, 0) : nullptr;
 }
 
+float Gui::row_offset(int seat) const {
+    return seat * (globals->player_count == 3 ? 108.0f : 120.0f);
+}
+
+float Gui::point_row() const {
+    return globals->player_count == 1 ? 204.0f : globals->player_count == 2 ? 342.0f : 426.0f;
+}
+
+void Gui::layout_team(AnmVm& root) {
+    if (auto* background = AnmManager::find_child(root, 3, 0)) {
+        for (int corner : {2, 3}) {
+            const float top = background->uv[corner - 2].y;
+            background->uv[corner].y = top + (background->uv[corner].y - top) * (352.0f / 480.0f);
+        }
+    }
+    for (int script : {13, 14, 26, 27, 28, 29}) {
+        if (auto* label = AnmManager::find_child(root, script, 0)) move_row(*label, point_row() - 204.0f);
+    }
+    for (int seat = 1; seat < globals->player_count; ++seat) {
+        for (int script : {8, 10, 11, 12, 20, 21, 22, 23, 24, 25}) {
+            if (auto* label = animations->spawn_ui_child(*front, script, root)) move_row(*label, row_offset(seat));
+        }
+    }
+}
+
 // 0x426d70
 void Gui::init_hud(AnmFile* ascii) {
     if (on_hud_init) on_hud_init();
     if (animations == nullptr || front == nullptr || globals == nullptr) return;
-    if (hud_frame_vm == 0) hud_frame_vm = animations->spawn_ui(*front, kHudFrame);
-    if (life_vms[0] == nullptr) {
-        for (int i = 0; i < kResourceSlots; ++i) life_vm_ids[i] = animations->spawn_ui(*front, kLifeSlot0 + i, &life_vms[i]);
-        for (int i = 0; i < kResourceSlots; ++i) bomb_vm_ids[i] = animations->spawn_ui(*front, kBombSlot0 + i, &bomb_vms[i]);
-        if (ascii != nullptr) {
-            for (int i = 0; i < 2; ++i) boss_timer_vm_ids[i] = spawn_hidden_world(*ascii, 2 + i, &boss_timer_vms[i]);
-        }
+    if (hud_frame_vm == 0) {
+        AnmVm* root = nullptr;
+        hud_frame_vm = animations->spawn_ui(*front, kHudFrame, &root);
+        if (globals->player_count > 1 && root) layout_team(*root);
     }
-    refresh_lives_display(globals->lives, globals->life_fragments);
-    refresh_bombs_display(globals->bombs, globals->bomb_fragments);
+    for (int seat = 0; seat < globals->player_count; ++seat) {
+        auto& panel = hud[seat];
+        if (panel.life_vms[0]) continue;
+        auto spawn_row = [&](int script, AnmVm** icons) {
+            for (int slot = 0; slot < kResourceSlots; ++slot) {
+                animations->spawn_ui(*front, script + slot, &icons[slot]);
+                if (seat && icons[slot]) move_row(*icons[slot], row_offset(seat));
+            }
+        };
+        spawn_row(kLifeSlot0, panel.life_vms);
+        spawn_row(kBombSlot0, panel.bomb_vms);
+    }
+    if (ascii != nullptr && boss_timer_vms[0] == nullptr) {
+        for (int digit = 0; digit < 2; ++digit) boss_timer_vm_ids[digit] = spawn_hidden_world(*ascii, 2 + digit, &boss_timer_vms[digit]);
+    }
+    for (int seat = 0; seat < globals->player_count; ++seat) {
+        PilotScope selected(*globals, seat);
+        refresh_lives_display(globals->lives, globals->life_fragments);
+        refresh_bombs_display(globals->eliminated ? 0 : globals->bombs, globals->eliminated ? 0 : globals->bomb_fragments);
+    }
 
     // 关卡标题（logo.anm 脚本 1）：符卡练习与演示回放不出；id 不保存，由脚本自行结束
     const bool demo = (globals->flags & 0x40u) != 0;
@@ -98,14 +143,17 @@ void Gui::init_hud(AnmFile* ascii) {
     spell_star_count = 0;
     boss_bars[0].created = 0;
     boss_bars[1].created = 0;
-    if (globals->new_game) {
-        bomb_ready_shown = 0;
-        panel_vm = spawn_world(*front, kHudPanel);
-        if (AnmVm* icon = panel_child(kSeasonIcon)) {
-            if (AnmFile* file = animations->file(icon->file_slot)) anm_set_sprite(*file, *icon, globals->season + 0x52);
+    if (viewer >= 0) {
+        PilotScope selected(*globals, viewer);
+        if (globals->new_game) {
+            bomb_ready_shown = false;
+            panel_vm = spawn_world(*front, kHudPanel);
+            if (AnmVm* icon = panel_child(kSeasonIcon)) {
+                if (AnmFile* file = animations->file(icon->file_slot)) anm_set_sprite(*file, *icon, globals->season + 0x52);
+            }
         }
+        refresh_season_gauge();
     }
-    refresh_season_gauge();
     if (vm_110 != 0) {
         animations->interrupt(vm_110, 1);
         vm_110 = 0;
@@ -114,7 +162,10 @@ void Gui::init_hud(AnmFile* ascii) {
 
 // 0x42c280
 void Gui::refresh_lives_display(i32 lives, i32 fragments) {
-    if (life_vms[0] == nullptr || animations == nullptr || globals == nullptr) return;
+    if (globals == nullptr || animations == nullptr) return;
+    auto& life_vms = hud[globals->active_seat].life_vms;
+    auto& bomb_vms = hud[globals->active_seat].bomb_vms;
+    if (!life_vms[0]) return;
     i32 lit = 0;
     if (lives > 0) {
         // 原版按指针自 +0x54 连续走 lives 格、不设上限：练习 9 残机（0x42cb60 DAT_004a5bf8 == 0）时第 9 格落在 +0x74 =
@@ -134,7 +185,9 @@ void Gui::refresh_lives_display(i32 lives, i32 fragments) {
 
 // 0x42c390
 void Gui::refresh_bombs_display(i32 bombs, i32 fragments) {
-    if (bomb_vms[0] == nullptr || animations == nullptr) return;
+    if (globals == nullptr || animations == nullptr) return;
+    auto& bomb_vms = hud[globals->active_seat].bomb_vms;
+    if (!bomb_vms[0]) return;
     i32 lit = 0;
     if (bombs > 0) {
         for (; lit < bombs; ++lit) animations->request_interrupt(*bomb_vms[lit], 2);
@@ -146,7 +199,7 @@ void Gui::refresh_bombs_display(i32 bombs, i32 fragments) {
 
 // 0x42c600
 void Gui::refresh_season_gauge() {
-    if (animations == nullptr || globals == nullptr) return;
+    if (animations == nullptr || globals == nullptr || globals->active_seat != viewer) return;
     AnmVm* bar = panel_child(kGaugeBar);
     AnmVm* level_vm = panel_child(kGaugeLevel);
     if (bar == nullptr || level_vm == nullptr) return;   // 原版不判空：面板只在新开局建，此后一直存在
@@ -155,16 +208,16 @@ void Gui::refresh_season_gauge() {
         bar->sprite_size.x = globals->season_gauge_fraction() * 100.0f;
         bar->flags_lo |= 8u;
         AnmManager::hide_tree(*level_vm);
-        if (gauge_level_shown == 1) animations->interrupt_now(*bar, 3);
-        gauge_level_shown = 0;
+        if (gauge_level_shown) animations->interrupt_now(*bar, 3);
+        gauge_level_shown = false;
         return;
     }
     bar->sprite_size.x = globals->season_gauge < globals->season_gauge_max ? globals->season_gauge_fraction() * 100.0f : 100.0f;
     bar->flags_lo |= 8u;
     AnmManager::show_tree(*level_vm);
     animations->request_interrupt(*level_vm, level + 7);
-    if (gauge_level_shown == 0) animations->interrupt_now(*bar, 2);
-    gauge_level_shown = 1;
+    if (!gauge_level_shown) animations->interrupt_now(*bar, 2);
+    gauge_level_shown = true;
 }
 
 // 0x42bcf0
@@ -228,7 +281,12 @@ void Gui::show_notice(Notice kind, i32 value) {
 }
 
 void Gui::celebrate_extend() {
-    if (globals != nullptr) refresh_lives_display(globals->lives, globals->life_fragments);
+    if (globals) {
+        for (int seat = 0; seat < globals->player_count; ++seat) {
+            PilotScope selected(*globals, seat);
+            if (!globals->eliminated) refresh_lives_display(globals->lives, globals->life_fragments);
+        }
+    }
     play_sfx(0x11);
     show_notice(Notice::Extend, 0);
 }
@@ -280,17 +338,14 @@ void Gui::update_notice_label() {
 
 // 0x427cf0 段 (d)：自机进到面板下方区域（y > 400 且 x < -64）时面板中断 5 让位，离开后中断 4 归位
 void Gui::slide_hud_for_player() {
-    if (player == nullptr) return;
-    const bool near_panel = player->pos.y > 400.0f && player->pos.x < -64.0f;
-    if ((flags_1ac & 1u) == 0) {
-        if (near_panel) {
-            animations->interrupt(panel_vm, 5);
-            flags_1ac |= 1u;
-        }
-    } else if (player->pos.y < 384.0f || player->pos.x > -64.0f) {
-        animations->interrupt(panel_vm, 4);
-        flags_1ac &= ~1u;
-    }
+    if (!globals || !player || viewer < 0) return;
+    const bool faded = (flags_1ac & 1u) != 0;
+    bool near = false;
+    globals->for_each_player(player, [&](const Player& pilot, int) {
+        if (faded ? pilot.pos.y >= 384.0f && pilot.pos.x <= -64.0f : pilot.pos.y > 400.0f && pilot.pos.x < -64.0f) near = true;
+    });
+    if (near != faded) animations->interrupt(panel_vm, near ? 5 : 4);
+    flags_1ac = (flags_1ac & ~1u) | u32(near);
 }
 
 void Gui::retire_boss_bar(BossBar& bar) {
@@ -445,19 +500,13 @@ void Gui::update_boss_indicator() {
 
 // 0x427cf0 段 (j)
 void Gui::update_bomb_ready_mark() {
-    if (season_release != nullptr && season_release->usable()) {
-        if (bomb_ready_shown == 0) {
-            AnmVm* mark = panel_child(kBombReadyMark);
-            animations->interrupt_now(mark != nullptr ? mark->id : 0u, 2);
-        }
-        bomb_ready_shown = 1;
-        return;
-    }
-    if (bomb_ready_shown == 1) {
-        AnmVm* mark = panel_child(kBombReadyMark);
-        animations->interrupt_now(mark != nullptr ? mark->id : 0u, 3);
-    }
-    bomb_ready_shown = 0;
+    if (!globals || viewer < 0) return;
+    PilotScope selected(*globals, viewer);
+    auto* release = viewer ? globals->pilots[viewer]->season_release : season_release;
+    const bool ready = !globals->eliminated && release && release->usable();
+    if (bomb_ready_shown == ready) return;
+    if (auto* mark = panel_child(kBombReadyMark)) animations->interrupt_now(mark->id, ready ? 2 : 3);
+    bomb_ready_shown = ready;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -551,7 +600,7 @@ void Gui::draw_hud_text(AsciiManager& text) {
     }
 
     // 右栏：透明度跟第一个残机格（自机靠近面板时整栏变淡）
-    const u8 panel_alpha = life_vms[0] != nullptr ? life_vms[0]->color[3] : 0xff;
+    const u8 panel_alpha = hud[0].life_vms[0] ? hud[0].life_vms[0]->color[3] : 0xff;
     style.color = 0xff808080;
     style.font = Font::Large;
     text.set_alpha(panel_alpha);
@@ -561,36 +610,7 @@ void Gui::draw_hud_text(AsciiManager& text) {
     style.color = 0xffffffff;
     text.set_alpha(panel_alpha);
     text.print_score({620.0f, 64.0f, 0.0f}, u32(displayed_score), u32(globals->continues));
-    // 下一 extend 分（表尾 1e9 哨兵不画）
-    style.h_align = HAlign::Left;
-    style.v_align = VAlign::Top;
-    style.color = 0xff80c0f0;
-    style.h_align = HAlign::Right;
-    style.v_align = VAlign::Top;
-    text.set_alpha(panel_alpha);
-    style.scale = {0.6f, 0.6f};
-    const u32 extend_threshold = globals->extend_threshold();
-    if (extend_threshold < 900000000u) text.print_grouped({618.0f, 118.0f, 0.0f}, extend_threshold * 10);
-    // 炸弹碎片 n/5
-    style.color = 0xffffffff;
-    style.h_align = HAlign::Left;
-    style.v_align = VAlign::Top;
-    text.set_alpha(panel_alpha);
-    style.scale = {0.6f, 0.6f};
-    text.printf({576.0f, 158.0f, 0.0f}, "%3d", globals->bomb_fragments);
-    text.printf({597.0f, 158.0f, 0.0f}, "/%d", 5);
-    // 火力 x.xx / y.00
-    style.color = 0xffff8030;
-    style.scale = {1.0f, 1.0f};
-    text.set_alpha(panel_alpha);
-    const i32 per_level = globals->power_per_level != 0 ? globals->power_per_level : 1;
-    text.printf({540.0f, 182.0f, 0.0f}, "%d.", globals->power / per_level);
-    style.scale = {0.6f, 0.6f};
-    text.printf({560.0f, 189.0f, 0.0f}, "%.2d", ((globals->power % per_level) * 100) / per_level);
-    style.scale = {1.0f, 1.0f};
-    text.printf({574.0f, 182.0f, 0.0f}, "/%d.", globals->power_max / per_level);
-    style.scale = {0.6f, 0.6f};
-    text.printf({606.0f, 189.0f, 0.0f}, "00");
+    for (int seat = 0; seat < globals->player_count; ++seat) draw_stock(text, seat);
     // 得点值（舍到十位）与擦弹数
     style.color = 0xff40c0ff;
     style.scale = {1.0f, 1.0f};
@@ -598,10 +618,10 @@ void Gui::draw_hud_text(AsciiManager& text) {
     style.v_align = VAlign::Top;
     text.set_alpha(panel_alpha);
     const i32 point_value = globals->point_value / 100;
-    text.print_grouped({620.0f, 204.0f, 0.0f}, u32(point_value - point_value % 10));
+    text.print_grouped({620.0f, point_row(), 0.0f}, u32(point_value - point_value % 10));
     style.color = 0xffffffff;
     text.set_alpha(panel_alpha);
-    text.print_grouped({620.0f, 226.0f, 0.0f}, u32(globals->graze));
+    text.print_grouped({620.0f, point_row() + 22.0f, 0.0f}, u32(globals->graze));
     style.color = 0xffffffff;
     style.h_align = HAlign::Left;
     style.v_align = VAlign::Top;
@@ -631,20 +651,70 @@ void Gui::draw_hud_text(AsciiManager& text) {
     }
 
     // 场地底部的季节等级数字（场地相机组，坐标以场地左上为原点）
-    const i32 level = globals->season_option_count();
-    style.color = kSeasonLevelColors[level];
-    if ((flags_1ac & 1u) != 0) text.set_alpha(0x40);
     style.group = Group::Field;
     style.font = Font::Medium;
     style.h_align = HAlign::Center;
     style.v_align = VAlign::Bottom;
-    text.print_grouped({-132.0f, 446.0f, 0.0f}, u32(level));
+    if (viewer >= 0) {
+        PilotScope selected(*globals, viewer);
+        const i32 level = globals->season_option_count();
+        style.color = kSeasonLevelColors[level];
+        if (flags_1ac & 1u) text.set_alpha(0x40);
+        text.print_grouped({-132.0f, 446.0f, 0.0f}, u32(level));
+    }
     style.color = 0xffffffff;
     text.set_alpha(0xff);
     style.font = Font::Default;
     style.group = Group::Ui;
     style.h_align = HAlign::Left;
     style.v_align = VAlign::Top;
+}
+
+void Gui::draw_stock(AsciiManager& text, int seat) {
+    using Font = AsciiManager::Font;
+    using HAlign = AsciiManager::HAlign;
+    using VAlign = AsciiManager::VAlign;
+    auto& style = text.style;
+    const auto& stock = globals->stock(seat);
+    const float offset = row_offset(seat);
+    const u8 panel_alpha = hud[seat].life_vms[0] ? hud[seat].life_vms[0]->color[3] : 0xff;
+    if (globals->player_count > 1) {
+        style.font = Font::Small;
+        style.scale = {1.0f, 1.0f};
+        style.h_align = HAlign::Left;
+        style.color = seat == viewer ? 0xffffff80 : 0xffffffff;
+        text.set_alpha(panel_alpha);
+        text.printf({491.0f, 99.0f + offset, 0.0f}, "%dP", seat + 1);
+        style.font = Font::Large;
+    }
+    // 下一 extend 分（表尾 1e9 哨兵不画）
+    style.color = 0xff80c0f0;
+    style.h_align = HAlign::Right;
+    style.v_align = VAlign::Top;
+    text.set_alpha(panel_alpha);
+    style.scale = {0.6f, 0.6f};
+    const u32 extend_threshold = globals->extend_threshold();
+    if (extend_threshold < 900000000u) text.print_grouped({618.0f, 118.0f + offset, 0.0f}, extend_threshold * 10);
+    // 炸弹碎片 n/5
+    style.color = 0xffffffff;
+    style.h_align = HAlign::Left;
+    style.v_align = VAlign::Top;
+    text.set_alpha(panel_alpha);
+    style.scale = {0.6f, 0.6f};
+    text.printf({576.0f, 158.0f + offset, 0.0f}, "%3d", stock.bomb_fragments);
+    text.printf({597.0f, 158.0f + offset, 0.0f}, "/%d", 5);
+    // 火力 x.xx / y.00
+    style.color = 0xffff8030;
+    style.scale = {1.0f, 1.0f};
+    text.set_alpha(panel_alpha);
+    const i32 per_level = stock.power_per_level != 0 ? stock.power_per_level : 1;
+    text.printf({540.0f, 182.0f + offset, 0.0f}, "%d.", stock.power / per_level);
+    style.scale = {0.6f, 0.6f};
+    text.printf({560.0f, 189.0f + offset, 0.0f}, "%.2d", ((stock.power % per_level) * 100) / per_level);
+    style.scale = {1.0f, 1.0f};
+    text.printf({574.0f, 182.0f + offset, 0.0f}, "/%d.", stock.power_max / per_level);
+    style.scale = {0.6f, 0.6f};
+    text.printf({606.0f, 189.0f + offset, 0.0f}, "00");
 }
 
 }  // namespace th16

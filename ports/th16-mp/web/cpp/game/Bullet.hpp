@@ -309,7 +309,7 @@ public:
     //   (0, 224) ± (384, 448)/2 内；跳过 +0x24 禁消弹的弹。炸弹（琪露诺 / 文的横扫、魔理沙的光束）用
     void cancel_rect(const Vec3& center, const Vec2& size, float angle, i32 item_mode);
     // 0x444cf0：Player::graze（计数、特效、音效）后生成得点道具 0x10（敌机体擦弹 0x41c330 亦经此）
-    void graze(const Vec3& pos);
+    void graze(const Vec3& pos, Player* target = nullptr);
     // 0x4252d0（敌机每帧钩子 1）：center 半径 radius 内、Ex 0x8000 参数 == 1 的弹改参数为 2 并跳到 Ex 第 8 步
     void trigger_ex_param_near(const Vec3& center, float radius);
     // 0x430960：经 items 生成道具（ItemManager 未绑定时忽略；0x430960 不消耗 RNG）

@@ -11,12 +11,11 @@ const wasmPath = process.env.TH16_HARNESS_WASM ? resolve(process.env.TH16_HARNES
 const wasi = new WASI({version: 'preview1', args: ['harness', ...process.argv.slice(2)], env: {}, preopens: {'/': workspace}, returnOnExit: true});
 const module = await WebAssembly.compile(readFileSync(wasmPath));
 const imports = wasi.getImportObject();
-// Node 22 的 uvwasi fd_write 在 stdout/stderr 为文件或 /dev/null 时会让进程段错误（anm-run 这类大输出必现；
-// wasmtime 下同一 wasm 正常）。stdout/stderr 改由 JS 侧同步写出，其余 fd 仍走 uvwasi。
-// Node 22 can crash in a direct wasm-to-uvwasi path_open call after reading the DAT.
-// Forward through JS to avoid that host-specific call path without changing WASI rights.
-const uvwasiPathOpen = imports.wasi_snapshot_preview1.path_open;
-imports.wasi_snapshot_preview1.path_open = (...args) => uvwasiPathOpen(...args);
+// Node 22 直接从 wasm 调用 uvwasi 时，加载 DAT 或写录像可能触发段错误，改由 JS 转发。
+// fd_write 单独处理，大量输出重定向到文件或 /dev/null 时，stdout 和 stderr 需要由 JS 同步写出。
+for (const [name, call] of Object.entries(imports.wasi_snapshot_preview1)) {
+  if (name !== 'fd_write') imports.wasi_snapshot_preview1[name] = (...args) => call(...args);
+}
 let memory = null;
 const uvwasiWrite = imports.wasi_snapshot_preview1.fd_write;
 imports.wasi_snapshot_preview1.fd_write = (fd, iovs, iovsLen, nwritten) => {

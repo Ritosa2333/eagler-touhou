@@ -3,6 +3,9 @@
 #include "../game/ScancodeMap.hpp"
 #include "../game/TitleScene.hpp"
 #include <eagler/input/BrowserGamepad.hpp>
+#if TH16_MULTIPLAYER
+#include <eagler/netplay/RoomRestartVote.hpp>
+#endif
 
 #include <chrono>
 #include <cmath>
@@ -172,13 +175,23 @@ void Application::clear_hosted_keys() {
 
 touhou::input::TouchState Application::touch_state() const {
     touhou::input::TouchState state;
+    if (session.ending_live) {
+        state.context = 2;
+        return state;
+    }
     const auto& game = session.game;
     if (session.supervisor.current != SceneId::Game || (game.flags & GameManager::kMenuOpen)) return state;
     if (game.mode == 1) {
         state.context = 3;
         return state;
     }
+#if TH16_MULTIPLAYER
+    const Player* local = session.globals.pilots[room.local()];
+    if (!local || session.globals.stock(room.local()).eliminated) return state;
+    const auto& player = *local;
+#else
     const auto& player = game.player;
+#endif
     state.context = game.gui.dialogue ? 2 : 1;
     state.instance = session.globals.stage;
     state.ready = session.game_live && game.player_live && !(game.flags & GameManager::kLoading) &&
@@ -219,8 +232,10 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         session.demo_directory = ".";
     }
     // 0x4497e0：scoreth16.dat 在游戏目录（0x479a65 切到该目录后相对路径读写）；0x43c050：th16.cfg 同目录
+#if !TH16_MULTIPLAYER
     session.score_path = session.replay_directory() + "/scoreth16.dat";
     session.config_path = session.replay_directory() + "/th16.cfg";
+#endif
     session.load_config();
     graphics.animations = &session.animations;
     if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
@@ -253,7 +268,17 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
         fonts.flush(graphics, session.animations, session.text_into_texture);
     };
 
-    if (!session.begin_boot(render_scale == 2)) { failure = session.failure; return false; }
+#if TH16_MULTIPLAYER
+    if (room.configured()) {
+        session.game.gui.viewer = room.viewer();
+        if (room.live_player() && !room.begin_recording(session)) { failure = room.error; return false; }
+        if (room.live_player()) session.request_restart = [] { Netplay::RequestRoomRestart(); };
+    }
+    const bool started = room.configured() ? session.start_coop(room.start, render_scale == 2) : session.begin_boot(render_scale == 2);
+#else
+    const bool started = session.begin_boot(render_scale == 2);
+#endif
+    if (!started) { failure = session.failure; return false; }
     initialized = true;
     return true;
 }
@@ -277,17 +302,31 @@ bool Application::step() {
 
 bool Application::step_at(double wall_seconds) {
     if (!initialized) return false;
-#if TH_ENABLE_THPRAC
+#if TH16_MULTIPLAYER
+    const u64 now = u64(wall_seconds * 1000.0);
+    if (room.configured() && !room.pump(now)) { failure = room.error; return false; }
+    const u32 steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
+#elif TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
     const u32 steps = clock.begin_frame(wall_seconds);
 #endif
     session.wall_clock_seconds = wall_seconds;
+    bool present = false;
     for (u32 i = 0; i < steps; ++i) {
         sample_input();
+#if TH16_MULTIPLAYER
+        if (room.configured() && !room.advance(session, now)) {
+            if (!room.error.empty()) { failure = room.error; return false; }
+            break;
+        }
+#endif
         // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
         // 追帧时保留绘制链的状态更新、场地纹理合成，以及共享深度缓冲写入。
         const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
+#if TH16_MULTIPLAYER
+            room.catching_up() &&
+#endif
             session.supervisor.current == SceneId::Game &&
             session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
             (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
@@ -295,9 +334,17 @@ bool Application::step_at(double wall_seconds) {
         const bool advanced = session.logic_step();
         graphics.set_skip_backbuffer_color(false);
         if (!advanced) { failure = session.failure; return false; }
+        present = !skip_backbuffer_color;
+#if TH16_MULTIPLAYER
+        if (room.configured()) {
+            room.after_step(session, now);
+            if (session.supervisor.current == SceneId::Title) session.quit_requested = true;
+        }
+        if (session.quit_requested) break;
+#endif
     }
     audio.pump();
-    if (steps != 0) {
+    if (present) {
 #if TH_ENABLE_THPRAC
         practice.render(*this);
 #endif

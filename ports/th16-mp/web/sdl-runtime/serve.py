@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """th16 试玩服务器：http.server 禁缓存版（no-store），模块与 wasm 每次取新。
-用法：python3 serve.py [端口]（默认 8446），在 ports/th16/web 目录下运行。"""
+用法：python3 serve.py [端口]（默认 8446），在 ports/th16-mp/web 目录下运行。"""
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 

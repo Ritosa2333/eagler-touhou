@@ -53,6 +53,7 @@
 #include "../../web/cpp/game/Chain.hpp"
 #include "../../web/cpp/game/FrameClock.hpp"
 #include "../../web/cpp/game/GameSession.hpp"
+#include "../../web/cpp/multiplayer/ReplayArchive.hpp"
 #include "../../web/cpp/game/Input.hpp"
 #include "../../web/cpp/game/Laser.hpp"
 #include "../../web/cpp/game/Replay.hpp"
@@ -1606,6 +1607,216 @@ int main(int argc, char** argv) {
         std::fwrite(t.bgra.data(), 1, t.bgra.size(), f);
         std::fclose(f);
         std::printf("%u %u %u %u %u\n", t.format, t.width, t.height, anm.entries[index].x, anm.entries[index].y);
+        return 0;
+    }
+    if (command == "coop-session" && argc == 5) {
+        GameSession session;
+        if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
+        GameSession::CoopStart start;
+        start.count = std::atoi(argv[3]);
+        start.seed = 12345;
+        start.shot[1] = 3;
+        start.shot[2] = 1;
+        start.season[1] = 2;
+        start.season[2] = 3;
+        const int viewer = start.count - 1;
+        session.game.gui.viewer = viewer;
+        session.save_directory = argv[4];
+        int votes = 0;
+        session.request_restart = [&] { ++votes; };
+        ReplayArchive archive;
+        const ReplayArchive::Build build{1, 2, 3, 4};
+        if (!archive.begin(session, start, viewer, build) || !session.start_coop(start)) return fail("coop recording");
+        Netplay::InputReplay::Frame inputs{};
+        for (int seat = 0; seat < start.count; ++seat) {
+            auto& sample = inputs[seat];
+            sample.buttons = seat == 0 ? InputState::kShot : InputState::kSlow;
+            sample.analogMode = Netplay::AnalogMode::DirectTouch;
+            sample.unlimited = seat == viewer;
+            sample.x = float((seat - 1) * 8192);
+            sample.y = 48000;
+            session.coop_input[seat] = {sample.buttons, {sample.unlimited ? PlayerTouch::Unlimited :
+                PlayerTouch::Limited, i32(sample.x), i32(sample.y)}};
+        }
+        for (u32 frame = 0; frame < 680; ++frame) {
+            if (!archive.append(frame, 1, inputs) || !session.logic_step()) return fail("coop frame");
+            archive.mark_playable();
+            if (frame == 500 && !archive.autosave()) return fail("coop autosave");
+        }
+        if (!session.save_replay_slot(2, "test") || !archive.autosave()) return fail("coop save");
+        std::vector<u8> bytes;
+        ReplayArchive decoded;
+        if (!read_file((session.save_directory + "/replay/th16mp_02.rpy").c_str(), bytes) ||
+            decoded.load(bytes.data(), bytes.size(), {}) || !decoded.load(bytes.data(), bytes.size(), build))
+            return fail("coop replay build");
+        const auto& meta = decoded.metadata();
+        if (decoded.info().frameCount != 680 || decoded.info().config.recordedPlayer != viewer ||
+            meta.start.count != start.count || meta.start.seed != start.seed || meta.score != u32(session.globals.score) ||
+            std::string(meta.summary.name) != "test    ") return fail("coop replay header");
+        for (int seat = 0; seat < start.count; ++seat) {
+            const auto& sample = (*decoded.frame(679))[seat];
+            if (meta.start.shot[seat] != start.shot[seat] || meta.start.season[seat] != start.season[seat] ||
+                sample.buttons != inputs[seat].buttons || sample.x != inputs[seat].x || sample.y != inputs[seat].y ||
+                sample.analogMode != inputs[seat].analogMode || sample.unlimited != inputs[seat].unlimited)
+                return fail("coop replay seat");
+        }
+        bytes.back() ^= 1;
+        if (decoded.load(bytes.data(), bytes.size(), build)) return fail("coop replay checksum");
+
+        for (auto& input : session.coop_input) input = {};
+        auto tap = [&](int seat, u32 key, int frames) {
+            session.coop_input[seat].held = key;
+            if (!session.logic_step()) return false;
+            session.coop_input[seat].held = 0;
+            while (--frames > 0) if (!session.logic_step()) return false;
+            return true;
+        };
+        session.globals.continues = 1;
+        if (!tap(0, InputState::kEscape, 45) || session.menu.state != GameMenu::MainMenu ||
+            !tap(0, InputState::kR, 20) || votes || !tap(viewer, InputState::kR, 20) || votes != 1 ||
+            !tap(viewer, InputState::kUp, 12) || session.menu.cursor.index != GameMenu::Restart ||
+            !tap(viewer, InputState::kShot, 20) || votes != 2 || session.menu.state != GameMenu::MainMenu)
+            return fail("coop restart vote");
+        if (!tap(viewer, InputState::kEscape, 30)) return fail("coop resume");
+        session.globals.scene_request = i32(SceneId::Ending);
+        if (!tap(0, 0, 120) || !session.ending_live || session.ending.msg_name != (viewer == 1 ? "e08.msg" : "e04.msg"))
+            return fail("coop ending");
+        const auto* pc = session.ending.script_pc;
+        if (!tap(0, InputState::kShot, 8) || session.ending.script_pc != pc ||
+            !tap(viewer, InputState::kShot, 8) || session.ending.script_pc == pc) return fail("coop ending input");
+        std::puts("ok");
+        return 0;
+    }
+    if (command == "coop" && argc == 4) {
+        GameSession session;
+        if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
+        session.run_draw_chains = false;
+        GameSession::CoopStart start;
+        start.count = std::atoi(argv[3]);
+        start.seed = 12345;
+        start.shot[1] = 3;
+        start.shot[2] = 1;
+        start.season[1] = 2;
+        start.season[2] = 3;
+        session.game.gui.viewer = 1;
+        if (!session.start_coop(start)) return fail("coop start");
+        auto& globals = session.globals;
+        auto& game = session.game;
+        auto step = [&](int frames) {
+            for (int frame = 0; frame < frames; ++frame) if (!session.logic_step()) return false;
+            return globals.active_seat == 0;
+        };
+        if (!step(125)) return fail("coop stage");
+        for (int seat = 0; seat < start.count; ++seat) {
+            auto& panel = game.gui.hud[seat];
+            if (!panel.life_vms[0] || !panel.bomb_vms[7] ||
+                panel.life_vms[0]->entity_offset.y != seat * (start.count == 3 ? 216 : 240) ||
+                panel.bomb_vms[7]->entity_offset.y != panel.life_vms[0]->entity_offset.y) return fail("coop HUD");
+        }
+        auto* gauge = session.animations.find(game.gui.panel_vm);
+        if (!gauge || gauge->entity_offset.x != 0) return fail("coop local gauge");
+        auto* icon = AnmManager::find_child(*gauge, Gui::kSeasonIcon, 0);
+        if (!icon || icon->sprite_index != start.season[1] + 0x52) return fail("coop season icon");
+        const auto initial_score = globals.score;
+        for (int seat = 0; seat < start.count; ++seat) globals.stock(seat).season_gauge = globals.season_threshold[1] - 1;
+        if (!game.items->spawn(kItemSeason, game.pilot(1).pos, 0, 0, 0) || !step(10)) return fail("coop pickup");
+        if (globals.score != initial_score + 1 || globals.stock(1).season_gauge != globals.season_threshold[1] ||
+            !game.gui.gauge_level_shown) return fail("coop item owner");
+        game.gui.refresh_season_gauge();
+        if (!game.gui.gauge_level_shown) return fail("coop remote gauge changed local HUD");
+        session.coop_input[1].held = InputState::kRelease;
+        if (!step(1) || !game.pilot_bombs(1).release_active() || globals.stock(1).season_gauge != 0 ||
+            game.gui.gauge_level_shown) return fail("coop release");
+        session.coop_input[1].held = 0;
+        for (int seat = 0; seat < start.count; ++seat) {
+            if (seat != 1 && globals.stock(seat).season_gauge != globals.season_threshold[1] - 1) return fail("coop other gauge");
+        }
+        session.coop_input[0].held = InputState::kBomb;
+        if (!step(1) || globals.bombs != 2 || globals.stock(1).bombs != 3) return fail("coop bomb owner");
+        const Vec3 center = {0, 180, 0};
+        for (int seat = 0; seat < start.count; ++seat) {
+            auto& pilot = game.pilot(seat);
+            for (auto& source : pilot.damage_sources) source.flags = 0;
+            auto* source = pilot.damage_source(pilot.alloc_circle_damage_source(center, 8, 0, 10, 20));
+            source->timer.previous = source->timer.current - 1;
+        }
+        auto hits = [&](bool boss, bool bomb, int frames) {
+            Enemy enemy;
+            enemy.manager = &game.enemies;
+            enemy.globals = &globals;
+            enemy.player = &game.player;
+            enemy.flags = boss ? 0x800000u : 0;
+            enemy.pos = center;
+            enemy.hitbox.x = 20;
+            enemy.life = enemy.life_max = 10000;
+            game.enemies.bomb_active = bomb;
+            for (int frame = 0; frame < frames; ++frame) enemy.resolve_hits(1.0f);
+            return 10000 - enemy.life;
+        };
+        const int ratio = start.count == 3 ? 9 : 12;
+        if (hits(false, false, 1) != 20 * start.count) return fail("coop mob damage");
+        if (hits(true, false, 1) != ratio * start.count) return fail("coop boss damage");
+        for (auto& source : game.player.damage_sources) if (source.flags & 1u) source.flags |= 4u;
+        const int reduced = start.count == 3 ? 5 + 4 + 4 : 13 + 8;
+        if (hits(true, true, 20) != reduced * ratio) return fail("coop bomb damage");
+        if (hits(false, true, 1) != 20 * start.count) return fail("coop mob bomb damage");
+        const int last = start.count - 1;
+        game.pilot(last).on_game_over();
+        if (!globals.stock(last).eliminated || globals.live_count() != last || (game.flags & GameManager::kMenuOpen))
+            return fail("coop partner elimination");
+        if (hits(true, false, 1) != (last == 1 ? 20 : 24)) return fail("coop survivor damage");
+        if (globals.add_score((i32(globals.extend_threshold()) - globals.score) * 10) != 1 || globals.lives != 3 ||
+            globals.stock(last).lives != 2 || (last == 2 && globals.stock(1).lives != 3)) return fail("coop shared extend");
+        session.coop_input[0].held = 0;
+        if (!session.restart_game(SceneId::Restart, 0) || !step(125) || globals.live_count() != start.count ||
+            game.gui.viewer != 1) return fail("coop restart");
+        gauge = session.animations.find(game.gui.panel_vm);
+        icon = gauge ? AnmManager::find_child(*gauge, Gui::kSeasonIcon, 0) : nullptr;
+        if (!icon || icon->sprite_index != start.season[1] + 0x52) return fail("coop restart season");
+        auto pickup = [&](ItemType type, int owner, int sound) {
+            session.sfx_events.clear();
+            Item* item = game.items->spawn(type, game.pilot(owner).pos, 0, 0, 0);
+            if (!item) return false;
+            game.items->update(1.0f);
+            const auto& sounds = session.sfx_events.ids;
+            return !item->state && globals.active_seat == 0 && game.items->player == &game.player &&
+                   std::count(sounds.begin(), sounds.end(), 0x25) == 1 &&
+                   std::count(sounds.begin(), sounds.end(), sound) == 1;
+        };
+        if (!pickup(kItemBomb, last, 0x2e) || !pickup(kItemLife, 1, 0x11)) return fail("coop pickup feedback");
+        for (int seat = 0; seat < start.count; ++seat) {
+            const auto& panel = game.gui.hud[seat];
+            const auto& stock = globals.stock(seat);
+            if (stock.bombs != 4 || stock.lives != 3 || panel.bomb_vms[3]->pending_interrupt != 2 ||
+                panel.life_vms[2]->pending_interrupt != 2) return fail("coop shared bomb and life");
+        }
+        globals.bomb_fragments = 4;
+        globals.stock(1).bomb_fragments = 2;
+        if (!pickup(kItemBombFragment, 1, 0x2e) || globals.bombs != 5 || globals.bomb_fragments ||
+            globals.stock(1).bombs != 4 || globals.stock(1).bomb_fragments != 3 ||
+            game.gui.hud[1].bomb_vms[4]->pending_interrupt != 10 ||
+            (last == 2 && globals.stock(2).bomb_fragments != 1)) return fail("coop individual fragment rollover");
+        globals.bombs = globals.lives = 8;
+        globals.stock(1).bomb_fragments = 4;
+        if (!pickup(kItemBombFragmentAlt, 0, 0x2e) || !pickup(kItemBomb, 0, 0x2e) || !pickup(kItemLife, 0, 0x11) ||
+            globals.bombs != 8 || globals.bomb_fragments || globals.lives != 8 || globals.bomb_fragment_items != 1 ||
+            globals.stock(1).bombs != 6 || globals.stock(1).bomb_fragments || globals.stock(1).lives != 4)
+            return fail("coop capped collector");
+        Enemy boss;
+        boss.manager = &game.enemies;
+        boss.globals = &globals;
+        boss.player = &game.player;
+        for (int seat = 0; seat < start.count; ++seat) globals.stock(seat).season_gauge = globals.season_threshold[1];
+        boss.run_frame_hook(Enemy::FrameHook::DrainPowerAndSeason);
+        for (int seat = 0; seat < start.count; ++seat) {
+            if (globals.stock(seat).season_gauge || globals.stock(seat).power) return fail("coop scripted drain");
+        }
+        game.player.on_game_over();
+        if (boss.target_position().x != game.pilot(1).pos.x) return fail("coop target after 1P elimination");
+        globals.bombs = globals.lives = 0;
+        if (!pickup(kItemBomb, 1, 0x2e) || !pickup(kItemLife, 1, 0x11) || globals.bombs || globals.lives ||
+            globals.stock(1).bombs != 7 || globals.stock(1).lives != 5) return fail("coop eliminated pickup");
+        std::puts("ok");
         return 0;
     }
     if ((command == "game-run" || command == "game-digest" || command == "game-draw") && argc >= 8) {

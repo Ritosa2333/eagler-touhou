@@ -56,7 +56,11 @@ void GameManager::reset_for_stage(AnmManager& manager, GameGlobals& globals) {
     // 0x42dc50 / 0x42dee0 共用段
     flags &= ~kRetry;
     if (bullets_live) bullets->reset();                // 0x411b70
-    if (player_live) player.reset(manager, globals);   // 0x441740
+    if (player_live) globals.for_each_player(&player, [&](Player& pilot, int seat) {
+        PilotScope scope(globals, seat);
+        pilot.reset(manager, globals);
+        if (seat != 0) partners[seat - 1]->input = {};
+    });
     if (items_live) items->reset();                    // 0x4184a0
     if (enemies_live) enemies.reset();                 // 0x4185b0
     if (lasers_live) lasers->reset();                  // 0x42cb00
@@ -74,7 +78,10 @@ void GameManager::reset_for_stage(AnmManager& manager, GameGlobals& globals) {
     }
     if (gui_live) gui.init_hud(manager.file(AnmManager::kAsciiSlot));   // 0x426d70
     chains_suspended = false;  // 各管理器链 |= 2
-    if (player_live) player.setup_options(manager, globals);  // 0x4440e0
+    if (player_live) globals.for_each_player(&player, [&](Player& pilot, int seat) {
+        PilotScope scope(globals, seat);
+        pilot.setup_options(manager, globals);
+    });
     // 0x43c3f0 BGM 播放、AsciiManager +0x19244 中断、DAT_004c12a0 中断：Sound / 渲染阶段补
     if (loading_vm != 0) {
         manager.interrupt(loading_vm, 1);

@@ -1,0 +1,48 @@
+#pragma once
+#include "ReplayArchive.hpp"
+#include <eagler/netplay/BrowserPeerTransport.hpp>
+#include <eagler/netplay/SessionChannel.hpp>
+#include <deque>
+
+namespace th16 {
+
+class Room {
+public:
+    GameSession::CoopStart start;
+    ReplayArchive replay;
+    bool load_replay(const u8* bytes, size_t size, const u32* build, u32 stage);
+    bool begin_recording(GameSession& game);
+    bool open(const u32* words, u32 count, const char* url, const char* viewer, u64 now);
+    bool pump(u64 now);
+    bool advance(GameSession& session, u64 now);
+    void after_step(GameSession& session, u64 now);
+    bool playing() const { return replay_stage != 0; }
+    bool live_player() const { return configured() && !spectator && !playing(); }
+    u32 replay_stage = 0;
+    u32 replay_target = 0;
+    bool configured() const { return start.count != 0; }
+    unsigned local() const { return identity.localPlayer; }
+    int viewer() const { return spectator ? -1 : int(local()); }
+    bool catching_up() const { return spectator && backlog.size() > 4; }
+    u32 frame() const { return next_frame; }
+    std::string error;
+
+private:
+    Netplay::BrowserPeerTransport transport;
+    Netplay::SessionConfig identity;
+    Netplay::SessionGate gate;
+    Netplay::RollbackCore core;
+    Netplay::SessionChannel channel{transport};
+    ReplayArchive::Build build{};
+    std::deque<Netplay::SpectatorFramePacket> backlog;
+    std::vector<u8> packet;
+    bool spectator = false;
+    bool publish = false;
+    bool local_ending = false;
+    u64 retire_until = 0;
+    u32 next_frame = 0;
+    u32 next_capture = 0;
+    bool fail(const char* reason);
+};
+
+}

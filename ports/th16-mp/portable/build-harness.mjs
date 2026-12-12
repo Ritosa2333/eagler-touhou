@@ -8,6 +8,7 @@ import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {commonInclude, commonRoot} from './common-root.mjs';
 
 export function checkProcess(run) {
   if (run.error || run.signal || run.status !== 0) throw Error('compiler failed: ' + (run.error?.message || run.signal || run.status));
@@ -29,11 +30,13 @@ export async function buildHarness() {
   const clang = resolve(wasi, 'bin', 'clang++');
 
   const gameSources = readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => resolve(root, 'cpp/game/' + n));
-  const sources = [...gameSources, resolve(workspace, 'tests/harness/harness.cpp')];
+  const sources = [...gameSources, resolve(root, 'cpp/multiplayer/ReplayArchive.cpp'),
+    resolve(commonRoot, 'src/netplay/InputReplay.cpp'), resolve(workspace, 'tests/harness/harness.cpp')];
   const compileFlags = ['--target=wasm32-wasip1', '-O2', '-std=c++17', '-fno-exceptions', '-fno-rtti',
-    '-ffp-contract=off', '-DTH16_WASI_HARNESS=1', '-I' + resolve(root, 'cpp')];
+    '-ffp-contract=off', '-DTH16_WASI_HARNESS=1', '-I' + resolve(root, 'cpp'),
+    '-I' + resolve(root, 'cpp/multiplayer'), '-I' + commonInclude];
   const linkFlags = ['--target=wasm32-wasip1', '-O2', '-Wl,-z,stack-size=1048576'];
-  const headers = headerInputs(resolve(root, 'cpp'), resolve(workspace, 'tests/harness'));
+  const headers = headerInputs(resolve(root, 'cpp'), resolve(workspace, 'tests/harness'), resolve(commonInclude, 'eagler/netplay'));
   await printRuntimeInputs({workspace, root, sources, headers, flags: [...compileFlags, ...linkFlags]});
 
   const version = spawnSync(clang, ['--version'], {encoding: 'utf8'});

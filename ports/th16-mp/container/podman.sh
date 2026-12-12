@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 在临时容器里执行命令：仓库根挂载为 /work，容器退出即销毁，本机不安装任何依赖。
 # 镜像 th16-dev 缺失时先按同目录 Dockerfile 的 dev 目标构建。
-# 用法：ports/th16/container/podman.sh bash -lc 'bash ports/th16/tests/run.sh'
-#       ports/th16/container/podman.sh node --version
+# 用法：ports/th16-mp/container/podman.sh bash -lc 'bash ports/th16-mp/tests/run.sh'
+#       ports/th16-mp/container/podman.sh node --version
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"

@@ -25,6 +25,7 @@
 #include "Bomb.hpp"
 #include "Bullet.hpp"
 #include "Enemy.hpp"
+#include "GameGlobals.hpp"
 #include "Gui.hpp"
 #include "Input.hpp"
 #include "Music.hpp"
@@ -41,10 +42,24 @@
 namespace th16 {
 
 class AnmManager;
-struct GameGlobals;
 
 class GameManager {
 public:
+    struct Partner {
+        Player player;
+        BombManager bombs;
+        InputState input;
+    };
+    std::unique_ptr<Partner> partners[GameGlobals::kMaxPlayers - 1];
+    Player& pilot(int seat) { return seat == 0 ? player : partners[seat - 1]->player; }
+    BombManager& pilot_bombs(int seat) { return seat == 0 ? bombs : partners[seat - 1]->bombs; }
+    template <class Action>
+    void each_bomb(GameGlobals& globals, Action action) {
+        for (int seat = 0; seat < globals.player_count; ++seat) {
+            PilotScope scope(globals, seat);
+            action(pilot_bombs(seat), pilot(seat));
+        }
+    }
     enum : u32 {
         kLoading = 0x4,
         kLoadFailed = 0x8,
