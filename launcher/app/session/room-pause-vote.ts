@@ -42,11 +42,15 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
     document.getElementById('gameFrame')?.focus({preventScroll: true});
   }, [matches]);
 
-  const {runtime, epoch, enabled} = options;
+  const {runtime, epoch, enabled, serial} = options;
   useLayoutEffect(() => {
+    // A result or a new round can reuse the iframe. Retire the old overlay
+    // without sending another Escape into the game.
+    paused.current = null;
+    setVisible(false);
     if (!enabled || !runtime) return;
     function open() {
-      paused.current = {epoch, serial: latest.current.serial};
+      paused.current = {epoch, serial};
       setVisible(true);
       sendPauseToggle(runtime, epoch);
     }
@@ -99,7 +103,7 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
       window.removeEventListener('pointerdown', handleTouch, true);
       cleanSuppressed.clear();
     };
-  }, [runtime, epoch, enabled, matches, resume]);
+  }, [runtime, epoch, enabled, serial, matches, resume]);
 
   return {open: visible && matches(), resume};
 }

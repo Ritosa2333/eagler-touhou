@@ -77,6 +77,8 @@ import type {SettingsActions} from '../components/settings/types';
 import type {InformationDialogId, HostSelection, SurfaceContext, Surface} from '../navigation/surface-navigation';
 
 export interface BrowserNavigationPorts {
+  /** Committed Router address. History may briefly point at a seeded Back parent. */
+  routeUrl?: string;
   /** Current parent selection, restored when an in-player browser changes mode. */
   productId?: ProductId | null;
   hasSelection: boolean;
@@ -349,7 +351,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       const previousProduct = settings.getSnapshot()!.context.productId;
       let product = previousProduct;
       if (firstHost && rawInitialProduct === 'th128mp' && current.products.includes('th128mp') &&
-          routedProductFromUrl(window.location.href, new Set(['th128mp'])) === 'th128mp') product = 'th128mp';
+          routedProductFromUrl(navigation?.routeUrl ?? window.location.href, new Set(['th128mp'])) === 'th128mp') product = 'th128mp';
       if (!Object.hasOwn(host.games, gameIdForProduct(product)) || product === 'th128mp' && !current.products.includes(product)) {
         const fallback = Object.keys(PRODUCT_GAMES).find(game => Object.hasOwn(host.games, game)) as ProductId | undefined;
         if (!fallback) throw new Error('Site Manifest 没有可用游戏');
@@ -1704,9 +1706,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (expected.g === 'th128mp' && !metadata.getSnapshot().products.includes('th128mp')) {
       if (metadata.getSnapshot().phase === 'ready') return Promise.resolve();
       return metadata.initialize().then(() => {
-        const current = resolveRoomInvite(window.location.href);
+        const currentUrl = navigation?.routeUrl ?? window.location.href;
+        const current = resolveRoomInvite(currentUrl);
         if (!disposed && current?.g === expected.g && current.r === expected.r && metadata.getSnapshot().products.includes('th128mp'))
-          return restoreRoomFromUrl(window.location.href);
+          return restoreRoomFromUrl(currentUrl);
       });
     }
     const existing = room.service.getSnapshot();

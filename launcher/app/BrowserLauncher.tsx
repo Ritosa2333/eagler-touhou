@@ -353,13 +353,14 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   const libraryDocument = isLauncherHomePath(location.pathname);
   const playerOpen = useStoreSelector(session, value => value.playerOpen);
   const installationJob = useStoreSelector(session,value=>value.installationJob);
+  const routeUrl = new URL(location.pathname+location.search+location.hash,session.baseUrl).href;
   const releaseNavigation = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     // A child dialog completes its close in the same layout phase. Keep the
     // last committed Router port usable until this atomic replacement instead
     // of exposing a detached session between every route cleanup and setup.
-    releaseNavigation.current = session.bindNavigation({...navigation, navigateToRoom: url => {navigation.navigateAddress(routerDestination(url, session.baseUrl));}});
-  }, [session, navigation]);
+    releaseNavigation.current = session.bindNavigation({...navigation, routeUrl, navigateToRoom: url => {navigation.navigateAddress(routerDestination(url, session.baseUrl));}});
+  }, [session, navigation, routeUrl]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Navigation cleanup belongs to the session lifetime, while each route atomically replaces its port above.
   useLayoutEffect(() => () => {releaseNavigation.current?.(); releaseNavigation.current = null;}, [session]);
   // Initial room restoration writes the original replace/push seed. Wait for
@@ -372,7 +373,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   }, [playerOpen]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Startup attaches per document path; the following effect owns query and hash restoration.
   useLayoutEffect(() => session.startup.attach({
-    context: navigation.context, url: new URL(location.pathname+location.search+location.hash,session.baseUrl).href,
+    context: navigation.context, url: routeUrl,
     boot: (window as Window & {__eaglerBoot?: {ready(): void}}).__eaglerBoot ?? {ready() {throw new Error('Original launcher bootstrap is not installed');}},
     waitDirectoryRendered: () => new Promise<void>(resolve => {if (session.directory.getSnapshot().initialized) return resolve();
       const unsubscribe = session.directory.subscribe(() => {if (session.directory.getSnapshot().initialized) {unsubscribe(); resolve();}});}),
@@ -380,7 +381,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
     showFirstUseAutomatically: isCurrent => firstUse.current?.maybeShowAutomatically(isCurrent) ?? Promise.resolve(false),
     onError: session.reportError,
   }), [session, navigation.context, location.pathname, firstUse]);
-  useEffect(() => {void session.restoreRoomFromUrl(new URL(location.pathname+location.search+location.hash,session.baseUrl).href).catch(session.reportError);}, [session, location.pathname, location.search, location.hash]);
+  useEffect(() => {void session.restoreRoomFromUrl(routeUrl).catch(session.reportError);}, [session, routeUrl]);
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>

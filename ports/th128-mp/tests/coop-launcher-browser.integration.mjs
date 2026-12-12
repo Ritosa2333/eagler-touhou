@@ -3,7 +3,7 @@ import {configurePalettes,configureFreezeMotivation} from './coop-browser-palett
 import {pinnedAudio,instrumentAudio,readAudio,audioLane,liveLoop} from './coop-browser-audio.mjs';
 import {verifyBrowserResult} from './coop-browser-results.mjs';
 // Exercise the actual authored Launcher; not an alternative room/game UI. Always owns its temporary processes/profile.
-import assert from 'node:assert/strict';import {createServer} from 'node:net';import {once} from 'node:events';import {spawn} from 'node:child_process';import {createRequire} from 'node:module';import {mkdtemp,readFile,writeFile,mkdir,unlink} from 'node:fs/promises';import {join,resolve} from 'node:path';import {pathToFileURL} from 'node:url';import {createHash,randomUUID} from 'node:crypto';import {setTimeout as sleep} from 'node:timers/promises';
+import assert from 'node:assert/strict';import {createServer} from 'node:net';import {once} from 'node:events';import {spawn} from 'node:child_process';import {createRequire} from 'node:module';import {cp,mkdtemp,readFile,writeFile,mkdir,unlink} from 'node:fs/promises';import {join,resolve} from 'node:path';import {pathToFileURL} from 'node:url';import {createHash,randomUUID} from 'node:crypto';import {setTimeout as sleep} from 'node:timers/promises';
 const [staged,programs,relayRoot,baseManifest,privatePackage,exe,root,lease]=process.argv.slice(2).map(x=>resolve(x));await mkdir(root,{recursive:true});const work=await mkdtemp(join(root,'session-')),token=randomUUID(),launcher=join(staged,'launcher'),logs=new Map(),children=[],errors=[];const browsers=[],pages=[],wire=[],boot=Date.now();let activePage;
 const puppeteer=createRequire(join(launcher,'package.json'))('puppeteer-core');const {assembleTh128LocalHost}=await import(pathToFileURL(join(staged,'ports/th128-mp/tools/assemble-local-host.mjs')));const projection=JSON.parse(await readFile(join(programs,'projection.json'))),sources=JSON.parse(await readFile(join(staged,'coop-source.json')));assert.equal(sources.generation,projection.multiplayerGeneration);
 const until=async(what,fn,timeout=22000)=>{const deadline=performance.now()+timeout;while(performance.now()<deadline){const v=await fn();if(v)return v;for(const p of children)if(p.child.exitCode!==null)throw Error(`${p.name} exited: ${logs.get(p.name)}`);await sleep(100);}throw Error('Timeout: '+what);};
@@ -14,25 +14,53 @@ await writeFile(lease,token,{flag:'wx'});
 try{const audio=process.env.TH128_TEST_AUDIO==='1'?await pinnedAudio(privatePackage):null;
  run('relay',[join(relayRoot,'services/relay/src/netplay-relay.mjs')],relayRoot,{EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:''});const relay='ws://127.0.0.1:'+(await until('Relay',()=>/listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(logs.get('relay'))))[1];const httpPort=await reserve(),hostRoot=join(work,'host');
  const verified=await assembleTh128LocalHost({host:baseManifest,normal:join(programs,'normal'),multiplayer:join(programs,'multiplayer'),multiplayerGeneration:sources.generation,output:hostRoot,relay});const base=`http://127.0.0.1:${httpPort}`;
+ const languageRoot=process.env.TH128_TEST_LANGUAGE_ROOT;
+ if(languageRoot){
+  const languages=join('games','th128','languages');
+  await cp(join(resolve(languageRoot),languages),join(hostRoot,languages),{recursive:true});
+ }
  run('launcher',[join(launcher,'scripts/serve.mjs'),String(httpPort)],launcher,{EAGLER_TOUHOU_HOST:'127.0.0.1',EAGLER_TOUHOU_PORT:String(httpPort),EAGLER_WORKSPACE_ROOT:hostRoot,EAGLER_REACT_BUILD_DIRECTORY:join(launcher,'.cache/build/ui-rewrite'),EAGLER_DEVELOPMENT_SITE_MANIFEST:verified.siteManifest,EAGLER_TOUHOU_NETPLAY_RELAY:relay,EAGLER_ENABLE_THCRAP:'0',...(process.env.TH128_QA_ARTWORK?{EAGLER_TOUHOU_ARTWORK_DIR:process.env.TH128_QA_ARTWORK}:{})});
  await until('Launcher',()=>logs.get('launcher').includes(base));
  if(process.env.TH128_QA_ARTWORK){const cover=await fetch(base+'/assets/th128.jpg');assert.equal(cover.status,200);assert.match(cover.headers.get('Content-Type'),/^image\/jpeg/);}
  const advertised=await fetch(base+'/site-manifest.json').then(r=>r.json());assert.equal(advertised.profile,sources.profile);assert.ok(advertised.games.th128.multiplayerRuntime.includes(sources.generation));const doc=await fetch(new URL(advertised.games.th128.multiplayerRuntime,base));assert.equal(doc.status,200);assert.equal(doc.headers.get('Cross-Origin-Embedder-Policy'),'require-corp','an isolated author Launcher cannot navigate an unisolated game iframe');assert.equal(doc.headers.get('Cross-Origin-Resource-Policy'),'same-origin');const entryURL=new URL(advertised.games.th128.multiplayerRuntime,base),programInfo=await fetch(new URL('runtime/program.json',entryURL)).then(r=>r.json());const wasmTransfer=await fetch(new URL(programInfo.files.coopWasm.path,entryURL),{method:'HEAD',headers:{'Accept-Encoding':'br, gzip'}});assert.equal(wasmTransfer.headers.get('Content-Encoding'),null,'local late spectators must not wait for synchronous program compression');assert.equal(Number(wasmTransfer.headers.get('Content-Length')),programInfo.files.coopWasm.bytes);
+ const seats=Number(process.env.TH128_TEST_SEATS??1);assert.ok([1,2,3].includes(seats));
+ const code=process.env.TH128_TEST_ROOM_CODE??'7402';assert.match(code,/^\d{4}$/);
+ const rank=seats===3?4:1,challenge=seats===3||process.env.TH128_TEST_CHALLENGE==='1';
+ function invite(i,room=code){const u=new URL(base);u.search=new URLSearchParams({game:'th128mp',mpRoom:room,fromLobby:'1',lobbyAction:i?'join':'create',lobbyPlayers:seats,lobbyDifficulty:rank,lobbyVisibility:'private'});return u.href;}
+ async function checkFirstInvite(browser) {
+   // Start before any package import, service worker activation or prior navigation.
+   const context = await browser.createBrowserContext();
+   try {
+     const page = await context.newPage();
+     const room = code === '7410' ? '7411' : '7410';
+     await page.goto(invite(0, room), {waitUntil:'domcontentloaded'});
+     await page.waitForFunction((expected, count) =>
+       document.querySelector('#mpRoomCode')?.textContent.trim() === expected &&
+       document.querySelector('#mpSeatStage')?.dataset.playerCount === String(count),
+       {timeout:30000}, room, seats);
+     await inspect(page, 'first-invite');
+   } finally {await context.close();}
+ }
  async function importAt(seat){
  const browser=await puppeteer.launch({executablePath:exe,userDataDir:join(work,'profile-'+seat),headless:true,pipe:true,timeout:22000,args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost, EXCLUDE *.local','--allow-loopback-in-peer-connection',...(process.env.TH128_TEST_HARDWARE==='1'?['--ignore-gpu-blocklist','--use-angle=d3d11']:['--enable-unsafe-swiftshader','--use-angle=swiftshader']),'--enable-webgl','--disable-background-networking','--disable-sync','--disable-component-update','--disable-background-timer-throttling','--disable-renderer-backgrounding','--no-first-run']});
  browsers.push(browser);const page=await browser.newPage();pages.push(page);activePage=page;await page.setViewport({width:1250,height:860});page.on('pageerror',error=>errors.push({type:'page',seat,message:error?.stack??String(error)}));page.on('console',msg=>{if(['error','warn','warning'].includes(msg.type()))errors.push({type:'console',seat,message:msg.text().slice(0,1000)});});page.on('requestfailed',r=>errors.push({type:'failed',seat,message:r.method()+' '+r.url()+' '+r.failure()?.errorText}));
  if(audio)await page.evaluateOnNewDocument(instrumentAudio);
  const cdp=await page.createCDPSession();await cdp.send('Page.enable');await cdp.send('Network.enable');await page.evaluateOnNewDocument(()=>{window.__coopTestLifecycle=[];addEventListener('message',({data:d})=>{if(d?.protocol==='eagler-touhou/1'&&window.__coopTestLifecycle.length<90&&(d.event||d.command||d.ok===false))window.__coopTestLifecycle.push([Math.round(performance.now()),d.event??d.command??null,d.ok,d.error?.message]);});});
  for(const [event,dir] of [['Network.webSocketFrameReceived','in'],['Network.webSocketFrameSent','out']])cdp.on(event,({response:f})=>{if(f.opcode!==1||wire.length>2500)return;try{const x=JSON.parse(f.payloadData);if(!['spectate','spectator-start','lobby-state','lobby-welcome','set-ready','start','error','resource-progress','resources-changed','set-transport','spectator-session','return-room'].includes(x.type))return;const r=x.room;wire.push([Date.now()-boot,seat,dir,x.type,r?.phase,r?.spectatorTimeline,x.status,x.stage,x.percent,x.error,x.serial]);}catch{}});await cdp.send('Audits.enable');cdp.on('Audits.issueAdded',({issue})=>{if(issue.code==='BlockedByResponseIssue'||issue.code==='CorsIssue')errors.push({type:'audit',seat,message:JSON.stringify(issue).slice(0,2200)});});cdp.on('Network.loadingFailed',e=>{if(e.type==='Document'||e.blockedReason)errors.push({type:'blocked',seat,message:JSON.stringify([e.type,e.errorText,e.blockedReason,e.corsErrorStatus]).slice(0,1200)});});cdp.on('Network.responseReceivedExtraInfo',({statusCode,headers})=>{if(headers['content-type']?.includes('text/html')||headers['Content-Type']?.includes('text/html'))errors.push({type:'htmlHeaders',seat,message:JSON.stringify([statusCode,Object.fromEntries(Object.entries(headers).filter(([k])=>/cross-origin|x-frame|content-type|content-security/i.test(k)))]).slice(0,1000)});});cdp.on('Page.frameNavigated',e=>{if(e.frame.parentId||e.frame.unreachableUrl)errors.push({type:'childNav',seat,message:JSON.stringify([e.frame.url,e.frame.unreachableUrl,e.frame.securityOrigin]).slice(0,1400)});});cdp.on('Network.responseReceived',({type,response})=>{if(type==='Document')errors.push({type:'document',seat,message:JSON.stringify([response.status,response.url,response.fromServiceWorker,response.mimeType]).slice(0,1400)});});page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(base))errors.push({type:'response',message:r.status()+' '+new URL(r.url()).pathname});});
- await page.goto(base+'/?game=th128mp',{waitUntil:'domcontentloaded'});await page.waitForSelector('#gameDataImportInput',{timeout:18000});await inspect(page,'01-launcher-P'+seat);const notice=await page.waitForSelector('#firstUseNoticeCloseHint',{visible:true,timeout:5500}).catch(()=>null);if(notice){await notice.click();await page.waitForFunction(()=>!document.querySelector('#firstUseNoticeCloseHint')?.closest('dialog')?.open,{timeout:5000});}await page.waitForFunction(()=>!document.querySelector('dialog[open]'),{timeout:5000});await page.evaluate(()=>document.querySelector('#mpGamePackageImport').click());await page.waitForSelector('#gameDataImportWindow:not([hidden])',{visible:true,timeout:8000});const upl=await page.$('#gameDataImportInput');await upl.uploadFile(privatePackage);
- await until('import acknowledgement',async()=>{const s=await page.evaluate(()=>({progress:document.querySelector('#gameDataImportBusy')?.textContent?.trim(),reason:document.querySelector('#gameDataImportReason')?.textContent?.trim(),body:document.body.innerText}));return /导入成功|导入完成|已导入|游戏已就绪|安装成功|安装完成|imported|Import complete/i.test(s.body);},75000).catch(async e=>{await inspect(page,'02-import-pending-P'+seat);throw e;});
+ if (seat === 0 && seats > 1) await checkFirstInvite(browser);
+ await page.goto(base+'/?game=th128mp',{waitUntil:'domcontentloaded'});
+ await page.waitForSelector('#mpGamePackageImport',{visible:true,timeout:18000});
+ await inspect(page,'01-launcher-P'+seat);
+ const notice=await page.waitForSelector('#firstUseNoticeCloseHint',{visible:true,timeout:5500}).catch(()=>null);
+ if(notice){await notice.click();await page.waitForSelector('#firstUseNoticeCloseHint',{hidden:true,timeout:5000});}
+ await page.locator('#mpGamePackageImport').setTimeout(8000).click();
+ const upl=await page.waitForSelector('.game-install-dialog input[type=file]',{timeout:8000});
+ const shared=process.env.TH128_TEST_SHARED_FONTS;
+ await upl.uploadFile(privatePackage,...(shared?['msgothic.ttc','unifont.otf'].map(file=>join(resolve(shared),file)):[]));
+ await page.waitForSelector('.game-install-dialog',{hidden:true,timeout:90000}).catch(async error=>{await inspect(page,'02-import-pending-P'+seat);throw error;});
  await inspect(page,'02-import-P'+seat);return page;
  }
- const seats=Number(process.env.TH128_TEST_SEATS??1);assert.ok([1,2,3].includes(seats));
  const hostPage=await importAt(0);if(seats===1){console.log(JSON.stringify({work,profile:advertised.profile,generation:sources.generation,imported:true}));}else{
-  const code=process.env.TH128_TEST_ROOM_CODE??'7402';assert.match(code,/^\d{4}$/);
-  const rank=seats===3?4:1,challenge=seats===3||process.env.TH128_TEST_CHALLENGE==='1';
-  function invite(i){const u=new URL(base);u.search=new URLSearchParams({game:'th128mp',mpRoom:code,fromLobby:'1',lobbyAction:i?'join':'create',lobbyPlayers:seats,lobbyDifficulty:rank,lobbyVisibility:'private'});return u.href;}
   async function joined(page,i){activePage=page;await page.goto(invite(i),{waitUntil:'domcontentloaded'});await page.waitForFunction(n=>document.querySelector('#mpSeatStage')?.dataset.playerCount===String(n),{timeout:30000},seats);await inspect(page,'03-room-P'+i);
    // A creator may already own P1. A visible empty-seat button is the author's real seat action.
    const drop=`[data-mp-seat-drop="${i}"]`;await page.waitForFunction(sel=>{const d=document.querySelector(sel);return d&&(d.hidden||!d.querySelector('button')?.disabled);},{timeout:12000},drop);
@@ -45,7 +73,21 @@ try{const audio=process.env.TH128_TEST_AUDIO==='1'?await pinnedAudio(privatePack
   if(process.env.TH128_TEST_PALETTE)await configurePalettes({pages:playingPages,enabled:process.env.TH128_TEST_PALETTE==='on',until,work});
   if(process.env.TH128_TEST_FREEZE_MULTIPLIER)await configureFreezeMotivation({pages:playingPages,multiplier:Number(process.env.TH128_TEST_FREEZE_MULTIPLIER),until,work});
   const child=async p=>{const f=p.frames().find(f=>f.url().includes(`/multiplayer/${sources.generation}/th128.html`));if(!f)return null;try{const status=await f.evaluate(()=>({scene:document.querySelector('#game')?.dataset.scene,frame:Number(document.querySelector('#game')?.dataset.frame??-1),oldHud:!!document.querySelector('#coop-hud,#coop-pause'),menu:document.querySelector('#game')?.dataset.pauseMenu,confirm:document.querySelector('#game')?.dataset.pauseConfirm,resultMenu:document.querySelector('#game')?.dataset.resultMenu,helpPage:document.querySelector('#game')?.dataset.helpPage,roomMusic:document.querySelector('#game')?.dataset.roomMusic,textVisible:!document.querySelector('#stage-text')?.hidden,replayVisible:!!document.querySelector('#replay-menu:not([hidden])'),saveVisible:!!document.querySelector('#save-replay')?.getClientRects().length,epoch:Number(document.querySelector('#game')?.dataset.epoch??0),paused:document.querySelector('#game')?.dataset.sharedPause==='true',error:document.querySelector('#status')?.innerText??''}));return {f,status};}catch{return null;}};
-  const title=await until('native title preview',async()=>{const t=await child(hostPage);return t?.status.scene==='title'&&t.status.frame>=72?t:null;},50000);
+  const silent = process.env.TH128_TEST_SILENT === '1';
+  assert.ok(!(silent && audio), 'Silent and pinned audio runs require different packages');
+  async function waitForTitle(page, seat) {
+    const recommendation = '#decisionDialog[open][data-variant="music-recommendation"] #decisionConfirm';
+    let confirmed = false;
+    return until('seat native title ' + seat, async () => {
+      if (silent && !confirmed && await page.$(recommendation)) {
+        await page.click(recommendation);
+        confirmed = true;
+      }
+      const preview = await child(page);
+      return preview?.status.scene === 'title' && preview.status.frame >= 72 ? preview : null;
+    }, 65000);
+  }
+  const title=await waitForTitle(hostPage,0);
   assert.equal(title.status.replayVisible,false);assert.equal(title.status.saveVisible,false);
   const firstCanvas=await title.f.$('#game'),snap=await firstCanvas.screenshot({path:join(work,'title-a.png')});
   const later=await until('visible title ticks after readiness',async()=>{const t=await child(hostPage);return t?.status.scene==='title'&&t.status.frame>=title.status.frame+16?t:null;},12000);
@@ -54,7 +96,7 @@ try{const audio=process.env.TH128_TEST_AUDIO==='1'?await pinnedAudio(privatePack
   // Wait for each actual iframe before sending Ready; room prep can revoke an early click.
   for(let i=0;i<seats;i++){
     const p=pages[i];activePage=p;await p.bringToFront();
-    await until('seat native title '+i,async()=>{const t=await child(p);return t?.status.scene==='title'&&t.status.frame>=72;},65000);
+    await waitForTitle(p,i);
     await until('Relay confirmed ready '+i,async()=>p.evaluate(()=>{
       const r=document.querySelector('#mpReady');if(!r||r.disabled)return false;
       if(/取消|Unready|Cancel/i.test(r.innerText))return true;
@@ -64,7 +106,8 @@ try{const audio=process.env.TH128_TEST_AUDIO==='1'?await pinnedAudio(privatePack
   }
   await hostPage.bringToFront();
   const preview=await child(hostPage);await (await preview.f.$('#game')).click({offset:{x:90,y:90}});
-  const track=await until('author title music after the actual click',async()=>{const x=await child(hostPage);return x?.status.scene==='title'&&x.status.roomMusic==='playing'?x.status:null;},30000);
+  const expectedMusic = silent ? 'off' : 'playing';
+  const track=await until('title music '+expectedMusic+' after click',async()=>{const x=await child(hostPage);return x?.status.scene==='title'&&x.status.roomMusic===expectedMusic?x.status:null;},30000);
   await writeFile(join(work,'room-music.json'),JSON.stringify(track));
   const proof={};let titleSource=null;
   if(audio){const sample=await readAudio(preview.f);titleSource=liveLoop(sample,audio.title);
@@ -114,7 +157,20 @@ try{const audio=process.env.TH128_TEST_AUDIO==='1'?await pinnedAudio(privatePack
      proof.resumedWithoutRestart=true;
    }
 
-   await command(0,'Escape');await until('second collective pause',()=>common(s=>s.paused));await command(seats-1,'r');await until('restart confirmation',async()=>{const p=await child(pages[seats-1]);return p?.status.menu==='restart'&&p.status.confirm==='no';});await command(seats-1,'ArrowUp');await command(seats-1,'Enter');const replay=await until('joint restart on all actual canvases',()=>common(s=>s.epoch===2&&!s.paused&&s.frame>4),35000);
+   await command(0,'Escape');
+   await until('second collective pause',()=>common(s=>s.paused));
+   // A room restart is a Relay vote. The new run can reuse the iframe or load a fresh one.
+   const firstFrames = p => p.evaluate(() => window.__coopTestLifecycle.filter(([,event])=>event==='first-frame').length);
+   const before = await Promise.all(playingPages.map(firstFrames));
+   await command(seats-1,'r');
+   // Starting a vote does not record the initiator's answer.
+   await Promise.all(playingPages.map(async page => {
+     const agree = '.room-restart-vote-actions button:last-of-type';
+     await page.waitForSelector(agree,{visible:true,timeout:8000});
+     await page.click(agree);
+   }));
+   await Promise.all(playingPages.map((p,i)=>until('new first frame '+i,async()=>await firstFrames(p)>before[i],45000)));
+   const replay=await until('joint restart on all actual canvases',()=>common(s=>s.scene==='match'&&!s.paused&&s.frame>4),35000);
    assert.ok(replay.every(s=>!s.saveVisible&&!s.replayVisible));
    await writeFile(join(work,'shared-controls.json'),JSON.stringify({seats,pausedFrame:held[0].frame,epochs:replay.map(s=>s.epoch),fresh:replay.map(s=>s.frame)},null,2));
   }

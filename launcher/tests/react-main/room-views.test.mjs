@@ -721,6 +721,16 @@ test('the pause shortcut uses the current vote handler and releases held keys wh
   assert.equal(await shortcut('KeyR', false), false);
   assert.equal(await shortcut('KeyR'), false);
   assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
+
+  assert.equal(await shortcut('Escape'), true);
+  assert.equal(n('output').textContent, 'paused');
+  await m.update({enabled: false});
+  assert.equal(n('output').textContent, 'playing');
+  assert.equal(await shortcut('Escape'), false);
+  await m.update({enabled: true});
+  assert.equal(n('output').textContent, 'playing');
+  assert.equal(await shortcut('KeyR'), false);
+  assert.equal(actions.length, 3, 'retiring the pause overlay must not toggle the game');
 });
 
 for (const product of ['th03mp', 'th075mp', 'th09mp', 'th19mp']) test(product+' rooms hide restart votes when their Relay offers them', async () => {

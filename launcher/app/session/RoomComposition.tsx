@@ -56,7 +56,8 @@ export function RoomComposition({
     !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
-    enabled: !!restartRoom && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
+    enabled: restartRoom?.restartAvailable === true && room.seat !== null &&
+      state.runtime?.firstFrame === true && !state.runtime.spectator,
     canVote, serial: room.startSerial, requestVote: () => session.room.service.requestRestart()});
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
   const playback = state.runtime?.launched && state.runtime.spectator
