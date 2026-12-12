@@ -66,6 +66,14 @@ const audioHealth=page=>pages.find(p=>p.page===page).events.findLast(m=>m.event=
 const gameCanvas='#game canvas';
 const playback=page=>pages.find(p=>p.page===page).events.filter(m=>m.spectatorPlayback).at(-1)?.spectatorPlayback;
 const enabled=(page,selector)=>page.evaluate(sel=>{const e=document.querySelector(sel);return e&&!e.disabled&&!e.closest('[hidden]');},selector);
+async function installRoomGame(page){
+  const install='.game-install-dialog footer button:has(.lucide-download):not(:disabled)';
+  await page.waitForSelector(install,{visible:true});
+  await page.evaluate(()=>document.querySelector('.game-install-dialog .install-resource-music [aria-checked="true"]')?.click());
+  await page.click(install);
+  await page.waitForSelector('.game-install-dialog',{hidden:true});
+  await wait('room installation',()=>page.evaluate(()=>!document.querySelector('#mpRoomResourceCancel:not([hidden])')));
+}
 
 try {
   const host=await open(new URL('lobby.html?test=th02',base).href);
@@ -77,6 +85,7 @@ try {
   await host.waitForSelector('#mpRoomCode',{timeout:45000});
   const code=await host.$eval('#mpRoomCode',e=>e.textContent);
   const roomUrl=new URL('?'+new URLSearchParams({game:'th02mp',mpRoom:code,lobbyAction:'join',test:'th02'}),base).href;
+  await installRoomGame(host);
   await host.click('#roomWorkspaceTab-game');
   if(seats===3){
     await host.select('#mpRoomPlayerCount','3');
@@ -86,6 +95,7 @@ try {
   while(players.length<seats)players.push(await open(roomUrl));
   for(const [seat,page] of players.entries()){
     await page.waitForSelector('#mpSeatStage',{timeout:45000});
+    if(page!==host)await installRoomGame(page);
     const join=`[data-mp-seat-drop="${seat}"] button`;
     if(await enabled(page,join))await page.click(join);
   }
@@ -187,6 +197,7 @@ async function verifyMatchAndSpectator(host,players,roomUrl){
 
   {
     const observer=await open(roomUrl);
+    await installRoomGame(observer);
     await wait('join ongoing match as spectator',()=>enabled(observer,'#mpSpectatorPreviewJoin'));
     await observer.click('#mpSpectatorPreviewJoin');
     await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120);
