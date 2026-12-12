@@ -136,8 +136,8 @@ def project(git, head, game, write_refs=False, track_normal=False):
     # can advance the projected fork relationship through real Git ancestry.
     joins = {}
     for line in lines:
-        identity = line.split()[0]
-        _, _, message = git.commit(identity)
+        identity, *parents = line.split()
+        tree, _, message = git.commit(identity)
         trailers = {}
         for part in message.splitlines():
             key, separator, value = part.partition(b": ")
@@ -145,9 +145,20 @@ def project(git, head, game, write_refs=False, track_normal=False):
                 trailers[key] = value
         directory = trailers.get(b"git-subtree-dir", b"").decode("utf-8")
         split = trailers.get(b"git-subtree-split", b"").decode("ascii")
-        if directory and split and git.ancestor(split, head):
+        if not directory or not split:
+            continue
+        directory = directory.rstrip("/")
+        if (trailers.get(b"Port-History-Writeback") == b"1"
+                and len(parents) == 2 and split != parents[1]):
+            # Rewritten write-backs may still name the old split. A foreign
+            # port can itself contain runtimes/ paths, so identify its actual
+            # parent by matching the entire directory before projecting.
+            if git.subtree(tree, directory) != git.commit(parents[1])[0]:
+                continue
+            split = parents[1]
+        if git.ancestor(split, head):
             roots.add(split)
-            joins.setdefault(directory.rstrip("/"), set()).add(split)
+            joins.setdefault(directory, set()).add(split)
     foreign = set(git.run("rev-list", *sorted(roots)).splitlines())
     results = {}
     for title in titles:
