@@ -15,6 +15,32 @@ void camera_fog(AnmRenderer& renderer,const SceneCamera& camera){auto& p=rendere
 void restore_tint(AnmRenderer& renderer,i32 frame_effect){renderer.flush();renderer.tint_enabled=frame_effect!=0;renderer.tint=frame_effect?0xff404040:0x80808080;}
 }
 void Stage::fade_out(ScreenFades& fades){fades.start(2,30,0,10,&manager.rate);state.fade_timer.set(30,&manager.rate);state.draw_flags|=2;}
+void Stage::begin_fade_frame(ScreenFades& fades){
+    if(!(state.draw_flags&4))return;
+    if(state.fade_timer.current<30){
+        fades.start(3,30,0,10,&manager.rate);
+        state.draw_flags|=1;
+        state.fade_timer.set(1,&manager.rate);
+    }else{
+        state.tint&=0xffffff;
+        state.draw_flags&=~1u;
+    }
+}
+void Stage::end_fade_frame(){
+    if(state.fade_timer.current<=0)return;
+    state.fade_timer.advance(-1);
+    if(state.fade_timer.current<1){
+        if(state.draw_flags&2)state.draw_flags|=8;
+        state.draw_flags&=~6u;
+        state.tint=0xffffff;
+    }
+}
+void Stage::advance_fade_without_draw(ScreenFades& fades){
+    if(state.draw_flags&8)return;
+    // The background script and outgoing stage lifetime both depend on these passes.
+    begin_fade_frame(fades);
+    end_fade_frame();
+}
 SceneCamera Stage::display_camera(float alpha) const {
     if(!camera_valid||camera_discontinuity)return state.camera;
     // 3D background scripts reuse world coordinates (boss-entry rebases). Never
@@ -35,10 +61,7 @@ bool Stage::draw_background(AnmRenderer& renderer,SceneCamera& camera,ScreenFade
         const u32 clear=(state.draw_flags&4)&&state.frame_count<=33?0:stage_camera.fog.color;
         if(!renderer.clear_target(clear,&camera.viewport)){error="stage background clear failed";return false;}
     }
-    if(state.draw_flags&4&&!draw_only){
-        if(state.fade_timer.current<30){fades.start(3,30,0,10,&manager.rate);state.draw_flags|=1;state.fade_timer.set(1,&manager.rate);}
-        else{state.tint&=0xffffff;state.draw_flags&=~1u;}
-    }
+    if(!draw_only)begin_fade_frame(fades);
     if(state.tint>>24){renderer.tint_enabled=true;renderer.tint=state.tint;}
     state.drawn_objects=state.culled_objects=state.drawn_primitives=0;
     if(state.draw_flags&1){
@@ -73,9 +96,7 @@ bool Stage::draw_foreground(AnmRenderer& renderer,SceneCamera& camera){
         for(u32 layer=8;layer<12;++layer)if(!draw_layer(renderer,camera,layer))return false;
     }
     restore_tint(renderer,state.frame_effect);
-    if(state.fade_timer.current>0&&!draw_only){state.fade_timer.advance(-1);if(state.fade_timer.current<1){
-        if(state.draw_flags&2)state.draw_flags|=8;state.draw_flags&=~6u;state.tint=0xffffff;
-    }}
+    if(!draw_only)end_fade_frame();
     auto& p=renderer.pipeline();p.depthWrite=false;p.depthCompare=Compare::Always;p.fog=false;return true;
 }
 bool stage_visible(const StageObject& object,Vec3 instance,const SceneCamera& camera,float maximum) noexcept {

@@ -84,6 +84,7 @@ public:
     bool draw_layer(AnmRenderer&,SceneCamera&,u32);
     bool draw_background(AnmRenderer&,SceneCamera&,ScreenFades&);
     bool draw_foreground(AnmRenderer&,SceneCamera&);
+    void advance_fade_without_draw(ScreenFades&);
     void fade_out(ScreenFades&);
     void resume_background(){state.fade_timer.set(60,&manager.rate);state.draw_flags|=4;}
     bool stage_animation(AnmVm&,i32)override;
@@ -92,6 +93,8 @@ public:
     void stage_camera_position_interpolated()override;
     void stage_camera_jump()override{camera_discontinuity=true;}
 private:
+    void begin_fade_frame(ScreenFades&);
+    void end_fade_frame();
     bool update_deformation();
 };
 }

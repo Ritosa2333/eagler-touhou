@@ -20,7 +20,7 @@ void usage(){
     std::puts("th11 --content DIRECTORY [--save DIRECTORY] [--no-music] [--no-vsync] [--always-hitbox]\n"
               "     [(--replay FILE [--stage 1..7] | --demo 0..3) [--paced] [--logic-only] [--frame-times FILE]]\n"
               "     [--limit-presentation-to-60] [--no-thprac] [--thprac-locale chs|en|ja]\n"
-              "     [--archive FILE] [--touch-config FILE]");
+              "     [--archive FILE] [--language-pack DIRECTORY] [--touch-config FILE]");
 }
 
 bool parse(int argc,char** argv){
@@ -38,6 +38,7 @@ bool parse(int argc,char** argv){
         if(name=="--content")config.content=fs::u8path(value);
         else if(name=="--save")config.save=fs::u8path(value);
         else if(name=="--archive")config.archive=fs::u8path(value);
+        else if(name=="--language-pack")config.language=fs::u8path(value);
         else if(name=="--touch-config")config.touch_config=fs::u8path(value);
         else if(name=="--replay")config.replay=fs::u8path(value);
         else if(name=="--frame-times")config.frame_times=fs::u8path(value);
@@ -72,6 +73,9 @@ std::string th11::sdl_host_path(const char* path){
     if(name.empty()||name.front()!='/')return path;
     const auto& config=desktop::options();
     if(name=="/th11.dat"&&!config.archive.empty())return config.archive.u8string();
+    constexpr std::string_view language="/thcrap/th11/";
+    if(!config.language.empty()&&name.substr(0,language.size())==language)
+        return (config.language/std::filesystem::u8path(name.substr(language.size()))).u8string();
     if(name=="/save")return config.save.u8string();
     constexpr std::string_view prefix="/save/";
     if(name.substr(0,prefix.size())==prefix)

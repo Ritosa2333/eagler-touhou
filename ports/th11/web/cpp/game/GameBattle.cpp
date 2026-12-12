@@ -189,6 +189,7 @@ void GameBattle::synchronize_player() {
     player_state=player->state.life_state;player_flags=player->motion.state.flags;
     special_active=bomb?bomb->state.active:0;
     player->input.special_active=player_input.special_active=special_active;
+    player->shots.player.special_active=special_active;
     // 410690 tests the player's invincibility timer and state flag 2, not
     // the Bomb controller's secondary timer (used by Nitori's shield).
     special_ending=player->state.invincibility.current!=0||(player_flags&2)!=0;
@@ -245,6 +246,14 @@ bool GameBattle::update(const std::function<bool()>& sample_input) {
     if(player_live&&player){
         player->spell={spell_flags,spell_elapsed,spell_bonus};
         if(!player->update()){if(!last_error)last_error=-601;return false;}
+        // The retail target persists while the player can shoot. Enemy removal
+        // clears it separately so converted shots can lock onto the next enemy.
+        const auto& input=player->input;
+        if(player->state.life_state!=1||input.movement.bomb||!input.movement.enemy_manager||
+           !input.movement.enemies||input.shooting_blocked){
+            EnemyFrameWorld::target=nullptr;
+            target_locked=false;
+        }
         spell_flags=player->spell.flags;spell_bonus=player->spell.bonus;
     }
     // Bomb activation enables its callback itself (406510); it may run during
@@ -254,7 +263,6 @@ bool GameBattle::update(const std::function<bool()>& sample_input) {
         spell_flags=player->spell.flags;spell_bonus=player->spell.bonus;
     }
     synchronize_player();
-    target_locked=false;
     if(stage_active&&!enemies.update()){last_error=-1001;if(error.empty())error="ECL opcode "+std::to_string(enemies.script_error.opcode)+" at time "+std::to_string(enemies.script_error.time);return false;}
     animations.rate=enemy_environment.rate;
     synchronize_player();
@@ -404,9 +412,14 @@ i32 GameBattle::collision(Vec3 p,float angle,float width,float length) {
     if(!player)return -2;const auto half=player->state.hit_half;
     return apply_collision(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length));
 }
+bool GameBattle::callback_collision(Vec3 p,float angle,float width,float length) {
+    if(!player)return false;
+    const auto half=player->state.hit_half;
+    return apply_collision(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,LaserCollisionMode::EnemyArc))>=0;
+}
 i32 GameBattle::warning_collision(Vec3 p,float angle,float width,float length) {
     if(!player)return -2;const auto half=player->state.hit_half;
-    return i32(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,true).kind);
+    return i32(player->collision().laser({p.x,p.y},{half.x,half.y},angle,width,length,LaserCollisionMode::Warning).kind);
 }
 void GameBattle::clear_shot_targets(Enemy* enemy) { if(player)player->shots.invalidate_target(enemy);ShotWorld::enemies=enemies.first; }
 bool GameBattle::boss_position(Vec3& out) { if(!enemy_commands.bosses[0])return false;out=enemy_commands.bosses[0]->current.position;return true; }

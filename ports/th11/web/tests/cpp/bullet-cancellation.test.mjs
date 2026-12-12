@@ -20,6 +20,28 @@ test('TH11 circular and full-screen cancellation preserve original filtering, bo
  const next=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(bits(v)+1);return b.readFloatLE();};
  const normalize=input=>{const b=Buffer.from(input);b.writeUInt32LE(b.readUInt32LE(0x470)?1:0,0x470);return b;};
  try{
+  const replayCenter=Buffer.alloc(12);
+  replayCenter.writeFloatLE(224,4);
+  memory(c,center,12).set(replayCenter);m.write(origin,replayCenter);
+  // Yuugi's expanding cancellation ring in replay 75391, stage 3.
+  const edgeCases=[
+   {radius:72,positions:[[-73.94527435302734,221.154541015625],[-72.20590209960938,207.8040771484375]],state:1},
+   {radius:112,positions:[[-6.798386573791504,110.20288848876953]],state:3},
+  ];
+  for(const {radius,positions,state} of edgeCases){
+   for(const [slot,[x,y]] of positions.entries()){
+    const bullet=Buffer.alloc(0x910);
+    bullet.writeFloatLE(x,0x43c);bullet.writeFloatLE(y,0x440);
+    bullet.writeFloatLE(4,0x45c);bullet.writeInt16LE(1,0x4b2);bullet.writeInt32LE(-1,0x4a4);
+    memory(c,c.bm_bullet(f,slot),0x910).set(bullet);m.write(manager+0x64+slot*0x910,bullet);
+   }
+   m.reg('FPCW',0x007f);m.reg('EBX',origin);m.call(0x40af90,{args:[bits(radius),0,0]});
+   assert.equal(c.bm_cancel_area(f,center,radius,0,0,0,0),1);
+   for(const [slot] of positions.entries()){
+    assert.equal(m.u32(manager+0x64+slot*0x910+0x4b2)&0xffff,state,`retail radius ${radius} slot ${slot}`);
+    assert.equal(view().getInt16(c.bm_bullet(f,slot)+0x4b2,true),state,`replay radius ${radius} slot ${slot}`);
+   }
+  }
   for(const mode of ['circle','all','beam'])for(const flags of [0,1,3])for(const id of [157,158,159,160,161,162])for(const skip of [false,true])for(const reward of [false,true]){
    const all=mode==='all',beam=mode==='beam';
    const sample=cases++,radius=[0,2.1,32,96,512,1.00001][sample%6],pos=[[0,224,0],[-192,0,2],[192,448,-2],[.125,112.125,0]][sample%4];
@@ -33,7 +55,8 @@ test('TH11 circular and full-screen cancellation preserve original filtering, bo
     b.writeInt32LE(26,0x464);b.writeInt32LE(27,0x468);b.writeFloatLE(27.5,0x46c);b.writeUInt32LE(i%2,0x474);
     const p=c.bm_bullet(f,i);memory(c,p,0x910).set(b);if(i%2)put(p+0x470,c.bm_data(f,0));b.writeUInt32LE(i%2?0x4a7948:0,0x470);m.write(manager+0x64+i*0x910,b);
    }
-   events=[];if(all){m.reg('EBX',+skip);m.call(0x40b5c0);}else if(beam){m.call(0x40b0e0,{args:[origin,bits(radius),+reward]});}else{m.reg('EBX',origin);m.call(0x40af90,{args:[bits(radius),+reward,+skip]});}
+   m.resetThreadFPU();
+   events=[];if(all){m.reg('EBX',+skip);m.call(0x40b5c0);}else if(beam){m.call(0x40b0e0,{args:[origin,bits(radius),+reward]});}else{m.reg('FPCW',0x007f);m.reg('EBX',origin);m.call(0x40af90,{args:[bits(radius),+reward,+skip]});}
    assert.equal(beam?c.bm_cancel_beam(f,center,radius,+reward,flags,id):c.bm_cancel_area(f,all?0:center,radius,+reward,+skip,flags,id),1);
    for(let i=0;i<2000;++i){const a=normalize(memory(c,c.bm_bullet(f,i),0x910)),b=normalize(m.bytes(manager+0x64+i*0x910,0x910));assert.equal(firstDifference(a,b),'',`case ${sample} bullet ${i}`);++checks;}
    const ep=c.bm_cancel_events(f),dv=view(),actual=Array.from({length:c.bm_cancel_event_count(f)},(_,i)=>{const p=ep+i*32;return[dv.getInt32(p,true),dv.getInt32(p+4,true),...Array.from({length:3},(_,j)=>dv.getFloat32(p+8+j*4,true)),dv.getUint32(p+20,true),dv.getFloat32(p+24,true),dv.getFloat32(p+28,true)];});
