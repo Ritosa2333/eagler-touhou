@@ -2,7 +2,7 @@
 
 Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品加载 SDL 与对应游戏库，回收后再启动下一局。资源、存档和偏好由启动器交接，窗口、输入、音频与 GL 生命周期归游戏宿主管理。
 
-默认 APK 构建 th10。多人构建用 `-PeaglerAndroidPorts=th09,th10,th10mp`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和 th10 触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
+默认 APK 构建 th10。当前合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
 用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 

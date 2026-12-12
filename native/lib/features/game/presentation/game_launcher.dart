@@ -191,7 +191,7 @@ class NativeGameRuntime implements GameLauncher {
           : GameLaunchStatus.nativeRuntimeUnavailable;
     }
     if (defaultTargetPlatform != TargetPlatform.android ||
-        (game.id != 'th10' && game.id != 'th09') ||
+        !const {'th08', 'th09', 'th10'}.contains(game.id) ||
         (multiplayer && roomStart == null) ||
         dataPath == null ||
         userDataPath == null) {

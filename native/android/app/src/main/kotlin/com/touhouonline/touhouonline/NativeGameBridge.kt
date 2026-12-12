@@ -79,8 +79,8 @@ class NativeGameBridge(
                 check(!gameRunning()) { "Game process is still running" }
                 val launch = JSONObject(values)
                 val game = launch.getString("game")
-                require(game == "th10" || game == "th09")
-                if (game == "th09" && !hasRuntime(game)) {
+                val session = touchSessionDirectory(game)
+                if (!hasRuntime(game)) {
                     handler.post {
                         if (!disposed) {
                             pending = null
@@ -107,7 +107,6 @@ class NativeGameBridge(
                 } == true)
                     launch.put("caBundle", prepareCaBundle(root).path)
                 launch.optJSONObject("touch")?.let { touch ->
-                    val session = touchSessionDirectory(game)
                     val language = touch.optInt("locale")
                     touch.put("fontPrefix", File(root, "touch-${if (language == 2) "jp" else "sc"}").path)
                     val preferences = launch.getJSONObject("preferences")
@@ -205,7 +204,7 @@ class NativeGameBridge(
         (activity.classLoader as? BaseDexClassLoader)?.findLibrary(game) != null
     private fun touchSessionDirectory(game: String): File = when (game) {
         "th10" -> File(activity.filesDir, "native-runtime/shared")
-        "th09" -> File(activity.filesDir, "native-runtime/th09")
+        "th08", "th09" -> File(activity.filesDir, "native-runtime/$game")
         else -> throw IllegalArgumentException("Unsupported game")
     }
     private fun roomLibrary(game: String?): String? = when (game) {

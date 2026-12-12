@@ -48,7 +48,7 @@ android {
         }
         externalNativeBuild { cmake {
             val runtimes = providers.gradleProperty("eaglerAndroidPorts").orElse("th10").get().split(",")
-            require(runtimes.all { it in setOf("th09", "th10", "th10mp") }) { "Unsupported Android runtime" }
+            require(runtimes.all { it in setOf("th08", "th09", "th10", "th10mp") }) { "Unsupported Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
             val roomManifestPath = th09RoomManifest.orNull?.let { file(it).absolutePath }
             arguments.add("-DEAGLER_ANDROID_TH09_ROOM_MANIFEST=${roomManifestPath.orEmpty()}")

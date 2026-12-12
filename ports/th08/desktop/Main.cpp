@@ -7,6 +7,11 @@
 #include <SDL3/SDL_main.h>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlLinkedGles.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include "TouchHost.hpp"
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 
 #include <charconv>
 #include <cstdio>
@@ -40,6 +45,9 @@ void sdl_music_enabled(u32);
 void sdl_ogg_decode_mode(u32);
 const u32* sdl_audio_stats();
 const u32* sdl_music_stats();
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(float music, float effects);
+#endif
 #ifdef TH08_NATIVE_ROOM
 bool sdl_room_preview();
 bool sdl_room_preview_ready();
@@ -56,6 +64,7 @@ namespace {
 namespace fs=std::filesystem;
 struct Options {
     fs::path content;
+    fs::path archive;
     fs::path save;
     fs::path replay;
     fs::path trace;
@@ -69,6 +78,11 @@ struct Options {
     bool limit_presentation=false;
     bool practice=true;
     bool decode_full=false;
+    bool always_hitbox=false;
+#ifdef EAGLER_NATIVE_TOUCH
+    std::string touch_config;
+    bool no_vsync=false;
+#endif
     int practice_language=0;
 } options;
 
@@ -145,13 +159,25 @@ bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
         if(name=="--uncapped"){options.uncapped=true;continue;}
-        if(name=="--no-vsync")continue;
+        if(name=="--no-vsync"){
+#ifdef EAGLER_NATIVE_TOUCH
+            options.no_vsync=true;
+#endif
+            continue;
+        }
+        if(name=="--no-music"){options.music="none";continue;}
+        if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
+        if(name=="--paced")continue;
         if(name=="--limit-presentation-to-60"){options.limit_presentation=true;continue;}
         if(name=="--ogg-full"){options.decode_full=true;continue;}
         if(name=="--no-thprac"){options.practice=false;continue;}
         if(i+1>=argc)return false;
         const std::string_view value=argv[++i];
         if(name=="--content")options.content=fs::u8path(value);
+        else if(name=="--archive")options.archive=fs::u8path(value);
+#ifdef EAGLER_NATIVE_TOUCH
+        else if(name=="--touch-config")options.touch_config=value;
+#endif
         else if(name=="--save")options.save=fs::u8path(value);
         else if(name=="--replay")options.replay=fs::u8path(value);
         else if(name=="--trace")options.trace=fs::u8path(value);
@@ -163,12 +189,16 @@ bool parse(int argc,char** argv){
             const auto end=value.data()+value.size();
             const auto number=std::from_chars(value.data(),end,options.stage);
             if(number.ec!=std::errc{}||number.ptr!=end||options.stage>8)return false;
-        }else if(name=="--music"&&(value=="ogg"||value=="midi"||value=="none"))options.music=value;
+        }else if(name=="--music"&&(value=="ogg"||value=="none"
+#ifndef __ANDROID__
+                                  ||value=="midi"
+#endif
+                                  ))options.music=value;
         else if(name=="--thprac-locale"&&(value=="chs"||value=="en"||value=="ja"))options.practice_language=value=="ja"?2:value=="en"?1:0;
         else return false;
     }
-    if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay,options.trace})||
-       eagler::io::OutputAliasesInput(options.trace,{options.replay,options.frame_times})){
+    if(eagler::io::OutputAliasesInput(options.frame_times,{options.archive,options.replay,options.trace})||
+       eagler::io::OutputAliasesInput(options.trace,{options.archive,options.replay,options.frame_times})){
         std::fputs("Diagnostic output refers to an input file or another output\n",stderr);
         return false;
     }
@@ -522,6 +552,7 @@ namespace th08 {
 std::string sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
+    if(name=="/game/th08.dat"&&!desktop::options.archive.empty())return desktop::options.archive.u8string();
 #ifdef TH08_NATIVE_ROOM
     constexpr std::string_view save_prefix="/savesth08-multiplayer/";
 #else
@@ -554,6 +585,12 @@ int main(int argc,char** argv){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
         return 1;
     }
+#ifdef EAGLER_NATIVE_TOUCH
+    initialize_android_touch(set_touch_volume);
+    constexpr auto touch_controls=eagler::touch::GameControls{eagler::touch::FireMode::Toggle,false};
+    if(!eagler::touch::Configure(options.touch_config.c_str(),touch_controls))return 1;
+    if(!options.replay.empty())eagler::touch::SetReplayMode(true);
+#endif
     if(!eagler::presentation::SelectLinkedGlesDriver()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot select the linked GLES driver: %s",SDL_GetError());
         return 1;
@@ -569,6 +606,14 @@ int main(int argc,char** argv){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open th08 content or video: %s",SDL_GetError());
         return 1;
     }
+    runtime->app.game.always_hitbox=options.always_hitbox;
+#ifdef EAGLER_NATIVE_TOUCH
+    if((options.no_vsync||options.uncapped)&&!eagler::presentation::ConfigureSwapSynchronization(true)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot disable synchronization: %s",SDL_GetError());
+        sdl_game_close();
+        return 1;
+    }
+#endif
 
     int result=1;
 #ifdef TH08_NATIVE_ROOM

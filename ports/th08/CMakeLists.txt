@@ -10,16 +10,24 @@ option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
 if(EAGLER_BUILD_SDL_HOST)
     include("../../common/cmake/NativeRuntime.cmake")
     include("../../common/cmake/NativeGles.cmake")
-    find_package(SDL3 3.2 CONFIG REQUIRED)
-    find_package(SDL3_ttf CONFIG REQUIRED)
-    find_package(RtMidi 6.1 CONFIG REQUIRED)
-    find_package(Threads REQUIRED)
+    if(NOT TARGET SDL3::SDL3)
+        find_package(SDL3 3.2 CONFIG REQUIRED)
+    endif()
+    if(NOT TARGET SDL3_ttf::SDL3_ttf)
+        find_package(SDL3_ttf CONFIG REQUIRED)
+    endif()
+    if(NOT ANDROID)
+        find_package(RtMidi 6.1 CONFIG REQUIRED)
+        find_package(Threads REQUIRED)
+    endif()
     set(TH08_FREETYPE_SOURCE "" CACHE PATH "Optional FreeType source directory")
     if(TH08_FREETYPE_SOURCE)
         add_subdirectory("${TH08_FREETYPE_SOURCE}" freetype EXCLUDE_FROM_ALL)
         set(freetype_target freetype)
     else()
-        find_package(Freetype REQUIRED)
+        if(NOT TARGET Freetype::Freetype)
+            find_package(Freetype REQUIRED)
+        endif()
         set(freetype_target Freetype::Freetype)
     endif()
 endif()
@@ -49,9 +57,17 @@ target_include_directories(th08_runtime PUBLIC web/cpp/game "${EAGLER_COMMON_ROO
 eagler_configure_native_compiler(th08_runtime)
 
 if(EAGLER_BUILD_SDL_HOST)
-    add_executable(th08
+    if(ANDROID)
+        add_library(th08 SHARED)
+        target_link_libraries(th08 PRIVATE eagler_android_imgui)
+    else()
+        add_executable(th08)
+        target_sources(th08 PRIVATE desktop/Midi.cpp
+            "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
+            "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
+    endif()
+    target_sources(th08 PRIVATE
         desktop/Main.cpp
-        desktop/Midi.cpp
         portable/sdl/Renderer.cpp
         web/cpp/platform/BrowserRuntime.cpp
         web/cpp/platform/GameAudioManager.cpp
@@ -62,11 +78,6 @@ if(EAGLER_BUILD_SDL_HOST)
         web/cpp/sdl/GameHost.cpp
         web/cpp/sdl/GraphicsHost.cpp
         web/cpp/sdl/ThpracUi.cpp
-        "${imgui}/imgui.cpp"
-        "${imgui}/imgui_draw.cpp"
-        "${imgui}/imgui_freetype.cpp"
-        "${imgui}/imgui_tables.cpp"
-        "${imgui}/imgui_widgets.cpp"
     )
     target_compile_features(th08 PRIVATE c_std_11 cxx_std_17)
     target_compile_definitions(th08 PRIVATE TH_SDL3=1 NOMINMAX WIN32_LEAN_AND_MEAN IMGUI_DISABLE_WIN32_FUNCTIONS)
@@ -76,9 +87,10 @@ if(EAGLER_BUILD_SDL_HOST)
     target_link_libraries(th08 PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,th08_runtime>"
         SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}")
     eagler_link_native_gles(th08 TH08_GLES)
-    target_link_libraries(th08 PRIVATE RtMidi::rtmidi Threads::Threads)
-    install(FILES "${EAGLER_COMMON_ROOT}/third_party/rtmidi/LICENSE"
-        DESTINATION share/licenses/rtmidi COMPONENT NativeRuntime)
-
-    eagler_install_native_runtime(th08)
+    if(NOT ANDROID)
+        target_link_libraries(th08 PRIVATE RtMidi::rtmidi Threads::Threads)
+        install(FILES "${EAGLER_COMMON_ROOT}/third_party/rtmidi/LICENSE"
+            DESTINATION share/licenses/rtmidi COMPONENT NativeRuntime)
+        eagler_install_native_runtime(th08)
+    endif()
 endif()

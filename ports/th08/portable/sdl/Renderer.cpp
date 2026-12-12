@@ -1,5 +1,9 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
 #endif
@@ -75,8 +79,10 @@ bool Renderer::initialize(){
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
+#ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
+#endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
  if(!eagler::presentation::ConfigureSwapSynchronization()){
@@ -325,7 +331,20 @@ bool Renderer::commit(){
     bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);
     bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);
     glDisable(GL_SCISSOR_TEST);
+#ifdef EAGLER_NATIVE_TOUCH
+    const auto viewport=eagler::presentation::SdlGameViewport(window);
+    const int top=viewport.drawableHeight-viewport.y;
+    if(viewport.x!=0||viewport.y!=0||viewport.width!=viewport.drawableWidth||viewport.height!=viewport.drawableHeight){
+        const GLfloat black[]={0,0,0,1};
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glClearBufferfv(GL_COLOR,0,black);
+    }
+    glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+    eagler::touch::Render(window);
+    drawState=DrawStateCache{};
+#else
     glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#endif
 #ifdef __EMSCRIPTEN__
     SDL_GL_SwapWindow(window);
 #else

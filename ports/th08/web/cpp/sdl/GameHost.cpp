@@ -12,6 +12,10 @@
 #include "ThpracUi.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/thprac/PracticeMobilePanels.hpp>
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
@@ -119,6 +123,19 @@ void pointer(int type,int id,float x,float y){
     forward(type,x,y);
 }
 void cancel_touch(){practice_pointers.reset();ThpracUi::cancel_pointer();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
+#ifdef EAGLER_NATIVE_TOUCH
+void sync_native_touch(){
+    const auto& practice=runtime->app.session.practice;
+    if(eagler::touch::SetGameState(practice.replay,practice.enabled,practice.menu))cancel_touch();
+    eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
+    const auto controls=eagler::touch::Sample();
+    if(touch.set_mode(controls.mode))cancel_touch();
+    touch.enabled=controls.enabled;touch.unlimited=controls.mode==1;
+    touch.two_finger=controls.twoFinger;touch.double_tap=controls.doubleTap;touch.sensitivity=controls.sensitivity;
+    touch.controls(controls.fire,controls.focus,controls.bomb,controls.escape,
+        controls.joystickX*32767.f,controls.joystickY*32767.f);
+}
+#endif
 bool interpolation_ready(){
     if(!runtime||runtime->app.loading_game()||runtime->app.title.modal())return false;
     if(runtime->app.title.active())return true;
@@ -126,7 +143,15 @@ bool interpolation_ready(){
     const auto& g=runtime->app.game;
     return g.menus.context.supervisor_state==2&&!g.control.state.load_state&&(g.globals.game_flags&0x60)!=0x20;
 }
-void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
+void poll(){if(!runtime)return;
+#ifdef EAGLER_NATIVE_TOUCH
+    sync_native_touch();
+#endif
+    SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::ProcessEvent(event,pointer))continue;
+    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel_touch();
+#endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
     if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
@@ -149,6 +174,9 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
         down=down||key.pressed;
         key.pressed=false;
 #endif
+#ifdef EAGLER_NATIVE_TOUCH
+        down=(down&&eagler::touch::KeyAllowed(key.native))||eagler::touch::KeyDown(key.vk);
+#endif
         if(!down)continue;
         keys[key.vk]=128;
         if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=128;
@@ -163,6 +191,13 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     }else runtime->controller_state(0,0,nullptr,0,false);
     const int keyboardDpad=th08_keyboard_gamepad_dpad();
     if(keyboardDpad&1)keys[38]=128;if(keyboardDpad&2)keys[40]=128;if(keyboardDpad&4)keys[37]=128;if(keyboardDpad&8)keys[39]=128;
+#ifdef EAGLER_NATIVE_TOUCH
+    sync_native_touch();
+    if(eagler::touch::CapturesInput()){
+        cancel_touch();std::memset(keys,0,256);runtime->controller_state(0,0,nullptr,0,false);
+        return;
+    }
+#endif
     const auto state=touch_state();sync_touch_context(state);const auto input=touch.sample(state,SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);for(int i=0;i<256;i++)if(input.keys[i])keys[i]=128;
     runtime->motion.target(input.motion,input.x,input.y);
     ThpracUi::update_input(*runtime);
@@ -410,7 +445,11 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
 #endif
     return audio_ok?0:2;
 }
-EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Shutdown();
+#endif
+    ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
 EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){

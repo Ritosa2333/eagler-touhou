@@ -89,7 +89,7 @@ public final class GameActivity extends SDLActivity {
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
             final String game = launch.getString("game");
-            if (!"th10".equals(game) && !"th09".equals(game)) throw new IllegalArgumentException("Unsupported game");
+            if (!"th10".equals(game) && !"th09".equals(game) && !"th08".equals(game)) throw new IllegalArgumentException("Unsupported game");
             if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
             configurePresentationRate();
         }
@@ -157,6 +157,7 @@ public final class GameActivity extends SDLActivity {
                     Collections.addAll(args, "--stage", Integer.toString(stage));
                 }
                 if (!unpaced) args.add("--paced");
+                else if ("th08".equals(launch.getString("game"))) args.add("--uncapped");
             }
             if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
                 Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());

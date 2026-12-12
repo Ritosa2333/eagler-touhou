@@ -112,7 +112,7 @@ th10 两版的原生录像入口沿用 Web 的标题就绪条件。读取前以 
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
-正式 Android 安装包包含所有作品的原生运行库。接入新作品时，按 ABI 核对整包的原生库清单、重复静态依赖和体积增量。SDL3 已独立打包一次，SDL_ttf、FreeType 和 HarfBuzz 仍重复链接进各作。th09 的多人运行库还静态链接了网络依赖。共用依赖去重以同一组作品的 APK 前后对照验收。[Android 构建入口](../../common/android/CMakeLists.txt)
+Android 安装包按作品选择运行库。接入新作品时，按 ABI 核对原生库清单、重复静态依赖和体积增量。SDL3 已独立打包一次，SDL_ttf、FreeType 和 HarfBuzz 仍重复链接进各作。多人运行库共用原生网络依赖。依赖去重以同一组作品的 APK 前后对照验收。[Android 构建入口](../../common/android/CMakeLists.txt)
 
 arm64 链接图显示，th09、th10 的字体栈各约 1.66 MiB。用相同对象文件改为共用 SDL_ttf 和 HarfBuzz，剥离符号后的两作运行库合计少约 1.50 MiB。ImGui 直接使用的 FreeType 仍需单独链接，设备和 x64 待验。th09 多人构建约 6.70 MiB 可归因到网络栈，其中 OpenSSL 约 4.45 MiB。其他多人版也使用共用原生传输，合包时应由 Android 顶层统一登记依赖，避免逐作构建或静态复制整套网络栈。[共用网络组件](../../common/CMakeLists.txt)
 
@@ -126,7 +126,7 @@ th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及�
 
 上游 th07 对照包与 th10 同用 SDL 3.4.12、GLES，但垂直同步、逾期步进、高刷画面和最终上屏方法不同。当前 th10 的共用节拍最多推进一步，高刷按条件外推；上游可补做多个逻辑步并插值。本仓库 th07、th10 已包含 [PR #155](https://github.com/Ritosa2333/eagler-touhou/pull/155) 的共用外推和边界保护，预测与宿主提交节拍分别验收。修改逻辑推进约定涉及录像与联机，需同作回归。[显示路径对照](../../archive/android-pacing-20261207/README.md#原版显示路径对照)
 
-th10 普通版已通过现有 `GameLauncher` 接入 Android。房间入口仍需交接会话设置和运行包身份，其他作品由各自适配接入。
+Android 的 `GameLauncher` 已接入 th08、th09、th10 普通版以及 th09、th10 的正式房间入口。th08 使用启动器导入的原作 DATA，从包内共用 CP932／CP936 表读取日文编码。Android 11 arm64 已运行 th08 一面并正常退出。th08 的多人房、完整录像、高刷和音乐设备继续验收。
 
 | 代价与风险 | 接入和验收要求 |
 | --- | --- |
@@ -142,11 +142,11 @@ th10 普通版经共享 Flutter 启动器，在 Android 11 arm64 的 60、90 Hz 
 
 ## 触控布局与运行时输入
 
-在启动器中编辑、预览和保存，进入游戏验证。复用 Flutter 的 `TouchLayoutEditor`、`TouchPreferenceStore` 与启动参数中的 `TouchConfiguration`。普通作品共用布局，横竖屏分别保存。Android 11 已验 th10 单机布局对照和低速按放，th09 已验横屏位置、菜单确认和双画面实战蓄力。th10mp 的同机布局和联机触控继续回归。
+在启动器中编辑、预览和保存，进入游戏验证。复用 Flutter 的 `TouchLayoutEditor`、`TouchPreferenceStore` 与启动参数中的 `TouchConfiguration`。普通作品共用布局，横竖屏分别保存。Android 11 已验 th08 横屏编辑预览、一面拖动、开火和暂停，th09 已验菜单确认和双画面实战蓄力，th10 已验单机布局及低速按放。th10mp 的同机布局和联机触控继续回归。
 
 原生功能核对以现有 Web 的完整触控行为为参照，覆盖布局、移动模式、多指、按住与切换、练习快捷键、取消及会话输入权限。窗口控件的布局、命中与指针归属由共用宿主管理，各作沿既有输入入口消费动作。自动射击选择属于启动器会话，按住与拖动状态随取消清理，独立游戏进程需承接这组生命周期。[Web 控件状态](../../launcher/app/services/player-touch.ts) | [布局格式](../../launcher/src/launcher/touch-layout-model.mts)
 
-Android 统一使用全屏、高像素密度窗口，布局预览和游戏都按全屏安全区换算。游戏进程接收资源、偏好和布局快照。音量预览在游戏线程生效，提交由后台任务保存自有字节，启动器按作品接收回执。指针取消恢复未提交的音量。th09 开火键按住蓄力，th10 开火键切换自动射击，沿用各作 Web 行为。
+Android 统一使用全屏、高像素密度窗口，布局预览和游戏都按全屏安全区换算。游戏进程接收资源、偏好和布局快照。音量预览在游戏线程生效，提交由后台任务保存自有字节，启动器按作品接收回执。指针取消恢复未提交的音量。沿用各作 Web 行为，th09 按住开火蓄力，th08、th10 切换自动射击。
 
 音量回执在正常返回或下次启动时恢复。启动器已另存的新值优先，保存成功后才清除回执。文件准备使用 App 级单一 IO 队列，Activity 销毁不会增加第二个写入方。游戏运行期间由子进程写回执，退出后启动器读取；`AtomicFile` 保证完整提交，调用方仍需管理并发。[Android 文件接口](https://developer.android.com/reference/android/util/AtomicFile)
 

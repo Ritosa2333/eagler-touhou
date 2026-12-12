@@ -432,6 +432,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
         final size = constraints.biggest;
         final safe = touchSafeArea(context, size);
         final showRuntimeSettings = const {
+          'th08',
           'th09',
           'th10',
         }.contains(widget.game.id);
