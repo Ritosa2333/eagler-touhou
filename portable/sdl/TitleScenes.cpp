@@ -43,7 +43,8 @@ void TitleScenes::refresh_choices(){
     case MenuScene::Quit:add(U"Return",0);add(U"Quit",1);break;
     // Pause ids: 0 resume, 1 title, 2 save-exit, 3 retry, 4 replay again.
     case MenuScene::Pause:
-        add(U"Return to Game",0);add(U"Return to Title",1);
+        if(!s.failed)add(U"Return to Game",0);
+        add(U"Return to Title",1);
         if(s.context.run.mode==ModeReplay)add(U"Replay Again",4);else{add(U"Save Replay and Quit",2,!s.context.can_save_replay);add(U"Retry",3);}break;
     case MenuScene::PauseConfirm:add(U"Yes",0);add(U"No",1);break;
     // Continue ids: 0 continue, 1 title, 2 save replay, 3 retry.
@@ -70,7 +71,11 @@ void TitleScenes::open_title(bool intro){
     enter(MenuScene::Title,remember.title,[&](MenuState& s){s.intro=intro;s.age=intro?0:180;s.ready_at=191;});idle_frames=0;
     menu_music("th12_01");
 }
-void TitleScenes::open_pause(const MenuContext& c){enter(MenuScene::Pause,0,[&](MenuState& s){s.context=c;s.ready_at=11;});simple(MenuAction::Pause);sound(14);}
+void TitleScenes::open_pause(const MenuContext& c,bool replay_ended){
+    enter(MenuScene::Pause,0,[&](MenuState& s){s.context=c;s.failed=replay_ended;s.ready_at=11;});
+    simple(MenuAction::Pause);
+    if(!replay_ended)sound(14);
+}
 // upstream scoreRanking: native insertion puts an equal score ahead.
 void TitleScenes::score_ranking(MenuState& s,const MenuContext& result,bool eligible)const{
     const i32 d=result.run.mode==ModeExtra?4:result.run.difficulty;
@@ -212,7 +217,8 @@ bool TitleScenes::quick_retry(){
 bool TitleScenes::quick_quit(){
     if(state.scene!=MenuScene::Pause||!ready())return false;
     // 432cd9..432d1a uses Q (10000), front91 IRQ6 and the 12-tick exit state.
-    sound(7);animate(MenuEvent::QuitShortcut);wait(12,[this]{return_title();},"quit-shortcut");return true;
+    sound(7);animate(MenuEvent::QuitShortcut);
+    wait(12,[this]{pause_action("title",state.context);},"quit-shortcut");return true;
 }
 void TitleScenes::return_from_pause_confirm(){
     const MenuContext c=state.context;const i32 selection=state.pause_selection;animate(MenuEvent::ConfirmNo);
@@ -230,7 +236,8 @@ void TitleScenes::cancel(){
     case MenuScene::ReplayStage:enter(MenuScene::Replay,remember.replay);break;
     case MenuScene::Options:if(s.selection==4){animate(MenuEvent::Confirm);wait(10,[this]{return_title();});}else select(4);break;
     case MenuScene::KeyConfig:if(s.selection==6){animate(MenuEvent::Confirm);wait(10,[this]{enter(MenuScene::Options,2);});}else select(6);break;
-    case MenuScene::Pause:resume();break;
+    case MenuScene::Pause:
+        if(s.failed)pause_action("title",s.context);else resume();break;
     case MenuScene::PauseConfirm:if(s.selection==0)select(1);else return_from_pause_confirm();break;
     case MenuScene::Continue:case MenuScene::ResultMenu:return_title();break;
     case MenuScene::Name:
@@ -294,7 +301,8 @@ void TitleScenes::confirm(){
         else if(s.selection==5)s.joy_draft={0,1,2,4,3};
         else{settings.joy_buttons=s.joy_draft;settings_changed();animate(MenuEvent::Confirm);wait(10,[this]{enter(MenuScene::Options,2);});}break;
     case MenuScene::Quit:if(item&&item->id==1){enter(MenuScene::Closed,0,[](MenuState& st){st.ready_at=0;});simple(MenuAction::Quit);}else open_title();break;
-    case MenuScene::Pause:if(item&&item->id==0)resume();
+    case MenuScene::Pause:if(s.failed)pause_action(item&&item->id==4?"replay-again":"title",s.context);
+        else if(item&&item->id==0)resume();
         else{const MenuContext c=s.context;const i32 sel=s.selection;const std::string action=!item?"title":item->id==3?"retry":item->id==4?"replay-again":item->id==2?"save-exit":"title";
             enter(MenuScene::PauseConfirm,1,[&](MenuState& st){st.context=c;st.pause_selection=sel;st.pause_action=action;st.ready_at=30;});}break;
     case MenuScene::PauseConfirm:if(item&&item->id==1)return_from_pause_confirm();else{
@@ -327,6 +335,9 @@ void TitleScenes::pause_action(const std::string& action,const MenuContext& cont
         run=context.run;run.stage=run.mode==ModePractice?context.run.stage:run.mode==ModeExtra?7:1;
         MenuAction a;a.type=MenuAction::Retry;a.run=run;enter(MenuScene::Playing,0,[](MenuState& s){s.ready_at=0;});emit(a);
     }else if(action=="save-exit")simple(MenuAction::SaveExit);
+    else if(state.scene==MenuScene::Pause&&state.failed){
+        simple(MenuAction::ReturnTitle);enter(MenuScene::Replay,remember.replay);menu_music("th12_01");
+    }
     else return_title();
 }
 void TitleScenes::complete_name(){

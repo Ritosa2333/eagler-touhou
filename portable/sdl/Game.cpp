@@ -1,6 +1,9 @@
 #include "Game.hpp"
 #include "RuntimeOptions.hpp"
 #include "BinaryReader.hpp"
+#ifdef TH12_NATIVE_THCRAP
+#include "WebLanguagePack.hpp"
+#endif
 #include "ResourceImages.hpp"
 #include "game/GameState.hpp"
 #include "game/StageFlow.hpp"
@@ -12,6 +15,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#ifdef __ANDROID__
+#include <SDL3/SDL_log.h>
+#endif
 #ifdef TH12_MULTIPLAYER
 #include "multiplayer/Session.hpp"
 #ifdef __EMSCRIPTEN__
@@ -50,6 +56,9 @@ void Game::shutdown(){
 }
 namespace {
 bool read_resource(Archive& archive,const std::string& name,std::vector<u8>& out){
+#ifdef TH12_NATIVE_THCRAP
+    if(const auto* localized=localized_resource(name)){out=*localized;return true;}
+#endif
     if(name.starts_with("st")&&name.ends_with(".msg")&&
        host::read_file(host::paths().language_file("messages/"+name),out,1024*1024))return true;
     return archive.read(name,out);
@@ -84,13 +93,11 @@ bool Game::boot(){
         error="Original EXE tables are missing: supply th12.exe or the prepared platform tables";return false;
     }
     host::log("th12.exe: %s (%s)",exe.version.empty()?"unknown version, tables look valid":exe.version.c_str(),exe.sha256.c_str());
-    // Match the Web adapter's original 640x480 target; desktop keeps 2x output.
-#ifdef __EMSCRIPTEN__
-    constexpr u32 render_scale=1;
-#else
-    constexpr u32 render_scale=2;
-#endif
+    const u32 render_scale=runtime_options.render_scale;
     if(!gpu.initialize(render_scale,error)){error="renderer: "+error;return false;}
+#ifdef __ANDROID__
+    SDL_Log("th12 render size: %ux%u",640*render_scale,480*render_scale);
+#endif
     if(!text.initialize())host::log("text: no Japanese font found; dialogue text is blank");
     host::log("text fonts: %s",text.font_names().c_str());
     if(!audio.initialize(archive,exe))host::log("audio: %s",audio.error.c_str());
@@ -99,6 +106,9 @@ bool Game::boot(){
     music_tracks=prepared_music_comments();
     std::vector<u8> comments;
     if(music_tracks.empty()&&archive.read("musiccmt.txt",comments))music_tracks=parse_music_comments(comments);
+#ifdef TH12_NATIVE_THCRAP
+    load_web_language(archive,exe,music_tracks);
+#endif
     scene=std::make_unique<Scene>(gpu,text,banks,exe);
     // 43f320: the original sig.anm splash first, then ascii.anm's indicator.
     if(!load_bank(BankSig,"sig")||!load_bank(BankAscii,"ascii"))return false;
@@ -203,8 +213,9 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
             profile.record_play_start(run.character,run.shot);
         }
         // The HUD's HI SCORE starts from the score file's best (Practice: that stage's).
-        if(run.mode==ModePractice)n.high_score=double(profile.practice_score(run.character,run.shot,difficulty,stage))*10;
-        else n.high_score=double(profile.rankings(run.character,run.shot,difficulty)[0].score());
+        n.hud_score.high=run.mode==ModePractice?i64(profile.practice_score(run.character,run.shot,difficulty,stage))*10
+                                               :profile.rankings(run.character,run.shot,difficulty)[0].score();
+        n.hud_score.synchronize(th12_score_stored());
         n.music_serial=th12_music_serial();session=std::move(n);
         if(!replay)record_stage();
         menus->run=session->run; // upstream model.run: Replay Again restarts from this stage
@@ -278,6 +289,7 @@ void Game::enter_stage(i32 stage){
     auto& s=*session;scene->reset_presentation();s.stage=stage;s.previous=0;s.cursor=0;s.result_key.clear();s.spell_count=0;
     if(s.replay){if(!start_replay_stage(*s.replay,*s.replay->stage(stage),s.run.mode!=ModeDemo,true)){error="replay stage could not start";return;}}
     else{if(th12_start_next_stage()!=1){error="stage carry-over failed";return;}record_stage();save_profile();}
+    s.hud_score.synchronize(th12_score_stored());
     s.music_serial=th12_music_serial();audio.play_music(th12_music_track());if(const auto id=audio.music_name();!s.replay&&!id.empty())profile.unlock_music(id);
     retire_indicator();held_frame=false;phase=Phase::Menu;captured=false;
     host::log("stage %d",stage);
@@ -450,16 +462,15 @@ void Game::game_tick(u32 held,double now,u32 pulses){
         const auto delta=s.replay->extension.delta(s.stage,s.cursor);mode=(delta[0]||delta[1])?4:0;x=delta[0];y=delta[1];++s.cursor;
     }
     if(s.recorder)s.recorder->tools(th12::practice::replayToolState());
-#ifndef __EMSCRIPTEN__
-    const auto prior_flow=th12::fullGameFlow.status;
-#endif
+    const auto& flow=th12::fullGameFlow;
+    s.hud_score.continues=s.replay?0:flow.continueCount;
+    // Hold the award during the clear banner. Stage transitions copy the
+    // new total while preserving the rolling speed across the stage load.
+    if(flow.status!=th12::FullGameStatus::StageClear||flow.clearAge>=120)
+        s.hud_score.advance(th12_score_stored());
+    else if(flow.nextStage)
+        s.hud_score.synchronize(th12_score_stored());
     th12_motion(mode,x,y);th12_tick(int(held),int(pressed));++s.hud_age;
-#ifndef __EMSCRIPTEN__
-    if(s.replay&&prior_flow!=th12::FullGameStatus::GameOver&&
-       th12::fullGameFlow.status==th12::FullGameStatus::GameOver)
-        host::log("replay game over: stage=%d cursor=%u score=%lld",s.stage,s.cursor,
-            static_cast<long long>(th12_score_stored())*10);
-#endif
     if(!s.replay){
         const int32_t* resolved=th12_practice_input();held=u32(resolved[0]);pressed=u32(resolved[1]);
         if(s.recorder){
@@ -486,8 +497,20 @@ void Game::game_tick(u32 held,double now,u32 pulses){
     }
 }
 void Game::handle_flow(){
-    if(!session||session->replay)return; // a replay ends with its input stream
+    if(!session)return;
     using th12::FullGameStatus;const auto status=th12::fullGameFlow.status;
+    if(session->replay){
+        // Retail 436ebe opens Replay End when the player runs out of lives.
+        if(status==FullGameStatus::GameOver){
+            host::log("replay game over: stage=%d cursor=%u score=%lld",session->stage,session->cursor,
+                static_cast<long long>(th12_score_stored())*10);
+            seek_target=-1;
+            external_paused=false;
+            menus->open_pause(result_data(false),true);
+            clear_keys();
+        }
+        return;
+    }
     if(status==FullGameStatus::NextStage)next_stage();
     else if(status==FullGameStatus::Ending)begin_ending();
     else if(status==FullGameStatus::Result)complete_run(true);
@@ -561,8 +584,23 @@ u32 Game::map_buttons(const PadSample& pad)const{
     return held;
 }
 
-double Game::logical_interval()const{
-    return runtime_options.thprac&&session&&!session->replay&&menus&&menus->state.scene==MenuScene::Playing&&!practice_ui.captures()?th12_practice_interval(0,0,0,0):1./60.;
+namespace {
+bool custom_replay_speed(){
+#if defined(TH12_ENABLE_THPRAC) && TH12_ENABLE_THPRAC
+    if(runtime_options.thprac){
+        const auto& speed=th12::practice::speedSettings();
+        return speed.fps!=60||speed.fps_replay_slow!=15||speed.fps_replay_fast!=60||speed.fps_debug_acc;
+    }
+#endif
+    return false;
+}
+}
+double Game::logical_interval(bool fast,bool slow,bool debug)const{
+    if(!runtime_options.thprac||!session||!menus||menus->state.scene!=MenuScene::Playing||practice_ui.captures())
+        return 1./60.;
+    const bool replay=bool(session->replay);
+    if(replay&&!custom_replay_speed())return 1./60.;
+    return th12_practice_interval(replay,fast,slow,debug);
 }
 bool Game::draw_on_game_tick()const{
     return phase==Phase::Menu&&session&&!session->replay&&!ending&&
@@ -616,13 +654,14 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         if(seek_target>=0&&phase==Phase::Menu&&menus->state.scene==MenuScene::Playing){
             const double deadline=host::seconds()+.008;
             for(int n=0;n<1200&&session&&int(session->cursor)<seek_target&&phase==Phase::Menu&&host::seconds()<deadline;++n){game_tick(0,now);handle_flow();captured=false;}
-            if(session&&int(session->cursor)>=seek_target){seek_target=-1;external_paused=!seek_resume;audio.stop_effects();audio.pause_music(external_paused);}
+            if(seek_target<0){actions();}
+            else if(session&&int(session->cursor)>=seek_target){seek_target=-1;external_paused=!seek_resume;audio.stop_effects();audio.pause_music(external_paused);}
             ticks=0;
         }
     }
     // Replay playback (native 4x / quarter speed): skip or shot fast-forwards,
     // focus slows down.
-    if(session&&session->run.mode==ModeReplay&&menus&&menus->state.scene==MenuScene::Playing&&phase==Phase::Menu){
+    if(session&&session->run.mode==ModeReplay&&!custom_replay_speed()&&menus&&menus->state.scene==MenuScene::Playing&&phase==Phase::Menu){
         if(ui&(InSkip|InShot))ticks=std::min(16u,ticks*4);
         else if(ui&InFocus){const u32 total=slow_frames+ticks;ticks=total/4;slow_frames=total%4;}
         else slow_frames=0;
@@ -684,8 +723,8 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
     game_fps=picture_counter.frame(now,session?session->stage:0,double(th12::frame)+(scene->continuous_motion()&&presentation_alpha<1?presentation_alpha:0),in_game&&menus->state.scene==MenuScene::Playing);
     const bool complete_history=th12::practice::toolSettings().disable_master_display;
     if(in_game&&(!captured||complete_history!=captured_complete_spell_history)){const double t0=host::seconds();
-        scene->capture({game_fps,session->hud_age,session->replay?0:th12::fullGameFlow.continueCount,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
-            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->high_score,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1,complete_history});
+        scene->capture({game_fps,session->hud_age,session->hud_score,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
+            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1,complete_history});
         captured_complete_spell_history=complete_history;
         captured=true;++capture_serial;const double t=host::seconds()-t0;timing[1]+=t;frame_timing[1]=t*1000;}
     {const double t0=host::seconds();draw();practice_ui.render(gpu);const double t=host::seconds()-t0;timing[2]+=t;frame_timing[2]=t*1000;}

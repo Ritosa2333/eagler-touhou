@@ -56,6 +56,10 @@ struct Application {
     std::unique_ptr<Game> game;std::vector<SDL_Gamepad*> pads;FrameClock clock;
     u32 virtual_held=0,controls=0,pulses=0;int motion=0,x=0,y=0;
     bool focused=true,stop=false;
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+    eagler::presentation::AndroidSwapPacer swap_pacer;
+    bool previous_presented=false;
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
     touhou::input::TouchController touch;
     std::atomic<bool> background{false},transition{false},graphics_reset{false};
@@ -121,8 +125,10 @@ struct Application {
             const auto state=touch_state();
             const auto input=touch.sample(state,SDL_GetTicks(),bool(held&InFocus),bool(held&(InLeft|InRight|InUp|InDown)));
             for(int code=0;code<256;++code)if(input.keys[code])held|=input_bit(code);
+            if(eagler::touch::KeyDown('R'))held|=InRetry;
             motion=input.motion;x=int(std::lround(input.x*128));y=int(std::lround(input.y*128));
         }
+        if(eagler::touch::CapturesInput()){motion=0;return {};}
 #endif
         return out;
     }
@@ -181,6 +187,11 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
         if(arg=="--touch-config"&&i+1<argc)touch_config=argv[++i];
 #endif
         if(arg=="--high-refresh")runtime_options.limit_presentation=false;
+        if(arg=="--render-scale"&&i+1<argc){
+            const std::string_view scale=argv[++i];
+            if(scale!="1"&&scale!="2")return failure("Render scale must be 1 or 2");
+            runtime_options.render_scale=scale=="2"?2:1;
+        }
         if(arg=="--always-hitbox")runtime_options.always_hitbox=true;
         if(arg=="--no-thprac")runtime_options.thprac=false;
         if(arg=="--no-music")runtime_options.music=false;
@@ -232,6 +243,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #ifdef EAGLER_NATIVE_TOUCH
     initialize_android_touch([](float music,float effects){if(active&&active->game)active->game->set_native_volume(music,effects);});
     if(touch_config&&!eagler::touch::Configure(touch_config))return failure("Cannot load touch configuration");
+    eagler::touch::SetReplayMode(active->replay.enabled());
 #endif
 #ifdef __EMSCRIPTEN__
     EM_ASM({Module.th12Started?.();});
@@ -244,11 +256,15 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(app.graphics_reset)return failure("Graphics device was reset; reopen the game");
     if(app.transition.exchange(false)){
         app.virtual_held=app.controls=app.pulses=0;app.motion=0;app.clock.reset();
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+        app.previous_presented=false;app.swap_pacer.Reset();
+#endif
         app.touch.cancel_transient();eagler::touch::Cancel();app.game->clear_inputs(true);
         app.game->suspend_audio(app.background);
     }
     if(app.background){SDL_Delay(10);return SDL_APP_CONTINUE;}
-    const bool practice_open=app.game->host_state_values()[HostCapturing]!=0;
+    // Advanced captures game input too, but its touch toggle must stay accessible.
+    const bool practice_open=app.game->practice_menu_open();
     if(eagler::touch::SetGameState(app.touch_state().context==3,runtime_options.thprac,practice_open))app.touch.cancel_transient();
     app.game->mobile_panels(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
 #endif
@@ -258,13 +274,24 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         pacer.Wait();
     }
 #endif
-    const double now=host::seconds(),period=app.game->logical_interval();
+    const auto* keyboard=SDL_GetKeyboardState(nullptr);
+    const double period=app.game->logical_interval(
+        keyboard[SDL_SCANCODE_LCTRL]||keyboard[SDL_SCANCODE_RCTRL]||(app.virtual_held&InSkip),
+        keyboard[SDL_SCANCODE_LSHIFT]||keyboard[SDL_SCANCODE_RSHIFT]||(app.virtual_held&InFocus),
+        keyboard[SDL_SCANCODE_SPACE]);
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+    const bool swap_paced=runtime_options.limit_presentation&&period==FrameClock::interval&&
+        app.previous_presented&&app.swap_pacer.Pace60Hz(app.window);
+#else
+    constexpr bool swap_paced=false;
+#endif
+    const double now=host::seconds();
     unsigned ticks=0;
     bool draw_frame=false;
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
     const bool benchmark=app.replay.enabled();
     if(benchmark){
-        if(!app.replay.tick_due(now)){SDL_Delay(1);return SDL_APP_CONTINUE;}
+        if(!app.replay.tick_due(now,swap_paced)){SDL_Delay(1);return SDL_APP_CONTINUE;}
         ticks=1;draw_frame=true;
     }else
 #endif
@@ -273,11 +300,11 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
 #ifdef TH12_MULTIPLAYER
     if(th12::multiplayer::active)pace=[](double elapsed){return th12::multiplayer::session.network.PacedElapsed(elapsed*1000)/1000;};
 #endif
-    ticks=app.clock.advance(now,period,pace);
+    ticks=app.clock.advance(now,period,pace,swap_paced);
     const bool limited=runtime_options.limit_presentation;
     // At the normal 60 Hz game rate, submit on the callback that advances
     // the world. Independent deadlines can draw twice and skip a new world.
-    draw_frame=limited&&!pace&&period==FrameClock::interval&&app.game->draw_on_game_tick()
+    draw_frame=limited&&!pace&&period==FrameClock::interval&&(swap_paced||app.game->draw_on_game_tick())
         ?app.clock.present_after_tick(now,ticks):app.clock.present(now,limited);
     }
     if(!ticks&&!draw_frame){
@@ -307,13 +334,18 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         stop_source="menu-quit";return SDL_APP_SUCCESS;
     }
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+    app.previous_presented=draw_frame&&w>0&&h>0;
+#endif
     if(draw_frame&&w>0&&h>0){
         const double start=host::seconds();
         app.game->present(w,h);
 #ifdef EAGLER_NATIVE_TOUCH
-        eagler::touch::Render(app.window);
+        const bool submitted_frame=eagler::touch::Present(app.window);
+#else
+        const bool submitted_frame=SDL_GL_SwapWindow(app.window);
 #endif
-        if(!SDL_GL_SwapWindow(app.window))return failure(SDL_GetError());
+        if(!submitted_frame)return failure(SDL_GetError());
         const double submitted=host::seconds()-start;
         app.game->presented(submitted*1000);
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
@@ -337,7 +369,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     }
 #endif
 #ifndef __EMSCRIPTEN__
-    SDL_Delay(1);
+    if(!draw_frame||!eagler::presentation::SwapPacesFrames(app.window))SDL_Delay(1);
 #endif
     return SDL_APP_CONTINUE;
 }
@@ -349,6 +381,13 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     }
     if(event->type==SDL_EVENT_RENDER_DEVICE_RESET){app.graphics_reset=true;return SDL_APP_CONTINUE;}
     if(app.game&&eagler::touch::ProcessEvent(*event,touch_pointer))return SDL_APP_CONTINUE;
+    if(event->type==SDL_EVENT_FINGER_CANCELED||event->type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED||
+       event->type==SDL_EVENT_WINDOW_FOCUS_LOST){
+        app.touch.cancel_transient();eagler::touch::Cancel();app.motion=0;
+    }
+    if(event->type==SDL_EVENT_KEY_DOWN&&event->key.key==SDLK_AC_BACK&&!event->key.repeat){
+        app.pulses|=InPause;return SDL_APP_CONTINUE;
+    }
 #endif
     switch(event->type){
     case SDL_EVENT_QUIT:

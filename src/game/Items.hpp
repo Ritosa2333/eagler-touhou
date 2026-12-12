@@ -160,6 +160,7 @@ struct RewardDelta {
 RewardDelta difference(const ResourceState& before, const ResourceState& after);
 void smallPower(ResourceState& resources);
 RewardDelta collectOrdinary(ResourceState& resources, const Entity& item, const PlayerView& player);
+int aggregateDisplayedScore(int pointValue, int kind, int bucketA, int bucketB, float multiplier);
 RewardDelta collectAggregate(ResourceState& resources, const Entity& item);
 struct DeathDropPlan {
   RewardDelta immediate{};
