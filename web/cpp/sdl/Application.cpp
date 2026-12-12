@@ -1039,6 +1039,9 @@ int run(){
         return 1;
     }
     th11_always_hitbox(config.always_hitbox);
+#ifdef __ANDROID__
+    app.graphics.backend.display_timing.SetEnabled(!config.logic_only&&(!config.playback()||config.pace_replay));
+#endif
     int result=0;
     if(!config.playback()){
         th11_loop_start();
@@ -1070,6 +1073,7 @@ int run(){
     }else result=run_replay();
 #ifdef __ANDROID__
     lifecycle.Stop();
+    app.graphics.backend.display_timing.SetEnabled(false);
     eagler::touch::Shutdown();
 #endif
 #ifdef TH_ENABLE_THPRAC

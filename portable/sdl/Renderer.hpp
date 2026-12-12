@@ -1,6 +1,9 @@
 #pragma once
 #include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidDisplayTiming.hpp>
+#endif
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
 #include <array>
@@ -28,6 +31,9 @@ struct State {
 class Renderer : public StateCommands {
 public:
     using Resolve=Surface(*)(void*,u32);
+#ifdef __ANDROID__
+    eagler::presentation::AndroidDisplayTiming display_timing;
+#endif
     Statistics stats{};State state{};bool defer=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize(bool unsynchronized=false);void flush();void discard();bool commit();

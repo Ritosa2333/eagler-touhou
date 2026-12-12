@@ -329,11 +329,18 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
      GL_COLOR_BUFFER_BIT,GL_NEAREST);
  drawState=DrawStateCache{};
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+ display_timing.BeforeSwap(window);
+#endif
  eagler::touch::Render(window);
  // The shared UI uses its own program, vertex array and texture bindings.
  currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
 #endif
- if(!SDL_GL_SwapWindow(window)){
+ const bool presented=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+ display_timing.AfterSwap(presented);
+#endif
+ if(!presented){
   failure=SDL_GetError();
   return false;
  }
