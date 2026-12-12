@@ -3,7 +3,9 @@ import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
-import {CHINESE_STORY_PATH,MUSIC_ROOM_FILES} from '../../ports/th02/web/managed-data.mjs';
+// The self-host publisher validates prepared DATA without a ports checkout.
+const CHINESE_STORY_PATH='native/content/chinese-story-v1.pack';
+const MUSIC_ROOM_FILES=['music-room.en.pack','music-room.zh-Hans.pack','music-room.zh-Hant.pack'];
 const arg=name=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3);
 if(!arg('original')||!arg('output'))throw Error('Use --original=PREPARED_CONTENT_ROOT --output=DIR');
 const original=resolve(arg('original')),output=resolve(arg('output'));
