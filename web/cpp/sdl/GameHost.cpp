@@ -9,6 +9,7 @@
 #if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
+#include <eagler/input/LauncherKeyboard.hpp>
 #ifdef __ANDROID__
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -50,7 +51,7 @@ EM_JS(int, th10_keyboard_gamepad_dpad, (), {
 #else
 static int th10_browser_keyboard(){return 0;}
 static int th10_save_language_chinese(){return desktop::chinese_saves();}
-static void th10_reset_browser_keyboard(){}
+static void th10_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
 static int th10_keyboard_gamepad_dpad(){return 0;}
 #endif
 extern "C" {
@@ -89,9 +90,6 @@ void poll_controllers(InputSnapshot& input){for(u32 i=0;i<2;i++){auto* p=control
 }}
 struct Key {
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
-#ifndef __EMSCRIPTEN__
-    bool pressed=false;
-#endif
 };
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
@@ -153,12 +151,8 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
 #ifndef __EMSCRIPTEN__
         desktop::handle_event(event);
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-            SDL_ResetKeyboard();
-            for(auto& key:keyboard_map)key.pressed=false;
-        }
-        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
-            for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+        eagler::input::Keyboard().Handle(event);
 #endif
 #ifdef TH_ENABLE_THPRAC
         ThpracUi::process_event(event);
@@ -173,22 +167,13 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(app->room_preview)app->state.inactive_frames=0;
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
-    const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
-#ifdef EAGLER_WEB_ROOM_HUD
-    const bool chatTyping=eagler::overlay::RoomChatCapturesKeyboard();
+    bool chatTyping = false;
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+    chatTyping = eagler::overlay::RoomChatCapturesKeyboard();
 #endif
-#if defined(__ANDROID__) || defined(_WIN32)
-    if(eagler::overlay::RoomChatCapturesKeyboard())physical=nullptr;
-#endif
-    for(auto& k:keyboard_map){
-        bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
-#ifdef EAGLER_WEB_ROOM_HUD
-        if(chatTyping)down=false;
-#endif
-#ifndef __EMSCRIPTEN__
-        down=down||k.pressed;
-        k.pressed=false;
-#endif
+    const bool* physical=eagler::input::GameplayKeys(chatTyping || th10_browser_keyboard());
+    for(const auto& k:keyboard_map){
+        const bool down=!chatTyping && (k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]));
         if(down)key(snapshot,k.scan,k.vk);
     }
     const int keyboardDpad=th10_keyboard_gamepad_dpad();if(keyboardDpad&1)key(snapshot,0xc8,38);if(keyboardDpad&2)key(snapshot,0xd0,40);if(keyboardDpad&4)key(snapshot,0xcb,37);if(keyboardDpad&8)key(snapshot,0xcd,39);
