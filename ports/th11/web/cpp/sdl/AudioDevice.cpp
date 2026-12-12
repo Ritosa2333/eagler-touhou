@@ -26,6 +26,9 @@
 #include <cstdio>
 #include <cerrno>
 #include <eagler/audio/WebSfx.hpp>
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <eagler/audio/SdlStreamLock.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th11::sdl {
@@ -89,7 +92,13 @@ struct AudioDevice::Impl {
     bool attach(Voice& v){if(ma_sound_init_from_data_source(&engine,&v.decoder,MA_SOUND_FLAG_NO_SPATIALIZATION,nullptr,&v.sound)!=MA_SUCCESS)return false;v.attached=true;return true;}
     Voice* voice(u32 n){return n&&n<=sounds.size()?sounds[n-1].get():nullptr;}
 };
-AudioDevice::AudioDevice():impl(std::make_unique<Impl>()){}
+AudioDevice::AudioDevice():impl(std::make_unique<Impl>()){
+#ifndef __EMSCRIPTEN__
+    const auto volume=eagler::audio::LauncherVolume::Read();
+    impl->music_gain=volume.music;
+    impl->effects_gain=volume.effects;
+#endif
+}
 AudioDevice::~AudioDevice()=default;
 void AudioDevice::close(){effects.reset();impl=std::make_unique<Impl>();}
 bool AudioDevice::initialize(GameResources& resources){

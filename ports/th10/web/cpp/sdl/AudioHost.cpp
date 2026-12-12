@@ -41,6 +41,7 @@
 #include "MusicLayout.hpp"
 #include <eagler/audio/WebSfx.hpp>
 #ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 #endif
 namespace web_sfx = eagler::audio::web_sfx;
@@ -77,7 +78,7 @@ struct Host {
     u32 next=1,next_event=1;uint64_t millis=1000;ma_engine engine{};
     SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,refilling=true;
 #ifndef __EMSCRIPTEN__
-    float music_gain=1,effects_gain=1;
+    eagler::audio::LauncherVolume volume=eagler::audio::LauncherVolume::Read();
 #endif
     // TH07's web queue policy: bounded 1024-frame work slices, hysteresis.
     static constexpr int chunk=1024,low=2048,high=3072;
@@ -161,7 +162,7 @@ struct Host {
 #ifndef __EMSCRIPTEN__
         // NotifiedSoundStream requests CTRLPOSITIONNOTIFY (0x100); static
         // sound effects do not. Keep host gains separate from game settings.
-        gain*=b.flags&0x100?music_gain:effects_gain;
+        gain*=b.flags&0x100?volume.music:volume.effects;
 #endif
         ma_sound_set_volume(&b.sound,gain);
         ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);
@@ -349,7 +350,7 @@ EXPORT("sdl_audio_pump") void sdl_audio_pump(){host.pump();}
 #ifndef __EMSCRIPTEN__
 void sdl_master_volume(float music,float effects){
     eagler::audio::SdlStreamLock lock(host.stream);
-    host.music_gain=std::clamp(music,0.f,1.f);host.effects_gain=std::clamp(effects,0.f,1.f);
+    host.volume={std::clamp(music,0.f,1.f),std::clamp(effects,0.f,1.f)};
     for(auto& object:host.objects)host.controls(*object.second);
 }
 #endif

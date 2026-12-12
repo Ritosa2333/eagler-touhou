@@ -106,6 +106,8 @@ class DesktopGameSession {
         ),
         workingDirectory: saves.path,
         environment: {
+          'EAGLER_BGM_VOLUME': '${preferences['bgmVolume'] ?? 100}',
+          'EAGLER_SFX_VOLUME': '${preferences['sfxVolume'] ?? 100}',
           'EAGLER_KEYBOARD': keyboard,
           for (final (seat, binding) in gamepads.indexed)
             'EAGLER_PAD_$seat': binding.isEmpty ? 'none' : binding,

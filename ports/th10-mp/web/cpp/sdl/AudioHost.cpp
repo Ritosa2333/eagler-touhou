@@ -41,6 +41,7 @@
 #include "MusicLayout.hpp"
 #include <eagler/audio/WebSfx.hpp>
 #ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 #endif
 namespace web_sfx = eagler::audio::web_sfx;
@@ -76,8 +77,8 @@ struct Host {
     std::vector<th10::browser::Audio*> owners;
     u32 next=1,next_event=1;uint64_t millis=1000;ma_engine engine{};
     SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,refilling=true;
-#ifdef __ANDROID__
-    float effects_gain=1;
+#ifndef __EMSCRIPTEN__
+    eagler::audio::LauncherVolume volume=eagler::audio::LauncherVolume::Read();
 #endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // Browser suspension and Replay output suppression are independent
@@ -109,9 +110,6 @@ struct Host {
         // short gain ramp to the game's own fades.
         cfg.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&cfg,&engine)!=MA_SUCCESS){error=1;return false;}
-#ifdef __ANDROID__
-        ma_engine_set_volume(&engine,effects_gain);
-#endif
         // SDL Emscripten doubles this request to a 2048-frame output block.
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
         SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
@@ -180,7 +178,12 @@ struct Host {
         web_sfx::volume(&b,std::pow(10.f,float(b.volume)/2000.f));
         web_sfx::pan(&b,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
         web_sfx::speed(&b,float(b.frequency)/std::max(1u,read32(b.format.data()+4)));
-        ma_sound_set_volume(&b.sound,std::pow(10.f,float(b.volume)/2000.f));
+        float gain=std::pow(10.f,float(b.volume)/2000.f);
+#ifndef __EMSCRIPTEN__
+        // Only the music stream requests CTRLPOSITIONNOTIFY.
+        gain*=b.flags&0x100?volume.music:volume.effects;
+#endif
+        ma_sound_set_volume(&b.sound,gain);
         ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);
         ma_sound_set_pan(&b.sound,b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f);
         ma_sound_set_pitch(&b.sound,float(b.frequency)/std::max(1u,read32(b.format.data()+4)));
@@ -501,10 +504,10 @@ bool musicClose(void* user){delete static_cast<MusicFile*>(user);return true;}
 extern "C" SDL_IOStream* th10_music_stream(){SDL_IOStreamInterface iface{};SDL_INIT_INTERFACE(&iface);iface.size=musicSize;iface.seek=musicSeek;iface.read=musicRead;iface.close=musicClose;auto* f=new MusicFile();music_streams.push_back(f);auto* io=SDL_OpenIO(&iface,f);if(!io){music_streams.pop_back();delete f;}return io;}
 extern "C" EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 enabled){music_enabled=enabled!=0;}
 #ifdef __ANDROID__
-extern "C" void sdl_room_volume(float,float effects){
+extern "C" void sdl_room_volume(float music,float effects){
     eagler::audio::SdlStreamLock lock(host.stream);
-    host.effects_gain=std::clamp(effects,0.f,1.f);
-    if(host.ready)ma_engine_set_volume(&host.engine,host.effects_gain);
+    host.volume={std::clamp(music,0.f,1.f),std::clamp(effects,0.f,1.f)};
+    for(auto& object:host.objects)host.controls(*object.second);
 }
 #endif
 extern "C" EAGLER_WASM_EXPORT("sdl_ogg_decode_mode") void sdl_ogg_decode_mode(u32 full){ogg_full=full!=0;}

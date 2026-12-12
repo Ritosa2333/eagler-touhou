@@ -16,6 +16,7 @@
 #include "RuntimePath.hpp"
 #ifndef __EMSCRIPTEN__
 #include "../../../desktop/Host.hpp"
+#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #ifdef __ANDROID__
@@ -181,8 +182,8 @@ namespace th09::sdl {
 static std::string host_archive;
 static std::string host_save_root;
 static bool launch_music_enabled = true;
-#ifdef EAGLER_NATIVE_TOUCH
-static float touch_music_gain = 1, touch_effects_gain = 1;
+#ifndef __EMSCRIPTEN__
+static auto launcher_volume=eagler::audio::LauncherVolume::Read();
 #endif
 
 void set_launch_resources(std::string archive, std::string save, bool music_enabled) {
@@ -547,9 +548,8 @@ const char* archive = runtime_path("/th09.dat");
         audio.music_enabled=host_music_enabled&&settings.music_mode!=0;
         audio.effects.enabled=settings.effects!=0;
         audio.effects.master_volume=settings.sound_volume;
-#ifdef EAGLER_NATIVE_TOUCH
-        audio.music_volume=int(std::lround(audio.music_volume*touch_music_gain));
-        audio.effects.master_volume=int(std::lround(audio.effects.master_volume*touch_effects_gain));
+#ifndef __EMSCRIPTEN__
+        audio.set_master_volume(launcher_volume.music,launcher_volume.effects);
 #endif
         audio.refresh_volume();
     }
@@ -1018,8 +1018,7 @@ void sample_keys(u16 (&out)[3]){
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(float music, float effects) {
-    touch_music_gain=music;
-    touch_effects_gain=effects;
+    launcher_volume={music,effects};
     if(probe)probe->title_configuration();
 }
 #endif
