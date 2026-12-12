@@ -19,8 +19,10 @@ extension _RoomHandoff on RoomController {
           if (_takingGameRoom) {
             _handoffDeadline = Timer(const Duration(seconds: 6), () {
               _takingGameRoom = false;
-              if (_channel == null)
+              _handoffChat = null;
+              if (_channel == null) {
                 _interrupted(_epoch, RoomProblem.disconnected);
+              }
             });
           }
         }
@@ -29,7 +31,11 @@ extension _RoomHandoff on RoomController {
           _handoffDeadline?.cancel();
           _takingGameRoom = false;
           _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
-          if (!_gameOwnsRoom && _channel == null) {
+          final pending = _handoffChat;
+          _handoffChat = null;
+          if (_gameOwnsRoom && pending != null && snapshot?.serial == serial) {
+            _send(pending);
+          } else if (!_gameOwnsRoom && _channel == null) {
             _interrupted(_epoch, RoomProblem.disconnected);
           }
         }

@@ -254,14 +254,27 @@ void main() {
     connection.events.add(offer);
     await Future<void>.delayed(Duration.zero);
     expect(toGame.single, offer);
+    connection.closeCode = 4008;
+    connection.closeReason = 'room handed off';
+    await connection.events.close();
+    expect(room.connected, isTrue);
+    expect(room.chat.phrase('wait', 5), isTrue);
+    expect(toGame.single, offer);
+    await fromGame({
+      'type': 'room-handoff-result',
+      'ok': true,
+      'owner': 'game',
+      'serial': 4,
+    });
+    expect(toGame.single, offer);
     await fromGame({
       'type': 'room-handoff-result',
       'ok': true,
       'owner': 'game',
       'serial': 5,
     });
-    expect(room.chat.phrase('wait', 5), isTrue);
     await Future<void>.delayed(Duration.zero);
+    expect(toGame, hasLength(2));
     expect(toGame.last, {'type': 'quick-chat', 'phrase': 'wait', 'serial': 5});
     await fromGame({
       'type': 'quick-chat',
@@ -277,10 +290,6 @@ void main() {
     recovered.events.onListen = reconnected.complete;
     addTearDown(recovered.events.close);
     connection.successor = recovered;
-    connection.closeCode = 4008;
-    connection.closeReason = 'room handed off';
-    await connection.events.close();
-    expect(room.connected, isTrue);
     room.gameReturned(4);
     expect(
       connection.sent.where((row) => row['type'] == 'run-returned'),

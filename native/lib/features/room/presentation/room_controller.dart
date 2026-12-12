@@ -72,6 +72,7 @@ class RoomController extends ChangeNotifier {
   bool _supportsHandoff = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
+  Map<String, Object>? _handoffChat;
   Timer? _handoffDeadline;
 
   late final chat = RoomChat(
@@ -147,6 +148,7 @@ class RoomController extends ChangeNotifier {
     _gameSerial = null;
     _takingGameRoom = false;
     _gameOwnsRoom = false;
+    _handoffChat = null;
     _handoffDeadline?.cancel();
     _gamePort.observe(null);
     if (returned) gameReturned(serial);
@@ -471,6 +473,17 @@ class RoomController extends ChangeNotifier {
       return true;
     }
     final channel = _channel;
+    // Relay can close the old socket before the game has forwarded its
+    // acknowledgement. Hold only an unsent chat for this run, never replay
+    // commands that may already have reached the room.
+    if (_takingGameRoom &&
+        channel?.isOpen != true &&
+        value['serial'] == _gameSerial &&
+        (value['type'] == 'free-chat' || value['type'] == 'quick-chat')) {
+      if (_handoffChat != null) return false;
+      _handoffChat = value;
+      return true;
+    }
     if (!connected || channel == null || !channel.isOpen) return false;
     _phase = _phase.withNotice(null);
     try {
@@ -486,6 +499,7 @@ class RoomController extends ChangeNotifier {
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;
+    _handoffChat = null;
     ++_epoch;
     _connecting = false;
     _deadline?.cancel();
