@@ -16,6 +16,7 @@ const inputs = [
   ['shell.mjs', resolve(root, 'sdl-runtime/managed.mjs')],
   ['managed.css', resolve(root, 'sdl-runtime/managed.css')],
   ...['keyboard.mjs', 'directory-keyboard.mjs', 'shared-netplay.mjs', 'spectator-timeline.mjs', 'spectator-timeline-view.mjs', 'spectator-tape.mjs', 'motion-replay.mjs', 'auto-replay.mjs', 'replay-player.mjs', 'th09-replay-upload.mjs', 'startup-branding.mjs'].map(name => [name, resolve(root, 'sdl-runtime', name)]),
+  ['room-hud-bridge.mjs',resolve(common,'browser/room-hud-bridge.mjs')],
   ['playback-clock.mjs', resolve(common, 'browser/playback-clock.mjs')],
   ['competition-replay-upload.mjs',resolve(common,'browser/competition-replay-upload.mjs')],
   ['competition.mjs',resolve(common,'contracts/competition.mjs')],
@@ -35,6 +36,7 @@ if (build.kind !== 'th09-native-web-release-candidate' || build.sha256 !== sha25
 }
 const exports = new Set(WebAssembly.Module.exports(new WebAssembly.Module(wasm)).map(entry => entry.name));
 const required = [
+  'eagler_room_hud_open','eagler_room_hud_buffer',
   'th09_peer_url_buffer', 'th09_peer_spectator_id_buffer', 'th09_peer_packet_buffer',
   'th09_peer_error', 'th09_peer_connect', 'th09_peer_connect_spectator',
   'th09_peer_state', 'th09_peer_send', 'th09_peer_has_spectators',

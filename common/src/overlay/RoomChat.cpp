@@ -16,42 +16,50 @@ RoomChatTransport transport;
 RoomChatView view;
 std::optional<MatchStats> matchStats;
 SDL_Window* window = nullptr;
-std::optional<SDL_FingerID> finger;
+std::optional<std::pair<SDL_TouchID, SDL_FingerID>> finger;
+std::optional<SDL_MouseID> mouse;
 std::string font;
-std::array<char, 513> draft{};
+ChatComposer composer;
 HudRect canvas;
 ChatHudHitboxes hits;
 float inset = 0, scale = 1;
-bool attempted = false, chatAvailable = false, expanded = false, editing = false, returnRequested = false;
+bool attempted = false, chatAvailable = false, expanded = false, returnRequested = false;
+
+bool HitsChat(float x, float y) {
+    return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y);
+}
+
+void CancelInput() {
+    finger.reset();
+    mouse.reset();
+    composer.editing = false;
+    overlay.SuspendInput();
+}
 
 void Send(RoomChatAction action, std::string_view value) {
     if (view.round && transport.send) transport.send(view.round,action,value);
 }
 
-void Picker(float width, float density) {
-    static constexpr std::array<std::string_view, 6> presets{
-        "wait", "follow-me", "spread-out", "stop-fire", "nice", "last-game"
-    };
-    for (std::size_t i = 0; i < presets.size(); ++i) {
-        if (i % 3) ImGui::SameLine();
+const auto& CurrentPhrase(unsigned slot) {
+    const auto index = composer.Index(slot);
+    if (!composer.page && slot < view.favorites.size() && !view.favorites[slot].empty()) {
         const auto it = std::find_if(quickPhrases.begin(),quickPhrases.end(),
-            [i](const auto& phrase) {return phrase.id == presets[i];});
-        if (it != quickPhrases.end() && ImGui::Button(it->text.data(),{width / 3 - 6 * density,23 * density}))
-            Send(RoomChatAction::Quick,it->id);
+            [slot](const auto& phrase) {return phrase.id == view.favorites[slot];});
+        if (it != quickPhrases.end()) return *it;
     }
-    editing = false;
-    if (view.canSendFreeChat) {
-        ImGui::SetNextItemWidth(width - 52 * density);
-        const bool submitted = ImGui::InputTextWithHint("##room-message","输入消息",
-            draft.data(),draft.size(),ImGuiInputTextFlags_EnterReturnsTrue);
-        editing = ImGui::IsItemActive();
-        ImGui::SameLine();
-        if ((ImGui::SmallButton("发送") || submitted) && draft[0]) {
-            Send(RoomChatAction::Free,draft.data());
-            draft.fill(0);
-        }
-    }
-    if (ImGui::SmallButton("回房")) returnRequested = true;
+    return quickPhrases[index];
+}
+
+void ChoosePhrase(unsigned slot) {
+    if (composer.Index(slot) < quickPhrases.size()) Send(RoomChatAction::Quick,CurrentPhrase(slot).id);
+}
+
+void Picker(float width, float density) {
+    const auto action = composer.Draw(width,density,view.canSendFreeChat,quickPhrases.size(),
+        [](unsigned index){ return composer.page ? quickPhrases[index].text : CurrentPhrase(index).text; });
+    if (action.returnToRoom) returnRequested = true;
+    if (action.slot >= 0) ChoosePhrase(static_cast<unsigned>(action.slot));
+    if (!action.text.empty()) Send(RoomChatAction::Free,action.text);
 }
 
 void Draw() {
@@ -67,7 +75,7 @@ void Draw() {
         scale,view.messages,overlay.BoldFont(),expanded,Picker);
     if (hits.togglePressed) {
         expanded = !expanded;
-        if (!expanded) { editing = false; chat.ResetScroll(); }
+        if (!expanded) { composer.editing = false; chat.ResetScroll(); }
     }
 }
 
@@ -88,28 +96,28 @@ void DetachRoomChat() {
     window = nullptr;
     overlay.Close();
     finger.reset();
+    mouse.reset();
     hits = {};
-    draft.fill(0);
+    composer = {};
     view = {};
     matchStats.reset();
-    attempted = chatAvailable = expanded = editing = returnRequested = false;
+    attempted = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
 }
 
 void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     const bool available = transport.poll && transport.poll(view);
     if (chatAvailable && !available) {
-        expanded = editing = false;
+        expanded = false;
         hits = {};
-        finger.reset();
-        overlay.SuspendInput();
+        CancelInput();
     }
     chatAvailable = available;
     if (!chatAvailable && !matchStats) return;
     if (!window) {
         if (attempted) return;
         attempted = true;
-        std::string glyphs = "观战回房输入消息发送";
+        std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言";
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
         if (!overlay.Open(owner,font,glyphs,true)) return;
         window = owner;
@@ -125,22 +133,50 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
     if (!window || !chatAvailable) return false;
-    if (event.type == SDL_EVENT_KEY_UP && event.key.scancode == SDL_SCANCODE_LALT) {
+    const auto id = SDL_GetWindowID(window);
+    if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
+        event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
+        CancelInput();
+        return false;
+    }
+    if (event.type == SDL_EVENT_KEY_UP &&
+        (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
         expanded = !expanded;
-        if (!expanded) editing = false;
+        if (!expanded) CancelInput();
         return true;
+    }
+    if (expanded && !composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
+        const auto key = event.key.scancode;
+        if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT) {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                if (key == SDL_SCANCODE_LEFT && composer.page) --composer.page;
+                if (key == SDL_SCANCODE_RIGHT && composer.page * ChatComposer::slots < quickPhrases.size())
+                    ++composer.page;
+            }
+            return true;
+        }
+        if (key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_9) {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+                ChoosePhrase(static_cast<unsigned>(key - SDL_SCANCODE_1));
+            return true;
+        }
+        if (key == SDL_SCANCODE_ESCAPE && event.type == SDL_EVENT_KEY_DOWN) {
+            expanded = false;
+            CancelInput();
+            return true;
+        }
     }
     if (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_UP ||
         event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_CANCELED) {
+        if ((event.tfinger.windowID && event.tfinger.windowID != id) || event.tfinger.touchID == SDL_MOUSE_TOUCHID)
+            return false;
         int width = 0, height = 0;
         if (!SDL_GetWindowSize(window,&width,&height)) return false;
         const float x = event.tfinger.x * width, y = event.tfinger.y * height;
-        if (event.type == SDL_EVENT_FINGER_DOWN && !finger &&
-            (hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y)))
-            finger = event.tfinger.fingerID;
-        if (finger != event.tfinger.fingerID) return false;
+        const auto contact = std::pair{event.tfinger.touchID,event.tfinger.fingerID};
+        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && HitsChat(x,y)) finger = contact;
+        if (finger != contact) return false;
         SDL_Event pointer{};
-        const auto id = SDL_GetWindowID(window);
         if (event.type == SDL_EVENT_FINGER_MOTION) {
             pointer.type = SDL_EVENT_MOUSE_MOTION;
             pointer.motion.windowID = id;
@@ -156,16 +192,56 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         }
         return overlay.HandleEvent(pointer);
     }
-    if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
-        event.type == SDL_EVENT_MOUSE_BUTTON_UP || event.type == SDL_EVENT_MOUSE_WHEEL) {
+    if (event.type == SDL_EVENT_MOUSE_MOTION) {
+        const auto& move = event.motion;
+        if (finger || move.windowID != id || move.which == SDL_TOUCH_MOUSEID ||
+            (mouse && mouse != move.which)) return false;
         overlay.HandleEvent(event);
-        float x = 0, y = 0;
-        SDL_GetMouseState(&x, &y);
-        return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y);
+        return mouse.has_value() || HitsChat(move.x,move.y);
     }
-    return editing && overlay.HandleEvent(event);
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        const auto& button = event.button;
+        if (finger || button.windowID != id || button.which == SDL_TOUCH_MOUSEID || button.button != SDL_BUTTON_LEFT)
+            return false;
+        if (mouse && mouse != button.which) return false;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && HitsChat(button.x,button.y)) mouse = button.which;
+        const bool owned = mouse.has_value();
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) mouse.reset();
+        overlay.HandleEvent(event);
+        return owned;
+    }
+    if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+        const auto& wheel = event.wheel;
+        return wheel.windowID == id && HitsChat(wheel.mouse_x,wheel.mouse_y) && overlay.HandleEvent(event);
+    }
+    return composer.editing && overlay.HandleEvent(event);
 }
 
-bool RoomChatCapturesKeyboard() { return editing; }
+#ifdef EAGLER_WEB_ROOM_HUD
+bool RoomChatExpanded() { return expanded; }
+
+// The launcher can own contacts before they reach SDL. Keep its finger IDs
+// separate from contacts reported directly by the canvas.
+constexpr SDL_TouchID browserForwardedTouch = static_cast<SDL_TouchID>(-3);
+
+bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y) {
+    if (!window || !chatAvailable || type > 2) return false;
+    constexpr SDL_EventType events[]{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION,SDL_EVENT_FINGER_UP};
+    SDL_Event event{};
+    event.tfinger.type = events[type];
+    event.tfinger.windowID = SDL_GetWindowID(window);
+    event.tfinger.touchID = browserForwardedTouch;
+    event.tfinger.fingerID = static_cast<SDL_FingerID>(id);
+    event.tfinger.x = x;
+    event.tfinger.y = y;
+    return HandleRoomChatEvent(event);
+}
+
+void CancelBrowserRoomTouch() {
+    if (finger && finger->first == browserForwardedTouch) CancelInput();
+}
+#endif
+
+bool RoomChatCapturesKeyboard() { return composer.editing; }
 bool TakeRoomReturnRequest() { return std::exchange(returnRequested,false); }
 }

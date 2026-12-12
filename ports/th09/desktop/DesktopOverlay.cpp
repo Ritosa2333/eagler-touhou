@@ -47,8 +47,8 @@ ConnectionStatus connectionStatus;
 std::optional<MatchStats> matchStats;
 using ChatLine = eagler::overlay::ChatHudMessage;
 std::vector<ChatLine> gameChat;
-bool editingChat = false, pointerPressed = false;
-std::array<char,2001> hudDraft{};
+bool pointerPressed = false;
+eagler::overlay::ChatComposer composer;
 using Bounds = eagler::overlay::HudRect;
 Bounds canvas, chatPanel, chatHistory, switchButton, chatToggle;
 std::optional<SDL_FingerID> chatFinger;
@@ -88,8 +88,6 @@ std::string directPort;
 bool directPage = false;
 constexpr std::array<const char*, 4> startupRouteLabels{"自动", "直连 / NAT4", "Swarm", "TURN"};
 unsigned completed = 0, total = 0;
-constexpr unsigned phrasesPerPage = 9;
-unsigned phrasePage = 0;
 bool visible = false, recovering = false, escapeAvailable = false;
 bool escapeRequest = false, returnRequest = false, cursorWasVisible = false;
 bool cursorOwned = false, routeSwitchAvailable = false, routeSwitchRequest = false;
@@ -140,7 +138,7 @@ void hide() {
     accountForm.reset();
     lobbyGui.SuspendInput();
     visible = false;
-    editingChat = false;
+    composer.editing = false;
     chatPanel = chatHistory = {};
     gameChatHud.ResetScroll();
     chatFinger.reset();
@@ -210,14 +208,8 @@ void updateGameChat() {
     }
 }
 
-constexpr unsigned phrasePages = (th09::desktop::quickPhrases.size() + phrasesPerPage - 1) / phrasesPerPage;
-
-unsigned phraseIndex(unsigned slot) {
-    return (phrasePage ? phrasePage - 1 : 0) * phrasesPerPage + slot;
-}
-
 void choosePhrase(unsigned slot) {
-    const auto index = phraseIndex(slot);
+    const auto index = composer.Index(slot);
     if (index >= th09::desktop::quickPhrases.size()) return;
     const auto& phrase = th09::desktop::quickPhrases[index];
 #if TH09_NATIVE_ROOM_TEST
@@ -272,91 +264,20 @@ void drawMatchStats(ImDrawList& draw, float left, float scale) {
     if (stats) eagler::overlay::DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,lobbyGui.BoldFont());
 }
 
-void drawPhraseLabel(unsigned key, std::string_view text, float scale) {
-    const auto start = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
-    const auto* font = ImGui::GetFont();
-    const float size = ImGui::GetFontSize();
-    const float y = start.y + (end.y - start.y - size) * .5f;
-    const float keyX = start.x + 5 * scale, keyWidth = 15 * scale;
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled({keyX,y - scale},{keyX + keyWidth,y + size + scale},IM_COL32(0,0,0,58),3 * scale);
-    const char digit = static_cast<char>('0' + key);
-    const float digitWidth = font->CalcTextSizeA(size,FLT_MAX,0,&digit,&digit + 1).x;
-    draw->AddText(font,size,{keyX + (keyWidth - digitWidth) * .5f,y},IM_COL32(217,229,244,255),
-        &digit,&digit + 1);
-
-    const float textX = keyX + keyWidth + 5 * scale, textRight = end.x - 4 * scale;
-    if (textRight <= textX || text.empty()) return;
-    const auto* begin = text.data();
-    const auto* textEnd = begin + text.size();
-    const auto color = ImGui::GetColorU32(ImGuiCol_Text);
-    draw->PushClipRect({textX,start.y},{textRight,end.y},true);
-    if (font->CalcTextSizeA(size,FLT_MAX,0,begin,textEnd).x <= textRight - textX) {
-        draw->AddText(font,size,{textX,y},color,begin,textEnd);
-    } else {
-        const float dotsWidth = font->CalcTextSizeA(size,FLT_MAX,0,"...").x;
-        const char* cut = begin;
-        const auto width = font->CalcTextSizeA(size,std::max(0.f,textRight - textX - dotsWidth),0,begin,textEnd,&cut).x;
-        if (cut != begin) draw->AddText(font,size,{textX,y},color,begin,cut);
-        draw->AddText(font,size,{textX + width,y},color,"...");
-    }
-    draw->PopClipRect();
-}
-
 void drawChatPicker(float width, float scale) {
-    const bool favorites = !phrasePage;
-    const auto selected = ImGui::GetStyle().Colors[ImGuiCol_ButtonHovered];
-    if (favorites) ImGui::PushStyleColor(ImGuiCol_Button,selected);
-    if (ImGui::SmallButton("常用")) phrasePage = 0;
-    if (favorites) ImGui::PopStyleColor();
-    ImGui::SameLine();
-    if (!favorites) ImGui::PushStyleColor(ImGuiCol_Button,selected);
-    const bool all = ImGui::SmallButton("全部");
-    if (!favorites) ImGui::PopStyleColor();
-    if (all && !phrasePage) phrasePage = 1;
-    if (phrasePage) {
-        ImGui::SameLine();
-        if (ImGui::SmallButton("<") && phrasePage > 1) --phrasePage;
-        ImGui::SameLine();
-        ImGui::Text("%u / %u",phrasePage,phrasePages);
-        ImGui::SameLine();
-        if (ImGui::SmallButton(">") && phrasePage < phrasePages) ++phrasePage;
-    }
-    ImGui::SameLine(width - ImGui::GetStyle().WindowPadding.x - ImGui::CalcTextSize("回房").x -
-        2 * ImGui::GetStyle().FramePadding.x);
-    if (ImGui::SmallButton("回房")) returnRequest = true;
-    const float cellWidth = (width - 22 * scale) / 3;
-    for (unsigned slot = 0; slot < phrasesPerPage; ++slot) {
-        const auto index = phraseIndex(slot);
-        if (index >= th09::desktop::quickPhrases.size()) break;
-        if (slot % 3) ImGui::SameLine();
-        const auto label = th09::desktop::quickPhrases[index].text;
-        ImGui::PushID(static_cast<int>(slot));
-        if (ImGui::Button("##phrase",{cellWidth,27 * scale})) choosePhrase(slot);
-        drawPhraseLabel(slot + 1,label,scale);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%.*s",static_cast<int>(label.size()),label.data());
-        ImGui::PopID();
-    }
-    if (field(snapshot,"registered",false) || previewEnabled()) {
-        ImGui::SetNextItemWidth(-50 * scale);
-        const bool submitted = ImGui::InputTextWithHint("##hud-message","输入消息",hudDraft.data(),hudDraft.size(),
-            ImGuiInputTextFlags_EnterReturnsTrue);
-        editingChat = ImGui::IsItemActive();
-        ImGui::SameLine();
-        if ((ImGui::SmallButton("发送") || submitted) && hudDraft[0]) {
+    const auto result = composer.Draw(width,scale,field(snapshot,"registered",false) || previewEnabled(),
+        th09::desktop::quickPhrases.size(),[](unsigned index){ return th09::desktop::quickPhrases[index].text; });
+    if (result.returnToRoom) returnRequest = true;
+    if (result.slot >= 0) choosePhrase(static_cast<unsigned>(result.slot));
+    if (result.text.empty()) return;
 #if TH09_NATIVE_ROOM_TEST
-            if (preview.enabled) {
-                if (preview.messages.size() == 5) preview.messages.erase(preview.messages.begin());
-                preview.messages.push_back({preview.name.data(),hudDraft.data()});
-            } else
-#endif
-                send({{"type","free-chat"},{"text",hudDraft.data()},{"serial",field(room(),"startSerial",0u)}});
-            hudDraft.fill('\0');
-        }
-    } else {
-        editingChat = false;
-        ImGui::TextDisabled("登录后可自由发言");
+    if (preview.enabled) {
+        if (preview.messages.size() == 5) preview.messages.erase(preview.messages.begin());
+        preview.messages.push_back({preview.name.data(),result.text});
+        return;
     }
+#endif
+    send({{"type","free-chat"},{"text",result.text},{"serial",field(room(),"startSerial",0u)}});
 }
 
 void drawChatHud(float right, float bottom, float scale) {
@@ -744,9 +665,8 @@ void Close() {
 #endif
     chatPanel = chatHistory = switchButton = chatToggle = {};
     chatFinger.reset();
-    editingChat = pointerPressed = false;
-    phrasePage = 0;
-    hudDraft.fill('\0');
+    composer.editing = pointerPressed = false;
+    composer = {};
     gameChat.clear();
     completed = total = 0;
     phase = RoomPhase::idle;
@@ -815,18 +735,18 @@ bool HandleEvent(const SDL_Event& event) {
     }
     if (visible && !gameOwnsInput() && !previewEnabled()) return lobbyGui.HandleEvent(event);
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-        pointerPressed = editingChat = false;
+        pointerPressed = composer.editing = false;
         chatFinger.reset();
 #if TH09_NATIVE_ROOM_TEST
         preview.editing = false;
 #endif
         return lobbyGui.HandleEvent(event);
     }
-    if (visible && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE && !editingChat) {
+    if (visible && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE && !composer.editing) {
         hide();
         return true;
     }
-    if (visible && !directPage && !editingChat &&
+    if (visible && !directPage && !composer.editing &&
         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         event.key.scancode >= SDL_SCANCODE_1 && event.key.scancode <= SDL_SCANCODE_9) {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
@@ -860,14 +780,14 @@ bool HandleEvent(const SDL_Event& event) {
         lobbyGui.HandleEvent(event);
         return handled;
     }
-    return editingChat && lobbyGui.HandleEvent(event);
+    return composer.editing && lobbyGui.HandleEvent(event);
 }
 
 bool CapturesKeyboard() {
 #if TH09_NATIVE_ROOM_TEST
-    if (preview.enabled) return preview.editing || editingChat;
+    if (preview.enabled) return preview.editing || composer.editing;
 #endif
-    return visible && (!gameOwnsInput() || editingChat);
+    return visible && (!gameOwnsInput() || composer.editing);
 }
 
 bool NeedsPresentation() {

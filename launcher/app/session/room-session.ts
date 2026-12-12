@@ -10,6 +10,7 @@ import { createMultiplayerRoom, type MultiplayerRoomPorts } from '../services/mu
 import type { GameSettingsModel } from '../models/game-settings';
 import type { SitePreferencesModel } from '../models/site-preferences';
 import type { RuntimeService } from '../services/runtime';
+import {bindRoomHud} from '../services/room-hud';
 import {accountSession,roomProfileChangeKey} from '../services/account-session';
 import {accountsEnabled, listenTogetherEnabled} from '../release-features';
 import {createRoomActionAudio} from '../services/room-action-audio';
@@ -53,6 +54,7 @@ export function createRoomSession(options: RoomSessionOptions) {
     } as const)[code as 'reported'] ?? 'chat.failed')),
     timers: window,
   });
+  const hud = bindRoomHud(quickChat, () => options.runtime()?.getRoomHud() ?? null);
   const changed = () => {
     if (!disposed) {
       revision++;
@@ -122,10 +124,12 @@ export function createRoomSession(options: RoomSessionOptions) {
         (!runtime?.launched || options.titleOverlayOpen()),
     });
     music?.update(state);
+    const visible = !!room && !options.replayViewer();
+    const inRoom = !!room && (runtime?.launched !== true || options.titleOverlayOpen());
+    const key = room ? `${state.product}-${room.code}` : '';
+    const runtimeHud = hud.attach(visible && !inRoom && state.connected && state.seat != null ? key : '', state.startSerial);
     quickChat.update({
-      visible: !!room && !options.replayViewer(),
-      inRoom: !!room && (runtime?.launched !== true || options.titleOverlayOpen()),
-      room: room ? `${state.product}-${room.code}` : '',
+      visible, inRoom, runtimeHud, room: key,
       serial: state.startSerial,
       localSeat: state.seat,
       seats: room?.seats ?? [],
@@ -235,6 +239,7 @@ export function createRoomSession(options: RoomSessionOptions) {
       if (disposed) return;
       music?.dispose();
       roomAudio.dispose();
+      hud.dispose();
       quickChat.dispose();
       disposed = true;
       unsubscribeRoom();

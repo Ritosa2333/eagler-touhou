@@ -13,6 +13,11 @@ void SetRoomMatchStats(std::optional<MatchStats> stats);
 void DetachRoomChat();
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height);
 bool HandleRoomChatEvent(const SDL_Event& event);
+#ifdef EAGLER_WEB_ROOM_HUD
+bool RoomChatExpanded();
+bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y);
+void CancelBrowserRoomTouch();
+#endif
 bool RoomChatCapturesKeyboard();
 bool TakeRoomReturnRequest();
 }

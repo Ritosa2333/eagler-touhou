@@ -1,5 +1,6 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th09.mjs';
+import {createRoomHudBridge} from './room-hud-bridge.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {SharedNetplay} from './shared-netplay.mjs';
@@ -154,7 +155,8 @@ async function installRuntimePack(pack){
  }
 }
 async function save(){if(launched&&!netplay?.spectator&&!core._th09_save_snapshot())throw Error('保存失败');await sync();}
-async function stop(){if(stopping)return;if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}revokeLifetime();stopping=true;clearKeyboard();try{networkOverlayPending=false;replayPlayer?.close();replayPlayer=null;core._th09_loop_stop();await netplay?.finishSpectatorOutput();netplay?.close();await save();core._th09_game_close();launched=false;delete window.__th09Runtime;if(!retired)stopPending=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
+let roomHud;
+async function stop(){if(stopping)return;roomHud?.close();if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}revokeLifetime();stopping=true;clearKeyboard();try{networkOverlayPending=false;replayPlayer?.close();replayPlayer=null;core._th09_loop_stop();await netplay?.finishSpectatorOutput();netplay?.close();await save();core._th09_game_close();launched=false;delete window.__th09Runtime;if(!retired)stopPending=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
 function openNetwork(){if(!launched||options.netplayMode==='lan'||!status().title[1]||networkOverlayPending)return;networkOverlayPending=true;neutralTouch();core._th09_loop_pause(1);emit('network-request');}
 let titleInitialized=false,roomPreview=false,roomPeerWarmed=false;
 function warmRoomPeerConnection(){
@@ -297,6 +299,7 @@ case 'spectator-room-state':{
 case 'network-open':openNetwork();return {};
 case 'return-room':roomOwned=true;
  if(runtimeVariant!=='multiplayer'||!core._th09_room_return)throw Error('Room menu return is unavailable');
+ roomHud?.close();
  roomPreview=true;clearKeyboard();neutralTouch();core._th09_loop_stop();netplay?.close(false);netplay=null;
  showStartupRoutes(true);
  if(!core._th09_room_return())throw Error(err());
@@ -323,7 +326,7 @@ window.addEventListener('message',event=>{
 // keys arrive here instead; handle them in this realm too.
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>core?.SDL3?.audioContext?.resume().catch(()=>{}),{capture:true});
 for(const [event,down] of [['keydown',1],['keyup',0]])window.addEventListener(event,e=>{
- if(!core||!acceptsKeyboard())return;
+ if(!core||!acceptsKeyboard()||roomHud?.ownsKey(e))return;
  if(keyboard.mapNative(e,down)){e.preventDefault();e.stopImmediatePropagation();return;}
  keyboard.event(e,down);
 },{capture:true});
@@ -338,8 +341,12 @@ for(const [name,type] of [['pointerdown',0],['pointermove',1],['pointerup',2],['
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();clearKeyboard();fatal(Error('图形环境失效，请退出后重新开始。'));});window.addEventListener('pagehide',()=>{revokeLifetime(true);replayPlayer?.close();clearKeyboard();if(launched){netplay?.close();core._th09_loop_pause(1);void save();}});
 const initialized=(async()=>{
  const initializingLifetime=lifetime;let last=performance.now(),lastFrames=0,lastPresents=0;
-  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}netplay?.frame();showRouteSwitch();if(!first){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(fatal);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
+  core=await createModule({canvas,resetBrowserKeyboard:()=>keyboard.clear(),printErr:console.error,onNetworkRequest:openNetwork,onNetworkReplayBoundary:replayBoundary,onNetworkMatchDecided:matchDecided,onNetworkResult:()=>netplay?.result(),onNetworkInput:(...args)=>netplay?.input(...args),onNetworkSpectatorBegin:(...args)=>netplay?.beginMatch(...args),onNetworkSpectatorEnd:frame=>netplay?.endMatch(frame),onNetworkSpectatorRound:(frame,round,replayFrame)=>{autoReplay?.roundStart(replayFrame);netplay?.roundStart(frame,round);},onNetworkSpectatorFrame:(...args)=>netplay?.publish(...args),onGameFrame(ok,ms){if(!ok){fatal(Error(err()));return;}roomHud?.frame();netplay?.frame();showRouteSwitch();if(!first){first=true;emit('first-frame');}const current=core._th09_storage_revision();if(current!==revision){revision=current;void sync().catch(fatal);}const now=performance.now(),frames=status().title[0];if(now-last>=1000){const metrics=core._th09_game_metrics?.(),presents=metrics?core.HEAPU32[(metrics>>>2)+9]:frames;emit('frame-health',{fps:((presents-lastPresents)>>>0)*1000/(now-last),simulationFps:(frames-lastFrames)*1000/(now-last),maxGapMs:ms});lastPresents=presents;emit('audio-health',{backend:'script',robust:core.SDL3?.audioContext?.state==='running'});last=now;lastFrames=frames;}const title=status().title;if(title[7]===0||(netplay?.finished&&title[1]&&title[2]===1)||(netplay?.spectator&&!netplay.timelineExperiment&&title[1]&&(title[2]===14||title[2]===1)))void stop().catch(fatal);}});
  assertLifetime(initializingLifetime,core);
+ if(runtimeVariant==='multiplayer'){
+  roomHud=createRoomHudBridge({module:core,bottomInset:4,clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(fatal)});
+  window.__eaglerRoomHud=roomHud;
+ }
  window.Module=core;window.FS=core.FS;core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
  core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);assertLifetime(initializingLifetime,core);core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
  autoReplay=createAutoReplay({core,saveRoot,options:()=>options,enabled:()=>runtimeVariant==='multiplayer'&&options.netplayMode==='lan',sync:()=>{revision=core._th09_storage_revision();return sync();},notice:message=>emit('notice',{message}),publish:(start,bytes)=>netplay?.captureReplay(start,bytes)});

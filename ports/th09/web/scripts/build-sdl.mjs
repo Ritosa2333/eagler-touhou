@@ -2,6 +2,7 @@ import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../
 // TH09's authored C++ presentation harness; no original executable, address
 // dispatch, analysis candidates, CPU emulator or Windows ABI is linked.
 import {spawn} from 'node:child_process';
+import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
 import {compilerArguments} from '../../../../tools/build/compiler-arguments.mjs';
 const compilerArgumentsSource=fileURLToPath(new URL('../../../../tools/build/compiler-arguments.mjs',import.meta.url));
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync} from 'node:fs';
@@ -33,9 +34,15 @@ const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CO
 const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+resolve(commonRoot,'include'),'-I'+resolve(root,'cpp/sdl'),'-I'+resolve(root,'cpp/multiplayer'),'-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DEVELOPMENT_HARNESS='+Number(!release),'--use-port=sdl3','--use-port=sdl3_ttf'];
 const run=args=>new Promise((accept,reject)=>{const child=spawn(process.env.TH_PYTHON??process.env.PYTHON??'python',[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const stream of [child.stdout,child.stderr])stream.on('data',b=>{log+=b;process.stdout.write(b);});child.on('error',reject);child.on('exit',code=>code?reject(Error('TH09 Emscripten build failed '+code+'\n'+log)):accept());});
 const source=[];for(const dir of ['cpp/game','cpp/sdl','cpp/multiplayer'])for(const name of readdirSync(resolve(root,dir)).filter(n=>n.endsWith('.cpp')).sort())source.push(resolve(root,dir,name));for(const name of ['BrowserPeerTransport','NetplayCore','NetplayProtocol','NetplaySession','SessionChannel','RollbackJournal'])source.push(resolve(commonRoot,'src/netplay',name+'.cpp'));source.push(resolve(workspace,'portable/sdl/Renderer.cpp'));
+const hud=release?webRoomHudBuild(commonRoot,out):null;
+if(hud){
+ common.push(...hud.flags,'-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+hud.imgui);
+ source.push(...hud.sources,...hud.imguiSources);
+}
 const allHeaders=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?allHeaders(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
-const headers=[...allHeaders(resolve(root,'cpp')),resolve(root,'cpp/third_party/miniz/miniz.c'),...allHeaders(resolve(workspace,'portable/sdl')),...allHeaders(resolve(workspace,'portable/input')),...allHeaders(resolve(commonRoot,'include'))].sort();
+const headers=[...(hud?[...hud.inputs,...headerInputs(hud.imgui)]:[]),...allHeaders(resolve(root,'cpp')),resolve(root,'cpp/third_party/miniz/miniz.c'),...allHeaders(resolve(workspace,'portable/sdl')),...allHeaders(resolve(workspace,'portable/input')),...allHeaders(resolve(commonRoot,'include'))].sort();
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+hud?.generate();
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=createHash('sha256');for(const name of headers)headerHash.update(name).update(readFileSync(name));const settings=JSON.stringify([common,headerHash.digest('hex')]);
 // Keep SIMD opt-in and confined to the audio translation unit. The linker
 // detects its target features; game logic and SDL ports keep their old flags.

@@ -61,9 +61,11 @@ Netplay::PeerTransport& th09_shared_transport();
 #include <nlohmann/json.hpp>
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
 #include <eagler/netplay/RoomHost.hpp>
-#include <eagler/overlay/RoomChat.hpp>
 #endif
 Netplay::NativeRoomTransport& th09_native_room_transport();
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
+#include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -921,7 +923,7 @@ void collect_input_events(){
     if(eagler::touch::SetGameState(probe&&probe->session&&probe->session->is_replay,false,false))gestures.reset();
 #endif
     SDL_Event e;while(SDL_PollEvent(&e)){
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
         if (eagler::overlay::HandleRoomChatEvent(e)) continue;
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -969,7 +971,7 @@ void sample_keys(u16 (&out)[3]){
 #if TH09_NATIVE_OVERLAY
     if (Th09Overlay::CapturesKeyboard()) physical = nullptr;
 #endif
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
     if (eagler::overlay::RoomChatCapturesKeyboard()) physical = nullptr;
 #endif
     for (auto& key : keyboard_map) {
@@ -1813,8 +1815,18 @@ TH09_EXPORT("th09_keyboard_profile") u32 th09_keyboard_profile(){
 }
 TH09_EXPORT("th09_keys_clear") void th09_keys_clear(){clear_inputs();}
 TH09_EXPORT("th09_pulse") void th09_pulse(u32 mask){for(u32 n=0;n<16;++n)if(mask&(1u<<n))pulse_ticks[n]=2;}
-TH09_EXPORT("th09_touch") void th09_touch(u32 type,i32 id,float x,float y){gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);}
-TH09_EXPORT("th09_touch_cancel") void th09_touch_cancel(){gestures.cancel();}
+TH09_EXPORT("th09_touch") void th09_touch(u32 type,i32 id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
+    gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
+}
+TH09_EXPORT("th09_touch_cancel") void th09_touch_cancel(){
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
+    gestures.cancel();
+}
 TH09_EXPORT("th09_always_hitbox") void th09_always_hitbox(u32 on){th09::presentation::always_hitbox=on!=0;}
 TH09_EXPORT("th09_touch_controls") void th09_touch_controls(u32 enabled,u32 fire,u32 focus,u32 bomb,u32 escape){gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
 TH09_EXPORT("th09_touch_options") void th09_touch_options(u32 enabled,u32 mode,float sensitivity,u32 two_finger,u32 double_tap){gestures.enabled=enabled!=0;gestures.mode=mode<=3?i32(mode):0;gestures.unlimited=mode==1;gestures.sensitivity=std::clamp(sensitivity,.25f,4.f);gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;}

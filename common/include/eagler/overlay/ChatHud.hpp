@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -30,6 +31,23 @@ struct ChatHudHitboxes {
 std::string CompactHudText(const std::string& text, unsigned budget);
 void DrawHudText(ImDrawList& draw, ImVec2 at, float size, ImU32 color, std::string_view text,
                  const ImFont* font = nullptr);
+
+class ChatComposer {
+public:
+    static constexpr unsigned slots = 9;
+    struct Action {
+        bool returnToRoom = false;
+        int slot = -1;
+        std::string text;
+    };
+    Action Draw(float width, float scale, bool canSend, unsigned count,
+                std::string_view (*label)(unsigned));
+    unsigned Index(unsigned slot) const { return (page ? page - 1 : 0) * slots + slot; }
+    bool editing = false;
+    unsigned page = 0;
+private:
+    std::array<char,2001> draft{};
+};
 
 class ChatHud {
 public:

@@ -72,6 +72,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
   function chatAvailable(context: QuickChatContext | null | undefined) {
     return (
       !!context?.visible &&
+      !context.runtimeHud &&
       !context.inRoom &&
       context.connected &&
       (context.localSeat != null || context.localSpectator === true) &&

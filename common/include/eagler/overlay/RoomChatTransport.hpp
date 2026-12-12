@@ -11,6 +11,7 @@ struct RoomChatView {
     unsigned round = 0;
     bool canSendFreeChat = false;
     std::vector<ChatHudMessage> messages;
+    std::array<std::string,ChatComposer::slots> favorites{};
 };
 
 struct RoomChatTransport {

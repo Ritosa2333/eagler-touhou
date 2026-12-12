@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { authoredSourcesPlugin } from './authored-sources.mjs';
+import { bindRoomHud } from '../../app/services/room-hud.ts';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let work, createMultiplayerQuickChatModel;
 import { QUICK_CHAT_PHRASES as phrases } from '../../src/contracts/multiplayer-quick-chat.mts';
@@ -147,6 +148,57 @@ function fixture(t, initial = context()) {
     effects,
   };
 }
+test('game chat uses room permissions and drops callbacks from replaced games and rounds', (t) => {
+  const {model, sends, notifications} = fixture(t, context({runtimeHud: true, localClientId:'local'}));
+  const actions = [], views = [];
+  let closed = 0;
+  const game = () => ({
+    open(send) {actions.push(send); return true;},
+    update(view) {views.push(view);},
+    close() {closed++;},
+  });
+  let current = game();
+  const binding = bindRoomHud(model, () => current);
+  t.onTestFinished(() => binding.dispose());
+  assert.equal(binding.attach('ROOM', 7), true);
+  binding.attach('ROOM', 7);
+  assert.equal(actions.length, 1);
+  assert.equal(views.at(-1).canSend, false);
+  model.setSlot(0, 'nice');
+  assert.equal(views.at(-1).slots[0], 'nice');
+  actions[0](7, 1, 'not signed in');
+  model.receive({type:'chat-status', registered:true, authorId:'local', bannedUntil:-1});
+  actions[0](7, 1, 'muted');
+  assert.deepEqual(notifications, ['chat-banned']);
+  assert.deepEqual(sends, []);
+  model.receive({type:'chat-status', registered:true, authorId:'local'});
+  model.setDraft('lobby');
+  actions[0](7, 1, '  in game  ');
+  assert.equal(model.getSnapshot().draft, 'lobby');
+  assert.deepEqual(sends, [{type:'free-chat', text:'in game', serial:7}]);
+  assert.deepEqual(views.at(-1).messages, []);
+  model.receive(message({type:'free-chat', clientId:'local', seat:0, messageId:1,
+    authorId:'local', name:'Reimu', text:'in game'}));
+  current = game();
+  binding.attach('ROOM', 7);
+  assert.equal(views.at(-1).slots[0], 'nice');
+  assert.equal(views.at(-1).messages.at(-1).text, 'in game');
+  actions[1](7, 1, 'rejected');
+  model.receive({type:'chat-result', action:'free-chat', ok:false, code:'send-rate-limited'});
+  assert.equal(notifications.at(-1), 'send-rate-limited');
+  assert.deepEqual(views.at(-1).messages.map(message=>message.text), ['in game']);
+  actions[0](7, 0, 'thanks');
+  binding.attach('ROOM', 8);
+  model.update(context({runtimeHud:true, serial:8}));
+  actions[1](8, 0, 'thanks');
+  actions[2](7, 0, 'thanks');
+  actions[2](8, 0, 'thanks');
+  assert.equal(binding.attach('', 8), false);
+  actions[2](8, 0, 'thanks');
+  assert.equal(closed, 3);
+  assert.deepEqual(sends.slice(2), [{type:'quick-chat', phrase:'thanks', serial:8}]);
+});
+
 const projectEntries = (entries) =>
   entries.map(({ clientId, seat, name, phrase }) => ({
     clientId,

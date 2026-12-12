@@ -124,6 +124,91 @@ std::vector<ChatRow> layoutChatText(const ImFont& font, std::string_view text, f
 }
 }
 
+static void drawPhraseLabel(unsigned key, std::string_view text, float scale) {
+    const auto start = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
+    const auto* font = ImGui::GetFont();
+    const float size = ImGui::GetFontSize();
+    const float y = start.y + (end.y - start.y - size) * .5f;
+    const float keyX = start.x + 5 * scale, keyWidth = 15 * scale;
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled({keyX,y - scale},{keyX + keyWidth,y + size + scale},IM_COL32(0,0,0,58),3 * scale);
+    const char digit = static_cast<char>('0' + key);
+    const float digitWidth = font->CalcTextSizeA(size,FLT_MAX,0,&digit,&digit + 1).x;
+    draw->AddText(font,size,{keyX + (keyWidth - digitWidth) * .5f,y},IM_COL32(217,229,244,255),
+        &digit,&digit + 1);
+
+    const float textX = keyX + keyWidth + 5 * scale, textRight = end.x - 4 * scale;
+    if (textRight <= textX || text.empty()) return;
+    const auto* begin = text.data();
+    const auto* textEnd = begin + text.size();
+    const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+    draw->PushClipRect({textX,start.y},{textRight,end.y},true);
+    if (font->CalcTextSizeA(size,FLT_MAX,0,begin,textEnd).x <= textRight - textX) {
+        draw->AddText(font,size,{textX,y},color,begin,textEnd);
+    } else {
+        const float dotsWidth = font->CalcTextSizeA(size,FLT_MAX,0,"...").x;
+        const char* cut = begin;
+        const auto width = font->CalcTextSizeA(size,std::max(0.f,textRight - textX - dotsWidth),0,begin,textEnd,&cut).x;
+        if (cut != begin) draw->AddText(font,size,{textX,y},color,begin,cut);
+        draw->AddText(font,size,{textX + width,y},color,"...");
+    }
+    draw->PopClipRect();
+}
+
+ChatComposer::Action ChatComposer::Draw(float width, float scale, bool canSend, unsigned count,
+                                        std::string_view (*phrase)(unsigned)) {
+    Action result;
+    const unsigned pages = (count + slots - 1) / slots;
+    const bool favorites = !page;
+    const auto selected = ImGui::GetStyle().Colors[ImGuiCol_ButtonHovered];
+    if (favorites) ImGui::PushStyleColor(ImGuiCol_Button,selected);
+    if (ImGui::SmallButton("常用")) page = 0;
+    if (favorites) ImGui::PopStyleColor();
+    ImGui::SameLine();
+    if (!favorites) ImGui::PushStyleColor(ImGuiCol_Button,selected);
+    const bool all = ImGui::SmallButton("全部");
+    if (!favorites) ImGui::PopStyleColor();
+    if (all && !page) page = 1;
+    if (page) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("<") && page > 1) --page;
+        ImGui::SameLine();
+        ImGui::Text("%u / %u",page,pages);
+        ImGui::SameLine();
+        if (ImGui::SmallButton(">") && page < pages) ++page;
+    }
+    ImGui::SameLine(width - ImGui::GetStyle().WindowPadding.x - ImGui::CalcTextSize("回房").x -
+        2 * ImGui::GetStyle().FramePadding.x);
+    if (ImGui::SmallButton("回房")) result.returnToRoom = true;
+    const float cellWidth = (width - 22 * scale) / 3;
+    for (unsigned slot = 0; slot < slots; ++slot) {
+        const auto index = Index(slot);
+        if (index >= count) break;
+        if (slot % 3) ImGui::SameLine();
+        const auto label = phrase(index);
+        ImGui::PushID(static_cast<int>(slot));
+        if (ImGui::Button("##phrase",{cellWidth,27 * scale})) result.slot = static_cast<int>(slot);
+        drawPhraseLabel(slot + 1,label,scale);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%.*s",static_cast<int>(label.size()),label.data());
+        ImGui::PopID();
+    }
+    if (canSend) {
+        ImGui::SetNextItemWidth(-50 * scale);
+        const bool submitted = ImGui::InputTextWithHint("##hud-message","输入消息",draft.data(),draft.size(),
+            ImGuiInputTextFlags_EnterReturnsTrue);
+        editing = ImGui::IsItemActive();
+        ImGui::SameLine();
+        if ((ImGui::SmallButton("发送") || submitted) && draft[0]) {
+            result.text = draft.data();
+            draft.fill(0);
+        }
+    } else {
+        editing = false;
+        ImGui::TextDisabled("登录后可自由发言");
+    }
+    return result;
+}
+
 ChatHudHitboxes ChatHud::Draw(const HudRect& canvas, float right, float bottom, float scale,
                            const std::vector<ChatHudMessage>& messages, const ImFont* font, bool expanded,
                            const Picker& drawPicker) {

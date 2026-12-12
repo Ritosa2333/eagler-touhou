@@ -6,7 +6,7 @@
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifndef __EMSCRIPTEN__
@@ -446,7 +446,7 @@ void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
 bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);TH09_PERF_SCOPE(blit_cost,GpuBlit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
  int gameX=0,gameBottom=0,gameWidth=640,gameTop=480;
-#if TH09_NATIVE_OVERLAY || (defined(__ANDROID__) && TH09_NATIVE_ROOM)
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_OVERLAY || (defined(__ANDROID__) && TH09_NATIVE_ROOM)
  int windowHeight=480;
 #endif
 #ifndef __EMSCRIPTEN__
@@ -478,7 +478,7 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  eagler::touch::Render(window);
  drawState=DrawStateCache{};
 #endif
-#if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
+#if defined(EAGLER_WEB_ROOM_HUD) || (TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32)))
  eagler::overlay::DrawRoomHud(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
 #endif
  TH09_PERF_STOP(blit_cost);

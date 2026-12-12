@@ -28,6 +28,7 @@ export interface QuickChatContext {
   localSpectator?: boolean;
   localClientId?: string;
   inRoom?: boolean;
+  runtimeHud?: boolean;
   connected: boolean;
   language: string;
   lessMotion?: boolean;
@@ -138,6 +139,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
     const id = pendingId;
     pendingId = undefined;
     if (id === undefined) return;
+    if (snapshot.context?.runtimeHud) ports.notify?.(code);
     publish({...snapshot, sending:false, sendError:code, entries:snapshot.entries.map(entry => entry.id === id ? {...entry, delivery:'failed'} : entry)});
   }
   function cancel(entry: QuickChatEntry) {
@@ -189,6 +191,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       previous.lessMotion !== next.lessMotion ||
       previous.localSpectator !== next.localSpectator ||
       previous.inRoom !== next.inRoom ||
+      previous.runtimeHud !== next.runtimeHud ||
       JSON.stringify(previous.spectators) !== JSON.stringify(next.spectators) ||
       previous.seats.length !== next.seats.length ||
       next.seats.some(
@@ -433,7 +436,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
           editingText: snapshot.editingText || (snapshot.pickerOpen && snapshot.registered),
         });
     },
-    sendText() {
+    sendText(gameText?: string) {
       const context = snapshot.context;
       if (
         disposed ||
@@ -447,7 +450,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
         ports.notify?.('chat-banned');
         return;
       }
-      const text = snapshot.draft.trim();
+      const text = (gameText === undefined ? snapshot.draft : gameText.slice(0, 500)).trim();
       if (!text) return;
       const local = context.localSeat == null ? context.spectators?.find(member => member.clientId === context.localClientId) : context.seats[context.localSeat];
       const entry:QuickChatEntry = {id:++sequence, clientId:context.localClientId ?? '', seat:context.localSeat ?? -1,
@@ -455,7 +458,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       pendingId = entry.id;
       const entries = [...snapshot.entries, entry];
       if (entries.length > 50) cancel(entries.shift()!);
-      publish({ ...snapshot, draft:'', sending:true, sendError:undefined, entries });
+      publish({ ...snapshot, draft:gameText === undefined ? '' : snapshot.draft, sending:true, sendError:undefined, entries });
       sendTimer = ports.timers.setTimeout(() => {
         sendTimer = undefined;
         if (!disposed) failPending();

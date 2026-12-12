@@ -85,6 +85,7 @@ export function packageEagler({
 } = {}) {
   const plan = resolvePackagePlan(root, args);
   const {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot} = plan;
+  const commonRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'));
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
   const hash = sha256;
@@ -122,7 +123,7 @@ export function packageEagler({
     ...(thprac || multiplayer ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'] : []),
   ];
   const names = [
-    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs']:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
+    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs','room-hud-bridge.mjs']:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
     game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json',
     ...fontNames.map(name => 'fonts/' + name),
   ];
@@ -143,9 +144,14 @@ export function packageEagler({
   const html = readFileSync(resolve(shellRoot, game + '.html'), 'utf8')
     .replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
-  shellFiles['shell.mjs']=Buffer.from(renderLocalReplayShell(shellFiles['shell.mjs'].toString('utf8'),resolve(shellRoot,'shell.mjs')));
-  shellFiles['save-sync.mjs']=readFileSync(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/save-sync.mjs'));
-  if(multiplayer)shellFiles['adonis-calibration.mjs']=readFileSync(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/adonis-calibration.mjs'));
+  let shellSource=renderLocalReplayShell(shellFiles['shell.mjs'].toString('utf8'),resolve(shellRoot,'shell.mjs'));
+  shellFiles['save-sync.mjs']=readFileSync(resolve(commonRoot,'browser/save-sync.mjs'));
+  if(multiplayer){
+    shellSource=shellSource.replace('/*TH10_ROOM_HUD*/null',"(await import('./room-hud-bridge.mjs')).createRoomHudBridge");
+    shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
+    shellFiles['room-hud-bridge.mjs']=readFileSync(resolve(commonRoot,'browser/room-hud-bridge.mjs'));
+  }
+  shellFiles['shell.mjs']=Buffer.from(shellSource);
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
   const replayPolicy = game==='th10'?{'replay-file-policy.mjs':readFileSync(resolve(root,'portable/browser/replay-file-policy.mjs'))}:{};
   const binaries = {};
@@ -159,6 +165,9 @@ export function packageEagler({
   // Inspect the hash-verified actual module, not just its declared export list.
   // Validation happens before any output is written or old files are removed.
   const actualExports = WebAssembly.Module.exports(new WebAssembly.Module(binaries[game + '-sdl.wasm']));
+  if (multiplayer && !actualExports.some(entry => entry.name === 'eagler_room_hud_open')) {
+    throw Error('The multiplayer engine is missing the room HUD');
+  }
   if (game === 'th10' && actualExports.some(entry => entry.name === 'practice_enable') !== thprac) {
     throw Error('THPrac feature declaration does not match the native capability');
   }
