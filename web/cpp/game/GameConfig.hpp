@@ -10,7 +10,7 @@ struct GameConfig {
     void reset(const u8* controller=nullptr)noexcept;
     bool open(const u8*,u32)noexcept;
     i32 music_volume()const noexcept{return bytes[0x20];}
-    void set_music_volume(u8 value)noexcept{bytes[0x20]=value;}
+    void set_volumes(u8 music,u8 effects)noexcept{bytes[0x20]=music;bytes[0x21]=effects;}
     i32 sound_volume()const noexcept{return bytes[0x21];}
     bool auto_focus()const noexcept{return bytes[0x22]!=0;}
 };
