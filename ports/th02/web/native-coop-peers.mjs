@@ -187,7 +187,9 @@ export class ConfirmedRoomClock {
             for(let ticks=0;ticks<2&&this.stepDue>=period&&!peer.finished;++ticks){
                 if((peer.captured===peer.frame&&!peer.capture())||!peer.advance()){
                     ++this.waits;
-                    this.stepDue=period;
+                    // Keep short waits on the original retrace timeline. Bound
+                    // recovery after a long outage to one extra tick.
+                    this.stepDue=Math.min(this.stepDue,2*period);
                     break;
                 }
                 this.stepDue-=period;

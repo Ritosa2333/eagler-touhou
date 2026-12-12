@@ -405,7 +405,9 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     };
     function present() {
         if (stopped) return;
-        if(!confirmedCoop||manualFrames)beforeFrame?.(player);
+        // A retrace can fall between two network polls. Run any due tick
+        // before drawing so the next poll cannot skip over a visible frame.
+        beforeFrame?.(player);
         wasm._soew_host_frame();
         if (!stopped&&!manualFrames)paint=requestAnimationFrame(present);
     }

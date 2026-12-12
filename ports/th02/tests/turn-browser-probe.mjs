@@ -7,8 +7,8 @@ export function installTurnProbe(page){
     const put=OffscreenCanvasRenderingContext2D.prototype.putImageData;
     OffscreenCanvasRenderingContext2D.prototype.putImageData=function(data,...args){
       if(data.width===640&&data.height===400&&window.turnPaints){
-        const now=performance.now(),{confirmed,waits}=window.__th02PeerTransport.timing();
-        window.turnPaints.push(now);
+        const now=performance.now(),{frame,confirmed,waits}=window.__th02PeerTransport.timing();
+        window.turnPaints.push({now,frame});
         if(confirmed!==window.turnSteps.at(-1)?.confirmed)window.turnSteps.push({now,confirmed,waits});
       }
       return put.call(this,data,...args);
@@ -66,7 +66,10 @@ export async function measureTurn(frames,seconds){
     assert(fast.every(n=>n>0),'Fast input lane did not deliver messages on every path');
     assert(paints.length>2,'No gameplay paints');
     assert(last.checkedFrame>first.checkedFrame&&last.confirmed-last.checkedFrame<240,'Native checkpoints did not keep up');
-    const gaps=paints.slice(1).map((t,i)=>t-paints[i]);
+    const gaps=paints.slice(1).map((p,i)=>p.now-paints[i].now);
+    // A paint may repeat a frame, or skip one when the next poll catches up.
+    const visible=paints.filter((p,i)=>!i||p.frame!==paints[i-1].frame);
+    const visibleGaps=visible.slice(1).map((p,i)=>p.now-visible[i].now);
     const stepGaps=steps.slice(1).map((s,i)=>s.now-steps[i].now);
     const networkStall100=stepGaps.filter((gap,i)=>gap>=100&&steps[i+1].waits>steps[i].waits).length;
     const fps=samples.slice(1).map((s,i)=>(s.confirmed-samples[i].confirmed)*1000/(s.now-samples[i].now));
@@ -78,6 +81,9 @@ export async function measureTurn(frames,seconds){
       leadRange:[Math.min(...samples.map(s=>s.playoutLead)),Math.max(...samples.map(s=>s.playoutLead))],
       fps:(last.confirmed-first.confirmed)*1000/(last.now-first.now),minSecondFps:Math.min(...fps),
       iceRttMs:rtt.length?[Math.min(...rtt),percentile(rtt,.5),Math.max(...rtt)]:[],
+      visibleFps:(visible.length-1)*1000/(paints.at(-1).now-paints[0].now),
+      skippedFrames:paints.at(-1).frame-paints[0].frame-visibleGaps.length,
+      maxVisibleGap:Math.max(...visibleGaps),
       paintGapP95:percentile(gaps,.95),paintGapP99:percentile(gaps,.99),maxPaintGap:Math.max(...gaps),
       gap50:gaps.filter(x=>x>=50).length,gap100:gaps.filter(x=>x>=100).length,
       stepGapP99:percentile(stepGaps,.99),maxStepGap:Math.max(...stepGaps),
