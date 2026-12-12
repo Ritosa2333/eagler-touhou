@@ -1,4 +1,4 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 // TH11 ordinary and multiplayer builds have separate objects, binaries and attestations.
 import {spawn, execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync} from 'node:fs';
@@ -142,10 +142,11 @@ async function run(args) {
 }
 const objects = resolve(out, 'objects');
 mkdirSync(objects, {recursive: true});
+const embedded = embeddedInputs(source, root, readObserved);
 const settings = JSON.stringify([flags, headerHash]);
 async function compile(file) {
   const name = relative(workspace, file).replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('.', '_');
-  const object = resolve(objects, name + '.o'), key = sha(settings + sha(readObserved(file)));
+  const object = resolve(objects, name + '.o'), key = sha(settings + embedded.key(file) + sha(readObserved(file)));
   if (existsSync(object) && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
   await run([...flags, '-c', file, '-o', object]);
   writeFileSync(object + '.key', key);
