@@ -8,6 +8,7 @@ class DesktopReplay {
 public:
     bool configure(int argc,char** argv,std::string& error);
     bool enabled()const{return !file.empty();}
+    bool is_uncapped()const{return uncapped;}
     bool finished()const{return complete;}
     bool tick_due(double now,bool swap_paced);
     double frame_time(double now)const{return uncapped?simulation_time:now;}

@@ -7,7 +7,10 @@
 #include <SDL3/SDL_main.h>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#include "../portable/sdl/Renderer.hpp"
+#endif
 #endif
 #include <charconv>
 #include <cstdio>
@@ -141,7 +144,9 @@ int run(const Options& options) {
         return 1;
     }
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch(th15_set_native_volume);
+#endif
     if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the Android touch profile");
         shutdown();
@@ -149,6 +154,9 @@ int run(const Options& options) {
         return 1;
     }
     eagler::touch::SetReplayMode(benchmark);
+#ifdef __ANDROID__
+    if(auto* renderer=touhou::sdl::current())renderer->display_timing.SetEnabled(!options.uncapped);
+#endif
     SDL_Log("th15 render size: %ux%u",640*options.scale,480*options.scale);
 #endif
     th15_loop_start();
@@ -166,7 +174,7 @@ int run(const Options& options) {
     auto next = start;
     bool started = false, completed = false, ok = true;
     unsigned last_stage = 0, steps = 0, next_progress = 6000;
-#ifdef EAGLER_NATIVE_TOUCH
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
     auto* window=SDL_GL_GetCurrentWindow();
     eagler::presentation::AndroidSwapPacer swap_pacer;
     bool previous_presented=false;
@@ -196,7 +204,7 @@ int run(const Options& options) {
         }
         if (!started || !options.uncapped || before.loading) {
             bool software_pacing=true;
-#ifdef EAGLER_NATIVE_TOUCH
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
             software_pacing=!(previous_presented&&swap_pacer.Pace60Hz(window));
 #endif
             const auto now = SDL_GetTicksNS();
@@ -205,7 +213,7 @@ int run(const Options& options) {
         }
         const auto began = SDL_GetTicksNS();
         FrameTiming timing;
-#ifdef EAGLER_NATIVE_TOUCH
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
         ok = frame(benchmark && started, &timing);
         previous_presented=timing.presented;
 #else

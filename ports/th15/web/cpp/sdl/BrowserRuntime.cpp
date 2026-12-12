@@ -467,6 +467,9 @@ void shutdown() {
         controller=nullptr;
     }
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+    if(app)app->graphics.backend.display_timing.SetEnabled(false);
+#endif
     eagler::touch::Shutdown();
 #endif
     ThpracUi::shutdown();

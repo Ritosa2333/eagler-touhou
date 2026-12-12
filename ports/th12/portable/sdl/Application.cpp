@@ -17,7 +17,10 @@
 #include <memory>
 #include <vector>
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#include <eagler/presentation/AndroidDisplayTiming.hpp>
+#endif
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/input/TouchController.hpp>
 #include <atomic>
@@ -61,6 +64,9 @@ struct Application {
     bool previous_presented=false;
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+    eagler::presentation::AndroidDisplayTiming display_timing;
+#endif
     touhou::input::TouchController touch;
     std::atomic<bool> background{false},transition{false},graphics_reset{false};
     touhou::input::TouchState touch_state(){
@@ -83,6 +89,9 @@ struct Application {
 #endif
     ~Application(){
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+        display_timing.SetEnabled(false);
+#endif
         eagler::touch::Shutdown();
 #endif
         game.reset();for(auto* pad:pads)SDL_CloseGamepad(pad);
@@ -241,11 +250,16 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     int count=0;if(auto* ids=SDL_GetGamepads(&count)){for(int i=0;i<count;++i)active->add(ids[i]);SDL_free(ids);}
     active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch([](int music,int effects,bool committed){
         if(active&&active->game)active->game->set_native_volume(music,effects,committed);
     });
+#endif
     if(touch_config&&!eagler::touch::Configure(touch_config))return failure("Cannot load touch configuration");
     eagler::touch::SetReplayMode(active->replay.enabled());
+#ifdef __ANDROID__
+    active->display_timing.SetEnabled(!active->replay.is_uncapped());
+#endif
 #endif
 #ifdef __EMSCRIPTEN__
     EM_ASM({Module.th12Started?.();});
@@ -343,10 +357,16 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         const double start=host::seconds();
         app.game->present(w,h);
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+        app.display_timing.BeforeSwap(app.window);
+#endif
         eagler::touch::Render(app.window);
         if(!eagler::touch::Healthy())return failure("Touch overlay failed");
 #endif
         const bool submitted_frame=SDL_GL_SwapWindow(app.window);
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
+        app.display_timing.AfterSwap(submitted_frame);
+#endif
         if(!submitted_frame)return failure(SDL_GetError());
         const double submitted=host::seconds()-start;
         app.game->presented(submitted*1000);
