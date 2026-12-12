@@ -1,8 +1,8 @@
 // Both Web readers use the same transport and select their framing when opening a room.
 import {createHash} from 'node:crypto';import {spawnSync} from 'node:child_process';import {join,resolve,dirname,relative,isAbsolute} from 'node:path';
 import {existsSync,readFileSync,realpathSync,mkdirSync,mkdtempSync,copyFileSync,writeFileSync,rmSync} from 'node:fs';import {fileURLToPath} from 'node:url';
-const mp=resolve(import.meta.dirname,'..'),repo=resolve(mp,'../..'),unit='common/src/netplay/BrowserPeerTransport.cpp';
-const sources=[unit,'common/src/netplay/BrowserPeerBridge.inc','common/include/eagler/netplay/TransportProfile.hpp','common/include/eagler/netplay/BrowserPeerTransport.hpp','common/include/eagler/netplay/PeerTransport.hpp','ports/th128-mp/transport/include/netplay/NetplayTransportConfig.hpp','ports/th128-mp/transport/peer.cpp'];
+const mp=resolve(import.meta.dirname,'..'),repo=resolve(mp,'../..'),unit='common/platform/web/netplay/BrowserPeerTransport.cpp';
+const sources=[unit,'common/platform/web/netplay/BrowserPeerBridge.inc','common/include/eagler/netplay/TransportProfile.hpp','common/include/eagler/netplay/BrowserPeerTransport.hpp','common/include/eagler/netplay/PeerTransport.hpp','ports/th128-mp/transport/include/netplay/NetplayTransportConfig.hpp','ports/th128-mp/transport/peer.cpp'];
 const api='malloc free th128_mp_open th128_mp_open_coop th128_mp_close th128_mp_state th128_mp_mode th128_mp_error th128_mp_buffered th128_mp_send th128_mp_poll th128_mp_spectator_begin th128_mp_spectator_send'.split(' ');
 const flags=['--no-entry','-std=c++20','-O2','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-sFILESYSTEM=0','-sINITIAL_MEMORY=16777216','-sSTACK_SIZE=524288','-sEXPORTED_FUNCTIONS='+JSON.stringify(api.map(n=>'_'+n)),'-sEXPORTED_RUNTIME_METHODS=["HEAPU8","UTF8ToString"]'];
 const sha=x=>createHash('sha256').update(x).digest('hex'),pin=data=>({bytes:data.length,sha256:sha(data)});

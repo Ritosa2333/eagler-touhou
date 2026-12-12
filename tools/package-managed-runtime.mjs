@@ -95,7 +95,7 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
   for(const name of licenseNames)emit('licenses/'+(browser && name.endsWith('.md') ? name.slice(0,-3)+'.txt' : name),file(normal,'licenses/'+name));
   for(const [name,from] of [['animation-upstream','animation'],['ecl-upstream','ecl']])
     emit('licenses/'+name+'.txt',file(normal,`src/${from}/UPSTREAM_LICENSE.txt`));
-  emit('licenses/multiplayer-notice.txt',Buffer.from('TH128 multiplayer uses the shared Eagler Touhou BrowserPeerTransport (GPL-3.0), linked independently of the game Core.\nCorresponding sources: common/src/netplay/BrowserPeerTransport.cpp, common/include/eagler/netplay and ports/th128-mp/transport.\nOriginal DAT, translations, music, and user files are not included in this program directory.\n'));
+  emit('licenses/multiplayer-notice.txt',Buffer.from('TH128 multiplayer uses the shared Eagler Touhou BrowserPeerTransport (GPL-3.0), linked independently of the game Core.\nCorresponding sources: common/platform/web/netplay/BrowserPeerTransport.cpp, common/include/eagler/netplay and ports/th128-mp/transport.\nOriginal DAT, translations, music, and user files are not included in this program directory.\n'));
   const files=[...payload].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)}));
   const generation=sha(canonicalRuntimePayload('th128.html',files));
   return {descriptor:validateRuntimeGeneration({generation,entry:'th128.html',files}),inputs:[...inputs].sort(),payload};
