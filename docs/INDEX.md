@@ -755,6 +755,7 @@
 | 许可证与声明 | [common/pc98/pmd-player/NOTICE](../common/pc98/pmd-player/NOTICE) | NOTICE |
 | 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
 | 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
+| 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | ISC License |
 | 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/content/FIRST_USE_NOTICE.md](../launcher/content/FIRST_USE_NOTICE.md) | 首次使用须知 |
