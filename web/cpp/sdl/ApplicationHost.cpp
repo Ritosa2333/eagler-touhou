@@ -16,7 +16,7 @@
 #include "PresentationCadence.hpp"
 #include "Renderer.hpp"
 #ifdef __ANDROID__
-extern "C" void sdl_touch_preview(th10::browser::Application*);
+extern "C" void sdl_poll_game_events(th10::browser::Application*);
 #endif
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
@@ -150,18 +150,10 @@ bool frame(double timestamp,void* epoch){
     if(!result&&high&&!use_tick_draw){
         frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;
 #ifdef __ANDROID__
-        if(!tick_due&&!frozen&&application->value.screen==7&&application->world&&application->world->actors.player){
-            sdl_touch_preview(application);
-            auto& w=*application->world;
-            const auto& p=*w.actors.player;
-            if(local&&p.state==1)
-                playerfront::position(p.position.x+224+w.touch_preview.x,p.position.y+16+w.touch_preview.y);
-        }
+        if(!tick_due&&!frozen&&application->value.screen==7&&application->world&&application->world->actors.player)
+            sdl_poll_game_events(application);
 #endif
         presented=application->presentation_draw(frame_alpha,interpolate,!frozen);
-#ifdef __ANDROID__
-        if(application->world)application->world->touch_preview={};
-#endif
     }else presented=sdl_commit()!=0;
     if(presented&&application)application->presentation_frame();
 #ifdef TH_PRESENTATION_AUDIT

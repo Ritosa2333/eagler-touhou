@@ -30,9 +30,6 @@ struct World final:HudActions,CallbackReceiver {
         bool has_touch_target=false;
 #endif
     } player_presentation;
-#ifdef __ANDROID__
-    Vec2 touch_preview{};
-#endif
     struct BulletPresentation {Vec3 position{};float angle=0;i32 id=0;u16 state=0;bool active=false;} bullet_presentation[2000]{};
     struct ItemPresentation {Vec3 position{};i32 age=0,state=0,kind=0;bool active=false;} item_regular_presentation[150]{},item_faith_presentation[2048]{};
     struct LaserPresentation {Vec3 position{};float angle=0,length=0,width=0;u32 id=0;i32 state=0;u32 kind=0;};
