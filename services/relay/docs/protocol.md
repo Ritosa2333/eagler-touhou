@@ -76,9 +76,13 @@ th075 使用独立的 `EPTM` 时序记录与 `EPNP` 全席位已确认输入，�
 
 原生端准备时可用 `set-ready.swarmDirect` 声明本地 Swarm 支持。双人对局选择 Swarm 且 Relay 配置了 `SWARM_ACCESS_TOKEN` 时，Relay 在广播开局前为一个已认证的原生席位请求 Swarm 端口。原生端通过本机 TURN 注册该端口，并按标准 ICE 信令向对端发布候选。另一席同时收集 Swarm TURN 候选。原生席未取得端口时也会收集 Swarm TURN 候选。
 
-双人原生房间双方通过 `rtc-ready.rtcReplace` 声明支持重建连接。发生持续断流时，任一玩家可发 `rtc-replace-request`，Relay 为同一局分配新一代信令。两端重建 WebRTC，交换带 `generation` 的 SDP 与 ICE 候选，并在两条数据通道打开后上报 `rtc-ready`。Relay 收到双方确认后广播 `rtc-replaced`，双方从当前输入历史继续对局。NAT4 重新交换候选，启用原生 Swarm 时重新分配端口。建连上限为 15 秒。
+双人房间使用 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。纯浏览器对局和原生 UDP 对局不启用这项能力。
+
+双方均声明支持后，发生持续断流时，任一玩家可携带当前 `generation` 发送 `rtc-replace-request`。Relay 为同一局分配新一代信令。两端重建 WebRTC，交换带 `generation` 的 SDP 与 ICE 候选，并在两条数据通道打开后上报 `rtc-ready`。Relay 收到双方确认后广播 `rtc-replaced`，双方从当前输入历史继续对局。NAT4 重新交换候选，启用原生 Swarm 时重新分配端口。建连上限为 15 秒。
 
 协商过重建能力的对局中，双方信令同时异常断开时，Relay 按房间重连宽限期保留对局。已恢复信令的一方可以请求重建，Relay 等双方信令到齐后才开始交换新一代候选。单独重连信令时，已建立的游戏通道继续传输。
+
+浏览器端的 RTC 数据通道关闭且没有可用备用路径时，已协商重建的对局请求替换连接，其他对局提示玩家回房。选用 WebSocket 传输游戏数据时，游戏连接断开也会结束本局。
 
 th09 按当前局保存完整 Replay 前缀，原生开局头到达时释放上一局历史。包含两人本地蓄力样本的输入记录为 126 字节，20 分钟对局约占 9.1 MB；服务端为每场前缀提供 16 MiB 的内存预算。旁观发送分批推进。历史预算耗尽时保留已接入直播的旁观连接，暂停新加入，下一局自动重新开放。
 

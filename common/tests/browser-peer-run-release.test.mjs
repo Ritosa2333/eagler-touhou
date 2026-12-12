@@ -83,6 +83,41 @@ test('a released seat never reopens signaling and drops queued signals',()=>{
   }finally{f.state.close();}
 });
 
+test('a terminal disconnect during signal backoff must not create another socket',()=>{
+  const f=fixture();
+  try {
+    const {state,sockets}=f;
+    state.signal.close(1006,'interrupted');
+    const before=sockets.length;
+    assert.ok(state.signalReconnectTimer);
+    state.fail('peer left');
+    assert.equal(sockets.length,before);
+    assert.equal(state.signalReconnectTimer,null);
+    assert.equal(state.pendingSignals.length,0);
+    assert.equal(state.rtcHealthTimer,null);
+  }finally{f.state.close();}
+});
+
+test('a released run cancels a pending replacement handshake and drops late events',()=>{
+  const f=fixture();
+  try {
+    const {state}=f;
+    state.rtcReplaceCapable=true;
+    state.signal.close(1006,'interrupted');
+    state.requestRtcReplacement();
+    const waiting=state.signal,late=waiting.onopen;
+    assert.ok(state.signalConnectTimer);
+    assert.ok(state.rtcReplaceTimer);
+    state.releaseRelayPresence();
+    late();
+    assert.equal(waiting.onmessage,null);
+    assert.equal(state.signalConnectTimer,null);
+    assert.equal(state.rtcReplaceTimer,null);
+    assert.equal(state.isRecovering(),false);
+    assert.equal(f.peer.inputDc.readyState,'open');
+  }finally{f.state.close();}
+});
+
 test('relay-routed gameplay keeps its lane: release is a no-op outside the RTC route',()=>{
   const f=fixture({route:'relay'});try{
     const relay=f.state.relay;

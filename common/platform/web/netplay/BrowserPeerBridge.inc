@@ -166,6 +166,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             }
             function closePath(path) {
                 path.closed = true;
+                path.pc.onicecandidate = path.pc.onconnectionstatechange = path.pc.ondatachannel = null;
+                for (const dc of [path.inputDc, path.controlDc]) {
+                    if (dc) dc.onopen = dc.onmessage = dc.onclose = dc.onerror = null;
+                }
                 try { path.pc.close(); } catch {}
                 if (previous === path) previous = null;
                 if (verification?.target === path) verification = null;
@@ -221,13 +225,14 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     else if (path.localCandidates.length < 64) path.localCandidates.push(candidate);
                 };
                 const attach = dc => {
+                    if (path.closed || !alive()) { dc.close(); return; }
                     const kind = dc.label === options.tag + '-route-control' ? 'control' :
                         dc.label === options.tag + '-route-input' ? 'input' : null;
                     if (!kind) { dc.close(); return; }
                     path[kind + 'Dc'] = dc;
                     dc.binaryType = 'arraybuffer';
                     dc.onmessage = event => receive(path, kind, event.data);
-                    dc.onopen = () => { path.lastProbe = -Infinity; diagnostic('standby-open'); };
+                    dc.onopen = () => { if (path.closed || !alive()) return; path.lastProbe = -Infinity; diagnostic('standby-open'); };
                     dc.onclose = dc.onerror = () => {
                         if (!alive() || path.closed) return;
                         pathUnavailable(path);
@@ -849,6 +854,28 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
         // BEGIN generated peer-channels
         function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, Module}) {
             return {
+                retirePeers() {
+                    const retired = [...this.peers.values()];
+                    this.peers.clear();
+                    for (const peer of retired) {
+                        this.clearPeerRecovery(peer);
+                        if (peer.observationPoll != null) clearTimeout(peer.observationPoll);
+                        peer.observationPoll = null;
+                        // The adaptive route owns its standbys, even when one is selected.
+                        peer.adaptive?.close();
+                        const primary = peer.primary || peer;
+                        for (const dc of [primary.inputDc, primary.controlDc]) {
+                            if (!dc) continue;
+                            dc.onmessage = dc.onopen = dc.onclose = dc.onerror = null;
+                            try { dc.close(); } catch {}
+                        }
+                        const pc = primary.pc;
+                        if (!pc) continue;
+                        pc.onicecandidate = pc.ondatachannel = null;
+                        pc.onconnectionstatechange = pc.oniceconnectionstatechange = null;
+                        try { pc.close(); } catch {}
+                    }
+                },
                 recordChannelEvent(peerId, dc, kind, event, error) {
                     const peer = this.peers.get(peerId), pc = peer?.pc;
                     const text = value => typeof value === 'string' ? value.slice(0, 512) : null;
@@ -980,7 +1007,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 },
                 async schedulePeerRecovery(peerId, immediate = false, silentStall = false) {
                     const peer = this.peers.get(peerId);
-                    if (!peer || this.closed || this.disconnected || this.route !== 'rtc' || this.rtcReplacing ||
+                    if (!peer || this.closed || this.disconnected || this.relayReleased || this.route !== 'rtc' || this.rtcReplacing ||
                         this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
                     const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
                     const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
@@ -997,16 +1024,21 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         this.requestPeerIceRestart(peerId);
                         return;
                     }
+                    const pc = peer.pc;
+                    const current = () => !this.closed && !this.disconnected && this.route === 'rtc' &&
+                        this.peers.get(peerId) === peer && peer.pc === pc && peer.recoveryPending;
                     const receivedAt = peer.lastReceivedAt;
                     const before = silentStall ? null : await this.peerProgressSnapshot(peer);
-                    if (this.closed || this.route !== 'rtc' || this.peers.get(peerId) !== peer) return;
+                    if (!current()) return;
                     peer.recoveryTimer = setTimeout(async () => {
+                        if (!current()) return;
                         peer.recoveryTimer = null;
                         const stillDisconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
                         const nowFailed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
                         const stillStalled = stalled && inputStalled();
                         if (!stillDisconnected && !nowFailed && !stillStalled) {this.clearPeerRecovery(peer);return;}
                         const after = silentStall ? null : await this.peerProgressSnapshot(peer);
+                        if (!current()) return;
                         const progressed = silentStall ? peer.lastReceivedAt > receivedAt :
                             this.peerProgressed(before, after);
                         if (!nowFailed && progressed) {
@@ -1056,8 +1088,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     peer.restartAttempts += 1;
                     this.openSignal();
                     const pc = peer.pc;
-                    const current = () => !this.closed && this.peers.get(peerId) === peer &&
-                        peer.pc === pc && pc.signalingState !== 'closed';
+                    const current = () => !this.closed && !this.disconnected && !this.relayReleased &&
+                        this.peers.get(peerId) === peer && peer.pc === pc && pc.signalingState !== 'closed';
                     try {
                         if (typeof pc.restartIce === 'function') pc.restartIce();
                         const offer = await pc.createOffer({ iceRestart: true });
@@ -1132,7 +1164,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     for (const [peerId, peer] of this.peers) {
                         const pc = peer.pc;
                         const summary = await this.selectedCandidateSummary(pc).catch(() => null);
-                        if (summary && peer.pc === pc) {
+                        if (this.closed || this.disconnected || this.peers.get(peerId) !== peer || peer.pc !== pc) return;
+                        if (summary) {
                             if (pc === peer.primary?.pc) peer.primary.path = summary.path;
                             const relayMode = summary.path === 'turn' ? peer.adaptive?.activeRelayMode() : null;
                             summaries.push({peer: peerId, ...summary, ...(relayMode && {relayMode})});
@@ -1208,13 +1241,15 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     });
                     const primaryPc = peer.pc;
                     const pendingObservations = new Map();
-                    let observationPoll = null;
+                    const current = () => !this.closed && !this.disconnected && this.peers.get(peerId) === peer &&
+                        primaryPc.signalingState !== 'closed';
+                    peer.observationPoll = null;
                     const reportObservations = async () => {
-                        observationPoll = null;
-                        if (this.peers.get(peerId) !== peer || this.closed || this.disconnected || !pendingObservations.size) return;
+                        peer.observationPoll = null;
+                        if (!current() || !pendingObservations.size) return;
                         try {
                             const stats = await primaryPc.getStats();
-                            if (this.peers.get(peerId) !== peer || this.closed || this.disconnected) return;
+                            if (!current()) return;
                             for (const row of stats.values()) {
                                 if (row.type !== 'local-candidate' || row.candidateType !== 'srflx' ||
                                     !this.nat4Observers.includes(row.url)) continue;
@@ -1227,18 +1262,20 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         } catch { pendingObservations.clear(); }
                     };
                     peer.pc.onicecandidate = event => {
-                        if (this.peers.get(peerId) !== peer || !event.candidate) return;
+                        if (!current() || !event.candidate) return;
                         const candidate = event.candidate.toJSON ? event.candidate.toJSON() : event.candidate;
                         this.sendSignal({type: 'signal', to: peerId, candidate});
                         if (this.nat4Observers.length && event.candidate.type === 'srflx' && event.candidate.protocol === 'udp') {
                             pendingObservations.set(`${event.candidate.address}:${event.candidate.port}`, candidate);
-                            if (observationPoll === null) observationPoll = setTimeout(reportObservations, 25);
+                            if (peer.observationPoll === null) peer.observationPoll = setTimeout(reportObservations, 25);
                         }
                     };
-                    peer.pc.onconnectionstatechange = () => { if (peer.pc === primaryPc) this.handlePeerConnectionState(peerId); };
-                    peer.pc.oniceconnectionstatechange = () => { if (peer.pc === primaryPc) this.handlePeerConnectionState(peerId); };
+                    primaryPc.onconnectionstatechange = primaryPc.oniceconnectionstatechange = () => {
+                        if (current() && peer.pc === primaryPc) this.handlePeerConnectionState(peerId);
+                    };
                     if (this.localPlayer > peerId) {
-                        peer.pc.ondatachannel = event => {
+                        primaryPc.ondatachannel = event => {
+                            if (!current()) return;
                             if (event.channel.label === this.controlLabel) this.setupChannel(peerId, event.channel, 'control');
                             else if (event.channel.label === this.inputLabel) this.setupChannel(peerId, event.channel, 'input');
                         };
@@ -1248,8 +1285,6 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     const inputDc = primaryPc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
                     this.setupChannel(peerId, controlDc, 'control');
                     this.setupChannel(peerId, inputDc, 'input');
-                    const current = () => !this.closed && this.peers.get(peerId) === peer &&
-                        primaryPc.signalingState !== 'closed';
                     try {
                         const offer = await primaryPc.createOffer();
                         if (!current()) return;
@@ -1268,14 +1303,22 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     const peer = this.peers.get(peerId);
                     if (!peer) return;
                     const path = peer.primary || peer;
-                    if (path.pc !== peer.pc && path.pc.signalingState === 'closed') return;
+                    const current = () => !this.closed && !this.disconnected && !this.relayReleased &&
+                        this.peers.get(peerId) === peer && path.pc.signalingState !== 'closed';
+                    if (!current()) return;
                     try {
                         if (message.description) {
                             await path.pc.setRemoteDescription(message.description);
-                            while (peer.pendingCandidates.length) await path.pc.addIceCandidate(peer.pendingCandidates.shift());
+                            if (!current()) return;
+                            while (peer.pendingCandidates.length) {
+                                await path.pc.addIceCandidate(peer.pendingCandidates.shift());
+                                if (!current()) return;
+                            }
                             if (message.description.type === 'offer') {
                                 const answer = await path.pc.createAnswer();
+                                if (!current()) return;
                                 await path.pc.setLocalDescription(answer);
+                                if (!current()) return;
                                 this.sendSignal({ type: 'signal', to: peerId, description: path.pc.localDescription });
                             }
                         }
@@ -1284,7 +1327,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             else peer.pendingCandidates.push(message.candidate);
                         }
                     } catch (error) {
-                        if (peer.pc === path.pc) throw error;
+                        if (current() && peer.pc === path.pc) throw error;
                     }
                 },
             };
@@ -1292,7 +1335,135 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
         // END generated peer-channels
         // BEGIN generated peer-signaling
         function createPeerSignaling({relay, signalUrl}) {
+            function detach(socket) {
+                if (socket) socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+            }
             return {
+                stopSignaling() {
+                    clearTimeout(this.rtcReplaceTimer);
+                    this.rtcReplaceTimer = null;
+                    this.rtcReplacing = this.rtcReplaceRequested = false;
+                    clearTimeout(this.signalReconnectTimer);
+                    clearTimeout(this.signalConnectTimer);
+                    clearInterval(this.rtcHealthTimer);
+                    this.signalReconnectTimer = this.signalConnectTimer = this.rtcHealthTimer = null;
+                    this.pendingSignals.length = 0;
+                },
+                closeSockets(reason) {
+                    this.stopSignaling();
+                    for (const socket of [this.signal, this.relay]) {
+                        detach(socket);
+                        try { socket?.close(1000, reason); } catch {}
+                    }
+                    this.signal = this.relay = null;
+                    this.onRoomMessage = null;
+                },
+                sendSignal(payload) {
+                    if (this.closed || this.disconnected || this.relayReleased) return;
+                    if (this.rtcGeneration && ['signal', 'rtc-ready'].includes(payload.type))
+                        payload.generation = this.rtcGeneration;
+                    const message = JSON.stringify(payload);
+                    if (this.signal?.readyState === WebSocket.OPEN) {
+                        this.signal.send(message);
+                        return;
+                    }
+                    if (this.route === 'rtc') {
+                        this.pendingSignals.push(message);
+                        if (this.pendingSignals.length > 64) this.pendingSignals.shift();
+                        this.openSignal();
+                    }
+                },
+                fail(message, notify = true) {
+                    if (this.closed || this.failed || this.disconnected) return;
+                    // A final notice is best effort. It must never open a new socket.
+                    if (notify && this.route === 'rtc' && this.signal?.readyState === WebSocket.OPEN) {
+                        try { this.sendSignal({type:'peer-disconnected'}); } catch {}
+                    }
+                    // Closed SCTP channels cannot be reopened by an ICE restart.
+                    // Keep the world intact and report a connection-ended state.
+                    this.disconnected = true;
+                    this.routeHud?.remove();
+                    this.stopSignaling();
+                    this.closePreparedRtc();
+                    this.error = String(message || 'peer transport failed');
+                    for(const peer of this.peers.values()) { this.clearPeerRecovery(peer); peer.adaptive?.close(); }
+                    this.onDisconnect?.();
+                    this.onReceive?.();
+                },
+                isRecovering() {
+                    return !this.disconnected && (this.rtcReplacing || this.rtcReplaceRequested || [...this.peers.values()].some(peer =>
+                        peer.recoveryPending || peer.recoveryTimer || peer.restartInFlight || peer.adaptive?.recovering()));
+                },
+                requestRtcReplacement() {
+                    if (this.closed || this.disconnected || this.relayReleased || this.rtcReplacing || this.rtcReplaceRequested) return;
+                    this.rtcReplaceRequested = true;
+                    this.sendSignal({type:'rtc-replace-request', generation:this.rtcGeneration});
+                    this.rtcReplaceTimer = setTimeout(() => this.fail('WebRTC transport replacement timed out'), 17000);
+                    this.onReceive?.();
+                },
+                handleChannelUnavailable(peer, message) {
+                    if (!this.route) this.sendSignal({type: 'rtc-failed'});
+                    else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
+                        if (this.rtcReplaceCapable) this.requestRtcReplacement();
+                        else this.fail(message);
+                    }
+                },
+                async replaceRtcTransport(message) {
+                    const {generation, type} = message;
+                    if (this.closed || this.disconnected || this.relayReleased ||
+                        !this.rtcReplaceCapable || this.route !== 'rtc') return;
+                    if (type === 'rtc-replacing' && generation === this.rtcGeneration + 1) {
+                        clearTimeout(this.rtcReplaceTimer);
+                        this.rtcReplaceRequested = false;
+                        this.rtcReplacing = true;
+                        this.rtcGeneration = generation;
+                        this.rtcSurveyUntil = 0;
+                        this.rtcReadySent = false;
+                        this.retirePeers();
+                        this.rtcReplaceTimer = setTimeout(() => this.fail('WebRTC transport replacement timed out'), 17000);
+                        this.onReceive?.();
+                    } else if (this.rtcReplacing && generation === this.rtcGeneration) {
+                        if (type === 'rtc-replace') {
+                            await this.ensurePeer(1 - this.localPlayer);
+                            for (const peer of this.peers.values()) peer.adaptive?.start();
+                        }
+                        if (type === 'rtc-replaced') {
+                            clearTimeout(this.rtcReplaceTimer);
+                            this.rtcReplaceTimer = null;
+                            this.rtcReplacing = false;
+                            this.updateRtcPath().catch(() => {});
+                            this.onReceive?.();
+                        }
+                        if (type === 'rtc-replace-failed') this.fail('WebRTC transport replacement failed', false);
+                    }
+                },
+                setRoute(mode) {
+                    if (this.closed || this.disconnected || this.route) return;
+                    if (mode === 'failed' || (mode === 'relay' && !this.allowWebsocketFallback)) {
+                        this.fail(mode === 'failed' ? 'WebRTC connection unavailable' : 'WebRTC connection unavailable; WebSocket gameplay fallback is disabled', false);
+                        return;
+                    }
+                    this.route = mode;
+                    globalThis.__eaglerNetplayTransport = mode;
+                    if (mode === 'rtc') {
+                        if (this.spectatorCount === 0 && !this.retainSpectatorHistory) {
+                            try { this.relay?.close(1000, 'RTC route selected'); } catch {}
+                        }
+                        this.updateRtcPath().catch(() => {});
+                        for (const peer of this.peers.values()) peer.adaptive?.start();
+                        // An SCTP association can remain "connected" after its TURN
+                        // path stops carrying data. Probe a backed-up input lane
+                        // before the confirmed-input watchdog has to end the game.
+                        this.rtcHealthTimer = setInterval(() => {
+                            for (const peerId of this.peers.keys())
+                                this.schedulePeerRecovery(peerId, false, true).catch(() => {});
+                        }, 1000);
+                    } else {
+                        this.closePreparedRtc();
+                        this.retirePeers();
+                        try { this.signal?.close(1000, 'relay route selected'); } catch {}
+                    }
+                },
                 scheduleSignalReconnect() {
                     if (this.closed || this.disconnected || this.relayReleased || this.route !== 'rtc' || this.signalReconnectTimer) return;
                     const delay = this.signalReconnectDelayMs;
@@ -1304,6 +1475,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 },
                 openSignal() {
                     if (this.closed || this.disconnected || this.relayReleased || this.route === 'relay' || this.signal?.readyState === WebSocket.OPEN || this.signal?.readyState === WebSocket.CONNECTING) return;
+                    detach(this.signal);
+                    clearTimeout(this.signalConnectTimer);
+                    clearTimeout(this.signalReconnectTimer);
+                    this.signalConnectTimer = this.signalReconnectTimer = null;
                     const socket = new WebSocket(signalUrl.href);
                     this.signal = socket;
                     if (this.route === 'rtc' && this.rtcReplaceCapable) {
@@ -1313,7 +1488,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         }, 2500);
                     }
                     socket.onopen = () => {
-                        if (this.signal !== socket || this.closed) return;
+                        if (this.signal !== socket || this.closed || this.disconnected) return;
                         clearTimeout(this.signalConnectTimer);
                         this.signalConnectTimer = null;
                         this.signalReconnectDelayMs = 500;
@@ -1325,6 +1500,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         if (this.signal !== socket || this.closed || this.disconnected) return;
                         let message;
                         try { message = JSON.parse(String(event.data)); } catch { return; }
+                        if (!message || typeof message.type !== 'string') return;
                         if (message.type === 'peers') {
                             if (this.route === 'rtc' && this.rtcReplaceCapable && message.route !== 'rtc') {
                                 this.fail('The room no longer owns this WebRTC connection', false);
@@ -1346,10 +1522,12 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             for (const peer of message.peers || []) this.ensurePeer(Number(peer)).catch(error => this.sendSignal({ type: 'rtc-failed', error: String(error) }));
                             if (message.route) this.setRoute(message.route);
                             if (this.rtcReplaceRequested) this.sendSignal({type:'rtc-replace-request', generation:this.rtcGeneration});
+                            // Room metadata belongs to the current run, including after a signal reconnect.
+                            this.onRoomMessage?.(message);
                         } else if (message.type === 'peer-join') {
                             this.ensurePeer(Number(message.player)).catch(error => this.sendSignal({ type: 'rtc-failed', error: String(error) }));
                         } else if (message.type === 'signal') {
-                            this.signalTasks = this.signalTasks.then(() => this.closed || this.disconnected ? null : this.handleSignal(message)).catch(error => {
+                            this.signalTasks = this.signalTasks.then(() => this.closed || this.disconnected || this.relayReleased ? null : this.handleSignal(message)).catch(error => {
                                 if (!this.route) this.sendSignal({ type: 'rtc-failed', error: String(error) });
                                 else this.fail(`RTC signaling error: ${error}`);
                             });
@@ -1393,7 +1571,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         } else if (message.type === 'rtc-replace-capable') {
                             this.rtcReplaceCapable = true;
                         } else if (['rtc-replacing','rtc-replace','rtc-replaced','rtc-replace-failed'].includes(message.type)) {
-                            this.signalTasks = this.signalTasks.then(() => this.closed ? null : this.replaceRtcTransport(message)).catch(error => {
+                            this.signalTasks = this.signalTasks.then(() => this.replaceRtcTransport(message)).catch(error => {
                                 this.sendSignal({type:'rtc-replace-failed', generation:this.rtcGeneration});
                                 this.fail(`RTC transport replacement error: ${error}`);
                             });
@@ -1407,12 +1585,13 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             const peerId=Number(message.from);
                             if(Number.isInteger(peerId) && peerId>=0 && peerId<this.playerCount && peerId!==this.localPlayer)
                                 this.fail(`RTC peer P${peerId + 1} disconnected`,false);
-                        }
+                        } else this.onRoomMessage?.(message);
                     };
                     socket.onerror = () => {
-                        if (!this.route && this.relay?.readyState !== WebSocket.OPEN) this.fail('WebRTC signaling unavailable', false);
+                        if (this.signal === socket && !this.route && this.relay?.readyState !== WebSocket.OPEN) this.fail('WebRTC signaling unavailable', false);
                     };
                     socket.onclose = () => {
+                        detach(socket);
                         if (this.signal !== socket) return;
                         clearTimeout(this.signalConnectTimer);
                         this.signalConnectTimer = null;
@@ -1423,7 +1602,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     };
                 },
                 openRelay() {
-                    if(this.closed || this.disconnected || this.relayReleased)return;
+                    if (this.closed || this.disconnected || this.relayReleased || this.relay) return;
                     const socket=new WebSocket(relay.href);
                     this.relay=socket;socket.binaryType='arraybuffer';
                     socket.onopen=()=>{
@@ -1434,11 +1613,13 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         if(this.closed || this.relay!==socket)return;
                         if(typeof event.data==='string'){
                             let message;try{message=JSON.parse(event.data);}catch{return;}
+                            if (typeof message?.type === 'string' && message.type !== 'route') this.onRoomMessage?.(message);
                             if(message?.type==='route' && (message.mode==='rtc'||message.mode==='relay'||message.mode==='failed'))this.setRoute(message.mode);
                         }else if(!this.route || this.route==='relay')this.receiveBinary(event.data);
                     };
                     socket.onerror=()=>{if(this.route==='relay' && this.relay===socket)this.fail('WebSocket relay error');};
                     socket.onclose=event=>{
+                        detach(socket);
                         if(this.closed || this.relay!==socket || this.route==='rtc')return;
                         if(!this.route && this.signal?.readyState!==WebSocket.OPEN) {
                             this.fail('WebRTC connection unavailable', false);
@@ -1457,36 +1638,19 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 releaseRelayPresence() {
                     if (this.closed || this.relayReleased || this.route !== 'rtc') return;
                     this.relayReleased = true;
-                    if (this.signalReconnectTimer) { clearTimeout(this.signalReconnectTimer); this.signalReconnectTimer = null; }
-                    if (this.rtcHealthTimer) { clearInterval(this.rtcHealthTimer); this.rtcHealthTimer = null; }
-                    this.pendingSignals.length = 0;
-                    const signal = this.signal, relay = this.relay;
-                    this.signal = null;
-                    this.relay = null;
-                    try { signal?.close(1000, 'run complete'); } catch {}
-                    try { relay?.close(1000, 'run complete'); } catch {}
+                    for (const peer of this.peers.values()) this.clearPeerRecovery(peer);
+                    this.closeSockets('run complete');
                 },
                 close() {
+                    if (this.closed) return;
                     this.closed = true;
                     this.routeHud?.remove();
                     this.closePreparedRtc();
-                    clearTimeout(this.rtcReplaceTimer);
                     if (this.replayTimer != null) clearTimeout(this.replayTimer);
                     this.replayTimer = null;
-                    if (this.signalReconnectTimer) clearTimeout(this.signalReconnectTimer);
-                    if (this.signalConnectTimer) clearTimeout(this.signalConnectTimer);
-                    if (this.rtcHealthTimer) clearInterval(this.rtcHealthTimer);
-                    try { this.signal?.close(1000, 'transport close'); } catch {}
-                    try { this.relay?.close(1000, 'transport close'); } catch {}
-                    for (const peer of this.peers.values()) {
-                        peer.adaptive?.close();
-                        this.clearPeerRecovery(peer);
-                        try { peer.inputDc?.close(); } catch {}
-                        try { peer.controlDc?.close(); } catch {}
-                        try { peer.pc?.close(); } catch {}
-                        try { peer.primary?.pc?.close(); } catch {}
-                    }
-                    this.peers.clear();
+                    this.onReceive = this.onDisconnect = null;
+                    this.closeSockets('transport close');
+                    this.retirePeers();
                     this.received.length = 0;
                     this.receivedHead = 0;
                     this.receivedBytes = this.pendingReceivedBytes = this.pendingReceivedPackets = 0;
@@ -1523,119 +1687,6 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 ? Module.eaglerOptions.netplayIceServers : [],
             iceTransportPolicy: preferTurn ? 'relay' : 'all',
             allowWebsocketFallback: Module.eaglerOptions?.netplayAllowWebsocketFallback === true,
-            sendSignal(payload) {
-                if (this.rtcGeneration && ['signal', 'rtc-ready'].includes(payload.type))
-                    payload.generation = this.rtcGeneration;
-                const message = JSON.stringify(payload);
-                if (this.signal?.readyState === WebSocket.OPEN) {
-                    this.signal.send(message);
-                    return;
-                }
-                if (this.route === 'rtc' && !this.closed && !this.relayReleased) {
-                    this.pendingSignals.push(message);
-                    if (this.pendingSignals.length > 64) this.pendingSignals.shift();
-                    this.openSignal();
-                }
-            },
-            fail(message, notify = true) {
-                if (this.closed || this.failed || this.disconnected) return;
-                if(notify && this.route==='rtc')this.sendSignal({type:'peer-disconnected'});
-                // Closed SCTP channels cannot be reopened by an ICE restart.
-                // Keep the world intact and report a connection-ended state.
-                this.disconnected = true;
-                this.routeHud?.remove();
-                clearTimeout(this.rtcReplaceTimer);
-                this.closePreparedRtc();
-                this.error = String(message || 'peer transport failed');
-                for(const peer of this.peers.values()) { this.clearPeerRecovery(peer); peer.adaptive?.close(); }
-                this.onDisconnect?.();
-                this.onReceive?.();
-            },
-            isRecovering() {
-                return !this.disconnected && (this.rtcReplacing || this.rtcReplaceRequested || [...this.peers.values()].some(peer =>
-                    peer.recoveryPending || peer.recoveryTimer || peer.restartInFlight || peer.adaptive?.recovering()));
-            },
-            requestRtcReplacement() {
-                if (this.rtcReplacing || this.rtcReplaceRequested) return;
-                this.rtcReplaceRequested = true;
-                this.sendSignal({type:'rtc-replace-request', generation:this.rtcGeneration});
-                this.rtcReplaceTimer = setTimeout(() => this.fail('WebRTC transport replacement timed out'), 17000);
-                this.onReceive?.();
-            },
-            handleChannelUnavailable(peer, message) {
-                if (!this.route) this.sendSignal({type: 'rtc-failed'});
-                else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
-                    if (this.rtcReplaceCapable) this.requestRtcReplacement();
-                    else this.fail(message);
-                }
-            },
-            async replaceRtcTransport(message) {
-                const {generation, type} = message;
-                if (!this.rtcReplaceCapable || this.route !== 'rtc' || this.disconnected) return;
-                if (type === 'rtc-replacing' && generation === this.rtcGeneration + 1) {
-                    clearTimeout(this.rtcReplaceTimer);
-                    this.rtcReplaceRequested = false;
-                    this.rtcReplacing = true;
-                    this.rtcGeneration = generation;
-                    this.rtcSurveyUntil = 0;
-                    this.rtcReadySent = false;
-                    const retired = [...this.peers.values()];
-                    this.peers.clear();
-                    for (const peer of retired) {
-                        this.clearPeerRecovery(peer);
-                        peer.adaptive?.close();
-                        peer.pc.close();
-                        if (peer.pc !== peer.primary.pc) peer.primary.pc.close();
-                    }
-                    this.rtcReplaceTimer = setTimeout(() => this.fail('WebRTC transport replacement timed out'), 17000);
-                    this.onReceive?.();
-                } else if (this.rtcReplacing && generation === this.rtcGeneration) {
-                    if (type === 'rtc-replace') {
-                        await this.ensurePeer(1 - this.localPlayer);
-                        for (const peer of this.peers.values()) peer.adaptive?.start();
-                    }
-                    if (type === 'rtc-replaced') {
-                        clearTimeout(this.rtcReplaceTimer);
-                        this.rtcReplacing = false;
-                        this.updateRtcPath().catch(() => {});
-                        this.onReceive?.();
-                    }
-                    if (type === 'rtc-replace-failed') this.fail('WebRTC transport replacement failed', false);
-                }
-            },
-            setRoute(mode) {
-                if (this.closed || this.route) return;
-                if (mode === 'failed' || (mode === 'relay' && !this.allowWebsocketFallback)) {
-                    this.fail(mode === 'failed' ? 'WebRTC connection unavailable' : 'WebRTC connection unavailable; WebSocket gameplay fallback is disabled', false);
-                    return;
-                }
-                this.route = mode;
-                globalThis.__eaglerNetplayTransport = mode;
-                if (mode === 'rtc') {
-                    if (this.spectatorCount === 0 && !this.retainSpectatorHistory) {
-                        try { this.relay?.close(1000, 'RTC route selected'); } catch {}
-                    }
-                    this.updateRtcPath().catch(() => {});
-                    for (const peer of this.peers.values()) peer.adaptive?.start();
-                    // An SCTP association can remain "connected" after its TURN
-                    // path stops carrying data. Probe a backed-up input lane
-                    // before the confirmed-input watchdog has to end the game.
-                    this.rtcHealthTimer = setInterval(() => {
-                        for (const peerId of this.peers.keys())
-                            this.schedulePeerRecovery(peerId, false, true).catch(() => {});
-                    }, 1000);
-                } else {
-                    this.closePreparedRtc();
-                    for (const peer of this.peers.values()) {
-                        peer.adaptive?.close();
-                        try { peer.inputDc?.close(); } catch {}
-                        try { peer.controlDc?.close(); } catch {}
-                        try { peer.pc?.close(); } catch {}
-                    }
-                    this.peers.clear();
-                    try { this.signal?.close(1000, 'relay route selected'); } catch {}
-                }
-            },
             receiveBinary(data, rtcPeer = -1) {
                 if (this.closed || this.failed || this.disconnected) return;
                 const size = data instanceof Blob ? data.size : data?.byteLength;
@@ -1646,9 +1697,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     size > this.maxReceivedBytes - this.receivedBytes - this.pendingReceivedBytes) {
                     this.failed = true;
                     this.error = 'Peer receive queue limit exceeded';
+                    const {onDisconnect, onReceive} = this;
                     this.close();
-                    this.onDisconnect?.();
-                    this.onReceive?.();
+                    onDisconnect?.call(this);
+                    onReceive?.call(this);
                     return;
                 }
                 const enqueue = packet => {
@@ -1731,9 +1783,13 @@ EM_JS(int, eagler_spectator_connect,
                 this.closed = true;
                 if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
                 if (this.connectTimer !== null) clearTimeout(this.connectTimer);
-                this.reconnectTimer = null;
+                this.reconnectTimer = this.connectTimer = null;
                 this.spectatorReplay = this.replayReceiving = null;
-                try { this.relay?.close(1000, 'spectator close'); } catch {}
+                if (this.relay) {
+                    this.relay.onopen = this.relay.onclose = this.relay.onmessage = this.relay.onerror = null;
+                    try { this.relay.close(1000, 'spectator close'); } catch {}
+                    this.relay = null;
+                }
                 this.received.length = 0;
                 this.receivedHead = 0;
                 this.receivedBytes = this.pendingReceivedBytes = this.pendingReceivedPackets = 0;
@@ -1872,7 +1928,7 @@ EM_JS(int, eagler_spectator_connect,
                 state.pendingSpectatorSession = message;
                 state.spectatorSession = message;
                 state.replayReceiving=null;state.spectatorReplay=null;
-                state.failed = false; state.error = '';
+                state.failed = false; state.error = String();
             };
             socket.onerror = () => {
                 if (!stageSpectatorHistory && !state.closed && state.relay === socket) {
@@ -1881,6 +1937,8 @@ EM_JS(int, eagler_spectator_connect,
             };
             socket.onclose = event => {
                 if (state.closed || state.relay !== socket) return;
+                socket.onopen = socket.onclose = socket.onmessage = socket.onerror = null;
+                state.relay = null;
                 if (state.connectTimer !== null) {clearTimeout(state.connectTimer);state.connectTimer = null;}
                 if (stageSpectatorHistory && !state.failed &&
                     [1006, 1012, 1013].includes(event.code) && state.reconnectAttempt < 3) {

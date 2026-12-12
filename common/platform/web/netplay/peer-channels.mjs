@@ -1,5 +1,27 @@
 export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, Module}) {
     return {
+        retirePeers() {
+            const retired = [...this.peers.values()];
+            this.peers.clear();
+            for (const peer of retired) {
+                this.clearPeerRecovery(peer);
+                if (peer.observationPoll != null) clearTimeout(peer.observationPoll);
+                peer.observationPoll = null;
+                // The adaptive route owns its standbys, even when one is selected.
+                peer.adaptive?.close();
+                const primary = peer.primary || peer;
+                for (const dc of [primary.inputDc, primary.controlDc]) {
+                    if (!dc) continue;
+                    dc.onmessage = dc.onopen = dc.onclose = dc.onerror = null;
+                    try { dc.close(); } catch {}
+                }
+                const pc = primary.pc;
+                if (!pc) continue;
+                pc.onicecandidate = pc.ondatachannel = null;
+                pc.onconnectionstatechange = pc.oniceconnectionstatechange = null;
+                try { pc.close(); } catch {}
+            }
+        },
         recordChannelEvent(peerId, dc, kind, event, error) {
             const peer = this.peers.get(peerId), pc = peer?.pc;
             const text = value => typeof value === 'string' ? value.slice(0, 512) : null;
@@ -131,7 +153,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
         },
         async schedulePeerRecovery(peerId, immediate = false, silentStall = false) {
             const peer = this.peers.get(peerId);
-            if (!peer || this.closed || this.disconnected || this.route !== 'rtc' || this.rtcReplacing ||
+            if (!peer || this.closed || this.disconnected || this.relayReleased || this.route !== 'rtc' || this.rtcReplacing ||
                 this.rtcReplaceRequested || peer.recoveryTimer || peer.restartInFlight) return;
             const failed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
             const disconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
@@ -148,16 +170,21 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                 this.requestPeerIceRestart(peerId);
                 return;
             }
+            const pc = peer.pc;
+            const current = () => !this.closed && !this.disconnected && this.route === 'rtc' &&
+                this.peers.get(peerId) === peer && peer.pc === pc && peer.recoveryPending;
             const receivedAt = peer.lastReceivedAt;
             const before = silentStall ? null : await this.peerProgressSnapshot(peer);
-            if (this.closed || this.route !== 'rtc' || this.peers.get(peerId) !== peer) return;
+            if (!current()) return;
             peer.recoveryTimer = setTimeout(async () => {
+                if (!current()) return;
                 peer.recoveryTimer = null;
                 const stillDisconnected = peer.pc.connectionState === 'disconnected' || peer.pc.iceConnectionState === 'disconnected';
                 const nowFailed = peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed';
                 const stillStalled = stalled && inputStalled();
                 if (!stillDisconnected && !nowFailed && !stillStalled) {this.clearPeerRecovery(peer);return;}
                 const after = silentStall ? null : await this.peerProgressSnapshot(peer);
+                if (!current()) return;
                 const progressed = silentStall ? peer.lastReceivedAt > receivedAt :
                     this.peerProgressed(before, after);
                 if (!nowFailed && progressed) {
@@ -207,8 +234,8 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             peer.restartAttempts += 1;
             this.openSignal();
             const pc = peer.pc;
-            const current = () => !this.closed && this.peers.get(peerId) === peer &&
-                peer.pc === pc && pc.signalingState !== 'closed';
+            const current = () => !this.closed && !this.disconnected && !this.relayReleased &&
+                this.peers.get(peerId) === peer && peer.pc === pc && pc.signalingState !== 'closed';
             try {
                 if (typeof pc.restartIce === 'function') pc.restartIce();
                 const offer = await pc.createOffer({ iceRestart: true });
@@ -283,7 +310,8 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             for (const [peerId, peer] of this.peers) {
                 const pc = peer.pc;
                 const summary = await this.selectedCandidateSummary(pc).catch(() => null);
-                if (summary && peer.pc === pc) {
+                if (this.closed || this.disconnected || this.peers.get(peerId) !== peer || peer.pc !== pc) return;
+                if (summary) {
                     if (pc === peer.primary?.pc) peer.primary.path = summary.path;
                     const relayMode = summary.path === 'turn' ? peer.adaptive?.activeRelayMode() : null;
                     summaries.push({peer: peerId, ...summary, ...(relayMode && {relayMode})});
@@ -359,13 +387,15 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             });
             const primaryPc = peer.pc;
             const pendingObservations = new Map();
-            let observationPoll = null;
+            const current = () => !this.closed && !this.disconnected && this.peers.get(peerId) === peer &&
+                primaryPc.signalingState !== 'closed';
+            peer.observationPoll = null;
             const reportObservations = async () => {
-                observationPoll = null;
-                if (this.peers.get(peerId) !== peer || this.closed || this.disconnected || !pendingObservations.size) return;
+                peer.observationPoll = null;
+                if (!current() || !pendingObservations.size) return;
                 try {
                     const stats = await primaryPc.getStats();
-                    if (this.peers.get(peerId) !== peer || this.closed || this.disconnected) return;
+                    if (!current()) return;
                     for (const row of stats.values()) {
                         if (row.type !== 'local-candidate' || row.candidateType !== 'srflx' ||
                             !this.nat4Observers.includes(row.url)) continue;
@@ -378,18 +408,20 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                 } catch { pendingObservations.clear(); }
             };
             peer.pc.onicecandidate = event => {
-                if (this.peers.get(peerId) !== peer || !event.candidate) return;
+                if (!current() || !event.candidate) return;
                 const candidate = event.candidate.toJSON ? event.candidate.toJSON() : event.candidate;
                 this.sendSignal({type: 'signal', to: peerId, candidate});
                 if (this.nat4Observers.length && event.candidate.type === 'srflx' && event.candidate.protocol === 'udp') {
                     pendingObservations.set(`${event.candidate.address}:${event.candidate.port}`, candidate);
-                    if (observationPoll === null) observationPoll = setTimeout(reportObservations, 25);
+                    if (peer.observationPoll === null) peer.observationPoll = setTimeout(reportObservations, 25);
                 }
             };
-            peer.pc.onconnectionstatechange = () => { if (peer.pc === primaryPc) this.handlePeerConnectionState(peerId); };
-            peer.pc.oniceconnectionstatechange = () => { if (peer.pc === primaryPc) this.handlePeerConnectionState(peerId); };
+            primaryPc.onconnectionstatechange = primaryPc.oniceconnectionstatechange = () => {
+                if (current() && peer.pc === primaryPc) this.handlePeerConnectionState(peerId);
+            };
             if (this.localPlayer > peerId) {
-                peer.pc.ondatachannel = event => {
+                primaryPc.ondatachannel = event => {
+                    if (!current()) return;
                     if (event.channel.label === this.controlLabel) this.setupChannel(peerId, event.channel, 'control');
                     else if (event.channel.label === this.inputLabel) this.setupChannel(peerId, event.channel, 'input');
                 };
@@ -399,8 +431,6 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             const inputDc = primaryPc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
             this.setupChannel(peerId, controlDc, 'control');
             this.setupChannel(peerId, inputDc, 'input');
-            const current = () => !this.closed && this.peers.get(peerId) === peer &&
-                primaryPc.signalingState !== 'closed';
             try {
                 const offer = await primaryPc.createOffer();
                 if (!current()) return;
@@ -419,14 +449,22 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             const peer = this.peers.get(peerId);
             if (!peer) return;
             const path = peer.primary || peer;
-            if (path.pc !== peer.pc && path.pc.signalingState === 'closed') return;
+            const current = () => !this.closed && !this.disconnected && !this.relayReleased &&
+                this.peers.get(peerId) === peer && path.pc.signalingState !== 'closed';
+            if (!current()) return;
             try {
                 if (message.description) {
                     await path.pc.setRemoteDescription(message.description);
-                    while (peer.pendingCandidates.length) await path.pc.addIceCandidate(peer.pendingCandidates.shift());
+                    if (!current()) return;
+                    while (peer.pendingCandidates.length) {
+                        await path.pc.addIceCandidate(peer.pendingCandidates.shift());
+                        if (!current()) return;
+                    }
                     if (message.description.type === 'offer') {
                         const answer = await path.pc.createAnswer();
+                        if (!current()) return;
                         await path.pc.setLocalDescription(answer);
+                        if (!current()) return;
                         this.sendSignal({ type: 'signal', to: peerId, description: path.pc.localDescription });
                     }
                 }
@@ -435,7 +473,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
                     else peer.pendingCandidates.push(message.candidate);
                 }
             } catch (error) {
-                if (peer.pc === path.pc) throw error;
+                if (current() && peer.pc === path.pc) throw error;
             }
         },
     };
