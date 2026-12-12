@@ -8,7 +8,7 @@
 namespace Netplay {
 
 // An extension of the receive-only lane. Player packets and TH09 are unchanged.
-enum class SpectatorEventKind : std::uint8_t { Checkpoint = 1, Node = 2, End = 3, Bootstrap = 4 };
+enum class SpectatorEventKind : std::uint8_t { Checkpoint = 1, Node = 2, End = 3, Bootstrap = 4, SegmentEnd = 5 };
 enum class SpectatorNodeKind : std::uint8_t { Stage = 1, Boss = 2 };
 
 struct SpectatorStageEvent {
@@ -30,7 +30,7 @@ inline constexpr std::size_t SpectatorStageMaxStateBytes = 4 * 1024;
 inline bool IsCooperativeSpectatorGame(std::uint8_t game) {
     return game == '5' || game == '6' || game == '7' || game == '8' ||
            game == 'A' || game == 'B' || game == 'C' || game == 'D' || game == 'E' ||
-           game == 'F' || game == 'G' || game == 'M';
+           game == 'F' || game == 'G' || game == 'M' || game == 'P';
 }
 
 inline bool IsSpectatorStageEvent(const std::uint8_t* data, std::size_t size) {
@@ -61,6 +61,7 @@ inline bool Valid(const SpectatorStageEvent& event) {
             ((event.node == SpectatorNodeKind::Stage && !event.bossSlots) ||
              (event.node == SpectatorNodeKind::Boss && event.bossSlots));
     case SpectatorEventKind::End:
+    case SpectatorEventKind::SegmentEnd:
     case SpectatorEventKind::Bootstrap: // Relay -> viewer only, never retained.
         return event.state.empty();
     }
@@ -107,7 +108,7 @@ inline bool DecodeSpectatorStageEvent(const std::uint8_t* data, std::size_t size
         if (size != 40 || data[38] || data[39]) return false;
         event.checkpoint = std::uint32_t(Get(data, 32));
         event.node = SpectatorNodeKind(data[36]); event.bossSlots = data[37];
-    } else if ((event.kind != SpectatorEventKind::End && event.kind != SpectatorEventKind::Bootstrap) || size != 32) return false;
+    } else if ((event.kind != SpectatorEventKind::End && event.kind != SpectatorEventKind::SegmentEnd && event.kind != SpectatorEventKind::Bootstrap) || size != 32) return false;
     if (!Valid(event)) return false;
     *output = std::move(event);
     return true;

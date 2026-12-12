@@ -1,13 +1,11 @@
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 
 export const THCRAP_DEFAULT_REPOSITORY = "https://srv.thpatch.net/";
-// Games the thcrap client can resolve packs for are the ones whose product
-// content declares the thcrap runtime-compiler language-pack adapter. This
-// intentionally does not key off the launcher's features.languages surface
-// flag, which gates user-facing wiring rather than pack construction.
-export const THCRAP_SUPPORTED_GAMES = Object.freeze(Object.entries(PRODUCT_CONTENT)
-  .filter(([, content]) => content.hostPreparation?.languagePack?.kind === "thcrap-runtime-compiler")
-  .map(([game]) => game));
+// TH12.8 uses the same patch stack and checksums as the runtime-compiler games.
+// Its browser port consumes prepared resources through a separate format adapter.
+export const THCRAP_SUPPORTED_GAMES = Object.freeze(Object.keys(PRODUCT_CONTENT)
+  .filter(game => game === "th128" || languagePackPreparation(game)?.kind === "thcrap-runtime-compiler"));
 
 const LANGUAGE_ID = /^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const supportedGames = new Set(THCRAP_SUPPORTED_GAMES);
@@ -159,7 +157,7 @@ export function createThcrapClient({
       // The TH15 adapter targets Japanese 1.00b and must not mount 1.00a's bank.
       if (gameId === "th15" && rawPath === "th15/text.v1.00a.anm") continue;
       if (gameId === "th14" && /^th14\/text\.v(?!1\.00b\.anm$)/i.test(rawPath)) continue;
-      if (gameId === "th13" && /\.(?:ecl|std|sht)$/i.test(rawPath)) continue;
+      if (gameId === "th13" && (isStringDefs || /\.(?:ecl|std|sht)$/i.test(rawPath))) continue;
       // A language patch can contain thcrap-only executable tables such as
       // stringlocs/binhacks. They cannot be interpreted by the native port and
       // must not make an otherwise complete runtime pack look half-supported.

@@ -124,6 +124,48 @@ async function verifyProduct(port, game) {
   }
 }
 
+async function verifyTh128Difficulty(port) {
+  const difficulties = ["Easy", "Normal", "Hard", "Lunatic", "Extra"];
+  assert.deepEqual(multiplayerConfigForProduct("th128mp").difficulties, difficulties);
+
+  for (const [difficulty, name] of difficulties.entries()) {
+    const room = `th128mp-difficulty${difficulty}${Date.now().toString(36)}`;
+    const host = await openLobby(port, room, `th128_difficulty_host_${difficulty}`);
+    const guest = await openLobby(port, room, `th128_difficulty_guest_${difficulty}`);
+    try {
+      await sendAndMatch(host, { type: "take-seat", seat: 0, loadout: 0 }, r => !!r.room?.seats[0]);
+      await sendAndMatch(guest, { type: "take-seat", seat: 1, loadout: 0 }, r => !!r.room?.seats[1]);
+
+      // Move away from both the default Normal and the rank this room will start with.
+      const previous = difficulty === 2 ? 3 : 2;
+      const previousOnGuest = nextJson(guest, r => r.room?.difficulty === previous, `${name}: previous setting`);
+      const previousOnHost = sendAndMatch(host, { type: "settings", playerCount: 2, difficulty: previous }, r => r.room?.difficulty === previous);
+      const [previousGuest, previousHost] = await Promise.all([previousOnGuest, previousOnHost]);
+      assert.equal(previousHost.room?.difficulty, previous);
+
+      const guestSetting = nextJson(guest, r => r.type === "state" &&
+        r.room.settingsVersion > previousGuest.room.settingsVersion, `${name}: guest setting`);
+      const hostSetting = sendAndMatch(host, { type: "settings", playerCount: 2, difficulty }, r => r.room?.difficulty === difficulty && r.room.settingsVersion > previousHost.room.settingsVersion);
+      for (const state of await Promise.all([hostSetting, guestSetting])) {
+        assert.equal(state.type, "state");
+        assert.equal(state.room.difficulty, difficulty, `${name}: room setting`);
+      }
+
+      await sendAndMatch(host, { type: "set-ready", ready: true }, r => r.room?.seats[0]?.ready);
+      await sendAndMatch(guest, { type: "set-ready", ready: true }, r => r.room?.seats[1]?.ready);
+      const guestStart = nextJson(guest, r => r.type === "start", `${name}: guest start`);
+      const hostStart = sendAndMatch(host, { type: "start" }, r => r.type === "start" || r.type === "error");
+      for (const started of await Promise.all([hostStart, guestStart])) {
+        assert.equal(started.type, "start");
+        assert.equal(started.room.difficulty, difficulty, `${name}: started run`);
+      }
+    } finally {
+      host.close(1000);
+      guest.close(1000);
+    }
+  }
+}
+
 async function verifyGenericRoom(port) {
   const socket = await openLobby(port, `genericpolicy${Date.now().toString(36)}`, "generic_client");
   try {
@@ -216,21 +258,29 @@ async function verifyLocalChargePriority(port){
   const host=await openLobby(port,room,'charge_host'),guest=await openLobby(port,room,'charge_guest');
   try{
     const seated=await sendAndMatch(host,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);
-    assert.equal(seated.room.disableLocalChargePriority,false);
+    assert.equal(seated.room.disableLocalChargePriority,true);
+    assert.equal(seated.room.reworkPoFV,false);
     await sendAndMatch(guest,{type:'take-seat',seat:1,loadout:1},r=>r.room?.seats[1]);
     for(const socket of [host,guest])await sendAndMatch(socket,{type:'set-ready',ready:true},r=>r.room?.seats[socket===host?0:1]?.ready);
     await sendAndMatch(guest,{type:'settings',disableLocalChargePriority:true},r=>r.type==='error');
     await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:'true'},r=>r.type==='error');
-    const changed=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:true},r=>r.room?.disableLocalChargePriority===true);
+    await sendAndMatch(guest,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:true},r=>r.type==='error');
+    await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:'true'},r=>r.type==='error');
+    const balanced=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:true},r=>r.room?.reworkPoFV===true);
+    assert.ok(balanced.room.settingsVersion>seated.room.settingsVersion);
+    assert.equal(balanced.room.seats.every(s=>!s?.ready),true);
+    const changed=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:false},r=>r.room?.disableLocalChargePriority===false);
     assert.equal(changed.room.seats.every(s=>!s?.ready),true);
-    const normal=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:false},r=>r.room?.disableLocalChargePriority===false);
+    const normal=await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,disableLocalChargePriority:true},r=>r.room?.disableLocalChargePriority===true);
     assert.ok(normal.room.settingsVersion>seated.room.settingsVersion);
     for(const socket of [host,guest])await sendAndMatch(socket,{type:'set-ready',ready:true},r=>r.room?.seats[socket===host?0:1]?.ready);
-    const started=await sendAndMatch(host,{type:'start'},r=>r.type==='start');assert.equal(started.room.disableLocalChargePriority,false);
+    const started=await sendAndMatch(host,{type:'start'},r=>r.type==='start');assert.equal(started.room.disableLocalChargePriority,true);
+    assert.equal(started.room.reworkPoFV,true);
+    await sendAndMatch(host,{type:'settings',playerCount:2,difficulty:1,reworkPoFV:false},r=>r.type==='error');
     await sendAndMatch(host,{type:'settings',disableLocalChargePriority:true},r=>r.type==='error');
   }finally{host.close(1000);guest.close(1000);}
-  const saved=await openLobby(port,`th09mp-saved${Date.now().toString(36)}`,'charge_saved','intent=create&disableLocalChargePriority=1');
-  try{const state=await sendAndMatch(saved,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);assert.equal(state.room.disableLocalChargePriority,true);}
+  const saved=await openLobby(port,`th09mp-saved${Date.now().toString(36)}`,'charge_saved','intent=create&disableLocalChargePriority=0&reworkPoFV=1');
+  try{const state=await sendAndMatch(saved,{type:'take-seat',seat:0,loadout:0},r=>r.room?.seats[0]);assert.equal(state.room.disableLocalChargePriority,false);assert.equal(state.room.reworkPoFV,true);}
   finally{saved.close(1000);}
 }
 
@@ -388,6 +438,7 @@ try {
   await waitListening(relay);
   for (const game of multiplayerGames) await verifyProduct(port, game);
   for (const game of multiplayerGames) await verifyModes(port, `${game}mp`);
+  await verifyTh128Difficulty(port);
   // TH075 sends measured-startup fields in both pure delay and direct rollback.
   // Its missing catalog entry previously made these valid envelopes look generic.
   for (const mode of [0, 1]) {

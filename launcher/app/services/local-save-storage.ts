@@ -5,6 +5,42 @@ import type {RuntimeService} from './runtime';
 import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 
 export type LocalSaveReader=(product:ProductId,names:readonly string[])=>Promise<File[]>;
+export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array}
+/** Browse committed user files without starting a native instance. */
+export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,path?:string):Promise<LocalManagedFile[]> {
+  if(path)validLocalSaveNames([path]);
+  if(product==='th128') {
+    if(path && path!=='scoreth128.dat')return [];
+    const file=await (await import('../../../ports/th128/site/runtime/native-score-file.mjs')).readNativeScoreFile(factory);
+    return file?[{path:'scoreth128.dat',size:file.bytes.length,...(path?{bytes:file.bytes}:{})}]:[];
+  }
+  const {database:name,root}=replayStorageLocation(product,language),database=await openIdbfsDatabase(factory,name);
+  if(!database)return [];
+  try {
+    return await new Promise<LocalManagedFile[]>((resolve,reject)=>{
+      const transaction=database.transaction('FILE_DATA','readonly'),store=transaction.objectStore('FILE_DATA'),files:LocalManagedFile[]=[];
+      let problem:unknown;
+      const collect=(key:string,entry:IdBfsEntry|undefined)=>{
+        if(!entry || !key.startsWith(root+'/') || (entry.mode&0xf000)!==0x8000)return;
+        const relative=key.slice(root.length+1);if(/\.rpyx?$/i.test(relative))return;
+        const bytes=idbfsBytes(entry.contents);if(!bytes)throw Error('Invalid local file contents');
+        if(files.length>=4096 || path && bytes.length>64*1024*1024)throw Error('Local file exceeds the size limit');
+        files.push({path:relative,size:bytes.length,...(path?{bytes}:{} )});
+      };
+      if(path) {
+        const request=store.get(root+'/'+path);
+        request.onsuccess=()=>{try{collect(root+'/'+path,request.result);}catch(error){problem=error;transaction.abort();}};
+      } else {
+        const request=store.openCursor();request.onsuccess=()=>{
+          try{const cursor=request.result;if(!cursor)return;collect(String(cursor.key),cursor.value);cursor.continue();}
+          catch(error){problem=error;transaction.abort();}
+        };
+      }
+      transaction.oncomplete=()=>resolve(files);
+      transaction.onerror=transaction.onabort=()=>reject(problem??transaction.error??Error('Could not read local files'));
+    });
+  }finally{database.close();}
+}
 export function validLocalSaveNames(names:readonly string[]) {
   if(!names.length||names.length>12||new Set(names).size!==names.length||names.some(name=>name.length>128||name.startsWith('/')||name.includes('\\')||name.split('/').some(part=>!part||part==='.'||part==='..')))throw new Error('Invalid save filenames');
 }
@@ -19,6 +55,10 @@ export function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:n
 /** Reads one committed transaction. Runtime remains the only IDBFS writer. */
 export async function readLocalSaveFiles(product:ProductId,names:readonly string[],language:string,factory:IDBFactory) {
   validLocalSaveNames(names);
+  if(product==='th128') {
+    const files=names.includes('scoreth128.dat')?await readLocalManagedFiles(product,language,factory,'scoreth128.dat'):[];
+    return files.map(file=>new File([new Uint8Array(file.bytes!)],file.path,{type:'application/octet-stream',lastModified:0}));
+  }
   const {database:databaseName,root}=replayStorageLocation(product,language),database=await openIdbfsDatabase(factory,databaseName);
   if(!database)return [];
   try {

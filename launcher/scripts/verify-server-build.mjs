@@ -7,16 +7,18 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { parse } from "acorn";
 import { parse as parseHtml } from "parse5";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
+import {validateResourceIndex} from '../lib/contracts/th075-content.mjs';
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
 import { runtimeFileNames } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
+import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "../lib/runtime-data-provider.mjs";
-import { verifyReleaseManifest } from "../lib/release-manifest.mjs";
+import { verifyReleaseManifestDeclaration } from "../lib/release-manifest.mjs";
+import { createFileIdentityReader } from "../lib/file-identity.mjs";
 import {
   RESOURCE_MODE_EXTERNAL,
   RESOURCE_MODE_HOSTED,
@@ -27,20 +29,30 @@ import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-
 import { hostArtworkFiles } from "../lib/host-artwork.mjs";
 import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
 import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
-import { assertReactFrontendGameCoverage, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, htmlResourceReferences, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
+import { isSiteOwnedSharedFont } from "../lib/external-resource-routing.mjs";
 
 const workspace = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(process.argv[2] || workspace, process.argv[2] ? "" : "dist/eagler-touhou-server");
+const verifiedBaseOption = process.argv.slice(3).find(value => value.startsWith("--verified-runtime-base="));
+const verifiedBase = verifiedBaseOption ? resolve(verifiedBaseOption.slice("--verified-runtime-base=".length)) : null;
+const inheritedRelease = verifiedBase ? await verifyReleaseManifestDeclaration(verifiedBase) : null;
+async function omittedData(descriptor, id) {
+  if (!games.shared.gameDataImportOnly || !originalResourceFileIds(descriptor).includes(id)) return false;
+  const exists=await stat(resolve(root,descriptor.files[id].source)).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});
+  if (exists) throw Error(`${descriptor.game}: import-only original resource was published: ${id}`);
+  return true;
+}
 const deployment = JSON.parse(await readFile(resolve(root, "deployment.json"), "utf8"));
 if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deployment.files)) throw new Error("invalid deployment manifest");
 let releaseIdentity = null;
 if (deployment.releaseManifest != null) {
   if (deployment.releaseManifest !== "release-manifest.json") throw new Error("invalid release manifest path");
-  releaseIdentity = await verifyReleaseManifest(root);
+  releaseIdentity = await verifyReleaseManifestDeclaration(root);
 }
 if (typeof deployment.profile !== "string" || !deployment.profile || releaseIdentity?.profile !== deployment.profile) {
   throw new Error("deployment profile does not match Release Manifest");
@@ -56,7 +68,9 @@ if (deployment.frontend?.kind !== "react") throw new Error("Current publications
 if (typeof deployment.frontend.mountPath !== "string" ||
     !deployment.frontend.validationMetadata) throw new Error("invalid deployment frontend identity");
 const reactFrontend = await readReactFrontendArtifact({directory: root,
+  verifyBrowserModules: !verifiedBase,
   metadata: deployment.frontend.validationMetadata, expectedMountPath: deployment.frontend.mountPath});
+const inheritedFiles = inheritedRelease ? frontendReuseIdentities(inheritedRelease, [reactFrontend], [root]) : new Map();
 const provenance = {kind: "react", mountPath: reactFrontend.mountPath};
 if (!isDeepStrictEqual(releaseIdentity?.parameters?.frontend, provenance)) {
   throw new Error("deployment frontend does not match Release Manifest provenance");
@@ -73,6 +87,12 @@ const declaredResourceMode = deployment.resourceMode || "hosted";
 const resourceMode = normalizeResourceMode(declaredResourceMode);
 if (!resourceMode) throw new Error("invalid deployment resourceMode");
 const games = validateSiteManifest(JSON.parse(await readFile(resolve(root, SITE_MANIFEST_FILE), "utf8")));
+if (verifiedBase) {
+  const previous = validateSiteManifest(JSON.parse(await readFile(resolve(verifiedBase, SITE_MANIFEST_FILE), "utf8")));
+  if (resourceMode !== RESOURCE_MODE_EXTERNAL || !isDeepStrictEqual(games.games, previous.games) || !games.shared.runtimeManifest) {
+    throw new Error("Verified Runtime reuse changed game metadata or resource mode");
+  }
+}
 await verifyLegacySiteManifestAlias(root, games);
 const gameIds = Object.keys(games.games);
 assertReactFrontendGameCoverage(reactFrontend, gameIds);
@@ -87,7 +107,9 @@ if (!reactFrontend.appShell) {
     throw new Error("disabled React App Shell must publish its canonical retirement worker");
   }
 } else if (!deployment.files.some(item => item.path === "app-shell-sw.js")) throw new Error("App Shell Service Worker missing from deployment");
-if (!deployment.files.some(item => item.path === "migrate.html")) throw new Error("origin migration page missing from deployment");
+if (deployment.files.some(item => /(?:^|\/)migrate\.html$/i.test(item.path))) {
+  throw new Error("Retired migration page found in deployment");
+}
 if (!deployment.files.some(item => item.path === "about.html")) throw new Error("about page missing from deployment");
 if (!deployment.files.some(item => item.path === "faq.html")) throw new Error("FAQ page missing from deployment");
 if (!deployment.files.some(item => item.path === "content/FIRST_USE_NOTICE.html")) throw new Error("content/FIRST_USE_NOTICE.html missing from deployment");
@@ -97,7 +119,7 @@ for (const font of ["yatra-one-latin.woff2", "chill-round-gothic-site-medium.wof
 }
 if (reactFrontend.appShell) assertAppShellContract(deployment.appShell, games, {shellFiles: reactFrontend.shellFiles});
 if (games.shared.runtimeManifest) {
-  await verifyRuntimePublication(root, games);
+  await verifyRuntimePublication(root, games, {verifyGenerations: !verifiedBase});
   const bytes = await readFile(resolve(root, RUNTIME_MANIFEST_FILE));
   if (deployment.appShell && deployment.appShell.runtimeManifest?.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
     throw new Error("App Shell Runtime Manifest identity mismatch");
@@ -122,16 +144,20 @@ if (deployment.appShell) {
 const knownHostUiPaths = new Set(hostArtworkFiles(Object.keys(PRODUCT_GAMES)).map(name => `assets/${name}`));
 const selectedArtwork = hostArtworkFiles(gameIds);
 const inventoryPaths = new Set();
+const fileIdentity = createFileIdentityReader({verifiedIdentities: inheritedFiles});
 for (const item of deployment.files) {
   if (item.path.includes("..") || item.path.startsWith("/")) throw new Error(`unsafe inventory path: ${item.path}`);
   if (inventoryPaths.has(item.path)) throw new Error(`duplicate inventory path: ${item.path}`);
   inventoryPaths.add(item.path);
+  const inherited = inheritedFiles.get(resolve(root, item.path));
+  if (inherited && (inherited.bytes !== item.bytes || inherited.sha256 !== item.sha256)) {
+    throw new Error(`Verified publication identity changed: ${item.path}`);
+  }
   const path = resolve(root, item.path);
-  const info = await stat(path);
-  const bytes = await readFile(path);
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  if (!info.isFile() || info.size !== item.bytes || hash !== item.sha256) throw new Error(`inventory mismatch: ${item.path}`);
+  const identity = await fileIdentity(path);
+  if (identity.bytes !== item.bytes || identity.sha256 !== item.sha256) throw new Error(`inventory mismatch: ${item.path}`);
   if (knownHostUiPaths.has(item.path)) {
+    const bytes = await readFile(path);
     if (item.path.endsWith(".webp") && (bytes.length < 16 || bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP")) {
       throw new Error(`invalid WebP host artwork: ${item.path}`);
     }
@@ -167,31 +193,12 @@ const actualPaths = new Set((await walk(root))
 for (const path of actualPaths) if (!inventoryPaths.has(path)) throw new Error(`file missing from inventory: ${path}`);
 for (const path of inventoryPaths) if (!actualPaths.has(path)) throw new Error(`inventory file missing: ${path}`);
 
-const migrationHtml = await readFile(resolve(root, "migrate.html"), "utf8");
-if (!migrationHtml.includes('const PROTOCOL = "eagler-touhou/origin-migration/1";') ||
-    !migrationHtml.includes('source.protocol = "http:";') ||
-    !migrationHtml.includes('openHttp.onclick = () => {') ||
-    !migrationHtml.includes('location.href = sourceLink.href;') ||
-    !migrationHtml.includes('pageTitle.textContent = heading;')) {
-  throw new Error("origin migration page is missing the HTTPS -> HTTP migration entry contract");
-}
-if (/<script\b[^>]+src=/i.test(migrationHtml) || /<link\b[^>]+stylesheet/i.test(migrationHtml)) {
-  throw new Error("origin migration page must remain self-contained");
-}
-
 async function verifyHtmlReferences(relativeHtmlPath) {
   const htmlPath = resolve(root, relativeHtmlPath);
   const document = parseHtml(await readFile(htmlPath, "utf8"));
-  function* references(node) {
-    for (const attribute of node.attrs || []) {
-      if (attribute.name === "src" || attribute.name === "href") yield attribute.value;
-    }
-    for (const child of node.childNodes || []) yield* references(child);
-    if (node.content) yield* references(node.content);
-  }
   // Parse real attributes: React hydration payloads can contain escaped markup
   // and inline code containing src/href, neither of which loads a resource.
-  for (const value of references(document)) {
+  for (const value of htmlResourceReferences(document)) {
       if (!value || /^(?:data:|https?:|mailto:|#)/i.test(value)) continue;
       const pathname = value.split(/[?#]/, 1)[0];
       if (!pathname) continue;
@@ -210,8 +217,8 @@ async function verifyHtmlReferences(relativeHtmlPath) {
       if (!info.isFile() && !info.isDirectory()) throw new Error(`invalid HTML resource: ${relativeHtmlPath} -> ${value}`);
   }
 }
-const htmlPaths = ["index.html", "migrate.html", "about.html", "faq.html", "en.html"];
-for (const game of gameIds) {
+const htmlPaths = ["index.html", "about.html", "faq.html", "en.html"];
+for (const game of verifiedBase ? [] : gameIds) {
   const entry = games.games[game];
   for (const runtime of [entry.runtime, entry.multiplayerRuntime].filter(Boolean)) {
     const pathname = new URL(runtime, "https://eagler.invalid/").pathname.slice(1);
@@ -221,29 +228,41 @@ for (const game of gameIds) {
 for (const htmlPath of htmlPaths) await verifyHtmlReferences(htmlPath);
 
 const releaseCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
+// The validated Site Manifest can register a Package for an import-first title.
+// Such packages receive the same pointer, identity and payload checks below.
+const downloadableGames = gameIds.filter(game => !productRequiresImport(game) || games.games[game].package != null);
+for (const game of gameIds.filter(game => !downloadableGames.includes(game))) {
+  if (releaseCatalog.games[game] || [...inventoryPaths].some(path => path.startsWith(`games/${game}/`))) {
+    throw new Error(`${game}: import-only content must not be published`);
+  }
+}
 if (games.profile !== deployment.profile) throw new Error("Site Manifest profile does not match deployment");
 if (games.protocol !== "eagler-touhou/1") throw new Error("invalid host protocol");
 if (normalizeResourceMode(games.shared?.resourceMode || "hosted") !== resourceMode) throw new Error("host/deployment resourceMode mismatch");
-for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
+for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
   const product = PRODUCT_GAMES[game];
-  const entry = games.games[game], runtimeUrl = new URL(entry.runtime, "https://eagler.invalid/");
-  if (!versionedRuntime(entry.runtime)) throw new Error(`unversioned directory Runtime: ${game}`);
-  const runtimeRoot = dirname(programPath(entry, `${game}.html`));
-  let files;
-  if (games.shared.runtimeManifest) {
-    const descriptor = JSON.parse(await readFile(resolve(runtimeRoot, RUNTIME_GENERATION_FILE), "utf8"));
-    files = Object.fromEntries(descriptor.files.map(file => [file.path, file]));
-  } else {
-    const metadata = JSON.parse(await readFile(resolve(runtimeRoot, "runtime-files.json"), "utf8"));
-    if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
-    files = metadata.files;
+  const entry = games.games[game];
+  const variants = [["normal", entry.runtime]];
+  if (entry.multiplayerRuntime && entry.multiplayerRuntime !== entry.runtime) variants.push(["multiplayer", entry.multiplayerRuntime]);
+  for (const [variant, url] of variants) {
+    if (!versionedRuntime(url)) throw new Error(`unversioned directory Runtime: ${game}/${variant}`);
+    const runtimeRoot = dirname(programPath({runtime:url}, `${game}.html`));
+    let files;
+    if (games.shared.runtimeManifest) {
+      const descriptor = JSON.parse(await readFile(resolve(runtimeRoot, RUNTIME_GENERATION_FILE), "utf8"));
+      files = Object.fromEntries(descriptor.files.map(file => [file.path, file]));
+    } else {
+      const metadata = JSON.parse(await readFile(resolve(runtimeRoot, "runtime-files.json"), "utf8"));
+      if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
+      files = metadata.files;
+    }
+    for (const name of runtimeFileNames(game, files, variant, {published: true})) {
+      const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
+      if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
+    }
+    const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
+    assertRuntimeDataShell(shell, game, variant);
   }
-  for (const name of runtimeFileNames(game, files)) {
-    const bytes = await readFile(resolve(runtimeRoot, name)), expected = files[name];
-    if (bytes.length !== expected.bytes || createHash("sha256").update(bytes).digest("hex") !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
-  }
-  const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
-  assertRuntimeDataShell(shell, game, "normal");
   const identity = entry.gameData;
   const dataPath = product.package.dataTarget.slice(1);
   if (!Number.isSafeInteger(identity?.bytes) || identity.bytes <= 0 || !/^[a-f0-9]{64}$/.test(identity.sha256) ||
@@ -251,10 +270,17 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
   if (!product.musicCapabilities.midi && entry.music?.midi?.supported !== false) {
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
   }
-  if (resourceMode === RESOURCE_MODE_HOSTED) {
-    const bytes = await readFile(resolve(root, "games", game, dataPath));
+  if(game==='th075'){
+    for(const page of [entry.runtime,entry.multiplayerRuntime]){
+      const path=new URL(page,'https://site.invalid/').pathname.slice(1);
+      if(!/th075Resources\s*:\s*1/.test(await readFile(resolve(root,dirname(path),'shell.mjs'),'utf8')))throw Error('th075: Runtime cannot read independent resources');
+    }
+  }
+  if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
+    const descriptor = product.dataProvider === 'original-files' ? JSON.parse(await readFile(resolve(root, entry.package.descriptor), 'utf8')) : null;
+    const bytes = await readFile(descriptor ? resolve(root, descriptor.files[descriptor.runtimeRequirement.dataFile].source) : resolve(root, "games", game, dataPath));
     if (bytes.length !== identity.bytes || createHash("sha256").update(bytes).digest("hex") !== identity.sha256) throw new Error(`${game}: DATA identity mismatch`);
-  } else if (resourceMode === RESOURCE_MODE_IMPORT) {
+  } else if (resourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     const requiredShared = entry.offlineCompatibility?.requiredShared;
     const expectedShared = PRODUCT_GAMES[game].requiredShared || [];
     if (entry.offlineCompatibility?.runtimeCompatibility?.dataLayout !== identity.layout ||
@@ -292,12 +318,14 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
     const path = url.pathname.slice(1);
     if (url.origin === "https://eagler.invalid" && /^games\/th075\/language\/[A-Za-z0-9_-]+\.zip$/.test(path)) {
       const owned = deployment.files.find(file => file.path === path);
-      if (!owned || owned.bytes !== pack.bytes || owned.sha256 !== pack.sha256) throw new Error("site language pack inventory mismatch");
-      siteLanguagePacks.set(path, {...pack, fileId: `language:${language.id}`});
+      if (owned) {
+        if (owned.bytes !== pack.bytes || owned.sha256 !== pack.sha256) throw new Error("site language pack inventory mismatch");
+        siteLanguagePacks.set(path, {...pack, fileId: `language:${language.id}`});
+      }
     }
   }
   if (publishedPayloads.some(path => !siteLanguagePacks.has(path))) throw new Error("external deployment must not bundle game/shared payloads");
-  if (Object.keys(releaseCatalog.games).sort().join(",") !== gameIds.filter(game => !productRequiresImport(game)).sort().join(",")) {
+  if (Object.keys(releaseCatalog.games).sort().join(",") !== [...downloadableGames].sort().join(",")) {
     throw new Error("external deployment must publish every selected Package Descriptor");
   }
 }
@@ -320,41 +348,7 @@ const sharedFontMounts = resourceMode === RESOURCE_MODE_HOSTED
   ? [games.shared.vanillaFont, games.shared.unicodeFont]
     .map(value => `/${basename(new URL(value, "https://eagler.invalid/").pathname)}`)
   : [];
-if (reactFrontend) {
-  // React's document is hydrated, so its inert entry belongs to emitted JSX,
-  // not static index markup. Inspect syntax rather than executing UI code or
-  // accepting a copied legacy app.js as proof of the selected implementation.
-  const constants = new Set();
-  let inertMigrationEntry = false;
-  const constant = node => node?.type === "Literal" ? node.value
-    : node?.type === "TemplateLiteral" && node.expressions.length === 0 ? node.quasis[0].value.cooked : undefined;
-  const member = node => node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier"
-    ? `${node.object.name}.${node.property.name}` : null;
-  function visit(node) {
-    if (!node || typeof node !== "object") return;
-    const value = constant(node);
-    if (typeof value === "string") constants.add(value);
-    if (node.type === "CallExpression" && constant(node.arguments[0]) === "a" && node.arguments[1]?.type === "ObjectExpression") {
-      const properties = new Map(node.arguments[1].properties.filter(item => item.type === "Property" && !item.computed)
-        .map(item => [item.key.name ?? constant(item.key), item.value]));
-      const href = properties.get("href"), hidden = properties.get("hidden"), policy = properties.get("data-policy");
-      if (constant(properties.get("id")) === "originMigrationOpen" && href?.type === "LogicalExpression" && href.operator === "??" &&
-          constant(href.right) === "migrate.html" && member(href.left) && hidden?.type === "UnaryExpression" && hidden.operator === "!" &&
-          member(hidden.argument) === member(href.left) && policy?.type === "ConditionalExpression" &&
-          constant(policy.consequent) === "host-manifest-origin-migration-policy/1" && member(policy.test) &&
-          policy.alternate?.type === "UnaryExpression" && policy.alternate.operator === "void") inertMigrationEntry = true;
-    }
-    for (const child of Object.values(node)) {
-      if (Array.isArray(child)) child.forEach(visit);
-      else if (child && typeof child === "object") visit(child);
-    }
-  }
-  for (const path of reactFrontend.browserModules.filter(path => !path.startsWith("legacy/"))) {
-    visit(parse(await readFile(resolve(root, path), "utf8"), {ecmaVersion: "latest", sourceType: "module"}));
-  }
-  if (!inertMigrationEntry) throw new Error("React UI is missing its inert Site Manifest governed origin migration entry");
-  for (const mount of sharedFontMounts) if (!constants.has(mount)) throw new Error(`host shared font target mismatch: ${mount}`);
-}
+if (!verifiedBase) await assertReactFrontendSyntax(reactFrontend, sharedFontMounts);
 for (const game of preloadGames) {
   const product = PRODUCT_GAMES[game];
   const dataFileId = product.package.dataFileId;
@@ -396,8 +390,8 @@ for (const game of preloadGames) {
   const runtimeVersion = new URL(entry.runtime, "https://eagler.invalid/").searchParams.get("v");
   const runtimeHtml = await readFile(programPath(entry, `${game}.html`), "utf8");
   const runtimeScript = await readFile(programPath(entry, `${game}.js`), "utf8");
-  const runtimeData = await readFile(resolve(root, "games", game, dataPath));
-  const dataSha256 = createHash("sha256").update(runtimeData).digest("hex");
+  const runtimeData = games.shared.gameDataImportOnly ? null : await readFile(resolve(root, "games", game, dataPath));
+  const dataSha256 = runtimeData ? createHash("sha256").update(runtimeData).digest("hex") : entry.gameData.sha256;
   const runtimeLayout = extractGameDataLayout(runtimeScript, game);
   if (!runtimeHtml.includes("invalid shared resource")) throw new Error(`runtime shared resource validation missing: ${game}`);
   for (const mount of sharedFontMounts) {
@@ -407,7 +401,7 @@ for (const game of preloadGames) {
   }
   const versionedScript = new RegExp(`<script\\b[^>]*\\bsrc=["']?${game}\\.js\\?v=${runtimeVersion}(?:["'\\s>])`, "i");
   if (!games.shared.runtimeManifest && (!runtimeVersion || !versionedScript.test(runtimeHtml))) throw new Error(`unversioned runtime script: ${game}`);
-  if (entry.gameData?.path !== dataPath || entry.gameData?.bytes !== runtimeData.length ||
+  if (entry.gameData?.path !== dataPath || runtimeData && entry.gameData?.bytes !== runtimeData.length ||
       String(entry.gameData?.sha256 || "").toLowerCase() !== dataSha256 || entry.gameData?.version !== `sha256-${dataSha256}` ||
       entry.gameData?.layout !== runtimeLayout.layout || entry.gameData?.bytes !== runtimeLayout.bytes) {
     throw new Error(`gameData identity mismatch: ${game}`);
@@ -415,7 +409,7 @@ for (const game of preloadGames) {
   for (const extension of ["html", "js", "wasm"]) {
     await stat(programPath(entry, `${game}.${extension}`));
   }
-  await stat(resolve(root, "games", game, dataPath));
+  if (!games.shared.gameDataImportOnly) await stat(resolve(root, "games", game, dataPath));
   for (const [mode, pack] of Object.entries(entry.music)) {
     if (!Array.isArray(pack.files)) throw new Error(`invalid ${game}/${mode} pack`);
     if (mode !== "midi" && (typeof pack.version !== "string" || pack.version.length < 8)) throw new Error(`unversioned ${game}/${mode} pack`);
@@ -494,6 +488,7 @@ for (const game of preloadGames) {
     throw new Error(`${game.toUpperCase()} Package DATA ownership does not match product declaration`);
   }
   for (const [fileId, file] of Object.entries(descriptor.files)) {
+    if (await omittedData(descriptor,fileId)) continue;
     const path = resolve(root, file.source);
     const bytes = await readFile(path);
     const revision = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
@@ -503,7 +498,7 @@ for (const game of preloadGames) {
 }
 
 if (resourceMode === RESOURCE_MODE_EXTERNAL) {
-  for (const game of gameIds.filter(game => !productRequiresImport(game))) {
+  for (const game of downloadableGames) {
     const entry = games.games[game];
     const published = releaseCatalog.games[game];
     if (!published || !entry.package || entry.package.revision !== published.revision ||
@@ -519,6 +514,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
     }
     assertLanguagePublicationConsistency(game, entry, descriptor);
     for (const [fileId, file] of Object.entries(descriptor.files)) {
+      if (isSiteOwnedSharedFont(file, deployment.files.find(item => item.path === file.source), PRODUCT_GAMES[game].requiredShared)) continue;
       if (!/^(?:games|shared)\//.test(file.source)) {
         throw new Error(`${game}: external Package source is outside redirect-owned routes: ${fileId}`);
       }
@@ -535,7 +531,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
 }
 
 if (resourceMode === RESOURCE_MODE_HOSTED) {
-  for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
+  for (const game of downloadableGames.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
     const product = PRODUCT_GAMES[game];
     const entry = games.games[game];
     const dataFileId = product.package.dataFileId;
@@ -584,9 +580,9 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
       throw new Error(`${game}: Package Descriptor identity mismatch`);
     }
     const descriptorOggFiles = descriptor.components?.ogg?.files;
-    const oggOwnershipValid = oggPack
+    const oggOwnershipValid = games.shared.gameDataImportOnly || (oggPack
       ? Array.isArray(descriptorOggFiles) && descriptorOggFiles.length === oggPack.files.length
-      : descriptorOggFiles === undefined;
+      : descriptorOggFiles === undefined);
     const requiredSharedTargets = new Set(product.requiredShared || []);
     const baseTargets = new Set((descriptor.base?.files || []).map(fileId => descriptor.files?.[fileId]?.target));
     if (descriptor.runtimeRequirement?.dataFile !== dataFileId || descriptor.files?.[dataFileId]?.target !== dataTarget ||
@@ -594,7 +590,18 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
         !oggOwnershipValid) {
       throw new Error(`${game}: Package Descriptor base/OGG ownership mismatch`);
     }
+    if(game==='th075'){
+      if(descriptor.runtimeRequirement.th075Resources!==1)throw Error('th075: independent resource Package is required');
+      if(!games.shared.gameDataImportOnly){
+        const index=validateResourceIndex(JSON.parse(await readFile(resolve(root,descriptor.files[dataFileId].source),'utf8')));
+        for(const file of index.files){
+          const declaration=Object.values(descriptor.files).find(row=>row.target===file.path);
+          if(!declaration||declaration.sha256!==file.sha256||declaration.bytes!==file.bytes)throw Error('th075: Package and index differ');
+        }
+      }
+    }
     for (const [fileId, file] of Object.entries(descriptor.files)) {
+      if (await omittedData(descriptor,fileId)) continue;
       const bytes = await readFile(resolve(root, file.source));
       const revision = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
       if (file.bytes != null && file.bytes !== bytes.length) throw new Error(`${game}: Package byte mismatch: ${fileId}`);

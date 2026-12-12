@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
+  <meta name="eagler-data-provider" content="original-files">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <link rel="icon" href="data:,">
@@ -358,7 +359,7 @@
         if (!Array.isArray(message.thpracCatalog ?? []) || (message.thpracCatalog?.length || 0) > 256) throw new Error("invalid thprac catalog");
         thpracCatalog = message.thpracCatalog ?? [];
         Module.eaglerThpracCatalog = thpracCatalog;
-        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplayReplayFixtureStart", "netplayRollbackAudit", "netplayScriptedInput", "netplayScriptedStressInput", "netplayEliminationCycle", "netplayCoopTransferCycle", "netplayReplayPlaybackCycle", "netplayPauseCycle", "netplayRestartCycle", "netplayRetryContinueCycle", "netplayRepeatedRetryCycle", "netplayDenseRollbackProfile", "netplayCoalesceBulletRuns", "netplayFastBulkCopy", "netplayCoalesceRestore", "netplayLiveBulletSnapshots", "netplayLiveBulletAudit", "netplayReliableInputRepair", "netplayQuitCycle", "netplayEndingCycle", "netplayStageTransition", "netplayPhysicalInput", "netplaySpectator", "netplayChallengeMode"]) {
+        for (const key of ["thpracEnabled", "limitPresentationTo60", "touchEnabled", "unlimitedTouch", "touchBombZoneEnabled", "doubleTapBombEnabled", "alwaysHitbox", "enhanceLocalPlayerVisibility", "focusHitboxEnabled", "th06FocusHitbox", "replayViewer", "netplayReplayFixtureStart", "netplayRollbackAudit", "netplayScriptedInput", "netplayScriptedStressInput", "netplayEliminationCycle", "netplayCoopTransferCycle", "netplayReplayPlaybackCycle", "netplayPauseCycle", "netplayRestartCycle", "netplayRetryContinueCycle", "netplayRepeatedRetryCycle", "netplayDenseRollbackProfile", "netplayCoalesceBulletRuns", "netplayFastBulkCopy", "netplayCoalesceRestore", "netplayLiveBulletSnapshots", "netplayLiveBulletAudit", "netplayReliableInputRepair", "netplayQuitCycle", "netplayEndingCycle", "netplayStageTransition", "netplayPhysicalInput", "netplaySpectator", "netplayChallengeMode", "netplayChallengeKeepBullets"]) {
           if (options[key] != null && typeof options[key] !== "boolean") throw new Error("invalid eagler-touhou option");
         }
         if (options.touchSensitivity != null && (!Number.isFinite(options.touchSensitivity) || options.touchSensitivity < 100 || options.touchSensitivity > 300)) throw new Error("invalid touch sensitivity");
@@ -436,6 +437,7 @@
           netplayPlayer: options.netplayPlayer ?? -1,
           netplayPlayerCount: options.netplayPlayerCount ?? 2,
           netplayChallengeMode: options.netplayChallengeMode === true,
+          netplayChallengeKeepBullets: options.netplayChallengeMode === true && options.netplayChallengeKeepBullets === true,
           netplayPreferTurn: options.netplayPreferTurn === true,
           netplaySpectator: !!options.netplaySpectator,
           netplaySpectatorId: options.netplaySpectatorId || "",
@@ -977,7 +979,10 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
         function event(raw,down,source='physical') {
           const owner=mapper();if(!owner||!ready())return false;
           const editing=!!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
-          if(source==='physical'&&down&&(raw.isComposing||editing))return false;
+          // Direction keys can carry the IME composition flag with a hardware
+          // keyboard. Keep them usable over the game, while editors own all input.
+          const direction=/^Arrow(?:Up|Down|Left|Right)$/.test(raw.code&&raw.code!=='Unidentified'?raw.code:raw.key);
+          if(source==='physical'&&down&&(editing||(raw.isComposing&&!direction)))return false;
           const events=owner.map({code:String(raw.code||''),key:String(raw.key||''),keyCode:Number(raw.keyCode)||0,
             location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
             launcherOwnsFocus:editing},!!down,source,currentProfile());
@@ -1386,24 +1391,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
       const runtime = document.createElement("script");
       for (const attr of generated.attributes) runtime.setAttribute(attr.name, attr.value);
       const src = generated.getAttribute("src");
-      const managedData = window.__eaglerManagedDataState;
-      if (managedData?.enabled) {
-        const prepare = window.parent.__eaglerPrepareManagedRuntimeDataV1;
-        if (typeof prepare !== "function") throw new Error("Managed DATA provider is unavailable");
-        const runtimeEpoch = Number(window.__eaglerRuntimeEpochV1);
-        if (!Number.isSafeInteger(runtimeEpoch) || runtimeEpoch <= 0) throw new Error("Managed DATA Runtime epoch is unavailable");
-        const payload = await prepare({ game: managedData.game, generation: managedData.generation, epoch: runtimeEpoch });
-        if (!payload?.buffer || typeof payload.buffer.byteLength !== "number" || payload.buffer.byteLength !== Number(payload.bytes)) {
-          throw new Error("Managed DATA payload is invalid");
-        }
-        const preparedData = new Uint8Array(payload.buffer).slice().buffer;
-        Module.getPreloadedPackage = (_name, expectedBytes) => {
-          if (Number(expectedBytes) > 0 && preparedData.byteLength !== Number(expectedBytes)) {
-            throw new Error(`Managed DATA size mismatch: ${preparedData.byteLength}/${expectedBytes}`);
-          }
-          return preparedData;
-        };
-      }
       if (src) {
         runtime.setAttribute("src", src);
       } else runtime.textContent = generated.textContent;

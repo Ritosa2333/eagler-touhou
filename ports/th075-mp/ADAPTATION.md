@@ -97,13 +97,13 @@
 
 | 编号 | 检查项 | multiplayer | 记录 |
 | --- | --- | --- | --- |
-| REPLAY-01 | [导入原版 Replay](../../docs/adaptation/storage.md#replay-01) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
-| REPLAY-02 | [按原版格式导出可表达输入](../../docs/adaptation/storage.md#replay-02) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
-| REPLAY-03 | [记录实际生效输入](../../docs/adaptation/storage.md#replay-03) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
+| REPLAY-01 | [导入原版 Replay](../../docs/adaptation/storage.md#replay-01) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
+| REPLAY-02 | [按原版格式导出可表达输入](../../docs/adaptation/storage.md#replay-02) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
+| REPLAY-03 | [记录实际生效输入](../../docs/adaptation/storage.md#replay-03) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
 | REPLAY-04 | [扩展格式与版本](../../docs/adaptation/storage.md#replay-04) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
-| REPLAY-05 | [Replay 文件管理](../../docs/adaptation/storage.md#replay-05) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
-| REPLAY-06 | [回放与实时输入隔离](../../docs/adaptation/storage.md#replay-06) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
-| REPLAY-07 | [回放独立于显示刷新率](../../docs/adaptation/storage.md#replay-07) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
+| REPLAY-05 | [Replay 文件管理](../../docs/adaptation/storage.md#replay-05) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
+| REPLAY-06 | [回放与实时输入隔离](../../docs/adaptation/storage.md#replay-06) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
+| REPLAY-07 | [回放独立于显示刷新率](../../docs/adaptation/storage.md#replay-07) | 待验证 | multiplayer：[共享回放验收](../../archive/shared-competition-20261204/README.md) |
 | SAVE-01 | [已声明的存储根](../../docs/adaptation/storage.md#save-01) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
 | SAVE-02 | [用户文件允许范围](../../docs/adaptation/storage.md#save-02) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
 | SAVE-03 | [明确持久化时机](../../docs/adaptation/storage.md#save-03) | 待核对 | multiplayer：按本项步骤执行，结果写入验证记录 |
@@ -175,6 +175,8 @@
 ### 中途观战 | Relay 回归
 
 MP-06、MP-07、MP-09：[本地 Relay 测试](../../services/relay/tests/test-th075-spectator-history-relay.mjs) 验证开局前登记的观众先后接入后，等待中的观众和中途入场的观众仍收到完整的时序、连续输入和结束标记。浏览器时间轴验收见[多人开发指南](docs/DEVELOPMENT.md)。
+
+MP-07：[原生浏览器测试](web/tests/multiplayer/confirmed-spectator.mjs) 将首局、回合与后续对局的播放状态交给启动器的共享解析器校验。时间轴节点编号从 1 开始，首局起点仍为第 0 帧；[共享加载回归](../../launcher/tests/react-main/gameplay-network.test.mjs) 验证这份原生状态能撤下旁观加载遮罩。
 
 ### 2026-10-20 生产语言路径准入
 

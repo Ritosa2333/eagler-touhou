@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NativeRollback} from '../web/native-rollback.mjs';
+import {NativeRollback,NATIVE_ROLLBACK_SLOTS} from '../web/native-rollback.mjs';
 import {packTouch,unpackTouch} from '../web/touch-input.js';
 import {NativeChargeHistory} from '../web/native-charge-history.mjs';
+
+test('confirmation-only menu actions wait before taking or restoring a native snapshot',()=>{
+ let ready=false,steps=0,captures=0,restores=0;
+ const net=new NativeRollback({seat:0,send(){},capture(){captures++;return {};},restore(){restores++;},
+  canConfirm:()=>ready,canSpeculate:()=>false,step(){steps++;}});
+ net.receive(JSON.stringify({type:'native-rollback-input',frame:0,input:2051}));
+ assert.equal(net.submit(0,true),false);
+ assert.equal(net.stall,'boundary');assert.equal(captures,0);assert.equal(restores,0);assert.equal(steps,0);
+ ready=true;assert.equal(net.advance(false),true);
+ assert.equal(net.confirmed,1);assert.equal(steps,1);assert.equal(captures,0);assert.equal(restores,0);
+});
 
 test('charge records gate confirmation and late corrections rewind',()=>{
  let state=0;const charges=new NativeChargeHistory(),confirmed=[];
@@ -22,9 +33,9 @@ test('a non-snapshot boundary proceeds only with confirmed input',()=>{
  const net=new NativeRollback({seat:0,send:()=>{},capture:()=>null,restore:()=>{},
   canConfirm:()=>boundary,onCaptureUnavailable:()=>{notifications++;boundary=true;return true;},
   step:()=>{steps++;}});
- assert.equal(net.submit(0,true),false);assert.equal(notifications,0);
+ assert.equal(net.submit(0,true),false);assert.equal(notifications,0);assert.equal(net.stall,'snapshot-boundary');
  net.receive(JSON.stringify({type:'native-rollback-input',frame:0,input:0}));
- assert.equal(net.advance(false),true);assert.equal(net.confirmed,1);assert.equal(notifications,1);assert.equal(steps,1);
+ assert.equal(net.advance(false),true);assert.equal(net.stall,undefined);assert.equal(net.confirmed,1);assert.equal(notifications,1);assert.equal(steps,1);
 });
 
 test('late input restores and replays the predicted suffix',()=>{
@@ -42,6 +53,31 @@ test('prediction is bounded and duplicate inputs are checked',()=>{
  assert.equal(net.submit(0,true),true);assert.equal(net.submit(0,true),true);assert.equal(net.submit(0,true),false);
  net.receive(JSON.stringify({type:'native-rollback-input',frame:1,input:1}));
  net.receive(JSON.stringify({type:'native-rollback-input',frame:1,input:2}));assert.equal(errors.length,1);
+});
+
+test('one native snapshot per predicted frame holds through the full sixteen-frame window',()=>{
+ let allocated=0,peak=0;
+ const net=new NativeRollback({seat:0,send:()=>{},maxPrediction:NATIVE_ROLLBACK_SLOTS,
+  capture:()=>{peak=Math.max(peak,++allocated);return 1;},release:()=>allocated--,restore:()=>{},step:()=>{}});
+ for(let i=0;i<16;i++)assert.equal(net.submit(0,true),true);
+ assert.equal(net.advance(true),false);assert.equal(net.stall,'prediction-window');
+ net.receive(JSON.stringify({type:'native-rollback-input',frame:0,input:8}));
+ assert.equal(net.frame,16);
+ assert.equal(net.confirmed,1);
+ assert.equal(peak,16);
+ net.close();
+ assert.equal(allocated,0);
+});
+
+test('frame pacing distinguishes missing inputs from a rejected speculative boundary',()=>{
+ const net=new NativeRollback({seat:0,send:()=>{},capture:()=>1,restore:()=>{},
+  step:(_pair,_frame,speculative)=>!speculative});
+ assert.equal(net.advance(true),false);assert.equal(net.stall,'local-input');
+ net.enqueue(0);
+ assert.equal(net.advance(false),false);assert.equal(net.stall,'remote-input');
+ assert.equal(net.advance(true),false);assert.equal(net.stall,'boundary');
+ net.acceptInput({type:'native-rollback-input',frame:0,input:0});
+ assert.equal(net.advance(true),true);assert.equal(net.stall,undefined);
 });
 test('a reliable boundary holds input until both players confirm it',()=>{
  const sent=[],steps=[];let state=1;

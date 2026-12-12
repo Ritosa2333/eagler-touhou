@@ -1,0 +1,101 @@
+{
+  "source": "14046b81ad02bbe90ba8eb58260d595cb772b129",
+  "testRelease": "sha256-26b4ee150ef5f69447b029df9575e41b9e5429e4f1e5cfedf3309d26f47173b7",
+  "multiplayerGeneration": "1275cac5317d8010e462c16f06703e54804a4ed42628cf130bde21229ae5ce46",
+  "before": {
+    "source": "f91ae113615b4253414b040457b9635e546eaa84",
+    "nativeFrame": 66,
+    "report": {
+      "version": 1,
+      "run": "th075_70327",
+      "revision": 4,
+      "min": 0,
+      "position": 55,
+      "received": 7218,
+      "edge": 7128,
+      "target": 55,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": false,
+      "nodes": [
+        {
+          "id": 0,
+          "kind": "match",
+          "frame": 0,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "loadingVisible": true
+  },
+  "cases": [
+    {
+      "entry": "before-start",
+      "report": {
+        "version": 1,
+        "run": "th075_72207",
+        "revision": 4,
+        "min": 0,
+        "position": 54,
+        "received": 539,
+        "edge": 449,
+        "target": 54,
+        "paused": false,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "match",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "nativeScene": 0,
+      "nativeFrame": 65,
+      "loadingVisible": false,
+      "battleVisible": true
+    },
+    {
+      "entry": "mid-match",
+      "report": {
+        "version": 1,
+        "run": "th075_66608",
+        "revision": 5,
+        "min": 0,
+        "position": 66,
+        "received": 2088,
+        "edge": 1998,
+        "target": 66,
+        "paused": false,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "match",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "nativeScene": 0,
+      "nativeFrame": 69,
+      "loadingVisible": false,
+      "battleVisible": true
+    }
+  ],
+  "native": {
+    "comparedFrames": 598,
+    "nextMatchComparedFrames": 274,
+    "allPlaybackReportsAccepted": true
+  },
+  "sharedTestsPassed": 33
+}

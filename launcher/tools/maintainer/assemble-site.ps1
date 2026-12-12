@@ -25,6 +25,7 @@ param(
     [string] $ArtworkDirectory,
     [string] $FeatureConfig,
     [string] $SiteManifest,
+    [string] $SiteUrl,
     [switch] $NoDownload,
     [string[]] $Games,
     [string] $Profile = 'web-validation-package',
@@ -57,7 +58,7 @@ if ($LASTEXITCODE -ne 0 -or $catalogGames.Count -eq 0) {
 }
 $Games = if ($Games) { $Games } else { $catalogGames }
 $FontFile = if ($FontFile) { $FontFile } else { Get-EaglerWorkspacePath $workspaceLayout 'dependencies' 'unifont-15.1.05\unifont-15.1.05.otf' }
-$VanillaFontFile = if ($VanillaFontFile) { $VanillaFontFile } else { Join-Path $env:WINDIR 'Fonts\msgothic.ttc' }
+$VanillaFontFile = if ($VanillaFontFile) { $VanillaFontFile } else { Join-Path $project '..\common\fonts\msgothic.ttc' }
 $featureConfigPath = if ($FeatureConfig) {
     (Resolve-Path -LiteralPath $FeatureConfig).Path
 } else {
@@ -90,8 +91,11 @@ foreach ($game in $Games) {
     }
 }
 $declaredGames = @($GameDirectories.Keys | ForEach-Object { [string]$_ })
-if ($declaredGames.Count -gt 0 -and @($Games | Where-Object { $_ -notin $declaredGames }).Count) {
-    throw "Games contains a product without GameDirectories input: $([string]::Join(',', @($Games | Where-Object { $_ -notin $declaredGames })))"
+$downloadableGames = @((& node (Join-Path $project 'scripts\list-product-games.mjs') '--downloadable') | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0 -or $downloadableGames.Count -eq 0) { throw 'Unable to read downloadable product list' }
+$contentGames = @($Games | Where-Object { $_ -in $downloadableGames })
+if ($declaredGames.Count -gt 0 -and @($contentGames | Where-Object { $_ -notin $declaredGames }).Count) {
+    throw "Games contains a product without GameDirectories input: $([string]::Join(',', @($contentGames | Where-Object { $_ -notin $declaredGames })))"
 }
 $legacyLanguagePackDirectories = @{
     th06 = $Th06LanguagePacks
@@ -239,6 +243,7 @@ if ($resourceMode -eq 'import') {
     )
     if ($NoDownload) { $nodeArgs += '--no-download' }
     if ($importArtwork) { $nodeArgs += "--artwork-dir=$importArtwork" }
+    if ($SiteUrl) { $nodeArgs += "--site-url=$SiteUrl" }
     if ($runtimeReleasePath) {
         $nodeArgs += "--runtime-release=$runtimeReleasePath"
     } elseif ($Games -contains 'th06') {
@@ -264,7 +269,7 @@ if ($resourceMode -eq 'import') {
 }
 
 $gameSources = @{}
-foreach ($game in $Games) {
+foreach ($game in $contentGames) {
     if (-not $GameDirectories.ContainsKey($game) -or -not $GameDirectories[$game]) {
         throw "Hosted resource mode requires GameDirectories.$game"
     }
@@ -375,7 +380,7 @@ $artworkArgs = @(
     "--output=$hostArtwork",
     "--games=$([string]::Join(',', $Games))"
 )
-foreach ($game in $Games) { $artworkArgs += "--game-dir=$game=$($gameSources[$game])" }
+foreach ($game in $contentGames) { $artworkArgs += "--game-dir=$game=$($gameSources[$game])" }
 if ($selectedHasTh10 -and $ThtkThanm) {
     $thanmForArtwork = (Resolve-Path -LiteralPath $ThtkThanm).Path
     $thdatForArtwork = Join-Path (Split-Path $thanmForArtwork -Parent) 'thdat.exe'
@@ -433,14 +438,14 @@ if (($Games -contains 'th06') -and ($Games -contains 'th07')) {
         if (-not (Test-Path -LiteralPath $hitboxPng -PathType Leaf)) {
             throw 'thtk thanm did not produce the TH06 focus-hitbox texture.'
         }
-        Copy-Item -LiteralPath $hitboxPng -Destination (Join-Path $th06Assets 'eagler-hitbox.png') -Force
+        Copy-Item -LiteralPath $hitboxPng -Destination (Join-Path $th06Assets 'hitbox.png') -Force
     } else {
         & $Python (Join-Path $project 'scripts\touhou_formats.py') extract-th07-texture `
             --archive (Join-Path $th07Source 'th07.dat') --anm 'etama.anm' `
-            --texture 'data/etama/etama2.png' --output (Join-Path $th06Assets 'eagler-hitbox.png')
+            --texture 'data/etama/etama2.png' --output (Join-Path $th06Assets 'hitbox.png')
         if ($LASTEXITCODE -ne 0) {
             Write-Warning 'TH06 focus-hitbox extraction failed; it will remain disabled unless the selected Runtime DATA layout requires that file.'
-            Remove-Item -LiteralPath (Join-Path $th06Assets 'eagler-hitbox.png') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $th06Assets 'hitbox.png') -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -539,7 +544,7 @@ if (-not $runtimeReleasePath -and $Games -contains 'th06') {
     $nodeArgs += "--th06-build=$($builds.th06)"
     $nodeArgs += "--th06-multiplayer-build=$($multiplayerBuilds.th06)"
 }
-foreach ($game in $Games) { $nodeArgs += "--$game-assets=$($gameSources[$game])" }
+foreach ($game in $contentGames) { $nodeArgs += "--$game-assets=$($gameSources[$game])" }
 if ($Games -contains 'th06') { $nodeArgs += "--th06-data-assets=$th06Assets" }
 if (-not $runtimeReleasePath -and $Games -contains 'th07') {
     $nodeArgs += "--th07-build=$($builds.th07)"
@@ -570,6 +575,7 @@ foreach ($game in $Games) {
         $nodeArgs += "--$game-language-packs=$((Resolve-Path -LiteralPath $LanguagePackDirectories[$game]).Path)"
     }
 }
+if ($SiteUrl) { $nodeArgs += "--site-url=$SiteUrl" }
 & node @nodeArgs
 if ($LASTEXITCODE -ne 0) { throw "Server packaging failed: $LASTEXITCODE" }
 Write-SiteBuildStage 4 'Verifying the generated site'

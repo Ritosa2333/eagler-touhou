@@ -5,7 +5,7 @@ import {WebSocket} from 'ws';
 import {multiplayerConfigForProduct} from '../../../common/contracts/product-catalog.mjs';
 import {COOPERATIVE_SPECTATOR_MARKERS} from '../src/spectator-stages.mjs';
 const child=spawn(process.execPath,[fileURLToPath(new URL('../src/netplay-relay.mjs',import.meta.url))],{windowsHide:true,stdio:['ignore','pipe','pipe'],
- env:{...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_CONNECTIONS_PER_MINUTE:'240',EAGLER_NETPLAY_MAX_ROOMS_PER_IP:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length)}});
+ env:{...process.env,EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK:'1',EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_CONNECTIONS_PER_MINUTE:'240',EAGLER_NETPLAY_MAX_ROOMS_PER_IP:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length),EAGLER_NETPLAY_ROOM_LOOKUPS_PER_MINUTE:String(Object.keys(COOPERATIVE_SPECTATOR_MARKERS).length)}});
 let log='',port;child.stdout.on('data',b=>{log+=b;const m=String(b).match(/listening ws:\/\/127\.0\.0\.1:(\d+)/);if(m)port=Number(m[1]);});child.stderr.on('data',b=>log+=b);
 const sockets=[];
 async function wait(check,label){const end=Date.now()+6000;while(!check()){if(Date.now()>end)throw Error(label+' timeout\n'+log);await new Promise(r=>setTimeout(r,5));}}
@@ -18,7 +18,7 @@ try{await wait(()=>port,'startup');let index=0;
  for(const [product,marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)){
   const id=product+'-'+(7600+index++),prefix=product+'_session_',base=`room=${id}&run=1&players=2`;
   const host=await open(`room=${id}&lobby=${prefix}host&member=${prefix}member_host`),guest=await open(`room=${id}&lobby=${prefix}guest&member=${prefix}member_guest`);
-  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:1});await wait(()=>room(host)?.seats?.[0]&&room(host)?.seats?.[1],'seats');
+  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:Math.min(1,multiplayerConfigForProduct(product).loadouts.length-1)});await wait(()=>room(host)?.seats?.[0]&&room(host)?.seats?.[1],'seats');
   send(host,{type:'set-ready',ready:true});send(guest,{type:'set-ready',ready:true});await wait(()=>room(host)?.seats.slice(0,2).every(s=>s?.ready),'ready');send(host,{type:'start',...(product==='th15mp'?{adonisMode:1}: {})});await wait(()=>host.json.some(m=>m.type==='start'),'start');
   const p0=await open(base+'&player=0&member='+prefix+'member_host'),p1=await open(base+'&player=1&member='+prefix+'member_guest');
   const s0=await open(base+'&player=0&signal=1&member='+prefix+'member_host'),s1=await open(base+'&player=1&signal=1&member='+prefix+'member_guest');

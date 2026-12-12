@@ -1,3 +1,4 @@
+import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
 import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
 const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
@@ -8,7 +9,7 @@ import {createNicknameService} from './nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {roomAccount} from '../../../common/contracts/account-nickname-ticket.mjs';
 import {createAccountChatSource} from './account-chat-source.mjs';
-import {createTh09RoundOutbox} from './th09-round-outbox.mjs';
+import {createCompetitionOutbox} from './competition-outbox.mjs';
 import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
@@ -60,7 +61,7 @@ import { isSpectatorFrameForRoom } from './spectator-frame.mjs';
 import { COOPERATIVE_SPECTATOR_MARKERS, SpectatorStageRelay } from './spectator-stages.mjs';
 import {isPc98SpectatorRoom,Pc98SpectatorRelay} from './pc98-spectator.mjs';
 import {SPECTATOR_REPLAY_LIMITS, SpectatorReplayTransfer} from './spectator-replay.mjs';
-import { th09PlayerStats, acceptTh09MatchStats, acceptTh03MatchStats, bindTh09Duel, reconcileTh09Duel } from './th09-room-stats.mjs';
+import { playerStats, acceptMatchStats, acceptTh03MatchStats, bindDuel, reconcileDuel } from './competition-room-stats.mjs';
 import { acceptTh19MatchStats } from './th19-room-stats.mjs';
 import {
   parseMeasuredNetplayTiming,
@@ -346,28 +347,30 @@ const accountChat=ticketKey ? createAccountChatSource({onRetract:event=>{
   }
 }}) : null;
 accountChat?.start();
-const th09OutboxPath = process.env.EAGLER_NETPLAY_TH09_OUTBOX;
-const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
-  file: th09OutboxPath,
-  send: round => round.replay ? accountChat.recordTh09Replay(round) :
-    accountChat.recordTh09Round({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
-  onStored({players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
+const competitionOutboxPath = (process.env.EAGLER_NETPLAY_COMPETITION_OUTBOX||process.env.EAGLER_NETPLAY_TH09_OUTBOX);
+const competitionRounds = competitionOutboxPath && accountChat ? createCompetitionOutbox({
+  file: competitionOutboxPath,
+  send: round => round.replay ? accountChat.recordReplay(round) :
+    accountChat.recordRound({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
+  onStored({game='th09',players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
     if (!Array.isArray(summaries)) return;
     for (const room of rooms.values()) {
-      if (!room.id.startsWith('th09mp-')) continue;
+      if(competitionForProduct(room.id)!==game)continue;
       if (room.chatScope === scope) {
-        if (settlement) broadcastLobby(room, {type: 'th09-rating', room: room.id, settlement});
+        if (settlement) broadcastLobby(room, {type:game==='th09'?'th09-rating':'competition-rating', room:room.id,settlement:{...settlement,game}});
         if (replayUpload) {
+          const grant={...replayUpload,game};
           const [serial, start] = roundId.split(':');
           const run = room.runs.get(serial);
-          if (run?.th09Duel?.id === duelId) {
+          if (run?.competitionDuel?.id === duelId) {
             if (settlement) {
-              run.th09Settlements ??= new Map();
-              run.th09Settlements.set(roundId, settlement);
-              if (run.th09Settlements.size > 64) run.th09Settlements.delete(run.th09Settlements.keys().next().value);
+              run.competitionSettlements ??= new Map();
+              run.competitionSettlements.set(roundId, settlement);
+              if (run.competitionSettlements.size > 64) run.competitionSettlements.delete(run.competitionSettlements.keys().next().value);
             }
-            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...replayUpload, notify:true});
-            for (const socket of [...run.signalClients.values(), ...run.clients.values()])
+            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...grant, notify:true});
+            for(const [clientId,socket]of room.lobbyClients)if(run.lobbyClientIds.includes(clientId))sendLobby(socket,{type:'competition-replay-upload',serial:Number(serial),session:room.id+'/'+serial,start:Number(start),...grant});
+            if(game==='th09')for (const socket of [...run.signalClients.values(), ...run.clients.values()])
               if (socket.readyState === WebSocket.OPEN) sendBounded(socket, message);
           }
         }
@@ -378,10 +381,11 @@ const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
         const side = account?.userId ? players.indexOf(account.userId) : -1;
         if (side < 0 || !account.profile) continue;
         const summary = summaries[side];
-        const previous = account.profile.th09;
+        const previous = account.profile.competitions?.[game]??(game==='th09'?account.profile.th09:undefined);
         if (summary?.games === previous?.games && summary?.wins === previous?.wins) continue;
-        if (summary) account.profile.th09 = summary;
-        else delete account.profile.th09;
+        account.profile.competitions??={};
+        if(summary)account.profile.competitions[game]=summary;else delete account.profile.competitions[game];
+        if(game==='th09'){if(summary)account.profile.th09=summary;else delete account.profile.th09;}
         changed = true;
       }
       if (changed) broadcastLobby(room);
@@ -393,23 +397,23 @@ const replayFileAdmission = {
   messagesPerSecond: 120,
   bytesPerSecond: 4 * 1024 * 1024,
 };
-function announceTh09Replay(room, run, message) {
-  const receipt = accountChat?.replayReceipt(message.receipt);
-  if (!receipt || receipt.duelId !== run.th09Duel?.id) return;
-  const settlement = run.th09Settlements?.get(receipt.roundId);
+function announceReplay(room, run, message) {
+  const receipt = accountChat?.replayReceipt(message.receipt,competitionForProduct(room.id));
+  if (!receipt || receipt.duelId !== run.competitionDuel?.id) return;
+  const settlement = run.competitionSettlements?.get(receipt.roundId);
   if (!settlement || settlement.replayUploadedAt) return;
   const completed = {...settlement, replayUploadedAt:receipt.uploadedAt};
-  run.th09Settlements.set(receipt.roundId, completed);
-  broadcastLobby(room, {type:'th09-rating',room:room.id,settlement:completed});
+  run.competitionSettlements.set(receipt.roundId, completed);
+  broadcastLobby(room, {type:competitionForProduct(room.id)==='th09'?'th09-rating':'competition-rating',room:room.id,settlement:{...completed,game:competitionForProduct(room.id)}});
 }
-function th09RoundRecorder(room, run) {
-  return th09Rounds && (round => {
-    const report = {...round, finishedAt: Date.now(), room: room.chatScope, rated: run.th09Rated !== false};
-    th09Rounds.enqueue(report);
+function roundRecorder(room, run) {
+  return competitionRounds && (round => {
+    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.chatScope, rated: run.competitionRated !== false};
+    competitionRounds.enqueue(report);
   });
 }
 process.once('exit', () => {
-  th09Rounds?.close();
+  competitionRounds?.close();
   accountChat?.close();
 });
 const roomStatusServer = process.env.EAGLER_NETPLAY_STATUS_PORT
@@ -533,7 +537,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       disableCheatMovement: false,
       ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
-      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false} : {}),
+      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:true,reworkPoFV:false} : {}),
       ...(id.startsWith("th15mp-")
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
@@ -541,6 +545,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
             ),
           }
         : {}),
+      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),
       challengeMode: false,
       challengeKeepBullets: false,
       prankMode: false,
@@ -620,20 +625,23 @@ function maybeDeleteRun(room, runId, run) {
     run.ended = true;
     resetLobbyAfterRun(room);
   }
-  if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0)
+  if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0) {
+    publishExpiredLobbySeats(room);
     return;
+  }
   if (run.routeTimer) clearTimeout(run.routeTimer);
+  clearTimeout(run.restartVote?.timer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.swarmSurvey?.close();
   clearTimeout(run.rtcReplacement?.timer);
   clearTimeout(run.signalReconnectTimer);
   run.rtcReplacement?.nat4?.close();
-  if (run.th09Finals) {
+  if (run.competitionFinals) {
     // The lobby and gameplay sockets close independently. Keep only the
     // settlement evidence needed to complete a report already in flight.
-    const {th09Duel, th09Finals, lobbyClientIds, memberIds} = run;
+    const {competitionDuel, competitionFinals, lobbyClientIds, memberIds} = run;
     room.retiredTh09Reports = {serial: String(runId), expiresAt: Date.now() + 5000,
-      run: {ended: true, th09Duel, th09Finals, lobbyClientIds, memberIds}};
+      run: {ended: true, competitionDuel, competitionFinals, lobbyClientIds, memberIds}};
   }
   room.runs.delete(runId);
   if (String(room.lobby.startSerial) === String(runId)) resetLobbyAfterRun(room);
@@ -794,7 +802,8 @@ function sendSpectatorReplayFile(socket,run){
 }
 
 function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
-  if (!Object.hasOwn(COOPERATIVE_SPECTATOR_MARKERS, roomId.split('-')[0]) ||
+  const match=roomId.startsWith('th03mp-')&&message.match===true;
+  if ((!match&&!Object.hasOwn(COOPERATIVE_SPECTATOR_MARKERS, roomId.split('-')[0])) ||
       typeof message.session !== 'string' || !/^[a-f0-9]{16}$/.test(message.session) || /^0+$/.test(message.session) ||
       !Number.isInteger(message.seed) || message.seed < 0 || message.seed > 65535 ||
       !Number.isSafeInteger(message.generation) || message.generation < 0) return false;
@@ -802,7 +811,8 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if (previous && message.generation === previous.generation)
     return message.session === previous.session && message.seed === previous.seed;
   if (message.generation !== (previous ? previous.generation + 1 : 0) || previous?.session === message.session) return false;
-  run.spectatorSession = {type: 'spectator-session', session: message.session, seed: message.seed, generation: message.generation};
+  run.spectatorSession = {type: 'spectator-session', session: message.session, seed: message.seed, generation: message.generation,...(match?{match:true}:{})};
+  if(match)run.spectatorPc98=null;
   run.spectatorNativeReplay = new SpectatorReplayTransfer(message.session);
   run.spectatorStages = null; run.spectatorStageTiming = null;
   run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
@@ -811,6 +821,10 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorGraceTimer = null;
   for (const socket of run.spectatorClients.values()) {
+    if(match&&socket.spectatorReplaying&&!socket.spectatorSnapshotPending){
+      (socket.spectatorQueuedPc98??=[]).push({metadata:run.spectatorSession});
+      continue;
+    }
     if (socket.spectatorReplayTimer) clearTimeout(socket.spectatorReplayTimer);
     socket.spectatorReplayEpoch = (socket.spectatorReplayEpoch || 0) + 1;
     socket.spectatorReplayTimer = null; socket.spectatorReplaying = false; socket.spectatorQueuedStages = [];
@@ -842,7 +856,7 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
     if (kind === 'duplicate-timing') return true;
     run.spectatorStages = stream;
     run.spectatorTimeline = true;
-    run.spectatorAdmissionOpen = !stream.ended;
+    run.spectatorAdmissionOpen = !stream.ended && !stream.waiting;
     run.spectatorComplete = stream.ended;
     run.spectatorHistory = stream.history;
     run.spectatorHistoryBytes = stream.bytes;
@@ -862,11 +876,17 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
         if (queue.length > 32 || queue.reduce((sum, rows) => sum + rows.reduce((n, row) => n + row.length, 0), 0) > 16 * 1024 * 1024)
           target.close(1013, 'spectator stage history too slow');
       }
-    if (first || stream.ended) { broadcastLobby(room); roomDirectory.changed(); }
-    if (kind === 'checkpoint')
+    if (first || stream.ended || kind === 'segment-end' || kind === 'checkpoint') { broadcastLobby(room); roomDirectory.changed(); }
+    if (kind === 'checkpoint' && run.spectatorAdmissionOpen && !run.ended &&
+        room.lobby.phase !== 'lobby' && String(room.lobby.startSerial) === runId)
       for (const id of room.lobby.spectators.keys()) {
         const lobby = room.lobbyClients.get(id);
-        if (lobby) sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
+        if (!lobby || run.spectatorClients.has(id) || run.lobbyClientIds?.includes(id)) continue;
+        const memberId = roomDirectory.memberIdFor(roomId, id);
+        if (!memberId) continue;
+        run.admittedSpectators.add(id);
+        run.memberIds?.set(id, memberId);
+        sendLobby(lobby, {type: 'spectator-start', serial: room.lobby.startSerial, room: lobbySnapshot(room)});
       }
   } catch (error) {
     console.log(`SPECTATOR STAGE STOP room=${roomId} run=${runId} ${error.message}`);
@@ -900,6 +920,7 @@ function removeClient(roomId, runId, player, socket) {
   if (!run) return;
   if (run.clients.get(player) === socket) {
     run.clients.delete(player);
+    if (!restartSeats(room, run)) finishRestartVote(room, run, 'cancelled');
     if (run.route === 'relay' && !run.ended) {
       // Retire this non-resumable gameplay stream while the Launcher keeps
       // ownership of the lobby. RTC closes unused relay sockets normally.
@@ -913,7 +934,7 @@ function removeClient(roomId, runId, player, socket) {
           peer.close(1001, `player ${player + 1} left the run`);
       };
       const playerSockets = [...run.clients.values(), ...run.signalClients.values()];
-      const reports = run.th09Finals;
+      const reports = run.competitionFinals;
       const latest = reports?.[player]?.last;
       // A report already on the wire from the other seat can finish this result.
       if (roomId.startsWith('th09mp-') && latest >= 0 &&
@@ -1114,7 +1135,7 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
   const clientId = run.lobbyClientIds?.[player];
   if (message.winner !== undefined && message.characters !== undefined &&
       run.memberIds?.has(clientId) && !run.releasedPlayers?.has(player) &&
-      acceptTh09MatchStats(room, run, clientId, {...message, serial:Number(runId)}, th09RoundRecorder(room, run)))
+      acceptMatchStats(room, run, clientId, {...message, serial:Number(runId)}, roundRecorder(room, run)))
     broadcastLobby(room);
 }
 
@@ -1318,8 +1339,13 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       if (run.signalClients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
       return;
     }
-    if (roomId.startsWith('th09mp-') && message.type === 'th09-replay-saved') {
-      if (run.signalClients.get(player) === socket) announceTh09Replay(room, run, message);
+    if (message.type === 'restart-request') {
+      if (run.signalClients.get(player) === socket)
+        handleRestartVote(room, run.lobbyClientIds?.[player], player, {type: 'restart-request', serial: Number(runId)});
+      return;
+    }
+    if (competitionForProduct(roomId) && (message.type === 'th09-replay-saved'||message.type==='competition-replay-saved')) {
+      if (run.signalClients.get(player) === socket) announceReplay(room, run, message);
       return;
     }
     if (message.type === 'spectator-stop') {
@@ -1417,7 +1443,9 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       run.disconnectedPlayers ??= new Set();
       if (!run.disconnectedPlayers.has(player)) {
         run.disconnectedPlayers.add(player);
+        finishRestartVote(room, run, 'cancelled');
         broadcastSignal(run, { type: 'peer-disconnected', from: player });
+        publishExpiredLobbySeats(room);
       }
       return;
     }
@@ -1506,7 +1534,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(grant ? {swarmGrant:grant} : {}),
         ...(observeStun ? {nat4Observers} : {}),
         ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
-        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!th09Rounds} : {}),
+        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
     }
     for (const target of announced) sendSignal(target, {type:'peer-join', player});
@@ -1534,7 +1562,178 @@ function startupRoutes() {
   return ['auto', 'direct', ...(ordinaryTurn ? ['turn'] : []), ...(swarmAvailable ? ['swarm'] : [])];
 }
 
+function swarmProbeWorkers(room) {
+  return room.lobby.playerCount === 2 && swarmAvailable ? swarmWorkers.current().slice(0, 24) : [];
+}
+
+function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
+  const roomId = room.id;
+  room.lobby.phase = 'starting';
+  room.lobby.startedAt = Date.now();
+  room.lobby.startSerial++;
+  const run = getRun(room, String(room.lobby.startSerial));
+  run.initialInputDelay = room.lobby.inputDelay;
+  run.restartFrom = restartFrom;
+  run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
+  const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
+  run.playerCount = room.lobby.playerCount;
+  run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+  run.runtimeGeneration = runtimeGeneration;
+  const routes = startupRoutes();
+  const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
+  run.swarm = swarmAvailable && activeSeats.some(prefersSwarm);
+  const available = run.swarm ? swarmProbeWorkers(room) : [];
+  let preferredPath, estimatedWorker;
+  if (available.length && activeSeats.length === 2 && !activeSeats.some(seat => seat.swarmWorkerManual)) {
+    const left = room.lobbyClients.get(activeSeats[0].clientId);
+    const right = room.lobbyClients.get(activeSeats[1].clientId);
+    const reports = (socket, peer) => new Map([...socket?.routeProbes ?? []].filter(([, report]) => report.peer === peer));
+    const leftReports = reports(left,right), rightReports = reports(right,left);
+    const now = Date.now();
+    const ranked = rankSwarmCandidates(available, leftReports, rightReports, now, [left?.swarmPings, right?.swarmPings]);
+    run.adaptiveSwarmWorkers = ranked.map(candidate => candidate.worker);
+    const ordinaryTurnAvailable = iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+    preferredPath = selectSwarmRoute(ranked, ordinaryTurnAvailable);
+    run.surveyInitialSwarm = preferredPath == null;
+    if (ranked[0]?.measuredEndpoints) estimatedWorker = ranked[0].worker;
+    if (preferredPath?.mode === 'turn') run.swarm = false;
+  }
+  run.turnMode = run.swarm ? 'swarm' : preferredPath?.mode === 'turn' ? 'first-party' : undefined;
+  if (run.swarm) {
+    const workerFor = (entry, seat) => prefersSwarm(entry, seat) && available.some(node => node.id === entry.swarmWorker)
+      ? entry.swarmWorker : undefined;
+    const preferred = activeSeats.map(workerFor);
+    const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
+    run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
+      : preferred.map(worker => worker ?? defaultWorker);
+    if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
+      const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
+      if (native !== -1) {
+        run.swarmDirectPlayer = native;
+        run.swarmGrant = allocateDesktopSwarm(run);
+      }
+    }
+  }
+  if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
+  run.admittedSpectators = new Set(
+    [...room.lobby.spectators.keys()].filter(
+      (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
+    ),
+  );
+  // Bind this run to the admitted members, not reusable public client IDs.
+  run.memberIds = new Map(
+    [...seatedClients, ...run.admittedSpectators].map((id) => [
+      id,
+      roomDirectory.memberIdFor(roomId, id),
+    ]),
+  );
+  if (competitionForProduct(roomId)) {
+    run.competitionRated = !room.lobby.unrated;
+    const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
+    bindDuel(room, run, players);
+  }
+  clearSpectatorHistory(run);
+  startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
+  const snapshot = lobbySnapshot(room);
+  snapshot.spectatorCount = run.admittedSpectators.size;
+  broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+}
+
+const restartVoteMs = 20_000;
+const restartCountdownMs = 3_000;
+const restartResultMs = 5_000;
+
+function restartSeats(room, run) {
+  if (!room.multiplayer || room.lobby.phase !== 'running' || !run || run.ended ||
+      run.returnedLobbyClients.size || run.releasedPlayers?.size || run.disconnectedPlayers?.size) return null;
+  const seats = room.lobby.seats.slice(0, room.lobby.playerCount);
+  if (seats.length !== run.lobbyClientIds?.length || seats.some((seat, player) =>
+    !seat || seat.clientId !== run.lobbyClientIds[player] ||
+    room.lobbyClients.get(seat.clientId)?.readyState !== WebSocket.OPEN ||
+    run.memberIds.get(seat.clientId) !== roomDirectory.memberIdFor(room.id, seat.clientId) ||
+    (run.clients.get(player)?.readyState !== WebSocket.OPEN &&
+     run.signalClients.get(player)?.readyState !== WebSocket.OPEN))) return null;
+  return seats;
+}
+
+function finishRestartVote(room, run, status) {
+  const vote = run?.restartVote;
+  if (!vote || !['voting', 'countdown'].includes(vote.status)) return;
+  clearTimeout(vote.timer);
+  vote.status = status;
+  vote.deadline = Date.now() + restartResultMs;
+  vote.timer = setTimeout(() => {
+    if (run.restartVote !== vote) return;
+    delete run.restartVote;
+    if (room.runs.get(String(room.lobby.startSerial)) === run) broadcastLobby(room);
+  }, restartResultMs).unref();
+  broadcastLobby(room);
+}
+
+function handleRestartVote(room, clientId, seat, message) {
+  if (!clientId) return;
+  const serial = room.lobby.startSerial;
+  if (message.serial !== serial) return;
+  const run = room.runs.get(String(serial));
+  const seats = restartSeats(room, run);
+  if (seats?.[seat]?.clientId !== clientId) return;
+
+  if (message.type === 'restart-request') {
+    const previous = run.restartVote;
+    if (previous?.status === 'voting' || previous?.status === 'countdown') return;
+    if (previous) clearTimeout(previous.timer);
+    const vote = {
+      id: randomUUID(),
+      status: 'voting',
+      deadline: Date.now() + restartVoteMs,
+      accepted: [],
+      timer: setTimeout(() => finishRestartVote(room, run, 'expired'), restartVoteMs).unref(),
+    };
+    run.restartVote = vote;
+    broadcastLobby(room);
+    return;
+  }
+
+  const vote = run.restartVote;
+  if (!vote || vote.id !== message.id || vote.status !== 'voting' ||
+      typeof message.accept !== 'boolean' || vote.accepted.includes(seat)) return;
+  if (Date.now() >= vote.deadline) {
+    finishRestartVote(room, run, 'expired');
+    return;
+  }
+  if (!message.accept) {
+    finishRestartVote(room, run, 'rejected');
+    return;
+  }
+  vote.accepted.push(seat);
+  if (vote.accepted.length === seats.length) {
+    clearTimeout(vote.timer);
+    vote.status = 'countdown';
+    vote.deadline = Date.now() + restartCountdownMs;
+    vote.timer = setTimeout(() => {
+      if (room.lobby.startSerial !== serial || run.restartVote !== vote || vote.status !== 'countdown') return;
+      const activeSeats = restartSeats(room, run);
+      if (!activeSeats) {
+        finishRestartVote(room, run, 'cancelled');
+        return;
+      }
+      delete run.restartVote;
+      // Players and spectators release the previous run as they switch to the
+      // new serial. A relay socket closing during that handoff is expected.
+      run.ended = true;
+      room.lobby.inputDelay = run.initialInputDelay;
+      room.lobby.timing = null;
+      startLobbyRun(room, activeSeats, run.runtimeGeneration, serial);
+    }, restartCountdownMs).unref();
+  }
+  broadcastLobby(room);
+}
+
 function lobbySnapshot(room) {
+  const run = room.lobby.phase === 'lobby' ? null : room.runs.get(String(room.lobby.startSerial));
+  const vote = run?.restartVote;
+  const restartAvailable = !!restartSeats(room, run);
   const spectators = [...room.lobby.spectators.entries()]
     .filter(([clientId]) => room.lobbyClients.has(clientId))
     .map(([clientId, name]) => ({ clientId, name, profile: publicRoomProfile(room, clientId) }));
@@ -1547,12 +1746,13 @@ function lobbySnapshot(room) {
     ...(room.id.startsWith('th05mp-')?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
-    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority} : {}),
+    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
     ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus,rapidFire:room.lobby.rapidFire} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
     ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th19mp-')?{th19Rules:[...room.lobby.th19Rules]}:{}),
     ...(room.th15 ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
+    ...(typeof room.lobby.randomCirnoPalette==='boolean'?{randomCirnoPalette:room.lobby.randomCirnoPalette,freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
     challengeMode: room.lobby.challengeMode,
     ...(room.multiplayer?.challengeKeepBullets ? {challengeKeepBullets: room.lobby.challengeKeepBullets} : {}),
     prankMode: room.lobby.prankMode,
@@ -1578,6 +1778,12 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    restartAvailable,
+    ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
+    ...(vote ? {restartVote: {
+      id: vote.id, status: vote.status, accepted: vote.accepted,
+      remainingMs: Math.max(0, vote.deadline - Date.now()),
+    }} : {}),
     spectators,
     spectatorCount: spectators.length,
     ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
@@ -1593,7 +1799,7 @@ function lobbySnapshot(room) {
             name: seat.name || '',
             profile: publicRoomProfile(room, seat.clientId),
             ...(/^th(?:03|075|09|19)mp-/.test(room.id)
-              ? { stats: th09PlayerStats(room, seat.clientId) }
+              ? { stats: playerStats(room, seat.clientId) }
               : {}),
             loadout: seat.loadout,
             controlMode: publicControlMode(seat),
@@ -1622,7 +1828,7 @@ function sendRoomMessage(room, message) {
 }
 
 function broadcastLobby(room, payload = null) {
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   lobbyBroadcaster.publish(room, payload);
 }
 
@@ -1671,7 +1877,11 @@ function invalidateLobbyReady(room) {
 
 function resetLobbyAfterRun(room) {
   if (room.lobby.phase === 'lobby') return;
+  const run = room.runs.get(String(room.lobby.startSerial));
+  clearTimeout(run?.restartVote?.timer);
+  if (run) delete run.restartVote;
   room.lobby.phase = 'lobby';
+  clearExpiredLobbySeats(room);
   roomDirectory.activity(room);
   invalidateLobbyReady(room);
   broadcastLobby(room);
@@ -1682,16 +1892,37 @@ function sendRoomProduct(socket, roomId, code, spectator = false) {
   socket.close(4007, 'room product changed');
 }
 
+function clearExpiredLobbySeats(room) {
+  const run = room.lobby.phase === 'lobby' ? undefined : room.runs.get(String(room.lobby.startSerial));
+  let changed = false;
+  for (const [player, seat] of room.lobby.seats.entries()) {
+    if (!seat || room.lobbyClients.has(seat.clientId) || room.lobbyDisconnectTimers.has(seat.clientId)) continue;
+    // Losing the lobby socket does not end the independently connected run.
+    if (run && !run.ended && run.lobbyClientIds?.[player] === seat.clientId &&
+        !run.releasedPlayers?.has(player) && !run.disconnectedPlayers?.has(player) &&
+        !run.returnedLobbyClients.has(seat.clientId) &&
+        (run.clients.get(player)?.readyState === WebSocket.OPEN ||
+         run.signalClients.get(player)?.readyState === WebSocket.OPEN)) continue;
+    room.lobby.seats[player] = null;
+    changed = true;
+  }
+  return changed;
+}
+
+function publishExpiredLobbySeats(room) {
+  if (!clearExpiredLobbySeats(room)) return;
+  invalidateLobbyReady(room);
+  broadcastLobby(room);
+}
+
 function reserveRoomRole(room, clientId) {
   const timer = setTimeout(() => {
     if (room.lobbyDisconnectTimers.get(clientId) !== timer) return;
     room.lobbyDisconnectTimers.delete(clientId);
-    if (!room.lobbyClients.has(clientId)) {
-      const seatChanged = clearLobbySeat(room, clientId);
-      const spectatorChanged = room.lobby.spectators.delete(clientId);
-      if (seatChanged) invalidateLobbyReady(room);
-      if (seatChanged || spectatorChanged) broadcastLobby(room);
-    }
+    const seatChanged = clearExpiredLobbySeats(room);
+    const spectatorChanged = !room.lobbyClients.has(clientId) && room.lobby.spectators.delete(clientId);
+    if (seatChanged) invalidateLobbyReady(room);
+    if (seatChanged || spectatorChanged) broadcastLobby(room);
     maybeDeleteRoom(room.id, room);
   }, lobbyReconnectGraceMs);
   room.lobbyDisconnectTimers.set(clientId, timer);
@@ -1809,7 +2040,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobby.visibility = initialPolicy?.visibility === 'private' ? 'private' : 'public';
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
-    if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority===true;
+    if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority!==false;
+    if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=initialPolicy?.reworkPoFV===true;
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
     if(room.id.startsWith('th02mp-')){
       room.lobby.disableFocus=initialPolicy?.disableFocus===true;
@@ -1837,18 +2069,17 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobbyDisconnectTimers.delete(clientId);
   }
   const previous = room.lobbyClients.get(clientId);
+  const resumingSeat = !previous && lobbySeatOf(room, clientId) >= 0;
   if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
   console.log(`LOBBY JOIN room=${roomId} client=${clientId} peers=${room.lobbyClients.size}`);
-  const swarmProbeWorkers = () => room.lobby.playerCount === 2 && swarmAvailable
-    ? swarmWorkers.current().slice(0, 24) : [];
   const routeProbes = new Map();
   socket.routeProbes = routeProbes;
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,
@@ -1856,7 +2087,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     roomProbe: {
       swarmPings: swarmAvailable,
       iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, false),
-      swarm: swarmProbeWorkers().map(node => ({
+      swarm: swarmProbeWorkers(room).map(node => ({
         id: node.id,
         iceServers: iceServersFor(roomId, 'lobby-swarm', 0, true, node.id, []),
       })),
@@ -1868,7 +2099,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     sendLobby(socket,{type:'chat-history',...history,room:room.id,entries});
   }).catch(()=>{});
   listenTogether?.sync(room, clientId);
-  if (pendingDisconnect) broadcastLobby(room);
+  if (pendingDisconnect || resumingSeat) broadcastLobby(room);
   let probeBudget = 0,
     probeWindow = Date.now();
   const acceptLobby = createRelayMessageGate({
@@ -1956,7 +2187,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     if (message.type === 'swarm-pings') {
       if (room.lobby.phase !== 'lobby' || room.lobbyClients.get(clientId) !== socket || lobbySeatOf(room, clientId) < 0 ||
           !Array.isArray(message.samples) || message.samples.length > 24) return;
-      const workers = new Map(swarmProbeWorkers().map(worker => [worker.id, worker.ip]));
+      const workers = new Map(swarmProbeWorkers(room).map(worker => [worker.id, worker.ip]));
       const samples = new Map();
       for (const sample of message.samples) {
         if (!sample || !workers.has(sample.id) || workers.get(sample.id) !== sample.ip ||
@@ -1984,7 +2215,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           .filter((seat) => seat && room.lobbyClients.has(seat.clientId))
           .map((seat) => seat.clientId),
       );
-      const workers = new Set(swarmProbeWorkers().map(node => 'swarm-' + node.id));
+      const workers = new Set(swarmProbeWorkers(room).map(node => 'swarm-' + node.id));
       if (message.type === 'room-probe-report') {
         if (message.to === clientId || !onlinePeers.has(message.to) || !(message.lane === 'turn' || workers.has(message.lane)))
           return;
@@ -2160,6 +2391,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
 
     const seat = lobbySeatOf(room, clientId);
+    if (message.type === 'restart-request' || message.type === 'restart-vote') {
+      handleRestartVote(room, clientId, seat, message);
+      return;
+    }
     if (message.type === 'run-returned') {
       const run = room.runs.get(String(message.serial));
       if (!Number.isSafeInteger(message.serial) || message.serial <= 0 ||
@@ -2167,6 +2402,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           !run?.lobbyClientIds || run.lobbyClientIds[seat] !== clientId ||
           run.memberIds?.get(clientId) !== memberId || roomDirectory.memberIdFor(roomId, clientId) !== memberId) return;
       run.returnedLobbyClients.add(clientId);
+      finishRestartVote(room, run, 'cancelled');
       // Logical return is independent of the transports that still echo the
       // final input ACK and serve completed history to slower spectators.
       if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
@@ -2300,8 +2536,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       return;
     }
-    if (message.type === 'th09-match') {
-      if (room.id.startsWith('th03mp-')) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
+    if(message.type==='competition-replay-saved'){const run=room.runs.get(String(room.lobby.startSerial));if(run&&run.lobbyClientIds.includes(clientId)&&message.game===competitionForProduct(room.id))announceReplay(room,run,message);return;}
+    if (message.type === 'th09-match'||message.type==='competition-match') {
+      if(message.game!==undefined&&message.game!==competitionForProduct(room.id))return;
+      if (room.id.startsWith('th03mp-')&&!room.runs.get(String(message.serial))?.competitionDuel) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
       if (room.id.startsWith('th19mp-')) {
         if (acceptTh19MatchStats(room, clientId, message)) broadcastLobby(room);
         return;
@@ -2311,9 +2549,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const run = room.runs.get(serial) ??
         (retired?.serial === serial && retired.expiresAt > Date.now() ? retired.run : undefined);
       if (
-        (room.lobby.phase === 'running' || run?.th09Duel) &&
+        (room.lobby.phase === 'running' || run?.competitionDuel) &&
         (!accountChat || run?.memberIds?.get(clientId) === memberId) &&
-        acceptTh09MatchStats(room, run, clientId, message, room.id.startsWith('th09mp-') ? th09RoundRecorder(room, run) : undefined)
+        acceptMatchStats(room, run, clientId, message, competitionForProduct(room.id) ? roundRecorder(room, run) : undefined)
       )
         broadcastLobby(room);
       return;
@@ -2528,6 +2766,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         typeof message.disableCheatMovement === 'boolean'
           ? message.disableCheatMovement
           : room.lobby.disableCheatMovement;
+      if(message.reworkPoFV !== undefined && (!room.id.startsWith('th09mp-') || typeof message.reworkPoFV !== 'boolean')){
+        sendLobby(socket,{type:'error',error:'invalid ReworkPoFV setting'});return;
+      }
+      const reworkPoFV=message.reworkPoFV ?? room.lobby.reworkPoFV;
       if(message.disableLocalChargePriority !== undefined &&
          (!room.id.startsWith('th09mp-') || typeof message.disableLocalChargePriority !== 'boolean')){
         sendLobby(socket,{type:'error',error:'invalid local charge priority setting'});return;
@@ -2544,6 +2786,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if(pc98StockRoom(room.id)&&(!validPc98InitialSpares(message.initialSpares??room.lobby.initialSpares)||!validPc98InitialBombs(message.initialBombs??room.lobby.initialBombs))){sendLobby(socket,{type:'error',error:'invalid initial stock'});return;}
       if (message.unrated !== undefined && (!room.id.startsWith('th09mp-') || typeof message.unrated !== 'boolean')) {sendLobby(socket,{type:'error',error:'invalid rating setting'});return;}
       const unrated = message.unrated ?? room.lobby.unrated;
+      if(message.randomCirnoPalette!==undefined&&(typeof room.lobby.randomCirnoPalette!=='boolean'||typeof message.randomCirnoPalette!=='boolean')){
+        sendLobby(socket,{type:'error',error:'invalid Cirno palette setting'});return;
+      }
+      if(message.freezeMotivationMultiplier!==undefined&&(room.lobby.freezeMotivationMultiplier===undefined||![2.5,2,1,0.75,0.5].includes(message.freezeMotivationMultiplier))){
+        sendLobby(socket,{type:'error',error:'invalid TH128 freeze motivation multiplier'});return;
+      }
+      const randomCirnoPalette=message.randomCirnoPalette??room.lobby.randomCirnoPalette;
+      const freezeMotivationMultiplier=message.freezeMotivationMultiplier??room.lobby.freezeMotivationMultiplier;
       const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
       const challengeMode =
         modesSupported &&
@@ -2565,11 +2815,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.difficulty !== difficulty ||
         room.lobby.disableCheatMovement !== disableCheatMovement ||
         room.lobby.unrated !== unrated ||
+        room.lobby.reworkPoFV !== reworkPoFV ||
         room.lobby.disableLocalChargePriority !== disableLocalChargePriority ||
         room.lobby.disableFocus !== disableFocus ||
         room.lobby.rapidFire !== rapidFire ||
         room.lobby.showHitboxes !== showHitboxes ||
         room.lobby.ballCount !== ballCount ||
+        room.lobby.randomCirnoPalette !== randomCirnoPalette ||
+        room.lobby.freezeMotivationMultiplier !== freezeMotivationMultiplier ||
         room.lobby.challengeMode !== challengeMode ||
         room.lobby.challengeKeepBullets !== challengeKeepBullets ||
         room.lobby.prankMode !== prankMode ||
@@ -2582,9 +2835,12 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=disableFocus;room.lobby.showHitboxes=showHitboxes;}
         room.lobby.unrated = unrated;
         if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=disableLocalChargePriority;
+        if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
         if(room.id.startsWith('th02mp-')){room.lobby.disableFocus=disableFocus;room.lobby.rapidFire=rapidFire;}
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
         if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
+        if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
+        if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
         room.lobby.challengeMode = challengeMode;
         room.lobby.challengeKeepBullets = challengeKeepBullets;
         room.lobby.prankMode = prankMode;
@@ -2720,76 +2976,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.timing = null;
       if (room.th15) room.lobby.predictionLimit = rollback ? 12 : 0;
       else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
-      room.lobby.phase = 'starting';
-      room.lobby.startedAt = Date.now();
-      room.lobby.startSerial++;
-      const run = getRun(room, String(room.lobby.startSerial));
-      run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
-      const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
-      run.playerCount = room.lobby.playerCount;
-      run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
-      run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
-      run.runtimeGeneration = runtimeGeneration;
-      const routes = startupRoutes();
-      const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
-      run.swarm = swarmAvailable && activeSeats.some(prefersSwarm);
-      const available = run.swarm ? swarmProbeWorkers() : [];
-      let preferredPath, estimatedWorker;
-      if (available.length && activeSeats.length === 2 && !activeSeats.some(seat => seat.swarmWorkerManual)) {
-        const left = room.lobbyClients.get(activeSeats[0].clientId);
-        const right = room.lobbyClients.get(activeSeats[1].clientId);
-        const reports = (socket, peer) => new Map([...socket?.routeProbes ?? []].filter(([, report]) => report.peer === peer));
-        const leftReports = reports(left,right), rightReports = reports(right,left);
-        const now = Date.now();
-        const ranked = rankSwarmCandidates(available, leftReports, rightReports, now, [left?.swarmPings, right?.swarmPings]);
-        run.adaptiveSwarmWorkers = ranked.map(candidate => candidate.worker);
-        const ordinaryTurnAvailable = iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
-        preferredPath = selectSwarmRoute(ranked, ordinaryTurnAvailable);
-        run.surveyInitialSwarm = preferredPath == null;
-        if (ranked[0]?.measuredEndpoints) estimatedWorker = ranked[0].worker;
-        if (preferredPath?.mode === 'turn') run.swarm = false;
-      }
-      run.turnMode = run.swarm ? 'swarm' : preferredPath?.mode === 'turn' ? 'first-party' : undefined;
-      if (run.swarm) {
-        const workerFor = (entry, seat) => prefersSwarm(entry, seat) && available.some(node => node.id === entry.swarmWorker)
-          ? entry.swarmWorker : undefined;
-        const preferred = activeSeats.map(workerFor);
-        const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
-        run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
-          : preferred.map(worker => worker ?? defaultWorker);
-        if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
-          const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
-          if (native !== -1) {
-            run.swarmDirectPlayer = native;
-            run.swarmGrant = allocateDesktopSwarm(run);
-          }
-        }
-      }
-      if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
-      run.admittedSpectators = new Set(
-        [...room.lobby.spectators.keys()].filter(
-          (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
-        ),
-      );
-      // Bind this run to the admitted members, not reusable public client IDs.
-      run.memberIds = new Map(
-        [...seatedClients, ...run.admittedSpectators].map((id) => [
-          id,
-          roomDirectory.memberIdFor(roomId, id),
-        ]),
-      );
-      if (roomId.startsWith('th09mp-')) {
-        run.th09Rated = !room.lobby.unrated;
-        const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
-        bindTh09Duel(room, run, players);
-      } else if (roomId.startsWith('th075mp-')) {
-        bindTh09Duel(room, run);
-      }
-      clearSpectatorHistory(run);
-      startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
-      const snapshot = lobbySnapshot(room);
-      snapshot.spectatorCount = run.admittedSpectators.size;
-      broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+      startLobbyRun(room, activeSeats, runtimeGeneration);
       return;
     }
     sendLobby(socket, { type: 'error', error: 'unknown lobby message' });
@@ -2798,6 +2985,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   socket.on('close', (code, reason) => {
     if (room.lobbyClients.get(clientId) === socket) {
       room.lobbyClients.delete(clientId);
+      if (lobbySeatOf(room, clientId) >= 0)
+        finishRestartVote(room, room.runs.get(String(room.lobby.startSerial)), 'cancelled');
       listenTogether?.disconnect(room, clientId);
       const spectatorChanged = room.lobby.spectators.delete(clientId);
       const deliberateLeave = code === 1000 && String(reason || '') === 'leave room';
@@ -2849,6 +3038,7 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
     // Ordered bounded replay, then live delivery. Live packets remain in the
     // same retained tape until the replay cursor catches its append frontier.
     socket.spectatorReplaying = true;
+    const pc98Replay=!!run.spectatorPc98;
     const replayEpoch = socket.spectatorReplayEpoch || 0;
     if(run.spectatorPc98){socket.spectatorQueuedPc98=[];socket.spectatorQueuedPc98Bytes=0;}
     let index = 0,
@@ -2884,9 +3074,9 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         if (!sendSpectatorPayload(socket, pc98Bootstrap, roomId, runId, spectatorId)) return;
         pc98Bootstrap = null;
       }
-      if (index >= history.length && run.spectatorPc98 && socket.spectatorQueuedPc98?.length){
+      if (index >= history.length && pc98Replay && socket.spectatorQueuedPc98?.length){
         history=socket.spectatorQueuedPc98.splice(0);socket.spectatorQueuedPc98Bytes=0;index=0;
-      } else if (index >= history.length && history !== run.spectatorHistory && !run.spectatorPc98) {
+      } else if (index >= history.length && history !== run.spectatorHistory && !pc98Replay) {
         history = run.spectatorStages ? socket.spectatorQueuedStages?.shift() : run.spectatorHistory;
         if (!history) {socket.close(1011, 'spectator stage history gap'); return;}
         index = 0;
@@ -2897,11 +3087,12 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
         socket.spectatorReplaying = false;
         return;
       }
-      if (run.spectatorStages || run.spectatorPc98 || run.th075Spectator) {
+      if (run.spectatorStages || pc98Replay || run.th075Spectator) {
         // Keep packets individually decodable and yield after a bounded burst,
         // rather than waiting for a timer between every checkpoint chunk.
         for (let sent = 0; sent < 64 && history[index] && socket.bufferedAmount <= 64 * 1024; ++sent)
-          if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
+          if(history[index].metadata){sendSignal(socket,history[index++].metadata);}
+          else if (!sendSpectatorPayload(socket, history[index++], roomId, runId, spectatorId)) return;
         socket.spectatorReplayTimer = setTimeout(replay, 0);
         return;
       }
@@ -2943,6 +3134,7 @@ function releaseMemberTransports(roomId, clientId) {
     const player = run.lobbyClientIds?.indexOf(clientId) ?? -1;
     if (player >= 0) {
       (run.releasedPlayers ??= new Set()).add(player);
+      finishRestartVote(room, run, 'cancelled');
       run.clients.get(player)?.close(4008, 'membership released');
       run.signalClients.get(player)?.close(4008, 'membership released');
     }
@@ -3031,7 +3223,8 @@ server.on('connection', (socket, request) => {
       visibility: url.searchParams.get('visibility'),
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
       unrated: url.searchParams.get('unrated') === '1',
-      disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') === '1',
+      disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') !== '0',
+      reworkPoFV: url.searchParams.get('reworkPoFV') === '1',
       disableFocus: url.searchParams.has('disableFocus') ? url.searchParams.get('disableFocus') === '1' : undefined,
       rapidFire: url.searchParams.get('rapidFire') !== '0',
       showHitboxes: url.searchParams.get('showHitboxes') === '1',
@@ -3194,12 +3387,17 @@ server.on('connection', (socket, request) => {
     else if (!acceptRelayMessage(socket, data, stageInitializer ? acceptStageInitializer : acceptGameplay)) return;
     if (!isBinary) {
       let message; try { message = JSON.parse(String(data)); } catch {}
+      if (message?.type === 'restart-request') {
+        if (run.clients.get(player) === socket)
+          handleRestartVote(room, run.lobbyClientIds?.[player], player, {type: 'restart-request', serial: Number(runId)});
+        return;
+      }
       if (roomId.startsWith('th09mp-') && message?.type === 'th09-match') {
         if (run.clients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
         return;
       }
-      if (roomId.startsWith('th09mp-') && message?.type === 'th09-replay-saved') {
-        if (run.clients.get(player) === socket) announceTh09Replay(room, run, message);
+      if (competitionForProduct(roomId) && (message?.type === 'th09-replay-saved'||message?.type==='competition-replay-saved')) {
+        if (run.clients.get(player) === socket) announceReplay(room, run, message);
         return;
       }
       if (player === 0 && run.clients.get(player) === socket && message?.type === 'spectator-session' &&
@@ -3220,9 +3418,15 @@ server.on('connection', (socket, request) => {
       if (run.spectatorStopped) return;
       if (player !== 0 || run.clients.get(player) !== socket) return;
       const payload = incoming.subarray(1);
+      if (acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload)) return;
       if (acceptTh075SpectatorPayload(roomId, runId, room, run, payload)) return;
       if(pc98Lane&&payload.length>=4&&payload[0]===0x50&&payload[1]===0x39&&payload[2]===0x38&&payload[3]===0x53){
         try{
+          if(payload[5]===1&&run.spectatorSession?.match){
+            const header=JSON.parse(Buffer.from(payload.subarray(16)).toString('utf8'));
+            if(header.game!=='03'||header.nativeMatch!==true||header.match!==run.spectatorSession.session||typeof header.initial!=='string'||header.initial.length>16000)
+              throw Error('invalid PC98 match initializer');
+          }
           const first=!run.spectatorPc98,stream=run.spectatorPc98||new Pc98SpectatorRelay(run.playerCount,{matchInitializers:/^th0[234]mp-/.test(roomId)}),kind=stream.accept(payload);
           if(run.spectatorGraceTimer){clearTimeout(run.spectatorGraceTimer);run.spectatorGraceTimer=null;}
           run.spectatorPc98=stream;run.spectatorTimeline=true;run.spectatorAdmissionOpen=!stream.ended&&!stream.pendingMatch;run.spectatorComplete=stream.ended;
@@ -3232,13 +3436,15 @@ server.on('connection', (socket, request) => {
               if(target.spectatorSnapshotPending)continue;
               target.spectatorQueuedPc98Bytes=(target.spectatorQueuedPc98Bytes||0)+payload.length;
               if(target.spectatorQueuedPc98Bytes>128*1024*1024){target.close(1008,'spectator history too slow');continue;}
-              (target.spectatorQueuedPc98??=[]).push(Buffer.from(payload));continue;
+              (target.spectatorQueuedPc98??=[]).push(Buffer.from(payload));
+              if(first)target.spectatorQueuedPc98.push(stream.bootstrap());
+              continue;
             }
             if(sendSpectatorPayload(target,payload,roomId,runId,id)&&first)sendSpectatorPayload(target,stream.bootstrap(),roomId,runId,id);
           }
           if(first||kind===3||kind===6||kind===7){broadcastLobby(room);roomDirectory.changed();}
           if((first||kind===6)&&run.spectatorAdmissionOpen&&room.lobby.phase!=='lobby'&&String(room.lobby.startSerial)===runId)for(const id of room.lobby.spectators.keys()){
-            const lobby=room.lobbyClients.get(id);if(!lobby)continue;
+            const lobby=room.lobbyClients.get(id);if(!lobby||run.spectatorClients.has(id))continue;
             if(!first&&run.admittedSpectators.has(id))continue;
             run.admittedSpectators.add(id);run.memberIds.set(id,roomDirectory.memberIdFor(roomId,id));
             sendLobby(lobby,{type:'spectator-start',serial:room.lobby.startSerial,room:lobbySnapshot(room)});
@@ -3247,7 +3453,6 @@ server.on('connection', (socket, request) => {
         return;
       }
       if(acceptTh19SpectatorPayload(roomId,runId,room,run,payload))return;
-      if (acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload)) return;
       if (!run.spectatorAdmissionOpen && run.spectatorClients.size === 0 && !run.spectatorHistoryUnavailable) return;
       const th09Stream = roomId.startsWith('th09mp-') && run.playerCount === 2;
       const ending =

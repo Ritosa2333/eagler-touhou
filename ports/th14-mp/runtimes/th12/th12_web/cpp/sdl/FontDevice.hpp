@@ -3,7 +3,7 @@
 #include "../game/TextRaster.hpp"
 #include "../game/FontBitmapTh14.hpp"
 #include "../game/Dialogue.hpp"
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
 #include <SDL3_ttf/SDL_ttf.h>
 #include <array>
 #include "ThcrapLayout.hpp"
@@ -11,7 +11,7 @@
 namespace th11::sdl {
 class FontDevice {
     GraphicsDevice& graphics;TextRaster raster;bool ready=false;
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
     static constexpr int th14_font_count=DialogueText::th14_spell_title_style+1;
     std::array<TTF_Font*,PORT_TITLE==14?th14_font_count:4> localized{};
     static constexpr int font_index(int n){return n>=0&&n<(PORT_TITLE==14?th14_font_count:3)?n:3;}

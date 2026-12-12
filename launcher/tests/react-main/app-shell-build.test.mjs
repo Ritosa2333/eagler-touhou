@@ -120,7 +120,7 @@ for (const name of ['root', 'nested']) test(`${name} output uses actual React ch
   assert.ok(files.includes('./')); assert.ok(files.includes('about.html')); assert.ok(files.includes('faq.html')); assert.ok(files.includes('styles.css'));
   for (const path of ['guide.html','multiplayer.html','compatibility.html', 'compatibility.en.html', 'compatibility.ja.html']) assert.ok(files.includes(path), `${path}: help is available offline`);
   for(const path of ['about.css','site-help.mjs'])assert.equal(await exists(resolve(directory,path)),false,`${path}: retired document resource`);
-  assert.equal(await exists(resolve(directory, 'migrate.html')), true); assert.equal(files.includes('migrate.html'), false);
+  assert.equal(await exists(resolve(directory, 'migrate.html')), false); assert.equal(files.includes('migrate.html'), false);
   assert.equal(files.some(path => path.startsWith('legacy/')), false);
   assert.ok(files.some(path => /^assets\/manifest-.+\.js$/.test(path)));
   assert.ok(files.some(path => /^assets\/root-.+\.js$/.test(path)));

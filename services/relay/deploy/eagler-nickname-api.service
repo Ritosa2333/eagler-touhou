@@ -1,0 +1,23 @@
+[Unit]
+Description=Eagler Touhou Nickname and Room Name Review
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=eagler-touhou
+Group=eagler-touhou
+WorkingDirectory=/opt/eagler-touhou/services/relay
+EnvironmentFile=/etc/eagler-touhou/nickname-api.env
+ExecStart=/usr/bin/node server/anonymous-api.mjs
+StateDirectory=eagler-touhou/nicknames
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -54,13 +54,28 @@ const pack={url:manifestLanguage.slice(1),sha256:'d'.repeat(64),bytes:9};
 const versionedData='/games/th02/pr201/abcd.data';
 const versionedFile={source:versionedData.slice(1),sha256:'e'.repeat(64),bytes:120};
 await writeFile(join(root,'th02-pr201.package.json'),JSON.stringify({files:{data:versionedFile}}));
+const discoveredData='/games/th01/pr201/new.data';
+const discoveredFile={source:discoveredData.slice(1),sha256:'f'.repeat(64),bytes:121};
+await writeFile(join(root,'th01-pr201.package.json'),JSON.stringify({files:{data:discoveredFile}}));
+const alphabeticFiles = Object.fromEntries(['thsss','hsob'].map(game => [game,
+ {source:`games/${game}/${game}.dat`,sha256:'7'.repeat(64),bytes:99}]));
+await writeFile(join(root,'thsss-live.package.json'),JSON.stringify({files:{data:alphabeticFiles.thsss}}));
+await writeFile(join(root,'hsob.package.json'),JSON.stringify({files:{data:alphabeticFiles.hsob}}));
 await writeFile(join(root,'site-manifest.json'),JSON.stringify({games:{th14:{languages:[{pack}]},
+  thsss:{package:{descriptor:'thsss-live.package.json'}},
+  th01:{package:{descriptor:'th01-pr201.package.json'}},
   th02:{package:{descriptor:'th02-pr201.package.json'}}}}));
-const matching={...inventory,[manifestLanguage]:pack,[versionedData]:versionedFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
+const matching={...inventory,...Object.fromEntries(Object.values(alphabeticFiles).map(file=>['/'+file.source,file])),
+ [manifestLanguage]:pack,[versionedData]:versionedFile,[discoveredData]:discoveredFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
 await writeFile(otherInventory,JSON.stringify(matching));
 await writeFile(inventoryFile,JSON.stringify(matching));
+const siteFont='assets/fonts/ume-gothic-46b4748d44e90388.ttc';
+await writeFile(join(root,'th06.package.json'),JSON.stringify({files:{
+ 'game-data':{source:'games/th06/th06.data',sha256:'a'.repeat(64),bytes:1},
+ font:{source:siteFont,target:'/msgothic.ttc',sha256:'f'.repeat(64),bytes:4},
+}}));
 try {
- service=await start({port:0,sites:{'play.example':{root,languageGames:['th14'],packageGames:['th02'],nodes:[
+ service=await start({port:0,sites:{'play.example':{root,packageGames:['th02'],nodes:[
   {id:'a',origin:'https://a.example',weight:1,inventoryFile},
   {id:'b',origin:'https://b.example',weight:1,emergency:true,inventoryFile:otherInventory},
  ]}}});
@@ -69,6 +84,18 @@ try {
    let body='';response.on('data',chunk=>body+=chunk);response.on('end',()=>resolve({status:response.statusCode,headers:response.headers,body}));
   }).on('error',reject));
  const regular=await request('/games/th06/th06.data?v=abc');assert.equal(regular.status,307);
+ const health=JSON.parse((await request('/_status')).body);
+ assert.equal(health['play.example'].error,null,'a site-local font must not abort the package and language refresh');
+ const discovered=await request('/_eagler/resource-routes?path='+encodeURIComponent(discoveredData));
+ assert.equal(discovered.status,200,'active versioned packages are discovered without a per-game configuration entry');
+ assert.equal(JSON.parse(discovered.body).sources.length,2);
+ for(const file of Object.values(alphabeticFiles)) {
+  const response=await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+file.source));
+  assert.equal(response.status,200,'alphabetic game IDs work in both active and legacy package discovery');
+  assert.equal(JSON.parse(response.body).sources.length,2);
+ }
+ assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+siteFont))).status,404,
+  'the static site owns its font instead of the download router');
  const routes=await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/th06/th06.data?v=abc'));assert.equal(routes.status,200);
  const value=JSON.parse(routes.body);assert.equal(value.sources[0],regular.headers.location);
  assert.equal(value.bytes,1);assert.equal(value.sha256,'a'.repeat(64));assert.equal(value.sources.length,2);
@@ -90,4 +117,35 @@ try {
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/missing/file.data'))).status,404);
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/%2e%2e/private'))).status,404);
  console.log('ordered mirror discovery, version preservation, language paths and identity gating verified');
+ service.close();
+ const languageIndex='/games/th128/languages/9d39f22da6c2e84e/language.package.json';
+ const languagePart='/games/th128/languages/9d39f22da6c2e84e/objects/00/'+ '0'.repeat(64)+'.bin';
+ const originalPart='/games/th128/original/version/objects/11/'+ '1'.repeat(64)+'.bin';
+ const support={bytes:4,sha256:'2'.repeat(64),original:false};
+ const originalPartFile={bytes:5,sha256:'3'.repeat(64),original:true};
+ const catalogFile=join(root,'resource-catalog.json');
+ const catalog={schema:'eagler-touhou/resource-publication/1',releaseId:'release-1',files:{
+  [languageIndex]:support,[languagePart]:support,[originalPart]:originalPartFile,
+ }};
+ await writeFile(join(root,'release-manifest.json'),JSON.stringify({releaseId:'release-1'}));
+ await writeFile(catalogFile,JSON.stringify(catalog));
+ await writeFile(inventoryFile,JSON.stringify({...matching,...catalog.files}));
+ await writeFile(otherInventory,JSON.stringify({...matching,[languageIndex]:support,[languagePart]:support}));
+ service=await start({port:0,sites:{'play.example':{root,catalogFile,nodes:[
+  {id:'a',origin:'https://a.example',weight:1,inventoryFile},
+  {id:'b',origin:'https://b.example',weight:1,emergency:true,inventoryFile:otherInventory},
+ ]}}});
+ for(const path of [languageIndex,languagePart]) {
+  const response=await request('/_eagler/resource-routes?path='+encodeURIComponent(path));
+  assert.equal(response.status,200);
+  assert.deepEqual(JSON.parse(response.body).sources,['https://a.example'+path,'https://b.example'+path],
+   'chunked language metadata and bytes use the same verified fallback pool');
+ }
+ const originalRoutes=await request('/_eagler/resource-routes?path='+encodeURIComponent(originalPart));
+ assert.deepEqual(JSON.parse(originalRoutes.body).sources,['https://a.example'+originalPart],
+  'support-only mirrors cannot serve original game parts');
+ catalog.releaseId='stale-release';await writeFile(catalogFile,JSON.stringify(catalog));await service.refresh();
+ const stale=JSON.parse((await request('/_status')).body);
+ assert.match(stale['play.example'].error,/does not match the active release/);
+ console.log('authoritative chunk catalog, fallback eligibility and release mismatch verified');
 } finally {service?.close();await rm(root,{recursive:true,force:true});}

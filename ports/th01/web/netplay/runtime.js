@@ -44,7 +44,7 @@ export class GameRuntime{
   start(){this.stopped=false;}
   state(){return NativeSimulation.prototype.state.call(this);}
   step(inputs){
-    NativeSimulation.prototype.step.call(this,inputs);
+    if(NativeSimulation.prototype.step.call(this,inputs)){globalThis.__eaglerPC98Emit?.({event:'runtime-info',netplayRestartRequested:true});}
     const e=this.core,g=(f,p=0)=>e.th_get(f,p);
     const revision=g(110);
     if(revision!==this.scoreRevision){

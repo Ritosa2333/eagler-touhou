@@ -14,11 +14,11 @@ function fixture(game='th14') {
   const replace=()=>frame.contentDocument={URL:gameUrl,defaultView:new EventTarget()};replace();
   return {frame,attrs,replace,gameUrl(value){gameUrl=value;},send(target,detail){target.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail}));}};
 }
-test('current TH14 modal alone grants and releases replay pointer ownership',()=>{
- const f=fixture(),off=bindReplayPracticePointer(f.frame),target=f.frame.contentDocument.defaultView;
+for(const game of ['th14','th16'])test(game+' modal grants and releases replay pointer ownership',()=>{
+ const f=fixture(game),off=bindReplayPracticePointer(f.frame),target=f.frame.contentDocument.defaultView;
  assert.equal(f.attrs.size,0);
  for(const detail of [undefined,{}, {open:1},{open:'true'}]){f.send(target,detail);assert.equal(f.attrs.size,0);}
- f.send(target,{open:true});assert.equal(f.attrs.get('data-th14-practice-panel'),'open');
+ f.send(target,{open:true});assert.equal(f.attrs.get('data-thprac-panel'),'open');
  f.send(target,{open:false});assert.equal(f.attrs.size,0);off();
 });
 test('load clears ownership and retires the previous document',()=>{

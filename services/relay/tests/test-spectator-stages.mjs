@@ -32,6 +32,19 @@ function input(marker, count, frame) {
   b.writeBigUInt64LE(0x123456789abcdef0n, 8); b.writeUInt32LE(frame, 16); b.writeUInt32LE(0x10203040, 20);
   return b;
 }
+test('TH075 match end drains the tail, blocks selection input and accepts a fresh match initializer',()=>{
+  const marker=COOPERATIVE_SPECTATOR_MARKERS.th075mp,stream=new SpectatorStageRelay(marker,2);
+  stream.accept(event(marker,2,{frame:0,stage:1,schema:1}));
+  stream.accept(input(marker,2,0));
+  stream.accept(event(marker,2,{kind:5,frame:1,stage:1,serial:2}));
+  assert.equal(stream.waiting,true);assert.equal(stream.ended,false);
+  assert.throws(()=>stream.accept(input(marker,2,1)),/payload/);
+  const previous=stream.history;
+  stream.accept(event(marker,2,{frame:1,stage:2,serial:3,schema:1}));
+  assert.equal(previous.length,3);assert.equal(stream.history.length,1);assert.equal(stream.waiting,false);
+  stream.accept(input(marker,2,1));
+  assert.equal(stream.next,2);assert.equal(stream.bootstrap().readUInt32LE(20),2);
+});
 for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)) for (const count of [2, 3]) {
   test(`${product}/${count}: published v1 clients retain their envelope and bootstrap version`, () => {
     const initial = event(marker, count), large = Buffer.alloc(40 + 60 * 1024);
@@ -148,6 +161,23 @@ for (const game of ['th14mp', 'th17mp']) test(`${game} continuous spectators kee
   assert.equal(stream.bootstrap().readUInt32LE(20), 602);
   assert.equal(stream.bootstrap().readUInt32LE(24), 2);
   assert.throws(() => stream.accept(input(marker, 3, 602)), /frame limit/);
+});
+test('TH14 portable stage entries start new viewers at the current stage', () => {
+  const marker = COOPERATIVE_SPECTATOR_MARKERS.th14mp;
+  for (const count of [2, 3]) {
+    const stream = new SpectatorStageRelay(marker, count);
+    stream.accept(event(marker, count, {frame: 0, stage: 1, schema: 4}));
+    stream.accept(input(marker, count, 0));
+    const previous = stream.history;
+    const next = event(marker, count, {frame: 1, stage: 2, serial: 2, schema: 4});
+    assert.equal(stream.accept(next), 'checkpoint');
+    const nextInput = input(marker, count, 1);
+    stream.accept(nextInput);
+    assert.deepEqual(stream.history, [next, nextInput]);
+    assert.equal(previous.length, 2);
+    assert.equal(stream.bootstrap().readUInt32LE(20), 2);
+    assert.equal(stream.bootstrap().readUInt32LE(24), 2);
+  }
 });
 test('native Replay stage headers fit inside the bounded relay envelope',()=>{
   const header=event(70,3),large=Buffer.alloc(40+SPECTATOR_STAGE_LIMITS.stateBytes);

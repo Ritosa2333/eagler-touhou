@@ -418,7 +418,7 @@ void Renderer::discard(){
  batchTopology=Topology::Triangles;
 #endif
 }
-void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize,bool clippedGeometry){
+void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize,bool clippedGeometry,bool expandedInstances){
  stats.batches++;
 #ifdef TH14_WEBGPU_BACKEND
  if(webGpu){webGpu->issue(d,primitive,count,data,index,indexFormat,instance,instanceSize);return;}
@@ -444,24 +444,46 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  if(!d.layout.screen&&!instance){eye=th14_multiply(d.matrix[1],d.matrix[0]);clip=th14_multiply(d.matrix[2],eye);}
  std::vector<u8> expanded;
  if(instance){
+  if(!expandedInstances){
    const auto* records=static_cast<const u8*>(instance);
-   const u32 total=instanceSize/68;expanded.resize(total*136);
-   bool needsClip=false;
+   const u32 total=instanceSize/68;
+   expanded.resize(total*136);
+   u32 pending=0;
    for(u32 i=0;i<total;++i){
-    std::array<float,16> model;std::memcpy(model.data(),records+i*68,64);
+    const auto* record=records+i*68;
+    std::array<float,16> model;
+    std::memcpy(model.data(),record,64);
     const auto view=th14_multiply(d.matrix[1],model), projected=th14_multiply(d.matrix[2],view);
     if(worldClip&&may_cross_w(projected)){
-     State one=d;one.matrix[0]=model;std::vector<Th14ClipVertex> temp;
-     if(th14_clip_world_uv(one,primitive,count,data,temp)==1){needsClip=true;break;}
+     State clipped=d;
+     clipped.matrix[0]=model;
+     std::memcpy(&clipped.pipeline.textureFactor,record+64,4);
+     std::vector<Th14ClipVertex> vertices;
+     if(th14_clip_world_uv(clipped,primitive,count,data,vertices)==1){
+      if(vertices.empty())continue;
+      // Preserve draw order at a visible near-plane crossing. Fully clipped
+      // quads can disappear without breaking the surrounding instance batch.
+      if(pending)issue(d,primitive,count,data,size,index,indexFormat,expanded.data(),pending*136,false,true);
+      pending=0;
+      clipped.stride=sizeof(Th14ClipVertex);
+      clipped.layout.uv=44;
+      issue(clipped,Topology::Triangles,u32(vertices.size()/3),vertices.data(),
+            u32(vertices.size()*sizeof(Th14ClipVertex)),nullptr,indexFormat,nullptr,0,true);
+      continue;
+     }
     }
-    auto* destination=expanded.data()+i*136;
-    std::memcpy(destination,records+i*68,68);
+    auto* destination=expanded.data()+pending*136;
+    ++pending;
+    std::memcpy(destination,record,68);
     if(nativeFog)std::memcpy(destination,view.data(),64);
     std::memcpy(destination+68,projected.data(),64);
     const float eligible=th14_primitive_projectable(static_cast<const float*>(data),d.stride,0,4,projected,d.viewport)?1.f:0.f;
     std::memcpy(destination+132,&eligible,4);
    }
-   if(needsClip){for(u32 i=0;i<instanceSize/68;i++){State one=d;std::memcpy(one.matrix[0].data(),records+i*68,64);std::memcpy(&one.pipeline.textureFactor,records+i*68+64,4);std::vector<Th14ClipVertex> temp;if(th14_clip_world_uv(one,primitive,count,data,temp)==1)issue(one,primitive,count,data,size,nullptr,indexFormat,nullptr,0);else issue(d,primitive,count,data,size,nullptr,indexFormat,records+i*68,68);}return;}
+   if(!pending)return;
+   instance=expanded.data();
+   instanceSize=pending*136;
+  }
  }else if(worldClip&&may_cross_w(clip)){
    std::vector<Th14ClipVertex> clipped;const int status=th14_clip_world_uv(d,primitive,count,data,clipped);
    if(status==1){if(!clipped.empty()){State one=d;one.stride=88;one.layout.uv=44;issue(one,Topology::Triangles,u32(clipped.size()/3),clipped.data(),u32(clipped.size()*88),nullptr,indexFormat,nullptr,0,true);}return;}
@@ -574,12 +596,11 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,(transformed||clippedGeomet
  }
  constexpr GLenum modes[]{GL_POINTS,GL_LINES,GL_LINE_STRIP,GL_TRIANGLES,GL_TRIANGLE_STRIP,GL_TRIANGLE_FAN};const GLenum mode=modes[u32(primitive)];const u32 n=vertex_count(primitive,count);
  if(instance){
+ const u32 b=upload(instances,GL_ARRAY_BUFFER,instance,instanceSize,65536);
 #if defined(PORT_TITLE) && PORT_TITLE == 14
- // Keep each original world/factor record and append its derived clip matrix.
- // The queue remains 68B; only the submitted instance buffer gains the matrix.
- u32 b=upload(instances,GL_ARRAY_BUFFER,expanded.data(),u32(expanded.size()),65536);
+ const u32 instanceCount=instanceSize/136;
 #else
- u32 b=upload(instances,GL_ARRAY_BUFFER,instance,instanceSize,65536);
+ const u32 instanceCount=instanceSize/68;
 #endif
 #ifdef __EMSCRIPTEN__
  if(setup){
@@ -591,7 +612,7 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,(transformed||clippedGeomet
 #else
  for(int i=0;i<4;i++){glEnableVertexAttribArray(4+i);glVertexAttribPointer(4+i,4,GL_FLOAT,false,68,reinterpret_cast<void*>(b+i*16));glVertexAttribDivisor(4+i,1);}glEnableVertexAttribArray(8);glVertexAttribPointer(8,4,GL_UNSIGNED_BYTE,true,68,reinterpret_cast<void*>(b+64));glVertexAttribDivisor(8,1);}
 #endif
- glDrawArraysInstanced(mode,0,n,instanceSize/68);}
+ glDrawArraysInstanced(mode,0,n,instanceCount);}
  else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4),65536);glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
  else glDrawArrays(mode,0,n);g.rendered=true;
 

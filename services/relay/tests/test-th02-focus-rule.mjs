@@ -14,7 +14,7 @@ try {
     relay.stdout.on('data',data=>{log+=data;const match=/listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(log);if(match){clearTimeout(timer);resolve(Number(match[1]));}});
     relay.once('exit',()=>{clearTimeout(timer);reject(new Error('relay exited: '+log));});
   });
-  const room='th02mp-75684312',A='a'.repeat(64),B='b'.repeat(64);
+  const room='th02mp-8431',A='a'.repeat(64),B='b'.repeat(64);
   function connect(params) {
     const socket=new WebSocket(`ws://127.0.0.1:${port}/?${new URLSearchParams({room,...params})}`),messages=[],waiters=[];sockets.push(socket);
     socket.on('message',(data,binary)=>{

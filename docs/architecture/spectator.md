@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | 0 | 4 | ASCII `E?SV`；marker 必须与房间产品一致 |
 | 4 | 1 | 版本，固定 `2` |
-| 5 | 1 | kind：`1` checkpoint、`2` node、`3` end、`4` bootstrap |
+| 5 | 1 | kind：`1` checkpoint、`2` node、`3` end、`4` bootstrap、`5` segment-end |
 | 6 | 1 | 玩家数；当前为 2 或 3 |
 | 7 | 1 | 保留，必须为 `0` |
 | 8 | 8 | `sessionId:u64`，非零 |
@@ -44,6 +44,7 @@
 | node (`2`) | 固定 40 字节；32 为依赖的 `checkpointSerial:u32`，36 为 `nodeKind:u8`，37 为 `bossSlots:u8`，38–39 保留且必须为零 | `nodeKind=1` 表示 stage，mask 必须为零；`nodeKind=2` 表示 boss，mask 必须非零。节点不消费输入帧。Boss 注册发生于 tick F 时以 F+1 为节点 frame。 |
 | end (`3`) | 固定 32 字节，无事件体 | frame 是最后一份输入之后的下一个位置。它结束当前旁观流尾段；Relay/room 生命周期仍独立。 |
 | bootstrap (`4`) | 固定 32 字节，无事件体 | 仅 Relay 发给历史回放完成的观众。字段身份、stage、frame 和 serial 必须与刚交付历史末端相同；不能由 P1 上传，也不进入历史。 |
+| segment-end (`5`) | 固定 32 字节，无事件体 | 结束当前对战局并开放尾部输入。等待下一个 checkpoint 时停止接收输入，房间流继续。 |
 
 `stateBytes` 上限为 4 KiB，checkpoint 最大为 4,136 字节。作品以原生 Replay 字段或其原生文件头组成有版本的 schema，并在恢复时校验完整消耗；公共 `SpectatorScalars` 读写器也按 little-endian 编码且拒绝非有限浮点数，见 [`SpectatorStageScalars.hpp`](../../common/include/eagler/netplay/SpectatorStageScalars.hpp)。
 
@@ -89,11 +90,21 @@ TH17 的关头 schema 3 保留从首个关头起的确认输入。后续关头�
 | th17-mp | `'G'` | [`StageEntry.cpp`](../../ports/th17-mp/web/cpp/multiplayer/StageEntry.cpp) 编码关头；[`RoomPlayback.inc`](../../ports/th17-mp/web/cpp/sdl/RoomPlayback.inc) 从首个关头连续重演确认输入。 |
 | TH20 | — | 当前产品目录未声明 Multiplayer，因此没有 E?SV 旁观流；见 [`product-catalog.mts`](../../launcher/src/contracts/product-catalog.mts)。 |
 
-## TH03 对战局起点
+## th03 对战局起点
 
-TH03 使用 PC-98 确认输入流，每次选人后进入一整局时，由独立副本在该局的首个确认输入之后生成可恢复起点；局内小回合不生成新的大局起点。`P98S/1` 的 kind `6` 表示已完整发布的局起点，`frame` 是当前已发布输入末端，`count` 是起点的下一份输入帧；kind `7` 表示新局已开始但起点仍在生成，`count` 是该局起点。Relay 在 kind 7 后暂缓新观众接入，直到对应起点完整校验并收到 kind 6。
+th03 每局发送一个原生 V14 初始 checkpoint，再通过 `P98S/1` 批量发送确认输入。开局头包含最终角色、难度和原生随机状态，接收端通过正常对战进程直接进入战斗。每帧携带玩家输入、实际消费的原生按键、触控和蓄力数据；暂停帧显式标为 `native:null`。局内回合共用本局入口。
 
-Relay 为新观众保留初始基准、当前局起点及起点后的连续输入；已连接的观众保留自己接收的旧局历史。起点携带原始运行时的压缩状态差量，恢复时校验摘要、游戏状态和确认输入证明。首次连接或回看在起点可用后恢复，不从先前大局重演。旁观历史接收与重放不参与玩家同步屏障。
+P1 用带 `match:true` 的 `spectator-session` 分隔每局，先封存旧局尾帧，再发布新身份和开局头。选人期间上传暂停。Relay 为后来者保存当前局，已有观众顺序接收旧尾部及下一局。暂停和回看继续使用当前局，Play 播完后接下一局，Live 跳到最新局。接收端最多缓存 32 个待播局和 64 MiB 输入历史，开始播放下一局时释放旧局。
+
+原生开局一致性由 [`match-header-test.cjs`](../../tools/ports/th03-native-probe/match-header-test.cjs) 核对两局各 240 帧的完整状态。通道与播放队列由 [`pc98-spectator-channel.test.mjs`](../../common/tests/pc98-spectator-channel.test.mjs) 覆盖。
+
+## th075 对战局起点
+
+th075 使用 marker `P` 的 `EPSV/2`。schema 1 开局头保存最终角色、符卡、配色、场地、难度、双方设置、原生加载 seed、时钟和按键边沿计数。观众调用正常战斗加载入口，再逐帧消费已确认的 `EPNP/4` 输入。
+
+观战时间从首个实际战斗 tick 开始连续编号，跳过选人和局间加载。每局结束发送 `segment-end`，开放缓冲尾部并等待下一局；新局 checkpoint 沿同一连接发送。暂停期间继续排队，Live 可直接从最新局重建。播放进入下一局后释放旧局历史，回合刻度从已播放的原生阶段变化生成。观众的成绩与录像写入由只读标记隔离。
+
+[`confirmed-spectator.mjs`](../../ports/th075-mp/web/tests/multiplayer/confirmed-spectator.mjs) 从实际 Runtime 入口验证中途加入、完整状态摘要、暂停、回看、重新开局和选人隔离。设置 `EAGLER_TH075_MP_RUNTIME`、`EAGLER_TH075_DATA` 指定已构建运行包和本机验收资源；`--direct` 覆盖房间预设角色入口，默认覆盖游戏内选人。
 
 ## th09 独立格式与时间坐标
 

@@ -32,8 +32,9 @@ function validCharge(data, offset) {
 export function isTh09MatchInitializer(bytes) {
   if (bytes.length !== 102 || view(bytes).getUint32(0, true) !== beginMagic ||
       view(bytes).getUint32(4, true) !== 0x00020002) return false;
-  const [fresh, difficulty, p1, p2, h1, h2, a1, a2, f1, f2, selector, extra] = bytes.subarray(74, 86);
-  return fresh <= 1 && difficulty <= 3 && p1 < 16 && p2 < 16 &&
+  const [flags, difficulty, p1, p2, h1, h2, a1, a2, f1, f2, selector, extra] = bytes.subarray(74, 86);
+  // Bit 0 starts a fresh match, bit 1 selects ReworkPoFV rules.
+  return flags <= 3 && difficulty <= 3 && p1 < 16 && p2 < 16 &&
     h1 >= 1 && h1 <= 10 && h2 >= 1 && h2 <= 10 &&
     a1 <= 1 && a2 <= 1 && f1 <= 1 && f2 <= 1 && selector <= 17 && extra <= 9;
 }

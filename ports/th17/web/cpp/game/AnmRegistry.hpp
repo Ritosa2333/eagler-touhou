@@ -43,6 +43,11 @@ private:
         Node* parent=nullptr;NodeList children;
         Link group_link{this},child_link{this};
         NodeList::iterator position,child_position;
+        u32 draw_layer=0,draw_position=0,deletion_position=0;
+    };
+    struct DrawLayer {
+        std::vector<AnmVm*> entries;
+        u32 first_removed=UINT32_MAX;
     };
     // Pages keep VM addresses stable while committing memory as slots are used.
     static constexpr u32 page_size=128;
@@ -59,12 +64,15 @@ private:
     std::unordered_map<AnmVm*,std::shared_ptr<Node>> external;
     std::vector<u16> free_slots;
     std::array<NodeList,2> groups;
+    NodeList::iterator update_next;
     // The original alternate-group mapping also accepts layer 31 -> 43;
     // ordinary scene drawing consumes layers 0..42. Keep that mapping intact.
-    std::array<std::vector<AnmVm*>,44> layers;
+    mutable std::array<DrawLayer,44> layers;
     std::vector<Node*> pending_deletion;
     u32 generation=0;u32 active_count=0;
     void collect(Node&);void retire(Node&);void erase(Node&);Node* node(AnmVm&)const noexcept;
+    void destroy_subtree(Node&);
+    void queue_draw(Node&);
     Node* pooled(u32 slot)const noexcept;
 public:
     std::string error;
@@ -81,7 +89,7 @@ public:
     bool update(bool alternate,Rng&,float rate);
     bool pause_tree(AnmVm&,bool paused);
     bool interrupt(AnmVm&,i32 label,Rng&,float rate,bool immediate);
-    const std::vector<AnmVm*>& layer(u32 index)const noexcept{return layers[index];}
+    const std::vector<AnmVm*>& layer(u32 index)const noexcept;
     u32 count()const noexcept{return active_count;}
     bool borrowed_root(const AnmVm& vm)const noexcept{return external.count(const_cast<AnmVm*>(&vm))!=0;}
     u32 handle(const AnmVm&)const noexcept;

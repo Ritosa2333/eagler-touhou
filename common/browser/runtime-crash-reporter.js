@@ -4,7 +4,8 @@
   'use strict';
   if (globalThis.__eaglerCrashReporterV1) return;
   const scriptUrl = document.currentScript?.src || location.href;
-  const game = /\bth(?:12|14|15)\b/.exec(location.pathname)?.[0] || '';
+  const game = /\bth(?:075|12|14|15)\b/.exec(location.pathname)?.[0] || '';
+  const onDemand = game === 'th075';
   const multiplayer = location.pathname.includes('/multiplayer/') ||
     new URLSearchParams(location.search).get('runtimeVariant') === 'multiplayer';
   const generation = /\/([a-f0-9]{64})\//.exec(location.pathname)?.[1] || '';
@@ -58,7 +59,20 @@
       const nativePrefix = prefix === 'th14' ? 'th11' : prefix;
       value.frame = scalar('_' + nativePrefix + '_frame');
       value.phase = scalar('_' + nativePrefix + '_phase');
-      if (prefix === 'th14') {
+      if (onDemand) {
+        value.scene = scalar('_th075_scene');
+        const status = words('_th075_mp_status', 56);
+        if (status) {
+          const [,state,frame,confirmedFrame,spectator,player,inputDelay,digest,restarts] = status;
+          value.netplayStatus = {state,frame,confirmedFrame,spectator:!!spectator,player,inputDelay,digest,restarts};
+          value.rollback = {frame,confirmedFrame,corrections:status[48],replayedFrames:status[49],predictionLimit:status[51],mode:status[52]};
+        }
+        const playback = status?.[4] ? words('_th075_mp_playback_state', 9) : undefined;
+        if (playback) {
+          const [min,position,received,target,paused,seeking] = playback;
+          value.spectatorPlayback = {min,position,received,target,paused:!!paused,seeking:!!seeking};
+        }
+      } else if (prefix === 'th14') {
         value.stage = scalar('_th11_stage');
         value.wasmAllocatedBytes = scalar('_th11_dynamic_allocs');
         value.checkpointArenaBytes = scalar('_th14_checkpoint_bytes');
@@ -79,7 +93,7 @@
           ? {version:rollback[0], corrections:rollback[1], replayedFrames:rollback[2], committedFrames:rollback[3], correcting:!!rollback[4], requestedFrame:rollback[5], frontier:rollback[6], worldReady:!!rollback[7]}
           : {version:rollback[0], enabled:!!rollback[1], corrections:rollback[2], replayedFrames:rollback[3], lastDepth:rollback[4], peakDepth:rollback[5], replayRemaining:rollback[6], fenceFrame:rollback[7], presentationFps:rollback[8]/100};
       }
-      if (context) value.gameState = plain(context());
+      if (context && !onDemand) value.gameState = plain(context());
       if (prefix === 'th12' && value.gameState?.session) {
         if (typeof core._th12_stage_flow === 'function' && typeof core._th12_stage_flow_size === 'function') {
           const pointer = core._th12_stage_flow() >>> 0, length = core._th12_stage_flow_size() >>> 0;
@@ -93,66 +107,73 @@
     } catch (e) { value.sampleError = errorValue(e); }
     append(samples, value, 30);
   }
+  function feedbackReport(value) {
+    const draft = {...value, logs:value.logs.slice(), events:value.events.slice(), samples:value.samples.slice()};
+    const encoder = new TextEncoder();
+    const limit = 256 * 1024;
+    for (const key of ['logs', 'events', 'samples']) {
+      while (encoder.encode(JSON.stringify(draft)).length > limit && draft[key].length) {
+        draft[key].splice(0, Math.ceil(draft[key].length / 2));
+        draft.feedbackReportTruncated = true;
+      }
+    }
+    const data = JSON.stringify(draft);
+    if (encoder.encode(data).length > limit) throw new Error('反馈附件超过 256 KiB，请下载完整报告后联系维护者。');
+    return data;
+  }
   function hostUI(target) {
     if (target.__eaglerCrashReportHostV1) return target.__eaglerCrashReportHostV1;
-    const doc = target.document;
-    let panel, latest, detail, heading, description, summary, comment, download, status;
-    const node = (tag, text, parent) => { const e=doc.createElement(tag); if (text) e.textContent=text; parent?.append(e); return e; };
-    function show(value) {
-      latest = value;
-      if (!doc.body) { doc.addEventListener('DOMContentLoaded', () => show(latest), {once:true}); return; }
-      if (!panel) {
-        panel = node('dialog', '', doc.body); panel.id='eagler-crash-report';
-        panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:12px;box-sizing:border-box;background:#000b;color:#eee;font:15px/1.5 system-ui,sans-serif;text-align:left';
-        const box=node('section','',panel); box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-labelledby','eagler-crash-heading');
-        box.style.cssText='box-sizing:border-box;width:min(820px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #777;border-radius:16px;background:#191817;box-shadow:0 12px 60px #0009';
-        heading=node('h2','游戏发生错误',box); heading.id='eagler-crash-heading'; heading.style.margin='0 0 8px';
-        description=node('p','',box); description.style.margin='8px 0';
-        summary=node('p','',box);summary.style.cssText='margin:8px 0;color:#bbb;overflow-wrap:anywhere';
-        node('p','请下载错误报告并发送给维护者。报告包含崩溃堆栈、最近日志、版本和运行状态，便于定位问题。',box);
-        detail=node('pre','',box); detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;background:#080808;padding:12px;border-radius:8px;font:12px/1.5 monospace;color:#ffd6cc';
-        const label=node('label','崩溃前发生了什么（可选）',box); comment=node('textarea','',label); comment.rows=2;
-        comment.style.cssText='display:block;box-sizing:border-box;width:100%;margin:6px 0 12px;padding:8px;background:#222;color:#fff;border:1px solid #777;border-radius:6px;font:inherit';
-        const actions=node('div','',box); actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
-        function button(text, action, primary=false) { const b=node('button',text,actions); b.type='button'; b.style.cssText='min-height:44px;padding:10px 16px;border:1px solid #777;border-radius:8px;color:white;font:inherit;cursor:pointer;background:'+(primary?'#b33f31':'#34312f'); b.onclick=action; return b; }
-        download=button('下载错误报告 (.json)', () => {
-          try {
-            latest.userComment=comment.value.slice(0, 4000);
-            const url=target.URL.createObjectURL(new Blob([JSON.stringify(latest,null,2)+'\n'],{type:'application/json;charset=utf-8'}));
-            const link=node('a','',doc.body); link.href=url; link.download=`eagler-${latest.game||'game'}-crash-${latest.id}.json`; link.click(); link.remove();
-            target.setTimeout(()=>target.URL.revokeObjectURL(url),60000); status.textContent='已请求下载，请将 JSON 报告发给维护者。';
-          } catch (e) { status.textContent='下载失败，请复制错误详情：'+String(e); }
-        },true);
-        button('复制错误详情', async () => {
-          try { latest.userComment=comment.value.slice(0,4000); await target.navigator.clipboard.writeText(JSON.stringify(latest,null,2)); status.textContent='已复制完整报告。'; }
-          catch { status.textContent='复制失败，请使用“下载错误报告”。'; }
-        });
-        const collapse=()=>{panel.close?.();panel.style.display='none';reopen.style.display='block';};
-        button('收起提示', collapse);panel.addEventListener('cancel',event=>{event.preventDefault();collapse();});
-        status=node('p','',box); status.setAttribute('role','status');
-        const reopen=node('button','下载错误报告',doc.body); reopen.type='button';
-        reopen.style.cssText='display:none;position:fixed;right:12px;bottom:12px;z-index:2147483647;padding:12px;border:1px solid #ccc;border-radius:10px;background:#a33;color:#fff;font:15px system-ui';
-        reopen.onclick=()=>{reopen.style.display='none';show(latest);};
-        // The host can open its disconnect dialog after the fatal callback.
-        // Native dialogs share a top layer above all CSS z-index values.
-        new MutationObserver(records=>{
-          if(panel.open&&records.some(r=>r.target!==panel&&r.target.tagName==='DIALOG'&&r.target.open))
-            target.setTimeout(()=>{if(panel.open){panel.close();panel.showModal();download.focus();}},0);
-        }).observe(doc.body,{attributes:true,subtree:true,attributeFilter:['open']});
+    // Standalone games already own their native error surface.
+    return {show(value) {
+      const element = document.querySelector('#error,#notice');
+      if (element) {
+        element.textContent = value.errors.map(e => e.error.stack || e.error.message).join('\n\n');
+        element.hidden = false;
       }
-      description.textContent=`${(value.game||'游戏').toUpperCase()} · ${value.multiplayer?'多人':'单人'} · ${value.createdAt} · 报告 ${value.id}`;
-      const last=value.samples.at(-1),stage=last?.stage??last?.gameState?.session?.stage;
-      const frame=last?.rollback?.frame??last?.frame;
-      summary.textContent=[value.runtime.build?.version,stage===7&&value.game==='th14'?'Extra':stage?`第 ${stage} 面`:null,frame!==undefined&&`帧 ${frame}`,value.wasmMemoryBytes&&`WASM 内存 ${(value.wasmMemoryBytes/1048576).toFixed(1)} MiB`].filter(v=>v!==false&&v!==undefined&&v!==null&&v!=='').join(' · ');
-      const messages=value.errors.map(e=>`[${e.source}] ${e.error.stack||e.error.message}`).join('\n\n');
-      detail.textContent=messages.slice(0,16000)+(value.logs.length?'\n\n最近错误日志：\n'+value.logs.slice(-12).map(l=>l.values.map(v=>typeof v==='string'?v:JSON.stringify(v)).join(' ')).join('\n').slice(-8000):'');
-      if(!panel.isConnected)doc.body.append(panel);
-      if(panel.open)panel.close();panel.style.display='flex';panel.showModal?.();download.focus();
-    }
-    target.__eaglerCrashReportHostV1={show}; return target.__eaglerCrashReportHostV1;
+    }};
+  }
+  function reportActions(target, value) {
+    const doc = target.document;
+    const href = doc.querySelector?.('a.book-top-feedback[href]')?.href;
+    return {
+      download() {
+        const url = target.URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json;charset=utf-8'}));
+        const link = doc.createElement('a'); link.href=url; link.download=`eagler-${value.game||'game'}-crash-${value.id}.json`;
+        doc.body.append(link); link.click(); link.remove(); target.setTimeout(()=>target.URL.revokeObjectURL(url),60000);
+      },
+      feedback: href ? () => {
+        const endpoint = new URL('api/touhou/feedback-report',href);
+        if (!['https:','http:'].includes(endpoint.protocol)) return;
+        const form = doc.createElement('form');
+        form.method='post'; form.action=endpoint.href; form.target='_blank'; form.rel='noopener'; form.enctype='multipart/form-data'; form.hidden=true;
+        const input=doc.createElement('input'); input.type='hidden'; input.name='report'; input.value=feedbackReport(value); form.append(input);
+        doc.body.append(form); try { form.submit(); } finally { form.remove(); }
+      } : undefined,
+    };
+  }
+  // Existing native hosts still forward transport termination through their
+  // fatal callback. Filter only known interruption messages here; the caller
+  // remains responsible for pausing, saving and returning to the room.
+  function expectedInterruption(error, fields) {
+    if (fields.source === 'wasm-abort' || error?.name === 'RuntimeError') return false;
+    const message = String(error?.message ?? error).trim().replace(/^运行中断[：:]\s*/, '');
+    if (error?.name === 'AbortError' && [
+      'EAGLER_RUNTIME_SESSION_SUPERSEDED',
+      'Managed TH128 multiplayer resources were retired',
+      '标题已关闭',
+    ].includes(message)) return true;
+    // SessionChannel appends per-seat diagnostic frontiers in some titles.
+    if (/^(?:Confirmed peer input stopped advancing|Peer session handshake timed out|Peer transport disconnected)(?: \(seat \d+, [^\r\n]*\))?$/.test(message)) return true;
+    return /^(?:RTC peer P\d+ (?:disconnected|ICE restart exhausted|standby path unavailable)|WebRTC transport replacement (?:timed out|failed)|WebRTC connection unavailable(?:; WebSocket gameplay fallback is disabled)?|WebRTC signaling unavailable|WebSocket relay (?:error|session ended)|Spectator relay (?:error|closed)|Spectator fell too far behind)$/.test(message);
   }
   function fatal(error, fields={}) {
     try {
+      if (expectedInterruption(error, fields)) {
+        stopped = true;
+        append(logs, {time:new Date().toISOString(), level:'warn', values:[errorValue(error)]}, 100);
+        return;
+      }
+      if (onDemand && !stopped && fields.source !== 'wasm-abort' && error?.name !== 'RuntimeError') sample();
       stopped=true;
       if (!report) {
         const when=new Date();
@@ -160,6 +181,10 @@
           runtime:{url:location.origin+location.pathname,build:plain(build)},
           environment:{userAgent:navigator.userAgent,language:navigator.language,languages:navigator.languages,platform:navigator.platform,hardwareConcurrency:navigator.hardwareConcurrency,deviceMemoryGiB:navigator.deviceMemory,online:navigator.onLine,crossOriginIsolated:globalThis.crossOriginIsolated,sharedArrayBuffer:typeof SharedArrayBuffer==='function',visibility:document.visibilityState,viewport:{width:innerWidth,height:innerHeight,pixelRatio:devicePixelRatio},timezone:Intl.DateTimeFormat().resolvedOptions().timeZone},
           errors:[],logs:[],events:[],samples:[]};
+        if (onDemand) {
+          try { if (context) report.gameState=plain(context()); } catch {}
+          loadBuildMetadata();
+        }
       }
       const entry={time:new Date().toISOString(),source:fields.source||'runtime-fatal',error:errorValue(error)};
       if (!report.errors.some(e=>e.source===entry.source&&e.error.message===entry.error.message)) append(report.errors,entry,12);
@@ -178,7 +203,7 @@
           input:{readyState:p.inputDc?.readyState,bufferedAmount:p.inputDc?.bufferedAmount},
           control:{readyState:p.controlDc?.readyState,bufferedAmount:p.controlDc?.bufferedAmount},route:p.adaptive?.snapshot?.()}))});
       let host=window;try{if(parent!==window&&parent.location.origin===location.origin)host=parent;}catch{}
-      try{hostUI(host).show(report);}catch{hostUI(window).show(report);}
+      try{hostUI(host).show(report,reportActions(host,report));}catch{hostUI(window).show(report,reportActions(window,report));}
     } catch {}
   }
   function bindCore(module, details={}) {
@@ -186,7 +211,7 @@
     if (details.hookAbort!==false) {
       try { const before=module.onAbort; module.onAbort=reason=>{fatal(new Error(String(reason)),{source:'wasm-abort'});if(typeof before==='function')before(reason);}; } catch {}
     }
-    sample();
+    if (!onDemand) sample();
   }
   globalThis.__eaglerCrashReporterV1={fatal,bindCore,sample,identify:details=>{build={...build,...details};if(report)report.runtime.build=plain(build);},report:()=>report};
   addEventListener('error',event=>{
@@ -194,6 +219,15 @@
     else if(event.target?.tagName==='SCRIPT')fatal(new Error('游戏脚本加载失败：'+(event.target.src||'')),{source:'script-load'});
   },true);
   addEventListener('unhandledrejection',event=>fatal(event.reason,{source:'unhandled-rejection'}));
+  function loadBuildMetadata() {
+    fetch(new URL('./manifest.json',scriptUrl)).then(r=>r.ok?r.json():null).then(value=>{if(value){build={...value,...build};if(report)report.runtime.build=plain(build);}}).catch(()=>{});
+    fetch(new URL('./crash-code-identities.json',scriptUrl)).then(r=>r.ok?r.json():null).then(value=>{
+      if(Array.isArray(value?.files)){build={...build,codeIdentities:value.files.filter(f=>/\.wasm$|^(?:core|th14-sdl(?:-single)?|th075|th15|shell|multiplayer)\.mjs$/.test(f.path))};if(report)report.runtime.build=plain(build);}
+    }).catch(()=>{});
+  }
+  // The TH075 shell forwards its caught failures directly. It has no periodic
+  // sampling, Runtime message observer or metadata fetch during play.
+  if (onDemand) return;
   function observe() {
     for(const element of document.querySelectorAll('#error,#notice')) {
       const check=()=>{const message=element.textContent.trim();if(message&&!element.hasAttribute('data-crash-reported')&&(element.id==='error'||/^运行中断[：:]/.test(message)))fatal(new Error(message),{source:'native-fatal'});};
@@ -222,8 +256,5 @@
     parent.addEventListener('message',receive); addEventListener('pagehide',()=>parent.removeEventListener('message',receive),{once:true});
   }} catch {}
   setInterval(()=>{if(!stopped&&!core&&globalThis.Module)bindCore(globalThis.Module);else if(autoSample)sample();},1000);
-  fetch(new URL('./manifest.json',scriptUrl)).then(r=>r.ok?r.json():null).then(value=>{if(value){build={...value,...build};if(report)report.runtime.build=plain(build);}}).catch(()=>{});
-  fetch(new URL('./crash-code-identities.json',scriptUrl)).then(r=>r.ok?r.json():null).then(value=>{
-    if(Array.isArray(value?.files)){build={...build,codeIdentities:value.files.filter(f=>/\.wasm$|^(?:core|th14-sdl(?:-single)?|th15|shell)\.mjs$/.test(f.path))};if(report)report.runtime.build=plain(build);}
-  }).catch(()=>{});
+  loadBuildMetadata();
 })();

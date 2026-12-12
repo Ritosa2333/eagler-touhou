@@ -19,12 +19,15 @@
 | th10 | [开发](th10/README.md) | [开发](th10-mp/README.md) | [普通版](th10/ADAPTATION.md) · [MP](th10-mp/ADAPTATION.md) |
 | th11 | [开发](th11/README.md) | [开发](th11-mp/README.md) | [普通版](th11/ADAPTATION.md) · [MP](th11-mp/ADAPTATION.md) |
 | th12 | [开发](th12/README.md) | [开发](th12-mp/README.md) | [普通版](th12/ADAPTATION.md)／[多人版](th12-mp/ADAPTATION.md) |
+| th128 | [开发](th128/README.md) | [合作模式](th128-mp/README.md#房间与游戏规则) | [单机 Web](th128/ADAPTATION.md) · [MP](th128-mp/ADAPTATION.md) |
 | th13 | [开发](th13/README.md) | [开发](th13-mp/README.md) | [普通版](th13/ADAPTATION.md)／[多人版](th13-mp/ADAPTATION.md) |
 | th14 | [开发](../docs/adaptation/th14.md) | [开发](th14-mp/README.md) | [回滚验证](../archive/th14-rollback-20261114/README.md) |
 | th15 | [开发](th15/README.md) | [开发](th15-mp/README.md) | [普通版](th15/ADAPTATION.md) · [MP](th15-mp/ADAPTATION.md) |
 | th17 | [开发](th17/README.md) | [开发](th17-mp/README.md) | [普通版](th17/ADAPTATION.md) · [MP](th17-mp/ADAPTATION.md) |
+| th16 | [开发](th16/README.md) | — | [普通版](th16/ADAPTATION.md) |
 | th19 | [开发](th19/README.md) | 同一源码目录，双人对战 | [普通版／MP](th19/ADAPTATION.md) |
 | th20 | [开发](th20/README.md) | — | [普通版实验适配](th20/ADAPTATION.md) |
+| thsss | [开发](thsss/README.md) | — | [普通版](thsss/ADAPTATION.md) |
 
 从仓库根目录增加需要的源码：
 

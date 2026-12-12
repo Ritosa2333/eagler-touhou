@@ -3,6 +3,7 @@ import {ManagedContent} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
 import {openUserFiles,userPath} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
+import {availableStoryLanguages,storyLanguages} from './story-languages.mjs';
 const protocol='eagler-touhou/1',game='th03';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
 if(parent===window||!Number.isSafeInteger(epoch)||epoch<=0)throw Error('请从 Eagler Touhou 启动游戏');
@@ -11,7 +12,10 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,store,launchSerial=0,firstFrame=false;
-const input=managedInput({game,epoch,active:()=>launched,options:()=>options});
+// The game keyboard bridge consumes native key events in capture phase.
+addEventListener('keydown',()=>{if(launched)api?.unlock?.();},true);
+const inputActive=()=>launched||preview?.active===true;
+const input=managedInput({game,epoch,active:inputActive,options:()=>options});
 globalThis.__eaglerPC98Input=input;globalThis.__eaglerPC98Emit=emit;globalThis.__eaglerPC98Options=()=>options;
 function live(message){
   if(launched&&((message.command==='keyboard'&&message.down)||(message.command==='touch-controls')||(message.command==='direct-touch'&&message.type==='down')))api?.unlock?.();
@@ -24,7 +28,7 @@ function live(message){
     default:return false;
   }return true;
 }
-globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>ready&&launched,dispatch:live});
+globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>ready&&inputActive(),dispatch:live});
 globalThis.__eaglerPC98FileCommands=async message=>{
   if(message.command==='sync')return {};
   if(message.command==='list')return {files:[...store.memory].map(([path,bytes])=>({path,size:bytes.byteLength}))};
@@ -40,6 +44,8 @@ globalThis.__eaglerPC98FileCommands=async message=>{
   }throw Error('用户文件操作无效');
 };
 let playerApi,content;
+const installedLanguage=id=>availableStoryLanguages(content.files).some(item=>item.id===id);
+const previewLanguage=()=>installedLanguage(language)?language:'ja';
 let queue=Promise.resolve();
 async function command(message){
   if(!ready)throw Error('游戏资源尚未就绪');
@@ -48,31 +54,35 @@ async function command(message){
     case 'configure':{
       if(launched)throw Error('请先结束本局');
       if(!['ogg','none'].includes(message.music))throw Error('此版本支持独立音乐或静音');
-      if(message.language&&!['ja','lang_zh-hans'].includes(message.language))throw Error('游戏语言无效');
+      if(message.language&&!(multiplayer?storyLanguages.some(item=>item.id===message.language):installedLanguage(message.language)))throw Error('游戏语言未安装');
       for(const key of ['resources','runtimeResources','sharedResources'])if(message[key]!==undefined&&(!Array.isArray(message[key])||message[key].length))throw Error('此安装包已包含运行所需的资源');
       if(message.runtimePack)throw Error('此入口使用已打包的 PC-98 语言资源');
       if(message.options!==undefined&&(!message.options||typeof message.options!=='object'||Array.isArray(message.options)))throw Error('运行配置无效');
       const next={...message.options};
       if(next.musicSource!==undefined&&!['original','akyu'].includes(next.musicSource))throw Error('音乐音源无效');
-      for(const key of ['th03FocusEnabled','th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
+      for(const key of ['th03ReducedFlash','th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
       if(next.touchSensitivity!==undefined&&(!Number.isFinite(next.touchSensitivity)||next.touchSensitivity<100||next.touchSensitivity>300))throw Error('触控灵敏度无效');
-      const nextLanguage=message.language??'ja';if(nextLanguage!==language)preview?.stop();
+      const nextLanguage=message.language??(multiplayer?undefined:'ja');if(nextLanguage!==language){await preview?.sync();preview?.stop();}
       options=next;music=message.music;language=nextLanguage;configured=true;
       globalThis.Module ??= {}; globalThis.Module.eaglerOptions=options;
       return {};
     }
     case 'resources':await content.addResources(message.resources);return {};
+    case 'display-options':
+      if(typeof message.reducedFlash!=='boolean')throw Error('显示选项无效');
+      options.th03ReducedFlash=message.reducedFlash;
+      return (preview?.active?preview.display:api.display)({reducedFlash:message.reducedFlash});
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');
-      preview?.stop();input.clear();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
+      await preview?.sync();preview?.stop();input.clear();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
 
       api=multiplayer&&options.multiplayerPreflight?(await import('./managed-native-solo.mjs')).managedAPI:playerApi;
       if(options.replayViewer)document.querySelector('#cover')?.setAttribute('hidden','');
-      try{await api.start({options,music,language});}catch(error){launched=false;api.stop();throw error;}
+      try{await api.start({options,music,language:api===playerApi?language:previewLanguage()});}catch(error){launched=false;api.stop();throw error;}
       emit({event:'runtime-info',renderer:'Native TH03',architecture:'wasm',version:'native-th03/1'});return {};
     case 'network-cancel':await api.files({command:'sync'});input.clear();preview?.stop();api.stop();launched=false;emit({event:'exit',code:0});return {};
-    case 'list':case 'read':case 'write':case 'remove':case 'sync':return api.files(message);
+    case 'list':case 'read':case 'write':case 'remove':case 'sync':return preview?.active?preview.files(message):api.files(message);
     case 'playback':return api.playback(message);
     case 'spectator-playback':if(!options.netplaySpectator)throw Error('当前不是观战模式');return api.playback(message);
     default:throw Error('未支持的运行命令：'+message.command);
@@ -97,7 +107,24 @@ try{
     const {mountManagedRoom}=await import('./managed-room-layout.mjs');mountManagedRoom();
     api=(await import('./managed-native-room.mjs')).managedAPI;
     const previewApi=(await import('./managed-native-solo.mjs')).managedAPI;let previewGeneration=0;
-    preview={stop(){previewGeneration++;previewApi.stop();},async prepare(){const own=++previewGeneration;previewApi.stop();await previewApi.start({options:{...options,touchEnabled:false,previewMuted:true},music:'none',language});if(own!==previewGeneration){previewApi.stop();throw Error('房间预载已取消');}for(let i=0;i<200;i++){if(own!==previewGeneration)throw Error('房间预载已取消');if(previewApi.health().frames>0)return {presented:true};await new Promise(resolve=>setTimeout(resolve,10));}previewApi.stop();throw Error('房间预载画面超时');}};
+    preview={
+      get active(){return previewApi.health().running;},
+      files:message=>previewApi.files(message),
+        display:message=>previewApi.display(message),
+      async sync(){if(this.active)await this.files({command:'sync'});},
+      stop(){previewGeneration++;previewApi.stop();input.clear();},
+      async prepare(){
+        await this.sync();const own=++previewGeneration;previewApi.stop();input.clear();
+        await previewApi.start({options:{...options,roomPreview:true,previewMuted:true},music:'none',language:previewLanguage()});
+        if(own!==previewGeneration){previewApi.stop();throw Error('房间预载已取消');}
+        for(let i=0;i<200;i++){
+          if(own!==previewGeneration)throw Error('房间预载已取消');
+          if(previewApi.health().frames>0)return {presented:true};
+          await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        previewApi.stop();throw Error('房间预载画面超时');
+      },
+    };
   }else api=(await import('./managed-native-solo.mjs')).managedAPI;
   playerApi=api;
   const fps=mountGameFps();

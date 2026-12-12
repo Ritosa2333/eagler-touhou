@@ -9,8 +9,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(EAGLER_COMMON_ROOT "${CMAKE_SOURCE_DIR}/../../common"
     CACHE PATH "Shared monorepo common source")
 
-option(TH_EXTERNAL_ASSETS "Do not bundle assets (on platforms that bundle them) and use the user/executable directories instead" OFF)
-option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" OFF)
+set(TH_GOTHIC_FONT_FILE "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" CACHE FILEPATH "Shared Ume Gothic runtime font")
+
+option(TH_EXTERNAL_ASSETS "Do not bundle assets (on platforms that bundle them) and use the user/executable directories instead" ${EMSCRIPTEN})
+option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" ${EMSCRIPTEN})
 option(TH_WEB_PROFILE_NAMES "Keep optimized Web function names for diagnostic CPU profiles" OFF)
 option(TH_WEB_SPEED_OPT "Use O3 and cross-file LTO for measured Web release builds (no fast-math)" OFF)
 option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
@@ -25,7 +27,7 @@ set_property(CACHE TH_WEB_MUSIC PROPERTY STRINGS BASE MIDI WAV OGG)
 set(TH07_ASSET_ROOT "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "TH07 original asset directory")
 set(TH07_OGG_ROOT "${CMAKE_SOURCE_DIR}/assets-ogg" CACHE PATH "TH07 generated OGG asset directory")
 set(TH_UNIFONT_FILE "${CMAKE_SOURCE_DIR}/../../dependencies/unifont-15.1.05/unifont-15.1.05.otf" CACHE FILEPATH "GNU Unifont OTF used by localized text and thprac")
-if((TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC) AND NOT EXISTS "${TH_UNIFONT_FILE}")
+if((TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC) AND NOT (EMSCRIPTEN AND TH_WEB_SHARED_FONT) AND NOT EXISTS "${TH_UNIFONT_FILE}")
     message(FATAL_ERROR "GNU Unifont is required: ${TH_UNIFONT_FILE}")
 endif()
 
@@ -155,7 +157,9 @@ endif()
 if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT APPLE)
     add_custom_command(TARGET ${TH_EXEC_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${TH07_ASSET_ROOT}/msgothic.ttc" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/msgothic.ttc"
+                "${TH_GOTHIC_FONT_FILE}" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/msgothic.ttc"
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                  "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/Umefont.LICENSE.html"
         VERBATIM)
     if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
         add_custom_command(TARGET ${TH_EXEC_NAME} POST_BUILD
@@ -218,6 +222,9 @@ if(TH_EXTERNAL_ASSETS)
 endif()
 
 if(EMSCRIPTEN)
+    if(NOT TH_EXTERNAL_ASSETS OR NOT TH_WEB_SHARED_FONT)
+        message(FATAL_ERROR "Web programs use Launcher resources; enable TH_EXTERNAL_ASSETS and TH_WEB_SHARED_FONT")
+    endif()
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIGURATION>")
 
@@ -255,38 +262,7 @@ if(EMSCRIPTEN)
     add_custom_command(TARGET th07 PRE_LINK COMMAND "${CMAKE_COMMAND}"
         "-DOUTPUT=${TH_STARTUP_BUILD_TIME}" -P "${CMAKE_SOURCE_DIR}/resources/write-build-time.cmake")
     target_link_options(th07 PRIVATE --post-js "${TH_STARTUP_BUILD_TIME}")
-    if(NOT TH_EXTERNAL_ASSETS)
-        set(TH07_WEB_ASSET_STAGE "${CMAKE_BINARY_DIR}/web-assets-${TH_WEB_MUSIC}")
-        file(REMOVE_RECURSE "${TH07_WEB_ASSET_STAGE}")
-        file(MAKE_DIRECTORY "${TH07_WEB_ASSET_STAGE}")
-        set(TH07_WEB_BASE_ASSETS th07.dat)
-        foreach(asset IN LISTS TH07_WEB_BASE_ASSETS)
-            if(NOT EXISTS "${TH07_ASSET_ROOT}/${asset}")
-                message(FATAL_ERROR "Missing Web asset: ${TH07_ASSET_ROOT}/${asset}")
-            endif()
-            file(COPY_FILE "${TH07_ASSET_ROOT}/${asset}" "${TH07_WEB_ASSET_STAGE}/${asset}")
-        endforeach()
-        if(NOT TH_WEB_SHARED_FONT)
-            file(COPY_FILE "${TH07_ASSET_ROOT}/msgothic.ttc" "${TH07_WEB_ASSET_STAGE}/msgothic.ttc")
-            if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
-                file(COPY_FILE "${TH_UNIFONT_FILE}" "${TH07_WEB_ASSET_STAGE}/unifont.otf")
-            endif()
-        endif()
-        if(TH_WEB_MUSIC STREQUAL "WAV")
-            file(COPY_FILE "${TH07_ASSET_ROOT}/thbgm.dat" "${TH07_WEB_ASSET_STAGE}/thbgm.dat")
-        elseif(TH_WEB_MUSIC STREQUAL "OGG")
-            if(NOT EXISTS "${TH07_OGG_ROOT}/bgm-ogg")
-                message(FATAL_ERROR "TH_WEB_MUSIC=OGG requires generated ${TH07_OGG_ROOT}/bgm-ogg")
-            endif()
-            file(COPY "${TH07_OGG_ROOT}/bgm-ogg" DESTINATION "${TH07_WEB_ASSET_STAGE}")
-        elseif(TH_WEB_MUSIC STREQUAL "MIDI" OR TH_WEB_MUSIC STREQUAL "BASE")
-            # The original MIDI is in th07.dat. BASE leaves streamed BGM to
-            # the Web host, which installs WAV/OGG resources before callMain.
-        else()
-            message(FATAL_ERROR "Unsupported TH_WEB_MUSIC=${TH_WEB_MUSIC}; expected BASE, MIDI, WAV, or OGG")
-        endif()
-        target_link_options(th07 PRIVATE "--preload-file" "${TH07_WEB_ASSET_STAGE}@/")
-    endif()
+
     set(CMAKE_EXECUTABLE_SUFFIX ".html")
 endif()
 
@@ -313,7 +289,8 @@ if(APPLE)
     set(APP_RESOURCES
         "${CMAKE_SOURCE_DIR}/assets/th07.dat"
         "${CMAKE_SOURCE_DIR}/assets/thbgm.dat"
-        "${CMAKE_SOURCE_DIR}/assets/msgothic.ttc"
+        "${TH_GOTHIC_FONT_FILE}"
+        "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html"
     )
     if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
         list(APPEND APP_RESOURCES "${TH_UNIFONT_FILE}")

@@ -47,10 +47,11 @@ export class Multiplayer {
     const [a,b]=o.netplayLoadouts;
     const inGameSelection=o.netplayInGameSelection===true;
     const prepareArgs=inGameSelection?[o.netplaySeed,o.netplayDifficulty]:[o.netplaySeed,a.character,b.character,a.shot,b.shot,o.netplayDifficulty];
-    const prepared=await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
+    const prepared=spectator?1:await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
     if(!prepared)throw Error(core.UTF8ToString(core._th075_error())||'TH075 multiplayer preparation failed');
-    if(typeof core.th075ContentIdentity!=='string'||!core.th075ContentIdentity)throw Error('Missing TH075 content identity');
-    const identity=JSON.stringify({content:core.th075ContentIdentity,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
+    const content=typeof core.th075ContentIdentity==='function'?await core.th075ContentIdentity():core.th075ContentIdentity;
+    if(typeof content!=='string'||!content)throw Error('Missing TH075 content identity');
+    const identity=JSON.stringify({content,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
       selection:inGameSelection?'in-game-synchronized-load':o.netplayLoadouts,timingMode:o.netplayAdonisMode,predictionLimit:o.netplayPredictionLimit??0});
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity)),abi=new DataView(hash).getUint32(0,true)||1;
     const run=(BigInt(url.searchParams.get('run'))<<16n|BigInt(o.netplaySeed))+1n;
@@ -81,28 +82,25 @@ export class Multiplayer {
   reportPlayback(){
     const at=this.core._th075_mp_playback_state();
     if(!at)return;
-    const values=this.core.HEAPU32.subarray(at/4,at/4+9);
+    const values=this.core.HEAPU32.subarray(at/4,at/4+10);
     // An open relay and an empty timeline precede the first confirmed frame.
     if(!this.playbackRevision&&values[1]===0&&!(values[6]&2))return;
     const signature=values.join(',');
     if(signature===this.lastPlayback)return;
     this.lastPlayback=signature;
-    const [min,position,received,target,paused,seeking,flags,count,lastMarker]=values;
+    const [min,position,received,target,paused,seeking,flags,count,lastMarker,liveEdge]=values;
     if (this.markerFrame!==lastMarker||this.markerMinimum!==min) {
       const start=this.core._th075_mp_playback_marks()/4,nodes=[];
       for(let i=0;i<count;i++){
         const offset=start+i*3,[frame,round,match]=this.core.HEAPU32.subarray(offset,offset+3);
-        if(frame>=min)nodes.push({id:frame,kind:round?'round':'match',frame,stage:round||match,bossSlots:0});
+        if(frame>=min)nodes.push({id:frame+1,kind:round?'round':'match',frame,stage:round||match,bossSlots:0});
       }
       this.nodes=nodes;this.markerFrame=lastMarker;this.markerMinimum=min;
     }
-    // A manual rewind rebuilds from room history. Keep the current match's
-    // bounds and clock anchored to the requested frame during that rebuild.
-    const cursor=seeking&&!(flags&1)?target:position;
-    const match=this.nodes.findLast(node=>node.kind==='match'&&node.frame<=cursor);
-    const nextMatch=this.nodes.find(node=>node.kind==='match'&&node.frame>cursor);
-    const matchMin=match?.frame??min;
-    const edge=nextMatch?nextMatch.frame-1:received;
+    // The retained prefix belongs to the currently installed match.
+    const matchMin=min;
+    const nextMatch=this.nodes.find(node=>node.kind==='match'&&node.frame>min);
+    const edge=Math.min(liveEdge,nextMatch?.frame??liveEdge);
     this.emit('runtime-info',{spectatorPlayback:{version:1,run:this.playbackRun,
       revision:++this.playbackRevision,min:matchMin,position:Math.max(matchMin,position),
       received,edge,target:Math.max(matchMin,target),paused:!!paused,seeking:!!seeking,
@@ -110,12 +108,18 @@ export class Multiplayer {
   }
   reportMatch(){
     const offset=this.core._th075_mp_match_report()/4;
-    const [start,frames,winner]=this.core.HEAPU32.subarray(offset,offset+3);
+    const [start,frames,winner,first,second]=this.core.HEAPU32.subarray(offset,offset+5);
     if(start===0xffffffff)return;
     const last=this.lastMatch;
     if(last?.start===start&&(last.winner||!winner&&frames<last.frames+3600))return;
     this.lastMatch={start,frames,winner};
-    this.emit('runtime-info',{th075Match:{start,frames,...(winner?{winner:winner-1}:{})}});
+    const game='th075',characters=[first,second];
+    if(winner){const saved=this.core._th075_mp_saved_replays();if(saved>(this.replaySerial??0)){
+      this.replaySerial=saved;const path=this.core.UTF8ToString(this.core._th075_mp_saved_replay_path());
+      const url=new URL(this.options.netplayUrl),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
+      parent.__eaglerCaptureReplayV1?.({game,session,start,bytes:this.core.FS.readFile(path),epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+    }}
+    this.emit('runtime-info',{match:{version:1,game,start,frames,characters,...(winner?{winner:winner-1}:{})}});
   }
   playback({run,action,frame}){
     const operation=['pause','play','seek','live'].indexOf(action);
@@ -140,7 +144,7 @@ export class Multiplayer {
       const now=performance.now();
       if(now>=(this.nextPlaybackReport??0)){this.nextPlaybackReport=now+200;this.reportPlayback();}
     }else if(this.options.netplayInGameSelection===true){
-      if(this.options.netplayPlayer===0)this.reportMatch();
+      this.reportMatch();
       const saved=this.core._th075_mp_saved_replays();
       if(saved>this.savedReplays){this.savedReplays=saved;this.onReplaySaved();}
     }else if(s[1]===5&&!this.finished){this.finished=true;globalThis.__eaglerNetplayLanActive=false;this.onFinished();}

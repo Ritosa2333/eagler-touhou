@@ -261,6 +261,7 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
 
     let forced: string | undefined, nextTransfer: Transfer | undefined;
     let lastNode: string | undefined;
+    let retriedSingleNode = false;
     while (candidates().length) {
       if (signal?.aborted) {nextTransfer?.close(); throw aborted(signal);}
       let active: Transfer | undefined, comparison: AbortController | undefined;
@@ -356,7 +357,16 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
       } catch (error) {
         if (signal?.aborted) {nextTransfer?.close(); throw aborted(signal);}
         lastError = error;
-        if (active) fail(active.source, replacement ? 'slow-download' : error, active.response.url || active.source);
+        if (active) {
+          fail(active.source, replacement ? 'slow-download' : error, active.response.url || active.source);
+          const reason = failureReason(error);
+          if (resumable && sources.length === 1 && !retriedSingleNode && loaded > 0 && loaded < route.bytes! &&
+              (reason === 'connection' || reason === 'timeout')) {
+            retriedSingleNode = true;
+            exhausted.delete(active.source);
+            forced = active.source;
+          }
+        }
         if (replacement) forced = replacement;
         if (!resumable) {chunks = []; loaded = 0;}
       } finally {

@@ -51,8 +51,14 @@ bool ReplayRecorder::save(const char* name,i32 score,i32 reached,i32 continues,f
     const u32 n=u32(packed.size());std::vector<u8> first(n),second(n);
     if(!resource_crypt(packed.data(),first.data(),n,{0x3d,0x7a,0x40,n},true)||!resource_crypt(first.data(),second.data(),n,{0xaa,0xe1,0x800,n},true))return false;
     out.assign(0x24+n,0);dword(out.data(),0x72313174);word(out.data()+4,4);dword(out.data()+12,0x24+n);dword(out.data()+16,0x100);dword(out.data()+28,n);dword(out.data()+32,u32(decoded.size()));std::copy(second.begin(),second.end(),out.begin()+0x24);
-    u32 touch_count=0;for(const auto& s:stages)touch_count+=u32(s.touches.size());
-    if(touch_count){const u32 start=u32(out.size()),length=32+touch_count*16;out.resize(start+length);auto* p=out.data()+start;dword(p,0x52455355);dword(p+4,length);dword(p+8,0x11);dword(p+12,0x54313154);dword(p+16,1);dword(p+20,touch_count);p+=32;
+    u32 touch_count=0,touch_version=1;
+    for(const auto& stage:stages){
+        touch_count+=u32(stage.touches.size());
+        // V1 readers double Reimu C's unlimited touch displacement during her speed boost.
+        if(h[92]==0&&h[96]==2&&std::any_of(stage.touches.begin(),stage.touches.end(),
+            [](const ReplayTouch& touch){return touch.mode==2;}))touch_version=2;
+    }
+    if(touch_count){const u32 start=u32(out.size()),length=32+touch_count*16;out.resize(start+length);auto* p=out.data()+start;dword(p,0x52455355);dword(p+4,length);dword(p+8,0x11);dword(p+12,0x54313154);dword(p+16,touch_version);dword(p+20,touch_count);p+=32;
         for(u32 stage=1;stage<8;++stage)for(const auto& t:stages[stage].touches){word(p,stage);word(p+2,u32(t.mode));dword(p+4,t.frame);std::memcpy(p+8,&t.x,4);std::memcpy(p+12,&t.y,4);p+=16;}
     }
     return true;

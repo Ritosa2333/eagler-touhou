@@ -12,17 +12,35 @@ node --test ports/th075-mp/tests/eagler/*.test.mjs
 
 启动器开发站将 `th075mp` 指向本目录的 `build-eagler-multiplayer/th075.html`，普通版使用 `ports/th075` 的独立输出。开发站清单检查逐项核对全部多人产品的 Runtime 归属。
 
+录像工作区沿用普通版的[共享播放器接口](../../th075/docs/DEVELOPMENT.md#共享录像播放器)，与实时房间使用各自的启动入口。`replay/*.rep` 由现有原生记录流程生成，通过共用 `playback` 命令读取与播放。
+
 ## 联机房按需下载
 
-从已准备的 `th075.data` 和同目录的 `music/` 生成联机房资源目录。游戏数据保留现有 zlib 字节，音乐沿用现有 OGG。
+当前发布使用下述完整资源目录，普通版、多人版和录像共用逐文件缓存。原生加载请求交给 Host，缺少资源时暂停逻辑推进，资源就绪后继续。每个资源通过 Package 声明校验 SHA-256，首次读取才下载。音乐关闭时不会读取 OGG。
+
+Runtime 统一通过 Host 读取 Package Store，原版资源按内容哈希持久化。旧 `th075MultiplayerAssets` 直取分支已退出运行入口，更新时须同时发布新索引和兼容的普通版、多人版程序。
+
+每个分片连续 30 秒没有收到数据时失败，开战资源屏障最多等待 10 分钟。该屏障持续处理连接状态，双方都加载完成后才推进下一帧，不能把正常的冷缓存下载套用对局输入超时。
+
+下载文件的 SHA-256 校验容器完整性；联机内容兼容使用 `common/formats/th075-content.mjs` 的 `gameplayIdentity`，普通版与多人版通过各自的 `portable/content-bundle.mjs` 复用。后者按排序后的资源路径计算解压内容哈希，排除字体、音乐及已定义的剧情专用资源。因此压缩方式、字体来源不同的导入包与下载包仍可兼容，玩法资源变化则产生不同身份。导入转换在读取原始条目时记录身份，拆分工具将身份写入索引。Runtime 读取索引中的身份，缺失时拒绝该索引，不为计算身份提前下载整套资源。
+
+### 完整资源目录
+
+准备包含剧情图片和片尾曲的共用目录，可直接读取原版 `th075.dat`、`th075b.dat`，不生成中间 `.data`：
 
 ```sh
-node ports/th075-mp/portable/prepare-split-content.mjs --prepared=/private/th075/assets-ogg --output=/private/publish/th075mp
+node ports/th075/portable/prepare-resources.mjs --original=/private/th075 --music=/private/th075-ogg --output=/private/publish/th075
 ```
 
-将输出目录同源发布，例如放在 `/assets/th075mp/`。JSON 和 BIN 文件名包含 SHA-256，可以用长期缓存。部署新版多人 Runtime 后，在站点清单的 `games.th075` 写入 `th075MultiplayerAssets`，`path` 填索引的站内路径，`sha256` 填脚本返回的哈希。导入站点继续使用本地数据包。
+`--scope=all` 是默认值。`--music` 可省略，此时读取原版目录下已有的 `music/`；没有 OGG 时只生成游戏资源。`--prepared` 可替代 `--original`，用于将已有 `.data` 转为相同目录。
 
-房间先下载索引、字体和音乐目录。初始化和开战沿原生文件读取顺序各自取用所需资源，音乐关闭时不会读取 OGG。角色脚本中共用的胜利对白随文件加载。剧情专用画面和片尾曲从联机索引排除。普通版、录像浏览和没有该清单字段的部署使用原有数据包入口。
+完整索引采用 `eagler-touhou/th075-resources/1`。每个资源以压缩内容的 SHA-256 命名，扩展名为 `.z`，音乐沿用 `.ogg`，音乐目录使用 `.bin`。`.z` 为原始长度的小端 32 位整数加 zlib 内容，导入和发布统一使用已锁定的 fflate 与 `RESOURCE_COMPRESSION_OPTIONS`。索引最后写入，每个 `.z` 同时声明原始大小和原始 SHA-256。相同压缩字节只存一份，重复导入可按原始身份复用已压缩资源。
+
+转换复用 `th075Resources`，可逐文件交给异步 `onResource`，写完后再处理下一文件。正式发布由 `launcher/scripts/prepare-th075-content.mjs` 生成 `th075.resources.json`，Package 的 base 仅包含索引和共享字体，资源、音乐为可选组件。发布器核验普通版与多人版 Shell 均声明 `th075Resources:1` 后才接受新资源格式。
+
+旧 DATA 通过 Blob 读取并转换，成功安装前保留原代次。导入使用已有转换 Worker 压缩，不进行整套字形预生成。本地音乐先准备标题曲 `sys00_op.ogg` 与 `00a.ogg`，后续曲目在房间标题呈现后继续准备。缺失曲目时暂时静音，资源补齐后的下一次正常切歌可以播放。
+
+动态文字遵循[共用字体契约](../../../common/fonts/README.md)。语言包使用 `th075-localization/2`，提供编码表和字体路径。共用 Unifont、Ume Gothic 不重复装入翻译包，其他字体须附许可证。新版 Runtime 和完整中英文语言包必须一起发布，旧 GG75 字库包不能混用。
 
 `portable/input/KeyboardMap.inc` 与原生源码、渲染器和 common 头文件共同参与构建输入身份核对，按键映射更新会使对应编译缓存失效。
 

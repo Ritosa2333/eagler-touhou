@@ -616,7 +616,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 }
                 if (supported && time >= quietUntil && eligible()) {
                     if (offered && !offerReady()) offered = null;
-                    if (onDemandTurn() && previous && !proposal && time > previousUntil) {
+                    if (onDemandTurn() && previous && !proposal && time > previousUntil &&
+                        !(previous === primary && startupPrimaryUntil && !epoch)) {
                         const retired = previous;
                         closePath(retired);
                         if (retired === planned) planned = null;
@@ -718,6 +719,9 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             return {
                 beginStartup() {
                     startup = true;
+                    // The relay starts every survey with serial 1. A later run may reuse
+                    // this peer, so the previous run's dedupe marker must not swallow it.
+                    standbySerial = 0;
                     if (!started) {
                         started = true;
                         lastTick = now();
@@ -810,6 +814,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             receivedBytes: 0, pendingReceivedBytes: 0, pendingReceivedPackets: 0,
             maxReceivedPackets: 16384, maxReceivedBytes: 16 * 1024 * 1024,
             localPlayer, playerCount, tag, legacyGlobal,
+            restartVote: relay.searchParams.get('restartVote') === '1',
             controlLabel: `${tag}-control`, inputLabel: `${tag}-input`,
             route: null, failed: false, disconnected: false, error: String(), closed: false,
             channelEvents: [],
@@ -1227,10 +1232,20 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 peer.restartObservedAt = peer.lastReceivedAt;
                 peer.restartAttempts += 1;
                 this.openSignal();
-                if (typeof peer.pc.restartIce === 'function') peer.pc.restartIce();
-                const offer = await peer.pc.createOffer({ iceRestart: true });
-                await peer.pc.setLocalDescription(offer);
-                this.sendSignal({ type: 'signal', to: peerId, description: peer.pc.localDescription });
+                const pc = peer.pc;
+                const current = () => !this.closed && this.peers.get(peerId) === peer &&
+                    peer.pc === pc && pc.signalingState !== 'closed';
+                try {
+                    if (typeof pc.restartIce === 'function') pc.restartIce();
+                    const offer = await pc.createOffer({ iceRestart: true });
+                    if (!current()) return;
+                    await pc.setLocalDescription(offer);
+                    if (!current()) return;
+                    this.sendSignal({ type: 'signal', to: peerId, description: pc.localDescription });
+                } catch (error) {
+                    if (current()) throw error;
+                    return;
+                }
                 peer.restartWatchdog = setTimeout(() => {
                     peer.restartWatchdog = null;
                     peer.restartInFlight = false;
@@ -1404,13 +1419,21 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     };
                     return;
                 }
-                const controlDc = peer.pc.createDataChannel(this.controlLabel, { ordered: true });
-                const inputDc = peer.pc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
+                const controlDc = primaryPc.createDataChannel(this.controlLabel, { ordered: true });
+                const inputDc = primaryPc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
                 this.setupChannel(peerId, controlDc, 'control');
                 this.setupChannel(peerId, inputDc, 'input');
-                const offer = await peer.pc.createOffer();
-                await peer.pc.setLocalDescription(offer);
-                this.sendSignal({ type: 'signal', to: peerId, description: peer.pc.localDescription });
+                const current = () => !this.closed && this.peers.get(peerId) === peer &&
+                    primaryPc.signalingState !== 'closed';
+                try {
+                    const offer = await primaryPc.createOffer();
+                    if (!current()) return;
+                    await primaryPc.setLocalDescription(offer);
+                    if (!current()) return;
+                    this.sendSignal({ type: 'signal', to: peerId, description: primaryPc.localDescription });
+                } catch (error) {
+                    if (current()) throw error;
+                }
             },
             async handleSignal(message) {
                 if ((message.generation ?? 0) !== this.rtcGeneration) return;
@@ -1677,6 +1700,7 @@ EM_JS(int, eagler_spectator_connect,
         const state = {
             relay: null, peers: new Map(), received: [], receivedHead: 0,
             playerCount, tag, legacyGlobal, route: 'spectator', failed: false, error: String(), closed: false,
+            restartVote: relay.searchParams.get('restartVote') === '1',
             maxReceivedPackets: stageSpectatorHistory ? 131072 : 16384,
             // A complete stage can exceed the legacy packet count even while
             // remaining comfortably inside its byte budget. Keep both bounded.

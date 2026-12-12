@@ -308,6 +308,28 @@ describe('opt-in React artifacts use the actual server packager and generic veri
     assert.ok(deployment.files.some((item) => item.path === 'th08.package.json'));
     assert.ok(deployment.files.some((item) => item.path === 'shared/msgothic.ttc'));
   });
+  test('DATA-import publication omits game DATA while retaining fonts and runtime', async()=>{
+    const {temporary,defaultBuild,verify,hosted}=context;
+    const sourceManifest=await json(resolve(hosted,'site-manifest.json'));
+    const output=resolve(temporary,'data-import-site');
+    await command([
+      'scripts/package-server.mjs',`--output=${output}`,`--runtime-release=${resolve(temporary,'runtime')}`,
+      `--feature-config=${resolve(temporary,'hosted-features.json')}`,'--profile=web-validation-react-server',
+      '--games=th08','--music=midi','--game-data-import-only=1',
+      `--artwork-dir=${resolve(temporary,'empty-artwork')}`,
+      `--th08-assets=${resolve(temporary,'synthetic-assets')}`,
+      `--font=${resolve(temporary,'synthetic-assets/unifont.otf')}`,`--vanilla-font=${resolve(temporary,'synthetic-assets/msgothic.ttc')}`,
+    ],{EAGLER_FRONTEND:'react',EAGLER_REACT_BUILD_DIRECTORY:defaultBuild});
+    await verify(output);
+    const manifest=await json(resolve(output,'site-manifest.json'));
+    const deployment=await json(resolve(output,'deployment.json'));
+    assert.equal(manifest.shared.resourceMode,'hosted');assert.equal(manifest.shared.gameDataImportOnly,true);
+    const descriptor=await json(resolve(output,manifest.games.th08.package.descriptor));
+    const dataPath=descriptor.files[descriptor.runtimeRequirement.dataFile].source;
+    assert.ok(!deployment.files.some(file=>file.path===dataPath));
+    assert.ok(deployment.files.some(file=>file.path==='shared/msgothic.ttc'));
+    assert.equal(manifest.games.th08.gameData.sha256,sourceManifest.games.th08.gameData.sha256);
+  });
   test('external React publication preserves remote package identities without payloads', async () => {
     const { temporary, defaultBuild, features, verify, hosted } = context;
 
@@ -377,22 +399,18 @@ describe('opt-in React artifacts use the actual server packager and generic veri
       /exact isolated origin and mount/,
     );
   });
-  test('missing inert React migration entry fails structural verification', async () => {
+  test('invalid React module fails structural verification', async () => {
     const { plain, rejectsMutation } = context;
     await rejectsMutation(
-      'missing inert React migration entry fails structural verification',
+      'invalid React module fails structural verification',
       plain,
       async (directory, deployment) => {
-        for (const item of deployment.files.filter((item) => /^assets\/.+\.js$/.test(item.path))) {
-          const source = await readFile(resolve(directory, item.path), 'utf8');
-          if (source.includes('originMigrationOpen'))
-            await writeFile(
-              resolve(directory, item.path),
-              source.replaceAll('originMigrationOpen', 'missingMigrationOpen'),
-            );
-        }
+        const entry = deployment.files.find(item => /^assets\/.+\.js$/.test(item.path));
+        assert.ok(entry);
+        const path = resolve(directory, entry.path);
+        await writeFile(path, (await readFile(path, 'utf8')) + '\nvoid (\n');
       },
-      /React UI is missing its inert Site Manifest governed origin migration entry/,
+      /Unexpected token/,
     );
   });
   test('hosted shared-font targets remain a required React UI contract', async () => {

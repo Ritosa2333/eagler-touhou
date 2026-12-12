@@ -13,13 +13,34 @@ import {withUiLanguage,localeHome} from '../../../src/launcher/i18n.mts';
 import {uiPortalHost} from '../../ui/portal';
 import {useConfirmDiscardChanges} from '../../navigation/unsaved-changes';
 import {IdentityMetadata, useAccountLinks, useLauncherIdentity} from './AccountIdentity';
+import {SettingsRowContent} from '../settings/SettingsGroup';
+
+function useSignOut(onFailure?:()=>void) {
+  const {locale}=useLocale(),confirmDiscard=useConfirmDiscardChanges();
+  const [failed,setFailed]=useState(false),[busy,setBusy]=useState(false);
+  async function logout() {
+    if(busy)return;
+    setFailed(false);setBusy(true);
+    if(!await confirmDiscard()){setBusy(false);return;}
+    try{await accountRequest('auth/sign-out',{});notifyAccountChange();location.replace(new URL(localeHome(locale),location.origin+'/').href);}
+    catch{setFailed(true);setBusy(false);onFailure?.();}
+  }
+  return{logout,busy,failed};
+}
+
+export function AccountSignOut() {
+  const {t}=useLocale(),{logout,busy,failed}=useSignOut();
+  return <>
+    <Button type="button" variant="ghost" size="row" className="settings-navigation-row" disabled={busy} onClick={()=>{void logout();}}><SettingsRowContent>{t('account.signOut')}</SettingsRowContent></Button>
+    {failed&&<span role="alert">{t('account.requestFailed')}</span>}
+  </>;
+}
 
 export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl:(path:string)=>string}) {
   const {locale,t} = useLocale(), {state,retry,user,nickname,avatar,country} = useLauncherIdentity(interactive);
   const {loginHref} = useAccountLinks();
-  const confirmDiscard = useConfirmDiscardChanges();
-  const [failed,setFailed] = useState(false), [busy,setBusy] = useState(false);
   const [open,setOpen] = useState(false);
+  const {logout,busy,failed}=useSignOut(()=>setOpen(true));
   if (state.status==='loading') return <span className="masthead-action account-loading" aria-busy="true"><span className="account-avatar account-avatar-loading"/></span>;
   if (state.status==='error') return <MastheadTooltip label={t('account.requestFailed')}>
     <Button variant="ghost" size="icon" className="masthead-action book-profile-trigger"
@@ -29,24 +50,17 @@ export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl
   </MastheadTooltip>;
   if (!user) {
     const label=t('account.login');
-    return <MastheadTooltip label={label}>
+    return <>
       <Button asChild variant="ghost" size="lg" className="masthead-action account-login-link gap-1.5 px-2">
         <AppLink href={loginHref} rememberEntry aria-label={label}>
           <NavigationIcon name="profile"/>
           <span>{label}</span>
         </AppLink>
       </Button>
-    </MastheadTooltip>;
+    </>;
   }
   const avatarView = <AccountAvatar src={avatar} assetUrl={assetUrl}/>;
   const profile=withUiLanguage('/u/'+encodeURIComponent(user.username),locale);
-  async function logout() {
-    if (busy) return;
-    setFailed(false);setBusy(true);
-    if (!await confirmDiscard()) {setBusy(false);return;}
-    try {await accountRequest('auth/sign-out',{});notifyAccountChange();location.replace(new URL(localeHome(locale),location.origin+'/').href);}
-    catch {setFailed(true);setBusy(false);setOpen(true);}
-  }
   return <DropdownMenu.Root open={open} onOpenChange={setOpen}><MastheadTooltip label={t('account.actions')}><DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" className="masthead-action masthead-account-entry" aria-label={t('account.actions')+' '+nickname}>
     {avatarView}<span>{nickname}</span><ChevronDown aria-hidden="true"/>
   </Button></DropdownMenu.Trigger></MastheadTooltip><DropdownMenu.Portal container={uiPortalHost()}>

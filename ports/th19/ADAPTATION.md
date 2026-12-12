@@ -170,6 +170,10 @@
 
 <!-- manual-verification -->
 
+## 原版版本基准
+
+`normal` 和 `multiplayer` 的资源与回归验收统一使用原版 **1.10c**。[资源准备与校验](docs/DEVELOPMENT.md#游戏资源与本地联调)
+
 ## 运行验收记录
 
 - `normal` / `multiplayer`：Emscripten 6.0.9 源码构建、独立 Runtime 打包与输入清单。见 [TH19 接入验收](../../archive/th19-integration-20261105/README.md)。

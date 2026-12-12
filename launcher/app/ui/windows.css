@@ -25,12 +25,14 @@
     background: color-mix(in srgb, var(--kit-card) 84%, transparent);
     backdrop-filter: blur(16px);
   }
+  body > .transfer {position: fixed; z-index: var(--ui-layer-floating);}
+  .transfer[data-room] {top: calc(max(8px, env(safe-area-inset-top)) + 48px);}
+  .transfer-meta:has(button) {flex-wrap: wrap; align-items: baseline; gap: 2px 8px;}
+  .transfer-meta button {white-space: normal;}
   .transfer[hidden],
   .startup-error[hidden],
   .th09-network-dialog[hidden],
-  .netplay-connection-window[hidden],
-  .game-data-import-window[hidden],
-  .game-data-link-window[hidden] {
+  .netplay-connection-window[hidden] {
     display: none;
   }
   .transfer-heading {
@@ -155,6 +157,7 @@
   }
   .startup-error > footer {
     justify-content: flex-end;
+    flex-wrap: wrap;
     border: 0;
     border-top: 1px solid var(--kit-border);
   }
@@ -180,114 +183,6 @@
     padding: 12px 16px;
     color: var(--kit-foreground);
     font: 400 13px / 1.5 var(--kit-font);
-  }
-  .game-data-import-window,
-  .game-data-link-window {
-    position: fixed;
-    z-index: 45;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    box-sizing: border-box;
-    width: min(440px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
-    padding: 0;
-    overflow: auto;
-    font: 400 13px / 1.65 var(--kit-font);
-  }
-  .game-data-link-window {
-    z-index: 46;
-    width: min(480px, calc(100vw - 24px));
-    user-select: text;
-  }
-  .game-data-import-window[data-state="closed"],
-  .game-data-link-window[data-state="closed"] {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .game-data-import-window > header,
-  .game-data-link-window > header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .game-data-import-window p {
-    margin: 0;
-    padding: 16px 20px;
-    color: var(--kit-muted-foreground);
-    white-space: pre-line;
-    font-size: 13px;
-  }
-  .game-data-import-busy {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 20px 16px;
-    padding: 10px;
-    border-radius: 6px;
-    background: var(--kit-muted);
-    color: var(--kit-foreground);
-    font-size: 12px;
-  }
-  .game-data-import-busy[hidden] {
-    display: none;
-  }
-  .game-data-import-busy .eagler-preload-spinner {
-    width: 20px;
-    height: 20px;
-    flex: none;
-  }
-  .game-data-import-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 0 20px 20px;
-  }
-  .game-data-import-actions button {
-    min-width: 100px;
-  }
-  .game-data-import-actions .transfer-import {
-    order: 2;
-  }
-  .game-data-import-actions .transfer-download {
-    order: 1;
-  }
-  .game-data-archive-password {
-    display: grid;
-    gap: 6px;
-    padding: 6px 20px;
-  }
-  .game-data-archive-password input {
-    padding: 6px 8px;
-    border: 1px solid var(--kit-border);
-    border-radius: 6px;
-    background: var(--kit-background);
-    color: var(--kit-foreground);
-  }
-  .game-data-link-row {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 12px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--kit-border);
-    font-size: 13px;
-  }
-  .game-data-link-row:last-child {
-    border: 0;
-  }
-  .game-data-link-row > span {
-    color: var(--kit-muted-foreground);
-  }
-  .game-data-link-row a {
-    color: var(--kit-brand);
-    overflow-wrap: anywhere;
-  }
-  .game-data-link-row strong {
-    font-weight: 400;
-    color: var(--kit-foreground);
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
   }
   .th09-network-dialog {
     position: absolute;
@@ -425,7 +320,6 @@
     background: var(--kit-primary);
   }
   @media (max-width: 780px), (pointer: coarse) {
-    .game-data-import-actions button,
     .th09-network-actions button,
     .transfer-actions button {
       min-height: 44px;
@@ -680,10 +574,7 @@
     .decision-dialog,
     .replay-dialog,
     .input-settings-dialog,
-    .lobby-dialog,
-    .game-data-import-window,
-    .game-data-link-window
-  ) {
+    .lobby-dialog) {
     border: 1px solid var(--kit-border);
     border-radius: 10px;
     background: var(--kit-card);
@@ -696,7 +587,7 @@
     color: var(--kit-foreground);
     font-family: var(--kit-font);
   }
-  :is(.informational-window, .replay-window, .game-data-import-window, .game-data-link-window)
+  :is(.informational-window, .replay-window)
     > header,
   .decision-window > header {
     min-height: 56px;
@@ -709,8 +600,6 @@
       .informational-window,
       .replay-window,
       .lobby-dialog,
-      .game-data-import-window,
-      .game-data-link-window,
       .decision-window
     )
     :is(header strong, header h2, .lobby-dialog-head h2) {
@@ -724,10 +613,7 @@
     .informational-content,
     .mp-guide-content,
     .apple-refresh-content,
-    .donation-content,
-    .game-data-link-window,
-    .game-data-import-window
-  ) {
+    .donation-content) {
     color: var(--kit-muted-foreground);
     font-family: var(--kit-font);
   }
@@ -810,9 +696,7 @@
       .profile-security-section,
       .lobby-dialog,
       .account-content,
-      .input-config,
-      .game-data-link-window
-    )
+      .input-config)
     :is(input:not(.ui-input):not([type="checkbox"]):not([type="range"]):not([type="file"]), textarea:not(.ui-input)) {
     min-height: 36px;
     padding: 7px 10px;
@@ -828,9 +712,7 @@
       .profile-security-section,
       .lobby-dialog,
       .account-content,
-      .input-config,
-      .game-data-link-window
-    )
+      .input-config)
     :is(input:not(.ui-input), textarea:not(.ui-input)):focus {
     outline: 2px solid var(--kit-ring);
     outline-offset: 1px;
@@ -842,9 +724,7 @@
       .profile-security-section,
       .lobby-dialog,
       .account-content,
-      .input-config,
-      .game-data-link-window
-    )
+      .input-config)
     :is(input:not(.ui-input), textarea:not(.ui-input))::placeholder {
     color: var(--kit-muted-foreground);
     opacity: 1;
@@ -884,9 +764,7 @@
         .profile-security-section,
         .lobby-dialog,
         .account-content,
-        .input-config,
-        .game-data-link-window
-      )
+        .input-config)
       :is(input:not(.ui-input):not([type="checkbox"]):not([type="range"]):not([type="file"]), textarea:not(.ui-input)) {
       min-height: 44px;
       font-size: 16px;
@@ -899,6 +777,14 @@
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
   overflow: auto;
+}
+.decision-dialog[data-variant="music-recommendation"] .decision-secondary {
+  background: var(--kit-success);
+  color: var(--kit-background);
+  border-color: transparent;
+}
+.decision-dialog[data-variant="music-recommendation"] .decision-secondary:hover {
+  background: color-mix(in srgb, var(--kit-success) 88%, var(--kit-foreground));
 }
 .decision-dialog[data-variant="save-comparison"] .decision-body > header strong { font-size: 17px; }
 .decision-body > .decision-comparison { margin-top: 12px; }

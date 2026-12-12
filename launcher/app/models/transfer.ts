@@ -5,8 +5,13 @@ import type {Translate} from '../i18n';
 import type {PreparationProgress} from '../services/package-acquisition';
 import type {RuntimeLocalResourceProgress, RuntimePlan} from '../services/runtime';
 import {preparationErrorText} from '../services/package-acquisition';
+import {gameDownloadProgress, type GameDownloads} from './game-downloads';
+
+export function isSlowDownload(speed: number | null) {return speed !== null && speed >= 0 && speed < 500 * 1024;}
 
 export interface TransferSnapshot {
+  slow: boolean;
+  canSkip: boolean;
   hidden: boolean;
   kind: TransferKind;
   mode: TransferMode;
@@ -18,6 +23,7 @@ export interface TransferSnapshot {
   etaText: string;
   indeterminate: boolean;
   networkOwned: boolean;
+  installationOwned: boolean;
   networkActive: boolean;
   warningVisible: boolean;
   warningText: string;
@@ -73,12 +79,15 @@ export function createTransferModel({translate: t, context, ports, frames,
   now?: () => number;
 }) {
   const listeners = new Set<() => void>(); let disposed = false, speed = 0;
+  let preparing: TransferPresentation | null = null;
   let network: NetworkActivitySnapshot = emptyNetwork, local: RuntimeLocalResourceProgress | null = null;
+  let installation: ReturnType<GameDownloads['getSnapshot']> | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | null = null, midiTimer: ReturnType<typeof setTimeout> | null = null;
   let networkFrame: number | null = null, midiFrame: number | null = null;
-  let snapshot: TransferSnapshot = Object.freeze({hidden: true, kind: '', mode: '', title: t('player.loading'), label: t('player.gameData'),
+  let runtimeMusicVisible = false;
+  let snapshot: TransferSnapshot = Object.freeze({slow: false, canSkip: false, hidden: true, kind: '', mode: '', title: t('player.loading'), label: t('player.gameData'),
     amount: '0 / 0 MiB', barWidth: '0%', speedText: '0 KiB/s', etaText: '--:--', indeterminate: false,
-    networkOwned: false, networkActive: false, warningVisible: false, warningText: '', retryVisible: false,
+    networkOwned: false, installationOwned: false, networkActive: false, warningVisible: false, warningText: '', retryVisible: false,
     cancelVisible: false, cancelLabel: t('player.cancelDownload'), debugVisible: false, debugText: '',
     midiNoticeVisible: false, midiNoticeRevision: 0, revision: 0});
   function publish(patch: Partial<TransferSnapshot>) {
@@ -90,14 +99,25 @@ export function createTransferModel({translate: t, context, ports, frames,
   const speedText = (value: number) => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB/s` : `${Math.round(value / 1024)} KiB/s`;
   const networkMiB = (value: number) => `${(Math.max(0, Number(value) || 0) / 1048576).toFixed(1)} MiB`;
   function renderNetwork() {
+    if (!network.count && installation?.active) {
+      const {loaded, total, percent, phase, speed, eta} = gameDownloadProgress(installation);
+      const label = t(phase === 'waiting' ? 'transfer.waitingServer' : phase === 'saving' ? 'downloadTasks.saving' : 'transfer.preparing');
+      publish({hidden: false, networkActive: true, networkOwned: true, installationOwned: true, kind: 'game', mode: 'base',
+        slow: phase === 'receiving' && isSlowDownload(speed), title: installation.task?.title || t('downloadTasks.downloading'),
+        label: installation.task?.label || label, amount: total ? `${networkMiB(loaded)} / ${networkMiB(total)}` : loaded ? networkMiB(loaded) : label,
+        barWidth: `${percent ?? 0}%`, indeterminate: percent === null, speedText: speed === null ? '' : speedText(speed),
+        etaText: eta === null ? '' : transferClock(eta), warningVisible: false, retryVisible: false});
+      return;
+    }
     if (!network.count) {
-      publish({networkActive: false, indeterminate: false, ...(snapshot.networkOwned ? {hidden: true, networkOwned: false} : {})}); return;
+      if (snapshot.networkOwned && preparing && !context().launched) {publish({networkActive: false}); show(preparing); return;}
+      publish({networkActive: false, indeterminate: false, ...(snapshot.networkOwned ? {hidden: true, networkOwned: false, installationOwned: false} : {})}); return;
     }
     const current = [...network.active].reverse().find(task => task.phase === 'receiving' && task.loaded > 0) || network.active.at(-1);
     if (!current) return;
     const elapsed = Math.max((now() - current.startedAt) / 1000, .1), instant = current.loaded / elapsed;
     const known = network.total > 0, currentKnown = current.total > 0;
-    publish({hidden: false, networkActive: true, networkOwned: true,
+    publish({hidden: false, networkActive: true, networkOwned: true, installationOwned: false, slow: current.phase === 'receiving' && current.loaded > 0 && isSlowDownload(instant),
       title: current.title || t('transfer.serverRequesting'), label: network.count > 1 ? `${current.label}  +${network.count - 1}` : current.label,
       amount: known ? `${networkMiB(network.loaded)} / ${networkMiB(network.total)}` : current.phase === 'requesting' ? t('transfer.waitingServer')
         : current.loaded > 0 ? t('transfer.received', {amount: networkMiB(current.loaded)}) : t('transfer.receiving'),
@@ -107,16 +127,22 @@ export function createTransferModel({translate: t, context, ports, frames,
       etaText: currentKnown && instant > 1024 ? transferClock((current.total - current.loaded) / instant) : t('transfer.requestCount', {count: network.count}),
       warningVisible: false, retryVisible: false});
   }
+  function scheduleNetwork() {
+    if (disposed || networkFrame !== null) return;
+    networkFrame = frames.request(() => {networkFrame = null; if (!disposed) renderNetwork();});
+  }
   function hide() {
     if (disposed) return;
-    if (network.count > 0) {renderNetwork(); return;}
+    preparing = null;
+    if (network.count > 0 || installation?.active) {renderNetwork(); return;}
     clearHide(); speed = 0;
-    publish({hidden: true, networkOwned: false, indeterminate: false, warningVisible: false, retryVisible: false,
+    publish({hidden: true, networkOwned: false, installationOwned: false, indeterminate: false, warningVisible: false, retryVisible: false,
       debugVisible: false, debugText: '', kind: '', mode: ''});
   }
   function hideLater() {if (disposed) return; clearHide(); hideTimer = timers.setTimeout(hide, 2200);}
   function show(message: TransferPresentation) {
     if (disposed) return;
+    runtimeMusicVisible = false;
     ports.noteGameDataTransfer?.(message); clearHide();
     const loaded = Number(message.loaded) || 0, total = Number(message.total) || 0, instant = Number(message.speed) || 0;
     const mode = message.mode ?? ''; if (snapshot.mode !== mode) speed = 0;
@@ -124,19 +150,27 @@ export function createTransferModel({translate: t, context, ports, frames,
     const profile = mode === 'ogg' ? {title: t('transfer.musicDownloading'), label: t('transfer.oggMusic')}
       : mode === 'language' ? {title: t('transfer.languageDownloading'), label: t('transfer.language')}
         : {title: t('transfer.loading'), label: t('transfer.gameResources')};
-    publish({hidden: false, networkOwned: false, indeterminate: !!message.indeterminate || (!!message.phase && !Number(message.total)),
+    publish({hidden: false, networkOwned: false, installationOwned: false, slow: loaded > 0 && speed > 0 && (!message.phase || message.phase === 'receiving') && isSlowDownload(speed), indeterminate: !!message.indeterminate || (!!message.phase && !Number(message.total)),
       kind: message.kind || (mode === 'ogg' ? 'music' : 'game'), mode, title: message.title || profile.title, label: message.label || profile.label,
-      amount: message.phase === 'requesting' && !total ? t('transfer.waitingServer') : message.phase === 'preparing' && !total ? message.statusText || t('transfer.preparing')
+      amount: message.phase === 'converting' ? message.statusText || `${loaded} / ${total}` : message.phase === 'requesting' && !total ? t('transfer.waitingServer') : message.phase === 'preparing' && !total ? message.statusText || t('transfer.preparing')
         : total ? `${(loaded / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MiB` : loaded ? `${(loaded / 1048576).toFixed(1)} MiB` : t('transfer.requesting'),
       barWidth: total ? `${Math.min(100, loaded / total * 100).toFixed(1)}%` : message.phase ? '34%' : '0%',
-      speedText: message.phase === 'requesting' ? t('transfer.waiting') : message.phase === 'preparing' ? t('transfer.preparingShort') : speedText(speed),
-      etaText: total && speed > 1024 ? transferClock((total - loaded) / speed) : '--:--'});
+      speedText: message.phase === 'requesting' ? t('transfer.waiting') : message.phase === 'preparing' || message.phase === 'converting' ? t('transfer.preparingShort') : speedText(speed),
+      etaText: message.phase !== 'converting' && total && speed > 1024 ? transferClock((total - loaded) / speed) : '--:--'});
   }
   function runtimeTransfer(message: unknown) {
-    const progress = transferPresentation(message); show(progress);
+    const progress = transferPresentation(message);
+    const complete = progress.completed || Number(progress.total) > 0 && Number(progress.loaded) >= Number(progress.total);
+    // Runtime resource acknowledgements describe mounted bytes, not a new
+    // download. Background OGG mounts must not reopen the network surface.
+    if (progress.mode === 'ogg' && complete && !progress.failed && context().launched) {
+      if (runtimeMusicVisible && !snapshot.warningVisible) {hideLater(); runtimeMusicVisible = false;}
+      return;
+    }
+    show(progress); runtimeMusicVisible = progress.mode === 'ogg';
     // Resource adapters report per-file completion after the network request
     // has ended. Their final mount must not leave an ownerless music panel.
-    if (progress.mode === 'ogg' && !progress.failed && !snapshot.warningVisible && (progress.completed || Number(progress.total) > 0 && Number(progress.loaded) >= Number(progress.total))) hideLater();
+    if ((progress.mode === 'ogg' || progress.completed && context().launched) && !progress.failed && !snapshot.warningVisible && (progress.completed || Number(progress.total) > 0 && Number(progress.loaded) >= Number(progress.total))) hideLater();
   }
   function musicFailure(failed = 1) {
     if (disposed || context().launched) return;
@@ -194,22 +228,25 @@ export function createTransferModel({translate: t, context, ports, frames,
     beginRuntime(plan: Readonly<RuntimePlan>) {
       if (disposed) return;
       local = null;
-      const preparing = plan.game === 'th14' ? t('runtime.preparingResources', {resource: 'TH14'}) : t('runtime.preparingLocal');
-      ports.playerStatus(plan.generation ? preparing : t('runtime.loadingGameData'));
-      show({kind: 'game', mode: 'runtime', title: plan.generation ? preparing : t('runtime.requestingComponent'),
+      const status = plan.game === 'th14' ? t('runtime.preparingResources', {resource: 'TH14'}) : t('runtime.preparingLocal');
+      ports.playerStatus(plan.generation ? status : t('runtime.loadingGameData'));
+      preparing = {kind: 'game', mode: 'runtime', title: plan.generation ? status : t('runtime.requestingComponent'),
         label: t(plan.generation ? 'runtime.localGameLabel' : 'runtime.requestingComponentLabel', {game: plan.game}),
-        phase: plan.generation ? 'preparing' : 'requesting', indeterminate: true});
+        phase: plan.generation ? 'preparing' : 'requesting', indeterminate: true};
+      show(preparing);
     },
-    networkSnapshot(next: NetworkActivitySnapshot) {
-      if (disposed) return; network = next;
-      if (networkFrame !== null) return;
-      networkFrame = frames.request(() => {networkFrame = null; if (!disposed) renderNetwork();});
-    },
+    networkSnapshot(next: NetworkActivitySnapshot) {network = next; scheduleNetwork();},
+    installationSnapshot(next: ReturnType<GameDownloads['getSnapshot']>) {installation = next; scheduleNetwork();},
     preparationProgress(progress: PreparationProgress) {
       if (disposed) return;
       // Main 6068–6145 reports language requests/bytes only in the transfer
       // surface. Keep the Player's native-ready status until configure begins.
       if (progress.stage !== 'language' && progress.message) ports.playerStatus(progress.message);
+      if (!progress.presentation && progress.message && !network.count) {
+        const counted = typeof progress.completed === 'number' && !!progress.total;
+        show({kind: progress.stage === 'package' ? 'game' : progress.stage, title: progress.message, phase: counted ? 'converting' : 'preparing',
+          loaded: progress.completed, total: progress.total, indeterminate: !counted});
+      }
       if (progress.presentation) {
         if (progress.stage === 'language') publish({warningVisible: false, retryVisible: false});
         show(progress.presentation);
@@ -220,13 +257,14 @@ export function createTransferModel({translate: t, context, ports, frames,
     },
     launchAcknowledged() {
       if (disposed || !context().launched) return;
+      preparing = null;
       // Resource mounts can report after ready; launch ACK ends their panel.
       // hide() still yields to active downloads, and music keeps its own timer.
       if (snapshot.kind === 'game') hide();
       else if (local?.epoch === context().epoch && local.completed >= local.files && local.files > 0) localComplete();
     },
     localFailure(error: unknown, epoch = context().epoch) {if (epoch !== context().epoch || disposed) return; hide(); ports.toast(t('transfer.localOggPartialFailed', {reason: preparationErrorText(error)}));},
-    setCancellation(label: string | null) {publish({cancelVisible: label !== null, cancelLabel: label || t('player.cancelDownload')});},
+    setCancellation(label: string | null, canSkip = false) {publish({canSkip, cancelVisible: label !== null, cancelLabel: label || t('player.cancelDownload')});},
     async cancel() {if (!disposed && snapshot.cancelVisible) {publish({cancelVisible: false}); await ports.cancelDownload();}},
     async retry() {
       if (disposed) return; const epoch = context().epoch;

@@ -1,3 +1,4 @@
+import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
 import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from './pc98-initial-stock.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from './th19-versus-rules.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
@@ -46,8 +47,11 @@ export interface MultiplayerRuntimeOptionInput {
   replayAutoSave?: boolean;
   replayNames?: string[];
   challengeMode?: boolean;
+  randomCirnoPalette?: boolean;
+  freezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   rapidFire?: boolean;
   disableCheatMovement?: boolean;
@@ -83,8 +87,11 @@ export interface MultiplayerRuntimeOptions {
   netplayReplayAutoSave?: boolean;
   netplayReplayNames?: string[];
   netplayChallengeMode?: boolean;
+  netplayRandomCirnoPalette?: boolean;
+  netplayFreezeMotivationMultiplier?: Th128FreezeMotivationMultiplier;
   netplayChallengeKeepBullets?: boolean;
   netplayDisableLocalChargePriority?: boolean;
+  netplayReworkPoFV?: boolean;
   netplayDisableFocus?: boolean;
   netplayRapidFire?: boolean;
   netplayDisableCheatMovement?: boolean;
@@ -123,8 +130,12 @@ export function buildMultiplayerRuntimeOptions(
       (typeof input.challengeKeepBullets !== "boolean" ||
         (input.challengeKeepBullets && (input.challengeMode !== true || product.challengeKeepBullets !== true))))
     throw new TypeError("Invalid challenge bullet clearing setting");
+  if(input.randomCirnoPalette!==undefined&&(roomProduct!=='th128mp'||typeof input.randomCirnoPalette!=='boolean'))throw new Error('Invalid Cirno palette room option');
+  if(input.freezeMotivationMultiplier!==undefined&&(roomProduct!=='th128mp'||!validTh128FreezeMotivationMultiplier(input.freezeMotivationMultiplier)))throw new Error('Invalid TH128 freeze motivation multiplier');
   if (input.challengeMode !== undefined && typeof input.challengeMode !== 'boolean')
     throw new Error('挑战模式参数无效');
+  if(input.reworkPoFV !== undefined && (roomProduct !== 'th09mp' || typeof input.reworkPoFV !== 'boolean'))
+    throw new Error('花映塚平衡补丁参数无效');
   if(input.disableLocalChargePriority !== undefined && (roomProduct !== 'th09mp' || typeof input.disableLocalChargePriority !== 'boolean'))
     throw new Error('蓄力进度参数无效');
   if(input.ballCount!==undefined && (roomProduct!=='th01mp'||![1,2,3,4,6,8,9].includes(input.ballCount)))throw new Error('TH01 ball count is invalid');
@@ -236,8 +247,11 @@ export function buildMultiplayerRuntimeOptions(
             input.chapterThreshold ?? defaultTh15ChapterThreshold(playerCount),
         } : {}),
     ...(input.challengeMode !== undefined ? { netplayChallengeMode: input.challengeMode } : {}),
+    ...(input.randomCirnoPalette!==undefined ? {netplayRandomCirnoPalette:input.randomCirnoPalette} : {}),
+    ...(input.freezeMotivationMultiplier!==undefined ? {netplayFreezeMotivationMultiplier:input.freezeMotivationMultiplier} : {}),
     ...(input.challengeKeepBullets ? { netplayChallengeKeepBullets: true } : {}),
-    ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority===true} : {}),
+    ...(roomProduct === 'th09mp' && input.reworkPoFV === true ? {netplayReworkPoFV:true} : {}),
+    ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority!==false} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
     ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true,netplayRapidFire:input.rapidFire!==false} : {}),
     ...(roomProduct === 'th02mp' && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),

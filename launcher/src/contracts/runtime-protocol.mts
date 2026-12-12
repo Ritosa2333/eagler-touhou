@@ -31,6 +31,7 @@ export const RUNTIME_PROTOCOL_OPTIONAL_COMMANDS = Object.freeze([
   "network-cancel",
   "spectator-room-state",
   "spectator-playback",
+  "display-options",
 ] as const);
 
 export const RUNTIME_PROTOCOL_EVENTS = Object.freeze([
@@ -92,7 +93,8 @@ export interface Th05MultiplayerDisplay {
 export interface RuntimeConfigureOptions {
   th05MultiplayerDisplay?: Readonly<Th05MultiplayerDisplay>;
   th03RapidFire?: boolean;
-  th03FocusEnabled?: boolean;
+  th03ReducedFlash?: boolean;
+  th03PauseLocale?: string;
   renderScale?: 1 | 2;
   thpracEnabled?: boolean;
   limitPresentationTo60?: boolean;
@@ -120,8 +122,11 @@ export interface RuntimeConfigureOptions {
   netplaySeed?: number;
   netplayDifficulty?: number;
   netplayChallengeMode?: boolean;
+  netplayRandomCirnoPalette?: boolean;
+  netplayFreezeMotivationMultiplier?: number;
   netplayChallengeKeepBullets?: boolean;
   netplayDisableLocalChargePriority?: boolean;
+  netplayReworkPoFV?: boolean;
   netplayDisableFocus?: boolean;
   netplayShowHitboxes?: boolean;
   netplayBallCount?: number;
@@ -185,12 +190,16 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayPlayerCount: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer" }),
   netplaySeed: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "multiplayer player session" }),
   netplayChallengeMode: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "Cooperative multiplayer; fixed before start" }),
+  netplayRandomCirnoPalette: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; fixed before start and recorded in its agreed rules"}),
+  netplayFreezeMotivationMultiplier: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; multiplier of original ice-damage motivation; fixed before start"}),
   netplayChallengeKeepBullets: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "Supported cooperative challenge rooms with bullet clearing disabled" }),
+  netplayReworkPoFV: Object.freeze({requirement: "optional", capability: "multiplayer", when: "th09 ReworkPoFV room; fixed before HELLO"}),
   netplayDisableLocalChargePriority: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH09 multiplayer; true restores native charge progression and Replay; fixed before HELLO"}),
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),
-  th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03"}),
-  th03FocusEnabled: Object.freeze({requirement:"optional",capability:"focus-hitbox",when:"TH03 single player"}),
+  th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03 multiplayer"}),
+  th03ReducedFlash: Object.freeze({requirement:"optional",capability:"reduced-flash",when:"th03 local presentation"}),
+  th03PauseLocale: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH03 multiplayer local pause-menu language"}),
   netplayDisableFocus: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH02 multiplayer room rule; fixed before HELLO"}),
   netplayTh19Rules: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH19 only; nine native rule and card-selection indices; immutable after start"}),
   netplayChapterThreshold: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH15 multiplayer chapter reward; 500000–5000000 in steps of 250000; immutable after start"}),
@@ -273,6 +282,7 @@ export const RUNTIME_PROTOCOL_COMMAND_BEHAVIOR = Object.freeze({
   "network-cancel": Object.freeze({ phase: "live", response: "optional", requirement: "conditional", when: "TH09 game-title multiplayer dialog is dismissed" }),
   "spectator-room-state": Object.freeze({ phase: "live", response: "optional", requirement: "conditional", games: ['th09'] as const, when: "TH09 spectator retires a completed room session" }),
   "spectator-playback": Object.freeze({ phase: "live", response: "required", requirement: "conditional", when: "receive-only cooperative Runtime reports spectatorPlayback version 1" }),
+  "display-options": Object.freeze({phase:"ready",response:"required",requirement:"conditional",games:['th03'] as const,when:"local presentation options, including spectators; never gameplay input"}),
 } satisfies Readonly<Record<RuntimeProtocolCommand, Readonly<{
   phase: RuntimeCommandPhase;
   response: RuntimeCommandResponseMode;
@@ -314,6 +324,7 @@ export const RUNTIME_PROTOCOL_EVENT_BEHAVIOR = Object.freeze({
 }>>>);
 
 export interface RuntimeCommandPayloads {
+  "display-options": {reducedFlash:boolean};
   configure: {
     music: "ogg" | "midi" | "none";
     language?: string;
@@ -368,13 +379,13 @@ export interface RuntimeCommandPayloads {
 export interface RuntimeEventPayloads {
   ready: { saveRoot?: string; roomPreview?: boolean; roomReturn?: boolean };
   transfer: { mode?: string; loaded?: number; total?: number; failed?: number; path?: string; [key: string]: unknown };
-  "first-frame": {launchSerial?: number};
+  "first-frame": {launchSerial?: number; th128RoomPath?: 'rtc' | 'relay' | 'spectator-relay'};
   "room-menu": {launchSerial?: number};
   "runtime-info": { renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
-  "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; [key: string]: unknown };
+  "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
   exit: { code?: number; status?: string; [key: string]: unknown };
   error: { message?: unknown; error?: unknown; [key: string]: unknown };
-  "audio-health": { queuedMs?: number; minQueuedMs?: number; backend?: string; underruns?: number; robust?: boolean; [key: string]: unknown };
+  "audio-health": { queuedMs?: number; minQueuedMs?: number; outputLatencyMs?: number; backend?: string; underruns?: number; robust?: boolean; [key: string]: unknown };
   "midi-fallback": Record<string, unknown>;
   "music-complete": { mode?: string; loaded?: number; total?: number; [key: string]: unknown };
   "music-error": { failed?: number; [key: string]: unknown };

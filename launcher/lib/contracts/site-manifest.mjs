@@ -4,6 +4,6 @@ const contract = await loadCompiledContract("site-manifest");
 export const {
   SITE_MANIFEST_FILE,
   SITE_MANIFEST_SCHEMA,
-  siteOriginMigrationAvailable,
+  TH128_MULTIPLAYER_PREVIEW_PROFILE,
   validateSiteManifest,
 } = contract;

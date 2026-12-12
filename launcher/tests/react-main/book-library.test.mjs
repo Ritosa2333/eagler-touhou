@@ -12,7 +12,7 @@ const project = fileURLToPath(new URL('../../', import.meta.url));
 let env, React, createRoot, api, work, root;
 before(async () => {
   env = installMountedDom(); React = await import('react'); ({createRoot} = await import('react-dom/client'));
-  work = await mkdtemp(resolve(project, '.cache/book-library-'));
+  work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/book-library-'));
   const outfile = resolve(work, 'views.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'tsx', contents: `
     export {MemoryRouter} from 'react-router';
@@ -24,6 +24,7 @@ before(async () => {
     export * from './app/components/launcher/book-preferences.ts';
     export {LocaleProvider} from './app/i18n.tsx';
     export {createLibraryProducts} from './app/components/launcher/products.ts';
+    export {microReorderFrames} from './app/ui/micro-motion.ts';
   `}, outfile, bundle: true, packages: 'external', platform: 'node', format: 'esm', jsx: 'automatic', logLevel: 'silent', plugins: [authoredSourcesPlugin(project)]});
   api = await import(pathToFileURL(outfile).href);
 });
@@ -41,6 +42,15 @@ const click = selector => React.act(async () => {
   await new Promise(resolve=>setTimeout(resolve,0));
 });
 const ids = () => [...env.document.querySelectorAll('.book-grid [data-book-product]')].map(node => node.dataset.bookProduct);
+test('reordering keeps a short directional nudge even for a large layout change', () => {
+  const [start, end] = api.microReorderFrames(120, -160);
+  const [x, y] = start.translate.split(' ').map(value => Number.parseFloat(value));
+  assert.ok(Math.abs(Math.hypot(x, y) - 3) < 1e-8);
+  assert.ok(x > 0 && y < 0);
+  assert.equal(start.opacity, .9);
+  assert.deepEqual(end, {translate:'0px 0px', opacity:1});
+  assert.deepEqual(api.microReorderFrames(1, 2)[0], {translate:'1px 2px'});
+});
 test('multiplayer game picker and covers share selection while favorites persist and sort first', async () => {
   const products=api.createLibraryProducts(['th06mp','th07mp','th08mp'],p=>p,id=>'?game='+id);
   function Fixture(){const[filters,setFilters]=React.useState([]);return React.createElement(api.BookDirectoryGames,{products,productFilters:filters,viewingProduct:'',onProductFiltersChange:setFilters,onSelect(){assert.fail('Filtering does not open game options');}});}
@@ -49,6 +59,23 @@ test('multiplayer game picker and covers share selection while favorites persist
   const checked=()=>[...env.document.querySelectorAll('[data-lobby-toggle][aria-checked="true"]')].map(n=>n.dataset.lobbyToggle).sort();
   const favorite='.book-lobby-picker [data-lobby-product="th08mp"] .book-lobby-favorite';
   await render();
+  const sidebar = id => `[data-lobby-rail-product="${id}"]`;
+  await click(`${sidebar('th06mp')} .book-lobby-sidebar-check`);
+  await click(`${sidebar('th07mp')} .book-lobby-sidebar-check`);
+  assert.deepEqual(checked(),['th06mp','th07mp']);
+  await click('[data-book-category="original"]');
+  assert.equal(node('[data-book-category="original"]').getAttribute('aria-expanded'),'false');
+  assert.deepEqual(checked(),['th06mp','th07mp'],'collapsing a group does not change game filters');
+  await click('[data-book-category="original"]');
+  assert.equal(node('[data-book-category="original"]').getAttribute('aria-expanded'),'true');
+  await click(`${sidebar('th06mp')} .book-rail-game`);
+  assert.deepEqual(checked(),['th06mp']);
+  await click(`${sidebar('th08mp')} .book-favorite`);
+  assert.equal(node(`${sidebar('th08mp')} .book-favorite`).getAttribute('aria-pressed'),'true');
+  assert.deepEqual(checked(),['th06mp'],'a favorite does not change the active filter');
+  await click(`${sidebar('th08mp')} .book-favorite`);
+  await click('[data-book-category="all"]');
+  assert.deepEqual(checked(),[]);
   await click('[data-lobby-toggle="th06mp"]');
   await click('[data-lobby-toggle="th08mp"]');assert.deepEqual(checked(),['th06mp','th08mp']);
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'),'true');
@@ -68,6 +95,38 @@ test('multiplayer game picker and covers share selection while favorites persist
   assert.equal(node('#lobbyGameRail [data-lobby-icon]').dataset.lobbyIcon,'th08mp');
   await click('.book-lobby-picker-trigger');
   assert.equal(node(favorite).getAttribute('aria-checked'),'true');
+});
+test('the multiplayer sidebar reserves Fan games and lists published fan entries in their own group', async () => {
+  const makeProducts = ids => api.createLibraryProducts(ids, path => path, id => '?game=' + id);
+  const [mainline] = makeProducts(['th06mp']);
+  const fanGames = makeProducts(['thsss', 'hsob']).map(product => ({...product, id: product.id + 'mp', multiplayer: true}));
+  const container = env.document.createElement('div');
+  env.document.body.append(container);
+  root = createRoot(container);
+  const render = products => React.act(async () => root.render(React.createElement(api.LocaleProvider, {locale:'zh-CN'},
+    React.createElement(api.BookDirectoryGames, {products, onSelect() {}}))));
+  const category = '[data-book-category="doujin"]';
+  const members = group => [...env.document.querySelectorAll(`[data-book-category-group="${group}"] [data-lobby-rail-product]`)]
+    .map(row => row.dataset.lobbyRailProduct);
+
+  await render([mainline, {...fanGames[0], hidden:true}]);
+  assert.equal(node(category).textContent, '同人0');
+  assert.equal(node(category).disabled, true);
+  await click('.book-lobby-picker-trigger');
+  assert.equal(env.document.querySelector('[data-lobby-category="doujin"]'), null);
+  await click('.book-lobby-menu-all');
+
+  await render([fanGames[0], mainline, fanGames[1]]);
+  assert.equal(node(category).textContent, '同人2');
+  await click(category);
+  assert.equal(node(category).getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(members('doujin'), ['hsobmp', 'thsssmp']);
+  assert.deepEqual(members('original'), ['th06mp']);
+  await click('[data-lobby-rail-product="thsssmp"] .book-rail-game');
+  assert.equal(node('[data-lobby-toggle="thsssmp"]').getAttribute('aria-checked'), 'true');
+  await click('.book-lobby-picker-trigger');
+  assert.deepEqual([...node('[data-lobby-category="doujin"]').querySelectorAll('[data-lobby-product]')]
+    .map(row => row.dataset.lobbyProduct), ['hsobmp', 'thsssmp']);
 });
 async function mount(products, locale = 'en') {
   const activated = [], container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
@@ -149,7 +208,7 @@ test('anchored multiplayer menu preserves deep-link selection and shares multi-s
   await click('.book-lobby-picker-trigger');
   assert.equal(node('.book-lobby-picker').getAttribute('role'),'menu');assert.equal(env.document.querySelector('[role="dialog"]'),null);
   const grouping=scope=>[...env.document.querySelectorAll(`${scope} [data-lobby-category]`)].map(group=>[group.dataset.lobbyCategory,[...group.querySelectorAll('[data-lobby-product]')].map(row=>row.dataset.lobbyProduct)]);
-  const expectedGroups=[['versus',['th03mp','th09mp','th19mp']],['original',['th06mp','th10mp','th15mp']],['fighting',['th075mp']],['pc98',['th01mp','th02mp','th04mp','th05mp']]];
+  const expectedGroups=[['versus',['th03mp','th09mp','th19mp']],['fighting',['th075mp']],['original',['th06mp','th10mp','th15mp']],['pc98',['th01mp','th02mp','th04mp','th05mp']]];
   assert.deepEqual(grouping('.book-lobby-picker'),expectedGroups);
   assert.equal(node('.book-lobby-picker [data-lobby-product="th10mp"] .book-category-game-title').textContent,'東方風神録');
   assert.equal(node('.book-lobby-picker [data-lobby-product="th10mp"] .book-category-game-subtitle').textContent,'Mountain of Faith');
@@ -184,23 +243,21 @@ test('only supplied published products become cards; hidden/MP/demo titles never
   await click('[data-book-category="doujin"]'); assert.deepEqual(ids(), []);
   assert.ok(node('.book-empty').textContent.includes('No matching games'));
   assert.equal(env.document.querySelector('[data-book-product="dj01"]'), null);
-  await click('[data-book-category="fighting"]'); assert.deepEqual(ids(), ['th075']);
+  await click('[data-book-category="spin-off"]'); assert.deepEqual(ids(), ['th075']);
 });
-test('the library separates versus games, fighting games and doujin games', async () => {
+test('the library groups single-player works by series', async () => {
   const products = api.createLibraryProducts(['th06', 'th075', 'th09', 'hsob'], p => p, id => '?game=' + id);
   await mount(products);
+  assert.deepEqual([...env.document.querySelectorAll('[data-book-category]')].map(n => n.dataset.bookCategory), ['all','favorites','windows','spin-off','pc98','doujin']);
   await click('[data-book-category="doujin"]');
   assert.deepEqual(ids(), ['hsob']);
   assert.match(node('[data-book-product="hsob"] .book-art img').src, /^data:image\/webp;base64,/);
-  await click('[data-book-category-disclosure="doujin"]');
   const sidebar = node('#bookCategory-doujin [data-book-sidebar-product="hsob"]');
   assert.equal(sidebar.querySelector('.book-work-number').textContent, 'thHSOB');
   assert.equal(sidebar.querySelector('img').src, node('[data-book-product="hsob"] .book-art img').src);
   await click('[data-book-category="windows"]');
-  assert.deepEqual(ids(), ['th06']);
-  await click('[data-book-category="versus"]');
-  assert.deepEqual(ids(), ['th09']);
-  await click('[data-book-category="fighting"]');
+  assert.deepEqual(ids(), ['th06', 'th09']);
+  await click('[data-book-category="spin-off"]');
   assert.deepEqual(ids(), ['th075']);
 });
 test('TH05 is discoverable through the PC98 category in the current library', async () => {
@@ -212,6 +269,23 @@ test('TH05 is discoverable through the PC98 category in the current library', as
   await click('[data-book-category="windows"]');
   assert.deepEqual(ids(), ['th06']);
 });
+test('different genres can share a series and each game appears once in all games', async () => {
+  const products = api.createLibraryProducts(['th03', 'th05', 'th06', 'th075', 'th09', 'th19'], p => p, id => '?game=' + id);
+  await mount(products);
+  assert.deepEqual(ids(), ['th03', 'th05', 'th06', 'th075', 'th09', 'th19']);
+  for (const [category, expected] of [
+    ['pc98', ['th03', 'th05']],
+    ['spin-off', ['th075']], ['windows', ['th06', 'th09', 'th19']],
+  ]) {
+    await click(`[data-book-category="${category}"]`);
+    assert.deepEqual(ids(), expected);
+    const control = `[data-book-category-disclosure="${category}"]`;
+    assert.equal(node(control).getAttribute('aria-expanded'), 'true');
+    assert.deepEqual([...node(`#bookCategory-${category}`).querySelectorAll('[data-book-sidebar-product]')]
+      .map(link => link.dataset.bookSidebarProduct), expected);
+    assert.equal(node(`[data-book-category="${category}"] .book-category-count`).textContent, String(expected.length));
+  }
+});
 test('sidebar disclosures list playable single-player entries without changing the category filter', async () => {
   const products = api.createLibraryProducts(['th13', 'th06mp', 'th01', 'th06', 'th07'], p => p, id => '?game=' + id);
   products.find(product => product.id === 'th07').hidden = true;
@@ -219,6 +293,7 @@ test('sidebar disclosures list playable single-player entries without changing t
   const disclosure = id => `[data-book-category-disclosure="${id}"]`;
   const members = id => [...node(`#bookCategory-${id}`).querySelectorAll('[data-book-sidebar-product]')]
     .map(link => link.dataset.bookSidebarProduct);
+  assert.equal(env.document.querySelector('[data-book-category-group="all"] .book-category-disclosure, #bookCategory-all'), null);
   assert.equal(env.document.querySelector(disclosure('favorites')), null);
   const windows = () => node('#bookCategory-windows');
   assert.equal(node(disclosure('windows')).getAttribute('aria-controls'), windows().id);
@@ -228,15 +303,25 @@ test('sidebar disclosures list playable single-player entries without changing t
   assert.ok(node(`${disclosure('windows')} svg[data-expanded="true"]`));
   assert.deepEqual(members('windows'), ['th06', 'th13']);
   assert.deepEqual(ids(), ['th01', 'th06', 'th13']);
-  await click('[data-book-sidebar-favorite="th13"]');
+  assert.equal(env.document.querySelector('[data-book-sidebar-favorite]'), null);
+  await click('[data-book-favorite="th13"]');
   assert.equal(node('[data-book-favorite="th13"]').getAttribute('aria-pressed'), 'true');
-  await click('[data-book-sidebar-favorite="th13"]');
+  await click('[data-book-favorite="th13"]');
   assert.equal(node('[data-book-favorite="th13"]').getAttribute('aria-pressed'), 'false');
   await click(disclosure('pc98'));
   assert.deepEqual(members('pc98'), ['th01']);
   assert.equal(node('#bookCategory-pc98 .book-work-number').textContent, 'th01');
+  assert.deepEqual(ids(), ['th01', 'th06', 'th13']);
+  await click(disclosure('pc98'));
   await click('[data-book-category="pc98"]');
   assert.deepEqual(ids(), ['th01']);
+  assert.equal(node(disclosure('pc98')).getAttribute('aria-expanded'), 'true');
+  assert.equal(node('#bookCategory-pc98').hasAttribute('inert'), false);
+  await click(disclosure('pc98'));
+  assert.deepEqual(ids(), ['th01'], 'closing the list preserves the PC98 filter');
+  assert.equal(node(disclosure('pc98')).getAttribute('aria-expanded'), 'false');
+  await click('[data-book-category="pc98"]');
+  assert.equal(node(disclosure('pc98')).getAttribute('aria-expanded'), 'true', 'clicking an active category reopens its list');
   assert.deepEqual(members('windows'), ['th06', 'th13']);
   await click('#bookCategory-windows [data-book-sidebar-product="th13"]');
   assert.deepEqual(activated, ['th13']);
@@ -245,10 +330,13 @@ test('sidebar disclosures list playable single-player entries without changing t
   assert.equal(windows().hasAttribute('inert'), true);
   assert.deepEqual(members('windows'), ['th06', 'th13'], 'entries stay mounted for the closing animation');
   assert.deepEqual(ids(), ['th01']);
+  await click('[data-book-category="all"]');
+  assert.deepEqual(ids(), ['th01', 'th06', 'th13']);
+  assert.equal(node('[data-book-category="all"]').getAttribute('aria-pressed'), 'true');
   await React.act(async () => root.unmount());
   await mount(products);
   assert.equal(node(disclosure('windows')).getAttribute('aria-expanded'), 'false');
-  assert.equal(node(disclosure('pc98')).getAttribute('aria-expanded'), 'true');
+  assert.equal(node(disclosure('pc98')).getAttribute('aria-expanded'), 'false', 'automatic opening does not replace the saved arrow preference');
 });
 test('favorites and view persist through remount, retain empty state, and recent list records actual launches only', async () => {
   const products = api.createLibraryProducts(['th06', 'th07'], p => p, id => '?game=' + id);
@@ -285,10 +373,10 @@ test('default single-player list starts at TH01 and keeps favorite priority', as
   assert.deepEqual(order([], 'reverse'), [...ascending].reverse());
 });
 
-test('TH13, TH14 and TH17 single-player cards use the bundled disc covers', async () => {
-  const games = ['th13', 'th14', 'th17'];
+test('registered single-player and multiplayer cards use the generated disc covers', async () => {
   const coverDir = resolve(project, 'app/components/launcher/book-covers');
-  const sources = JSON.parse(await readFile(resolve(coverDir, 'sources.json'), 'utf8'));
+  const {files: sources, profile} = JSON.parse(await readFile(resolve(coverDir, 'sources.json'), 'utf8'));
+  const games = sources.map(entry => entry.game);
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
   await mount(api.createLibraryProducts(games, p => p, id => '?game=' + id));
   for (const game of games) {
@@ -297,7 +385,14 @@ test('TH13, TH14 and TH17 single-player cards use the bundled disc covers', asyn
     assert.match(image.src, /^data:image\/webp;base64,/);
     assert.equal(sha256(Buffer.from(image.src.split(',')[1], 'base64')), source.generated_sha256);
     assert.equal(sha256(await readFile(resolve(project, source.source_file))), source.source_sha256);
+    assert.ok(source.width <= profile.maxWidth && source.height <= profile.maxHeight);
+    assert.ok(source.bytes <= 256 * 1024);
   }
+  await React.act(async () => root.render(React.createElement(api.LocaleProvider, {locale: 'en'},
+    React.createElement(api.BookDirectoryGames, {products: api.createLibraryProducts(['th128mp'], p => p, id => '?game=' + id),
+      productFilters: [], viewingProduct: '', onProductFiltersChange() {}, onSelect() {}}))));
+  assert.equal(sha256(Buffer.from(node('[data-lobby-icon="th128mp"] img').src.split(',')[1], 'base64')),
+    sources.find(entry => entry.game === 'th128').generated_sha256);
 });
 
 test('number sorting places numeric works including decimals before lettered fan works', () => {

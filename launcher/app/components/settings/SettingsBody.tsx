@@ -10,7 +10,6 @@ import { isMusicMode } from '../../../src/launcher/game-preferences.mts';
 import { resolveMusicAvailability } from '../../../src/launcher/music-availability.mts';
 import type { GameSettingsModel, SettingsDisclosureState } from '../../models/game-settings';
 import { useLocale } from '../../i18n';
-import { useCompactNavigation } from '../../navigation/navigation-motion';
 import { OptionsGroup, OptionsGroupHeading } from './OptionsGroup';
 import { InputSettings } from './InputSettings';
 import { GameAudioFields, QuickChatVolumeField } from './GameAudioControls';
@@ -48,7 +47,6 @@ export function SettingsBody({
     actions.externalMidi.getSnapshot,
   );
   const { t } = useLocale();
-  const compact = useCompactNavigation();
   const midiVisible = !!state && PRODUCT_GAMES[state.gameId].musicCapabilities.midi && state.music === 'midi';
   useEffect(() => {
     if (!midiVisible && midi.enabled) void actions.externalMidi.setEnabled(false).catch(actions.reportError);
@@ -56,7 +54,7 @@ export function SettingsBody({
   if (!state) return null;
   const gamePage = !!gamePageOptions;
   const { context, options, multiplayer } = state,
-    disclosure = gamePageOptions ? {display: compact, touch: false, files: false, audio: false, advanced: false, ...gamePageOptions.disclosures} : state.disclosure,
+    disclosure = gamePageOptions ? {display: true, touch: true, files: true, audio: true, advanced: true, ...gamePageOptions.disclosures} : state.disclosure,
     mobileOpen = disclosure.touch,
     product = PRODUCT_GAMES[state.gameId];
   const setDisclosure = (name: keyof typeof disclosure, open: boolean) => {
@@ -68,6 +66,8 @@ export function SettingsBody({
   const item = (extra: string) => `item ${extra}`;
   const hasFaith = 'display' in product && product.display.faithBar;
   const hasHints = 'hintFiles' in product.storage && product.storage.hintFiles.length > 0;
+  const scoreReadOnly = 'scoreReadOnly' in product.storage && product.storage.scoreReadOnly;
+  const th128 = state.gameId === 'th128';
   const th05Display = options.th05MultiplayerDisplay;
   const setTh05Display = (patch: Partial<typeof th05Display>) =>
     model.setOption('th05MultiplayerDisplay', {...th05Display, ...patch});
@@ -151,6 +151,7 @@ export function SettingsBody({
         <OptionRow
           className="mobile-option"
           label={t('settings.alwaysHitbox')}
+          hidden={th128}
           control={
             <OptionSwitch
               id={id('alwaysHitboxToggle')}
@@ -208,7 +209,7 @@ export function SettingsBody({
           </FieldContent>
           <ButtonGroup className={gamePage ? 'settings-file-actions' : undefined} aria-label={t('settings.save')}>
             {actionButton('export-save', t('settings.download'))}
-            {actionButton('import-save', t('settings.import'))}
+            {!scoreReadOnly && actionButton('import-save', t('settings.import'))}
           </ButtonGroup>
         </Field>
         <Field className="file-tool-item" id={id('replayFileTool')} orientation="horizontal">
@@ -241,7 +242,8 @@ export function SettingsBody({
         onOpenChange={(open) => setDisclosure('display', open)}
         bodyClassName="options-advanced-body"
       >
-        {state.gameId === 'th03' && <OptionRow className={item('option-frame-limit')} label={t('settings.th02RapidFire')} control={<OptionSwitch id={id('th03RapidFireToggle')} label={t('settings.th02RapidFire')} checked={options.th03RapidFire} onChange={() => model.setOption('th03RapidFire', !options.th03RapidFire)}/>}/>}
+        {state.gameId === 'th03' && multiplayer && <OptionRow className={item('option-frame-limit')} label={t('settings.th02RapidFire')} control={<OptionSwitch id={id('th03RapidFireToggle')} label={t('settings.th02RapidFire')} checked={options.th03RapidFire} onChange={() => model.setOption('th03RapidFire', !options.th03RapidFire)}/>}/>}
+        {state.gameId==='th03'&&<OptionRow className={item('option-frame-limit')} label={t('settings.reduceFlash')} control={<OptionSwitch id={id('reducedFlashToggle')} label={t('settings.reduceFlash')} checked={options.th03ReducedFlash} onChange={()=>model.setOption('th03ReducedFlash',!options.th03ReducedFlash)}/>}/>}
         <OptionRow
           className={item('option-frame-limit')}
           hidden={!product.support.highRefreshRate}
@@ -335,7 +337,6 @@ export function SettingsBody({
             />
           }
         />
-        {state.gameId === 'th03' && !multiplayer && <OptionRow className={item('option-focus-hitbox')} label={t('settings.th03Focus')} control={<OptionSwitch id={id('th03FocusToggle')} label={t('settings.th03Focus')} checked={options.th03FocusEnabled} onChange={()=>model.setOption('th03FocusEnabled', !options.th03FocusEnabled)}/>}/>}
         {state.gameId === 'th03' && <OptionRow className={item('option-focus-hitbox')} label={t('settings.focusHitbox')} control={<OptionSwitch id={id('th03FocusHitboxToggle')} label={t('settings.focusHitbox')} checked={options.th03FocusPointEnabled} onChange={()=>model.setOption('th03FocusPointEnabled', !options.th03FocusPointEnabled)}/>}/>}
         <OptionRow
           className={item('option-focus-hitbox')}
@@ -391,8 +392,9 @@ export function SettingsBody({
       {display}
       {(actions.keyboard || actions.gamepad) && (
         <InputSettings
+            defaultOpen={gamePage}
           keyboard={state.gameId === 'th075' ? actions.th075Keyboard : state.gameId === 'th19' ? actions.th19Keyboard : actions.keyboard}
-          gamepad={state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad}
+          gamepad={state.gameId === 'th075' ? actions.th075Gamepad : state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad}
           th19={state.gameId === 'th19'}
           th075={state.gameId === 'th075'}
           th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}
@@ -421,7 +423,7 @@ export function SettingsBody({
         onOpenChange={(open) => setDisclosure('advanced', open)}
         bodyClassName="options-advanced-body"
       >
-        <div id={id('gameVersionOption')}>
+        <div id={id('gameVersionOption')} hidden={th128}>
           <SettingsSelect
             id={id('gameVersionSelect')}
             label={t('settings.gameVersion')}
@@ -434,36 +436,36 @@ export function SettingsBody({
             }}
           >
             <option value="original">{t('settings.version.original')}</option>
-            {state.gameId !== 'th075' && (
+            {state.gameId !== 'th075' && !th128 && (
               <option value="beauty" disabled={context.beautyInstalled === false}>
                 {t('settings.version.beauty')}
               </option>
             )}
           </SettingsSelect>
         </div>
-        <div id={id('musicOption')} hidden={!multiplayer && !availability.ogg}>
+        <div id={id('musicOption')} hidden={!multiplayer && !th128 && !availability.ogg && !availability.midi}>
           <SettingsSelect
             id={id('musicSelect')}
             label={t('settings.music')}
             aria-label={t('settings.music')}
             description={availability.audio ? undefined : t('settings.webAudioUnavailable')}
-            value={state.music}
+            value={th128 && availability.audio ? state.musicPreference : state.music}
             onChange={(event) => {
               if (isMusicMode(event.target.value)) model.setMusic(event.target.value);
             }}
           >
-            <option value="ogg-stream" disabled={!availability.ogg}>
+            {!th128 && <option value="ogg-stream" disabled={!availability.ogg}>
               {t('settings.music.oggStream')}
-            </option>
-            <option value="ogg-full" disabled={!availability.ogg}>
+            </option>}
+            <option value="ogg-full" disabled={th128 ? !availability.audio : !availability.ogg}>
               {t('settings.music.oggFull')}
             </option>
             {'sources' in product.musicRuntime && product.musicRuntime.sources.includes('akyu') && (
               <option value="ogg-akyu" disabled={!availability.ogg}>{t('settings.music.akyu')}</option>
             )}
-            <option value="midi" disabled={!availability.midi}>
+            {!th128 && <option value="midi" disabled={!availability.midi}>
               midi
-            </option>
+            </option>}
             <option value="none">{t('settings.music.none')}</option>
           </SettingsSelect>
         </div>

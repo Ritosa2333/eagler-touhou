@@ -224,6 +224,29 @@ async function shellCacheFirst(entry) {
   return deliverShell(response, entry);
 }
 
+// Deployment policy can change with the network entry while this shell stays active.
+// Keep fresh metadata separate from the immutable, hash-verified precache entries.
+async function revalidateMetadata(request) {
+  const url = new URL(request.url);
+  const relative = url.pathname.slice(scopeUrl.pathname.length);
+  const cache = await caches.open(CACHE_NAME);
+  const key = new URL(`./__site-metadata__/${relative}`, scopeUrl).href;
+  const cached = await cache.match(key) || await cache.match(new URL(relative, scopeUrl).href);
+  const headers = new Headers(request.headers);
+  if (cached?.headers.has('ETag')) headers.set('If-None-Match', cached.headers.get('ETag'));
+  else if (cached?.headers.has('Last-Modified')) headers.set('If-Modified-Since', cached.headers.get('Last-Modified'));
+  let response;
+  try {
+    response = await fetch(new Request(request, {headers, cache: 'no-store'}));
+  } catch (error) {
+    if (cached) return cached;
+    throw error;
+  }
+  if (response.status === 304 && cached) return cached;
+  if (response.ok) await cache.put(key, response.clone());
+  return response;
+}
+
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   if (event.request.url === updateStatusUrl) {
@@ -239,6 +262,11 @@ self.addEventListener("fetch", event => {
   }
   const url = new URL(event.request.url);
   if (url.origin !== scopeUrl.origin) return;
+  if (['site-manifest.json', 'host-manifest.json', 'release-catalog.json']
+      .some(path => url.pathname === new URL(path, scopeUrl).pathname)) {
+    event.respondWith(revalidateMetadata(event.request));
+    return;
+  }
   if (siteRouting && self.__EAGLER_RUNTIME_MANIFEST && url.pathname === new URL("runtime-manifest.json", scopeUrl).pathname) {
     event.respondWith((async () => {
       try {

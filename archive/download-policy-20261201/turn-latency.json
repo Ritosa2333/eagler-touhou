@@ -1,0 +1,110 @@
+{
+  "source": "local-direct",
+  "metric": "WebRTC data-channel relay echo RTT between two local peers",
+  "results": [
+    {
+      "url": "turn:218.11.5.167:3478?transport=udp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 41.9,
+      "median": 68,
+      "max": 117.4,
+      "iceRtt": 48,
+      "relayProtocol": "udp",
+      "relayAddress": "218.11.5.167"
+    },
+    {
+      "url": "turn:218.11.5.167:3478?transport=tcp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 42.6,
+      "median": 111.8,
+      "max": 349.5,
+      "iceRtt": null
+    },
+    {
+      "url": "turns:relay.touhouonline.com:8443?transport=tcp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 331.3,
+      "median": 389.9,
+      "max": 466.7,
+      "iceRtt": null
+    },
+    {
+      "url": "turn:8.130.105.151:3478?transport=udp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 48.5,
+      "median": 59.8,
+      "max": 74.7,
+      "iceRtt": 71,
+      "relayProtocol": "udp",
+      "relayAddress": "8.130.105.151"
+    },
+    {
+      "url": "turn:8.130.105.151:3478?transport=tcp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 56.5,
+      "median": 120.8,
+      "max": 150.3,
+      "iceRtt": 89,
+      "relayProtocol": "tcp",
+      "relayAddress": "8.130.105.151"
+    },
+    {
+      "url": "turn:39.106.121.158:3478?transport=udp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 48.4,
+      "median": 57.5,
+      "max": 68.7,
+      "iceRtt": 52,
+      "relayProtocol": "udp",
+      "relayAddress": "39.106.121.158"
+    },
+    {
+      "url": "turn:39.106.121.158:3478?transport=tcp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 47.4,
+      "median": 56.6,
+      "max": 64.8,
+      "iceRtt": 53,
+      "relayProtocol": "tcp",
+      "relayAddress": "39.106.121.158"
+    },
+    {
+      "url": "turn:129.211.174.65:3478?transport=udp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 44.3,
+      "median": 52.1,
+      "max": 73.7,
+      "iceRtt": 63,
+      "relayProtocol": "udp",
+      "relayAddress": "129.211.174.65"
+    },
+    {
+      "url": "turn:129.211.174.65:3478?transport=tcp",
+      "connected": true,
+      "samples": 10,
+      "lost": 0,
+      "min": 33.3,
+      "median": 46.4,
+      "max": 61.6,
+      "iceRtt": 58,
+      "relayProtocol": "tcp",
+      "relayAddress": "129.211.174.65"
+    }
+  ]
+}

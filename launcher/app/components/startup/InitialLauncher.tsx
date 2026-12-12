@@ -7,6 +7,7 @@ import { LibrarySurface } from '../launcher/LibrarySurface';
 import { LobbySurface } from '../launcher/LobbySurface';
 import { LauncherMasthead } from '../launcher/LauncherMasthead';
 import { ProfileLoading } from '../launcher/ProfileLoading';
+import { AccountPageLoading } from '../launcher/AccountPageLoading';
 import { createLibraryProducts } from '../launcher/products';
 import { LobbyRoomTools } from '../directory/LobbyRoomTools';
 import {
@@ -51,7 +52,7 @@ export function InitialLauncher() {
 function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: boolean; account: boolean }) {
   const { locale, t } = useLocale();
   const base = useHref('/');
-  const mastheadUrl = profile ? (path: string) => `${base.replace(/\/$/,'')}/${path.replace(/^\.\//,'')}` : assetUrl;
+  const mastheadUrl = (path: string) => `${base.replace(/\/$/,'')}/${path.replace(/^\.\//,'')}`;
   const masthead = (
     <LauncherMasthead
       interactive={false}
@@ -90,7 +91,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
   return account ? (
     <>
       {masthead}
-      <Suspense fallback={<main className="account-page" aria-busy="true"/>}><AccountPage /></Suspense>
+      <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
     </>
   ) : profile ? (
     <>
@@ -104,7 +105,6 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
       interactive={false}
       onSelect={inactive}
       onActivate={inactive}
-      guideHref={null}
       rankingsHref={base + TH09_RATINGS_DOCUMENT.file}
       onNetwork={inactive}
       roomTools={<LobbyRoomTools disabled />}
@@ -118,6 +118,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
   ) : (
     <LibrarySurface
       masthead={masthead}
+      homeHref={mastheadUrl(localeHome(locale))}
       products={products}
       interactive={false}
       onSelect={inactive}

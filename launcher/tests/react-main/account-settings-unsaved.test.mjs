@@ -47,7 +47,8 @@ beforeAll(async () => {
   Object.defineProperty(env.window.HTMLCanvasElement.prototype,'getContext',{configurable:true,value:function () {
     const draws = canvasDraws.get(this) ?? [];
     canvasDraws.set(this, draws);
-    return {canvas:this, clearRect(){draws.length=0;}, setTransform(){}, createLinearGradient(){return {addColorStop(){}};}, fillRect(){}, drawImage(source, ...rect){draws.push({source,rect});}};
+    return {canvas:this, clearRect(){draws.length=0;}, drawImage(source, ...rect){draws.push({source,rect});},
+      createLinearGradient(){return {addColorStop(){}};}, fillRect(){}, setTransform(){}};
   }});
   Object.defineProperty(env.window.HTMLCanvasElement.prototype,'toBlob',{configurable:true,value(callback,type){callback(new env.window.Blob([Uint8Array.of(1)],{type:type||'image/png'}));}});
   env.window.scrollTo = () => {};
@@ -73,6 +74,10 @@ beforeAll(async () => {
         }
         export function cancelAccountRequests() {}
         export function mailCaptchaError() {}
+        export const publicProfileChanged = 'account-profile-change';
+        export function notifyPublicProfileChange() {}
+        export function cachedPublicProfile() {}
+        export function subscribePublicProfile() {return () => {};}
         export async function accountRequest(path, body) {
           const request = globalThis.__accountRequest;
           if (!request) throw new Error('account request fixture is not installed');
@@ -256,22 +261,22 @@ async function waitForImageCalls(calls, count) {
   assert.equal(calls.length, count, `the selected image reached the compressor; errors=${env.errors.join('|')}; alerts=${[...env.document.querySelectorAll('[role="alert"]')].map(node=>node.textContent).join('|')}`);
 }
 
-test('cover rendering keeps the primary crop in the center and pads only outside the source', () => {
+test('cover rendering keeps the primary crop centered and fills only the unavailable sides', () => {
   const canvas = env.document.createElement('canvas');
   const cases = [
-    {width:2400, x:25, cropWidth:50, original:[0, 0, 2400, 400, 0, 0, 600, 100], padding:[]},
+    {width:2400, x:25, cropWidth:50, original:[0, 0, 2400, 400, 0, 0, 600, 100]},
     {width:2400, x:12.5, cropWidth:50, original:[0, 0, 2100, 400, 75, 0, 525, 100], padding:[[0, 0, 75, 100]]},
     {width:2400, x:37.5, cropWidth:50, original:[300, 0, 2100, 400, 0, 0, 525, 100], padding:[[525, 0, 75, 100]]},
-    {width:1600, x:12.5, cropWidth:75, original:[0, 0, 1600, 400, 100, 0, 400, 100], padding:[[0, 0, 100, 100], [500, 0, 100, 100]]},
+    {width:1600, x:12.5, cropWidth:75, original:[0, 0, 1600, 400, 100, 0, 400, 100], padding:[[0, 0, 100, 100],[500, 0, 100, 100]]},
   ];
-  for (const {width, x, cropWidth, original, padding} of cases) {
+  for (const {width, x, cropWidth, original, padding=[]} of cases) {
     const image = {naturalWidth:width, naturalHeight:400};
     owner.drawProfileCover(canvas, image, {x, y:0, width:cropWidth, height:100}, 100);
     assert.deepEqual([canvas.width, canvas.height], [600, 100]);
     const draws = canvasDraws.get(canvas);
-    assert.equal(draws.at(-1).source, image);
-    assert.deepEqual(draws.at(-1).rect, original);
-    assert.deepEqual(draws.slice(0, -1).map(draw => draw.rect), padding);
+    assert.deepEqual(draws.at(-1), {source:image, rect:original});
+    assert.ok(draws.slice(0,-1).every(draw => draw.source instanceof env.window.HTMLCanvasElement));
+    assert.deepEqual(draws.slice(0,-1).map(draw => draw.rect), padding);
   }
 });
 

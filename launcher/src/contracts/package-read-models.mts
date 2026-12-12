@@ -8,6 +8,7 @@ export interface PackageFileDeclaration {
   target: string;
   bytes?: number;
   sha256?: string;
+  parts?: {source: string; bytes: number; sha256: string}[];
   [key: string]: unknown;
 }
 
@@ -48,6 +49,8 @@ export interface PackageDescriptor {
     protocol: string;
     target: string;
     dataFile: string;
+    /** Original game archives when the game content is stored in separate files. */
+    dataFiles?: string[];
     dataLayout?: string;
     [key: string]: unknown;
   };

@@ -16,7 +16,7 @@ sha256sum --check operator-checksums.txt
 
 把 `site/` 的副本用作静态 Web 根目录。按 `services/README.md` 配置 HTTPS，需要多人时配置自己的 Relay。
 
-迁移 HTTP 浏览器数据期间使用 `services/nginx/nginx.migration-window.conf.example`，保留 HTTP `/migrate.html` 可访问并关闭 HSTS。迁移结束后，用 `services/configure-deployed-site.mjs` 移除迁移配置，切换最终 HTTPS 配置并开启一年 HSTS。
+使用 `services/nginx/nginx.final-https.conf.example` 部署 HTTPS，并开启一年 HSTS。
 
 ## 3. 验证
 

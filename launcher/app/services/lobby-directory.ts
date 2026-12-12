@@ -1,4 +1,5 @@
 import {relayFailureDetail} from './network-failure';
+import {th128RoomAvailable} from './runtime-entry-authority';
 import type {RelayAttempt} from '../../src/launcher/relay-entry-routing.mts';
 import {normalizePublicNickname} from '../../src/contracts/public-nickname.mts';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../src/launcher/multiplayer-identity.mts';
 import { buildMultiplayerDirectoryRelayUrl } from '../../src/launcher/multiplayer-relay-url.mts';
 import type { MultiplayerRoomSessionStore } from '../../src/launcher/multiplayer-room-session.mts';
+import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import { encodeRoomInvite, ROOM_INVITE_KEY } from '../../src/launcher/room-invite.mts';
 import type { UiMessageKey, UiMessageParams } from '../../src/launcher/i18n.mts';
 import { parseTh09PlayerStats, type Th09PlayerStats } from '../../src/launcher/th09-room-stats.mts';
@@ -36,6 +38,7 @@ export interface DirectorySeat {
   controlMode: ReturnType<typeof multiplayerControlMode>;
 }
 export interface DirectoryRoom {
+  roomName?: string;
   startedAt?: number;
   createdAt?: number;
   listeningTrack?: { name: string; artist: string };
@@ -63,6 +66,7 @@ export interface DirectoryMembership {
   recoveryToken: string;
 }
 export interface DirectoryForm {
+  roomName?: string;
   mode: DirectoryFormMode;
   product: MultiplayerProductId | '';
   capacity: 2 | 3;
@@ -74,10 +78,12 @@ export interface DirectoryForm {
   validationMessage: string;
 }
 export interface DirectorySnapshot {
+  roomNames?: boolean;
   products: readonly MultiplayerProductId[];
   selectedProduct: MultiplayerProductId | '';
   rooms: readonly DirectoryRoom[];
   visibleRooms: readonly DirectoryRoom[];
+  roomCounts: ReadonlyMap<string, number>;
   mine: DirectoryMembership | null;
   recovering: DirectoryMembership | null;
   supportsRecovery: boolean;
@@ -173,6 +179,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     selectedProduct: initialProduct,
     rooms: [],
     visibleRooms: [],
+    roomCounts: new Map(),
     mine: null,
     recovering: null,
     supportsRecovery: false,
@@ -332,7 +339,9 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     });
     const track = record(row.listeningTrack);
     const trackName = typeof track?.name === 'string' ? track.name.slice(0, 64).trim() : '';
+    const roomName = normalizeRoomName(row.roomName);
     return Object.freeze({
+      ...(roomName ? {roomName} : {}),
       ...(trackName ? {listeningTrack: {
         name: trackName,
         artist: typeof track?.artist === 'string' ? track.artist.slice(0, 64).trim() : '',
@@ -363,7 +372,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     loadedProduct = null;
     requestedProduct = '';
     localFiltering = options.clientSideFiltering === true;
-    publish({ connection: 'loading' });
+    publish({ connection: 'loading', roomCounts: new Map() });
     let next: DirectorySocket;
     try {
       next = options.createSocket(buildMultiplayerDirectoryRelayUrl(relay, options.memberId()));
@@ -419,8 +428,8 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         recovering = null;
         noticeText = options.translate(mine ? 'lobby.releaseChanged' : 'lobby.released');
       }
-      const candidates = message.rooms
-        .slice(0, 200)
+      const page = message.rooms.slice(0, 200);
+      const candidates = page
         .map(parseRoom)
         .filter((room): room is DirectoryRoom => room !== null);
       // Older relays may retain empty rows while a previous Runtime socket
@@ -429,9 +438,18 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       loadedProduct =
         typeof message.product === 'string' ? message.product : first ? '' : requestedProduct;
       // A capped all-games response cannot answer every per-game filter.
-      const truncatedDirectory = localFiltering && loadedProduct === '' &&
-        bounded(message.total, 100000) > candidates.length;
-      if (truncatedDirectory) localFiltering = false;
+      const reportedTotal = bounded(message.total, 100000);
+      const total = rooms.length + Math.max(0, reportedTotal - page.length);
+      const truncatedDirectory = loadedProduct === '' && reportedTotal > page.length;
+      const switchToServerFiltering = localFiltering && truncatedDirectory;
+      if (switchToServerFiltering) localFiltering = false;
+      // Product selection must not turn other games' counts into zero.
+      const roomCounts = new Map(loadedProduct ? snapshot.roomCounts : []);
+      if (loadedProduct) roomCounts.set(loadedProduct, total);
+      else if (!truncatedDirectory) {
+        for (const product of snapshot.products) roomCounts.set(product, 0);
+        for (const {product} of rooms) roomCounts.set(product, (roomCounts.get(product) ?? 0) + 1);
+      }
       if (loadedProduct === requestedFilter()) {
         clear(listTimer);
         listTimer = null;
@@ -442,11 +460,13 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         notice: noticeText,
         supportsRecovery: message.membershipRecovery === true,
         globalRoomCodes: message.globalRoomCodes === true,
+        roomNames: message.roomNames === true,
         rooms: Object.freeze(rooms),
-        total: Math.max(rooms.length, bounded(message.total, 100000) - (candidates.length - rooms.length)),
+        roomCounts,
+        total,
         connection: 'live',
       });
-      if ((first || truncatedDirectory) && requestedFilter()) refresh();
+      if ((first || switchToServerFiltering) && requestedFilter()) refresh();
     });
     next.addEventListener('close', (event) => {
       if (disposed || socket !== next) return;
@@ -484,7 +504,8 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
   }
   function formDefaults(product: MultiplayerProductId | '') {
     const policy = product ? multiplayerConfigForProduct(product) : null;
-    return { product, capacity: policy?.playerCounts[0] ?? 2, difficulty: product === 'th03mp' ? 3 : 1 } as const;
+    return { product, capacity: policy?.playerCounts[0] ?? 2,
+      difficulty: product === 'th03mp' ? 3 : Math.min(1, (policy?.difficulties.length ?? 2) - 1) } as const;
   }
   async function initialize() {
     if (bootRunning || disposed || snapshot.leaving) return;
@@ -516,6 +537,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       const products = PRODUCT_IDS.filter(
         (product): product is MultiplayerProductId =>
           isMultiplayerProductId(product) &&
+          (product !== 'th128mp' || th128RoomAvailable(manifest, options.launcherUrl())) &&
           productEnabledForBuild(product, options.testBuild === true || manifest.shared.testBuild === true) &&
           !!manifest.games[gameIdForProduct(product)]?.multiplayerRuntime,
       );
@@ -580,6 +602,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         ...snapshot.form,
         ...formDefaults(product),
         mode,
+        roomName: '',
         validationMessage: '',
       }),
     });
@@ -593,7 +616,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     patch: Partial<
       Pick<
         DirectoryForm,
-        'product' | 'capacity' | 'difficulty' | 'code' | 'visibility' | 'disableCheatMovement' | 'unrated'
+        'product' | 'capacity' | 'difficulty' | 'code' | 'visibility' | 'disableCheatMovement' | 'unrated' | 'roomName'
       >
     >,
   ) {
@@ -625,6 +648,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     if (patch.disableCheatMovement !== undefined)
       next.disableCheatMovement = patch.disableCheatMovement;
     if (patch.unrated !== undefined) next.unrated = patch.unrated;
+    if (patch.roomName !== undefined) next.roomName = patch.roomName;
     publish({ form: Object.freeze(next) });
   }
   function enterRoom(
@@ -637,6 +661,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     disableCheatMovement = false,
     spectator = false,
     unrated = false,
+    initialRoomName?: string,
   ) {
     if (disposed || snapshot.leaving || snapshot.connection !== 'live') return;
     if (snapshot.mine) {
@@ -647,6 +672,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
     options.identity.lobbyClientId(product);
     if (created)
       options.sessions.save(product, {
+        ...(initialRoomName ? {initialRoomName} : {}),
         room: {
           code,
           playerCount: playerCount || policy.playerCounts[0],
@@ -705,6 +731,9 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       return 'invalid-code';
     }
     const created = form.mode === 'create';
+    const requestedName = created ? form.roomName?.trim() : undefined;
+    const initialRoomName = normalizeRoomName(form.roomName);
+    if (requestedName && (!snapshot.roomNames || !initialRoomName)) return 'unavailable';
     if (created) {
       code = generateMultiplayerRoomCode(options.randomWord);
       while (snapshot.rooms.some((room) => (snapshot.globalRoomCodes || room.product === form.product) && room.code === code))
@@ -726,6 +755,7 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
           form.disableCheatMovement,
           false,
           form.unrated,
+          requestedName ? initialRoomName ?? undefined : undefined,
         ),
     };
     return 'close';

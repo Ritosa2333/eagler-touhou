@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {createHash,randomUUID,randomInt} from 'node:crypto';
 import {assertCliArguments} from '../testing/cli-options.mjs';
 import {runWithReport} from '../testing/cli-report.mjs';
-import {runtimeTestTargets,selectRuntimeInputs,resultCoverage,runtimeTargetKey} from './runtime-targets.mjs';
+import {runtimeTestTargets,selectRuntimeInputs,resultCoverage,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 
 const arg=(name,fallback)=>process.argv.find(v=>v.startsWith(`--${name}=`))?.slice(name.length+3)??fallback;
@@ -147,17 +147,18 @@ try{
   const progress=async(endpoint,predicate,label)=>until(async()=>{const state=await inspect(endpoint);healthy(state);return state.playback&&predicate(state)?state:null;},label);
   try{
    const localRelay=await startRelay();relay=localRelay.child;relayPort=localRelay.port;
-   await step('runtime-identity',async()=>{row.runtime={};const inventoryFile=resolve(t.runtime,'runtime-files.json');let files;
-    try{files=JSON.parse(await readFile(inventoryFile)).files;}catch(error){if(error.code!=='ENOENT')throw error;files=Object.fromEntries([t.entry,...t.files].map(name=>[name,null]));}
-    for(const [name,expected]of Object.entries(files)){const bytes=await readFile(resolve(t.runtime,name));row.runtime[name]={bytes:bytes.length,sha256:sha(bytes)};if(expected){assert.equal(sha(bytes),expected.sha256,name);assert.equal(bytes.length,expected.bytes,name);}}
+   await step('runtime-identity',async()=>{const {runtime,data,inventory}=await identifyRuntimeInputs(t);
+    Object.assign(row,{runtime,data,inventory});
    });
    browser=await launchBrowser({args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});report.browser=browser.version();
    const room=t.game+'mp-'+randomInt(1000,9999),members=[];
    for(let seat=0;seat<players;seat++){const member=randomUUID().replaceAll('-',''),client='mp_'+member;members.push({member,client,seat});
     const socket=await lobby(room,client,member,seat===0);sockets.push(socket);await send(socket,{type:'take-seat',seat,loadout:seat%PRODUCT_GAMES[t.game].multiplayer.loadouts.length},m=>m.room?.seats?.[seat]?.clientId===client);}
    await send(sockets[0],{type:'settings',playerCount:players,difficulty:1,visibility:'private',challengeMode:challenge},m=>m.room?.challengeMode===challenge);
-   for(let seat=0;seat<players;seat++)await send(sockets[seat],{type:'set-ready',ready:true},m=>m.room?.seats?.[seat]?.ready);
-   await until(()=>sockets[0].messages.at(-1)?.room?.seats.slice(0,players).every(s=>s?.ready),'all ready');
+   await step('lobby-ready',async()=>{
+    for(let seat=0;seat<players;seat++)await send(sockets[seat],{type:'set-ready',ready:true},m=>m.room?.seats?.[seat]?.ready);
+    await until(()=>sockets[0].messages.findLast(message=>message.room?.seats)?.room.seats.slice(0,players).every(s=>s?.ready),'all ready');
+   });
    const timing=PRODUCT_GAMES[t.game].multiplayer.inputTiming?.measuredStartup
      ? {adonisMode:t.game==='th15'?1:0,inputDelay:t.game==='th15'?2:0,inputDelayAuto:false,predictionReserve:2} : {};
    const started=await send(sockets[0],{type:'start',...timing},m=>m.type==='start');row.room={room,run:started.serial};

@@ -1,10 +1,10 @@
 import {loginDestination, notifyAccountChange, useAccountSession} from '../../services/account-session';
-import {accountRequest, AccountRequestError, mailCaptchaError} from '../../services/account-client';
+import {accountRequest, AccountRequestError, mailCaptchaError, accountInputError} from '../../services/account-client';
 import {Input} from '../../ui/input';
 import {Button} from '../../ui/button';
 import {FormCallout} from '../../ui/form-callout';
 import {FieldHelp} from '../../ui/field-help';
-import {Skeleton} from '../../ui/skeleton';
+import {AccountFormLoading, AccountPageFrame} from './AccountPageLoading';
 import {BookButton} from './BookButton';
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
 import {PasswordField} from './PasswordField';
@@ -12,8 +12,6 @@ import {PasswordResetForm} from './PasswordResetForm';
 import {useHref, useLocation, useNavigate, useSearchParams} from 'react-router';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {RegistrationTerms} from './RegistrationTerms';
-import backgroundUrl from '../../../public/assets/launcher-background.webp?url';
-import './account-page.css';
 import {useLocale, type UiMessageKey} from '../../i18n';
 import {LauncherBack} from './LauncherBack';
 import {localeHome} from '../../../src/launcher/i18n.mts';
@@ -26,20 +24,14 @@ export function AccountPage(props: {artworkSrc?:string}) {
   const [search] = useSearchParams();
   const resetFormVisible = state.status === 'guest' && search.get('mode') === 'reset';
   useEffect(() => {if (state.status === 'member') location.replace(loginDestination());}, [state.status]);
-  return <main className="account-page" aria-busy={state.status === 'loading'}>
-    <aside className="account-art" aria-hidden="true"><img src={props.artworkSrc ?? backgroundUrl} alt="" className="account-art-image"/></aside>
-    <section className="account-shell">
+  return <AccountPageFrame artworkSrc={props.artworkSrc} busy={state.status === 'loading'}>
       {!resetFormVisible && <div className="account-toolbar">
         <LauncherBack href={localeHome(locale)} className="launcher-mobile-back" replace returnToEntry/>
       </div>}
       {state.status === 'guest' ? <AccountForm/> : state.status === 'error' ?
         <div className="account-content"><BookButton variant="action" className="account-submit" onClick={retry}>{t('account.requestFailed')}</BookButton></div> :
-        <div className="account-content account-loading" aria-hidden="true">
-          <Skeleton className="mb-6 h-8 w-36"/>
-          <div className="grid gap-4"><Skeleton className="h-4 w-28"/><Skeleton className="h-11 w-full"/><Skeleton className="h-4 w-20"/><Skeleton className="h-11 w-full"/><Skeleton className="h-11 w-full"/></div>
-        </div>}
-    </section>
-  </main>;
+        <AccountFormLoading/>}
+  </AccountPageFrame>;
 }
 function AccountForm() {
   const {locale, t} = useLocale();
@@ -95,8 +87,8 @@ function AccountForm() {
   }, [registering, resetting]);
   useEffect(() => {if (error) messageRef.current?.focus();}, [error]);
   const errorMessage = (cause: unknown, operation: 'start' | 'resend' | 'verify' | 'login'): UiMessageKey => {
-    const captchaError = mailCaptchaError(cause);
-    if (captchaError) return captchaError;
+    const inputError = mailCaptchaError(cause) ?? accountInputError(cause);
+    if (inputError) return inputError;
     const code = cause instanceof AccountRequestError ? cause.code : '';
     const status = cause instanceof AccountRequestError ? cause.status : undefined;
     if (['USERNAME_IS_ALREADY_TAKEN', 'USERNAME_ALREADY_EXISTS'].includes(code)) return 'account.usernameInUse';

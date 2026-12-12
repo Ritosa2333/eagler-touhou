@@ -1,4 +1,5 @@
 import { RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } from "./runtime-generations.mjs";
+import {legacyPreloadPath} from './legacy-preload.mjs';
 import {
   HOST_PROTOCOL,
   isHostRuntimeFeatureId,
@@ -18,6 +19,14 @@ import {
 
 export const SITE_MANIFEST_SCHEMA = "eagler-touhou/site-manifest/1";
 export const SITE_MANIFEST_FILE = "site-manifest.json";
+export const TH128_MULTIPLAYER_PREVIEW_PROFILE = "th128-multiplayer-local-preview";
+
+/** The cooperative program is pinned separately from the single-player Runtime. */
+export function th128MultiplayerPreviewGeneration(entry: unknown): string | null {
+  if (typeof entry !== "string") return null;
+  const path = parseRuntimeGenerationPath(entry.replace(/\?hosted=1$/, ""));
+  return path?.root === "runtime/th128/multiplayer/" && path.file === "th128.html" ? path.generation : null;
+}
 
 export interface SiteGameData {
   path: string;
@@ -63,6 +72,8 @@ export interface SiteLanguageOption {
 
 export interface SiteGameManifest {
   runtime: string;
+  /** Override the shared original-data policy for this game. Import mode remains authoritative. */
+  gameDataImportOnly?: boolean;
   multiplayerRuntime?: string;
   th075MultiplayerAssets?: {path: string; sha256: string};
   gameData: SiteGameData;
@@ -72,6 +83,7 @@ export interface SiteGameManifest {
     [key: string]: unknown;
   };
   features?: HostRuntimeFeatures;
+  th128LanguagePacks?: {normal: {ja: string; lang_en?: string; 'lang_zh-hans'?: string}; multiplayer?: string};
   languageOptions?: SiteLanguageOption[];
   languages?: SiteLanguageOption[];
   offlineCompatibility?: unknown;
@@ -83,6 +95,8 @@ export interface SiteManifestShared {
   runtimeManifest?: typeof RUNTIME_MANIFEST_FILE;
   testBuild?: boolean;
   resourceMode: ResourceMode;
+  /** Require local original game data and music; fonts and translations may download. */
+  gameDataImportOnly?: boolean;
   vanillaFont?: string;
   unicodeFont?: string;
   netplayRelay?: string;
@@ -90,7 +104,6 @@ export interface SiteManifestShared {
   netplayRelayFallbacks?: string[];
   netplayTelemetry?: string;
   gameDataFallback?: { url: string; hint?: string; [key: string]: unknown };
-  originMigration?: { mode: "http-to-https" };
   [key: string]: unknown;
 }
 
@@ -159,37 +172,44 @@ function sameLanguagePack(left: SiteLanguagePack, right: SiteLanguagePack): bool
     left.runtimeVersion === right.runtimeVersion && left.files === right.files;
 }
 
-function validLanguageCatalogs(value: UnknownRecord): boolean {
+function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly string[] | null, gameId: string): boolean {
   const hasLanguages = value.languages != null;
   const hasOptions = value.languageOptions != null;
   // Development and old third-party schema-1 manifests may omit both fields.
-  if (!hasLanguages && !hasOptions) return true;
+  if (!hasLanguages && !hasOptions) return localBaseline === null;
   if (!Array.isArray(value.languages) || !Array.isArray(value.languageOptions)) return false;
 
+  const baseline = new Set(localBaseline ?? ["ja"]);
   const packaged = new Map<string, SiteLanguagePack>();
   for (const raw of value.languages) {
-    if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id || raw.id === "ja" ||
+    if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id || baseline.has(raw.id) ||
         packaged.has(raw.id) || !validLanguagePack(raw.pack)) return false;
     packaged.set(raw.id, raw.pack);
   }
 
   const selectable = new Set<string>();
-  let japanese = 0;
+  let builtIn = 0;
+  let embedded = 0;
   for (const raw of value.languageOptions) {
     if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id || selectable.has(raw.id)) return false;
     selectable.add(raw.id);
-    if (raw.id === "ja") {
+    if (baseline.has(raw.id)) {
       if (raw.pack != null) return false;
-      japanese++;
+      builtIn++;
+      continue;
+    }
+    if (gameId === "th03" && raw.pack === null && !packaged.has(raw.id) &&
+        ["lang_zh-hans", "lang_en", "lang_zh-hant"].includes(raw.id)) {
+      embedded++;
       continue;
     }
     const pack = packaged.get(raw.id);
     if (!pack || !validLanguagePack(raw.pack) || !sameLanguagePack(pack, raw.pack)) return false;
   }
-  return japanese === 1 && selectable.size === packaged.size + 1;
+  return builtIn === baseline.size && selectable.size === packaged.size + embedded + baseline.size;
 }
 
-function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMode, gameId: GameId): boolean {
+function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMode, gameId: GameId, localBaseline: readonly string[] | null): boolean {
   if (resourceMode !== RESOURCE_MODE_IMPORT && !productRequiresImport(gameId)) return true;
   const compatibility = item.offlineCompatibility;
   const gameData = item.gameData;
@@ -205,9 +225,11 @@ function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMo
     runtimeCompatibility.dataLayout === gameData.layout &&
     runtimeCompatibility.versionSource === "offline-pack" &&
     Array.isArray(requiredShared) &&
-    expectedShared.every(target => requiredShared.includes(target)) &&
+    (expectedShared.every(target => requiredShared.includes(target)) || (gameId === "th128" && requiredShared.length === 0)) &&
     languages.source === "offline-pack" &&
-    Array.isArray(languages.baseline) && languages.baseline.includes("ja");
+    Array.isArray(languages.baseline) && (localBaseline
+      ? languages.baseline.length === localBaseline.length && localBaseline.every(id => (languages.baseline as unknown[]).includes(id))
+      : languages.baseline.includes("ja"));
 }
 
 function validHostRuntimeFeatures(value: unknown): value is HostRuntimeFeatures | undefined {
@@ -216,18 +238,23 @@ function validHostRuntimeFeatures(value: unknown): value is HostRuntimeFeatures 
   return Object.entries(value).every(([key, item]) => isHostRuntimeFeatureId(key) && typeof item === "boolean");
 }
 
-function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): value is SiteGameManifest {
+function validGameFields(gameId: string, value: unknown, resourceMode: ResourceMode): value is SiteGameManifest {
   if (!isGameId(gameId) || !isRecord(value) || typeof value.runtime !== "string" || !value.runtime) return false;
+  if (value.gameDataImportOnly !== undefined && typeof value.gameDataImportOnly !== 'boolean') return false;
   const music = value.music;
   const gameData = value.gameData;
   if (!isRecord(music) || !validMidiManifest(music.midi) || !isRecord(gameData)) return false;
   const product = PRODUCT_GAMES[gameId];
+  const localBaseline = "localLanguageOptions" in product ? product.localLanguageOptions.map(option => option.id) : null;
+  if (localBaseline && productRequiresImport(gameId) && gameData.source != null) return false;
   // Multiplayer support is a product capability ceiling, not a requirement
   // that every deployment publish the multiplayer Runtime. A deployment may
   // deliberately withhold one title's MP build while keeping the ordinary
   // game available; Launcher availability is derived from this Host field.
+  if (gameId === "th128" && value.multiplayerRuntime != null && !th128MultiplayerPreviewGeneration(value.multiplayerRuntime)) return false;
   if (value.multiplayerRuntime != null &&
-      (!("multiplayerRuntime" in product) || typeof value.multiplayerRuntime !== "string" || !value.multiplayerRuntime)) return false;
+      (typeof value.multiplayerRuntime !== "string" || !value.multiplayerRuntime ||
+       !("multiplayerRuntime" in product))) return false;
   const split = value.th075MultiplayerAssets;
   if (split !== undefined && (gameId !== "th075" || resourceMode === RESOURCE_MODE_IMPORT || !value.multiplayerRuntime ||
       !isRecord(split) || typeof split.path !== "string" || typeof split.sha256 !== "string" ||
@@ -235,17 +262,29 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): 
       !split.path.endsWith("/" + split.sha256 + ".json"))) return false;
   const expectedDataPath = product.package.dataTarget.slice(1);
   const packagePointer = value.package;
+  if (productRequiresImport(gameId) &&
+      (packagePointer != null || gameData.source != null || (isRecord(music.ogg) && music.ogg.base != null))) return false;
   const validExternalPackage = resourceMode !== RESOURCE_MODE_EXTERNAL || productRequiresImport(gameId) ||
     (isRecord(packagePointer) && typeof packagePointer.revision === "string" && /^[a-f0-9]{16}$/i.test(packagePointer.revision) &&
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));
   return typeof gameData.version === "string" && SHA256_VERSION.test(gameData.version) &&
     typeof gameData.layout === "string" && SHA256_VERSION.test(gameData.layout) &&
-    gameData.path === expectedDataPath &&
+    (gameData.path === expectedDataPath || gameId === 'th075' && gameData.path === 'th075.data' || legacyPreloadPath(gameId, gameData.path)) &&
     Number.isSafeInteger(gameData.bytes) && Number(gameData.bytes) > 0 &&
     typeof gameData.sha256 === "string" && SHA256.test(gameData.sha256) &&
     validExternalPackage && validHostRuntimeFeatures(value.features) && validOggManifest(music.ogg, gameId) &&
-    validLanguageCatalogs(value) &&
-    validOfflineCompatibility(value, resourceMode, gameId);
+    validLanguageCatalogs(value, localBaseline, gameId) &&
+    validOfflineCompatibility(value, resourceMode, gameId, localBaseline);
+}
+
+function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): value is SiteGameManifest {
+  // The TH128 publication names a package while still forbidding direct DATA and music URLs.
+  if (gameId !== "th128" || !isRecord(value) || value.package == null) return validGameFields(gameId, value, resourceMode);
+  const pointer = value.package;
+  return resourceMode !== RESOURCE_MODE_IMPORT && isRecord(pointer) &&
+    typeof pointer.revision === "string" && /^[a-f0-9]{16}$/i.test(pointer.revision) &&
+    typeof pointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(pointer.descriptor) &&
+    validGameFields(gameId, {...value, package: undefined}, resourceMode);
 }
 
 function validOptionalUrl(value: unknown, protocols: ReadonlySet<string>): value is string | null | undefined {
@@ -253,14 +292,6 @@ function validOptionalUrl(value: unknown, protocols: ReadonlySet<string>): value
   if (typeof value !== "string" || !value) return false;
   try { return protocols.has(new URL(value).protocol); }
   catch { return false; }
-}
-
-function validOriginMigration(value: unknown): value is SiteManifestShared["originMigration"] {
-  return value == null || (isRecord(value) && value.mode === "http-to-https");
-}
-
-export function siteOriginMigrationAvailable(manifest: Pick<SiteManifest, "shared">, protocol: string): boolean {
-  return protocol === "https:" && manifest.shared.originMigration?.mode === "http-to-https";
 }
 
 export function validateSiteManifest(value: unknown): SiteManifest {
@@ -273,6 +304,9 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   const resourceMode = normalizeResourceMode(value.shared.resourceMode);
   if (!resourceMode) throw new Error("invalid Site Manifest resource mode");
+  if (value.shared.gameDataImportOnly !== undefined && typeof value.shared.gameDataImportOnly !== 'boolean') {
+    throw new Error('invalid Site Manifest gameDataImportOnly flag');
+  }
   if (resourceMode === RESOURCE_MODE_HOSTED &&
       (typeof value.shared.vanillaFont !== "string" || typeof value.shared.unicodeFont !== "string")) {
     throw new Error("hosted Site Manifest is missing shared fonts");
@@ -300,9 +334,6 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   if (!validOptionalUrl(value.shared.netplayTelemetry, new Set(["http:", "https:"]))) {
     throw new Error("invalid Site Manifest netplayTelemetry");
   }
-  if (!validOriginMigration(value.shared.originMigration)) {
-    throw new Error("invalid Site Manifest originMigration");
-  }
   if (value.shared.runtimeManifest != null && value.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) {
     throw new Error("invalid Site Manifest Runtime pointer");
   }
@@ -320,6 +351,19 @@ export function validateSiteManifest(value: unknown): SiteManifest {
     }
   }
   const games = value.games;
+  for (const [game, entry] of Object.entries(games)) {
+    if (!isRecord(entry)) continue;
+    if (entry.th128LanguagePacks !== undefined) {
+      const packs = entry.th128LanguagePacks;
+      const validPack = (path: unknown) => typeof path === 'string' &&
+        /^games\/th128\/languages\/[a-f0-9]{16}\/language\.package\.json$/.test(path);
+      if (game !== 'th128' || !isRecord(packs) || !isRecord(packs.normal) || !validPack(packs.normal.ja) ||
+          Object.entries(packs.normal).some(([locale, path]) => !['ja', 'lang_zh-hans', 'lang_en'].includes(locale) || !validPack(path)) ||
+          (packs.multiplayer !== undefined && !validPack(packs.multiplayer))) {
+        throw new Error("invalid TH128 cloud language publication");
+      }
+    }
+  }
   const actualGames = Object.keys(games).sort();
   if (!actualGames.length || actualGames.some(game => !isGameId(game)) ||
       actualGames.some(game => !validGame(game, games[game], resourceMode))) {

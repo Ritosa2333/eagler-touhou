@@ -1,5 +1,6 @@
 #include "../../cpp/game/ItemSpirits.hpp"
 #include "../../cpp/game/EnemyCallbacks.hpp"
+#include "../../cpp/game/BulletScene.hpp"
 #include "../../cpp/game/EnemyAnmHost.hpp"
 #include "../../cpp/game/LaserScene.hpp"
 #include "../../cpp/game/Hud.hpp"
@@ -9,6 +10,7 @@
 #include "../../cpp/game/PlayerShooting.hpp"
 #include "../../cpp/multiplayer/FrameImage.hpp"
 #include "../../cpp/multiplayer/AnmCheckpoint.hpp"
+#include "../../cpp/multiplayer/SnapshotCompare.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -439,6 +441,68 @@ void borrowed_animation_graph(){
             "reused capture has the current handles and borrowed graph");
 }
 
+void animation_draw_queue_rollback(){
+    AnmRegistry registry;
+    Rng random;
+    AnmVm embedded;
+    auto* child=registry.allocate();
+    child->visual.layer=38;
+    const auto child_handle=registry.submit(*child,4);
+    require(registry.attach(*child,embedded),"attach the laser animation");
+    child->creation_parent=&embedded;
+    require(registry.preserve_embedded_children(embedded),"preserve the retired laser root");
+    auto* frozen=child->creation_parent;
+    auto* survivor=registry.allocate();
+    survivor->visual.layer=38;
+    require(registry.submit(*survivor,4)&&registry.update(true,random,1),"queue both live animations");
+
+    multiplayer::FrameImage before,after;
+    require(registry.save_rollback(before),"capture a layer with both animations");
+    require(registry.discard(*child)&&!registry.find(child_handle),"destroy the queued child");
+    require(registry.save_rollback(after),"capture a layer awaiting compaction");
+    require(registry.allocate()==child&&registry.submit(*child),"reuse the retired draw slot");
+    require(registry.layer(38)==std::vector<AnmVm*>{survivor},"draw only the live survivor");
+
+    require(before.restore(),"restore the original draw order and frozen root");
+    require(registry.layer(38)==std::vector<AnmVm*>{child,survivor},"restore both draw slots in order");
+    require(registry.borrowed_root(*frozen)&&child->creation_parent==frozen,"restore frozen parent ownership");
+    require(registry.destroy_tree(*frozen)&&registry.layer(38)==std::vector<AnmVm*>{survivor},
+            "explicitly destroy the restored frozen tree before drawing");
+    require(after.restore()&&registry.layer(38)==std::vector<AnmVm*>{survivor},"restore and compact the deleted draw slot");
+    require(!registry.find(child_handle)&&!registry.borrowed_root(*frozen),"rollback keeps the dead child and frozen root retired");
+    require(registry.discard(*survivor)&&registry.layer(38).empty(),"remove the survivor at its restored index");
+}
+
+void animation_deletion_during_update(){
+    Rng random;
+    AnmEnvironment environment;
+    AnmManager animations(random,environment);
+    auto& registry=animations.registry;
+    auto* root=registry.allocate();
+    root->visual.render_flags|=32;
+    const auto root_handle=registry.submit(*root);
+    auto* effect=registry.allocate();
+    effect->object_host=&animations;
+    effect->geometry.gather=std::make_unique<AnmGatherEffect>();
+    registry.submit(*effect);
+    auto* child=registry.allocate();
+    const auto child_handle=registry.submit(*child);
+    require(registry.attach(*child,*root),"attach the next animation in the update queue");
+    auto* survivor=registry.allocate();
+    registry.submit(*survivor);
+    animations.effect_update=[&](AnmVm&,float){
+        require(registry.destroy_tree(*root),"immediately delete a tree pending retirement");
+        require(!registry.find(root_handle)&&!registry.find(child_handle),"remove both pending handles");
+        require(registry.allocate()==root,"reuse the immediately retired root");
+        *root=AnmVm{};
+        require(registry.submit(*root),"register the replacement animation");
+        return 0;
+    };
+    require(animations.update(false),"continue the update after deleting its next entry");
+    require(registry.count()==3&&registry.layer(0)==std::vector<AnmVm*>{effect,survivor,root},
+            "visit remaining and appended animations exactly once in queue order");
+}
+
 void animation_curve_rollback(){
     // Exercise every byte, all word alignments and both unequal directions.
     // Raw byte arrays avoid constructing an invalid bool/float representation.
@@ -460,33 +524,95 @@ void animation_curve_rollback(){
     require(multiplayer::snapshot_equal<0>(nullptr,nullptr),"empty snapshot comparison does not load");
     require(multiplayer::snapshot_equal<1>(first_bytes.data(),first_bytes.data()),"short snapshot tail matches");
     AnmVm vm;
-    vm.interpolators.mask_valid=true;
-    vm.interpolators.position.control1={1,2,3};
+    multiplayer::AnmCheckpoint::Storage first_curves;
+    multiplayer::AnmCheckpoint empty(vm,first_curves);
+    require(first_curves.curves.empty(),"unwritten interpolation stores no curve payload");
+    vm.interpolators.edit_position().control1={1,2,3};
+    vm.interpolators.advance(vm.variables,vm.visual,1);
     vm.geometry.screen_vertices.resize(2);
     vm.geometry.screen_vertices[0].color=0x80402010;
-    multiplayer::AnmCheckpoint::Cache cache;
-    multiplayer::AnmCheckpoint::Curves first_curves,second_curves,live_curves;
-    multiplayer::AnmCheckpoint first(vm,cache,first_curves);
-    const auto first_resting=cache.lock();
-    multiplayer::AnmCheckpoint identical(vm,cache,second_curves);
-    require(cache.lock()==first_resting&&second_curves.changing.empty(),"unchanged dormant curves share storage");
-    vm.interpolators.position.control1[0]=4;
-    multiplayer::AnmCheckpoint second(vm,cache,second_curves);
-    require(cache.lock()!=first_resting,"different dormant controls require separate snapshots");
-    vm.interpolators.position.begin(6,0,{1,2,3},{4,5,6});
-    vm.interpolators.invalidate();
+    multiplayer::AnmCheckpoint first(vm,first_curves);
+    require(first_curves.curves.size()==sizeof(Vec3Interpolation),"save one dormant curve exactly");
+    vm.interpolators.edit_position().control1[0]=4;
+    vm.interpolators.advance(vm.variables,vm.visual,1);
+    multiplayer::AnmCheckpoint second(vm,first_curves);
+    vm.interpolators.edit_position().begin(6,0,{1,2,3},{4,5,6});
+    vm.interpolators.edit_alpha().begin(6,0,{10},{220});
     vm.geometry.clear();
-    multiplayer::AnmCheckpoint live(vm,cache,live_curves);
-    require(live_curves.changing.size()==1,"active curves are copied into the frame");
-    first.restore(vm,cache,first_curves);
-    require(vm.interpolators.position.duration==0&&vm.interpolators.position.control1[0]==1&&
+    multiplayer::AnmCheckpoint::Storage live_curves;
+    multiplayer::AnmCheckpoint live(vm,live_curves);
+    require(live_curves.curves.size()==sizeof(Vec3Interpolation)+sizeof(AlphaInterpolation),
+            "store only the channels used by an active animation");
+    const auto position=[&]{auto copy=vm.interpolators;return copy.edit_position();};
+    const auto alpha=[&]{auto copy=vm.interpolators;return copy.edit_alpha();};
+    first.restore(vm,first_curves);
+    require(position().duration==0&&position().control1[0]==1&&alpha().duration==0&&
+            !vm.interpolators.needs_advance()&&
             vm.geometry.screen_vertices[0].color==0x80402010,"restore dormant controls and geometry");
-    live.restore(vm,cache,live_curves);
-    require(vm.interpolators.position.duration==6&&!vm.interpolators.mask_valid&&vm.geometry.screen_vertices.empty(),
+    live.restore(vm,live_curves);
+    require(position().duration==6&&alpha().end[0]==220&&vm.interpolators.needs_advance()&&vm.geometry.screen_vertices.empty(),
             "restore pending interpolation and cleared geometry");
-    second.restore(vm,cache,second_curves);
-    require(vm.interpolators.position.duration==0&&vm.interpolators.position.control1[0]==4,
+    vm.interpolators.advance_cached(vm.variables,vm.visual,6);
+    require(!vm.interpolators.needs_advance()&&vm.variables.position.x==4&&vm.visual.color>>24==220,
+            "advance restored curves through expiry");
+    second.restore(vm,first_curves);
+    require(position().duration==0&&position().control1[0]==4&&alpha().end[0]==0,
             "restore a separate dormant snapshot after changing branches");
+    empty.restore(vm,first_curves);
+    require(position().control1[0]==0&&alpha().end[0]==0,"erase channels created on an abandoned branch");
+
+    auto& channels=vm.interpolators;
+    channels.edit_position().control2[0]=1;
+    channels.edit_color().control2[0]=2;
+    channels.edit_alpha().control2[0]=3;
+    channels.edit_scale().control2[0]=4;
+    channels.edit_secondary_scale().control2[0]=5;
+    channels.edit_uv_scale().control2[0]=6;
+    channels.edit_rotation().control2[0]=7;
+    channels.edit_angle().control2[0]=8;
+    channels.edit_secondary_color().control2[0]=9;
+    channels.edit_secondary_alpha().control2[0]=10;
+    channels.edit_uv_x().control2[0]=11;
+    channels.edit_uv_y().control2[0]=12;
+    multiplayer::AnmCheckpoint all(vm,first_curves);
+    channels={};
+    all.restore(vm,first_curves);
+    auto restored=channels;
+    require(restored.edit_position().control2[0]==1&&restored.edit_color().control2[0]==2&&
+            restored.edit_alpha().control2[0]==3&&restored.edit_scale().control2[0]==4&&
+            restored.edit_secondary_scale().control2[0]==5&&restored.edit_uv_scale().control2[0]==6&&
+            restored.edit_rotation().control2[0]==7&&restored.edit_angle().control2[0]==8&&
+            restored.edit_secondary_color().control2[0]==9&&restored.edit_secondary_alpha().control2[0]==10&&
+            restored.edit_uv_x().control2[0]==11&&restored.edit_uv_y().control2[0]==12,
+            "restore distinct controls from every packed channel");
+
+    vm.geometry.clear();
+    vm.geometry.trail=std::make_unique<AnmTrail>();
+    vm.geometry.allocation_bytes=sizeof(AnmTrail);
+    vm.geometry.trail->age.set(23);
+    vm.geometry.trail->points[22]={12,34};
+    vm.geometry.trail->colors[22]=0x80402010;
+    multiplayer::AnmCheckpoint::Storage trail_storage;
+    multiplayer::AnmCheckpoint trail(vm,trail_storage);
+    auto* live_trail=vm.geometry.trail.get();
+    live_trail->age.set(45);
+    live_trail->colors[22]=0xff123456;
+    multiplayer::AnmCheckpoint later_trail(vm,trail_storage);
+    trail.restore(vm,trail_storage);
+    require(vm.geometry.trail.get()==live_trail&&live_trail->age.current==23&&
+            live_trail->points[22].x==12&&live_trail->points[22].y==34&&
+            live_trail->colors[22]==0x80402010&&vm.geometry.allocation_bytes==sizeof(AnmTrail),
+            "restore packed trail history in its existing live allocation");
+    first.restore(vm,first_curves);
+    require(!vm.geometry.trail&&vm.geometry.screen_vertices.size()==2,
+            "restore complex geometry over a packed trail");
+    later_trail.restore(vm,trail_storage);
+    require(vm.geometry.trail&&vm.geometry.trail->age.current==45&&
+            vm.geometry.trail->colors[22]==0xff123456&&vm.geometry.screen_vertices.empty(),
+            "restore a different packed trail over complex geometry");
+    live.restore(vm,live_curves);
+    require(!vm.geometry.trail&&!vm.geometry.allocation_bytes,
+            "restore empty geometry over a packed trail");
 }
 
 void animation_page_rollback(){
@@ -670,6 +796,103 @@ void immutable_bullet_program(){
     require(later.restore()&&bullets.active(pristine),"adjacent bullet capture survives buffer reuse");
     require(free_image.restore()&&!bullets.active(pristine)&&bullets.first_free()==pristine,
             "reused bullet capture restores the latest free-list head");
+    later.clear();
+    free_image.clear();
+    bullets.draw_groups[2]={a,b};
+    bullets.save_rollback(free_image);
+    // A mutable access to a recycled slot must fork the free image even
+    // when its links did not change. The first capture retains its data.
+    const auto saved_grace=bullets.state(pristine)->offscreen_grace;
+    bullets.state(pristine)->offscreen_grace=77;
+    bullets.draw_groups[2]={b,a};
+    bullets.save_rollback(later);
+    require(free_image.restore()&&bullets.state(pristine)->offscreen_grace==saved_grace&&
+            bullets.draw_groups[2]==std::vector<u32>{a,b},
+            "restore idle projectile data and original drawing order");
+    require(later.restore()&&bullets.state(pristine)->offscreen_grace==77&&
+            bullets.draw_groups[2]==std::vector<u32>{b,a},
+            "restore a newer free image with identical links and edited state");
+}
+
+void frame_image_storage(){
+    // Force the typed save to spill beyond the small arena and put a
+    // resource-owning callable behind it with a stricter alignment.
+    struct alignas(64) Lease {
+        std::shared_ptr<unsigned> value;
+        bool operator()()const{
+            return reinterpret_cast<std::uintptr_t>(this)%alignof(Lease)==0&&*value==7;
+        }
+    };
+    std::array<unsigned,8192> value{};
+    auto resource=std::make_shared<unsigned>(7);
+    std::weak_ptr<unsigned> lifetime=resource;
+    multiplayer::FrameImage first,second;
+    value.back()=31;first.save(value);first.restore_with(Lease{resource});
+    value.back()=55;second.save(value);second.restore_with(Lease{resource});
+    resource.reset();
+
+    require(first.restore()&&value.back()==31,"restore spilled rollback values and aligned action");
+    first.clear();
+    require(!lifetime.expired()&&second.restore()&&value.back()==55,"clearing an image preserves another image's lease");
+    second.clear();
+    require(lifetime.expired(),"destroy all frame-owned actions before releasing the arena");
+    value.back()=72;first.save(value);value.back()=0;
+    require(first.restore()&&value.back()==72,"reuse an image after clearing its storage");
+}
+
+void sparse_bullet_visual_rollback(){
+    struct Host final:BulletSceneHost{
+        PlayerCollision collision;
+        const PlayerCollision& player_collision()const noexcept override{return collision;}
+        void hit()override{}
+        void sound(i32)override{}
+        void cancellation_effect(i32,const Vec3&,const Vec3&)override{}
+        void graze_spark(const Vec3&)override{}
+        void graze()override{}
+        void graze_resonance(float)override{}
+        void item(i32,const Vec3&,float,float)override{}
+    } host;
+    Rng game,visual;
+    AnmResource resource;
+    BulletScene scene(host,game,visual);
+    multiplayer::FrameImage::BufferPool buffers;
+    multiplayer::FrameImage older,newer;
+    older.use_buffer_pool(buffers);
+    newer.use_buffer_pool(buffers);
+
+    auto* first=scene.visual(23);
+    first->resource=&resource;
+    first->body.visual.color=0xaa223344;
+    scene.save_rollback(older);
+    first=scene.visual(23);
+    first->body.visual.color=0xff876543;
+    auto* second=scene.visual(1900);
+    second->resource=&resource;
+    second->body.variables.integers[0]=17;
+    scene.save_rollback(newer);
+
+    require(older.restore()&&first->body.visual.color==0xaa223344&&!second->resource,
+        "restore earlier bullet visuals and forget slots first touched by the later timeline");
+    require(newer.restore()&&first->body.visual.color==0xff876543&&second->resource==&resource&&
+        second->body.variables.integers[0]==17,"restore a newer bullet visual after forgetting its slot");
+    older.clear();
+    scene.reset();
+    scene.save_rollback(older);
+    require(newer.restore()&&second->body.variables.integers[0]==17,
+        "live bullet image survives reused snapshot storage");
+    require(older.restore()&&second->resource==&resource&&second->body.variables.integers[0]==0,
+        "reset keeps bound resource while clearing the body");
+    older.clear();
+    newer.clear();
+    // An isolated capture can reuse both idle slots after the earlier
+    // images have been destroyed. Accessing one slot forks just its body.
+    scene.save_rollback(older);
+    scene.visual(1900)->body.variables.integers[0]=37;
+    scene.save_rollback(newer);
+    require(older.restore()&&second->body.variables.integers[0]==0,
+        "editing idle geometry does not alter an earlier isolated capture");
+    require(newer.restore()&&second->body.variables.integers[0]==37,
+        "restore edited idle geometry after changing branches");
 }
 
 void logical_animation_draw(){
@@ -731,6 +954,17 @@ void logical_animation_draw(){
     require(renderer.draw(presented)==0,"local hitbox stays visible");
     renderer.flush();
     require(device.first_color>>24==255,"local alpha is unchanged");
+
+    AnmVm gauge;
+    gauge.visual.flags=(20u<<25)|3;
+    gauge.visual.sprite_size={112.f,8.f};
+    gauge.visual.color=0x19ff4040;
+    require(renderer.draw(gauge)==0&&device.first_color==0x19ff4040,"player gauge keeps original fade");
+    renderer.opening_roaring_fill=&gauge;
+    require(renderer.draw(gauge)==0&&device.first_color==0x80ff4040,"spectator gauge is readable during startup");
+    require(gauge.visual.color==0x19ff4040&&gauge.visual.sprite_size.x==112.f,"presentation leaves the gauge state intact");
+    gauge.visual.color=0xc8ff4040;
+    require(renderer.draw(gauge)==0&&device.first_color==0xc8ff4040,"spectator gauge keeps higher animation alpha");
 
     presented.hud_viewer=0;
     presented.pilot_effect=true;
@@ -930,12 +1164,16 @@ int main(int argc, char** argv) {
     all_player_shot_effects(asset);
     shared_otter_barriers(asset);
     borrowed_animation_graph();
+    animation_draw_queue_rollback();
+    animation_deletion_during_update();
     animation_page_rollback();
     animation_curve_rollback();
     recycled_item_rollback();
     animation_page_order();
     spell_record_rollback();
     immutable_bullet_program();
+    frame_image_storage();
+    sparse_bullet_visual_rollback();
     logical_animation_draw();
     laser_restore(asset);
     room_hud(asset);

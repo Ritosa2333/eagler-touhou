@@ -66,7 +66,6 @@ const entries = [
   // Origin migration must always use the current network document. Caching it
   // in the App Shell could leave either side of a cutover on stale protocol
   // code even when the server correctly marks the page for revalidation.
-  ['migrate.html', false],
   ['legacy-mount-retirement-sw.js', false],
   ['runtime-program-sw.js', false],
   // Bounded read-only compatibility for previously published game packs and
@@ -92,6 +91,10 @@ const entries = [
   ['vendor/webaudio-tinysynth.LICENSE', false],
   ['assets/touch-rotate-landscape.webp', true],
   ['assets/launcher-background.webp', true],
+  ['assets/launcher-wordmark-dark.png', false],
+  ['assets/launcher-wordmark-light.png', false],
+  ['assets/launcher-wordmark.svg', false],
+  ['assets/launcher-loading.svg', true],
   ['assets/room-caret-left.svg', true],
   ['assets/room-caret-right.svg', true],
   ['assets/room-copy.svg', true],
@@ -183,3 +186,8 @@ export const HOST_SITE_ARTWORK_FILES = Object.freeze([
   'pwa/icon-maskable-512.png',
   'pwa/apple-touch-icon.png',
 ]);
+
+/** Host branding is assembled after the frontend's Vite graph is built. */
+export function isHostSiteArtworkLink(rel, path) {
+  return rel === 'apple-touch-icon' && path.startsWith('assets/') && HOST_SITE_ARTWORK_FILES.includes(path.slice('assets/'.length));
+}

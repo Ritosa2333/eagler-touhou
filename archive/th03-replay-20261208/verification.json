@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-08",
+  "game": "th03mp",
+  "scenario": "Two browser players select Reimu, wait, then surrender through the mobile Escape menu",
+  "sizeComparison": {
+    "frames": 5991,
+    "seconds": 106.1798504697757,
+    "legacyBytes": 456244,
+    "compressedBytes": 1058,
+    "nativeDocumentBytes": 1986,
+    "identicalDecodedData": true
+  },
+  "browserAcceptance": {
+    "newRecordingBytes": 569,
+    "newFormat": "TH03R002",
+    "newRecordingPlaybackAndRewind": true,
+    "legacyRecordingPlaybackAndRewind": true,
+    "inGameFlashingToggle": true,
+    "otherPlayerPreferenceUnaffected": true,
+    "mobileEscapeSurrender": true,
+    "finalRoomScore": "0:1"
+  },
+  "th075": {
+    "language": "lang_zh-hans",
+    "chineseDialogueRendered": true,
+    "audioReady": true,
+    "audioContext": "running",
+    "musicEnabled": true,
+    "runtimeErrors": []
+  },
+  "regression": {
+    "th03TestsPassed": 99,
+    "settingsTestsPassed": 26,
+    "runtimeServiceTestsPassed": 58,
+    "nativeBombScenarios": 11,
+    "nativeAudioStateAndReplayUnchanged": true
+  }
+}

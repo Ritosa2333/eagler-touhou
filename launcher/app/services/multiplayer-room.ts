@@ -1,4 +1,6 @@
+import {competitionForProduct,normalizeMatch} from '../../../common/contracts/competition.mjs';
 import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from '../../src/launcher/pc98-initial-stock.mts';
+import {validTh128FreezeMotivationMultiplier} from '../../src/launcher/th128-freeze-motivation.mts';
 import {relayFailureDetail} from './network-failure';
 import {AccountRequestError, accountRequest} from './account-client';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../src/launcher/th19-versus-rules.mts';
@@ -25,6 +27,7 @@ import {
   type MultiplayerPreferenceStore,
 } from '../../src/launcher/multiplayer-preferences.mts';
 import type { MultiplayerRoomSessionStore } from '../../src/launcher/multiplayer-room-session.mts';
+import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {
   buildMultiplayerLobbyRelayUrl,
   buildMultiplayerGameplayRelayUrl,
@@ -35,7 +38,7 @@ import {
 } from '../../src/launcher/multiplayer-runtime-options.mts';
 import { recommendMultiplayerInputTiming } from '../../src/launcher/multiplayer-input-timing.mts';
 import {th09CharacterLoadout} from '../../src/launcher/th09-room-stats.mjs';
-import {th09RatingSettled} from './th09-ratings';
+import {ratingSettled,ratingGameForProduct} from '../models/competitive-games';
 import {
   parseMeasuredNetplayTiming,
   resolveAdonisPredictionReserve,
@@ -67,6 +70,8 @@ export interface RoomPreparationProgress extends MultiplayerResourceProgress {
   title?: string;
 }
 export interface RoomOwnerSnapshot {
+  roomNames?: boolean;
+  roomNameStatus?: RoomNameStatus | null;
   product: MultiplayerProductId | null;
   room: Readonly<MultiplayerRoomState> | null;
   epoch: number;
@@ -96,6 +101,7 @@ export interface RoomOwnerSnapshot {
   canNudge?: boolean;
   localClientId: string;
 }
+type RoomNameStatus = 'reviewing' | 'saved' | 'approved' | 'rejected' | 'invalid' | 'unavailable' | 'rate-limited';
 export interface RoomOperationContext {
   product: MultiplayerProductId;
   roomCode: string;
@@ -106,6 +112,7 @@ export interface RoomOperationContext {
 export interface RoomLaunchContext extends RoomOperationContext {
   runtimeOptions: MultiplayerRuntimeOptions;
   snapshot: RoomOwnerSnapshot;
+  restarting?: boolean;
 }
 export interface MultiplayerRoomPorts {
   identity: MultiplayerIdentityStore;
@@ -114,6 +121,8 @@ export interface MultiplayerRoomPorts {
   memberId(): string;
   createSocket(url: string): RoomSocket;
   relayUrl(product: MultiplayerProductId): string;
+  /** Local TH128 room availability must come from this document's validated Host. */
+  th128LocalRoomAvailable?(): boolean;
   settings(): RoomSettingsInput;
   setMovementMode(mode: 'touch' | 'joystick'): void;
   decisions: DecisionStore;
@@ -202,13 +211,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     spectatorResumeSerial = 0;
   let resourceRetrySpectatorSerial = 0;
   let appliedStartSerial = 0;
+  let pendingRestartSerial = 0;
+  let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelSpectatorRetry() {
     if (spectatorRetryTimer !== null) cancel(spectatorRetryTimer);
     spectatorRetryTimer = null;
   }
+  function spectatorFollowsRestart() {
+    return launchedSpectatorSerial > 0 && room?.restartFrom === launchedSpectatorSerial;
+  }
   function retrySpectatorAdmission() {
-    if (spectatorRetryTimer !== null || ports.isLaunched()) return;
+    if (spectatorRetryTimer !== null || ports.isLaunched() && !spectatorFollowsRestart()) return;
     const ownedEpoch = epoch;
     spectatorRetryTimer = later(() => {
       spectatorRetryTimer = null;
@@ -223,6 +237,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
+  let restartVoteSupported = false;
   let unsubscribeRoomReturn: (() => void) | null = null;
   let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; sentSocket: RoomSocket | null} | null = null;
   function clearRoomReturn() {
@@ -244,6 +259,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     reportedResourceKey = '',
     lastActivity = 0;
   const state = {
+    roomNames: false,
+    roomNameStatus: null as RoomNameStatus | null,
     fromDirectory: false,
     connected: false,
     connectionDetail: undefined as string | undefined,
@@ -268,12 +285,15 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     preferTurn: ports.preferences.preferTurn(),
   };
   let snapshot: RoomOwnerSnapshot;
+  let initialRoomName: string | undefined;
   const policy = () => (product ? multiplayerConfigForProduct(product) : null);
+  const productAuthorized = (value: MultiplayerProductId) => value !== 'th128mp' || ports.th128LocalRoomAvailable?.() === true;
   const ownerLocal = () => room?.synced === true && state.seat === 0;
   const current = (value: number) => !disposed && epoch === value && room !== null;
   function persist() {
     if (!product || !room) return;
     ports.sessions.save(product, {
+      ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: room.code,
         playerCount: room.playerCount,
@@ -285,6 +305,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         disableCheatMovement: room.disableCheatMovement,
         unrated: room.unrated,
         disableLocalChargePriority: room.disableLocalChargePriority,
+        reworkPoFV: room.reworkPoFV,
         disableFocus: room.disableFocus,
         rapidFire: room.rapidFire,
         showHitboxes: room.showHitboxes,
@@ -475,7 +496,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:room.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:room.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
       visibility: room.visibility || 'public',
       disableCheatMovement: !!room.disableCheatMovement,
-      ...(product === 'th09mp' ? {disableLocalChargePriority:!!room.disableLocalChargePriority} : {}),
+      ...(product === 'th09mp' ? {disableLocalChargePriority:!!room.disableLocalChargePriority, reworkPoFV:room.reworkPoFV === true} : {}),
       ...(product === 'th03mp' ? {disableFocus:room.disableFocus !== false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus === true,rapidFire:room.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
       ...(product === "th15mp"
@@ -500,20 +521,27 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       loadouts: config.loadouts,
       inputTiming: config.inputTiming,
     });
-    if (!normalized || product!=='th19mp'&&normalized.th19Rules!==undefined) return;
+    if (!normalized || product!=='th19mp'&&normalized.th19Rules!==undefined || product!=='th128mp'&&(normalized.randomCirnoPalette!==undefined||normalized.freezeMotivationMultiplier!==undefined)) return;
+    if (config.gameplay !== 'cooperative') {
+      normalized.restartAvailable = false;
+      normalized.restartVote = null;
+    }
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
       state.timingChoice = normalized.timingChoice;
       state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && normalized.adonisMode !== 1;
     }
     Object.assign(room, normalized, {
+      roomName: normalizeRoomName(record(value)?.roomName),
+      restartVoteDeadline: normalized.restartVote ? Date.now() + normalized.restartVote.remainingMs : undefined,
       synced: true,
       connection: 'connected',
       challengeMode: normalized.challengeMode ?? false,
+      ...(product==='th128mp'?{randomCirnoPalette:normalized.randomCirnoPalette,freezeMotivationMultiplier:normalized.freezeMotivationMultiplier}:{}),
       challengeKeepBullets: normalized.challengeKeepBullets,
       ...(product==='th19mp'?{th19Rules:[...(normalized.th19Rules??TH19_VERSUS_RULES)]}:{}),
       ...((product==='th05mp'||isPc98StockProduct(product))?{initialSpares:normalized.initialSpares??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,initialBombs:normalized.initialBombs??(isPc98StockProduct(product)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
-      ...(product === 'th09mp' ? {disableLocalChargePriority:normalized.disableLocalChargePriority ?? false} : {}),
+      ...(product === 'th09mp' ? {disableLocalChargePriority:normalized.disableLocalChargePriority ?? true, reworkPoFV:normalized.reworkPoFV === true} : {}),
       ...(product === 'th03mp' ? {disableFocus:normalized.disableFocus !== false,showHitboxes:normalized.showHitboxes===true} : product === 'th02mp' ? {disableFocus:normalized.disableFocus === true,rapidFire:normalized.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:normalized.ballCount ?? 2} : {}),
       prankMode: false,
@@ -547,10 +575,19 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     publish();
     if (state.preparation) reportProgress(state.preparation);
+    // Older Relays keep a terminal result for five seconds and discard requests during that interval.
+    const retry = retryAfterResult;
+    if (retry) {
+      const sameSeat = socket === retry.socket && state.startSerial === retry.serial && state.seat === retry.seat;
+      if (!sameSeat || !room.restartAvailable || normalized.restartVote?.id !== retry.id) {
+        retryAfterResult = null;
+        if (sameSeat && !normalized.restartVote) requestRestart(undefined, retry.serial);
+      }
+    }
     if (movementChanged && state.seat != null) void ensureMovementAllowed();
   }
   function connect(reconnecting = false) {
-    if (!room || !product || stopped || disposed) return;
+    if (!room || !product || !productAuthorized(product) || stopped || disposed) return;
     const ownedRoom = room,
       ownedEpoch = epoch;
     clientId = ports.identity.lobbyClientId(product);
@@ -566,6 +603,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         disableCheatMovement: room.disableCheatMovement,
         unrated: room.unrated,
         disableLocalChargePriority: room.disableLocalChargePriority,
+        reworkPoFV: room.reworkPoFV,
         disableFocus: room.disableFocus,
         rapidFire: room.rapidFire,
         showHitboxes: room.showHitboxes,
@@ -697,14 +735,22 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         }
         return;
       }
-      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating'].includes(String(message.type))) {
+      if(message.type==='competition-replay-upload'){
+        if(!Number.isSafeInteger(message.serial)||Number(message.serial)>state.startSerial||message.game!==competitionForProduct(product))return;
+        void ports.runtime?.()?.requestReplayUpload(message).then(receipt=>{
+          if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
+        }).catch(()=>{});return;
+      }
+      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
-        if (message.type === 'th09-rating' && typeof window !== 'undefined') window.dispatchEvent(new Event(th09RatingSettled));
+        if ((message.type === 'th09-rating'||message.type==='competition-rating') && typeof window !== 'undefined') {
+          const game=ratingGameForProduct(product);if(game)window.dispatchEvent(new Event(ratingSettled(game)));
+        }
         return;
       }
       if (message.type === 'room-product' && ports.routes.switchProduct && room &&
           message.code === room.code && typeof message.product === 'string' &&
-          isMultiplayerProductId(message.product) && message.product !== product) {
+          isMultiplayerProductId(message.product) && productAuthorized(message.product) && message.product !== product) {
         ports.identity.retainLobbyClientId(message.product, clientId);
         preparation?.controller.abort();
         ports.releasePreparedResources?.();
@@ -716,6 +762,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'state') {
+        if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
         if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
           accountIdentityRequested = true;
           requestAccountIdentity(message.accountChallenge);
@@ -728,6 +775,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           state.controlModesSupported = true;
         if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
         if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
+        if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
         intent = 'join';
         ports.routes.settleInvite();
         const probe = record(message.roomProbe);
@@ -735,14 +783,23 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           void ports.network.receive({ type: 'room-probe-config', iceServers: probe.iceServers });
         state.startSerial = Math.max(state.startSerial, Number(record(message.room)?.startSerial) || 0);
         applySnapshot(message.room);
+        if (initialRoomName && ownerLocal() && room?.phase === 'lobby' && state.roomNames) {
+          const name = initialRoomName;
+          initialRoomName = undefined;
+          persist();
+          setRoomName(name);
+        }
         reportRoomReturn();
-        if (reconnecting && product === 'th075mp' && state.seat == null && state.spectatorRequested &&
-            !room?.spectators?.some(spectator => spectator.clientId === clientId)) {
+        if (reconnecting && state.seat == null && state.spectatorRequested &&
+            (spectatorFollowsRestart() || product === 'th075mp' &&
+             !room?.spectators?.some(spectator => spectator.clientId === clientId))) {
           send({type:'spectate',name:state.displayName});
         }
         // Reconnecting players may have missed the one-shot start message.
         // A spectator still needs explicit admission before loading its stream.
-        if (room?.phase === 'starting' && state.seat != null) void launch(state.startSerial);
+        if (state.seat != null && room?.restartFrom && room.restartFrom === appliedStartSerial)
+          queueRestart(state.startSerial);
+        else if (room?.phase === 'starting' && state.seat != null) void launch(state.startSerial);
         if (autoSeat) {
           autoSeat = false;
           const empty = room?.seats?.slice(0, room.playerCount).findIndex((seat) => !seat) ?? -1;
@@ -751,22 +808,30 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           // directory spectator rows already carry the observer intent.
           else if (state.seat == null && room && product !== 'th09mp') spectate();
         }
+      } else if (message.type === 'room-name-status') {
+        const status = message.status as RoomNameStatus;
+        if (!['reviewing','saved','approved','rejected','invalid','unavailable','rate-limited'].includes(status)) return;
+        state.roomNameStatus = status;
+        publish();
       } else if (message.type === 'start') {
-        applySnapshot(message.room);
         const serial = Number(message.serial) || 0;
         if (Number.isInteger(serial) && serial > 0 && serial >= state.startSerial) {
           state.startSerial = serial;
-          publish();
+          applySnapshot(message.room);
           // TH075 starts its confirmed input stream after calibration. Observers
           // enter when the Relay publishes the stream and explicitly admits them.
-          if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) void launch(serial);
+          if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
+            if (room?.restartFrom) queueRestart(serial);
+            else void launch(serial);
+          }
         }
       } else if (message.type === 'spectator-start') {
         cancelSpectatorRetry();
         applySnapshot(message.room);
         state.startSerial = Math.max(state.startSerial, Number(message.serial) || 0);
         publish();
-        if (state.spectatorRequested && !ports.isLaunched()) void launch();
+        if (state.spectatorRequested && room?.restartFrom) queueRestart(state.startSerial);
+        else if (state.spectatorRequested && !ports.isLaunched()) void launch();
       } else if (message.type === 'spectator-waiting') {
         applySnapshot(message.room);
         if (room?.spectatorTimeline && state.spectatorRequested) retrySpectatorAdmission();
@@ -839,6 +904,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('error', () => {});
   }
   function resetRoom() {
+    initialRoomName = undefined;
+    state.roomNames = false;
+    state.roomNameStatus = null;
     clearRoomReturn();
     state.connectionDetail = undefined;
     settingsReloadPending = false;
@@ -860,6 +928,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.spectatorRequested = false;
     state.roomSettingsOpen = false;
     state.startSerial = 0;
+    pendingRestartSerial = 0;
+    retryAfterResult = null;
+    restartVoteSupported = false;
     appliedStartSerial = 0;
     launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
     state.launchBusy = false;
@@ -881,7 +952,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const code = normalizeRoomCode(invite?.r);
     if (!invite || !code || (!selectedProduct && !isMultiplayerProductId(invite.g))) return false;
     const restoredProduct = selectedProduct ?? invite.g;
-    if (!isMultiplayerProductId(restoredProduct)) return false;
+    if (!isMultiplayerProductId(restoredProduct) || !productAuthorized(restoredProduct)) return false;
     if (room && product === restoredProduct && room.code === code) return true;
     // Read the saved room before retiring a previous lifetime.
     const config = multiplayerConfigForProduct(restoredProduct)!;
@@ -899,6 +970,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const spectatorEntry = intent === 'join' && invite.s === true;
     autoSeat = state.fromDirectory && intent === 'join' && !spectatorEntry;
     const created = state.fromDirectory && intent === 'create';
+    initialRoomName = created ? saved?.initialRoomName : undefined;
     const requestedCount = invite.p;
     room = {
       code,
@@ -911,12 +983,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         saved?.room.difficulty ??
         (created
           ? Math.max(0, Math.min(config.difficulties.length - 1, Math.trunc(invite.d ?? (product === 'th03mp' ? 3 : 0))))
-          : product === 'th03mp' ? 3 : 1),
+          : product === 'th03mp' ? 3 : Math.min(1, config.difficulties.length - 1)),
       created: created || !!saved?.room.created,
       visibility: saved?.room.visibility ?? (invite.v === 'private' ? 'private' : 'public'),
       disableCheatMovement: saved?.room.disableCheatMovement ?? invite.c === true,
       ...(product === 'th09mp' && (saved?.room.unrated ?? invite.u) ? {unrated: true} : {}),
-      ...(product === 'th09mp' ? {disableLocalChargePriority:saved?.room.disableLocalChargePriority ?? (!saved && intent === 'create')} : {}),
+      ...(product === 'th09mp' ? {disableLocalChargePriority:saved?.room.disableLocalChargePriority ?? true, reworkPoFV:saved?.room.reworkPoFV === true} : {}),
       ...(product === 'th03mp' ? {disableFocus:saved?.room.disableFocus ?? true,showHitboxes:saved?.room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:saved?.room.disableFocus === true,rapidFire:saved?.room.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:saved?.room.ballCount ?? 2} : {}),
       chapterThreshold: saved?.room.chapterThreshold,
@@ -943,7 +1015,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   function enterRoom(nextProduct: MultiplayerProductId, codeInput: string, created: boolean) {
     const code = normalizeRoomCode(codeInput);
-    if (!code || !isMultiplayerProductId(nextProduct)) return;
+    if (!code || !isMultiplayerProductId(nextProduct) || !productAuthorized(nextProduct)) return;
     resetRoom();
     hydrateProduct(nextProduct);
     stopped = false;
@@ -955,7 +1027,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     room = {
       code,
       playerCount: policy()!.playerCounts[0],
-      difficulty: nextProduct === 'th03mp' ? 3 : 1,
+      difficulty: nextProduct === 'th03mp' ? 3 : Math.min(1, policy()!.difficulties.length - 1),
       ...(nextProduct === 'th03mp' ? {disableFocus:true,showHitboxes:false} : nextProduct === 'th02mp' ? {disableFocus:false,rapidFire:true} : {}),
       created,
       ...(created && nextProduct === 'th09mp' ? {disableLocalChargePriority: true} : {}),
@@ -1149,12 +1221,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       publish();
     }
   }
+  function setRoomName(name: string | null) {
+    if (!ownerLocal() || room?.phase !== 'lobby' || !state.roomNames) return;
+    const normalized = normalizeRoomName(name);
+    if (name !== null && !normalized) return;
+    send({type:'set-room-name', roomName:normalized});
+  }
   function setRoomSettings(
     patch: Partial<
       Pick<
         MultiplayerRoomState,
-        | 'playerCount' | 'difficulty' | 'visibility' | 'disableCheatMovement' | 'challengeMode' | 'challengeKeepBullets' | 'disableLocalChargePriority' | 'unrated'
-        | 'disableFocus' | 'rapidFire' | 'showHitboxes' | 'ballCount'
+        | 'playerCount' | 'difficulty' | 'visibility' | 'disableCheatMovement' | 'challengeMode' | 'challengeKeepBullets' | 'disableLocalChargePriority' | 'reworkPoFV' | 'unrated'
+        | 'disableFocus' | 'rapidFire' | 'showHitboxes' | 'ballCount' | 'randomCirnoPalette' | 'freezeMotivationMultiplier'
         | "chapterThreshold"
         | 'initialSpares' | 'initialBombs' | 'th19Rules'
       >
@@ -1168,16 +1246,21 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       (patch.visibility !== undefined ||
         patch.disableCheatMovement !== undefined ||
         patch.disableLocalChargePriority !== undefined ||
+        patch.reworkPoFV !== undefined ||
         patch.disableFocus !== undefined ||
         patch.rapidFire !== undefined ||
         patch.showHitboxes !== undefined ||
         patch.ballCount !== undefined ||
         patch.unrated !== undefined ||
         patch.challengeMode !== undefined ||
+        patch.randomCirnoPalette !== undefined ||
+        patch.freezeMotivationMultiplier !== undefined ||
         patch.challengeKeepBullets !== undefined)
     )
       return;
-    if(patch.disableLocalChargePriority !== undefined && product !== 'th09mp')return;
+    if((patch.disableLocalChargePriority !== undefined || patch.reworkPoFV !== undefined) && product !== 'th09mp')return;
+    if(patch.randomCirnoPalette!==undefined&&(product!=='th128mp'||typeof room.randomCirnoPalette!=='boolean'||typeof patch.randomCirnoPalette!=='boolean'))return;
+    if(patch.freezeMotivationMultiplier!==undefined&&(product!=='th128mp'||room.freezeMotivationMultiplier===undefined||!validTh128FreezeMotivationMultiplier(patch.freezeMotivationMultiplier)))return;
     if(patch.ballCount !== undefined && (product !== 'th01mp' || ![1,2,3,4,6,8,9].includes(patch.ballCount)))return;
     if(patch.disableFocus !== undefined && ((product !== 'th02mp' && product !== 'th03mp')||typeof patch.disableFocus!=='boolean'))return;
     if(patch.rapidFire !== undefined && (product !== 'th02mp'||typeof patch.rapidFire!=='boolean'))return;
@@ -1232,10 +1315,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       visibility: patch.visibility ?? room.visibility ?? 'public',
       disableCheatMovement: patch.disableCheatMovement ?? !!room.disableCheatMovement,
       ...(patch.unrated !== undefined ? {unrated: patch.unrated} : {}),
-      ...(product === 'th09mp' ? {disableLocalChargePriority:patch.disableLocalChargePriority ?? !!room.disableLocalChargePriority} : {}),
+      ...(product === 'th09mp' ? {disableLocalChargePriority:patch.disableLocalChargePriority ?? room.disableLocalChargePriority ?? true, reworkPoFV:patch.reworkPoFV ?? (room.reworkPoFV === true)} : {}),
       ...(product === 'th03mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus !== false),showHitboxes:patch.showHitboxes ?? (room.showHitboxes===true)} : product === 'th02mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus === true),rapidFire:patch.rapidFire ?? (room.rapidFire !== false)} : {}),
       ...(product === 'th01mp' ? {ballCount:patch.ballCount ?? room.ballCount ?? 2} : {}),
       challengeMode: patch.challengeMode ?? !!room.challengeMode,
+      ...(patch.randomCirnoPalette!==undefined?{randomCirnoPalette:patch.randomCirnoPalette}:{}),
+      ...(patch.freezeMotivationMultiplier!==undefined?{freezeMotivationMultiplier:patch.freezeMotivationMultiplier}:{}),
       ...(patch.challengeKeepBullets !== undefined ? {challengeKeepBullets: patch.challengeKeepBullets} : {}),
       prankMode: false,
     });
@@ -1347,6 +1432,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
+      restartVote: config.gameplay === 'cooperative' && restartVoteSupported,
     });
     const seen = new Set<number>();
     const primary = config.loadouts.flatMap((loadout, index) => {
@@ -1394,7 +1480,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ...(product === 'th02mp' && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
         ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
         ...(product === 'th09mp' ? {
-          disableLocalChargePriority:room.disableLocalChargePriority === true,
+          disableLocalChargePriority:room.disableLocalChargePriority !== false,
+          reworkPoFV:room.reworkPoFV === true,
         } : {}),
         ...(['th09mp','th19mp'].includes(product!) ? {
           replayAutoSave: ports.settings().replayAutoSave ?? ports.preferences.replayAutoSave(product),
@@ -1403,6 +1490,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ...(product === 'th15mp' ? {
           chapterThreshold: room.chapterThreshold ?? defaultTh15ChapterThreshold(room.playerCount),
         } : {}),
+        ...(product==='th128mp'&&room.randomCirnoPalette!==undefined?{randomCirnoPalette:room.randomCirnoPalette}:{}),
+        ...(product==='th128mp'&&room.freezeMotivationMultiplier!==undefined?{freezeMotivationMultiplier:room.freezeMotivationMultiplier}:{}),
         ...(config.gameplay === 'cooperative' && config.challengeMode !== false
           ? { challengeMode: room.challengeMode === true }
           : {}),
@@ -1420,14 +1509,39 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       config,
     );
   }
-  async function launch(startSerial?: number) {
+  function queueRestart(serial: number) {
+    if (room?.restartFrom !== serial - 1 || serial <= appliedStartSerial ||
+        state.seat == null && !state.spectatorRequested) return;
+    if (state.spectatorRequested && launchedSpectatorSerial === serial) return;
+    pendingRestartSerial = serial;
+    launchQueuedRestart();
+  }
+  function launchQueuedRestart() {
+    if (!pendingRestartSerial || state.launchBusy) return;
+    const serial = pendingRestartSerial;
+    pendingRestartSerial = 0;
+    if (room?.restartFrom === serial - 1 && state.startSerial === serial &&
+        (state.seat != null || state.spectatorRequested)) void launch(serial, true);
+  }
+  function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
+    if (policy()?.gameplay !== 'cooperative' || !room?.restartAvailable || !state.connected || state.seat == null ||
+        state.spectatorRequested || state.launchBusy || !ports.isLaunched() || runtimeSerial !== state.startSerial) return;
+    const serial = state.startSerial, vote = room.restartVote;
+    if (accept === undefined) {
+      if (vote?.status === 'voting' || vote?.status === 'countdown') return;
+      if (vote && retryAfterResult?.id === vote.id && retryAfterResult.socket === socket) return;
+      if (send({type: 'restart-request', serial}) && vote) retryAfterResult = {id: vote.id, serial, seat: state.seat, socket};
+    } else if (typeof accept === 'boolean' && vote?.status === 'voting' && (voteId === undefined || voteId === vote.id) && !vote.accepted.includes(state.seat))
+      send({type: 'restart-vote', serial, id: vote.id, accept});
+  }
+  async function launch(startSerial?: number, restarting = false) {
     if (
       !room ||
       !product ||
       roleChanging ||
       state.launchBusy ||
       (startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) ||
-      (ports.isLaunched() && !ports.canReuseRuntime?.())
+      (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.())
     )
       return;
     if (startSerial !== undefined) appliedStartSerial = startSerial;
@@ -1464,7 +1578,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           reportRoomReturn();
         });
       }
-      await ports.launch({ ...owned, runtimeOptions: options, snapshot });
+      await ports.launch({ ...owned, runtimeOptions: options, snapshot, ...(restarting ? {restarting} : {}) });
       if (owned.isCurrent() && state.spectatorRequested)
         launchedSpectatorSerial =
           Number(new URL(options.netplayUrl, 'http://localhost').searchParams.get('run')) ||
@@ -1477,6 +1591,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         launchController = null;
         state.launchBusy = false;
         publish();
+        launchQueuedRestart();
       }
     }
   }
@@ -1707,7 +1822,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       !state.spectatorRequested ||
       !state.connected ||
       room.phase === 'lobby' ||
-      ports.isLaunched() ||
+      ports.isLaunched() && !spectatorFollowsRestart() ||
       state.launchBusy ||
       state.startSerial <= launchedSpectatorSerial ||
       state.startSerial <= spectatorResumeSerial
@@ -1760,10 +1875,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     },
     switchProduct(nextProduct: MultiplayerProductId) {
       if (state.globalRoomCodes && state.seat === 0 && room?.synced && room.phase === 'lobby' &&
-          !state.launchBusy && !state.checkBusy && nextProduct !== product && isMultiplayerProductId(nextProduct))
+          !state.launchBusy && !state.checkBusy && nextProduct !== product && isMultiplayerProductId(nextProduct) && productAuthorized(nextProduct))
         send({type: 'switch-product', product: nextProduct});
     },
     setRoomSettings,
+    setRoomName,
     setStartupRoute(route: StartupRoute) {
       if (!room?.synced || !state.connected || room.phase !== 'lobby' || state.seat == null ||
           state.spectatorRequested || state.launchBusy || state.checkBusy || !room.startupRoutes?.includes(route)) return;
@@ -1780,6 +1896,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     removePlayer,
     removeSpectator,
     start,
+    requestRestart,
     runtimeOptions,
     launch,
     checkGame,
@@ -1809,7 +1926,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     setRollbackEnabled,
     timingRecommendation,
     acceptMeasuredTiming,
-    acceptTh09Match(value: unknown) {
+    acceptMatch(value: unknown) {
       if (
         !['th03mp', 'th075mp', 'th09mp', 'th19mp'].includes(product!) ||
         (state.seat !== 0 && state.seat !== 1) ||
@@ -1820,19 +1937,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         typeof value !== 'object'
       )
         return;
-      const match = value as Record<string, unknown>;
-      if ((product === 'th03mp' || product === 'th075mp') && state.seat !== 0) return;
-      if (product === 'th09mp' && state.seat === 1 && match.winner !== 0 && match.winner !== 1) return;
-      const characters = product === 'th09mp' && Array.isArray(match.characters) && match.characters.length === 2 &&
-        match.characters.every(id => !!th09CharacterLoadout(id)) ? match.characters : undefined;
-      send({
-        type: 'th09-match',
-        serial: state.startSerial,
-        start: match.start,
-        frames: match.frames,
-        ...(match.winner !== undefined ? { winner: match.winner } : {}),
-        ...(characters ? { characters } : {}),
-      });
+      const game=competitionForProduct(product),raw=value as Record<string,unknown>;
+      if(game){const match=normalizeMatch(game,raw);if(match)send({type:'competition-match',serial:state.startSerial,...match});return;}
+      // th19 keeps its existing live scoreboard and is not a rated competition.
+      if(state.seat===0)send({type:'th09-match',serial:state.startSerial,start:raw.start,frames:raw.frames,...(raw.winner!==undefined?{winner:raw.winner}:{})});
     },
     noteActivity,
     setRoomSettingsOpen(open: boolean) {

@@ -139,8 +139,8 @@ export function registerPC98AdapterTests(game) {
       assert.ok(start>=0&&end>start);
       for(const hz of [60,120,144]){
         let ticks=0,draws=0;
-        const context={configuring:false,last:0,accumulator:0,paused:false,document:{hidden:false},tick:1000/60,
-          buttons:()=>[],performance:{now:()=>0},core:{th_step(){ticks++;context.needsDraw=true;}},horizontalTouch:{consume(){}},pressed:new Set(),
+        const context={configuring:false,last:0,accumulator:0,paused:false,scene:null,solo:true,document:{hidden:false},tick:1000/60,
+          buttons:()=>[],performance:{now:()=>0},core:{th_get:()=>1,th_step(){ticks++;context.needsDraw=true;}},horizontalTouch:{consume(){}},pressed:new Set(),
           logicMs:0,steps:0,playEffects(){},lastDraw:0,needsDraw:true,present(){draws++;context.needsDraw=false;},musicWanted:false,statsAt:1e12,requestAnimationFrame(){}};
         runInNewContext(source.slice(start,end)+';globalThis.frame=loop;',context);
         for(let n=1;n<=hz*10;n++)context.frame(n*1000/hz);

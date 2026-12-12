@@ -9,6 +9,7 @@ import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
+import {verifyTh128MultiplayerParent} from './th128-multiplayer-owner.integration.mjs';
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const origin = 'https://launcher.invalid', baseUrl = `${origin}/deploy/`;
 let work, owners; const fixtures = [];
@@ -17,9 +18,12 @@ before(async () => {
   const outfile = resolve(work, 'actual-service.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createRuntimeService, RuntimeWaitTimeoutError} from './app/services/runtime.ts';
+    export {prepareGame} from './app/services/game-preparation.ts';
     export {readManagedRuntimeData} from './src/launcher/runtime-preparation.mts';
     export {RUNTIME_EPOCH_QUERY_PARAMETER} from './src/contracts/runtime-protocol.mts';
-    export {PRODUCT_GAMES} from './src/contracts/product-catalog.mts';
+    export {PRODUCT_GAMES, PRODUCT_IDS, gameIdForProduct, multiplayerConfigForProduct, productEnabledForBuild} from './src/contracts/product-catalog.mts';
+    export {buildMultiplayerRuntimeOptions} from './src/launcher/multiplayer-runtime-options.mts';
+    export {validateSiteManifest} from './src/contracts/site-manifest.mts';
   `}, outfile, bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
     plugins: [authoredSourcesPlugin(project)],
   }); owners = await import(pathToFileURL(outfile).href);
@@ -27,6 +31,10 @@ before(async () => {
 afterEach(async () => {for (const fixture of fixtures.splice(0)) {await fixture.service.close({discardUnsaved: true}); fixture.service.dispose(); assert.equal(fixture.timers.pending.size, 0);}});
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
 const flush = async () => {for (let i = 0; i < 30; i++) await Promise.resolve();};
+
+test('TH128 multiplayer preview owns a pinned local program, package and room lifecycle', async () => {
+  await verifyTh128MultiplayerParent(owners);
+});
 
 test('spectator gameplay rejects input and its authenticated native result menu owns local input',async()=>{
   const f=fixture();await f.prepare(managedPlan('th11',{netplayMode:'lan',netplaySpectator:true}));
@@ -58,6 +66,8 @@ function directPlan(game = 'th06', options = {}) {
   const entry = `runtime/${game}/${game}.html`;
   const gameInfo = {runtime: entry, gameData: {path: owners.PRODUCT_GAMES[game].package.dataTarget.slice(1), bytes: 1, sha256: hash,
     version: `sha256-${hash}`, layout: `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}};
+  if (game === 'th06' || game === 'th07') Object.assign(gameInfo.gameData, {path:game+'.data', bytes:game==='th06'?8064942:23829135,
+    layout:game==='th06'?'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00':'sha256-4b437bfce0ee44c23ab95d7ede7a00cfefdf980df10a006c6e2ab9875c183433'});
   return {game, runtimeVariant: 'normal', generation: null, entry, publishedRuntime: false,
     directPreloadHost: {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
       shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'}, games: {[game]: gameInfo}},
@@ -172,6 +182,7 @@ test('TH12: fonts use acknowledged resource messages before configure without gl
   plan.generation.files.font={objectId:'font-object',revision:'font-r1'};plan.resourceFileIds=['font'];
   const pending=f.service.prepare(plan);await flush();f.event('ready');await flush();
   assert.equal(f.outbound.some(message=>message.command==='configure'),false);
+  await vi.waitFor(()=>assert.ok(f.outbound.find(message=>message.command==='resources')));
   const resource=f.outbound.find(message=>message.command==='resources');assert.ok(resource);
   const url=resource.resources[0].url;assert.equal(await (await fetch(url)).arrayBuffer().then(value=>new Uint8Array(value).join(',')),'4,5,6');
   assert.equal(f.runtime.FS,undefined);assert.equal(f.runtime.Module,undefined);
@@ -556,12 +567,12 @@ test('runtime: managed code and DATA stay separately leased and bound to exact g
   assert.equal(f.released.length, 1); await assert.rejects(provide({game: plan.game, generation: plan.generation.id, epoch}), {name: 'AbortError'});
 });
 
-test('runtime: TH14 can request chunk-readable DATA while legacy shells still receive a buffer', async () => {
+for(const game of ['th14','th075'])test(`runtime: ${game} can request chunk-readable DATA while legacy shells still receive a buffer`, async () => {
   const original = new Blob([new Uint8Array([1, 2, 3])]);
   const f = fixture({readData: (generation, options) => owners.readManagedRuntimeData(generation, {
     ...options, readObject: async () => ({blob: original}),
   })});
-  const plan = managedPlan('th14');
+  const plan = managedPlan(game);
   await f.prepare(plan);
   const provide = f.host.__eaglerPrepareManagedRuntimeDataV1;
   const request = {game: plan.game, generation: plan.generation.id, epoch: f.service.getSnapshot().epoch};

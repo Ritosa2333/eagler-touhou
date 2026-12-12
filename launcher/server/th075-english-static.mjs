@@ -1,10 +1,9 @@
 // Adapt the original IaMP English v1.1 data archive, never its DLL/EXE hooks.
 import assert from 'node:assert/strict';
-import {cryptTh075,th075QuotedRecords} from './th075-thcrap-compiler.mjs';
+import {cryptTh075,th075QuotedRecords,th075QuoteGroups} from './th075-thcrap-compiler.mjs';
 
 export function englishScriptQuotes(original,translated){
- const group=rows=>{const groups=[];for(const row of rows){const last=groups.at(-1);if(last?.label===row.label&&last.command===row.command)last.rows.push(row);else groups.push({label:row.label,command:row.command,rows:[row]});}return groups;};
- const a=group(th075QuotedRecords(original)),b=group(th075QuotedRecords(cryptTh075(translated)));
+ const a=th075QuoteGroups(th075QuotedRecords(original)),b=th075QuoteGroups(th075QuotedRecords(cryptTh075(translated)));
  assert.equal(a.length,b.length,'English script speaker groups differ');
  const quotes={};let reflowed=0;
  const clean=bytes=>bytes.toString('latin1').replace(/\x81@/g,' ').replace(/\\c[0-9a-f]{6}|\\e/gi,'').replace(/\\n/g,'\n').replace(/ {3,}/g,'\n').trim();

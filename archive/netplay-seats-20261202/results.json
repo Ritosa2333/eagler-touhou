@@ -1,0 +1,204 @@
+{
+  "direct": [
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 28642
+    },
+    {
+      "first": "Server",
+      "state": "failed",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 20370
+    },
+    {
+      "first": "Server",
+      "state": "failed",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 20399
+    },
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 27260
+    },
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 27282
+    },
+    {
+      "first": "Server",
+      "state": "failed",
+      "local": [
+        "typ host"
+      ],
+      "pair": null,
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ srflx"
+      ],
+      "ms": 20308
+    }
+  ],
+  "turn": [
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 38317
+    },
+    {
+      "first": "Server",
+      "state": "connected",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": true,
+      "inputs": 20,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 4745
+    },
+    {
+      "first": "Server",
+      "state": "connected",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": true,
+      "inputs": 20,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 4167
+    },
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 36459
+    },
+    {
+      "first": "Windows",
+      "state": "connecting",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": false,
+      "inputs": 0,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 36476
+    },
+    {
+      "first": "Server",
+      "state": "connected",
+      "local": [
+        "typ relay"
+      ],
+      "pair": [
+        "relay",
+        "host"
+      ],
+      "control": true,
+      "inputs": 20,
+      "remoteTypes": [
+        "typ host",
+        "typ relay"
+      ],
+      "ms": 4073
+    }
+  ]
+}

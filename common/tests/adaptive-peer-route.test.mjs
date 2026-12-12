@@ -129,8 +129,8 @@ function fixture(config = {}) {
     };
 }
 
-for (const choice of ['confirm','outage','expire']) {
-    const f = fixture({startup:true, manualSwitch:true, primaryDelay:8, turnDelay:50});
+for (const onDemandTurn of [false,true]) for (const choice of ['confirm','outage','expire']) {
+    const f = fixture({startup:true, manualSwitch:true, onDemandTurn, primaryDelay:8, turnDelay:50});
     await Promise.all(f.routes.map(route=>route.relayStandby({type:'rtc-standby',serial:1,phase:'measure',route:'turn',
         iceServers:[{urls:'turn:fixture:3478'}]})));
     await f.advance(1000);
@@ -141,7 +141,8 @@ for (const choice of ['confirm','outage','expire']) {
         assert(f.paths.every(path=>path.closed));
         assert.deepEqual(f.selected,[['turn'],['turn']]);
     } else {
-        await f.advance(2800);
+        await f.advance(6100);
+        assert(f.paths.every(path=>!path.closed), 'a retained startup primary survives the ordinary five-second receive window');
         f.openPrimary();
         await f.advance(4900);
         const expected={from:'TURN',to:'直连',fromMs:100,toMs:16,switching:false};
@@ -557,4 +558,17 @@ for (const choice of [0, 1, 'outage']) {
     assert(f.errors.includes('RTC route recovery exhausted'));
     f.close();
 }
-console.log('adaptive peer routing: loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | cleanup');
+{
+    const f = fixture({startup:true, primaryDelay:8, turnDelay:20});
+    const iceServers = [{urls:'turn:fixture:3478', username:'test', credential:'test'}];
+    const standby = {type:'rtc-standby', serial:1, phase:'measure', route:'turn', iceServers};
+    const before = f.pcs.size;
+    await Promise.all(f.routes.map(route => route.relayStandby(standby)));
+    const firstStartup = f.pcs.size;
+    assert(firstStartup > before, 'initial survey builds TURN standby paths');
+    for (const route of f.routes) route.beginStartup();
+    await Promise.all(f.routes.map(route => route.relayStandby(standby)));
+    assert(f.pcs.size > firstStartup, 'a reused peer must accept serial 1 in a later survey');
+    f.close();
+}
+console.log('adaptive peer routing: loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | repeated startup | cleanup');

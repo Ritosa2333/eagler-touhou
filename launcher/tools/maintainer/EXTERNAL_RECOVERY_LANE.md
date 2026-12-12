@@ -7,7 +7,7 @@
 准备完整的 Hosted Release、与其 DATA 布局匹配的 Runtime Release，以及新的输出目录。命令从 `launcher/` 运行：
 
 ```sh
-node tools/maintainer/recover-external-site.mjs   --source=/releases/hosted-site   --runtime-release=/releases/runtime-release   --output=/validation/external-site   --profile=web-validation-external-recovery   --netplay-relay=wss://play.example.com/eagler-netplay/   --origin-migration=none
+node tools/maintainer/recover-external-site.mjs   --source=/releases/hosted-site   --runtime-release=/releases/runtime-release   --output=/validation/external-site   --profile=web-validation-external-recovery   --netplay-relay=wss://play.example.com/eagler-netplay/
 ```
 
 ## 2. 检查结果

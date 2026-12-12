@@ -113,7 +113,10 @@ function transport() {
     iceGatheringState = 'new'; channels = []; closed = 0; localDescription = null; statsCalls = 0;
     constructor(configuration) {super(); this.configuration = structuredClone(configuration); peers.push(this);}
     createDataChannel(name) {const channel = new Channel(); channel.label = name; this.channels.push(channel); return channel;}
-    async createOffer() {return {type: 'offer', sdp: 'v=0\r\n'};}
+    async createOffer() {
+      if (f.failGather && this.configuration.iceTransportPolicy !== 'relay') throw Error('WebRTC blocked');
+      return {type: 'offer', sdp: 'v=0\r\n'};
+    }
     async createAnswer() {return {type: 'answer', sdp: 'v=0\r\n'};}
     async setLocalDescription(value) {
       this.localDescription = value; this.iceGatheringState = 'gathering';
@@ -230,12 +233,19 @@ function normalized(node) {
   for (const child of node.childNodes) {if (child.nodeType === 3) text += child.textContent; else if (child.nodeType === 1) {flush(); children.push(normalized(child));}}
   flush(); return [node.localName, attrs, children];
 }
+function updateExpectedCopy(scope, locale) {
+  n('[data-network-result="nat"] span', scope).textContent = 'IPv4 UDP';
+  const help = env.document.createElement('p'); help.className = 'mp-network-help';
+  help.textContent = t(locale, 'networkCheck.directHelp');
+  scope.querySelectorAll('.mp-network-group')[1].append(help);
+}
 function originalDialog(locale) {
   const doc = new env.window.DOMParser().parseFromString(originalHTML, 'text/html'), dialog = n('#lobbyNetworkDialog', doc);
   // The shared window controller also owns the diagnostics dialog motion.
   dialog.setAttribute('data-window-managed', '');
   for (const element of dialog.querySelectorAll('[data-i18n]')) element.textContent = t(locale, element.dataset.i18n);
   for (const element of dialog.querySelectorAll('[data-i18n-aria-label]')) element.setAttribute('aria-label', t(locale, element.dataset.i18nAriaLabel));
+  updateExpectedCopy(dialog, locale);
   return dialog;
 }
 function rows() {return Object.fromEntries([...n('#mpNetworkResults').querySelectorAll('[data-network-result]')]
@@ -259,6 +269,7 @@ for (const locale of ['zh-CN', 'en']) test(`original inline MP diagnostics reuse
   const original = new env.window.DOMParser().parseFromString(pinned('public/index.html'), 'text/html');
   const expected = n('#mpNetworkDiagnostics', original);
   for (const node of expected.querySelectorAll('[data-i18n]')) node.textContent = t(locale, node.dataset.i18n);
+  updateExpectedCopy(expected, locale);
   const actual = n('#mpNetworkDiagnostics').cloneNode(true);
   actual.querySelector('#mpGuideOpen').remove(); expected.querySelector('#mpGuideOpen').remove();
   assert.deepEqual(normalized(actual), normalized(expected));
@@ -298,7 +309,7 @@ for (const locale of ['zh-CN', 'en']) test(`unchanged controller forwards pendin
   assert.deepEqual(rows(), {...pendingRows(locale), ws: {state: 'good', value: '40 ms'}});
   await step(() => f.peers[0].gather(directCandidates()));
   assert.deepEqual(rows(), {ws: {state: 'good', value: '40 ms'}, turn: pendingRows(locale).turn,
-    nat: {state: 'good', value: 'NAT3'}, ipv6: {state: 'good', value: t(locale, 'networkCheck.ipv6Available')}});
+    nat: {state: 'good', value: t(locale, 'networkCheck.udpAvailable')}, ipv6: {state: 'good', value: t(locale, 'networkCheck.ipv6Available')}});
   await f.turn(); complete(run);
   assert.deepEqual(rows().turn, {state: 'good', value: '40 ms'}); assert.equal(m.ref.current.isRunning(), false);
   assert.equal(m.running[0], true); assert.equal(m.running.at(-1), false); assert.equal(f.timers.size, 0);
@@ -314,20 +325,20 @@ test('duplicate runs settle as original no-ops while the original run remains pe
   assert.equal(publications.length, 1, 'The duplicate-run no-op does not republish a snapshot');
   await f.ready(undefined, []); await step(() => f.peers[0].gather([])); complete(first);
   assert.deepEqual(pending.rows, pendingRows('en'), 'Earlier snapshots remain unchanged after later results');
-  assert.deepEqual(model.getSnapshot().rows.turn, {state: 'bad', value: 'Unavailable'});
+  assert.deepEqual(model.getSnapshot().rows.turn, {state: 'warning', value: t('en', 'networkCheck.undetermined')});
   let next; await step(() => {next = operation(() => model.run());});
   assert.deepEqual(model.getSnapshot().rows, pendingRows('en')); assert.equal(model.getSnapshot().running, true);
   assert.deepEqual(calls, {relay: 2, fallback: 2}); assert.equal(f.sockets.length, 2);
   await f.ready(undefined, []); await step(() => f.peers[1].gather([])); complete(next);
 });
 
-test('original threshold, NAT4 and IPv6 failure results pass through without view reclassification', async () => {
+test('multiple mappings and high latency warn independently of failed connectivity', async () => {
   const f = transport(), m = await mount(); let run; await step(() => {run = operation(() => m.ref.current.run());});
   await f.ready(undefined, iceServers, 180);
   await step(() => f.peers[0].gather([candidate('198.51.100.8', {port: 4000}), candidate('198.51.100.8', {port: 4001})]));
   await f.turn(undefined, undefined, 360); complete(run);
-  assert.deepEqual(rows(), {ws: {state: 'bad', value: '180 ms'}, turn: {state: 'bad', value: '180 ms'},
-    nat: {state: 'bad', value: 'NAT4'}, ipv6: {state: 'bad', value: 'Unavailable'}});
+  assert.deepEqual(rows(), {ws: {state: 'warning', value: '180 ms'}, turn: {state: 'warning', value: '180 ms'},
+    nat: {state: 'warning', value: t('en', 'networkCheck.directLimited')}, ipv6: {state: 'bad', value: 'Unavailable'}});
 });
 
 test('dedicated timeout uses original isolated legacy handshake and reports missing TURN', async () => {
@@ -339,8 +350,8 @@ test('dedicated timeout uses original isolated legacy handshake and reports miss
   assert.equal(legacy.searchParams.get('player'), '0'); assert.equal(legacy.searchParams.get('signal'), '1'); assert.equal(legacy.searchParams.get('keep'), 'fixture');
   await step(() => f.sockets[1].receive({type: 'peers', iceServers: []}));
   await step(() => f.peers[0].gather([candidate('203.0.113.8', {type: 'host'})])); complete(run);
-  assert.deepEqual(model.getSnapshot().rows, {ws: {state: 'good', value: '1 ms'}, turn: {state: 'bad', value: 'Unavailable'},
-    nat: {state: 'good', value: 'NAT1'}, ipv6: {state: 'bad', value: 'Unavailable'}});
+  assert.deepEqual(model.getSnapshot().rows, {ws: {state: 'good', value: '1 ms'}, turn: {state: 'warning', value: t('en', 'networkCheck.undetermined')},
+    nat: {state: 'warning', value: t('en', 'networkCheck.undetermined')}, ipv6: {state: 'bad', value: 'Unavailable'}});
 });
 
 test('original WS ping, legacy handshake and ICE timeouts settle failure and release all fake resources', async () => {
@@ -348,8 +359,17 @@ test('original WS ping, legacy handshake and ICE timeouts settle failure and rel
   await step(() => f.sockets[0].receive({type: 'diagnostic-ready', iceServers}));
   assert.equal(f.sockets[0].sent.length, 1); await f.timeout(2000); await f.timeout(6000); await f.timeout(8000); complete(run);
   assert.deepEqual(rows(), {ws: {state: 'bad', value: '连接失败'}, turn: {state: 'bad', value: '不可用'},
-    nat: {state: 'bad', value: '连接失败'}, ipv6: {state: 'bad', value: '不可用'}});
+    nat: {state: 'warning', value: '未能检测'}, ipv6: {state: 'bad', value: '不可用'}});
   assert.equal(m.ref.current.isRunning(), false); assert.equal(f.timers.size, 0);
+});
+
+test('blocked WebRTC gathering settles as unknown while signaling remains usable', async () => {
+  const f = transport(), {model} = modelFixture(); f.failGather = true;
+  let run; await step(() => {run = operation(() => model.run());});
+  assert.equal(run.settled, false); assert.equal(f.peers[0].closed, 1);
+  await f.ready(undefined, []); complete(run);
+  assert.deepEqual(model.getSnapshot().rows.ws, {state: 'good', value: '40 ms'});
+  assert.deepEqual(model.getSnapshot().rows.nat, {state: 'warning', value: t('en', 'networkCheck.undetermined')});
 });
 
 test('TURN payload timeout is a failed probe, not unavailable, and closes both original relay peers', async () => {
@@ -566,8 +586,14 @@ test('current main controller and React model match the executed pinned controll
     assert.deepEqual(calls, {relay: 1, fallback: 1}); assert.equal(checking.length, 4);
     results.push(phases);
   }
-  assert.deepEqual(results[1], results[0], 'Main DOM adapter preserves every pinned visible phase');
-  assert.deepEqual(results[2], results[0], 'React snapshots preserve every pinned visible phase');
+  assert.deepEqual(results[1], results[2], 'DOM and React consumers share the measured mapping result');
+  for (const phases of results.slice(1)) {
+    assert.deepEqual(phases[2].rows.nat, {state:'warning',value:t('en','networkCheck.directLimited')});
+    const expected = results[0].map((phase,index) => ({...phase,rows:{...phase.rows,nat:phases[index].rows.nat,
+      ws: {...phase.rows.ws, state: phase.rows.ws.value === '180 ms' ? 'warning' : phase.rows.ws.state},
+      turn: {...phase.rows.turn, state: phase.rows.turn.value === '180 ms' ? 'warning' : phase.rows.turn.state}}}));
+    assert.deepEqual(phases,expected,'Changed result grading preserves the probe phases and captured inputs');
+  }
 });
 
 test('current main controller and React model retain pinned getter-error finally state', async () => {

@@ -14,7 +14,7 @@
     --ui-window-scrim-exit-easing: cubic-bezier(.42, 0, .58, 1);
   }
 
-  :where(dialog, [data-window-transition], [data-window-frame], .ui-kit-dialog, .tools[data-options-panel], .mp-settings-room-drawer, .game-data-import-window, .game-data-link-window) {
+  :where(dialog, [data-window-transition], [data-window-frame], .ui-kit-dialog, .tools[data-options-panel], .mp-settings-room-drawer) {
     transform-origin: 50% 55%;
   }
 

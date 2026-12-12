@@ -136,7 +136,6 @@ try {
       thprac: !!sourceManifest.games[game].features?.thprac,
     }])),
     ...(sourceManifest.shared.netplayRelay ? { netplayRelay: sourceManifest.shared.netplayRelay } : {}),
-    ...(sourceManifest.shared.originMigration ? { originMigration: sourceManifest.shared.originMigration } : {}),
   }, null, 2)}\n`);
   await run(process.execPath, [
     resolve(project, "scripts/package-server.mjs"),
@@ -146,9 +145,11 @@ try {
     `--site-manifest=${resolve(source, "site-manifest.json")}`,
     `--artwork-dir=${resolve(source, "assets")}`,
     `--feature-config=${featureConfig}`,
+    ...(sourceManifest.shared.gameDataImportOnly ? ['--game-data-import-only=1'] : []),
     `--games=${games.join(",")}`,
     `--profile=${profile}`,
     `--test-build=${args["test-build"] || "0"}`,
+    ...(args["link-input-files"] === "1" ? ["--link-input-files=1"] : []),
     ...(siteUrl ? [`--site-url=${siteUrl}`] : []),
   ], { cwd: project, env: frontendEnvironment });
   await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), candidate], { cwd: project });

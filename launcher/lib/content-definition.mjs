@@ -1,12 +1,15 @@
+import {TH143_DATA_LAYOUT, TH143_MUSIC_FILES} from "./th143-content-layout.mjs";
 import {TH05_DATA_LAYOUT,TH05_MUSIC_FILES} from "./th05-content-layout.mjs";
 import {TH17_MUSIC_FILES} from "./th17-content-layout.mjs";
 import { TH12_DATA_LAYOUT, TH12_MUSIC_FILES } from "./th12-content-layout.mjs";
 import { TH13_DATA_LAYOUT, TH13_MUSIC_FILES } from "./th13-content-layout.mjs";
 import { TH14_DATA_LAYOUT, TH14_MUSIC_FILES } from "./th14-content-layout.mjs";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import {RESOURCE_LAYOUT} from './contracts/th075-content.mjs';
 import { TH15_MUSIC_FILES } from "./th15-content-layout.mjs";
 import { TH11_MUSIC_FILES } from "./th11-content-layout.mjs";
 import { TH20_MUSIC_FILES } from "./th20-content-layout.mjs";
+import { TH16_DATA_LAYOUT, TH16_MUSIC_FILES } from "./th16-content-layout.mjs";
 
 const numbered = (prefix, values, extension) => Object.freeze(values.map(value => `${prefix}_${value}.${extension}`));
 const TH06_ARCHIVES = Object.freeze([
@@ -38,6 +41,12 @@ function pc98PreparedContent(game, tracks, script, layout = PC98_DATA_LAYOUT) {
 
 // Product content shape only. This file declares names and Runtime mounts, but
 // never points at a workstation build, asset directory, or generated identity.
+const THSSS_MUSIC_FILES = Object.freeze([
+  "Boss01.ogg", "Boss02.ogg", "Boss03.ogg", "Boss04.ogg", "Boss05.ogg", "Boss06.ogg", "Boss06FSC.ogg", "BossEx.ogg",
+  "ED.ogg", "OP.ogg", "Staff.ogg",
+  "Stage01.ogg", "Stage02.ogg", "Stage03.ogg", "Stage04.ogg", "Stage05.ogg", "Stage06.ogg", "StageEx.ogg",
+]);
+
 export const PRODUCT_CONTENT = Object.freeze({
   th01: pc98PreparedContent("th01", 14, "scripts/prepare-th01-content.mjs", "sha256-3b51bdd9400868145f321cd9e62eedf2846d5a164e023f61c987a4cfa4ea169e"),
   th02: pc98PreparedContent("th02", 15, "scripts/prepare-th02-content.mjs", PRODUCT_GAMES.th02.dataLayout),
@@ -54,9 +63,56 @@ export const PRODUCT_CONTENT = Object.freeze({
       languagePack: Object.freeze({kind: "retail-overlay-compiler", script: "scripts/prepare-th05-language-pack.mjs", optional: true, languages: Object.freeze(["lang_zh-hans"])}),
     }),
   }),
+  hsob: Object.freeze({
+    dataLayout: "sha256-7d7565829e7dc106754f8ca835a8d66b1fcc0ca73aa5c450489cb85a5a0e411b",
+    importIdentity: Object.freeze({
+      bytes: 183141684,
+      sha256: "ff1dd9585f2e1baf68abac46484e2c182517ef39cd33416f58edb0eb5c5661e5",
+    }),
+  }),
+  thsss: Object.freeze({
+    original: Object.freeze({
+      files: Object.freeze(["thsss.dat"]),
+      preparedAlternative: Object.freeze({
+        directory: "assets",
+        markerFiles: Object.freeze([
+          "thsss.dat",
+          ...THSSS_MUSIC_FILES.map(file => `BGM/${file}`),
+          "artwork/thsss-card.webp",
+        ]),
+      }),
+    }),
+    // sha256(JSON.stringify({files:[{filename:"/thsss.dat"}]}))
+    dataLayout: "sha256-0052fd14e9ebd7db72759bedf361d27120807ee5bb28a2774dfb613d52ab997f",
+    music: Object.freeze({
+      ogg: Object.freeze({
+        mount: PRODUCT_GAMES.thsss.package.musicMounts.ogg,
+        files: THSSS_MUSIC_FILES,
+      }),
+    }),
+    hostPreparation: Object.freeze({
+      artwork: Object.freeze({ kind: "prepared-content", directory: "artwork", bundledSource: "app/components/launcher/book-covers/thsss.webp" }),
+      preparedContent: Object.freeze({
+        directory: "assets",
+        markerFiles: Object.freeze([
+          "thsss.dat",
+          ...THSSS_MUSIC_FILES.map(file => `BGM/${file}`),
+          "artwork/thsss-card.webp",
+        ]),
+      }),
+      ogg: Object.freeze({ kind: "prepared-content" }),
+      dataAssets: Object.freeze({ kind: "original-file", source: "thsss.dat" }),
+    }),
+  }),
   th06: Object.freeze({
+    dataLayout: "sha256-a41ff2a6d754c35a7c4e84dcbf6e7817965d1c27909633ff60d5acf9b731422c",
     original: Object.freeze({
       files: TH06_ARCHIVES,
+      aliases: Object.freeze({
+        'th06_cm.dat':'紅魔郷CM.DAT','th06_ed.dat':'紅魔郷ED.DAT','th06_in.dat':'紅魔郷IN.DAT',
+        'th06_md.dat':'紅魔郷MD.DAT','th06_st.dat':'紅魔郷ST.DAT','th06_tl.dat':'紅魔郷TL.DAT',
+      }),
+      optionalFiles: Object.freeze(['hitbox.png']),
       oggSourceFiles: Object.freeze(Array.from({ length: 17 }, (_, index) => `bgm/th06_${String(index + 1).padStart(2, "0")}.wav`)),
     }),
     music: Object.freeze({
@@ -77,19 +133,20 @@ export const PRODUCT_CONTENT = Object.freeze({
       }),
       ogg: Object.freeze({ kind: "verified-converter", outputDirectory: "bgm" }),
       dataAssets: Object.freeze({
-        kind: "legacy-preload-with-focus-hitbox",
+        kind: "original-files-with-focus-hitbox",
         focusHitbox: Object.freeze({
           sourceGame: "th07",
           extractor: "extract-th07-texture",
           archive: "th07.dat",
           anm: "etama.anm",
           texture: "data/etama/etama2.png",
-          output: "eagler-hitbox.png",
+          output: "hitbox.png",
         }),
       }),
     }),
   }),
   th07: Object.freeze({
+    dataLayout: "sha256-b992dd44533afdc12838dd889f865caa68808ed355d086b78363555275257dd8",
     original: Object.freeze({
       files: Object.freeze(["th07.dat"]),
       oggSourceFiles: Object.freeze(["thbgm.dat"]),
@@ -99,6 +156,7 @@ export const PRODUCT_CONTENT = Object.freeze({
       ogg: Object.freeze({ mount: PRODUCT_GAMES.th07.package.musicMounts.ogg, files: numbered("th07", ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "13b", "14", "15", "16", "17", "18", "19"], "ogg") }),
     }),
     hostPreparation: Object.freeze({
+      dataAssets: Object.freeze({kind: "original-file", source: "th07.dat"}),
       artwork: Object.freeze({
         kind: "pbg4-title",
         card: Object.freeze({ archive: "th07.dat", entry: "title00.jpg" }),
@@ -115,12 +173,12 @@ export const PRODUCT_CONTENT = Object.freeze({
   }),
   th075: Object.freeze({
     original: Object.freeze({files:Object.freeze(["th075.dat","th075b.dat"]),oggSourceFiles:Object.freeze(["th075bgm.dat"]),
-      preparedAlternative:Object.freeze({directory:"assets-ogg",markerFiles:Object.freeze(["th075.data","music/00a.ogg"])})}),
-    dataLayout:"sha256-31f13ab255731fc7490659c30a8105ce7377a873c26ef64c8c7af1e9e0669759",
+      preparedAlternative:Object.freeze({directory:"assets-ogg",markerFiles:Object.freeze(["th075.resources.json","music/00a.ogg"]),legacyMarkerFiles:Object.freeze([Object.freeze(["th075.data","music/00a.ogg"])])})}),
+    dataLayout:RESOURCE_LAYOUT,
     music:Object.freeze({ogg:Object.freeze({mount:PRODUCT_GAMES.th075.package.musicMounts.ogg,files:Object.freeze(["00a.ogg", "00b.ogg", "00c.ogg", "01a.ogg", "01b.ogg", "02a.ogg", "02b.ogg", "03a.ogg", "03b.ogg", "04a.ogg", "04b.ogg", "05a.ogg", "05b.ogg", "06a.ogg", "07a.ogg", "08a.ogg", "09a.ogg", "51.ogg", "52.ogg", "53.ogg", "54.ogg", "56.ogg", "57.ogg", "58.ogg", "59.ogg", "60.ogg", "61.ogg", "62.ogg", "63.ogg", "65.ogg", "67.ogg", "68.ogg", "sys00_op.ogg", "sys99_ed.ogg"])})}),
     hostPreparation:Object.freeze({artwork:Object.freeze({kind:"prepared-artwork"}),
       languagePack:Object.freeze({kind:"thcrap-runtime-compiler",inputMode:"archives",developmentEnv:"EAGLER_TH075_ARCHIVES",developmentFiles:Object.freeze(["th075.dat","th075b.dat"])}),
-      preparedContent:Object.freeze({directory:"assets-ogg",markerFiles:Object.freeze(["th075.data","music/00a.ogg"]),script:"scripts/prepare-th075-content.mjs"}),
+      preparedContent:Object.freeze({directory:"assets-ogg",markerFiles:Object.freeze(["th075.resources.json","music/00a.ogg"]),script:"scripts/prepare-th075-content.mjs"}),
       ogg:Object.freeze({kind:"prepared-content"}),dataAssets:Object.freeze({kind:"prepared-content"})}),
   }),
   th08: Object.freeze({
@@ -310,6 +368,15 @@ export const PRODUCT_CONTENT = Object.freeze({
       ogg: Object.freeze({kind: "prepared-content"}), dataAssets: Object.freeze({kind: "prepared-content"}),
     }),
   }),
+  th128: Object.freeze({
+    original: Object.freeze({files: Object.freeze(['th128.dat'])}),
+    hostPreparation: Object.freeze({artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "docs/assets/game-covers/thumbnails/th128.jpg"})}),
+    // Original DAT identity recorded in ports/th128/docs/WEB_DELIVERY.md.
+    importIdentity: Object.freeze({bytes: 32336111, sha256: '38be25a5f1b0bf5e88dd7f66e34e295338d6bb968794a1ff587337f46b3db045'}),
+    dataLayout: "sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200",
+    music: Object.freeze({ogg: Object.freeze({mount: PRODUCT_GAMES.th128.package.musicMounts.ogg,
+      files: numbered("th128", ["00", "01", "02", "05", "06", "07", "08", "09", "10", "11"], "ogg")})}),
+  }),
   th13: Object.freeze({
     original: Object.freeze({
       files: Object.freeze(["th13.dat"]),
@@ -379,6 +446,18 @@ export const PRODUCT_CONTENT = Object.freeze({
       }),
     }),
   }),
+  th143: Object.freeze({
+    importIdentity: Object.freeze({bytes: 65492098, sha256: '71b4b7025d8e0a949423fec16970433bbb1deea4ef0641808bde153822d69918'}),
+    original: Object.freeze({files: Object.freeze(["th143.dat"]), oggSourceFiles: Object.freeze(["thbgm.dat"])}),
+    dataLayout: TH143_DATA_LAYOUT,
+    music: Object.freeze({ogg: Object.freeze({mount: "/music", files: TH143_MUSIC_FILES})}),
+    hostPreparation: Object.freeze({
+      dataAssets: Object.freeze({kind: "original-file", source: "th143.dat"}),
+      ogg: Object.freeze({kind: "prepared-content"}),
+      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "app/components/launcher/book-covers/th143.webp"}),
+      preparedContent: Object.freeze({directory: "content", markerFiles: Object.freeze(["th143.dat", ...TH143_MUSIC_FILES.map(file => `music/${file}`)]), script: "scripts/prepare-th143-content.mjs"}),
+    }),
+  }),
   th15: Object.freeze({
     original: Object.freeze({
       files: Object.freeze(["th15.dat"]),
@@ -420,6 +499,35 @@ export const PRODUCT_CONTENT = Object.freeze({
         developmentEnv: "EAGLER_TH15_ARCHIVES",
         developmentFiles: Object.freeze(["th15.dat"]),
       }),
+    }),
+  }),
+  th16: Object.freeze({
+    original: Object.freeze({
+      files: Object.freeze(["th16.dat"]),
+      oggSourceFiles: Object.freeze(["thbgm.dat"]),
+      preparedAlternative: Object.freeze({
+        directory: "assets-ogg",
+        markerFiles: Object.freeze(["th16.data", "bgm-ogg/th16_01.ogg"]),
+      }),
+    }),
+    // sha256(JSON.stringify({files:[{filename:"/game/th16.dat"}]})): the managed
+    // data mount is just the primary archive; BGM is the /bgm-ogg OGG set.
+    dataLayout: TH16_DATA_LAYOUT,
+    music: Object.freeze({
+      ogg: Object.freeze({
+        mount: PRODUCT_GAMES.th16.package.musicMounts.ogg,
+        files: TH16_MUSIC_FILES,
+      }),
+    }),
+    hostPreparation: Object.freeze({
+      artwork: Object.freeze({ kind: "retail-memory-title-no-reader" }),
+      preparedContent: Object.freeze({
+        directory: "assets-ogg",
+        markerFiles: Object.freeze(["th16.data", "bgm-ogg/th16_01.ogg"]),
+        script: "scripts/prepare-th16-content.mjs",
+      }),
+      ogg: Object.freeze({ kind: "prepared-content" }),
+      dataAssets: Object.freeze({ kind: "prepared-content" }),
     }),
   }),
   th17: Object.freeze({
@@ -485,3 +593,13 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
 });
+
+/** Public object names are separate from the paths expected by the game. */
+export function originalResourcePath(game, name, sha256) {
+  const original = PRODUCT_CONTENT[game]?.original;
+  if (!original || ![...original.files, ...(original.optionalFiles ?? [])].includes(name) || !/^[a-f0-9]{64}$/.test(sha256)) {
+    throw Error('Invalid original resource identity: ' + game + '/' + name);
+  }
+  const alias = Object.entries(original.aliases ?? {}).find(([, target]) => target === name)?.[0] ?? name;
+  return `games/${game}/original/${sha256}/${alias}`;
+}

@@ -22,6 +22,7 @@ import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { developmentResourceRoutes } from "../lib/development-resource-routes.mjs";
 import { DEVELOPMENT_CONTENT } from "../lib/development-content.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 import { REACT_FRONTEND_ARTIFACT, FRONTEND_PACKAGE_FILES, hostArtworkFiles, resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
 import { RELEASE_CATALOG_FILE, RELEASE_CATALOG_SCHEMA } from "../lib/contracts/release-catalog.mjs";
@@ -176,10 +177,10 @@ function createRuntimeCompiler() {
   const bundledThtk = resolve(root, "dependencies", "thtk-bin-12", "thtk-bin-12");
   const thdat = resolve(process.env.EAGLER_THTK_THDAT || resolve(bundledThtk, "thdat.exe"));
   const thmsg = resolve(process.env.EAGLER_THTK_THMSG || resolve(bundledThtk, "thmsg.exe"));
-  const compilerGames = Object.entries(PRODUCT_CONTENT)
-    .filter(([, content]) => content.hostPreparation?.languagePack?.kind === "thcrap-runtime-compiler");
-  const archives = Object.fromEntries(compilerGames.map(([game, content]) => {
-    const preparation = content.hostPreparation.languagePack;
+  const compilerGames = Object.keys(PRODUCT_CONTENT)
+    .filter(game => languagePackPreparation(game)?.kind === "thcrap-runtime-compiler");
+  const archives = Object.fromEntries(compilerGames.map(game => {
+    const preparation = languagePackPreparation(game);
     const fallback = (preparation.developmentFiles || []).map(name => resolve(root, "games", game, name));
     return [game, configuredPaths(process.env[preparation.developmentEnv], fallback)];
   }));
@@ -306,23 +307,22 @@ async function handleRequest(request, response) {
     // Content-addressed language ZIPs are safe to keep immutable; everything
     // else must revalidate its ETag on each navigation/fetch.
     const cacheControl = legacyRetirementWorker ? "no-store" : staticContentCacheControl(file);
+    const contentType = staticContentType(file);
     const commonHeaders = {
-      "Content-Type": staticContentType(file),
+      "Content-Type": contentType,
       "Cache-Control": cacheControl,
       ETag: tag,
       "Last-Modified": info.mtime.toUTCString(),
       Vary: "Accept-Encoding",
+      // App Shell enables COEP on the launcher document. Embedded Runtime HTML
+      // and its same-origin subresources must advertise CORP the same way the
+      // immutable Runtime worker does, or iframe navigation is blocked.
+      "Cross-Origin-Resource-Policy": "same-origin",
     };
-    // Live documents and module workers must match the App Shell's isolation
-    // policy. Serve the same headers for scripts and worker entry requests so
-    // preload and revalidation can share the response.
-    const documentResponse = commonHeaders["Content-Type"].startsWith("text/html");
-    if (documentResponse) {
-      commonHeaders["Cross-Origin-Opener-Policy"] = "same-origin";
-    }
-    if (documentResponse || commonHeaders["Content-Type"].startsWith("text/javascript")) {
+    // Dedicated/module workers also need COEP when their owner is isolated.
+    if (contentType.startsWith("text/html") || contentType.includes("javascript")) {
       commonHeaders["Cross-Origin-Embedder-Policy"] = "require-corp";
-      commonHeaders["Cross-Origin-Resource-Policy"] = "same-origin";
+      commonHeaders["Cross-Origin-Opener-Policy"] = "same-origin";
     }
     if (legacyRetirementWorker) commonHeaders["Service-Worker-Allowed"] = "/eagler-touhou/";
     if (request.headers["if-none-match"] === tag) {

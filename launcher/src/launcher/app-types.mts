@@ -69,6 +69,7 @@ export interface LauncherState {
 }
 
 export interface MultiplayerRoomState {
+  roomName?: string | null;
   unrated?: boolean;
   th19Rules?: number[];
   initialSpares?: number;
@@ -77,11 +78,14 @@ export interface MultiplayerRoomState {
   visibility?: 'public' | 'private';
   disableCheatMovement?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   rapidFire?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;
+  randomCirnoPalette?: boolean;
+  freezeMotivationMultiplier?: import("./th128-freeze-motivation.mjs").Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
   chapterThreshold?: number;
   prankMode?: boolean;
@@ -96,6 +100,10 @@ export interface MultiplayerRoomState {
   predictionLimit?: number;
   settingsVersion?: number;
   phase?: 'lobby' | 'starting' | 'running';
+  restartAvailable?: boolean;
+  restartFrom?: number;
+  restartVote?: NormalizedMultiplayerLobbySnapshot['restartVote'];
+  restartVoteDeadline?: number;
   gameplayRelayFallback?: boolean;
   created: boolean;
   connection?: MultiplayerConnectionState;
@@ -212,10 +220,12 @@ export interface PackageSnapshotState {
 }
 
 export interface RuntimeDiagnosticState {
+  p95Ms?: number | null;
+  outputLatencyMs?: number | null;
   fps: number | null;
   maxGapMs: number | null;
   minQueuedMs: number | null;
-  backend: '' | 'worklet' | 'script';
+  backend: '' | 'worklet' | 'script' | 'web-audio';
   underruns: number;
   robust: boolean | null;
   renderer: string;

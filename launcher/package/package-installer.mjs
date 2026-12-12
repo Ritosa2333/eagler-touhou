@@ -9,10 +9,10 @@ import {
   commitPendingPackageGeneration,
   garbageCollectPackageStore,
   putPendingPackageObject,
+  putPendingPackageObjects,
   refreshPendingPackageOperation,
   packageMimeType,
-  packageObjectMatches,
-  readPackageObject,
+  verifyPackageObject,
   readCurrentPackageGeneration,
   readVerifiedPackageObjectBySha256,
   stagePendingPackageGeneration,
@@ -43,7 +43,7 @@ function throwIfAborted(signal) {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
+async function invalidReusableFileIds(current, descriptor, desiredFileIds, verifyObject) {
   if (!current?.descriptor?.files || !current.files || typeof current.files !== "object") return [];
   const invalid = [];
   for (const fileId of desiredFileIds) {
@@ -59,8 +59,7 @@ async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
       invalid.push(fileId);
       continue;
     }
-    const object = await readPackageObject(reference.objectId);
-    if (!await packageObjectMatches(object, nextBytes, nextHash ?? previousHash)) {
+    if (!await verifyObject(reference.objectId, nextBytes, nextHash ?? previousHash)) {
       invalid.push(fileId);
       continue;
     }
@@ -119,7 +118,9 @@ async function installPackageFromAcquisitionExclusive({
   reuseCurrent = source === "remote",
   expectedGenerationId,
   onProgress = null,
+  onTotals,
   signal = null,
+  verifyObject = verifyPackageObject,
 }, webLockHeld = false) {
   const gameVersion = descriptorGameVersion(descriptor);
   const storeOptions = { gameVersion };
@@ -146,6 +147,7 @@ async function installPackageFromAcquisitionExclusive({
     currentResult.generation,
     descriptor,
     resolvedDesiredFileIds,
+    verifyObject,
   );
 
   const plan = planPackageGeneration({
@@ -165,9 +167,34 @@ async function installPackageFromAcquisitionExclusive({
   let generation = plan.generation;
   let completed = resolvedDesiredFileIds.length - plan.needs.length;
   try {
+    const sizes = onTotals && resolvedDesiredFileIds.map(id => descriptor.files[id].bytes);
+    const totalBytes = sizes && sizes.every(size => Number.isSafeInteger(size) && size >= 0)
+      ? sizes.reduce((sum, size) => sum + size, 0) : null;
+    let completedBytes = totalBytes === null ? 0 : totalBytes - plan.needs.reduce((sum, id) => sum + descriptor.files[id].bytes, 0);
+    function reportTotals() {
+      onTotals?.({completed, total: resolvedDesiredFileIds.length, completedBytes, totalBytes});
+    }
+    function markCompleted(fileId) {
+      completed++;
+      if (totalBytes !== null) completedBytes += descriptor.files[fileId].bytes;
+      reportTotals();
+    }
+    reportTotals();
+    let batch=[],batchBytes=0;
+    async function flushBatch() {
+      if(!batch.length)return;
+      throwIfAborted(signal);
+      const stored=await putPendingPackageObjects(descriptor.game,generation.id,batch,{...storeOptions,operationId:owner});
+      generation=stored.generation;
+      for(const {fileId}of batch){markCompleted(fileId);onProgress?.({completed,total:resolvedDesiredFileIds.length,fileId,found:true});}
+      batch=[];batchBytes=0;
+    }
     for (const fileId of plan.needs) {
       throwIfAborted(signal);
       const declaration = descriptor.files[fileId];
+      // Publish a buffered identical object before consulting the shared hash
+      // index so duplicate logical paths never acquire the same bytes twice.
+      if(declaration.sha256&&batch.some(row=>row.sha256===declaration.sha256))await flushBatch();
       const verified = declaration?.sha256 && declaration?.bytes != null
         ? await readVerifiedPackageObjectBySha256(declaration.sha256, declaration.bytes)
         : null;
@@ -179,7 +206,7 @@ async function installPackageFromAcquisitionExclusive({
           verified.objectId,
           { ...storeOptions, operationId: owner },
         );
-        completed++;
+        markCompleted(fileId);
         onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: true, reused: true });
         continue;
       }
@@ -196,17 +223,24 @@ async function installPackageFromAcquisitionExclusive({
         if (declaration?.bytes != null && acquiredBytes !== Number(declaration.bytes)) {
           throw new Error(`${fileId}: Package file size mismatch (${acquiredBytes}/${declaration.bytes})`);
         }
+        const actualHash = await sha256Hex(acquired);
+        throwIfAborted(signal);
         if (declaration?.sha256) {
-          const actualHash = await sha256Hex(acquired);
-          throwIfAborted(signal);
           if (actualHash.toLowerCase() !== declaration.sha256.toLowerCase()) {
             throw new Error(`${fileId}: Package file SHA-256 mismatch`);
           }
         }
+        if(descriptor.runtimeRequirement?.th075Resources===1) {
+          if(batch.length&&batchBytes+acquiredBytes>16*1024*1024)await flushBatch();
+          batch.push({fileId,value:acquired,type:acquired?.type||packageMimeType(declaration.source),sha256:actualHash,objectId:`obj-${actualHash}`});
+          batchBytes+=acquiredBytes;
+          if(batch.length>=64||batchBytes>=16*1024*1024)await flushBatch();
+          continue;
+        }
         const stored = await putPendingPackageObject(descriptor.game, generation.id, fileId, acquired, {
           ...storeOptions,
           type: acquired?.type || packageMimeType(declaration.source),
-          sha256: declaration?.sha256 || null,
+          sha256: actualHash,
           operationId: owner,
         });
         generation = stored.generation;
@@ -216,10 +250,11 @@ async function installPackageFromAcquisitionExclusive({
         // update transaction and must be acquired before current may switch.
         throw new Error(`${fileId}: desired Package file is unavailable`);
       }
-      completed++;
+      markCompleted(fileId);
       onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: acquiredBytes >= 0 });
       throwIfAborted(signal);
     }
+    await flushBatch();
     // Cancellation is honored until the commit transaction begins. Once the
     // transaction has committed, the operation is complete and later aborts
     // do not masquerade as a rollback.
@@ -278,14 +313,46 @@ export async function installParsedPackageZip(parsed, { onProgress = null } = {}
   });
 }
 
+/** Download the declared object, or verify the ordered transport parts before storage checks the full file. */
+export async function fetchPackageFile(declaration, descriptorUrl, {fetchImpl, signal}) {
+  const fetchSource = async (source, read) => {
+    const url = new URL(source, descriptorUrl);
+    throwIfAborted(signal);
+    try {
+      const response = await fetchImpl(url, { cache: "no-store", signal });
+      if (response.status === 404 || response.status === 410) return null;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await read(response);
+    } catch (error) {
+      if (signal?.aborted || error?.name === "AbortError") throw abortedDownloadError();
+      throw new Error(`${url.pathname}: ${error?.message || error}`, {cause: error});
+    }
+  };
+  if (!declaration.parts) return fetchSource(declaration.source, response => response.arrayBuffer());
+  const pieces = [];
+  for (const part of declaration.parts) {
+    const piece = await fetchSource(part.source, async response => {
+      const body = await response.blob();
+      if (body.size !== part.bytes) throw new Error("Package part size mismatch");
+      if (await sha256Hex(body) !== part.sha256.toLowerCase()) throw new Error("Package part SHA-256 mismatch");
+      return body;
+    });
+    if (piece === null) throw new Error(`${part.source}: Package part is unavailable`);
+    pieces.push(piece);
+  }
+  return new Blob(pieces, {type: packageMimeType(declaration.source)});
+}
+
 export async function installPackageFromRemote(descriptor, {
   descriptorUrl,
   desiredFileIds,
   source = "remote",
   fetchImpl = globalThis.fetch,
   onProgress = null,
+  onTotals,
   signal = null,
   expectedGenerationId,
+  verifyObject = verifyPackageObject,
 } = {}) {
   if (typeof descriptorUrl !== "string" && !(descriptorUrl instanceof URL)) throw new Error("remote Descriptor URL required");
   if (typeof fetchImpl !== "function") throw new Error("fetch unavailable");
@@ -296,20 +363,10 @@ export async function installPackageFromRemote(descriptor, {
     source,
     reuseCurrent: true,
     expectedGenerationId,
+    verifyObject,
     signal,
-    acquire: async (_fileId, declaration) => {
-      const url = new URL(declaration.source, base);
-      if (signal?.aborted) throw abortedDownloadError();
-      try {
-        const response = await fetchImpl(url, { cache: "no-store", signal });
-        if (response.status === 404 || response.status === 410) return null;
-        if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
-        return response.arrayBuffer();
-      } catch (error) {
-        if (signal?.aborted || error?.name === "AbortError") throw abortedDownloadError();
-        throw new Error(`${url.pathname}: ${error?.message || error}`, {cause: error});
-      }
-    },
+    acquire: (_fileId, declaration) => fetchPackageFile(declaration, base, {fetchImpl, signal}),
     onProgress,
+    onTotals,
   });
 }

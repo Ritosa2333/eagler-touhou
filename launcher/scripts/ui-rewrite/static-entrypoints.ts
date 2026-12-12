@@ -1,6 +1,19 @@
 import {mkdir, readFile, readdir, rename, rmdir} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import {REACT_DOCUMENTS, UI_REVIEW_DOCUMENT} from '../../lib/frontend-static-manifest.mjs';
+import {writeFileAtomic} from '../../lib/atomic-file.mjs';
+
+/** The SPA fallback needs this tiny route before hydration can start. */
+export async function preloadInitialSurface(clientDirectory: string, mountPath = '/') {
+  const manifest = JSON.parse(await readFile(resolve(clientDirectory, '.vite/manifest.json'), 'utf8')) as Record<string, {src?: string; file: string}>;
+  const route = Object.values(manifest).find(entry => entry.src?.split('?')[0] === 'app/routes/surface.tsx');
+  if (!route || !/^assets\/[\w.-]+\.js$/.test(route.file)) throw new Error('Missing initial surface route module');
+  const file = resolve(clientDirectory, 'index.html'), html = await readFile(file, 'utf8');
+  const href = mountPath + route.file;
+  if (html.includes(`href="${href}"`)) return;
+  if (!html.includes('</head>')) throw new Error('Missing SPA document head');
+  await writeFileAtomic(file, html.replace('</head>', `<link rel="modulepreload" href="${href}"/></head>`));
+}
 
 /** RR prerenders the flat launcher document addresses as directories. Preserve
  * those original .html addresses without broad server rewrites. */

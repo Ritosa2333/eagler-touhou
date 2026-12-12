@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, type MouseEvent, type ReactElement, type ReactNode} from 'react';
-import {ArrowLeft, Heart, Info, Languages, X} from 'lucide-react';
+import {ArrowLeft, Code, Heart, Info, Languages, UsersRound, X} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {Button} from '../../ui/button';
@@ -9,11 +9,12 @@ import {accountsEnabled} from '../../release-features';
 import {SettingsField, SettingsGroup, SettingsRowContent} from '../settings/SettingsGroup';
 import type {BackgroundSurface} from './CustomBackground';
 import {BookThemeToggle} from './BookThemeToggle';
+import {AppLink} from './AppLink';
 import {MastheadTooltip} from './MastheadTooltip';
 import type {LauncherMastheadProps} from './LauncherMasthead';
-import {NavigationIcon} from './NavigationIcon';
 import {LauncherWordmark} from './LauncherWordmark';
 import {LauncherAccountRow, useLauncherIdentity} from './AccountIdentity';
+import {LauncherDeveloperFields, type LauncherDeveloperSettings} from './LauncherPreferences';
 
 export interface MastheadSiteLink {
   href: string;
@@ -22,15 +23,15 @@ export interface MastheadSiteLink {
   external?: boolean;
   policy?: string;
 }
-type OverviewAction = 'onDonation' | 'onFirstUse';
-type OverviewPanel = 'language' | 'about';
+type OverviewPanel = 'language' | 'developer' | 'about';
 
-export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, statusLink, aboutLinks, themeSurfaces}: {
+export function MastheadOverview({host, developerSettings, open, onOpenChange, trigger, installsLink, statusLink, aboutLinks, themeSurfaces}: {
   host: LauncherMastheadProps;
+  developerSettings: LauncherDeveloperSettings;
   open: boolean;
   onOpenChange(open: boolean): void;
   trigger: ReactElement;
-  helpLinks: readonly MastheadSiteLink[];
+  installsLink?: MastheadSiteLink;
   statusLink: MastheadSiteLink;
   aboutLinks: readonly MastheadSiteLink[];
   themeSurfaces?: readonly BackgroundSurface[];
@@ -41,7 +42,7 @@ export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, 
   const back = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const returnPanel = useRef<OverviewPanel | undefined>(undefined);
-  const afterClose = useRef<OverviewAction | null>(null);
+  const actionAfterClose = useRef<'onDonation' | 'onCommunity' | null>(null);
   const currentHost = useRef(host);
   useLayoutEffect(() => {currentHost.current = host;}, [host]);
   useLayoutEffect(() => {
@@ -53,14 +54,15 @@ export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, 
     }
   }, [open, panel]);
   const identity = useLauncherIdentity(accountsEnabled && open);
-  const title = panel === 'language' ? t('ui.language') : panel === 'about' ? t('nav.aboutSite') : t('nav.main');
+  const title = panel === 'language' ? t('ui.language') : panel === 'developer' ? t('developer.options')
+    : panel === 'about' ? t('nav.aboutSite') : t('nav.main');
+  const PageLink = host.nativeLinks ? 'a' : AppLink;
   function openPanel(next: OverviewPanel) {
     returnPanel.current = next;
     setPanel(next);
   }
-  function closeThen(action: OverviewAction) {
-    if (afterClose.current) return;
-    afterClose.current = action;
+  function openAfterClose(action: NonNullable<typeof actionAfterClose.current>) {
+    actionAfterClose.current = action;
     onOpenChange(false);
   }
   function follow(event: MouseEvent<HTMLAnchorElement>) {
@@ -83,20 +85,20 @@ export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, 
   }
   return <Dialog open={open} onOpenChange={next => {
     if (next) {
-      afterClose.current = null;
+      actionAfterClose.current = null;
       returnPanel.current = undefined;
       setPanel(null);
     }
     onOpenChange(next);
   }}>
-    <MastheadTooltip label={t('nav.more')}><DialogTrigger asChild>{trigger}</DialogTrigger></MastheadTooltip>
+    <MastheadTooltip label={t('nav.settings')}><DialogTrigger asChild>{trigger}</DialogTrigger></MastheadTooltip>
     <DialogContent ref={content} id="mastheadMenuPanel" className="masthead-overview" overlayClassName="masthead-overview-overlay" aria-describedby={undefined} showClose={false}
       onEscapeKeyDown={event => {if (panel) {event.preventDefault(); setPanel(null);}}}
       onInteractOutside={event => {
         if (!open || (event.target instanceof Element && event.target.closest('#mastheadMenuToggle'))) event.preventDefault();
       }} onCloseAutoFocus={() => {
-      const action = afterClose.current;
-      afterClose.current = null;
+      const action = actionAfterClose.current;
+      actionAfterClose.current = null;
       // Closing the drawer pops its history entry. Resolve the action on the
       // committed parent so a routed dialog cannot copy the retired drawer.
       if (action) queueMicrotask(() => currentHost.current[action]?.());
@@ -111,23 +113,28 @@ export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, 
       <div ref={panelMotion} className="masthead-overview-scroll" key={panel ?? 'main'}>
         {panel === 'language' ? <SettingsGroup>
           <SettingsField label={title}>{host.languageControl}</SettingsField>
+        </SettingsGroup> : panel === 'developer' ? <SettingsGroup>
+          <LauncherDeveloperFields settings={developerSettings}/>
         </SettingsGroup> : panel === 'about' ? <SettingsGroup>
           {overviewLinks(aboutLinks)}
-          {!!host.onFirstUse && <Button variant="ghost" size="row" className="settings-navigation-row" id="firstUseNoticeOpen" onClick={() => closeThen('onFirstUse')}>
-            <SettingsRowContent icon={<NavigationIcon name="firstUse"/>}>{t('nav.firstUseNotice')}</SettingsRowContent>
-          </Button>}
         </SettingsGroup> : <>
           {accountsEnabled && <LauncherAccountRow compact identity={identity} assetUrl={host.assetUrl}/>}
-          <section className="masthead-overview-group" aria-labelledby="masthead-overview-help">
-            <h3 id="masthead-overview-help">{t('nav.help')}</h3>
+          {installsLink && <div className="masthead-overview-group">
             <SettingsGroup>
-              {overviewLinks(helpLinks)}
+              <Button asChild variant="ghost" size="row" className="settings-navigation-row">
+                <PageLink href={installsLink.href} {...(host.nativeLinks ? {onClick:follow} : {replace:true, rememberEntry:true})}>
+                  <SettingsRowContent icon={installsLink.icon}>{installsLink.label}</SettingsRowContent>
+                </PageLink>
+              </Button>
             </SettingsGroup>
-          </section>
+          </div>}
           <section className="masthead-overview-group" aria-labelledby="masthead-overview-site">
             <h3 id="masthead-overview-site">{t('nav.site')}</h3>
             <SettingsGroup>
-              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={() => closeThen('onDonation')}>
+              {host.onCommunity && <Button id="communityOpen" variant="ghost" size="row" className="settings-navigation-row" onClick={() => openAfterClose('onCommunity')}>
+                <SettingsRowContent icon={<UsersRound aria-hidden="true"/>}>{t('nav.community')}</SettingsRowContent>
+              </Button>}
+              {host.donationAvailable !== false && <Button variant="ghost" size="row" className="settings-navigation-row" onClick={() => openAfterClose('onDonation')}>
                 <SettingsRowContent icon={<Heart aria-hidden="true"/>}>{t('nav.supportUs')}</SettingsRowContent>
               </Button>}
               {overviewLinks([{...statusLink, label:t('nav.shortServiceStatus')}])}
@@ -139,6 +146,9 @@ export function MastheadOverview({host, open, onOpenChange, trigger, helpLinks, 
               <BookThemeToggle surfaces={themeSurfaces} row rowLabel={t('nav.switchTheme')}/>
               <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="language" onClick={() => openPanel('language')}>
                 <SettingsRowContent icon={<Languages aria-hidden="true"/>}>{t('ui.language')}</SettingsRowContent>
+              </Button>
+              <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="developer" onClick={() => openPanel('developer')}>
+                <SettingsRowContent icon={<Code aria-hidden="true"/>}>{t('developer.options')}</SettingsRowContent>
               </Button>
               <Button variant="ghost" size="row" className="settings-navigation-row" data-overview-panel="about" onClick={() => openPanel('about')}>
                 <SettingsRowContent icon={<Info aria-hidden="true"/>}>{t('nav.aboutSite')}</SettingsRowContent>

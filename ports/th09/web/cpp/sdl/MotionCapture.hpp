@@ -95,7 +95,7 @@ public:
     }
     bool present(Vec2 delta) { return present({delta,Vec2{}},0.f); }
     bool present(const std::array<Vec2,2>& deltas,float phase) {
-        if (!ready()) return false;
+        if (!ready() || !output.backend.can_present_extra()) return false;
         const auto saved = output.backend.state;
         output.backend.state = initial;
         for (size_t i = 0; i < commands.size(); ++i) {

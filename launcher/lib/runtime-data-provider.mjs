@@ -1,6 +1,12 @@
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import {parse} from 'parse5';
 
 const PROVIDERS = Object.freeze({
+  "original-files": Object.freeze({
+    layout: "declared-content",
+    runtimeLayouts: Object.freeze(["directory"]),
+    shellMarkers: Object.freeze([]),
+  }),
   "emscripten-preload": Object.freeze({
     layout: "emscripten-load-package",
     runtimeLayouts: Object.freeze(["flat"]),
@@ -42,8 +48,10 @@ export function assertRuntimeDataShell(source, game, variant) {
   if (typeof source !== "string") throw new Error(`${game} ${variant}: Runtime shell is not text`);
   const provider = runtimeDataProvider(game);
   if (PRODUCT_GAMES[game]?.runtimeFileLayout === "directory") {
-    const declaration = `<meta name="eagler-data-provider" content="${provider.name}">`;
-    if (!source.includes(declaration)) {
+    const html=parse(source).childNodes.find(node=>node.tagName==='html');
+    const head=html?.childNodes.find(node=>node.tagName==='head');
+    const declarations=head?.childNodes.filter(node=>node.tagName==='meta' && node.attrs.some(attr=>attr.name==='name'&&attr.value==='eagler-data-provider'))??[];
+    if (declarations.length!==1 || !declarations[0].attrs.some(attr=>attr.name==='content'&&attr.value===provider.name)) {
       throw new Error(`${game} ${variant} Runtime shell is stale: ${provider.name} provider declaration is missing`);
     }
     return provider;

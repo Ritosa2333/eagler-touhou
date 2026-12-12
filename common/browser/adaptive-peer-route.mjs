@@ -576,7 +576,8 @@ export function createAdaptivePeerRoute(options) {
         }
         if (supported && time >= quietUntil && eligible()) {
             if (offered && !offerReady()) offered = null;
-            if (onDemandTurn() && previous && !proposal && time > previousUntil) {
+            if (onDemandTurn() && previous && !proposal && time > previousUntil &&
+                !(previous === primary && startupPrimaryUntil && !epoch)) {
                 const retired = previous;
                 closePath(retired);
                 if (retired === planned) planned = null;
@@ -678,6 +679,9 @@ export function createAdaptivePeerRoute(options) {
     return {
         beginStartup() {
             startup = true;
+            // The relay starts every survey with serial 1. A later run may reuse
+            // this peer, so the previous run's dedupe marker must not swallow it.
+            standbySerial = 0;
             if (!started) {
                 started = true;
                 lastTick = now();

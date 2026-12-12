@@ -10,7 +10,7 @@ export function authoredSourcesPlugin(project) {
     context.onResolve({filter: /\.md\?raw$/}, args => ({path: resolve(args.resolveDir, args.path.slice(0, -4)), namespace: 'fixture-markdown'}));
     context.onLoad({filter: /.*/, namespace: 'fixture-markdown'}, args => ({contents: readFileSync(args.path), loader: 'text'}));
     source.setup(context);
-    context.onResolve({filter: /\.(?:webp|png|svg)\?url$/}, args => ({path: resolve(args.resolveDir, args.path.slice(0, -4)), namespace: 'fixture-asset-url'}));
+    context.onResolve({filter: /\.(?:webp|png|svg|jpe?g)\?url$/}, args => ({path: resolve(args.resolveDir, args.path.slice(0, -4)), namespace: 'fixture-asset-url'}));
     context.onLoad({filter: /.*/, namespace: 'fixture-asset-url'}, args => ({contents: readFileSync(args.path), loader: 'dataurl'}));
   }};
 }

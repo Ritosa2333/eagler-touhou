@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parse, type DefaultTreeAdapterMap} from 'parse5';
 import {buildAppShell} from '../../lib/app-shell-build.mjs';
-import {STATIC_APP_SHELL_FILES, HOST_SITE_ARTWORK_FILES, REACT_DOCUMENT_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset} from '../../lib/frontend-static-manifest.mjs';
+import {STATIC_APP_SHELL_FILES, HOST_SITE_ARTWORK_FILES, REACT_DOCUMENT_FILES, UI_REVIEW_DOCUMENT, hasUiReviewEntry, isOnDemandFrontendAsset, isHostSiteArtworkLink} from '../../lib/frontend-static-manifest.mjs';
 import {buildRuntimeGenerationWorkerSource} from '../../lib/frontend-assets.mjs';
 import * as runtimeContract from '../../src/contracts/runtime-generations.mts';
 import {writeFileAtomic} from '../../lib/atomic-file.mjs';
@@ -87,6 +87,8 @@ export async function buildReactAppShell({clientDirectory, mountPath, appShell, 
         if (!info.isFile() || !info.size) throw new Error('Missing React Router route manifest');
         shellFiles.push(relative);
       }
+      if (url.startsWith(mountPath + 'assets/') && node.tagName === 'link' &&
+        isHostSiteArtworkLink(node.attrs.find(attr => attr.name === 'rel')?.value, relative)) continue;
       if (!url.startsWith(mountPath + 'assets/') || !shellFiles.includes(relative)) throw new Error(`React document asset escapes its graph/mount: ${url}`);
     }
   }
