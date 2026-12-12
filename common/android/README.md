@@ -16,7 +16,7 @@ Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 �
 
 Android 非同步、Swappy 与自定显示期限实验已归档暂停，正式构建移除实验开关和 Swappy 依赖。SDL 负责交换及窗口生命周期。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
 
-触控复用现有 ImGui 1.82 与独立字体图集。触控文案由 `node launcher/scripts/sync-native-touch.mjs` 同步。字体生成方法见 [字体说明](../../native/assets/fonts/README.md)。
+触控复用现有 ImGui 1.82 与独立字体图集。用 `node launcher/scripts/sync-native-touch.mjs` 同步文案，用 `node launcher/scripts/sync-touch-utility-icons.mjs` 从 Lucide SVG 更新原生旋转与设置图标。字体见[生成说明](../../native/assets/fonts/README.md)。
 
 th10 右下角显示实际显示间隔、最近 3 秒峰值和长间隔次数，齿轮菜单的“显示帧时间”控制本次会话。读数来自 EGL 显示扫描时间，通常延后约 0.2 秒；长间隔超过当前刷新周期的 1.25 倍时计数。设备未提供时间戳时显示“无显示时间”。浮层不拦截触控，全速回放不采样。采样每帧最多查询 4 次，队列与历史有界，关闭浮层后停止查询，不写文件或创建线程。[显示记录核验](../../archive/android-display-hud-20261208/README.md)
 

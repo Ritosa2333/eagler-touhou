@@ -15,6 +15,7 @@ import { useLocale } from '../../i18n';
 import { closeMainSelectMenus } from '../launcher/MainSelect';
 import { TouchSettingsFields } from './TouchSettingsFields';
 import { TouchControlPreview } from './TouchControlPreview';
+import { EnterFullscreenIcon, OrientationIcon, TouchHelpIcon } from '../player/utility-icons';
 import {
   captureTouchLayoutDefaults,
   controlElement,
@@ -736,21 +737,9 @@ function TouchReservedZone() {
   const { t } = useLocale();
   return (
     <div className="touch-layout-reserved-zone" id="touchLayoutReservedZone" aria-hidden="true">
-      <span className="reserved-tool">
-        <svg className="touch-utility-icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
-          <path d="M200-200h80q17 0 28.5 11.5T320-160q0 17-11.5 28.5T280-120H160q-17 0-28.5-11.5T120-160v-120q0-17 11.5-28.5T160-320q17 0 28.5 11.5T200-280v80Zm560 0v-80q0-17 11.5-28.5T800-320q17 0 28.5 11.5T840-280v120q0 17-11.5 28.5T800-120H680q-17 0-28.5-11.5T640-160q0-17 11.5-28.5T680-200h80ZM200-760v80q0 17-11.5 28.5T160-640q-17 0-28.5-11.5T120-680v-120q0-17 11.5-28.5T160-840h120q17 0 28.5 11.5T320-800q0 17-11.5 28.5T280-760h-80Zm560 0h-80q-17 0-28.5-11.5T640-800q0-17 11.5-28.5T680-840h120q17 0 28.5 11.5T840-800v120q0 17-11.5 28.5T800-640q-17 0-28.5-11.5T760-680v-80Z" />
-        </svg>
-      </span>
-      <span className="reserved-tool">
-        <svg className="touch-utility-icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
-          <path d="M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Zm2 160q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Zm4-172q25 0 43.5 16t18.5 40q0 22-13.5 39T502-525q-23 20-40.5 44T444-427q0 14 10.5 23.5T479-394q15 0 25.5-10t13.5-25q4-21 18-37.5t30-31.5q23-22 39.5-48t16.5-58q0-51-41.5-83.5T484-720q-38 0-72.5 16T359-655q-7 12-4.5 25.5T368-609q14 8 29 5t25-17q11-15 27.5-23t34.5-8Z" />
-        </svg>
-      </span>
-      <span className="reserved-tool">
-        <svg className="touch-utility-icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
-          <path d="M496-182 182-496q-23-23-23-54t23-54l174-174q23-23 54-23t54 23l314 314q23 23 23 54t-23 54L604-182q-23 23-54 23t-54-23Zm54-58 170-170-310-310-170 170 310 310Zm-70-240Zm79-393 77 77q11 11 11 28t-11 28q-11 11-28 11t-28-11L410-910q-12-12-6.5-28t22.5-19q14-2 27-2.5t27-.5q99 0 186.5 37.5t153 103q65.5 65.5 103 153T960-480q0 17-11.5 28.5T920-440q-17 0-28.5-11.5T880-480q0-71-24-136t-66.5-117Q747-785 688-821.5T559-873ZM401-87l-77-77q-11-11-11-28t11-28q11-11 28-11t28 11L550-50q12 12 6.5 28.5T534-3q-14 2-27 2.5T480 0q-99 0-186.5-37.5t-153-103Q75-206 37.5-293.5T0-480q0-17 11.5-28.5T40-520q17 0 28.5 11.5T80-480q0 71 24 136t66.5 117Q213-175 272-138.5T401-87Z" />
-        </svg>
-      </span>
+      <span className="reserved-tool"><EnterFullscreenIcon /></span>
+      <span className="reserved-tool"><TouchHelpIcon /></span>
+      <span className="reserved-tool"><OrientationIcon /></span>
       <span className="reserved-tool">{t('action.reset')}</span>
     </div>
   );

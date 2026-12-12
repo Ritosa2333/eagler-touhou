@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <tuple>
@@ -193,6 +194,22 @@ void Text(ImDrawList* list,const Box& box,const char* text,float size,ImU32 colo
     if(!asciiTracking)list->AddText(font,size,pos,color,text);
     else for(const char* c=text;*c;++c){list->AddText(font,size,pos,color,c,c+1);pos.x+=font->CalcTextSizeA(size,FLT_MAX,0,c,c+1).x+asciiTracking;}
 }
+struct IconStroke {const ImVec2* points;std::size_t count;bool closed;};
+#include "TouchUtilityIcons.inc"
+
+template<std::size_t N>
+void DrawUtilityIcon(ImDrawList* list,const Box& box,ImU32 color,const IconStroke (&strokes)[N]){
+    const ImVec2 origin{box.x+(box.w-24)/2,box.y+(box.h-24)/2};
+    const auto translate=[origin](ImVec2 p){return ImVec2{p.x+origin.x,p.y+origin.y};};
+    for(const auto& stroke:strokes){
+        for(std::size_t i=0;i<stroke.count;++i)list->PathLineTo(translate(stroke.points[i]));
+        list->PathStroke(color,stroke.closed?ImDrawFlags_Closed:ImDrawFlags_None,2);
+        if(!stroke.closed){
+            list->AddCircleFilled(translate(stroke.points[0]),1,color,8);
+            list->AddCircleFilled(translate(stroke.points[stroke.count-1]),1,color,8);
+        }
+    }
+}
 void DrawButton(ImDrawList* list,Control control){
     const auto b=state.boxes[control];if(!b.visible)return;
     const float opacity=state.controls.enabled&&!state.replay?state.opacity:1;
@@ -228,14 +245,8 @@ void DrawButton(ImDrawList* list,Control control){
         const auto measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
         list->AddText(state.buttonFont,size,{b.x+(b.w-measured.x)/2,b.y+(b.h-measured.y)/2},fg,text,nullptr,wrap);
     }else if(control==Zoom)Text(list,b,Tr("action_reset"),12,fg);
-    else if(control==Settings){
-        const ImVec2 center{b.x+22,b.y+22};list->AddCircle(center,7,fg,24,1.8f);list->AddCircle(center,2.5f,fg,16,1.8f);
-        for(int i=0;i<8;++i){const float a=i*3.14159265f/4;list->AddLine({center.x+8*std::cos(a),center.y+8*std::sin(a)},{center.x+11*std::cos(a),center.y+11*std::sin(a)},fg,3);}
-    }
-    else if(control==Rotate){
-        const ImVec2 center{b.x+22,b.y+22};list->PathArcTo(center,9,-2.5f,2.1f,24);list->PathStroke(fg,false,1.8f);
-        list->AddLine({b.x+12,b.y+14},{b.x+12,b.y+21},fg,1.8f);list->AddLine({b.x+12,b.y+14},{b.x+19,b.y+14},fg,1.8f);
-    }
+    else if(control==Settings)DrawUtilityIcon(list,b,fg,touchSettings);
+    else if(control==Rotate)DrawUtilityIcon(list,b,fg,touchRotate);
     else if(control==Exit){
         list->AddRect({b.x+12,b.y+14},{b.x+22,b.y+30},fg,2,0,1.8f);list->AddLine({b.x+20,b.y+22},{b.x+32,b.y+22},fg,1.8f);
         list->AddLine({b.x+27,b.y+17},{b.x+32,b.y+22},fg,1.8f);list->AddLine({b.x+27,b.y+27},{b.x+32,b.y+22},fg,1.8f);

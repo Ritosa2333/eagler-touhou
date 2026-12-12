@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:touhouonline/l10n/strings.dart';
 
@@ -31,14 +32,14 @@ class TouchUtilityPreview extends StatelessWidget {
     spacing: 8,
     children: [
       for (final child in [
-        const Icon(Icons.screen_rotation_outlined, size: 24),
+        const Icon(LucideIcons.rotateCw, size: 24),
         if (magnifier)
           Text(
             context.strings.touchEditorReset,
             maxLines: 1,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
-        if (showSettings) const Icon(Icons.settings_outlined, size: 24),
+        if (showSettings) const Icon(LucideIcons.settings, size: 24),
       ])
         IgnorePointer(
           child: IconButton.outlined(

@@ -122,6 +122,7 @@ if(EAGLER_ANDROID_ASSET_DIR)
     endif()
     configure_file("${json_SOURCE_DIR}/LICENSE.MIT" "${EAGLER_ANDROID_ASSET_DIR}/licenses/json.txt" COPYONLY)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/imgui/LICENSE.txt" "${EAGLER_ANDROID_ASSET_DIR}/licenses/ImGui.txt" COPYONLY)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lucide/LICENSE" "${EAGLER_ANDROID_ASSET_DIR}/licenses/Lucide.txt" COPYONLY)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE" "${EAGLER_ANDROID_ASSET_DIR}/licenses/fast_float.txt" COPYONLY)
     configure_file("${sdl_SOURCE_DIR}/LICENSE.txt"
         "${EAGLER_ANDROID_ASSET_DIR}/licenses/SDL3.txt" COPYONLY)
