@@ -12,7 +12,7 @@ const out=resolve(root,process.env.TH05_OUTPUT??(testBuild?'artifacts/test-runti
 const walk=path=>readdirSync(path,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(path,e.name)):[resolve(path,e.name)]);
 const excluded=new Set(['Game/Game.cpp','gameLib/Window/GameWindow.cpp','gameLib/Graphic/GLContext.cpp','gameLib/Input/KeyInputDI.cpp','gameLib/PMDPlayer/PMDPlayer.cpp','gameLib/SE/SoundEffect.cpp','gameLib/Graphic/PC98Font.cpp','gameLib/CommonFunction/CommonFunctionSystem.cpp']);
 const sources=['Game','gameLib','portable'].flatMap(p=>walk(resolve(root,p))).filter(p=>p.endsWith('.cpp')&&!excluded.has(relative(root,p).replaceAll('\\','/')));
-sources.push(...['NetplayCore.cpp','NetplayProtocol.cpp','RollbackJournal.cpp'].map(name=>resolve(common,'src/netplay',name)));
+sources.push(...['NetplayCore.cpp','NetplayProtocol.cpp','RollbackJournal.cpp'].map(name=>resolve(common,'core/netplay',name)));
 if(testBuild)sources.push(resolve(root,'tests/BrowserNativeTests.cpp'));
 sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(p=>resolve(root,'third_party/imgui',p)));
 if(process.argv.includes('--print-inputs'))await printRuntimeInputs({workspace:root,root,sources,headers:[...headerInputs(resolve(common,'include/eagler/netplay')),...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')],flags:['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS']});
