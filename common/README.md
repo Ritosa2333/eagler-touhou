@@ -22,9 +22,19 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 独立测试直接使用库内的实现和模拟输入。完整仓库另用 `node --test "tools/ports/common/*.test.mjs"` 验证作品入口、启动器目录与 Relay。
 
-Windows 使用 SDL 3.4.12 时，在 SDK 源码根目录应用 [热插拔补丁](third_party/sdl3/windows-hotplug.patch) 并重新构建。设备通知回调和工作线程都已停止后才关闭事件句柄。各游戏需使用修补后的 SDL3.dll，才能在反复初始化时回收句柄。已经打包的旧 DLL 需随运行库更新。启用房间和 WebRTC 测试后，`ctest -R windows-sdl-lifetime` 可在无窗口环境验证实际加载的库。
-
 PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通用逻辑位于 [families/pc98](families/pc98/)。CTest 自动发现系列 JavaScript 测试。配置时找到 Python 和 NASM 会添加[网络暂停补丁对照](tests/test_pc98_pause_overlays.py)，Python 能加载 Unicorn 时再运行 16 位客机测试。也可通过 `EAGLER_COMMON_NASM` 指定汇编器。
+
+### Windows 运行包
+
+SDL 3.4.12 在 Windows 上反复初始化设备通知会泄漏事件句柄。使用 SDL 提交 `f87239e71e42da91ca317a12eefb82cfbf3393eb`，在独立 SDK 目录应用[热插拔补丁](third_party/sdl3/windows-hotplug.patch)并重建共享库。复用游戏构建目录时，显式更新 `-DSDL3_DIR=<SDK>/lib/cmake/SDL3`。仅改搜索前缀可能继续使用缓存中的旧 SDK。
+
+安装 `NativeRuntime` 组件时，已链接的共享目标提供确切的 DLL，其他依赖再按运行目录查找。两个目标提供同名 DLL 且路径不同时安装失败。既有运行包需重新安装并验收。用下面的模拟作品验证安装、DLL 身份和设备通知退出。将 `SDK` 换成安装前缀。
+
+```sh
+cmake -S common/tests/windows-runtime -B build/runtime-test -DCMAKE_PREFIX_PATH=SDK -DCMAKE_BUILD_TYPE=Release
+cmake --build build/runtime-test --config Release
+ctest --test-dir build/runtime-test -C Release --output-on-failure
+```
 
 ## 组件位置
 

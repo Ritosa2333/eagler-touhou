@@ -1,0 +1,142 @@
+{
+  "game": "th10",
+  "target": "windows-x64",
+  "build": "Release",
+  "inputRevision": "9d4444c47f2052359542fddfa1fd9fd0aba70501",
+  "installerSha256": {
+    "common/cmake/NativeRuntime.cmake": "0b02b6e27b73e72021f691c4eadc761d315d23c677c87338c6bde0b428e03a44",
+    "common/cmake/NativeRuntimeInstall.cmake.in": "706f0b4fe1cb70ebf5863426e54b837210b28b275531d7b27b396afe20a06b82"
+  },
+  "toolchain": {
+    "compiler": "MinGW-w64 UCRT GCC 15.2.0",
+    "cmake": "3.31.6",
+    "generator": "Ninja",
+    "SDL3_ttf": "3.2.2",
+    "FreeType": "2.14.3"
+  },
+  "sdl": {
+    "version": "3.4.12",
+    "revision": "f87239e71e42da91ca317a12eefb82cfbf3393eb",
+    "source": "src/core/windows/SDL_hid.c",
+    "beforeSha256": "908188d859378c61acfe5d662562d795d160277fdd42f18b975b0faa301dc32e",
+    "patchedSha256": "2517e785ad832d47700d2e708bae72816ae32278fbe4484b461bd6d2b4d02152",
+    "patchSha256": "9a4603b4347c91356a4cc7d66d5049ca172953278dfbc24d270244048d2e3861",
+    "sdkDllSha256": "17e7bdf32e7b053042ea65f332c892c71776a173ec2018601943276b6eb0389e",
+    "legacyDllSha256": "49db50085edc74c2b5962f010e2416557188dcc67d6fb8a61381de2a2cd3a287"
+  },
+  "install": {
+    "component": "NativeRuntime",
+    "cacheVariable": "SDL3_DIR",
+    "sameTimestampReinstall": true,
+    "legacyLocations": [
+      "SDL3_ttf/bin",
+      "build",
+      "install/bin"
+    ],
+    "beforeFixDllSha256": "49db50085edc74c2b5962f010e2416557188dcc67d6fb8a61381de2a2cd3a287",
+    "afterFixDllSha256": "17e7bdf32e7b053042ea65f332c892c71776a173ec2018601943276b6eb0389e",
+    "ambiguousLinkedNamesRejected": true,
+    "manifestSha256": {
+      "bin/fonts/blend.bin": "c24db3025b9c40b898464f3fcbc0bd4c2da6d98f7cf9d869802f5269ab87ae94",
+      "bin/fonts/codepages.bin": "37bac4b17c210cc62858f8d88b6b94a7adc217d23d3bec9d8e54ced0ccba45c5",
+      "bin/fonts/msgothic.ttc": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
+      "bin/fonts/Umefont.LICENSE.html": "88d5d5a1bf928ff316e3f80d2e665b1a3ab0f46af80ae7d1ec0046b16ea64cdb",
+      "bin/libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+      "bin/libgcc_s_seh-1.dll": "44f6318f96eb2aaf6e90400bb1178ab6d55b01ae2cf24846d6b30d96e87e89dd",
+      "bin/libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+      "bin/libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+      "bin/libwinpthread-1.dll": "4a5bd1edbfdf771bec443575f06ac91e6ae72bcd7c1975db01053493610871ca",
+      "bin/OFL-Unifont.txt": "b135fab712684e6b1b26f890f51c22bf80cb34453da26a4013407dde5a049102",
+      "bin/SDL3.dll": "17e7bdf32e7b053042ea65f332c892c71776a173ec2018601943276b6eb0389e",
+      "bin/SDL3_ttf.dll": "9a3defa81cfb71a48256333f1a015ee72a9b7d82311891cdc87afcb9f23ec5a9",
+      "bin/th10.exe": "6b7226ee290b87ff53bfe5f3a73c4654e0e3b4693e33206dff4b6f5b1ab77a78",
+      "bin/unifont.otf": "7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0dcfb9e1",
+      "licenses/fast_float.LICENSE": "bf1b57355feca8fce77ee95f48002f8d4789fb71b30ec7599c06cda4901fbb2b"
+    }
+  },
+  "runtime": {
+    "contentSha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+    "isolatedDesktop": true,
+    "audio": "dummy",
+    "path": "Windows system directories only",
+    "flags": [
+      "--no-music",
+      "--no-vsync",
+      "--limit-presentation-to-60",
+      "--frame-times"
+    ],
+    "initialCleanInstall": {
+      "frames": 451,
+      "exitCode": 0,
+      "loadedModules": {
+        "bin/th10.exe": "4260d3dc4121bcfd4015402aa2c5c9a6637b4f2642010c05baefe61afed58215",
+        "bin/SDL3_ttf.dll": "9a3defa81cfb71a48256333f1a015ee72a9b7d82311891cdc87afcb9f23ec5a9",
+        "bin/SDL3.dll": "17e7bdf32e7b053042ea65f332c892c71776a173ec2018601943276b6eb0389e",
+        "bin/libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "bin/libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      }
+    },
+    "afterRebuildWithConflicts": {
+      "frames": 420,
+      "exitCode": 0,
+      "loadedModules": {
+        "bin/th10.exe": "6b7226ee290b87ff53bfe5f3a73c4654e0e3b4693e33206dff4b6f5b1ab77a78",
+        "bin/SDL3_ttf.dll": "9a3defa81cfb71a48256333f1a015ee72a9b7d82311891cdc87afcb9f23ec5a9",
+        "bin/libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "bin/SDL3.dll": "17e7bdf32e7b053042ea65f332c892c71776a173ec2018601943276b6eb0389e",
+        "bin/libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      }
+    }
+  },
+  "eventHandles": {
+    "cycles": [
+      4,
+      16
+    ],
+    "legacy": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+    ],
+    "package": [
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41
+    ],
+    "fixture": [
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41,
+      41
+    ]
+  }
+}
