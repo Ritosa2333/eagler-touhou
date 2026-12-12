@@ -13,8 +13,8 @@
 #ifdef EAGLER_NATIVE_TOUCH
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
-#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
+#include <eagler/presentation/SdlSwapInterval.hpp>
 
 #include <charconv>
 #include <cstdio>
@@ -88,8 +88,8 @@ struct Options {
     bool always_hitbox=false;
 #ifdef EAGLER_NATIVE_TOUCH
     std::string touch_config;
-    bool no_vsync=false;
 #endif
+    bool no_vsync=false;
     int practice_language=0;
 } options;
 
@@ -186,12 +186,7 @@ bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
         if(name=="--uncapped"){options.uncapped=true;continue;}
-        if(name=="--no-vsync"){
-#ifdef EAGLER_NATIVE_TOUCH
-            options.no_vsync=true;
-#endif
-            continue;
-        }
+        if(name=="--no-vsync"){options.no_vsync=true;continue;}
         if(name=="--no-music"){options.music="none";continue;}
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--paced")continue;
@@ -644,13 +639,11 @@ int main(int argc,char** argv){
         return 1;
     }
     runtime->app.game.always_hitbox=options.always_hitbox;
-#ifdef EAGLER_NATIVE_TOUCH
     if((options.no_vsync||options.uncapped)&&!eagler::presentation::ConfigureSwapSynchronization(true)){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot disable synchronization: %s",SDL_GetError());
         sdl_game_close();
         return 1;
     }
-#endif
 
     int result=1;
 #ifdef TH08_NATIVE_ROOM

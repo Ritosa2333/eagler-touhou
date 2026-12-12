@@ -91,6 +91,6 @@ if(EAGLER_BUILD_SDL_HOST)
         target_link_libraries(th08 PRIVATE RtMidi::rtmidi Threads::Threads "${freetype_target}")
         install(FILES "${EAGLER_COMMON_ROOT}/third_party/rtmidi/LICENSE"
             DESTINATION share/licenses/rtmidi COMPONENT NativeRuntime)
-        eagler_install_native_runtime(th08)
+        eagler_install_native_runtime(th08 FONTS)
     endif()
 endif()
