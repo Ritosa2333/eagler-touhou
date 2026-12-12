@@ -518,9 +518,7 @@ export const PRODUCT_GAMES = Object.freeze({
             loadouts: TH09_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th09PeerTransport",
             nativeUdp: true, manualRouteConfirmation: true,
-            // TH09's two-player rollback session publishes confirmed inputs to
-            // admitted spectators without reviving the deprecated lockstep path.
-            spectator: true,
+            spectator: true, spectatorTimeline: "confirmed-inputs",
             titleRoomEntry: true,
         }),
         features: Object.freeze({ thprac: false, languages: true, focusHitbox: false }),

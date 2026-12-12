@@ -1230,7 +1230,7 @@ export interface MultiplayerProductConfig {
     initialStock?: InitialStock;
     allowRelayFallback?: boolean;
     versusRules?: boolean;
-    spectatorTimeline?: boolean;
+    spectatorTimeline?: boolean | "confirmed-inputs";
     chapterReward?: boolean;
     freezeMotivation?: boolean;
     randomPalette?: boolean;

@@ -657,10 +657,17 @@ function maybeDeleteRun(room, runId, run) {
   if (String(room.lobby.startSerial) === String(runId)) resetLobbyAfterRun(room);
 }
 
+// This wire format predates the catalog. Deployments still use the original
+// flag to roll it out to matching publishers and spectators together.
+function publishesConfirmedInputs(room) {
+  return room.multiplayer?.spectatorTimeline === 'confirmed-inputs' &&
+    process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1';
+}
+
 function startSpectatorGrace(roomId, room, runId, run) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorTimeline =
-    room.multiplayer?.spectatorTimeline === true || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
+    room.multiplayer?.spectatorTimeline === true || publishesConfirmedInputs(room);
   run.spectatorAdmissionOpen = true;
   run.onSpectatorAvailabilityChange = run.spectatorTimeline ? () => roomDirectory.changed() : null;
   clearSpectatorHistory(run);
@@ -1845,7 +1852,8 @@ function handleRestartVote(room, clientId, seat, message) {
 }
 
 function lobbySnapshot(room) {
-  const run = room.lobby.phase === 'lobby' ? null : room.runs.get(String(room.lobby.startSerial));
+  const current = room.runs.get(String(room.lobby.startSerial));
+  const run = room.lobby.phase === 'lobby' ? null : current;
   const vote = run?.restartVote;
   const restartAvailable = !!restartSeats(room, run);
   const spectators = [...room.lobby.spectators.entries()]
@@ -1900,10 +1908,8 @@ function lobbySnapshot(room) {
     }} : {}),
     spectators,
     spectatorCount: spectators.length,
-    ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
-        room.runs.get(String(room.lobby.startSerial))?.spectatorStages ||
-        room.runs.get(String(room.lobby.startSerial))?.spectatorPc98 ||
-        (room.id.startsWith('th075mp-') && room.runs.get(String(room.lobby.startSerial))?.spectatorTimeline)
+    ...(publishesConfirmedInputs(room) || current?.spectatorStages || current?.spectatorPc98 ||
+        (current?.th075Spectator && current.spectatorTimeline)
       ? { spectatorTimeline: true }
       : {}),
     seats: room.lobby.seats.map((seat, index) =>
