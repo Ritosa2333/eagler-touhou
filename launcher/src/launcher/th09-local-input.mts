@@ -8,7 +8,7 @@ export type LocalKeyboardPreset='original'|'wasd'|'arrows';
 export interface LocalKeyboardLayout {id:string;name:string;bindings:LocalKeyboardBindings}
 export interface LocalInputPlayer {device:'keyboard'|'gamepad';gamepad:string;selected:string;bindings:LocalKeyboardBindings;saved:readonly LocalKeyboardLayout[]}
 export interface Th09LocalInputSnapshot {enabled:boolean;players:readonly LocalInputPlayer[];revision:number;persisted:boolean}
-const storageKey='eagler-touhou-th09-local-input-v1';
+export const th09LocalInputKey='eagler-touhou-th09-local-input-v1';
 const shared=new Set<GamepadAction>(['pause','confirm','skip','restart']);
 export const localInputActions=gamepadActions.filter(action=>action!=='action');
 export function localKeyboardPreset(seat:number,preset:LocalKeyboardPreset):LocalKeyboardBindings {
@@ -34,20 +34,26 @@ function collision(a:LocalInputPlayer,b:LocalInputPlayer):string|null {
  * aliases and controller assignments never overwrite this saved pair. */
 export function createTh09LocalInput(storage:Pick<Storage,'getItem'|'setItem'>|null){
   let enabled=false,revision=0,persisted=!!storage,serial=0;
-  let players:LocalInputPlayer[]=[0,1].map(seat=>({device:'keyboard',gamepad:'',selected:'original',bindings:localKeyboardPreset(seat,'original'),saved:[]}));
-  try{const saved=JSON.parse(storage?.getItem(storageKey)||'null');
-    if(saved?.version===1&&Array.isArray(saved.players)&&saved.players.length===2){
-      const next=saved.players.map((p:LocalInputPlayer,seat:number)=>({device:p?.device==='gamepad'?'gamepad':'keyboard',gamepad:typeof p?.gamepad==='string'?p.gamepad.slice(0,1024):'',selected:typeof p?.selected==='string'?p.selected:'original',bindings:validBindings(p?.bindings)?copy(p.bindings):localKeyboardPreset(seat,'original'),saved:Array.isArray(p?.saved)?p.saved.slice(0,32).filter(s=>s&&typeof s.id==='string'&&s.id.startsWith('saved-')&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=32&&validBindings(s.bindings)).map(s=>({...s,bindings:copy(s.bindings)})):[]})) as LocalInputPlayer[];
-      for(const seat of [0,1])if(next[seat]!.selected==='wasd'){
-        const previous=next[seat]!;
-        next[seat]={...previous,bindings:localKeyboardPreset(seat,'wasd')};
-        // An updated built-in must not take keys from the other player's saved
-        // layout. Keep the old bindings as custom when migration would collide.
-        if(collision(next[0]!,next[1]!))next[seat]={...previous,selected:'custom'};
+  let storageKey=th09LocalInputKey;
+  let players:LocalInputPlayer[];
+  function load(){
+    enabled=false; persisted=!!storage;
+    players=[0,1].map(seat=>({device:'keyboard',gamepad:'',selected:'original',bindings:localKeyboardPreset(seat,'original'),saved:[]}));
+    try{const saved=JSON.parse(storage?.getItem(storageKey)||'null');
+      if(saved?.version===1&&Array.isArray(saved.players)&&saved.players.length===2){
+        const next=saved.players.map((p:LocalInputPlayer,seat:number)=>({device:p?.device==='gamepad'?'gamepad':'keyboard',gamepad:typeof p?.gamepad==='string'?p.gamepad.slice(0,1024):'',selected:typeof p?.selected==='string'?p.selected:'original',bindings:validBindings(p?.bindings)?copy(p.bindings):localKeyboardPreset(seat,'original'),saved:Array.isArray(p?.saved)?p.saved.slice(0,32).filter(s=>s&&typeof s.id==='string'&&s.id.startsWith('saved-')&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=32&&validBindings(s.bindings)).map(s=>({...s,bindings:copy(s.bindings)})):[]})) as LocalInputPlayer[];
+        for(const seat of [0,1])if(next[seat]!.selected==='wasd'){
+          const previous=next[seat]!;
+          next[seat]={...previous,bindings:localKeyboardPreset(seat,'wasd')};
+          // An updated built-in must not take keys from the other player's saved
+          // layout. Keep the old bindings as custom when migration would collide.
+          if(collision(next[0]!,next[1]!))next[seat]={...previous,selected:'custom'};
+        }
+        if(!collision(next[0]!,next[1]!)&&!(next[0]!.device==='gamepad'&&next[1]!.device==='gamepad'&&next[0]!.gamepad&&next[0]!.gamepad===next[1]!.gamepad)){players=next;enabled=saved.enabled===true;}
       }
-      if(!collision(next[0]!,next[1]!)&&!(next[0]!.device==='gamepad'&&next[1]!.device==='gamepad'&&next[0]!.gamepad&&next[0]!.gamepad===next[1]!.gamepad)){players=next;enabled=saved.enabled===true;}
-    }
-  }catch{persisted=false;}
+    }catch{persisted=false;}
+  }
+  load();
   const listeners=new Set<()=>void>();let snapshot:Th09LocalInputSnapshot;
   function publish(write=true){if(write){revision++;try{storage?.setItem(storageKey,JSON.stringify({version:1,enabled,players}));persisted=!!storage;}catch{persisted=false;}}
     snapshot={enabled,players,revision,persisted};for(const listener of listeners)listener();}
@@ -59,6 +65,11 @@ export function createTh09LocalInput(storage:Pick<Storage,'getItem'|'setItem'>|n
   }
   publish(false);
   return {
+    selectProfile(suffix:string) {
+      if(storageKey===th09LocalInputKey+suffix)return;
+      storageKey=th09LocalInputKey+suffix;
+      load(); revision++; publish(false);
+    },
     subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},getSnapshot:()=>snapshot,
     setEnabled(value:boolean){enabled=value;publish();},
     setDevice(seat:number,device:'keyboard'|'gamepad',gamepad=players[seat]?.gamepad??''){const p=players[seat];return p?change(seat,{...p,device,gamepad}):'invalid';},

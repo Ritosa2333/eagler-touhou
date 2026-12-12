@@ -4747,3 +4747,49 @@ test('game settings open all sections by default and remember manual collapse', 
   images[0].decode=()=>new Promise(resolve=>{settle=resolve;});const cancel=api.prepareLoadingActivity(element);cancel();settle();await tick();assert.equal(element.dataset.assetsReady,'false');
   element.remove();
  });
+
+test('the settings switch also switches the live input owners and touch editor in both directions', async () => {
+  const f = await mountBrowser({mobileDevice: true, seedStorage(storage) {
+    storage.values.delete(api.gamePreferenceStorageKey('th06'));
+  }});
+  const session = api.getTestSession();
+  await click('#gameSettingsOpen');
+  const toggle = '#useGlobalSettings';
+  assert.equal(node(toggle).getAttribute('aria-checked'), 'true');
+  const {keyboardPreferences: keyboard, gamepad, preferences, touchLayout: layout} = session;
+  const controls = ['fire','focus','bomb','joystick','escape','restart','function','thpracTab','thpracMenu'];
+  const defaults = {controls:Object.fromEntries(controls.map((key,priority)=>[key,{x:.3,y:.5,scale:1,priority}])),viewport:{x:0}};
+  const edit = x => {
+    layout.begin('landscape', defaults, ['bomb']);
+    layout.updateControl('bomb',{x});
+    layout.save();
+  };
+  await React.act(async () => {
+    keyboard.selectLayout('wasd');
+    gamepad.setEnabled(true);
+    preferences.setQuickChatVolume(56);
+    edit(.25);
+  });
+  await click(toggle);
+  assert.equal(node(toggle).getAttribute('aria-checked'), 'false');
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.25);
+  assert.equal(keyboard.getLayoutSnapshot().selected, 'wasd');
+  assert.equal(gamepad.getSnapshot().enabled,true);
+  await React.act(async () => {
+    keyboard.selectLayout('arrows');
+    gamepad.setEnabled(false);
+    preferences.setQuickChatVolume(17);
+    edit(.65);
+  });
+  await click(toggle);
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.25);
+  assert.equal(keyboard.getLayoutSnapshot().selected,'wasd');
+  assert.equal(gamepad.getSnapshot().enabled,true);
+  assert.equal(preferences.getSnapshot().quickChatVolume,56);
+  await click(toggle);
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.65);
+  assert.equal(keyboard.getLayoutSnapshot().selected,'arrows');
+  assert.equal(gamepad.getSnapshot().enabled,false);
+  assert.equal(preferences.getSnapshot().quickChatVolume,17);
+  assert.equal(f.storage.getItem('eagler-touhou-use-global-v1-th06'),'0');
+});

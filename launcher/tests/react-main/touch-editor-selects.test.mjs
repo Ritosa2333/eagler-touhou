@@ -271,6 +271,20 @@ test('Restoring the workbench after viewport adjustment closes its detached sele
 async function pointer(type, target, x, y, pointerId = 7) {
   await React.act(async () => target.dispatchEvent(new env.window.PointerEvent(type, {bubbles: true, pointerId, pointerType: 'mouse', button: 0, clientX: x, clientY: y})));
 }
+
+test('Dragging a control clamped by the safe area starts at its visible position', async () => {
+  const {model} = await editor(), bomb = n('#touchBomb');
+  n('#touchLayoutSafeZone').getBoundingClientRect = () => new env.window.DOMRect(8, 8, 374, 828);
+  Object.defineProperties(bomb, {offsetWidth: {value: 64}, offsetHeight: {value: 64}});
+  await React.act(async () => model.updateControl('bomb', {x: .13, y: .5, scale: 1.5}));
+  const x = () => parseFloat(bomb.style.getPropertyValue('--touch-layout-x'));
+  const start = x();
+  await pointer('pointerdown', bomb, 62, 422);
+  await pointer('pointermove', env.document, 127, 347);
+  await pointer('pointerup', env.document, 127, 347);
+  assert.ok(Math.abs(x() - start - 65) < .01);
+});
+
 for (const reason of ['hidden', 'fullscreen']) test(`Main editor cancels an active control drag on ${reason} transition`, async () => {
   const f = await editor();
   await pointer('pointerdown', n('#touchBomb'), 175, 225);

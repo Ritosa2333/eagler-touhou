@@ -51,7 +51,11 @@ export function gamepadActionBits(pad:GamepadDevice,profile:GamepadProfile,eight
     !(radial&&n>=4&&n<8)&&Number.isFinite(pad.axes[c.index])&&(pad.axes[c.index]!-c.rest)/(c.value-c.rest)>=profile.threshold))bits|=1<<n;});
   return bits;
 }
+export function gamepadStorageKey(scope?:GamepadScope){
+  return scope?'eagler-touhou-'+scope+'-gamepad-mapping-v1':'eagler-touhou-gamepad-mapping-v1';
+}
 export interface GamepadMappingModel {
+  selectProfile(suffix:string):void;
   subscribe(listener:()=>void):()=>void; getSnapshot():GamepadMappingSnapshot;
   refresh():void; setEnabled(value:boolean):void; select(seat:number,key:string):void;
   bind(key:string,action:GamepadAction,controls:GamepadControl[]):void; reset(key:string):void; setThreshold(key:string,value:number):void;
@@ -64,17 +68,23 @@ export interface GamepadMappingModel {
 export function createGamepadMappingModel({storage,getGamepads,scope}: {
   storage:Pick<Storage,'getItem'|'setItem'>|null; scope?:GamepadScope; getGamepads?:()=>readonly (GamepadDevice|null)[];
 }):GamepadMappingModel {
-  const storageKey=scope?'eagler-touhou-'+scope+'-gamepad-mapping-v1':'eagler-touhou-gamepad-mapping-v1';
+  const key=gamepadStorageKey(scope);
+  let storageKey=key;
   const listeners=new Set<()=>void>();
   let enabled=false,seats=['',''],profiles:Record<string,GamepadProfile>={},devices:GamepadChoice[]=[],active=0,deviceActive:Record<string,number>={};
   let learning:{key:string;action:GamepadAction;buttons:boolean[];axes:number[];released:boolean}|null=null;
   const blocked=new Set([0,1]); const identities=new Map<number,string>();
-  try {const saved=JSON.parse(storage?.getItem(storageKey)||'null');
-    if(saved?.version===1){enabled=saved.enabled===true;if(Array.isArray(saved.seats)&&saved.seats.length===2&&saved.seats.every((v:unknown)=>typeof v==='string'))seats=saved.seats;
-      if(saved.profiles&&typeof saved.profiles==='object')for(const [key,raw] of Object.entries(saved.profiles) as [string,GamepadProfile][])
-        if(key.length<=1024&&raw&&Number.isFinite(raw.threshold)&&raw.threshold>=.1&&raw.threshold<=.9&&gamepadActions.every(a=>controlsValid(raw.bindings?.[a])))profiles[key]=raw;
-    }
-  }catch { /* A bad profile cannot become device input. */ }
+  function load(){
+    enabled=false; seats=['','']; profiles={};
+    learning=null; active=0; deviceActive={}; identities.clear(); suspend();
+    try {const saved=JSON.parse(storage?.getItem(storageKey)||'null');
+      if(saved?.version===1){enabled=saved.enabled===true;if(Array.isArray(saved.seats)&&saved.seats.length===2&&saved.seats.every((v:unknown)=>typeof v==='string'))seats=saved.seats;
+        if(saved.profiles&&typeof saved.profiles==='object')for(const [key,raw] of Object.entries(saved.profiles) as [string,GamepadProfile][])
+          if(key.length<=1024&&raw&&Number.isFinite(raw.threshold)&&raw.threshold>=.1&&raw.threshold<=.9&&gamepadActions.every(a=>controlsValid(raw.bindings?.[a])))profiles[key]=raw;
+      }
+    }catch { /* A bad profile cannot become device input. */ }
+  }
+  load();
   function read(){try{return [...(getGamepads?.()??[])].filter((p):p is GamepadDevice=>!!p&&p.connected&&!/keyboard|\bkb\b/i.test(p.id));}catch{return [];}}
   // Preserve the occurrence of every still-connected index. Filtering out a
   // disconnected twin must not rename its surviving peer and transfer a seat.
@@ -128,6 +138,11 @@ export function createGamepadMappingModel({storage,getGamepads,scope}: {
   }
   publish();
   return {
+    selectProfile(suffix) {
+      if(storageKey===key+suffix)return;
+      storageKey=key+suffix;
+      load(); publish();
+    },
     subscribe(listener){listeners.add(listener);return()=>{listeners.delete(listener);};},getSnapshot:()=>snapshot,refresh,
     setEnabled(value){enabled=value;suspend();publish(true);},
     select(seat,key){if(seat!==0&&seat!==1)return;if(key&&!devices.some(d=>d.key===key))return;

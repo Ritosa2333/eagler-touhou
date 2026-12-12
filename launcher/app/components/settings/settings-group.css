@@ -73,6 +73,12 @@
   border-block-start:1px solid var(--kit-border)
 }
 .game-settings-page .options-settings .settings-field {padding-block:0;min-height:44px}
+.options-settings > .settings-field.option-use-global {
+  padding-inline:var(--settings-row-inset,16px);
+  min-height:53px;
+  border-block-end:1px solid var(--kit-border)
+}
+.option-use-global .ui-field-label {color:var(--kit-foreground);font-size:14px}
 .ui-field.settings-choice-row[data-orientation="horizontal"] {gap:8px;align-items:center;min-height:50px}
 .settings-choice-row > .ui-select {flex:0 1 auto;max-inline-size:60%}
 .game-settings-page .options-settings .settings-choice-row {padding-block:4px}

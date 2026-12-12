@@ -32,36 +32,46 @@ function identify(aliases:Aliases,wasd:Aliases=wasdKeyboardAliases):'arrows'|'wa
 }
 /** Runtime retains its aliases-only read port. The editor owns preset/named
  * layout metadata separately, so saved layouts never enter the input protocol. */
+export function keyboardStorageKeys(scope?:'th19'|'th075'){
+  const storageKey=scope?'eagler-touhou-'+scope+'-keyboard-layouts-v2':'eagler-touhou-keyboard-layouts-v2';
+  const legacyStorageKey=scope?'eagler-touhou-'+scope+'-keyboard-mapping-v1':'eagler-touhou-keyboard-mapping-v1';
+  return {storageKey,legacyStorageKey};
+}
 export function createKeyboardPreferences(storage:Pick<Storage,'getItem'|'setItem'>|null, scope?:'th19'|'th075'){
   const actionCodes:Readonly<Record<keyof typeof keyboardActionCodes,string>>=scope==='th19'?{...keyboardActionCodes,bomb:'KeyC',action:'KeyX'}:scope==='th075'?{...keyboardActionCodes,focus:'KeyV'}:keyboardActionCodes;
   const profilePresetAliases=(preset:KeyboardPreset):Aliases=>{const values=presetAliases(preset);return scope?Object.freeze(Object.fromEntries(Object.entries(values).map(([key,value])=>[key,scope==='th19'?(value==='KeyX'?'KeyC':value==='KeyC'?'KeyX':value):value==='ShiftLeft'?'KeyV':value]))):values;};
-  const storageKey=scope?'eagler-touhou-'+scope+'-keyboard-layouts-v2':'eagler-touhou-keyboard-layouts-v2';
-  const legacyStorageKey=scope?'eagler-touhou-'+scope+'-keyboard-mapping-v1':'eagler-touhou-keyboard-mapping-v1';
+  const keys = keyboardStorageKeys(scope);
+  let {storageKey,legacyStorageKey} = keys;
   let aliases:Aliases=defaultKeyboardAliases,custom:Aliases=defaultKeyboardAliases;
   let selected='arrows',base:KeyboardPreset='arrows',customBase:KeyboardPreset='arrows',saved:SavedKeyboardLayout[]=[],serial=0,persisted=!!storage;
   const listeners=new Set<()=>void>();
-  try{
-    const value=JSON.parse(storage?.getItem(storageKey)||'null');
-    if(value?.version===2&&validAliases(value.aliases,actionCodes)){
-      aliases=Object.freeze({...value.aliases});custom=Object.freeze({... (validAliases(value.custom,actionCodes)?value.custom:value.aliases)});
-      base=value.base==='arrows'?'arrows':'wasd';
-      customBase=value.customBase==='arrows'?'arrows':value.customBase==='wasd'?'wasd':base;
-      if(Array.isArray(value.saved))for(const item of value.saved.slice(0,32)){
-        if(!item||typeof item.id!=='string'||!/^saved-[a-z0-9-]+$/.test(item.id)||saved.some(s=>s.id===item.id)||
-          typeof item.name!=='string'||!item.name.trim()||item.name.length>32||!validAliases(item.aliases,actionCodes))continue;
-        saved.push(Object.freeze({id:item.id,name:item.name,aliases:Object.freeze({...item.aliases}),base:item.base==='arrows'?'arrows':'wasd'}));
+  function load() {
+    aliases=custom=defaultKeyboardAliases;
+    selected=base=customBase='arrows'; saved=[]; persisted=!!storage;
+    try{
+      const value=JSON.parse(storage?.getItem(storageKey)||'null');
+      if(value?.version===2&&validAliases(value.aliases,actionCodes)){
+        aliases=Object.freeze({...value.aliases});custom=Object.freeze({... (validAliases(value.custom,actionCodes)?value.custom:value.aliases)});
+        base=value.base==='arrows'?'arrows':'wasd';
+        customBase=value.customBase==='arrows'?'arrows':value.customBase==='wasd'?'wasd':base;
+        if(Array.isArray(value.saved))for(const item of value.saved.slice(0,32)){
+          if(!item||typeof item.id!=='string'||!/^saved-[a-z0-9-]+$/.test(item.id)||saved.some(s=>s.id===item.id)||
+            typeof item.name!=='string'||!item.name.trim()||item.name.length>32||!validAliases(item.aliases,actionCodes))continue;
+          saved.push(Object.freeze({id:item.id,name:item.name,aliases:Object.freeze({...item.aliases}),base:item.base==='arrows'?'arrows':'wasd'}));
+        }
+        const named=saved.find(item=>item.id===value.selected);
+        selected=named?.id??(value.selected==='custom'?'custom':identify(aliases,profilePresetAliases('wasd')));
+        if(named){aliases=named.aliases;base=named.base;}
+        else if(value.selected==='arrows'||value.selected==='wasd'){
+          selected=value.selected;base=value.selected;aliases=profilePresetAliases(base);
+        }
+      }else{
+        const legacy=JSON.parse(storage?.getItem(legacyStorageKey)||'null');
+        if(legacy?.version===1&&validAliases(legacy.aliases,actionCodes)){aliases=Object.freeze({...legacy.aliases});custom=aliases;selected=identify(aliases,profilePresetAliases('wasd'));base=selected==='arrows'?'arrows':'wasd';customBase=base;}
       }
-      const named=saved.find(item=>item.id===value.selected);
-      selected=named?.id??(value.selected==='custom'?'custom':identify(aliases,profilePresetAliases('wasd')));
-      if(named){aliases=named.aliases;base=named.base;}
-      else if(value.selected==='arrows'||value.selected==='wasd'){
-        selected=value.selected;base=value.selected;aliases=profilePresetAliases(base);
-      }
-    }else{
-      const legacy=JSON.parse(storage?.getItem(legacyStorageKey)||'null');
-      if(legacy?.version===1&&validAliases(legacy.aliases,actionCodes)){aliases=Object.freeze({...legacy.aliases});custom=aliases;selected=identify(aliases,profilePresetAliases('wasd'));base=selected==='arrows'?'arrows':'wasd';customBase=base;}
-    }
-  }catch{persisted=false;}
+    }catch{persisted=false;}
+  }
+  load();
   let layout:KeyboardLayoutSnapshot;
   function publish(write=true){
     if(write){
@@ -83,6 +93,12 @@ export function createKeyboardPreferences(storage:Pick<Storage,'getItem'|'setIte
   publish(false);
   return {
     actionCodes,
+    selectProfile(suffix:string) {
+      if(storageKey===keys.storageKey+suffix)return;
+      storageKey=keys.storageKey+suffix;
+      legacyStorageKey=keys.legacyStorageKey+suffix;
+      load(); publish(false);
+    },
     subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
     getSnapshot:()=>aliases,getLayoutSnapshot:()=>layout,selectLayout,
     bind(action:keyof typeof keyboardActionCodes,source:string){

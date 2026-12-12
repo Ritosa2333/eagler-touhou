@@ -1,3 +1,4 @@
+import {inputSuffix} from '../models/game-profile';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
 import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
@@ -331,8 +332,21 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const initialProduct = rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild) ? rawInitialProduct : DEFAULT_PRODUCT_ID;
   settings.hydrate(settingsContext(DEFAULT_PRODUCT_ID, snapshot.locale));
   if (initialProduct !== DEFAULT_PRODUCT_ID) settings.hydrate(settingsContext(initialProduct, snapshot.locale));
-  touchLayout.setGame(settings.getSnapshot()?.gameId ?? DEFAULT_PRODUCT_ID);
-  const unsubscribeTouchLayoutGame = settings.subscribe(() => touchLayout.setGame(settings.getSnapshot()?.gameId ?? DEFAULT_PRODUCT_ID));
+  function selectGameProfile() {
+    const state = settings.getSnapshot();
+    if (!state) return;
+    const {gameId, useGlobalSettings} = state;
+    const suffix = inputSuffix(gameId, useGlobalSettings);
+    const keyboard = gameId === 'th075' ? th075Keyboard : gameId === 'th19' ? th19Keyboard : keyboardPreferences;
+    const pad = gameId === 'th075' ? th075Gamepad : gameId === 'th19' ? th19Gamepad : gamepad;
+    keyboard.selectProfile(suffix);
+    pad.selectProfile(suffix);
+    if (gameId === 'th09') th09LocalInput.selectProfile(suffix);
+    preferences.selectProfile(suffix);
+    touchLayout.setGame(gameId, suffix);
+  }
+  selectGameProfile();
+  const unsubscribeGameProfile = settings.subscribe(selectGameProfile);
   // Main9742: one boot-only, non-persisted preview write after routed preferences
   // and before the first real Host reread. It opens no Runtime/history/fullscreen.
   const touchPreview = directoryEntry ? null : entryUrl.searchParams.get('preview');
@@ -1943,7 +1957,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       acquisition.cancelOriginalImports();
       cloudSync?.dispose();
       unbindPixelPerfectDisplay?.();
-      if (disposed) return; disposed = true; if (telemetryTimer !== null) window.clearInterval(telemetryTimer); launchAbort?.abort(); for (const type of playerGestureTypes) document.removeEventListener(type, preventPlayerBrowserGesture, true); primaryTouchPointer.removeEventListener('change', syncTouchSettingsOrder); activityObserver.disconnect(); unsubscribeTouchLayoutGame(); unsubscribeTouchActivity(); unsubscribeAppShell(); metadataRetry.dispose(); localPackageMaintenance.dispose(); appShellOwner.dispose(); document.body.classList.remove('app-shell-activation-pending'); unsubscribeRoom(); room.dispose(); networkDiagnostics.dispose(); metadata.dispose(); directory.dispose(); startup.dispose(); unsubscribeMetadata(); unbindPreferences();
+      if (disposed) return; disposed = true; if (telemetryTimer !== null) window.clearInterval(telemetryTimer); launchAbort?.abort(); for (const type of playerGestureTypes) document.removeEventListener(type, preventPlayerBrowserGesture, true); primaryTouchPointer.removeEventListener('change', syncTouchSettingsOrder); activityObserver.disconnect(); unsubscribeGameProfile(); unsubscribeTouchActivity(); unsubscribeAppShell(); metadataRetry.dispose(); localPackageMaintenance.dispose(); appShellOwner.dispose(); document.body.classList.remove('app-shell-activation-pending'); unsubscribeRoom(); room.dispose(); networkDiagnostics.dispose(); metadata.dispose(); directory.dispose(); startup.dispose(); unsubscribeMetadata(); unbindPreferences();
       document.removeEventListener('fullscreenchange', fullscreenChanged); document.removeEventListener('webkitfullscreenchange', fullscreenChanged); unsubscribeTitle(); titleNetwork.dispose(); calibration.dispose(); gameData.dispose(); transfer.dispose(); startupError.dispose(); if (crashWindow.__eaglerCrashReportHostV1 === crashReportHost) delete crashWindow.__eaglerCrashReportHostV1; gameUpdates?.dispose(); decisions.dispose(); feedback.dispose(); replays?.dispose(); unsubscribeRuntime?.(); diagnostics?.dispose(); gameplayNetwork?.dispose(); midi?.dispose(); externalMidi.dispose();
       await nativeTouch.dispose();
       if (runtime && frame?.isConnected === false) runtime.disposeDetachedFrame();

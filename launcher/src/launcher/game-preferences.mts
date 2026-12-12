@@ -127,6 +127,7 @@ export type SharedTouchOptions = Pick<GameOptions, SharedTouchOptionName>;
 export interface GamePreferenceStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 function sharedTouchOptionsFrom(options: GameOptions): SharedTouchOptions {
@@ -151,11 +152,12 @@ export function applySharedTouchPreferences(options: GameOptions, shared: Shared
 export function loadOrInitializeSharedTouchPreferences(
   storage: GamePreferenceStorage | null,
   fallback: GameOptions,
+  key = sharedTouchPreferenceStorageKey,
 ): SharedTouchOptions {
-  const saved = readStoredJson(storage, sharedTouchPreferenceStorageKey);
+  const saved = readStoredJson(storage, key);
   const normalized = normalizeSharedTouchPreferences(saved, fallback);
   if (saved == null && storage) {
-    try { storage.setItem(sharedTouchPreferenceStorageKey, JSON.stringify(normalized)); } catch {}
+    try { storage.setItem(key, JSON.stringify(normalized)); } catch {}
   }
   return normalized;
 }
@@ -163,10 +165,11 @@ export function loadOrInitializeSharedTouchPreferences(
 export function persistSharedTouchPreferences(
   storage: GamePreferenceStorage | null,
   options: GameOptions,
+  key = sharedTouchPreferenceStorageKey,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(sharedTouchPreferenceStorageKey, JSON.stringify(sharedTouchOptionsFrom(options)));
+    storage.setItem(key, JSON.stringify(sharedTouchOptionsFrom(options)));
   } catch {}
 }
 
@@ -402,17 +405,32 @@ export function persistStoredGamePreferences({
   preferenceId,
   preferences,
   language,
+  edited,
 }: {
   storage: GamePreferenceStorage | null;
   preferenceId: string;
   preferences: SerializeGamePreferencesInput;
   language: string;
+  edited?: ReadonlySet<keyof GameOptions | "music" | "language">;
 }): void {
-  if (!storage) return;
+  if (!storage || edited?.size === 0) return;
   try {
     const saved = serializeGamePreferences(preferences);
+    if (edited) {
+      const key = gamePreferenceStorageKey(preferenceId);
+      const previous = record(readStoredJson(storage, key));
+      const options = {...record(previous?.options)};
+      const current = record(saved.options);
+      for (const name of edited) {
+        if (name !== 'music' && name !== 'language') options[name] = current?.[name];
+      }
+      const music = edited.has('music') ? {music: saved.music, musicPreferenceExplicit: saved.musicPreferenceExplicit} : {};
+      storage.setItem(key, JSON.stringify({...previous, options, ...music, highRefreshPreferenceVersion: 1}));
+      if (edited.has('language')) storage.setItem(languagePreferenceStorageKey(preferenceId), language);
+      return;
+    }
     if (preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
     storage.setItem(gamePreferenceStorageKey(preferenceId), JSON.stringify(saved));
-  } catch {}
+  } catch {if (edited) return;}
   try { storage.setItem(languagePreferenceStorageKey(preferenceId), language); } catch {}
 }

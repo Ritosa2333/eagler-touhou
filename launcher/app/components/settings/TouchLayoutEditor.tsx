@@ -10,7 +10,7 @@ import {
 } from '../../../src/launcher/touch-layout-model.mts';
 import { touchMovementUsesJoystick } from '../../../src/launcher/game-preferences.mts';
 import type { GameSettingsModel } from '../../models/game-settings';
-import type { TouchLayoutModel, TouchLayoutOrientation } from '../../models/touch-layout';
+import { touchLayoutSuffix, type TouchLayoutModel, type TouchLayoutOrientation } from '../../models/touch-layout';
 import { useLocale } from '../../i18n';
 import { closeMainSelectMenus } from '../launcher/MainSelect';
 import { TouchSettingsFields } from './TouchSettingsFields';
@@ -253,8 +253,10 @@ export function TouchLayoutEditor({
     const next = { ...item },
       element = controlElement(host, active.name);
     if (active.kind === 'move') {
-      next.x += (event.clientX - active.x) / safe.width;
-      next.y += (event.clientY - active.y) / safe.height;
+      // A saved position can fall outside the safe area on a narrower screen.
+      const point = effectivePlacement(element, item, safe);
+      next.x = point.x + (event.clientX - active.x) / safe.width;
+      next.y = point.y + (event.clientY - active.y) / safe.height;
       active.x = event.clientX;
       active.y = event.clientY;
     } else {
@@ -670,7 +672,8 @@ export function TouchLayoutEditor({
                 </UiButton>
               </div>
               <p className="touch-workbench-note">
-                {t(state.gameId === 'th075' ? 'touch.independentLayoutHint' : 'touch.profileHint')}
+                {t(state.useGlobalSettings && !touchLayoutSuffix(state.gameId)
+                  ? 'touch.profileHint' : 'touch.independentLayoutHint')}
               </p>
             </section>
             <hr className="touch-workbench-divider" />

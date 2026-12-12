@@ -1,7 +1,8 @@
+import {globalProfile, selectProfile, touchOptionsKey, usesGlobalSettings} from './game-profile';
 import {loadGameVersion, persistGameVersion, GAME_VERSIONS} from "../../package/game-version.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {
-  gamePreferenceStorageKey, applySharedTouchPreferences, loadOrInitializeSharedTouchPreferences,
+  SHARED_TOUCH_OPTION_NAMES, applySharedTouchPreferences, loadOrInitializeSharedTouchPreferences,
   loadStoredGamePreferences, loadStoredLanguagePreference, persistSharedTouchPreferences,
   persistStoredGamePreferences, touchMovementUsesJoystick, normalizeTh05MultiplayerDisplay, normalizeGameVolume,
   type GameOptions, type GamePreferenceStorage, type MusicMode,
@@ -36,6 +37,7 @@ export interface SettingsSnapshot {
   preferenceId: ProductId;
   multiplayer: boolean;
   shareSingleplayerSettings: boolean;
+  useGlobalSettings: boolean;
   replayAutoSave?: boolean;
   options: Readonly<GameOptions>;
   music: MusicMode;
@@ -49,7 +51,7 @@ export interface SettingsSnapshot {
 export interface SettingsChange {
   previous: SettingsSnapshot | null;
   current: SettingsSnapshot;
-  reason: 'hydrate' | 'host-restore' | 'locale-restore' | 'context' | 'option' | 'music' | 'language' | 'sharing' | 'game-version' | 'preview' | 'presentation' | 'replay-auto-save';
+  reason: 'hydrate' | 'host-restore' | 'locale-restore' | 'context' | 'option' | 'music' | 'language' | 'profile' | 'sharing' | 'game-version' | 'preview' | 'presentation' | 'replay-auto-save';
 }
 
 /** Original settings event policy, independent of Runtime/save ownership.
@@ -61,7 +63,7 @@ export function settingsChangeResetsRuntime({previous, current, reason}: Setting
   if (!previous) return false;
   switch (reason) {
     case 'hydrate': return previous.context.productId !== current.context.productId;
-    case 'sharing': return true;
+    case 'profile': case 'sharing': return true;
     case 'game-version': return previous.gameVersion !== current.gameVersion;
     case 'language': return !current.multiplayer && previous.language !== current.language;
     case 'music': return !current.multiplayer && (previous.music !== current.music
@@ -100,6 +102,7 @@ export interface GameSettingsModel {
   getGameVersion(game: GameId): GameVersion;
   getGameVersionsRevision(): number;
   setGameVersions(games: readonly GameId[], value: GameVersion): GameId[];
+  setUseGlobalSettings(enabled: boolean): boolean;
   setShareSingleplayerSettings(enabled: boolean): void;
   setReplayAutoSave(enabled: boolean): void;
   setDisclosure(name: keyof SettingsDisclosureState, open: boolean): void;
@@ -147,38 +150,51 @@ export function createGameSettingsModel({storage, onChange}: {
     else {gameVersionsRevision++; notify();}
     return changed;
   }
+  // Only a user's edits belong in the global profile. Runtime fallbacks (a
+  // missing language pack, forced joystick or disabled practice) stay local.
+  const edited = new Set<keyof GameOptions | 'language' | 'music'>();
   function commitPreferences() {
     const state = required();
-    if (state.gameId !== 'th01') {
-      const shared = {...state.options};
-      if (state.gameId === 'th128') {
-        shared.touchMovementMode = loadOrInitializeSharedTouchPreferences(storage, shared).touchMovementMode;
-      }
-      persistSharedTouchPreferences(storage, shared);
+    const key = touchOptionsKey(state.gameId, state.useGlobalSettings);
+    const options = {...state.options, thpracEnabled: state.multiplayer
+      ? practicePreferences.get(state.gameId) ?? false : state.options.thpracEnabled};
+    const touch = loadOrInitializeSharedTouchPreferences(storage, options, key);
+    const nextTouch = {...options, ...touch};
+    let touchChanged = false;
+    for (const name of SHARED_TOUCH_OPTION_NAMES) {
+      if (!edited.has(name) || name === 'touchMovementMode' && state.gameId === 'th128') continue;
+      Object.assign(nextTouch, {[name]: options[name]});
+      touchChanged = true;
+      // Persist each global control once. A different input family must
+      // never inherit an unrelated game's saved movement as its default.
+      if (state.useGlobalSettings) edited.delete(name);
     }
-    persistStoredGamePreferences({storage, preferenceId: state.preferenceId,
-      preferences: {...state, music: state.gameId === 'th128' ? state.musicPreference : state.music,
-        options: {...state.options, thpracEnabled: state.multiplayer ? practicePreferences.get(state.gameId) ?? false : state.options.thpracEnabled}}, language: state.language});
-    if (!state.multiplayer) practicePreferences.set(state.gameId, state.options.thpracEnabled);
+    if (touchChanged) persistSharedTouchPreferences(storage, nextTouch, key);
+    persistStoredGamePreferences({storage, preferenceId: state.useGlobalSettings ? globalProfile : state.gameId,
+      preferences: {...state, music: state.gameId === 'th128' ? state.musicPreference : state.music, options},
+      language: state.language, edited: state.useGlobalSettings ? edited : undefined});
+    if (!state.multiplayer) practicePreferences.set(state.gameId, options.thpracEnabled);
+    edited.clear();
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
     const gameId = gameIdForProduct(context.productId), multiplayer = isMultiplayerProductId(context.productId);
     const shareSingleplayerSettings = true;
+    edited.clear();
+    const useGlobalSettings = usesGlobalSettings(storage, gameId);
     const preferenceId = gameId;
+    const storageId = useGlobalSettings ? globalProfile : gameId;
     const disclosureKey = multiplayer ? 'multiplayer' : 'singleplayer';
     const disclosure = disclosures[disclosureKey] ?? {touch: context.mobile, files: true, display: true, audio: false, advanced: false};
     disclosures[disclosureKey] = disclosure;
-    const normalized = loadStoredGamePreferences({storage, preferenceId,
-      fallbackPreferenceId: multiplayer ? gameId : null,
+    const normalized = loadStoredGamePreferences({storage, preferenceId: storageId,
       context: {uiLocale: context.uiLocale, touchEnabledByDefault: context.mobile, thpracAvailable: productFeatureAvailable(gameId, 'thprac', context.hostFeatures),
         webAudioAvailable: context.musicAvailability.audio,
-        ...(gameId === 'th128' ? {defaultTouchMovementMode: 'touch'} : {}),
+        ...(gameId === 'th128' ? {defaultTouchMovementMode: 'touch'} : gameId === 'th01' ? {defaultTouchMovementMode: 'joystick'} : {}),
         externalMidiAvailable: PRODUCT_GAMES[gameId].musicCapabilities.midi && context.webMidiAvailable}});
-    const options = gameId === 'th01' ? {...normalized.options} :
-      applySharedTouchPreferences(normalized.options, loadOrInitializeSharedTouchPreferences(storage, normalized.options));
-    if (gameId === 'th01') {
-      try {if (!storage?.getItem(gamePreferenceStorageKey(preferenceId))) options.touchMovementMode = 'joystick';} catch {}
-    }
+    const defaults = useGlobalSettings && gameId === 'th01'
+      ? {...normalized.options, touchMovementMode: 'joystick' as const} : normalized.options;
+    const options = applySharedTouchPreferences(normalized.options,
+      loadOrInitializeSharedTouchPreferences(storage, defaults, touchOptionsKey(gameId, useGlobalSettings)));
     if (gameId === 'th128') options.touchMovementMode = normalized.options.touchMovementMode;
     const product=PRODUCT_GAMES[gameId];
     if('touchMovementModes' in product){
@@ -187,13 +203,13 @@ export function createGameSettingsModel({storage, onChange}: {
     }
     practicePreferences.set(gameId, options.thpracEnabled);
     if (multiplayer) options.thpracEnabled = false;
-    const savedLanguage = loadStoredLanguagePreference({storage, preferenceId, fallbackPreferenceId: multiplayer ? gameId : null});
+    const savedLanguage = loadStoredLanguagePreference({storage, preferenceId: storageId});
     const musicPreference = gameId === 'th128'
       ? normalized.musicPreferenceExplicit && normalized.musicPreference === 'none' ? 'none' : 'ogg-full'
       : normalized.musicPreference;
     const languageLocale = gameId === 'th128' ? 'ja' : gameId === 'th13' && !savedLanguage ? 'zh-CN' : context.uiLocale;
-    publish({context, gameId, preferenceId, multiplayer, shareSingleplayerSettings, disclosure: {...disclosure}, options,
-      ...(['th09mp','th19mp'].includes(context.productId) ? {replayAutoSave: multiplayerPreferences.replayAutoSave(context.productId)} : {}),
+    publish({context, gameId, preferenceId, multiplayer, shareSingleplayerSettings, useGlobalSettings, disclosure: {...disclosure}, options,
+      ...(['th09mp','th19mp'].includes(context.productId) ? {replayAutoSave: multiplayerPreferences.replayAutoSave(context.productId, useGlobalSettings)} : {}),
       music: resolveEffectiveMusicMode({...musicAvailabilityForContext(context), requested: musicPreference, explicit: normalized.musicPreferenceExplicit}),
       musicPreference, musicPreferenceExplicit: normalized.musicPreferenceExplicit,
       gameVersion: gameId === 'th075' || gameId === 'th128' ? 'original' : loadGameVersion(storage, gameId),
@@ -264,13 +280,17 @@ export function createGameSettingsModel({storage, onChange}: {
       if (name === 'touchControlOpacity') options.touchControlOpacity = Math.max(20, Math.min(100, Math.round(Number(value) / 5) * 5 || 20));
       if (name === 'bgmVolume') options.bgmVolume = normalizeGameVolume(value);
       if (name === 'sfxVolume') options.sfxVolume = normalizeGameVolume(value);
+      edited.add(name);
+      if (options.touchFocusMode !== state.options.touchFocusMode) edited.add('touchFocusMode');
       publish({...state, options}, 'option'); commitPreferences();
     },
     previewSensitivity(value: number) {
+      edited.add('touchSensitivity');
       const state = required();
       publish({...state, options: {...state.options, touchSensitivity: Math.max(100, Math.min(300, Math.round(value) || 100))}}, 'preview');
     },
     previewVolume(name: 'bgmVolume' | 'sfxVolume', value: number) {
+      edited.add(name);
       const state = required(), volume = normalizeGameVolume(value);
       if (state.options[name] !== volume) publish({...state, options: {...state.options, [name]: volume}}, 'preview');
     },
@@ -279,6 +299,17 @@ export function createGameSettingsModel({storage, onChange}: {
       const state = required();
       if (saved.context.productId !== state.context.productId) return;
       persistGameVersion(storage, state.gameId, saved.gameVersion);
+      if (saved.useGlobalSettings !== state.useGlobalSettings) {
+        if (!storage) return;
+        try { selectProfile(storage, state.gameId, saved.useGlobalSettings); } catch { return; }
+        read(state.context, 'host-restore');
+        return;
+      }
+      for (const key of Object.keys(saved.options) as (keyof GameOptions)[]) {
+        if (key !== 'bgmVolume' && key !== 'sfxVolume' && saved.options[key] !== state.options[key]) edited.add(key);
+      }
+      if (state.language !== saved.language) edited.add('language');
+      if (state.musicPreference !== saved.musicPreference || state.musicPreferenceExplicit !== saved.musicPreferenceExplicit) edited.add('music');
       // Keep current metadata and drawer presentation; restore the configuration
       // as one transaction rather than emitting one reload per option.
       publish({...state, preferenceId: state.gameId,
@@ -293,6 +324,7 @@ export function createGameSettingsModel({storage, onChange}: {
       if (state.gameId === 'th128') {
         if (value === 'ogg-stream') value = 'ogg-full';
         if (value !== 'ogg-full' && value !== 'none' || value === 'ogg-full' && !availability.audio) return;
+        edited.add('music');
         publish({...state, music: value === 'ogg-full' && !availability.ogg ? 'none' : value,
           musicPreference: value, musicPreferenceExplicit: true}, 'music');
         commitPreferences();
@@ -301,11 +333,13 @@ export function createGameSettingsModel({storage, onChange}: {
       if (value === 'ogg-akyu' && !musicAvailabilityForContext(state.context).musicSources.includes('akyu')) return;
       if (value === 'midi' && !availability.midi || value.startsWith('ogg-') &&
           (!availability.audio || !availability.ogg && !options?.prepare)) return;
+      edited.add('music');
       publish({...state, music: value, musicPreference: value, musicPreferenceExplicit: true}, 'music'); commitPreferences();
     },
     setLanguage(value: string) {
       const state = required();
       if (!state.context.languages.some(entry => entry.id === value)) return;
+      edited.add('language');
       publish({...state, language: value}, 'language'); commitPreferences();
     },
     setGameVersion(value: GameVersion) {
@@ -321,6 +355,14 @@ export function createGameSettingsModel({storage, onChange}: {
       disclosures[state.multiplayer ? 'multiplayer' : 'singleplayer'] = disclosure;
       publish({...state, disclosure}, 'presentation');
     },
+    setUseGlobalSettings(enabled: boolean) {
+      const state = required();
+      if (enabled === state.useGlobalSettings) return true;
+      if (!storage) return false;
+      try { selectProfile(storage, state.gameId, enabled); } catch {return false;}
+      read(state.context, 'profile');
+      return true;
+    },
     setShareSingleplayerSettings(_enabled: boolean) {
       // Common game settings always use the original game's preference record.
       // Retain this port for older callers without allowing them to split it.
@@ -328,7 +370,7 @@ export function createGameSettingsModel({storage, onChange}: {
     setReplayAutoSave(enabled: boolean) {
       const state = required();
       if (!['th09mp','th19mp'].includes(state.context.productId) || state.replayAutoSave === enabled) return;
-      multiplayerPreferences.persistReplayAutoSave(state.context.productId, enabled);
+      multiplayerPreferences.persistReplayAutoSave(state.context.productId, enabled, state.useGlobalSettings);
       publish({...state, replayAutoSave: enabled}, 'replay-auto-save');
     },
   });

@@ -20,8 +20,8 @@ export interface MultiplayerPreferenceStore {
   load(input: { product: string; multiplayer: boolean; maxLoadout: number }): MultiplayerProductPreferences;
   persistShareSingleplayerSettings(product: string, enabled: boolean): void;
   persistPreferredLoadout(product: string, loadout: number): void;
-  replayAutoSave(product: string): boolean;
-  persistReplayAutoSave(product: string, enabled: boolean): void;
+  replayAutoSave(product: string, useGlobal?: boolean): boolean;
+  persistReplayAutoSave(product: string, enabled: boolean, useGlobal?: boolean): void;
   preferTurn(): boolean;
   persistPreferTurn(enabled: boolean): void;
 }
@@ -65,14 +65,14 @@ export function createMultiplayerPreferenceStore({
     try { storage?.setItem(multiplayerLoadoutStorageKey(product), String(loadout)); } catch {}
   };
 
-  const replayAutoSave = (product: string): boolean => {
+  const replayAutoSave = (product: string, useGlobal = false): boolean => {
     if (!['th09mp','th19mp'].includes(product)) return false;
-    try { return storage?.getItem(multiplayerReplayAutoSaveStorageKey(product)) !== '0'; }
+    try { return storage?.getItem(multiplayerReplayAutoSaveStorageKey(useGlobal ? 'global' : product)) !== '0'; }
     catch { return true; }
   };
-  const persistReplayAutoSave = (product: string, enabled: boolean): void => {
+  const persistReplayAutoSave = (product: string, enabled: boolean, useGlobal = false): void => {
     if (!['th09mp','th19mp'].includes(product)) return;
-    try { storage?.setItem(multiplayerReplayAutoSaveStorageKey(product), enabled ? '1' : '0'); } catch {}
+    try { storage?.setItem(multiplayerReplayAutoSaveStorageKey(useGlobal ? 'global' : product), enabled ? '1' : '0'); } catch {}
   };
   let turnPreference = false;
   try { turnPreference = storage?.getItem(multiplayerPreferTurnStorageKey) === '1'; } catch {}
