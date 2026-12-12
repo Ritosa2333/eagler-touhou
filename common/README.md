@@ -12,13 +12,17 @@ C++ 手柄输入可包含 `<eagler/input/BrowserGamepad.hpp>`，同步读取 Lau
 
 ## 开始
 
-需要 CMake 3.20、C++17 编译器；安装 Node.js 后，CTest 也会运行可用的 JavaScript 测试。从仓库根目录执行：
+构建需要 CMake 3.20 以上和 C++17 编译器。运行 JavaScript 测试还需要 Node.js 22 以上。从主仓库根目录执行以下命令。单独导出 common 后将 `-S common` 改为 `-S .`。
 
 ```sh
 cmake -S common -B build/common -DEAGLER_COMMON_BUILD_TESTS=ON
 cmake --build build/common --config Release
 ctest --test-dir build/common -C Release --output-on-failure
 ```
+
+独立测试直接使用库内的实现和模拟输入。完整仓库另用 `node --test "tools/ports/common/*.test.mjs"` 验证作品入口、启动器目录与 Relay。
+
+Windows 使用 SDL 3.4.12 时，在 SDK 源码根目录应用 [热插拔补丁](third_party/sdl3/windows-hotplug.patch) 并重新构建。设备通知回调和工作线程都已停止后才关闭事件句柄。各游戏需使用修补后的 SDL3.dll，才能在反复初始化时回收句柄。已经打包的旧 DLL 需随运行库更新。启用房间和 WebRTC 测试后，`ctest -R windows-sdl-lifetime` 可在无窗口环境验证实际加载的库。
 
 PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通用逻辑位于 [families/pc98](families/pc98/)。CTest 自动发现系列 JavaScript 测试。配置时找到 Python 和 NASM 会添加[网络暂停补丁对照](tests/test_pc98_pause_overlays.py)，Python 能加载 Unicorn 时再运行 16 位客机测试。也可通过 `EAGLER_COMMON_NASM` 指定汇编器。
 
