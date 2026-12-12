@@ -38,6 +38,7 @@ bool sdl_desktop_frame();
 const char* sdl_error();
 int sdl_loop_tick(Application*,double,u32);
 void sdl_music_enabled(u32);
+void sdl_ogg_decode_mode(u32);
 void practice_enable(Application*,bool);
 int eagler_replay_ready();
 int eagler_replay_open(const char*,u32);
@@ -72,10 +73,9 @@ struct Options {
     u32 stage=1;
     bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false,fullscreen=false;
     int locale=0;
-    bool no_vsync=false;
+    bool no_vsync=false,decode_full=false;
 } options;
 
-constexpr auto presentation_mode=eagler::presentation::SdlPacingMode::AndroidDeadline;
 bool stopping=false;
 int exit_code=0;
 #ifdef __ANDROID__
@@ -89,7 +89,7 @@ bool pump_android_lifecycle(){
 #endif
 
 void usage(){
-    std::puts("th10 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
+    std::puts("th10 --content DIRECTORY [--save DIRECTORY] [--no-music] [--ogg-full]\n"
               "     [--replay FILE [--stage 1..7] [--paced]] [--frame-times FILE]\n"
               "     [--limit-presentation-to-60] [--save-language jp|chs] [--no-thprac] [--thprac-locale chs|en|ja]\n"
               "     [--archive FILE] [--touch-config FILE] [--always-hitbox] [--fullscreen]");
@@ -107,6 +107,7 @@ bool parse(int argc,char** argv){
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}
         if(name=="--fullscreen"){options.fullscreen=true;continue;}
         if(name=="--no-music"){options.music=false;continue;}
+        if(name=="--ogg-full"){options.decode_full=true;continue;}
         if(name=="--paced"){options.pace_replay=true;continue;}
         if(name=="--no-thprac"){options.practice=false;continue;}
         if(name=="--limit-presentation-to-60"){options.limit=true;continue;}
@@ -245,7 +246,7 @@ int run_replay(Application& app){
     std::vector<FrameSample> times;
     if(!options.frame_times.empty())times.reserve(160000);
     const auto start=SDL_GetTicksNS();
-    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,presentation_mode);
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
     if(options.pace_replay)sdl_loop_start(&app);
     Uint64 previous=0;
     unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
@@ -364,6 +365,7 @@ int main(int argc,char** argv){
     }
 #endif
     sdl_music_enabled(options.music);
+    sdl_ogg_decode_mode(options.decode_full);
     SDL_Time now=0;
     SDL_GetCurrentTime(&now);
     const auto seed=options.replay.empty()?u32(SDL_NS_TO_MS(now)):100000u;
@@ -408,7 +410,7 @@ int main(int argc,char** argv){
     if(!options.replay.empty())exit_code=run_replay(*app);
     else{
         sdl_loop_start(app);
-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,presentation_mode);
+        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;
