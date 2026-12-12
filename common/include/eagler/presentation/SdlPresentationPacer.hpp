@@ -10,6 +10,7 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <time.h>
+#include "AndroidFrameTiming.hpp"
 #endif
 
 namespace eagler::presentation {
@@ -30,11 +31,21 @@ public:
         interval_ = static_cast<Uint64>(std::ceil(double(SDL_NS_PER_SECOND) / rate));
     }
 
+#ifdef __ANDROID__
+    void UseTiming(AndroidFrameTiming& timing) { timing_=&timing; }
+#endif
     void Wait()
     {
-        if(SwapPacesFrames(window_)){next_=0;return;}
+        const bool swap=SwapPacesFrames(window_);
 #ifdef __ANDROID__
-        if (WaitDeadline()) return;
+        if(timing_){
+            timing_->frame_ms=-1;
+            timing_->requested_ns=0;
+        }
+        if((!swap||(timing_&&(timing_->adaptive||timing_->direct)))&&WaitDeadline())return;
+        if(swap&&(!timing_||!timing_->direct)){next_=0;return;}
+#else
+        if(swap){next_=0;return;}
 #endif
         const auto now = SDL_GetTicksNS();
         if (now < next_) SDL_DelayPrecise(next_ - now);
@@ -43,9 +54,9 @@ public:
 
 private:
 #ifdef __ANDROID__
+    AndroidFrameTiming* timing_=nullptr;
     bool WaitDeadline()
     {
-        if(deadline_failed_)return false;
         static const auto query=reinterpret_cast<PFNEGLGETCOMPOSITORTIMINGANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetCompositorTimingANDROID"));
         static const auto surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
         const EGLint names[]={EGL_COMPOSITE_DEADLINE_ANDROID,EGL_COMPOSITE_INTERVAL_ANDROID,EGL_COMPOSITE_TO_PRESENT_LATENCY_ANDROID};
@@ -53,13 +64,17 @@ private:
         const auto display=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
         const auto draw_surface=surface?surface(EGL_DRAW):EGL_NO_SURFACE;
         if(draw_surface==EGL_NO_SURFACE){last_target_=0;SDL_Delay(10);return true;}
+        if(deadline_failed_ && draw_surface==deadline_surface_)return false;
         if(draw_surface!=deadline_surface_) {
+            deadline_failed_=false;
+            deadline_surface_=draw_surface;
+            if(timing_)timing_->Reset();
             static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
             if(!attrib||!attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: cannot enable surface timing");
                 deadline_failed_=true;return false;
             }
-            deadline_surface_=draw_surface;last_target_=0;
+            last_target_=0;
         }
         bool timing_ready=query&&surface&&query(display,draw_surface,3,names,values);
         if(!timing_ready&&query&&surface) {
@@ -80,6 +95,10 @@ private:
         if(period<4000000||period>40000000||values[0]<now-period*4||values[0]>now+period*4) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid clock");
             deadline_failed_=true;return false;
+        }
+        if(timing_){
+            timing_->Wait(display,draw_surface,now,values,interval_==16666667);
+            return true;
         }
         // Keep the lead measured on the original th10 Android deadline path.
         // Synchronized swaps bypass this path.

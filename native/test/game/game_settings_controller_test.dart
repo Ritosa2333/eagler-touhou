@@ -367,6 +367,65 @@ void main() {
     expect(linux.enabled(GameToggle.frameLimit60Enabled), true);
   });
 
+  test('Android th10 combines player writes with either main timing', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final games = await Game.load();
+    final title = games.singleWhere((g) => g.id == 'th10');
+    const player = GameToggle.playerFrontBuffer;
+    const vsync = GameToggle.vsyncEnabled;
+    Future<GamePreferences> read() => store.load(title, multiplayer: false);
+    final defaults = await read();
+    expect(defaults.values['inputLatency'], 'stable');
+    expect(defaults.enabled(player), isFalse);
+    expect(defaults.values, isNot(contains(vsync.name)));
+    for (final mode in ['adaptive', 'stable']) {
+      await store.save(title, 'inputLatency', mode, multiplayer: false);
+      await store.save(title, player.name, true, multiplayer: false);
+      final settings = (await read()).forLaunch(externalMidiEnabled: false);
+      expect(settings.values['inputLatency'], mode);
+      expect(settings.enabled(player), isTrue);
+      await store.save(title, 'inputLatency', 'front', multiplayer: false);
+      final full = (await read()).forLaunch(externalMidiEnabled: false);
+      expect(full.values['inputLatency'], 'front');
+      expect(full.values, isNot(contains(player.name)));
+      await store.save(title, 'inputLatency', mode, multiplayer: false);
+      expect((await read()).enabled(player), isTrue);
+    }
+    for (final other in [
+      await store.load(title, multiplayer: true),
+      await store.load(
+        games.singleWhere((g) => g.id == 'th11'),
+        multiplayer: false,
+      ),
+    ]) {
+      expect(other.values, contains(vsync.name));
+      expect(other.values, isNot(contains('inputLatency')));
+      expect(other.values, isNot(contains(player.name)));
+    }
+    expect(
+      GamePreferences.resolve(
+        title,
+        multiplayer: false,
+        stored: {vsync.name: false},
+      ).values['inputLatency'],
+      'adaptive',
+    );
+    expect(
+      GamePreferences.resolve(
+        title,
+        multiplayer: false,
+        stored: {'inputLatency': 'invalid', vsync.name: false},
+      ).values['inputLatency'],
+      'stable',
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final desktop = await read();
+    expect(desktop.values, isNot(contains('inputLatency')));
+    expect(desktop.values, isNot(contains(player.name)));
+    expect(desktop.enabled(vsync), isFalse);
+  });
+
   test('Android VSync defaults on and keeps a saved false value', () async {
     const th10 = Game(
       id: 'th10',

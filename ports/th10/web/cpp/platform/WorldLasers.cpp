@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
 #include <eagler/compiler/Intrinsics.hpp>
 #include "World.hpp"
 #include "GameplayData.hpp"
@@ -43,7 +46,16 @@ struct Lasers final:LaserEnvironment {
 void World::destroy_laser(EnemyLaser& laser){Lasers env(*this);env.destroy_laser(laser);}
 void World::clear_lasers(){Lasers env(*this);actors.lasers->clear(env);}
 i32 World::update_lasers(){laser_presentation.clear();for(auto* p=actors.lasers->sentinel.next;p;p=p->next)laser_presentation[p]={p->position,p->angle,p->length,p->width,p->id,p->state,p->original_virtual_table};Lasers env(*this);return actors.lasers->tick(actors.session->session_flags,engine.speed,env);}
-i32 World::draw_lasers(){Lasers env(*this);return actors.lasers->render(actors.session->session_flags,env);}
+i32 World::draw_lasers(){Lasers env(*this);
+#ifdef __ANDROID__
+    if(playerfront::active){
+        engine.flush();playerfront::group(playerfront::Cover);
+        const auto result=actors.lasers->render(actors.session->session_flags,env);
+        engine.flush();playerfront::group(playerfront::Base);return result;
+    }
+#endif
+    return actors.lasers->render(actors.session->session_flags,env);
+}
 i32 World::create_laser(i32 type,const void* p){Lasers env(*this);return actors.lasers->create(type,p,env);}
 i32 World::cancel_lasers(i32 convert){Lasers env(*this);return actors.lasers->cancel_all(convert,env);}
 i32 World::cancel_laser_circle(const Vec3& p,float radius,i32 convert){Lasers env(*this);return actors.lasers->cancel_circle(p,radius,convert,env);}

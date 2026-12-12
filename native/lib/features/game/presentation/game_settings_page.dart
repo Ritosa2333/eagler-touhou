@@ -169,6 +169,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
       language: preferences.values['language'] as String,
     );
     final layout = game.settings;
+    const player = GameToggle.playerFrontBuffer;
+    const vsync = GameToggle.vsyncEnabled;
     final music = GamePreferences.musicModes(
       game,
       multiplayer: widget.multiplayer,
@@ -191,9 +193,25 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               inverted: true,
               description: strings.gameHighRefreshHint,
             ),
-          if (defaultTargetPlatform == TargetPlatform.android &&
-              preferences.values.containsKey(GameToggle.vsyncEnabled.name))
-            _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
+          if (preferences.values['inputLatency'] case final String mode) ...[
+            _choice<String>(
+              preferences,
+              name: 'inputLatency',
+              label: strings.gameInputLatency,
+              options: {
+                'stable': strings.gameLatencyStable,
+                'adaptive': strings.gameLatencyAdaptive,
+                'front': strings.gameLatencyFront,
+              },
+              description: mode == 'front'
+                  ? strings.gameLatencyFrontHint
+                  : null,
+            ),
+            if (mode != 'front' && preferences.values.containsKey(player.name))
+              _switch(preferences, player, strings.gamePlayerFrontBuffer),
+          ] else if (defaultTargetPlatform == TargetPlatform.android &&
+              preferences.values.containsKey(vsync.name))
+            _switch(preferences, vsync, strings.gameVsync),
           if (layout.renderScales.isNotEmpty)
             _choice<int>(
               preferences,
@@ -554,7 +572,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
     void save(String field, Object value) =>
         _save(preferences, key, {...display, field: value});
     return [
-      _select<String>(
+      _choice<String>(
+        preferences,
         name: 'bossBar',
         label: strings.th05BossBar,
         value: display['bossBar']! as String,
@@ -563,9 +582,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
           'eosd': strings.th05BarEosd,
           'ring': strings.th05BarRing,
         },
-        onChanged: _controller.saving
-            ? null
-            : (value) => save('bossBar', value),
+        onChanged: (value) => save('bossBar', value),
       ),
       for (final (option, label) in [
         (Th05DisplayOption.phaseMarkers, strings.th05PhaseMarkers),
@@ -592,24 +609,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
     required String label,
     required Map<T, String> options,
     String? description,
-  }) => _select<T>(
-    name: name,
-    label: label,
-    value: preferences.values[name] as T,
-    options: options,
-    description: description,
-    onChanged: _controller.saving
-        ? null
-        : (value) => _save(preferences, name, value),
-  );
-
-  Widget _select<T extends Object>({
-    required String name,
-    required String label,
-    required T value,
-    required Map<T, String> options,
-    required ValueChanged<T>? onChanged,
-    String? description,
+    T? value,
+    ValueChanged<T>? onChanged,
   }) => LauncherSettingRow(
     label: label,
     description: description,
@@ -618,14 +619,15 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         .toDouble(),
     control: LauncherSelect<T>(
       key: ValueKey(name),
-      value: value,
+      value: value ?? preferences.values[name] as T,
       label: label,
       labels: options,
       expand: true,
-      onChanged: onChanged == null
+      onChanged: _controller.saving
           ? null
           : (value) {
-              if (value != null) onChanged(value);
+              final save = onChanged ?? (T v) => _save(preferences, name, v);
+              if (value != null) save(value);
             },
     ),
   );
@@ -634,7 +636,9 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
       GameVolumeField(
         key: ValueKey(name),
         label: label,
-        value: preferences.values[name] as int? ?? widget.launcherPreferences.quickChatVolume,
+        value:
+            preferences.values[name] as int? ??
+            widget.launcherPreferences.quickChatVolume,
         save: _controller.saving
             ? null
             : (value) => _save(preferences, name, value),

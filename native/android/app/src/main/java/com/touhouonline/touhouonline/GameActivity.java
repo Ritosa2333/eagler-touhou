@@ -16,6 +16,7 @@ import android.os.Process;
 import android.os.Build;
 import android.view.Display;
 import android.view.Surface;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.WindowManager;
 import org.json.JSONObject;
@@ -37,6 +38,16 @@ public final class GameActivity extends SDLActivity {
     @Keep public void publishRoomFrame(String frame) {
         if (processMonitor != null) processMonitor.publishRoomFrame(frame);
     }
+    private String inputLatency;
+    private boolean playerFrontBuffer;
+    @Keep private static native void frontWindow(Surface surface);
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (inputLatency != null && event.getActionMasked() == MotionEvent.ACTION_DOWN)
+            getWindow().getDecorView().requestUnbufferedDispatch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
     private float presentationRate;
     private void requestPresentationRate(SurfaceHolder holder) {
         if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
@@ -93,6 +104,14 @@ public final class GameActivity extends SDLActivity {
             if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
                 throw new IllegalArgumentException("Unsupported game runtime");
             if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
+            JSONObject capabilities = runtime.launch();
+            if (capabilities.optBoolean("inputLatency") && launch.isNull("replayPath")) {
+                JSONObject prefs = launch.getJSONObject("preferences");
+                String mode = prefs.optString("inputLatency");
+                inputLatency = "adaptive".equals(mode) || "front".equals(mode) ? mode : "stable";
+                playerFrontBuffer = !"front".equals(inputLatency) && capabilities.optBoolean("playerFrontBuffer")
+                    && prefs.optBoolean("playerFrontBuffer");
+            }
             configurePresentationRate();
         }
         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
@@ -104,6 +123,22 @@ public final class GameActivity extends SDLActivity {
                 @Override public void surfaceDestroyed(SurfaceHolder holder) {}
             });
             requestPresentationRate(mSurface.getHolder());
+            if (playerFrontBuffer) {
+                android.view.SurfaceView overlay=new android.view.SurfaceView(this);
+                overlay.setZOrderMediaOverlay(true);
+                overlay.setFocusable(false);
+                overlay.setClickable(false);
+                overlay.getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
+                overlay.getHolder().addCallback(new SurfaceHolder.Callback() {
+                    @Override public void surfaceCreated(SurfaceHolder h) {}
+                    @Override public void surfaceChanged(SurfaceHolder h,int format,int w,int height) {
+                        requestPresentationRate(h);
+                        frontWindow(h.getSurface());
+                    }
+                    @Override public void surfaceDestroyed(SurfaceHolder h) { frontWindow(null); }
+                });
+                mLayout.addView(overlay, -1, -1);
+            }
         }
     }
 
@@ -145,7 +180,12 @@ public final class GameActivity extends SDLActivity {
             if (capabilities.optBoolean("hitbox") && preferences.optBoolean("alwaysHitbox")) args.add("--always-hitbox");
             if (capabilities.optBoolean("limit60") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
                 args.add("--limit-presentation-to-60");
-            if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) args.add("--no-vsync");
+            if (inputLatency != null) {
+                Collections.addAll(args, "--input-latency", inputLatency);
+                if (playerFrontBuffer) args.add("--player-front-buffer");
+            } else if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) {
+                args.add("--no-vsync");
+            }
             String music = preferences.optString("music");
             if ("none".equals(music)) args.add("--no-music");
             else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");

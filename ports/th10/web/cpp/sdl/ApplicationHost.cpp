@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
@@ -12,6 +15,9 @@
 #include "FrameCadence.hpp"
 #include "PresentationCadence.hpp"
 #include "Renderer.hpp"
+#ifdef __ANDROID__
+extern "C" void sdl_touch_preview(th10::browser::Application*);
+#endif
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
 #include <eagler/thprac/PracticeSpeed.hpp>
@@ -125,10 +131,38 @@ bool frame(double timestamp,void* epoch){
     else practice_cadence.reset();
 #endif
     const bool tick_due=ticks!=0;
+#ifdef __ANDROID__
+    const bool local=playerfront::requested && application->value.screen==7
+        && !(application->state.game.flags&0x20) && !application->state.practice.replay
+        && application->world && application->world->actors.session
+        && !(application->world->actors.session->session_flags&0x74) && !application->world->motion.playing;
+    if(tick_due||!limit60)playerfront::begin(local);
+#endif
     for(unsigned tick=0;tick<ticks&&!result;++tick){sdl_native_input(application);result=application->step(true);}
     const bool high=(presentation.high_refresh||native_deadline_sampling)&&interpolation_ready();if(high&&(fast||native_deadline_sampling)&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&(fast||native_deadline_sampling)&&presentation_primed;float frame_alpha=1.0f;
     sdl_defer(0);bool presented=false;
-    if(!result&&high){const bool frozen=application->world&&application->world->actors.session&&(application->world->actors.session->session_flags&0x74);frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=application->presentation_draw(frame_alpha,interpolate,!frozen);}else presented=sdl_commit()!=0;
+    const bool frozen=application->world&&application->world->actors.session
+        && (application->world->actors.session->session_flags&0x74);
+    // Android already has a draw when a gameplay tick ran. Submit it once
+    // and reserve the additional draw for display-only callbacks.
+    const bool use_tick_draw=native_deadline_sampling&&tick_due&&application->value.screen==7&&
+        application->world&&application->world->actors.session&&!frozen;
+    if(!result&&high&&!use_tick_draw){
+        frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;
+#ifdef __ANDROID__
+        if(!tick_due&&!frozen&&application->value.screen==7&&application->world&&application->world->actors.player){
+            sdl_touch_preview(application);
+            auto& w=*application->world;
+            const auto& p=*w.actors.player;
+            if(local&&p.state==1)
+                playerfront::position(p.position.x+224+w.touch_preview.x,p.position.y+16+w.touch_preview.y);
+        }
+#endif
+        presented=application->presentation_draw(frame_alpha,interpolate,!frozen);
+#ifdef __ANDROID__
+        if(application->world)application->world->touch_preview={};
+#endif
+    }else presented=sdl_commit()!=0;
     if(presented&&application)application->presentation_frame();
 #ifdef TH_PRESENTATION_AUDIT
     record_presentation_timing(timestamp,delta,frame_alpha,(ready>0?1u:0u)|(fast?2u:0u)|(high?4u:0u)|(tick_due?8u:0u)|(interpolate?16u:0u)|(presented?32u:0u));
@@ -152,7 +186,14 @@ EAGLER_WASM_EXPORT("sdl_loop_start") void sdl_loop_start(th10::browser::Applicat
 #endif
 }
 #ifndef __EMSCRIPTEN__
-bool sdl_desktop_frame(){return frame(host_clock_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
+bool sdl_desktop_frame(){
+    double stamp=host_clock_ms();
+#ifdef __ANDROID__
+    const auto scheduled=touhou::sdl::current()->timing.frame_ms;
+    if(scheduled>=0)stamp=scheduled;
+#endif
+    return frame(stamp,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+}
 #endif
 EAGLER_WASM_EXPORT("sdl_loop_stop") void sdl_loop_stop(){
     reset_practice_cadence();if(!running&&!application)return;running=false;++loop_epoch;sdl_audio_pause(1);browser_loop_stopped();application=nullptr;

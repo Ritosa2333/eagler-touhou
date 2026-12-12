@@ -61,7 +61,7 @@ struct State {
     SDL_Rect safe{};
     float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
     Uint64 lastFrame=0;
-    struct {bool supported=false,ready=false;double interval=0,peak=0;unsigned longs=0;} displayTiming;
+    struct {bool supported=false,ready=false;double interval=0,peak=0;unsigned longs=0;const char* profile=nullptr;} displayTiming;
     Pinch pinch;
 } state;
 const char* Tr(const char* key){return state.panels.Text(key);}
@@ -336,7 +336,8 @@ void DrawLayer(ImGuiIO& io){
             SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
         }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
         int swapInterval=0;
-        if(SDL_GL_GetSwapInterval(&swapInterval))
+        if(timing.profile)SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",timing.profile);
+        else if(SDL_GL_GetSwapInterval(&swapInterval))
             SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
         constexpr float size=12,padding=8,lineHeight=18;
         float width=0;
@@ -517,8 +518,8 @@ bool KeyAllowed(SDL_Scancode key){return key<0||key>=SDL_SCANCODE_COUNT||!state.
 bool PracticePanelsVisible(){return PracticePanelsEnabled()&&state.menu;}
 bool PracticePanelsEnabled(){return state.controls.enabled&&state.thprac&&state.practice&&!state.gameReplay&&!state.replay;}
 bool DisplayTimingVisible(){return state.configured&&!state.failed&&state.panels.timingVisible;}
-void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals){
-    state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals};
+void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,double peakMs,unsigned longIntervals,const char* profile){
+    state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals,profile};
 }
 void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.firePressed=false;if(state.game.fire==FireMode::Held)state.controls.fire=false;state.panels.Cancel();}
 void Render(SDL_Window* window){

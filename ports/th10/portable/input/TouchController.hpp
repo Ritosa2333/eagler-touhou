@@ -91,6 +91,13 @@ public:
         return out;
     }
     int current_context()const{return context;}bool active()const{return dragging;}
+#ifdef __ANDROID__
+    bool live_drag_target(const TouchState& s,float& x,float& y)const{
+        if(!enabled||!unlimited||!dragging||motion_blocked||capture_rebase||
+           context!=1||s.context!=1||!s.ready||s.instance!=instance)return false;
+        x=target_x;y=target_y;return true;
+    }
+#endif
     // Transfer fresh physical displacement once. Ordinary play still consumes
     // the absolute target returned by sample(); netplay owns this delta stream.
     bool take_player_delta(const TouchState& s,float& x,float& y,bool& begin){

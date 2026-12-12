@@ -43,6 +43,8 @@ class GameSettingScope {
   static const global = 'game-options.v2.global';
   static const deviceKeys = {
     'vsyncEnabled',
+    'inputLatency',
+    'playerFrontBuffer',
     'frameLimit60Enabled',
     'renderScale',
   };

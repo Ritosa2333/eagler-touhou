@@ -12,7 +12,7 @@
     },
     "th10": {
       "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
-      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true, "oggFull": true,
+      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true, "inputLatency": true, "playerFrontBuffer": true, "oggFull": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th10mp": {

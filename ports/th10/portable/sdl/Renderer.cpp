@@ -1,5 +1,9 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#include <eagler/presentation/AndroidFrontBuffer.hpp>
+#endif
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
@@ -78,7 +82,13 @@ bool Renderer::initialize(){
 #endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
- SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
+#ifdef __ANDROID__
+ // The transparent SurfaceView shares the main EGL config and GLES textures.
+ SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,playerfront::requested?8:0);
+#else
+ SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);
+#endif
+ SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
  window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,eagler::presentation::SdlGameWindowFlags);
  if(!window){failure=SDL_GetError();return false;}
 #ifndef __ANDROID__
@@ -120,6 +130,8 @@ bool Renderer::initialize(){
 }
 Renderer::~Renderer(){
 #ifdef __ANDROID__
+ playerfront::shutdown();
+ if(timing.direct&&context)eagler::presentation::FrontBuffer(window,nullptr,false);
  present_trace.reset();
  present_monitor.reset();
 #endif
@@ -239,12 +251,29 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,fa
  if(d.layout.uv!=VertexAttributes::absent){glEnableVertexAttribArray(2);glVertexAttribPointer(2,2,GL_FLOAT,false,d.stride,reinterpret_cast<void*>(base+d.layout.uv));}else{glDisableVertexAttribArray(2);glVertexAttrib2f(2,0,0);}
  }
  constexpr GLenum modes[]{GL_POINTS,GL_LINES,GL_LINE_STRIP,GL_TRIANGLES,GL_TRIANGLE_STRIP,GL_TRIANGLE_FAN};const GLenum mode=modes[u32(primitive)];const u32 n=vertex_count(primitive,count);
+ auto issueLayer=[&](auto command){
+#ifdef __ANDROID__
+    if(playerfront::pass==playerfront::Base){command();return;}
+    const auto dims=resolve(owner,d.target);
+    auto src=blend[u32(p.sourceBlend)],dst=blend[u32(p.destinationBlend)];
+    bool cover=playerfront::pass==playerfront::Cover;
+    if(cover)command();
+    if(playerfront::capture(dims.width,dims.height,g.framebuffer)){
+        command();
+        playerfront::restore(g.framebuffer,src,dst);
+        if(!p.blend)glDisable(GL_BLEND);
+        glColorMask(!!(p.colorMask&1),!!(p.colorMask&2),!!(p.colorMask&4),!!(p.colorMask&8));
+    }else if(!cover)command();
+#else
+    command();
+#endif
+ };
  if(instance){u32 b=upload(instances,GL_ARRAY_BUFFER,instance,instanceSize);
  if(setup){
  for(int i=0;i<4;i++){glEnableVertexAttribArray(4+i);glVertexAttribPointer(4+i,4,GL_FLOAT,false,68,reinterpret_cast<void*>(b+i*16));glVertexAttribDivisor(4+i,1);}glEnableVertexAttribArray(8);glVertexAttribPointer(8,4,GL_UNSIGNED_BYTE,true,68,reinterpret_cast<void*>(b+64));glVertexAttribDivisor(8,1);}
- glDrawArraysInstanced(mode,0,n,instanceSize/68);}
- else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4));glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
- else glDrawArrays(mode,0,n);g.rendered=true;
+ issueLayer([&]{glDrawArraysInstanced(mode,0,n,instanceSize/68);});}
+ else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4));issueLayer([&]{glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));});}
+ else issueLayer([&]{glDrawArrays(mode,0,n);});g.rendered=true;
 }
 void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){flush();auto& g=target(state.target,state.depth);const auto& v=state.viewport;i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};if(!rects){rects=box;count=1;}glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;auto rgba=color(c);glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;glScissor(p[0],p[1],p[2]-p[0],p[3]-p[1]);glClear(bits);}glDisable(GL_SCISSOR_TEST);g.rendered=true;}
 void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(rect[0],rect[1],rect[2],rect[3],point[0],point[1],point[0]+rect[2]-rect[0],point[1]+rect[3]-rect[1],GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}
@@ -339,13 +368,29 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.drawableHeight-viewport.y-(flip_present_y?viewport.height:0),viewport.x+viewport.width,viewport.drawableHeight-viewport.y-(flip_present_y?0:viewport.height),GL_COLOR_BUFFER_BIT,GL_LINEAR);
  #ifdef __ANDROID__
  #ifdef EAGLER_NATIVE_TOUCH
- if(present_monitor){
+ if(timing.full){
+  const auto surface=eglGetCurrentSurface(EGL_DRAW);
+  EGLint mode=0;
+  if(timing.direct&&(!eglQueryContext(eglGetCurrentDisplay(),eglGetCurrentContext(),EGL_RENDER_BUFFER,&mode)
+      ||mode!=EGL_SINGLE_BUFFER))timing.attempted=EGL_NO_SURFACE;
+  if(surface!=timing.attempted){
+   timing.attempted=surface;
+   timing.direct=eagler::presentation::FrontBuffer(window,SDL_EGL_GetCurrentConfig(),true);
+   SDL_Log("Full front buffer: %s",timing.direct?"single buffer":"unavailable, using stable presentation");
+  }
+ }
+ if(present_monitor&&!timing.direct){
   present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible());
+  const char* profile=timing.adaptive?
+      (playerfront::active?"Adaptive | Player":"Adaptive"):
+      (playerfront::active?"Stable | Player":"Stable");
   const auto& timing=present_monitor->snapshot();
-  eagler::touch::SetDisplayTiming(monitor_enabled,timing.supported,timing.ready,double(timing.interval)/1.e6,double(timing.peak)/1.e6,unsigned(timing.long_intervals));
+  eagler::touch::SetDisplayTiming(monitor_enabled,timing.supported,timing.ready,double(timing.interval)/1.e6,double(timing.peak)/1.e6,unsigned(timing.long_intervals),profile);
   if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
  }
+ if(timing.direct)eagler::touch::SetDisplayTiming(false,false,false,0,0,0);
  eagler::touch::Render(window);
+ if(playerfront::requested)playerfront::paint(window,flip_present_y);
  #endif
  #endif
  drawState=DrawStateCache{};
@@ -356,6 +401,12 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  SDL_GL_SwapWindow(window);
 #else
 #ifdef __ANDROID__
+ if(timing.direct){
+  glFlush();
+  stats.presentations++;
+  return true;
+ }
+ timing.BeforeSwap();
  if(present_trace)present_trace->before_swap();
  const bool swapped=SDL_GL_SwapWindow(window);
  if(present_trace)present_trace->after_swap(swapped);

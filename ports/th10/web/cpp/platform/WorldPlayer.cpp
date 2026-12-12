@@ -1,3 +1,6 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
 #include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
@@ -11,6 +14,8 @@
 #include "../game/PracticeRuntime.hpp"
 #endif
 #include <cstdlib>
+#include <algorithm>
+#include <cmath>
 namespace th10::browser {
 namespace {
 struct Lifecycle final:PlayerLifecycleEnvironment {
@@ -43,7 +48,16 @@ struct Movement final:PlayerMovementEnvironment {
             w.motion.record(w.state.game.stage,enabled,dx,dy);
         }
         if(enabled&&(!std::isfinite(dx)||!std::isfinite(dy)||std::abs(dx)>touhou::input::MotionTrack::velocity_limit||std::abs(dy)>touhou::input::MotionTrack::velocity_limit)){w.fail();return false;}
-        if(enabled){x=i32(dx);y=i32(dy);}return enabled;
+        if(enabled){
+            x=i32(dx);y=i32(dy);
+#ifdef __ANDROID__
+            if(!w.motion.playing){
+                w.player_presentation.touch_target={w.motion.target_x,w.motion.target_y};
+                w.player_presentation.has_touch_target=true;
+            }
+#endif
+        }
+        return enabled;
     }
 };
 struct Shooting final:PlayerShootingEnvironment {
@@ -107,7 +121,17 @@ struct Resources final:PlayerResourceEnvironment {
 };
 struct Draw final:PlayerDrawEnvironment {
     World& w;explicit Draw(World& world):w(world){game=&w.state.game;enemies=&w.actors.enemies;gui=&w.actors.gui;controller_flags=w.actors.session?reinterpret_cast<const std::int8_t*>(&w.actors.session->configuration[48]):nullptr;results_state=&w.actors.results->state;}
-    void draw_animation(AnmVm& vm) override{w.engine.draw(vm);}
+    void draw_animation(AnmVm& vm) override{
+#ifdef __ANDROID__
+        if(!playerfront::active||w.actors.player->state!=1){w.engine.draw(vm);return;}
+        playerfront::px=vm.position.x;playerfront::py=vm.position.y;
+        w.engine.flush();playerfront::group(playerfront::Player);
+        w.engine.draw(vm);
+        w.engine.flush();playerfront::group(playerfront::Base);
+#else
+        w.engine.draw(vm);
+#endif
+    }
     void draw_option(PlayerOption&) override{eagler::compiler::Trap();} // Original option draw slots remain null.
     void rectangle(const ScreenRect& rect,u32 color) override{w.rectangle(rect,color);}
 };
@@ -129,10 +153,54 @@ i32 World::update_player(){
     // player consumes its buttons (F5 auto-bomb injects the bomb bit here).
     update_practice(*this,state);
 #endif
-    auto& p=*actors.player;player_presentation={p.position,p.state,true};Frame env(*this);return p.update(env);}
+    auto& p=*actors.player;player_presentation={p.position,p.state,true};Frame env(*this);
+    auto result=p.update(env);
+#ifdef __ANDROID__
+    playerfront::focusID=p.focus_animation;
+    if(playerfront::active&&p.state==1)playerfront::position(p.position.x+224,p.position.y+16);
+#endif
+    return result;
+}
 i32 World::draw_player(){
     Draw env(*this);auto& player=*actors.player;Player copy;Player* draw=&player;
-    if(high_refresh::render_only){copy=player;draw=&copy;engine.present(copy.animation,player.animation);if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){const float dx=player.position.x-player_presentation.position.x,dy=player.position.y-player_presentation.position.y;if(dx*dx+dy*dy<16384.0f)copy.position={high_refresh::lerp_world(player_presentation.position.x,player.position.x),high_refresh::lerp_world(player_presentation.position.y,player.position.y),high_refresh::lerp_world(player_presentation.position.z,player.position.z)};}}
+    if(high_refresh::render_only){
+        copy=player;
+        draw=&copy;
+        engine.present(copy.animation,player.animation);
+#ifdef __ANDROID__
+        // The overlay already moved. Store an unshifted sprite for the next frame.
+        if(playerfront::active)return copy.draw(env);
+#endif
+        if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){
+            const auto& previous=player_presentation;
+            const float dx=player.position.x-previous.position.x;
+            const float dy=player.position.y-previous.position.y;
+            if(dx*dx+dy*dy<16384.0f){
+                copy.position={
+                    high_refresh::lerp_world(previous.position.x,player.position.x),
+                    high_refresh::lerp_world(previous.position.y,player.position.y),
+                    high_refresh::lerp_world(previous.position.z,player.position.z)
+                };
+#ifdef __ANDROID__
+                // A drag gives the tick an explicit destination. Its last
+                // displacement can predict up to that point, even on release.
+                if(previous.has_touch_target&&high_refresh::world_alpha>1.0f){
+                    const auto cap=[](float current,float predicted,float target){
+                        return std::clamp(predicted,std::min(current,target),std::max(current,target));
+                    };
+                    copy.position.x=cap(player.position.x,copy.position.x,previous.touch_target.x);
+                    copy.position.y=cap(player.position.y,copy.position.y,previous.touch_target.y);
+                }
+#endif
+            }
+        }
+#ifdef __ANDROID__
+        if(player.state==1&&(touch_preview.x||touch_preview.y)){
+            copy.position.x=player.position.x+touch_preview.x;
+            copy.position.y=player.position.y+touch_preview.y;
+        }
+#endif
+    }
     return draw->draw(env);
 }
 void World::hit_player(){Lifecycle env(*this);actors.player->hit(env);}

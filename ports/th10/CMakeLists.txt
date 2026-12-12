@@ -53,7 +53,8 @@ if(EAGLER_BUILD_SDL_HOST)
         add_library(th10 SHARED)
         set_property(TARGET th10 APPEND PROPERTY EAGLER_ANDROID_LICENSES
             "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp/rebuild/third_party/fast_float.LICENSE")
-        target_link_libraries(th10 PRIVATE eagler_android_imgui)
+        target_sources(th10 PRIVATE portable/sdl/PlayerFront.cpp)
+        target_link_libraries(th10 PRIVATE eagler_android_imgui EGL android)
     else()
         add_executable(th10)
         target_sources(th10 PRIVATE
