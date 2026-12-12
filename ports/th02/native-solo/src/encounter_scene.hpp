@@ -199,17 +199,37 @@ struct EncounterScene:StageScene {
         if(coop&&coop_bombs[bomb.shot_type])return &*coop_bombs[bomb.shot_type];
         return bomb_art?&*bomb_art:nullptr;
     }
-    CollisionPoint aim_player(int x,int y)const{
-        CollisionPoint result{player.x,player.y};
-        if(!coop)return result;
-        int nearest=std::numeric_limits<int>::max();
-        for(unsigned i=0;i<seat_count();++i){
-            const auto &l=seat_life(i);const auto &p=seat_motion(i);
+    std::optional<unsigned> aim_seat(int x,int y)const{
+        if(!coop)return 0;
+        std::optional<unsigned> result;
+        std::int64_t nearest=std::numeric_limits<std::int64_t>::max();
+        // Rotate exact ties on the simulation clock, including during rollback.
+        const unsigned count=seat_count(),first=(ticks/120)%count;
+        for(unsigned n=0;n<count;++n){
+            const unsigned i=(first+n)%count;
+            const auto &l=seat_life(i);
             if(l.game_over||l.hit||l.miss_active)continue;
-            const int dx=p.x+16-x,dy=p.y+24-y,dist=dx*dx+dy*dy;
-            if(dist<nearest){nearest=dist;result={p.x,p.y};}
+            const auto &p=seat_motion(i);
+            const std::int64_t dx=p.x+16-x,dy=p.y+24-y,dist=dx*dx+dy*dy;
+            if(dist<nearest){nearest=dist;result=i;}
         }
         return result;
+    }
+    // Keep scripted patterns running through a team wipe without tracking a ghost.
+    static constexpr CollisionPoint neutral_target{208,336};
+    CollisionPoint aim_player(int x,int y)const{
+        const auto seat=aim_seat(x,y);
+        if(!seat)return neutral_target;
+        const auto &p=seat_motion(*seat);
+        return {p.x,p.y};
+    }
+    std::optional<unsigned> boss_aim_seat(unsigned page)const{
+        if(!coop)return 0;
+        if(marisa_enabled)return aim_seat(marisa.left+40,marisa.top+40);
+        if(mima_enabled)return aim_seat(mima.left+72,mima.top+56);
+        if(sigma_enabled)return aim_seat(sigma.left[page^1]+60,sigma.top[page^1]+60);
+        if(meira_enabled)return aim_seat(meira.left[page^1]+40,meira.top[page^1]+40);
+        return aim_seat(224,48);
     }
     bool coop_hit(unsigned seat){
         auto &l=seat_life(seat);
@@ -832,14 +852,21 @@ public:
             else p.clear_focus();
             p.x=l.current.x;p.y=l.current.y;
         }
-        unsigned boss_seat=0;
-        if(coop)for(unsigned i=0;i<seat_count();++i){
-            const auto &l=seat_life(i);
-            if(!l.game_over&&!l.miss_active&&!l.hit){boss_seat=i;break;}
+        if(coop){
+            step_rescue();
+            sink.chase_target=[&](int x,int y){
+                const auto p=aim_player(x+16,y+16);
+                return std::pair{p.x,p.y};
+            };
         }
-        const auto &boss_target=seat_motion(boss_seat);
-        const auto boss_target_front=seat_life(boss_seat).positions[page^1];
-        if(coop)step_rescue();
+        const auto boss_seat=boss_aim_seat(page);
+        CollisionPoint boss_target=neutral_target,boss_target_front=neutral_target;
+        if(boss_seat){
+            const auto &p=seat_motion(*boss_seat);
+            const auto front=seat_life(*boss_seat).positions[page^1];
+            boss_target={p.x,p.y};
+            boss_target_front={front.x,front.y};
+        }
         clear_team_hit(page);
         EnemyPathRuntime::CombatHooks combat;
         if(combat_enabled){
@@ -951,7 +978,8 @@ public:
             h.spark=[&](const auto &p){if(effects_enabled)sparks.add(p.x,p.y,p.speed,p.count,p.sprite,page);};
             h.player_hit=[&]{if(survival_enabled&&!coop)life.register_hit();};
             h.invincibility=[&](unsigned n){for(unsigned i=0;i<seat_count();++i)if(!seat_life(i).game_over)seat_life(i).invincibility=std::uint8_t(n);};
-            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,seat_pickups(boss_seat).power,boss_target.x,unsigned(rank),stock_boss_timing});
+            const unsigned power=boss_seat?seat_pickups(*boss_seat).power:0;
+            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,power,boss_target.x,unsigned(rank),stock_boss_timing});
             if(!story_weather)marisa_stars_.tick(logic_frame,reduced_effects);
             shots.target_x=marisa.target_x;shots.target_y=marisa.target_y;
         }

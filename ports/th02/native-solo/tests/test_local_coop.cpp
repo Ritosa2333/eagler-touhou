@@ -234,6 +234,79 @@ void check_marisa_orb_damage(const std::filesystem::path &assets){
     hit();check(orb.hits.sixths()==11);
 }
 
+void check_coop_targeting(const std::filesystem::path &assets){
+    auto scene=EncounterScene::load(assets,0,0,1,2,3);
+    scene.survival_enabled=true;
+    scene.enable_coop(LocalCoopConfig{3,0,1,2,3,{0,0,0}});
+    auto &p1=scene.seat_life(0),&p2=scene.seat_life(1),&p3=scene.seat_life(2);
+    check(scene.aim_seat(144,100)==0&&scene.aim_seat(304,100)==1&&scene.aim_seat(224,100)==2);
+    scene.marisa_enabled=true;
+    scene.marisa.left=264;
+    check(scene.boss_aim_seat(0)==1);
+    scene.marisa.left=184;
+    check(scene.boss_aim_seat(0)==2);
+    scene.marisa_enabled=false;
+    // A path can teleport and chase in the same tick. P1 is left of both
+    // hazards, P2 is to their right, and P3 would be closest but is a ghost.
+    p3.game_over=true;
+    auto &enemy=scene.runtime.enemies.slots[0];
+    enemy.raw[0xe]=1;
+    scene.script.paths.at(scene.script.enemies.at(0).path_slot).bytes={4,28,36,9,10,12};
+    auto &bullet=scene.bullet_core.bullets[0];
+    bullet.flag=1;bullet.kind=EnemyBulletRequest::Bullet16;bullet.motion=0x80;
+    bullet.position.fill({240*16,280*16});
+    scene.bullet_core.special.u1=4;
+    const auto page=scene.runtime.page;
+    scene.tick(0);
+    check(!scene.runtime.blocked&&enemy.word(page*4)>224);
+    check(bullet.velocity[0]>0);
+    p1.game_over=true;
+    check(scene.aim_seat(144,360)==1&&scene.boss_aim_seat(0)==1);
+    p2.hit=true;
+    check(!scene.boss_aim_seat(0)&&scene.aim_player(144,360)==EncounterScene::neutral_target);
+    p2.hit=false;p2.miss_active=true;
+    check(!scene.aim_seat(304,360));
+    scene.coop->revive(scene.seat_motion(2),p3,2);
+    check(scene.aim_seat(304,360)==2&&scene.boss_aim_seat(0)==2);
+    p2.miss_active=false;
+    check(scene.aim_seat(224,360)==2);
+    scene.coop->config.count=2;
+    check(scene.aim_seat(224,360)==1);
+    scene.coop->revive(scene.seat_motion(0),p1,0);
+    scene.coop->spawn_at(scene.seat_motion(1),p2,1);
+    scene.ticks=0;check(scene.aim_seat(224,360)==0);
+    scene.ticks=120;check(scene.aim_seat(224,360)==1);
+}
+
+void check_repeat_rescue(const std::filesystem::path &assets){
+    auto scene=EncounterScene::load(assets,0,0,1,2,3);
+    scene.enable_coop(LocalCoopConfig{3,0,1,2,3,{0,0,0}});
+    auto &c=*scene.coop;
+    auto &donor=scene.seat_life(0),&receiver=scene.seat_life(2);
+    c.spawn_at(scene.seat_motion(0),donor,2);
+    receiver.lives=0;
+    for(unsigned attempt=0;attempt<2;++attempt){
+        check(scene.coop_hit(2));
+        for(unsigned i=0;i<24;++i){
+            receiver.player_phase_begin();
+            receiver.player_phase_end(i%2,0);
+        }
+        check(receiver.game_over&&!scene.coop_hit(2));
+        for(unsigned press=1;press<=5;++press){
+            c.input[0]=Focus;scene.step_rescue();
+            c.input[0]=0;scene.step_rescue();
+            check(receiver.game_over==(press<5));
+        }
+        check(donor.lives==1-attempt&&donor.bombs==1-attempt);
+        check(receiver.input_allowed()&&receiver.bombs==1&&receiver.lives==0);
+        check(receiver.invincibility==150&&!receiver.miss_active);
+        for(unsigned i=0;i<150;++i){
+            check(!scene.coop_hit(2));
+            receiver.player_phase_begin();
+        }
+    }
+}
+
 void check_run(const std::filesystem::path &assets){
     auto scene=EncounterScene::load(assets,0,0,1,2,3);
     scene.combat_enabled=scene.survival_enabled=scene.pickup_enabled=true;
@@ -375,6 +448,8 @@ int main(int argc,char **argv){
             check_ghost_layer(argv[1]);
             check_player_view(argv[1]);
             check_focus_view(argv[1]);
+            check_coop_targeting(argv[1]);
+            check_repeat_rescue(argv[1]);
             check_run(argv[1]);
             check_challenge_keep_bullets(argv[1]);
         }
