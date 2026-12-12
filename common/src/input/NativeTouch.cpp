@@ -12,8 +12,10 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <string>
 #include <tuple>
@@ -139,7 +141,7 @@ void Geometry(SDL_Window* window){
     state.boxes[Escape].visible&=!state.replay;
     float utilityOffset=0;
     for(auto c:{Rotate,Zoom,Settings}){
-        auto& b=state.boxes[c];b={std::max(sx+4,sx+sw-48-(height>width?utilityOffset:0)),sy+4+(height>width?0:utilityOffset),44,44,1,float(101+c),state.configured&&(c!=Zoom||state.magnifier)};
+        auto& b=state.boxes[c];b={std::max(sx+4,sx+sw-48-(height>width?utilityOffset:0)),sy+4+(height>width?0:utilityOffset),44,44,1,float(101+c),state.configured&&(c!=Zoom||state.magnifier)&&(c!=Rotate||state.rotate)};
         if(b.visible)utilityOffset+=52;
     }
     state.panels.anchorPosition={state.boxes[Settings].x,state.boxes[Settings].y};state.panels.anchorSize={44,44};
@@ -307,8 +309,18 @@ bool detail::AddControlFonts(ImFontAtlas& atlas){
     buttonConfig.FontBuilderFlags=largeConfig.FontBuilderFlags=ImGuiFreeTypeBuilderFlags_Bitmap;
     buttonConfig.GlyphOffset.y=-.28f*14*state.density;
     largeConfig.GlyphOffset.y=-.28f*36*state.density;
-    state.buttonFont=atlas.AddFontFromFileTTF((stem+"-600.ttf").c_str(),14*state.density,&buttonConfig,atlas.GetGlyphRangesChineseFull());
-    state.largeFont=atlas.AddFontFromFileTTF((stem+"-700.ttf").c_str(),36*state.density,&largeConfig,atlas.GetGlyphRangesDefault());
+    // The desktop ImGui build uses narrow fopen. Launcher paths are UTF-8.
+    auto load=[&](const char* suffix,float size,ImFontConfig& config,const ImWchar* ranges)->ImFont*{
+        std::ifstream file(std::filesystem::u8path(stem+suffix),std::ios::binary|std::ios::ate);
+        const auto length=file.tellg();
+        if(length<=0||length>std::numeric_limits<int>::max())return nullptr;
+        auto* data=static_cast<char*>(ImGui::MemAlloc(static_cast<int>(length)));
+        if(!data)return nullptr;
+        if(!file.seekg(0).read(data,length)){ImGui::MemFree(data);return nullptr;}
+        return atlas.AddFontFromMemoryTTF(data,static_cast<int>(length),size*state.density,&config,ranges);
+    };
+    state.buttonFont=load("-600.ttf",14,buttonConfig,atlas.GetGlyphRangesChineseFull());
+    state.largeFont=load("-700.ttf",36,largeConfig,atlas.GetGlyphRangesDefault());
     state.panels.labelFont=state.buttonFont;
     return state.buttonFont && state.largeFont;
 }
@@ -369,7 +381,7 @@ bool Configure(const char* path, GameControls game){
     if(state.configured||state.failed)Shutdown();
     if(!path||!*path)return true;
     try{
-        std::ifstream input(path);
+        std::ifstream input(std::filesystem::u8path(path));
         if(!input)throw std::runtime_error("Cannot open touch configuration");
         const auto config=Json::parse(input);
         if(config.at("schema")!="eagler-touhou/native-touch/1")throw std::runtime_error("Unsupported touch configuration");
@@ -515,6 +527,7 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     }
     return true;
 }
+bool Configured(){return state.configured;}
 bool Healthy(){return !state.failed;}
 Controls Sample(){
     auto controls=state.controls;

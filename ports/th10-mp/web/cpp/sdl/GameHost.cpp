@@ -12,7 +12,7 @@
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
-#ifdef __ANDROID__
+#ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
@@ -137,20 +137,27 @@ void touch(int type,int id,float x,float y){
 extern "C" {
 EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
-#ifdef __ANDROID__
-    const auto controls=eagler::touch::Sample();
-    gestures.enabled=controls.enabled;gestures.set_mode(controls.mode);gestures.unlimited=controls.mode==1;
-    gestures.two_finger=controls.twoFinger;gestures.double_tap=controls.doubleTap;gestures.sensitivity=controls.sensitivity;
-    gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::Configured()){
+        const auto controls=eagler::touch::Sample();
+        gestures.enabled=controls.enabled;gestures.set_mode(controls.mode);gestures.unlimited=controls.mode==1;
+        gestures.two_finger=controls.twoFinger;gestures.double_tap=controls.doubleTap;gestures.sensitivity=controls.sensitivity;
+        gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
+    }
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
-        if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#ifdef EAGLER_NATIVE_TOUCH
+        const bool routeChat=!eagler::touch::CapturesInput()||eagler::input::CancelsPointerInput(event);
+#else
+        constexpr bool routeChat=true;
 #endif
-#ifdef __ANDROID__
+        if(routeChat&&eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch))continue;
-        if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)continue;
+        if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
 #endif
 #ifndef __EMSCRIPTEN__
         desktop::handle_event(event);
@@ -186,7 +193,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         bool mappedKeys[256]{};eagler::input::ApplyGamepadVirtualKeys(mappedKeys,mappedPad);
         for(const auto& k:keyboard_map)if(mappedKeys[k.vk])key(snapshot,k.scan,k.vk);
     }
-#ifdef __ANDROID__
+#ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::CapturesInput()){cancel();snapshot={};}
     for(const auto& keymap:keyboard_map)if(eagler::touch::KeyDown(keymap.vk))key(snapshot,keymap.scan,keymap.vk);
 #endif

@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
+import 'package:touhouonline/features/game/data/native_input.dart';
+import 'package:touhouonline/features/game/data/touch_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 // Some Windows D3D11 drivers fail during startup with long slash-separated
@@ -49,26 +51,47 @@ class DesktopGameSession {
 
   Future<String?> roomGeneration(Game game) async {
     final entry = await _entry(game.settings.runtime(true));
-    if (entry == null) return null;
+    if (entry == null) {
+      debugPrint(
+        'Room generation unavailable for ${game.id} | missing or invalid runtime',
+      );
+      return null;
+    }
+    final elapsed = Stopwatch()..start();
+    Never fail(String reason, {int? code, String? error}) {
+      final details = {
+        'game': game.id,
+        'reason': reason,
+        'milliseconds': elapsed.elapsedMilliseconds,
+        'exitCode': ?code,
+        if (error != null && error.isNotEmpty) 'error': error.split('\n').first,
+      };
+      debugPrint('Room generation failed $details');
+      throw PlatformException(code: 'room_generation_failed', details: details);
+    }
+
     try {
       final process = await Process.start(entry.path, ['--room-generation']);
-      final output = process.stdout
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .join();
-      unawaited(process.stderr.drain<void>());
+      const decoder = Utf8Decoder(allowMalformed: true);
+      final output = process.stdout.transform(decoder).join();
+      final errors = process.stderr.transform(decoder).join();
+      unawaited(process.stdin.close());
       final code = await process.exitCode.timeout(
         const Duration(seconds: 5),
         onTimeout: () {
           process.kill();
-          return -1;
+          fail('timeout');
         },
       );
       final generation = (await output).trim();
-      return code == 0 && RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)
-          ? generation
-          : null;
-    } on ProcessException {
-      return null;
+      final error = (await errors).trim();
+      if (code != 0) fail('verification', code: code, error: error);
+      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)) {
+        fail('invalid_output', error: error);
+      }
+      return generation;
+    } on ProcessException catch (error) {
+      fail('start', code: error.errorCode, error: error.message);
     }
   }
 
@@ -118,6 +141,7 @@ class DesktopGameSession {
     required String locale,
     required String keyboard,
     required List<String> gamepads,
+    TouchConfiguration? touch,
     bool useGlobalSettings = true,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
     String? replayPath,
@@ -127,6 +151,7 @@ class DesktopGameSession {
       throw PlatformException(code: 'game_busy');
     }
     _running = true;
+    Directory? touchDirectory;
     try {
       final profile = game.settings.runtime(multiplayer);
       if (profile == null) return false;
@@ -150,6 +175,29 @@ class DesktopGameSession {
           onPreferencesChanged,
         );
       }
+      File? touchConfig;
+      if (profile.flags.contains('desktopTouch') &&
+          touch != null &&
+          preferences['touchEnabled'] == true) {
+        touchDirectory = await Directory.systemTemp.createTemp('eagler-touch-');
+        final fonts = '${root.path}/data/flutter_assets/assets/fonts';
+        final language = locale.startsWith('ja') ? 'jp' : 'sc';
+        touchConfig = File('${touchDirectory.path}/controls.json');
+        await touchConfig.writeAsString(
+          jsonEncode({
+            ...touch.runtimeConfig(
+              game: game.id,
+              preferences: preferences,
+              useGlobalSettings: useGlobalSettings,
+              locale: locale,
+              density: 1,
+              fireEnabled: true,
+            ),
+            ...volumes,
+            'fontPrefix': _nativePath('$fonts/touch-$language'),
+          }),
+        );
+      }
       final process = await Process.start(
         entry.path,
         desktopGameArguments(
@@ -161,6 +209,7 @@ class DesktopGameSession {
           content: entry.parent.path,
           replay: replayPath,
           room: roomStart != null,
+          touchConfig: touchConfig?.path,
         ),
         workingDirectory: _nativePath(saves.path),
         environment: {
@@ -263,6 +312,13 @@ class DesktopGameSession {
     } finally {
       NativeRoomPort.desktopSend = null;
       _running = false;
+      if (touchDirectory != null) {
+        try {
+          await touchDirectory.delete(recursive: true);
+        } on FileSystemException catch (error) {
+          debugPrint('Cannot remove temporary touch config | $error');
+        }
+      }
     }
   }
 }
@@ -276,6 +332,7 @@ List<String> desktopGameArguments(
   required String content,
   required String? replay,
   required bool room,
+  String? touchConfig,
 }) {
   final has = profile.flags.contains;
   return [
@@ -305,6 +362,7 @@ List<String> desktopGameArguments(
       _nativePath(replay),
       if (profile.replayTiming == 'uncapped') '--paced',
     ],
+    if (touchConfig != null) ...['--touch-config', _nativePath(touchConfig)],
     if (room) '--launcher-room',
   ];
 }

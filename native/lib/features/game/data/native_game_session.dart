@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Orientation;
 
+import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
 /// The launcher passes a snapshot. Android owns the game Activity and its
@@ -64,26 +64,14 @@ class NativeGameSession {
         'preferences': effectivePreferences,
         'keyboard': keyboard,
         'gamepads': gamepads,
-        'touch': {
-          'schema': 'eagler-touhou/native-touch/1',
-          'fireEnabled': _fireEnabled,
-          'useGlobalSettings': useGlobalSettings,
-          if (touch.catalog.functionKeys[game] case final Map action)
-            'functionKey': action,
-          'enabled': preferences['touchEnabled'] == true,
-          'magnifierEnabled': preferences['magnifierEnabled'] == true,
-          'locale': locale.startsWith('ja')
-              ? 2
-              : locale.startsWith('en')
-              ? 1
-              : 0,
-          'density': density,
-          'options': touch.options.toJson(),
-          'profiles': {
-            for (final direction in Orientation.values)
-              direction.name: _profile(touch, direction),
-          },
-        },
+        'touch': touch.runtimeConfig(
+          game: game,
+          preferences: effectivePreferences,
+          useGlobalSettings: useGlobalSettings,
+          locale: locale,
+          density: density,
+          fireEnabled: _fireEnabled,
+        ),
       });
     } on PlatformException catch (error) {
       failure = error;
@@ -100,28 +88,5 @@ class NativeGameSession {
     }
     if (failure != null) throw failure;
     return result?['started'] == true;
-  }
-
-  Map<String, Object> _profile(
-    TouchConfiguration touch,
-    Orientation direction,
-  ) {
-    final template = touch.templates[direction]!;
-    final profile = touch.layouts[direction] ?? template.defaultProfile;
-    return {
-      'custom': touch.layouts.containsKey(direction),
-      'viewport': {'x': profile.viewportX},
-      'controls': {
-        for (final entry in profile.controls.entries)
-          entry.key.name: {
-            'x': entry.value.position.dx,
-            'y': entry.value.position.dy,
-            'scale': entry.value.scale,
-            'priority': entry.value.priority,
-            'width': template.controlSizes[entry.key]!.width,
-            'height': template.controlSizes[entry.key]!.height,
-          },
-      },
-    };
   }
 }

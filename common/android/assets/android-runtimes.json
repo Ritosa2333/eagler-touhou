@@ -17,7 +17,7 @@
     },
     "th10mp": {
       "game": "th10", "target": "th10-mp", "room": "required",
-      "launch": { "hitbox": true, "limit60": true, "vsync": true, "oggFull": true }
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "oggFull": true, "desktopTouch": true }
     },
     "th11": {
       "game": "th11", "target": "th11", "room": "none",

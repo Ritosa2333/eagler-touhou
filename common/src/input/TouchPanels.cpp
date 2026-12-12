@@ -44,7 +44,8 @@ void TouchPanels::Settings(){
     for(int i=0;i<2;++i){
         ImGui::PushID(i);ImGui::SetCursorPosY(6+i*44+7.5f);ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(Text(i?"settings_sfxVolume":"settings_bgmVolume"));
-        ImGui::SameLine(100);ImGui::SetNextItemWidth(std::max(64.f,ImGui::GetWindowWidth()-156));
+        const float sliderStart=std::max(100.f,ImGui::GetWindowWidth()-156);
+        ImGui::SameLine(sliderStart);ImGui::SetNextItemWidth(std::max(64.f,ImGui::GetWindowWidth()-sliderStart-56));
         int& value=i?effects:music;const int oldMusic=music,oldEffects=effects;
         const bool moved=ImGui::SliderInt("##volume",&value,0,100,"",ImGuiSliderFlags_NoInput);
         if(ImGui::IsItemActivated()){savedMusic=oldMusic;savedEffects=oldEffects;editingVolume=true;}
@@ -81,7 +82,10 @@ void TouchPanels::FrameInput(){
 }
 void TouchPanels::Draw(float width,float height){
     if(!Open())return;
-    const ImVec2 size{std::min(256.f,width-24),timingAvailable?194.f:162.f};
+    // Let translated labels grow to the left, preserving the slider hit area.
+    const float labelWidth=std::max(labelFont->CalcTextSizeA(13,FLT_MAX,0,Text("settings_bgmVolume")).x,
+        labelFont->CalcTextSizeA(13,FLT_MAX,0,Text("settings_sfxVolume")).x);
+    const ImVec2 size{std::min(std::max(256.f,labelWidth+178),width-24),timingAvailable?194.f:162.f};
     const ImVec2 pos{std::clamp(anchorPosition.x+anchorSize.x-size.x,12.f,width-size.x-12),
         std::clamp(anchorPosition.y+anchorSize.y+6+size.y<=height-12?anchorPosition.y+anchorSize.y+6:anchorPosition.y-size.y-6,12.f,std::max(12.f,height-size.y-12))};
     ImGui::SetNextWindowPos(pos);ImGui::SetNextWindowSize(size);

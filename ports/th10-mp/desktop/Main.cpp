@@ -22,8 +22,11 @@
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
-#include <eagler/input/NativeTouch.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/audio/LauncherVolume.hpp>
+#include <eagler/input/NativeTouch.hpp>
 #endif
 
 #include <charconv>
@@ -43,8 +46,10 @@ void sdl_game_close();
 void sdl_music_enabled(u32 enabled);
 void sdl_ogg_decode_mode(u32 full);
 void application_touch_display(Application*,int);
-#ifdef __ANDROID__
+#ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(int music,int effects,bool committed);
+#endif
+#ifdef __ANDROID__
 void sdl_keys_clear();
 void sdl_loop_pause(u32);
 #endif
@@ -150,6 +155,8 @@ bool parse(int argc,char** argv){
         else if(key=="--room")options.room=fs::u8path(value);
 #ifdef __ANDROID__
         else if(key=="--room-json")options.roomJson=value;
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
         else if(key=="--touch-config")options.touchConfig=fs::u8path(value);
 #endif
         else if(key=="--replay")options.replay=fs::u8path(value);
@@ -167,7 +174,7 @@ bool parse(int argc,char** argv){
     if(options.roomJson.empty())options.limit=true;
 #endif
     if(eagler::io::OutputAliasesInput(options.timing,
-                                    {options.replay, options.room, options.archive})){
+                                    {options.replay, options.room, options.archive, options.touchConfig})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -561,11 +568,20 @@ static int app_main(int argc,char** argv){
         const bool hasRoom=!options.room.empty()||!options.roomJson.empty();
         if(hasRoom)room=load_room(installed);
         if(!save_paths())throw std::runtime_error(SDL_GetError());
+#ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
         initialize_android_touch(set_touch_volume);
+#else
+        eagler::touch::SetCallbacks([](int music,int effects,bool){
+            set_touch_volume(music,effects,true);
+            eagler::audio::launcherVolume.Commit(music,effects);
+        },[](int music,int effects){set_touch_volume(music,effects,false);},nullptr);
+#endif
         if(!eagler::touch::Configure(options.touchConfig.u8string().c_str()))
             throw std::runtime_error("Invalid touch configuration");
         eagler::touch::SetReplayMode(!options.replay.empty());
+#endif
+#ifdef __ANDROID__
         if(!android_lifecycle.Start())
             throw std::runtime_error(SDL_GetError());
 #endif

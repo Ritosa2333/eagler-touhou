@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show Orientation;
 import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
 import 'package:touhouonline/features/game/data/keyboard_layouts.dart';
 import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
+import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
 // Bit order used by the shared ApplyGamepadVirtualKeys and the Web launcher.
 const _actions = [
@@ -100,4 +102,53 @@ String _pad(PadMappings mappings, String device) {
     // Old or damaged identities must not silently claim a different device.
   }
   return '';
+}
+
+extension NativeTouchConfiguration on TouchConfiguration {
+  Map<String, Object> runtimeConfig({
+    required String game,
+    required Map<String, Object> preferences,
+    required bool useGlobalSettings,
+    required String locale,
+    required double density,
+    required bool fireEnabled,
+  }) => {
+    'schema': 'eagler-touhou/native-touch/1',
+    'fireEnabled': fireEnabled,
+    'useGlobalSettings': useGlobalSettings,
+    if (catalog.functionKeys[game] case final Map action) 'functionKey': action,
+    'enabled': preferences['touchEnabled'] == true,
+    'magnifierEnabled': preferences['magnifierEnabled'] == true,
+    'locale': locale.startsWith('ja')
+        ? 2
+        : locale.startsWith('en')
+        ? 1
+        : 0,
+    'density': density,
+    'options': options.toJson(),
+    'profiles': {
+      for (final direction in Orientation.values)
+        direction.name: _profile(direction),
+    },
+  };
+
+  Map<String, Object> _profile(Orientation direction) {
+    final template = templates[direction]!;
+    final profile = layouts[direction] ?? template.defaultProfile;
+    return {
+      'custom': layouts.containsKey(direction),
+      'viewport': {'x': profile.viewportX},
+      'controls': {
+        for (final entry in profile.controls.entries)
+          entry.key.name: {
+            'x': entry.value.position.dx,
+            'y': entry.value.position.dy,
+            'scale': entry.value.scale,
+            'priority': entry.value.priority,
+            'width': template.controlSizes[entry.key]!.width,
+            'height': template.controlSizes[entry.key]!.height,
+          },
+      },
+    };
+  }
 }

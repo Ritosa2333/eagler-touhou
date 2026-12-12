@@ -13,7 +13,7 @@ namespace eagler::audio {
 
 // One game runtime per process. The title mixer owns the gain curves.
 class LauncherVolume {
-#ifndef EAGLER_NATIVE_TOUCH
+#ifndef __ANDROID__
     static std::optional<int> Percent(const char* key) {
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
         const char* raw = std::getenv(key);
@@ -39,7 +39,7 @@ class LauncherVolume {
 public:
     template<class M, class S>
     void Load(M& music, S& effects) const {
-#ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
         int m, s;
         if (touch::GetVolumes(m, s)) {
             music = static_cast<M>(m);
@@ -54,7 +54,8 @@ public:
     void Commit(int music, int effects) {
 #ifdef EAGLER_NATIVE_TOUCH
         touch::SetVolumes(music, effects);
-#else
+#endif
+#ifndef __ANDROID__
         if (music == music_ && effects == effects_) return;
         if (!initialMusic_ || !initialEffects_ || !scope_ || *scope_ > 1) return;
         // Publish both channels together, even on a change back to the initial value.

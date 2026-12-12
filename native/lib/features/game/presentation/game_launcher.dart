@@ -51,8 +51,9 @@ class GameLaunchService {
 
   Future<String?> roomGeneration(Game game) async {
     final runner = runtime;
-    if (runner is! NativeGameRuntime ||
-        await resources.installed(game.data) == null) {
+    if (runner is! NativeGameRuntime) return null;
+    if (await resources.installed(game.data) == null) {
+      debugPrint('Room generation unavailable for ${game.id} | missing DATA');
       return null;
     }
     return runner.roomGeneration(game);
@@ -187,6 +188,7 @@ class NativeGameRuntime implements GameLauncher {
     if (_isDesktop) {
       final started = await (desktop ?? DesktopGameSession()).launch(
         game: game,
+        touch: touch,
         keyboard: keyboard,
         gamepads: pads,
         multiplayer: multiplayer,

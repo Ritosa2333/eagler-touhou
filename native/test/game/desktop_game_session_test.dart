@@ -15,6 +15,7 @@ void main() {
     String id, {
     bool multiplayer = false,
     String? replay,
+    String? touchConfig,
     String music = 'ogg-full',
   }) => desktopGameArguments(
     game(id).settings.runtime(multiplayer)!,
@@ -29,6 +30,7 @@ void main() {
     save: 'saved',
     content: 'bin',
     replay: replay,
+    touchConfig: touchConfig,
     room: multiplayer && replay == null,
   );
 
@@ -115,6 +117,17 @@ void main() {
     }
     expect(game('th08').settings.runtime(true), isNull);
     expect(arguments('th10', music: 'none'), contains('--no-music'));
+  });
+
+  test('Desktop touch is opt-in and uses the packaged runtime capability', () {
+    expect(game('th10').settings.runtime(true)!.flags, contains('desktopTouch'));
+    expect(arguments('th10', multiplayer: true), isNot(contains('--touch-config')));
+    final args = arguments('th10', multiplayer: true, touchConfig: '临时/布局.json');
+    expect(args, containsAllInOrder([
+      '--touch-config',
+      '临时${Platform.pathSeparator}布局.json',
+      '--launcher-room',
+    ]));
   });
 
   test('Interactive replays use the correct clock and never open a room', () {

@@ -121,7 +121,7 @@ void openSettings() {
 }
 
 void exerciseSettings(ImGuiContext* previous) {
-    touch::SetCallbacks(preferences,preview,nullptr);
+    touch::SetCallbacks(preferences,preview,[]{});
     touch::SetGameState(false,true,false);
     frame(previous);
     const bool practice=touch::PracticePanelsVisible();
@@ -165,7 +165,7 @@ void exerciseSettings(ImGuiContext* previous) {
     settings(false);
     frame(previous);
     check(!touch::CapturesInput() && touch::KeyAllowed(SDL_SCANCODE_ESCAPE),"close touch settings");
-    touch::SetCallbacks(nullptr,nullptr,nullptr);
+    touch::SetCallbacks(nullptr,nullptr,[]{});
 }
 
 Uint64 controls(ImGuiContext* previous) {
@@ -266,6 +266,7 @@ void open(SDL_Window* owner, const char* layout, const char* font, bool merge) {
     previews=changes=musicLevel=effectsLevel=0;
     sent.clear();
     check(touch::Configure(layout),"touch");
+    touch::SetCallbacks(nullptr,nullptr,[]{}); // Simulate a rotation-capable host.
     openPanel(font);
 }
 

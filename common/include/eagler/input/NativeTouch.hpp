@@ -19,6 +19,7 @@ struct Controls {
     std::uint32_t bomb=0,escape=0;
 };
 bool Configure(const char* path, GameControls game = {});
+bool Configured();
 bool Healthy();
 bool GetVolumes(int& music,int& effects);
 void SetVolumes(int music,int effects);
