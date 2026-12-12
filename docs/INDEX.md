@@ -522,6 +522,7 @@
 | 历史记录 | [archive/android-reference-20261208/th07/README.md](../archive/android-reference-20261208/th07/README.md) | th07 合成期限对照 |
 | 历史记录 | [archive/android-unsynchronized-20261208/README.md](../archive/android-unsynchronized-20261208/README.md) | Android 非同步实验归档 |
 | 历史记录 | [archive/android-unsynchronized-20261208/windows-latency.md](../archive/android-unsynchronized-20261208/windows-latency.md) | Windows 低延迟口径与参考 |
+| 历史记录 | [archive/common-native-20261212/README.md](../archive/common-native-20261212/README.md) | 共用层验证记录（2026-12-12） |
 | 历史记录 | [archive/download-policy-20261201/README.md](../archive/download-policy-20261201/README.md) | 下载提示与入口策略校验 |
 | 历史记录 | [archive/game-install-recovery-20261204/README.md](../archive/game-install-recovery-20261204/README.md) | 安装与下载失败恢复 |
 | 历史记录 | [archive/hk-mirror-relay-20261028/deployment.md](../archive/hk-mirror-relay-20261028/deployment.md) | 香港镜像与统一 Relay 入口 ｜ 2026-10-28 |

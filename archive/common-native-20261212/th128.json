@@ -1,0 +1,112 @@
+{
+  "twoPlayers": {
+    "routes": [
+      "rtc",
+      "rtc"
+    ],
+    "controls": {
+      "seats": 2,
+      "pausedFrame": 66,
+      "epochs": [
+        1,
+        1
+      ],
+      "fresh": [
+        12,
+        11
+      ]
+    },
+    "postrun": {
+      "seats": 2,
+      "operations": [
+        "late spectator saw native game",
+        "viewer pause did not stop players",
+        "players and spectator received sealed result",
+        "downloaded confirmed original game-input recording",
+        "file reopened, replayed, and returned to title",
+        "everyone returned independently through author room owner"
+      ],
+      "joinedAt": 46,
+      "pausedAt": 73,
+      "inGameSave": true,
+      "frames": 161,
+      "replaySHA256": "2da56643a111331f27034987c5595c03116d78b74ca253983c3b85c6d905bc89",
+      "identicalObserverFile": true,
+      "localArchive": true
+    }
+  },
+  "threePlayers": {
+    "routes": [
+      "rtc",
+      "rtc"
+    ],
+    "controls": {
+      "seats": 3,
+      "pausedFrame": 98,
+      "epochs": [
+        1,
+        1,
+        1
+      ],
+      "fresh": [
+        12,
+        13,
+        11
+      ]
+    },
+    "postrun": {
+      "seats": 3,
+      "operations": [
+        "late spectator saw native game",
+        "viewer pause did not stop players",
+        "players and spectator received sealed result",
+        "downloaded confirmed original game-input recording",
+        "file reopened, replayed, and returned to title",
+        "everyone returned independently through author room owner"
+      ],
+      "joinedAt": 63,
+      "pausedAt": 125,
+      "inGameSave": true,
+      "frames": 244,
+      "replaySHA256": "11b8677752c12ca7f66f0b298909bcbe10b07138fc0d3ec8211567ab154e599f",
+      "identicalObserverFile": true,
+      "localArchive": true
+    }
+  },
+  "twoPlayersNoRtc": {
+    "routes": [
+      "relay",
+      "relay"
+    ],
+    "controls": {
+      "seats": 2,
+      "pausedFrame": 86,
+      "epochs": [
+        1,
+        1
+      ],
+      "fresh": [
+        9,
+        7
+      ]
+    },
+    "postrun": {
+      "seats": 2,
+      "operations": [
+        "late spectator saw native game",
+        "viewer pause did not stop players",
+        "players and spectator received sealed result",
+        "downloaded confirmed original game-input recording",
+        "file reopened, replayed, and returned to title",
+        "everyone returned independently through author room owner"
+      ],
+      "joinedAt": 63,
+      "pausedAt": 108,
+      "inGameSave": true,
+      "frames": 177,
+      "replaySHA256": "69a2f33d7bb1c1bb435b295b70fbd4fbb21f1fbf071b572dbb1d4b1dfc2fdf45",
+      "identicalObserverFile": true,
+      "localArchive": true
+    }
+  }
+}
