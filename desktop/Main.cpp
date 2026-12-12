@@ -1,3 +1,4 @@
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
@@ -154,6 +155,7 @@ void configure_egl(){
 bool closed(){
     SDL_Event event{};
     while(SDL_PollEvent(&event)){
+        if(!eagler::input::IsGameWindowEvent(event))continue;
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)return true;
 #ifdef EAGLER_NATIVE_TOUCH
         eagler::touch::ProcessEvent(event,nullptr);
