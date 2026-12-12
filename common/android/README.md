@@ -14,7 +14,9 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
-验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp` 核对运行库、动态依赖和未压缩体积。字体实现是否重复由导出符号和链接图共同验证。
+验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp --cmake-build BUILD_DIR`。每次给出同一 ABI 的 CMake 构建目录与实际作品列表。检查器匹配 Build ID，核对未剥离符号、动态依赖和每个运行库的体积。只有 APK 时用 `--require-shared-fonts` 替代 `--cmake-build`，此时无法检查库内私有符号。
+
+SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访问 FreeType，HarfBuzz 只供库内使用。升级后实机核对游戏文字、触控和聊天。作品专用许可由目标属性 `EAGLER_ANDROID_LICENSES` 声明，同名文件的内容须一致。
 
 Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。默认交换间隔为 `1`，同步交换负责节拍，宿主跳过软件限帧。实际刷新率和显示间隔由设备采样验收。[平台约定](../../docs/adaptation/presentation.md#原生画面提交)
 

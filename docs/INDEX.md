@@ -1,6 +1,6 @@
 # 文档总表
 
-共 957 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 958 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -755,7 +755,7 @@
 | 许可证与声明 | [common/pc98/pmd-player/NOTICE](../common/pc98/pmd-player/NOTICE) | NOTICE |
 | 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
 | 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
-| 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | ISC License |
+| 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | LICENSE |
 | 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/content/FIRST_USE_NOTICE.md](../launcher/content/FIRST_USE_NOTICE.md) | 首次使用须知 |

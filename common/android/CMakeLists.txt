@@ -74,7 +74,9 @@ FetchContent_Declare(SDL
     SUBBUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL-populate")
 FetchContent_MakeAvailable(SDL)
 
-set(BUILD_SHARED_LIBS OFF)
+# The pinned SDL_ttf keeps its vendored FreeType and HarfBuzz static inside
+# one Android library. The game runtimes and ImGui link to that same library.
+set(BUILD_SHARED_LIBS ON)
 set(SDLTTF_VENDORED ON CACHE BOOL "" FORCE)
 set(SDLTTF_PLUTOSVG OFF CACHE BOOL "" FORCE)
 set(SDLTTF_SAMPLES OFF CACHE BOOL "" FORCE)
@@ -86,6 +88,31 @@ FetchContent_Declare(SDL_ttf
     BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL_ttf"
     SUBBUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL_ttf-populate")
 FetchContent_MakeAvailable(SDL_ttf)
+set(BUILD_SHARED_LIBS OFF)
+
+# The pinned vendor deliberately hides FreeType even in a shared ttf build.
+# Publish its C API for the bundled ImGui consumer, keeping HarfBuzz private.
+get_target_property(freetype_definitions freetype COMPILE_DEFINITIONS)
+list(REMOVE_ITEM freetype_definitions "FT_PUBLIC_FUNCTION_ATTRIBUTE=")
+set_property(TARGET freetype PROPERTY COMPILE_DEFINITIONS "${freetype_definitions}")
+set(ttf_export_list "${sdl_ttf_SOURCE_DIR}/src/SDL_ttf.sym")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ttf_export_list}")
+file(READ "${ttf_export_list}" ttf_exports)
+string(REPLACE "global:" "global:\n    FT_*;" android_font_exports "${ttf_exports}")
+if(android_font_exports STREQUAL ttf_exports)
+    message(FATAL_ERROR "The SDL_ttf export list no longer has the expected format")
+endif()
+set(android_font_export_list "${CMAKE_CURRENT_BINARY_DIR}/android-fonts.sym")
+file(CONFIGURE OUTPUT "${android_font_export_list}" CONTENT "@android_font_exports@" @ONLY)
+get_target_property(ttf_link_options SDL3_ttf-shared LINK_OPTIONS)
+list(REMOVE_ITEM ttf_link_options "-Wl,--version-script=${ttf_export_list}")
+set_property(TARGET SDL3_ttf-shared PROPERTY LINK_OPTIONS "${ttf_link_options}")
+set_property(TARGET SDL3_ttf-shared APPEND PROPERTY LINK_DEPENDS "${android_font_export_list}")
+target_link_options(SDL3_ttf-shared PRIVATE
+    "LINKER:--version-script=${android_font_export_list}"
+    # Keep the synthetic bold and oblique entry points used by ImGui.
+    "LINKER:--undefined=FT_GlyphSlot_Embolden"
+    "LINKER:--undefined=FT_GlyphSlot_Oblique")
 
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(json
@@ -101,7 +128,9 @@ add_library(eagler_android_imgui SHARED
     "${common_imgui}/imgui_freetype.cpp" "${common_imgui}/backends/imgui_impl_opengl3.cpp")
 target_include_directories(eagler_android_imgui PUBLIC "${common_imgui}" "${common_imgui}/backends")
 target_compile_definitions(eagler_android_imgui PRIVATE IMGUI_IMPL_OPENGL_ES3 IMGUI_DISABLE_WIN32_FUNCTIONS)
-target_link_libraries(eagler_android_imgui PRIVATE Freetype::Freetype)
+target_include_directories(eagler_android_imgui PRIVATE
+    "$<TARGET_PROPERTY:Freetype::Freetype,INTERFACE_INCLUDE_DIRECTORIES>")
+target_link_libraries(eagler_android_imgui PRIVATE SDL3_ttf::SDL3_ttf)
 eagler_link_native_gles(eagler_android_imgui EAGLER_ANDROID_IMGUI_GLES)
 add_library(eagler_android_touch SHARED "../src/input/NativeTouch.cpp" "../src/input/TouchPanels.cpp" TouchHost.cpp)
 target_compile_features(eagler_android_touch PRIVATE cxx_std_17)
@@ -150,7 +179,6 @@ if(EAGLER_ANDROID_ASSET_DIR)
     configure_file("${json_SOURCE_DIR}/LICENSE.MIT" "${EAGLER_ANDROID_ASSET_DIR}/licenses/json.txt" COPYONLY)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/imgui/LICENSE.txt" "${EAGLER_ANDROID_ASSET_DIR}/licenses/ImGui.txt" COPYONLY)
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lucide/LICENSE" "${EAGLER_ANDROID_ASSET_DIR}/licenses/Lucide.txt" COPYONLY)
-    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE" "${EAGLER_ANDROID_ASSET_DIR}/licenses/fast_float.txt" COPYONLY)
     configure_file("${sdl_SOURCE_DIR}/LICENSE.txt"
         "${EAGLER_ANDROID_ASSET_DIR}/licenses/SDL3.txt" COPYONLY)
     configure_file("${sdl_ttf_SOURCE_DIR}/LICENSE.txt"
@@ -166,6 +194,19 @@ function(eagler_add_android_runtime runtime)
     string(TOUPPER "${runtime}" runtime_upper)
     set(EAGLER_ANDROID_ROOM_MANIFEST "${EAGLER_ANDROID_${runtime_upper}_ROOM_MANIFEST}")
     add_subdirectory("../../ports/${target}" "game-${runtime}")
+    if(EAGLER_ANDROID_ASSET_DIR)
+        get_property(licenses TARGET "${target}" PROPERTY EAGLER_ANDROID_LICENSES)
+        foreach(license IN LISTS licenses)
+            get_filename_component(name "${license}" NAME_WLE)
+            file(SHA256 "${license}" hash)
+            get_property(previous GLOBAL PROPERTY "EAGLER_LICENSE_${name}")
+            if(previous AND NOT previous STREQUAL hash)
+                message(FATAL_ERROR "Conflicting Android licenses for ${name}")
+            endif()
+            set_property(GLOBAL PROPERTY "EAGLER_LICENSE_${name}" "${hash}")
+            configure_file("${license}" "${EAGLER_ANDROID_ASSET_DIR}/licenses/${name}.txt" COPYONLY)
+        endforeach()
+    endif()
     target_link_libraries("${target}" PRIVATE eagler_android_touch)
     if(EAGLER_ANDROID_ROOM_MANIFEST)
         target_link_libraries("${target}" PRIVATE eagler_android_room_chat)

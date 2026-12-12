@@ -116,9 +116,9 @@ P0 的运行库目录由 Gradle、CMake 和安装后的宿主共用。Android �
 
 四库 arm64 APK 已通过安装验证。Android 11 上，th08 锁 60 Hz 在一面切出后恢复，th09 锁 60 Hz 与 th10 请求 90 Hz 在标题熄屏后恢复。三作均重建 Surface，在原进程恢复绘制并正常返回启动器。多人局中恢复、系统回收及实际显示间隔仍需独立验收。
 
-Android 安装包按作品选择运行库。接入新作品时，按 ABI 核对原生库清单、重复静态依赖和体积增量。SDL3 已独立打包一次，SDL_ttf、FreeType 和 HarfBuzz 仍重复链接进各作。多人运行库共用原生网络依赖。依赖去重以同一组作品的 APK 前后对照验收。[Android 构建入口](../../common/android/CMakeLists.txt)
+Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf、FreeType 与 HarfBuzz。FreeType 的导出表随固定版 SDL_ttf 维护，HarfBuzz 只供库内使用。arm64 四库与 x64 三库已按 APK 的 Build ID 核对各自的未剥离符号。arm64 的 th09、th10mp 共用一份 OpenSSL，四库合包从 83,426,045 字节降至 74,511,167 字节。x64 已验 th08、th09、th10 单人包，联机与设备待验。[构建与检查](../../common/android/README.md)
 
-arm64 链接图显示，th09、th10 的字体栈各约 1.66 MiB。用相同对象文件改为共用 SDL_ttf 和 HarfBuzz，剥离符号后的两作运行库合计少约 1.50 MiB。ImGui 直接使用的 FreeType 仍需单独链接，设备和 x64 待验。th09 多人构建约 6.70 MiB 可归因到网络栈，其中 OpenSSL 约 4.45 MiB。其他多人版也使用共用原生传输，合包时应由 Android 顶层统一登记依赖，避免逐作构建或静态复制整套网络栈。[共用网络组件](../../common/CMakeLists.txt)
+作品专用许可随构建目标登记。单独构建 th08 时，构建图与许可目录均不依赖 th10。[Android 构建入口](../../common/android/CMakeLists.txt)
 
 刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
 

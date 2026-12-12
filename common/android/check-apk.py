@@ -14,6 +14,45 @@ SYMBOLS = ("SDL_Init", "TTF_Init", "hb_buffer_create", "FT_Init_FreeType", "SSL_
 PACKAGED_DEPENDENCY = re.compile(r"lib(?:eagler_android_\w+|SDL3(?:_ttf)?|c\+\+_shared)\.so")
 
 
+def build_id(notes, library):
+    match = re.search(r"Build ID: ([\da-f]+)", notes)
+    if not match:
+        raise ValueError(f"Missing build ID for {library}")
+    return match[1]
+
+
+def check_linked_symbols(build, libraries, runtimes, readelf):
+    """Inspect local definitions stripped from the APK, matching each ELF by build ID."""
+    owners = {symbol: [] for symbol in SYMBOLS}
+    for name, info in libraries.items():
+        if not PACKAGED_DEPENDENCY.fullmatch(name) and name not in runtimes:
+            continue
+        if name == "libc++_shared.so":
+            continue
+        directory = build
+        if name in runtimes:
+            directory /= f"game-{name[3:-3]}"
+        elif name.startswith("libSDL3"):
+            directory /= "sdk/SDL_ttf" if name == "libSDL3_ttf.so" else "sdk/SDL"
+        library = directory / name
+        output = subprocess.run([readelf, "--notes", "--symbols", "--wide", str(library)],
+                                check=True, capture_output=True, text=True).stdout
+        if "'.symtab'" not in output or build_id(output, name) != info.get("buildId"):
+            raise ValueError(f"{library} is stripped or differs from the APK")
+        for line in output.split("'.symtab'", 1)[1].splitlines():
+            fields = line.split()
+            if len(fields) >= 8 and fields[6] != "UND" and fields[7] in owners:
+                owners[fields[7]].append(name)
+    expected = {"SDL_Init": "libSDL3.so", "TTF_Init": "libSDL3_ttf.so",
+                "FT_Init_FreeType": "libSDL3_ttf.so", "hb_buffer_create": "libSDL3_ttf.so"}
+    if "libeagler_android_room_host.so" in libraries:
+        expected["SSL_new"] = "libeagler_android_room_host.so"
+    for symbol, found in owners.items():
+        if found != ([expected[symbol]] if symbol in expected else []):
+            raise ValueError(f"Unexpected static definitions for {symbol}: {found}")
+    return owners
+
+
 def library_info(archive, entry, expected_machine, readelf, scratch):
     extracted = scratch / Path(entry.filename).name
     with archive.open(entry) as source:
@@ -23,7 +62,7 @@ def library_info(archive, entry, expected_machine, readelf, scratch):
         raise ValueError(f"Wrong ELF architecture: {entry.filename}")
     extracted.write_bytes(data)
     output = subprocess.run(
-        [readelf, "--dynamic", "--dyn-syms", "--wide", str(extracted)],
+        [readelf, "--dynamic", "--dyn-syms", "--notes", "--wide", str(extracted)],
         check=True, capture_output=True, text=True,
     ).stdout
     dependencies = re.findall(r"\(NEEDED\).*\[([^\]]+)\]", output)
@@ -32,10 +71,13 @@ def library_info(archive, entry, expected_machine, readelf, scratch):
         parts = line.split()
         if len(parts) >= 8 and parts[0][:-1].isdigit() and parts[6] != "UND":
             definitions.add(parts[7].split("@", 1)[0])
-    return {"bytes": entry.file_size, "needed": dependencies}, definitions
+    info = {"bytes": entry.file_size, "needed": dependencies}
+    if "Build ID:" in output:
+        info["buildId"] = build_id(output, extracted.name)
+    return info, definitions
 
 
-def inspect(path, abis, runtime_names, readelf, require_shared_fonts):
+def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None):
     report = {}
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as directory:
         catalog = json.loads(archive.read("assets/android-runtimes.json"))["runtimes"]
@@ -75,13 +117,17 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts):
                 raise ValueError(f"{abi}: expected one shared SDL3, found {owners['SDL_Init']}")
             if owners["SSL_new"] and owners["SSL_new"] != ["libeagler_android_room_host.so"]:
                 raise ValueError(f"{abi}: unexpected OpenSSL owners {owners['SSL_new']}")
-            if require_shared_fonts and (len(owners["TTF_Init"]) != 1
-                                         or len(owners["hb_buffer_create"]) > 1):
-                raise ValueError(f"{abi}: duplicate font implementation: {owners}")
+            if require_shared_fonts and (owners["TTF_Init"] != ["libSDL3_ttf.so"]
+                                         or owners["FT_Init_FreeType"] != ["libSDL3_ttf.so"]
+                                         or owners["hb_buffer_create"]):
+                raise ValueError(f"{abi}: expected one shared font library with private HarfBuzz: {owners}")
             report[abi] = {"runtimeLibraries": {f"lib{runtime}.so": libraries[f"lib{runtime}.so"]
                                                 for runtime in sorted(installed)},
                            "symbolOwners": owners,
                            "uncompressedNativeBytes": sum(info["bytes"] for info in libraries.values())}
+            if build:
+                report[abi]["linkedSymbolOwners"] = check_linked_symbols(
+                    build, libraries, report[abi]["runtimeLibraries"], readelf)
     return report
 
 
@@ -92,9 +138,13 @@ def main():
     parser.add_argument("--abi", action="append", required=True, choices=MACHINES)
     parser.add_argument("--runtime", action="append", required=True)
     parser.add_argument("--require-shared-fonts", action="store_true")
+    parser.add_argument("--cmake-build", type=Path, help="Check local symbols from this ABI's unstripped build")
     options = parser.parse_args()
+    if options.cmake_build and len(options.abi) != 1:
+        parser.error("--cmake-build requires a single ABI")
     try:
-        report = inspect(options.apk, options.abi, options.runtime, options.readelf, options.require_shared_fonts)
+        report = inspect(options.apk, options.abi, options.runtime, options.readelf,
+                         options.require_shared_fonts or options.cmake_build, options.cmake_build)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(report, indent=2))
