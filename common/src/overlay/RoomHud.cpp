@@ -75,7 +75,7 @@ void DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string&
     at.x += bold->CalcTextSizeA(size,FLT_MAX,0,bracket).x + 10 * scale;
     DrawHudText(draw,at,size,status.variation > 50 ? IM_COL32(255,88,88,255) : hudWhite,rtt,bold);
     at.x += bold->CalcTextSizeA(size,FLT_MAX,0,rtt.c_str()).x + 2 * scale;
-    DrawHudText(draw,at,size,hudWhite,"(" + std::string(status.route) + ")",regular);
+    DrawHudText(draw,at,size,hudWhite,"(" + status.route + ")",regular);
 }
 
 void DrawMatchStats(ImDrawList& draw, ImVec2 at, float scale, const MatchStats& stats, const ImFont* bold) {

@@ -29,6 +29,21 @@ void destroyWindow() {
 }
 
 #ifndef PROBE_BASELINE
+void matchSamples() {
+    using namespace eagler::overlay;
+    MatchStatsBuffer stats;
+    stats.Update(MatchStats{2,8,0,1});
+    stats.Update(MatchStats{5,8,0,2});
+    stats.Update(MatchStats{0,8,1,{}});
+    const auto first = stats.Take();
+    check(first && first->rollbackDepth==5 && first->inputDelay==1 && !first->lossPermille,"pending rollback peak");
+    const auto repeated = stats.Take();
+    check(repeated && repeated->rollbackDepth==0 && repeated->rollbackLimit==8,"repeated presentation");
+    stats.Update(MatchStats{3,8,1,{}});
+    stats.Update({});
+    check(!stats.Take(),"end of match");
+}
+
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
     unsigned sent=0;
@@ -136,6 +151,7 @@ int main(int argc, char** argv) try {
 #endif
     overlay_probe::close();
 #ifndef PROBE_BASELINE
+    matchSamples();
     roomRecreation(argv[3]);
     result["chatRecreated"]=true;
 #endif

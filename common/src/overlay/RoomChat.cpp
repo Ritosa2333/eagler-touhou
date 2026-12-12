@@ -15,7 +15,13 @@ SdlImGuiOverlay overlay;
 ChatHud chat;
 RoomChatTransport transport;
 RoomChatView view;
-std::optional<MatchStats> matchStats;
+MatchStatsBuffer matchStats;
+struct PeerLink {
+    unsigned seat;
+    PeerHudStatus status;
+    std::optional<unsigned> lossPermille;
+};
+std::optional<PeerLink> peer;
 detail::SdlWindowContext host;
 std::optional<std::pair<SDL_TouchID, SDL_FingerID>> finger;
 std::optional<SDL_MouseID> mouse;
@@ -64,11 +70,18 @@ void Picker(float width, float density) {
 }
 
 void Draw() {
-    if (matchStats) {
+    if (auto stats = matchStats.Take()) {
         auto& draw = *ImGui::GetBackgroundDrawList();
         draw.PushClipRect(canvas.min,canvas.max,true);
-        DrawMatchStats(draw,{canvas.min.x + 10 * scale,canvas.min.y + scale},
-            scale,*matchStats,overlay.BoldFont());
+        const float left = canvas.min.x + 10 * scale;
+        stats->lossPermille = peer ? peer->lossPermille : view.probeLossPermille;
+        if (peer) {
+            const auto& name = view.playerNames[peer->seat];
+            DrawPeerStatus(draw,{left,canvas.max.y - 12 * scale},scale,
+                name.empty() ? "P" + std::to_string(peer->seat + 1) : name,
+                {},peer->status,overlay.BoldFont());
+        }
+        DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,overlay.BoldFont());
         draw.PopClipRect();
     }
     if (!chatAvailable) return;
@@ -89,7 +102,12 @@ void AttachRoomChat(RoomChatTransport source, std::string path, float insetPixel
 }
 
 void SetRoomMatchStats(std::optional<MatchStats> stats) {
-    matchStats = stats;
+    matchStats.Update(stats);
+}
+
+void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille) {
+    if (remoteSeat < view.playerNames.size()) peer = PeerLink{remoteSeat,status,lossPermille};
+    else peer.reset();
 }
 
 void DetachRoomChat() {
@@ -101,7 +119,8 @@ void DetachRoomChat() {
     hits = {};
     composer = {};
     view = {};
-    matchStats.reset();
+    matchStats.Update({});
+    peer.reset();
     ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
 }

@@ -44,7 +44,7 @@ Json snapshot;
 RoomPhase phase = RoomPhase::idle;
 std::string issue, build, generation;
 ConnectionStatus connectionStatus;
-std::optional<MatchStats> matchStats;
+eagler::overlay::MatchStatsBuffer matchStats;
 using ChatLine = eagler::overlay::ChatHudMessage;
 std::vector<ChatLine> gameChat;
 bool pointerPressed = false;
@@ -233,13 +233,13 @@ void drawConnection(ImDrawList& draw, float left, float bottom, float scale) {
     std::optional<int> whr;
 #if TH09_NATIVE_ROOM_TEST
     if (preview.enabled) {
-        status = {previewRoutes[preview.route],2,preview.rtt,preview.variation,false};
+        status = {{previewRoutes[preview.route],preview.rtt,preview.variation,false},2};
         name = preview.name.data();
         if (preview.whr >= 0) whr = preview.whr;
     } else
 #endif
     {
-        if (!status.route || !status.player) return;
+        if (status.link.route.empty() || !status.player) return;
         const auto& roster = seats(room());
         const auto side = status.player - 1;
         if (side < roster.size()) {
@@ -252,7 +252,7 @@ void drawConnection(ImDrawList& draw, float left, float bottom, float scale) {
         if (name.empty()) name = "P" + std::to_string(status.player);
     }
     eagler::overlay::DrawPeerStatus(draw,{left,bottom + 2 * scale},scale,name,whr,
-        {status.route,status.rtt,status.variation,status.probesUnanswered},lobbyGui.BoldFont());
+        status.link,lobbyGui.BoldFont());
 }
 
 void drawMatchStats(ImDrawList& draw, float left, float scale) {
@@ -260,7 +260,7 @@ void drawMatchStats(ImDrawList& draw, float left, float scale) {
 #if TH09_NATIVE_ROOM_TEST
         preview.enabled ? std::optional<MatchStats>(preview.stats) :
 #endif
-        matchStats;
+        matchStats.Take();
     if (stats) eagler::overlay::DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,lobbyGui.BoldFont());
 }
 
@@ -659,7 +659,7 @@ void Close() {
     directPage = false;
     directPort.clear();
     connectionStatus = {};
-    matchStats.reset();
+    matchStats.Update({});
 #if TH09_NATIVE_ROOM_TEST
     preview = {};
 #endif
@@ -791,7 +791,7 @@ bool CapturesKeyboard() {
 }
 
 bool NeedsPresentation() {
-    return roomChatAvailable() || visible || recovering || escapeAvailable || connectionStatus.route || !gameChat.empty() || !routeSwitchText.empty() || rendered;
+    return roomChatAvailable() || visible || recovering || escapeAvailable || !connectionStatus.link.route.empty() || !gameChat.empty() || !routeSwitchText.empty() || rendered;
 }
 
 void Composite(int x, int y, int width, int height) {
@@ -890,7 +890,7 @@ void Composite(int x, int y, int width, int height) {
     }
 #endif
     const bool showLobby = visible && !gameOwnsInput() && !previewEnabled();
-    const bool showHud = roomChatAvailable() || (visible && gameOwnsInput()) || recovering || escapeAvailable || connectionStatus.route || matchStats ||
+    const bool showHud = roomChatAvailable() || (visible && gameOwnsInput()) || recovering || escapeAvailable || !connectionStatus.link.route.empty() || matchStats ||
         !gameChat.empty() || !routeSwitchText.empty();
     rendered = (showLobby || showHud) && width > 0 && height > 0;
     if (!rendered) return;
@@ -962,7 +962,7 @@ void SetRoomPhase(RoomPhase next, unsigned done, unsigned count) {
 
 void SetConnectionStatus(ConnectionStatus status) { connectionStatus = status; }
 
-void SetMatchStats(std::optional<MatchStats> stats) { matchStats = stats; }
+void SetMatchStats(std::optional<MatchStats> stats) { matchStats.Update(stats); }
 
 void SetTransportRecovering(bool next) {
     if (recovering == next) return;

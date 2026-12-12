@@ -313,6 +313,14 @@ function updateNetplayDiagnostics(){
  const lifecycle=new Int32Array(core.memory.buffer,core.multiplayer_lifecycle_status(app),12);
  window.__eaglerNetplayLanRollback=lifecycle[8];
  window.__eaglerNetplayLanResimulated=lifecycle[9];
+ if(state[9]===1&&!options.netplaySpectator&&core.multiplayer_smoothness_status){
+  // The input frontier gap is independent of corrections and packet loss.
+  const smoothness=core.multiplayer_smoothness_status(app);
+  window.__eaglerNetplayMissingInputs=new Int32Array(core.memory.buffer,smoothness,6)[5];
+  window.__eaglerNetplayInputRepairs=transport[7];
+ }else{
+  window.__eaglerNetplayMissingInputs=window.__eaglerNetplayInputRepairs=undefined;
+ }
 }
 async function configureNetplay(){
  if(!multiplayerRuntime||options.netplayMode!=='lan')return;

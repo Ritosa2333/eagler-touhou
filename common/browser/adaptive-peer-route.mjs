@@ -731,6 +731,12 @@ export function createAdaptivePeerRoute(options) {
             const route = activeRoute();
             return route === 'direct' ? null : route === 'turn' ? 'turn' : 'swarm';
         },
+        activeProbeLossPermille() {
+            if (!supported || startup || !eligible() || !ready(active)) return null;
+            const time = now();
+            const quality = stats(active, time, Math.max(switchedAt, time - policy.windowMs));
+            return quality.count ? Math.round(quality.loss * 1000) : null;
+        },
         canSend(control, size = 0) {
             return open(control ? active.controlDc : active.inputDc) && (!control ||
                 (!replayQueue.length && active.controlDc.bufferedAmount <= 32768)) && (!control || !supported ||

@@ -1,6 +1,7 @@
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #include <eagler/wasm/Export.hpp>
+#include <SDL3/SDL_timer.h>
 #include <emscripten.h>
 #include <chrono>
 #include <utility>
@@ -8,6 +9,12 @@
 namespace {
 eagler::overlay::RoomChatView pending;
 bool updated = false;
+
+EM_JS(int, room_probe_loss_permille, (), {
+    const room = globalThis.__eaglerPeerTransport;
+    if (room?.route !== 'rtc' || room.playerCount !== 2) return -1;
+    return room.peers.get(1 - room.localPlayer)?.adaptive?.activeProbeLossPermille?.() ?? -1;
+});
 
 EM_JS(void, send_room_chat, (unsigned round, unsigned action, const char* text, unsigned length), {
     const bytes = HEAPU8.subarray(text, text + length);
@@ -26,8 +33,15 @@ EAGLER_WASM_EXPORT("eagler_room_hud_buffer") char* eagler_room_hud_buffer() {
 EAGLER_WASM_EXPORT("eagler_room_hud_open") void eagler_room_hud_open(float bottomInset) {
     using namespace eagler::overlay;
     AttachRoomChat({
-        [](RoomChatView& view) {
+        [next = Uint64{}, loss = std::optional<unsigned>{}](RoomChatView& view) mutable {
             if (std::exchange(updated,false)) view = std::move(pending);
+            const auto now = SDL_GetTicks();
+            if (now >= next) {
+                const int sample = room_probe_loss_permille();
+                loss = sample < 0 ? std::nullopt : std::optional<unsigned>(sample);
+                next = now + 500;
+            }
+            view.probeLossPermille = loss;
             return view.round != 0;
         },
         [](unsigned round, RoomChatAction action, std::string_view text) {

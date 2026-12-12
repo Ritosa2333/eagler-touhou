@@ -129,6 +129,23 @@ function fixture(config = {}) {
     };
 }
 
+{
+    const f = fixture();
+    const route = f.routes[0];
+    await f.advance(500);
+    assert.equal(route.activeProbeLossPermille(), null);
+    await f.advance(2000);
+    assert.equal(route.activeProbeLossPermille(), 0);
+    f.drop();
+    await f.advance(1800);
+    const {lost,count} = route.snapshot().primary;
+    assert(lost > 0 && lost < count);
+    assert.equal(route.activeProbeLossPermille(), Math.round(lost * 1000 / count));
+    f.stopGame();
+    assert.equal(route.activeProbeLossPermille(), null);
+    f.close();
+}
+
 for (const onDemandTurn of [false,true]) for (const choice of ['confirm','outage','expire']) {
     const f = fixture({startup:true, manualSwitch:true, onDemandTurn, primaryDelay:8, turnDelay:50});
     await Promise.all(f.routes.map(route=>route.relayStandby({type:'rtc-standby',serial:1,phase:'measure',route:'turn',
@@ -352,6 +369,7 @@ for (const choice of [0, 1, 'outage']) {
     f.dropFirstCommit(); f.drop();
     for (let i = 0; i < 1000 && f.routes[0].snapshot().selected !== 'turn'; i++) await f.advance(10);
     assert.equal(f.routes[0].snapshot().selected, 'turn');
+    assert.equal(f.routes[0].activeProbeLossPermille(), null, 'ignore probes taken before the switch');
     assert.equal(f.routes[1].snapshot().selected, 'primary');
     f.hide(0); await f.advance(5000); f.hide(0, false); await f.advance(4000);
     assert(f.routes.every(route => route.snapshot().selected === 'turn'), 'accepted epoch survives a paused controller and delayed commit');

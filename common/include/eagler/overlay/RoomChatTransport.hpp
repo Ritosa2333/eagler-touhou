@@ -2,6 +2,7 @@
 
 #include <eagler/overlay/ChatHud.hpp>
 #include <functional>
+#include <optional>
 
 namespace eagler::overlay {
 
@@ -12,6 +13,8 @@ struct RoomChatView {
     bool canSendFreeChat = false;
     std::vector<ChatHudMessage> messages;
     std::array<std::string,ChatComposer::slots> favorites{};
+    std::array<std::string,2> playerNames{};
+    std::optional<unsigned> probeLossPermille;
 };
 
 struct RoomChatTransport {

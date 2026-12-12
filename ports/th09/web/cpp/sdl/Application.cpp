@@ -58,6 +58,7 @@
 Netplay::PeerTransport& th09_shared_transport();
 #if TH09_NATIVE_ROOM
 #include <eagler/netplay/NativeRoomTransport.hpp>
+#include <eagler/overlay/NativeRoomLink.hpp>
 #include <eagler/netplay/NativeUdpTransport.hpp>
 #include "../../../desktop/SpectatorStream.hpp"
 #include "../../../desktop/MatchServices.hpp"
@@ -1702,6 +1703,14 @@ TH09_EXPORT("th09_loop_pause") void th09_loop_pause(u32 on){
     if(probe){probe->reset_motion();probe->clock_pause(suspended);probe->audio.suspend(suspended);}
 }
 TH09_EXPORT("th09_loop_stop") void th09_loop_stop(){recovery_schedule.Cancel();running=false;++loop_epoch;if(probe){probe->clock_pause(true);probe->audio.suspend(true);}}
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
+static std::optional<eagler::overlay::MatchStats> take_match_stats(){
+    const auto depth=rollback.TakeRollbackDepth();
+    if(!network.active||!rollback_active||!rollback.Ready()||!probe||probe->in_title||spectator_mode)return {};
+    const auto limit=rollback.Mode()==Netplay::AdonisMode::Delay?0u:multiplayer::RollbackSession::History;
+    return eagler::overlay::MatchStats{depth,limit,rollback.InputDelay(),{}};
+}
+#endif
 static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(!running||epoch!=loop_epoch)return false;
     TH09_PERF_SCOPE(callback_cost,FrameCallback);
@@ -1712,6 +1721,9 @@ static bool run_frame(double time, u32 epoch, bool displayCallback=false){
     if(suspended||!probe){cadence.reset();return true;}
 #ifdef __EMSCRIPTEN__
     if(displayCallback&&probe->motionEnabled)probe->observe_refresh(delta*1000.);
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(displayCallback)eagler::overlay::SetRoomMatchStats(take_match_stats());
+#endif
 #endif
     const bool active=rollback_active&&network.active;
     bool renderTicks=true;
@@ -2444,13 +2456,10 @@ int run_desktop(bool no_vsync) {
     u32 lastSpectatorTrace = 0;
 #endif
     Uint64 nextConnectionStatus = 0;
-    std::optional<unsigned> packetLoss;
+    eagler::overlay::NativeRoomLink linkHistory;
 #if TH09_NATIVE_OVERLAY
     Netplay::ConfirmedInputWatchdog peerWait;
-    auto sampledRoute = Netplay::NativeRoomTransport::Route::Connecting;
-    std::uint64_t sampledRevision = 0;
-    std::array<unsigned,20> recentRtts{};
-    unsigned rttCount = 0, rttSlot = 0;
+    std::optional<unsigned> packetLoss;
 #endif
     auto closeRoom = [&] {
         pendingSpectatorPacket.clear();
@@ -2463,13 +2472,11 @@ int run_desktop(bool no_vsync) {
         lastSpectatorTrace = 0;
 #endif
         nextConnectionStatus = 0;
-        packetLoss.reset();
+        linkHistory = {};
         eagler::overlay::SetRoomMatchStats({});
 #if TH09_NATIVE_OVERLAY
         peerWait.Disarm();
-        sampledRoute = Netplay::NativeRoomTransport::Route::Connecting;
-        sampledRevision = 0;
-        rttCount = rttSlot = 0;
+        packetLoss.reset();
         Th09Overlay::SetConnectionStatus({});
         Th09Overlay::SetMatchStats({});
 #endif
@@ -2767,43 +2774,24 @@ int run_desktop(bool no_vsync) {
         const auto statusNow = SDL_GetTicks();
         if ((waiting || network.active) && statusNow >= nextConnectionStatus) {
             const auto link = room.LinkStatus();
-            packetLoss = link.lossPermille;
+            const auto status = linkHistory.Observe(link);
+            const auto remote = 1u - start.value("netplayPlayer", 0u);
+            if (roomHost) eagler::overlay::SetRoomPeerLink(remote,status,link.lossPermille);
 #if TH09_NATIVE_OVERLAY
-            using Route = Netplay::NativeRoomTransport::Route;
-            const char* label = link.route == Route::Udp ? "UDP" : link.route == Route::Direct ? "direct" : link.route == Route::Nat4 ? "nat4" :
-                link.route == Route::Swarm ? "Swarm" : link.route == Route::Turn ? "turn" :
-                link.route == Route::Reconnecting ? "重连中" : "连接中";
-            if (link.route != sampledRoute || link.revision != sampledRevision) {
-                rttCount = rttSlot = 0;
-                sampledRoute = link.route;
-                sampledRevision = link.revision;
+            else {
+                packetLoss = link.lossPermille;
+                Th09Overlay::SetConnectionStatus({status,remote + 1});
             }
-            Th09Overlay::ConnectionStatus status{label, 2 - start.value("netplayPlayer", 0u)};
-            status.probesUnanswered = link.probesUnanswered;
-            if (link.rttMs) {
-                status.rtt = static_cast<int>(*link.rttMs);
-                recentRtts[rttSlot] = *link.rttMs;
-                rttSlot = (rttSlot + 1) % recentRtts.size();
-                rttCount = std::min(rttCount + 1, static_cast<unsigned>(recentRtts.size()));
-                if (rttCount >= 3) {
-                    auto sorted = recentRtts;
-                    std::sort(sorted.begin(), sorted.begin() + rttCount);
-                    status.variation = sorted[(rttCount - 1) * 95 / 100] - sorted[(rttCount - 1) / 2];
-                }
-            }
-            Th09Overlay::SetConnectionStatus(status);
 #endif
             nextConnectionStatus = statusNow + 500;
         }
-        std::optional<eagler::overlay::MatchStats> stats;
-        const auto depth = rollback.TakeRollbackDepth();
-        if (network.active && rollback_active && rollback.Ready() && !probe->in_title && !match_finished) {
-            const auto limit = rollback.Mode() == Netplay::AdonisMode::Delay ? 0u : multiplayer::RollbackSession::History;
-            stats = eagler::overlay::MatchStats{depth,limit,rollback.InputDelay(),packetLoss};
-        }
+        auto stats = take_match_stats();
         if (roomHost) eagler::overlay::SetRoomMatchStats(stats);
 #if TH09_NATIVE_OVERLAY
-        else Th09Overlay::SetMatchStats(stats);
+        else {
+            if (stats) stats->lossPermille = packetLoss;
+            Th09Overlay::SetMatchStats(stats);
+        }
         if (waiting) Th09Overlay::SetRoomPhase(RoomPhase::connecting);
         else if (viewing) Th09Overlay::SetRoomPhase(roomDeadline ? RoomPhase::loadingSpectator : RoomPhase::spectating);
         else if (match_finished) Th09Overlay::SetRoomPhase(RoomPhase::results);

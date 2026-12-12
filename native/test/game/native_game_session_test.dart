@@ -146,6 +146,15 @@ void main() {
     const binding = '123 456 0 16384 2 0 1 0 7 0 1 Test Pad';
     final preferences = LocalDuelStore(KeyValueStore());
     final duel = (await preferences.load()).toggle(true);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final game = (await Game.load()).singleWhere((e) => e.id == 'th09');
+    final launches = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      launches.add(call.arguments as Map);
+      return {'started': true};
+    });
     for (final seat in [1, 0]) {
       await preferences.save(
         duel.replace(
@@ -155,11 +164,35 @@ void main() {
       );
       final pads = await GamepadPreferenceStore(KeyValueStore()).load('th09');
       final local = await LocalDuelStore(KeyValueStore()).load();
-      final bindings = nativeGamepadBindings(pads, local);
+      final status = await const NativeGameRuntime().launch(
+        game,
+        multiplayer: false,
+        preferences: GamePreferences.resolve(game, multiplayer: false),
+        keyboardAliases: const {},
+        gamepadMappings: pads,
+        localDuel: local,
+        touch: touch,
+        dataPath: 'th09.data',
+        userDataPath: 'saves',
+        replayPath: null,
+      );
+      expect(status, GameLaunchStatus.started);
+      final bindings = launches.last['gamepads'] as List;
       expect(bindings[seat], binding);
       expect(bindings[1 - seat], '');
+      final keys = (launches.last['keyboard'] as String)
+          .split(' ')
+          .map(int.parse)
+          .toList();
+      expect(keys.first, 1);
+      expect(keys[1], greaterThan(0));
+      for (var i = 2; i < keys.length; i += 4) {
+        expect(keys[i + 2 + seat], 0);
+        expect(keys[i + 3 - seat], isNonZero);
+      }
       expect(nativeGamepadBindings(pads, null), [binding, '']);
     }
+    expect(launches, hasLength(2));
   });
 
   test('launch selects the current game function key', () async {

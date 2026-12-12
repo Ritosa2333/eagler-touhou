@@ -29,6 +29,9 @@ extern "C" void sdl_native_input(th10::browser::Application*);
 #ifdef __EMSCRIPTEN__
 #include <emscripten/eventloop.h>
 #endif
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM)
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/netplay/FrameBudget.hpp>
 #include <eagler/netplay/PendingFrameSchedule.hpp>
 #include "RafDeadlineGuard.hpp"
@@ -365,6 +368,16 @@ bool frame(double timestamp,void* epoch){
     auto& runtime=application->state.netplay_runtime;
     const bool live=application->multiplayer_active()&&runtime.NetworkEnabled()&&
                     runtime.CanStart()&&!runtime.Spectator()&&runtime.InitialInputsReady();
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM)
+    const auto depth=runtime.TakeRollbackDepth();
+    std::optional<eagler::overlay::MatchStats> stats;
+    if(live&&application->value.screen==7&&!(application->world->actors.session->session_flags&0x74)){
+        const auto& input=runtime.InputConfiguration();
+        stats=eagler::overlay::MatchStats{depth,input.allowPrediction?input.maxRollbackFrames:0u,
+            input.inputDelay,{}};
+    }
+    eagler::overlay::SetRoomMatchStats(stats);
+#endif
     const bool rollback_clock=live&&runtime.Mode()==Netplay::AdonisMode::Rollback;
     if(rollback_clock){
         if(!network_identity_valid||network_session!=runtime.Config().sessionId||
