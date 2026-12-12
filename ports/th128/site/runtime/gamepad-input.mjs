@@ -45,16 +45,17 @@ export function mappedGamepadCodes(window){
   if(bits===-1)return null;
   return [...new Set(mappedCodes.filter((code,index)=>code&&(bits&(1<<index))))];
 }
+export function readGamepadCodes(window){
+  const mapped=mappedGamepadCodes(window);if(mapped)return mapped;
+  const pad=readBrowserGamepad(window.navigator??globalThis.navigator),directions=rawGamepadDirections(pad);
+  const codes=directionCodes.filter((_,index)=>directions&(16<<index));
+  for(const [code,index] of [['KeyZ',0],['KeyX',1],['KeyC',2],['ShiftLeft',4],['Escape',9]])if(heldButton(pad,index))codes.push(code);
+  return codes;
+}
 export function mountStageGamepad({window,document,input}){
   const owner=Symbol('th128-stage-gamepad');
   const blocked=new Set();
-  const read=()=>{
-    const mapped=mappedGamepadCodes(window);if(mapped)return mapped;
-    const pad=readBrowserGamepad(window.navigator),directions=rawGamepadDirections(pad);
-    const codes=directionCodes.filter((_,index)=>directions&(16<<index));
-    for(const [code,index] of [['KeyZ',0],['KeyX',1],['KeyC',2],['ShiftLeft',4],['Escape',9]])if(heldButton(pad,index))codes.push(code);
-    return codes;
-  };
+  const read=()=>readGamepadCodes(window);
   const clear=()=>input.clearKeySource(owner);
   return {
     clear,

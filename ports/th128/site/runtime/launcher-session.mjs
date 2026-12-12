@@ -216,3 +216,19 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
   dispose(){return stop(undefined,false);}
  };
 }
+
+// A frozen document can return from the back/forward cache after its owner has
+// released the game, storage and transport. Start a fresh session on restore.
+export function installPageLifecycle(listen, location, close) {
+  let retired = false;
+  listen('pagehide', () => {
+    if (retired) return;
+    retired = true;
+    close();
+  }, {once:true});
+  listen('pageshow', event => {
+    if (!retired || event.persisted !== true) return;
+    retired = false;
+    location.reload();
+  });
+}

@@ -3,10 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fakeWindow,envelope,flush} from './environment.mjs';
-import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
+import {installPageLifecycle,mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 import {createPageLaunchContext} from '../../site/runtime/page-launch-context.mjs';
 import {createDatOggProviderFromFiles} from '../../site/runtime/dat-ogg-provider.mjs';
-import {provideTh128ManagedPackage} from '../../../../launcher/src/launcher/th128-managed-package.mts';
+import {registerHooks} from 'node:module';
+const adapter=new URL('../../../../launcher/src/launcher/th128-managed-package.mts',import.meta.url);
+const sources=registerHooks({resolve(specifier,context,next){
+ return next(context.parentURL===adapter.href&&specifier==='./sha256.mjs'?'./sha256.mts':specifier,context);
+}});
+const {provideTh128ManagedPackage}=await import(adapter.href).finally(()=>sources.deregister());
 import {fixture,origin,rawBytes,sha} from '../dat-ogg/file-fixture.mjs';
 const ownerURL=new URL('../../site/runtime/managed-dat-owner.mjs',import.meta.url);
 const owner=fs.existsSync(ownerURL)?await import(ownerURL):{};
@@ -52,12 +57,12 @@ async function setup({query=search,referrer=origin+'/app',callback=null,blocked=
  let context=null;
  const runtime={keyboard:value=>calls.keys.push(value),clearInput(){},exit(){calls.gameExit++;}};
  const body=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
- const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','bindManagedDatProvider','openManagedDatPackage','mountLocalLaunchPanel','return(async()=>{'+body+'})();');
+ const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','installPageLifecycle','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','bindManagedDatProvider','openManagedDatPackage','mountLocalLaunchPanel','return(async()=>{'+body+'})();');
  const bind=async(next,options)=>{
   assert.equal(typeof owner.bindManagedDatProvider,'function','Managed DATA caller module is missing');
   return owner.bindManagedDatProvider(next,{...options,fetchImpl:resourceFetch??(async()=>{throw new Error('Unexpected resource fetch');})});
  };
- const pending=run(document,{indexedDB:{open(){}}},env.win.location,env.win,(type,fn)=>local[type]=fn,Store,async()=>wrapped,async()=>{calls.storeReopen++;return wrapped;},p=>{calls.installed=p;},async()=>{calls.deployment++;return null;},async()=>({provider:wrapped,cached:true}),mountLauncherSession,
+ const pending=run(document,{indexedDB:{open(){}}},env.win.location,env.win,(type,fn)=>local[type]=fn,Store,async()=>wrapped,async()=>{calls.storeReopen++;return wrapped;},p=>{calls.installed=p;},async()=>{calls.deployment++;return null;},async()=>({provider:wrapped,cached:true}),installPageLifecycle,mountLauncherSession,
  options=>{context=createPageLaunchContext(options);return context;},()=>{},async()=>{calls.imports++;if(!holdRuntime){context.bindRuntime(runtime);context.finish();}return{};},bind,owner.openManagedDatPackage,()=>({ready(){},dispose(){}}));
  return{...env,f,provider,wrapped,calls,main,loader,document,status,local,pending,send(data){env.send(data,{origin:new URL(referrer).origin});},get context(){return context;},runtime};
 }
