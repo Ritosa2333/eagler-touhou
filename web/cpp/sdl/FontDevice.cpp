@@ -1,5 +1,6 @@
 #include "FontDevice.hpp"
 #include "HostPaths.hpp"
+#include <eagler/text/Cp932Table.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
@@ -50,8 +51,9 @@ FontDevice::~FontDevice(){
 }
 bool FontDevice::initialize(){
     if(ready)return true;
-    size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(sdl_host_path("/fonts/cp932.bin").c_str(),&size));
-    const bool valid=data&&runtimeFonts.initialize(data,size,sdl_host_path("/msgothic.ttc").c_str(),
+    size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(sdl_host_path(eagler::text::cp932Path).c_str(),&size));
+    const bool valid=data&&size==eagler::text::cp932FileBytes&&
+        runtimeFonts.initialize(data,eagler::text::cp932Bytes,sdl_host_path("/msgothic.ttc").c_str(),
         sdl_host_path("/fonts/msgothic.ttc").c_str(),sdl_host_path("/unifont.otf").c_str());
     SDL_free(data);
     if(!valid){error="Shared Gothic font or CP932 mapping unavailable";return false;}

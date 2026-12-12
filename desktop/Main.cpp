@@ -16,13 +16,19 @@ Options config;
 void usage(){
     std::puts("th11 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
               "     [(--replay FILE [--stage 1..7] | --demo 0..3) [--paced] [--frame-times FILE]]\n"
-              "     [--limit-presentation-to-60] [--no-thprac] [--thprac-locale chs|en|ja]");
+              "     [--limit-presentation-to-60] [--no-vsync] [--no-thprac] [--thprac-locale chs|en|ja]\n"
+              "     [--archive FILE] [--always-hitbox]"
+#ifdef EAGLER_NATIVE_TOUCH
+              " [--touch-config FILE]"
+#endif
+    );
 }
 
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
-        if(name=="--no-vsync")continue;
+        if(name=="--no-vsync"){config.no_vsync=true;continue;}
+        if(name=="--always-hitbox"){config.always_hitbox=true;continue;}
         if(name=="--no-music"){config.music=false;continue;}
         if(name=="--paced"){config.pace_replay=true;continue;}
         if(name=="--no-thprac"){config.practice=false;continue;}
@@ -30,6 +36,10 @@ bool parse(int argc,char** argv){
         if(i+1>=argc)return false;
         const std::string_view value=argv[++i];
         if(name=="--content")config.content=fs::u8path(value);
+        else if(name=="--archive")config.archive=fs::u8path(value);
+#ifdef EAGLER_NATIVE_TOUCH
+        else if(name=="--touch-config")config.touch_config=fs::u8path(value);
+#endif
         else if(name=="--save")config.save=fs::u8path(value);
         else if(name=="--replay")config.replay=fs::u8path(value);
         else if(name=="--frame-times")config.frame_times=fs::u8path(value);
@@ -43,7 +53,7 @@ bool parse(int argc,char** argv){
         else return false;
     }
     if(eagler::io::OutputAliasesInput(config.frame_times,
-                                    {config.replay})){
+                                    {config.replay,config.archive})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -63,6 +73,7 @@ std::string th11::sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     const auto& config=desktop::options();
+    if(name=="/th11.dat"&&!config.archive.empty())return config.archive.u8string();
     if(name=="/save")return config.save.u8string();
     constexpr std::string_view prefix="/save/";
     if(name.substr(0,prefix.size())==prefix)
