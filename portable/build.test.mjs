@@ -17,11 +17,12 @@ function fixture(t) {
   for (const name of ['game', 'platform', 'sdl']) put('ports/th13/web/cpp/' + name + '/a.cpp', '// synthetic');
   put('ports/th13/web/cpp/multiplayer/session.cpp', '// multiplayer translation unit');
   put('ports/th13/web/cpp/multiplayer/session.hpp', '// multiplayer header');
-  for (const name of ['BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayInput', 'NetplayProtocol',
-    'NetplaySession', 'RollbackJournal', 'SessionChannel', 'WebSocketTransport'])
-    put('common/src/netplay/' + name + '.cpp', '// browser/shared translation unit');
+  put('common/platform/web/netplay/BrowserPeerTransport.cpp', '// browser transport');
+  for (const name of ['InputReplay', 'NetplayCore', 'NetplayInput', 'NetplayProtocol',
+    'NetplaySession', 'RollbackJournal', 'SessionChannel'])
+    put('common/core/netplay/' + name + '.cpp', '// browser/shared translation unit');
   for (const name of ['DesktopSwarmTurn', 'NativeRoomTransport', 'session'])
-    put('common/src/netplay/' + name + '.cpp', '// outside the browser target');
+    put('common/core/netplay/' + name + '.cpp', '// outside the browser target');
   put('common/include/eagler/netplay/session.hpp', '// shared netplay header');
   put('ports/th13/web/cpp/game/a.hpp', '// header');
   for (const file of ['ports/th13/portable/input/TouchController.hpp', 'common/include/eagler/input/BrowserGamepad.hpp',
@@ -30,7 +31,19 @@ function fixture(t) {
   put('ports/th13/portable/sdl/Renderer.cpp', '// renderer');
   put('ports/th13/portable/sdl/backend.hpp', '// backend 1');
   put('ports/th13/tests/harness/harness.cpp', '// harness');
-  const run = (script, env = {}, args = []) => spawnSync(process.execPath, [resolve(port, 'portable', script), ...args], {encoding: 'utf8', env: {...process.env, ...env}});
+  // Windows does not interpret a Python shebang. Run the same synthetic
+  // compiler via its interpreter, preserving the real subprocess and exit code.
+  const shim = process.platform === 'win32' ? ['--require', put('fixture.cjs', `
+    const processes = require('node:child_process');
+    const compiler = require('node:path').resolve(__dirname, 'sdk/bin/clang++');
+    for (const key of ['spawn', 'spawnSync']) {
+      const original = processes[key];
+      processes[key] = (file, args, options) => file === compiler
+        ? original('python', [file, ...args], options) : original(file, args, options);
+    }
+    require('node:module').syncBuiltinESMExports();
+  `)] : [];
+  const run = (script, env = {}, args = []) => spawnSync(process.execPath, [...shim, resolve(port, 'portable', script), ...args], {encoding: 'utf8', env: {...process.env, ...env}});
   return {dir, port, put, run};
 }
 test('spawn errors/null/signals/nonzero cannot pass; wasm validation', () => {
@@ -42,7 +55,7 @@ test('harness removes stale proof; successful fresh output has hashed manifest',
   const f = fixture(t);
   const sdk = resolve(f.dir, 'sdk');
   const compiler = f.put('sdk/bin/clang++', '#!/usr/bin/env python3\nimport sys, pathlib\nif "--version" in sys.argv: print("synthetic compiler 1")\nelse: pathlib.Path(sys.argv[sys.argv.index("-o")+1]).write_bytes(bytes([0,97,115,109,1,0,0,0]))\n');
-  assert.equal(spawnSync('chmod', ['+x', compiler]).status, 0);
+  if (process.platform !== 'win32') assert.equal(spawnSync('chmod', ['+x', compiler]).status, 0);
   let run = f.run('build-harness.mjs', {WASI_SDK_PATH: sdk});
   assert.equal(run.status, 0, run.stderr);
   const output = resolve(f.port, 'web/artifacts/wasi');
@@ -86,9 +99,9 @@ test('web cache invalidates on portable headers and compiler identity', t => {
   const inputs = JSON.parse(printed.stdout).inputs;
   assert.ok(inputs['web/cpp/multiplayer/session.cpp']);
   assert.ok(inputs['web/cpp/multiplayer/session.hpp']);
-  assert.ok(Object.keys(inputs).some(p => p.endsWith('common/src/netplay/BrowserPeerTransport.cpp')));
+  assert.ok(Object.keys(inputs).some(p => p.endsWith('common/platform/web/netplay/BrowserPeerTransport.cpp')));
   for (const name of ['DesktopSwarmTurn', 'NativeRoomTransport', 'session'])
-    assert.equal(Object.keys(inputs).some(p => p.endsWith('common/src/netplay/' + name + '.cpp')), false);
+    assert.equal(Object.keys(inputs).some(p => p.endsWith('common/core/netplay/' + name + '.cpp')), false);
   assert.ok(Object.keys(inputs).some(p => p.endsWith('common/include/eagler/netplay/session.hpp')));
   assert.ok(c.flags.includes('-DTH13_MULTIPLAYER=1'));
   assert.ok(c.linkFlags.includes('-sMODULARIZE=1'));
@@ -103,7 +116,7 @@ test('web cache invalidates on portable headers and compiler identity', t => {
   f.put('sdk/upstream/emscripten/emcc.py', "import sys\nif '--version' in sys.argv: print('noop')\n");
   failed({env: {}, error: /Missing fresh object/});
   f.put('sdk/upstream/emscripten/emcc.py', "import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n");
-  failed({env: {}, error: /SIGTERM/});
+  failed({env: {}, error: process.platform === 'win32' ? /clang\+\+ failed: 15\b/ : /SIGTERM/});
 });
 
 test('TH13_OUTPUT isolates outputs and failure invalidates only its own proof', t => {

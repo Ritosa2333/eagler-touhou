@@ -43,8 +43,9 @@ mkdir -p "$out_dir"
 
 sources=()
 for source in "$port_dir"/web/cpp/game/*.cpp "$port_dir"/web/cpp/multiplayer/*.cpp; do sources+=("$source"); done
-for name in InputReplay RollbackJournal SessionChannel WebSocketTransport NetplayProtocol NetplayCore NetplaySession BrowserPeerTransport; do
-  sources+=("$port_dir/../../common/src/netplay/$name.cpp")
+sources+=("$port_dir/../../common/platform/web/netplay/BrowserPeerTransport.cpp")
+for name in InputReplay RollbackJournal SessionChannel NetplayProtocol NetplayCore NetplaySession; do
+  sources+=("$port_dir/../../common/core/netplay/$name.cpp")
 done
 for name in Application ApplicationTitle ApplicationGame AudioDevice FileStore \
             FontDevice GraphicsDevice LanguagePack SceneDisplay; do
