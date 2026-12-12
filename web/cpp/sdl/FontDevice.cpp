@@ -1,5 +1,10 @@
 #include "FontDevice.hpp"
 #include "RuntimePaths.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/io/SdlReadFile.hpp>
+#include <nlohmann/json.hpp>
+#include <filesystem>
+#endif
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <utility>
