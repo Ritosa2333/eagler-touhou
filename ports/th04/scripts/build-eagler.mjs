@@ -117,9 +117,9 @@ await patch('solo-worker.js',text=>replaceOnce(text,"const {NativePause}=await i
   client=client.slice(0,listeners)+"canvas.addEventListener('contextlost',()=>fatal('游戏画面上下文已丢失'));\nreturn sync;\n}\n";
   await writeFile(resolve(output,'netplay/managed-runtime.js'),client);runtime.push('netplay/managed-runtime.js');
 }
-await patch('netplay/rollback-queue.js',text=>replaceOnce(text,"../../../../common/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client'));
+await patch('netplay/rollback-queue.js',text=>replaceOnce(text,"../../../../common/families/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client'));
 await patch('netplay/room.js',text=>{
-  text=replaceOnce(text,"../../../../common/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client');
+  text=replaceOnce(text,"../../../../common/families/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client');
   const begin=text.indexOf("  iframe=document.createElement('iframe');iframe.title='本机游戏模拟器'");
   const end=text.indexOf("  runtime.configure(",begin);
   if(begin<0||end<0)throw Error('TH04 managed runtime entry changed');
@@ -149,7 +149,7 @@ await writeFile(resolve(output,'netplay/room.js'),await readFile(resolve(output,
 await patch('netplay/runtime.html',text=>replaceOnce(text,'<script>','<script type="module">\nimport "../managed-child.mjs";','managed child resources'));
 await copyFile(resolve(repo,'launcher/lib/pc98-disk-blocks.mjs'),resolve(output,'pc98-disk-blocks.mjs'));runtime.push('pc98-disk-blocks.mjs');
 for(const name of await files(resolve(port,'web'))) if(/^managed-[^/]+\.(?:mjs|js)$/.test(name)&&!name.endsWith('-api.js')) { await copyFile(resolve(port,'web',name),resolve(output,name)); runtime.push(name); }
-for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/pc98',source),resolve(output,target));runtime.push(target);}
+for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/families/pc98',source),resolve(output,target));runtime.push(target);}
 await patch('replay/profile.js',text=>replaceOnce(text,"'../netplay/runtime.json'","'../netplay/runtime.json','../pc98-rollback-client.mjs','../rollback-core.wasm'",'shared rollback replay identity'));
 {const path=resolve(output,'netplay/runtime.json'),version=JSON.parse(await readFile(path,'utf8'));version.rollback_queue_sha256=createHash('sha256').update(Buffer.concat(await Promise.all(['netplay/rollback-queue.js','pc98-rollback-client.mjs','rollback-core.wasm'].map(name=>readFile(resolve(output,name)))))).digest('hex');await writeFile(path,JSON.stringify(version,null,2)+'\n');}
 

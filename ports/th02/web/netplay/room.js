@@ -1,4 +1,4 @@
-import {loadRollbackCore,restoreRollback} from '../../../../common/pc98/rollback-client.mjs';
+import {loadRollbackCore,restoreRollback} from '../../../../common/families/pc98/rollback-client.mjs';
 import {publishNetworkStatus,mountNetworkStatus} from '../network-status.js';
 import {startFrameLoop} from '../frame-limit.js';
 import {createInputChannel,acceptInputChannel} from './input-transport.js';

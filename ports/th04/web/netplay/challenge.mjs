@@ -1,4 +1,4 @@
-// Guest routine assembled from common/pc98/challenge-hud.asm.
+// Guest routine assembled from common/families/pc98/challenge-hud.asm.
 const routine='000000000000000000000000e8f6d7666006b800a08ec031ed69fd400181c7ea04b90b00b8200551e87ad759e2f983ef16e80f00452e0fb606a29539c572da076661c3665066536651665289ebc1e3022e668b8720b96685c0790d66f7d86650b82de1e83fd7665831c966bb0a0000006631d266f7f380c23052416685c075f058b4e151e81ed759e2f6665a6659665b6658c3';
 
 export function prepareHud({source,hs,fromHex,check,insertImage},patch){

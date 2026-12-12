@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {decodePi16} from '../../../common/pc98/pi-image.mjs';
+import {decodePi16} from '../../../common/families/pc98/pi-image.mjs';
 
 export const OPENING_ASSET = 'assets/th01-opening.bin';
 export const MISS_ASSET = 'assets/th01-miss.bin';

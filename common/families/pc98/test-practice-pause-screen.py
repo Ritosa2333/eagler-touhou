@@ -6,7 +6,7 @@ from unicorn.x86_const import *
 here=Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
  src=Path(tmp)/'test.asm';out=Path(tmp)/'test.bin'
- src.write_text('bits 16\ndw practice_pause_screen_save,practice_pause_screen_restore,practice_pause_draw\n%define SOLO_MAILBOX 0\n%define PRACTICE_PAGE_FRONT 0\n%define PRACTICE_PAGE_BACK 0\n%macro PRACTICE_CAPTURE_SCROLL 0\n mov ax,[cs:test_scroll]\n%endmacro\n%macro PRACTICE_PAUSE_WAIT 0\n nop\n%endmacro\n'+f'%include "{(here/"practice-pause.inc").as_posix()}"\n'+f'%include "{(here/"practice-text.inc").as_posix()}"\ntest_scroll: dw 0\n',encoding='ascii')
+ src.write_text('bits 16\ndw practice_pause_screen_save,practice_pause_screen_restore,practice_pause_draw\n%define SOLO_MAILBOX 0\n%define PRACTICE_PAGE_FRONT 0\n%define PRACTICE_PAGE_BACK 0\n%macro PRACTICE_CAPTURE_SCROLL 0\n mov ax,[cs:test_scroll]\n%endmacro\n%macro PRACTICE_PAUSE_WAIT 0\n nop\n%endmacro\n'+f'%include "{(here/"practice-pause.inc").as_posix()}"\n'+f'%include "{(here/"practice-text.inc").as_posix()}"\ntest_scroll: dw 0\npractice_form_open: db 0\npractice_form_request: db 0\npractice_form: ret\n',encoding='ascii')
  subprocess.run([os.environ.get('NASM','nasm'),'-f','bin',str(src),'-o',str(out)],check=True);code=out.read_bytes()
 save,restore,draw=struct.unpack_from('<3H',code);u=Uc(UC_ARCH_X86,UC_MODE_16);u.mem_map(0,0x100000);u.mem_write(0x1000,code)
 def intr(uc,n,user):

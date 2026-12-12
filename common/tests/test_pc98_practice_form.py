@@ -18,7 +18,7 @@ dw practice_form_graphics_save,practice_form_graphics_restore,practice_form_scro
 %include 'practice-form.inc'
 %include 'practice-text.inc'
 """)
-    subprocess.run([os.environ.get('NASM','nasm'),'-f','bin','-I',str(root/'pc98')+'/',str(source),'-o',str(binary)],check=True)
+    subprocess.run([os.environ.get('NASM','nasm'),'-f','bin','-I',str(root/'families/pc98')+'/',str(source),'-o',str(binary)],check=True)
     image=binary.read_bytes();step,draw,choice,values,maxima,save_graphics,restore_graphics,scroll,options=struct.unpack_from('<9H',image)
     machine=Uc(UC_ARCH_X86,UC_MODE_16);machine.mem_map(0,0x100000);base=0x10000;machine.mem_write(base,image)
     def call(where,keys=0):

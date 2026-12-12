@@ -28,9 +28,9 @@ export async function adaptRuntime({patch,replaceOnce,output,port,web,runtime,re
     return text;
   });
   await writeFile(resolve(output,'app.js'),await readFile(resolve(output,'app.js'),'utf8')+'\n'+await readFile(resolve(port,'web/managed-solo-api.js'),'utf8'));
-  await patch('netplay/queue.js',text=>replaceOnce(text,"../../../../common/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client'));
+  await patch('netplay/queue.js',text=>replaceOnce(text,"../../../../common/families/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client'));
   await patch('netplay/session.js',text=>{
-    text=replaceOnce(text,"../../../../common/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client');
+    text=replaceOnce(text,"../../../../common/families/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client');
     text=replaceOnce(text,"import {createRelay} from './relay.js';","import {createManagedTransport} from '../managed-transport.mjs';\nconst createRelay=(_identity,_generation,roles,fail)=>createManagedTransport(globalThis.__eaglerPC98Options(),roles,fail);",'main transport');
     text=replaceOnce(text,"if(this.identity.role==='host')this.recorder.connectNetwork",'if(false)this.recorder.connectNetwork','standalone replay service');
     text=replaceOnce(text,"if(this.sawGameplay&&nativeState?.menu===1&&this.queue.frame<=this.queue.confirmed){this.fail(Error('已返回标题，本局结束。'),false);return;}","if(this.sawGameplay&&nativeState?.menu===1&&this.queue.frame<=this.queue.confirmed){void globalThis.__eaglerPC98RoomEnd();return;}",'confirmed native room exit');
@@ -60,7 +60,7 @@ ${managedRoomApi}`);
   await patch('site.css',text=>text.replace("url('assets/launcher-background.webp')",'none'));
   await patch('bgm-version.js',text=>text.replace(/export async function loadMidiTracks\(signal\)\{[\s\S]*?\n\}/,"export async function loadMidiTracks(){return {};}"));
   for(const name of await files(resolve(port,'web')))if(/^managed-[^/]+\.(?:mjs|js)$/.test(name)&&!name.endsWith('-api.js')){await copyFile(resolve(port,'web',name),resolve(output,name));runtime.push(name);}
-  for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/pc98',source),resolve(output,target));runtime.push(target);}
+  for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/families/pc98',source),resolve(output,target));runtime.push(target);}
   for(const name of ['pc98-spectator-audio.mjs','pc98-spectator-channel.mjs','pc98-spectator-publisher.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs','pc98-managed-spectator.mjs','directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs']){await copyFile(resolve(repo,'common/browser',name),resolve(output,name));runtime.push(name);}
   const strip=text=>text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
   let html=strip(await readFile(resolve(web,'solo.html'),'utf8')).replace('<head>','<head><meta name="eagler-data-provider" content="retail-memory">');

@@ -49,7 +49,7 @@ const netplaySharedChanged = paths.some(path => sourcePath(path) && (
 const consumers = new Map(), dependencies = new Map();
 const sharedSource = path => path.startsWith("common/") || path.startsWith("tools/build/");
 for (const path of shared.filter(path => sharedSource(path) && !/\.d\.mts$/.test(path))) {
-  const input = path.startsWith('common/pc98/pmd-player/') ? 'common/pc98/pmd-player/Cargo.toml' : path;
+  const input = path.startsWith('common/families/pc98/pmd-player/') ? 'common/families/pc98/pmd-player/Cargo.toml' : path;
   if (!dependencies.has(input)) dependencies.set(input, new Set());
   dependencies.get(input).add(path);
 }

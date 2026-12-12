@@ -1,4 +1,4 @@
-import {loadRollbackCore,restoreRollback} from '../../../../common/pc98/rollback-client.mjs';
+import {loadRollbackCore,restoreRollback} from '../../../../common/families/pc98/rollback-client.mjs';
 import {PROTOCOL,FrameQueue} from './queue.js';
 import {createInputChannel,acceptInputChannel} from './input-transport.js';
 import {createRecorder} from '../replay/recorder.js';

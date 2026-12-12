@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     src=Path(tmp)/"menu.asm"; binary=Path(tmp)/"menu.bin"
     src.write_text("bits 16\ndw practice_assists_draw, practice_assists_open, practice_assists, practice_assists_drawn\npractice_assists_open: db 0\npractice_assists: db 0\npractice_text_saved: times 960 db 0\n%include 'practice-assists-draw.inc'\n")
-    subprocess.run([os.environ.get("NASM","nasm"),"-f","bin","-I",str(root/"pc98")+"/",str(src),"-o",str(binary)],check=True)
+    subprocess.run([os.environ.get("NASM","nasm"),"-f","bin","-I",str(root/"families/pc98")+"/",str(src),"-o",str(binary)],check=True)
     code=binary.read_bytes(); draw,opened,flags,drawn=struct.unpack_from("<4H",code)
     u=Uc(UC_ARCH_X86,UC_MODE_16);u.mem_map(0,0x100000);base=0x10000;u.mem_write(base,code)
     before=bytes((i*37+11)&255 for i in range(0x4000));u.mem_write(0xa0000,before)

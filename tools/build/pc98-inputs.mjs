@@ -20,7 +20,7 @@ export async function printPC98Inputs({port, game}) {
   }
   for (const directory of ['web','scripts','patches','tools']) await visit(resolve(port,directory),directory);
   await visit(resolve(port,'../../common/browser'),'../../common/browser');
-  await visit(resolve(port,'../../common/pc98'),'../../common/pc98');
+  await visit(resolve(port,'../../common/families/pc98'),'../../common/families/pc98');
   inputs.push('../../common/include/eagler/netplay/NetplayCore.hpp',
     '../../common/include/eagler/netplay/NetplayProtocol.hpp',
     '../../common/core/netplay/NetplayCore.cpp', '../../common/core/netplay/NetplayProtocol.cpp',

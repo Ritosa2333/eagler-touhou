@@ -3,11 +3,11 @@ import os, struct, subprocess, tempfile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_HOOK_INSN
 from unicorn.x86_const import *
 
-root = Path(__file__).resolve().parents[1] / 'pc98'
+root = Path(__file__).resolve().parents[1] / 'families/pc98'
 for game in (2, 4):
     with tempfile.TemporaryDirectory() as tmp:
         source, binary = Path(tmp)/'info.asm', Path(tmp)/'info.bin'
-        host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+        host = root.parents[2] / f'ports/th{game:02d}/patches/practice-host.inc'
         host_include = f'%include "{host.as_posix()}"\n'
         source.write_text('bits 16\ncpu 386\n%define PRACTICE_PAGE_BACK 0\ndw practice_info_reset,practice_info_tick,practice_info_values,practice_info_misses,practice_info_frames,target_practice,target_preparing,practice_outcome,practice_form_options,practice_info_draw,practice_info_enabled\n'
             'target_practice: db 1\ntarget_preparing: db 0\npractice_outcome: db 0\npractice_form_options: times 11 db 0\npractice_form_scroll: dw 0\n'

@@ -4,7 +4,6 @@ cpu 386
 org PATCH_ORG
 %define PRACTICE_NETWORK_PAUSE 1
 %define SOLO_MAILBOX 0
-%if GAME = 2
 %define PRACTICE_PAGE_FRONT 0x2ba9
 %define PRACTICE_PAGE_BACK 0x2ba8
 %macro PRACTICE_CAPTURE_SCROLL 0
@@ -12,15 +11,6 @@ org PATCH_ORG
     shl si,1
     mov ax,[ss:bp+si-8]
 %endmacro
-%else
-%define PRACTICE_PAGE_FRONT 0x46fd
-%define PRACTICE_PAGE_BACK 0x46fc
-%macro PRACTICE_CAPTURE_SCROLL 0
-    movzx si,byte [0x46fd]
-    shl si,1
-    mov ax,[si+0x4260]
-%endmacro
-%endif
 %macro PRACTICE_PAUSE_WAIT 0
     nop
 %endmacro
@@ -35,7 +25,6 @@ network_pause:
     call practice_pause_screen_save
     mov byte [cs:practice_pause_choice],0
     call practice_pause_draw
-%if GAME = 2
 %ifdef NETWORK_RESTART_VOTE
     mov byte [cs:network_result],0
 %endif
@@ -106,21 +95,6 @@ network_pause:
     jmp .finish
 .quit:
     mov byte [cs:network_result],1
-%else
-.loop:
-    push word 1
-    call far [cs:PAUSE_STATE+4]
-    cmp byte [cs:PAUSE_STATE+1],0
-    je .resume
-    mov al,[cs:PAUSE_STATE+2]
-    cmp al,[cs:practice_pause_choice]
-    je .loop
-    mov [cs:practice_pause_choice],al
-    call practice_pause_draw
-    jmp .loop
-.resume:
-    mov byte [cs:network_result],0
-%endif
 .finish:
     call practice_pause_screen_restore
     pop gs

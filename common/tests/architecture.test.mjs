@@ -26,6 +26,15 @@ test('shared implementation has no product dispatch or reverse port imports', ()
   assert.doesNotMatch(read('platform/native/netplay/NativeRoomTransport.cpp'), /replay-upload|replay-saved|ranked|rating/i);
 });
 
+test('PC-98 guest code delegates disk layout and MAIN offsets to the owning port', () => {
+  const files = globSync('families/pc98/*.{inc,py}', {cwd:common});
+  assert.ok(files.length);
+  for (const path of files) {
+    const code = read(path.replaceAll('\\','/')).replace(/;[^\n]*/g,'');
+    assert.doesNotMatch(code, /%if[^\n]*\bGAME\b|(?:^|_)TH\d{2}\b|ports\//im, path);
+  }
+});
+
 test('room signaling and the connection worker can be built independently of WebRTC', () => {
   for (const source of ['NativeRoomSession.hpp','NativeRoomTransport.cpp','NativeStagePeerTransport.cpp']) {
     assert.doesNotMatch(read('platform/native/netplay/'+source),

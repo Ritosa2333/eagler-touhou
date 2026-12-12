@@ -1,4 +1,4 @@
-import {loadRollbackCore,restoreRollback} from '../../../../common/pc98/rollback-client.mjs';
+import {loadRollbackCore,restoreRollback} from '../../../../common/families/pc98/rollback-client.mjs';
 import {publishNetworkStatus,mountNetworkStatus} from '../network-status.js';
 import {InputLatch} from './input-latch.js';
 import {createRecorder} from '../replay/recorder.js';

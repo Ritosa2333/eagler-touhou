@@ -3,11 +3,11 @@ import os, struct, subprocess, tempfile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_16
 from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_SS, UC_X86_REG_SP
 
-root = Path(__file__).resolve().parents[1] / 'pc98'
+root = Path(__file__).resolve().parents[1] / 'families/pc98'
 with tempfile.TemporaryDirectory() as tmp:
     for game in (2, 4):
         source, binary = Path(tmp) / 'restart.asm', Path(tmp) / 'restart.bin'
-        host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+        host = root.parents[2] / f'ports/th{game:02d}/patches/practice-host.inc'
         host_include = f'%include "{host.as_posix()}"\n'
         source.write_text('bits 16\ndw practice_restart_tick,practice_restart_pending,practice_restart_values,practice_result_selecting,hold,practice_loading_clear_if_present,practice_native_setup,practice_form_values,practice_initial_stage,practice_initial_entry,practice_initial_phase,practice_initial_lives,practice_initial_bombs,practice_initial_power,practice_initial_rank,practice_initial_hp,practice_initial_gengetsu,practice_initial_reimu,target_preparing,target_practice,practice_form_options,practice_native_restrictions,practice_assists,practice_form_native_start,practice_preparation_guard,practice_prepare_frames,practice_outcome\n'
                           'practice_result_selecting: db 0\nhold: db 0\ntarget_preparing: db 0\ntarget_practice: db 0\npractice_outcome: db 0\npractice_initial_entry: db 0\npractice_initial_stage: db 0\npractice_initial_phase: db 0\npractice_initial_lives: db 0\npractice_initial_bombs: db 0\npractice_initial_power: db 0\npractice_initial_rank: dw 0\npractice_initial_hp: dw 0\npractice_initial_gengetsu: db 0\npractice_initial_reimu: db 0\npractice_form_hp: dw 0\npractice_form_values: times 10 db 0\npractice_form_options: times 11 db 0\nsignal: ret\npractice_text_write: ret\n'

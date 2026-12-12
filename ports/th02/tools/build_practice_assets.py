@@ -35,7 +35,7 @@ def main():
         cfg={'PRACTICE_ORG':insert-cs*16,'SOLO_UPDATE':p['entries']['update'],'SOLO_PAUSE':p['entries']['pause'],'SOLO_MAILBOX':p['entries']['mailbox'],'SOLO_CURRENT_INPUT':p['entries']['currentInput'],'PRACTICE_DELAY_SEGMENT':delay_segment,'PRACTICE_CHECKPOINT_BYTES':(struct.unpack_from('<H',h,14)[0]-p['dataSegment'])*16,
              'DIALOG_DELTA':p['dataSegment']-dialog_cs}
         (out/'practice-config.inc').write_text(''.join(f'%define {k} {v}\n' for k,v in cfg.items()))
-        common=ROOT.parent.parent/'common/pc98'
+        common=ROOT.parent.parent/'common/families/pc98'
         subprocess.run([str(nasm),'-f','bin','-I',str(out)+'/', '-I',str(common)+'/', '-I',str(ROOT/'patches')+'/',str(ROOT/'patches/practice.asm'),'-o',str(out/'practice.bin')],check=True)
         code=(out/'practice.bin').read_bytes();assert code[:8]==b'T02PRA01'
         entries=dict(zip(NAMES,struct.unpack_from('<'+str(len(NAMES))+'H',code,8)));gap=(len(code)+15)&~15

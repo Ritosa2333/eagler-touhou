@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-const coreModule=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+const coreModule=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rollbackPolicyForRtt,validRollbackPolicy,MAX_ROLLBACK,RollbackQueue} from '../web/netplay/rollback-queue.js';

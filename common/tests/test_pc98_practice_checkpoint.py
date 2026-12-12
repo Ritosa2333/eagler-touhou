@@ -2,11 +2,11 @@ from pathlib import Path
 import os,struct,subprocess,tempfile
 from unicorn import Uc,UC_ARCH_X86,UC_MODE_16,UC_HOOK_INTR
 from unicorn.x86_const import *
-root=Path(__file__).resolve().parents[1]/'pc98'
+root=Path(__file__).resolve().parents[1]/'families/pc98'
 for game,size,res_size in ((2,0x93c0,48),(4,0xbdc0,74)):
  with tempfile.TemporaryDirectory() as tmp:
   src,out=Path(tmp)/'checkpoint.asm',Path(tmp)/'checkpoint.bin'
-  host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+  host = root.parents[2] / f'ports/th{game:02d}/patches/practice-host.inc'
   host_include = f'%include "{host.as_posix()}"\n'
   src.write_text(f'bits 16\ncpu 386\n%define PRACTICE_NATIVE_FORM_START 1\n%define PRACTICE_CHECKPOINT_BYTES {size}\n'+host_include+
    'dw practice_checkpoint_save,practice_checkpoint_restore,practice_checkpoint_valid,target_practice,practice_initial_entry,practice_initial_stage,practice_initial_gengetsu,practice_checkpoint_can_seek,practice_checkpoint_seekable,practice_checkpoint_retarget,practice_checkpoint_values,practice_form_values,practice_checkpoint_capture_baseline,practice_checkpoint_promote,practice_checkpoint_buffer,practice_checkpoint_baseline_buffer,practice_checkpoint_baseline_valid,practice_checkpoint_baseline_values\n'
