@@ -63,7 +63,7 @@ if(process.argv.includes('--run-wasm')){
     const game=resolve(root,'web/cpp/game'),common=resolve(root,'../../common');
     const suites=suite==='all'?['world','native']:[suite];
     const entries=Object.fromEntries(suites.map(name=>[name,resolve(import.meta.dirname,name==='world'?'world-rollback.cpp':'native-gameplay.cpp')]));
-    const commonSource=resolve(common,'src/netplay/RollbackJournal.cpp');
+    const commonSource=resolve(common,'core/netplay/RollbackJournal.cpp');
     const sources=walk(game).filter(p=>p.endsWith('.cpp')).sort().concat(commonSource);
     const headers=[...walk(game),...walk(resolve(root,'portable/sdl')),...walk(resolve(common,'include')),
       ...walk(import.meta.dirname).filter(p=>basename(p).startsWith('native-'))].filter(p=>/\.(h|hpp|inc)$/.test(p));

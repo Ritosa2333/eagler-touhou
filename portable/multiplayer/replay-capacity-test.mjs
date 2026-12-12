@@ -8,7 +8,7 @@ const root=resolve(import.meta.dirname,'../..'),common=resolve(root,'../../commo
 const sdk=process.env.WASI_SDK_ROOT||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows';
 const out=resolve(root,'artifacts/multiplayer-replay-capacity');mkdirSync(out,{recursive:true});
 const wasm=resolve(out,'replay-capacity.wasm');
-const source=[...['NetplayProtocol.cpp','InputReplay.cpp'].map(file=>resolve(common,'src/netplay',file)),
+const source=[...['NetplayProtocol.cpp','InputReplay.cpp'].map(file=>resolve(common,'core/netplay',file)),
  ...['SessionSetup.cpp','InputLanes.cpp','ReplayArchive.cpp'].map(file=>resolve(root,'web/cpp/multiplayer',file)),resolve(import.meta.dirname,'replay-capacity.cpp')];
 const build=spawnSync(resolve(sdk,'bin/clang++.exe'),['--target=wasm32-wasip1','-std=c++17','-O1','-g0','-DTH11_MULTIPLAYER=1',
  '-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+resolve(common,'include'),'-I'+resolve(root,'web/cpp/multiplayer'),...source,

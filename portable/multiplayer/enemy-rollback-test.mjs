@@ -20,7 +20,7 @@ const names=['EnemyManager','EnemyRollback','EnemyScript','EnemyFrame','EnemySta
  'AnmVm','AnmPresentation','AnmInterpreter','AnmGeometry','AnmProjection','AnmRenderer','AnmManager','AnmRollback',
  'Movement','Interpolation','GraphicsMath','SceneCamera','SpellController','GameEconomy',
  'AsciiText','ScreenShake','StageScript','StageResource','FogInterpolation'];
-const sources=[...names.map(n=>resolve(game,n+'.cpp')),resolve(common,'src/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'enemy-rollback-test.cpp')];
+const sources=[...names.map(n=>resolve(game,n+'.cpp')),resolve(common,'core/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'enemy-rollback-test.cpp')];
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
 const headers=[...walk(game),...walk(resolve(root,'portable/sdl')),...walk(resolve(common,'include'))].filter(p=>/\.(hpp|h|inc)$/.test(p));
 const inputs=[...new Set([...sources,...headers,resolve(import.meta.filename)])].sort();

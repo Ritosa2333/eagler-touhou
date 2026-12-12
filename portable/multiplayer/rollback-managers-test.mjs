@@ -15,7 +15,7 @@ const common=resolve(root,'../../common');
 const game=resolve(root,'web/cpp/game');
 const names=['BulletManager','ItemManager','BulletAppearance','BulletLaunch','BulletMotion','BulletTransforms','Movement','EnemyState',
     'AnmVm','AnmInterpreter','AnmGeometry','AnmProjection','AnmRenderer','AnmManager','AnmRollback','Interpolation','GraphicsMath','SceneCamera'];
-const sources=[...names.map(s=>resolve(game,s+'.cpp')),resolve(common,'src/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'rollback-managers-test.cpp')];
+const sources=[...names.map(s=>resolve(game,s+'.cpp')),resolve(common,'core/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'rollback-managers-test.cpp')];
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
 const headers=[...walk(game).filter(p=>/\.(hpp|inc)$/.test(p)),...walk(resolve(common,'include')).filter(p=>/\.(hpp|h)$/.test(p))];
 const inputs=[...new Set([...sources,...headers,resolve(import.meta.filename)])].sort();
