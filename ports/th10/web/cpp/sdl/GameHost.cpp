@@ -188,23 +188,9 @@ static void pump_native_events(Application* app){
 
 extern "C" {
 #ifdef __ANDROID__
-void sdl_touch_preview(Application* app){
+void sdl_poll_game_events(Application* app){
     if(!session||session->app!=app||!app->world||app->world->motion.playing)return;
     pump_native_events(app);
-    auto& world=*app->world;
-    if(eagler::touch::CapturesInput())return;
-#ifdef TH_ENABLE_THPRAC
-    if(ThpracUi::captures_game_input())return;
-#endif
-    const auto& keys=app->input.snapshot.virtual_keys;
-    if(keys[37]||keys[38]||keys[39]||keys[40])return;
-    float x=0,y=0;
-    if(!gestures.live_drag_target(touch_state(),x,y))return;
-    if(world.motion.active&&x==world.motion.target_x&&y==world.motion.target_y)return;
-    const auto& pos=world.actors.player->position;
-    const float dx=x-pos.x,dy=y-pos.y;
-    const float scale=2.f/std::max(2.f,std::hypot(dx,dy));
-    world.touch_preview={dx*scale,dy*scale};
 }
 #endif
 EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){

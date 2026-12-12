@@ -168,7 +168,7 @@ i32 World::draw_player(){
         draw=&copy;
         engine.present(copy.animation,player.animation);
 #ifdef __ANDROID__
-        // The overlay already moved. Store an unshifted sprite for the next frame.
+        // Keep the overlay sprite at the last simulated position.
         if(playerfront::active)return copy.draw(env);
 #endif
         if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){
@@ -194,12 +194,6 @@ i32 World::draw_player(){
 #endif
             }
         }
-#ifdef __ANDROID__
-        if(player.state==1&&(touch_preview.x||touch_preview.y)){
-            copy.position.x=player.position.x+touch_preview.x;
-            copy.position.y=player.position.y+touch_preview.y;
-        }
-#endif
     }
     return draw->draw(env);
 }
