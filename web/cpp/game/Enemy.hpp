@@ -68,11 +68,9 @@ struct EnemySpawnArgs {
 
 class Enemy;
 
-class Enemy final : public EclVariables, public EclThreadHost, public EclCommands {
-public:
-    Enemy* self = this;
+// 保留脚本上下文指向的宿主地址，独立复制每帧可变字段。
+struct EnemyState {
     EclContext primary;
-    std::list<std::unique_ptr<EclContext>> async_threads;
     EclProgram* program = nullptr;
     class EnemyManager* manager = nullptr;
     GameGlobals* globals = nullptr;
@@ -143,7 +141,6 @@ public:
     Vec2 drop_radius{32.0f, 32.0f};  // +0x3fd8 / +0x51e4（op 508；0x41b580 初值 32）
     std::string death_sub;      // +0x44d8（op 556：死亡时切到该子程序立刻跑一帧）
     // ECL 629（0x41dcb0 case 0x8c）Boss 畸变光环：17 × 17 网格把 RT1 场地画面扭曲后贴进 RT2（Distortion.hpp）
-    std::unique_ptr<DistortionGrid> distortion;   // +0x44bc
     float distortion_radius_target = 0; // +0x44c4（arg0；<= 0 时不建网格）
     float distortion_radius = 0;        // +0x44c8（每帧 += 2 × 速度，直到目标半径；初值 16）
     u32 distortion_color = 0;           // +0x44cc（arg1：圈内顶点色，随强度向白过渡）
@@ -179,6 +176,13 @@ public:
     ItemManager* items = nullptr;             // DAT_004a6ddc
     std::string error;
     bool alive = true;
+};
+
+class Enemy final : public EnemyState, public EclVariables, public EclThreadHost, public EclCommands {
+public:
+    Enemy* self = this;
+    std::list<std::unique_ptr<EclContext>> async_threads;
+    std::unique_ptr<DistortionGrid> distortion;
 
     const char* routine_name() const noexcept;
 
@@ -254,7 +258,7 @@ public:
 class EnemyManager final : public EclResourceProvider {
 public:
     EclProgram program;
-    std::list<std::unique_ptr<Enemy>> enemies;
+    std::list<std::shared_ptr<Enemy>> enemies;
     u32 next_id = 1;            // +0x90
     u32 last_id = 0;            // +0x94：最近一次生成的敌机 id（ECL -9931）
     i32 enemy_count = 0;        // +0x18c

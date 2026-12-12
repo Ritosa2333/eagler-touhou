@@ -636,6 +636,7 @@ void GameSession::leave_title() {
 }
 
 bool GameSession::CoopStart::valid() const {
+    if (keep_bullets_on_miss && !challenge) return false;
     if (count < 2 || count > GameGlobals::kMaxPlayers || difficulty < 0 || difficulty > 4 || seed > 65535)
         return false;
     for (int seat = 0; seat < count; ++seat) {
@@ -647,6 +648,8 @@ bool GameSession::CoopStart::valid() const {
 bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii) {
     if (!start.valid()) return false;
     globals.player_count = start.count;
+    globals.challenge = start.challenge;
+    globals.keep_bullets_on_miss = start.keep_bullets_on_miss;
     globals.set_mode(0);
     globals.difficulty = start.difficulty;
     globals.stage_table = start.difficulty == 4 ? 1 : 0;
@@ -735,6 +738,7 @@ bool GameSession::create_player() {
             stock.shot = shot;
             stock.season = season;
         }
+        if (globals.challenge) globals.stock(seat).bombs = 0;
         globals.pilots[seat] = &game.pilot(seat);
         if (!load_pilot(seat)) return false;
     }
@@ -1104,7 +1108,8 @@ void GameSession::bind_spellcard() {
     spellcard.replay_playback = game.mode == 1;   // ReplayManager+0xc 由 0x447e20(GameManager+0xac) 赋值
     spellcard.text_paints = &text_into_texture;
     spellcard.localization = &localization;
-    spellcard.record_time = [this](i32 index, i32 value) { replay_recording_.set_spell_time(index, value); };
+    if (globals.player_count == 1)
+        spellcard.record_time = [this](i32 index, i32 value) { replay_recording_.set_spell_time(index, value); };
     spellcard.replay_time = [this](i32 index) { return replay_spell_time_(index); };
     game.gui.spellcard_flags = &spellcard.flags;
     game.gui.spellcard = &spellcard;
@@ -1650,15 +1655,15 @@ void GameSession::harvest_bomb_events() {
 
 // 0x45d150(8, amplitude, attack, sustain, decay) + 0x45d1a0：更新链 0x13（0x45cf10）
 void GameSession::create_screen_shake_envelope(const BombShakeRequest& request) {
-    auto shake = std::make_shared<ScreenShakeEnvelope>();
-    shake->amplitude = request.a;
-    shake->attack = request.b;
-    shake->sustain = request.c;
-    shake->decay = request.d;
-    shake->timer.reset();
-    ChainEntry* entry = chains.create([this, shake]() -> ChainResult {
+    ScreenShakeEnvelope shake;
+    shake.amplitude = request.a;
+    shake.attack = request.b;
+    shake.sustain = request.c;
+    shake.decay = request.d;
+    shake.timer.reset();
+    ChainEntry* entry = chains.create([this, shake]() mutable -> ChainResult {
         const bool frozen = ((game.flags | (game.flags >> 2)) & 1u) != 0 || (game.flags & 0x72u) != 0;
-        return screen_shake_envelope_step(*shake, animations.visual_rng, geometry.window_scale, supervisor.game_speed,
+        return screen_shake_envelope_step(shake, animations.visual_rng, geometry.window_scale, supervisor.game_speed,
                                           globals.post_load_frames, frozen, screen_shake)
                    ? ChainResult::Continue
                    : ChainResult::Destroy;
@@ -1673,13 +1678,13 @@ void GameSession::create_screen_shake_envelope(const BombShakeRequest& request) 
 
 // 0x45d150(1, duration, from, to) + 0x45d1a0：更新链 0x13（0x45cd30）、绘制链 0x54；计时结束返回 7 → 0x45d130 自删
 void GameSession::create_screen_shake(const EnemyManager::ShakeRequest& request) {
-    auto shake = std::make_shared<ScreenShake>();
-    shake->duration = request.duration;
-    shake->amp_from = request.amp_from;
-    shake->amp_to = request.amp_to;
-    shake->timer.reset();
-    ChainEntry* entry = chains.create([this, shake]() -> ChainResult {
-        return screen_shake_step(*shake, animations.game_rng, geometry.window_scale, supervisor.game_speed, screen_shake)
+    ScreenShake shake;
+    shake.duration = request.duration;
+    shake.amp_from = request.amp_from;
+    shake.amp_to = request.amp_to;
+    shake.timer.reset();
+    ChainEntry* entry = chains.create([this, shake]() mutable -> ChainResult {
+        return screen_shake_step(shake, animations.game_rng, geometry.window_scale, supervisor.game_speed, screen_shake)
                    ? ChainResult::Continue
                    : ChainResult::Destroy;
     }, 0x13, true);

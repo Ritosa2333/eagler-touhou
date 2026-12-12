@@ -29,8 +29,6 @@ public:
     // 0x418c70：rows 为每列节点数；render_targets_ready 为 DAT_004c127c，为假时对象保持空壳
     DistortionGrid(AnmManager& animations, AnmFile& text, bool render_targets_ready, i32 rows);
     ~DistortionGrid();   // 0x409550
-    DistortionGrid(const DistortionGrid&) = delete;
-    DistortionGrid& operator=(const DistortionGrid&) = delete;
 
     // 0x418df0：以场地偏移 (DAT_004d9d50, DAT_004d9d54) 为原点，从 (x, y) 起铺 width × height 的均匀网格，
     // 顶点 z = 0、rhw = 1、颜色 0xffffffff，UV = 节点坐标 / 渲染目标尺寸（负值截 0），最后抄进条带
@@ -46,6 +44,10 @@ public:
     std::vector<Vec3>& nodes() noexcept { return nodes_; }
 
 private:
+    // 快照副本不持有动画管理器，恢复时再挂回母 VM。
+    friend class FrameState;
+    DistortionGrid(const DistortionGrid&) = default;
+    DistortionGrid& operator=(const DistortionGrid&) = delete;
     // 0x43d8b0：生成一条条带 VM，返回 id
     static u32 make_strip_vm(AnmManager& animations, AnmFile& text, i32 rows);
 

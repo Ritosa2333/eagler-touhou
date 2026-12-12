@@ -18,6 +18,8 @@
 #include <functional>
 #include <vector>
 
+namespace Netplay { class RollbackJournal; }
+
 namespace th16 {
 
 class AnmManager;
@@ -251,6 +253,7 @@ struct BulletLaserRequest {
 // 0x411dd0：弹幕管理器（DAT_004a6dac）
 class BulletManager {
 public:
+    Netplay::RollbackJournal* journal = nullptr;
     // game_speed 引用全局游戏速度 DAT_004a5788（GameSession 传入 Supervisor::game_speed）：原版 0x416840 族消弹的末步直接读它，
     // ECL 在敌机链里刚改成慢动作时，同一帧里的消弹就按新速度推进
     explicit BulletManager(float& game_speed) : game_speed(game_speed) {}

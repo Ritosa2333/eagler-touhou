@@ -149,9 +149,8 @@ void EffectManager::interrupted(AnmVm& vm, i32 value) {
 void EffectManager::ring_init(AnmVm& vm) {
     auto* ring = new Ring();
     ring->timer.reset();
-    vm.vertex_buffer = ring;
+    vm.own_effect(ring);
     vm.vertex_buffer_size = 0x193c;
-    vm.vertex_buffer_free = [](void* p) { delete static_cast<Ring*>(p); };
 }
 
 // 0x405700：光点全部消亡时返回 -1（VM 随之删除）
@@ -261,9 +260,8 @@ void EffectManager::ring_interrupted(AnmVm& vm, i32 value) {
 // 0x406510（orange：以 (320, 16) 为中心偏移、层 0xf、64 帧淡出）/ 0x406930（层 0x13）
 void EffectManager::burst_init(AnmVm& vm, const Vec3& pos, bool orange) {
     auto* burst = new Burst();
-    vm.vertex_buffer = burst;
+    vm.own_effect(burst);
     vm.vertex_buffer_size = 0x318;
-    vm.vertex_buffer_free = [](void* p) { delete static_cast<Burst*>(p); };
     burst->pos[0] = orange ? Vec2{pos.x + 320.0f, pos.y + 16.0f} : Vec2{0.0f, 0.0f};
     burst->angle = mul_pi(animations_->game_rng.signed_unit());
     burst->timer.set(1);
@@ -332,9 +330,8 @@ int EffectManager::burst_update(AnmVm& vm) {
 // 0x4071a0：过场种类 init——4 个面板（effect.anm 脚本 3..6）+ 覆盖（脚本 0xc5），中心 (320, 240)
 void EffectManager::transition_init(AnmVm& vm) {
     auto* tr = new Transition{};
-    vm.vertex_buffer = tr;
+    vm.own_effect(tr);
     vm.vertex_buffer_size = 0x1df4;
-    vm.vertex_buffer_free = [](void* p) { delete static_cast<Transition*>(p); };
     vm.flags_hi &= 0xfff3ffffu;
     anm_set_layer(vm, 0x28);
     if (effect_anm == nullptr || animations_ == nullptr) return;

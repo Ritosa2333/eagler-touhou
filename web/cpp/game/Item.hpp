@@ -19,6 +19,8 @@
 #include "Types.hpp"
 #include <vector>
 
+namespace Netplay { class RollbackJournal; }
+
 namespace th16 {
 
 class AnmManager;
@@ -68,6 +70,7 @@ struct Item {
 
 class ItemManager {
 public:
+    Netplay::RollbackJournal* journal = nullptr;
     static constexpr int kNormalSlots = 600;       // 普通池（+0x14 起）
     static constexpr int kPointSlots = 0x1000;     // 得点池（普通池之后）
     static constexpr int kSlots = kNormalSlots + kPointSlots;  // 0x1258

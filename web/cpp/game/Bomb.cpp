@@ -59,6 +59,7 @@ void Bomb::init(Role bomb_role) {
 // 0x40dda0
 bool Bomb::usable() const {
     if (role == Role::Main) {
+        if (ctx.globals->challenge) return false;
         if (ctx.globals->bombs < 1 && (!ctx.globals->practice_tools || !ctx.globals->practice_tools->infinite_bombs)) return false;
     } else {
         if (season_level(*ctx.globals) < 1) return false;

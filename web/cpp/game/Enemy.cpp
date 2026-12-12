@@ -2693,7 +2693,7 @@ bool EnemyManager::spawn_main() {
 }
 
 Enemy* EnemyManager::spawn_enemy(const char* sub, const EnemySpawnArgs& args) {
-    auto e = std::make_unique<Enemy>();
+    auto e = std::make_shared<Enemy>();
     const u8 diff = globals ? u8(1u << (globals->difficulty & 31)) : 0xff;
     if (!e->init(*this, program, sub, args, *globals, player, *rng, diff)) {
         error = e->error;

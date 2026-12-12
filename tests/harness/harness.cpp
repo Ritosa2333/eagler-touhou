@@ -53,6 +53,7 @@
 #include "../../web/cpp/game/Chain.hpp"
 #include "../../web/cpp/game/FrameClock.hpp"
 #include "../../web/cpp/game/GameSession.hpp"
+#include "../../web/cpp/multiplayer/FrameState.hpp"
 #include "../../web/cpp/multiplayer/ReplayArchive.hpp"
 #include "../../web/cpp/game/Input.hpp"
 #include "../../web/cpp/game/Laser.hpp"
@@ -1609,7 +1610,8 @@ int main(int argc, char** argv) {
         std::printf("%u %u %u %u %u\n", t.format, t.width, t.height, anm.entries[index].x, anm.entries[index].y);
         return 0;
     }
-    if (command == "coop-session" && argc == 5) {
+    const bool rollback_test = command == "coop-rollback";
+    if ((command == "coop-session" || rollback_test) && argc == 5) {
         GameSession session;
         if (!session.open(dat.data(), u32(dat.size()))) return fail(session.failure.c_str());
         GameSession::CoopStart start;
@@ -1619,6 +1621,8 @@ int main(int argc, char** argv) {
         start.shot[2] = 1;
         start.season[1] = 2;
         start.season[2] = 3;
+        start.challenge = rollback_test;
+        start.keep_bullets_on_miss = rollback_test && start.count == 3;
         const int viewer = start.count - 1;
         session.game.gui.viewer = viewer;
         session.save_directory = argv[4];
@@ -1628,6 +1632,73 @@ int main(int argc, char** argv) {
         const ReplayArchive::Build build{1, 2, 3, 4};
         if (!archive.begin(session, start, viewer, build) || !session.start_coop(start)) return fail("coop recording");
         Netplay::InputReplay::Frame inputs{};
+        if (rollback_test) {
+            for (int seat = 0; seat < start.count; ++seat) {
+                inputs[seat].buttons = InputState::kBomb;
+                session.coop_input[seat].held = InputState::kBomb;
+            }
+            auto& globals = session.globals;
+            auto& game = session.game;
+            if (FrameState::can_predict(session)) return fail("predict loading");
+            for (u32 frame = 0; frame < 125; ++frame) {
+                if (!archive.append(frame, 1, inputs) || !session.logic_step()) return fail("challenge stage");
+                archive.mark_playable(archive.result());
+            }
+            if (!FrameState::can_predict(session) || !archive.autosave()) return fail("challenge autosave");
+            std::vector<u8> bytes;
+            ReplayArchive saved;
+            if (!read_file((session.save_directory + "/replay/th16mp_01.rpy").c_str(), bytes) ||
+                !saved.load(bytes.data(), bytes.size(), build) || !saved.metadata().start.challenge ||
+                saved.metadata().start.keep_bullets_on_miss != start.keep_bullets_on_miss)
+                return fail("challenge replay rules");
+
+            const auto frame = globals.game_frame;
+            const auto lives = globals.stock(viewer).lives;
+            const auto seed = session.animations.game_rng.seed;
+            globals.season_gauge = globals.season_threshold[1];
+            FrameState history;
+            for (u32 f = 0; f < FrameState::limit; ++f) {
+                if (!history.begin(session, f)) return fail("snapshot");
+                if (!f) {
+                    game.pilot(viewer).hit(session.animations, session.effects.effect_anm);
+                    session.coop_input[0].held = InputState::kRelease;
+                }
+                if (!session.logic_step() || !history.end(session)) return fail("prediction");
+            }
+            if (globals.stock(viewer).misses != 1 || globals.stock(viewer).lives != lives ||
+                globals.season_gauge || !game.pilot_bombs(0).release_active()) return fail("predicted miss and release");
+            if (!history.restore(session, 0) || globals.game_frame != frame || globals.stock(viewer).misses ||
+                game.pilot(viewer).state != Player::kNormal || globals.season_gauge != globals.season_threshold[1] ||
+                game.pilot_bombs(0).release_active() || session.animations.game_rng.seed != seed)
+                return fail("restore miss and release");
+            if (!history.begin(session, 0) || !session.logic_step() || !history.end(session)) return fail("resimulate");
+            history.confirm(0);
+            if (history.restore(session, 0)) return fail("rewind confirmed frame");
+
+            auto& pilot = game.pilot(viewer);
+            pilot.state = Player::kEnter;
+            pilot.state_timer.set(31);
+            EtShooter shooter;
+            shooter.pos = {0, 200, 0};
+            shooter.speed1 = 0;
+            shooter.aim_mode = 1;
+            shooter.flags = 0;
+            game.bullets->shoot(shooter);
+            auto* bullet = game.bullets->active_head;
+            if (!bullet || !session.logic_step() || (bullet->state == 1) != start.keep_bullets_on_miss)
+                return fail("challenge respawn bullets");
+            if (!game.items->spawn(kItemBomb, pilot.pos, 0, 0, 0) ||
+                !game.items->spawn(kItemBombFragment, pilot.pos, 0, 0, 0)) return fail("challenge items");
+            for (int i = 0; i < 12; ++i) if (!session.logic_step()) return fail("challenge pickup");
+            for (int seat = 0; seat < start.count; ++seat)
+                if (globals.stock(seat).bombs || globals.stock(seat).bomb_fragments) return fail("challenge bomb");
+            globals.misses = 1;
+            if (!session.restart_game(SceneId::Restart, 0) || globals.misses || globals.bombs ||
+                !globals.challenge || globals.keep_bullets_on_miss != start.keep_bullets_on_miss)
+                return fail("challenge restart");
+            std::puts("ok");
+            return 0;
+        }
         for (int seat = 0; seat < start.count; ++seat) {
             auto& sample = inputs[seat];
             sample.buttons = seat == 0 ? InputState::kShot : InputState::kSlow;
@@ -1640,7 +1711,7 @@ int main(int argc, char** argv) {
         }
         for (u32 frame = 0; frame < 680; ++frame) {
             if (!archive.append(frame, 1, inputs) || !session.logic_step()) return fail("coop frame");
-            archive.mark_playable();
+            archive.mark_playable(archive.result());
             if (frame == 500 && !archive.autosave()) return fail("coop autosave");
         }
         if (!session.save_replay_slot(2, "test") || !archive.autosave()) return fail("coop save");

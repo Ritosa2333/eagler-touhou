@@ -30,8 +30,8 @@ export async function buildHarness() {
   const clang = resolve(wasi, 'bin', 'clang++');
 
   const gameSources = readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => resolve(root, 'cpp/game/' + n));
-  const sources = [...gameSources, resolve(root, 'cpp/multiplayer/ReplayArchive.cpp'),
-    resolve(commonRoot, 'src/netplay/InputReplay.cpp'), resolve(workspace, 'tests/harness/harness.cpp')];
+  const sources = [...gameSources, resolve(root, 'cpp/multiplayer/ReplayArchive.cpp'), resolve(root, 'cpp/multiplayer/FrameState.cpp'),
+    resolve(commonRoot, 'src/netplay/InputReplay.cpp'), resolve(commonRoot, 'src/netplay/RollbackJournal.cpp'), resolve(workspace, 'tests/harness/harness.cpp')];
   const compileFlags = ['--target=wasm32-wasip1', '-O2', '-std=c++17', '-fno-exceptions', '-fno-rtti',
     '-ffp-contract=off', '-DTH16_WASI_HARNESS=1', '-I' + resolve(root, 'cpp'),
     '-I' + resolve(root, 'cpp/multiplayer'), '-I' + commonInclude];

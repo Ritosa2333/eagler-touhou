@@ -60,6 +60,7 @@ public:
     u32 draw_count() const { return u32(draw_.size()); }
 
 private:
+    friend class FrameState;
     using EntryList = std::vector<std::shared_ptr<ChainEntry>>;
     i32 run_list(EntryList& list);
     void insert_sorted(EntryList& list, std::shared_ptr<ChainEntry> entry);

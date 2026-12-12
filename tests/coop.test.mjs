@@ -14,14 +14,17 @@ for (const count of [2, 3]) {
   }, () => {
     assert.equal(execFileSync(harness, ['coop', dat, String(count)], {encoding: 'utf8'}).trim(), 'ok');
   });
-  test(`th16 ${count}P | 推把、独立结局和多人录像读写`, {
+  for (const [command, label, slots] of [
+    ['coop-session', '推把、独立结局和多人录像读写', ['th16mp_01.rpy', 'th16mp_02.rpy']],
+    ['coop-rollback', '回滚、季节解放与挑战模式的被弹和录像规则', ['th16mp_01.rpy']],
+  ]) test(`th16 ${count}P | ${label}`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
   }, () => {
     const directory = mkdtempSync(resolve(tmpdir(), 'th16mp-'));
     try {
       mkdirSync(resolve(directory, 'replay'));
-      assert.equal(execFileSync(harness, ['coop-session', dat, String(count), directory], {encoding: 'utf8'}).trim(), 'ok');
-      assert.deepEqual(readdirSync(resolve(directory, 'replay')).sort(), ['th16mp_01.rpy', 'th16mp_02.rpy']);
+      assert.equal(execFileSync(harness, [command, dat, String(count), directory], {encoding: 'utf8'}).trim(), 'ok');
+      assert.deepEqual(readdirSync(resolve(directory, 'replay')).sort(), slots);
     } finally {
       rmSync(directory, {recursive: true, force: true});
     }
