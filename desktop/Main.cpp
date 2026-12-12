@@ -311,7 +311,7 @@ int run(const Options& options) {
         }
         const u32 pad = benchmark || lost_focus
                             ? 0
-                            : eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.raw_pad_buttons);
+                            : eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.pad_layout, app.raw_pad_buttons);
         input.update(keyboard_keys(keys) | pad);
         const i32 stage = replay_stage_number(app);
         const u32 cursor = app.replay_consumed;
