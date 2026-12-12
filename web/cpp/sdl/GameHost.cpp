@@ -6,7 +6,7 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
-#if defined(__ANDROID__) || defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __ANDROID__
@@ -144,7 +144,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
-#if defined(__ANDROID__) || defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
         if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifdef __ANDROID__
