@@ -4,6 +4,8 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/data/native_input.dart';
+import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
 void main() {
@@ -28,12 +30,31 @@ void main() {
     userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
     replayPath: null,
     preferences: {'bgmVolume': music, 'sfxVolume': 100, 'touchEnabled': true},
-    keyboard: {},
+    keyboard: nativeKeyboardBindings({'KeyW': 'ArrowUp'}, null),
     touch: touch,
     locale: 'zh-CN',
     density: 3,
     onPreferencesChanged: save,
   );
+
+  test('local duel claims diagonals before general aliases', () async {
+    final duel = (await LocalDuelStore(KeyValueStore()).load()).toggle(true);
+    const keys = {'KeyR': 'KeyZ'};
+    expect(nativeKeyboardBindings(keys, duel.toggle(false)), '0 1 21 29 0 0');
+    final config = nativeKeyboardBindings(
+      keys,
+      duel,
+    ).split(' ').map(int.parse).toList();
+    expect(config.first, 1);
+    expect(config.length, 2 + config[1] * 4);
+    final rows = {
+      for (var i = 2; i < config.length; i += 4)
+        config[i]: config.sublist(i + 1, i + 4),
+    };
+    expect(rows[21], [0, 0x50, 0]); // R is up + left.
+    expect(rows[29], [0, 1, 0]); // Z is shoot.
+    expect(rows.values.any((row) => row.last != 0), isTrue);
+  });
 
   test('launch selects the current game function key', () async {
     final sent = <Map>[];
@@ -45,7 +66,11 @@ void main() {
     for (final game in ['th11', 'th128', 'th10']) {
       expect(await launch(game: game), isTrue);
     }
-    expect(sent[0]['functionKey'], {'keyCode': 67, 'label': 'C', 'hold': false});
+    expect(sent[0]['functionKey'], {
+      'keyCode': 67,
+      'label': 'C',
+      'hold': false,
+    });
     expect(sent[1]['functionKey'], {'keyCode': 90, 'label': 'Z', 'hold': true});
     expect(sent[2].containsKey('functionKey'), isFalse);
   });
@@ -64,6 +89,7 @@ void main() {
       expect(values['game'], 'th09');
       expect(values['dataPath'], endsWith('/th09.data'));
       expect((values['touch'] as Map)['enabled'], isTrue);
+      expect(values['keyboard'], '0 1 26 82 0 0');
       expect((values['touch'] as Map)['profiles'].keys, [
         'portrait',
         'landscape',

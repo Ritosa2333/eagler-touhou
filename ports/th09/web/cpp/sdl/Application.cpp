@@ -46,6 +46,7 @@
 #include <iterator>
 #include <optional>
 #include "../../../portable/input/TouchController.hpp"
+#include <eagler/input/LauncherKeyboard.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -107,8 +108,8 @@ EM_JS(int, th09_keyboard_gamepad_dpad, (), {
 #else
 #define TH09_EXPORT(name)
 static int th09_browser_keyboard() { return 0; }
-static void th09_reset_browser_keyboard() {}
-static int th09_local_keyboard(int) { return -1; }
+static void th09_reset_browser_keyboard() { eagler::input::Keyboard().Clear(); }
+static int th09_local_keyboard(int seat) { return eagler::input::Keyboard().Local(seat); }
 static int th09_keyboard_gamepad_dpad() { return 0; }
 static void th09_browser_frame(int, double) {}
 static void th09_network_result() {}
@@ -872,9 +873,6 @@ bool deferred_recovery_active(){
 }
 struct Key {
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
-#ifndef __EMSCRIPTEN__
-    bool pressed=false;
-#endif
 };
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
@@ -936,17 +934,12 @@ void collect_input_events(){
         const bool consumed = Th09Overlay::HandleEvent(e);
         if (focused != Th09Overlay::CapturesKeyboard()) {
             clear_inputs();
-            for (auto &key : keyboard_map) key.pressed = false;
         }
         if (consumed) continue;
 #endif
 #ifndef __EMSCRIPTEN__
         if (desktop_close_event(e.type)) desktop_quit_requested = true;
-        if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST)
-            for (auto& key : keyboard_map) key.pressed = false;
-        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat)
-            for (auto& key : keyboard_map)
-                if (key.native == e.key.scancode) key.pressed = true;
+        eagler::input::Keyboard().Handle(e);
 #endif
         if(e.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(e.gdevice.which);else if(e.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==e.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}}
 }
@@ -962,26 +955,19 @@ void sample_keys(u16 (&out)[3]){
         touchControls.joystickX*32767.f,touchControls.joystickY*32767.f);
 #endif
     for(unsigned seat=0;seat<2;++seat)launcher_gamepad[seat]=eagler::input::BrowserGamepadState(seat);
+    bool captured = false;
+#if TH09_NATIVE_OVERLAY
+    captured = Th09Overlay::CapturesKeyboard();
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
+    captured = captured || eagler::overlay::RoomChatCapturesKeyboard();
+#endif
+    const auto* physical = eagler::input::GameplayKeys(captured || th09_browser_keyboard());
     int local_keyboard[2];u16 local_keys[2]{};
     for(unsigned seat=0;seat<2;++seat){local_keyboard[seat]=th09_local_keyboard(seat);if(local_keyboard[seat]>=0){bool mapped[256]{};eagler::input::ApplyGamepadVirtualKeys(mapped,local_keyboard[seat]);local_keys[seat]=keyboard_input(mapped,2);}}
     bool keys[256]{};
-    const auto* physical=th09_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
-#if TH09_NATIVE_OVERLAY
-    if (Th09Overlay::CapturesKeyboard()) physical = nullptr;
-#endif
-#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
-    if (eagler::overlay::RoomChatCapturesKeyboard()) physical = nullptr;
-#endif
-    for (auto& key : keyboard_map) {
-        bool down = key.hosted || (physical && key.native != SDL_SCANCODE_UNKNOWN && physical[key.native]);
-#ifndef __EMSCRIPTEN__
-        // SDL's current key state loses strokes released before the next game tick.
-        down = down || key.pressed;
-        key.pressed = false;
-#endif
-#ifdef EAGLER_NATIVE_TOUCH
-        down=down&&eagler::touch::KeyAllowed(key.native);
-#endif
+    for (const auto& key : keyboard_map) {
+        const bool down = !captured && (key.hosted || (physical && key.native != SDL_SCANCODE_UNKNOWN && physical[key.native]));
         if (!down) continue;
         if(key.vk)keys[key.vk]=true;
         if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;
@@ -2327,7 +2313,7 @@ static bool apply_native_spectator_packet(const std::vector<u8>& packet, bool& d
 
 static u16 desktop_motion_held_keys(){
     bool keys[256]{};
-    const auto* physical=SDL_GetKeyboardState(nullptr);
+    const auto* physical=eagler::input::Keyboard().Sample(SDL_GetKeyboardState(nullptr),true);
     for(const auto& key:keyboard_map){
         if(key.native==SDL_SCANCODE_UNKNOWN||!physical[key.native])continue;
         if(key.vk)keys[key.vk]=true;
@@ -2384,6 +2370,9 @@ static void present_motion_midpoint(){
     if(!player||suspended||!SDL_GetKeyboardFocus()||gestures.active())return;
 #if TH09_NATIVE_OVERLAY
     if(Th09Overlay::CapturesKeyboard())return;
+#endif
+#if TH09_NATIVE_ROOM
+    if(eagler::overlay::RoomChatCapturesKeyboard())return;
 #endif
     // With a negotiated input delay, extrapolate the last simulated direction.
     // A fresh key press still enters the match through the delayed input queue.

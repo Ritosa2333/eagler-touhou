@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 #include <SDL3/SDL_timer.h>
+#include <eagler/input/LauncherKeyboard.hpp>
 
 namespace th08::desktop {
 struct TickTiming {
@@ -50,7 +51,7 @@ void th08_midi_event(int operation, const unsigned char* data, unsigned size, un
 
 // Desktop counterparts of the browser frame/input services used by the SDL host.
 inline int th08_browser_keyboard(){return 0;}
-inline void th08_reset_browser_keyboard(){}
+inline void th08_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
 inline int th08_frame_ready(){return 1;}
 inline int th08_keyboard_gamepad_dpad(){return 0;}
 int th08_limit_presentation_to_60();

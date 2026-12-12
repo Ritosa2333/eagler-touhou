@@ -33,6 +33,7 @@
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "TouchHost.hpp"
 #endif
+#include <eagler/input/LauncherKeyboard.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
@@ -54,7 +55,7 @@ EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks), { M
 EM_JS(int, th11_limit_presentation_to_60, (), { return Module["eaglerOptions"]?.limitPresentationTo60 ? 1 : 0; });
 #else
 static bool th11_browser_keyboard(){return false;}
-static void th11_reset_browser_keyboard(){}
+static void th11_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
 static bool th11_limit_presentation_to_60(){return th11::desktop::options().limit;}
 #endif
 #include <vector>
@@ -486,6 +487,7 @@ bool sample_and_tick(){
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
+        eagler::input::Keyboard().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch_event))continue;
@@ -503,11 +505,11 @@ bool sample_and_tick(){
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
-    bool keys[256]{};std::array<u8,256> scans{};const auto* physical=th11_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    bool keys[256]{};std::array<u8,256> scans{};const auto* physical=eagler::input::GameplayKeys(th11_browser_keyboard());
     for(const auto& k:keyboard_map){
         bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
 #ifdef EAGLER_NATIVE_TOUCH
-        down=(down&&eagler::touch::KeyAllowed(k.native))||eagler::touch::KeyDown(k.vk);
+        down=down||eagler::touch::KeyDown(k.vk);
 #endif
         if(!down)continue;
         if(k.scan<256)scans[k.scan]=128;

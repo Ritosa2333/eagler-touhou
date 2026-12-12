@@ -18,7 +18,7 @@ class NativeGameSession {
     required String userDataPath,
     required String? replayPath,
     required Map<String, Object> preferences,
-    required Map<String, String> keyboard,
+    required String keyboard,
     required TouchConfiguration touch,
     required String locale,
     required double density,
@@ -31,7 +31,7 @@ class NativeGameSession {
       'userDataPath': userDataPath,
       'replayPath': replayPath,
       'preferences': preferences,
-      if (roomStart != null) 'roomStart': roomStart,
+      'roomStart': ?roomStart,
     };
     final effectivePreferences = {...preferences};
     final recovered = await _channel.invokeMapMethod<String, Object?>(

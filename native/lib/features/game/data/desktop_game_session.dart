@@ -73,6 +73,7 @@ class DesktopGameSession {
     required String userDataPath,
     required Map<String, Object> preferences,
     required String locale,
+    required String keyboard,
     String? replayPath,
     Map<String, Object>? roomStart,
   }) async {
@@ -103,12 +104,13 @@ class DesktopGameSession {
           room: roomStart != null,
         ),
         workingDirectory: saves.path,
-        environment: Platform.isWindows
-            ? {
-                'SDL_EGL_LIBRARY': '${entry.parent.path}/libEGL.dll',
-                'SDL_OPENGL_ES_LIBRARY': '${entry.parent.path}/libGLESv2.dll',
-              }
-            : null,
+        environment: {
+          'EAGLER_KEYBOARD': keyboard,
+          if (Platform.isWindows) ...{
+            'SDL_EGL_LIBRARY': '${entry.parent.path}/libEGL.dll',
+            'SDL_OPENGL_ES_LIBRARY': '${entry.parent.path}/libGLESv2.dll',
+          },
+        },
       );
       if (roomStart == null) {
         final output = process.stdout.drain<void>();
@@ -116,8 +118,9 @@ class DesktopGameSession {
         await process.stdin.close();
         final code = await process.exitCode;
         await Future.wait([output, errors]);
-        if (code != 0)
+        if (code != 0) {
           throw PlatformException(code: 'game_failed', details: code);
+        }
         return true;
       }
       var exited = false;
@@ -168,8 +171,9 @@ class DesktopGameSession {
         process.stdin.close().then<void>((_) {}, onError: (Object _) {}),
       );
       await Future.wait<void>([read, stderr, inputEnded]);
-      if (code != 0)
+      if (code != 0) {
         throw PlatformException(code: 'game_failed', details: code);
+      }
       return true;
     } on ProcessException catch (error) {
       throw PlatformException(

@@ -93,6 +93,7 @@ void main() {
           dataPath: 'game.dat',
           userDataPath: root.path,
           preferences: {},
+          keyboard: '',
           locale: 'en',
           roomStart: {},
         ),

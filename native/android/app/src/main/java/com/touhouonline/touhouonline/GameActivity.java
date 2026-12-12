@@ -118,6 +118,7 @@ public final class GameActivity extends SDLActivity {
                 android.system.Os.setenv("SSL_CERT_FILE", launch.getString("caBundle"), true);
             }
             JSONObject capabilities = runtime.launch();
+            android.system.Os.setenv("EAGLER_KEYBOARD", launch.optString("keyboard", ""), true);
             JSONObject preferences = launch.getJSONObject("preferences");
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             JSONObject replay = capabilities.optJSONObject("replay");

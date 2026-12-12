@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 
 import 'package:touhouonline/features/library/presentation/game_play_history.dart';
@@ -181,9 +182,11 @@ class NativeGameRuntime implements GameLauncher {
     }
     final language =
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
+    final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     if (_isDesktop) {
       final started = await (desktop ?? DesktopGameSession()).launch(
         game: game,
+        keyboard: keyboard,
         multiplayer: multiplayer,
         preferences: preferences.values,
         locale: language,
@@ -208,7 +211,7 @@ class NativeGameRuntime implements GameLauncher {
       replayPath: replayPath,
       roomStart: roomStart,
       preferences: preferences.values,
-      keyboard: keyboardAliases,
+      keyboard: keyboard,
       touch: touch,
       locale: language,
       density: PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,
