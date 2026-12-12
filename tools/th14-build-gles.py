@@ -77,6 +77,7 @@ def main():
                'NetplaySession', 'SessionChannel')
     sources += sorted((cpp / 'multiplayer').glob('*.cpp'))
     sources.append(common / 'platform/web/netplay/BrowserPeerTransport.cpp')
+    common_files.append(common / 'platform/web/netplay/BrowserPeerBridge.inc')
     sources += [common / 'core/netplay' / (name + '.cpp') for name in netplay]
     tracked.update(p for p in sources if p.is_relative_to(repo))
     common_files += [p for p in sources if p.is_relative_to(common)]
