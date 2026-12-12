@@ -1,9 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {resolve} from 'node:path';
 import {core,oracle,memory,report,root} from './helpers.mjs';import {animationOracle} from './anm-oracle.mjs';
-import {normalizeAnimation,firstDifference} from './shot-oracle.mjs';
+import {normalizeAnimation,firstDifference,useRetailShotPrecision} from './shot-oracle.mjs';
 test('TH11 complete player frame orchestration follows the original lifecycle and shot order',async()=>{
  const c=await core(),m=await oracle(),o=animationOracle(m);let frames=0,states=0,animations=0,shots=0,scenarios=0,events=[],special=0;
+ useRetailShotPrecision(m);
  const dv=()=>new DataView(c.memory.buffer),put=(p,v)=>dv().setInt32(p,v,true),flt=(p,v)=>dv().setFloat32(p,v,true),read=p=>dv().getUint32(p,true);
  const stack=n=>m.u32(m.reg('ESP')+n*4),vec=p=>[m.u32(p),m.u32(p+4),m.u32(p+8)],hook=(address,name,fn,n=0)=>m.replace(address,name,()=>{events.push(...fn());return 0;},n);
  hook(0x44a260,'shot sound output',()=>[1,m.reg('EDI'),stack(1)],1);hook(0x44a1e0,'player sound output',()=>[2,m.reg('ESI')]);
