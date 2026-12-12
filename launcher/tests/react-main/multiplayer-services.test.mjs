@@ -525,6 +525,43 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+test('th02 accepts the legacy room cap but only launches delay-only matches', async () => {
+  for (const legacy of [true, false]) {
+    const f = roomFixture();
+    try {
+      f.service.enterRoom('th02mp', '1234', true);
+      await flush();
+      const socket = f.sockets[0], id = f.identity.lobbyClientId('th02mp');
+      socket.open();
+      const state = roomState(id, {
+        ...(legacy ? {predictionLimit: 6, adonisMode: 0} : {predictionLimit: 0, adonisMode: 1, rapidFire: false}),
+        timingChoice: 'auto',
+        seats: [{clientId: id, name: 'A', loadout: 0, ready: true}, {clientId: 'guest12345', name: 'B', loadout: 1, ready: true}],
+      });
+      const update = patch => socket.message({type: 'state', room: {...state, ...patch}});
+      update({predictionLimit: 8});
+      assert.equal(f.service.getSnapshot().room.synced, false);
+      update({});
+      const {room, rollbackEnabled} = f.service.getSnapshot();
+      assert.equal(room.synced, true);
+      assert.equal(room.rapidFire, legacy);
+      assert.equal(rollbackEnabled, false);
+      f.service.start();
+      const start = socket.sent.findLast(m => m.type === 'start');
+      assert.equal(start.adonisMode, 1);
+      assert.equal(start.predictionLimit, undefined);
+      update({phase: 'running', startSerial: 1, adonisMode: 0});
+      assert.equal(f.service.getSnapshot().room.phase, 'lobby');
+      socket.message({type: 'start', serial: 1, room: {...state, phase: 'starting', startSerial: 1, adonisMode: 1}});
+      await flush();
+      const options = f.events.findLast(([kind]) => kind === 'launch')[1].runtimeOptions;
+      assert.equal(options.netplayAdonisMode, 1);
+      assert.equal(options.netplayPredictionLimit, 0);
+    } finally {
+      f.service.dispose();
+    }
+  }
+});
 async function joinedRoom(extra = {}) {
   const fixture = roomFixture(extra);
   fixture.service.enterRoom('th06mp', '1234', true);

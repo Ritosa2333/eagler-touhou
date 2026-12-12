@@ -514,6 +514,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function applySnapshot(value: unknown) {
     const config = policy();
     if (!room || !config) return;
+    // Older th02 rooms advertise their rollback cap even in delay-only mode.
+    // Keep the mode check below so an actual rollback match cannot launch.
+    const source = record(value);
+    if (product === 'th02mp' && source?.predictionLimit === 6 && source.rapidFire === undefined)
+      value = {...source, predictionLimit: 0};
     const normalized = normalizeMultiplayerLobbySnapshot(value, {
       localClientId: clientId,
       playerCounts: config.playerCounts,
@@ -532,7 +537,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && normalized.adonisMode !== 1;
     }
     Object.assign(room, normalized, {
-      roomName: normalizeRoomName(record(value)?.roomName),
+      roomName: normalizeRoomName(source?.roomName),
       restartVoteDeadline: normalized.restartVote ? Date.now() + normalized.restartVote.remainingMs : undefined,
       synced: true,
       connection: 'connected',
@@ -1409,7 +1414,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       inputDelay: timing.runtimeTiming ? 0 : inputDelay,
       adonisMode,
       ...(measured ? { inputDelayAuto: automatic, predictionReserve: 2 } : {}),
-      ...(!timingPolicy.rollback || timing.sendPredictionLimit != null
+      // Both th02 Relay generations accept delay-only starts with their default cap.
+      ...((!timingPolicy.rollback && product !== 'th02mp') || timing.sendPredictionLimit != null
         ? { predictionLimit: timingPolicy.predictionLimit }
         : {}),
     });
