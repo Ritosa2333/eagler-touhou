@@ -89,6 +89,8 @@ Relay 维护房间成员、座位、准备、开局、观战和结算状态。We
 
 本地 Web 生产构建以实际 DATA 和 Wasm 验过 th09、th10 开房、实战、大厅和局内双向自由文字。两作均验过正常退出和游戏文档中断后回到原座位，并在回房后继续发言。当前 Web 局内仍使用原有界面。
 
+Web 首次打开邀请时，按路由已确认的地址恢复房间，避开补齐浏览器返回历史时的临时地址。结算或换局时清掉旧暂停浮层。th128 的本地合作版已验过双人开局、重开、观战中途加入、回放和原房间返回，观众和玩家保存的录像一致。[验证入口](../../ports/th128-mp/README.md#测试入口)
+
 th06、th07、th075、th08、th11、th12、th13、th14、th15、th17 已接入同一套 Web 交接。十作均验过实战、游戏接手连接、正常退出及文档中断后的原座位恢复。th06、th075、th12、th13 通过 ZIP 导入，其余使用 DATA。th075 用正式大厅生成的六位房号开局，正常退出与文档中断后均能在原房间继续发言。th13 在测试版入口验收，主动回房关闭正在运行的对局，正常结算沿既有末尾状态发布路径。th12、th15 的网页构建显式选择共用房间协议和浏览器传输。
 
 已接入统一原生准备的入口采用这条链路：选择本机包 → 校验产品、架构、入口和文件 → 取得本机兼容身份 → Ready/Start 与游戏握手 → 加载资源 → 帧零准入 → 实战。接入范围见[进度表](#当前问题与进度)。Web 沿现有 Runtime 清单、托管配置和单线程 Wasm 启动。[准备职责](#运行包身份与兼容版本)
@@ -112,7 +114,9 @@ th10 两版的原生录像入口沿用 Web 的标题就绪条件。读取前以 
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
-P0 的运行库目录由 Gradle、CMake 和安装后的宿主共用。Android 启动参数按运行库能力生成。房间模式使用统一参数，th09 的现有命令行兼容入口仍可用。th10 的触控回执沿用旧目录。接入 th11 时用同一条构建和启动路径验证接入成本。[目录和接入](../../common/android/README.md)
+运行库目录由 Gradle、CMake 和安装后的宿主共用，Flutter 从中生成可用设置。房间模式使用统一参数，th10 触控回执沿用旧目录。[目录和接入](../../common/android/README.md)
+
+th11 单人版已通过 arm64 独立构建和五库合包链接。接入改动集中在登记、作品宿主和资源适配，复用启动器、生命周期与触控。th08、th11 从 Android 合并码表读取 CP932，其他宿主用单表。实机启动与恢复另验。
 
 四库 arm64 APK 已通过安装验证。Android 11 上，th08 锁 60 Hz 在一面切出后恢复，th09 锁 60 Hz 与 th10 请求 90 Hz 在标题熄屏后恢复。三作均重建 Surface，在原进程恢复绘制并正常返回启动器。多人局中恢复、系统回收及实际显示间隔仍需独立验收。
 
@@ -122,7 +126,7 @@ Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf
 
 刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
 
-Android 关闭同步时，th08、th10 和 th10mp 共用合成期限调度。th09 沿用回滚时钟的相位校正，避免重复等待。高刷新率和取消垂直同步分别设置。[启动与呈现](../../common/android/README.md)
+Android 关闭同步时，th08、th10、th10mp 和 th11 共用合成期限调度。th09 沿用回滚时钟的相位校正，避免重复等待。高刷新率和取消垂直同步分别设置。[启动与呈现](../../common/android/README.md)
 
 TYH212U 上，th10 在 60、90 Hz 均测得低于同机 osu! 对照的输入延迟，60 Hz 跨次启动仍可能多等一个刷新周期。该机已验证短时连续拖动和三次后台恢复，恢复后仍偶见长帧。其他作品和机型待实测。[旧机触控与恢复记录](../../archive/android-input-latency-20261210/tyh-sampling/README.md) | [同机输入对照](../../archive/android-input-latency-20261210/osu-comparison/README.md) | [输入测量与候选代价](../../archive/android-input-latency-20261210/README.md) | [非同步实验与 Swappy 归档](../../archive/android-unsynchronized-20261208/README.md)
 
