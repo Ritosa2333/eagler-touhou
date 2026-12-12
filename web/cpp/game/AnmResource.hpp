@@ -39,5 +39,6 @@ public:
     std::vector<AnmSprite> sprites;
     std::vector<AnmScript> scripts;
     bool open(const u8* bytes,u32 size);
+    bool use_ascii_layout(const AnmResource& detailed);
 };
 }

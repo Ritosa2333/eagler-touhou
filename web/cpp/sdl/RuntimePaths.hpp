@@ -11,12 +11,16 @@ inline std::string saves;
 inline std::string mapping;
 inline std::string gothic;
 inline std::string unifont;
+inline std::string language;
 #endif
 
 inline std::string asset(std::string_view file) {
 #ifdef __EMSCRIPTEN__
     return "/" + std::string(file);
 #else
+    constexpr std::string_view overlay = "thcrap/th15/";
+    if (!language.empty() && file.substr(0, overlay.size()) == overlay)
+        return language + "/" + std::string(file.substr(overlay.size()));
     return assets + "/" + std::string(file);
 #endif
 }
