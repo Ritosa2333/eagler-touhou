@@ -2,7 +2,7 @@
 
 Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品加载 SDL 与对应游戏库，回收后再启动下一局。资源、存档和偏好由启动器交接，窗口、输入、音频与 GL 生命周期归游戏宿主管理。
 
-默认 APK 构建 th10。当前合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
+默认 APK 构建 th10。五库合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp,th11`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
 接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。多人入口使用 `--room-json`，房间身份按实际打包的运行库校验。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
 
@@ -10,7 +10,7 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。
 
-启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 支持流式 OGG，th08、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
+启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 和 th11 支持流式 OGG，th08、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
 
 在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6 与 JDK 21。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 

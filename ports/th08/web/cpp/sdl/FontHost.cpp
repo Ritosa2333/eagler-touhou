@@ -1,5 +1,6 @@
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
+#include <eagler/text/Cp932Table.hpp>
 #ifdef TH_ENABLE_THCRAP
 #include "../game/Localization.hpp"
 #include <string>
@@ -68,17 +69,9 @@ void sdl_fonts_shutdown(){for(auto& face:faces)TTF_CloseFont(face.second);faces.
     if(started)TTF_Quit();started=false;}
 bool BrowserRuntime::native_fonts(){
     std::vector<u8> bytes;
-#ifdef __ANDROID__
-    // The launcher's shared table starts with CP932, followed by CP936.
-    constexpr unsigned cp932_size=65536*2;
-    if(!RuntimeHost::ReadFile("/fonts/codepages.bin",bytes)||bytes.size()!=2*cp932_size)
-        return SDL_SetError("Missing shared CP932/CP936 table");
-    bytes.resize(cp932_size);
-#else
-    if(!RuntimeHost::ReadFile("/fonts/cp932.bin",bytes))
-        return SDL_SetError("Missing CP932 table");
-#endif
-    if(!put_font(0,bytes.data(),bytes.size()))return SDL_SetError("Invalid CP932 table");
+    if(!RuntimeHost::ReadFile(eagler::text::cp932Path,bytes)||bytes.size()!=eagler::text::cp932FileBytes)
+        return SDL_SetError("Missing or invalid CP932 mapping");
+    if(!put_font(0,bytes.data(),eagler::text::cp932Bytes))return SDL_SetError("Invalid CP932 table");
     if(!RuntimeHost::ReadFile("/fonts/blend.bin",bytes)||!put_font(1,bytes.data(),bytes.size()))
         return SDL_SetError("Missing or invalid font blend table");
     return true;

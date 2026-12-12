@@ -16,6 +16,7 @@ public:
     void close();
     bool music(i32 track);bool music_file(const char*);void fade_music(i32 frames=240);void pause_music(bool);
     void resource_changed();
+    void set_master_volume(float music,float effects);
     void refresh_volume();bool update();void pump();void suspend(bool);
     bool mix(float*,u32 frames);
     void sound_stop(u32)override;void sound_position(u32,u32)override;

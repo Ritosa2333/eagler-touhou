@@ -18,6 +18,11 @@
     "th10mp": {
       "game": "th10", "target": "th10-mp", "room": "required",
       "launch": { "hitbox": true, "limit60": true, "vsync": true, "oggFull": true }
+    },
+    "th11": {
+      "game": "th11", "target": "th11", "room": "none",
+      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true,
+        "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     }
   }
 }

@@ -774,6 +774,14 @@
         "thprac",
         "languages"
       ],
+      "androidLaunch": {
+        "single": [
+          "practice",
+          "hitbox",
+          "limit60",
+          "vsync"
+        ]
+      },
       "languages": [
         {
           "id": "ja",
