@@ -9,6 +9,7 @@
 #ifndef __EMSCRIPTEN__
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
+#include <eagler/input/LauncherKeyboard.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
@@ -50,7 +51,7 @@ EM_JS(int, th10_keyboard_gamepad_dpad, (), {
 #else
 static int th10_browser_keyboard(){return 0;}
 static int th10_save_language_chinese(){return desktop::chinese_saves();}
-static void th10_reset_browser_keyboard(){}
+static void th10_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
 static int th10_keyboard_gamepad_dpad(){return 0;}
 #endif
 extern "C" {
@@ -86,9 +87,6 @@ void poll_controllers(InputSnapshot& input){for(u32 i=0;i<2;i++){auto* p=control
 }}
 struct Key {
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
-#ifndef __EMSCRIPTEN__
-    bool pressed=false;
-#endif
 };
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
@@ -146,6 +144,9 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
     sync_native_touch();
 #endif
+#ifdef __ANDROID__
+    bool backPressed=false;
+#endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch))continue;
@@ -154,15 +155,11 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-            SDL_ResetKeyboard();
-            for(auto& key:keyboard_map)key.pressed=false;
-        }
-        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
-            for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+        eagler::input::Keyboard().Handle(event);
 #ifdef __ANDROID__
         if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat)
-            for(auto& key:keyboard_map)if(key.vk==27)key.pressed=true;
+            backPressed=true;
 #endif
 #endif
 #ifdef TH_ENABLE_THPRAC
@@ -186,15 +183,11 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     }
     auto& snapshot=app->input.snapshot;std::memset(&snapshot,0,sizeof(snapshot));snapshot.focused=1;
-    const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    const bool* physical=eagler::input::GameplayKeys(th10_browser_keyboard());
     for(auto& k:keyboard_map){
         bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
-#ifndef __EMSCRIPTEN__
-        down=down||k.pressed;
-        k.pressed=false;
-#endif
-#ifdef EAGLER_NATIVE_TOUCH
-        down=down&&eagler::touch::KeyAllowed(k.native);
+#ifdef __ANDROID__
+        down=down||(k.vk==27&&backPressed);
 #endif
         if(down)key(snapshot,k.scan,k.vk);
     }
