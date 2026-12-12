@@ -106,6 +106,8 @@ bool NetplayRuntime::InitialInputsReady()const{
 bool NetplayRuntime::Pump(bool ready,bool capture_follows){
     if(!network_)return error_.empty();now_ms_=clock_us()/1000;
 #ifdef TH11_NATIVE_ROOM
+    // Missing input still needs the active player's recovery and pacing.
+    transport_.SetAdaptiveRouteActive(ready && CanStart() && !ReadOnly() && !retired_ && !local_results_);
     transport_.Pump();
 #endif
     if(spectator_&&!local_results_)return DrainSpectator();

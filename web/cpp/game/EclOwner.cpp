@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EclOwner.hpp"
 namespace th11 {
 // 0x45b610: argument reads precede the saved caller, including stack pops
@@ -39,7 +40,7 @@ void EclOwner::cancel_secondary_threads()noexcept{for(auto* n=threads.next;n;n=n
 void EclOwner::spawn_thread(i32 id,u32 skipped,EclServices& services){
     auto* context=static_cast<EclContext*>(services.allocate(sizeof(EclContext)));
     auto* node=static_cast<EclThread*>(services.allocate(sizeof(EclThread)));
-    if(!context||!node)__builtin_trap();
+    if(!context||!node)eagler::compiler::Trap();
     context->stack.top=context->stack.frame_base=0;context->thread_id=id;context->owner=this;context->time=0;context->instruction=nullptr;
     reinterpret_cast<u8*>(&context->difficulty)[0]=u8(active->difficulty);
     node->value=context;node->next=threads.next;node->previous=&threads;

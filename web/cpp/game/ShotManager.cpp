@@ -54,8 +54,11 @@ i32 ShotManager::spawn(const ShotSpec& spec,i32 firing_frame,const Vec3& origin)
     if(spec.angle>=1000&&spec.option){const float random=animations.script_rng.signed_unit();s.movement.angle=normalize_angle(float((double(random)*pi/12)+player.options[spec.option-1].angle));s.movement.speed=float(double(animations.script_rng.signed_unit())*2+spec.speed);}
     else s.movement.angle=normalize_angle(spec.angle>=995&&spec.option?player.options[spec.option-1].angle:spec.angle);
     s.movement.update_velocity();
-    s.movement.position.x=float(double(spec.offset.x)-s.movement.velocity.x+s.movement.position.x);
-    s.movement.position.y=float(double(spec.offset.y)-s.movement.velocity.y+s.movement.position.y);
+    // Retail rounds the offset subtraction before adding it to the shot origin.
+    const Vec2 offset{float(double(spec.offset.x)-s.movement.velocity.x),
+                      float(double(spec.offset.y)-s.movement.velocity.y)};
+    s.movement.position.x=float(double(s.movement.position.x)+offset.x);
+    s.movement.position.y=float(double(s.movement.position.y)+offset.y);
     auto* vm=animations.create(animation_resource,i32(spec.animation)+5,file_id,22);if(!vm){last_error=2;return -2;}s.animation=vm->id;
     if(vm->flags&0x8000000){vm->rotation.z=spec.angle;vm->flags|=4;}
     s.extra_animation=0;if(!on_spawn(s,firing_frame)){last_error=3;return -2;}

@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/compiler/Intrinsics.hpp>
 #include "Types.hpp"
 #include <array>
 namespace th11 {
@@ -22,7 +23,7 @@ template<u32 Capacity>struct ActiveSlotIndex {
         if(first>=Capacity)return Capacity;
         u32 word=first/32,bits=words[word]&(0xffffffffu<<(first%32));
         while(!bits){if(++word==words.size())return Capacity;bits=words[word];}
-        const u32 result=word*32+u32(__builtin_ctz(bits));return result<Capacity?result:Capacity;
+        const u32 result=word*32+u32(eagler::compiler::TrailingZeros32(bits));return result<Capacity?result:Capacity;
     }
 };
 // Escaped mutable references retain their original meaning across arbitrary
@@ -36,7 +37,7 @@ template<u32 Capacity>struct ExposedSlotIndex {
     }
     template<class Read>void refresh(ActiveSlotIndex<Capacity>& index,Read occupied)const{
         for(u32 word=0;word<words.size();++word){auto bits=words[word];
-            while(bits){const auto i=word*32+u32(__builtin_ctz(bits));index.set(i,occupied(i));bits&=bits-1;}
+            while(bits){const auto i=word*32+u32(eagler::compiler::TrailingZeros32(bits));index.set(i,occupied(i));bits&=bits-1;}
         }
     }
 };
