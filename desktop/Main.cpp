@@ -1,5 +1,6 @@
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/replay/Workspace.hpp>
 #include "Host.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
 #include "../web/cpp/platform/Application.hpp"
@@ -71,7 +72,7 @@ bool graphics_ok(){
 constexpr std::string_view replay_name="replay/th10_udeagler.rpy";
 struct Options {
     fs::path content,save,replay,frame_times,touch_config,archive;
-    u32 stage=1;
+    std::optional<unsigned> stage;
     bool limit=false,music=true,practice=true,chinese=false,pace_replay=false,always_hitbox=false,fullscreen=false;
     int locale=0;
     bool no_vsync=false,decode_full=false;
@@ -118,7 +119,7 @@ bool parse(int argc,char** argv){
         else if(name=="--save-language"&&(value=="jp"||value=="chs"))options.chinese=value=="chs";
         else if(name=="--stage"){
             const auto end=value.data()+value.size();
-            const auto number=std::from_chars(value.data(),end,options.stage);
+            const auto number=std::from_chars(value.data(),end,options.stage.emplace());
             if(number.ec!=std::errc{}||number.ptr!=end||options.stage<1||options.stage>7)return false;
         }else if(name=="--thprac-locale"&&(value=="chs"||value=="en"||value=="ja"))
             options.locale=value=="ja"?2:value=="en"?1:0;
@@ -226,15 +227,16 @@ int run_replay(Application& app){
         if(sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
     }
     const std::string path="/"+std::string(replay_name);
-    if(!eagler_replay_open(path.c_str(),options.stage)){
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
-        return 1;
-    }
     th10::browser::ReplayDocument document(app.files,0);
     constexpr std::string_view replay_directory="replay/";
     if(document.load(replay_name.substr(replay_directory.size()).data())||!document.value.info)return 1;
+    const auto start_stage=eagler::replay::SelectStage(options.stage,1,7,[&](unsigned n){return document.value.readers[n].stage;});
+    if(!start_stage||!eagler_replay_open(path.c_str(),*start_stage)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",start_stage?eagler_replay_error():"Replay stage unavailable");
+        return 1;
+    }
     unsigned expected_stages=0;
-    for(u32 stage=options.stage;stage<8;++stage)
+    for(u32 stage=*start_stage;stage<8;++stage)
         if(document.value.readers[stage].stage)expected_stages|=1u<<stage;
     const auto& recorded=*document.value.info;
     const auto expected_score=std::int64_t(recorded.score)*10+recorded.score_units;
