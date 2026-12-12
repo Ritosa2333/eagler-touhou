@@ -1,5 +1,5 @@
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
-#include "../src/netplay/NativePeerTransport.hpp"
+#include "NativePeerTransport.hpp"
 #include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 

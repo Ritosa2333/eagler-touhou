@@ -23,7 +23,7 @@ export async function printPC98Inputs({port, game}) {
   await visit(resolve(port,'../../common/pc98'),'../../common/pc98');
   inputs.push('../../common/include/eagler/netplay/NetplayCore.hpp',
     '../../common/include/eagler/netplay/NetplayProtocol.hpp',
-    '../../common/src/netplay/NetplayCore.cpp', '../../common/src/netplay/NetplayProtocol.cpp',
+    '../../common/core/netplay/NetplayCore.cpp', '../../common/core/netplay/NetplayProtocol.cpp',
     '../../common/tests/fixtures/include/netplay/NetplayProtocolConfig.hpp',
     '../../tools/build/pc98-rollback.mjs');
   if(game!=='th01'){

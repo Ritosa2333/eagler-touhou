@@ -16,7 +16,7 @@ for replay_variant in ordinary multiplayer; do
   if [[ "$replay_variant" == multiplayer ]]; then
     replay_flags+=(-DTH_ENABLE_MULTIPLAYER_GAMEPLAY -DTH_ENABLE_NETPLAY)
     replay_sources+=(src/netplay/NetplaySideEffects.cpp
-      ../../common/src/netplay/NetplayInput.cpp)
+      ../../common/core/netplay/NetplayInput.cpp)
   fi
   "$CXX" -std=c++20 -O2 -flto "${replay_flags[@]}" -Isrc \
     -I../../common/include -Ivendored/SDL/include \
@@ -30,21 +30,21 @@ python3 audit/source-contracts/texture-binding-contract-test.py
 
 "$CXX" -std=c++20 -Isrc -I../../common/include \
   tests/netplay-core-test.cpp \
-  ../../common/src/netplay/NetplayCore.cpp \
-  ../../common/src/netplay/NetplayProtocol.cpp \
-  ../../common/src/netplay/NetplaySession.cpp \
+  ../../common/core/netplay/NetplayCore.cpp \
+  ../../common/core/netplay/NetplayProtocol.cpp \
+  ../../common/core/netplay/NetplaySession.cpp \
   -o "$OUT/netplay-core-test"
 "$OUT/netplay-core-test"
 
 "$CXX" -std=c++20 -Isrc -I../../common/include \
   tests/rollback-journal-test.cpp \
-  ../../common/src/netplay/RollbackJournal.cpp \
+  ../../common/core/netplay/RollbackJournal.cpp \
   -o "$OUT/rollback-journal-test"
 "$OUT/rollback-journal-test"
 
 "$CXX" -std=c++20 -DTH_ENABLE_MULTIPLAYER_GAMEPLAY -Isrc \
   -I../../common/include -Ivendored/SDL/include \
-  tests/netplay-input-test.cpp ../../common/src/netplay/NetplayInput.cpp \
+  tests/netplay-input-test.cpp ../../common/core/netplay/NetplayInput.cpp \
   -o "$OUT/netplay-input-test"
 "$OUT/netplay-input-test"
 

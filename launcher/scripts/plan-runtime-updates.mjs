@@ -36,7 +36,10 @@ const shared = paths.filter(path => sourcePath(path) && (
 // Some ports pull it through globbed native sources, so reference tracing alone
 // misses them; netplay changes must invalidate every declared multiplayer build.
 const netplaySharedChanged = paths.some(path => sourcePath(path) && (
-  path.startsWith("common/src/netplay/") ||
+  path.startsWith("common/core/netplay/") ||
+  path.startsWith("common/platform/web/netplay/") ||
+  path === "common/platform/JournalMemory.hpp" ||
+  path.startsWith("common/transport/websocket/WebSocketTransport.") ||
   path.startsWith("common/include/eagler/netplay/") ||
   path === "common/browser/adaptive-peer-route.mjs" ||
   path === "common/tools/sync-adaptive-peer-route.mjs"

@@ -10,7 +10,7 @@ const out=resolve(root,'artifacts/multiplayer-native');mkdirSync(out,{recursive:
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
 const all=walk(resolve(root,'web/cpp/game'));
 const common=resolve(root,'../../common');
-const sources=[...all.filter(p=>p.endsWith('.cpp')),resolve(common,'src/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'native-gameplay.cpp')];
+const sources=[...all.filter(p=>p.endsWith('.cpp')),resolve(common,'core/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'native-gameplay.cpp')];
 const headers=[...all.filter(p=>/\.(hpp|inc)$/.test(p)),...walk(resolve(root,'portable/sdl')).filter(p=>p.endsWith('.hpp')),...walk(import.meta.dirname).filter(p=>p.endsWith('.hpp')&&basename(p).startsWith('native-'))];
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const flags=['--target=wasm32-wasip1','-std=c++17','-O1','-g0','-DTH11_MULTIPLAYER=1','-I'+resolve(common,'include'),'-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti'];

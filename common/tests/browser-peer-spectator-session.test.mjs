@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const source=readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 function embedded(name,args,context){const at=source.indexOf(', '+name+','),start=source.indexOf('{',at),end=source.indexOf('\n});',start);assert(at>=0&&end>start);return runInNewContext('('+args+')=>'+source.slice(start,end+2),context);}
 const sockets=[];class Socket{static OPEN=1;static CONNECTING=0;static CLOSING=2;readyState=1;sent=[];constructor(){sockets.push(this);}send(b){this.sent.push(b);}close(){this.readyState=3;}}
 const heap=new Uint8Array(1024);heap.set(new TextEncoder().encode('wss://example.test/room'),0);heap.set(new TextEncoder().encode('th06'),100);heap.set(new TextEncoder().encode('observer_123'),120);

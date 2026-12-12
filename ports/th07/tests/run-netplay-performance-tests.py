@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent.parent / "tools/build"))
 from emscripten_sdk import cpp_command
 COMMON = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT.parent.parent / "common"))
-COMMON_CORE = str(COMMON / "src/netplay/NetplayCore.cpp")
-COMMON_PROTOCOL = str(COMMON / "src/netplay/NetplayProtocol.cpp")
-COMMON_JOURNAL = str(COMMON / "src/netplay/RollbackJournal.cpp")
-COMMON_INPUT = str(COMMON / "src/netplay/NetplayInput.cpp")
+COMMON_CORE = str(COMMON / "core/netplay/NetplayCore.cpp")
+COMMON_PROTOCOL = str(COMMON / "core/netplay/NetplayProtocol.cpp")
+COMMON_JOURNAL = str(COMMON / "core/netplay/RollbackJournal.cpp")
+COMMON_INPUT = str(COMMON / "core/netplay/NetplayInput.cpp")
 CASES = {
     "dormant-bullet": ["tests/dormant-bullet-snapshot-test.cpp"],
     "partitioned-pool": ["tests/partitioned-pool-journal-test.cpp"],
@@ -42,7 +42,7 @@ CASES = {
     "frame-budget": ["tests/netplay-frame-budget-test.cpp"],
     "frame-advantage": ["tests/netplay-frame-advantage-test.cpp"],
     "netplay-core": ["tests/netplay-core-test.cpp", COMMON_CORE,
-                     COMMON_PROTOCOL, str(COMMON / "src/netplay/NetplaySession.cpp")],
+                     COMMON_PROTOCOL, str(COMMON / "core/netplay/NetplaySession.cpp")],
 }
 
 

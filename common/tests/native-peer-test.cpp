@@ -1,4 +1,4 @@
-#include "../src/netplay/NativePeerTransport.hpp"
+#include "NativePeerTransport.hpp"
 
 #include <array>
 #include <chrono>

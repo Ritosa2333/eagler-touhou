@@ -154,7 +154,7 @@ if(android_room_enabled)
     set(CURL_DIR "${android_room_sdk}/curl/lib/cmake/CURL")
     find_package(OpenSSL REQUIRED COMPONENTS Crypto SSL)
     eagler_add_native_room_dependencies("${CMAKE_CURRENT_SOURCE_DIR}/.." "${EAGLER_ANDROID_ROOM_DEPS}/libdatachannel")
-    add_library(eagler_android_room_host SHARED ../src/netplay/RoomHost.cpp)
+    add_library(eagler_android_room_host SHARED ../platform/native/netplay/RoomHost.cpp)
     target_include_directories(eagler_android_room_host PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
     # Both games call this layer directly. Include the complete public APIs and
     # link their transitive ENet, TLS, curl and WebSocket libraries once.

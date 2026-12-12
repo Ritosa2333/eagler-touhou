@@ -250,9 +250,10 @@ async function main() {
     ...fs.readdirSync(path.join(PORT, "web/cpp/multiplayer"))
       .filter((name) => name.endsWith(".cpp")).sort()
       .map((name) => path.join(PORT, "web/cpp/multiplayer", name)),
-    ...fs.readdirSync(path.join(REPO, "common/src/netplay"))
-      .filter((name) => name.endsWith(".cpp") && !/^(Native|DesktopSwarmTurn)/.test(name)).sort()
-      .map((name) => path.join(REPO, "common/src/netplay", name)),
+    path.join(REPO, "common/platform/web/netplay/BrowserPeerTransport.cpp"),
+    ...fs.readdirSync(path.join(REPO, "common/core/netplay"))
+      .filter((name) => name.endsWith(".cpp")).sort()
+      .map((name) => path.join(REPO, "common/core/netplay", name)),
     ...SDL_SOURCES,
     STUB_SOURCE,
   ];

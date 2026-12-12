@@ -87,7 +87,7 @@ if(EAGLER_BUILD_SDL_HOST)
             APPEND PROPERTY COMPILE_DEFINITIONS TH10_MP_CHAT_PREVIEW=1)
     endif()
     if(WIN32)
-        target_sources(th10-mp PRIVATE "${EAGLER_COMMON_ROOT}/src/netplay/RoomHost.cpp")
+        target_sources(th10-mp PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
         include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
         eagler_add_room_chat(th10-mp)
         add_custom_command(TARGET th10-mp POST_BUILD

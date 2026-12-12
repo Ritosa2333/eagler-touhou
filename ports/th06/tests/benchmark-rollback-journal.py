@@ -47,8 +47,12 @@ def main() -> int:
                 return git("show", f"{revision}:{path}")
             common = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT.parent.parent / "common"))
             current = common / ("include/eagler/netplay/RollbackJournal.hpp" if name == "hpp"
-                                else "src/netplay/RollbackJournal.cpp")
-            return current.read_text(encoding="utf-8")
+                                else "core/netplay/RollbackJournal.cpp")
+            source = current.read_text(encoding="utf-8")
+            # The standalone benchmark concatenates this source in a temporary
+            # directory, so resolve private includes against their owner.
+            return source.replace('"../../platform/JournalMemory.hpp"',
+                                  f'"{(common / "platform/JournalMemory.hpp").resolve().as_posix()}"')
         journal_cpp = read("cpp").replace('#include "RollbackJournal.hpp"', '')
         journal_cpp = journal_cpp.replace('#include <eagler/netplay/RollbackJournal.hpp>', '')
         sources[label] = (read("hpp").replace("#pragma once", "") + "\n" +

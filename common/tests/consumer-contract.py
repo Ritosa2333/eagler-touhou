@@ -162,15 +162,15 @@ def main() -> None:
     for relative in (
         "CMakeLists.txt",
         "include/eagler/netplay/NetplayProtocol.hpp",
-        "src/netplay/NetplayProtocol.cpp",
+        "core/netplay/NetplayProtocol.cpp",
         "include/eagler/netplay/NetplayCore.hpp",
-        "src/netplay/NetplayCore.cpp",
+        "core/netplay/NetplayCore.cpp",
         "include/eagler/netplay/NetplaySession.hpp",
-        "src/netplay/NetplaySession.cpp",
+        "core/netplay/NetplaySession.cpp",
         "include/eagler/netplay/WebSocketTransport.hpp",
-        "src/netplay/WebSocketTransport.cpp",
+        "transport/websocket/WebSocketTransport.cpp",
         "include/eagler/netplay/BrowserPeerTransport.hpp",
-        "src/netplay/BrowserPeerTransport.cpp",
+        "platform/web/netplay/BrowserPeerTransport.cpp",
         "include/eagler/netplay/ConfirmedInputWatchdog.hpp",
         "include/eagler/netplay/DirectTouchEquivalence.hpp",
         "include/eagler/netplay/FrameAdvantageWindow.hpp",
@@ -178,7 +178,7 @@ def main() -> None:
         "include/eagler/netplay/FramePacingPolicy.hpp",
         "include/eagler/netplay/InputRepairBudget.hpp",
         "include/eagler/netplay/NetplayInput.hpp",
-        "src/netplay/NetplayInput.cpp",
+        "core/netplay/NetplayInput.cpp",
         "testkit/rtc-input-impairment.cjs",
         "cmake/EaglerCommon.cmake",
     ):
@@ -190,7 +190,7 @@ def main() -> None:
         "common netplay component target is missing",
     )
     require(
-        "eagler_netplay_library(browser_peer_transport src/netplay/BrowserPeerTransport.cpp)" in common_cmake,
+        "eagler_netplay_library(browser_peer_transport platform/web/netplay/BrowserPeerTransport.cpp)" in common_cmake,
         "common browser peer transport component target is missing",
     )
     require(

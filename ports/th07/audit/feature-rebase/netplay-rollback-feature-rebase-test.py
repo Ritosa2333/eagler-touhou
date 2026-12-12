@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMON = ROOT / "third_party" / "eagler-common"
 CMAKE = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
 CORE_H = (COMMON / "include/eagler/netplay/NetplayCore.hpp").read_text(encoding="utf-8")
-CORE = (COMMON / "src/netplay/NetplayCore.cpp").read_text(encoding="utf-8")
+CORE = (COMMON / "core/netplay/NetplayCore.cpp").read_text(encoding="utf-8")
 PROTOCOL = (COMMON / "include/eagler/netplay/NetplayProtocol.hpp").read_text(encoding="utf-8")
 PROTOCOL_CONFIG = (ROOT / "src/netplay/NetplayProtocolConfig.hpp").read_text(encoding="utf-8")
 DRIVER = (ROOT / "src/netplay/Th07LanStageProbe.cpp").read_text(encoding="utf-8")
@@ -19,14 +19,14 @@ PLAYER = (ROOT / "src/Player.cpp").read_text(encoding="utf-8")
 ROLLBACK_H = (ROOT / "src/netplay/Th07RollbackState.hpp").read_text(encoding="utf-8")
 ROLLBACK = (ROOT / "src/netplay/Th07RollbackState.cpp").read_text(encoding="utf-8")
 JOURNAL_H = (COMMON / "include/eagler/netplay/RollbackJournal.hpp").read_text(encoding="utf-8")
-JOURNAL = (COMMON / "src/netplay/RollbackJournal.cpp").read_text(encoding="utf-8")
+JOURNAL = (COMMON / "core/netplay/RollbackJournal.cpp").read_text(encoding="utf-8")
 FRAME_BUDGET = (COMMON / "include/eagler/netplay/FrameBudget.hpp").read_text(encoding="utf-8")
 INPUT_REPAIR = (COMMON / "include/eagler/netplay/InputRepairBudget.hpp").read_text(encoding="utf-8")
 RTC_IMPAIRMENT = (COMMON / "testkit/rtc-input-impairment.cjs").read_text(encoding="utf-8")
 SIDE_EFFECTS = (ROOT / "src/netplay/NetplaySideEffects.cpp").read_text(encoding="utf-8")
 WINDOW = (ROOT / "src/GameWindow.cpp").read_text(encoding="utf-8")
-TRANSPORT = (COMMON / "src/netplay/WebSocketTransport.cpp").read_text(encoding="utf-8")
-PEER_TRANSPORT = (COMMON / "src/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
+TRANSPORT = (COMMON / "transport/websocket/WebSocketTransport.cpp").read_text(encoding="utf-8")
+PEER_TRANSPORT = (COMMON / "platform/web/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
 PEER_TRANSPORT_H = (COMMON / "include/eagler/netplay/BrowserPeerTransport.hpp").read_text(encoding="utf-8")
 TRANSPORT_CONFIG = (ROOT / "src/netplay/NetplayTransportConfig.hpp").read_text(encoding="utf-8")
 BASE = "5b9ebe892914ff5666ef68c0cd02719dde7d4ee9"
@@ -54,13 +54,13 @@ def main() -> None:
     )
     require(
         "browser peer transport implementation authority lives in eagler-common",
-        "src/netplay/BrowserPeerTransport.cpp" not in CMAKE
+        "platform/web/netplay/BrowserPeerTransport.cpp" not in CMAKE
         and "class BrowserPeerTransport" in PEER_TRANSPORT_H
         and 'Tag[] = "th07"' in TRANSPORT_CONFIG,
     )
     require(
         "rollback journal implementation authority lives in eagler-common",
-        "src/netplay/RollbackJournal.cpp" not in CMAKE
+        "core/netplay/RollbackJournal.cpp" not in CMAKE
         and "std::vector<Block> blocks" in JOURNAL_H,
     )
     require(

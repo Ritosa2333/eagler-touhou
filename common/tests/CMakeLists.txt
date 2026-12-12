@@ -15,13 +15,15 @@ endif()
 
 if(TARGET eagler::native_peer_transport)
     add_executable(eagler_common_native_peer_test native-peer-test.cpp)
-    target_link_libraries(eagler_common_native_peer_test PRIVATE eagler::native_peer_transport LibDataChannel::LibDataChannel)
+    target_include_directories(eagler_common_native_peer_test PRIVATE ../transport/webrtc)
+    target_link_libraries(eagler_common_native_peer_test PRIVATE eagler::native_webrtc LibDataChannel::LibDataChannel)
     add_test(NAME eagler-common.native-peer COMMAND eagler_common_native_peer_test)
     set_tests_properties(eagler-common.native-peer PROPERTIES TIMEOUT 30)
 endif()
 
 if(EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_peer_transport)
     add_executable(eagler_common_native_stage_transport_test native-stage-transport-test.cpp)
+    target_include_directories(eagler_common_native_stage_transport_test PRIVATE ../transport/webrtc)
     target_link_libraries(eagler_common_native_stage_transport_test PRIVATE eagler::native_peer_transport LibDataChannel::LibDataChannel)
     add_test(NAME eagler-common.native-stage-transport COMMAND eagler_common_native_stage_transport_test)
     set_tests_properties(eagler-common.native-stage-transport PROPERTIES TIMEOUT 60)
@@ -195,6 +197,7 @@ add_executable(eagler_common_browser_peer_transport_test
 )
 target_link_libraries(eagler_common_browser_peer_transport_test PRIVATE
     eagler::browser_peer_transport
+    eagler::websocket_transport
 )
 add_test(
     NAME eagler-common.browser-peer-transport
@@ -318,12 +321,12 @@ add_test(
 add_test(
     NAME eagler-common.input-repair-source-contract
     COMMAND ${CMAKE_COMMAND}
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../src/netplay/BrowserPeerTransport.cpp
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../platform/web/netplay/BrowserPeerTransport.cpp
         -P ${CMAKE_CURRENT_SOURCE_DIR}/browser-peer-repair-source-test.cmake
 )
 
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
-add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../src/netplay/NetplayProtocol.cpp)
+add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../core/netplay/NetplayProtocol.cpp)
 target_include_directories(eagler_common_adonis_startup_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
 target_link_libraries(eagler_common_adonis_startup_test PRIVATE eagler::netplay_headers)
 add_test(NAME eagler-common.adonis-startup COMMAND eagler_common_adonis_startup_test)

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Execute the actual Emscripten transport body with deterministic browser
 // stand-ins. Native C++ tests cannot exercise RTC's JavaScript health checks.
-const source = readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 const start = source.indexOf('EM_JS(int, eagler_peer_connect');
 const bodyStart = source.indexOf('{', start);
 const bodyEnd = source.indexOf('\n});\n\nEM_JS(int, eagler_spectator_connect', bodyStart);

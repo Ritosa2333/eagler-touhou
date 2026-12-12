@@ -1,6 +1,6 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 
-const target = new URL('../src/netplay/BrowserPeerBridge.inc', import.meta.url);
+const target = new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url);
 const read = url => readFileSync(url, 'utf8').replaceAll('\r\n', '\n');
 const input = read(target);
 let output = input;
@@ -19,6 +19,8 @@ function embed(name, body, spaces = 8) {
 
 for (const name of ['adaptive-peer-route', 'route-switch-hud'])
     embed(name, read(new URL('../browser/' + name + '.mjs', import.meta.url)));
+for (const name of ['peer-channels', 'peer-signaling'])
+    embed(name, read(new URL('../platform/web/netplay/' + name + '.mjs', import.meta.url)));
 const codec = read(new URL('../contracts/spectator-replay.mjs', import.meta.url));
 const replay = read(new URL('../browser/spectator-replay.mjs', import.meta.url));
 const [receive, send] = replay.split(/^export /m).slice(1);

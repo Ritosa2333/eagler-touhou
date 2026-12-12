@@ -32,11 +32,12 @@ function(eagler_netplay_library name)
     set_property(TARGET eagler_common_${name} PROPERTY POSITION_INDEPENDENT_CODE ON)
 endfunction()
 
-eagler_netplay_library(input_replay src/netplay/InputReplay.cpp)
-eagler_netplay_library(rollback src/netplay/RollbackJournal.cpp)
-eagler_netplay_library(browser_peer_transport src/netplay/BrowserPeerTransport.cpp)
+eagler_netplay_library(input_replay core/netplay/InputReplay.cpp)
+eagler_netplay_library(rollback core/netplay/RollbackJournal.cpp)
+eagler_netplay_library(browser_peer_transport platform/web/netplay/BrowserPeerTransport.cpp)
 eagler_netplay_library(netplay_core
-    src/netplay/NetplayCore.cpp src/netplay/NetplaySession.cpp src/netplay/WebSocketTransport.cpp)
+    core/netplay/NetplayCore.cpp core/netplay/NetplaySession.cpp)
+eagler_netplay_library(websocket_transport transport/websocket/WebSocketTransport.cpp)
 target_link_libraries(eagler_common_netplay_core PUBLIC eagler::rollback)
 
 option(EAGLER_COMMON_NATIVE_WEBRTC "Build the native WebRTC peer transport" OFF)
@@ -77,7 +78,7 @@ endif()
 
 if(EAGLER_COMMON_NATIVE_HTTP OR _eagler_native_room_services)
     find_package(CURL 8.12 REQUIRED COMPONENTS HTTPS threadsafe)
-    add_library(eagler_common_native_http STATIC src/netplay/NativeHttp.cpp)
+    add_library(eagler_common_native_http STATIC platform/native/netplay/NativeHttp.cpp)
     add_library(eagler::native_http ALIAS eagler_common_native_http)
     target_compile_features(eagler_common_native_http PUBLIC cxx_std_17)
     target_include_directories(eagler_common_native_http PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
@@ -96,7 +97,7 @@ if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NA
         URL https://codeload.github.com/lsalzman/enet/tar.gz/refs/tags/v1.3.18
         URL_HASH SHA256=28603c895f9ed24a846478180ee72c7376b39b4bb1287b73877e5eae7d96b0dd)
     FetchContent_MakeAvailable(eagler_enet)
-    add_library(eagler_common_native_udp_transport STATIC src/netplay/NativeUdpTransport.cpp)
+    add_library(eagler_common_native_udp_transport STATIC transport/udp/NativeUdpTransport.cpp)
     add_library(eagler::native_udp_transport ALIAS eagler_common_native_udp_transport)
     target_include_directories(eagler_common_native_udp_transport SYSTEM PRIVATE "${eagler_enet_SOURCE_DIR}/include")
     target_link_libraries(eagler_common_native_udp_transport PUBLIC eagler::netplay_headers PRIVATE enet)
@@ -128,7 +129,7 @@ if(_eagler_native_room_services)
         find_package(nlohmann_json CONFIG REQUIRED)
     endif()
     add_library(eagler_common_native_room_services STATIC
-        src/netplay/NativeRoomSocket.cpp src/netplay/NativeLobby.cpp)
+        transport/websocket/NativeRoomSocket.cpp platform/native/netplay/NativeLobby.cpp)
     add_library(eagler::native_room_services ALIAS eagler_common_native_room_services)
     target_link_libraries(eagler_common_native_room_services
         PUBLIC eagler::netplay_headers nlohmann_json::nlohmann_json
@@ -142,21 +143,24 @@ if(_eagler_native_room_services)
 endif()
 
 if(EAGLER_COMMON_NATIVE_WEBRTC)
-    add_library(eagler_common_native_peer_transport STATIC src/netplay/NativePeerTransport.cpp)
-    add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
-    target_link_libraries(eagler_common_native_peer_transport
-        PUBLIC eagler::netplay_headers
-        PRIVATE LibDataChannel::LibDataChannel Threads::Threads)
+    eagler_netplay_library(native_webrtc transport/webrtc/NativePeerTransport.cpp)
+    target_link_libraries(eagler_common_native_webrtc PRIVATE LibDataChannel::LibDataChannel Threads::Threads)
     if(EAGLER_COMMON_NATIVE_ROOM)
         if(NOT TARGET SDL3::SDL3)
             find_package(SDL3 3.2 CONFIG REQUIRED)
         endif()
-        target_sources(eagler_common_native_peer_transport PRIVATE
-            src/netplay/NativeRoomTransport.cpp src/netplay/NativeAdaptiveRoute.cpp
-            src/netplay/NativeStagePeerTransport.cpp src/netplay/DesktopSwarmTurn.cpp)
+        eagler_netplay_library(native_peer_transport
+            platform/native/netplay/NativeRoomTransport.cpp platform/native/netplay/NativeAdaptiveRoute.cpp
+            platform/native/netplay/NativeStagePeerTransport.cpp platform/native/netplay/DesktopSwarmTurn.cpp)
+        target_include_directories(eagler_common_native_peer_transport PRIVATE transport/webrtc transport/websocket)
         target_link_libraries(eagler_common_native_peer_transport
             PUBLIC nlohmann_json::nlohmann_json
-            PRIVATE eagler::native_room_services eagler::native_udp_transport SDL3::SDL3)
+            PRIVATE eagler::native_webrtc LibDataChannel::LibDataChannel Threads::Threads
+                eagler::native_room_services eagler::native_udp_transport SDL3::SDL3)
+    else()
+        add_library(eagler_common_native_peer_transport INTERFACE)
+        add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
+        target_link_libraries(eagler_common_native_peer_transport INTERFACE eagler::native_webrtc)
     endif()
 endif()
 
@@ -169,7 +173,7 @@ add_library(eagler_common_netplay_input INTERFACE)
 add_library(eagler::netplay_input ALIAS eagler_common_netplay_input)
 
 target_sources(eagler_common_netplay_input INTERFACE
-    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/netplay/NetplayInput.cpp>"
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core/netplay/NetplayInput.cpp>"
 )
 
 target_link_libraries(eagler_common_netplay_input INTERFACE
@@ -180,10 +184,10 @@ target_link_libraries(eagler_common_netplay_input INTERFACE
 add_library(eagler_common_netplay_base INTERFACE)
 add_library(eagler::netplay_base ALIAS eagler_common_netplay_base)
 target_sources(eagler_common_netplay_base INTERFACE
-    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/netplay/NetplayProtocol.cpp>")
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core/netplay/NetplayProtocol.cpp>")
 target_link_libraries(eagler_common_netplay_base INTERFACE eagler::netplay_core)
 
-eagler_netplay_library(session_channel src/netplay/SessionChannel.cpp)
+eagler_netplay_library(session_channel core/netplay/SessionChannel.cpp)
 target_link_libraries(eagler_common_session_channel INTERFACE eagler::netplay_base)
 
 option(EAGLER_COMMON_BUILD_TESTS "Build eagler-common standalone tests" ${PROJECT_IS_TOP_LEVEL})

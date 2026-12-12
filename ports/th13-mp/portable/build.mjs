@@ -51,11 +51,11 @@ const sources = [
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/multiplayer')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/multiplayer/' + n),
+  '../../../common/platform/web/netplay/BrowserPeerTransport.cpp',
   ...[
-    'BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayInput',
+    'InputReplay', 'NetplayCore', 'NetplayInput',
     'NetplayProtocol', 'NetplaySession', 'RollbackJournal', 'SessionChannel',
-    'WebSocketTransport',
-  ].map(name => '../../../common/src/netplay/' + name + '.cpp'),
+  ].map(name => '../../../common/core/netplay/' + name + '.cpp'),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
   '../portable/sdl/Renderer.cpp',
 ];

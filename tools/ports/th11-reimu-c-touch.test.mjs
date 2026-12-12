@@ -28,7 +28,7 @@ for (const port of ['th11', 'th11-mp']) {
       const multiplayer = join(directory, 'web/cpp/multiplayer');
       flags.push('-DTH11_MULTIPLAYER=1', '-I' + multiplayer);
       files.push(join(game, 'AnmRollback.cpp'), join(multiplayer, 'InputLanes.cpp'),
-        join(common, 'src/netplay/NetplayProtocol.cpp'), join(common, 'src/netplay/RollbackJournal.cpp'));
+        join(common, 'core/netplay/NetplayProtocol.cpp'), join(common, 'core/netplay/RollbackJournal.cpp'));
     }
     const temp = mkdtempSync(join(tmpdir(), 'th11-touch-'));
     try {

@@ -1,7 +1,6 @@
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplayProtocol.hpp>
-#include <eagler/netplay/WebSocketTransport.hpp>
 
 #include <cassert>
 #include <cstdint>
@@ -213,23 +212,6 @@ void TestSessionGate()
     SessionPacket mismatch = PeerPacket(config, 1, SessionPhase::Hello);
     mismatch.gameplayAbi++;
     assert(gate.Apply(mismatch) == SessionPacketResult::ContractMismatch);
-}
-
-void TestNativeWebSocketStub()
-{
-#ifndef __EMSCRIPTEN__
-    WebSocketTransport transport;
-    assert(!transport.Connect("ws://127.0.0.1/unused"));
-    assert(transport.Failed());
-    assert(!transport.IsOpen());
-    assert(transport.LastError() == "WebSocket transport is only implemented for Web/Emscripten");
-
-    const std::uint8_t byte = 1;
-    assert(!transport.Send(&byte, 1));
-    std::vector<std::uint8_t> packet;
-    assert(!transport.Poll(&packet));
-    assert(transport.BufferedAmount() == 0);
-#endif
 }
 
 void TestConfirmedHoldThroughReorderedInput()
@@ -475,7 +457,6 @@ int main()
     TestConfirmedHoldIgnoresIntermediatePacketAnchors();
     TestForecastRewindCanBeSupersededAcrossPackets();
     TestSessionGate();
-    TestNativeWebSocketStub();
     std::cout << "eagler-common netplay base: PASS\n";
     return 0;
 }

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 // Execute the production EM_JS body, including signaling and route fallback.
-const source = readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 const start = source.indexOf('EM_JS(int, eagler_peer_connect,');
 const body = source.indexOf('{', start), end = source.indexOf('\n});', body);
 assert.ok(start >= 0 && end > body);

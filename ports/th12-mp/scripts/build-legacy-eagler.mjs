@@ -10,7 +10,7 @@ if(process.argv.includes('--print-inputs')){
   process.env.TH12_THPRAC='0';
   const practice=practiceBuild(root,common);
   const shared=(folder)=>fs.readdirSync(path.join(common,folder),{withFileTypes:true}).flatMap(e=>e.isDirectory()?shared(folder+'/'+e.name):[path.relative(root,path.join(common,folder,e.name)).split(path.sep).join('/')]);
-  const sources=[...runtimeSources(root),...shared('src/netplay').filter(n=>n.endsWith('.cpp')),'src/audio/vorbis-decoder.cpp',...practice.sources.map(file=>path.relative(root,file).split(path.sep).join('/'))];
+  const sources=[...runtimeSources(root),...shared('core/netplay').filter(n=>n.endsWith('.cpp')),path.relative(root,path.join(common,'platform/web/netplay/BrowserPeerTransport.cpp')).split(path.sep).join('/'),'src/audio/vorbis-decoder.cpp',...practice.sources.map(file=>path.relative(root,file).split(path.sep).join('/'))];
   const names=[...new Set([...runtimeSourceFiles(root),...sources,...shared('include/eagler/netplay'),...shared('include/eagler/gameplay'),...shared('browser'),...practice.inputs.map(file=>path.relative(root,file).split(path.sep).join('/')),
     'third_party/stb_vorbis/stb_vorbis.h',
     path.relative(root,path.join(common,'include/eagler/thprac/PracticeSpeed.hpp')).split(path.sep).join('/')])].sort();

@@ -45,7 +45,7 @@ def main() -> int:
             if label == "before":
                 return git("show", f"{revision}:{path}")
             common_path = COMMON / ("include/eagler/netplay/RollbackJournal.hpp" if name == "hpp"
-                                    else "src/netplay/RollbackJournal.cpp")
+                                    else "core/netplay/RollbackJournal.cpp")
             return common_path.read_text(encoding="utf-8")
         journal_cpp = read("cpp").replace('#include "RollbackJournal.hpp"', '')
         journal_cpp = journal_cpp.replace('#include <eagler/netplay/RollbackJournal.hpp>', '')

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 // Execute the production EM_JS boundary; no browser/game or network is started.
-const source=readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 const start=source.indexOf('EM_JS(int, eagler_peer_connect,'),begin=source.indexOf('{',start);
 const end=source.indexOf('\n});',begin);
 assert(start>=0&&end>begin);

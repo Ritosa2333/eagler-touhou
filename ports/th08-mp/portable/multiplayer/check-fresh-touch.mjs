@@ -6,7 +6,7 @@ const root=resolve(import.meta.dirname,'../..'),out=resolve(root,'artifacts/mult
 mkdirSync(out,{recursive:true});
 const compiler=resolve(process.env.WASI_SDK_BIN||resolve(root,'../../toolchains/wasi-sdk-34.0-x86_64-windows/bin'),'clang++.exe');
 const sources=['portable/multiplayer/fresh-touch-check.cpp','web/cpp/multiplayer/AnalogMovement.cpp','web/cpp/game/PlayerMovement.cpp','web/cpp/game/Arithmetic.cpp',
-  'third_party/eagler-common/src/netplay/NetplayCore.cpp','third_party/eagler-common/src/netplay/NetplayProtocol.cpp'];
+  'third_party/eagler-common/core/netplay/NetplayCore.cpp','third_party/eagler-common/core/netplay/NetplayProtocol.cpp'];
 const wasm=resolve(out,'test.wasm');
 const soft=resolve(out,'softfloat.o');
 const arithmetic=spawnSync(compiler,['-x','c','-std=c11','-O2','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5','-c',resolve(root,'web/cpp/third_party/softfloat.c'),'-o',soft],{encoding:'utf8',windowsHide:true});

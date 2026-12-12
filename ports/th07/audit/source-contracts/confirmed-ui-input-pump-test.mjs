@@ -60,5 +60,5 @@ int main(){
 `;
 const cpp=resolve(out,'check.cpp'),exe=resolve(out,'check.exe');writeFileSync(cpp,test);
 const compiler=process.env.TH_TEST_CXX??'C:/msys64/ucrt64/bin/g++.exe';
-execFileSync(compiler,['-std=c++17','-O2','-I'+resolve(common,'include'),'-I'+resolve(common,'tests/fixtures/include'),cpp,resolve(common,'src/netplay/NetplayCore.cpp'),resolve(common,'src/netplay/NetplayProtocol.cpp'),'-o',exe],{stdio:'inherit',windowsHide:true});
+execFileSync(compiler,['-std=c++17','-O2','-I'+resolve(common,'include'),'-I'+resolve(common,'tests/fixtures/include'),cpp,resolve(common,'core/netplay/NetplayCore.cpp'),resolve(common,'core/netplay/NetplayProtocol.cpp'),'-o',exe],{stdio:'inherit',windowsHide:true});
 execFileSync(exe,[],{stdio:'inherit',windowsHide:true,env:{...process.env,PATH:resolve(compiler,'..')+';'+process.env.PATH}});

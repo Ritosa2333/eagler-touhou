@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {SpectatorReplayTransfer} from '../contracts/spectator-replay.mjs';
-const source=readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 function embedded(name,args,context){const at=source.indexOf(', '+name+','),start=source.indexOf('{',at),end=source.indexOf('\n});',start);assert(at>=0&&end>start);return runInNewContext('('+args+')=>'+source.slice(start,end+2),context);}
 const packets=[],timers=[];let now=0;
 class Socket {static OPEN=1;static CONNECTING=0;static CLOSING=2;readyState=1;bufferedAmount=0;send(bytes){packets.push(bytes);}close(){this.readyState=3;}}

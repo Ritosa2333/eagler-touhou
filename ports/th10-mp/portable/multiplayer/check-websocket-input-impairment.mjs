@@ -13,8 +13,8 @@ const sourceUrl=new URL('websocket-input-impairment.cjs',import.meta.url);
 const realSendBefore=globalThis.WebSocket?.prototype.send;
 const {installWebSocketInputImpairment}=createRequire(import.meta.url)('./websocket-input-impairment.cjs');
 const sources=['websocket-input-impairment.cjs','check-websocket-input-impairment.mjs',
- '../../third_party/eagler-common/src/netplay/BrowserPeerTransport.cpp',
- '../../third_party/eagler-common/src/netplay/NetplayProtocol.cpp',
+ '../../third_party/eagler-common/platform/web/netplay/BrowserPeerTransport.cpp',
+ '../../third_party/eagler-common/core/netplay/NetplayProtocol.cpp',
  '../../web/cpp/multiplayer/netplay/NetplayProtocolConfig.hpp'];
 const inventory=()=>Object.fromEntries(sources.map(path=>[path,
  createHash('sha256').update(readFileSync(new URL(path,import.meta.url))).digest('hex')]));

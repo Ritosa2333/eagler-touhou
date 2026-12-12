@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 // Execute the production embedded JS, with channel objects in place of a real
 // browser. This proves lane selection/bounds, not SCTP or live TURN delivery.
-const source = readFileSync(join(__dirname, '../src/netplay/BrowserPeerBridge.inc'), 'utf8');
+const source = readFileSync(join(__dirname, '../platform/web/netplay/BrowserPeerBridge.inc'), 'utf8');
 function embedded(declaration, parameters, context) {
   const start = source.indexOf(declaration);
   assert.ok(start >= 0);

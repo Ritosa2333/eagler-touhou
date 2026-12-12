@@ -29,10 +29,13 @@ test('multiplayer build has its own output, macros and pinned shared implementat
   assert(mp.flags.includes('-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1'));
   assert(mp.flags.includes('-DTH_ENABLE_NETPLAY=1'));
   for (const component of ['NetplayCore', 'NetplayProtocol', 'NetplaySession',
-    'RollbackJournal', 'BrowserPeerTransport', 'WebSocketTransport']) {
-    const source = resolve(root,'../../common/src/netplay',component+'.cpp');
+    'RollbackJournal']) {
+    const source = resolve(root,'../../common/core/netplay',component+'.cpp');
     assert.equal(mp.sources.filter(item => resolve(root,'web',item) === source).length, 1, component);
   }
+  const transport = resolve(root,'../../common/platform/web/netplay/BrowserPeerTransport.cpp');
+  assert.equal(mp.sources.filter(item => resolve(root,'web',item) === transport).length, 1);
+  assert(!mp.sources.some(item => item.endsWith('/WebSocketTransport.cpp')));
   assert(mp.linkFlags.includes('-lwebsocket'));
 });
 
@@ -47,6 +50,6 @@ test('presentation diagnostics cannot be mixed into the multiplayer variant', ()
 test('multiplayer shell routes hosted keyboard messages through the shared browser owner', () => {
   const shell = readFileSync(resolve(root, 'web/sdl-runtime/shell.mjs'), 'utf8');
   assert.match(shell,
-    /case 'keyboard':if\(launched&&!document\.hidden&&!closing\)keyboard\.event\(message,!!message\.down,'hosted'\);return \{\};/);
+    /case 'keyboard':if\(runtimeInputActive\(\)\)keyboard\.event\(message,!!message\.down,'hosted'\);return \{\};/);
   assert.doesNotMatch(shell, /\bruntimeKeyboardCode\s*\(/);
 });

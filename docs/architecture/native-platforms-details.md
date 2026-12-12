@@ -299,7 +299,7 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 原生房间的公开接口使用标准 C++ 类型。大厅与观战归独立的 `eagler::native_room_services`，玩家房间自动接入，作品调用不变。`NativeRoomSocket` 收发文本、二进制消息并在析构时释放未读队列。SDK 的配置、候选、描述、证书及关闭逻辑留在原生实现内，libdatachannel 是组件的私有依赖。直接使用 SDK 的测试单独链接它，游戏负责协议打包。[组件与依赖](../../common/README.md#cmake-组件) | [分层与验收范围](../../archive/native-platform-audit-20261130/README.md#独立大厅与观战服务)
 
-观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/src/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/src/netplay/BrowserPeerTransport.cpp)
+观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/platform/native/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/platform/web/netplay/BrowserPeerTransport.cpp)
 
 TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](../../archive/native-platform-audit-20261130/README.md#原生-websocket-证书校验)
 

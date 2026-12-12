@@ -63,9 +63,9 @@ source.push(...['imgui.cpp', 'imgui_draw.cpp', 'imgui_freetype.cpp', 'imgui_tabl
   .map(name => resolve(imgui, name)));
 if (multiplayer) {
   source.push(...files(resolve(root, 'cpp/multiplayer')));
-  source.push(...['NetplayProtocol', 'NetplayCore', 'NetplaySession', 'WebSocketTransport',
-    'BrowserPeerTransport', 'SessionChannel', 'InputReplay', 'RollbackJournal']
-    .map(name => resolve(netplayRoot, 'src/netplay', name + '.cpp')));
+  source.push(resolve(netplayRoot, 'platform/web/netplay/BrowserPeerTransport.cpp'),
+    ...['NetplayProtocol', 'NetplayCore', 'NetplaySession', 'SessionChannel', 'InputReplay', 'RollbackJournal']
+    .map(name => resolve(netplayRoot, 'core/netplay', name + '.cpp')));
 }
 const exported = [
   '_malloc', '_free', '_th11_validate_file', '_th11_save_scores', '_th11_save_replay',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const source=readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 const extract=(name,args)=>{const begin=source.indexOf('EM_JS(',source.indexOf('EM_JS('));const marker=source.indexOf(', '+name+',',begin);assert(marker>=0);const start=source.indexOf('{',marker),end=source.indexOf('\n});',start);assert(end>start);return '('+args+')=>'+source.slice(start,end+2);};
 const stopSource=extract('eagler_peer_stop_spectators','graceful');
 for(const graceful of [false,true]){

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // Run the shipped EM_JS bodies. Native transport tests do not execute queues.
-const source = readFileSync(new URL('../src/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 function embedded(name, args) {
   const start = source.indexOf(name);
   const body = source.indexOf('{', start) + 1;

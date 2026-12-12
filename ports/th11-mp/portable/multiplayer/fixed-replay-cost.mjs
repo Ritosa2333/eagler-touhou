@@ -28,7 +28,7 @@ if(process.argv.includes('--derive-input-recording')){
  const common=resolve(root,'../../common'),native=resolve(root,'web/cpp/multiplayer');
  const compiler=resolve(root,'../../toolchains/wasi-sdk-34.0-x86_64-windows/bin/clang++.exe'),wasm=resolve(out,'fixed-input-recording.wasm');
  const sources=[resolve(import.meta.dirname,'fixed-input-recording.cpp'),...['ReplayArchive','SessionSetup','InputLanes'].map(n=>resolve(native,n+'.cpp')),
-  ...['InputReplay','NetplayProtocol'].map(n=>resolve(common,'src/netplay',n+'.cpp'))];
+  ...['InputReplay','NetplayProtocol'].map(n=>resolve(common,'core/netplay',n+'.cpp'))];
  const compile=spawnSync(compiler,['--target=wasm32-wasip1','-std=c++17','-O2','-fno-exceptions','-fno-rtti','-DTH11_MULTIPLAYER=1','-ffp-contract=off','-I'+native,'-I'+resolve(common,'include'),...sources,'-Wl,-z,stack-size=1048576','-o',wasm],{encoding:'utf8',windowsHide:true});
  writeFileSync(resolve(out,'recording-compile.log'),compile.stdout+compile.stderr);assert.equal(compile.status,0,compile.stderr);
  const manifest=JSON.parse(readFileSync(resolve(runtime,'manifest.json'))),words=manifest.execution.sha256.slice(0,32).match(/.{8}/g);

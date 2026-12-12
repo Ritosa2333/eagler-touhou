@@ -43,11 +43,11 @@ for (const [name, sources, flags = []] of [
   ['callback-work-timing', [resolve(root,'tests/callback-work-timing-test.cpp')],
     ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['netplay-pacing', [resolve(root,'tests/netplay-pacing-test.cpp'),
-    resolve(common,'src/netplay/NetplayCore.cpp'),resolve(common,'src/netplay/NetplayProtocol.cpp')]],
+    resolve(common,'core/netplay/NetplayCore.cpp'),resolve(common,'core/netplay/NetplayProtocol.cpp')]],
   ['common-session-pacing', [resolve(common,'tests/session-pacing-test.cpp')]],
   ['cooperative-rules', [resolve(root, 'tests/cooperative-rules-test.cpp')]],
   ['hitbox-ownership', [resolve(root,'tests/hitbox-ownership-test.cpp'),
-    resolve(common,'src/netplay/RollbackJournal.cpp')]],
+    resolve(common,'core/netplay/RollbackJournal.cpp')]],
   ['multiplayer-balance', [
     resolve(root,'tests/multiplayer-balance-test.cpp'),
     resolve(root,'web/cpp/game/Arithmetic.cpp'),softfloat,
@@ -57,7 +57,7 @@ for (const [name, sources, flags = []] of [
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['input-lanes', [
-    resolve(common,'src/netplay/NetplayProtocol.cpp'),
+    resolve(common,'core/netplay/NetplayProtocol.cpp'),
     resolve(root,'tests/multiplayer-input-lanes-test.cpp'),
     resolve(root,'web/cpp/multiplayer/InputLanes.cpp'),
     resolve(root,'web/cpp/game/GameInput.cpp'),
@@ -71,25 +71,26 @@ for (const [name, sources, flags = []] of [
     resolve(root,'tests/netplay-runtime-test.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
-    resolve(common,'src/netplay/NetplayProtocol.cpp'),
-    resolve(common,'src/netplay/NetplayCore.cpp'),
-    resolve(common,'src/netplay/NetplaySession.cpp'),
-    resolve(common,'src/netplay/SessionChannel.cpp'),
-    resolve(common,'src/netplay/BrowserPeerTransport.cpp'),
+    resolve(common,'core/netplay/NetplayProtocol.cpp'),
+    resolve(common,'core/netplay/NetplayCore.cpp'),
+    resolve(common,'core/netplay/NetplaySession.cpp'),
+    resolve(common,'core/netplay/SessionChannel.cpp'),
+    resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['multiplayer-rules-compatibility', [
     resolve(root,'tests/multiplayer-rules-compatibility-test.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
     ...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['netplay-generation', [
     resolve(root,'tests/netplay-generation-test.cpp'),
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
-    ...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel','BrowserPeerTransport']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+    resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
+    ...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel']
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['replay-background-clock', [
     ...['tests/replay-background-clock-test.cpp','web/cpp/game/StageScript.cpp',
@@ -102,8 +103,9 @@ for (const [name, sources, flags = []] of [
     resolve(root,'web/cpp/multiplayer/NetplayRuntime.cpp'),
     resolve(root,'web/cpp/multiplayer/SessionSetup.cpp'),
     resolve(root,'web/cpp/game/ApplicationConfig.cpp'),
-    ...['InputReplay','NetplayProtocol','NetplayCore','NetplaySession','SessionChannel','BrowserPeerTransport']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+    resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
+    ...['InputReplay','NetplayProtocol','NetplayCore','NetplaySession','SessionChannel']
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['presentation-cache', [resolve(root,'tests/presentation-cache-test.cpp')],
     ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
@@ -123,7 +125,7 @@ for (const [name, sources, flags = []] of [
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-ffp-contract=off','-fno-strict-aliasing']],
   ['common-sparse-pool', [
     resolve(common,'tests/sparse-pool-test.cpp'),
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ],
     ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['rollback-pool', [
@@ -131,19 +133,19 @@ for (const [name, sources, flags = []] of [
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['common-journal-capture-batch', [
     resolve(root,'tests/rollback-journal-capture-batch-test.cpp'),
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['hint-owner-lifetime', [
     ...['tests/hint-owner-lifetime-test.cpp','web/cpp/game/StageHints.cpp',
       'web/cpp/game/UpdateChain.cpp','web/cpp/game/AnmRegistry.cpp',
       'web/cpp/game/Arithmetic.cpp'].map(path=>resolve(root,path)),softfloat,
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_NATIVE_PLATFORM=1']],
   ['scene-owner-lifetime', [
     ...['tests/scene-owner-lifetime-test.cpp','web/cpp/game/ProjectileSystems.cpp',
       'web/cpp/game/GameObjectResources.cpp','web/cpp/game/UpdateChain.cpp']
       .map(path=>resolve(root,path)),
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_NATIVE_PLATFORM=1']],
   ['session-effect-owner-lifetime', [
     ...['tests/session-effect-owner-lifetime-test.cpp','web/cpp/game/GameSessionResources.cpp',
@@ -151,11 +153,11 @@ for (const [name, sources, flags = []] of [
       'web/cpp/game/UpdateChain.cpp','web/cpp/game/Timer.cpp',
       'web/cpp/game/AnmRegistry.cpp','web/cpp/game/Arithmetic.cpp']
       .map(path=>resolve(root,path)),softfloat,
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_NATIVE_PLATFORM=1','-fno-strict-aliasing']],
   ['rollback-pool-capture', [
     resolve(root,'tests/rollback-pool-capture-test.cpp'),
-    resolve(common,'src/netplay/RollbackJournal.cpp'),
+    resolve(common,'core/netplay/RollbackJournal.cpp'),
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['audio-events', [
     resolve(root,'tests/multiplayer-audio-events-test.cpp'),
@@ -177,44 +179,44 @@ for (const [name, sources, flags = []] of [
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['common-simulation-frontier', [
     resolve(common,'tests/simulation-frontier-test.cpp'),
-    resolve(common,'src/netplay/NetplayCore.cpp'),
-    resolve(common,'src/netplay/NetplayProtocol.cpp'),
+    resolve(common,'core/netplay/NetplayCore.cpp'),
+    resolve(common,'core/netplay/NetplayProtocol.cpp'),
   ]],
   ['common-netplay-headers', [resolve(common,'tests/netplay-headers-test.cpp')]],
   ['common-input-replay', [
     resolve(common,'tests/input-replay-test.cpp'),
-    ...['InputReplay','NetplayCore','NetplayProtocol'].map(name=>resolve(common,'src/netplay',name+'.cpp')),
+    ...['InputReplay','NetplayCore','NetplayProtocol'].map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ]],
   ['common-browser-transport', [
     resolve(common,'tests/browser-peer-transport-test.cpp'),
-    resolve(common,'src/netplay/BrowserPeerTransport.cpp'),
+    resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
   ]],
   ['common-netplay-base', [
     resolve(common,'tests/netplay-base-test.cpp'),
     ...['NetplayCore','NetplayProtocol','NetplaySession','WebSocketTransport']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ]],
   ['common-packet-transaction', [
     resolve(common,'tests/packet-transaction-test.cpp'),
-    ...['NetplayCore','NetplayProtocol'].map(name=>resolve(common,'src/netplay',name+'.cpp')),
+    ...['NetplayCore','NetplayProtocol'].map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ]],
   ['common-session-channel', [
     resolve(common,'tests/session-channel-test.cpp'),
     ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ]],
   ['common-confirmation-window', [
     resolve(common,'tests/confirmation-window-test.cpp'),
     ...['NetplayCore','NetplayProtocol']
-      .map(name=>resolve(common,'src/netplay',name+'.cpp')),
+      .map(name=>resolve(common,'core/netplay',name+'.cpp')),
   ]],
   ['cooperative-rollback', [
     resolve(root, 'tests/cooperative-rollback-test.cpp'),
     resolve(root, 'web/cpp/multiplayer/InputLanes.cpp'),
     resolve(root, 'web/cpp/game/GameInput.cpp'),
-    resolve(common, 'src/netplay/NetplayCore.cpp'),
-    resolve(common, 'src/netplay/NetplayProtocol.cpp'),
-    resolve(common, 'src/netplay/RollbackJournal.cpp'),
+    resolve(common, 'core/netplay/NetplayCore.cpp'),
+    resolve(common, 'core/netplay/NetplayProtocol.cpp'),
+    resolve(common, 'core/netplay/RollbackJournal.cpp'),
   ]],
   ...[false,true].map(multiplayer=>['enemy-native-drops-'+(multiplayer?'multiplayer':'normal'),[
     ...['tests/enemy-native-drops-test.cpp','web/cpp/game/EnemyDrops.cpp',

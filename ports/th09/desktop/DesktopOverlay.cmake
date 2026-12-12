@@ -35,7 +35,7 @@ target_link_libraries(th09 PRIVATE Freetype::Freetype)
 target_compile_definitions(th09 PRIVATE TH09_NATIVE_OVERLAY=1)
 if(WIN32)
     target_compile_definitions(th09 PRIVATE _WIN32_WINNT=0x0A00)
-    target_sources(th09 PRIVATE "${EAGLER_COMMON_ROOT}/src/netplay/RoomHost.cpp")
+    target_sources(th09 PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
     include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
     eagler_add_room_chat(th09)
     set_property(TARGET th09 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES

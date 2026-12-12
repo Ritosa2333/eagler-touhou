@@ -73,10 +73,11 @@ def main():
                     common / 'browser/browser-gamepad-input.hpp',
                     shared / 'eagler/input/LocalPlayerCue.hpp',
                     shared / 'eagler/gameplay/CooperativeRules.hpp']
-    netplay = ('BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayProtocol',
-               'NetplaySession', 'SessionChannel', 'WebSocketTransport')
+    netplay = ('InputReplay', 'NetplayCore', 'NetplayProtocol',
+               'NetplaySession', 'SessionChannel')
     sources += sorted((cpp / 'multiplayer').glob('*.cpp'))
-    sources += [common / 'src/netplay' / (name + '.cpp') for name in netplay]
+    sources.append(common / 'platform/web/netplay/BrowserPeerTransport.cpp')
+    sources += [common / 'core/netplay' / (name + '.cpp') for name in netplay]
     tracked.update(p for p in sources if p.is_relative_to(repo))
     common_files += [p for p in sources if p.is_relative_to(common)]
     common_files += sorted((shared / 'eagler/netplay').glob('*.hpp'))
