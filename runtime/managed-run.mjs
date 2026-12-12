@@ -175,6 +175,13 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     if(ending){return ending.owner?.key(value)??true;}
     if(!player)return terminal&&viewerFrame?.world.outcome?.()==='team-over'?pauseMenu.key(value):false;
     adoptPlayerEpoch();
+    // A hosted room can own the restart vote. The in-game menu still
+    // handles Escape and all standalone / legacy sessions.
+    if(room.restartVote && value.code==='KeyR' && match?.status().phase==='paused'){
+      if(value.down&&!restartHeld&&!value.repeat)onStatus({netplayRestartRequested:true});
+      restartHeld=value.down;
+      return true;
+    }
     if(pauseMenu&&match){const state=match.status();syncPlayerAudio(state);pauseMenu.sync(state);if(pauseMenu.key(value))return true;}
     if(value.code==='KeyR'){
       if(value.down&&!restartHeld&&!value.repeat)restart();restartHeld=value.down;return true;

@@ -44,6 +44,7 @@ export async function verifyBrowserResult({watcher,players,seats,invite,child,un
  if(watcher){const observed=await download(watcher,titles.at(-1).f,'observer');assert.deepEqual(observed.bytes,first.bytes);proof.identicalObserverFile=true;}await note('downloaded confirmed original game-input recording');
  const reviewIndex=nativeSave?seats-1:watcher?seats:0,reviewer=party[reviewIndex],frame=titles[reviewIndex].f;
  if(!nativeSave)await ui(reviewer,'#save-replay');
+ for(const p of players)assert.equal(await p.$('.room-pause-overlay'),null,'Launcher pause must not cover the runtime result');
  await ui(reviewer,'#coop-review');await waitChild(reviewer,v=>v.status.scene==='replay','post-run archive opened');
  await waitChild(reviewer,v=>v.f.evaluate(()=>!document.querySelector('#replay-shelf').hidden&&document.querySelector('#replay-slots').options.length>0),'real local replay archive');
  if(nativeSave)assert.equal(await frame.$eval('#replay-slots',list=>list.options[0]?.textContent),'No.02 · A');

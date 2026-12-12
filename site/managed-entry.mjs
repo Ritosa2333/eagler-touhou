@@ -3,7 +3,7 @@ import {createCoopLocalReplays} from '../runtime/coop-local-replays.mjs';
 import {createCoopTitleMusic} from '../runtime/coop-title-music.mjs';
 import {bindCoopResult} from '../runtime/coop-result.mjs';
 import {openManagedPauseArt} from '../runtime/coop-pause-art.mjs';
-import {mountLauncherSession} from '../../th128/site/runtime/launcher-session.mjs';
+import {installPageLifecycle,mountLauncherSession} from '../../th128/site/runtime/launcher-session.mjs';
 import {readManagedProgram,readManagedProgramBytes} from '../runtime/managed-program.mjs';
 import {openManagedTh128StageResources} from '../runtime/managed-stage-resources.mjs';
 import {mountManagedTh128Room} from '../runtime/managed-room.mjs';
@@ -111,7 +111,10 @@ async function dispose(){
   if(signal.aborted)return;
   owner.abort();scheduleReplay();try{view?.close();}finally{resources?.close();}
 }
-window.addEventListener('pagehide',()=>{void dispose();},{once:true});
+installPageLifecycle(window.addEventListener.bind(window),location,()=>{
+  if(bridge)void bridge.dispose().finally(dispose);
+  else void dispose();
+});
 
 try{
   const page=location.href,program=await readManagedProgram(page,{signal});

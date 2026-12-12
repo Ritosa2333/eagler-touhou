@@ -15,7 +15,8 @@ test('two managed seats paint local selection only at the shared fence, restart,
     t.after(()=>{if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];});
   }
   t.after(()=>life.abort());
-  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat},build,canvas:canvases[seat],signal:life.signal,
+  const requests=[];
+  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat,restartVote:seat===1},onStatus:value=>{if(value.netplayRestartRequested)requests.push(seat);},build,canvas:canvases[seat],signal:life.signal,
     async openReplaySave(bytes,{gameOver,signal}){
       assert.equal(gameOver,false);const tape=await readMultiplayerReplay(bytes,build);
       saveMenus[seat].push(tape);let done=false;
@@ -37,6 +38,8 @@ test('two managed seats paint local selection only at the shared fence, restart,
     await until(()=>last(0)?.frame>=2&&last(1)?.frame>=2,'ready');
     assert.ok(local('Escape',true,canvases[0]));key(0,'Escape',true);paint();assert.equal(last(0).menu,null,'no private pause pending peer');
     await until(()=>last(0).menu&&last(1).menu,'confirmed pause did not reach either canvas');
+    key(1,'KeyR',true);key(1,'KeyR',true,true);key(1,'KeyR',false);
+    assert.deepEqual(requests,[1],'hosted R requests one Relay vote and leaves the native pause menu intact');
     const frame=last(0).frame;assert.equal(last(1).frame,frame);key(0,'Escape',true,true);key(0,'Escape',false);
     assert.equal(local('ArrowDown',true,{}),false,'DOM control owns its key');tap(1,'ArrowDown');paint();assert.equal(last(1).menu.selection,'end');assert.equal(last(0).menu.selection,'resume');
     key(0,'KeyZ',true);await until(()=>!last(0).menu&&!last(1).menu,'peer resume');key(0,'KeyZ',true,true);
