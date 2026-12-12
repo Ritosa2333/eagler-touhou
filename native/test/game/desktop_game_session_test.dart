@@ -1,0 +1,103 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+
+void main() {
+  final catalog =
+      jsonDecode(File('assets/game_catalog.json').readAsStringSync()) as List;
+  Game game(String id) =>
+      Game.fromJson(catalog.singleWhere((row) => row['id'] == id));
+
+  List<String> arguments(
+    String id, {
+    bool multiplayer = false,
+    String? replay,
+    String music = 'ogg-full',
+  }) => desktopGameArguments(
+    game(id).settings.runtime(multiplayer)!,
+    {
+      'music': music,
+      'alwaysHitbox': true,
+      'vsyncEnabled': false,
+      'thpracEnabled': false,
+    },
+    locale: 'ja-JP',
+    archive: '游戏/data file.dat',
+    save: 'saved',
+    content: 'bin',
+    replay: replay,
+    room: multiplayer && replay == null,
+  );
+
+  test('Packaged executables match the product and mode', () {
+    for (final (id, mp, product, target) in [
+      ('th08', false, 'th08', 'th08'),
+      ('th09', false, 'th09mp', 'th09'),
+      ('th09', true, 'th09mp', 'th09'),
+      ('th10', false, 'th10', 'th10'),
+      ('th10', true, 'th10mp', 'th10-mp'),
+      ('th11', false, 'th11', 'th11'),
+    ]) {
+      final profile = game(id).settings.runtime(mp)!;
+      expect((profile.product, profile.target), (product, target));
+      final args = arguments(id, multiplayer: mp);
+      expect(
+        args,
+        containsAll(['游戏/data file.dat', '--always-hitbox', '--no-vsync']),
+      );
+      expect(args.contains('--launcher-room'), mp);
+      expect(args.contains('--no-music'), isFalse);
+      expect(args.contains('--ogg-full'), id == 'th08' || id == 'th10');
+      expect(args.contains('--no-thprac'), !mp && id != 'th09');
+    }
+    expect(game('th08').settings.runtime(true), isNull);
+    expect(arguments('th10', music: 'none'), contains('--no-music'));
+  });
+
+  test('Interactive replays use the correct clock and never open a room', () {
+    for (final id in ['th08', 'th09', 'th10', 'th11']) {
+      final args = arguments(id, replay: 'a.rpy', multiplayer: id == 'th09');
+      expect(args, containsAllInOrder(['--replay', 'a.rpy']));
+      expect(args.contains('--paced'), id == 'th10' || id == 'th11');
+      expect(args.contains('--launcher-room'), isFalse);
+    }
+  });
+
+  test(
+    'Missing or mismatched installs fail before starting the executable',
+    () async {
+      final root = await Directory.systemTemp.createTemp('native-session-');
+      addTearDown(() => root.delete(recursive: true));
+      final session = DesktopGameSession(root: root);
+      final title = game('th09');
+      expect(await session.roomGeneration(title), isNull);
+      final folder = Directory('${root.path}/native-runtime/th09mp');
+      await Directory('${folder.path}/bin').create(recursive: true);
+      final entry = 'bin/th09${Platform.isWindows ? '.exe' : ''}';
+      await File('${folder.path}/$entry').writeAsString('x');
+      await File('${folder.path}/native-build.json').writeAsString(
+        jsonEncode({
+          'schema': 'eagler-touhou/native-build/1',
+          'product': 'th10mp',
+          'entry': entry,
+          'bytes': 1,
+        }),
+      );
+      expect(
+        await session.launch(
+          game: title,
+          multiplayer: true,
+          dataPath: 'game.dat',
+          userDataPath: root.path,
+          preferences: {},
+          locale: 'en',
+          roomStart: {},
+        ),
+        isFalse,
+      );
+    },
+  );
+}

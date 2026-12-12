@@ -61,7 +61,7 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  test('Android options match each registered runtime', () {
+  test('Native launch profiles match each registered runtime', () {
     final catalog = jsonDecode(
       File('../common/android/assets/android-runtimes.json').readAsStringSync(),
     ) as Map<String, dynamic>;
@@ -71,7 +71,7 @@ void main() {
     for (final row in games) {
       final game = Game.fromJson(row as Map<String, dynamic>);
       expect(
-        game.settings.androidLaunch.isNotEmpty,
+        game.settings.nativeLaunch.isNotEmpty,
         runtimes.any((entry) => entry['game'] == game.id),
         reason: game.id,
       );
@@ -84,7 +84,7 @@ void main() {
         expect(matching.length, lessThanOrEqualTo(1));
         final launch = matching.firstOrNull?['launch'] as Map?;
         expect(
-          game.settings.androidFlags(multiplayer),
+          game.settings.runtime(multiplayer)?.flags,
           launch?.entries
               .where((e) => e.value == true)
               .map((e) => e.key)
@@ -100,7 +100,7 @@ void main() {
     }
   });
 
-  test('Music modes follow the Android entry used for launch', () async {
+  test('Music modes follow the installed runtime capabilities', () async {
     final games = await Game.load();
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     String resolveMusic(String id, bool multiplayer) =>
@@ -117,7 +117,94 @@ void main() {
       expect(resolveMusic('th10', multiplayer), 'ogg-full');
     }
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    expect(resolveMusic('th09', false), 'ogg-full');
+    expect(resolveMusic('th09', false), 'ogg-stream');
+  });
+
+  test(
+    'Old mode differences survive unrelated edits and merge on explicit save',
+    () async {
+      final title = (await Game.load()).singleWhere((g) => g.id == 'th10');
+      final storage = KeyValueStore();
+      await storage.setString(
+        'game-options.v1.th10.singleplayer',
+        '{"bgmVolume":21,"alwaysHitbox":true,"thpracEnabled":false}',
+      );
+      await storage.setString(
+        'game-options.v1.th10.multiplayer',
+        '{"bgmVolume":63,"multiplayerLocalPlayerVisibility":true}',
+      );
+      Future<Map<String, Object>> read(bool mp) async =>
+          (await store.load(title, multiplayer: mp)).values;
+      expect((await read(false))['bgmVolume'], 21);
+      final mp = await read(true);
+      expect(mp['bgmVolume'], 63);
+      expect(mp['alwaysHitbox'], true);
+      expect(mp.containsKey('thpracEnabled'), false);
+      await Future.wait([
+        store.save(title, 'sfxVolume', 45, multiplayer: true),
+        store.save(title, 'alwaysHitbox', false, multiplayer: false),
+      ]);
+      expect((await read(false))['sfxVolume'], 45);
+      expect((await read(true))['alwaysHitbox'], false);
+      expect((await read(true))['bgmVolume'], 63);
+      await store.save(title, 'bgmVolume', 86, multiplayer: true);
+      final fresh = GamePreferenceStore(storage);
+      for (final mode in [true, false]) {
+        final result = await fresh.load(title, multiplayer: mode);
+        expect(result.values['bgmVolume'], 86);
+        expect(
+          result.values['multiplayerLocalPlayerVisibility'],
+          mode ? true : null,
+        );
+      }
+    },
+  );
+
+  test(
+    'A late game receipt only changes fields the launcher has not edited',
+    () async {
+      final baseline = <String, Object?>{'bgmVolume': 100, 'sfxVolume': 100};
+      final edit = store.save(game, 'bgmVolume', 49, multiplayer: true);
+      final receipt = store.applyVolumes(
+        game,
+        {'bgmVolume': 12, 'sfxVolume': 31},
+        baseline,
+        multiplayer: false,
+      );
+      await edit;
+      await receipt;
+      final saved = await store.load(game, multiplayer: false);
+      expect(saved.values['bgmVolume'], 49);
+      expect(saved.values['sfxVolume'], 31);
+      expect(baseline, {'bgmVolume': 100, 'sfxVolume': 31});
+    },
+  );
+
+  test('Device presentation follows the platform across titles', () async {
+    final games = await Game.load();
+    final th10 = games.singleWhere((g) => g.id == 'th10');
+    final th11 = games.singleWhere((g) => g.id == 'th11');
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(
+      (await store.load(
+        th10,
+        multiplayer: false,
+      )).enabled(GameToggle.vsyncEnabled),
+      false,
+    );
+    await store.save(th10, 'frameLimit60Enabled', false, multiplayer: true);
+    expect(
+      (await store.load(
+        th11,
+        multiplayer: false,
+      )).enabled(GameToggle.frameLimit60Enabled),
+      false,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final linux = await store.load(th11, multiplayer: false);
+    expect(linux.enabled(GameToggle.vsyncEnabled), true);
+    expect(linux.enabled(GameToggle.frameLimit60Enabled), true);
   });
 
   test('Android VSync defaults on and keeps a saved false value', () async {
@@ -131,8 +218,12 @@ void main() {
       multiplayer: false,
       settings: GameSettingsCatalog(
         highRefresh: true,
-        androidLaunch: {
-          'single': {'vsync'},
+        nativeLaunch: {
+          'single': NativeLaunchProfile(
+            product: 'th10',
+            target: 'th10',
+            flags: {'vsync'},
+          ),
         },
       ),
     );

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
-import 'package:touhouonline/features/game/data/windows_game_session.dart';
+import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 
 import 'package:touhouonline/features/library/presentation/game_play_history.dart';
 import 'package:touhouonline/features/game/data/game_file_archive.dart';
@@ -123,18 +123,12 @@ class GameLaunchService {
       userDataPath: userData?.path,
       replayPath: replayFile?.path,
       roomStart: roomStart,
-      onPreferencesChanged: (values) async {
-        final current = await preferences.load(game, multiplayer: multiplayer);
-        for (final key in const ['bgmVolume', 'sfxVolume']) {
-          final value = values[key];
-          if (value is int &&
-              value != volumeBaseline[key] &&
-              current.values[key] == volumeBaseline[key]) {
-            await preferences.save(game, key, value, multiplayer: multiplayer);
-            volumeBaseline[key] = value;
-          }
-        }
-      },
+      onPreferencesChanged: (values) => preferences.applyVolumes(
+        game,
+        values,
+        volumeBaseline,
+        multiplayer: multiplayer,
+      ),
     );
     if (status == GameLaunchStatus.started &&
         !multiplayer &&
@@ -146,12 +140,17 @@ class GameLaunchService {
 }
 
 class NativeGameRuntime implements GameLauncher {
-  const NativeGameRuntime({this.locale});
+  const NativeGameRuntime({this.locale, this.desktop});
   final String Function()? locale;
+  final DesktopGameSession? desktop;
+
+  bool get _isDesktop =>
+      (defaultTargetPlatform == TargetPlatform.windows && Platform.isWindows) ||
+      (defaultTargetPlatform == TargetPlatform.linux && Platform.isLinux);
 
   Future<String?> roomGeneration(Game game) async {
-    if (defaultTargetPlatform == TargetPlatform.windows && Platform.isWindows) {
-      return WindowsGameSession().roomGeneration(game.id);
+    if (_isDesktop) {
+      return (desktop ?? DesktopGameSession()).roomGeneration(game);
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
       return null;
@@ -174,13 +173,21 @@ class NativeGameRuntime implements GameLauncher {
     Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
-    if (defaultTargetPlatform == TargetPlatform.windows &&
-        Platform.isWindows &&
-        roomStart != null &&
-        dataPath != null &&
-        userDataPath != null) {
-      final started = await WindowsGameSession().launch(
-        game: game.id,
+    if (dataPath == null ||
+        userDataPath == null ||
+        (roomStart != null && (!multiplayer || replayPath != null)) ||
+        (multiplayer && roomStart == null && replayPath == null)) {
+      return GameLaunchStatus.nativeRuntimeUnavailable;
+    }
+    final language =
+        locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
+    if (_isDesktop) {
+      final started = await (desktop ?? DesktopGameSession()).launch(
+        game: game,
+        multiplayer: multiplayer,
+        preferences: preferences.values,
+        locale: language,
+        replayPath: replayPath,
         roomStart: roomStart,
         dataPath: dataPath,
         userDataPath: userDataPath,
@@ -190,9 +197,7 @@ class NativeGameRuntime implements GameLauncher {
           : GameLaunchStatus.nativeRuntimeUnavailable;
     }
     if (defaultTargetPlatform != TargetPlatform.android ||
-        (multiplayer && roomStart == null) ||
-        dataPath == null ||
-        userDataPath == null) {
+        (multiplayer && roomStart == null)) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
     final started = await NativeGameSession().launch(
@@ -205,8 +210,7 @@ class NativeGameRuntime implements GameLauncher {
       preferences: preferences.values,
       keyboard: keyboardAliases,
       touch: touch,
-      locale:
-          locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag(),
+      locale: language,
       density: PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,
     );
     return started

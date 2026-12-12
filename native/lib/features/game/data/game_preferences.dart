@@ -33,7 +33,7 @@ enum GameToggle {
   bool available(Game game, {required bool multiplayer}) => switch (this) {
     frameLimit60Enabled => game.settings.highRefresh,
     vsyncEnabled =>
-      game.settings.androidFlags(multiplayer)?.contains('vsync') == true,
+      game.settings.runtime(multiplayer)?.flags.contains('vsync') == true,
     focusHitboxEnabled => game.settings.features.contains('focusHitbox'),
     faithBarEnabled => game.id == 'th10',
     th02RapidFire => game.id == 'th02',
@@ -86,10 +86,8 @@ class GamePreferences {
 
   static List<String> musicModes(Game game, {required bool multiplayer}) {
     final settings = game.settings;
-    final flags = settings.androidFlags(multiplayer);
-    if (defaultTargetPlatform != TargetPlatform.android ||
-        flags == null ||
-        flags.contains('oggFull')) {
+    final flags = settings.runtime(multiplayer)?.flags;
+    if (flags == null || flags.contains('oggFull')) {
       return settings.music;
     }
     return settings.music.where((mode) => mode != 'ogg-full').toList();
@@ -106,6 +104,8 @@ class GamePreferences {
         if (toggle.available(game, multiplayer: multiplayer))
           toggle.name: stored[toggle.name] is bool
               ? stored[toggle.name] as bool
+              : toggle == GameToggle.vsyncEnabled
+              ? defaultTargetPlatform != TargetPlatform.windows
               : toggle == GameToggle.thpracEnabled || toggle.defaultValue,
     };
     final languages = capabilities.languages.map((entry) => entry.id);
@@ -176,63 +176,133 @@ class GamePreferenceStore {
   final GamepadPreferenceStore gamepad;
   final LocalDuelStore localDuel;
   final TouchPreferenceStore touch;
-  final _writes = <String, Future<GamePreferences>>{};
+  static const _deviceKeys = {'vsyncEnabled', 'frameLimit60Enabled'};
+  String get _device => 'game-options.v2.device.${defaultTargetPlatform.name}';
+  String _game(Game game) => 'game-options.v2.${game.id}';
+  Future<void> _tail = Future.value();
 
-  String _key(Game game, bool multiplayer) =>
-      'game-options.v1.${game.id}.${multiplayer ? 'multiplayer' : 'singleplayer'}';
-
-  Future<GamePreferences> load(Game game, {required bool multiplayer}) async {
-    final pending = _writes[_key(game, multiplayer)];
-    if (pending != null) {
-      try {
-        return await pending;
-      } on Exception {
-        // A failed transaction leaves the last persisted settings available.
-      }
-    }
-    return _read(game, multiplayer);
+  // Both modes may update one record. Serialize the read/modify/write, including
+  // late receipts from a game that was already running when the user edited it.
+  Future<T> _run<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
-  Future<GamePreferences> _read(Game game, bool multiplayer) async {
-    final json = await _storage.getString(_key(game, multiplayer));
-    var saved = <String, dynamic>{};
-    if (json != null) {
-      try {
-        final decoded = jsonDecode(json);
-        if (decoded is Map<String, dynamic>) saved = decoded;
-      } on FormatException {
-        // Recover settings created by an older or interrupted install.
-      }
+  Future<Map<String, dynamic>?> _read(String key) async {
+    final raw = await _storage.getString(key);
+    if (raw == null) return null;
+    try {
+      final data = jsonDecode(raw);
+      if (data is Map<String, dynamic>) return data;
+    } on FormatException {
+      // A damaged record must not prevent opening another game or mode.
     }
-    return GamePreferences.resolve(
-      game,
-      multiplayer: multiplayer,
-      stored: saved,
-    );
+    return null;
   }
+
+  Future<Map<String, dynamic>> _record(Game game) async {
+    final key = _game(game);
+    final current = await _read(key);
+    if (current != null) return current;
+    final legacy = 'game-options.v1.${game.id}';
+    final single = await _read('$legacy.singleplayer');
+    final multi = await _read('$legacy.multiplayer');
+    if (single == null && multi == null) return {};
+    // An old installation could explicitly choose different values. Only a
+    // new edit of that field should collapse the difference.
+    final record = <String, dynamic>{
+      'shared': {...?multi, ...?single},
+      if (single != null && multi != null)
+        'multiplayer': {
+          for (final field in multi.entries)
+            if (single.containsKey(field.key) &&
+                single[field.key] != field.value)
+              field.key: field.value,
+        },
+    };
+    await _storage.setString(key, jsonEncode(record));
+    return record;
+  }
+
+  Map<String, dynamic> _fields(Object? value) =>
+      value is Map<String, dynamic> ? value : {};
+
+  Future<GamePreferences> load(Game game, {required bool multiplayer}) =>
+      _run(() => _update(game, multiplayer, const {}));
 
   Future<GamePreferences> save(
     Game game,
     String name,
     Object value, {
     required bool multiplayer,
+  }) => _run(() => _update(game, multiplayer, {name: value}));
+
+  Future<void> applyVolumes(
+    Game game,
+    Map<String, Object> values,
+    Map<String, Object?> baseline, {
+    required bool multiplayer,
+  }) => _run(() async {
+    await _update(game, multiplayer, {
+      for (final key in const ['bgmVolume', 'sfxVolume'])
+        if (values[key] is int && values[key] != baseline[key])
+          key: values[key]!,
+    }, baseline: baseline);
+  });
+
+  Future<GamePreferences> _update(
+    Game game,
+    bool multiplayer,
+    Map<String, Object> changes, {
+    Map<String, Object?>? baseline,
   }) async {
-    final key = _key(game, multiplayer);
-    final read = load(game, multiplayer: multiplayer);
-    final pending = read.then((previous) async {
-      final next = GamePreferences.resolve(
-        game,
-        multiplayer: multiplayer,
-        stored: {...previous.values, name: value},
-      );
-      await _storage.setString(key, jsonEncode(next.values));
-      return next;
-    });
-    _writes[key] = pending;
-    try {
-      return await pending;
-    } finally {
-      if (identical(_writes[key], pending)) _writes.remove(key);
+    final record = await _record(game);
+    final shared = _fields(record['shared']);
+    final overrides = _fields(record['multiplayer']);
+    final device = await _read(_device) ?? {};
+    GamePreferences resolve() => GamePreferences.resolve(
+      game,
+      multiplayer: multiplayer,
+      stored: {...shared, if (multiplayer) ...overrides, ...device},
+    );
+    final current = resolve();
+    final keys = changes.keys
+        .where(
+          (key) =>
+              current.values.containsKey(key) &&
+              (baseline == null || current.values[key] == baseline[key]),
+        )
+        .toList();
+    if (keys.isEmpty) return current;
+    final next = GamePreferences.resolve(
+      game,
+      multiplayer: multiplayer,
+      stored: {...current.values, for (final key in keys) key: changes[key]},
+    );
+    for (final key in keys) {
+      if (_deviceKeys.contains(key)) {
+        device[key] = next.values[key];
+      } else {
+        shared[key] = next.values[key];
+        overrides.remove(key);
+      }
     }
+    if (keys.any(_deviceKeys.contains)) {
+      await _storage.setString(_device, jsonEncode(device));
+    }
+    if (keys.any((key) => !_deviceKeys.contains(key))) {
+      await _storage.setString(
+        _game(game),
+        jsonEncode({
+          'shared': shared,
+          if (overrides.isNotEmpty) 'multiplayer': overrides,
+        }),
+      );
+    }
+    for (final key in keys) {
+      baseline?[key] = next.values[key];
+    }
+    return next;
   }
 }

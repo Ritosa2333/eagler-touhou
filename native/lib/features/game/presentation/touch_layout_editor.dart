@@ -77,7 +77,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
   String? _feedback;
 
   bool get _fighting => widget.game.id == 'th075';
-  bool get _nativeTouch => widget.game.settings.androidLaunch.isNotEmpty;
+  bool get _nativeTouch => widget.game.settings.nativeLaunch.isNotEmpty;
   bool get _dirty =>
       _draft.length != _saved.length ||
       _draft.entries.any((entry) => !entry.value.matches(_saved[entry.key]));

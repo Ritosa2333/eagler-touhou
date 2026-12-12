@@ -1,0 +1,226 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:touhouonline/core/platform/native_room_port.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+
+class DesktopGameSession {
+  DesktopGameSession({Directory? root})
+    : root = root ?? File(Platform.resolvedExecutable).parent;
+
+  final Directory root;
+  static bool _running = false;
+  static const _roomFramePrefix = 'EAGLER_ROOM ';
+
+  Future<File?> _entry(NativeLaunchProfile? profile) async {
+    if (profile == null) return null;
+    final folder = Directory('${root.path}/native-runtime/${profile.product}');
+    final path = 'bin/${profile.target}${Platform.isWindows ? '.exe' : ''}';
+    final entry = File('${folder.path}/$path');
+    if (!await entry.exists()) return null;
+    // Room packages also carry the identity produced by CMake at install time.
+    final build = File('${folder.path}/native-build.json');
+    if (await build.exists()) {
+      try {
+        final identity = jsonDecode(await build.readAsString());
+        if (identity is! Map ||
+            identity['schema'] != 'eagler-touhou/native-build/1' ||
+            identity['product'] != profile.product ||
+            identity['entry'] != path ||
+            identity['bytes'] != await entry.length()) {
+          return null;
+        }
+      } on FormatException {
+        return null;
+      } on FileSystemException {
+        return null;
+      }
+    }
+    return entry;
+  }
+
+  Future<String?> roomGeneration(Game game) async {
+    final entry = await _entry(game.settings.runtime(true));
+    if (entry == null) return null;
+    try {
+      final process = await Process.start(entry.path, ['--room-generation']);
+      final output = process.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join();
+      unawaited(process.stderr.drain<void>());
+      final code = await process.exitCode.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          process.kill();
+          return -1;
+        },
+      );
+      final generation = (await output).trim();
+      return code == 0 && RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)
+          ? generation
+          : null;
+    } on ProcessException {
+      return null;
+    }
+  }
+
+  Future<bool> launch({
+    required Game game,
+    required bool multiplayer,
+    required String dataPath,
+    required String userDataPath,
+    required Map<String, Object> preferences,
+    required String locale,
+    String? replayPath,
+    Map<String, Object>? roomStart,
+  }) async {
+    if (_running) {
+      throw PlatformException(code: 'game_busy');
+    }
+    _running = true;
+    try {
+      final profile = game.settings.runtime(multiplayer);
+      if (profile == null) return false;
+      final entry = await _entry(profile);
+      if (entry == null) return false;
+      final launch = roomStart == null ? '' : jsonEncode(roomStart);
+      if (utf8.encode(launch).length > 32 * 1024) {
+        throw PlatformException(code: 'invalid_launch');
+      }
+      final saves = await Directory(userDataPath).create(recursive: true);
+      final process = await Process.start(
+        entry.path,
+        desktopGameArguments(
+          profile,
+          preferences,
+          locale: locale,
+          archive: dataPath,
+          save: saves.path,
+          content: entry.parent.path,
+          replay: replayPath,
+          room: roomStart != null,
+        ),
+        workingDirectory: saves.path,
+        environment: Platform.isWindows
+            ? {
+                'SDL_EGL_LIBRARY': '${entry.parent.path}/libEGL.dll',
+                'SDL_OPENGL_ES_LIBRARY': '${entry.parent.path}/libGLESv2.dll',
+              }
+            : null,
+      );
+      if (roomStart == null) {
+        final output = process.stdout.drain<void>();
+        final errors = process.stderr.drain<void>();
+        await process.stdin.close();
+        final code = await process.exitCode;
+        await Future.wait([output, errors]);
+        if (code != 0)
+          throw PlatformException(code: 'game_failed', details: code);
+        return true;
+      }
+      var exited = false;
+      final exit = process.exitCode.then((code) {
+        exited = true;
+        return code;
+      });
+      final inputEnded = process.stdin.done.then<void>(
+        (_) {},
+        onError: (Object _) {},
+      );
+      process.stdin.writeln(launch);
+      var sending = process.stdin.flush();
+      unawaited(
+        sending.onError((Object _, StackTrace _) {
+          process.kill();
+        }),
+      );
+      NativeRoomPort.desktopSend = (payload) {
+        if (exited || utf8.encode(payload).length >= 128 * 1024) {
+          return Future.value(false);
+        }
+        final sent = sending
+            .then((_) async {
+              if (exited) return false;
+              process.stdin.writeln(payload);
+              await process.stdin.flush();
+              return !exited;
+            })
+            .onError((Object _, StackTrace _) => false);
+        sending = sent.then<void>((_) {});
+        return sent;
+      };
+      final read = process.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .forEach((line) {
+            if (line.startsWith(_roomFramePrefix) &&
+                line.length <= 128 * 1024) {
+              NativeRoomPort.receiveFrame(
+                line.substring(_roomFramePrefix.length),
+              );
+            }
+          });
+      final stderr = process.stderr.drain<void>();
+      final code = await exit;
+      unawaited(
+        process.stdin.close().then<void>((_) {}, onError: (Object _) {}),
+      );
+      await Future.wait<void>([read, stderr, inputEnded]);
+      if (code != 0)
+        throw PlatformException(code: 'game_failed', details: code);
+      return true;
+    } on ProcessException catch (error) {
+      throw PlatformException(
+        code: 'game_launch_failed',
+        message: error.message,
+      );
+    } finally {
+      NativeRoomPort.desktopSend = null;
+      _running = false;
+    }
+  }
+}
+
+List<String> desktopGameArguments(
+  NativeLaunchProfile profile,
+  Map<String, Object> settings, {
+  required String locale,
+  required String archive,
+  required String save,
+  required String content,
+  required String? replay,
+  required bool room,
+}) {
+  final has = profile.flags.contains;
+  return [
+    '--archive',
+    archive,
+    '--save',
+    save,
+    '--content',
+    content,
+    if (settings['music'] == 'none') '--no-music',
+    if (has('oggFull') && settings['music'] == 'ogg-full') '--ogg-full',
+    if (has('hitbox') && settings['alwaysHitbox'] == true) '--always-hitbox',
+    if (has('limit60') && settings['frameLimit60Enabled'] != false)
+      '--limit-presentation-to-60',
+    if (has('vsync') && settings['vsyncEnabled'] == false) '--no-vsync',
+    if (has('practice')) ...[
+      if (settings['thpracEnabled'] == false) '--no-thprac',
+      '--thprac-locale',
+      locale.startsWith('ja')
+          ? 'ja'
+          : locale.startsWith('en')
+          ? 'en'
+          : 'chs',
+    ],
+    if (replay != null) ...[
+      '--replay',
+      replay,
+      if (profile.replayTiming == 'uncapped') '--paced',
+    ],
+    if (room) '--launcher-room',
+  ];
+}

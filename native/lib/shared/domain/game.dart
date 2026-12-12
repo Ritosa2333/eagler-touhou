@@ -101,11 +101,33 @@ class GameFilesCatalog {
   final bool languageScoped;
 }
 
+class NativeLaunchProfile {
+  const NativeLaunchProfile({
+    required this.product,
+    required this.target,
+    required this.flags,
+    this.replayTiming,
+  });
+
+  factory NativeLaunchProfile.fromJson(Map<String, dynamic> data) =>
+      NativeLaunchProfile(
+        product: data['product'] as String,
+        target: data['target'] as String,
+        flags: Set<String>.from(data['flags'] as List),
+        replayTiming: data['replayTiming'] as String?,
+      );
+
+  final String product;
+  final String target;
+  final Set<String> flags;
+  final String? replayTiming;
+}
+
 class GameSettingsCatalog {
   const GameSettingsCatalog({
     this.highRefresh = false,
     this.features = const [],
-    this.androidLaunch = const {},
+    this.nativeLaunch = const {},
     this.languages = const [],
     this.renderScales = const [],
     this.music = const ['none'],
@@ -115,9 +137,11 @@ class GameSettingsCatalog {
       GameSettingsCatalog(
         highRefresh: data['highRefresh'] as bool,
         features: List<String>.from(data['features'] as List),
-        androidLaunch: {
-          for (final entry in (data['androidLaunch'] as Map? ?? {}).entries)
-            entry.key as String: Set<String>.from(entry.value as List),
+        nativeLaunch: {
+          for (final entry in (data['nativeLaunch'] as Map? ?? {}).entries)
+            entry.key as String: NativeLaunchProfile.fromJson(
+              entry.value as Map<String, dynamic>,
+            ),
         },
         languages: [
           for (final row in data['languages'] as List)
@@ -133,9 +157,9 @@ class GameSettingsCatalog {
 
   final bool highRefresh;
   final List<String> features;
-  final Map<String, Set<String>> androidLaunch;
-  Set<String>? androidFlags(bool multiplayer) =>
-      androidLaunch[multiplayer ? 'multiplayer' : 'single'];
+  final Map<String, NativeLaunchProfile> nativeLaunch;
+  NativeLaunchProfile? runtime(bool multiplayer) =>
+      nativeLaunch[multiplayer ? 'multiplayer' : 'single'];
   final List<GameLanguage> languages;
   final List<int> renderScales;
   final List<String> music;

@@ -446,14 +446,19 @@
         "thprac",
         "languages"
       ],
-      "androidLaunch": {
-        "single": [
-          "practice",
-          "hitbox",
-          "limit60",
-          "vsync",
-          "oggFull"
-        ]
+      "nativeLaunch": {
+        "single": {
+          "product": "th08",
+          "target": "th08",
+          "flags": [
+            "practice",
+            "hitbox",
+            "limit60",
+            "vsync",
+            "oggFull"
+          ],
+          "replayTiming": "paced"
+        }
       },
       "languages": [
         {
@@ -550,15 +555,23 @@
       "features": [
         "languages"
       ],
-      "androidLaunch": {
-        "single": [
-          "hitbox",
-          "vsync"
-        ],
-        "multiplayer": [
-          "hitbox",
-          "vsync"
-        ]
+      "nativeLaunch": {
+        "single": {
+          "product": "th09mp",
+          "target": "th09",
+          "flags": [
+            "hitbox",
+            "vsync"
+          ]
+        },
+        "multiplayer": {
+          "product": "th09mp",
+          "target": "th09",
+          "flags": [
+            "hitbox",
+            "vsync"
+          ]
+        }
       },
       "languages": [
         {
@@ -661,20 +674,29 @@
         "thprac",
         "languages"
       ],
-      "androidLaunch": {
-        "single": [
-          "practice",
-          "hitbox",
-          "limit60",
-          "vsync",
-          "oggFull"
-        ],
-        "multiplayer": [
-          "hitbox",
-          "limit60",
-          "vsync",
-          "oggFull"
-        ]
+      "nativeLaunch": {
+        "single": {
+          "product": "th10",
+          "target": "th10",
+          "flags": [
+            "practice",
+            "hitbox",
+            "limit60",
+            "vsync",
+            "oggFull"
+          ],
+          "replayTiming": "uncapped"
+        },
+        "multiplayer": {
+          "product": "th10mp",
+          "target": "th10-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "oggFull"
+          ]
+        }
       },
       "languages": [
         {
@@ -774,13 +796,18 @@
         "thprac",
         "languages"
       ],
-      "androidLaunch": {
-        "single": [
-          "practice",
-          "hitbox",
-          "limit60",
-          "vsync"
-        ]
+      "nativeLaunch": {
+        "single": {
+          "product": "th11",
+          "target": "th11",
+          "flags": [
+            "practice",
+            "hitbox",
+            "limit60",
+            "vsync"
+          ],
+          "replayTiming": "uncapped"
+        }
       },
       "languages": [
         {
