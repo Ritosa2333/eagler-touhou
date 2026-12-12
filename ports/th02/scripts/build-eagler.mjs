@@ -26,7 +26,8 @@ if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sourc
 
 const build=resolve(args['native-build']||process.env.TH02_NATIVE_BUILD||resolve(port,'native-solo/build-web'));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const cache=resolve(port,'.cache');await mkdir(cache,{recursive:true});
+const runtimeOutput=args['runtime-output'] && resolve(args['runtime-output']);
+const cache=runtimeOutput?dirname(runtimeOutput):resolve(port,'.cache');await mkdir(cache,{recursive:true});
 const staging=await mkdtemp(resolve(cache,'native-build-')),output=resolve(staging,'build-eagler'),content=resolve(staging,'content');
 try{
   await mkdir(output);await mkdir(content);
@@ -34,7 +35,9 @@ try{
   for(const [source,target] of inputs){
     const file=resolve(output,target);await mkdir(dirname(file),{recursive:true});await copyFile(source,file);runtime.push(target);
   }
-  await stageNativeSolo({build,output,port,runtime,addData(path,bytes){
+  const native={build,output,port,runtime};
+  if(runtimeOutput)await stageNativeSolo(native);
+  else await stageNativeSolo({...native,addData(path,bytes){
     entries.push({path,offset,bytes:bytes.length,sha256:sha(bytes)});payload.push(bytes);offset+=bytes.length;
   },async addMusic(name,bytes){
     const path='music/'+name;
@@ -44,12 +47,14 @@ try{
   if(args['print-package-inputs']){
     console.log(JSON.stringify({game:'th02',kind:'managed-import',inputs:[...entries.map(({offset,...entry})=>entry),...music]}));
   }else{
-    const index=Buffer.from(JSON.stringify({schema:DATA_SCHEMA,game:'th02',files:entries}));
-    const header=Buffer.alloc(12);header.write(DATA_MAGIC);header.writeUInt32LE(index.length,8);
-    await writeFile(resolve(content,'th02.data'),Buffer.concat([header,index,...payload]));
-    await writeFile(resolve(content,'source.json'),JSON.stringify({schema:'eagler-touhou/pc98-import/1',
-      game:'th02',upstream:'https://github.com/Hydrangea-Z/SoEW-native',adaptation:'ports/th02/native-solo',
-      dataLayout:'sha256-'+sha(JSON.stringify(DATA_LAYOUT_SPEC))},null,2)+'\n');
+    if(!runtimeOutput){
+      const index=Buffer.from(JSON.stringify({schema:DATA_SCHEMA,game:'th02',files:entries}));
+      const header=Buffer.alloc(12);header.write(DATA_MAGIC);header.writeUInt32LE(index.length,8);
+      await writeFile(resolve(content,'th02.data'),Buffer.concat([header,index,...payload]));
+      await writeFile(resolve(content,'source.json'),JSON.stringify({schema:'eagler-touhou/pc98-import/1',
+        game:'th02',upstream:'https://github.com/Hydrangea-Z/SoEW-native',adaptation:'ports/th02/native-solo',
+        dataLayout:'sha256-'+sha(JSON.stringify(DATA_LAYOUT_SPEC))},null,2)+'\n');
+    }
     const sources=new Map();for(const path of runtime.sort())sources.set(path,await readFile(resolve(output,path)));
     assertPortableRuntimeSources(sources);
     const files=Object.fromEntries([...sources].map(([path,bytes])=>[path,{bytes:bytes.length,sha256:sha(bytes)}]));
@@ -60,8 +65,8 @@ try{
     await writeFile(resolve(output,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files},null,2)+'\n');
     const swaps=[];
     try{
-      for(const name of ['build-eagler','content']){
-        const target=resolve(port,name),backup=resolve(staging,'previous-'+name);
+      for(const name of runtimeOutput?['build-eagler']:['build-eagler','content']){
+        const target=runtimeOutput||resolve(port,name),backup=resolve(staging,'previous-'+name);
         let previous=false;
         try{await rename(target,backup);previous=true;}catch(error){if(error.code!=='ENOENT')throw error;}
         const swap={target,backup,previous,installed:false};swaps.push(swap);

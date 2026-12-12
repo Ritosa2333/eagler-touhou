@@ -258,7 +258,7 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
-      if (['th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+      if (['th02','th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
         if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
         const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
         const previous=hostManifest.games[game];

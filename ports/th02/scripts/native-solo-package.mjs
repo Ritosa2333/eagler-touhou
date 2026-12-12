@@ -15,6 +15,7 @@ export async function stageNativeSolo({build,output,port,runtime,addData,addMusi
     await writeFile(resolve(native,name),await readFile(source));
     runtime.push(`native/${name}`);
   }
+  if(!addData)return;
   const content=resolve(build,'content');
   const names=JSON.parse(await readFile(resolve(content,'full-files.json'),'utf8'));
   const files=new Set(names.map(contentPath).filter(name=>name.toUpperCase()!=='HUUHI.DAT'));

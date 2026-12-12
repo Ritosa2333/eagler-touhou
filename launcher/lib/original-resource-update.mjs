@@ -4,10 +4,15 @@ import {isLegacyPreloadPackage} from './contracts/legacy-preload.mjs';
 import {canonicalPackagePayload, validatePackageDescriptor} from '../package/package-descriptor.mjs';
 import {createHash} from 'node:crypto';
 
-/** A format-only migration. Existing music, languages and fonts are unchanged. */
+/** Replace DATA while preserving the other installed resources. */
 export function assertOriginalResourceUpdate({game, previous, next, before, descriptor, runtime, inventory}) {
   const content = PRODUCT_CONTENT[game];
-  if (!['th06','th07'].includes(game) || !isLegacyPreloadPackage({descriptor:before}) || !runtime ||
+  const oldLayout = previous.gameData.layout;
+  const eligible = game === 'th02'
+    ? oldLayout === 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579' &&
+      before.runtimeRequirement.dataLayout === oldLayout && before.files[before.runtimeRequirement.dataFile]?.target === '/th02.data'
+    : ['th06','th07'].includes(game) && isLegacyPreloadPackage({descriptor:before});
+  if (!eligible || before.game !== game || !runtime ||
       runtime.dataLayout !== content.dataLayout || descriptor.game !== game) throw Error('Invalid original resource migration: ' + game);
   const retained = entry => Object.fromEntries(Object.entries(entry).filter(([key]) => !['gameData','package'].includes(key)));
   if (!isDeepStrictEqual(retained(previous), retained(next))) throw Error('Unrelated game metadata changed: ' + game);
@@ -18,6 +23,7 @@ export function assertOriginalResourceUpdate({game, previous, next, before, desc
   const extras = Object.keys(descriptor.files).filter(id => !Object.hasOwn(before.files,id));
   const expected = content.original.files.map(name => '/' + name);
   const ids = descriptor.runtimeRequirement.dataFiles;
+  if (game === 'th02' && !isDeepStrictEqual(ids, [primary])) throw Error('th02 requires a single native DATA file');
   if (!Array.isArray(ids) || new Set(ids).size !== ids.length || descriptor.runtimeRequirement.dataFile !== primary ||
       descriptor.runtimeRequirement.dataLayout !== content.dataLayout) throw Error('Invalid original mount declaration');
   if (!isDeepStrictEqual(descriptor.runtimeRequirement,{...before.runtimeRequirement,dataFiles:ids,dataLayout:content.dataLayout})) throw Error('Unrelated Runtime requirement changed');

@@ -119,9 +119,14 @@ const releasedFiles = new Set(releaseManifestFile
 function isPublishedRuntime(entry) {
   return typeof entry === "string" && releasedFiles.has(entry.split("?")[0].replace(/^\.\//, ""));
 }
-function resourcePolicy(product) {
+function resourcePolicy(product, content, published) {
   if (!product) return null;
   const {testOnly, buildOptIn, scoreLoadouts, musicRuntime, multiplayer, ...policy} = product;
+  // Moving a layout from the content declaration into the catalog does not
+  // change the installed DATA when both revisions agree with the live site.
+  if (content?.dataLayout && content.dataLayout === published?.gameData?.layout) {
+    policy.dataLayout ??= content.dataLayout;
+  }
   if (musicRuntime) {
     // These options control startup readiness for the same installed tracks.
     const {requiresCompleteOgg, startupTracks, progressiveMultiplayer, ...musicPolicy} = musicRuntime;
@@ -180,7 +185,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const variantsPublished = isPublishedRuntime(published?.runtime) &&
     (!product.multiplayerRuntime || isPublishedRuntime(published.multiplayerRuntime));
   const productChanged = variantsPublished
-    ? !isDeepStrictEqual(resourcePolicy(previousProduct), resourcePolicy(product))
+    ? !isDeepStrictEqual(resourcePolicy(previousProduct, previousContent?.[game], published),
+        resourcePolicy(product, nextContent?.[game], published))
     : !isDeepStrictEqual(previousProduct, product);
   const owners = Object.values(next?.variants ?? {}).map(variant => {
     const owner = variant.workspaceRepository ?? next.workspaceRepository;
