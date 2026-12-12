@@ -66,6 +66,24 @@ bool AnmResource::open(const u8* data,u32 size){
     }while(true);
     *this=std::move(next);return true;
 }
+// Keep script coordinates in the 640x480 game space. The 1280 bank repacks
+// small digits and symbols, and its loading image has a separate pixel scale.
+bool AnmResource::use_ascii_layout(const AnmResource& detailed){
+    if(textures.size()!=detailed.textures.size()||sprites.size()!=detailed.sprites.size())return false;
+    for(u32 i=0;i<sprites.size();++i){
+        auto& target=sprites[i];
+        const auto& source=detailed.sprites[i];
+        if(target.texture!=source.texture||target.source_id!=source.source_id)return false;
+        const auto& lo=textures[target.texture];
+        const auto& hi=detailed.textures[source.texture];
+        if(lo.kind!=AnmTexture::Kind::Embedded||hi.kind!=AnmTexture::Kind::Embedded)return false;
+        const float sx=float(lo.width)/hi.width,sy=float(lo.height)/hi.height;
+        target=source;
+        target.x*=sx;target.width*=sx;
+        target.y*=sy;target.height*=sy;
+    }
+    return true;
+}
 bool AnmTexture::rgba(std::vector<u8>& out) const {
     out.clear();if(kind!=Kind::Embedded)return false;
     const u32 n=u32(pixel_width)*pixel_height,bpp=pixel_size(pixel_format);

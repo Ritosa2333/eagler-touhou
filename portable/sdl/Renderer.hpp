@@ -42,7 +42,7 @@ public:
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
     void draw_batch(u32 count,const void*,u32 stride);
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
-    void copy(u32 source,const i32* rect,u32 target,const i32* point);
+    void copy(u32 source,const i32* rect,u32 target,const i32* point,bool linear=false);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
     void changed(u32,u32,const std::array<u32,4>&);void read(u32);void release(u32);void present(u32);void prepare(u32);
     const char* error()const{return failure.c_str();}
