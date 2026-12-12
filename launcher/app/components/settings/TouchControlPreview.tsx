@@ -1,7 +1,7 @@
 import {Button as UiButton} from '../../ui/controls';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
 import {touchMovementUsesJoystick} from '../../../src/launcher/game-preferences.mts';
-import {functionKeyGames} from '../../../src/launcher/touch-function-key.mts';
+import {touchFunction} from '../../../src/launcher/touch-function-key.mts';
 import type {PlayerTouchSnapshot} from '../../services/player-touch';
 import type {SettingsSnapshot} from '../../models/game-settings';
 import {useLocale} from '../../i18n';
@@ -11,16 +11,18 @@ const Resize = () => <span className="touch-layout-resize-handle" aria-hidden="t
 export function TouchControlPreview({settings, live, spectator = false, fireEnabled = true, editing = false, hideBomb = false}: {settings: SettingsSnapshot; live?: PlayerTouchSnapshot; spectator?: boolean; fireEnabled?: boolean; editing?: boolean; hideBomb?: boolean}) {
   const {t} = useLocale(), {options} = settings, game = PRODUCT_GAMES[settings.gameId];
   const th01Slide = settings.gameId === 'th01';
-  const th19Charge = settings.gameId === 'th19';
-  const th03Charge = settings.gameId === 'th03';
-  const th128Freeze = settings.gameId === 'th128';
+  const special = touchFunction(settings.gameId);
+  const charge = special?.action === 'charge';
+  const shiftCharge = charge && special.key.code === 'ShiftLeft';
+  const freeze = special?.action === 'freeze';
+  const practiceOnly = settings.gameId === 'th128';
   const actions = 'touchActions' in game ? game.touchActions : null;
   const heldFire = game.touchFire.mode === 'held-key', heldFocus = th01Slide || options.touchFocusMode === 'hold-button';
   const focusOn = live?.focusEnabled ?? false, fireOn = heldFire ? live?.heldFire ?? false : live?.fireEnabled ?? fireEnabled;
   const touchSurfaceVisible = !spectator && options.touchEnabled || editing;
-  const th128Practice = th128Freeze && !settings.multiplayer && options.thpracEnabled;
+  const th128Practice = practiceOnly && !settings.multiplayer && options.thpracEnabled;
   const thpracVisible = !spectator && options.thpracTouchControlsEnabled && (options.touchEnabled || editing) &&
-    (!th128Freeze || th128Practice);
+    (!practiceOnly || th128Practice);
   const extraU = 'thpracExtraFunctionKeys' in game && game.thpracExtraFunctionKeys.includes('U');
   return <>
     <nav className={`touch-hud${actions ? " native-actions" : ""}`} id="touchHud" aria-label={t('touch.leftControls')}>
@@ -32,8 +34,8 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
       </> : <>
       <UiButton variant="unstyled" className={`touch-focus${focusOn ? ' is-on' : ''}`} id="touchFocus" data-touch-layout-control="focus" type="button" aria-pressed={focusOn} hidden={!th01Slide && options.touchFocusMode === 'two-finger'} aria-label={t(th01Slide ? 'touch.th01Slide' : 'touch.focus') + t(heldFocus ? 'touch.actionHold' : 'touch.actionToggle')}><strong><span className="touch-action-name">{t(th01Slide ? 'touch.th01Slide' : 'touch.focus')}</span><span className="touch-action-mode">{t(heldFocus ? 'touch.actionHold' : 'touch.actionToggle')}</span></strong><small>{t(th01Slide ? 'touch.th01SlideHold' : heldFocus ? 'touch.holdFocus' : 'touch.tapToggle')}</small><Resize/></UiButton>
       <UiButton variant="unstyled" className={`touch-fire${fireOn ? ' is-on' : ''}`} id="touchFire" data-touch-layout-control="fire" type="button" aria-pressed={fireOn} aria-label={t('touch.fire') + t(heldFire ? 'touch.actionHold' : 'touch.actionToggle')}><strong><span className="touch-action-name">{t('touch.fire')}</span><span className="touch-action-mode">{t(heldFire ? 'touch.actionHold' : 'touch.actionToggle')}</span></strong><small>{t(game.touchFire.labelKey)}</small><Resize/></UiButton>
-      <UiButton variant="unstyled" className={`touch-function touch-fire${th19Charge||th03Charge?' touch-charge':''}${live?.functionDown?' is-on':''}`} id="touchFunction" data-touch-layout-control="function" type="button" aria-pressed={live?.functionDown ?? false} aria-label={th128Freeze ? `Z ${t('touch.actionHold')}` : th03Charge ? `${t('th19.charge')} ${t('touch.actionHold')}` : t(th19Charge?'th19.touchChargeHint':'touch.specialFunction')} hidden={spectator || !functionKeyGames.has(settings.gameId)}><span className="touch-icon" aria-hidden="true">{th128Freeze?'Z':th19Charge?'X':th03Charge?'⇧':'C'}</span><strong>{t(th128Freeze?'touch.actionHold':th19Charge||th03Charge?'th19.charge':'touch.specialFunction')}</strong><small>{t(th128Freeze||th03Charge?'touch.actionHold':th19Charge?'th19.touchChargeHint':'touch.functionKeyHint')}</small><Resize/></UiButton>
-      <UiButton variant="unstyled" className="touch-bomb" id="touchBomb" data-touch-layout-control="bomb" type="button" hidden={hideBomb}><span className="touch-icon">{th19Charge?'C':'B'}</span><strong>BOMB</strong><Resize/></UiButton>
+      <UiButton variant="unstyled" className={`touch-function touch-fire${charge?' touch-charge':''}${live?.functionDown?' is-on':''}`} id="touchFunction" data-touch-layout-control="function" type="button" aria-pressed={live?.functionDown ?? false} aria-label={freeze ? `Z ${t('touch.actionHold')}` : shiftCharge ? `${t('th19.charge')} ${t('touch.actionHold')}` : t(charge?'th19.touchChargeHint':'touch.specialFunction')} hidden={spectator || !special}><span className="touch-icon" aria-hidden="true">{special?.label}</span><strong>{t(freeze?'touch.actionHold':charge?'th19.charge':'touch.specialFunction')}</strong><small>{t(freeze||shiftCharge?'touch.actionHold':charge?'th19.touchChargeHint':'touch.functionKeyHint')}</small><Resize/></UiButton>
+      <UiButton variant="unstyled" className="touch-bomb" id="touchBomb" data-touch-layout-control="bomb" type="button" hidden={hideBomb}><span className="touch-icon">{charge?'C':'B'}</span><strong>BOMB</strong><Resize/></UiButton>
       </>}
     </nav>
     <div className={`touch-joystick${actions ? " native-joystick" : ""}`} id="touchJoystick" data-touch-layout-control="joystick" aria-label={t('touch.joystickAria')} role="application" hidden={!(touchMovementUsesJoystick(options.touchMovementMode) && touchSurfaceVisible)}><div className="touch-joystick-base"><i className="touch-joystick-ring" aria-hidden="true"/><b className="touch-joystick-knob" id="touchJoystickKnob" aria-hidden="true"/></div><Resize/></div>
@@ -42,7 +44,7 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
     <UiButton variant="unstyled" className="touch-thprac-tab" id="touchThpracTab" data-touch-layout-control="thpracTab" data-thprac-key="Tab" type="button" hidden><strong>Tab</strong><small>Tracker</small><Resize/></UiButton>
     <div className="touch-thprac-menu" id="touchThpracMenu" data-touch-layout-control="thpracMenu" hidden={!thpracVisible || (!editing && !!live?.thpracPracticeOpen)}>
       <UiButton variant="unstyled" className="touch-thprac-backspace" id="touchThpracBackspace" type="button" aria-expanded={live?.thpracMenuOpen ?? false}>{t('touch.cheatsAndSettings')}</UiButton>
-      {!th128Freeze && <div className="touch-thprac-function-keys" id="touchThpracFunctionKeys" hidden>
+      {!practiceOnly && <div className="touch-thprac-function-keys" id="touchThpracFunctionKeys" hidden>
         {([['F12','touch.advancedMenu'],['F1','touch.invincible'],['F2','touch.infiniteLives'],['F3','touch.infiniteBombs'],['F4','touch.infinitePower'],['F5','touch.timeLock'],['F6','touch.autoBomb'],['F7','touch.enemyBgm'],['U','touch.enemyInvincible']] as const).map(([key, label]) => <UiButton variant="unstyled" key={key} type="button" data-thprac-key={key} hidden={key === 'U' && !extraU}><strong>{key}</strong><small>{t(label)}</small></UiButton>)}
       </div>}<Resize/>
     </div>

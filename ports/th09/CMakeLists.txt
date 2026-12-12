@@ -50,17 +50,10 @@ if(EAGLER_BUILD_SDL_HOST)
     endif()
 
     file(GLOB TH09_SDL_SOURCES CONFIGURE_DEPENDS web/cpp/sdl/*.cpp)
-    set(NETPLAY_ROOT "${EAGLER_COMMON_ROOT}/src/netplay")
     set(TH09_SOURCES_ALL
         desktop/main.cpp
         portable/sdl/Renderer.cpp
         ${TH09_SDL_SOURCES}
-        "${NETPLAY_ROOT}/BrowserPeerTransport.cpp"
-        "${NETPLAY_ROOT}/NetplayCore.cpp"
-        "${NETPLAY_ROOT}/NetplayProtocol.cpp"
-        "${NETPLAY_ROOT}/NetplaySession.cpp"
-        "${NETPLAY_ROOT}/SessionChannel.cpp"
-        "${NETPLAY_ROOT}/RollbackJournal.cpp"
     )
     if(ANDROID)
         add_library(th09 SHARED ${TH09_SOURCES_ALL})
@@ -120,6 +113,11 @@ if(EAGLER_BUILD_SDL_HOST)
                 target_compile_options(th09_room_services_test PRIVATE /utf-8)
             endif()
             find_program(TH09_TEST_NODE_EXECUTABLE NAMES node node.exe)
+            if(TH09_TEST_NODE_EXECUTABLE)
+                add_test(NAME th09.versus-replay
+                    COMMAND "${TH09_TEST_NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/web/tests/server/replay-player.test.mjs"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/web/tests/server/replay-receipt.test.mjs")
+            endif()
             find_program(TH09_TEST_OPENSSL NAMES openssl openssl.exe HINTS "${OPENSSL_ROOT_DIR}/bin")
             if(TH09_TEST_NODE_EXECUTABLE AND TH09_TEST_OPENSSL)
                 add_test(NAME th09.room-services
@@ -157,6 +155,13 @@ if(EAGLER_BUILD_SDL_HOST)
         endif()
     endif()
 
+    if(NOT TARGET eagler::session_channel)
+        add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
+    endif()
+    target_link_libraries(th09 PRIVATE eagler::session_channel)
+    if(NOT TH09_LIBDATACHANNEL_SOURCE)
+        target_link_libraries(th09 PRIVATE eagler::browser_peer_transport)
+    endif()
     if(NOT ANDROID)
         eagler_install_native_runtime(th09)
     endif()

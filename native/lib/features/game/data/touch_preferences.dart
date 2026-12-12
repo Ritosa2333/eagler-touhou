@@ -159,12 +159,13 @@ class TouchCatalog {
   TouchCatalog.fromJson(Map<String, dynamic> json)
     : minScale = (json['minScale'] as num).toDouble(),
       maxScale = (json['maxScale'] as num).toDouble(),
-      functionGames = Set<String>.from(json['functionGames'] as List),
+      functionKeys = json['functionKeys'] as Map<String, dynamic>,
       _profiles = json['profiles'] as Map<String, dynamic>;
 
   final double minScale;
   final double maxScale;
-  final Set<String> functionGames;
+  final Map<String, dynamic> functionKeys;
+  Iterable<String> get functionGames => functionKeys.keys;
   final Map<String, dynamic> _profiles;
 
   Map<Orientation, TouchTemplate> templates(String gameId) {

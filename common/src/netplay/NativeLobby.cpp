@@ -142,8 +142,7 @@ struct NativeLobby::State {
         view["room"] = nullptr;
         view["chat"] = Json::array();
         view.erase("start");
-        view.erase("ratings");
-        ratingPlayers.clear();
+        if (config.extension) config.extension->Reset(view);
         view["registered"] = false;
         challenge.clear();
         handoffTicket.clear();
@@ -286,7 +285,8 @@ struct NativeLobby::State {
             } else if (type == "chat-status") {
                 view["registered"] = message.value("registered", false);
                 if (view["registered"].get<bool>()) refreshingAccount = false;
-            } else if (type == "quick-chat" || type == "free-chat" || type == "th09-rating") {
+            } else if (type == "quick-chat" || type == "free-chat" ||
+                       (config.extension && config.extension->IsNotification(type))) {
                 auto& chat = view["chat"];
                 if (chat.size() >= 24) chat.erase(chat.begin());
                 message["receivedAt"] = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -295,58 +295,6 @@ struct NativeLobby::State {
             } else continue;
             publish();
         }
-    }
-
-    void pollRatings(Clock::time_point now) {
-        if (ratingRequest.valid()) {
-            if (ratingRequest.wait_for(0s) != std::future_status::ready) return;
-            auto result = ratingRequest.get();
-            if (ratingRoomRevision == roomRevision && result.is_object()) {
-                view["ratings"] = std::move(result);
-                publish();
-            }
-        }
-        if (config.product != "th09mp" || !canSignIn(config) || !view["room"].is_object()) return;
-        const auto& current = view["room"];
-        if (!current.contains("seats") || !current["seats"].is_array()) return;
-        std::vector<std::string> players;
-        for (const auto& seat : current["seats"]) {
-            if (!seat.is_object() || !seat.contains("profile") || !seat["profile"].is_object()) continue;
-            const auto name = seat["profile"].value("username",std::string{});
-            if (!name.empty() && name.size() <= 32 &&
-                name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-") == std::string::npos)
-                players.push_back(name);
-        }
-        if (players.empty() || (players == ratingPlayers && now < nextRatingCheck)) return;
-        ratingPlayers = players;
-        ratingRoomRevision = roomRevision;
-        nextRatingCheck = now + 30s;
-        std::packaged_task<Json()> request([site = origin(config.site), players = std::move(players)] {
-            NativeHttpRequest config;
-            config.url = site + "/api/v1/th09/ratings?cards=";
-            for (size_t i = 0; i < players.size(); ++i) {
-                if (i) config.url += "%2C";
-                config.url += players[i];
-            }
-            config.responseLimit = 1024 * 1024;
-            config.useProxy = site.rfind("https://",0) == 0;
-            config.connectTimeoutMs = 2000;
-            config.timeoutMs = 5000;
-            const auto response = GetNativeHttp(config);
-            if (!response.complete || response.status != 200) return Json{};
-            const auto result = Json::parse(response.body,nullptr,false);
-            if (!result.is_object() || !result.contains("players") || !result["players"].is_object()) return Json{};
-            auto ratings = Json::object();
-            for (const auto& name : players) {
-                const auto item = result["players"].find(name);
-                if (item != result["players"].end() && item->is_object() && item->contains("rating") &&
-                    (*item)["rating"].is_number_integer())
-                    ratings[name] = (*item)["rating"];
-            }
-            return ratings;
-        });
-        ratingRequest = request.get_future();
-        std::thread(std::move(request)).detach();
     }
 
     void pollRoomIdentity(Clock::time_point now) {
@@ -399,7 +347,8 @@ struct NativeLobby::State {
         }
         if (config.relay.empty()) return;
         const auto now = Clock::now();
-        pollRatings(now);
+        if (config.extension && view["room"].is_object() && canSignIn(config) &&
+            config.extension->Refresh(view, origin(config.site))) publish();
         if (directory && directory->IsClosed()) {
             close(directory);
             directoryOpen = false;
@@ -476,10 +425,7 @@ struct NativeLobby::State {
                  {"status", ""}, {"directoryStatus", "正在连接大厅…"}, {"code", ""}};
     Socket directory, room;
     std::string code, challenge, handoffTicket;
-    std::future<Json> identityRequest, ratingRequest;
-    std::vector<std::string> ratingPlayers;
-    std::uint64_t ratingRoomRevision = 0;
-    Clock::time_point nextRatingCheck{};
+    std::future<Json> identityRequest;
     std::future<SignInResult> signInRequest;
     std::shared_ptr<NativeHttpSession> directAccount;
     std::uint64_t roomRevision = 0, identityRoomRevision = 0;
@@ -523,7 +469,8 @@ void NativeLobby::RedeemRoomHandoff(std::string code, std::string ticket) {
 }
 
 std::unique_ptr<NativeLobby> NativeLobby::AdoptGameRoom(std::string_view product,
-    std::string_view gameplayUrl, std::string client, std::string ticket, RoomFrame onFrame) {
+    std::string_view gameplayUrl, std::string client, std::string ticket, RoomFrame onFrame,
+    std::shared_ptr<Extension> extension, std::string site) {
     const auto query = gameplayUrl.find('?');
     const auto relay = gameplayUrl.substr(0,query);
     if (query == std::string_view::npos || (relay.rfind("ws://",0) && relay.rfind("wss://",0)) ||
@@ -543,6 +490,8 @@ std::unique_ptr<NativeLobby> NativeLobby::AdoptGameRoom(std::string_view product
     config.client = std::move(client);
     config.member = member;
     config.roomFrame = std::move(onFrame);
+    config.extension = std::move(extension);
+    config.site = std::move(site);
     auto lobby = std::make_unique<NativeLobby>(std::move(config));
     lobby->RedeemRoomHandoff(code,std::move(ticket));
     return lobby;

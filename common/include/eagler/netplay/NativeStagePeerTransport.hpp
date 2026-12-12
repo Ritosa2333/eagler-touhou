@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NativeRoomTransport.hpp"
+#include "NativeRoomSocket.hpp"
 
 #include <chrono>
 #include <deque>
@@ -12,7 +13,9 @@ namespace Netplay {
 // is optional for players and has independent flow control.
 class NativeStagePeerTransport final : public PeerTransport {
 public:
-    explicit NativeStagePeerTransport(std::string tag);
+    explicit NativeStagePeerTransport(const TransportProfile& profile)
+        : NativeStagePeerTransport(profile.nativeTag, profile.room) {}
+    explicit NativeStagePeerTransport(std::string tag, RoomCapabilities capabilities = {});
     ~NativeStagePeerTransport() override;
 
     bool Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory);
@@ -56,6 +59,7 @@ private:
     };
 
     NativeRoomTransport peer_;
+    RoomCapabilities capabilities_;
     std::string tag_,url_,error_;
     std::unique_ptr<NativeRoomSocket> socket_;
     std::unique_ptr<NativeSpectatorSender> sender_;

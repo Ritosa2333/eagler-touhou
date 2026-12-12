@@ -10,13 +10,13 @@
 #include <vector>
 using namespace th15;
 int main(){
- eagler::thprac::PracticeKeyMonitor monitor;monitor.g_record_key_aps=true;monitor.record(15,0x19);
+ eagler::thprac::PracticeKeyMonitor monitor;monitor.g_record_key_aps=true;monitor.record({0x8, 0x200},0x19);
  assert(monitor.g_aps_cur==3&&monitor.g_keys_down[eagler::thprac::Key_Up]&&monitor.g_keys_down[eagler::thprac::Key_Z]&&monitor.g_keys_down[eagler::thprac::Key_Shift]);
- assert(!monitor.g_key_mask[eagler::thprac::Key_C]&&!monitor.g_key_mask[eagler::thprac::Key_D]);monitor.record(15,0);
+ assert(!monitor.g_key_mask[eagler::thprac::Key_C]&&!monitor.g_key_mask[eagler::thprac::Key_D]);monitor.record({0x8, 0x200},0);
  assert(monitor.g_aps_cur==6);
  assert(monitor.csv()=="frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n1,3,O,-,-,-,O,-,-,-,-,O\n2,6,-,-,-,-,-,-,-,-,-,-\n");
  monitor.clear_record();assert(monitor.g_recorded_aps.empty()&&monitor.g_aps_cur==6);monitor.g_record_key_aps=false;
- monitor={};for(int i=0;i<60;i++)monitor.record(15,1);assert(monitor.g_aps_cur==1);monitor.record(15,1);assert(monitor.g_aps_cur==0);monitor.record(15,0);assert(monitor.g_aps_cur==1);
+ monitor={};for(int i=0;i<60;i++)monitor.record({0x8, 0x200},1);assert(monitor.g_aps_cur==1);monitor.record({0x8, 0x200},1);assert(monitor.g_aps_cur==0);monitor.record({0x8, 0x200},0);assert(monitor.g_aps_cur==1);
  eagler::thprac::PracticeInput input;u8 state[256]{};state[90]=state[88]=state[67]=state[160]=state[161]=128;
  input.disable_xkey=input.disable_shiftkey=input.disable_zkey=true;input.force_shiftkey=true;input.apply(state);
  assert(!state[90]&&!state[88]&&!state[67]&&state[160]&&state[161]);

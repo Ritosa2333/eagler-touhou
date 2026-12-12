@@ -1,5 +1,7 @@
 #pragma once
 
+#include <eagler/input/JoystickLayout.hpp>
+
 #include "../game/SpellCatalog.hpp"
 #include "../game/SpellElapsedTime.hpp"
 #include "../game/TitlePlayerDataMenu.hpp"
@@ -445,6 +447,8 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool persist_options(const TitleOptionVolumes& volumes) override;
     bool open_key_config() override;
     u32 raw_pad_buttons = 0;
+    static constexpr eagler::input::JoystickLayout<5> pad_layout{
+        {0x1, 0x2, 0x800, 0x8, 0x100}, 0x40, 0x80, 0x10, 0x20};
     const std::array<i16, 5>& pad_bindings() const noexcept { return files.pad_bindings; }
     bool persist_pad_bindings(const std::array<i16, 5>& bindings) {
         files.pad_bindings = bindings;

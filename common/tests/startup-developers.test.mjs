@@ -12,18 +12,16 @@ function fixture(){
   const core={FS:{writeFile:(path,bytes)=>calls.files.push({path,length:bytes.length})}};
   return {calls,install,core};
 }
-test('TH12 creates a transparent startup layer without a build timestamp',async()=>{
-  const f=fixture();await f.install(f.core,{game:'th12'});
+test('an explicit null timestamp creates a transparent startup layer',async()=>{
+  const f=fixture();await f.install(f.core,{builtAt:null});
   assert.equal(f.calls.images.length,0);assert.equal(f.calls.text.length,0);
   assert.deepEqual(f.calls.files,[{path:'/eagler-startup.rgba',length:1280*960*4}]);
 });
-test('every supported game draws only its UTC+8 build timestamp',async()=>{
-  for(const game of ['th10','th11','th12','th13','th15','th20']){
-    const f=fixture();await f.install(f.core,{game,builtAt:'2026-10-31T01:02:00Z'});
-    assert.equal(f.calls.images.length,0);
-    assert.equal(f.calls.text[0][0],'build 2026.10.31 09:02 UTC+8');
-    assert.deepEqual(f.calls.files,[{path:'/eagler-startup.rgba',length:1280*960*4}]);
-  }
+test('the shared startup layer draws the UTC+8 timestamp and rejects missing inputs',async()=>{
   const f=fixture();
-  await assert.rejects(f.install(f.core,{game:'th10'}),/timestamp/);
+  await f.install(f.core,{builtAt:'2026-10-31T01:02:00Z'});
+  assert.equal(f.calls.images.length,0);
+  assert.equal(f.calls.text[0][0],'build 2026.10.31 09:02 UTC+8');
+  assert.deepEqual(f.calls.files,[{path:'/eagler-startup.rgba',length:1280*960*4}]);
+  await assert.rejects(f.install(f.core,{}),/timestamp/);
 });

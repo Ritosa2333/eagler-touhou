@@ -19,7 +19,7 @@
 namespace eagler::touch {
 namespace {
 using Json=nlohmann::json;
-enum Control {Focus,Fire,Bomb,Joystick,Escape,Restart,Function,Tracker,Practice,Zoom,Settings,Rotate,Exit,Count};
+enum Control {Focus,Fire,Bomb,Joystick,Escape,Restart,Function,Tracker,Practice,Zoom,Settings,Rotate,Exit,Count,Panel,Ignored};
 constexpr const char* names[]={"focus","fire","bomb","joystick","escape","restart","function","thpracTab","thpracMenu"};
 struct Box {float x=0,y=0,w=0,h=0,scale=1,priority=0;bool visible=false;
     bool Contains(float px,float py,float radius=12)const{
@@ -34,6 +34,9 @@ struct Pinch {bool active=false;ContactKey a{},b{};float distance=1,scale=1,x=0,
 struct State {
     Controls controls;
     GameControls game;
+    std::uint8_t functionKey=0;
+    bool functionHeld=false;
+    std::string functionLabel;
     bool autoFire=true,firePressed=false;
     Json profiles;
     std::array<Box,Count> boxes{};
@@ -119,7 +122,8 @@ void Geometry(SDL_Window* window){
     state.boxes[Focus].visible&=state.focusMode!="two-finger";
     state.boxes[Joystick].visible&=state.controls.mode>=2;
     state.boxes[Restart].visible&=state.restart;
-    state.boxes[Function].visible=state.boxes[Tracker].visible=false; // th10 has no function action; Web hides Tab.
+    state.boxes[Function].visible&=state.functionKey!=0&&!state.replay&&!state.practiceOpen;
+    state.boxes[Tracker].visible&=state.game.tracker&&PracticePanelsEnabled()&&!state.practiceOpen;
     state.boxes[Practice].visible&=state.thprac&&state.practice&&!state.gameReplay&&!state.replay&&!state.practiceOpen;
     for(auto c:{Focus,Fire,Bomb,Joystick,Restart})state.boxes[c].visible&=!state.replay&&!state.practiceOpen;
     state.boxes[Escape].visible&=!state.replay;
@@ -145,6 +149,8 @@ void Activate(Control control){
     if(control==Bomb)++state.controls.bomb;
     if(control==Escape){if(state.practiceOpen)Pulse(27);else ++state.controls.escape;}
     if(control==Restart)Pulse('R');
+    if(control==Function&&state.functionKey)Pulse(state.functionKey);
+    if(control==Tracker)Pulse(9);
     if(control==Practice)state.menu=!state.menu;
     if(control==Zoom){state.zoom=1;state.panX=state.panY=0;state.pinch={};Transform();}
     if(control==Settings)state.panels.ToggleSettings();
@@ -153,11 +159,11 @@ void Activate(Control control){
     if(state.panels.Open()){
         state.uiKeys.fill(false);state.uiPressed.fill(false);
         const auto* keys=SDL_GetKeyboardState(nullptr);for(int i=0;i<SDL_SCANCODE_COUNT;++i)state.suppressedKeys[i]=state.suppressedKeys[i]||keys[i];
-        state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};
+        state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
         if(state.game.fire==FireMode::Held)state.controls.fire=state.firePressed=false;
         for(auto& entry:state.contacts)
-            if(entry.second.control==Count||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
-                entry.second.control=Function;
+            if(entry.second.control==Count||entry.second.control==Function||(entry.second.control==Fire&&state.game.fire==FireMode::Held))
+                entry.second.control=Ignored;
     }
 }
 void Stick(const Contact& contact){
@@ -244,7 +250,9 @@ void DrawButton(ImDrawList* list,Control control){
         const char* text=Tr("touch_cheatsAndSettings");const float size=11*scale,wrap=b.w-12*scale;
         const auto measured=state.buttonFont->CalcTextSizeA(size,FLT_MAX,wrap,text);
         list->AddText(state.buttonFont,size,{b.x+(b.w-measured.x)/2,b.y+(b.h-measured.y)/2},fg,text,nullptr,wrap);
-    }else if(control==Zoom)Text(list,b,Tr("action_reset"),12,fg);
+    }else if(control==Function)Text(list,b,state.functionLabel.c_str(),17*scale,fg);
+    else if(control==Tracker)Text(list,b,"Tab",14*scale,fg);
+    else if(control==Zoom)Text(list,b,Tr("action_reset"),12,fg);
     else if(control==Settings)DrawUtilityIcon(list,b,fg,touchSettings);
     else if(control==Rotate)DrawUtilityIcon(list,b,fg,touchRotate);
     else if(control==Exit){
@@ -285,11 +293,27 @@ bool Initialize(){
 }
 }
 bool Configure(const char* path, GameControls game){
+    if(state.configured||state.failed)Shutdown();
     if(!path||!*path)return true;
     try{
         std::ifstream input(path);const auto config=Json::parse(input);
         if(config.at("schema")!="eagler-touhou/native-touch/1")throw std::runtime_error("Unsupported touch configuration");
-        state.profiles=config.at("profiles");state.fontPrefix=config.at("fontPrefix").get<std::string>();state.configured=true;
+        const auto profiles=config.at("profiles");
+        for(const char* direction:{"portrait","landscape"})for(const char* name:names){
+            if(!profiles.at(direction).at("controls").at(name).is_object())
+                throw std::runtime_error("Missing touch placement");
+        }
+        const auto action=config.value("functionKey",Json::object());
+        const auto key=action.value("keyCode",0);
+        const auto label=action.value("label",std::string{});
+        if(key<0||key>255||(key&&label.empty())||label.size()>32)
+            throw std::runtime_error("Invalid touch function key");
+        Cancel();
+        state.profiles=profiles;
+        state.fontPrefix=config.at("fontPrefix").get<std::string>();
+        state.functionKey=static_cast<std::uint8_t>(key);
+        state.functionLabel=label;
+        state.functionHeld=action.value("hold",false);
         state.panels.music=int(Number(config,"bgmVolume",100,0,100));state.panels.effects=int(Number(config,"sfxVolume",100,0,100));
         state.locale=int(Number(config,"locale",0,0,2));state.density=Number(config,"density",1,1,8);
         const auto& options=config.at("options");const auto movement=options.value("touchMovementMode",std::string("touch-unlimited"));
@@ -306,9 +330,9 @@ bool Configure(const char* path, GameControls game){
         state.panels.locale=state.locale;
         state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.autoFire);};
         if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.autoFire);
-        for(const char* direction:{"portrait","landscape"})for(const char* name:names){const auto& item=state.profiles.at(direction).at("controls").at(name);if(!item.is_object())throw std::runtime_error("Missing touch placement");}
+        state.configured=true;
         return true;
-    }catch(const std::exception& error){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
+    }catch(const std::exception& error){Shutdown();SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
 }
 void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){
@@ -368,19 +392,19 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(type==0){
         if(found!=state.contacts.end())return true;
         if(state.panels.Open()){
-            const int id=state.nextId++;state.contacts.emplace(key,Contact{id,Function,x,y});state.panels.Pointer(type,id,x,y);return true;
+            const int id=state.nextId++;state.contacts.emplace(key,Contact{id,Panel,x,y});state.panels.Pointer(type,id,x,y);return true;
         }
         Control owner=Count;float priority=-1;
         for(int i=0;i<Count;++i)if(state.boxes[i].Contains(x,y,i==Bomb||i==Joystick?std::min(state.boxes[i].w,state.boxes[i].h)/2:12*state.boxes[i].scale)&&state.boxes[i].priority>=priority){owner=Control(i);priority=state.boxes[i].priority;}
         if(mouse&&owner==Count)return false;
-        if(owner==Joystick)for(const auto& item:state.contacts)if(item.second.control==Joystick)owner=Function; // No action for a second stick owner.
+        if(owner==Joystick)for(const auto& item:state.contacts)if(item.second.control==Joystick)owner=Ignored;
         found=state.contacts.emplace(key,Contact{state.nextId++,owner,x,y}).first;
         if(owner!=Count)Activate(owner);else BeginPinch();
     }
     if(found==state.contacts.end())return !mouse;
     auto& contact=found->second;contact.x=x;contact.y=y;
     if(contact.control==Joystick){if(type==2)state.controls.joystickX=state.controls.joystickY=0;else Stick(contact);}
-    if(contact.control==Function&&state.panels.Open())state.panels.Pointer(type,contact.id,x,y);
+    if(contact.control==Panel&&state.panels.Open())state.panels.Pointer(type,contact.id,x,y);
     if(contact.control==Count&&!state.panels.Open()){
         const auto viewport=presentation::SdlGameViewport(window);
         if(type==1)ZoomMove();
@@ -406,7 +430,12 @@ Controls Sample(){
     if(state.replay||CapturesInput()){controls.enabled=false;controls.fire=controls.focus=false;controls.joystickX=controls.joystickY=0;}
     return controls;
 }
-bool KeyDown(int key){return key>=0&&key<256&&state.pulses[key]>SDL_GetTicks();}
+bool KeyDown(int key){
+    if(key<=0||key>=256||state.replay||CapturesInput())return false;
+    if(state.pulses[key]>SDL_GetTicks())return true;
+    return state.functionHeld&&key==state.functionKey&&std::any_of(state.contacts.begin(),state.contacts.end(),
+        [](const auto& entry){return entry.second.control==Function;});
+}
 bool KeyAllowed(SDL_Scancode key){return key<0||key>=SDL_SCANCODE_COUNT||!state.suppressedKeys[key];}
 bool PracticePanelsVisible(){return PracticePanelsEnabled()&&state.menu;}
 bool PracticePanelsEnabled(){return state.controls.enabled&&state.thprac&&state.practice&&!state.gameReplay&&!state.replay;}
@@ -456,5 +485,6 @@ void Render(SDL_Window* window){
 void Shutdown(){
     if(state.context){auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);if(state.gl==SDL_GL_GetCurrentContext())ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext(state.context);ImGui::SetCurrentContext(previous==state.context?nullptr:previous);state.context=nullptr;}
     Cancel();
+    state=State{};
 }
 }

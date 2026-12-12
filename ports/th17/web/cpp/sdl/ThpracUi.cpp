@@ -581,7 +581,7 @@ void update_input(ApplicationState& app,const bool* keys){
     if(!down[90]&&!down[13]&&!down[88]&&!down[27])drain_navigation=false;
 }
 void record_keys(const ApplicationState& app,Uint32 held){
-    if(initialized&&app.practice.keyboard_monitor)key_monitor.record(17,held);
+    if(initialized&&app.practice.keyboard_monitor)key_monitor.record({0x8, 0x200},held);
 }
 bool render(ApplicationState& app){
     if(!initialized)return true;

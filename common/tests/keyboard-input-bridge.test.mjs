@@ -27,10 +27,10 @@ test('numeric and editing SDL queries follow the canonical key lifetime',()=>{
 
 test('local two-player words are synchronous, scoped to the advertised context and cleared at context changes',()=>{
   const target={},events=[];let mode='standard',clears=0;
-  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true,profile:()=>mode},send:(code,down)=>events.push([code,down])});
+  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true,localProfile:'local-duo',profile:()=>mode},send:(code,down)=>events.push([code,down])});
   target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,supports:()=>true,map:()=>[],clear:()=>{clears++;return [];},sampleLocal:seat=>seat===0?16:2};
   const bridge=target.__eaglerKeyboardInputBridge;
-  assert.equal(bridge.sampleLocal(0),-1);mode='th09-local';assert.equal(bridge.sampleLocal(0),16);assert.equal(bridge.sampleLocal(1),2);assert.equal(clears,1);
+  assert.equal(bridge.sampleLocal(0),-1);mode='local-duo';assert.equal(bridge.sampleLocal(0),16);assert.equal(bridge.sampleLocal(1),2);assert.equal(clears,1);
   mode='standard';assert.equal(bridge.sampleLocal(1),-1);assert.equal(clears,2);
   assert.deepEqual(events,[]);keyboard.clear();assert.equal(clears,3);
 });

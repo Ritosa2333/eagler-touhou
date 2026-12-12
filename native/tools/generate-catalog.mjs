@@ -5,7 +5,6 @@ import {createKeyboardPreferences} from '../../launcher/src/launcher/keyboard-pr
 import {defaultGamepadProfile} from '../../launcher/src/launcher/gamepad-mapping.mts';
 import {localKeyboardPreset} from '../../launcher/src/launcher/th09-local-input.mts';
 import {touchLayoutControlMeta,touchLayoutScaleMin,touchLayoutScaleMax} from '../../launcher/src/launcher/touch-layout-model.mts';
-import {functionKeyGames} from '../../launcher/src/launcher/touch-function-key.mts';
 import {replayStorageLocation} from '../../launcher/src/launcher/replay-storage-policy.mts';
 
 const [source] = process.argv.slice(2);
@@ -113,7 +112,10 @@ const touchProfiles=Object.fromEntries(await Promise.all([
 })));
 await writeFile(new URL('touch_layout_catalog.json',directory),JSON.stringify({
   profiles:touchProfiles,
-  functionGames:[...functionKeyGames],
+  functionKeys:Object.fromEntries(Object.entries(PRODUCT_GAMES).flatMap(([id, game]) => {
+    const action = game.touchFunction;
+    return action ? [[id, {keyCode:action.key.keyCode, label:action.label, hold:action.mode === 'hold'}]] : [];
+  })),
   minScale:touchLayoutScaleMin,maxScale:touchLayoutScaleMax,
 },null,2)+'\n');
 console.log(JSON.stringify({single:games.length,multiplayer:games.filter(game=>game.multiplayer).length}));

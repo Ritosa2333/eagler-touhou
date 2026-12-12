@@ -1,4 +1,5 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
+#include <eagler/netplay/RoomService.hpp>
 #include "NativePeerTransport.hpp"
 #include "DesktopSwarmTurn.hpp"
 #include "NativeAdaptiveRoute.hpp"
@@ -26,17 +27,6 @@ namespace
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 
-std::int64_t unixMillis()
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
-}
-
-struct ReplayReceipts {
-    std::mutex mutex;
-    std::deque<std::string> pending;
-};
-
 rtc::Configuration iceConfiguration(const Json &servers, bool preferTurn)
 {
     rtc::Configuration config;
@@ -59,13 +49,6 @@ rtc::Configuration iceConfiguration(const Json &servers, bool preferTurn)
 
 struct NativeRoomTransport::Impl
 {
-    struct ReplayUpload {
-        std::uint32_t start = 0;
-        std::int64_t expiresAt = 0;
-        std::string token, origin;
-        bool notify = false;
-        std::vector<std::uint8_t> file;
-    };
     struct IceTraffic {
         unsigned descriptions = 0, host = 0, reflexive = 0, relay = 0, observations = 0, other = 0;
         void candidate(rtc::Candidate::Type type)
@@ -89,7 +72,6 @@ struct NativeRoomTransport::Impl
     std::unique_ptr<rtc::WebSocket> socket;
     bool relayReleased = false;
     DesktopSwarmTurn swarm;
-    std::shared_ptr<ReplayReceipts> replayReceipts = std::make_shared<ReplayReceipts>();
     std::unique_ptr<NativePeerTransport> transport;
     std::unique_ptr<NativeUdpTransport> roomUdp;
     bool nativeUdpCapable = false, nativeMode = false, nativeFailed = false;
@@ -115,11 +97,7 @@ struct NativeRoomTransport::Impl
     std::string initialRelayRoute;
     std::function<void(std::unique_ptr<NativePeerTransport>, std::unique_ptr<NativeAdaptiveRoute>)> retireTransport;
     bool adaptiveActive = false;
-    bool reportMatch = false;
-    MatchReplayUploader replayUploader = nullptr;
-    bool replayUploadEnabled = false;
-    std::optional<ReplayUpload> replayUpload;
-    std::optional<std::uint32_t> replayCompleted;
+    std::shared_ptr<RoomService> service;
     bool route = false;
     bool disconnected = false;
     bool replaceCapable = false;
@@ -132,36 +110,6 @@ struct NativeRoomTransport::Impl
     Clock::time_point deadline = Clock::now() + std::chrono::seconds(45);
     Clock::time_point nextSignalAttempt{};
     std::chrono::milliseconds signalRetry{500};
-
-    ReplayUpload *replayFor(std::uint32_t start)
-    {
-        if ((replayCompleted && start <= *replayCompleted) ||
-            (replayUpload && start < replayUpload->start)) return nullptr;
-        if (!replayUpload || start != replayUpload->start) {
-            replayUpload = ReplayUpload{};
-            replayUpload->start = start;
-        }
-        return &*replayUpload;
-    }
-
-    void uploadReplay()
-    {
-        if (!replayUploader || !replayUpload || replayUpload->token.empty() || replayUpload->file.empty()) return;
-        auto upload = std::move(*replayUpload);
-        replayCompleted = upload.start;
-        replayUpload.reset();
-        try {
-            MatchReplayUpload job{std::move(upload.origin), std::move(upload.token), upload.expiresAt, std::move(upload.file), {}};
-            if (upload.notify) {
-                job.onReceipt = [receipts = replayReceipts](std::string receipt) {
-                    if (receipt.empty() || receipt.size() > 160) return;
-                    std::lock_guard<std::mutex> lock(receipts->mutex);
-                    if (receipts->pending.size() < 16) receipts->pending.push_back(std::move(receipt));
-                };
-            }
-            replayUploader(std::move(job));
-        } catch (const std::exception &) {}
-    }
 
     void openSignal(bool reconnect = false)
     {
@@ -181,6 +129,13 @@ struct NativeRoomTransport::Impl
             // An established route either reopens signaling or fails recovery.
             if (!route || !replaceCapable || socket->isOpen()) throw;
         }
+    }
+
+    bool sendService(const std::string &message)
+    {
+        if (!socket->isOpen()) return false;
+        try { socket->send(message); return true; }
+        catch (const std::exception &) { return false; }
     }
 
     bool sendSurvey(Json message)
@@ -267,8 +222,7 @@ struct NativeRoomTransport::Impl
         }
         nativeMode = true;
         nativeFailed = ready = false;
-        reportMatch = message.value("th09MatchReport", false);
-        replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", false);
+        if (service) service->Negotiated(message);
         try {
             const auto identity = tag + ":" + message.at("roomKey").get<std::string>();
             const auto runNumber = message.at("runNumber").get<std::uint32_t>();
@@ -328,25 +282,6 @@ struct NativeRoomTransport::Impl
         const auto type = message.value("type", "");
         if (type == "error" || type == "route-error") {
             error = message.value("error", "The room rejected the connection");
-        } else if (type == "th09-replay-upload" && replayUploadEnabled) {
-            const auto start = message.find("start");
-            const auto token = message.find("token");
-            const auto expiresAt = message.find("expiresAt");
-            if (start == message.end() || !start->is_number_unsigned() ||
-                start->get<std::uint64_t>() > UINT32_MAX || token == message.end() || !token->is_string() ||
-                expiresAt == message.end() || !expiresAt->is_number_unsigned()) return;
-            const auto &value = token->get_ref<const std::string &>();
-            const auto now = static_cast<std::uint64_t>(unixMillis());
-            const auto deadline = expiresAt->get<std::uint64_t>();
-            if (value.empty() || value.size() > 153 || deadline <= now || deadline > now + 180000 ||
-                value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.:-") != std::string::npos)
-                return;
-            if (auto *upload = replayFor(start->get<std::uint32_t>())) {
-                upload->token = value;
-                upload->expiresAt = static_cast<std::int64_t>(deadline);
-                upload->notify = message.value("notify", Json(nullptr)) == true;
-                uploadReplay();
-            }
         } else if (type == "native-udp-start" || type == "native-udp-peer" || type == "native-udp-swarm") {
             nativeSignal(message, type);
         } else if (type == "peers") {
@@ -356,8 +291,7 @@ struct NativeRoomTransport::Impl
             }
             nextSignalAttempt = {};
             signalRetry = std::chrono::milliseconds(500);
-            reportMatch = message.value("th09MatchReport", false);
-            replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", false);
+            if (service) service->Negotiated(message);
             replaceCapable = replaceCapable || message.value("rtcReplace", false);
             if (!transport) {
                 iceServers = message.value("iceServers", Json::array());
@@ -474,6 +408,8 @@ struct NativeRoomTransport::Impl
                 incomingIce.candidate(value.type());
                 transport->AddRemoteCandidate(peer, std::move(value));
             }
+        } else if (service) {
+            service->Receive(message);
         }
     }
 };
@@ -622,20 +558,9 @@ NativeRoomTransport::NativeRoomTransport() = default;
 NativeRoomTransport::~NativeRoomTransport() { Shutdown(); }
 
 void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
-                                  std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn)
-{
-    Connect(signalUrl, std::move(tag), localPlayer, playerCount, preferTurn, {});
-}
-
-void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
-                                  std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute)
-{
-    Connect(signalUrl, std::move(tag), localPlayer, playerCount, preferTurn, initialRoute, nullptr);
-}
-
-void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
-                                  std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute,
-                                  MatchReplayUploader uploader)
+                                  std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn,
+                                  std::string_view initialRoute, RoomCapabilities capabilities,
+                                  std::shared_ptr<RoomService> service)
 {
     if (localPlayer >= playerCount || playerCount < 2
         || (signalUrl.rfind("ws://", 0) != 0 && signalUrl.rfind("wss://", 0) != 0))
@@ -643,9 +568,9 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
     Close();
     if (!worker_) worker_ = std::make_unique<ConnectionWorker>();
     auto next = std::make_unique<Impl>();
-    next->replayUploader = uploader;
+    next->service = std::move(service);
     next->signalUrl = signalUrl;
-    next->nativeUdpCapable = playerCount == 2 && (tag == "th09" || tag == "th10mp");
+    next->nativeUdpCapable = playerCount == 2 && capabilities.nativeUdp;
     if (next->nativeUdpCapable)
         next->signalUrl += signalUrl.find('?') == std::string::npos ? "?nativeUdp=1" : "&nativeUdp=1";
     if (playerCount == 2 && !preferTurn)
@@ -661,7 +586,7 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
         next->signalUrl += "&rtcRoute=";
         next->signalUrl += initialRoute;
     }
-    next->manualRouteConfirmation |= tag == "th09";
+    next->manualRouteConfirmation |= capabilities.manualRouteConfirmation;
     next->tag = std::move(tag);
     next->player = localPlayer;
     next->count = playerCount;
@@ -711,29 +636,9 @@ void NativeRoomTransport::ReleaseRelayPresence()
     if (impl_->socket) impl_->socket->close();
 }
 
-bool NativeRoomTransport::ReportMatch(std::uint32_t start, std::uint32_t frames, unsigned winner, unsigned first, unsigned second)
+bool NativeRoomTransport::SendServiceMessage(const RoomService &source, const std::string &message)
 {
-    if (!impl_ || !impl_->reportMatch || !impl_->socket->isOpen()) return false;
-    try {
-        impl_->socket->send(Json{{"type", "th09-match"}, {"start", start}, {"frames", frames},
-            {"winner", winner}, {"characters", Json::array({first, second})}}.dump());
-        return true;
-    } catch (const std::exception &) { return false; }
-}
-
-bool NativeRoomTransport::MatchReplayEnabled() const
-{
-    return impl_ && impl_->replayUploadEnabled;
-}
-
-void NativeRoomTransport::PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin)
-{
-    if (!MatchReplayEnabled() || origin.empty() || file.empty() || file.size() > 1024 * 1024) return;
-    auto *upload = impl_->replayFor(start);
-    if (!upload || !upload->file.empty()) return;
-    upload->origin = std::move(origin);
-    upload->file = std::move(file);
-    impl_->uploadReplay();
+    return impl_ && impl_->service.get() == &source && !impl_->relayReleased && impl_->sendService(message);
 }
 
 void NativeRoomTransport::Pump()
@@ -757,14 +662,8 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
         return;
     }
     try {
-        if (state.socket->isOpen()) {
-            std::deque<std::string> receipts;
-            {
-                std::lock_guard<std::mutex> lock(state.replayReceipts->mutex);
-                receipts.swap(state.replayReceipts->pending);
-            }
-            for (const auto &receipt : receipts) state.send({{"type", "th09-replay-saved"}, {"receipt", receipt}});
-        }
+        if (service && socket->isOpen())
+            service->Flush([this](const Json &message) { return sendService(message.dump()); });
         for (unsigned i = 0; i < 64; ++i) {
             const auto message = state.socket->receive();
             if (!message) break;

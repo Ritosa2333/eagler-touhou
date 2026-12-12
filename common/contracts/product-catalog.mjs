@@ -97,6 +97,9 @@ const TH03_TOUCH_FIRE = Object.freeze({
     labelKey: "touch.actionHold",
     key: Object.freeze({ code: "KeyZ", key: "z", keyCode: 90 }),
 });
+const SPECIAL_TOUCH = Object.freeze({
+    mode: "tap", label: "C", key: Object.freeze({code:"KeyC", key:"c", keyCode:67}),
+});
 export const PRODUCT_GAMES = Object.freeze({
     th01: Object.freeze({
         testOnly: true, number: '01', title: '東方靈異伝', subtitle: 'Highly Responsive to Prayers', cardArtwork: 'th01-card.webp',
@@ -127,11 +130,12 @@ export const PRODUCT_GAMES = Object.freeze({
         replay:Object.freeze({prefix:'th02',extensions:Object.freeze(['th02r']),naming:'filename'}),
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html',
         multiplayer:Object.freeze({titleKey:'game.title.th02mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
-            loadouts:Object.freeze(['fast','balanced','slow'].map((name,shot)=>Object.freeze({labelKey:'multiplayer.loadout.th02_'+name,glyph:'霊',character:0,shot}))),peerTransportGlobal:'__th02PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
+            loadouts:Object.freeze(['fast','balanced','slow'].map((name,shot)=>Object.freeze({labelKey:'multiplayer.loadout.th02_'+name,glyph:'霊',character:0,shot}))),peerTransportGlobal:'__th02PeerTransport',initialStock:true,relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
             inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     th03: Object.freeze({
+        touchFunction: Object.freeze({mode:"hold", action:"charge", label:"⇧", key:Object.freeze({code:"ShiftLeft",key:"Shift",keyCode:16,location:1})}),
         testOnly: false, buildOptIn: true, number: '03', title: '東方夢時空', subtitle: 'Phantasmagoria of Dim.Dream', cardArtwork: 'th03-card.webp',
         storage: Object.freeze({saveRoot:'/savesth03',scoreFile:'YUME.NEM',configFiles:Object.freeze(["YUME.CFG"])}),
         runtime:'./runtime/th03/th03.html', runtimeFileLayout:'directory', runtimeFileTree:true,
@@ -163,7 +167,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay:Object.freeze({prefix:'th04',extensions:Object.freeze(['th04r']),naming:'filename'}),
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html',
         multiplayer:Object.freeze({titleKey:'game.title.th04mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
-            loadouts:TH06_MULTIPLAYER_LOADOUTS,peerTransportGlobal:'__th04PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
+            loadouts:TH06_MULTIPLAYER_LOADOUTS,peerTransportGlobal:'__th04PeerTransport',initialStock:true,relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
             inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
@@ -175,6 +179,7 @@ export const PRODUCT_GAMES = Object.freeze({
         storage: Object.freeze({saveRoot: "/savesth05", scoreFile: "score.dat", configFiles: Object.freeze(["game.cfg", "thprac-uth05.ini"])}),
         multiplayerRuntime: "./runtime/th05/multiplayer/th05.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "5"}),
             titleKey: "game.title.th05mp", gameplay: "cooperative", challengeKeepBullets: true,
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze(["reimu","marisa","mima","yuuka"].map((name,character)=>Object.freeze({labelKey:`multiplayer.loadout.th05_${name}`,glyph:["霊","魔","魅","幽"][character],character,shot:0}))),
@@ -196,6 +201,7 @@ export const PRODUCT_GAMES = Object.freeze({
     // Launcher UI. False keeps unfinished adapters honest; it does not waive
     // the required presentation-cadence acceptance gate.
     hsob: Object.freeze({
+        touchFunction: SPECIAL_TOUCH,
         testOnly: true,
         buildOptIn: true,
         importOnly: true,
@@ -280,6 +286,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: false, focusHitbox: false }),
     }),
     th06: Object.freeze({
+        archiveFormat: "PBG3",
         cardArtwork: "th06-card.webp",
         number: "06",
         title: "東方紅魔郷",
@@ -308,6 +315,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th6" }),
         multiplayerRuntime: "./runtime/th06/multiplayer/th06.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "6"}),
             titleKey: "game.title.th06mp",
             gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
@@ -322,6 +330,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: true }),
     }),
     th07: Object.freeze({
+        archiveFormat: "PBG4",
         cardArtwork: "th07-card.webp",
         cardPresentation: Object.freeze({
             positionPercent: 58,
@@ -357,6 +366,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th7" }),
         multiplayerRuntime: "./runtime/th07/multiplayer/th07.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "7"}),
             titleKey: "game.title.th07mp",
             gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
@@ -393,6 +403,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix:"th075",extensions:Object.freeze(["rep"]),naming:"filename"}),
         multiplayerRuntime: "./runtime/th075/multiplayer/th075.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "P"}),
             titleKey:"game.title.th075mp", gameOwnsRoomSocket:true, gameplay:"versus",
             inputTiming:Object.freeze({rollbackLimit:8,sendPredictionLimit:8,measuredStartup:true,manualDelayLimit:9}),
             playerCounts:Object.freeze([2]), difficulties:TH09_MULTIPLAYER_DIFFICULTIES,
@@ -403,6 +414,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac:false,languages:true,focusHitbox:false}),
     }),
     th08: Object.freeze({
+        archiveFormat: "PBGZ",
         thpracExtraFunctionKeys: Object.freeze(["U"]),
         cardArtwork: "th08-card.webp",
         number: "08",
@@ -449,6 +461,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th8" }),
         multiplayerRuntime: "./runtime/th08/multiplayer/th08.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "8"}),
             titleKey: "game.title.th08mp",
             gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
@@ -465,6 +478,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th09: Object.freeze({
+        archiveFormat: "PBGZ-extended",
         cardArtwork: "th09-card.webp",
         number: "09",
         title: "東方花映塚",
@@ -502,6 +516,7 @@ export const PRODUCT_GAMES = Object.freeze({
             difficulties: TH09_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH09_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th09PeerTransport",
+            nativeUdp: true, manualRouteConfirmation: true,
             // TH09's two-player rollback session publishes confirmed inputs to
             // admitted spectators without reviving the deprecated lockstep path.
             spectator: true,
@@ -510,6 +525,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: false, languages: true, focusHitbox: false }),
     }),
     th10: Object.freeze({
+        archiveFormat: "THA1-early",
         cardArtwork: "th10-card.webp",
         number: "10",
         title: "東方風神録",
@@ -553,6 +569,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th10" }),
         multiplayerRuntime: "./runtime/th10/multiplayer/th10.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "A"}),
             titleKey: "game.title.th10mp",
             gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
@@ -562,12 +579,15 @@ export const PRODUCT_GAMES = Object.freeze({
             difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH10_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th10PeerTransport",
+            nativeUdp: true, nativeTag: "th10mp",
             spectator: true,
             titleRoomEntry: false,
         }),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th11: Object.freeze({
+        archiveFormat: "THA1-early",
+        touchFunction: SPECIAL_TOUCH,
         number: "11",
         title: "東方地霊殿",
         subtitle: "Subterranean Animism",
@@ -612,6 +632,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th11" }),
         multiplayerRuntime: "./runtime/th11/multiplayer/th11.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "B"}),
             titleKey: "game.title.th11mp",
             gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
@@ -627,6 +648,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th12: Object.freeze({
+        archiveFormat: "THA1-short",
         number: "12", title: "東方星蓮船", subtitle: "Undefined Fantastic Object",
         cardArtwork: "th12-card.webp",
         storage: Object.freeze({saveRoot: "/savesth12", scoreFile: "scoreth12.dat", configFiles: Object.freeze(["th12.cfg"])}),
@@ -645,16 +667,20 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix: "th12"}),
         multiplayerRuntime: "./runtime/th12/multiplayer/th12.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "C"}),
             titleKey: "game.title.th12mp", gameOwnsRoomSocket: true,
             gameplay: "cooperative", challengeKeepBullets: true,
             inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH12_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th12PeerTransport",
+            nativeTag: "th12mp",
             spectator: true, titleRoomEntry: false,
         }),
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th128: Object.freeze({
+        archiveFormat: "THA1-medium",
+        touchFunction: Object.freeze({mode:"hold", action:"freeze", label:"Z", key:Object.freeze({code:"KeyZ",key:"z",keyCode:90})}),
         testOnly: true, importOnly: true,
         scoreLoadouts: Object.freeze(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Extra'].map((label, character) => Object.freeze({character, shot: 0, label}))),
         number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
@@ -666,6 +692,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntimeAssets: Object.freeze(["th128.html", "manifest.json", "runtime/program.json", "ports/th128-mp/runtime/managed-room.mjs",
             "ports/th128/site/runtime/launcher-session.mjs", "ports/th128/site/runtime/managed-dat-owner.mjs"]),
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "H", schema: 1, abi: 2, maxFrames: 216000}),
             titleKey: 'game.title.th128mp', gameplay: 'cooperative',
             playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
@@ -683,6 +710,8 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({
+        archiveFormat: "THA1-long",
+        touchFunction: SPECIAL_TOUCH,
         practiceUI: 'browser',
         testOnly: true,
         buildOptIn: true,
@@ -732,11 +761,13 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th13" }),
         multiplayerRuntime: "./runtime/th13/multiplayer/th13.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "M", schema: 2, retainRun: true, roots: Object.freeze([1, 7]), useByteBudget: true}),
             titleKey: "game.title.th13mp", gameOwnsRoomSocket: true,
             gameplay: "cooperative", challengeKeepBullets: true,
             inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH13_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th13PeerTransport",
+            nativeTag: "th13mp",
             spectator: true, titleRoomEntry: false,
         }),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
@@ -778,10 +809,12 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix: "th14"}),
         multiplayerRuntime: "./runtime/th14/multiplayer/th14.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "E", schema: 3, retainRun: true}),
             titleKey: "game.title.th14mp", gameOwnsRoomSocket: true,
             gameplay: "cooperative", challengeKeepBullets: true,
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH07_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th14PeerTransport",
+            nativeTag: "th14mp", spectatorReplayPrefix: "th14mp",
             spectator: true, titleRoomEntry: false,
             inputTiming: Object.freeze({rollbackLimit: 12, sendPredictionLimit: 12, manualDelayLimit: 9}),
         }),
@@ -857,6 +890,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th15" }),
         multiplayerRuntime: "./runtime/th15/multiplayer/th15.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "F"}),
             titleKey: "game.title.th15mp", gameOwnsRoomSocket: true,
             challengeKeepBullets: true,
             gameplay: "cooperative",
@@ -865,12 +899,14 @@ export const PRODUCT_GAMES = Object.freeze({
             difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH15_MULTIPLAYER_LOADOUTS,
             peerTransportGlobal: "__th15PeerTransport",
+            nativeTag: "th15mp", spectatorReplayPrefix: "th15mp",
             spectator: true,
             titleRoomEntry: false,
         }),
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th16: Object.freeze({
+        touchFunction: SPECIAL_TOUCH,
         testOnly: true,
         buildOptIn: true,
         number: "16",
@@ -939,9 +975,11 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix: "th17"}),
         multiplayerRuntime: "./runtime/th17/multiplayer/th17.html",
         multiplayer: Object.freeze({
+            spectatorStage: Object.freeze({marker: "G", schema: 3, retainRun: true}),
             titleKey: "game.title.th17mp", gameOwnsRoomSocket: true, gameplay: "cooperative", challengeKeepBullets: true,
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH17_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th17PeerTransport",
+            nativeTag: "th17mp", spectatorReplayPrefix: "th17mp",
             loadoutFields: Object.freeze([
                 Object.freeze({labelKey:"multiplayer.character"}),
                 Object.freeze({labelKey:"multiplayer.animalSpirit"}),
@@ -953,6 +991,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th19: Object.freeze({
+        touchFunction: Object.freeze({mode:"hold", action:"charge", label:"X", key:Object.freeze({code:"KeyX",key:"x",keyCode:88})}),
         testOnly: true,
         number: "19", title: "東方獣王園", subtitle: "Unfinished Dream of All Living Ghost",
         storage: Object.freeze({saveRoot: "/savesth19", scoreFile: "scoreth19.dat", configFiles: Object.freeze(["th19.cfg"])}),

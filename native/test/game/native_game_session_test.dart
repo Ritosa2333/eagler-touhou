@@ -35,6 +35,21 @@ void main() {
     onPreferencesChanged: save,
   );
 
+  test('launch selects the current game function key', () async {
+    final sent = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      sent.add((call.arguments as Map)['touch'] as Map);
+      return {'started': true};
+    });
+    for (final game in ['th11', 'th128', 'th10']) {
+      expect(await launch(game: game), isTrue);
+    }
+    expect(sent[0]['functionKey'], {'keyCode': 67, 'label': 'C', 'hold': false});
+    expect(sent[1]['functionKey'], {'keyCode': 90, 'label': 'Z', 'hold': true});
+    expect(sent[2].containsKey('functionKey'), isFalse);
+  });
+
   test(
     'th09 starts with its own touch layout and preference receipt',
     () async {

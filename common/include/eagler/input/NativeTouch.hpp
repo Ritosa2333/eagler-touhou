@@ -10,6 +10,7 @@ enum class FireMode { Toggle, Held };
 struct GameControls {
     FireMode fire=FireMode::Toggle;
     bool responsiveDefaults=true;
+    bool tracker=false;
 };
 struct Controls {
     bool enabled=false,fire=true,focus=false,twoFinger=false,doubleTap=false;

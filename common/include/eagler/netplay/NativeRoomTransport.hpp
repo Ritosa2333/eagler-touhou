@@ -1,11 +1,10 @@
 #pragma once
 
 #include "PeerTransport.hpp"
-#include "NativeRoomSocket.hpp"
+#include "TransportProfile.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,16 +24,7 @@ struct RouteSwitchStatus {
     bool switching = false;
 };
 
-struct MatchReplayUpload {
-    std::string origin, token;
-    std::int64_t expiresAt = 0;
-    std::vector<std::uint8_t> file;
-    // The receipt channel belongs to the original room and outlives its close.
-    std::function<void(std::string)> onReceipt;
-};
-
-// Runs on the connection or game thread; the host takes ownership of the job.
-using MatchReplayUploader = void (*)(MatchReplayUpload) noexcept;
+struct RoomService;
 
 class NativeRoomTransport final : public PeerTransport
 {
@@ -45,12 +35,9 @@ public:
     // signalUrl is the room's player URL with signal=1. The worker owns initial
     // signaling and teardown. Pump adopts the ready route on the game thread.
     void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
-                 std::uint8_t playerCount, bool preferTurn = false);
-    void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
-                 std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute);
-    void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
-                 std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute,
-                 MatchReplayUploader uploader);
+                 std::uint8_t playerCount, bool preferTurn = false, std::string_view initialRoute = {},
+                 RoomCapabilities capabilities = {}, std::shared_ptr<RoomService> service = {});
+    bool SendServiceMessage(const RoomService &source, const std::string &message);
     void ConnectUdp(bool host, std::string_view endpoint, std::string identity, std::uint32_t run);
     void ConnectUdp(bool host, const NativeUdpPunchConfig &punch, std::string identity, std::uint32_t run);
     std::uint32_t UdpRun() const;
@@ -72,9 +59,6 @@ public:
     Link LinkStatus() const;
     RouteSwitchStatus SwitchStatus() const;
     bool ConfirmRouteSwitch();
-    bool ReportMatch(std::uint32_t start, std::uint32_t frames, unsigned winner, unsigned first, unsigned second);
-    bool MatchReplayEnabled() const;
-    void PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin);
     const std::string &LastError() const;
 
     bool IsOpen() const override;

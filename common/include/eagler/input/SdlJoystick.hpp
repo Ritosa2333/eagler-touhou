@@ -2,12 +2,13 @@
 
 #include <SDL3/SDL_joystick.h>
 #include <algorithm>
-#include <array>
-#include <cstdint>
+#include <eagler/input/JoystickLayout.hpp>
 
 namespace eagler::input {
+template<std::size_t N>
 inline std::uint32_t SampleJoystick(SDL_Joystick* joystick,
-                                  const std::array<std::int16_t, 5>& bindings,
+                                  const std::array<std::int16_t, N>& bindings,
+                                  const JoystickLayout<N>& layout,
                                   std::uint32_t& buttons) {
     buttons = 0;
     if (!joystick) return 0;
@@ -15,21 +16,19 @@ inline std::uint32_t SampleJoystick(SDL_Joystick* joystick,
     for (int i = 0; i < count; ++i)
         if (SDL_GetJoystickButton(joystick, i)) buttons |= 1u << i;
 
-    // th13's binding order: Shot, Special, Trance, Slow, Pause.
-    constexpr std::uint32_t actions[] = {0x1, 0x2, 0x800, 0x8, 0x100};
     std::uint32_t keys = 0;
     for (std::size_t i = 0; i < bindings.size(); ++i) {
         const auto button = bindings[i];
-        if (button >= 0 && button < 32 && (buttons & (1u << button))) keys |= actions[i];
+        if (button >= 0 && button < 32 && (buttons & (1u << button))) keys |= layout.actions[i];
     }
     const int axes = SDL_GetNumJoystickAxes(joystick);
     const auto x = axes > 0 ? SDL_GetJoystickAxis(joystick, 0) : 0;
     const auto y = axes > 1 ? SDL_GetJoystickAxis(joystick, 1) : 0;
     const auto hat = SDL_GetNumJoystickHats(joystick) > 0 ? SDL_GetJoystickHat(joystick, 0) : 0;
-    if (x < -16384 || (hat & SDL_HAT_LEFT)) keys |= 0x40;
-    if (x > 16384 || (hat & SDL_HAT_RIGHT)) keys |= 0x80;
-    if (y < -16384 || (hat & SDL_HAT_UP)) keys |= 0x10;
-    if (y > 16384 || (hat & SDL_HAT_DOWN)) keys |= 0x20;
+    if (x < -16384 || (hat & SDL_HAT_LEFT)) keys |= layout.left;
+    if (x > 16384 || (hat & SDL_HAT_RIGHT)) keys |= layout.right;
+    if (y < -16384 || (hat & SDL_HAT_UP)) keys |= layout.up;
+    if (y > 16384 || (hat & SDL_HAT_DOWN)) keys |= layout.down;
     return keys;
 }
 } // namespace eagler::input

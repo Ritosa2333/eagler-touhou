@@ -140,4 +140,4 @@ EMSCRIPTEN_KEEPALIVE int th075_probe_battle(unsigned mode,unsigned first,unsigne
 #endif
 }
 
-#include <eagler/replay/Th075Playback.hpp>
+#include "ReplayPlayback.hpp"

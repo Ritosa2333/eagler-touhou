@@ -93,7 +93,7 @@ function matchDecided(frame,winner,first,second,replay){
 const values=(fn,n)=>Array.from(core.HEAP32.subarray(fn()/4,fn()/4+n));
 const status=()=>({title:values(core._th09_title_status,8),session:values(core._th09_session_status,8),touch:values(core._th09_touch_state,4)});
 const err=()=>{const a=core.HEAPU8.subarray(core._th09_error());return new TextDecoder().decode(a.subarray(0,a.indexOf(0)));};
-const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>acceptsKeyboard(),reset:clearKeyboard,profile:()=>{const n=core?._th09_keyboard_profile?.()??2;return n===5?'th09-local':n===3?'th09-left':n===4?'th09-right':'standard';},},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th09_key(scanCodes[code],+down)});
+const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>acceptsKeyboard(),reset:clearKeyboard,localProfile:'th09-local',profile:()=>{const n=core?._th09_keyboard_profile?.()??2;return n===5?'th09-local':n===3?'th09-left':n===4?'th09-right':'standard';},},accept:code=>!!scanCodes[code],send:(code,down)=>core?._th09_key(scanCodes[code],+down)});
 function clearKeyboard(){keyboard.clear();core?._th09_keys_clear();}
 function acceptsKeyboard(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!stopping&&!stopPending&&!retired&&!document.hidden&&!networkOverlayPending&&!options.netplaySpectator&&!netplay?.spectator&&!options.replayViewer;}
 const fatal=e=>{revokeLifetime(true);const message=e?.message||String(e);$('#error').textContent=message;clearKeyboard();core?._th09_loop_pause(1);emit('error',{error:message});};
@@ -167,7 +167,7 @@ async function initializeTitle(receivedLifetime){
  clearKeyboard();
  if(!core.FS.analyzePath('/fonts/msgothic.ttc').exists&&core.FS.analyzePath('/msgothic.ttc').exists)core.FS.symlink('/msgothic.ttc','/fonts/msgothic.ttc');
  const build=await(await fetch('./version.json')).json();assertLifetime(receivedLifetime,owner);
- await installStartupBranding(core,{game,builtAt:build.builtAt});assertLifetime(receivedLifetime,owner);
+ await installStartupBranding(core,{theme:{ink:'#ffe4ee',shadow:'#492339'},builtAt:build.builtAt});assertLifetime(receivedLifetime,owner);
  if(!core._th09_prepare_loading())throw Error(err());
  core._th09_music_enabled(+music);
  await new Promise(requestAnimationFrame);assertLifetime(receivedLifetime,owner);

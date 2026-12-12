@@ -1,6 +1,7 @@
 #pragma once
 
 #include <eagler/netplay/PeerTransport.hpp>
+#include "TransportProfile.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace Netplay
 class BrowserPeerTransport : public PeerTransport
 {
 public:
-    BrowserPeerTransport() = default;
+    explicit BrowserPeerTransport(TransportProfile profile) : profile_(profile) {}
     ~BrowserPeerTransport() override;
 
     BrowserPeerTransport(const BrowserPeerTransport &) = delete;
@@ -74,6 +75,8 @@ public:
     // One completed, title-encoded Replay. Optional output never owns gameplay.
     static void ShareSpectatorReplay(const std::uint8_t*,std::size_t,bool extended=false);
     bool Poll(std::vector<std::uint8_t> *packet) override;
+    // The channel supplies the remote seat. Relay and spectator data return -1.
+    bool Poll(std::vector<std::uint8_t> *packet, int *rtcPeer);
     std::size_t BufferedAmount() const override;
     // Read-only RTC lane diagnostics; relay bytes remain in BufferedAmount.
     std::size_t BufferedInputAmount() const;
@@ -82,6 +85,7 @@ public:
     const char *Mode() const;
 
 private:
+    TransportProfile profile_;
     mutable std::string lastError_;
 };
 } // namespace Netplay

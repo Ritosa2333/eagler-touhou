@@ -330,7 +330,7 @@ u16 FilterInput(u16 buttons) {
         (state[27] ? TH_BUTTON_MENU : 0) | (state[82] ? TH_BUTTON_R : 0);
 }
 void RecordPlayerInput() {
-    if (Enabled() && showKeys) monitor.record(6, g_CurFrameInput);
+    if (Enabled() && showKeys) monitor.record({0x4, 0x100}, g_CurFrameInput);
 }
 void DrawAdvanced() {
     const int locale = Locale();

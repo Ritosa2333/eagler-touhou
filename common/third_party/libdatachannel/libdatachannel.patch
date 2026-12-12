@@ -151,3 +151,18 @@
  		shared_ptr<TlsTransport> transport;
  		if (verify)
  			transport = std::make_shared<VerifiedTlsTransport>(lower, mHostname.value(),
+diff --git a/src/impl/utils.hpp b/src/impl/utils.hpp
+--- a/src/impl/utils.hpp
++++ b/src/impl/utils.hpp
+@@ -50,7 +50,9 @@
+ // Return a wrapped thread-local seeded random number generator
+ template <typename Generator = std::mt19937, typename Result = typename Generator::result_type>
+ auto random_engine() {
+-	static thread_local std::seed_seq seed = random_seed();
+-	static thread_local Generator engine{seed};
++	static thread_local Generator engine = [] {
++		auto seed = random_seed();
++		return Generator{seed};
++	}();
+ 	return random_engine_wrapper<Generator, Result>{engine};
+ }

@@ -14,6 +14,14 @@ namespace Netplay {
 class NativeLobby {
 public:
     using RoomFrame = std::function<void(const nlohmann::json&)>;
+    // Invoked only by the lobby worker. Refresh receives a trusted account
+    // origin and must not block the room socket while waiting for HTTP.
+    struct Extension {
+        virtual ~Extension() = default;
+        virtual bool IsNotification(std::string_view type) const = 0;
+        virtual void Reset(nlohmann::json& view) = 0;
+        virtual bool Refresh(nlohmann::json& view, const std::string& origin) = 0;
+    };
     struct Config {
         std::string relay;
         std::string product;
@@ -23,6 +31,7 @@ public:
         std::string site;
         bool allowLocalAccountTest = false;
         RoomFrame roomFrame;
+        std::shared_ptr<Extension> extension;
     };
 
     enum class RoomOwner { Lobby, Game };
@@ -43,7 +52,8 @@ public:
     std::optional<RoomHandoffOffer> TakeRoomHandoffOffer();
     void RedeemRoomHandoff(std::string code, std::string ticket);
     static std::unique_ptr<NativeLobby> AdoptGameRoom(std::string_view product,
-        std::string_view gameplayUrl, std::string client, std::string ticket, RoomFrame onFrame = {});
+        std::string_view gameplayUrl, std::string client, std::string ticket, RoomFrame onFrame = {},
+        std::shared_ptr<Extension> extension = {}, std::string site = {});
     bool CanSignIn() const;
     bool SignIn(std::string identity, std::string password);
     nlohmann::json TakeSnapshot();

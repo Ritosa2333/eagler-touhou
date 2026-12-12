@@ -1,6 +1,9 @@
 #pragma once
 
-namespace Netplay::TransportConfig
-{
+#include <eagler/netplay/TransportProfile.hpp>
+
+namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "th07";
-} // namespace Netplay::TransportConfig
+inline constexpr TransportProfile Profile{Tag, "th07", "th7",
+    {false, false}};
+}

@@ -40,12 +40,31 @@ ctest --test-dir build/common -C Release --output-on-failure
 | [`presentation/SdlLinkedGles.hpp`](include/eagler/presentation/SdlLinkedGles.hpp) | 直接链接 GLES 的入口在 SDL 初始化前选择对应驱动，th08 两版同时用于 Windows 与 Linux |
 | [`third_party/imgui/`](third_party/imgui/) 与 [`third_party/libdatachannel/`](third_party/libdatachannel/README.md) | 练习界面所用的 ImGui 源码，以及原生 WebRTC 使用的依赖补丁 |
 
+## 接入与依赖方向
+
+| 改动 | 修改入口 | 检查 |
+| --- | --- | --- |
+| 新增作品 | 在 [产品目录](contracts/product-catalog.mjs) 声明能力，在作品的 `netplay` 目录创建 `NetplayTransportConfig.hpp`，运行 [生成器](tools/transport-profiles.mjs)。原生和浏览器构造函数接收同一份 `Profile` | `node common/tools/transport-profiles.mjs --check` |
+| 新增平台 | 平台构建选择所需的 CMake 目标，宿主管理窗口、资源与输入生命周期。公开头只暴露所需类型，SDK 实现放在 `src/` | 在空构建目录编译宿主和消费者测试 |
+| 新增联机模式 | 已有传输可复用时，由作品实现房间扩展、状态恢复和回放。新增线协议需要同时修改收发端、Relay 与兼容性样本 | 检查新旧版本、错误身份、迟加入场、换房和关闭 |
+
+### 历史要求与回归入口
+
+| 要求 | 原有问题 | 现行实现 | 验证入口 |
+| --- | --- | --- | --- |
+| 跨作品传输 | 客户端和 Relay 分别识别房间名 | 双人 UDP 由目录和双方协商共同决定，换路确认独立声明 | [模拟作品](tests/architecture.test.mjs)、[实际套接字](tests/native-stage-transport-test.cpp)、[Relay](../services/relay/tests/test-native-room-routing.mjs) |
+| 大厅与比赛分离 | 传输持有战报、排位与上传状态 | 大厅扩展与每连接服务归作品管理 | [房间服务](../ports/th09/desktop/tests/room-services.mjs) |
+| 浏览器与观战 | UI 和录像与传输混写，个别作品构建时改写传输实现 | [私有绑定](src/netplay/BrowserPeerBridge.inc) 嵌入浏览器模块，来源座位由 RTC 通道提供。录像与回执协议分别测试 | [收包](tests/browser-peer-receive-queue.test.mjs)、[录像](tests/browser-peer-spectator-replay.test.mjs)、[座位](../ports/th128-mp/tests/author-peer.test.mjs)、[编译产物](../ports/th128-mp/tests/check-peer-build.mjs) |
+| 触控与练习 | 单作需求影响所有功能键，练习键按编号分支 | 目录定义触控行为，适配器提供按键布局和面板状态 | [功能键](../launcher/tests/test-touch-function-key.mjs)、[面板](../launcher/tests/react-main/player-touch.test.mjs)、[练习输入](tests/thprac-test.cpp) |
+| 构建与目录 | 游戏重复列出共用实现，旧构建仍包含无效入口 | 通用静态库按构建目录复用，只有消费作品配置的协议与输入单元随目标编译。普通版和多人版共用的作品逻辑由该作品维护 | [消费者](tests/consumer-contract.py)、[构建清单](../tools/build/runtime-inputs.mjs) |
+
 ## CMake 组件
 
 | Target | 提供内容 |
 | --- | --- |
 | `eagler::netplay_headers` | 联机公共头文件 |
-| `eagler::netplay_base` | Protocol、Core、Session 与 WebSocket 基础实现 |
+| `eagler::netplay_core` | Core、Session 与 WebSocket 实现 |
+| `eagler::netplay_base` | 组合核心库与作品的 Protocol 配置 |
 | `eagler::session_channel` | 基于 `PeerTransport` 的会话通道 |
 | `eagler::rollback` | 通用回滚存储 |
 | `eagler::browser_peer_transport` | 浏览器 Peer transport |
@@ -70,7 +89,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 运行期 `Close()` 将连接交给工作线程回收。宿主退出时调用 `Shutdown()` 等待该线程，再销毁 SDL；th09 的游戏关闭入口已按此顺序接入。
 
-录像上传由宿主在连接时接入。房间负责授权、去重和原连接的回执通道，宿主拥有任务字节并执行上传；th09 复用 `NativeHttp` 处理自己的地址与重试，任务可以在关房后完成。默认连接入口关闭上传能力。
+房间通过 [RoomService](include/eagler/netplay/RoomService.hpp) 交付协商结果与业务消息，发送时校验服务所属连接。th09 的 [MatchServices](../ports/th09/desktop/MatchServices.hpp) 配对授权与录像、去重并管理回执。上传线程持有自己的文件和有界回执队列，关闭旧房间后无法向新房间提交回执。大厅扩展只在受信任的站点查询排位。
 
 `NativeSpectatorSender` 共用原生观战的有界发送队列，供 Stage 传输与 th09 流接入。工作线程调用 WebSocket SDK，拒绝入队时保留调用方的数据，便于按原顺序重试。调用方负责协议打包和结算消费，并在关闭套接字前销毁发送器、等待线程退出。[接口与生命周期](include/eagler/netplay/NativeRoomSocket.hpp)
 

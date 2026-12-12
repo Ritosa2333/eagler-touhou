@@ -3,12 +3,12 @@
 #include <cstdint>
 namespace eagler::thprac {
 struct PracticeInput {
- bool enable_auto_shoot=false;int shoot_key_DIK=-1;bool last_is_auto_shoot_key_down=false,is_auto_shooting=false,is_th128=false;
+ bool enable_auto_shoot=false;int shoot_key_DIK=-1;bool last_is_auto_shoot_key_down=false,is_auto_shooting=false;std::uint8_t auto_shoot_key=90;
  bool disable_xkey=false,disable_Ckey_at_same_time=true,disable_shiftkey=false,force_shiftkey=false,disable_zkey=false;
  bool enable_fast_retry=false;int fast_retry_count_down=0;static constexpr int fast_retry_cout_down_max=15;
  static bool is_key_down(std::uint8_t b){return (b&0x80)!=0;}
  void apply(std::uint8_t* state){
-    if (enable_auto_shoot) {
+    if (enable_auto_shoot && shoot_key_DIK >= 0 && shoot_key_DIK < 256) {
         bool cur_isdown = is_key_down(state[shoot_key_DIK]);
         bool last_isdown = last_is_auto_shoot_key_down;
         last_is_auto_shoot_key_down = cur_isdown;
@@ -27,11 +27,7 @@ struct PracticeInput {
             if (is_other_down) {
                 is_auto_shooting = false;
             } else {
-                if (is_th128) {
-                    state[67] = 0x80;
-                } else {
-                    state[90] = 0x80;
-                }
+                state[auto_shoot_key] = 0x80;
             }
         }
     }

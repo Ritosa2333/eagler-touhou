@@ -6,7 +6,7 @@
 
 int main()
 {
-    Netplay::BrowserPeerTransport transport;
+    Netplay::BrowserPeerTransport transport({"mock", "native", "file", {true, false}});
     std::vector<std::uint8_t> packet;
 
     assert(!transport.IsOpen());

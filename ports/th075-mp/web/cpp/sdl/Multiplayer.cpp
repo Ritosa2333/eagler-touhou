@@ -8,6 +8,7 @@
 #include "RollbackState.hpp"
 #include "../multiplayer/DelaySession.hpp"
 #include "../multiplayer/RollbackAudio.hpp"
+#include "../netplay/NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <emscripten.h>
 #include <deque>
@@ -17,7 +18,7 @@ namespace th075::sdl {extern std::unique_ptr<Application> app;BattleSystemInput 
 namespace th075::sdl::multiplayer {
 using u64=std::uint64_t;
 namespace {
-Netplay::BrowserPeerTransport transport;
+Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 std::unique_ptr<th075::multiplayer::DelaySession> session;
 Netplay::SessionConfig contract;
 Netplay::SpectatorStagePublisher spectatorPublisher;

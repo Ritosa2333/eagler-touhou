@@ -54,8 +54,8 @@ void writeWord(std::uint8_t* data,std::uint32_t value){
 }
 }
 
-NativeStagePeerTransport::NativeStagePeerTransport(std::string tag)
-    :tag_(std::move(tag)){}
+NativeStagePeerTransport::NativeStagePeerTransport(std::string tag, RoomCapabilities capabilities)
+    :capabilities_(capabilities),tag_(std::move(tag)){}
 NativeStagePeerTransport::~NativeStagePeerTransport(){Close();}
 
 bool NativeStagePeerTransport::Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory){
@@ -65,7 +65,7 @@ bool NativeStagePeerTransport::Connect(const char* relay,std::uint8_t seat,std::
     url_=withQuery(relay,{{"signal",{}},{"spectator",{}},{"player",player},{"players",players}});
     history_=stageHistory&&seat==0;
     try{
-        peer_.Connect(withQuery(url_,{{"signal","1"}}),tag_,seat,count);
+        peer_.Connect(withQuery(url_,{{"signal","1"}}),tag_,seat,count,false,{},capabilities_);
         if(history_)OpenSocket();
         return true;
     }catch(const std::exception& e){

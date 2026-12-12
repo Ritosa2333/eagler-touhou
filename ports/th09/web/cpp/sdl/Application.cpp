@@ -56,6 +56,8 @@ Netplay::PeerTransport& th09_shared_transport();
 #include <eagler/netplay/NativeRoomTransport.hpp>
 #include <eagler/netplay/NativeUdpTransport.hpp>
 #include "../../../desktop/SpectatorStream.hpp"
+#include "../../../desktop/MatchServices.hpp"
+#include "netplay/NetplayTransportConfig.hpp"
 #include <nlohmann/json.hpp>
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
 #include <eagler/netplay/RoomHost.hpp>
@@ -112,6 +114,7 @@ static void th09_browser_frame(int, double) {}
 static void th09_network_result() {}
 #if TH09_NATIVE_ROOM
 static std::optional<std::uint32_t> native_match_start;
+static std::shared_ptr<th09::desktop::MatchServices> match_services;
 #endif
 static void th09_network_replay_boundary(std::uint32_t frame, int winner) {
 #if TH09_NATIVE_ROOM
@@ -123,15 +126,15 @@ static void th09_network_replay_boundary(std::uint32_t frame, int winner) {
 static void th09_network_match_decided(std::uint32_t frame, int winner, int first, int second,
                                       const void* replay, std::uint32_t size) {
 #if TH09_NATIVE_ROOM
-    if (native_match_start && frame > *native_match_start) {
+    if (match_services && native_match_start && frame > *native_match_start) {
         const auto start = *native_match_start;
         auto& room = th09_native_room_transport();
-        room.ReportMatch(start, frame - start, winner, first, second);
+        match_services->ReportMatch(room, start, frame - start, winner, first, second);
         native_match_start.reset();
         const auto* site = SDL_getenv("EAGLER_TH09_SITE");
-        if (size && room.MatchReplayEnabled() && site && *site) {
+        if (size && match_services->MatchReplayEnabled() && site && *site) {
             const auto* bytes = static_cast<const std::uint8_t*>(replay);
-            room.PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size), site);
+            match_services->PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size), site);
         }
     }
 #endif
@@ -2454,6 +2457,7 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
     auto closeRoom = [&] {
         pendingSpectatorPacket.clear();
         room.Close();
+        match_services.reset();
         th09::desktop::closeSpectatorStream();
         waiting = viewing = match_finished = false;
         roomDeadline = 0;
@@ -2568,8 +2572,10 @@ int run_desktop([[maybe_unused]] bool no_vsync) {
 #if TH09_DESKTOP_LOBBY
             if (initialRoute.empty()) initialRoute = th09::desktop::room_lobby().PreferredRoute();
 #endif
-            room.Connect(start.at("signalUrl").get<std::string>(), "th09", side, count,
-                initialRoute.empty() && start.value("netplayPreferTurn",false), initialRoute, th09::desktop::upload_match_replay);
+            match_services = std::make_shared<th09::desktop::MatchServices>();
+            room.Connect(start.at("signalUrl").get<std::string>(), Netplay::TransportConfig::Profile.nativeTag, side, count,
+                initialRoute.empty() && start.value("netplayPreferTurn",false), initialRoute,
+                Netplay::TransportConfig::Profile.room, match_services);
             if (side == 0 && start.value("netplaySpectatorTimeline", false)) {
                 const auto url = start.at("netplayUrl").get<std::string>() + "&players=" + std::to_string(count);
                 stream::openSpectatorStream(url, build, false);

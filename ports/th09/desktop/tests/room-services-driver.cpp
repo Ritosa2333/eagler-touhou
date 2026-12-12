@@ -1,5 +1,5 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
-#include "../Host.hpp"
+#include "../MatchServices.hpp"
 #include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 
@@ -15,11 +15,20 @@
 #include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
+// The service calls this synchronously on the pumping thread. Count submissions,
+// including a job refused by the real uploader's concurrency limit.
+unsigned submitted = 0;
+void submit(th09::desktop::MatchReplayUpload job) noexcept
+{
+    th09::desktop::upload_match_replay(std::move(job));
+    ++submitted;
+}
 struct Signals {
     std::mutex mutex;
     std::array<std::shared_ptr<rtc::WebSocket>, 2> clients;
@@ -69,10 +78,13 @@ int main(int argc, char **argv)
             owner->incoming.push_back(std::move(socket));
         });
         std::array<Netplay::NativeRoomTransport, 2> rooms;
-        for (unsigned seat = 0; seat < rooms.size(); ++seat)
+        std::array<std::shared_ptr<th09::desktop::MatchServices>, 2> services;
+        for (unsigned seat = 0; seat < rooms.size(); ++seat) {
+            services[seat] = std::make_shared<th09::desktop::MatchServices>(
+                config.value("uploader", true) ? submit : nullptr);
             rooms[seat].Connect("ws://127.0.0.1:" + std::to_string(server.port()) + "/?seat=" + std::to_string(seat),
-                "replay-upload-test", std::uint8_t(seat), 2, false, {},
-                config.value("uploader", true) ? th09::desktop::upload_match_replay : nullptr);
+                "replay-upload-test", std::uint8_t(seat), 2, false, {}, {}, services[seat]);
+        }
         const auto pump = [&] { for (auto &room : rooms) room.Pump(); };
         const auto start = Clock::now();
         while (!rooms[0].IsOpen() || !rooms[1].IsOpen()) {
@@ -95,11 +107,11 @@ int main(int argc, char **argv)
             for (auto &room : rooms) require(!room.Failed(), room.LastError().c_str());
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
-        const auto enabled = rooms[0].MatchReplayEnabled();
+        const auto enabled = services[0]->MatchReplayEnabled();
         const auto count = config.value("uploads", 1u);
         std::uint64_t maximumPumpUs = 0;
         for (unsigned number = 1; number <= count; ++number) {
-            const auto publish = [&] { rooms[0].PublishMatchReplay(number, bytes, config.at("origin").get<std::string>()); };
+            const auto publish = [&] { services[0]->PublishMatchReplay(number, bytes, config.at("origin").get<std::string>()); };
             if (config.value("fileFirst", false)) publish();
             const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             {
@@ -109,11 +121,22 @@ int main(int argc, char **argv)
                     {"expiresAt", std::uint64_t(now + config.value("expiresMs", 2500))},
                     {"notify", config.value("notify", true)}}.dump());
             }
+            if (count > 1) {
+                if (!config.value("fileFirst", false)) publish();
+                const auto deadline = Clock::now() + std::chrono::seconds(2);
+                while (submitted < number && Clock::now() < deadline) {
+                    pump();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                require(submitted == number, "upload submission did not reach the uploader");
+                continue;
+            }
             const auto until = Clock::now() + std::chrono::milliseconds(40);
             while (Clock::now() < until) { pump(); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
             if (!config.value("fileFirst", false)) publish();
             if (config.value("duplicate", false)) publish();
         }
+        if (count > 1) std::cout << "submissions-complete" << std::endl;
         if (config.value("closeEarly", false)) rooms[0].Shutdown();
         const auto end = Clock::now() + std::chrono::milliseconds(config.value("waitMs", 1000));
         while (Clock::now() < end) {

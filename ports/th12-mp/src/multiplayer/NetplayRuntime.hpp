@@ -3,6 +3,7 @@
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH12_NATIVE_ROOM
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
 #else
@@ -160,9 +161,9 @@ private:
     std::uint64_t capture_now_us_=0;
     bool capture_ui_=false;
 #ifdef TH12_NATIVE_ROOM
-    Netplay::NativeStagePeerTransport transport_{"th12mp"};
+    Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
 #else
-    Netplay::BrowserPeerTransport transport_;
+    Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};
 #endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};

@@ -8,7 +8,7 @@
 
 using namespace Netplay;
 int main() {
-    for (const auto game : {'6', '7', '8', 'A', 'B', 'C', 'D', 'F', 'G'}) {
+    for (const auto game : {'6', '7', '8', 'A', 'B', 'C', 'D', 'F', 'G', 'H', 'Z'}) {
         SpectatorStageEvent begin;
         begin.game = game; begin.playerCount = 3; begin.sessionId = 0x123456789abcdef0ull;
         begin.gameplayAbi = 0x10203040; begin.frame = 600; begin.stage = 4; begin.serial = 1;
@@ -16,6 +16,7 @@ int main() {
         std::vector<std::uint8_t> wire;
         assert(EncodeSpectatorStageEvent(begin, &wire));
         SpectatorStageEvent decoded;
+        assert(!DecodeSpectatorStageEvent(wire.data(), wire.size(), &decoded, '9'));
         assert(DecodeSpectatorStageEvent(wire.data(), wire.size(), &decoded));
         assert(decoded.sessionId == begin.sessionId && decoded.frame == 600 && decoded.state == begin.state);
         for (std::size_t size = 0; size < wire.size(); ++size) {
@@ -62,7 +63,7 @@ int main() {
         history.Clear(); assert(history.Segments().empty() && !history.Bytes());
     }
     SpectatorStageEvent excluded;
-    excluded.game = '9'; excluded.playerCount = 2; excluded.sessionId = excluded.gameplayAbi = 1;
+    excluded.game = 0; excluded.playerCount = 2; excluded.sessionId = excluded.gameplayAbi = 1;
     excluded.frame = 0; excluded.serial = excluded.schema = 1; excluded.state = {1};
     std::vector<std::uint8_t> wire = {9};
     assert(!EncodeSpectatorStageEvent(excluded, &wire) && wire == std::vector<std::uint8_t>{9});

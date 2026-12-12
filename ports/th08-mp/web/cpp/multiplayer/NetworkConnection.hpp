@@ -2,6 +2,7 @@
 #include "NetplayRuntime.hpp"
 #include "InputGapPacing.hpp"
 #include "../game/Types.hpp"
+#include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH08_NATIVE_ROOM
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
 #else
@@ -70,9 +71,9 @@ public:
 private:
     NetplayRuntime& net;
 #ifdef TH08_NATIVE_ROOM
-    Netplay::NativeStagePeerTransport transport{"th08"};
+    Netplay::NativeStagePeerTransport transport{Netplay::TransportConfig::Profile};
 #else
-    Netplay::BrowserPeerTransport transport;
+    Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 #endif
     Netplay::AdonisConnection calibration{transport};
     Netplay::SessionChannel channel;

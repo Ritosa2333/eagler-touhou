@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMMON = Path(os.environ.get("EAGLER_COMMON_ROOT", ROOT.parent.parent / "common")).resolve()
 DRIVER = (ROOT / "src/netplay/Th07LanStageProbe.cpp").read_text(encoding="utf-8")
 SHELL = (ROOT / "resources/shell.html").read_text(encoding="utf-8")
-PEER = (COMMON / "src/netplay/BrowserPeerTransport.cpp").read_text(encoding="utf-8")
+PEER = (COMMON / "src/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
 
 assert (COMMON / "include/eagler/netplay/InputRepairBudget.hpp").is_file()
 assert (COMMON / "testkit/rtc-input-impairment.cjs").is_file()

@@ -1,10 +1,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
-const repo=resolve(import.meta.dirname,'../..'),out=resolve(repo,'common/artifacts/thprac-passive-adapters');
+const repo=resolve(import.meta.dirname,'../..');
 // Compile the actual platform routing functions. The seam replaces only SDL,
 // UI hit-testing and final pointer sinks; gesture ownership uses the real header.
 function fixture(name,body,entry){return `namespace ${name}{
@@ -44,12 +45,14 @@ void check(){
 }
 }
 `;}
-test('all normal and multiplayer SDL adapters restore passive tracker drags',{timeout:120000},()=>{
- mkdirSync(out,{recursive:true});let source='#include <eagler/thprac/PracticePointer.hpp>\n#include <vector>\n#include <cmath>\n#include <cassert>\n#include <cstdio>\n#define TH_ENABLE_THPRAC 1\n#define EMSCRIPTEN_KEEPALIVE\n';const names=[];
+test('all normal and multiplayer SDL adapters restore passive tracker drags',{timeout:120000},t=>{
+ const out=mkdtempSync(resolve(tmpdir(),'thprac-passive-'));
+ t.after(()=>rmSync(out,{recursive:true,force:true}));
+ let source='#include <eagler/thprac/PracticePointer.hpp>\n#include <vector>\n#include <cmath>\n#include <cassert>\n#include <cstdio>\n#define TH_ENABLE_THPRAC 1\n#define EMSCRIPTEN_KEEPALIVE\n';const names=[];
  for(const game of ['th08','th08-mp','th10','th10-mp','th11','th11-mp','th15','th15-mp']){
   const type=game.slice(0,4),file=type==='th11'?'Application.cpp':type==='th15'?'BrowserRuntime.cpp':'GameHost.cpp';
   const text=readFileSync(resolve(repo,'ports',game,'web/cpp/sdl',file),'utf8');
-  const startText=type==='th08'?'void pointer(int type':type==='th10'?'void touch(int type':type==='th11'?'void touch_event(unsigned type':'EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type';
+  const startText=type==='th08'?'void pointer(int type':type==='th10'?'void touch(int type':type==='th11'?'void touch_event(':'EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type';
   const a=text.indexOf(startText);assert.ok(a>=0,game);const open=text.indexOf('{',a);let level=1,b=open+1;while(level&&b<text.length){if(text[b]==='{')level++;else if(text[b]==='}')level--;b++;}assert.equal(level,0,game);
   const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':'th15_touch');
  }

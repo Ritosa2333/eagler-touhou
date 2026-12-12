@@ -1,3 +1,4 @@
+#include "../src/netplay/NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 
 #include <array>
@@ -25,7 +26,7 @@ EM_JS(void, peer_harness_copy_relay_url, (char *out, int capacity), {
 
 namespace
 {
-Netplay::BrowserPeerTransport g_Transport;
+Netplay::BrowserPeerTransport g_Transport{Netplay::TransportConfig::Profile};
 bool g_Sent = false;
 bool g_ControlSent = false;
 bool g_InputReceived = false;

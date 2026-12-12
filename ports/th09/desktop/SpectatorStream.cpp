@@ -1,5 +1,5 @@
 #include "SpectatorStream.hpp"
-#include <eagler/netplay/NativeRoomTransport.hpp>
+#include <eagler/netplay/NativeRoomSocket.hpp>
 #include <array>
 #include <algorithm>
 #include <chrono>

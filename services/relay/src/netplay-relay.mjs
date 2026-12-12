@@ -55,6 +55,7 @@ import {
 } from './relay-flow-control.mjs';
 
 import {
+  isMultiplayerProductId,
   multiplayerConfigForProduct,
   multiplayerInputTimingPolicy,
 } from '../../../common/contracts/product-catalog.mjs';
@@ -1049,8 +1050,9 @@ function maybeStartRouteTimer(roomId, runId, room, run) {
 }
 
 function isNativeUdpRoom(roomId, run) {
-  return run.nativeUdpSeats === true && run.playerCount === 2 &&
-    (roomId.startsWith('th09mp-') || roomId.startsWith('th10mp-'));
+  const product = roomId.split('-', 1)[0];
+  return run.nativeUdpSeats === true && run.playerCount === 2 && isMultiplayerProductId(product) &&
+    multiplayerPolicyForRoomId(roomId)?.nativeUdp === true;
 }
 
 function maybeResolveRoute(roomId, runId, room, run) {

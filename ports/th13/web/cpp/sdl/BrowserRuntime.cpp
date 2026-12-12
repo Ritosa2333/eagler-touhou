@@ -182,7 +182,7 @@ void initialize_controller() {
 
 u32 sample_controller(u32& raw_buttons) {
     raw_buttons = 0;
-    return app ? eagler::input::SampleJoystick(controller, app->pad_bindings(), raw_buttons) : 0;
+    return app ? eagler::input::SampleJoystick(controller, app->pad_bindings(), app->pad_layout, raw_buttons) : 0;
 }
 
 void clear_inputs() {

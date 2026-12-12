@@ -4,7 +4,7 @@ async function inflate(bytes){
   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1024*1024){await reader.cancel();throw Error('观战数据过大');}parts.push(value);}
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
-export function createPc98SpectatorChannel(options,onError,WebSocketClass=WebSocket){
+export function createPc98SpectatorChannel(options,onError,WebSocketClass=WebSocket,requireSegment=false){
   const url=new URL(options.netplayUrl);url.searchParams.delete('player');url.searchParams.delete('signal');url.searchParams.set('spectator',options.netplaySpectatorId);url.searchParams.set('players',String(options.netplayPlayerCount));
   const ws=new WebSocketClass(url);ws.binaryType='arraybuffer';const listeners=new Set(),pending=[];
   const fresh=()=>({rows:[],points:[],header:null,end:null,ready:false,point:null,rowBase:0,segment:null,initialMin:0,haveRows:false,bytes:0});
@@ -52,7 +52,7 @@ export function createPc98SpectatorChannel(options,onError,WebSocketClass=WebSoc
   }).catch(fail);};
   ws.onerror=()=>fail(Error('观战连接失败'));
   ws.onclose=event=>{chain=chain.then(()=>{if(!closed&&!incoming.end)fail(Error('观战连接已断开'+(event.reason?'：'+event.reason:'')));}).catch(fail);};
-  const channel={onmessage:null,get ready(){return active.ready&&(active.header?.game!=='03'||active.header?.spectatorInputOnly===true||active.segment!==null);},get pendingSessions(){return pending.length;},
+  const channel={onmessage:null,get ready(){return active.ready&&(!requireSegment||active.header?.spectatorInputOnly===true||active.segment!==null);},get pendingSessions(){return pending.length;},
     nextSession(latest=false){if(!pending.length)return false;retainedBytes-=active.bytes;if(latest){for(const skipped of pending.slice(0,-1))retainedBytes-=skipped.bytes;active=pending.at(-1);pending.length=0;}else active=pending.shift();pull=null;epoch++;return true;},get relay(){return ws;},
     addEventListener(type,fn){if(type==='message')listeners.add(fn);},removeEventListener(type,fn){if(type==='message')listeners.delete(fn);},
     postMessage(message){

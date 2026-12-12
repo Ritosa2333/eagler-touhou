@@ -32,9 +32,6 @@ bool GraphicsDevice::preload(AnmResource& file,bool low_color,const AnmResource*
         const bool translated=language_pack&&patch_texture(detailed?*detailed:file,source,index,patched);
         if(translated)file.alpha_bounds.clear();
         if(!texture.image.load(translated?patched:source,low_color)){error="Unable to prepare ANM texture: "+source.name;for(const auto id:handles){backend.release(id);textures.erase(id);}return false;}
-#if TH17_MULTIPLAYER
-        if(room_front&&source.name=="front/front00.png"&&layout_room_front(texture.image))file.alpha_bounds.clear();
-#endif
         const auto id=next_handle++;textures.emplace(id,std::move(texture));handles.push_back(id);backend.prepare(id);
     }
     resources.emplace(&file,std::move(handles));

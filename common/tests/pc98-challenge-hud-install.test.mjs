@@ -26,7 +26,8 @@ for(const game of ['02','04'])for(const language of ['cn','jp'])test(`TH${game} 
     prepared=installRescueSound(installNetPause(exe,overlay),patch,overlay);
     insert=overlay.insert+overlay.bytes+rescueSoundBytes;
   }else prepared=installNetPause(exe,overlay);
-  const before=prepared.slice(),result=installChallengeHud(prepared,game,patch,insert);
+  const {prepareHud}=await import(new URL('netplay/challenge.mjs',port));
+  const before=prepared.slice(),result=installChallengeHud(prepared,prepareHud,patch,insert);
   assert.deepEqual(prepared,before);assert.equal(result.countsOffset,game==='02'?0x8f80:0xb920);
   assert.equal(result.addedParagraphs,game==='02'?9:10);
   assert.equal(result.bytes.length,prepared.length+16*result.addedParagraphs);

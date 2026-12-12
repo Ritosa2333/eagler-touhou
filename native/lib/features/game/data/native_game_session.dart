@@ -59,6 +59,8 @@ class NativeGameSession {
         'touch': {
           'schema': 'eagler-touhou/native-touch/1',
           'fireEnabled': _fireEnabled,
+          if (touch.catalog.functionKeys[game] case final Map action)
+            'functionKey': action,
           'enabled': preferences['touchEnabled'] == true,
           'magnifierEnabled': preferences['magnifierEnabled'] == true,
           'locale': locale.startsWith('ja')

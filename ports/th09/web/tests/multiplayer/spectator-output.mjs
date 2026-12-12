@@ -4,7 +4,7 @@ import {SharedNetplay} from '../../sdl-runtime/shared-netplay.mjs';
 
 // Run the real shell and embedded sender with controlled sockets/clocks.
 // This is a deterministic regression gate, not a network performance test.
-const source=readFileSync(new URL('../../../../../common/src/netplay/BrowserPeerTransport.cpp',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const source=readFileSync(new URL('../../../../../common/src/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8').replaceAll('\r\n','\n');
 function embedded(name,args,returnType='int') {
   const at=source.indexOf(`EM_JS(${returnType}, ${name},`);
   assert.ok(at>=0,name);const begin=source.indexOf('{',at)+1,end=source.indexOf('\n});',begin);

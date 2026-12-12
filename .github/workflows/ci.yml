@@ -145,7 +145,10 @@ jobs:
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs
-    - run: node --test common/tests/runtime-font-policy-test.mjs
+    - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs launcher/lib/shared-contract-sources.test.mjs
+    - run: node common/tools/transport-profiles.mjs --check
+    - run: node common/tools/sync-adaptive-peer-route.mjs --check
+    - run: node common/tools/sync-startup-developers.mjs --check
     - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
     - run: python3 -m pip install -r services/edge-home/requirements.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'

@@ -6,7 +6,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
-import {emptyPc98Scores} from '../../../common/browser/pc98-empty-scores.mjs';
+import {emptyHuuhiScores,emptyGensouScores} from '../../../common/browser/pc98-empty-scores.mjs';
 
 const repo=resolve(import.meta.dirname,'../../..');
 const games=process.argv.slice(2).length?process.argv.slice(2):['th02','th04'];
@@ -100,7 +100,7 @@ for(const game of games){
       assert.equal(initial.lives,3,'fresh default is three spare lives');
       assert.equal(initial.bombs,2,'fresh default is two Bombs');
       const score=await page.evaluate(game=>rpc('read',{path:game==='th02'?'HUUHI.DAT':'GENSOU.SCR'}),game);
-      assert.deepEqual(Uint8Array.from(score.bytes),emptyPc98Scores(game),'fresh native score table is empty');
+      assert.deepEqual(Uint8Array.from(score.bytes),game==='th02'?emptyHuuhiScores():emptyGensouScores(),'fresh native score table is empty');
     }else{
     const stage=Number(process.env.PC98_PRACTICE_STAGE??(game==='th02'?5:6));
     const entry=process.env.PC98_PRACTICE_ENTRY||'boss',character=Number(process.env.PC98_PRACTICE_CHARACTER||0);

@@ -103,7 +103,8 @@ void verifyRouteActivity() {
     });
     Netplay::NativePeerTransport reference("stage-route-test", 1, 2);
     reference.AddPeer(0);
-    Netplay::NativeStagePeerTransport stage("stage-route-test");
+    constexpr Netplay::TransportProfile profile{"mock", "stage-route-test", "demo", {true, false}};
+    Netplay::NativeStagePeerTransport stage(profile);
     const auto url = serverUrl(server.port());
     require(stage.Connect(url.c_str(), 0, 2, false), "route fixture connect rejected");
     bool announced = false;
@@ -114,6 +115,8 @@ void verifyRouteActivity() {
               if (candidate->socket->isOpen()) { stream = candidate; break; } }
         if (stream) {
             if (!announced) {
+                require(stream->socket->path().value_or("").find("nativeUdp=1") != std::string::npos,
+                        "opted-in two-player adapter did not advertise UDP");
                 stream->socket->send(Json{{"type", "peers"}, {"route", "rtc"}, {"peers", Json::array({1})}}.dump());
                 announced = true;
             }

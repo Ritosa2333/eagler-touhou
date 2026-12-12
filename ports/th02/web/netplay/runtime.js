@@ -1,3 +1,4 @@
+import {prepareHud,stockSlots,bossResistance} from './challenge.mjs';
 import {installBossResistance,updateBossResistance} from '../pc98-boss-resistance.mjs';
 import {installChallengeHud} from '../pc98-challenge-hud-install.mjs';
 import {installRescueSound,rescueSoundBytes} from '../managed-rescue-sound.mjs';
@@ -99,7 +100,7 @@ async function boot(settings){
  const disk=await assetBytes(entry.file,{hash:entry.sha256,size:entry.size,gzip:true});
  const fat=new Fat12(disk),main=fat.find('HUMAROKU/MAIN.EXE');let exe=fat.read(main);
  endingSignatures=endingMusicSignatures(extractOriginalPmd('th02',fat));endingMatches=[];
- const {emptyPc98Scores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('HUMAROKU/HUUHI.DAT'),emptyPc98Scores('th02'));
+ const {emptyHuuhiScores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('HUMAROKU/HUUHI.DAT'),emptyHuuhiScores());
  if(await sha256(exe)!==entry.mainSha256)throw Error('TH02 主程序校验失败');
  const releaseOverlay=(await get('./native-pause-overlay.json')).languages[config.language];
  const overlay=config.restartVote===true?{...releaseOverlay,...releaseOverlay?.vote}:releaseOverlay;
@@ -143,13 +144,13 @@ async function boot(settings){
   if(!expected.every((b,i)=>exe[offset+i]===b))throw Error('TH02 音乐分离补丁版本不匹配');
  }
  for(const edit of soundPolicy.edits)exe.set(edit.replacement.match(/../g).map(n=>parseInt(n,16)),patch.headerSize+edit.imageOffset);
- installBossResistance(exe,'02',patch);
+ installBossResistance(exe,bossResistance,patch);
  const at=patch.headerSize+patch.codeSegment*16+patch.entries.run_config;
  exe[at]=config.p2;exe[at+1]=config.p3;exe[at+2]=players;
  exe=installRescueSound(installNetPause(exe,overlay),patch,overlay);
  patch.dataSegment+=(overlay.bytes+rescueSoundBytes)/16;
  if(challenge){
-  const hud=installChallengeHud(exe,'02',patch,overlay.insert+overlay.bytes+rescueSoundBytes);
+  const hud=installChallengeHud(exe,prepareHud,patch,overlay.insert+overlay.bytes+rescueSoundBytes);
   exe=hud.bytes;patch.challengeHudOffset=hud.countsOffset;patch.dataSegment+=hud.addedParagraphs;
  }
  fat.replace(main,exe);
@@ -282,9 +283,9 @@ function step(inputs,{frame=ticks,replay=false,offlineMask=0}={}){
   previousInputs=inputs.slice();
   const nativeStarted=workerHost?performance.now():0;
   const pausedBefore=nativePaused(m.HEAPU8,mailbox,patch),previousMailbox=mailbox;
-  const challengeLayout=challenge&&state()&&!pausedBefore?challengeStockLayout('02',m.HEAPU8,mailbox,patch):null;
+  const challengeLayout=challenge&&state()&&!pausedBefore?challengeStockLayout(m.HEAPU8,stockSlots(mailbox,patch)):null;
   if(challengeLayout){writeChallengeHud(m.HEAPU8,mailbox,patch.entries.mailbox,patch.challengeHudOffset,challenge.snapshot(),(at,size)=>m.thDirtyMark?.(at,size));challengeLayout.write(challenge.begin(offlineMask),offlineMask,(at,size)=>m.thDirtyMark?.(at,size));}
-  if(mailbox>=0)updateBossResistance(m.HEAPU8,'02',mailbox,patch,players,(at,size)=>m.thDirtyMark?.(at,size));
+  if(mailbox>=0)updateBossResistance(m.HEAPU8,bossResistance,mailbox,patch,players,(at,size)=>m.thDirtyMark?.(at,size));
  try{emulator.step();}catch(error){challenge?.abort();throw error;}
   workerHost?.recordNative?.(performance.now()-nativeStarted,frame,replay);
   ticks++;emulatedTicks++;

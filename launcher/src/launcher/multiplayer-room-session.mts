@@ -1,4 +1,4 @@
-import {isPc98StockProduct} from './pc98-initial-stock.mjs';
+import {isPc98StockProduct} from '../contracts/pc98-initial-stock.mjs';
 import {normalizeRoomName} from './room-name.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import {validTh15ChapterThreshold} from "./th15-chapter-reward.mjs";

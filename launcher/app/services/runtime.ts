@@ -1,4 +1,4 @@
-import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
+import {createReplayUploads, uploadReplay} from '../../../common/browser/competition-replay-upload.mjs';
 import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
 // behavioral authority; first-frame and localized fallback policy are restored
@@ -42,7 +42,10 @@ import { deliverRuntimeInput, type HostedKeySpec, type TouchRuntimeContext, type
 import type {TouchLayout} from '../../src/launcher/touch-layout-model.mts';
 import { retainPackageGeneration, releasePackageGeneration } from '../../package/package-store.mjs';
 import { createRuntimeAudioMix, type RuntimeAudioWindow } from './runtime-audio-mix';
-import {uploadTh09Replay} from '../../../common/browser/th09-replay-upload.mjs';
+
+// Older embedded clients omit the competition ID on this host callback.
+const uploadTh09Replay = (grant: Omit<Parameters<typeof uploadReplay>[0], 'game'>, bytes: Uint8Array) =>
+  uploadReplay({...grant, game: 'th09'}, bytes);
 
 export interface RuntimeFilesystem {
   mkdirTree(path: string): void;

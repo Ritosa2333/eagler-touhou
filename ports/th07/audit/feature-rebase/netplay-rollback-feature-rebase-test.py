@@ -26,7 +26,7 @@ RTC_IMPAIRMENT = (COMMON / "testkit/rtc-input-impairment.cjs").read_text(encodin
 SIDE_EFFECTS = (ROOT / "src/netplay/NetplaySideEffects.cpp").read_text(encoding="utf-8")
 WINDOW = (ROOT / "src/GameWindow.cpp").read_text(encoding="utf-8")
 TRANSPORT = (COMMON / "src/netplay/WebSocketTransport.cpp").read_text(encoding="utf-8")
-PEER_TRANSPORT = (COMMON / "src/netplay/BrowserPeerTransport.cpp").read_text(encoding="utf-8")
+PEER_TRANSPORT = (COMMON / "src/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
 PEER_TRANSPORT_H = (COMMON / "include/eagler/netplay/BrowserPeerTransport.hpp").read_text(encoding="utf-8")
 TRANSPORT_CONFIG = (ROOT / "src/netplay/NetplayTransportConfig.hpp").read_text(encoding="utf-8")
 BASE = "5b9ebe892914ff5666ef68c0cd02719dde7d4ee9"

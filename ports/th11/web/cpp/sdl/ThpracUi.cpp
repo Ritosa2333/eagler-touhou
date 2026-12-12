@@ -247,7 +247,7 @@ bool captures_pointer(float x,float y){
 }
 void update_input(GameSession& runtime,const bool* keys){
  if(!initialized)return;++input_generation;const u32 bits=bridge_keys();for(int i=0;i<256;i++){const bool down=keys[i]!=0||bridge_key_down(i,bits);key_pressed[i]=down&&!key_down[i];key_down[i]=down;}
- auto& state=runtime.practice;state.record_keys=[&state](u32 held){if(state.show_keyboard_monitor)key_monitor.record(11,held);};
+ auto& state=runtime.practice;state.record_keys=[&state](u32 held){if(state.show_keyboard_monitor)key_monitor.record({0x8, 0x200},held);};
  if(!state.enabled){menu_open=tracker_open=advanced_open=false;publish_menu(false);return;}
  if(pressed(VK_BACK)&&!ImGui::IsAnyItemActive())menu_open=!menu_open;
  if((pressed(VK_TAB)||pressed(VK_F7))&&!ImGui::IsAnyItemActive()&&in_game(runtime))tracker_open=!tracker_open;

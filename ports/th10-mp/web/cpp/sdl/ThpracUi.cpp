@@ -258,7 +258,7 @@ void draw_overlay(Application& runtime){
   draw->AddRectFilled({32,0},{110,size.y},IM_COL32(255,255,255,255));
   draw->AddText({110-size.x,0},IM_COL32(0,0,0,255),timer);
  }
- state.record_keys=[](u32 held){key_monitor.record(10,held);};
+ state.record_keys=[](u32 held){key_monitor.record({0x4, 0x100},held);};
  if(state.show_keyboard_monitor&&in_game(runtime)&&MobileThprac::draw_tool(MobileThprac::Keyboard,"Keys###th10-mobile-keys",{420,65},locale)){
   KeyRectStyle style;style.text_color_press=style.text_color_release=IM_COL32(32,32,32,255);
   KeysHUD(10,{1280,0},{840,0},style,true,false);

@@ -162,7 +162,7 @@ void tracker(ApplicationState& app){
 #include "PracticeAbResult.inc"
 }
 bool initialize(ApplicationState& app){
- app.practice.record_keys=[&s=app.practice](u32 held){if(s.show_keyboard_monitor)key_monitor.record(15,held);};
+ app.practice.record_keys=[&s=app.practice](u32 held){if(s.show_keyboard_monitor)key_monitor.record({0x8, 0x200},held);};
  if(!EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})){app.practice.enabled=false;shutdown();return true;}
  if(initialized){app.practice.enabled=true;return true;}IMGUI_CHECKVERSION();ImGui::CreateContext();auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.DisplaySize={640,480};io.IniFilename=nullptr;
  const int codes[]{9,37,39,38,40,33,34,36,35,45,46,8,32,13,27,13,65,67,86,88,89,90};for(int i=0;i<ImGuiKey_COUNT;i++)io.KeyMap[i]=codes[i];

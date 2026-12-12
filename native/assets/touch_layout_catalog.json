@@ -317,13 +317,43 @@
       }
     }
   },
-  "functionGames": [
-    "th03",
-    "th11",
-    "th13",
-    "th19",
-    "hsob"
-  ],
+  "functionKeys": {
+    "th03": {
+      "keyCode": 16,
+      "label": "⇧",
+      "hold": true
+    },
+    "hsob": {
+      "keyCode": 67,
+      "label": "C",
+      "hold": false
+    },
+    "th11": {
+      "keyCode": 67,
+      "label": "C",
+      "hold": false
+    },
+    "th128": {
+      "keyCode": 90,
+      "label": "Z",
+      "hold": true
+    },
+    "th13": {
+      "keyCode": 67,
+      "label": "C",
+      "hold": false
+    },
+    "th16": {
+      "keyCode": 67,
+      "label": "C",
+      "hold": false
+    },
+    "th19": {
+      "keyCode": 88,
+      "label": "X",
+      "hold": true
+    }
+  },
   "minScale": 0.6,
   "maxScale": 3
 }

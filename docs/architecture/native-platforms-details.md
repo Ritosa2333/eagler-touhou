@@ -303,7 +303,7 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](../../archive/native-platform-audit-20261130/README.md#原生-websocket-证书校验)
 
-th09 宿主接入录像上传实现，复用现有 HTTP 服务处理本作地址与重试。房间按原时序配对授权和文件，回执通道属于原连接。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[宿主实现](../../ports/th09/desktop/MatchReplayUpload.cpp) | [房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp) | [行为与构建验收](../../archive/native-platform-audit-20261130/README.md#th09-宿主录像上传)
+th09 的 [MatchServices](../../ports/th09/desktop/MatchReplayUpload.cpp) 配对授权和文件，复用 HTTP 服务处理地址与重试。[RoomService](../../common/include/eagler/netplay/RoomService.hpp) 通过原连接交付回执。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp) | [行为与构建验收](../../archive/native-platform-audit-20261130/README.md#th09-宿主录像上传)
 
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 

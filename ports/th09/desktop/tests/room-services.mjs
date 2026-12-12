@@ -33,7 +33,8 @@ function receive(req,res){
    res.writeHead(status,{'Content-Type':'application/json',...(status===302?{Location:'/redirect-target'}:{})});
    res.end(active.body??JSON.stringify({receipt:'saved'}));
   };
-  if(active.delayMs)setTimeout(finish,active.delayMs);else finish();
+  if(active.gate)active.gate.promise.then(finish);
+  else if(active.delayMs)setTimeout(finish,active.delayMs);else finish();
  });
 }
 async function listen(server){server.on('connection',track);servers.push(server);server.listen(0,'127.0.0.1');await once(server,'listening');return server.address().port;}
@@ -81,12 +82,13 @@ const cases=[
  {name:'tls-proxy',origin:https,trust:true,useProxy:true,requests:1,receipts:['saved']},
  {name:'tls-proxy-hostname',origin:`https://wrong.invalid:${secure}`,trust:true,useProxy:true,requests:0,receipts:[],expiresMs:700},
  {name:'survives-room-close',origin:http,closeEarly:true,delayMs:200,requests:1,receipts:[]},
- {name:'four-upload-jobs',origin:http,uploads:5,delayMs:700,requests:4,receipts:['saved','saved','saved','saved'],waitMs:1800},
+ {name:'four-upload-jobs',origin:http,uploads:5,requests:4,receipts:['saved','saved','saved','saved'],waitMs:1800},
 ];
 const reports=[];
 try{
  for(const test of cases){
-  active={...test,requests:[],connects:[]};
+  // Keep every accepted request outstanding until the driver submits the full batch.
+  active={...test,requests:[],connects:[],gate:test.uploads>1?Promise.withResolvers():null};
   const cfg={...test,file:test.file??file,waitMs:test.waitMs??1100};
   const config=join(root,test.name+'.json');writeFileSync(config,JSON.stringify(cfg));
   const env={...process.env};
@@ -95,7 +97,11 @@ try{
   if(test.useProxy)env.https_proxy=`http://127.0.0.1:${proxyPort}`;
   if(test.trust)env.SSL_CERT_FILE=cert;
   const child=spawn(emulator[0]??driver,[...emulator.slice(1),...(emulator.length?[driver]:[]),config],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});let stdout='',stderr='';
-  child.stdout.on('data',data=>stdout+=data);child.stderr.on('data',data=>stderr+=data);
+  child.stdout.on('data',data=>{
+   stdout+=data;
+   if(active.gate&&stdout.includes('submissions-complete'))active.gate.resolve();
+  });
+  child.stderr.on('data',data=>stderr+=data);
   const timer=setTimeout(()=>child.kill(),20000);
   let code;try{[code]=await once(child,'exit');}finally{clearTimeout(timer);}
   writeFileSync(join(root,test.name+'.log'),stdout+stderr);

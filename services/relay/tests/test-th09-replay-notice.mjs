@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import {signTh09ReplayReceipt} from '../../../common/contracts/th09-replay-receipt.mjs';
+import {signReplayReceipt} from '../../../common/contracts/competition-replay-receipt.mjs';
 
 const secret='replay-notice-relay-test-secret-at-least-32-bytes';
 const directory=mkdtempSync(join(tmpdir(),'th09-replay-notice-'));
@@ -80,9 +80,9 @@ try {
   await wait(()=>first.messages.some(message=>message.type==='th09-replay-upload'),'upload grant');
   assert.equal(first.messages.find(message=>message.type==='th09-replay-upload').notify,true);
   const claim={duelId:saved.duelId,roundId:saved.roundId,uploadedAt:Date.now()};
-  const receipt=signTh09ReplayReceipt(secret,claim);
-  send(first,{type:'th09-replay-saved',receipt:signTh09ReplayReceipt('wrong-key',claim)});
-  send(first,{type:'th09-replay-saved',receipt:signTh09ReplayReceipt(secret,{...claim,roundId:'1:999'})});
+  const receipt=signReplayReceipt(secret,claim);
+  send(first,{type:'th09-replay-saved',receipt:signReplayReceipt('wrong-key',claim)});
+  send(first,{type:'th09-replay-saved',receipt:signReplayReceipt(secret,{...claim,roundId:'1:999'})});
   await new Promise(resolve=>setTimeout(resolve,40));
   assert.equal(notices(host).length,0);
   send(first,{type:'th09-replay-saved',receipt});

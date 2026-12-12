@@ -1,6 +1,11 @@
+#include <cstdio>
 #include "RoomLobby.hpp"
 #include "Host.hpp"
 #include <eagler/netplay/NativeLobby.hpp>
+#include <eagler/netplay/NativeHttp.hpp>
+#include <chrono>
+#include <future>
+#include <thread>
 #if TH09_NATIVE_ROOM_TEST
 #include "../../../common/tests/NativeRoomHandoffAutomation.hpp"
 #endif
@@ -63,11 +68,92 @@ std::string query(std::string_view url, std::string_view name) {
     return {};
 }
 
+class LobbyRatings final : public NativeLobby::Extension {
+    using Clock = std::chrono::steady_clock;
+    std::future<Json> ratingRequest;
+    std::vector<std::string> ratingPlayers;
+    Clock::time_point nextRatingCheck{};
+    bool stale = false;
+
+public:
+    bool IsNotification(std::string_view type) const override { return type == "th09-rating"; }
+
+    void Reset(Json& view) override {
+        view.erase("ratings");
+        ratingPlayers.clear();
+        stale = true;
+    }
+
+    bool Refresh(Json& view, const std::string& site) override {
+        using namespace std::chrono_literals;
+        const auto now = Clock::now();
+        const auto& current = view["room"];
+        if (!current.contains("seats") || !current["seats"].is_array()) return false;
+        std::vector<std::string> players;
+        for (const auto& seat : current["seats"]) {
+            if (!seat.is_object() || !seat.contains("profile") || !seat["profile"].is_object()) continue;
+            const auto user = seat["profile"].find("username");
+            if (user == seat["profile"].end() || !user->is_string()) continue;
+            const auto& name = user->get_ref<const std::string&>();
+            if (!name.empty() && name.size() <= 32 &&
+                name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-") == std::string::npos)
+                players.push_back(name);
+        }
+        if (ratingRequest.valid()) {
+            if (ratingRequest.wait_for(0s) != std::future_status::ready) return false;
+            Json result;
+            try { result = ratingRequest.get(); }
+            catch (const std::exception&) { std::fputs("Could not refresh ratings\n", stderr); }
+            if (!stale && players == ratingPlayers && result.is_object()) {
+                view["ratings"] = std::move(result);
+                return true;
+            }
+        }
+        if (players.empty() || (players == ratingPlayers && now < nextRatingCheck)) return false;
+        ratingPlayers = players;
+        stale = false;
+        nextRatingCheck = now + 30s;
+        std::packaged_task<Json()> request([site, players = std::move(players)] {
+            Netplay::NativeHttpRequest config;
+            config.url = site + "/api/v1/th09/ratings?cards=";
+            for (size_t i = 0; i < players.size(); ++i) {
+                if (i) config.url += "%2C";
+                config.url += players[i];
+            }
+            config.responseLimit = 1024 * 1024;
+            config.useProxy = site.rfind("https://",0) == 0;
+            config.connectTimeoutMs = 2000;
+            config.timeoutMs = 5000;
+            const auto response = Netplay::GetNativeHttp(config);
+            if (!response.complete || response.status != 200) return Json{};
+            const auto result = Json::parse(response.body,nullptr,false);
+            if (!result.is_object() || !result.contains("players") || !result["players"].is_object()) return Json{};
+            auto ratings = Json::object();
+            for (const auto& name : players) {
+                const auto item = result["players"].find(name);
+                if (item != result["players"].end() && item->is_object() && item->contains("rating") &&
+                    (*item)["rating"].is_number_integer())
+                    ratings[name] = (*item)["rating"];
+            }
+            return ratings;
+        });
+        auto pending = request.get_future();
+        try {
+            std::thread(std::move(request)).detach();
+            ratingRequest = std::move(pending);
+        } catch (const std::system_error&) {
+            std::fputs("Could not start rating request\n", stderr);
+        }
+        return false;
+    }
+};
+
 NativeLobby::Config lobbyConfig(std::string relay, std::string client, std::string member) {
     NativeLobby::Config config{std::move(relay),"th09mp",std::move(client),std::move(member),2,site()};
 #if TH09_NATIVE_ROOM_TEST
     config.allowLocalAccountTest = !environment("TH09_NATIVE_ROOM_AUTOMATION").empty();
 #endif
+    config.extension = std::make_shared<LobbyRatings>();
     return config;
 }
 }
@@ -151,7 +237,8 @@ void RoomLobby::Adopt(const Json& options) {
     if (service && run == lastRun && client == service->Settings().client) return;
     const auto ticket = options.find("roomHandoffTicket");
     if (ticket != options.end()) {
-        service = NativeLobby::AdoptGameRoom("th09mp",url,client,ticket->get<std::string>());
+        service = NativeLobby::AdoptGameRoom("th09mp",url,client,ticket->get<std::string>(),{},
+            std::make_shared<LobbyRatings>(),site());
         snapshot = nullptr;
         startUpdate = false;
         lastRun = run;

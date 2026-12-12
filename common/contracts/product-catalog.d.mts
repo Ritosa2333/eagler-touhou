@@ -28,6 +28,12 @@ export declare const HOST_RUNTIME_FEATURE_IDS: readonly HostRuntimeFeatureId[];
 export type HostRuntimeFeatures = Readonly<Partial<Record<HostRuntimeFeatureId, boolean>>>;
 export declare function isHostRuntimeFeatureId(value: string): value is HostRuntimeFeatureId;
 export declare function languagePriority(id: string): number;
+export interface TouchFunction {
+    readonly mode: "tap" | "hold";
+    readonly label: string;
+    readonly action?: "charge" | "freeze";
+    readonly key: Readonly<{code: string; key: string; keyCode: number; location?: number}>;
+}
 export declare const PRODUCT_GAMES: Readonly<{
     th01: Readonly<{
         testOnly:true; number:'01';title:'東方靈異伝';subtitle:'Highly Responsive to Prayers';cardArtwork:'th01-card.webp';
@@ -54,10 +60,11 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         replay:Readonly<{prefix:'th02';extensions:readonly string[];naming:'filename'}>;
         multiplayerRuntime:'./runtime/th02/multiplayer/th02.html';
-        multiplayer:Readonly<{titleKey:'game.title.th02mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th02PeerTransport';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
+        multiplayer:Readonly<{titleKey:'game.title.th02mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th02PeerTransport'; initialStock: true;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th03: Readonly<{
+        touchFunction: TouchFunction;
         testOnly:true; buildOptIn:true; number:'03';title:'東方夢時空';subtitle:'Phantasmagoria of Dim.Dream';cardArtwork:'th03-card.webp';
         storage:Readonly<{saveRoot:'/savesth03';scoreFile:'YUME.NEM';configFiles:readonly string[]}>;
         runtime:'./runtime/th03/th03.html';runtimeFileLayout:'directory';runtimeFileTree:true;runtimeAssets:readonly string[];requiredShared:readonly string[];
@@ -82,7 +89,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
         replay:Readonly<{prefix:'th04';extensions:readonly string[];naming:'filename'}>;
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html';
-        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
+        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport'; initialStock: true;relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:6;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th05: Readonly<{
@@ -101,6 +108,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         replay: Readonly<{prefix: "th05"; slotPrefix: "replay"; slots: 100; extensions: readonly ["rpy"]}>; features: Readonly<{thprac: true; languages: true; focusHitbox: true}>;
     }>;
     hsob: Readonly<{
+        touchFunction: TouchFunction;
         testOnly: true; importOnly: true; number: "HSOB"; title: "東方真珠島"; subtitle: "Hollow Song of Birds"; cardArtwork: "hsob-card.webp";
         storage: Readonly<{saveRoot: "/savehsob"; scoreFile: "Package_common_SaveData.dat"; configFiles: readonly string[]}>;
         runtime: "./runtime/hsob/hsob.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
@@ -126,6 +134,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th06: Readonly<{
+        readonly archiveFormat: "PBG3";
         cardArtwork: "th06-card.webp";
         number: "06";
         title: "東方紅魔郷";
@@ -207,6 +216,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th07: Readonly<{
+        readonly archiveFormat: "PBG4";
         cardArtwork: "th07-card.webp";
         cardPresentation: Readonly<{
             positionPercent: 58;
@@ -327,6 +337,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac:false;languages:true;focusHitbox:false}>;
     }>;
     th08: Readonly<{
+        readonly archiveFormat: "PBGZ";
         thpracExtraFunctionKeys: readonly ["U"];
         cardArtwork: "th08-card.webp";
         number: "08";
@@ -457,6 +468,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th09: Readonly<{
+        readonly archiveFormat: "PBGZ-extended";
         cardArtwork: "th09-card.webp";
         number: "09";
         title: "東方花映塚";
@@ -524,7 +536,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th09PeerTransport";
+            peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
             spectator: true;
             titleRoomEntry: true;
         }>;
@@ -535,6 +547,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th10: Readonly<{
+        readonly archiveFormat: "THA1-early";
         cardArtwork: "th10-card.webp";
         number: "10";
         title: "東方風神録";
@@ -623,7 +636,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 1;
                 shot: 2;
             }>)[];
-            peerTransportGlobal: "__th10PeerTransport";
+            peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -634,6 +647,8 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th11: Readonly<{
+        readonly archiveFormat: "THA1-early";
+        touchFunction: TouchFunction;
         number: "11";
         title: "東方地霊殿";
         subtitle: "Subterranean Animism";
@@ -733,6 +748,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th12: Readonly<{
+        readonly archiveFormat: "THA1-short";
         testOnly: true;
         number: "12";
         title: "東方星蓮船";
@@ -785,7 +801,7 @@ export declare const PRODUCT_GAMES: Readonly<{
             playerCounts: readonly [2, 3];
             difficulties: readonly string[];
             loadouts: readonly MultiplayerLoadoutConfig[];
-            peerTransportGlobal: "__th12PeerTransport";
+            peerTransportGlobal: "__th12PeerTransport"; nativeTag: "th12mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -796,6 +812,8 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th128: Readonly<{
+        readonly archiveFormat: "THA1-medium";
+        touchFunction: TouchFunction;
         testOnly: true; importOnly: true;
         number: "12.8"; title: "妖精大戦争"; subtitle: "東方三月精"; cardArtwork: "th128.jpg";
         storage: Readonly<{saveRoot: "/savesth128"; scoreFile: "scoreth128.dat"; scoreReadOnly: true; configFiles: readonly string[]}>;
@@ -814,6 +832,8 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
     }>;
     th13: Readonly<{
+        readonly archiveFormat: "THA1-long";
+        touchFunction: TouchFunction;
         practiceUI: "browser";
         testOnly: true;
         buildOptIn: true;
@@ -880,7 +900,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: number;
             }[];
-            peerTransportGlobal: "__th13PeerTransport";
+            peerTransportGlobal: "__th13PeerTransport"; nativeTag: "th13mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -906,7 +926,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         multiplayer: Readonly<{titleKey:"game.title.th14mp";gameplay:"cooperative";challengeKeepBullets:true;
             playerCounts:readonly [2,3];difficulties:readonly ["Easy","Normal","Hard","Lunatic","Extra"];
             loadouts:ReadonlyArray<Readonly<{labelKey:string;glyph:string;character:number;shot:number}>>;
-            peerTransportGlobal:"__th14PeerTransport";spectator:true;titleRoomEntry:false;
+            peerTransportGlobal:"__th14PeerTransport"; nativeTag: "th14mp"; spectatorReplayPrefix: "th14mp";spectator:true;titleRoomEntry:false;
             inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:12;manualDelayLimit:9}>}>;
         thpracRuntime: Readonly<{session: "native"}>;
         thpracExtraFunctionKeys: readonly ["U"];
@@ -994,7 +1014,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th15PeerTransport";
+            peerTransportGlobal: "__th15PeerTransport"; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1005,6 +1025,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th16: Readonly<{
+        touchFunction: TouchFunction;
         testOnly: true; buildOptIn: true;
         number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";
         scoreLoadouts: readonly Readonly<Pick<MultiplayerLoadoutConfig, 'character' | 'shot' | 'labelKey'>>[];
@@ -1075,6 +1096,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th19: Readonly<{
+        touchFunction: TouchFunction;
         testOnly: true;
         number: "19"; title: "東方獣王園"; subtitle: "Unfinished Dream of All Living Ghost";
         storage: Readonly<{saveRoot:"/savesth19";scoreFile:"scoreth19.dat";configFiles:readonly string[]}>;
@@ -1187,6 +1209,20 @@ export interface MultiplayerProductConfig {
     difficulties: readonly string[];
     loadouts: readonly MultiplayerLoadoutConfig[];
     peerTransportGlobal: string;
+    spectatorStage?: Readonly<{
+        marker: string;
+        schema?: number;
+        abi?: number;
+        retainRun?: boolean;
+        roots?: readonly number[];
+        maxFrames?: number;
+        useByteBudget?: boolean;
+    }>;
+    initialStock?: boolean;
+    nativeUdp?: boolean;
+    manualRouteConfirmation?: boolean;
+    nativeTag?: string;
+    spectatorReplayPrefix?: string;
 }
 /** Interpret the same product timing declaration at every shared boundary. */
 export declare function multiplayerInputTimingPolicy(product: Pick<MultiplayerProductConfig, "inputTiming"> | null | undefined): {
@@ -1627,7 +1663,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th09PeerTransport";
+                peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
                 spectator: true;
                 titleRoomEntry: true;
             }>;
@@ -1739,7 +1775,7 @@ export declare function createLocalProductManifest(): {
                     character: 1;
                     shot: 2;
                 }>)[];
-                peerTransportGlobal: "__th10PeerTransport";
+                peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
                 spectator: true;
                 titleRoomEntry: false;
             }>;
@@ -1939,7 +1975,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th15PeerTransport";
+                peerTransportGlobal: "__th15PeerTransport"; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
                 spectator: true;
                 titleRoomEntry: false;
             }>;

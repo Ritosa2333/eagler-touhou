@@ -7,7 +7,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(new URL('../package.json',import.meta.url));
 const {parse,parseExpressionAt}=require('acorn');
-const sourcePath=fileURLToPath(new URL('../../common/src/netplay/BrowserPeerTransport.cpp',import.meta.url));
+const sourcePath=fileURLToPath(new URL('../../common/src/netplay/BrowserPeerBridge.inc',import.meta.url));
 const names=['eagler_peer_connect','eagler_peer_send','eagler_peer_send_to','eagler_peer_send_repair_to'];
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const parser={ecmaVersion:'latest',sourceType:'module'};

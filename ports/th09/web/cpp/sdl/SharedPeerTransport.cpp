@@ -1,3 +1,4 @@
+#include "netplay/NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #if TH09_NATIVE_ROOM
 #include <eagler/netplay/NativeRoomTransport.hpp>
@@ -12,7 +13,7 @@ namespace {
 #if TH09_NATIVE_ROOM
 Netplay::NativeRoomTransport transport;
 #else
-Netplay::BrowserPeerTransport transport;
+Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 #endif
 #ifdef __EMSCRIPTEN__
 char relay_url[1024]{};

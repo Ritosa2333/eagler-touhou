@@ -1774,7 +1774,7 @@ void OnLifeDecrement()
 void RecordKeyInput(u16 buttons)
 {
 #ifdef TH_ENABLE_THPRAC
-    if (Enabled()) key_monitor.record(7, buttons);
+    if (Enabled()) key_monitor.record({0x4, 0x100}, buttons);
 #endif
 }
 void TickLockTimer()

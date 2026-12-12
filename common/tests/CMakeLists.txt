@@ -44,20 +44,18 @@ add_test(NAME eagler-common.thprac-pointer COMMAND eagler_common_thprac_pointer_
 
 find_package(Freetype QUIET)
 if(Freetype_FOUND)
-    add_executable(eagler_common_thprac_keyboard_test thprac-keyboard-test.cpp
+    add_library(eagler_common_test_imgui STATIC
         ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp
         ../third_party/imgui/imgui_widgets.cpp ../third_party/imgui/imgui_tables.cpp
         ../third_party/imgui/imgui_freetype.cpp)
-    target_include_directories(eagler_common_thprac_keyboard_test PRIVATE ../third_party/imgui)
-    target_link_libraries(eagler_common_thprac_keyboard_test PRIVATE eagler::thprac Freetype::Freetype)
+    target_include_directories(eagler_common_test_imgui PUBLIC ../third_party/imgui)
+    target_compile_definitions(eagler_common_test_imgui PUBLIC IMGUI_DISABLE_WIN32_FUNCTIONS)
+    target_link_libraries(eagler_common_test_imgui PUBLIC eagler::thprac Freetype::Freetype)
+    add_executable(eagler_common_thprac_keyboard_test thprac-keyboard-test.cpp)
+    target_link_libraries(eagler_common_thprac_keyboard_test PRIVATE eagler_common_test_imgui)
     add_test(NAME eagler-common.thprac-keyboard COMMAND eagler_common_thprac_keyboard_test)
-    add_executable(eagler_common_thprac_navigation_test thprac-navigation-test.cpp
-        ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp
-        ../third_party/imgui/imgui_widgets.cpp ../third_party/imgui/imgui_tables.cpp
-        ../third_party/imgui/imgui_freetype.cpp)
-    target_include_directories(eagler_common_thprac_navigation_test PRIVATE ../third_party/imgui)
-    target_compile_definitions(eagler_common_thprac_navigation_test PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS)
-    target_link_libraries(eagler_common_thprac_navigation_test PRIVATE eagler::thprac Freetype::Freetype)
+    add_executable(eagler_common_thprac_navigation_test thprac-navigation-test.cpp)
+    target_link_libraries(eagler_common_thprac_navigation_test PRIVATE eagler_common_test_imgui)
     add_test(NAME eagler-common.thprac-navigation COMMAND eagler_common_thprac_navigation_test)
 endif()
 
@@ -194,9 +192,6 @@ add_test(NAME eagler-common.partitioned-pool COMMAND eagler_common_partitioned_p
 
 add_executable(eagler_common_browser_peer_transport_test
     browser-peer-transport-test.cpp
-)
-target_include_directories(eagler_common_browser_peer_transport_test PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include"
 )
 target_link_libraries(eagler_common_browser_peer_transport_test PRIVATE
     eagler::browser_peer_transport
@@ -349,9 +344,14 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
         add_test(NAME "eagler-common.node.${node_test_name}"
             COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test "${node_test}")
     endforeach()
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th09/web/tests/server/replay-player.test.mjs")
-        add_test(NAME eagler-common.versus-replay
-            COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test ${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th09/web/tests/server/replay-player.test.mjs)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME eagler-common.consumers
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
+        endif()
+        add_test(NAME eagler-common.transport-profiles
+            COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/transport-profiles.mjs --check)
     endif()
     add_test(NAME eagler-common.adaptive-peer-route-generated
         COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/sync-adaptive-peer-route.mjs --check)

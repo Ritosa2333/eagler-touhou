@@ -167,7 +167,7 @@ void Application::sample_input() {
         if (vk['X']) held |= InputState::kBomb;
         if (vk['C']) held |= InputState::kRelease | InputState::kSkip;
         if (vk[160] || vk[161]) held |= InputState::kSlow;
-        practice.key_monitor.record(16, held | keyboard_input_bits(keys));
+        practice.key_monitor.record({0x8, 0x200, 0xa00}, held | keyboard_input_bits(keys));
     }
 #endif
     std::memcpy(session.keyboard_state, keys, sizeof(keys));

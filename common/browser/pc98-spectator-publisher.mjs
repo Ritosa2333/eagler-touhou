@@ -6,8 +6,8 @@ function packet(kind,players,first,count,body){
   const bytes=new Uint8Array(17+body.length),view=new DataView(bytes.buffer);bytes.set([0xe8,0x50,0x39,0x38,0x53,1,kind,players,0]);
   view.setUint32(9,first,true);view.setUint32(13,count,true);bytes.set(body,17);return bytes;
 }
-export function createPc98SpectatorPublisher(header,tape,socket,onError=()=>{},getPoints=()=>[]){
-  const pointDelay=['02','03','04'].includes(header.game)?35:50;
+export function createPc98SpectatorPublisher(header,tape,socket,onError=()=>{},getPoints=()=>[],segments='stage'){
+  const pointDelay=segments==='none'?50:35;
   let cursor=0,started=false,ended=false,closed=false,busy=false,timer,pointIndex=0,pointOffset=0,pointBytes,nextPointAt=0,lastStage=null,lastSegment=0,matchArmed=true,matchSeen=false;
   function stop(){closed=true;clearTimeout(timer);pointBytes=null;for(const point of getPoints())delete point[checkpointBytes];}
   async function pump(){
@@ -21,7 +21,7 @@ export function createPc98SpectatorPublisher(header,tape,socket,onError=()=>{},g
         do{body=await compress(encoder.encode(JSON.stringify(tape.slice(cursor,cursor+count))));if(body.length+16<=LIMIT)break;count=Math.floor(count/2);}while(count);
         if(!count)throw Error('观战单帧数据过大');
         if(closed)return;ws.send(packet(2,header.players,cursor,count,body));
-        if(header.game==='03'&&!header.spectatorInputOnly)for(let i=0;i<count;i++){
+        if(segments==='match'&&!header.spectatorInputOnly)for(let i=0;i<count;i++){
           const scene=tape.row(cursor+i).scene;
           if(scene===2)matchArmed=true;
           else if(scene===1&&matchArmed){matchArmed=false;if(matchSeen)ws.send(packet(7,header.players,cursor+count,cursor+i+1,new Uint8Array()));matchSeen=true;}
@@ -35,7 +35,7 @@ export function createPc98SpectatorPublisher(header,tape,socket,onError=()=>{},g
         view.setUint32(0,pointBytes.length,true);view.setUint32(4,pointOffset,true);body.set(encoder.encode(point.sha),8);body.set(chunk,72);
         ws.send(packet(4,header.players,point.frame,0,body));pointOffset+=chunk.length;nextPointAt=performance.now()+pointDelay;
         if(pointOffset===pointBytes.length){
-          if(point.frame>0&&(header.game==='03'||(['02','04'].includes(header.game)&&point.scene?.kind==='stage'&&point.scene.stage!==lastStage))){ws.send(packet(6,header.players,cursor,point.frame,new Uint8Array()));lastSegment=point.frame;if(point.scene?.kind==='stage')lastStage=point.scene.stage;}
+          if(point.frame>0&&(segments==='match'||(segments==='stage'&&point.scene?.kind==='stage'&&point.scene.stage!==lastStage))){ws.send(packet(6,header.players,cursor,point.frame,new Uint8Array()));lastSegment=point.frame;if(point.scene?.kind==='stage')lastStage=point.scene.stage;}
           delete point[checkpointBytes];pointIndex++;pointOffset=0;pointBytes=null;
         }
       }

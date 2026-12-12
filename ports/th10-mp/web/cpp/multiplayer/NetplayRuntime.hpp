@@ -8,6 +8,7 @@
 
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH10_NATIVE_ROOM
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
 #else
@@ -224,9 +225,9 @@ private:
     bool retired_=false,local_results_=false;
     bool configured_ = false;
 #ifdef TH10_NATIVE_ROOM
-    Netplay::NativeStagePeerTransport transport_{"th10mp"};
+    Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
 #else
-    Netplay::BrowserPeerTransport transport_{};
+    Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};
 #endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};

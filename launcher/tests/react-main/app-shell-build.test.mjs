@@ -35,7 +35,7 @@ before(async () => {
   }
   for (const path of [
     'common/contracts',
-    'common/browser/th09-replay-upload.mjs',
+    'common/browser/competition-replay-upload.mjs',
     'docs/TOUHOU_PROGRESS.md',
     'ports/th09/web/sdl-runtime/motion-replay.mjs',
   ]) {

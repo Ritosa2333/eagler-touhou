@@ -3,6 +3,7 @@
 #include "RoomStageTh14.hpp"
 #include <optional>
 #include "RoomSetupTh14.hpp"
+#include "netplay/NetplayTransportConfig.hpp"
 #ifdef TH14_NATIVE_ROOM
 #include <eagler/netplay/NativeStagePeerTransport.hpp>
 #else
@@ -44,9 +45,9 @@ public:
     };
     RoomSetupTh14 setup;
 #ifdef TH14_NATIVE_ROOM
-    Netplay::NativeStagePeerTransport transport{"th14mp"};
+    Netplay::NativeStagePeerTransport transport{Netplay::TransportConfig::Profile};
 #else
-    Netplay::BrowserPeerTransport transport;
+    Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 #endif
     Netplay::SessionGate gate;
     Netplay::RollbackCore inputs;

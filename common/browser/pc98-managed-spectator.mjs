@@ -6,7 +6,7 @@ import {validatePointIndex} from './replay/network.js';
 import {readLocalPoint} from './replay/local-points.js';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
-export function createManagedSpectator(game,emit,{createAudio=createPc98SpectatorAudio}={}){
+export function createManagedSpectator(game,emit,{audioSource,liveDelayMs,delayOnSeek,createAudio=createPc98SpectatorAudio}={}){
   let viewer,canvas,audio,timer,run,transport,revision=0;
   function report(){if(!viewer)return;const position=viewer.frame,received=viewer.received;
     audio?.mode(viewer.paused||!viewer.following||viewer.catching||viewer.seeking);
@@ -18,8 +18,8 @@ export function createManagedSpectator(game,emit,{createAudio=createPc98Spectato
       canvas=document.createElement('canvas');canvas.width=640;canvas.height=400;
       Object.assign(canvas.style,{position:'fixed',inset:'0',width:'100%',height:'100%',objectFit:'contain',imageRendering:'pixelated',background:'#000',zIndex:'2'});
       document.body.append(canvas);const context=canvas.getContext('2d',{alpha:false});
-      audio=createAudio(game,music,error=>emit({event:'error',message:error.message}));
-      viewer=createLocalSpectator({game,options,createReplica,validateHeader,validateRow,validatePointIndex,readLocalPoint,stable,smoothPresentation:['01','02','03','04'].includes(game),
+      audio=createAudio(game,music,error=>emit({event:'error',message:error.message}),audioSource);
+      viewer=createLocalSpectator({game,options,createReplica,validateHeader,validateRow,validatePointIndex,readLocalPoint,stable,smoothPresentation:true,liveDelayMs,delayOnSeek,
         channelFactory:()=>{const channel=createPc98SpectatorChannel(options,error=>{viewer?.stop();emit({event:'error',message:error.message});});transport={peers:new Map(),get relay(){return channel.relay;}};globalThis['__th'+game+'PeerTransport']=transport;return channel;},
         onHeader:header=>{void audio.start(header.settings);},
         onFrame:bitmap=>context.drawImage(bitmap,0,0),onEvent:event=>audio.event(event),onError:error=>emit({event:'error',message:error.message})});
