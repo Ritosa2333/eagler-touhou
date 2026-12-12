@@ -1,8 +1,23 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace eagler::replay {
+// Match the Web replay workspace: an omitted selection opens the first stage
+// listed by the decoder. An explicit choice must exist, including stage zero.
+template<class HasStage>
+std::optional<unsigned> SelectStage(std::optional<unsigned> requested, unsigned first,
+                                    unsigned last, HasStage hasStage) {
+    if (requested) {
+        if (*requested < first || *requested > last || !hasStage(*requested)) return std::nullopt;
+        return requested;
+    }
+    for (unsigned stage = first; stage <= last; ++stage)
+        if (hasStage(stage)) return stage;
+    return std::nullopt;
+}
+
 // A read-only description from the title's native decoder. Scores are display
 // values (including the title's original units), never inferred by the host.
 class Description {

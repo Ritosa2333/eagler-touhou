@@ -97,7 +97,7 @@ constexpr char replayName[]="replay/th10_native.rpy";
 struct Options {
     fs::path content,save,room,replay,timing,archive,touchConfig;
     std::string roomJson;
-    u32 stage=1;
+    u32 stage=0; // Omitted stage selects the first recorded stage.
     bool music=true,chinese=false,uncapped=false,decode_full=false;
     bool limit=false,no_vsync=false,always_hitbox=false;
 } options;
@@ -172,7 +172,7 @@ bool parse(int argc,char** argv){
     }
     return !options.content.empty()&&(options.room.empty()||options.roomJson.empty())&&
         ((options.room.empty()&&options.roomJson.empty())||options.replay.empty())&&
-        (!options.replay.empty()||(!options.uncapped&&options.stage==1));
+        (!options.replay.empty()||(!options.uncapped&&options.stage<=1));
 }
 
 Json pack_room_setup(const Json& launch, const eagler::io::NativeRuntime& installed) {
@@ -444,7 +444,8 @@ int run_replay(Application* app){
         startup.Wait();
         if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok())return 1;
     }
-    if(!eagler_replay_open("/replay/th10_native.rpy",options.stage)){
+    const auto path=std::string("/")+replayName;
+    if(!eagler_replay_open(path.c_str(),options.stage)){
         std::fprintf(stderr,"%s\n",eagler_replay_error());
         return 1;
     }

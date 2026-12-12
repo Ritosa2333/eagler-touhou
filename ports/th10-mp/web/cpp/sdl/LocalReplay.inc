@@ -53,8 +53,16 @@ REPLAY_EXPORT("eagler_replay_inspect") const char* eagler_replay_inspect(const u
 }
 REPLAY_EXPORT("eagler_replay_open") int eagler_replay_open(const char* path,u32 stage){
     local_result=0;
-    if(!eagler_replay_ready()||!path||stage<1||stage>7)return 0;auto& a=*session->app;if(a.error||a.stopped)return 0;auto& s=a.state;const auto* name=local_filename(path);if(!name)return 0;
-    ReplayDocument doc(a.files,0);if(doc.load(name)||!doc.value.readers[stage].stage||std::strlen(name)>=sizeof(s.replay_filename))return 0;
+    if(!eagler_replay_ready()||!path||stage>7)return 0;
+#ifdef __EMSCRIPTEN__
+    if(!stage)return 0; // The Web workspace always supplies an explicit stage.
+#endif
+    auto& a=*session->app;if(a.error||a.stopped)return 0;auto& s=a.state;const auto* name=local_filename(path);if(!name)return 0;
+    ReplayDocument doc(a.files,0);if(doc.load(name)||std::strlen(name)>=sizeof(s.replay_filename))return 0;
+    const auto selected=eagler::replay::SelectStage(stage?std::optional<unsigned>(stage):std::nullopt,1,7,
+        [&](unsigned n){return doc.value.readers[n].stage;});
+    if(!selected)return 0;
+    stage=*selected;
     for(u32 n=0;n<8;n++)local_lengths[n]=doc.value.readers[n].stage?doc.value.readers[n].stage->frames:0;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     std::vector<u8> bytes;multiplayer::ReplayArchive candidate;
