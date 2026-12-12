@@ -393,7 +393,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({prefix:"th075",extensions:Object.freeze(["rep"]),naming:"filename"}),
         multiplayerRuntime: "./runtime/th075/multiplayer/th075.html",
         multiplayer: Object.freeze({
-            titleKey:"game.title.th075mp", gameplay:"versus",
+            titleKey:"game.title.th075mp", gameOwnsRoomSocket:true, gameplay:"versus",
             inputTiming:Object.freeze({rollbackLimit:8,sendPredictionLimit:8,measuredStartup:true,manualDelayLimit:9}),
             playerCounts:Object.freeze([2]), difficulties:TH09_MULTIPLAYER_DIFFICULTIES,
             loadouts:TH075_MULTIPLAYER_LOADOUTS, peerTransportGlobal:"__th075PeerTransport",

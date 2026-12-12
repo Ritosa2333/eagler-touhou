@@ -420,7 +420,9 @@ function PlayerUtilities({
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
-  const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' && state.runtime.roomReturnSupported;
+  const multiplayer = multiplayerConfigForProduct(settings.context.productId);
+  const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' &&
+    (state.runtime.roomReturnSupported || multiplayer?.gameOwnsRoomSocket === true);
   const portrait =
     (window.visualViewport?.height || window.innerHeight) > (window.visualViewport?.width || window.innerWidth);
   useLayoutEffect(() => {
