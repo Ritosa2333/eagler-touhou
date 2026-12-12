@@ -1,6 +1,6 @@
 # 文档总表
 
-共 878 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 888 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -64,6 +64,7 @@
 | 作品入口 | [ports/th143/README.md](../ports/th143/README.md) | 弾幕アマノジャク（TH143） |
 | 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 TH15 多人版 |
 | 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
+| 作品入口 | [ports/th16-mp/README.md](../ports/th16-mp/README.md) | th16 多人版 |
 | 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | 東方天空璋 TH16 |
 | 作品入口 | [ports/th17-mp/README.md](../ports/th17-mp/README.md) | TH17 MP · 东方鬼形兽联机版 |
 | 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
@@ -97,6 +98,7 @@
 | 作品适配表 | [ports/th143/ADAPTATION.md](../ports/th143/ADAPTATION.md) | th143 适配检查 |
 | 作品适配表 | [ports/th15-mp/ADAPTATION.md](../ports/th15-mp/ADAPTATION.md) | th15 MP 适配检查 |
 | 作品适配表 | [ports/th15/ADAPTATION.md](../ports/th15/ADAPTATION.md) | th15 适配检查 |
+| 作品适配表 | [ports/th16-mp/ADAPTATION.md](../ports/th16-mp/ADAPTATION.md) | th16 MP 适配检查 |
 | 作品适配表 | [ports/th16/ADAPTATION.md](../ports/th16/ADAPTATION.md) | th16 适配检查 |
 | 作品适配表 | [ports/th17-mp/ADAPTATION.md](../ports/th17-mp/ADAPTATION.md) | th17 MP 适配检查 |
 | 作品适配表 | [ports/th17/ADAPTATION.md](../ports/th17/ADAPTATION.md) | th17 适配检查 |
@@ -391,6 +393,12 @@
 | 作品源码文档 | [ports/th15-mp/docs/DEVELOPMENT.md](../ports/th15-mp/docs/DEVELOPMENT.md) | TH15 多人版开发指南 |
 | 作品源码文档 | [ports/th15/docs/DEVELOPMENT.md](../ports/th15/docs/DEVELOPMENT.md) | TH15 开发指南 |
 | 作品源码文档 | [ports/th15/web/docs/mobile-gpu-diagnostics.md](../ports/th15/web/docs/mobile-gpu-diagnostics.md) | TH15 移动端 GPU 诊断 |
+| 作品源码文档 | [ports/th16-mp/docs/ASSETS.md](../ports/th16-mp/docs/ASSETS.md) | th16 资源与格式 |
+| 作品源码文档 | [ports/th16-mp/docs/CODE_QUALITY.md](../ports/th16-mp/docs/CODE_QUALITY.md) | th16 代码质量与可读性标准 |
+| 作品源码文档 | [ports/th16-mp/docs/DECOMP.md](../ports/th16-mp/docs/DECOMP.md) | th16 反编译分区 |
+| 作品源码文档 | [ports/th16-mp/docs/DEVELOPMENT.md](../ports/th16-mp/docs/DEVELOPMENT.md) | th16 开发指南 |
+| 作品源码文档 | [ports/th16-mp/docs/plans/backlog.md](../ports/th16-mp/docs/plans/backlog.md) | th16 待办 |
+| 作品源码文档 | [ports/th16-mp/docs/plans/roadmap.md](../ports/th16-mp/docs/plans/roadmap.md) | th16 路线图 |
 | 作品源码文档 | [ports/th16/docs/ASSETS.md](../ports/th16/docs/ASSETS.md) | th16 资源与格式 |
 | 作品源码文档 | [ports/th16/docs/CODE_QUALITY.md](../ports/th16/docs/CODE_QUALITY.md) | th16 代码质量与可读性标准 |
 | 作品源码文档 | [ports/th16/docs/DECOMP.md](../ports/th16/docs/DECOMP.md) | th16 反编译分区 |
@@ -859,6 +867,8 @@
 | 许可证与声明 | [ports/th15/portable/browser/LICENSE.eagler-common](../ports/th15/portable/browser/LICENSE.eagler-common) | LICENSE |
 | 许可证与声明 | [ports/th15/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th15/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th16-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/th16-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th16/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th16/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th17-mp/LICENSE-launcher.txt](../ports/th17-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |

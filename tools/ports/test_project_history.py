@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import pathlib
@@ -173,6 +174,39 @@ class ProjectionTests(unittest.TestCase):
             self.project(self.migration, write=True)
         for result in before["results"].values():
             self.assertEqual(self.run_git("rev-parse", result["ref"]).decode().strip(), result["head"])
+
+    def test_delivery_projection_preserves_the_fork_and_checks_the_manifest(self):
+        prefix = "ports/th10"
+        instructions = "repository instructions\n"
+        files = {prefix + "/" + path: content for path, content in self.base_files.items()}
+        files[prefix + "/AGENTS.md"] = instructions
+        imported = self.commit(files, [self.launcher], "import delivery")
+        files.update({name: value for name, value in self.files.items() if not name.startswith(prefix + "/")})
+        files["ports/th10-mp/value.txt"] = self.base_files["value.txt"]
+        files["docs/migration/import-sources.json"] = json.dumps({"imports": []})
+        files["docs/migration/move-sources-20261018.json"] = json.dumps({"sources": []})
+        joined = self.commit(files, [imported, self.mp],
+            "join fork\n\ngit-subtree-dir: ports/th10-mp\ngit-subtree-split: " + self.mp)
+        files["docs/migration/th10mp-eagler-20261024.json"] = json.dumps({
+            "destination": prefix + "-mp", "currentMode": "git-subtree", "subtree": {
+                "upstreamCommit": self.base, "initialSplit": self.mp, "currentSplit": self.mp,
+                "initialJoin": joined, "latestJoin": joined}})
+        files["docs/migration/th10-eagler-20261024.json"] = json.dumps({
+            "destination": prefix, "sourceKind": "development-delivery-without-git",
+            "files": [{"destination": prefix + "/AGENTS.md", "sha256": hashlib.sha256(instructions.encode()).hexdigest()}],
+            "gitHistoryOrigin": {"deliveryImport": imported, "projectionRoot": self.base, "projectionTip": self.base}})
+        head = self.commit(files, [joined], "record delivery and fork")
+        report = self.project(head)
+        self.assertEqual(report["mergeBases"], [self.base])
+        self.assertEqual(report["results"]["th10"]["head"], self.base)
+        self.assertEqual(report["results"]["th10mp"]["head"], self.mp)
+        files[prefix + "/next.cpp"] = "int value;\n"
+        updated = self.project(self.commit(files, [head], "ordinary source update"))
+        snapshot = updated["results"]["th10"]["head"]
+        self.assertEqual(self.reader.commit(snapshot)[0], self.tree({**self.base_files, "next.cpp": "int value;\n"}))
+        files[prefix + "/AGENTS.md"] = "unexpected\n"
+        with self.assertRaisesRegex(RuntimeError, "Unrecognized delivery instructions"):
+            self.project(self.commit(files, [head], "unregistered metadata"))
 
     def test_new_subtree_fork_retains_source_and_merge_roundtrip(self):
         normal_files = {**self.base_files, "normal.txt": "normal feature\n"}

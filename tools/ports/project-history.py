@@ -5,6 +5,8 @@ their owned directory tree, retaining author/date, relevant merge parents and
 a Monorepo-Source trailer. No checkout, staging, push or merge is performed.
 """
 import argparse
+import functools
+import hashlib
 import json
 import pathlib
 import re
@@ -100,6 +102,9 @@ class Git:
             raise RuntimeError("Write-back target is not a directory: " + path)
         child = replacement if len(parts) == 1 else self.replace_subtree(entries[name][1], "/".join(parts[1:]), replacement)
         entries[name] = (b"40000", child)
+        return self.write_tree(entries)
+
+    def write_tree(self, entries):
         records = []
         for entry, (mode, identity) in entries.items():
             kind = b"tree" if mode in (b"40000", b"040000") else b"commit" if mode == b"160000" else b"blob"
@@ -118,6 +123,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
     moves = load("docs/migration/move-sources-20261018.json")["sources"]
     layout = load("launcher/config/workspace.json")["repositories"]
     subtree_sources = {}
+    deliveries = {}
     for name in git.run("ls-tree", "--name-only", head + ":docs/migration").splitlines():
         if not re.fullmatch(r"th(?:[0-9]+(?:mp|-mp)?|sss)-eagler-[0-9]+\.json", name):
             continue
@@ -127,6 +133,9 @@ def project(git, head, game, write_refs=False, track_normal=False):
             if prefix in subtree_sources:
                 raise RuntimeError("Duplicate subtree source for " + prefix)
             subtree_sources[prefix] = record
+        elif (record.get("sourceKind") == "development-delivery-without-git"
+              and record.get("gitHistoryOrigin", {}).get("projectionRoot")):
+            deliveries[record["destination"]] = record
     titles = [game, game + "mp"]
     if any(title not in layout for title in titles):
         raise RuntimeError("Game requires separate normal and multiplayer directories")
@@ -156,7 +165,17 @@ def project(git, head, game, write_refs=False, track_normal=False):
         initial = next((row for row in imports if row["target"] == legacy), None)
         subtree_source = subtree_sources.get(prefix) if initial is None else None
         subtree_imports = {}
-        if initial is None:
+        delivery = deliveries.get(prefix)
+        if delivery:
+            # The repository imported a file manifest, not a Git repository.
+            # The multiplayer fork carries the source projection of that delivery.
+            origin = delivery["gitHistoryOrigin"]
+            initial = {"head": origin["projectionRoot"], "importCommit": origin["deliveryImport"]}
+            if not git.ancestor(initial["importCommit"], head):
+                raise RuntimeError("Delivery import is not an ancestor of " + prefix)
+            subtree_imports[initial["importCommit"]] = initial["head"]
+            latest = origin["projectionTip"]
+        elif initial is None:
             if subtree_source is None:
                 raise RuntimeError("No imported repository anchor for " + prefix)
             source = subtree_source["subtree"]
@@ -182,7 +201,26 @@ def project(git, head, game, write_refs=False, track_normal=False):
         source_roots = original_roots | join_tips
         if any(not git.ancestor(origin, head) for origin in source_roots):
             raise RuntimeError("Source anchor is not an ancestor of selected HEAD")
-        imported_tree = git.run("rev-parse", initial["importCommit"] + ":" + (prefix if subtree_source else legacy))
+        @functools.cache
+        def source_tree(tree):
+            if not delivery or not tree:
+                return tree
+            # Repository instructions belong to the original delivery manifest.
+            # Only the exact registered copy is outside the standalone code tree.
+            git.subtree(tree, "AGENTS.md")
+            entries = dict(git.trees[tree])
+            guidance = entries.pop("AGENTS.md", None)
+            if not guidance:
+                return tree
+            digest = hashlib.sha256(git.object(guidance[1])[1]).hexdigest()
+            if guidance[0] != b"100644" or not any(
+                row["destination"] == prefix + "/AGENTS.md" and row["sha256"] == digest
+                for row in delivery["files"]
+            ):
+                raise RuntimeError("Unrecognized delivery instructions for " + prefix)
+            return git.write_tree(entries)
+
+        imported_tree = source_tree(git.run("rev-parse", initial["importCommit"] + ":" + (prefix if subtree_source or delivery else legacy)))
         if imported_tree != git.commit(initial["head"])[0]:
             raise RuntimeError("Imported snapshot differs from original source tree")
         # A later import may contain normal-side ancestors. Recognize its tip
@@ -225,7 +263,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
                 namespace.add(identity)
                 continue
             tree, fields, message = git.commit(identity)
-            subtree = git.subtree(tree, prefix) or git.subtree(tree, legacy)
+            subtree = source_tree(git.subtree(tree, prefix) or git.subtree(tree, legacy))
             projected_parents = list(dict.fromkeys(mapping[parent] for parent in parents if mapping.get(parent)))
             if subtree is None:
                 if not projected_parents or not any(parent in namespace for parent in parents):
@@ -262,8 +300,10 @@ def project(git, head, game, write_refs=False, track_normal=False):
             trees[projected] = subtree
             created.append({"source": identity, "projected": projected})
         result = mapping[head]
-        if tree_of(result) != git.run("rev-parse", head + ":" + prefix):
+        if tree_of(result) != source_tree(git.run("rev-parse", head + ":" + prefix)):
             raise RuntimeError("Projected tree differs from source directory")
+        if delivery and not git.ancestor(latest, result):
+            raise RuntimeError("Delivery projection diverged from its registered history")
         ref = "refs/heads/port-history/" + title
         results[title] = {"head": result, "ref": ref, "initialAncestor": git.ancestor(initial["head"], result),
                           "latestAncestor": git.ancestor(latest, result), "treeMatches": True, "mapping": created}

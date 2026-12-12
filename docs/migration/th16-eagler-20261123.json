@@ -1690,5 +1690,13 @@
   "sourceManifest": {
     "path": "archive/th16-development-20261123/FILE-SHA256.json",
     "sha256": "4bfebd614f6d52752a27a4def2b590fe4b317149c38d3663fd8f7b945818fc92"
+  },
+  "gitHistoryOrigin": {
+    "kind": "monorepo-directory-projection",
+    "deliveryImport": "24a3485cb409d8bbafa09220f2a929e31a9c2462",
+    "sourceRegistration": "docs/migration/th16-eagler-20261123.json",
+    "projectionCommits": 46,
+    "projectionRoot": "532d641e42475cf8eed314ee1f80f37d65314a44",
+    "projectionTip": "837ead38fa070ee9182c21748ff6ed04a7bdda12"
   }
 }

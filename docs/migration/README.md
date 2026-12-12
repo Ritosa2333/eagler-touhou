@@ -13,6 +13,7 @@
 | [th12-eagler-20261020.json](th12-eagler-20261020.json) | th12 导入身份与子树基点 |
 | [th12-subtree-20261024.md](th12-subtree-20261024.md) | th12 子树继承与独立导出 |
 | [th143.md](th143.md) | TH143 单机移植、共享启动器与开发交付来源 |
+| [th16](th16-eagler-20261123.json) 和 [th16mp](th16mp-eagler-20261212.json) | 天空璋原始交付、单人目录历史与多人分支的共同基线 |
 | [th19-eagler-20261104.json](th19-eagler-20261104.json) | TH19 本地源码来源、普通版与双人对战接入 |
 | [th17-eagler-20261030.json](th17-eagler-20261030.json) | TH17 开发交付选择性迁移与逐文件来源 |
 | [thsss-eagler-20261122.json](thsss-eagler-20261122.json) | thsss 导入身份与子树基点 |

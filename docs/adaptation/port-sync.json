@@ -4256,6 +4256,22 @@
           "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
         }
       ]
+    },
+    "th16": {
+      "normal": "ports/th16",
+      "multiplayer": "ports/th16-mp",
+      "base": "e6a42f26bc35835b7580bbdfc5859245fe5bf6a0",
+      "history": [
+        {
+          "kind": "manual",
+          "source": "e6a42f26bc35835b7580bbdfc5859245fe5bf6a0",
+          "targetHead": "fb0929bb2adac19f0ed58acc1da51caf7dc8ccad",
+          "normalHistory": "837ead38fa070ee9182c21748ff6ed04a7bdda12",
+          "multiplayerHistory": "b3ac1b6e35ca762eea575547f5d64e2c299bab4d",
+          "integration": "committed",
+          "note": "多人版从单人版源码历史分出，联机、观战、多人录像和对应测试由独立目录维护。"
+        }
+      ]
     }
   }
 }
