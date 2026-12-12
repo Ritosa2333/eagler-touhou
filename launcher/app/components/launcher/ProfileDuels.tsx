@@ -43,8 +43,8 @@ const page = (game:RatedGame)=>z.object({summary: z.custom<Th09AccountSummary>(v
 
 export type {WatchMatchReplay} from '../../models/competition-replay-archive';
 
-export function ProfileDuels({game='th09',username, owner, watchMatchReplay}: {
-  game?:RatedGame;username: string; owner: boolean; watchMatchReplay?: WatchMatchReplay;
+export function ProfileDuels({game='th09',username, viewer, watchMatchReplay}: {
+  game?:RatedGame;username: string; viewer: string; watchMatchReplay?: WatchMatchReplay;
 }) {
   const {t, locale} = useLocale();
   const location = useLocation(), navigate = useNavigate();
@@ -70,7 +70,7 @@ export function ProfileDuels({game='th09',username, owner, watchMatchReplay}: {
   const section = useRef<HTMLDivElement>(null);
   const [duelColumns, setDuelColumns] = useState(1);
   const preview = import.meta.env?.DEV ? data?.characterRatingPreview : undefined;
-  const available = data ? owner || data.summary.games > 0 || !!data.characterRatings?.length : failed;
+  const available = data ? viewer === username || data.summary.games > 0 || !!data.characterRatings?.length : failed;
   useEffect(() => {
     if (!available || !section.current || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => setDuelColumns(entry.contentRect.width >= 600 ? 2 : 1));
@@ -83,7 +83,7 @@ export function ProfileDuels({game='th09',username, owner, watchMatchReplay}: {
     setFailed(false);
     const path = competitionApi(game).profile(username);
     const query = request.cursor ? new URLSearchParams({cursor: request.cursor}) : undefined;
-    void accountRequest(path, undefined, {signal: controller.signal, query, anonymous:!owner}).then(value => {
+    void accountRequest(path, undefined, {signal: controller.signal, query, anonymous:!viewer}).then(value => {
       if (controller.signal.aborted) return;
       const next = page(game).parse(value);
       setData(current => request.cursor && current ? {
@@ -100,7 +100,7 @@ export function ProfileDuels({game='th09',username, owner, watchMatchReplay}: {
       if (!controller.signal.aborted) setPending(false);
     });
     return () => controller.abort();
-  }, [game,username, request, owner]);
+  }, [game,username, request, viewer]);
   const character = selectedCharacter === null ? initialSelection : Number(selectedCharacter);
   const activeRating = data?.characterRatings?.find(rating => rating.character === character);
   const selected = activeRating?.history?.length ? activeRating : undefined;

@@ -192,7 +192,7 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
           <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length && !remote.joinedAt) || undefined}>{details}</div>
         </aside>
         <div className="profile-content">
-          {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} owner={owner} watchMatchReplay={watchMatchReplay}
+          {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} viewer={viewer} watchMatchReplay={watchMatchReplay}
             display={display} statistics={statistics} statisticsError={statisticsError}/>}
           <div className="profile-end-actions"><BackToTop/></div>
         </div>

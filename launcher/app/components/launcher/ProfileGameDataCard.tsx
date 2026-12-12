@@ -21,8 +21,8 @@ export function GameDataIcon({view}: {view:GameDataView}) {
   return view === 'all' ? <LayoutGrid aria-hidden="true"/> : <img src={bookGameArtwork(view)} alt="" width={24} height={24}/>;
 }
 
-export function ProfileGameDataCard({username, owner, display, statistics, statisticsError, watchMatchReplay}: {
-  username: string; owner: boolean; display: ProfileDisplay; statistics?: ProfileStatistics; statisticsError: boolean; watchMatchReplay?: WatchMatchReplay;
+export function ProfileGameDataCard({username, viewer, display, statistics, statisticsError, watchMatchReplay}: {
+  username: string; viewer: string; display: ProfileDisplay; statistics?: ProfileStatistics; statisticsError: boolean; watchMatchReplay?: WatchMatchReplay;
 }) {
   const {t} = useLocale();
   const {search,hash} = useLocation();
@@ -70,7 +70,7 @@ export function ProfileGameDataCard({username, owner, display, statistics, stati
     </header>
     <div ref={tabContent} className="profile-game-data-body" style={{minHeight:minimumHeight || undefined}}>
       {ratedGames.map(game=>enabled[game]&&(view===game||visited.current.has(game))&&<Activity key={username+game} mode={view===game?'visible':'hidden'}>
-        <ProfileDuels game={game} username={username} owner={owner} watchMatchReplay={watchMatchReplay}/>
+        <ProfileDuels key={viewer} game={game} username={username} viewer={viewer} watchMatchReplay={watchMatchReplay}/>
       </Activity>)}
       {enabled.all && (view === 'all' || selection) && <Activity mode={view === 'all' ? 'visible' : 'hidden'}>
         {statistics
