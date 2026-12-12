@@ -1,5 +1,6 @@
 #include "game/Multiplayer.hpp"
 #include "game/GameState.hpp"
+#include "game/BulletCancellation.hpp"
 #include "game/GameSession.hpp"
 #include "game/StageFlow.hpp"
 #include "game/PresentationMotion.hpp"
@@ -201,6 +202,13 @@ void exclusiveBombs(unsigned count) {
   check(mp::pilots[0].playerBomb.active&&!mp::pilots[1].playerBomb.active&&mp::pilots[1].resources.bombs==2,"rollback restores the team Bomb exclusion");
 }
 int main(){
+  {
+    check(!bullet_cancellation::circleContains(-14.0171709f,126.739449f,-109.839996f,101.860001f,96,6),
+          "retail circular cancellation boundary");
+    Random rng{17262};
+    const float angle=pi+rng.signedUnit()*pi/9.f;
+    check(angle==3.0980868339538574f&&rng.seed==49963&&rng.calls==2,"retail random ring angle and RNG consumption");
+  }
   for(unsigned count:{2u,3u})for(unsigned local=0;local<count;++local){
     begin(count);mp::options.local=local;phasePlayerCounters[0]=7;
     check(th12_player_instance()==0,"local touch identity starts independently of shared phase counters");

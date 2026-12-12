@@ -17,7 +17,7 @@ bool Game::multiplayer_stage(int stage,int character,int shot,int difficulty,int
     mp_story_character=story_character;mp_story_shot=story_shot;
     if(!session){Session n;n.run={difficulty==4?ModeExtra:ModeStory,difficulty,character,shot,stage,{}};n.stage=stage;session=std::move(n);}
     auto& s=*session;s.stage=stage;s.run.stage=stage;s.hud_age=0;s.previous=0;s.cursor=0;
-    s.high_score=std::max(s.high_score,double(profile.rankings(character,shot,difficulty)[0].score()));
+    s.hud_score.high=std::max(s.hud_score.high,profile.rankings(character,shot,difficulty)[0].score());
     menus->run=s.run;menus->enter(MenuScene::Playing);menus->drain();
     phase=Phase::Loading;held_frame=mp_playing;show_indicator();audio.stop_effects();audio.pause_music(true);mp_audio_muted=true;
     if(prefetch&&prefetch->next.stage==stage&&prefetch->done&&prefetch->next.error.empty()){
@@ -63,6 +63,7 @@ void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
     using namespace th12::multiplayer;
     const u32 ui=(map_buttons(pad)|pad.keyboard|pad.pressed);
     for(u32 n=0;n<ticks&&mp_playing&&!mp_result&&phase==Phase::Menu;++n){
+        const auto before_score=th12_score_stored();
         const auto before_frame=th12::frame;const auto before_stage=th12::stageNumber;
         const auto before_restores=th12::multiplayer::session.restores();
         int playback_audio=0;
@@ -76,7 +77,14 @@ void Game::multiplayer_frame(const PadSample& pad,u32 ticks,double now){
         th12::multiplayer::session.clearAudio();
 #endif
         if(!mp_playing||mp_result||phase!=Phase::Menu)break;
-        if(session){session->stage=th12::stageNumber;session->hud_age=int(th12::frame);session->cursor=th12::multiplayer::session.network.NextFrame();}
+        if(session){
+            auto& counter=session->hud_score;
+            if(before_stage!=th12::stageNumber||before_restores!=th12::multiplayer::session.restores()||th12::frame<before_frame){
+                counter.increment=0;
+                counter.synchronize(th12_score_stored());
+            }else if(th12::frame!=before_frame)counter.advance(before_score);
+            session->stage=th12::stageNumber;session->hud_age=int(th12::frame);session->cursor=th12::multiplayer::session.network.NextFrame();
+        }
         if(th12::multiplayer::session.restores()!=mp_restores){mp_restores=th12::multiplayer::session.restores();scene->reset_motion();}
         const auto serial=th12_music_serial();if(session&&serial!=session->music_serial){session->music_serial=serial;audio.play_music(th12_music_track());}
         const auto& network=th12::multiplayer::session.network;

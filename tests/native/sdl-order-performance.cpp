@@ -12,6 +12,9 @@
 #include "Scene.hpp"
 #undef private
 #include "Scene.cpp"
+#ifdef TH12_MULTIPLAYER
+#include "MultiplayerPresentation.cpp"
+#endif
 #include "game/EclInterpreter.hpp"
 #include <chrono>
 #include <cstdio>

@@ -81,6 +81,7 @@ public:
     double frame_timing[3]{}; // the last frame's CPU ms: ticks, capture, draw (tools)
     i32 fixed_seed=-1;        // tools: the RNG seed of new games instead of the clock
 private:
+    friend struct GameHostTest;
     enum class Phase {Startup,Menu,Loading};
     struct Session {
         MenuRun run;i32 stage=1,hud_age=0;u32 previous=0,music_serial=0;
@@ -88,7 +89,7 @@ private:
         std::unique_ptr<ReplayRecorder> recorder;i32 spell_count=0; // recording
         std::optional<std::array<i32,20>> practice_record;
         std::string result_key,card_title;bool clear_recorded=false,result_recorded=false;
-        double high_score=0; // the HUD's HI SCORE before this run beats it
+        HudScore hud_score;
     };
     Archive archive;ExeTables exe;Banks banks;TextRaster text;Audio audio;Profile profile;std::unique_ptr<Scene> scene;
     std::unique_ptr<TitleScenes> menus;std::unique_ptr<TitlePresentation> title;

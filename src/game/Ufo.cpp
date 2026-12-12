@@ -348,10 +348,8 @@ RewardPlan Manager::finish(uint32_t killedId, const ResourceState& resources, De
     plan.spawns.push_back(aggregate);
     rewardDisplayFrames = 120;
     rewardDisplayMultiplier = factor;
-    const int pointValue = resources.pointValue();
-    rewardDisplayScore = kind == 1
-                             ? int(double(pointValue * bucketA) * factor) + pointValue * bucketB
-                             : int(double(pointValue * bucketB) * factor);
+    rewardDisplayScore = item_system::aggregateDisplayedScore(resources.pointValue(), kind, bucketA,
+                                                            bucketB, factor);
     rewardDisplayPosition = {position.x + 224, position.y + 16};
     visual(VisualEventKind::RewardDisplay);
   }

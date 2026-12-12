@@ -35,10 +35,19 @@ struct StdGeometry {
 // One FontManager submission (upstream asciiGlyphs descriptor).
 struct TextDescriptor {std::string text;i32 font=0;float x=0,y=0,z=0,scale_x=1,scale_y=1;u32 color=0xffffffff;i32 align_x=1,align_y=1,draw_flag=0;};
 
+// The HUD rolls in units of ten. The last digit records continues.
+struct HudScore {
+    i32 displayed=0,increment=0,continues=0;
+    i64 high=0;
+    i64 value()const{return i64(displayed)*10+continues;}
+    void synchronize(i32 stored);
+    void advance(i32 stored);
+};
+
 class Scene {
 public:
     Scene(Renderer& r,TextRaster& t,Banks& b,const ExeTables& e);
-    struct Options {float current_fps=-1;i32 hud_age=-1;i32 score_low_digit=0;bool practice=false;bool stage_clear=false;double high_score=0;i32 recorded_fps=-1;};
+    struct Options {float current_fps=-1;i32 hud_age=-1;HudScore score{};bool practice=false;bool stage_clear=false;i32 recorded_fps=-1;};
     void set_geometry(i32 stage,StdGeometry g);
     void reset_presentation();
     void reset_motion(){previous_motion.clear();current_motion.clear();}
@@ -91,6 +100,7 @@ private:
     std::vector<Vertex> fan_vertices;std::vector<u32> fan_indices;
     struct Motion {float x,y,ax,ay,rotation;i32 bank,mode;u32 revision=0;};
     std::vector<std::pair<u64,Motion>> previous_motion,current_motion;
+    HudScore hud_score{};
     std::array<float,41> hud{};std::array<float,2> shake{};bool has_surface=false;Color fog{0,0,0,1};
     struct Cached {std::string key;Texture texture;};std::list<Cached> dialogue_cache,menu_cache;
     const AnmSprite* sprite(i32 bank,i32 id)const;Texture texture(i32 bank,i32 entry)const;
