@@ -60,7 +60,7 @@
                     abtest_rank = label(practice_TH15_AB_TEST_RES_RANK_1);
 
                 ImGui::Text("%s %s", label(practice_TH15_AB_TEST_RES), abtest_rank);
-                ImGui::Text(label(practice_TH15_AB_TEST_RES_DESC));
+                ImGui::TextUnformatted(label(practice_TH15_AB_TEST_RES_DESC));
 
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImVec2 csz = ImGui::GetContentRegionAvail();

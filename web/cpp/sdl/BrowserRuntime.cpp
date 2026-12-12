@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/thprac/PracticeMobilePanels.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -118,17 +119,21 @@ u32 sample_controller(u32& buttons){
  if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
 }
 #ifdef EAGLER_NATIVE_TOUCH
-void native_pointer(int type,int id,float x,float y){
- gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
-}
 void native_controls(){
- if(eagler::touch::SetGameState(app->progress.replay,false,false))gestures.cancel();
+ if(eagler::touch::SetGameState(app->progress.replay,app->practice.enabled,app->practice.menu)){
+  gestures.reset();practice_pointers.reset();ThpracUi::cancel_pointer();
+ }
+ eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
  const auto native=eagler::touch::Sample();
- if(gestures.mode!=native.mode){gestures.cancel();gestures.mode=native.mode;}
+ if(gestures.mode!=native.mode){gestures.reset();gestures.mode=native.mode;}
  gestures.enabled=native.enabled;gestures.unlimited=native.mode==1;
  gestures.sensitivity=native.sensitivity;gestures.two_finger=native.twoFinger;gestures.double_tap=native.doubleTap;
  gestures.controls(native.fire,native.focus,native.bomb,native.escape,native.joystickX,native.joystickY);
 }
+void native_pointer(int type,int id,float x,float y){
+ native_controls();th15_touch(unsigned(type),id,x,y);
+}
+bool android_back=false;
 #endif
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
@@ -143,6 +148,10 @@ void poll_events(){
    continue;
   }
   if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
+   eagler::touch::Cancel();clear_inputs(true);continue;
+  }
+  if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
 #endif
   ThpracUi::process_event(event,float(render_scale));
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
@@ -160,6 +169,11 @@ bool sample_and_tick(){
  bool keys[256]{};const auto* physical=SDL_GetKeyboardState(nullptr);const bool browser_keyboard=th15_browser_keyboard_owned();
  for(const auto& key:keyboard_map)if(key.hosted||(!browser_keyboard&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native])){if(key.vk<256)keys[key.vk]=true;if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;if(key.scan==28||key.scan==156)keys[13]=true;if(key.scan==14)keys[8]=true;if(key.scan==15)keys[9]=true;}
  const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
+#ifdef EAGLER_NATIVE_TOUCH
+ native_controls();keys[27]|=android_back;android_back=false;
+ keys[27]|=eagler::touch::KeyDown(27);
+ keys['R']|=eagler::touch::KeyDown('R');
+#endif
  app->keyboard_state.format=2;for(u32 i=0;i<256;i++)app->keyboard_state.keys[i]=keys[i]?128:0;
  const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
@@ -180,7 +194,11 @@ bool sample_and_tick(){
  controls.update(held);app->controller_buttons=buttons;
  app->numbered_chapter=0;for(u32 i=1;i<=9;i++)if(keys[48+i]){app->numbered_chapter=i;break;}
  const bool focus=lost_focus;lost_focus=false;
- const bool capture=ThpracUi::captures_game_input();
+ const bool capture=ThpracUi::captures_game_input()
+#ifdef EAGLER_NATIVE_TOUCH
+  ||eagler::touch::CapturesInput()
+#endif
+  ;
  const bool ok=app->step(capture?0:controls.held,capture?0:controls.pressed,capture?0:controls.repeated,measured_fps,focus);
 #if TH15_PRESENTATION_LAB
  if(ok&&app->graphics.presentation.ready){lab_reference_clock[0]=lab_reference_clock[1];lab_reference_clock[2]=lab_reference_clock[3];lab_reference_clock[1]=app->frames;++lab_reference_clock[3];}
@@ -336,11 +354,45 @@ EMSCRIPTEN_KEEPALIVE const int* th15_probe_pause_state(){using namespace th15::s
 
 #ifndef __EMSCRIPTEN__
 namespace th15::desktop {
+namespace {
+bool interactive_frame() {
+    using namespace sdl;
+    const auto* keys=SDL_GetKeyboardState(nullptr);
+    const double period=app->practice.enabled ? app->practice.speed.interval(app->practice.replay,
+        keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL],
+        keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT],keys[SDL_SCANCODE_SPACE]) : 1./60.;
+    // Normal play stays locked to the existing presentation pacer. Only a
+    // custom thprac rate may request multiple game ticks per buffer swap.
+    if (period==1./60.) {
+        previous_frame=-1;
+        return sample_and_tick();
+    }
+    const double now=SDL_GetTicksNS()/1e9;
+    if (previous_frame<0 || cadence.period!=period) {
+        cadence.reset();
+        cadence.period=period;
+        previous_frame=now-1./60.;
+    }
+    const auto ticks=cadence.advance(now-previous_frame);
+    previous_frame=now;
+    if (!ticks) poll_events();
+    for (unsigned i=0;i<ticks;++i) {
+        if (!sample_and_tick()) return false;
+        if (app->exiting || app->pending_load || suspended) break;
+        if (i+1<ticks && SDL_GetTicksNS()/1e9-now>=1./60.) {
+            cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);
+            break;
+        }
+    }
+    return true;
+}
+}
+
 bool frame(bool benchmark, FrameTiming* timing) {
     using namespace sdl;
     if (!app || app->exiting) return false;
 #ifdef EAGLER_NATIVE_TOUCH
-    if(suspended){poll_events();return true;}
+    if(suspended){previous_frame=-1;poll_events();return true;}
     if(!eagler::touch::Healthy())return app->fail("Android touch rendering failed");
 #endif
     auto& backend=app->graphics.backend;
@@ -354,6 +406,7 @@ bool frame(bool benchmark, FrameTiming* timing) {
     };
     bool ok;
     if (app->loading_waiting()) {
+        previous_frame=-1;
         poll_events();
         ok=app->loading_startup
             ? app->advance_loading(1./60.)
@@ -362,10 +415,11 @@ bool frame(bool benchmark, FrameTiming* timing) {
         poll_events();
         ok=eagler_replay_step(0);
     } else {
-        ok=sample_and_tick();
+        ok=interactive_frame();
     }
     measure(&FrameTiming::update_draw);
     const bool presented=backend.commit();
+    if(timing)timing->presented=presented;
     measure(&FrameTiming::present);
     backend.defer=false;
     if(const char* error=backend.error();*error)return app->fail(error);
