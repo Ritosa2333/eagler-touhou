@@ -44,7 +44,7 @@ void sdl_music_enabled(u32 enabled);
 void sdl_ogg_decode_mode(u32 full);
 void application_touch_display(Application*,int);
 #ifdef __ANDROID__
-void sdl_room_volume(float music,float effects);
+void set_touch_volume(int music,int effects,bool committed);
 void sdl_keys_clear();
 void sdl_loop_pause(u32);
 #endif
@@ -562,7 +562,7 @@ static int app_main(int argc,char** argv){
         if(hasRoom)room=load_room(installed);
         if(!save_paths())throw std::runtime_error(SDL_GetError());
 #ifdef __ANDROID__
-        initialize_android_touch(sdl_room_volume);
+        initialize_android_touch(set_touch_volume);
         if(!eagler::touch::Configure(options.touchConfig.u8string().c_str()))
             throw std::runtime_error("Invalid touch configuration");
         eagler::touch::SetReplayMode(!options.replay.empty());
