@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {checkProcess, checkWasm} from './build-harness.mjs';
 const wasm = Buffer.from([0,97,115,109,1,0,0,0]);
 function fixture(t) {
@@ -17,7 +18,8 @@ function fixture(t) {
   for (const name of ['game', 'platform', 'sdl']) put('ports/th13/web/cpp/' + name + '/a.cpp', '// synthetic');
   put('ports/th13/web/cpp/multiplayer/session.cpp', '// multiplayer translation unit');
   put('ports/th13/web/cpp/multiplayer/session.hpp', '// multiplayer header');
-  put('common/platform/web/netplay/BrowserPeerTransport.cpp', '// browser transport');
+  put('common/platform/web/netplay/BrowserPeerTransport.cpp', '#include "BrowserPeerBridge.inc"');
+  put('common/platform/web/netplay/BrowserPeerBridge.inc', '// bridge 1');
   for (const name of ['InputReplay', 'NetplayCore', 'NetplayInput', 'NetplayProtocol',
     'NetplaySession', 'RollbackJournal', 'SessionChannel'])
     put('common/core/netplay/' + name + '.cpp', '// browser/shared translation unit');
@@ -85,8 +87,17 @@ test('web cache invalidates on portable headers and compiler identity', t => {
   const keys = () => readdirSync(objectDir).filter(p => p.endsWith('.key')).sort().map(p => p + readFileSync(resolve(objectDir, p), 'utf8')).join('\n');
   const k1 = keys();
   build(); assert.equal(keys(), k1);
+  f.put('common/platform/web/netplay/BrowserPeerBridge.inc', '// bridge 2');
+  const updated = build();
+  const changed = keys().split('\n').filter(line => !k1.split('\n').includes(line));
+  assert.equal(changed.length, 1);
+  const peer = resolve(f.dir, 'common/platform/web/netplay/BrowserPeerTransport.cpp');
+  const key = sourceObjectPath(objectDir, f.port, peer) + '.key';
+  assert.ok(changed[0].startsWith(key.slice(objectDir.length + 1)));
+  assert.notDeepEqual(a.sourceFiles, updated.sourceFiles);
+  const keysBeforeHeader = keys();
   f.put('common/include/eagler/netplay/session.hpp', '// shared netplay header changed');
-  build(); const kNet = keys(); assert.notEqual(kNet, k1);
+  build(); const kNet = keys(); assert.notEqual(kNet, keysBeforeHeader);
   f.put('ports/th13/portable/sdl/backend.hpp', '// backend 2');
   const b = build(); const k2 = keys(); assert.notEqual(k2, kNet);
   f.put('sdk/upstream/emscripten/emcc.py', compilerText(2));
@@ -97,6 +108,7 @@ test('web cache invalidates on portable headers and compiler identity', t => {
   assert.equal(printed.status, 0, printed.stderr);
   assert.ok(JSON.parse(printed.stdout).inputs['portable/sdl/backend.hpp']);
   const inputs = JSON.parse(printed.stdout).inputs;
+  assert.ok(Object.keys(inputs).some(p => p.endsWith('common/platform/web/netplay/BrowserPeerBridge.inc')));
   assert.ok(inputs['web/cpp/multiplayer/session.cpp']);
   assert.ok(inputs['web/cpp/multiplayer/session.hpp']);
   assert.ok(Object.keys(inputs).some(p => p.endsWith('common/platform/web/netplay/BrowserPeerTransport.cpp')));
