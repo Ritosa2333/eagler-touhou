@@ -620,6 +620,7 @@ export const PRODUCT_GAMES = Object.freeze({
     th12: Object.freeze({
         number: "12", title: "東方星蓮船", subtitle: "Undefined Fantastic Object",
         cardArtwork: "th12-card.webp",
+        renderScales: Object.freeze([1, 2]),
         storage: Object.freeze({saveRoot: "/savesth12", scoreFile: "scoreth12.dat", configFiles: Object.freeze(["th12.cfg"])}),
         runtime: "./runtime/th12/th12.html",
         runtimeFileLayout: "directory",
@@ -781,6 +782,7 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "15",
         title: "東方紺珠伝",
         subtitle: "Legacy of Lunatic Kingdom",
+        renderScales: Object.freeze([2, 1]),
         cardArtwork: "th15-card.webp",
         storage: Object.freeze({
             saveRoot: "/savesth15",

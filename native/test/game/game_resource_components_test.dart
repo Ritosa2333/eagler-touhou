@@ -11,15 +11,16 @@ import 'package:touhouonline/shared/domain/game.dart';
 
 final _data = Uint8List.fromList([1, 2, 3, 4]);
 final _music = Uint8List.fromList([5, 6, 7]);
-final _game = Game(
-  id: 'th11',
-  number: '11',
-  title: 'th11',
+final _game = _catalogGame('th11');
+Game _catalogGame(String game) => Game(
+  id: game,
+  number: game.substring(2),
+  title: game,
   subtitle: '',
   category: BookCategory.windows,
   nameOrder: 0,
   multiplayer: false,
-  data: (name: 'th11.dat', bytes: _data.length, sha256: _hash(_data)),
+  data: (name: '$game.dat', bytes: _data.length, sha256: _hash(_data)),
   settings: const GameSettingsCatalog(
     languages: [
       (id: 'lang_zh-hans', title: '中文', bytes: 1),
@@ -51,6 +52,30 @@ Uint8List _language(String id, {String path = 'thcrap/th11/st01.msg'}) => _zip({
     }),
   ),
   path: [8],
+});
+
+Uint8List _pack(
+  String game,
+  Map<String, List<int>> files, {
+  bool bad = false,
+}) => _zip({
+  'manifest.json': utf8.encode(
+    jsonEncode({
+      'schema': 'eagler-touhou/thcrap-static-pack/1',
+      'game': game,
+      'language': 'lang_en',
+      'runtimeVersion': 'independent',
+      'files': [
+        for (final entry in files.entries)
+          {
+            'path': '/thcrap/$game/${entry.key}',
+            'bytes': entry.value.length,
+            'sha256': bad ? _hash([]) : _hash(entry.value),
+          },
+      ],
+    }),
+  ),
+  for (final entry in files.entries) 'thcrap/$game/${entry.key}': entry.value,
 });
 
 Uint8List _release({bool badMusicHash = false}) {
@@ -116,6 +141,113 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     resources = GameResources(appDirectory: () async => root);
   });
+
+  for (final id in ['th12', 'th15']) {
+    test('$id accepts a web language pack and rolls back invalid imports', () async {
+      final game = _catalogGame(id);
+      Future<File> add(String name, Uint8List bytes) =>
+          resources.importData(game, _input(name, bytes), progress: (_) {});
+      final file = await add('$id.dat', _data);
+      const texture = 'textures/title-0.png';
+      final payload = <String, List<int>>{
+        if (id == 'th12')
+          'overlay.json': utf8.encode(
+            jsonEncode({
+              'schema': 'th12-localization-overlay/2',
+              'game': id,
+              'language': 'lang_en',
+              'sourceKind': 'thcrap',
+              'sourceExeSha256': '99907258b44ea25be41fb4e607cbe7f64b79021148d9fb95a9a7ebf979095417',
+              'dialogue': {},
+              'dialoguePatches': {},
+              'endingPatches': {},
+              'spells': {},
+              'musicComments': {},
+              'textures': {
+                'title-0.png': {
+                  'path': '/thcrap/th12/$texture',
+                  'semantics': 'replace',
+                  'width': 1,
+                  'height': 1,
+                },
+              },
+            }),
+          ),
+        texture: [8],
+      };
+      // Resource generations are keyed by the ZIP bytes, including timestamps.
+      final englishZip = _pack(id, payload);
+      await add('en.zip', englishZip);
+      final en = await GameResources.nativeMounts(file, 'lang_en');
+      final dir = '${en.language}/$id';
+      expect(await File('$dir/$texture').readAsBytes(), [8]);
+      expect((await GameResources.nativeMounts(file, 'ja')).language, isNull);
+      if (id == 'th15') {
+        expect(
+          await File('$dir/runtime-language.txt').readAsString(),
+          'lang_en',
+        );
+      }
+      await expectLater(
+        add('checksum.zip', _pack(id, payload, bad: true)),
+        throwsA(isA<GameDataImportException>()),
+      );
+      await expectLater(
+        add(
+          'broken.zip',
+          _pack(id, {
+            ...payload,
+            if (id == 'th12') 'overlay.json': utf8.encode('{}'),
+            if (id == 'th15') 'runtime-language.txt': utf8.encode('ja'),
+          }),
+        ),
+        throwsA(isA<GameDataImportException>()),
+      );
+      expect(await GameResources.nativeMounts(file, 'lang_en'), en);
+      if (id == 'th12') {
+        final overlay =
+            jsonDecode(utf8.decode(payload['overlay.json']!)) as Map;
+        overlay['sourceArchiveSha256'] = 'different';
+        await expectLater(
+          add(
+            'wrong-base.zip',
+            _pack(id, {
+              ...payload,
+              'overlay.json': utf8.encode(jsonEncode(overlay)),
+            }),
+          ),
+          throwsA(isA<GameDataImportException>()),
+        );
+        overlay.remove('sourceArchiveSha256');
+        overlay['textures']['title-0.png']['width'] = 0;
+        await expectLater(
+          add(
+            'wrong-size.zip',
+            _pack(id, {
+              ...payload,
+              'overlay.json': utf8.encode(jsonEncode(overlay)),
+            }),
+          ),
+          throwsA(isA<GameDataImportException>()),
+        );
+        expect(await GameResources.nativeMounts(file, 'lang_en'), en);
+        await add(
+          'prepared.zip',
+          _pack(id, {
+            'native-translations.bin': [9],
+          }),
+        );
+        final old = await GameResources.nativeMounts(file, 'lang_en');
+        expect(
+          await File('${old.language}/th12/native-translations.bin')
+              .readAsBytes(),
+          [9],
+        );
+      }
+      await add('retry.zip', englishZip);
+      expect(await GameResources.nativeMounts(file, 'lang_en'), en);
+    });
+  }
 
   test(
     'release and standalone imports keep independent native mounts',

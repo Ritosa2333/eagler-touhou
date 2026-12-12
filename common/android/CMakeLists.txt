@@ -52,11 +52,7 @@ FetchContent_Declare(SDL_ttf
     SUBBUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdk/SDL_ttf-populate")
 FetchContent_MakeAvailable(SDL_ttf)
 
-set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(json
-    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa)
-FetchContent_MakeAvailable(json)
+include("../cmake/NativeJson.cmake")
 
 if(EAGLER_ANDROID_ASSET_DIR)
     configure_file("${json_SOURCE_DIR}/LICENSE.MIT" "${EAGLER_ANDROID_ASSET_DIR}/licenses/json.txt" COPYONLY)

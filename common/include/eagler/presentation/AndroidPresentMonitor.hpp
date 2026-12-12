@@ -1,5 +1,6 @@
 #pragma once
 #ifdef __ANDROID__
+#include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <SDL3/SDL.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -121,8 +122,12 @@ public:
         if(!snapshot_.supported)return;
         const auto time=now();
         if(time>=last_rate_check_+1000000000) {
-            const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(target));
-            period_=mode&&mode->refresh_rate>0?std::uint64_t(1.e9/mode->refresh_rate):16666667;
+            float rate=AndroidPresentationRate();
+            if(rate<=0){
+                const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(target));
+                if(mode)rate=mode->refresh_rate;
+            }
+            period_=rate>0?std::uint64_t(1.e9/rate):16666667;
             last_rate_check_=time;
         }
         poll(time);

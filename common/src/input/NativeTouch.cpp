@@ -1,6 +1,7 @@
 #include <eagler/input/NativeTouch.hpp>
 #include "TouchPanels.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
+#include <eagler/presentation/AndroidPresentMonitor.hpp>
 #include <imgui.h>
 #include <imgui_freetype.h>
 #include <imgui_impl_opengl3.h>
@@ -46,7 +47,7 @@ struct State {
     ImFont* buttonFont=nullptr;
     ImFont* largeFont=nullptr;
     std::string fontPrefix,focusMode="hold-button";
-    bool failed=false,configured=false,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
+    bool failed=false,configured=false,layoutDirty=true,magnifier=false,replay=false,gameReplay=false,practice=false,practiceOpen=false,menu=false,restart=false,thprac=false;
     int locale=0,nextId=1,width=0,height=0;
     SDL_Rect safe{};
     float density=1,opacity=1,viewportX=0,zoom=1,panX=0,panY=0;
@@ -74,7 +75,10 @@ void Geometry(SDL_Window* window){
     const float pixelX=float(pixelsW)/windowW,pixelY=float(pixelsH)/windowH;
     const int safeLeft=std::lround(safeWindow.x*pixelX),safeTop=std::lround(safeWindow.y*pixelY);
     const SDL_Rect safePixels{safeLeft,safeTop,int(std::lround((safeWindow.x+safeWindow.w)*pixelX))-safeLeft,int(std::lround((safeWindow.y+safeWindow.h)*pixelY))-safeTop};
-    if(resized||std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h)){
+    const bool safeChanged=std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h);
+    if(!resized&&!safeChanged&&!state.layoutDirty)return;
+    state.layoutDirty=false;
+    if(resized||safeChanged){
         state.safe=safePixels;SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
     }
     const float sx=std::max(8.f,safePixels.x/state.density),sy=std::max(8.f,safePixels.y/state.density);
@@ -255,7 +259,7 @@ bool Configure(const char* path){
     try{
         std::ifstream input(path);const auto config=Json::parse(input);
         if(config.at("schema")!="eagler-touhou/native-touch/1")throw std::runtime_error("Unsupported touch configuration");
-        state.profiles=config.at("profiles");state.fontPrefix=config.at("fontPrefix").get<std::string>();state.configured=true;
+        state.profiles=config.at("profiles");state.fontPrefix=config.at("fontPrefix").get<std::string>();state.configured=true;state.layoutDirty=true;
         state.panels.music=int(Number(config,"bgmVolume",100,0,100));state.panels.effects=int(Number(config,"sfxVolume",100,0,100));
         state.locale=int(Number(config,"locale",0,0,2));state.density=Number(config,"density",1,1,8);
         const auto& options=config.at("options");const auto movement=options.value("touchMovementMode",std::string("touch-unlimited"));
@@ -274,9 +278,10 @@ bool Configure(const char* path){
         return true;
     }catch(const std::exception& error){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
 }
-void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
+void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;state.layoutDirty=true;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){
     const bool changed=state.gameReplay!=replay||state.practiceOpen!=practiceOpen;
+    state.layoutDirty|=changed||state.practice!=practice;
     if(changed){
         if(state.panels.Open()){
             state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pinch={};state.pulses.fill(0);
@@ -320,7 +325,8 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
     if(!mouse&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_MOTION&&event.type!=SDL_EVENT_FINGER_UP)return false;
     if(mouse&&!motion&&event.button.button!=SDL_BUTTON_LEFT)return state.panels.Open();
     if(!mouse&&event.tfinger.touchID==SDL_MOUSE_TOUCHID)return true;
-    auto* window=SDL_GetWindowFromID(mouse?(motion?event.motion.windowID:event.button.windowID):event.tfinger.windowID);
+    const auto windowId=mouse?(motion?event.motion.windowID:event.button.windowID):event.tfinger.windowID;
+    auto* window=windowId?SDL_GetWindowFromID(windowId):(!mouse?SDL_GL_GetCurrentWindow():nullptr);
     if(!window)return false;Geometry(window);
     int windowW=1,windowH=1;if(mouse)SDL_GetWindowSize(window,&windowW,&windowH);
     const float nx=mouse?(motion?event.motion.x:event.button.x)/std::max(1,windowW):event.tfinger.x;
@@ -370,7 +376,7 @@ void SetDisplayTiming(bool active,bool supported,bool ready,double intervalMs,do
     state.panels.timingAvailable=active;state.displayTiming={supported,ready,intervalMs,peakMs,longIntervals};
 }
 void Cancel(){state.contacts.clear();state.pinch={};state.controls.focus=false;state.controls.joystickX=state.controls.joystickY=0;state.pulses.fill(0);state.uiKeys.fill(false);state.uiPressed.fill(false);state.panels.Cancel();}
-void Render(SDL_Window* window){
+static void RenderOverlay(SDL_Window* window,bool restore){
     if(!state.configured||state.failed)return;Geometry(window);
     if(!state.context&&!Initialize())return;
     auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);
@@ -403,7 +409,26 @@ void Render(SDL_Window* window){
         overlay->AddRectFilled(pos,{pos.x+width+padding*2,pos.y+lineHeight*count+padding*2},IM_COL32(24,24,27,232),8);
         for(int i=0;i<count;++i)overlay->AddText(state.buttonFont,size,{pos.x+padding,pos.y+padding+i*lineHeight},i&&timing.longs?IM_COL32(248,113,113,255):IM_COL32(228,228,231,255),lines[i]);
     }
-    ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());ImGui::SetCurrentContext(previous);
+    ImGui::Render();
+    if(restore)ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    else ImGui_ImplOpenGL3_RenderDrawDataBeforeSwap(ImGui::GetDrawData());
+    ImGui::SetCurrentContext(previous);
+}
+void Render(SDL_Window* window){RenderOverlay(window,true);}
+bool Present(SDL_Window* window){
+#ifdef __ANDROID__
+    static presentation::AndroidPresentMonitor monitor;
+    monitor.before_swap(window,DisplayTimingVisible());
+    const auto& timing=monitor.snapshot();
+    SetDisplayTiming(true,timing.supported,timing.ready,double(timing.interval)/1.e6,
+        double(timing.peak)/1.e6,unsigned(timing.long_intervals));
+#endif
+    RenderOverlay(window,false);
+    const bool ok=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+    monitor.after_swap(ok);
+#endif
+    return ok;
 }
 void Shutdown(){
     if(state.context){auto* previous=ImGui::GetCurrentContext();ImGui::SetCurrentContext(state.context);if(state.gl==SDL_GL_GetCurrentContext())ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext(state.context);ImGui::SetCurrentContext(previous==state.context?nullptr:previous);state.context=nullptr;}

@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import 'package:touhouonline/features/game/data/game_file_archive.dart'
     show isGameFilePath;
+import 'package:touhouonline/features/game/data/game_language_pack.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 enum DataImportError { filename, size, checksum, archive, wrongGame }
@@ -48,7 +49,7 @@ Future<ImportedGameResources> extractGameResources(
     final budget = _ExtractionBudget(game.packageMaxBytes);
     if (supportsComponents && manifest['schema'] == _languageSchema) {
       final id = _checkedLanguage(manifest['language'], languages);
-      await _extractLanguage(zip, manifest, id, game.id, staging, budget);
+      await _extractLanguage(zip, manifest, id, game, staging, budget);
       return (hasData: false, components: {id: '$id/thcrap'});
     }
 
@@ -110,7 +111,7 @@ Future<ImportedGameResources> extractGameResources(
           zip,
           manifest['components'],
           descriptors,
-          game.id,
+          game,
           languages,
           staging,
           budget,
@@ -131,7 +132,7 @@ Future<Map<String, String>> _extractComponents(
   _GameZip zip,
   Object? components,
   Map descriptors,
-  String game,
+  Game game,
   Set<String> languages,
   String staging,
   _ExtractionBudget budget,
@@ -207,10 +208,11 @@ Future<void> _extractLanguage(
   _GameZip zip,
   Map manifest,
   String id,
-  String game,
+  Game title,
   String staging,
   _ExtractionBudget budget,
 ) async {
+  final game = title.id;
   final files = manifest['files'];
   if (manifest['schema'] != _languageSchema ||
       manifest['game'] != game ||
@@ -239,7 +241,7 @@ Future<void> _extractLanguage(
     budget.consume(bytes);
     final output = '$staging/$id$path';
     zip.extract(path.substring(1), output, bytes);
-    if (game == 'th12') {
+    if (game == 'th12' || file.containsKey('sha256')) {
       final digest = file['sha256'];
       if (digest is! String ||
           !_sha256Pattern.hasMatch(digest) ||
@@ -249,8 +251,15 @@ Future<void> _extractLanguage(
       }
     }
   }
-  if (game == 'th12' &&
-      !names.contains('/thcrap/th12/native-translations.bin')) {
+  try {
+    prepareGameLanguagePack(
+      '$staging/$id/thcrap/$game',
+      game,
+      id,
+      names,
+      title.data!.sha256,
+    );
+  } on FormatException {
     throw _invalidArchive;
   }
 }
@@ -287,8 +296,9 @@ class _ExtractionBudget {
 
   void consume(int bytes) {
     remaining -= bytes;
-    if (remaining < 0)
+    if (remaining < 0) {
       throw const GameDataImportException(DataImportError.size);
+    }
   }
 }
 
@@ -318,8 +328,9 @@ class _GameZip {
       return _GameZip._(input, files);
     } on Exception catch (error) {
       input.closeSync();
-      if (error is ArchiveException || error is FormatException)
+      if (error is ArchiveException || error is FormatException) {
         throw _invalidArchive;
+      }
       rethrow;
     }
   }

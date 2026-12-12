@@ -2,9 +2,34 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 namespace eagler::presentation {
+
+// Android may continue reporting 60 Hz through a burst of 90/120 Hz swaps.
+// Follow normal swaps (including 60.38 Hz) directly, even when slightly early.
+// Only a substantially early return needs the remainder of a 60 Hz frame.
+class SwapFrameDeadline
+{
+public:
+    static constexpr unsigned nominalHz = 60;
+    static constexpr unsigned toleranceHz = 1;
+
+    std::uint64_t DelayFor60Hz(std::uint64_t now) noexcept
+    {
+        // Use the top of the accepted band so an initially empty swap queue
+        // can fill. A separate exact 60 Hz timer would starve a 60.38 Hz panel.
+        constexpr std::uint64_t interval = 1'000'000'000 / (nominalHz + toleranceHz);
+        constexpr std::uint64_t tolerance = 2'000'000;
+        const std::uint64_t delay = next_ > now && next_ - now > tolerance ? next_ - now : 0;
+        next_ = now + delay + interval;
+        return delay;
+    }
+
+private:
+    std::uint64_t next_ = 0;
+};
 
 // Allow a browser callback that lands just before a logical deadline to serve
 // it now. Callers subtract the full interval so this advance is carried to

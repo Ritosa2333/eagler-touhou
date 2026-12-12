@@ -15,16 +15,22 @@ struct GameViewport {
     float TouchY(float value)const {return (value*drawableHeight-y)/height;}
 };
 
-inline GameViewport SdlGameViewport(SDL_Window* window)
+inline GameViewport SdlGameViewport(int width,int height)
 {
-    int width=0,height=0;
-    if(!window||!SDL_GetWindowSizeInPixels(window,&width,&height)||width<=0||height<=0)return {};
+    if(width<=0||height<=0)return {};
     const int fittedWidth=std::max(1,std::min(width,height*4/3));
     const int fittedHeight=std::max(1,fittedWidth*3/4);
     const auto t=nativeViewport;
     return {int((width-fittedWidth)/2*t.scale+width*t.offsetX+t.panX),
         int((height-fittedHeight)/2*t.scale+t.panY),
         std::max(1,int(fittedWidth*t.scale)),std::max(1,int(fittedHeight*t.scale)),width,height};
+}
+
+inline GameViewport SdlGameViewport(SDL_Window* window)
+{
+    int width=0,height=0;
+    if(!window||!SDL_GetWindowSizeInPixels(window,&width,&height))return {};
+    return SdlGameViewport(width,height);
 }
 
 } // namespace eagler::presentation
