@@ -9,7 +9,14 @@ void AnmManager::collect_resources(){
 }
 bool AnmManager::load(i32 id,const u8* bytes,u32 size){if(!multiplayer::FrameFence::allow())return false;
     if(banks.count(id)){error="Animation resource already loaded";return false;}
-    auto bank=std::make_unique<Bank>();if(!bank->data.open(bytes,size)){error="Invalid animation resource";return false;}
+    AnmResource data;
+    if(!data.open(bytes,size)){error="Invalid animation resource";return false;}
+    return load(id,std::move(data));
+}
+bool AnmManager::load(i32 id,AnmResource&& data){if(!multiplayer::FrameFence::allow())return false;
+    if(banks.count(id)){error="Animation resource already loaded";return false;}
+    auto bank=std::make_unique<Bank>();
+    bank->data=std::move(data);
     bank->templates.resize(bank->data.scripts.size());
     for(u32 i=0;i<bank->templates.size();i++){auto& vm=bank->templates[i];vm.environment=&environment;vm.object_host=this;
         if(!vm.bind(bank->data,i)){error="Animation template binding failed";return false;}
