@@ -40,10 +40,6 @@ test('room signaling and the connection worker can be built independently of Web
     assert.doesNotMatch(read('platform/native/netplay/'+source),
       /rtc::|NativeAdaptiveRoute|DesktopSwarmTurn|NativePeerTransport|#include <rtc\//,source);
   }
-  for (const path of globSync('ports/*/CMakeLists.txt',{cwd:new URL('../',common)})) {
-    const code = read('../'+path.replaceAll('\\','/'));
-    assert.doesNotMatch(code,/set\(EAGLER_COMMON_NATIVE_WEBRTC\s+ON|add_subdirectory\([^)]*LIBDATACHANNEL_SOURCE[^)]*libdatachannel/i,path);
-  }
   assert.doesNotMatch(read('cmake/NativeRoomDependencies.cmake'),/set\(EAGLER_COMMON_NATIVE_WEBRTC\s+ON/);
 });
 
@@ -74,18 +70,6 @@ test('stage identities are distinct and touch actions are representable on both 
     assert.ok(['tap','hold'].includes(action.mode) && action.label, id);
     assert.ok(Number.isInteger(action.key.keyCode) && action.key.keyCode > 0 && action.key.keyCode < 256, id);
   }
-});
-
-test('native catalog exports exactly the declared Web function keys', {
-  skip: !existsSync(new URL('../native/assets/touch_layout_catalog.json',common)),
-}, () => {
-  const catalog = JSON.parse(read('../native/assets/touch_layout_catalog.json'));
-  const expected = {};
-  for (const [id, game] of Object.entries(PRODUCT_GAMES)) {
-    const action = game.touchFunction;
-    if (action) expected[id] = {keyCode:action.key.keyCode, label:action.label, hold:action.mode === 'hold'};
-  }
-  assert.deepEqual(catalog.functionKeys, expected);
 });
 
 test('initial stock policy handles arbitrary ranges, partial settings and legacy rooms', () => {

@@ -1,8 +1,8 @@
-import {stockSlots as bankSlots} from '../../ports/th02/web/netplay/challenge.mjs';
-import {stockSlots as mailboxSlots} from '../../ports/th04/web/netplay/challenge.mjs';
+import {stockSlots as bankSlots} from '../../../ports/th02/web/netplay/challenge.mjs';
+import {stockSlots as mailboxSlots} from '../../../ports/th04/web/netplay/challenge.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {challengeStockLayout} from '../browser/pc98-challenge-layouts.mjs';
+import {challengeStockLayout} from '../../../common/browser/pc98-challenge-layouts.mjs';
 
 test('TH02 writes each player native resource bank independently',()=>{
   const h=new Uint8Array(100000),patch={entries:{mailbox:100,guest_bank:200,third_bank:300},dataSegment:200,codeSegment:100,bankMap:{2860:12,2861:13}},m=1100;

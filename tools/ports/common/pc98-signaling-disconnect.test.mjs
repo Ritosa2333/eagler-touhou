@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 for (const game of ['02','04']) test(`TH${game} keeps an established direct game running if signaling disconnects`,async(t)=>{
- const {createManagedTransport}=await import(`../../ports/th${game}/web/managed-transport.mjs`);
+ const {createManagedTransport}=await import(`../../../ports/th${game}/web/managed-transport.mjs`);
  t.mock.timers.enable({apis:['setTimeout']});
  const sockets=[];class Socket {constructor(url){this.url=url;this.readyState=1;this.sent=[];sockets.push(this);}send(value){this.sent.push(value);}close(){this.readyState=3;this.onclose?.();}}
  const environment={WebSocket:Socket},failures=[],roles=['host','guest'];
@@ -18,7 +18,7 @@ for (const game of ['02','04']) test(`TH${game} keeps an established direct game
 });
 
 for (const game of ['02','04']) test(`TH${game} keeps relayed gameplay running while signaling reconnects`,async(t)=>{
- const {createManagedTransport}=await import(`../../ports/th${game}/web/managed-transport.mjs`);
+ const {createManagedTransport}=await import(`../../../ports/th${game}/web/managed-transport.mjs`);
  t.mock.timers.enable({apis:['setTimeout']});
  const sockets=[];class Socket {constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(value){this.sent.push(value);}close(){this.readyState=3;this.onclose?.();}}
  const environment={WebSocket:Socket},failures=[];

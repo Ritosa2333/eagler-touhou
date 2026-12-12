@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPc98SpectatorPublisher} from '../browser/pc98-spectator-publisher.mjs';
-import {Pc98SpectatorRelay} from '../../services/relay/src/pc98-spectator.mjs';
+import {createPc98SpectatorPublisher} from '../../../common/browser/pc98-spectator-publisher.mjs';
+import {Pc98SpectatorRelay} from '../../../services/relay/src/pc98-spectator.mjs';
 
 test('TH03 input-only stream permits late viewers after multiple matches',async()=>{
   const relay=new Pc98SpectatorRelay(2,{matchInitializers:true}),sent=[];

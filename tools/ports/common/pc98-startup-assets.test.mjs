@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 for(const game of ['02','04'])test(`TH${game} startup asset cache rejects corrupted bytes and isolates callers`,async()=>{
-  const {assetBytes}=await import(`../../ports/th${game}/web/preload-cache.js`);
+  const {assetBytes}=await import(`../../../ports/th${game}/web/preload-cache.js`);
   const original=globalThis.fetch,good=new TextEncoder().encode('verified startup bytes '+game),bad=good.slice();bad[0]^=1;
   const hash=createHash('sha256').update(good).digest('hex');let corrupted=true,calls=0;
   globalThis.fetch=async()=>{calls++;return new Response(corrupted?bad:good);};
@@ -18,7 +18,7 @@ for(const game of ['02','04'])test(`TH${game} startup asset cache rejects corrup
 
 for(const game of ['02','04'])test(`TH${game} hands verified disk bytes to the game worker and rejects corrupt handoffs`,async()=>{
   const {gzipSync}=await import('node:zlib');
-  const base=`../../ports/th${game}/web/preload-cache.js`;
+  const base=`../../../ports/th${game}/web/preload-cache.js`;
   const parent=await import(`${base}?parent-test`),worker=await import(`${base}?worker-test`);
   const originalFetch=globalThis.fetch,originalContent=globalThis.__eaglerPC98Content,originalShared=globalThis.__eaglerPC98StartupAssets;
   const plain=new TextEncoder().encode('disk contents '+game),hash=createHash('sha256').update(plain).digest('hex');let requests=0;

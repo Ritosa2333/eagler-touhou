@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createPc98SpectatorPublisher} from '../browser/pc98-spectator-publisher.mjs';
-import {Pc98SpectatorRelay} from '../../services/relay/src/pc98-spectator.mjs';
+import {createPc98SpectatorPublisher} from '../../../common/browser/pc98-spectator-publisher.mjs';
+import {Pc98SpectatorRelay} from '../../../services/relay/src/pc98-spectator.mjs';
 
 test('TH04 publishes stage checkpoints and relay retains the latest stage', async()=>{
   const relay=new Pc98SpectatorRelay(2,{matchInitializers:true}),sent=[];

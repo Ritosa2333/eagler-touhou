@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
-const repo=resolve(import.meta.dirname,'../..');
+const repo=resolve(import.meta.dirname,'../../..');
 // Compile the actual platform routing functions. The seam replaces only SDL,
 // UI hit-testing and final pointer sinks; gesture ownership uses the real header.
 function fixture(name,body,entry){return `namespace ${name}{
@@ -57,7 +57,7 @@ test('all normal and multiplayer SDL adapters restore passive tracker drags',{ti
   const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':'th15_touch');
  }
  source+='int main(){'+names.map(n=>n+'::check();').join('')+'}\n';
- writeFileSync(resolve(out,'adapters.cpp'),source);writeFileSync(resolve(out,'CMakeLists.txt'),`cmake_minimum_required(VERSION 3.20)\nproject(passive_adapters LANGUAGES CXX)\nadd_executable(adapters adapters.cpp)\ntarget_compile_features(adapters PRIVATE cxx_std_17)\ntarget_include_directories(adapters PRIVATE "${resolve(repo,'common/include').replaceAll('\\','/')}")\nif(MSVC)\ntarget_compile_options(adapters PRIVATE /UNDEBUG)\nelse()\ntarget_compile_options(adapters PRIVATE -UNDEBUG)\nendif()\n`);
+ writeFileSync(resolve(out,'adapters.cpp'),source);writeFileSync(resolve(out,'CMakeLists.txt'),`cmake_minimum_required(VERSION 3.20)\nproject(passive_adapters LANGUAGES CXX)\nadd_executable(adapters adapters.cpp)\ntarget_compile_features(adapters PRIVATE cxx_std_17)\nset_target_properties(adapters PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "\${CMAKE_BINARY_DIR}")\ntarget_include_directories(adapters PRIVATE "${resolve(repo,'common/include').replaceAll('\\','/')}")\nif(MSVC)\ntarget_compile_options(adapters PRIVATE /UNDEBUG)\nelse()\ntarget_compile_options(adapters PRIVATE -UNDEBUG)\nendif()\n`);
  const run=(cmd,args)=>execFileSync(cmd,args,{cwd:repo,windowsHide:true,encoding:'utf8',maxBuffer:2*1024*1024});run('cmake',['-S',out,'-B',resolve(out,'build')]);run('cmake',['--build',resolve(out,'build'),'--config','Release','-j','2']);
- console.log(run(resolve(out,'build',process.platform==='win32'?'Release/adapters.exe':'adapters'),[]).trim());
+ console.log(run(resolve(out,'build',process.platform==='win32'?'adapters.exe':'adapters'),[]).trim());
 });
