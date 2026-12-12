@@ -147,6 +147,7 @@ th04-network-fault.json
 !/patches/
 /patches/*
 !/patches/practice.asm
+!/patches/practice-host.inc
 !/patches/practice-time.inc
 !/patches/practice-cleanup.inc
 !/patches/practice-resources.inc

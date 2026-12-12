@@ -7,9 +7,11 @@ root = Path(__file__).resolve().parents[1] / 'pc98'
 for game in (2, 4):
     with tempfile.TemporaryDirectory() as tmp:
         source, binary = Path(tmp)/'info.asm', Path(tmp)/'info.bin'
+        host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+        host_include = f'%include "{host.as_posix()}"\n'
         source.write_text('bits 16\ncpu 386\n%define PRACTICE_PAGE_BACK 0\ndw practice_info_reset,practice_info_tick,practice_info_values,practice_info_misses,practice_info_frames,target_practice,target_preparing,practice_outcome,practice_form_options,practice_info_draw,practice_info_enabled\n'
             'target_practice: db 1\ntarget_preparing: db 0\npractice_outcome: db 0\npractice_form_options: times 11 db 0\npractice_form_scroll: dw 0\n'
-            + ('%define PRACTICE_RESTART_TH02 1\n' if game == 2 else '')
+            + host_include
             + f'%include "{(root / "practice-info.inc").as_posix()}"\n%include "{(root / "practice-text.inc").as_posix()}"\n')
         subprocess.run([os.environ.get('NASM','nasm'),'-f','bin',str(source),'-o',str(binary)],check=True)
         image=binary.read_bytes()

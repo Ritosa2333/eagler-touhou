@@ -6,7 +6,9 @@ root=Path(__file__).resolve().parents[1]/'pc98'
 for game,size,res_size in ((2,0x93c0,48),(4,0xbdc0,74)):
  with tempfile.TemporaryDirectory() as tmp:
   src,out=Path(tmp)/'checkpoint.asm',Path(tmp)/'checkpoint.bin'
-  src.write_text(f'bits 16\ncpu 386\n%define PRACTICE_NATIVE_FORM_START 1\n%define PRACTICE_CHECKPOINT_BYTES {size}\n'+('%define PRACTICE_RESTART_TH02 1\n' if game==2 else '')+
+  host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+  host_include = f'%include "{host.as_posix()}"\n'
+  src.write_text(f'bits 16\ncpu 386\n%define PRACTICE_NATIVE_FORM_START 1\n%define PRACTICE_CHECKPOINT_BYTES {size}\n'+host_include+
    'dw practice_checkpoint_save,practice_checkpoint_restore,practice_checkpoint_valid,target_practice,practice_initial_entry,practice_initial_stage,practice_initial_gengetsu,practice_checkpoint_can_seek,practice_checkpoint_seekable,practice_checkpoint_retarget,practice_checkpoint_values,practice_form_values,practice_checkpoint_capture_baseline,practice_checkpoint_promote,practice_checkpoint_buffer,practice_checkpoint_baseline_buffer,practice_checkpoint_baseline_valid,practice_checkpoint_baseline_values\n'
    'target_practice: db 1\npractice_initial_entry: db 2\npractice_initial_stage: db '+('1' if game==2 else '6')+'\npractice_initial_gengetsu: db 1\npractice_form_values: db '+('1' if game==2 else '6')+',1,2,2,2,3,2,80,1,6\n'
    +f'%include "{(root/"practice-checkpoint.inc").as_posix()}"\n')

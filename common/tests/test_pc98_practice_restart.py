@@ -7,11 +7,13 @@ root = Path(__file__).resolve().parents[1] / 'pc98'
 with tempfile.TemporaryDirectory() as tmp:
     for game in (2, 4):
         source, binary = Path(tmp) / 'restart.asm', Path(tmp) / 'restart.bin'
+        host = root.parents[1] / f'ports/th{game:02d}/patches/practice-host.inc'
+        host_include = f'%include "{host.as_posix()}"\n'
         source.write_text('bits 16\ndw practice_restart_tick,practice_restart_pending,practice_restart_values,practice_result_selecting,hold,practice_loading_clear_if_present,practice_native_setup,practice_form_values,practice_initial_stage,practice_initial_entry,practice_initial_phase,practice_initial_lives,practice_initial_bombs,practice_initial_power,practice_initial_rank,practice_initial_hp,practice_initial_gengetsu,practice_initial_reimu,target_preparing,target_practice,practice_form_options,practice_native_restrictions,practice_assists,practice_form_native_start,practice_preparation_guard,practice_prepare_frames,practice_outcome\n'
                           'practice_result_selecting: db 0\nhold: db 0\ntarget_preparing: db 0\ntarget_practice: db 0\npractice_outcome: db 0\npractice_initial_entry: db 0\npractice_initial_stage: db 0\npractice_initial_phase: db 0\npractice_initial_lives: db 0\npractice_initial_bombs: db 0\npractice_initial_power: db 0\npractice_initial_rank: dw 0\npractice_initial_hp: dw 0\npractice_initial_gengetsu: db 0\npractice_initial_reimu: db 0\npractice_form_hp: dw 0\npractice_form_values: times 10 db 0\npractice_form_options: times 11 db 0\nsignal: ret\npractice_text_write: ret\n'
                           'practice_form_input: dw 0\npractice_form_open: db 0\npractice_pause_open: db 0\npractice_form_request: db 0\npractice_assists: db 0\n'
                           'times 0x200-($-$$) db 0\n' +
-                          ('%define PRACTICE_RESTART_TH02 1\n%define SOLO_CURRENT_INPUT 0x180\n' if game == 2 else '') +
+                          host_include + '%define SOLO_CURRENT_INPUT 0x180\n' +
                           f'%include "{(root / "practice-restart.inc").as_posix()}"\n')
         subprocess.run([os.environ.get('NASM', 'nasm'), '-f', 'bin', str(source), '-o', str(binary)], check=True)
         image = binary.read_bytes()

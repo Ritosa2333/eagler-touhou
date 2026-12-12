@@ -28,6 +28,7 @@
 !/patches/
 /patches/*
 !/patches/practice.asm
+!/patches/practice-host.inc
 !/patches/practice-resources.inc
 !/patches/practice-phase.inc
 !/patches/practice-outcome.inc

@@ -567,19 +567,8 @@ mima_fade_in_ptr: dw 0x285c,0
 %define PRACTICE_PAGE_BACK 0x2ba8
 
 %include 'practice-pause.inc'
-%define FORM_STAGE_MAX 5
-%define FORM_TH02 1
-%define FORM_CHARACTER_MAX 2
-%define FORM_PHASE_MAX 9
-%define FORM_STOCK_MAX 5
-%define FORM_POWER_MAX 80
-%define FORM_BRANCH_MAX 0
-%define FORM_RANK_DEFAULT 6
-%define FORM_RANK_MAX 22
-%define FORM_RANK_BASE -6
-%define FORM_HP_MAX 8500
+%include 'practice-host.inc'
 %include 'practice-form.inc'
-%define PRACTICE_RESTART_TH02 1
 %include 'practice-info.inc'
 %include 'practice-checkpoint.inc'
 %include 'practice-restart.inc'
