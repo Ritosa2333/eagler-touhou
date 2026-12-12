@@ -4,7 +4,7 @@ import {bindNativeRollbackWorld} from '../runtime/native-world.mjs';
 
 const row=(frame,...held)=>({frame,inputs:[0,1].map(player=>({player,held:held[player]??0,pressed:0,released:0,predicted:false}))});
 
-function fixture(seat,program){
+function fixture(seat,program,pauseKind){
   // Keep the entire mock native cursor/pause/input in the checkpoint heap;
   // counts outside it represent attempted calls, not game state.
   const memory=new Uint8Array(32),view=new DataView(memory.buffer);
@@ -15,9 +15,11 @@ function fixture(seat,program){
     _th128_world_tick(){
       calls.tick++;const frame=view.getUint32(0,true),selected=program(frame,view.getUint16(8,true));
       if(selected===1||selected==='moved')view.setUint32(0,frame+1,true);
-      if(selected===2||selected==='moved')memory[10]=1;
-      return selected==='moved'||selected==='no-pause'?2:selected;
+      if(selected==='jump')view.setUint32(0,frame+2,true);
+      if(selected===2||selected==='moved'||selected==='jump')memory[10]=1;
+      return selected==='moved'||selected==='jump'||selected==='no-pause'?2:selected;
     }};
+  if(pauseKind!==undefined)module._th128_world_pause_state=()=>JSON.stringify({active:!!memory[10],kind:pauseKind});
   const owner=bindNativeRollbackWorld({module,seat,checkpointSlots:2,maxCheckpointBytes:64,holdGameOver:true});
   return {owner,calls,state:()=>JSON.parse(module._th128_world_presentation_state())};
 }
@@ -43,7 +45,26 @@ test('a predicted GameOver is removed by restoring its checkpoint and correcting
   owner.release(before);owner.release(after);owner.close();
 });
 
-test('result zero, a missing pause and a moving native cursor do not get treated as successful GameOver',()=>{
+test('a completed death tick advances the World once but the marker stays on its input row',()=>{
+  const {owner,state,calls}=fixture(0,(_frame,held)=>held===64?'moved':1,1);
+  owner.step(row(0));const saved=owner.checkpoint();
+  owner.step(row(1,64));owner.step(row(2));
+  assert.equal(state().frame,2);assert.equal(calls.tick,2);
+  assert.deepEqual(owner.terminal(),{reason:'game-over',frame:1});
+  owner.restore(saved);assert.equal(owner.terminal(),null);
+  owner.step(row(1,128));owner.step(row(2));assert.equal(state().frame,3);
+  owner.release(saved);owner.close();
+});
+
+test('pause, replay menus and a skipped native tick cannot end a seat',()=>{
+  for(const [result,kind] of [[2,0],['moved',0],['moved',2],['moved',3],['jump',1]]){
+    const {owner}=fixture(0,()=>result,kind);
+    assert.throws(()=>owner.step(row(0)),/non-playing boundary/);
+    assert.equal(owner.terminal(),null);owner.close();
+  }
+});
+
+test('result zero, a missing pause and an unverified moving cursor do not count as GameOver',()=>{
   for(const code of [0,'no-pause','moved']){
     const {owner}=fixture(0,()=>code);
     assert.throws(()=>owner.step(row(0)),/non-playing boundary/);assert.equal(owner.terminal(),null);owner.close();

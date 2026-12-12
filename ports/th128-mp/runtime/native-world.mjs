@@ -46,6 +46,15 @@ export function bindNativeRollbackWorld({module,seat,checkpointSlots,maxCheckpoi
     if(!bytes)throw new Error('Native World checkpoint is no longer owned');
     snapshots.delete(token);pool.push(bytes);
   }
+  function atGameOver(){
+    if(!holdGameOver||module._th128_world_pause_active()!==1)return false;
+    const cursor=JSON.parse(module.UTF8ToString(module._th128_world_presentation_state())).frame;
+    // Legacy Worlds stop before the death tick. Current Worlds finish that tick
+    // before opening the menu. Only a verified GameOver may consume it.
+    if(typeof module._th128_world_pause_state!=='function')return cursor===frame;
+    const pause=JSON.parse(module.UTF8ToString(module._th128_world_pause_state()));
+    return pause.active===true&&pause.kind===1&&(cursor===frame||cursor===frame+1);
+  }
   function step(row){
     heap();const input=row?.inputs?.[seat];
     if(row?.frame!==frame||input?.player!==seat)throw new Error('Native World frame or seat differs from the multiplayer input');
@@ -56,11 +65,10 @@ export function bindNativeRollbackWorld({module,seat,checkpointSlots,maxCheckpoi
     const result=module._th128_world_tick();
     if(result!==1){
       const detail=error();
-      if(!holdGameOver||result!==2||detail||module._th128_world_pause_active()!==1||
-         JSON.parse(module.UTF8ToString(module._th128_world_presentation_state())).frame!==frame)
+      if(result!==2||detail||!atGameOver())
         throw new Error(detail||`Native World crossed a non-playing boundary (${result})`);
-      // Result 2 opens the original local GameOver without consuming a World
-      // frame. The peer still owns this logical pair row and may keep playing.
+      // The marker always identifies the shared input row, even if the
+      // frozen native cursor already points at the next frame.
       terminal=Object.freeze({reason:'game-over',frame});
     }
     heap();frame++;
