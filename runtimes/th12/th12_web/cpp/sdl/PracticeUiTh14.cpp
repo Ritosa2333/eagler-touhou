@@ -164,7 +164,7 @@ void configure(GameSession& s,bool enabled,int language){
     speed={};reset_speed_ui=true;reaction_test.Reset();everlasting_bgm=false;
     key_monitor={};key_monitor_on=show_lock_timer=show_items=show_bonus=show_hitboxes=show_drop_bar=show_license=false;
     s.practice_key_sample=[](u32 bits){
-        if(game&&game->practice_enabled&&key_monitor_on)key_monitor.record(14,bits);
+        if(game&&game->practice_enabled&&key_monitor_on)key_monitor.record({0x8, 0x200},bits);
     };
     s.purple_show_history=s.purple_fast_retry=false;s.purple_laser={};boss_range=.5f;
     for(bool& open:opt_open)open=true;
