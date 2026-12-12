@@ -446,6 +446,15 @@
         "thprac",
         "languages"
       ],
+      "androidLaunch": {
+        "single": [
+          "practice",
+          "hitbox",
+          "limit60",
+          "vsync",
+          "oggFull"
+        ]
+      },
       "languages": [
         {
           "id": "ja",
@@ -541,6 +550,16 @@
       "features": [
         "languages"
       ],
+      "androidLaunch": {
+        "single": [
+          "hitbox",
+          "vsync"
+        ],
+        "multiplayer": [
+          "hitbox",
+          "vsync"
+        ]
+      },
       "languages": [
         {
           "id": "ja",
@@ -640,9 +659,23 @@
       "highRefresh": true,
       "features": [
         "thprac",
-        "languages",
-        "androidVsync"
+        "languages"
       ],
+      "androidLaunch": {
+        "single": [
+          "practice",
+          "hitbox",
+          "limit60",
+          "vsync",
+          "oggFull"
+        ],
+        "multiplayer": [
+          "hitbox",
+          "limit60",
+          "vsync",
+          "oggFull"
+        ]
+      },
       "languages": [
         {
           "id": "ja",

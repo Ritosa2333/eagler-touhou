@@ -168,6 +168,10 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
       language: preferences.values['language'] as String,
     );
     final layout = game.settings;
+    final music = GamePreferences.musicModes(
+      game,
+      multiplayer: widget.multiplayer,
+    );
     final strings = context.strings;
     final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
     final theme = Theme.of(context);
@@ -187,10 +191,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               description: strings.gameHighRefreshHint,
             ),
           if (defaultTargetPlatform == TargetPlatform.android &&
-              GameToggle.vsyncEnabled.available(
-                game,
-                multiplayer: widget.multiplayer,
-              ))
+              preferences.values.containsKey(GameToggle.vsyncEnabled.name))
             _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
           if (layout.renderScales.isNotEmpty)
             _choice<int>(
@@ -212,12 +213,8 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
               },
               description: _languagePackSize(layout, preferences),
             ),
-          _switch(
-            preferences,
-            GameToggle.pixelPerfectEnabled,
-            strings.gamePixelPerfect,
-          ),
           for (final (toggle, label) in [
+            (GameToggle.pixelPerfectEnabled, strings.gamePixelPerfect),
             (GameToggle.focusHitboxEnabled, strings.gameFocusHitbox),
             (GameToggle.faithBarEnabled, strings.gameFaithBar),
             (GameToggle.th02RapidFire, strings.gameRapidFire),
@@ -243,21 +240,12 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         strings.gameTouchSettings,
         LucideIcons.hand,
         [
-          _switch(
-            preferences,
-            GameToggle.touchEnabled,
-            strings.gameTouchEnabled,
-          ),
-          _switch(
-            preferences,
-            GameToggle.alwaysHitbox,
-            strings.gameAlwaysHitbox,
-          ),
-          _switch(
-            preferences,
-            GameToggle.magnifierEnabled,
-            strings.gameMagnifier,
-          ),
+          for (final (toggle, label) in [
+            (GameToggle.touchEnabled, strings.gameTouchEnabled),
+            (GameToggle.alwaysHitbox, strings.gameAlwaysHitbox),
+            (GameToggle.magnifierEnabled, strings.gameMagnifier),
+          ])
+            _switch(preferences, toggle, label),
           Builder(
             builder: (entry) => ListTile(
               title: Text(strings.gameTouchLayout),
@@ -345,13 +333,13 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
             title: Text(strings.gameVersion),
             trailing: Text(strings.gameOriginal),
           ),
-          if (layout.music.length > 1)
+          if (music.length > 1)
             _choice<String>(
               preferences,
               name: 'music',
               label: strings.gameMusic,
               options: {
-                for (final mode in layout.music)
+                for (final mode in music)
                   mode: switch (mode) {
                     'ogg-stream' => strings.gameMusicStream,
                     'ogg-full' => strings.gameMusicFull,
@@ -361,8 +349,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                   },
               },
             ),
-          if (preferences.values['music'] == 'midi' &&
-              layout.music.contains('midi'))
+          if (preferences.values['music'] == 'midi' && music.contains('midi'))
             ExternalMidiSettings(
               midi: widget.store.midi,
               selectedId: preferences.values['externalMidiDeviceId'] as String,

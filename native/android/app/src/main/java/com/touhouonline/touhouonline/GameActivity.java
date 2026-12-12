@@ -139,7 +139,9 @@ public final class GameActivity extends SDLActivity {
             if (capabilities.optBoolean("limit60") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
                 args.add("--limit-presentation-to-60");
             if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) args.add("--no-vsync");
-            if (capabilities.optBoolean("effectsOnly") || "none".equals(preferences.optString("music"))) args.add("--no-music");
+            String music = preferences.optString("music");
+            if ("none".equals(music)) args.add("--no-music");
+            else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");
             if (playingReplay) {
                 Collections.addAll(args, "--replay", launch.getString("replayPath"));
                 if (replay != null && diagnostics != null && diagnostics.has("replayStage")) {

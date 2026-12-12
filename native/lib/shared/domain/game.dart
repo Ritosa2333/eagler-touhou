@@ -105,6 +105,7 @@ class GameSettingsCatalog {
   const GameSettingsCatalog({
     this.highRefresh = false,
     this.features = const [],
+    this.androidLaunch = const {},
     this.languages = const [],
     this.renderScales = const [],
     this.music = const ['none'],
@@ -114,6 +115,10 @@ class GameSettingsCatalog {
       GameSettingsCatalog(
         highRefresh: data['highRefresh'] as bool,
         features: List<String>.from(data['features'] as List),
+        androidLaunch: {
+          for (final entry in (data['androidLaunch'] as Map? ?? {}).entries)
+            entry.key as String: Set<String>.from(entry.value as List),
+        },
         languages: [
           for (final row in data['languages'] as List)
             (
@@ -128,6 +133,9 @@ class GameSettingsCatalog {
 
   final bool highRefresh;
   final List<String> features;
+  final Map<String, Set<String>> androidLaunch;
+  Set<String>? androidFlags(bool multiplayer) =>
+      androidLaunch[multiplayer ? 'multiplayer' : 'single'];
   final List<GameLanguage> languages;
   final List<int> renderScales;
   final List<String> music;

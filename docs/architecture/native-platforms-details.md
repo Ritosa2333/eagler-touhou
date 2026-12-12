@@ -116,13 +116,15 @@ P0 的运行库目录由 Gradle、CMake 和安装后的宿主共用。Android �
 
 四库 arm64 APK 已通过安装验证。Android 11 上，th08 锁 60 Hz 在一面切出后恢复，th09 锁 60 Hz 与 th10 请求 90 Hz 在标题熄屏后恢复。三作均重建 Surface，在原进程恢复绘制并正常返回启动器。多人局中恢复、系统回收及实际显示间隔仍需独立验收。
 
-Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf、FreeType 与 HarfBuzz。FreeType 的导出表随固定版 SDL_ttf 维护，HarfBuzz 只供库内使用。arm64 四库与 x64 三库已按 APK 的 Build ID 核对各自的未剥离符号。arm64 的 th09、th10mp 共用一份 OpenSSL，四库合包从 83,426,045 字节降至 74,511,167 字节。x64 已验 th08、th09、th10 单人包，联机与设备待验。[构建与检查](../../common/android/README.md)
+Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf、FreeType 与 HarfBuzz。FreeType 的导出表随固定版 SDL_ttf 维护，HarfBuzz 只供库内使用。th08、th09、th10、th10mp 在 arm64 和 x64 均已按 APK 的 Build ID 核对未剥离符号，两款联机运行库共用一份 OpenSSL。字体合并使 arm64 四库包从 83,426,045 字节降至 74,511,167 字节。x64 仍待设备验收。[构建与检查](../../common/android/README.md)
 
 作品专用许可随构建目标登记。单独构建 th08 时，构建图与许可目录均不依赖 th10。[Android 构建入口](../../common/android/CMakeLists.txt)
 
 刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
 
-Android 的 deadline 低延迟候选不增加依赖。TYH212U 上，th10 在 60、90 Hz 均测得低于同机 osu! 对照的输入延迟，60 Hz 跨次启动仍可能多等一个刷新周期。该机已验证短时连续拖动和三次后台恢复，恢复后仍偶见长帧。其他机型的输入延迟待实测。[旧机触控与恢复记录](../../archive/android-input-latency-20261210/tyh-sampling/README.md) | [同机输入对照](../../archive/android-input-latency-20261210/osu-comparison/README.md) | [输入测量与候选代价](../../archive/android-input-latency-20261210/README.md) | [非同步实验与 Swappy 归档](../../archive/android-unsynchronized-20261208/README.md)
+Android 关闭同步时，th08、th10 和 th10mp 共用合成期限调度。th09 沿用回滚时钟的相位校正，避免重复等待。高刷新率和取消垂直同步分别设置。[启动与呈现](../../common/android/README.md)
+
+TYH212U 上，th10 在 60、90 Hz 均测得低于同机 osu! 对照的输入延迟，60 Hz 跨次启动仍可能多等一个刷新周期。该机已验证短时连续拖动和三次后台恢复，恢复后仍偶见长帧。其他作品和机型待实测。[旧机触控与恢复记录](../../archive/android-input-latency-20261210/tyh-sampling/README.md) | [同机输入对照](../../archive/android-input-latency-20261210/osu-comparison/README.md) | [输入测量与候选代价](../../archive/android-input-latency-20261210/README.md) | [非同步实验与 Swappy 归档](../../archive/android-unsynchronized-20261208/README.md)
 
 th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及最近 3 秒的峰值、长间隔次数。采样归渲染线程，后台恢复重置历史，文件诊断结束不关闭窗口仍在使用的时间戳。平台不提供实际显示时间时明确标记。[开关与采样约定](../../common/android/README.md)
 

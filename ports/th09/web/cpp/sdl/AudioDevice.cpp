@@ -29,7 +29,7 @@ u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
 float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
 using MixerLock=eagler::audio::SdlStreamLock;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 bool read_packed_music(const u8* format, std::vector<u8>& wave){
     const auto start=word(format+16), length=word(format+28);
     if(start<8||!length||length>128*1024*1024||short_word(format+32)!=1)return false;
@@ -184,11 +184,16 @@ bool AudioDevice::music(i32 track){
         ma_sound_start(&a.music->sound);
         return true;
     }
-    auto next=std::make_unique<Impl::Voice>();const auto path=std::string(runtime_path("/music/"))+stem+".ogg";const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
+    auto next=std::make_unique<Impl::Voice>();
+    auto path=std::string(runtime_path("/music/"))+stem+".ogg";
+#ifdef __ANDROID__
+    if(const char* root=SDL_GetHint("TH09_LAUNCHER_CONTENT"))path=std::string(root)+"/"+path;
+#endif
+    const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
     if(!align||!rate||!channels||intro>=total){error="Invalid music loop";return false;}
     auto config=ma_decoder_config_init(ma_format_f32,channels,rate);
     auto decoded=MA_ERROR;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     const auto loose=std::string("music/")+filename;
     if(read_file(path.c_str(),next->music_bytes))
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);

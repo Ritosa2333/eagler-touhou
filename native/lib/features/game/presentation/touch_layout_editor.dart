@@ -77,13 +77,14 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
   String? _feedback;
 
   bool get _fighting => widget.game.id == 'th075';
+  bool get _nativeTouch => widget.game.settings.androidLaunch.isNotEmpty;
   bool get _dirty =>
       _draft.length != _saved.length ||
       _draft.entries.any((entry) => !entry.value.matches(_saved[entry.key]));
 
   TouchTemplate get _template => _configuration!.templates[_orientation]!;
   TouchProfile get _defaults {
-    if (widget.game.id != 'th10') return _template.defaultProfile;
+    if (!_nativeTouch || _fighting) return _template.defaultProfile;
     final size = MediaQuery.sizeOf(context);
     return responsiveTouchDefaults(
       _template,
@@ -431,11 +432,6 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
       builder: (context, constraints) {
         final size = constraints.biggest;
         final safe = touchSafeArea(context, size);
-        final showRuntimeSettings = const {
-          'th08',
-          'th09',
-          'th10',
-        }.contains(widget.game.id);
         final (
           :panelWidth,
           :maximumHeight,
@@ -480,13 +476,13 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                     _edit(_profile.moveViewport(_profile.viewportX + delta)),
                 utilities: TouchUtilityPreview(
                   magnifier: widget.magnifierEnabled,
-                  showSettings: showRuntimeSettings,
+                  showSettings: _nativeTouch,
                 ),
                 reserved: touchUtilityBounds(
                   size,
                   safe,
                   magnifier: widget.magnifierEnabled,
-                  showSettings: showRuntimeSettings,
+                  showSettings: _nativeTouch,
                 ),
               ),
             ),

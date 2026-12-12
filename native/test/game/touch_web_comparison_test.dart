@@ -70,13 +70,14 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  for (final (size, language) in [
-    (const Size(800, 360), LauncherLanguage.simplifiedChinese),
-    (const Size(360, 800), LauncherLanguage.english),
-    (const Size(800, 360), LauncherLanguage.japanese),
-    (const Size(640, 360), LauncherLanguage.simplifiedChinese),
+  for (final (id, size, language) in [
+    for (final id in ['th08', 'th09', 'th10'])
+      (id, const Size(800, 360), LauncherLanguage.simplifiedChinese),
+    ('th10', const Size(360, 800), LauncherLanguage.english),
+    ('th10', const Size(800, 360), LauncherLanguage.japanese),
+    ('th10', const Size(640, 360), LauncherLanguage.simplifiedChinese),
   ]) {
-    testWidgets('th10 Web comparison ${size.width} ${language.name}', (
+    testWidgets('$id Web comparison ${size.width} ${language.name}', (
       tester,
     ) async {
       SharedPreferencesAsyncPlatform.instance =
@@ -87,7 +88,7 @@ void main() {
       tester.view.display.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       addTearDown(tester.view.display.reset);
-      final game = games.singleWhere((game) => game.id == 'th10');
+      final game = games.singleWhere((game) => game.id == id);
       final storage = KeyValueStore(),
           prefs = GamePreferenceStore(KeyValueStore());
       await prefs.save(game, 'magnifierEnabled', true, multiplayer: false);
@@ -160,9 +161,10 @@ void main() {
         expect((focus.top - 152).abs(), lessThan(1));
         expect((bomb.top - 216).abs(), lessThan(1));
       }
+      final prefix = id == 'th10' ? '' : '$id-';
+      final name =
+          '$prefix${language.locale.toLanguageTag()}-${size.width.toInt()}x${size.height.toInt()}';
       if (output != null) {
-        final name =
-            '${language.locale.toLanguageTag()}-${size.width.toInt()}x${size.height.toInt()}';
         await save(tester, boundary, Directory(output), '$name-editor');
         File('$output/$name-geometry.json').writeAsStringSync(
           jsonEncode({
@@ -178,7 +180,7 @@ void main() {
       }
       // Save defaults through the real action before changing movement mode.
       await tap(find.widgetWithText(FilledButton, strings.touchEditorSave));
-      expect((await prefs.touch.load('th10')).layouts, isNotEmpty);
+      expect((await prefs.touch.load(id)).layouts, isNotEmpty);
       await tap(find.text(strings.touchEditorUnlimited).last);
       await tap(
         find.widgetWithText(MenuItemButton, strings.touchEditorJoystick),
@@ -201,8 +203,6 @@ void main() {
           .jumpTo(0);
       await tester.pumpAndSettle();
       if (output != null) {
-        final name =
-            '${language.locale.toLanguageTag()}-${size.width.toInt()}x${size.height.toInt()}';
         await save(tester, boundary, Directory(output), '$name-joystick');
       }
       await tap(find.widgetWithText(OutlinedButton, strings.touchEditorExit));

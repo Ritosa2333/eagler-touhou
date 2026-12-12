@@ -11,6 +11,8 @@ import {replayStorageLocation} from '../../launcher/src/launcher/replay-storage-
 const [source] = process.argv.slice(2);
 if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json>');
 const manifest=JSON.parse(await readFile(source,'utf8'));
+const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
+const androidRuntimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
 const products=PRODUCT_IDS.filter(id=>productEnabledForBuild(id,manifest.shared.testBuild===true));
 const available=products.filter(id=>{
   const game=manifest.games[gameIdForProduct(id)];
@@ -22,7 +24,13 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const published=manifest.games[id];
   const languages=(published.languageOptions??[]).map(({id,title,pack})=>({id,title,bytes:pack?.bytes??0}));
   const features=Object.keys(game.features).filter(feature=>published.features?.[feature]??game.features[feature]);
-  if (id==='th10') features.push('androidVsync');
+  const runtimes=androidRuntimes.filter(runtime=>runtime.game===id);
+  const androidLaunch={};
+  for (const runtime of runtimes) {
+    const flags=Object.keys(runtime.launch).filter(key=>runtime.launch[key]===true);
+    if (runtime.room!=='required') androidLaunch.single=flags;
+    if (runtime.room!=='none') androidLaunch.multiplayer=flags;
+  }
   const music=[];
   const {path,bytes,sha256}=published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};
@@ -61,7 +69,8 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
       ...(timing && {timing}) } }),
     data,
     ...(game.package.maxImportBytes && {packageMaxBytes:game.package.maxImportBytes}),
-    files,settings:{highRefresh:game.support.highRefreshRate===true,features,languages,
+    files,settings:{highRefresh:game.support.highRefreshRate===true,features,
+      ...(runtimes.length && {androidLaunch}),languages,
       renderScales:game.renderScales??[],music:[...music,'none']}};
 });
 const nameOrder=new Map([...games].sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')).map((game,index)=>[game.id,index]));

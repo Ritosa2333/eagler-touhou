@@ -8,7 +8,9 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 
-Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。Android 多人版目前可验音效。
+Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。
+
+启动器按运行库目录生成单人和多人设置。判定点、同步和音乐按本次启动快照传递。th09 支持流式 OGG，th08、th10 和 th10mp 还支持全量解码。缺曲时可继续使用音效。音乐导入与实机听音单独验收。
 
 在 `native/` 执行 `flutter build apk --release --target-platform android-arm64`。需要 Android SDK、NDK 28.2.13676358、CMake 3.31.6 与 JDK 21。th10 运行时要求 GLES 3，启动器沿原有设备范围。最低 API 跟随 Flutter，当前为 24，实机为 Android 11 arm64。x64 构建入口尚待设备验收。
 
@@ -20,7 +22,7 @@ SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访
 
 Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。默认交换间隔为 `1`，同步交换负责节拍，宿主跳过软件限帧。实际刷新率和显示间隔由设备采样验收。[平台约定](../../docs/adaptation/presentation.md#原生画面提交)
 
-归档包含 Android 非同步、Swappy 与自定显示期限的实验记录。SDL 负责交换与窗口生命周期。th10 单人关闭同步时选用共用调度器的 Android 截止时间策略，其余入口沿用各自现有节拍。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
+手动关闭同步时，th08、th10 和 th10mp 使用共用调度器，按合成期限安排绘制。设备不支持时回退到软件计时。th09 在逻辑步进时结合回滚进度计算等待，避免叠加第二次等待。请求高刷只改变系统显示偏好，th09 的实验性中间帧仍默认关闭。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
 
 触控复用现有 ImGui 1.82 与独立字体图集。用 `node launcher/scripts/sync-native-touch.mjs` 同步文案，用 `node launcher/scripts/sync-touch-utility-icons.mjs` 从 Lucide SVG 更新原生旋转与设置图标。字体见[生成说明](../../native/assets/fonts/README.md)。
 

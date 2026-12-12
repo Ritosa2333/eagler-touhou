@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/data/external_midi.dart';
 import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
@@ -32,7 +33,7 @@ enum GameToggle {
   bool available(Game game, {required bool multiplayer}) => switch (this) {
     frameLimit60Enabled => game.settings.highRefresh,
     vsyncEnabled =>
-      !multiplayer && game.settings.features.contains('androidVsync'),
+      game.settings.androidFlags(multiplayer)?.contains('vsync') == true,
     focusHitboxEnabled => game.settings.features.contains('focusHitbox'),
     faithBarEnabled => game.id == 'th10',
     th02RapidFire => game.id == 'th02',
@@ -83,6 +84,17 @@ class GamePreferences {
     });
   }
 
+  static List<String> musicModes(Game game, {required bool multiplayer}) {
+    final settings = game.settings;
+    final flags = settings.androidFlags(multiplayer);
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        flags == null ||
+        flags.contains('oggFull')) {
+      return settings.music;
+    }
+    return settings.music.where((mode) => mode != 'ogg-full').toList();
+  }
+
   factory GamePreferences.resolve(
     Game game, {
     required bool multiplayer,
@@ -102,6 +114,7 @@ class GamePreferences {
         : languages.firstOrNull ?? 'ja';
     final savedLanguage = stored['language'];
     final savedMusic = stored['music'];
+    final music = musicModes(game, multiplayer: multiplayer);
     final scales = capabilities.renderScales;
     final storedScale = stored['renderScale'];
     return GamePreferences._(
@@ -112,9 +125,7 @@ class GamePreferences {
         'language': languages.contains(savedLanguage)
             ? savedLanguage!
             : defaultLanguage,
-        'music': capabilities.music.contains(savedMusic)
-            ? savedMusic!
-            : capabilities.music.first,
+        'music': music.contains(savedMusic) ? savedMusic! : music.first,
         'gameVersion': 'original',
         if (capabilities.music.contains('midi'))
           'externalMidiDeviceId': stored['externalMidiDeviceId'] is String

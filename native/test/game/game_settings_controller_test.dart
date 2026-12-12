@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -57,6 +61,65 @@ void main() {
 
   tearDown(() => controller.dispose());
 
+  test('Android options match each registered runtime', () {
+    final catalog = jsonDecode(
+      File('../common/android/assets/android-runtimes.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final runtimes = (catalog['runtimes'] as Map).values;
+    final games =
+        jsonDecode(File('assets/game_catalog.json').readAsStringSync()) as List;
+    for (final row in games) {
+      final game = Game.fromJson(row as Map<String, dynamic>);
+      expect(
+        game.settings.androidLaunch.isNotEmpty,
+        runtimes.any((entry) => entry['game'] == game.id),
+        reason: game.id,
+      );
+      for (final multiplayer in [false, true]) {
+        final matching = runtimes.where(
+          (entry) =>
+              entry['game'] == game.id &&
+              entry['room'] != (multiplayer ? 'none' : 'required'),
+        );
+        expect(matching.length, lessThanOrEqualTo(1));
+        final launch = matching.firstOrNull?['launch'] as Map?;
+        expect(
+          game.settings.androidFlags(multiplayer),
+          launch?.entries
+              .where((e) => e.value == true)
+              .map((e) => e.key)
+              .toSet(),
+          reason: '${game.id} multiplayer=$multiplayer',
+        );
+        expect(
+          GameToggle.vsyncEnabled.available(game, multiplayer: multiplayer),
+          matching.any((entry) => entry['launch']['vsync'] == true),
+          reason: '${game.id} multiplayer=$multiplayer',
+        );
+      }
+    }
+  });
+
+  test('Music modes follow the Android entry used for launch', () async {
+    final games = await Game.load();
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    String resolveMusic(String id, bool multiplayer) =>
+        GamePreferences.resolve(
+              games.singleWhere((game) => game.id == id),
+              multiplayer: multiplayer,
+              stored: {'music': 'ogg-full'},
+            ).values['music']
+            as String;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(resolveMusic('th08', false), 'ogg-full');
+    for (final multiplayer in [true, false]) {
+      expect(resolveMusic('th09', multiplayer), 'ogg-stream');
+      expect(resolveMusic('th10', multiplayer), 'ogg-full');
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(resolveMusic('th09', false), 'ogg-full');
+  });
+
   test('Android VSync defaults on and keeps a saved false value', () async {
     const th10 = Game(
       id: 'th10',
@@ -68,7 +131,9 @@ void main() {
       multiplayer: false,
       settings: GameSettingsCatalog(
         highRefresh: true,
-        features: ['androidVsync'],
+        androidLaunch: {
+          'single': {'vsync'},
+        },
       ),
     );
     const vsync = GameToggle.vsyncEnabled;

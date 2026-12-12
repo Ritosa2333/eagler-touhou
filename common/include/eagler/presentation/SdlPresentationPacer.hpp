@@ -19,21 +19,10 @@ inline bool SwapPacesFrames(SDL_Window* window) {
     return window&&SDL_GetBooleanProperty(SDL_GetWindowProperties(window),swapPacingProperty,false);
 }
 
-enum class SdlPacingMode {
-    Standard,
-    AndroidDeadline,
-};
-
 class SdlPresentationPacer
 {
 public:
-    SdlPresentationPacer(SDL_Window* window, bool limitTo60,
-                         [[maybe_unused]] SdlPacingMode mode = SdlPacingMode::Standard)
-#ifdef __ANDROID__
-        : mode_(mode), window_(window)
-#else
-        : window_(window)
-#endif
+    SdlPresentationPacer(SDL_Window* window, bool limitTo60) : window_(window)
     {
         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
         const float rate = display && display->refresh_rate > 60.0f
@@ -45,7 +34,7 @@ public:
     {
         if(SwapPacesFrames(window_)){next_=0;return;}
 #ifdef __ANDROID__
-        if (mode_ == SdlPacingMode::AndroidDeadline && WaitDeadline()) return;
+        if (WaitDeadline()) return;
 #endif
         const auto now = SDL_GetTicksNS();
         if (now < next_) SDL_DelayPrecise(next_ - now);
@@ -109,7 +98,6 @@ private:
         if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
         return true;
     }
-    SdlPacingMode mode_;
     EGLnsecsANDROID last_target_=0;
     EGLSurface deadline_surface_=EGL_NO_SURFACE;
     bool deadline_logged_=false,deadline_failed_=false;

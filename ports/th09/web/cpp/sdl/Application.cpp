@@ -19,6 +19,7 @@
 #endif
 #ifdef __ANDROID__
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #include "../game/GamePresentation.hpp"
 #include "../game/BulletDraw.hpp"
@@ -2387,7 +2388,7 @@ static void present_motion_midpoint(){
     probe->motion_extra_cost=now_ms()-now;
 }
 
-int run_desktop() {
+int run_desktop([[maybe_unused]] bool no_vsync) {
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
 #if TH09_NATIVE_OVERLAY
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
@@ -2404,6 +2405,13 @@ int run_desktop() {
         th09_game_close();
         return 1;
     }
+#ifdef __ANDROID__
+    if (no_vsync && !eagler::presentation::ConfigureSwapSynchronization(true)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", SDL_GetError());
+        th09_game_close();
+        return 1;
+    }
+#endif
 #if defined(TH09_DESKTOP_MOTION_SMOOTHING)
     const auto* motion=SDL_getenv("EAGLER_TH09_MOTION_SMOOTHING");
     const auto* display=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(SDL_GL_GetCurrentWindow()));

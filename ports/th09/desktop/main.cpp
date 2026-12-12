@@ -25,7 +25,10 @@
 #endif
 
 namespace th09::sdl {
-int run_desktop();
+#ifdef __ANDROID__
+extern "C" void th09_always_hitbox(std::uint32_t enabled);
+#endif
+int run_desktop(bool no_vsync);
 void set_launch_resources(std::string archive, std::string save, bool music_enabled);
 #ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(float music, float effects);
@@ -194,7 +197,7 @@ int app_main(int argc, char** argv) {
     bool music_enabled = true;
     std::string room;
 #endif
-    bool uncapped = false, frame_times = false;
+    bool uncapped = false, frame_times = false, no_vsync = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
         if (option == "--help") { usage(); return 0; }
@@ -215,6 +218,8 @@ int app_main(int argc, char** argv) {
             content = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
         else if (option == "--no-music") music_enabled = false;
 #ifdef __ANDROID__
+        else if (option == "--always-hitbox") th09::sdl::th09_always_hitbox(1);
+        else if (option == "--no-vsync") no_vsync = true;
         else if ((option == "--room-json" || option == "--room") && i + 1 < argc && room.empty())
             room = argv[++i];
 #endif
@@ -280,7 +285,7 @@ int app_main(int argc, char** argv) {
         }
     }
 #endif
-    return replay.empty() ? th09::sdl::run_desktop() : run_replay(replay, uncapped, frame_times);
+    return replay.empty() ? th09::sdl::run_desktop(no_vsync) : run_replay(replay, uncapped, frame_times);
 }
 }
 
