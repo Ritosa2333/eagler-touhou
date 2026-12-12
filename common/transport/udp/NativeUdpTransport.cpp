@@ -67,7 +67,7 @@ struct NativeUdpTransport::Punch
     {
         if ((key.size() != 6 && key.size() != 22) ||
             !std::all_of(key.begin(), key.end(), [](unsigned char c) { return c > ' ' && c < 127; }))
-            throw std::invalid_argument("N4 room key must be six printable ASCII characters");
+            throw std::invalid_argument("N4 room key must be 6 or 22 printable ASCII characters");
         wireSize = 2 + key.size();
         std::copy(key.begin(), key.end(), packet.begin() + 2);
         sockets.fill(ENET_SOCKET_NULL);
@@ -134,7 +134,7 @@ struct NativeUdpTransport::Punch
     std::string registration;
     std::size_t wireSize = 0, transferred = 0, winner = 0;
     Clock::time_point deadline = Clock::now() + std::chrono::seconds(5);
-    Clock::time_point sendAt{}, confirmedAt{};
+    Clock::time_point sendAt{}, confirmedAt{}, predictAt{};
 };
 
 // The Swarm naive UDP relay wire format is shared with the earlier TURN
@@ -373,7 +373,15 @@ void NativeUdpTransport::PumpPunch()
         p.sendAt = {};
     }
     if (p.phase == Phase::Probing && now >= p.sendAt) {
-        for (const auto fd : p.sockets) p.Send(fd, p.target, 5);
+        // The registered socket already has a valid mapping on a LAN or
+        // endpoint-independent NAT. Probe it first, before opening other paths.
+        if (now < p.predictAt) {
+            p.Send(p.sockets.front(), p.target, 5);
+        } else {
+            auto target = p.target;
+            if (!p.registration.empty()) target.port += Punch::portOffset;
+            for (const auto fd : p.sockets) p.Send(fd, target, 5);
+        }
         p.sendAt = now + 60ms;
     }
     const auto first = p.phase == Phase::Confirming ? p.winner : 0;
@@ -426,10 +434,9 @@ void NativeUdpTransport::PumpPunch()
 void NativeUdpTransport::SetPunchPeer(std::string_view endpoint)
 {
     if (!punch_ || punch_->registration.empty() || punch_->phase != Punch::Phase::Peer) return;
-    auto address = addressFor(false, endpoint);
-    if (address.port > 65535 - Punch::portOffset) throw std::invalid_argument("N4 predicted port out of range");
-    address.port += Punch::portOffset;
-    punch_->target = address;
+    punch_->target = addressFor(false, endpoint);
+    punch_->predictAt = punch_->target.port > 65535 - Punch::portOffset
+        ? punch_->deadline : Punch::Clock::now() + std::chrono::milliseconds(180);
     punch_->phase = Punch::Phase::Probing;
     punch_->sendAt = {};
 }

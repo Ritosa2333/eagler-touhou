@@ -1,6 +1,7 @@
 #include <eagler/netplay/NativeUdpTransport.hpp>
 
 #include <cassert>
+#include <enet/enet.h>
 #include <chrono>
 #include <stdexcept>
 #include <thread>
@@ -19,6 +20,40 @@ static bool pumpUntil(NativeUdpTransport &host, NativeUdpTransport &guest, Done 
         std::this_thread::sleep_for(1ms);
     }
     return false;
+}
+
+static void registeredPair(bool predicted)
+{
+    const auto registration = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
+    ENetAddress server{};
+    assert(registration != ENET_SOCKET_NULL && enet_address_set_host_ip(&server, "127.0.0.1") == 0);
+    assert(enet_socket_bind(registration, &server) == 0 && enet_socket_get_address(registration, &server) == 0);
+    assert(enet_socket_set_option(registration, ENET_SOCKOPT_NONBLOCK, 1) == 0);
+    Netplay::NativeUdpPunchConfig config{"127.0.0.1:" + std::to_string(server.port), "123456", "127.0.0.2:1", {}, "A"};
+    NativeUdpTransport host(true, config, "mock", 123);
+    config.localAddress = "127.0.0.3:1";
+    config.registration = "B";
+    NativeUdpTransport guest(false, config, "mock", 123);
+    std::string mapped[2];
+    assert(pumpUntil(host, guest, [&] {
+        ENetAddress from{};
+        char id = 0;
+        ENetBuffer data{};
+        data.data = &id;
+        data.dataLength = 1;
+        if (enet_socket_receive(registration, &from, &data, 1) == 1 && (id == 'A' || id == 'B')) {
+            // Simulate a NAT whose port is reachable only at the old +20 prediction.
+            mapped[id-'A'] = std::string(id=='A' ? "127.0.0.2:" : "127.0.0.3:") + std::to_string(from.port - (predicted ? 20 : 0));
+        }
+        return !mapped[0].empty() && !mapped[1].empty();
+    }));
+    enet_socket_destroy(registration);
+    host.SetPunchPeer(mapped[1]);
+    guest.SetPunchPeer(mapped[0]);
+    if (!pumpUntil(host, guest, [&] { return host.IsOpen() && guest.IsOpen(); }))
+        throw std::runtime_error(std::string(predicted ? "predicted" : "mapped") + " pair failed " +
+                                 host.LastError() + " / " + guest.LastError());
+    assert(!host.UsesSwarm() && !guest.UsesSwarm());
 }
 
 int main()
@@ -68,4 +103,6 @@ int main()
     host.reset();
     NativeUdpTransport reopened(true, std::to_string(port), build, run);
     assert(!reopened.IsOpen() && !reopened.Failed());
+    registeredPair(false);
+    registeredPair(true);
 }

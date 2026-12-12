@@ -24,6 +24,8 @@ public:
     bool IsClosed() const;
     // Request the close handshake. Destruction also releases unread messages.
     void Close();
+    // Reopen a closed signaling socket with its verified trust roots.
+    void Reconnect();
     void Send(std::string message);
     void Send(const std::uint8_t *data, std::size_t size);
     std::optional<Message> Receive();

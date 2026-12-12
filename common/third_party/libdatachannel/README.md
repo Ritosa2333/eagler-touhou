@@ -18,4 +18,6 @@ git -C $rtcSource apply "$patch/libdatachannel.patch"
 git -C "$rtcSource/deps/libjuice" apply "$patch/libjuice.patch"
 ```
 
-这两份补丁按对应上游项目的 MPL-2.0 许可提供。
+关闭 WebRTC 时，[NativeWebSocket.cmake](../../cmake/NativeWebSocket.cmake) 使用同一份已应用 libdatachannel 补丁的源码，只编译 WebSocket 和 TLS 所需的文件。它在构建目录中复制 `src/impl/init.cpp`，再应用 [websocket-only.patch](websocket-only.patch) 去掉 ICE、DTLS、SCTP 的初始化和清理。SDK 源目录不受影响。MinGW 构建还会检查 `utils.hpp` 的随机种子修复，旧版本可能在连接线程退出时重复析构。
+
+以上补丁按对应上游项目的 MPL-2.0 许可提供。

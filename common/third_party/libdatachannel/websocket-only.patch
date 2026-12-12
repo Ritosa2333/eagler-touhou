@@ -1,0 +1,21 @@
+--- a/init.cpp
++++ b/init.cpp
+@@ -11,2 +10,0 @@
+-#include "dtlstransport.hpp"
+-#include "icetransport.hpp"
+@@ -15 +12,0 @@
+-#include "sctptransport.hpp"
+@@ -109,2 +105,0 @@
+-	if (mGlobal)
+-		SctpTransport::SetSettings(s);
+@@ -146,3 +140,0 @@
+-	SctpTransport::Init();
+-	SctpTransport::SetSettings(mCurrentSctpSettings);
+-	DtlsTransport::Init();
+@@ -155 +146,0 @@
+-	IceTransport::Init();
+@@ -180,2 +170,0 @@
+-	SctpTransport::Cleanup();
+-	DtlsTransport::Cleanup();
+@@ -188 +176,0 @@
+-	IceTransport::Cleanup();

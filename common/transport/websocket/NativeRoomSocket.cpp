@@ -1,5 +1,5 @@
 #include <eagler/netplay/NativeRoomSocket.hpp>
-#include "NativeWebSocket.hpp"
+#include <rtc/websocket.hpp>
 
 #if defined(_WIN32) && !defined(RTC_HAS_VERIFIED_WEBSOCKET_TLS)
 #error "Windows room transport requires the TLS patch in common/third_party/libdatachannel"
@@ -23,9 +23,7 @@ namespace Netplay
 namespace
 {
 using Clock = std::chrono::steady_clock;
-}
-namespace native
-{
+
 rtc::WebSocket::Configuration signalConfiguration(const std::string &url)
 {
     rtc::WebSocket::Configuration config;
@@ -63,27 +61,41 @@ void closeWebSocket(rtc::WebSocket &socket)
 }
 
 struct NativeRoomSocket::Impl {
-    explicit Impl(const std::string &url): socket([&] {
-        auto config = native::signalConfiguration(url);
-        config.connectionTimeout = std::chrono::seconds(10);
-        return config;
-    }()) { socket.open(url); }
+    explicit Impl(const std::string &url): url(url), config(signalConfiguration(url)) {
+        connect(std::chrono::seconds(10));
+    }
+    void connect(std::chrono::milliseconds timeout) {
+        config.connectionTimeout = timeout;
+        auto next = std::make_unique<rtc::WebSocket>(config);
+        next->open(url);
+        socket = std::move(next);
+    }
+    ~Impl() {
+        try { closeWebSocket(*socket); }
+        catch (const std::exception &) {}
+    }
 
-    rtc::WebSocket socket;
+    const std::string url;
+    rtc::WebSocket::Configuration config;
+    std::unique_ptr<rtc::WebSocket> socket;
 };
 
 NativeRoomSocket::NativeRoomSocket(const std::string &url): impl_(std::make_unique<Impl>(url)) {}
-NativeRoomSocket::~NativeRoomSocket() { native::closeWebSocket(impl_->socket); }
-bool NativeRoomSocket::IsOpen() const { return impl_->socket.isOpen(); }
-bool NativeRoomSocket::IsClosed() const { return impl_->socket.isClosed(); }
-void NativeRoomSocket::Close() { impl_->socket.close(); }
-void NativeRoomSocket::Send(std::string message) { impl_->socket.send(std::move(message)); }
-void NativeRoomSocket::Send(const std::uint8_t *data, std::size_t size) {
-    impl_->socket.send(reinterpret_cast<const rtc::byte *>(data), size);
+NativeRoomSocket::~NativeRoomSocket() = default;
+void NativeRoomSocket::Reconnect() {
+    if (!IsClosed()) throw std::logic_error("Room socket is still connected");
+    impl_->connect(std::chrono::milliseconds(2500));
 }
-std::optional<NativeRoomSocket::Message> NativeRoomSocket::Receive() { return impl_->socket.receive(); }
-std::size_t NativeRoomSocket::BufferedAmount() const { return impl_->socket.bufferedAmount(); }
-std::size_t NativeRoomSocket::AvailableAmount() const { return impl_->socket.availableAmount(); }
+bool NativeRoomSocket::IsOpen() const { return impl_->socket->isOpen(); }
+bool NativeRoomSocket::IsClosed() const { return impl_->socket->isClosed(); }
+void NativeRoomSocket::Close() { impl_->socket->close(); }
+void NativeRoomSocket::Send(std::string message) { impl_->socket->send(std::move(message)); }
+void NativeRoomSocket::Send(const std::uint8_t *data, std::size_t size) {
+    impl_->socket->send(reinterpret_cast<const rtc::byte *>(data), size);
+}
+std::optional<NativeRoomSocket::Message> NativeRoomSocket::Receive() { return impl_->socket->receive(); }
+std::size_t NativeRoomSocket::BufferedAmount() const { return impl_->socket->bufferedAmount(); }
+std::size_t NativeRoomSocket::AvailableAmount() const { return impl_->socket->availableAmount(); }
 
 struct NativeSpectatorSender::Impl {
     using Bytes = std::vector<std::uint8_t>;

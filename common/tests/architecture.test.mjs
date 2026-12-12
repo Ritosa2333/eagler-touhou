@@ -26,6 +26,18 @@ test('shared implementation has no product dispatch or reverse port imports', ()
   assert.doesNotMatch(read('platform/native/netplay/NativeRoomTransport.cpp'), /replay-upload|replay-saved|ranked|rating/i);
 });
 
+test('room signaling and the connection worker can be built independently of WebRTC', () => {
+  for (const source of ['NativeRoomSession.hpp','NativeRoomTransport.cpp','NativeStagePeerTransport.cpp']) {
+    assert.doesNotMatch(read('platform/native/netplay/'+source),
+      /rtc::|NativeAdaptiveRoute|DesktopSwarmTurn|NativePeerTransport|#include <rtc\//,source);
+  }
+  for (const path of globSync('ports/*/CMakeLists.txt',{cwd:new URL('../',common)})) {
+    const code = read('../'+path.replaceAll('\\','/'));
+    assert.doesNotMatch(code,/set\(EAGLER_COMMON_NATIVE_WEBRTC\s+ON|add_subdirectory\([^)]*LIBDATACHANNEL_SOURCE[^)]*libdatachannel/i,path);
+  }
+  assert.doesNotMatch(read('cmake/NativeRoomDependencies.cmake'),/set\(EAGLER_COMMON_NATIVE_WEBRTC\s+ON/);
+});
+
 test('a new transport can use independent tags, recording prefix and room capabilities', () => {
   const multiplayer = {peerTransportGlobal:'__novaPeerTransport'};
   const mock = {multiplayer, replay:{prefix:'nova'}};

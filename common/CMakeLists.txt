@@ -67,10 +67,6 @@ if(EAGLER_COMMON_NATIVE_RUNTIME)
     eagler_link_file_identity(eagler_common_native_runtime)
 endif()
 
-if(EAGLER_COMMON_NATIVE_ROOM AND NOT EAGLER_COMMON_NATIVE_WEBRTC)
-    message(FATAL_ERROR "EAGLER_COMMON_NATIVE_ROOM requires EAGLER_COMMON_NATIVE_WEBRTC")
-endif()
-
 set(_eagler_native_room_services ${EAGLER_COMMON_NATIVE_ROOM_SERVICES})
 if(EAGLER_COMMON_NATIVE_ROOM)
     set(_eagler_native_room_services ON)
@@ -91,7 +87,7 @@ if(EAGLER_COMMON_NATIVE_HTTP OR _eagler_native_room_services)
         "${CMAKE_CURRENT_BINARY_DIR}/licenses/LICENSE-curl.txt")
 endif()
 
-if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NATIVE_ROOM))
+if(EAGLER_COMMON_NATIVE_UDP OR EAGLER_COMMON_NATIVE_ROOM)
     include(FetchContent)
     FetchContent_Declare(eagler_enet
         URL https://codeload.github.com/lsalzman/enet/tar.gz/refs/tags/v1.3.18
@@ -115,6 +111,14 @@ endif()
 
 if(EAGLER_COMMON_NATIVE_WEBRTC OR _eagler_native_room_services)
     find_package(Threads REQUIRED)
+endif()
+# A standalone lobby may use an installed WebSocket SDK. Full rooms with
+# WebRTC explicitly disabled always use the WS-only source subset.
+set(_room_uses_rtc_sdk ${EAGLER_COMMON_NATIVE_WEBRTC})
+if(_eagler_native_room_services AND NOT EAGLER_COMMON_NATIVE_ROOM AND NOT EAGLER_COMMON_ROOM_SDK_SOURCE)
+    set(_room_uses_rtc_sdk ON)
+endif()
+if(_room_uses_rtc_sdk)
     if(NOT TARGET LibDataChannel::LibDataChannel)
         find_package(LibDataChannel CONFIG REQUIRED)
     endif()
@@ -125,6 +129,16 @@ if(EAGLER_COMMON_NATIVE_WEBRTC OR _eagler_native_room_services)
 endif()
 
 if(_eagler_native_room_services)
+    if(_room_uses_rtc_sdk)
+        get_target_property(_sdk LibDataChannel::LibDataChannel ALIASED_TARGET)
+        if(NOT _sdk)
+            set(_sdk LibDataChannel::LibDataChannel)
+        endif()
+        add_library(eagler::websocket_sdk ALIAS ${_sdk})
+    else()
+        include(cmake/NativeWebSocket.cmake)
+        eagler_add_websocket_sdk("${EAGLER_COMMON_ROOM_SDK_SOURCE}")
+    endif()
     if(NOT TARGET nlohmann_json::nlohmann_json)
         find_package(nlohmann_json CONFIG REQUIRED)
     endif()
@@ -133,7 +147,7 @@ if(_eagler_native_room_services)
     add_library(eagler::native_room_services ALIAS eagler_common_native_room_services)
     target_link_libraries(eagler_common_native_room_services
         PUBLIC eagler::netplay_headers nlohmann_json::nlohmann_json
-        PRIVATE LibDataChannel::LibDataChannel Threads::Threads eagler::native_http)
+        PRIVATE eagler::websocket_sdk Threads::Threads eagler::native_http)
     if(WIN32)
         target_link_libraries(eagler_common_native_room_services PRIVATE crypt32)
     endif()
@@ -145,23 +159,29 @@ endif()
 if(EAGLER_COMMON_NATIVE_WEBRTC)
     eagler_netplay_library(native_webrtc transport/webrtc/NativePeerTransport.cpp)
     target_link_libraries(eagler_common_native_webrtc PRIVATE LibDataChannel::LibDataChannel Threads::Threads)
-    if(EAGLER_COMMON_NATIVE_ROOM)
+endif()
+
+if(EAGLER_COMMON_NATIVE_ROOM)
+    eagler_netplay_library(native_peer_transport
+        platform/native/netplay/NativeRoomTransport.cpp platform/native/netplay/NativeStagePeerTransport.cpp)
+    target_link_libraries(eagler_common_native_peer_transport
+        PUBLIC nlohmann_json::nlohmann_json
+        PRIVATE Threads::Threads eagler::native_room_services eagler::native_udp_transport)
+    if(EAGLER_COMMON_NATIVE_WEBRTC)
         if(NOT TARGET SDL3::SDL3)
             find_package(SDL3 3.2 CONFIG REQUIRED)
         endif()
-        eagler_netplay_library(native_peer_transport
-            platform/native/netplay/NativeRoomTransport.cpp platform/native/netplay/NativeAdaptiveRoute.cpp
-            platform/native/netplay/NativeStagePeerTransport.cpp platform/native/netplay/DesktopSwarmTurn.cpp)
-        target_include_directories(eagler_common_native_peer_transport PRIVATE transport/webrtc transport/websocket)
-        target_link_libraries(eagler_common_native_peer_transport
-            PUBLIC nlohmann_json::nlohmann_json
-            PRIVATE eagler::native_webrtc LibDataChannel::LibDataChannel Threads::Threads
-                eagler::native_room_services eagler::native_udp_transport SDL3::SDL3)
-    else()
-        add_library(eagler_common_native_peer_transport INTERFACE)
-        add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
-        target_link_libraries(eagler_common_native_peer_transport INTERFACE eagler::native_webrtc)
+        target_compile_definitions(eagler_common_native_peer_transport PRIVATE EAGLER_ROOM_WEBRTC=1)
+        target_sources(eagler_common_native_peer_transport PRIVATE transport/webrtc/RtcRoomSession.cpp
+            transport/webrtc/NativeAdaptiveRoute.cpp transport/webrtc/DesktopSwarmTurn.cpp)
+        target_include_directories(eagler_common_native_peer_transport PRIVATE platform/native/netplay)
+        target_link_libraries(eagler_common_native_peer_transport PRIVATE
+            eagler::native_webrtc LibDataChannel::LibDataChannel SDL3::SDL3)
     endif()
+elseif(EAGLER_COMMON_NATIVE_WEBRTC)
+    add_library(eagler_common_native_peer_transport INTERFACE)
+    add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
+    target_link_libraries(eagler_common_native_peer_transport INTERFACE eagler::native_webrtc)
 endif()
 
 # Logical input capture/replay is independent of transport and Protocol/Core.

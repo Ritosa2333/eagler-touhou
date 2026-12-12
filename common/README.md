@@ -24,7 +24,11 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 | 目录 | 用途 |
 | --- | --- |
-| [`include/eagler/`](include/eagler/) 与 [`src/`](src/) | C++ 运行时接口和联机实现，各游戏按需接入 |
+| [`include/eagler/`](include/eagler/) | 公开 C++ 接口，作品按能力选择依赖 |
+| [`core/netplay/`](core/netplay/) | 输入历史、预测、回滚、会话和有序交付，不链接宿主 SDK |
+| [`platform/native/netplay/`](platform/native/netplay/) 与 [`platform/web/netplay/`](platform/web/netplay/) | 原生房间与大厅、浏览器私有绑定 |
+| [`transport/`](transport/) | UDP、WebRTC 与 WebSocket 的具体实现，含按协议选择的私有源 |
+| [`src/`](src/) | 输入、浮层、文件读取等运行时实现 |
 | [`browser/`](browser/README.md) | 浏览器输入、回放、旁观时间轴和启动画面模块 |
 | [`contracts/`](contracts/README.md) | Launcher、Relay 与客户端共用的产品和协议规则 |
 | [`pc98/`](pc98/) | PC-98 作品共用的回滚、音频和练习功能 |
@@ -45,7 +49,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 | 改动 | 修改入口 | 检查 |
 | --- | --- | --- |
 | 新增作品 | 在 [产品目录](contracts/product-catalog.mjs) 声明能力，在作品的 `netplay` 目录创建 `NetplayTransportConfig.hpp`，运行 [生成器](tools/transport-profiles.mjs)。原生和浏览器构造函数接收同一份 `Profile` | `node common/tools/transport-profiles.mjs --check` |
-| 新增平台 | 平台构建选择所需的 CMake 目标，宿主管理窗口、资源与输入生命周期。公开头只暴露所需类型，SDK 实现放在 `src/` | 在空构建目录编译宿主和消费者测试 |
+| 新增平台 | 平台构建选择所需的 CMake 目标，宿主管理窗口、资源与输入生命周期。公开头只暴露所需类型，平台相关依赖限于宿主目标，协议实现放在 `transport/` | 在空构建目录编译宿主和消费者测试 |
 | 新增联机模式 | 已有传输可复用时，由作品实现房间扩展、状态恢复和回放。新增线协议需要同时修改收发端、Relay 与兼容性样本 | 检查新旧版本、错误身份、迟加入场、换房和关闭 |
 
 ### 历史要求与回归入口
@@ -58,17 +62,25 @@ ctest --test-dir build/common -C Release --output-on-failure
 | 触控与练习 | 单作需求影响所有功能键，练习键按编号分支 | 目录定义触控行为，适配器提供按键布局和面板状态 | [功能键](../launcher/tests/test-touch-function-key.mjs)、[面板](../launcher/tests/react-main/player-touch.test.mjs)、[练习输入](tests/thprac-test.cpp) |
 | 构建与目录 | 游戏重复列出共用实现，旧构建仍包含无效入口 | 通用静态库按构建目录复用，只有消费作品配置的协议与输入单元随目标编译。普通版和多人版共用的作品逻辑由该作品维护 | [消费者](tests/consumer-contract.py)、[构建清单](../tools/build/runtime-inputs.mjs) |
 
+## 原生房间
+
+作品使用 [NativeRoomDependencies.cmake](cmake/NativeRoomDependencies.cmake) 接入 SDK，默认支持混合房。指定 `-DEAGLER_COMMON_NATIVE_WEBRTC=OFF` 后，游戏数据只走原生 UDP。连接仍需 WebSocket 信令、房间交接和观战，TLS 使用 OpenSSL。此配置需要[固定版本的 SDK 源码与补丁](third_party/libdatachannel/README.md)。对端要求 WebRTC 时，纯原生客户端向宿主报告连接失败。
+
+启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../ports/th09/desktop/tests/launcher-room.mjs)。
+
 ## CMake 组件
 
 | Target | 提供内容 |
 | --- | --- |
 | `eagler::netplay_headers` | 联机公共头文件 |
-| `eagler::netplay_core` | Core、Session 与 WebSocket 实现 |
+| `eagler::netplay_core` | Core 与 Session，独立于套接字 |
+| `eagler::websocket_transport` | WebSocket 传输适配 |
 | `eagler::netplay_base` | 组合核心库与作品的 Protocol 配置 |
 | `eagler::session_channel` | 基于 `PeerTransport` 的会话通道 |
 | `eagler::rollback` | 通用回滚存储 |
 | `eagler::browser_peer_transport` | 浏览器 Peer transport |
-| `eagler::native_peer_transport` | 启用 `EAGLER_COMMON_NATIVE_WEBRTC` 时提供原生 WebRTC |
+| `eagler::native_peer_transport` | 完整房间的连接与阶段控制。启用 WebRTC 时加入混合房与自适应选路 |
+| `eagler::native_webrtc` 与 `eagler::native_udp_transport` | 各自链接数据通道与 ENet，可按构建选项单独启用 |
 | `eagler::native_room_services` | 独立大厅、观战套接字与有界发送器，WebSocket 当前由 libdatachannel 实现 |
 | `eagler::native_runtime` | 启用 `EAGLER_COMMON_NATIVE_RUNTIME` 时核对原生准备包，依赖 SDL、nlohmann-json 和 OpenSSL Crypto |
 | `eagler::native_http` | libcurl 原生 POST，供录像上传与本机账户接口使用 |

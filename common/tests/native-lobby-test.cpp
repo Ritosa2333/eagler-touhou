@@ -19,6 +19,7 @@ void verifyRoomHandoff() {
         std::mutex mutex;
         std::vector<std::shared_ptr<rtc::WebSocket>> clients;
         std::atomic_bool ticketReceived{false};
+        std::atomic_uint directories{0};
     };
     auto connections = std::make_shared<Connections>();
     rtc::WebSocketServer::Configuration options;
@@ -28,9 +29,11 @@ void verifyRoomHandoff() {
     server.onClient([connections,ticket](std::shared_ptr<rtc::WebSocket> socket) {
         const auto reference = std::weak_ptr<rtc::WebSocket>(socket);
         const auto owner = std::weak_ptr<Connections>(connections);
-        socket->onOpen([reference] {
+        socket->onOpen([reference,owner] {
             if (auto socket = reference.lock()) {
                 const auto path = socket->path().value_or("");
+                if (path.find("directory=1") != std::string::npos)
+                    if (auto state = owner.lock()) ++state->directories;
                 if (path.find("intent=join") != std::string::npos)
                     socket->send(Json{{"type","state"},{"room",{{"phase","running"},{"startSerial",7}}}}.dump());
             }
@@ -80,13 +83,18 @@ void verifyRoomHandoff() {
         wait([&] { offer = front.TakeRoomHandoffOffer(); return offer.has_value(); },"no room handoff offer");
         if (offer->code != "345671" || offer->serial != 7 || offer->owner != Lobby::RoomOwner::Game)
             throw std::runtime_error("unexpected room handoff offer");
-        Lobby game(config);
-        game.RedeemRoomHandoff(offer->code,std::move(offer->ticket));
+        wait([&] { return connections->directories == 1; },"standalone directory missing");
+        auto game = Lobby::AdoptGameRoom(config.product,config.relay + "/?room=" + config.product +
+            "-" + offer->code + "&member=" + config.member,config.client,std::move(offer->ticket));
         wait([&] {
-            const auto view = game.TakeSnapshot();
+            const auto view = game->TakeSnapshot();
             return view.is_object() && view.value("registered",false) &&
                 view.value("roomHandoffResult",Json::object()).value("ok",false);
         },"game did not receive room or chat permissions");
+        if (game->CanSignIn() || connections->directories != 1)
+            throw std::runtime_error("game duplicated launcher login or discovery");
+        game->Send({{"type","directory"}});
+        wait([&] { return connections->directories == 2; },"standalone directory did not resume on demand");
         if (!connections->ticketReceived) throw std::runtime_error("handoff ticket did not travel in a text message");
     }
     server.stop();

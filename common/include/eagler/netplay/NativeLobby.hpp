@@ -32,6 +32,8 @@ public:
         bool allowLocalAccountTest = false;
         RoomFrame roomFrame;
         std::shared_ptr<Extension> extension;
+        // The launcher owns discovery while the game holds a single room.
+        bool openDirectory = true;
     };
 
     enum class RoomOwner { Lobby, Game };

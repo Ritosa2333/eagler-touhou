@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {randomInt} from 'node:crypto';
+import {createSocket} from 'node:dgram';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {join,resolve} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+
+// Integration fixture for the Windows --launcher-room pipes. Own only the
+// temporary profiles, the local Relay and the three processes launched here.
+const [manifest, contentRoot, output] = process.argv.slice(2);
+assert.ok(manifest && contentRoot && output, 'Expected package JSON, content directory and fresh output directory');
+const root = resolve(import.meta.dirname, '../../../..');
+const product = 'th09mp';
+const content = resolve(contentRoot);
+const work = resolve(output);
+const [pkg] = JSON.parse(readFileSync(manifest, 'utf8').replace(/^\uFEFF/, ''));
+const generation = pkg.runtimeGeneration;
+assert.match(generation, /^[a-f0-9]{64}$/);
+const {WebSocket} = createRequire(join(root,'services/relay/package.json'))('ws');
+
+mkdirSync(work);
+const children=[], sockets=[];
+function child(name,executable,args,env={}) {
+    const process = spawn(executable,args,{cwd:work,windowsHide:true,env:{...globalThis.process.env,...env},
+        stdio:['pipe','pipe','pipe']});
+    const ref={name,process,log:'',expectedExit:false};
+    children.push(ref);
+    process.on('error', error=>ref.error=error);
+    for(const stream of [process.stdout,process.stderr]) stream.on('data',value=>{
+        ref.log += String(value);
+    });
+    return ref;
+}
+async function until(read, description, timeout=18000) {
+    const end=Date.now()+timeout;
+    while(Date.now()<end) {
+        for(const ref of children)
+            if(ref.error||!ref.expectedExit&&ref.process.exitCode!==null)
+                throw Error(ref.name+' exited '+ref.process.exitCode+' '+ref.error);
+        const value=read();
+        if(value) return value;
+        await sleep(40);
+    }
+    throw Error('Timeout: '+description);
+}
+const udp = createSocket('udp4');
+udp.bind(0,'127.0.0.1');
+await once(udp,'listening');
+const udpPort = udp.address().port;
+udp.close();
+await once(udp,'close');
+const server=join(root,'services/relay/src/netplay-relay.mjs');
+const relay = child('relay',process.execPath,[server],{
+    EAGLER_NETPLAY_RELAY_HOST:'127.0.0.1',EAGLER_NETPLAY_RELAY_PORT:'0',
+    EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE:'1',EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TURN_URLS:'',EAGLER_NETPLAY_PUBLIC_NICKNAMES:'0',
+    EAGLER_NETPLAY_NATIVE_UDP_ADDRESS:'127.0.0.1:'+udpPort,EAGLER_NETPLAY_NATIVE_UDP_BIND:'127.0.0.1'
+});
+const roomId=product+'-'+randomInt(120000,980000);
+const peers=[0,1,2].map(i=>({client:'handoff-'+product+'-player-'+i,member:'handoff-'+product+'-member-'+i,
+    events:[],closed:null}));
+const closeWindows=String.raw`
+import ctypes,sys
+u=ctypes.windll.user32
+T=ctypes.WINFUNCTYPE(ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p)
+@T
+def post(hwnd,_):
+    pid=ctypes.c_ulong()
+    u.GetWindowThreadProcessId(ctypes.c_void_p(hwnd),ctypes.byref(pid))
+    if pid.value==int(sys.argv[1]):
+        u.PostMessageW(ctypes.c_void_p(hwnd),int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]))
+    return 1
+u.EnumWindows(post,0)
+`;
+async function post(ref,message,key=0,lparam=0) {
+    const helper=spawn('python',['-c',closeWindows,ref.process.pid,message,key,lparam].map(String),{windowsHide:true});
+    const [code]=await once(helper,'exit');
+    assert.equal(code,0);
+}
+function send(peer,msg){ peer.ws.send(JSON.stringify(msg)); }
+function state(peer){ return peer.events.findLast(row=>row.type==='state')?.room; }
+const events=(peer,type)=>peer.events.find(row=>row.type===type);
+function launch(i,base,initial) {
+    const peer=peers[i],spectator=i===2;
+    const gameplay=base+'&run='+initial.serial+'&players=2&runtimeGeneration='+generation+'&member='+peer.member+
+        (spectator?'&spectator='+peer.client:'&player='+i);
+    const save=join(work,'save-'+i);
+    mkdirSync(save,{recursive:true});
+    const ref=child('seat-'+i,pkg.entry,['--archive',join(content,'th09.dat'),'--save',save,'--content',content,'--no-music','--launcher-room'],
+        {SDL_WINDOW_ACTIVATE_WHEN_SHOWN:'0',SDL_WINDOW_ACTIVATE_WHEN_RAISED:'0',SDL_AUDIODRIVER:'dummy',SDL_VIDEODRIVER:'windows',
+            TH09_TEST_UDP_TRACE:'1',TH09_TEST_SPECTATOR_TRACE:'1'});
+    ref.frames=()=>ref.log.split(/\r?\n/).filter(l=>l.startsWith('EAGLER_ROOM ')).map(l=>{
+       try {return JSON.parse(l.slice(12));}catch{return {};}
+    });
+    ref.send=msg=>ref.process.stdin.write(JSON.stringify(msg)+'\n');
+    const room=initial.room;assert.equal(room.runtimeGeneration,generation);
+    const fields=['runtimeGeneration','difficulty','adonisMode','inputDelay','inputDelayAuto','predictionReserve',
+        'disableLocalChargePriority','reworkPoFV','spectatorTimeline'];
+    const setup=Object.fromEntries(fields.filter(k=>room[k]!=null).map(k=>[k,room[k]]));
+    setup.seats=room.seats.slice(0,2).map(player=>({loadout:player?.loadout??0}));
+    ref.send({room:setup,run:initial.serial,seat:spectator?0:i,spectator,code:roomId.split('-')[1],client:peer.client,
+        gameplay,signal:spectator?gameplay:gameplay+'&signal=1'});
+    return ref;
+}
+try {
+    const url=await until(()=>relay.log.match(/listening (ws:\/\/127\.0\.0\.1:\d+)/)?.[1],'Relay listen');
+    const base=url+'/?room='+roomId;
+    for(const [i,peer] of peers.entries()){
+        const ws = new WebSocket(base+'&'+new URLSearchParams({lobby:peer.client,member:peer.member,intent:i?'join':'create'}));
+        sockets.push(ws);
+        peer.ws=ws;
+        ws.on('message',data=>peer.events.push(JSON.parse(String(data))));
+        ws.on('close',code=>peer.closed=code);
+        await once(ws,'open');
+        await until(()=>state(peer),'initial room state');
+        assert.equal(events(peer,'state').roomHandoff,1);
+        send(peer,i===2?{type:'spectate'}:{type:'take-seat',seat:i,loadout:i,nativeRuntime:true});
+    }
+    const [host,guest]=peers;
+    await until(()=>state(host)?.seats.slice(0,2).every(Boolean),'seats assigned');
+    send(host,{type:'settings',playerCount:2,difficulty:1,adonisMode:0,inputDelayAuto:false});
+    for(const peer of peers.slice(0,2)) send(peer,{type:'set-ready',nativeRuntime:true,ready:true,runtimeGeneration:generation});
+    await until(()=>state(host)?.seats.slice(0,2).every(row=>row?.ready),'players Ready');
+    send(host,{type:'start',adonisMode:0,inputDelay:0,inputDelayAuto:false});
+    const initial=await until(()=>events(host,'start'),'normal room start');
+    const clients=[launch(0,base,initial),launch(1,base,initial)];
+    await until(()=>clients.every(ref=>ref.frames().find(e=>e.type==='room-game-ready')),'two gameplay readies',65000);
+    const before=Date.now();
+    send(host,{type:'prepare-room-handoff',owner:'game',serial:initial.serial});
+    const offer=await until(()=>events(host,'room-handoff-ready'),'offer for host');
+    clients[0].send(offer);
+    const ack=await until(()=>clients[0].frames().find(e=>e.type==='room-handoff-result'),'game handoff acknowledgement',6000);
+    assert.equal(ack.ok,true);
+    const handoffMs=Date.now()-before;
+    await until(()=>host.closed===4008,'original owner closed');
+    clients[0].send({type:'quick-chat',phrase:'follow-me',serial:initial.serial});
+    await until(()=>guest.events.some(row=>row.type==='quick-chat'&&row.clientId===host.client&&row.phrase==='follow-me'),
+        'frontend fixture forwards a message through the game owner');
+    for(let tap=0;tap<8&&!clients.every(c=>c.log.includes('UDP_FRAME'));tap++){
+        for(const player of clients) await post(player,0x100,90,0x002c0001);
+        await sleep(170);
+        for(const player of clients) await post(player,0x101,90,0xc02c0001);
+        await sleep(230);
+    }
+    const watcher=launch(2,base,initial);
+    await until(()=>/TH09_TEST_SPECTATOR_FRAME /.test(watcher.log),'spectator frames',45000);
+    clients.push(watcher);
+    for(const target of clients)target.expectedExit=true;
+    await Promise.all(clients.map(target=>post(target,0x10)));
+    const returnOffer=await until(()=>clients[0].frames().find(e=>e.type==='room-handoff-ready'&&e.owner==='lobby'),'return ticket',8000);
+    const returnStart=Date.now();
+    const resumed=new WebSocket(base+'&'+new URLSearchParams({lobby:host.client,member:host.member,intent:'handoff'}));
+    sockets.push(resumed);
+    const resumedEvents=[];
+    resumed.on('message',data=>resumedEvents.push(JSON.parse(String(data))));
+    await once(resumed,'open');
+    resumed.send(JSON.stringify({type:'complete-room-handoff',ticket:returnOffer.ticket}));
+    const resume=await until(()=>resumedEvents.find(row=>row.type==='room-handoff-result'),'frontend handback');
+    assert.deepEqual(resume,{type:'room-handoff-result',ok:true,owner:'lobby',serial:initial.serial});
+    const handbackMs=Date.now()-returnStart;
+    assert.equal(resumedEvents.find(row=>row.type==='state').room.seats[0].clientId,host.client);
+    assert.equal(resumedEvents.find(row=>row.type==='state').room.seats[0].offline,false);
+    await until(()=>clients.every(ref=>ref.process.exitCode!==null),'normal process exit',14000);
+    const exits=clients.map(ref=>ref.process.exitCode);
+    assert.equal(resume.owner,'lobby');
+    const hashes = clients.slice(0,2).map(({log}) =>
+        new Map([...log.matchAll(/TH09_TEST_UDP_FRAME (\d+) (\d+)/g)].map(([,frame,hash]) => [frame,Number(hash)])));
+    const playerFrameHashes = [...hashes[0]].filter(([frame]) => hashes[1].has(frame))
+        .map(([frame,host]) => ({frame:Number(frame), host, guest:hashes[1].get(frame)}));
+    assert.ok(playerFrameHashes.length, 'No comparable frame samples');
+    for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
+    const report={product,playerFrameHashes,generation,realNativeProcesses:3,spectatorFrameCount:watcher.log.match(/TH09_TEST_SPECTATOR_FRAME (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
+        oldSocketClose:host.closed,seatContinuous:true,handbackMs,
+        frontendChatForwarded:true,returnedFromMatch:true,normalExitCodes:exits,
+        roomAdapter:'desktop launcher stdin and stdout protocol',relayUdpOffsetFixture:false};
+    writeFileSync(join(work,'result.json'),JSON.stringify(report,null,2)+'\n');
+    console.log(JSON.stringify(report));
+    assert.deepEqual(exits,[0,0,0]);
+} finally {
+    for(const ws of sockets) ws.terminate();
+    for(const ref of children) if(ref.process.exitCode===null) ref.process.kill();
+}

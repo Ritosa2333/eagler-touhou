@@ -217,6 +217,7 @@ struct NativeLobby::State {
             clearRoom();
             view["status"] = "";
         } else if (type == "directory") {
+            browseDirectory = true;
             send(directory, {{"type", "refresh"}, {"product", config.product}});
         } else if (type == "ack-start") {
             view.erase("start");
@@ -356,7 +357,7 @@ struct NativeLobby::State {
             directoryRetry = now + 1s;
             publish();
         }
-        if (!directory && now >= directoryRetry) {
+        if (browseDirectory && !directory && now >= directoryRetry) {
             directoryRetry = now + 2s;
             directory = std::make_unique<NativeRoomSocket>(withQuery(config.relay, "directory=1&member=" + config.member));
         }
@@ -382,7 +383,8 @@ struct NativeLobby::State {
     }
 
     void run() {
-        if (config.relay.empty()) view["directoryStatus"] = "尚未配置联机服务器";
+        if (!browseDirectory) view["directoryStatus"] = "";
+        else if (config.relay.empty()) view["directoryStatus"] = "尚未配置联机服务器";
         publish();
         for (;;) {
             std::deque<Json> actions;
@@ -432,6 +434,7 @@ struct NativeLobby::State {
     std::uint64_t accountRevision = 0, identityAccountRevision = 0;
     bool refreshingAccount = false;
     Clock::time_point accountDeadline{}, nextIdentityCheck{};
+    bool browseDirectory = config.openDirectory;
     bool directoryOpen = false;
     bool autoPlayer = false, autoWatch = false;
     Clock::time_point directoryRetry{};
@@ -489,6 +492,7 @@ std::unique_ptr<NativeLobby> NativeLobby::AdoptGameRoom(std::string_view product
     config.product = product;
     config.client = std::move(client);
     config.member = member;
+    config.openDirectory = false;
     config.roomFrame = std::move(onFrame);
     config.extension = std::move(extension);
     config.site = std::move(site);
