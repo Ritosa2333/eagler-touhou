@@ -17,6 +17,7 @@ const corePath=(generation,file)=>`runtime/builds/${generation}/${file}`;
 const discoveryPath='runtime/online-resources.mjs',managedProgramPath='ports/th128-mp/runtime/managed-program.mjs';
 const entry='th128.html',digest=/^[a-f0-9]{64}$/;
 const parseModule=source=>require('acorn').parse(source,{ecmaVersion:'latest',sourceType:'module'});
+const launcherDiscovery=await readFile(new URL('../../th128/tools/launcher-local-resources.mjs',import.meta.url),'utf8');
 
 // Version-shaped projection of the reviewed Emscripten glue, not an exception
 // in the Launcher's browser dependency checker. Never export this as Node glue.
@@ -37,6 +38,7 @@ export function projectEmscriptenWebLoader(source){
 }
 
 export function projectLocalOnlineDiscovery(source){
+  if(source===launcherDiscovery)return source;
   const exports=parseModule(source).body.filter(node=>node.type==='ExportNamedDeclaration'&&
     node.declaration?.type==='FunctionDeclaration'&&node.declaration.id.name==='readOnlineDeployment');
   const body=exports[0]?.declaration.body;

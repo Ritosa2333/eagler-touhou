@@ -35,7 +35,7 @@
 - `node --test ports/th128-mp/tests/*.test.mjs`：双端确认、回滚、规则、准备、观战、录像、显示、染色和 UI。
 - `tests/coop-freeze-threshold.integration.mjs`、`tests/coop-perfect.integration.mjs` 和 `tests/coop-route-choice.integration.mjs`：使用本地原版数据验证五档、5% 门槛、普通与完美冻结、跨关和房主地图选择。
 - `tests/coop-skill-transfer.integration.mjs` 使用独立的原生测试核心，验证双人、三人的技能上限、全队无敌、结算后解锁、迟到输入回滚和赠送。
-- `tests/coop-managed-package.integration.mjs` 和 `tests/coop-launcher-browser.integration.mjs`：使用本地作者资源包验证五难度、双人／三人开局、晚入观战、录像保存与复演。测试使用独立浏览器和回环 Relay，不访问生产服务。
+- `tests/coop-managed-package.integration.mjs` 和 `tests/coop-launcher-browser.integration.mjs` 用本地资源包、独立浏览器和回环 Relay 验证首次邀请、五难度、双人／三人开局、晚入观战、录像与回房。缺少音乐时可设 `TH128_TEST_SILENT=1`，通过界面确认静音，音乐验收单独运行。
 
 普通版共享代码与多人专属补丁分开：`native/world-coop.patch` 只应用于多人编译目录，不改普通版原生文件；独立的输入录像由 `th128-coop-replay/1` 记录。旧 `parallel-stage` 录像保留在各自协议和构建，不当作同场合作。
 
