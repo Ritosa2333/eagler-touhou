@@ -120,14 +120,27 @@ void main() {
   });
 
   test('Desktop touch is opt-in and uses the packaged runtime capability', () {
-    expect(game('th10').settings.runtime(true)!.flags, contains('desktopTouch'));
-    expect(arguments('th10', multiplayer: true), isNot(contains('--touch-config')));
-    final args = arguments('th10', multiplayer: true, touchConfig: '临时/布局.json');
-    expect(args, containsAllInOrder([
-      '--touch-config',
-      '临时${Platform.pathSeparator}布局.json',
-      '--launcher-room',
-    ]));
+    expect(
+      game('th10').settings.runtime(true)!.flags,
+      contains('desktopTouch'),
+    );
+    expect(
+      arguments('th10', multiplayer: true),
+      isNot(contains('--touch-config')),
+    );
+    final args = arguments(
+      'th10',
+      multiplayer: true,
+      touchConfig: '临时/布局.json',
+    );
+    expect(
+      args,
+      containsAllInOrder([
+        '--touch-config',
+        '临时${Platform.pathSeparator}布局.json',
+        '--launcher-room',
+      ]),
+    );
   });
 
   test('Interactive replays use the correct clock and never open a room', () {

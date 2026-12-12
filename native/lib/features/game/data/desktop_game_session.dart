@@ -85,7 +85,13 @@ class DesktopGameSession {
       );
       final generation = (await output).trim();
       final error = (await errors).trim();
-      if (code != 0) fail('verification', code: code, error: error);
+      if (code != 0) {
+        fail(
+          code == 1 && error.isNotEmpty ? 'verification' : 'runtime_exit',
+          code: code,
+          error: error,
+        );
+      }
       if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)) {
         fail('invalid_output', error: error);
       }
