@@ -13,7 +13,7 @@ import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 enum GameToggle {
   frameLimit60Enabled(true),
   vsyncEnabled(true),
-  playerFrontBuffer(false),
+  playerFrontBuffer(true),
   pixelPerfectEnabled(false),
   focusHitboxEnabled(false),
   faithBarEnabled(false),
@@ -118,16 +118,22 @@ class GamePreferences {
         defaultTargetPlatform == TargetPlatform.android &&
         capabilities.runtime(multiplayer)?.flags.contains('inputLatency') ==
             true;
-    final savedMode = stored['inputLatency'];
+    final savedMode =
+        stored['inputLatency'] ??
+        (stored['vsyncEnabled'] == true ? 'stable' : 'adaptive');
     final switches = <String, Object>{
       for (final toggle in GameToggle.values)
         if (toggle.available(game, multiplayer: multiplayer) &&
             !(latency && toggle == GameToggle.vsyncEnabled))
           toggle.name: stored[toggle.name] is bool
               ? stored[toggle.name] as bool
-              : toggle == GameToggle.vsyncEnabled
-              ? defaultTargetPlatform != TargetPlatform.windows
-              : toggle == GameToggle.thpracEnabled || toggle.defaultValue,
+              : switch (toggle) {
+                  GameToggle.frameLimit60Enabled => !latency,
+                  GameToggle.vsyncEnabled =>
+                    defaultTargetPlatform != TargetPlatform.windows,
+                  GameToggle.thpracEnabled => true,
+                  _ => toggle.defaultValue,
+                },
     };
     final languages = capabilities.languages.map((entry) => entry.id);
     final defaultLanguage = languages.contains('lang_zh-hans')
@@ -144,8 +150,6 @@ class GamePreferences {
         if (latency)
           'inputLatency': latencyModes.contains(savedMode)
               ? savedMode as String
-              : savedMode == null && stored['vsyncEnabled'] == false
-              ? 'adaptive'
               : 'stable',
         if (!useGlobalSettings)
           'quickChatVolume': _volume(stored['quickChatVolume']),
