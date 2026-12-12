@@ -34,7 +34,7 @@ Windows 网页纹理使用 Flutter 实际选中的图形适配器。构建时对
 
 移除兼容设置前，先在曾出现问题的机器上验证默认渲染：启动、连续拖动四边一分钟、最小化恢复及横竖窗口往返均持续出图。SDK 升级按锁定版本独立验收。
 
-移动布局已有 Windows 控件与截图回归。Android th10 已接入同 App 的独立游戏进程，正在核对实机触控与 Web 外观。[Android 宿主](../common/android/README.md) | [平台配置](docs/platforms.md)
+Windows 和 Linux 启动已安装的游戏程序，Android 在同一 App 的独立进程加载运行库。可用模式取决于安装内容。[平台与验收](docs/platforms.md) | [Android 宿主](../common/android/README.md)
 
 在 Windows 预览包解压目录运行 `./touhouonline.exe 'https://touhouonline.com/?game=th07'`，可直接打开作品详情。已安装的 Android 应用可接收 `touhouonline://open/?game=th07`。 [地址与返回规格](docs/library.md#作品链接)
 

@@ -1,14 +1,16 @@
 # 平台启动与原生边界
 
-所有平台运行同一个 `lib/main.dart`，共用页面、账号、导航和作品目录。平台目录承接 Flutter 引擎、插件注册与系统配置。Android th10 通过同 App 的独立进程运行，其他入口仍提示运行时不可用。
+启动器共用 `lib/main.dart`、账号、导航与作品目录。当前游戏宿主覆盖 Windows、Linux 和 Android。其他平台仅列工程准备情况。
+
+桌面程序从启动器旁的 `native-runtime/<产品>/bin` 载入，联机包另核对房间版本。Android 从同一 App 的独立进程加载，默认包只含 th10。五库测试包包含 th08、th09、th10、th10mp、th11，构建结果与公开发布分开记录。[验收明细](../../docs/architecture/native-platforms-details.md)
 
 | 编号 | 平台 | 已配置 | 尚需验收 |
 | --- | --- | --- | --- |
-| PLAT-01 | Windows | 既有原生窗口、插件注册、程序图标和启动参数。 | 拖动、边缘缩放和 Snap 操作；当前 Release 与实际入口记录见[窗口验收](library.md#桌面窗口)。 |
+| PLAT-01 | Windows | x64 本地包通过 Flutter 启动服务打开 th08、th09、th10、th11 单人窗口并正常返回。th09、th10mp 已验本机双人开局、发言及异常回房。 | 最新跨网实战和设备音频另验。[窗口验收](library.md#桌面窗口) |
 | PLAT-02 | macOS | 官方 Runner、macOS 12 起的工程配置、联网和用户选取文件读写权限、项目图标。会话使用本应用的系统钥匙串。 | 在 Mac 编译、登录恢复、文件选择、窗口按钮、输入法、签名与公证。 |
-| PLAT-03 | Linux | 官方 GTK Runner、启动参数、桌面入口、图标及 WPE WebKit 账号容器注册。 | Linux 编译和分发依赖、账号网页、桌面入口、钥匙串、文件选择、音频和窗口行为。 |
+| PLAT-03 | Linux | GTK Runner、WPE WebKit 账号容器与共用桌面启动服务已接线。 | 在 Linux 编译并验证分发依赖、账号、文件选择、实际启动、音频与回房。 |
 | PLAT-04 | iOS | 官方 Runner 与 SceneDelegate、iOS 15 起的工程配置、钥匙串权限和 `touhouonline` 链接、项目图标。 | 在 Mac 编译，iPhone/iPad 的冷启动、返回手势、安全区、旋转、键盘和系统选择器。 |
-| PLAT-05 | Android 与 Chromebook | th10 arm64 正式构建已通过，Android 11 已从启动器导入资源并进入游戏。目标为 arm64、x64。 | 完整触控、回收恢复与性能回归中。x64 和 Chromebook 需实测。Linux 容器另按 Linux 项验收。 |
+| PLAT-05 | Android 与 Chromebook | arm64、x64 五库测试包已验包。Android 11 已验证 th11 导入、进入一面、切后台恢复和退出。 | th11 帧时、最新包回归和 x64 设备待验。Chromebook 的 Linux 容器按 Linux 验收。 |
 | PLAT-06 | 鸿蒙 | 暂缓独立平台接入。 | 需要恢复此平台工作时，先核对 Flutter 发行版和所有原生插件。 |
 
 macOS、Linux 与 iOS 目录来自 Flutter 3.50.1 官方模板，本轮只核对这些平台的工程配置与 Dart 回归。[添加桌面平台](https://docs.flutter.dev/platform-integration/desktop#add-desktop-support-to-an-existing-flutter-app)

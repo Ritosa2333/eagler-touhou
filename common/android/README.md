@@ -22,7 +22,7 @@ SDL_ttf、FreeType 和 HarfBuzz 共用一份动态库。ImGui 通过这份库访
 
 Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。默认交换间隔为 `1`，同步交换负责节拍，宿主跳过软件限帧。实际刷新率和显示间隔由设备采样验收。[平台约定](../../docs/adaptation/presentation.md#原生画面提交)
 
-手动关闭同步时，th08、th10 和 th10mp 使用共用调度器，按合成期限安排绘制。设备不支持时回退到软件计时。th09 在逻辑步进时结合回滚进度计算等待，避免叠加第二次等待。请求高刷只改变系统显示偏好，th09 的实验性中间帧仍默认关闭。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
+手动关闭同步时，th08、th10、th10mp 和 th11 使用共用调度器，按合成期限安排绘制。设备不支持时回退到软件计时。th09 在逻辑步进时结合回滚进度计算等待，避免叠加第二次等待。请求高刷只改变系统显示偏好，th09 的实验性中间帧仍默认关闭。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
 
 触控复用现有 ImGui 1.82 与独立字体图集。用 `node launcher/scripts/sync-native-touch.mjs` 同步文案，用 `node launcher/scripts/sync-touch-utility-icons.mjs` 从 Lucide SVG 更新原生旋转与设置图标。字体见[生成说明](../../native/assets/fonts/README.md)。
 
