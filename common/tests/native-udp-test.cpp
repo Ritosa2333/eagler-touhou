@@ -56,6 +56,35 @@ static void registeredPair(bool predicted)
     assert(!host.UsesSwarm() && !guest.UsesSwarm());
 }
 
+static void silentRendezvous()
+{
+    const auto sink = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
+    ENetAddress server{};
+    assert(sink != ENET_SOCKET_NULL && enet_address_set_host_ip(&server, "127.0.0.1") == 0);
+    assert(enet_socket_bind(sink, &server) == 0 && enet_socket_get_address(sink, &server) == 0);
+    const auto address = "127.0.0.1:" + std::to_string(server.port);
+    const Netplay::NativeUdpSwarmGrant grant{address, 14, address};
+    Netplay::NativeUdpPunchConfig config{address, "123456", "127.0.0.1:1", {}, "A"};
+    NativeUdpTransport direct(true, config, "mock", 123);
+    config.swarm = grant;
+    NativeUdpTransport fallback(true, config, "mock", 123);
+    assert(!fallback.UsesSwarm() && !direct.Failed());
+    const auto deadline = std::chrono::steady_clock::now() + 8s;
+    while ((!direct.Failed() || !fallback.UsesSwarm()) && std::chrono::steady_clock::now() < deadline) {
+        direct.Pump();
+        fallback.Pump();
+        std::this_thread::sleep_for(2ms);
+    }
+    assert(direct.Failed() && !direct.IsOpen() && !direct.UsesSwarm());
+    assert(fallback.UsesSwarm() && !fallback.Failed() && !fallback.IsOpen());
+    // An invalid grant must not publish a partly initialized relay or block a retry.
+    direct.FallBackToSwarm({address, 14, "invalid"});
+    assert(direct.Failed() && !direct.UsesSwarm());
+    direct.FallBackToSwarm(grant);
+    assert(!direct.Failed() && direct.UsesSwarm() && !direct.IsOpen());
+    enet_socket_destroy(sink);
+}
+
 int main()
 {
     const std::uint32_t run = 8675309;
@@ -105,4 +134,5 @@ int main()
     assert(!reopened.IsOpen() && !reopened.Failed());
     registeredPair(false);
     registeredPair(true);
+    silentRendezvous();
 }

@@ -464,11 +464,12 @@ void NativeUdpTransport::UseSwarm()
         enet_host_destroy(socket_.release());
         socket_.reset(host);
         peer_ = nullptr;
-        swarm_ = std::make_unique<Swarm>();
+        auto candidate = std::make_unique<Swarm>();
         auto grant = std::exchange(standbySwarm_, std::nullopt);
-        swarm_->Open(*grant, host->address);
-        punchPeerAddress_ = swarm_->local.host;
-        punchPeerPort_ = swarm_->local.port;
+        candidate->Open(*grant, host->address);
+        punchPeerAddress_ = candidate->local.host;
+        punchPeerPort_ = candidate->local.port;
+        swarm_ = std::move(candidate);
     } catch (const std::exception &e) {
         error_ = e.what();
     }
