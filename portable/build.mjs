@@ -56,7 +56,7 @@ sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp'
 if(multiplayer){
  common.push('-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_ENABLE_NETPLAY=1','-I'+resolve(root,'cpp/multiplayer'),'-I'+resolve(netplayRoot,'include'));
  sources.push(...readdirSync(resolve(root,'cpp/multiplayer')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/multiplayer/'+n));
- sources.push(...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel','InputReplay','RollbackJournal','BrowserPeerTransport','WebSocketTransport'].map(n=>relative(root,resolve(netplayRoot,'src/netplay',n+'.cpp')).replaceAll('\\','/')));
+ sources.push(relative(root,resolve(netplayRoot,'platform/web/netplay/BrowserPeerTransport.cpp')).replaceAll('\\','/'),...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel','InputReplay','RollbackJournal'].map(n=>relative(root,resolve(netplayRoot,'core/netplay',n+'.cpp')).replaceAll('\\','/')));
  common.push(...hud.flags);
  sources.push(...hud.sources);
 }

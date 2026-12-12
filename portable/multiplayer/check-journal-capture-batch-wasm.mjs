@@ -33,11 +33,12 @@ const loader = resolve(buildDir, 'journal-capture-batch-probe.mjs');
 const wasmPath = loader.replace(/\.mjs$/, '.wasm');
 const common = resolve(root, 'third_party/eagler-common');
 const probe = resolve(root, 'tests/rollback-journal-capture-batch-wasm-probe.cpp');
-const journal = resolve(common, 'src/netplay/RollbackJournal.cpp');
+const journal = resolve(common, 'core/netplay/RollbackJournal.cpp');
 const sourcePaths = [
   fileURLToPath(import.meta.url), probe,
   resolve(root, 'tests/rollback-journal-capture-batch-test.cpp'),
   journal, resolve(common, 'include/eagler/netplay/RollbackJournal.hpp'),
+  resolve(common, 'platform/JournalMemory.hpp'), resolve(common, 'platform/web/netplay/JournalCopy.inc'),
 ];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const normalized = path => relative(root, path).replaceAll('\\', '/');

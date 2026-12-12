@@ -162,7 +162,7 @@ const platformNames=['AnimationResources','TransitionResources','Textures','File
 const sharedSources=[
     ...gameNames.map(name=>'web/cpp/game/'+name+'.cpp'),
     ...platformNames.map(name=>'web/cpp/platform/'+name+'.cpp'),
-    '../../common/src/netplay/RollbackJournal.cpp',
+    '../../common/core/netplay/RollbackJournal.cpp',
     'tests/live-motion-disabled-stub.cpp'
 ];
 const units=[

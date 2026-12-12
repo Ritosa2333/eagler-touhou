@@ -124,7 +124,7 @@ const linkFlags=['--target=wasm32-wasip1','-Wl,-z,stack-size=1048576'];
 const testSource=resolve(root,'tests/callback-rollback-test.cpp');
 const units=[
     {name:'shared-update-chain',source:resolve(root,'web/cpp/game/UpdateChain.cpp'),flags:baseFlags},
-    {name:'shared-journal',source:resolve(root,'../../common/src/netplay/RollbackJournal.cpp'),flags:baseFlags},
+    {name:'shared-journal',source:resolve(root,'../../common/core/netplay/RollbackJournal.cpp'),flags:baseFlags},
     {name:'candidate-test',source:testSource,flags:[...baseFlags,'-I',platform]},
     {name:'candidate-callbacks',source:resolve(platform,'Callbacks.cpp'),flags:[...baseFlags,'-I',platform]},
     {name:'legacy-test',source:testSource,flags:[...baseFlags,'-DTH10_CALLBACK_ROLLBACK_LEGACY=1','-I',legacy,'-I',platform]},

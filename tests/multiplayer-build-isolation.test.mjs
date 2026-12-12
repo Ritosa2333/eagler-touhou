@@ -28,10 +28,13 @@ test('multiplayer build has its own output, macros and pinned shared implementat
   assert(mp.flags.includes('-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1'));
   assert(mp.flags.includes('-DTH_ENABLE_NETPLAY=1'));
   for (const component of ['NetplayCore', 'NetplayProtocol', 'NetplaySession',
-    'RollbackJournal', 'BrowserPeerTransport', 'WebSocketTransport']) {
-    const source = resolve(root,'../../common/src/netplay',component+'.cpp');
+    'RollbackJournal']) {
+    const source = resolve(root,'../../common/core/netplay',component+'.cpp');
     assert.equal(mp.sources.filter(item => resolve(root,'web',item) === source).length, 1, component);
   }
+  const transport = resolve(root,'../../common/platform/web/netplay/BrowserPeerTransport.cpp');
+  assert.equal(mp.sources.filter(item => resolve(root,'web',item) === transport).length, 1);
+  assert(!mp.sources.some(item => item.endsWith('/WebSocketTransport.cpp')));
   assert(mp.linkFlags.includes('-lwebsocket'));
 });
 

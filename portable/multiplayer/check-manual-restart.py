@@ -309,7 +309,7 @@ class ManualRestart:
         self.report['lateTerminalAck'] = {
             'source': saved, 'receiverBeforeSend': target, 'release': released,
             'provenance': 'SessionChannel retirement-cache wire shape plus native retired/pending generation pump',
-            'classificationSource': 'third_party/eagler-common/src/netplay/SessionChannel.cpp: Retire / SendRetired'}
+            'classificationSource': 'third_party/eagler-common/core/netplay/SessionChannel.cpp: Retire / SendRetired'}
         self.injected = True
         print('manual-restart: saved retired ACK sent over real RTC during new calibration', flush=True)
 
