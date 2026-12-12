@@ -1,4 +1,9 @@
 #include "BinaryReader.hpp"
+#ifdef TH12_NATIVE_THCRAP
+#include "WebLanguagePack.hpp"
+#include "ExeTables.hpp"
+#include "TitleScenes.hpp"
+#endif
 #include <unordered_map>
 namespace th12host {
 namespace {
@@ -25,9 +30,54 @@ std::u32string decode_utf8(const std::string& text){
     }
     return out;
 }
+#ifdef TH12_NATIVE_THCRAP
+static std::unordered_map<std::string,std::vector<u8>> patched_messages;
+static std::unordered_map<std::string,WebLanguagePack::Texture> web_textures;
+
+const WebLanguagePack::Texture* localized_texture(const std::string& name){
+    const auto it=web_textures.find(name);
+    return it==web_textures.end()?nullptr:&it->second;
+}
+
+const std::vector<u8>* localized_resource(const std::string& name){
+    const auto it=patched_messages.find(name);
+    return it==patched_messages.end()?nullptr:&it->second;
+}
+
+void load_web_language(Archive& archive,ExeTables& exe,std::vector<MusicTrackInfo>& tracks){
+    const auto path=host::paths().language_file("overlay.json");
+    if(!host::exists(path))return;
+    try{
+        std::vector<u8> bytes;
+        if(!host::read_file(path,bytes,8*1024*1024))throw std::runtime_error("Cannot read overlay.json");
+        WebLanguagePack pack;
+        auto localized_tracks=tracks;
+        pack.read(bytes,archive,localized_tracks);
+        tracks=std::move(localized_tracks);
+        web_textures=std::move(pack.textures);
+        if(!pack.warning.empty()){
+            exe.music_warning=std::move(pack.warning);
+            exe.warning_utf8=true;
+        }
+        translations.clear();messages.clear();
+        translations[""]=std::move(pack.strings);
+        dialogues=std::move(pack.dialogue);
+        patched_messages=std::move(pack.messages);
+        translation_context("");
+        host::log("localization: %zu strings, %zu patched messages",global->size(),patched_messages.size());
+    }catch(const std::exception& e){
+        host::log("Ignoring invalid th12 language pack: %s",e.what());
+    }
+}
+#endif
 void load_translations(){
+#ifdef TH12_NATIVE_THCRAP
+    patched_messages.clear();web_textures.clear();
+#endif
     translations.clear();dialogues.clear();messages.clear();context.clear();scoped=global=nullptr;scoped_dialogue=nullptr;scoped_message=nullptr;std::vector<u8> bytes;
-    if(!host::read_file(host::paths().data_file("native-translations.bin"),bytes,16*1024*1024))return;
+    const auto& paths=host::paths();
+    if(!host::read_file(paths.language_file("native-translations.bin"),bytes,16*1024*1024)&&
+       !host::read_file(paths.data_file("native-translations.bin"),bytes,16*1024*1024))return;
     try{const bool extended=bytes.size()>=8&&!std::memcmp(bytes.data(),"TH12LOC2",8);
         BinaryReader r(bytes);r.magic(extended?"TH12LOC2":"TH12LOC1",8);const u32 count=r.word();if(count>100000)throw std::runtime_error("Too many translated strings");
         for(u32 i=0;i<count;++i){const auto scope=r.text();const auto original=decode_utf8(r.text());const auto replacement=decode_utf8(r.text());translations[scope][original]=replacement;}
@@ -49,6 +99,7 @@ void load_translations(){
         }
         if(!r.ended())throw std::runtime_error("Trailing translation data");
         translation_context("");
+        host::log("localization: loaded %u translated strings",count);
     }catch(const std::exception& e){translations.clear();dialogues.clear();messages.clear();scoped=global=nullptr;scoped_dialogue=nullptr;scoped_message=nullptr;host::log("localization: %s",e.what());}
 }
 void translation_context(const std::string& resource){
