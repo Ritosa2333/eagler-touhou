@@ -1,4 +1,5 @@
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/replay/Workspace.hpp>
 #include "Host.hpp"
 #include "Renderer.hpp"
 #include "PlatformHost.hpp"
@@ -80,7 +81,7 @@ struct Options {
     fs::path room;
 #endif
     std::string music="ogg";
-    unsigned stage=0;
+    std::optional<unsigned> stage;
     bool uncapped=false;
     bool limit_presentation=false;
     bool practice=true;
@@ -209,7 +210,7 @@ bool parse(int argc,char** argv){
 #endif
         else if(name=="--stage"){
             const auto end=value.data()+value.size();
-            const auto number=std::from_chars(value.data(),end,options.stage);
+            const auto number=std::from_chars(value.data(),end,options.stage.emplace());
             if(number.ec!=std::errc{}||number.ptr!=end||options.stage>8)return false;
         }else if(name=="--music"&&(value=="ogg"||value=="none"
 #ifndef __ANDROID__
@@ -331,8 +332,9 @@ int run_replay(BrowserRuntime& runtime){
     constexpr const char* name="replay/desktop.rpy";
     ReplayPlayback replay;
     if(!data||size>128*1024*1024||!replay.load(static_cast<const u8*>(data.get()),u32(size))
-            ||!runtime.put(name,static_cast<const u8*>(data.get()),u32(size))
-            ||!runtime.app.begin_local_replay(name,i32(options.stage))){
+            ||!runtime.put(name,static_cast<const u8*>(data.get()),u32(size)))return 1;
+    const auto start_stage=eagler::replay::SelectStage(options.stage,0,8,[&](unsigned n){return replay.has_stage(n);});
+    if(!start_stage||!runtime.app.begin_local_replay(name,i32(*start_stage))){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot start the selected replay stage");
         return 1;
     }
@@ -344,9 +346,9 @@ int run_replay(BrowserRuntime& runtime){
 
     std::ofstream trace;
     if(!open_replay_trace(trace))return 1;
-    const unsigned expected_stages=replay.stage_mask()&(~0u<<options.stage);
+    const unsigned expected_stages=replay.stage_mask()&(~0u << *start_stage);
     u32 expected_score=0;
-    for(int i=8;i>=int(options.stage);--i){
+    for(int i=8;i>=int(*start_stage);--i){
         ReplayStage recorded;
         if(replay.snapshot(i,recorded)){expected_score=recorded.end_score;break;}
     }
@@ -424,7 +426,7 @@ int run_replay(BrowserRuntime& runtime){
 bool prepare_replay(BrowserRuntime& runtime){
     size_t size=0;
     std::unique_ptr<void,decltype(&SDL_free)> bytes(SDL_LoadFile(options.replay.u8string().c_str(),&size),SDL_free);
-    return bytes&&size<=64*1024*1024&&runtime.prepare_replay(static_cast<const u8*>(bytes.get()),u32(size),options.stage);
+    return bytes&&size<=64*1024*1024&&runtime.prepare_replay(static_cast<const u8*>(bytes.get()),u32(size),options.stage.value_or(0));
 }
 
 bool active_gameplay(const GameApplication& app){
