@@ -32,6 +32,54 @@ void main() {
     room: multiplayer && replay == null,
   );
 
+  test(
+    'Desktop music recovery matches the launch and retries a failed save',
+    () async {
+      final root = await Directory.systemTemp.createTemp('native-music-');
+      addTearDown(() => root.delete(recursive: true));
+      final file = File('${root.path}/.eagler-bgm.json');
+      final saved = <Map<String, Object>>[];
+      Future<int> recover() => DesktopGameSession.recoverMusic(
+        file,
+        75,
+        true,
+        (values) async => saved.add(values),
+      );
+
+      for (final invalid in [
+        '{"global":0,"initial":75,"bgmVolume":50}',
+        '{"global":1,"initial":70,"bgmVolume":50}',
+        '{"global":1,"initial":75,"bgmVolume":101}',
+        '{"global":1,"initial":75,"bgmVolume":75}',
+        '{"global":1',
+      ]) {
+        await file.writeAsString(invalid);
+        expect(await recover(), 75);
+        expect(await file.exists(), isFalse);
+      }
+      await file.writeAsBytes([0xff]);
+      expect(await recover(), 75);
+      expect(saved, isEmpty);
+
+      await file.writeAsString('{"global":1,"initial":75,"bgmVolume":0}');
+      await expectLater(
+        DesktopGameSession.recoverMusic(
+          file,
+          75,
+          true,
+          (_) async => throw StateError('save'),
+        ),
+        throwsStateError,
+      );
+      expect(await file.exists(), isTrue);
+      expect(await recover(), 0);
+      expect(saved, [
+        {'bgmVolume': 0},
+      ]);
+      expect(await file.exists(), isFalse);
+    },
+  );
+
   test('Packaged executables match the product and mode', () {
     for (final (id, mp, product, target) in [
       ('th08', false, 'th08', 'th08'),

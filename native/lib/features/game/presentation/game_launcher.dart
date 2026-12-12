@@ -191,6 +191,8 @@ class NativeGameRuntime implements GameLauncher {
         gamepads: pads,
         multiplayer: multiplayer,
         preferences: preferences.values,
+        useGlobalSettings: preferences.useGlobalSettings,
+        onPreferencesChanged: onPreferencesChanged,
         locale: language,
         replayPath: replayPath,
         roomStart: roomStart,

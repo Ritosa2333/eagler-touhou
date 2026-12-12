@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -66,6 +67,38 @@ class DesktopGameSession {
     }
   }
 
+  // Read only after a child has stopped, or before starting its replacement.
+  // The game publishes by rename so a crash cannot expose half a record.
+  @visibleForTesting
+  static Future<int> recoverMusic(
+    File receipt,
+    int baseline,
+    bool global,
+    Future<void> Function(Map<String, Object>) save,
+  ) async {
+    if (!await receipt.exists()) return baseline;
+    Object? data;
+    if (await receipt.length() <= 128) {
+      try {
+        data = jsonDecode(utf8.decode(await receipt.readAsBytes()));
+      } on FormatException {
+        // Discard an invalid record. A failed preference save stays retryable.
+      }
+    }
+    var current = baseline;
+    if (data is Map &&
+        data['global'] == (global ? 1 : 0) &&
+        data['initial'] == baseline) {
+      final value = data['bgmVolume'];
+      if (value is int && value >= 0 && value <= 100 && value != baseline) {
+        await save({'bgmVolume': value});
+        current = value;
+      }
+    }
+    await receipt.delete();
+    return current;
+  }
+
   Future<bool> launch({
     required Game game,
     required bool multiplayer,
@@ -75,6 +108,8 @@ class DesktopGameSession {
     required String locale,
     required String keyboard,
     required List<String> gamepads,
+    bool useGlobalSettings = true,
+    Future<void> Function(Map<String, Object>)? onPreferencesChanged,
     String? replayPath,
     Map<String, Object>? roomStart,
   }) async {
@@ -92,6 +127,16 @@ class DesktopGameSession {
         throw PlatformException(code: 'invalid_launch');
       }
       final saves = await Directory(userDataPath).create(recursive: true);
+      final receipt = File('${saves.path}/.eagler-bgm.json');
+      var music = preferences['bgmVolume'] as int? ?? 100;
+      if (onPreferencesChanged != null) {
+        music = await recoverMusic(
+          receipt,
+          music,
+          useGlobalSettings,
+          onPreferencesChanged,
+        );
+      }
       final process = await Process.start(
         entry.path,
         desktopGameArguments(
@@ -106,7 +151,9 @@ class DesktopGameSession {
         ),
         workingDirectory: saves.path,
         environment: {
-          'EAGLER_BGM_VOLUME': '${preferences['bgmVolume'] ?? 100}',
+          'EAGLER_BGM_VOLUME': '$music',
+          if (onPreferencesChanged != null)
+            'EAGLER_BGM_GLOBAL': useGlobalSettings ? '1' : '0',
           'EAGLER_SFX_VOLUME': '${preferences['sfxVolume'] ?? 100}',
           'EAGLER_KEYBOARD': keyboard,
           for (final (seat, binding) in gamepads.indexed)
@@ -117,12 +164,24 @@ class DesktopGameSession {
           },
         },
       );
+      Future<void> collectMusic() async {
+        if (onPreferencesChanged != null) {
+          await recoverMusic(
+            receipt,
+            music,
+            useGlobalSettings,
+            onPreferencesChanged,
+          );
+        }
+      }
+
       if (roomStart == null) {
         final output = process.stdout.drain<void>();
         final errors = process.stderr.drain<void>();
         await process.stdin.close();
         final code = await process.exitCode;
         await Future.wait([output, errors]);
+        await collectMusic();
         if (code != 0) {
           throw PlatformException(code: 'game_failed', details: code);
         }
@@ -176,6 +235,7 @@ class DesktopGameSession {
         process.stdin.close().then<void>((_) {}, onError: (Object _) {}),
       );
       await Future.wait<void>([read, stderr, inputEnded]);
+      await collectMusic();
       if (code != 0) {
         throw PlatformException(code: 'game_failed', details: code);
       }

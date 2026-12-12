@@ -11,6 +11,7 @@ struct GameControls {
     FireMode fire=FireMode::Toggle;
     bool responsiveDefaults=true;
     bool tracker=false;
+    void (*musicChanged)(int percent)=nullptr;
 };
 struct Controls {
     bool enabled=false,fire=true,focus=false,twoFinger=false,doubleTap=false;
@@ -20,6 +21,7 @@ struct Controls {
 };
 bool Configure(const char* path, GameControls game = {});
 bool Healthy();
+void SetMusicVolume(int percent);
 void SetReplayMode(bool replay);
 bool SetGameState(bool replayRules, bool practice, bool practiceOpen);
 void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*preview)(int music,int effects),void (*rotate)());

@@ -403,11 +403,20 @@ bool Configure(const char* path, GameControls game){
         state.opacity=Number(options,"touchControlOpacity",100,20,100)/100;
         state.restart=options.value("restartButtonEnabled",false);state.thprac=options.value("thpracTouchControlsEnabled",false);
         state.panels.locale=state.locale;
-        state.panels.changed=[](int music,int effects){if(state.preferences)state.preferences(music,effects,state.autoFire);};
-        if(state.preferences)state.preferences(state.panels.music,state.panels.effects,state.autoFire);
+        state.panels.changed=[](int music,int effects){
+            if(state.game.musicChanged)state.game.musicChanged(music);
+            if(state.preferences)state.preferences(music,effects,state.autoFire);
+        };
+        state.panels.changed(state.panels.music,state.panels.effects);
         state.configured=true;
         return true;
     }catch(const std::exception& error){Shutdown();SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Touch configuration: %s",error.what());return false;}
+}
+void SetMusicVolume(int percent){
+    if(!state.configured||state.panels.music==percent)return;
+    state.panels.Cancel();
+    state.panels.music=percent;
+    if(state.preferences)state.preferences(percent,state.panels.effects,state.autoFire);
 }
 void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){

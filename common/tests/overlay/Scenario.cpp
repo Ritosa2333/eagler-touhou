@@ -29,7 +29,7 @@ overlay::ChatComposer composer;
 ImVec2 sendButton;
 std::string sent;
 const char* pending;
-int previews, changes, musicLevel, effectsLevel;
+int previews, changes, musicLevel, effectsLevel, gameMusic;
 void preview(int music, int effects) {
     ++previews;
     musicLevel=music;
@@ -150,9 +150,21 @@ void exerciseSettings(ImGuiContext* previous) {
     finger(SDL_EVENT_FINGER_DOWN,6,820,134);
     frame(previous);
     check(musicLevel!=last,"volume drag");
+#ifndef PROBE_BASELINE
+    check(gameMusic==last,"preview leaves committed game music intact");
+#endif
     touch::Cancel();
     frame(previous);
     check(musicLevel==last && changes==2,"cancel volume");
+#ifndef PROBE_BASELINE
+    const auto effects=effectsLevel;
+    check(gameMusic==last,"cancel leaves game music intact");
+    touch::SetMusicVolume(0);
+    touch::SetMusicVolume(0);
+    check(musicLevel==0 && effectsLevel==effects && changes==3 && gameMusic==last,
+          "menu music reaches host once without echoing to game");
+    touch::SetMusicVolume(last);
+#endif
     settings(false);
     frame(previous);
     check(!touch::CapturesInput() && touch::KeyAllowed(SDL_SCANCODE_ESCAPE),"close touch settings");
@@ -256,7 +268,14 @@ void open(SDL_Window* owner, const char* layout, const char* font, bool merge) {
     routed=false;
     previews=changes=musicLevel=effectsLevel=0;
     sent.clear();
+#ifdef PROBE_BASELINE
     check(touch::Configure(layout),"touch");
+#else
+    touch::GameControls controls;
+    controls.musicChanged=[](int music){gameMusic=music;};
+    gameMusic=-1;
+    check(touch::Configure(layout,controls) && gameMusic>=0,"initial game music");
+#endif
     openPanel(font);
 }
 
