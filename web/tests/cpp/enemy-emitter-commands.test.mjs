@@ -2,6 +2,10 @@ import test from'node:test';import assert from'node:assert/strict';import{core,o
 test('TH11 emitter configuration commands preserve original parameters, rank thresholds and RNG order',async()=>{
  const c=await core(),m=await oracle(),fixture=c.enemy_fixture_create(),enemy=c.enemy_fixture_data(fixture,0),p=enemy+0x103c,w=c.enemy_fixture_data(fixture,2),cc=c.allocate(0x1024),ci=c.allocate(128),n=m.allocate(0x2678),q=n+0x103c,nc=m.allocate(0x1024),ni=m.allocate(128);
  m.u32(n,0x494074);m.u32(n+4,nc);m.u32(nc+4,ni);m.u32(nc+0x1014,n);new DataView(c.memory.buffer).setUint32(cc+4,ci,true);
+ // Keep the command fixture's arithmetic precision and run signed RNG at retail precision.
+ let callerPrecision;
+ m.hooks.push(m.cpu.hook_add(m.uc.HOOK_CODE,()=>{callerPrecision=m.reg('FPCW');m.reg('FPCW',0x007f);},null,0x458dd0,0x458dd0));
+ m.hooks.push(m.cpu.hook_add(m.uc.HOOK_CODE,()=>m.reg('FPCW',callerPrecision),null,0x458df9,0x458df9));
  const specs=new Map([[0x190,[]],[0x192,[]],[0x193,[1,2]],[0x194,[1,2]],[0x195,[1,2]],[0x196,[]],[0x197,[]],[0x198,[]],[0x199,[6,7]],[0x19b,[]],[0x1a6,[1,2,3,4,5,6]],[0x1a7,[1,2,3,4,5,6,7,8,9,10]],[0x1a8,[1,2,3,4]],[0x1a9,[]],[0x1aa,[]],[0x1ab,[]],[0x1b3,[1,2,3,4,5,6,7,8]],[0x1b4,[]],[0x1b5,[1,2]],[0x1b6,[1]],[0x1b7,[1,2]]]);
  const ranks=[-2147483648,-1024,-601,-600,-599,-513,-512,-511,-201,-200,-199,0,199,200,201,511,512,513,599,600,601,1024,2147483647];let checks=0,seed=75131;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
  try{for(const[op,floats]of specs)for(let example=0;example<432;++example){

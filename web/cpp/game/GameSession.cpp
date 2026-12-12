@@ -390,6 +390,12 @@ bool GameSession::open_title(GameResources& data,bool first,TitleScreen screen){
     return true;
 }
 
+void GameSession::skip_draw(){
+    if(!battle_attached||!battle||state.phase==GameSessionPhase::finished)return;
+    if(battle->stage&&(!battle->transitioning||battle->transition_started))
+        battle->stage->advance_fade_without_draw(battle->fades);
+    if(battle->outgoing_stage)battle->outgoing_stage->advance_fade_without_draw(battle->fades);
+}
 bool GameSession::draw(AnmRenderer& renderer,AsciiText* overlay) {
     const bool presenting=high_refresh::interpolating();
     if(presenting)compositor.begin_presentation(high_refresh::alpha);

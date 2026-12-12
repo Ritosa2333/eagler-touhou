@@ -12,7 +12,6 @@
 #include <eagler/presentation/SdlGameViewport.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
-#include <eagler/presentation/AndroidPresentMonitor.hpp>
 #endif
 #endif
 #include <algorithm>
@@ -150,10 +149,10 @@ void Renderer::uniform(int i,int n,const float* p){auto& u=program->uniforms[i];
 void Renderer::integer(int i,int n){auto& u=program->uniforms[i];if(u.location<0)return;float f=float(n);if(u.count==1&&u.value[0]==f)return;u.count=1;u.value[0]=f;glUniform1i(u.location,n);}
 u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 minimum){
  glBindBuffer(target,s.id);stats.vertexUploadBytes+=count;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
  // Replace the backing store for each submitted batch. Updating successive
  // subranges while previous draws still reference the store stalls some mobile
- // WebGL drivers. Draw order, vertex bytes and simulation are unchanged.
+ // GL drivers.
  glBufferData(target,count,bytes,GL_STREAM_DRAW);stats.bufferReplacements++;return 0;
 #else
  u32 offset=(s.used+3)&~3u;
@@ -330,16 +329,13 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
      GL_COLOR_BUFFER_BIT,GL_NEAREST);
  drawState=DrawStateCache{};
 #ifdef EAGLER_NATIVE_TOUCH
- static eagler::presentation::AndroidPresentMonitor monitor;
- monitor.before_swap(window,eagler::touch::DisplayTimingVisible());
- const auto& timing=monitor.snapshot();
- eagler::touch::SetDisplayTiming(true,timing.supported,timing.ready,double(timing.interval)/1.e6,
-     double(timing.peak)/1.e6,unsigned(timing.long_intervals));
- eagler::touch::Render(window);
+ const bool presented=eagler::touch::Present(window);
  // The shared UI uses its own program, vertex array and texture bindings.
  currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#else
+ const bool presented=SDL_GL_SwapWindow(window);
 #endif
- if(!SDL_GL_SwapWindow(window)){
+ if(!presented){
   failure=SDL_GetError();
   return false;
  }

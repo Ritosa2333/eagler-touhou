@@ -8,7 +8,12 @@ float easing(float elapsed,i32 duration,InterpolationMode mode) noexcept {
     case InterpolationMode::Accelerate2:return float(t*t);
     case InterpolationMode::Accelerate3:return float(t*t*t);
     case InterpolationMode::Accelerate4:return float(t*t*t*t);
-    case InterpolationMode::Decelerate2:t=1-t;return float(1-t*t);
+    case InterpolationMode::Decelerate2:{
+        // Retail x87 rounds the subtraction and square to single precision.
+        const float remaining=float(1-t);
+        const float squared=float(double(remaining)*remaining);
+        return float(1.0-double(squared));
+    }
     case InterpolationMode::Decelerate3:t=1-t;return float(1-t*t*t);
     case InterpolationMode::Decelerate4:t=1-t;return float(1-t*t*t*t);
     case InterpolationMode::Smooth2:t=float(t*2);if(t<1)return float(t*t*0.5);t=2-t;return float((2-t*t)*0.5);

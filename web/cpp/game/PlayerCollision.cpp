@@ -24,18 +24,22 @@ PlayerCollisionResult PlayerCollision::circle(Vec2 p,float r)const noexcept{
     const double reach=double(radius)+graze;
     return {reach*reach+squared>distance?CollisionKind::Graze:CollisionKind::None,false};
 }
-PlayerCollisionResult PlayerCollision::laser(Vec2 p,Vec2 half,float angle,float width,float length,bool probe)const noexcept{
+PlayerCollisionResult PlayerCollision::laser(Vec2 p,Vec2 half,float angle,float width,float length,LaserCollisionMode mode)const noexcept{
     const float dx=float(double(position.x)-p.x),dy=float(double(position.y)-p.y);
     const float sine=float(std::sin(-double(angle))),cosine=float(std::cos(-double(angle)));
     const float x=float(double(dx)*cosine-double(sine)*dy),y=float(double(dx)*sine+double(dy)*cosine);
+    // Enemy arc segments are centered on their origin. Regular lasers extend from it.
+    const bool centered=mode==LaserCollisionMode::EnemyArc;
+    const double end=centered?double(length)*.5:double(length);
+    const double start=centered?-end:0;
     const auto intersects=[&](float scale){
         const float hx=float(double(half.x)*scale),hy=float(double(half.y)*scale);
         const float left=float(double(x)-hx),right=float(double(x)+hx),top=float(double(y)-hy),bottom=float(double(y)+hy);
-        return left<=length&&top<=double(width)*.5&&right>=0&&bottom>=-double(width)*.5;
+        return left<=end&&top<=double(width)*.5&&right>=start&&bottom>=-double(width)*.5;
     };
     if(!intersects(16))return {};
     if(!intersects(1))return {CollisionKind::Graze,false};
-    if(probe)return {CollisionKind::Hit,false};
+    if(mode==LaserCollisionMode::Warning)return {CollisionKind::Hit,false};
     if(invincibility_frames>0)return {};
     return hit();
 }

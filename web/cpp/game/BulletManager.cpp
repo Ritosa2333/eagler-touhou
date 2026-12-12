@@ -12,6 +12,16 @@ i32 sprite_callback(AnmVm& vm,i32 frame){
 bool outside(const Vec3& p,double half_width,double half_height,double top){
     return !(double(p.x)+half_width>-192&&double(p.x)-half_width<192&&double(p.y)+half_height>top&&double(p.y)-half_height<448);
 }
+bool within_cancel_radius(const BulletState& bullet,const Vec3& center,float radius){
+    // The original game runs the x87 cancellation checks at single precision.
+    // Round both products before adding them so edge bullets cancel on the same tick.
+    const float dx=float(double(bullet.position.x)-center.x),dy=float(double(bullet.position.y)-center.y);
+    const float x_squared=float(double(dx)*dx),y_squared=float(double(dy)*dy);
+    const float distance_squared=float(double(x_squared)+y_squared);
+    const float reach=float(double(bullet.hitbox.x)*.5+radius);
+    const float radius_squared=float(double(reach)*reach);
+    return !(distance_squared>radius_squared);
+}
 void move(BulletState& b,float rate,bool half){
     const auto step=[&](float v){const float delta=float(double(v)*rate);return half?float(double(delta)*.5):delta;};
     b.position.x=float(double(b.position.x)+step(b.velocity.x));b.position.y=float(double(b.position.y)+step(b.velocity.y));b.position.z=float(double(b.position.z)+step(b.velocity.z));
@@ -97,9 +107,7 @@ bool BulletManager::cancel_circle(const Vec3& center,float radius,bool reward,bo
     if(context.protected_spell())radius=float(double(radius)/3);
     for(u32 i=0;i<capacity;++i){auto& b=storage[i];
         if(!b.state||b.state==3||(skip_delayed&&b.collision_delay))continue;
-        const float dx=float(double(b.position.x)-center.x),dy=float(double(b.position.y)-center.y);
-        const float r=float(double(b.hitbox.x)*.5+radius),distance=float(double(dx)*dx+double(dy)*dy);
-        if(!(double(distance)>double(r)*r)){
+        if(within_cancel_radius(b,center,radius)){
             if(!cancel(b))return false;
             if(reward&&!outside(b.position,2,2,0)&&!world.cancel_reward(b.position))return false;
         }
@@ -111,9 +119,7 @@ bool BulletManager::convert_circle(const Vec3& center,float radius,bool reward,c
     if(context.protected_spell())radius=float(double(radius)/3);
     for(u32 i=0;i<capacity;++i){auto& b=storage[i];
         if(!b.state||b.state==3||b.collision_delay)continue;
-        const float dx=float(double(b.position.x)-center.x),dy=float(double(b.position.y)-center.y);
-        const float r=float(double(b.hitbox.x)*.5+radius),distance=float(double(dx)*dx+double(dy)*dy);
-        if(!(double(distance)>double(r)*r)){
+        if(within_cancel_radius(b,center,radius)){
             if(!cancel(b))return false;
             if(!outside(b.position,2,2,0)){
                 const float angle=normalize_angle(float(double(b.angle)+3.1415927410125732421875));

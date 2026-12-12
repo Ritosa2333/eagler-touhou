@@ -7,7 +7,13 @@ namespace {
 constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;
 Vec3 screen(Vec3 p){return {float((double(p.x)+32)+192),float(double(p.y)+16),p.z};}
 template<class F>void family(AnmVm* vm,F f){if(!vm)return;f(*vm);if(!vm->child.previous)for(auto* n=vm->child.next;n;n=n->next)f(*n->value);}
-float angle_delta(float target,float current){const double d=double(target)-current;if(d>=pi)return float(double(target)-(double(current)+tau));if(-d>pi)return float(double(target)-(double(current)-tau));return float(d);}
+float angle_delta(float target,float current){
+    // The retail steering callback compares the rounded delta and preserves the sign at pi.
+    const float delta=float(double(target)-current);
+    if(delta>pi)return float(double(target)-float(double(current)+tau));
+    if(delta< -pi)return float(double(target)-float(double(current)-tau));
+    return delta;
+}
 bool outside(Vec3 p,float x,float y){return double(p.x)+x<=-192||double(p.x)-x>=192||double(p.y)+y<=0||double(p.y)-y>=448;}
 }
 ShotManager::ShotManager(ShtResource& s,AnmResource& a,AnmManager& m,ShotWorld& w,u16 file):resource(s),animation_resource(a),animations(m),world(w),file_id(file){schedule.timer.set(-1,&m.rate);}
@@ -29,7 +35,12 @@ bool ShotManager::on_spawn(ShotState& s,i32){
         if(s.target&&std::abs(s.target->state.current.position.x)>224)s.target=nullptr;
         return true;
     case ShotSpawn::OptionRotation:{const i32 option=s.spec->option;if(option<1||option>8)return false;auto* a=animations.find(player.options[option-1].animation);if(!a)return false;s.movement.angle=normalize_angle(a->floats[0]);return true;}
-    case ShotSpawn::RandomAcceleration:s.acceleration=float(double(animations.script_rng.signed_unit())*0.0020000000949949026);return true;
+    case ShotSpawn::RandomAcceleration:{
+        // The retail callback rounds the scaled RNG value before subtracting one.
+        const float random=float(double(animations.script_rng.unit())*2-1);
+        s.acceleration=float(double(random)*0.0020000000949949026);
+        return true;
+    }
     }return false;
 }
 i32 ShotManager::spawn(const ShotSpec& spec,i32 firing_frame,const Vec3& origin){
@@ -44,8 +55,11 @@ i32 ShotManager::spawn(const ShotSpec& spec,i32 firing_frame,const Vec3& origin)
     if(spec.angle>=1000&&spec.option){const float random=animations.script_rng.signed_unit();s.movement.angle=normalize_angle(float((double(random)*pi/12)+player.options[spec.option-1].angle));s.movement.speed=float(double(animations.script_rng.signed_unit())*2+spec.speed);}
     else s.movement.angle=normalize_angle(spec.angle>=995&&spec.option?player.options[spec.option-1].angle:spec.angle);
     s.movement.update_velocity();
-    s.movement.position.x=float(double(spec.offset.x)-s.movement.velocity.x+s.movement.position.x);
-    s.movement.position.y=float(double(spec.offset.y)-s.movement.velocity.y+s.movement.position.y);
+    // Retail rounds the offset subtraction before adding it to the shot origin.
+    const Vec2 offset{float(double(spec.offset.x)-s.movement.velocity.x),
+                      float(double(spec.offset.y)-s.movement.velocity.y)};
+    s.movement.position.x=float(double(s.movement.position.x)+offset.x);
+    s.movement.position.y=float(double(s.movement.position.y)+offset.y);
     auto* vm=animations.create(animation_resource,i32(spec.animation)+5,file_id,22);if(!vm){last_error=2;return -2;}s.animation=vm->id;
     if(vm->flags&0x8000000){vm->rotation.z=spec.angle;vm->flags|=4;}
     s.extra_animation=0;if(!on_spawn(s,firing_frame)){last_error=3;return -2;}
@@ -102,12 +116,16 @@ bool ShotManager::on_update(ShotState& s){
         if(s.timer.current>=120){erase(s.animation);s.animation=0;}
         return true;
     }
-    case ShotUpdate::Accelerating:
+    case ShotUpdate::Accelerating:{
         if(s.state==2)return true;
         v.velocity.y=float(double(v.velocity.y)-(player.special_active?0.6000000238418579:0.3799999952316284));
         v.velocity.x=float(double(v.velocity.x)+s.acceleration);
         v.angle=normalize_angle(float(std::atan2(double(v.velocity.y),double(v.velocity.x))));
-        v.speed=float(std::sqrt(double(float(double(v.velocity.x)*v.velocity.x+double(v.velocity.y)*v.velocity.y))));return true;
+        // Each product is rounded to single precision before the sum on x87.
+        const float horizontal_squared=float(double(v.velocity.x)*v.velocity.x);
+        const float vertical_squared=float(double(v.velocity.y)*v.velocity.y);
+        v.speed=std::sqrt(float(double(horizontal_squared)+vertical_squared));return true;
+    }
     case ShotUpdate::Attached:{
         const i32 n=s.spec->option;if(n<1||n>8)return false;const auto& o=player.options[n-1];
         v.position={float(double(o.x)/128),float(double(o.y)/128),0};
