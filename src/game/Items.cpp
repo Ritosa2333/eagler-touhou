@@ -1,7 +1,9 @@
 #include "Items.hpp"
 #include "Practice.hpp"
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <limits>
 
 namespace th12::item_system {
 float add(float a, float b) {
@@ -343,7 +345,7 @@ void Manager::tick(const FrameView& frame, const EventSink& sink) {
     }
     if (p.state != 2 && e.state != State::CollectedAbove && e.state != State::CollectedNear &&
         e.state != State::Token && e.state != State::Absorbing && e.state != State::Aggregate &&
-        dx < p.nearHalfWidth && dy < p.nearHalfHeight) {
+        dx <= p.nearHalfWidth && dy <= p.nearHalfHeight) {
       e.state = State::CollectedNear;
       e.attractionSpeed = float(double(p.attractionSpeed) / 3);
     }
@@ -478,16 +480,25 @@ RewardDelta collectOrdinary(ResourceState& r, const Entity& item, const PlayerVi
   return difference(before, r);
 }
 
+int aggregateDisplayedScore(int pointValue, int kind, int bucketA, int bucketB, float multiplier) {
+  const int weightedBucket = kind == 1 ? bucketA : bucketB;
+  const auto base = std::bit_cast<int32_t>(uint32_t(pointValue) * uint32_t(weightedBucket));
+  // Retail rounds the x87 product to single precision before converting to an integer.
+  const float weighted = float(double(base) * multiplier);
+  const auto score = weighted >= -0x1p31f && weighted < 0x1p31f
+                         ? int32_t(weighted)
+                         : std::numeric_limits<int32_t>::min();
+  if (kind != 1)
+    return score;
+  return std::bit_cast<int32_t>(uint32_t(score) + uint32_t(pointValue) * uint32_t(bucketB));
+}
+
 RewardDelta collectAggregate(ResourceState& r, const Entity& item) {
   const ResourceState before = r;
   for (int i = 0; i < item.bucketA; i++)
     smallPower(r);
-  const int value = r.pointValue();
-  int displayed;
-  if (item.aggregateKind == 1)
-    displayed = int(double(value * item.bucketA) * item.multiplier) + value * item.bucketB;
-  else
-    displayed = int(double(value * item.bucketB) * item.multiplier);
+  const int displayed = aggregateDisplayedScore(r.pointValue(), item.aggregateKind, item.bucketA,
+                                                item.bucketB, item.multiplier);
   r.score(std::max(10, displayed / 10 * 10));
   return difference(before, r);
 }

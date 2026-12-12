@@ -1007,9 +1007,9 @@ void fire() {
         x = o.x / 128.f;
         y = o.y / 128.f;
       }
-      // Native 439896 subtracts the initial velocity; its update occurs this tick.
-      Projectile b{x + spec.x - float(std::cos(double(spec.angle)) * spec.speed),
-                   y + spec.y - float(std::sin(double(spec.angle)) * spec.speed),
+      // Retail 439896 subtracts velocity from the shot offset before adding the anchor.
+      Projectile b{x + (spec.x - float(std::cos(double(spec.angle)) * spec.speed)),
+                   y + (spec.y - float(std::sin(double(spec.angle)) * spec.speed)),
                    spec.angle,
                    spec.speed,
                    std::max(3.f, spec.w * .5f),

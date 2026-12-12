@@ -14,7 +14,9 @@
 namespace th12host {
 std::vector<MusicTrackInfo> prepared_music_comments(){
     std::vector<u8> bytes;std::vector<MusicTrackInfo> tracks;
-    if(!host::read_file(host::paths().data_file("native-music.bin"),bytes,4*1024*1024))return tracks;
+    const auto& paths=host::paths();
+    if(!host::read_file(paths.language_file("native-music.bin"),bytes,4*1024*1024)&&
+       !host::read_file(paths.data_file("native-music.bin"),bytes,4*1024*1024))return tracks;
     try{BinaryReader r(bytes);r.magic("TH12MUS1",8);const u32 count=r.word();if(count>256)throw std::runtime_error("Invalid music comment count");
         for(u32 i=0;i<count;++i){MusicTrackInfo track;track.id=r.text();track.label=decode_utf8(r.text());track.title=decode_utf8(r.text());const u32 lines=r.word();if(lines>256)throw std::runtime_error("Invalid music comment lines");for(u32 j=0;j<lines;++j)track.lines.push_back(decode_utf8(r.text()));tracks.push_back(std::move(track));}
     }catch(const std::exception& e){host::log("music comments: %s",e.what());tracks.clear();}
@@ -101,7 +103,8 @@ ReplayProgress Game::replay_progress() const{
     if(!session||!session->replay)return {};
     const bool active=phase==Phase::Menu&&menus->state.scene==MenuScene::Playing&&!external_paused&&
         th12::fullGameFlow.status==th12::FullGameStatus::Playing&&!th12::messageVM.active;
-    return {session->stage,th12_score_stored(),session->cursor,active};
+    return {session->stage,th12_score_stored(),session->cursor,active,
+        th12::fullGameFlow.status==th12::FullGameStatus::GameOver};
 }
 #endif
 void Game::practice_key(int code,bool down){practice_ui.key(code,down);}

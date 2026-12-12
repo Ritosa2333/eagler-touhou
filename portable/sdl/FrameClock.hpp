@@ -9,7 +9,13 @@ class FrameClock {
 public:
     static constexpr double interval=1./60.;
     void reset(){previous=-1;debt=0;last_present=-1;}
-    unsigned advance(double now,double period=interval,double (*pace)(double)=nullptr){
+    unsigned advance(double now,double period=interval,double (*pace)(double)=nullptr,bool swap_paced=false){
+        // A 60 Hz Android display may actually run at 60.38 Hz. Mixing its
+        // swaps with a second 60 Hz deadline drops a frame every few seconds.
+        if(swap_paced&&!pace&&period==interval){
+            previous=now;debt=0;
+            return 1;
+        }
         period=std::clamp(period,1./9999.,1.);
         if(previous<0){previous=now;return 0;}
         const double elapsed=std::clamp(now-previous,0.,4*interval);

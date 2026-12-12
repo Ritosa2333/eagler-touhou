@@ -24,6 +24,17 @@ function musicComments(menu){
   const tracks=menu.musicComments??[],w=new Writer().bytes('TH12MUS1').word(tracks.length);
   for(const track of tracks){w.text(track.id).text(track.label).text(track.title);w.word(track.lines.length);for(const line of track.lines)w.text(line);}return w.finish();
 }
+function retailMusicComments(bytes){
+  const lines=sjis.decode(bytes).split(/\r?\n/);
+  const tracks=[];
+  for(let index=0;index+9<lines.length;index++){
+    if(!lines[index].startsWith('@')||!lines[index+1].startsWith('No.')||!lines[index+2].startsWith('\u266a'))continue;
+    const id=lines[index].slice(1).split('/').at(-1).replace(/\.wav$/i,'');
+    tracks.push({id,label:lines[index+1],title:lines[index+2].slice(1),lines:lines.slice(index+2,index+10)});
+    index+=9;
+  }
+  return tracks;
+}
 function musicFormat(tracks){
   const bytes=new Uint8Array(tracks.length*52),view=new DataView(bytes.buffer);let offset=0;
   tracks.forEach((track,i)=>{const at=i*52,name=utf8.encode(track.id+'.wav');if(name.length>15)throw Error('音乐名称无效');bytes.set(name,at);
@@ -119,6 +130,8 @@ export async function mountSdlContent(core,assets,{progress=()=>{}}={}){
       const name=path.slice('assets/'.length),response=await assets.fetch('/assets/'+name);
       if(!response.ok)throw Error('缺少 SDL 资源：'+name);
       const bytes=new Uint8Array(await response.arrayBuffer());
+      if(name==='musiccmt.txt'&&assets.localization?.overlay)
+        originalMenu.musicComments=retailMusicComments(bytes);
       if(/^e(?:0\d|1[01])\.msg$/.test(name)){
         const patch=assets.localization?.overlay?.endingPatches?.[name];
         if(patch&&await digest(bytes)!==patch.sourceSha256)throw Error('语言补丁与原版结局源文件不匹配');
@@ -131,6 +144,7 @@ export async function mountSdlContent(core,assets,{progress=()=>{}}={}){
       FS.writeFile('/game/overrides/'+name,new Uint8Array(await response.arrayBuffer()));
     }
     const menu=assets.localization?.applyMenuResources(originalMenu)??originalMenu;
+    if(menu.musicComments.length)FS.writeFile('/game/native-music.bin',musicComments(menu));
     FS.writeFile('/game/native-translations.bin',translationData(assets.localization,originalMenu,menu));
     await mountSharedResources(FS,assets);
     return {files:count};
