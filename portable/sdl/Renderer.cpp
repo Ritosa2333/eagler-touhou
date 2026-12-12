@@ -1,7 +1,7 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
-#if defined(__ANDROID__) || defined(_WIN32)
+#if defined(__ANDROID__) || defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __ANDROID__
@@ -377,7 +377,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
  drawState=DrawStateCache{};
 #else
  glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
  int width = 0, height = 0;
  if (SDL_GetWindowSizeInPixels(window,&width,&height))
      eagler::overlay::DrawRoomHud(window,0,std::max(0,height-480),std::min(640,width),std::min(480,height));

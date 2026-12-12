@@ -6,7 +6,7 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
-#if defined(__ANDROID__) || defined(_WIN32)
+#if defined(__ANDROID__) || defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef __ANDROID__
@@ -144,7 +144,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
-#if defined(__ANDROID__) || defined(_WIN32)
+#if defined(__ANDROID__) || defined(_WIN32) || defined(EAGLER_WEB_ROOM_HUD)
         if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifdef __ANDROID__
@@ -174,11 +174,17 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
     const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+#ifdef EAGLER_WEB_ROOM_HUD
+    const bool chatTyping=eagler::overlay::RoomChatCapturesKeyboard();
+#endif
 #if defined(__ANDROID__) || defined(_WIN32)
     if(eagler::overlay::RoomChatCapturesKeyboard())physical=nullptr;
 #endif
     for(auto& k:keyboard_map){
         bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
+#ifdef EAGLER_WEB_ROOM_HUD
+        if(chatTyping)down=false;
+#endif
 #ifndef __EMSCRIPTEN__
         down=down||k.pressed;
         k.pressed=false;
@@ -295,9 +301,15 @@ EXPORT("sdl_game_close") void sdl_game_close(){sdl_keys_clear();
 EXPORT("sdl_key") void sdl_key(const char* code,u32 down){for(auto& k:keyboard_map)if(!std::strcmp(code,k.code)){k.hosted=down!=0;return;}}
 EXPORT("sdl_keys_clear") void sdl_keys_clear(){th10_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;if(session&&session->app){std::memset(&session->app->input.snapshot,0,sizeof(session->app->input.snapshot));session->app->state.practice.input.reset();}cancel();gestures.reset();}
 EXPORT("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
     touch(type,id,x,y);
 }
 EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){cancel();
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
 #ifdef TH_ENABLE_THPRAC
     ThpracUi::cancel_pointer();
 #endif
