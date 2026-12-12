@@ -14,6 +14,7 @@ public:
     ~RoomHost();
     void Pump(bool ready);
     void Finish();
+    bool OwnsRoom() const { return ownsRoom_; }
     Netplay::NativeLobby* Connection() const { return lobby_.get(); }
 
 private:

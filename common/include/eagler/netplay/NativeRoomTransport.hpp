@@ -65,6 +65,8 @@ public:
     bool Failed() const override;
     bool Recovering() const override;
     bool Disconnected() const override;
+    // Distinguishes a lost peer from signaling, handshake and local transport errors.
+    bool PeerDisconnected() const;
     bool SendTo(std::uint8_t player, const std::uint8_t *data, std::size_t size) override;
     bool SendRepairTo(std::uint8_t player, const std::uint8_t *data, std::size_t size) override;
     bool SendControl(const std::uint8_t *data, std::size_t size) override;

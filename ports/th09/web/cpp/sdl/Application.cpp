@@ -2681,7 +2681,11 @@ int run_desktop(bool no_vsync) {
         }
 #endif
         if (!match_finished && (room.Failed() || room.Disconnected())) {
-            const auto error = room.LastError().empty() ? "对手已断开连接。" : room.LastError();
+            auto error = room.LastError().empty() ? "对手已断开连接。" : room.LastError();
+            if (roomHost && roomHost->OwnsRoom() && network.active && !waiting && room.PeerDisconnected()) {
+                SDL_Log("th09 peer left: %s", error.c_str());
+                error.clear();
+            }
             if (!recoverRoom(error, viewing)) break;
         } else if (waiting && room.IsOpen()) {
             waiting = false;

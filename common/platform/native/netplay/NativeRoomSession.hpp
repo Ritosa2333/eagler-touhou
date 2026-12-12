@@ -43,6 +43,7 @@ struct NativeRoomTransport::Impl
     std::shared_ptr<RoomService> service;
     bool route = false;
     bool disconnected = false;
+    bool peerDisconnected = false;
     bool replaceCapable = false;
     bool replacing = false;
     std::string error;

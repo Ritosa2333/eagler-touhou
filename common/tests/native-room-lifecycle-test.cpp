@@ -45,6 +45,7 @@ int main() try {
                 state->wrongCapabilities = true;
             if (path.find("/pending") == 0) ++state->pending;
             else if (path.find("/drop") == 0) socket->close();
+            else if (path.find("/left") == 0) socket->send(std::string{R"({"type":"peer-disconnected"})"});
             else socket->send(std::string{R"({"type":"route-error","error":"replacement rejected"})"});
         });
         std::lock_guard lock(endpoints->mutex);
@@ -61,10 +62,14 @@ int main() try {
     wait([&] { return endpoints->pending == 1; },"first worker did not connect");
     start("/replace");
     wait(failed,"replacement was lost");
-    if (room.LastError() != "replacement rejected" || room.IsOpen())
+    if (room.LastError() != "replacement rejected" || room.IsOpen() || room.PeerDisconnected())
         throw std::runtime_error("obsolete attempt was adopted");
+    start("/left");
+    wait(failed,"peer departure was lost");
+    if (!room.PeerDisconnected()) throw std::runtime_error("peer departure misclassified");
     start("/drop");
     wait(failed,"closed signaling was not reported");
+    if (room.PeerDisconnected()) throw std::runtime_error("signaling failure classified as peer departure");
     for (int i=0; i<32; ++i) {
         start("/replace");
         room.Close();

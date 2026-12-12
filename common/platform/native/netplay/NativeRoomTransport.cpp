@@ -109,6 +109,7 @@ void NativeRoomTransport::Impl::pumpNative()
         if (!route && socket->IsOpen()) send({{"type", "native-udp-failed"}});
         if (route) {
             disconnected = true;
+            peerDisconnected = roomUdp->Disconnected() && !roomUdp->Failed();
             if (socket->IsOpen()) send({{"type", "peer-disconnected"}});
             error = roomUdp->LastError().empty() ? "Native UDP peer disconnected" : roomUdp->LastError();
         }
@@ -133,6 +134,7 @@ void NativeRoomTransport::Impl::receive(const Json &message, const std::atomic_b
     } else if (type == "peer-disconnected") {
         error = "The remote player disconnected";
         disconnected = true;
+        peerDisconnected = true;
     } else {
         receiveRoute(message, type, cancelled);
     }
@@ -379,6 +381,7 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
         if (roomUdp) roomUdp->Pump();
         const auto *active = Gameplay();
         disconnected = !active || active->Failed() || active->Disconnected();
+        peerDisconnected = active && !active->Failed() && active->Disconnected();
         return;
     }
     try {
@@ -449,6 +452,12 @@ bool NativeRoomTransport::Disconnected() const
 {
     if (udp_) return udp_->Disconnected();
     return impl_ && impl_->route && (Failed() || impl_->disconnected);
+}
+
+bool NativeRoomTransport::PeerDisconnected() const
+{
+    if (udp_) return udp_->Disconnected() && !udp_->Failed();
+    return impl_ && impl_->peerDisconnected;
 }
 
 bool NativeRoomTransport::SendTo(std::uint8_t player, const std::uint8_t *data, std::size_t size)
