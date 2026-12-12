@@ -10,6 +10,7 @@
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
@@ -76,8 +77,8 @@ std::unique_ptr<Session> session;
 SDL_Gamepad* controllers[2]{};
 constexpr SDL_GamepadButton gamepad_slots[]={SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_WEST,SDL_GAMEPAD_BUTTON_NORTH,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,SDL_GAMEPAD_BUTTON_BACK,SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_LEFT_STICK,SDL_GAMEPAD_BUTTON_RIGHT_STICK,SDL_GAMEPAD_BUTTON_GUIDE};
 constexpr SDL_GamepadAxis gamepad_axes[]={SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_LEFTY,SDL_GAMEPAD_AXIS_RIGHTX,SDL_GAMEPAD_AXIS_RIGHTY,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
-void close_controllers(){for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
-void add_controller(SDL_JoystickID id){for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
+void close_controllers(){eagler::input::CloseGamepads();for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
+void add_controller(SDL_JoystickID id){if(eagler::input::ClaimGamepad(id))return;for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
 void poll_controllers(InputSnapshot& input){for(u32 i=0;i<2;i++){auto* p=controllers[i];if(!p||!SDL_GamepadConnected(p))continue;input.connected[i]=1;auto& d=input.direct[i];auto& l=input.legacy[i];l.size=52;l.flags=255;
     for(int n=0;n<6;n++){const int value=SDL_GetGamepadAxis(p,gamepad_axes[n]);const double unit=value<0?value/32768.:value/32767.;d.axes[n]=i32(std::floor(unit*1000+.5));(&l.x)[n]=u32(std::floor((unit+1)*32767.5+.5));}
     for(u32 n=0;n<sizeof(gamepad_slots)/sizeof(*gamepad_slots);n++){const bool down=SDL_GetGamepadButton(p,gamepad_slots[n]);d.buttons[n]=down?128:0;if(down&&n<32)l.buttons|=1u<<n;}
@@ -157,6 +158,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
         eagler::input::Keyboard().Handle(event);
+        eagler::input::Gamepads().Handle(event);
 #ifdef __ANDROID__
         if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat)
             backPressed=true;
@@ -192,7 +194,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(down)key(snapshot,k.scan,k.vk);
     }
     const int keyboardDpad=th10_keyboard_gamepad_dpad();if(keyboardDpad&1)key(snapshot,0xc8,38);if(keyboardDpad&2)key(snapshot,0xd0,40);if(keyboardDpad&4)key(snapshot,0xcb,37);if(keyboardDpad&8)key(snapshot,0xcd,39);
-    const int mappedPad=eagler::input::BrowserGamepadState();
+    const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());
     if(mappedPad<0)poll_controllers(snapshot);else {
         bool mappedKeys[256]{};eagler::input::ApplyGamepadVirtualKeys(mappedKeys,mappedPad);
         for(const auto& k:keyboard_map)if(mappedKeys[k.vk])key(snapshot,k.scan,k.vk);

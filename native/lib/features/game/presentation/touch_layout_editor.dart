@@ -52,6 +52,7 @@ class TouchLayoutEditor extends StatefulWidget {
 
 class _TouchLayoutEditorState extends State<TouchLayoutEditor>
     with WidgetsBindingObserver {
+  static const _hint = TextStyle(fontSize: 11, color: Color(0xffb0b0b9));
   late Future<TouchConfiguration> _initial = _load();
   Future<TouchConfiguration> _load() async {
     _panelPositions.addAll(await widget.store.interface.windows());
@@ -573,12 +574,10 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      strings.touchSharedLayout,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        height: 1.5,
-                        color: Color(0xffb0b0b9),
-                      ),
+                      _configuration!.sharedLayout
+                          ? strings.touchSharedLayout
+                          : strings.touchIndependentLayout,
+                      style: _hint.copyWith(height: 1.5),
                     ),
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
@@ -602,13 +601,7 @@ class _TouchLayoutEditorState extends State<TouchLayoutEditor>
                           setState(() => _opacityDraft = value),
                     ),
                     const Divider(height: 24),
-                    Text(
-                      strings.touchViewportHint,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xffb0b0b9),
-                      ),
-                    ),
+                    Text(strings.touchViewportHint, style: _hint),
                     Row(
                       children: [
                         Expanded(

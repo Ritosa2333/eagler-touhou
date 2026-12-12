@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 class KeyboardProfile {
@@ -165,21 +166,20 @@ class KeyboardLayoutStore {
   final KeyValueStore _storage;
   Map<String, dynamic>? _profiles;
 
-  String _scope(Game game) =>
-      const {'th075', 'th19'}.contains(game.id) ? game.id : 'general';
-
-  String _key(Game game) => 'keyboard-layouts.v1.${_scope(game)}';
-
   Future<KeyboardLayouts> load(Game game) async {
     final profiles = _profiles ??= jsonDecode(
       await rootBundle.loadString('assets/keyboard_layouts.json', cache: false),
     ) as Map<String, dynamic>;
-    final profile = profiles[_scope(game)] as Map<String, dynamic>;
+    final profile =
+        profiles[GameInputProfile.keyboardFamily(game.id)]
+            as Map<String, dynamic>;
     final definition = KeyboardProfile(
       Map<String, String>.from(profile['actions'] as Map),
       Map<String, String>.from(profile['wasd'] as Map),
     );
-    final stored = await _storage.getString(_key(game));
+    final stored = await _storage.getString(
+      await GameInputProfile.keyboard.key(_storage, game.id),
+    );
     try {
       return KeyboardLayouts.fromJson(
         definition,
@@ -190,8 +190,11 @@ class KeyboardLayoutStore {
     }
   }
 
-  Future<void> save(Game game, KeyboardLayouts layouts) =>
-      _storage.setString(_key(game), jsonEncode(layouts.toJson()));
+  Future<void> save(Game game, KeyboardLayouts layouts) async =>
+      _storage.setString(
+        await GameInputProfile.keyboard.key(_storage, game.id),
+        jsonEncode(layouts.toJson()),
+      );
 }
 
 // Flutter's keys are USB HID usages. Only consecutive ranges use arithmetic.

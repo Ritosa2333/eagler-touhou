@@ -74,6 +74,7 @@ class DesktopGameSession {
     required Map<String, Object> preferences,
     required String locale,
     required String keyboard,
+    required List<String> gamepads,
     String? replayPath,
     Map<String, Object>? roomStart,
   }) async {
@@ -106,6 +107,8 @@ class DesktopGameSession {
         workingDirectory: saves.path,
         environment: {
           'EAGLER_KEYBOARD': keyboard,
+          for (final (seat, binding) in gamepads.indexed)
+            'EAGLER_PAD_$seat': binding.isEmpty ? 'none' : binding,
           if (Platform.isWindows) ...{
             'SDL_EGL_LIBRARY': '${entry.parent.path}/libEGL.dll',
             'SDL_OPENGL_ES_LIBRARY': '${entry.parent.path}/libGLESv2.dll',

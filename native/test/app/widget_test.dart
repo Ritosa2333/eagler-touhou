@@ -529,6 +529,32 @@ void main() {
       expect(voiceVolume, lessThan(100));
       final savedLauncher = await LauncherPreferences.load(KeyValueStore());
       expect(savedLauncher.quickChatVolume, voiceVolume.round());
+      final global = find.byKey(const ValueKey('useGlobalSettings'));
+      Future<void> toggle() async {
+        await tester.ensureVisible(global);
+        await tester.pumpAndSettle();
+        await tester.tap(global);
+        await tester.pumpAndSettle();
+      }
+
+      await toggle();
+      await tester.ensureVisible(music);
+      await tester.pumpAndSettle();
+      final localBounds = tester.getRect(music);
+      await tester.tapAt(
+        Offset(
+          localBounds.left + localBounds.width * .77,
+          localBounds.center.dy,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final local = tester.widget<Slider>(music).value;
+      expect(local, greaterThan(volume));
+      await toggle();
+      expect(tester.widget<Slider>(music).value, volume);
+      await toggle();
+      expect(tester.widget<Slider>(music).value, local);
+      await toggle();
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
@@ -537,8 +563,9 @@ void main() {
       expect(keyboard.saved[keyboard.selected]?.name, '测试键位');
       expect(keyboard.active.aliases, {'KeyJ': 'ArrowUp'});
       final otherMode = await store.load(game, multiplayer: true);
-      expect(otherMode.enabled(GameToggle.frameLimit60Enabled), isTrue);
-      expect(otherMode.values['language'], 'lang_zh-hans');
+      expect(otherMode.enabled(GameToggle.frameLimit60Enabled), isFalse);
+      expect(otherMode.values['language'], 'ja');
+      expect(otherMode.values['bgmVolume'], volume.toInt());
       await tester.tap(find.text('开始游戏'));
       await tester.pumpAndSettle();
       expect(find.text('原生游戏暂不可用'), findsOneWidget);

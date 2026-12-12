@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Orientation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -98,6 +99,165 @@ void main() {
         );
       }
     }
+  });
+
+  test(
+    'render scale migrates once and is scoped to platform and title',
+    () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final title = (await Game.load()).singleWhere(
+        (game) => game.id == 'th17',
+      );
+      final storage = KeyValueStore();
+      await storage.setString(
+        'game-options.v1.th17.singleplayer',
+        '{"renderScale":1}',
+      );
+      Future<Object?> read(
+        TargetPlatform platform, {
+        bool multiplayer = false,
+      }) async {
+        debugDefaultTargetPlatformOverride = platform;
+        final options = await GamePreferenceStore(storage)
+            .load(title, multiplayer: multiplayer);
+        return options.values['renderScale'];
+      }
+
+      expect(await read(TargetPlatform.windows), 1);
+      expect(await read(TargetPlatform.android), 2);
+      await store.save(title, 'renderScale', 1, multiplayer: true);
+      expect(await read(TargetPlatform.android), 1);
+      expect(await read(TargetPlatform.linux), 2);
+      await store.save(title, 'sfxVolume', 23, multiplayer: false);
+      expect(await read(TargetPlatform.windows, multiplayer: true), 1);
+      expect(await read(TargetPlatform.android), 1);
+      expect(
+        (await store.load(game, multiplayer: false)).values,
+        isNot(contains('renderScale')),
+      );
+    },
+  );
+
+  test(
+    'global volumes, per-title snapshot, scope change and restore',
+    () async {
+      final games = await Game.load();
+      final a = games.singleWhere((game) => game.id == 'th09');
+      final b = games.singleWhere((game) => game.id == 'th10');
+      Future<GamePreferences> read(Game title) =>
+          GamePreferenceStore(KeyValueStore()).load(title, multiplayer: true);
+      await store.save(a, 'bgmVolume', 45, multiplayer: false);
+      expect((await read(b)).values['bgmVolume'], 45);
+      final local = await store.save(
+        b,
+        GamePreferences.scopeKey,
+        false,
+        multiplayer: true,
+      );
+      expect(local.useGlobalSettings, isFalse);
+      expect(local.values['bgmVolume'], 45);
+      await store.save(a, 'sfxVolume', 80, multiplayer: true);
+      await store.save(b, 'bgmVolume', 20, multiplayer: false);
+      expect((await read(b)).values['sfxVolume'], 100);
+      expect((await read(b)).values['bgmVolume'], 20);
+      expect((await read(a)).values['bgmVolume'], 45);
+      await store.save(b, GamePreferences.scopeKey, true, multiplayer: false);
+      final restored = await read(b);
+      expect(restored.useGlobalSettings, isTrue);
+      expect(restored.values['sfxVolume'], 80);
+      expect(restored.values['bgmVolume'], 45);
+      await store.applyVolumes(
+        b,
+        {'bgmVolume': 3},
+        {GamePreferences.scopeKey: false, 'bgmVolume': 45},
+        multiplayer: false,
+      );
+      expect((await read(a)).values['bgmVolume'], 45);
+      await store.applyVolumes(
+        b,
+        {'bgmVolume': 60},
+        {GamePreferences.scopeKey: true, 'bgmVolume': 45},
+        multiplayer: false,
+      );
+      expect((await read(a)).values['bgmVolume'], 60);
+    },
+  );
+
+  test('One title switch isolates horizontal and vertical touch, keys, pad and voice', () async {
+    final games = await Game.load();
+    final a = games.singleWhere((g) => g.id == 'th09');
+    final b = games.singleWhere((g) => g.id == 'th10');
+    final storage = KeyValueStore();
+    await storage.setInt('launcher.quick-chat-volume', 67);
+    Future<GamePreferences> select(bool enabled) =>
+        store.save(b, GamePreferences.scopeKey, enabled, multiplayer: true);
+    await store.keyboard.save(a, (await store.keyboard.load(a)).select('wasd'));
+    await store.gamepad.save(
+      a.id,
+      (await store.gamepad.load(a.id)).change(enabled: true, selected: 'pad0'),
+    );
+    final original = await store.touch.load(a.id);
+    expect(original.sharedLayout, isTrue);
+    expect((await store.touch.load('th075')).sharedLayout, isFalse);
+    await store.touch.saveLayouts(a.id, {
+      for (final item in original.templates.entries)
+        item.key: item.value.defaultProfile.moveViewport(
+          item.key == Orientation.landscape ? .2 : -.2,
+        ),
+    });
+    await store.touch.setOption(a.id, 'touchSensitivity', 185);
+    expect((await store.load(b, multiplayer: false)).useGlobalSettings, isTrue);
+    expect((await select(false)).values['quickChatVolume'], 67);
+    expect((await store.touch.load(b.id)).sharedLayout, isFalse);
+    expect((await store.touch.loadOptions(b.id)).sensitivity, 185);
+    expect(
+      (await store.touch.load(b.id)).layouts[Orientation.portrait]!.viewportX,
+      -.2,
+    );
+    expect((await store.keyboard.load(b)).selected, 'wasd');
+    expect((await store.gamepad.load(b.id)).selected, 'pad0');
+    await store.touch.setOption(b.id, 'touchSensitivity', 210);
+    await store.touch.saveLayouts(b.id, {});
+    await store.keyboard.save(
+      b,
+      (await store.keyboard.load(b)).select('arrows'),
+    );
+    await store.gamepad.save(
+      b.id,
+      (await store.gamepad.load(b.id)).change(selected: 'pad1'),
+    );
+    await store.save(b, 'quickChatVolume', 19, multiplayer: false);
+    await store.save(b, 'frameLimit60Enabled', false, multiplayer: false);
+    await store.save(a, 'touchEnabled', true, multiplayer: false);
+    expect(
+      (await store.load(a, multiplayer: false)).values['frameLimit60Enabled'],
+      true,
+    );
+    expect((await store.touch.loadOptions(a.id)).sensitivity, 185);
+    expect((await store.gamepad.load(a.id)).selected, 'pad0');
+    expect((await select(true)).values['touchEnabled'], true);
+    expect((await store.touch.load(b.id)).sharedLayout, isTrue);
+    expect(
+      (await store.touch.load(b.id)).layouts[Orientation.landscape]!.viewportX,
+      .2,
+    );
+    await store.touch.setOption(a.id, 'touchSensitivity', 125);
+    await select(false);
+    final reopened = GamePreferenceStore(KeyValueStore());
+    final settings = await reopened.load(b, multiplayer: false);
+    expect(settings.useGlobalSettings, isFalse);
+    expect(settings.values['quickChatVolume'], 19);
+    expect(
+      settings.forLaunch(externalMidiEnabled: false).values,
+      isNot(contains('quickChatVolume')),
+    );
+    expect(settings.values['touchEnabled'], false);
+    expect((await reopened.touch.load(b.id)).layouts, isEmpty);
+    expect((await reopened.touch.loadOptions(b.id)).sensitivity, 210);
+    expect((await reopened.touch.loadOptions(a.id)).sensitivity, 125);
+    expect((await reopened.keyboard.load(b)).selected, 'arrows');
+    expect((await reopened.gamepad.load(b.id)).selected, 'pad1');
+    expect((await reopened.keyboard.load(a)).selected, 'wasd');
   });
 
   test('Music modes follow the installed runtime capabilities', () async {

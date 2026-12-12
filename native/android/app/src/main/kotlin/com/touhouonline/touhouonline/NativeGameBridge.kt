@@ -62,7 +62,8 @@ class NativeGameBridge(
                         AtomicFile(file).delete(); emptyMap<String,Int>()
                     } else {
                         val initial=read(File(root,"touch-session.json"));val saved=read(file)
-                        buildMap<String,Int> {
+                        buildMap<String,Any> {
+                            put("useGlobalSettings", initial.optBoolean("useGlobalSettings", false))
                             for(key in listOf("bgmVolume","sfxVolume")) {
                                 val before=initial.optInt(key,-1);val after=saved.optInt(key,-1)
                                 if(before in 0..100 && after in 0..100) {

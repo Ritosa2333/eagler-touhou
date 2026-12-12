@@ -106,7 +106,7 @@ class _RoomPageState extends State<RoomPage> {
       onMovementRestricted: () => unawaited(_correctRoomMovement()),
       onPhrase: (phrase) {
         if (mounted && !_leaving && ModalRoute.of(context)?.isActive == true) {
-          _voice.play(phrase, widget.preferences.quickChatVolume);
+          unawaited(_playPhrase(phrase));
         }
       },
       identityTicket: (challenge) async {
@@ -176,6 +176,20 @@ class _RoomPageState extends State<RoomPage> {
       !_leaving &&
       _session?.connected == true &&
       identical(_session?.game, game);
+
+  Future<void> _playPhrase(String phrase) async {
+    final settings = await widget.launcher.preferences.load(
+      widget.request.game,
+      multiplayer: true,
+    );
+    if (mounted && !_leaving && ModalRoute.of(context)?.isActive == true) {
+      _voice.play(
+        phrase,
+        settings.values['quickChatVolume'] as int? ??
+            widget.preferences.quickChatVolume,
+      );
+    }
+  }
 
   Future<RoomInput?> _readRoomInput(
     Game game, {
@@ -297,7 +311,7 @@ class _RoomPageState extends State<RoomPage> {
       Map<String, Object>? roomStart;
       if (game.id == 'th09' || game.id == 'th10') {
         final generation = await widget.launcher.roomGeneration(game);
-        if (!_stillInRoom(game) || session.localSeat != seat) return;
+        if (!mounted || !_stillInRoom(game) || session.localSeat != seat) return;
         if (generation != null) {
           _roomGeneration = generation;
           if (session.snapshot?.waiting == true && seat != null) {

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
 import 'package:touhouonline/features/game/data/keyboard_layouts.dart';
 import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
 
@@ -50,4 +53,51 @@ String nativeKeyboardBindings(
     if (target != null && source != target) rows.add('$source $target $p1 $p2');
   }
   return [local ? 1 : 0, rows.length, ...rows].join(' ');
+}
+
+// An empty list leaves SDL in charge. A blank seat in a managed configuration
+// is neutral, including when a controller was unplugged or has not been chosen.
+List<String> nativeGamepadBindings(
+  PadMappings mappings,
+  LocalDuelPreferences? duel,
+) {
+  if (duel != null && duel.enabled) {
+    return [
+      for (final player in duel.players)
+        player.gamepad ? _pad(mappings, player.controller) : '',
+    ];
+  }
+  if (!mappings.enabled) return const [];
+  return [_pad(mappings, mappings.selected), ''];
+}
+
+String _pad(PadMappings mappings, String device) {
+  final separator = device.lastIndexOf('#');
+  if (separator <= 0) return '';
+  final ordinal = int.tryParse(device.substring(separator + 1));
+  if (ordinal == null || ordinal < 0) return '';
+  try {
+    final identity = jsonDecode(device.substring(0, separator));
+    if (identity case [int? vendor, int? product, String name]) {
+      final profile = mappings.profiles[device] ?? mappings.defaults;
+      final controls = <String>[];
+      for (final (action, key) in _actions.indexed) {
+        for (final control in profile.bindings[key] ?? const <PadControl>[]) {
+          controls.add('$action ${control.index} ${control.direction}');
+        }
+      }
+      return [
+        vendor ?? 0,
+        product ?? 0,
+        ordinal,
+        (profile.threshold * 32767).round(),
+        controls.length,
+        ...controls,
+        name.replaceAll(RegExp(r'[\x00\r\n]'), ''),
+      ].join(' ');
+    }
+  } on FormatException {
+    // Old or damaged identities must not silently claim a different device.
+  }
+  return '';
 }

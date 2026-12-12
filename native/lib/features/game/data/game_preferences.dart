@@ -8,6 +8,7 @@ import 'package:touhouonline/features/game/data/keyboard_layouts.dart';
 import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 
 enum GameToggle {
   frameLimit60Enabled(true),
@@ -63,7 +64,11 @@ enum Th05DisplayOption {
 }
 
 class GamePreferences {
-  GamePreferences._(this.values);
+  GamePreferences._(this.values, {this.useGlobalSettings = true});
+
+  static const scopeKey = GameSettingScope.selector;
+  static const volumes = {'bgmVolume', 'sfxVolume'};
+  final bool useGlobalSettings;
 
   static const th05DisplayKey = 'th05MultiplayerDisplay';
   static const th05BossBars = ['native', 'eosd', 'ring'];
@@ -97,6 +102,7 @@ class GamePreferences {
     Game game, {
     required bool multiplayer,
     Map<String, dynamic> stored = const {},
+    bool useGlobalSettings = true,
   }) {
     final capabilities = game.settings;
     final switches = <String, Object>{
@@ -120,6 +126,8 @@ class GamePreferences {
     return GamePreferences._(
       Map.unmodifiable({
         ...switches,
+        if (!useGlobalSettings)
+          'quickChatVolume': _volume(stored['quickChatVolume']),
         'bgmVolume': _volume(stored['bgmVolume']),
         'sfxVolume': _volume(stored['sfxVolume']),
         'language': languages.contains(savedLanguage)
@@ -138,19 +146,24 @@ class GamePreferences {
               ? storedScale!
               : scales.first,
       }),
+      useGlobalSettings: useGlobalSettings,
     );
   }
 
   final Map<String, Object> values;
 
   GamePreferences forLaunch({required bool externalMidiEnabled}) =>
-      values.containsKey('externalMidiDeviceId')
+      (values.containsKey('externalMidiDeviceId') ||
+          values.containsKey('quickChatVolume'))
       ? GamePreferences._(
           Map.unmodifiable({
-            ...values,
-            'externalMidiEnabled':
-                externalMidiEnabled && values['music'] == 'midi',
+            for (final item in values.entries)
+              if (item.key != 'quickChatVolume') item.key: item.value,
+            if (values.containsKey('externalMidiDeviceId'))
+              'externalMidiEnabled':
+                  externalMidiEnabled && values['music'] == 'midi',
           }),
+          useGlobalSettings: useGlobalSettings,
         )
       : this;
 
@@ -176,57 +189,22 @@ class GamePreferenceStore {
   final GamepadPreferenceStore gamepad;
   final LocalDuelStore localDuel;
   final TouchPreferenceStore touch;
-  static const _deviceKeys = {'vsyncEnabled', 'frameLimit60Enabled'};
-  String get _device => 'game-options.v2.device.${defaultTargetPlatform.name}';
-  String _game(Game game) => 'game-options.v2.${game.id}';
-  Future<void> _tail = Future.value();
+  Future<void>? _tail;
 
   // Both modes may update one record. Serialize the read/modify/write, including
   // late receipts from a game that was already running when the user edited it.
   Future<T> _run<T>(Future<T> Function() action) {
-    final result = _tail.then((_) => action());
-    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    final queued = _tail;
+    final result = queued == null
+        ? Future.sync(action)
+        : queued.then((_) => action());
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _tail = tail;
+    tail.then((_) {
+      if (identical(_tail, tail)) _tail = null;
+    });
     return result;
   }
-
-  Future<Map<String, dynamic>?> _read(String key) async {
-    final raw = await _storage.getString(key);
-    if (raw == null) return null;
-    try {
-      final data = jsonDecode(raw);
-      if (data is Map<String, dynamic>) return data;
-    } on FormatException {
-      // A damaged record must not prevent opening another game or mode.
-    }
-    return null;
-  }
-
-  Future<Map<String, dynamic>> _record(Game game) async {
-    final key = _game(game);
-    final current = await _read(key);
-    if (current != null) return current;
-    final legacy = 'game-options.v1.${game.id}';
-    final single = await _read('$legacy.singleplayer');
-    final multi = await _read('$legacy.multiplayer');
-    if (single == null && multi == null) return {};
-    // An old installation could explicitly choose different values. Only a
-    // new edit of that field should collapse the difference.
-    final record = <String, dynamic>{
-      'shared': {...?multi, ...?single},
-      if (single != null && multi != null)
-        'multiplayer': {
-          for (final field in multi.entries)
-            if (single.containsKey(field.key) &&
-                single[field.key] != field.value)
-              field.key: field.value,
-        },
-    };
-    await _storage.setString(key, jsonEncode(record));
-    return record;
-  }
-
-  Map<String, dynamic> _fields(Object? value) =>
-      value is Map<String, dynamic> ? value : {};
 
   Future<GamePreferences> load(Game game, {required bool multiplayer}) =>
       _run(() => _update(game, multiplayer, const {}));
@@ -245,7 +223,7 @@ class GamePreferenceStore {
     required bool multiplayer,
   }) => _run(() async {
     await _update(game, multiplayer, {
-      for (final key in const ['bgmVolume', 'sfxVolume'])
+      for (final key in GamePreferences.volumes)
         if (values[key] is int && values[key] != baseline[key])
           key: values[key]!,
     }, baseline: baseline);
@@ -257,16 +235,47 @@ class GamePreferenceStore {
     Map<String, Object> changes, {
     Map<String, Object?>? baseline,
   }) async {
-    final record = await _record(game);
-    final shared = _fields(record['shared']);
-    final overrides = _fields(record['multiplayer']);
-    final device = await _read(_device) ?? {};
+    final scope = GameSettingScope(_storage, game.id);
+    final record = await scope.record();
+    var useGlobal = record[GamePreferences.scopeKey] != false;
+    final requested = changes[GamePreferences.scopeKey];
+    if (requested is bool && requested != useGlobal) {
+      await scope.select(record, requested);
+      useGlobal = requested;
+    }
+    final shared = useGlobal
+        ? await scope.read(GameSettingScope.global)
+        : GameSettingScope.fields(record['shared']);
+    final overrides = useGlobal
+        ? <String, dynamic>{}
+        : GameSettingScope.fields(record['multiplayer']);
+    final device = useGlobal
+        ? await scope.read(GameSettingScope.device)
+        : shared;
+    String field(String key) =>
+        !useGlobal && GameSettingScope.deviceKeys.contains(key)
+        ? GameSettingScope.platformField(key)
+        : key;
     GamePreferences resolve() => GamePreferences.resolve(
       game,
       multiplayer: multiplayer,
-      stored: {...shared, if (multiplayer) ...overrides, ...device},
+      useGlobalSettings: useGlobal,
+      stored: {
+        ...shared,
+        if (multiplayer) ...overrides,
+        for (final key in GameSettingScope.deviceKeys)
+          key:
+              (multiplayer ? overrides[field(key)] : null) ??
+              device[field(key)],
+      },
     );
     final current = resolve();
+    // Ignore receipts sent to the previous profile, even at identical volumes.
+    if (baseline != null &&
+        baseline.containsKey(GamePreferences.scopeKey) &&
+        baseline[GamePreferences.scopeKey] != useGlobal) {
+      return current;
+    }
     final keys = changes.keys
         .where(
           (key) =>
@@ -278,31 +287,29 @@ class GamePreferenceStore {
     final next = GamePreferences.resolve(
       game,
       multiplayer: multiplayer,
+      useGlobalSettings: useGlobal,
       stored: {...current.values, for (final key in keys) key: changes[key]},
     );
     for (final key in keys) {
-      if (_deviceKeys.contains(key)) {
-        device[key] = next.values[key];
-      } else {
-        shared[key] = next.values[key];
-        overrides.remove(key);
+      final target = GameSettingScope.deviceKeys.contains(key)
+          ? device
+          : shared;
+      target[field(key)] = next.values[key];
+      overrides.remove(field(key));
+    }
+    if (!useGlobal) {
+      await scope.write(record);
+    } else {
+      if (keys.any(GameSettingScope.deviceKeys.contains)) {
+        await _storage.setString(GameSettingScope.device, jsonEncode(device));
       }
-    }
-    if (keys.any(_deviceKeys.contains)) {
-      await _storage.setString(_device, jsonEncode(device));
-    }
-    if (keys.any((key) => !_deviceKeys.contains(key))) {
-      await _storage.setString(
-        _game(game),
-        jsonEncode({
-          'shared': shared,
-          if (overrides.isNotEmpty) 'multiplayer': overrides,
-        }),
-      );
+      if (keys.any((key) => !GameSettingScope.deviceKeys.contains(key))) {
+        await _storage.setString(GameSettingScope.global, jsonEncode(shared));
+      }
     }
     for (final key in keys) {
       baseline?[key] = next.values[key];
     }
-    return next;
+    return resolve();
   }
 }

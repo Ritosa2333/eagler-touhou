@@ -34,6 +34,7 @@
 #include "TouchHost.hpp"
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
@@ -408,10 +409,18 @@ bool window_closed(const SDL_Event& event){return event.type==SDL_EVENT_QUIT||ev
 #endif
 std::array<u8,256> previous_scans{};
 SDL_Joystick* controller=nullptr;
-void add_controller(SDL_JoystickID id){if(!controller)controller=SDL_OpenJoystick(id);}
+void add_controller(SDL_JoystickID id){
+    if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);
+}
 void initialize_controller(){
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
-    SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);
+    eagler::input::CloseGamepads();
+#ifndef __EMSCRIPTEN__
+    SDL_InitSubSystem(eagler::input::Gamepads().Enabled()?SDL_INIT_GAMEPAD:SDL_INIT_JOYSTICK);
+#else
+    SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+#endif
+    int count=0;auto* ids=SDL_GetJoysticks(&count);
     for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);
 }
 
@@ -488,6 +497,7 @@ bool sample_and_tick(){
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
         eagler::input::Keyboard().Handle(event);
+        eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch_event))continue;
@@ -521,7 +531,7 @@ bool sample_and_tick(){
     sync_touch();
     if(eagler::touch::CapturesInput())cancel_touch();
 #endif
-    const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
+    const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
     if(app.session.title){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
     previous_scans=scans;
     const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
@@ -1001,6 +1011,7 @@ int run(){
     browser::ThpracUi::shutdown();
 #endif
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+    eagler::input::CloseGamepads();
     app.audio.close();
     return result;
 }

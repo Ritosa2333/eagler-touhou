@@ -94,6 +94,7 @@ void main() {
           userDataPath: root.path,
           preferences: {},
           keyboard: '',
+          gamepads: const [],
           locale: 'en',
           roomStart: {},
         ),

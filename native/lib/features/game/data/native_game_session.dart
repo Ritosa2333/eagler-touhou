@@ -18,7 +18,9 @@ class NativeGameSession {
     required String userDataPath,
     required String? replayPath,
     required Map<String, Object> preferences,
+    required bool useGlobalSettings,
     required String keyboard,
+    required List<String> gamepads,
     required TouchConfiguration touch,
     required String locale,
     required double density,
@@ -39,9 +41,12 @@ class NativeGameSession {
       game,
     );
     final restored = <String, Object>{};
+    // Receipts predating profiles were written for an individual title.
+    final sameProfile =
+        (recovered?['useGlobalSettings'] ?? false) == useGlobalSettings;
     for (final key in const ['bgmVolume', 'sfxVolume']) {
       if (recovered?[key] case final int value) {
-        if (recovered?['initial_$key'] == preferences[key]) {
+        if (sameProfile && recovered?['initial_$key'] == preferences[key]) {
           effectivePreferences[key] = value;
           restored[key] = value;
         }
@@ -56,9 +61,11 @@ class NativeGameSession {
         ...launch,
         'preferences': effectivePreferences,
         'keyboard': keyboard,
+        'gamepads': gamepads,
         'touch': {
           'schema': 'eagler-touhou/native-touch/1',
           'fireEnabled': _fireEnabled,
+          'useGlobalSettings': useGlobalSettings,
           if (touch.catalog.functionKeys[game] case final Map action)
             'functionKey': action,
           'enabled': preferences['touchEnabled'] == true,

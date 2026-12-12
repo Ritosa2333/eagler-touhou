@@ -437,8 +437,16 @@ void main() {
           }
           await tester.pumpAndSettle();
           expect(tester.getRect(navigation), navBefore);
-          if (label != '单机') {
-            expect(find.byType(LibrarySearch).hitTestable(), findsNothing);
+          // Both tabs use the catalog search. Only the active toolbar owns it.
+          for (final tab in ['library', 'lobby']) {
+            final active = label == (tab == 'library' ? '单机' : '联机');
+            final toolbar = find.byKey(ValueKey('mobile $tab toolbar'));
+            expect(
+              find
+                  .descendant(of: toolbar, matching: find.byType(LibrarySearch))
+                  .hitTestable(),
+              active ? findsOneWidget : findsNothing,
+            );
           }
         }
         expect(

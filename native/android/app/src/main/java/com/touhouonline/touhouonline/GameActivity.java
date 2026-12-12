@@ -119,6 +119,13 @@ public final class GameActivity extends SDLActivity {
             }
             JSONObject capabilities = runtime.launch();
             android.system.Os.setenv("EAGLER_KEYBOARD", launch.optString("keyboard", ""), true);
+            org.json.JSONArray pads = launch.optJSONArray("gamepads");
+            if (pads != null && pads.length() == 2) {
+                for (int seat = 0; seat < 2; ++seat) {
+                    String binding = pads.getString(seat);
+                    android.system.Os.setenv("EAGLER_PAD_" + seat, binding.isEmpty() ? "none" : binding, true);
+                }
+            }
             JSONObject preferences = launch.getJSONObject("preferences");
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             JSONObject replay = capabilities.optJSONObject("replay");

@@ -5,6 +5,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
+import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
 import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
@@ -23,18 +24,50 @@ void main() {
   Future<bool> launch({
     String game = 'th10',
     int music = 100,
+    bool useGlobalSettings = false,
     Future<void> Function(Map<String, Object>)? save,
   }) => NativeGameSession().launch(
     game: game,
+    useGlobalSettings: useGlobalSettings,
     dataPath: '/data/user/0/com.touhouonline.touhouonline/files/$game.data',
     userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
     replayPath: null,
     preferences: {'bgmVolume': music, 'sfxVolume': 100, 'touchEnabled': true},
     keyboard: nativeKeyboardBindings({'KeyW': 'ArrowUp'}, null),
+    gamepads: const [],
     touch: touch,
     locale: 'zh-CN',
     density: 3,
     onPreferencesChanged: save,
+  );
+
+  test(
+    'crash recovery only applies to the original settings profile',
+    () async {
+      final results = <int>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'recoverPreferences') {
+          return {
+            'useGlobalSettings': true,
+            'bgmVolume': 30,
+            'initial_bgmVolume': 100,
+          };
+        }
+        if (call.method == 'launch') {
+          final request = call.arguments as Map;
+          results.add((request['preferences'] as Map)['bgmVolume'] as int);
+          expect(
+            (request['touch'] as Map)['useGlobalSettings'],
+            results.length == 2,
+          );
+          return {'started': true};
+        }
+        return null;
+      });
+      await launch();
+      await launch(useGlobalSettings: true);
+      expect(results, [100, 30]);
+    },
   );
 
   test('local duel claims diagonals before general aliases', () async {
@@ -54,6 +87,41 @@ void main() {
     expect(rows[21], [0, 0x50, 0]); // R is up + left.
     expect(rows[29], [0, 1, 0]); // Z is shoot.
     expect(rows.values.any((row) => row.last != 0), isTrue);
+  });
+
+  test('saved gamepad follows the selected seat across restarts', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    const id = '[123,456,"Test Pad"]#0';
+    final store = GamepadPreferenceStore(KeyValueStore());
+    final defaults = await store.load('th09');
+    expect(nativeGamepadBindings(defaults, null), isEmpty);
+    final selected = defaults
+        .change(enabled: true, selected: id)
+        .change(
+          profile: const PadProfile({
+            'shoot': [PadControl.button(1)],
+            'right': [PadControl.axis(0, 1)],
+          }, .5),
+        );
+    await store.save('th09', selected);
+    const binding = '123 456 0 16384 2 0 1 0 7 0 1 Test Pad';
+    final preferences = LocalDuelStore(KeyValueStore());
+    final duel = (await preferences.load()).toggle(true);
+    for (final seat in [1, 0]) {
+      await preferences.save(
+        duel.replace(
+          seat,
+          duel.players[seat].change(gamepad: true, controller: id),
+        ),
+      );
+      final pads = await GamepadPreferenceStore(KeyValueStore()).load('th09');
+      final local = await LocalDuelStore(KeyValueStore()).load();
+      final bindings = nativeGamepadBindings(pads, local);
+      expect(bindings[seat], binding);
+      expect(bindings[1 - seat], '');
+      expect(nativeGamepadBindings(pads, null), [binding, '']);
+    }
   });
 
   test('launch selects the current game function key', () async {

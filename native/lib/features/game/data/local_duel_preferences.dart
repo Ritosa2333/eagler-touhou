@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 import 'package:touhouonline/features/game/data/keyboard_layouts.dart';
 
 typedef DuelBindings = Map<String, List<String>>;
@@ -140,7 +141,7 @@ class LocalDuelPreferences {
 class LocalDuelStore {
   LocalDuelStore(this._storage);
 
-  static const _key = 'th09-local-input.v1';
+  Future<String> get _key => GameInputProfile.localDuel.key(_storage, 'th09');
   final KeyValueStore _storage;
   DuelPresets? _presets;
 
@@ -163,7 +164,7 @@ class LocalDuelStore {
   Future<LocalDuelPreferences> load() async {
     final presets = _presets ??= await _loadPresets();
     final defaults = LocalDuelPreferences.defaults(presets);
-    final saved = await _storage.getString(_key);
+    final saved = await _storage.getString(await _key);
     if (saved == null) return defaults;
     try {
       final json = jsonDecode(saved);
@@ -245,6 +246,6 @@ class LocalDuelStore {
     );
   }
 
-  Future<void> save(LocalDuelPreferences state) =>
-      _storage.setString(_key, jsonEncode(state.toJson()));
+  Future<void> save(LocalDuelPreferences state) async =>
+      _storage.setString(await _key, jsonEncode(state.toJson()));
 }

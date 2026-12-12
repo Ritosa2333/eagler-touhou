@@ -1,5 +1,7 @@
 import 'package:touhouonline/shared/domain/game.dart';
 
+const quickChatVolumeKey = 'launcher.quick-chat-volume';
+
 /// Relay access shared by the lobby directory and room sessions.
 typedef RoomRelay = ({
   Uri endpoint,

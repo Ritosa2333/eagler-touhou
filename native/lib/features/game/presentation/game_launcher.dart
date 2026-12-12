@@ -106,9 +106,9 @@ class GameLaunchService {
       if (prepared == null || !isActive()) return null;
       touch = touch.withOptions(prepared);
     }
-    final volumeBaseline = {
-      for (final key in const ['bgmVolume', 'sfxVolume'])
-        key: options.values[key],
+    final volumeBaseline = <String, Object?>{
+      GamePreferences.scopeKey: options.useGlobalSettings,
+      for (final key in GamePreferences.volumes) key: options.values[key],
     };
     final status = await runtime.launch(
       game,
@@ -183,10 +183,12 @@ class NativeGameRuntime implements GameLauncher {
     final language =
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
+    final pads = nativeGamepadBindings(gamepadMappings, localDuel);
     if (_isDesktop) {
       final started = await (desktop ?? DesktopGameSession()).launch(
         game: game,
         keyboard: keyboard,
+        gamepads: pads,
         multiplayer: multiplayer,
         preferences: preferences.values,
         locale: language,
@@ -205,6 +207,7 @@ class NativeGameRuntime implements GameLauncher {
     }
     final started = await NativeGameSession().launch(
       game: game.id,
+      useGlobalSettings: preferences.useGlobalSettings,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,
       userDataPath: userDataPath,
@@ -212,6 +215,7 @@ class NativeGameRuntime implements GameLauncher {
       roomStart: roomStart,
       preferences: preferences.values,
       keyboard: keyboard,
+      gamepads: pads,
       touch: touch,
       locale: language,
       density: PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,

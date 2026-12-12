@@ -15,6 +15,7 @@ class GameSettingsController extends ChangeNotifier {
     required this.multiplayer,
     required this.store,
     this.room,
+    this.saveVoice,
   }) {
     initial = load();
   }
@@ -23,6 +24,7 @@ class GameSettingsController extends ChangeNotifier {
   bool multiplayer;
   GamePreferenceStore store;
   RoomSession? room;
+  final Future<void> Function(int)? saveVoice;
 
   late Future<GamePreferences> initial;
   GamePreferences? updated;
@@ -38,10 +40,19 @@ class GameSettingsController extends ChangeNotifier {
 
   /// Returns false only when the store rejected the write.
   Future<bool> save(GamePreferences settings, String name, Object value) async {
-    if (saving || settings.values[name] == value) return true;
+    final current = name == GamePreferences.scopeKey
+        ? settings.useGlobalSettings
+        : settings.values[name];
+    if (saving || current == value) return true;
     saving = true;
     notify();
     try {
+      if (name == 'quickChatVolume' && settings.useGlobalSettings) {
+        final save = saveVoice;
+        if (save == null) return false;
+        await save(value as int);
+        return true;
+      }
       final next = await store.save(
         game,
         name,
@@ -54,7 +65,8 @@ class GameSettingsController extends ChangeNotifier {
       if (_disposed) return true;
       updated = next;
       notify();
-      if (name == GameToggle.touchEnabled.name) {
+      if (name == GameToggle.touchEnabled.name ||
+          name == GamePreferences.scopeKey) {
         final room = this.room;
         if (room != null) unawaited(room.refreshMovement());
       }

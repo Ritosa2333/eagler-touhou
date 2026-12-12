@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:just_gamepads/just_gamepads.dart';
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 import 'package:touhouonline/features/game/data/keyboard_layouts.dart';
 
 class PadControl {
@@ -149,9 +150,6 @@ class GamepadPreferenceStore {
   final KeyValueStore _storage;
   PadProfile? _defaults;
 
-  String _key(String gameId) =>
-      'gamepad-mapping.v1.${gameId == 'th19' ? 'th19' : 'general'}';
-
   Future<PadProfile> _loadDefaults() async {
     final asset = await rootBundle.loadString(
       'assets/gamepad_defaults.json',
@@ -162,7 +160,9 @@ class GamepadPreferenceStore {
 
   Future<PadMappings> load(String gameId) async {
     final defaults = _defaults ??= await _loadDefaults();
-    final saved = await _storage.getString(_key(gameId));
+    final saved = await _storage.getString(
+      await GameInputProfile.gamepad.key(_storage, gameId),
+    );
     try {
       final json = saved == null ? null : jsonDecode(saved);
       if (json is Map<String, dynamic>) {
@@ -174,6 +174,9 @@ class GamepadPreferenceStore {
     return PadMappings(defaults: defaults);
   }
 
-  Future<void> save(String gameId, PadMappings mappings) =>
-      _storage.setString(_key(gameId), jsonEncode(mappings.toJson()));
+  Future<void> save(String gameId, PadMappings mappings) async =>
+      _storage.setString(
+        await GameInputProfile.gamepad.key(_storage, gameId),
+        jsonEncode(mappings.toJson()),
+      );
 }

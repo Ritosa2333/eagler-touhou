@@ -79,15 +79,18 @@ def library_info(archive, entry, expected_machine, readelf, scratch):
 
 def check_launch_options(archive, catalog, runtimes):
     games = json.loads(archive.read("assets/flutter_assets/assets/game_catalog.json"))
-    options = {game["id"]: game["settings"].get("androidLaunch", {}) for game in games}
+    profiles = {game["id"]: game["settings"].get("nativeLaunch", {}) for game in games}
     for runtime in runtimes:
         entry = catalog[runtime]
         expected = {key for key, enabled in entry["launch"].items() if enabled is True}
         for mode, excluded in (("single", "required"), ("multiplayer", "none")):
             if entry["room"] == excluded:
                 continue
-            actual = options.get(entry["game"], {}).get(mode)
-            if actual is None or set(actual) != expected:
+            profile = profiles.get(entry["game"], {}).get(mode, {})
+            if profile.get("target") != entry["target"]:
+                raise ValueError(f"{runtime}: Flutter {mode} target {profile.get('target')}, expected {entry['target']}")
+            actual = profile.get("flags")
+            if not isinstance(actual, list) or set(actual) != expected:
                 raise ValueError(f"{runtime}: stale Flutter {mode} options {actual}, expected {sorted(expected)}")
 
 

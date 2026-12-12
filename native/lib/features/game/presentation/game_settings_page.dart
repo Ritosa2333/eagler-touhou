@@ -55,6 +55,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
     multiplayer: widget.multiplayer,
     store: widget.store,
     room: widget.room,
+    saveVoice: (value) => widget.launcherPreferences.setQuickChatVolume(value),
   )..addListener(_changed);
 
   void _changed() {
@@ -282,22 +283,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         [
           _volume(preferences, 'bgmVolume', strings.gameMusicVolume),
           _volume(preferences, 'sfxVolume', strings.gameEffectsVolume),
-          GameVolumeField(
-            label: strings.roomQuickChatVolume,
-            value: widget.launcherPreferences.quickChatVolume,
-            save: (value) async {
-              try {
-                await widget.launcherPreferences.setQuickChatVolume(value);
-                if (mounted) setState(() {});
-              } on Exception {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(strings.gameSaveSettingsFailed)),
-                  );
-                }
-              }
-            },
-          ),
+          _volume(preferences, 'quickChatVolume', strings.roomQuickChatVolume),
         ],
       ),
       if (files != null)
@@ -395,6 +381,22 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    SwitchListTile(
+                      key: const ValueKey(GamePreferences.scopeKey),
+                      title: Text(
+                        strings.gameUseGlobalSettings,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      value: preferences.useGlobalSettings,
+                      onChanged: _controller.saving
+                          ? null
+                          : (value) => _save(
+                              preferences,
+                              GamePreferences.scopeKey,
+                              value,
+                            ),
+                    ),
+                    const Divider(height: 1),
                     for (final (index, (key, name, icon, fields))
                         in entries.indexed) ...[
                       if (index > 0) const Divider(height: 1),
@@ -632,7 +634,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
       GameVolumeField(
         key: ValueKey(name),
         label: label,
-        value: preferences.values[name] as int,
+        value: preferences.values[name] as int? ?? widget.launcherPreferences.quickChatVolume,
         save: _controller.saving
             ? null
             : (value) => _save(preferences, name, value),

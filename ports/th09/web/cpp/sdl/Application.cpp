@@ -47,6 +47,7 @@
 #include <optional>
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -884,8 +885,8 @@ constexpr SDL_GamepadButton gamepad_slots[]={
     SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,SDL_GAMEPAD_BUTTON_BACK,
     SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_LEFT_STICK,SDL_GAMEPAD_BUTTON_RIGHT_STICK,SDL_GAMEPAD_BUTTON_GUIDE,
 };
-void close_controllers(){for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
-void add_controller(SDL_JoystickID id){for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
+void close_controllers(){eagler::input::CloseGamepads();for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
+void add_controller(SDL_JoystickID id){if(eagler::input::ClaimGamepad(id))return;for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
 i32 joy_button(i32 n){if(eagler::input::BrowserGamepadOwned()||n<0||n>1||!controllers[n])return 32;for(i32 i=0;i<i32(std::size(gamepad_slots));++i)if(SDL_GetGamepadButton(controllers[n],gamepad_slots[i]))return i;return 32;}
 u16 joy_keys(i32 side){if(!probe||side<0||side>1)return 0;
     if(launcher_gamepad[side]>=0){bool keys[256]{};eagler::input::ApplyGamepadVirtualKeys(keys,launcher_gamepad[side]);return keyboard_input(keys,2);}
@@ -940,6 +941,7 @@ void collect_input_events(){
 #ifndef __EMSCRIPTEN__
         if (desktop_close_event(e.type)) desktop_quit_requested = true;
         eagler::input::Keyboard().Handle(e);
+        eagler::input::Gamepads().Handle(e);
 #endif
         if(e.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(e.gdevice.which);else if(e.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==e.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}}
 }
@@ -954,7 +956,7 @@ void sample_keys(u16 (&out)[3]){
     gestures.controls(false,touchControls.focus,touchControls.bomb,touchControls.escape,
         touchControls.joystickX*32767.f,touchControls.joystickY*32767.f);
 #endif
-    for(unsigned seat=0;seat<2;++seat)launcher_gamepad[seat]=eagler::input::BrowserGamepadState(seat);
+    for(unsigned seat=0;seat<2;++seat)launcher_gamepad[seat]=eagler::input::GameplayPad(eagler::input::BrowserGamepadState(seat),seat);
     bool captured = false;
 #if TH09_NATIVE_OVERLAY
     captured = Th09Overlay::CapturesKeyboard();

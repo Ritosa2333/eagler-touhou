@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Orientation;
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 
 const _touchMovements = {
   'touch',
@@ -185,18 +186,21 @@ class TouchConfiguration {
     required this.templates,
     required this.options,
     required this.layouts,
+    required this.sharedLayout,
   });
 
   final TouchCatalog catalog;
   final Map<Orientation, TouchTemplate> templates;
   final TouchOptions options;
   final Map<Orientation, TouchProfile> layouts;
+  final bool sharedLayout;
 
   TouchConfiguration withOptions(TouchOptions next) => TouchConfiguration(
     catalog: catalog,
     templates: templates,
     options: next,
     layouts: layouts,
+    sharedLayout: sharedLayout,
   );
 }
 
@@ -209,16 +213,13 @@ class TouchPreferenceStore {
   TouchCatalog? _catalog;
   final _optionWrites = <String, Future<TouchOptions>>{};
 
-  String _layoutKey(String gameId) =>
-      'touch-layout.v1.${const {'th01', 'th075'}.contains(gameId) ? gameId : 'shared'}';
-  String _optionsKey(String gameId) =>
-      'touch-options.v1.${gameId == 'th01' ? gameId : 'shared'}';
-
   Future<TouchConfiguration> load(String gameId) async {
     final catalog = _catalog ??= await _loadCatalog();
     final templates = catalog.templates(gameId);
-    final json = await _read(_layoutKey(gameId));
+    final key = await GameInputProfile.layout.key(_storage, gameId);
+    final json = await _read(key);
     return TouchConfiguration(
+      sharedLayout: key == GameInputProfile.layout.globalKey('shared'),
       catalog: catalog,
       templates: templates,
       options: await loadOptions(gameId),
@@ -235,7 +236,7 @@ class TouchPreferenceStore {
   }
 
   Future<TouchOptions> loadOptions(String gameId) async {
-    final key = _optionsKey(gameId);
+    final key = await GameInputProfile.touch.key(_storage, gameId);
     if (_optionWrites[key] case final pending?) {
       try {
         return (await pending).forGame(gameId);
@@ -299,7 +300,7 @@ class TouchPreferenceStore {
     String name,
     Object value,
   ) async {
-    final key = _optionsKey(gameId);
+    final key = await GameInputProfile.touch.key(_storage, gameId);
     final pending = _optionWrites[key];
     final write = _writeOption(key, name, value, pending);
     _optionWrites[key] = write;
@@ -337,8 +338,8 @@ class TouchPreferenceStore {
   Future<void> saveLayouts(
     String gameId,
     Map<Orientation, TouchProfile> layouts,
-  ) => _storage.setString(
-    _layoutKey(gameId),
+  ) async => _storage.setString(
+    await GameInputProfile.layout.key(_storage, gameId),
     jsonEncode(
       layouts.map(
         (orientation, profile) => MapEntry(orientation.name, profile.toJson()),

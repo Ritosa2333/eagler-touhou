@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
@@ -24,7 +25,6 @@ class LauncherPreferences extends ChangeNotifier {
        );
 
   static const _languageKey = 'launcher.language';
-  static const _volumeKey = 'launcher.quick-chat-volume';
   static const _slotsKey = 'launcher.quick-chat-slots';
   static const quickChatSlotCount = 9;
   final KeyValueStore _storage;
@@ -57,7 +57,7 @@ class LauncherPreferences extends ChangeNotifier {
         orElse: () => LauncherLanguage.simplifiedChinese,
       ),
       background: background,
-      quickChatVolume: await storage.getInt(_volumeKey) ?? 100,
+      quickChatVolume: await storage.getInt(quickChatVolumeKey) ?? 100,
       quickChatSlots: await storage.getStringList(_slotsKey),
     );
   }
@@ -86,7 +86,7 @@ class LauncherPreferences extends ChangeNotifier {
   Future<void> setQuickChatVolume(int value) async {
     value = value.clamp(0, 100);
     if (value == _quickChatVolume) return;
-    await _storage.setInt(_volumeKey, value);
+    await _storage.setInt(quickChatVolumeKey, value);
     _quickChatVolume = value;
     notifyListeners();
   }
