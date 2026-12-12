@@ -97,6 +97,12 @@ if(EAGLER_BUILD_SDL_HOST)
             APPEND PROPERTY COMPILE_DEFINITIONS ImGui_ImplOpenGL3_RenderDrawData=SubmitOverlayDrawData)
     elseif(TH10_MP_CHAT_PREVIEW)
         target_sources(th10-mp PRIVATE desktop/ChatPreview.cpp)
+    elseif(NOT ANDROID)
+        target_compile_definitions(th10-mp PRIVATE EAGLER_NATIVE_TOUCH=1)
+        target_sources(th10-mp PRIVATE
+            "${overlay_root}/src/input/NativeTouch.cpp" "${overlay_root}/src/input/TouchPanels.cpp")
+        set_property(SOURCE "${overlay_root}/src/input/NativeTouch.cpp"
+            APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
     endif()
     if(TH10_MP_CHAT_PREVIEW OR TH10_MP_OVERLAY_PROBE)
         set_property(SOURCE desktop/Main.cpp desktop/ChatPreview.cpp portable/sdl/Renderer.cpp
