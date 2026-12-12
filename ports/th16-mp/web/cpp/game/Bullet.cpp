@@ -1,6 +1,7 @@
 // th16 BulletManager / Bullet 实现——按 th16.exe v1.00a 逐函数还原（地址见各函数头）。
 // 浮点：全部 SSE 标量单精度（-ffp-contract=off），三角 / 反正切经 double CRT 再单舍入。
 #include "Bullet.hpp"
+#include <eagler/netplay/RollbackJournal.hpp>
 
 #include "AnmManager.hpp"
 #include "AnmRenderer.hpp"
@@ -205,6 +206,7 @@ int BulletManager::spawn_single(const EtShooter& sh, i32 way_idx, i32 stack_idx,
     Bullet* bp = free_head;
     if (bp == nullptr) return 1;
     Bullet& b = *bp;
+    if (journal) journal->Touch(bp, sizeof(*bp));
     free_head = b.free_next;
     b.free_next = nullptr;
     push_front_active(b);

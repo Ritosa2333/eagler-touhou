@@ -22,11 +22,13 @@ struct PilotStock {
     i32 season_gauge = 0;        // DAT_004a5808：子季节量表（0x4440e0 以阈值表决定子机数）
     i32 season_gauge_max = 0;    // DAT_004a580c = season_threshold[7]
     bool eliminated = false;
+    i32 misses = 0;
 };
 
 struct GameGlobals : PilotStock {
     static constexpr int kMaxPlayers = 3;
     int player_count = 1;
+    bool challenge = false, keep_bullets_on_miss = false;
     int active_seat = 0;
     Player* pilots[kMaxPlayers] = {};
     PilotStock inactive[kMaxPlayers];
@@ -39,6 +41,7 @@ struct GameGlobals : PilotStock {
         return count;
     }
     bool extend_players() {
+        if (challenge) return false;
         bool extended = false;
         for (int seat = 0; seat < player_count; ++seat) {
             auto& pilot = stock(seat);
@@ -226,6 +229,7 @@ struct GameGlobals : PilotStock {
         collect_indicator = 0;
         bomb_fragment_items = 0;
         miss_count = 0;
+        misses = 0;
     }
 
     // 0x43e080：score += value / 10，逐级越过阈值时残机 +1（上限 8；每级都推进阈值下标）。

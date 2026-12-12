@@ -244,7 +244,7 @@ public:
     static constexpr int kCurveSpriteMapper = 3;
 
     // —— 活动激光与句柄 ——
-    std::vector<std::unique_ptr<Laser>> lasers; // +0x14 活动链表（保持插入次序；更新中追加的子激光同帧可见）
+    std::vector<std::shared_ptr<Laser>> lasers; // +0x14 活动链表（保持插入次序；更新中追加的子激光同帧可见）
     i32 next_handle = kFirstHandle;             // +0x5e8 递增句柄计数器
     Vec3 last_cancel_center;                    // +0x5ec 最近一次圆形 / 矩形消弹的中心
     Vec3 last_cancel_size;                      // +0x5f8 最近一次矩形消弹的尺寸

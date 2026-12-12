@@ -883,6 +883,7 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
+        renderScales: Object.freeze([2, 1]),
         scoreLoadouts: Object.freeze(TH16_CHARACTERS.map((labelKey, character) =>
             Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
@@ -916,7 +917,7 @@ export const PRODUCT_GAMES = Object.freeze({
         replay: Object.freeze({ prefix: "th16" }),
         multiplayerRuntime: "./runtime/th16/multiplayer/th16.html",
         multiplayer: Object.freeze({
-            titleKey: "game.title.th16mp", gameplay: "cooperative",
+            titleKey: "game.title.th16mp", gameplay: "cooperative", challengeKeepBullets: true,
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH16_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th16PeerTransport",
             loadoutFields: Object.freeze([
@@ -924,7 +925,7 @@ export const PRODUCT_GAMES = Object.freeze({
                 Object.freeze({labelKey: "multiplayer.subSeason"}),
             ]),
             spectator: true, titleRoomEntry: false, preflightWithoutRoom: true,
-            inputTiming: Object.freeze({rollbackLimit: 0, rollbackDefault: false, manualDelayLimit: 9}),
+            inputTiming: Object.freeze({rollbackLimit: 12, sendPredictionLimit: 12, manualDelayLimit: 9}),
         }),
         thpracRuntime: Object.freeze({session: "native"}),
         thpracExtraFunctionKeys: Object.freeze(["U"]),

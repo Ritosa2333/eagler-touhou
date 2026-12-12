@@ -1,5 +1,7 @@
 // th16 ANM 管理器实现——VM 池、链表、装载与逐帧推进（地址见 AnmManager.hpp）。
 #include "AnmManager.hpp"
+#include <algorithm>
+#include <eagler/netplay/RollbackJournal.hpp>
 
 namespace th16 {
 
@@ -189,6 +191,7 @@ AnmVm* AnmManager::allocate() {
         const u32 index = free_stack_.back();
         free_stack_.pop_back();
         AnmVm& vm = pool_[index];
+        if (journal) journal->Touch(&vm, sizeof(vm));
         pool_in_use_[index] = 1;
         vm.pool_index = index;
         vm.root = nullptr;
@@ -198,7 +201,8 @@ AnmVm* AnmManager::allocate() {
         vm.children = {&vm, nullptr, nullptr, nullptr};
         return &vm;
     }
-    AnmVm* vm = new AnmVm();
+    overflow_.push_back(std::make_shared<AnmVm>());
+    AnmVm* vm = overflow_.back().get();
     vm->pool_index = 0x1fff;  // 池耗尽时的堆分配 VM（0x46f600 末尾路径）
     reset_vm(*vm);
     return vm;
@@ -568,7 +572,10 @@ void AnmManager::release(AnmVm& vm) {
         vm.id = 0;
         return;
     }
-    delete &vm;
+    if (vm.vertex_buffer && vm.vertex_buffer_free) vm.vertex_buffer_free(vm.vertex_buffer);
+    vm.vertex_buffer = nullptr;
+    overflow_.erase(std::remove_if(overflow_.begin(), overflow_.end(),
+                                   [&](const auto& p) { return p.get() == &vm; }), overflow_.end());
 }
 
 void AnmManager::tick_list(AnmListNode*& head, bool ui) {

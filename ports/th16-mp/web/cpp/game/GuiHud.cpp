@@ -78,10 +78,13 @@ void Gui::layout_team(AnmVm& root) {
     for (int script : {13, 14, 26, 27, 28, 29}) {
         if (auto* label = AnmManager::find_child(root, script, 0)) move_row(*label, point_row() - 204.0f);
     }
-    for (int seat = 1; seat < globals->player_count; ++seat) {
-        for (int script : {8, 10, 11, 12, 20, 21, 22, 23, 24, 25}) {
-            if (auto* label = animations->spawn_ui_child(*front, script, root)) move_row(*label, row_offset(seat));
+    for (int script : {8, 10, 11, 12, 20, 21, 22, 23, 24, 25}) {
+        if (globals->challenge && (script == 8 || script == 20 || script == 21)) {
+            if (auto* label = AnmManager::find_child(root, script, 0)) AnmManager::hide_tree(*label);
+            continue;
         }
+        for (int seat = 1; seat < globals->player_count; ++seat)
+            if (auto* label = animations->spawn_ui_child(*front, script, root)) move_row(*label, row_offset(seat));
     }
 }
 
@@ -96,14 +99,14 @@ void Gui::init_hud(AnmFile* ascii) {
     }
     for (int seat = 0; seat < globals->player_count; ++seat) {
         auto& panel = hud[seat];
-        if (panel.life_vms[0]) continue;
+        if (panel.bomb_vms[0]) continue;
         auto spawn_row = [&](int script, AnmVm** icons) {
             for (int slot = 0; slot < kResourceSlots; ++slot) {
                 animations->spawn_ui(*front, script + slot, &icons[slot]);
                 if (seat && icons[slot]) move_row(*icons[slot], row_offset(seat));
             }
         };
-        spawn_row(kLifeSlot0, panel.life_vms);
+        if (!globals->challenge) spawn_row(kLifeSlot0, panel.life_vms);
         spawn_row(kBombSlot0, panel.bomb_vms);
     }
     if (ascii != nullptr && boss_timer_vms[0] == nullptr) {
@@ -677,7 +680,8 @@ void Gui::draw_stock(AsciiManager& text, int seat) {
     auto& style = text.style;
     const auto& stock = globals->stock(seat);
     const float offset = row_offset(seat);
-    const u8 panel_alpha = hud[seat].life_vms[0] ? hud[seat].life_vms[0]->color[3] : 0xff;
+    const auto* icon = globals->challenge ? hud[seat].bomb_vms[0] : hud[seat].life_vms[0];
+    const u8 panel_alpha = icon ? icon->color[3] : 0xff;
     if (globals->player_count > 1) {
         style.font = Font::Small;
         style.scale = {1.0f, 1.0f};
@@ -685,16 +689,25 @@ void Gui::draw_stock(AsciiManager& text, int seat) {
         style.color = seat == viewer ? 0xffffff80 : 0xffffffff;
         text.set_alpha(panel_alpha);
         text.printf({491.0f, 99.0f + offset, 0.0f}, "%dP", seat + 1);
+        if (globals->challenge) text.printf({432.0f, 99.0f + offset, 0.0f}, "MISS");
         style.font = Font::Large;
     }
-    // 下一 extend 分（表尾 1e9 哨兵不画）
-    style.color = 0xff80c0f0;
-    style.h_align = HAlign::Right;
-    style.v_align = VAlign::Top;
-    text.set_alpha(panel_alpha);
-    style.scale = {0.6f, 0.6f};
-    const u32 extend_threshold = globals->extend_threshold();
-    if (extend_threshold < 900000000u) text.print_grouped({618.0f, 118.0f + offset, 0.0f}, extend_threshold * 10);
+    if (globals->challenge) {
+        style.color = 0xffffffff;
+        style.h_align = HAlign::Right;
+        style.v_align = VAlign::Top;
+        text.set_alpha(panel_alpha);
+        text.print_grouped({618.0f, 104.0f + offset, 0.0f}, stock.misses);
+    } else {
+        // 下一 extend 分（表尾 1e9 哨兵不画）
+        style.color = 0xff80c0f0;
+        style.h_align = HAlign::Right;
+        style.v_align = VAlign::Top;
+        text.set_alpha(panel_alpha);
+        style.scale = {0.6f, 0.6f};
+        const u32 extend_threshold = globals->extend_threshold();
+        if (extend_threshold < 900000000u) text.print_grouped({618.0f, 118.0f + offset, 0.0f}, extend_threshold * 10);
+    }
     // 炸弹碎片 n/5
     style.color = 0xffffffff;
     style.h_align = HAlign::Left;

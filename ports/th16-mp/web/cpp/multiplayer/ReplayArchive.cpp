@@ -7,7 +7,7 @@
 
 namespace th16 {
 namespace {
-constexpr u32 kFormat = 1;
+constexpr u32 kFormat = 1, kChallenge = 2, kKeepBullets = 3;
 
 template<class Codec>
 bool fields(Codec& codec, ReplayArchive::Metadata& meta) {
@@ -22,10 +22,12 @@ bool fields(Codec& codec, ReplayArchive::Metadata& meta) {
 
 bool parse(const Netplay::InputReplayInfo& info, ReplayArchive::Metadata& meta) {
     const auto& config = info.config;
-    if (config.gameId != 16 || config.gameplayAbi != kFormat || config.playerCount < 2 ||
+    if (config.gameId != 16 || config.gameplayAbi < kFormat || config.gameplayAbi > kKeepBullets || config.playerCount < 2 ||
         config.playerCount > GameGlobals::kMaxPlayers || config.recordedPlayer >= config.playerCount ||
         !info.chapterCount) return false;
     meta.start.count = config.playerCount;
+    meta.start.challenge = config.gameplayAbi != kFormat;
+    meta.start.keep_bullets_on_miss = config.gameplayAbi == kKeepBullets;
     Netplay::SpectatorScalars::Reader reader(config.description);
     if (!fields(reader, meta) || !reader.Done() || !meta.start.valid() || meta.summary.name[8]) return false;
     const bool extra = meta.start.difficulty == 4;
@@ -55,7 +57,8 @@ bool ReplayArchive::load(const u8* data, size_t size, const Build& build) {
 
 bool ReplayArchive::begin(GameSession& game, const GameSession::CoopStart& start, unsigned local, const Build& build) {
     if (!start.valid() || local >= unsigned(start.count)) return false;
-    if (!inputs_.Begin({16, kFormat, u8(start.count), u8(local), {}})) return false;
+    const u32 format = start.keep_bullets_on_miss ? kKeepBullets : start.challenge ? kChallenge : kFormat;
+    if (!inputs_.Begin({16, format, u8(start.count), u8(local), {}})) return false;
     game_ = &game;
     meta_.start = start;
     meta_.build = build;
@@ -70,12 +73,16 @@ bool ReplayArchive::append(u32 frame, u32 stage, const Netplay::InputReplay::Fra
     return stage >= 1 && stage <= 7 && inputs_.Append(frame, stage, inputs.data(), meta_.start.count);
 }
 
-void ReplayArchive::mark_playable() {
+ReplayArchive::Result ReplayArchive::result() const {
     // 中途暂停再继续必须重演菜单帧，但存盘时不把末尾的选槽和名字输入录进去。
-    if (game_->game_live && !(game_->game.flags & GameManager::kMenuOpen) &&
-        game_->globals.scene_request != i32(SceneId::Title) && game_->globals.scene_request != i32(SceneId::Exit)) {
+    return {u32(game_->globals.score), game_->game_live && !(game_->game.flags & GameManager::kMenuOpen) &&
+        game_->globals.scene_request != i32(SceneId::Title) && game_->globals.scene_request != i32(SceneId::Exit)};
+}
+
+void ReplayArchive::mark_playable(Result result) {
+    if (result.playable) {
         playable_ = info().frameCount;
-        meta_.score = game_->globals.score;
+        meta_.score = result.score;
     }
 }
 

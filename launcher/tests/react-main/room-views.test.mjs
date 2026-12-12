@@ -518,6 +518,21 @@ test('Room settings remain synchronized while owner and phase change', async () 
  await f.receive();assert.equal(n('#mpRoomPlayerCount').disabled,false);await click('#roomWorkspaceTab-chat');assert.equal(f.service.getSnapshot().roomSettingsOpen,false);
 });
 
+test('th16mp | Miss bullet clearing follows the synchronized challenge setting', async () => {
+  const f = await fixture({product: 'th16mp'}).live({challengeMode: false, challengeKeepBullets: false});
+  await mountRoom(f);
+  await click('#roomWorkspaceTab-game');
+  assert.equal(all('#mpChallengeKeepBullets').length, 0);
+  await click('#mpRoomChallengeToggle');
+  assert.equal(f.socket.sent.at(-1).challengeMode, true);
+  await f.receive({challengeMode: true, challengeKeepBullets: false});
+  await click('#mpChallengeKeepBullets');
+  assert.equal(f.socket.sent.at(-1).challengeKeepBullets, true);
+  await f.receive({challengeMode: true, challengeKeepBullets: true, phase: 'running'});
+  assert.equal(n('#mpChallengeKeepBullets').getAttribute('aria-checked'), 'true');
+  assert.equal(n('#mpChallengeKeepBullets').disabled, true);
+});
+
 for (const product of ['th02mp', 'th04mp']) test(`${product} challenge settings follow the synchronized room`, async () => {
  const f=await fixture({product}).live();await mountRoom(f);await click('#roomWorkspaceTab-game');
  assert.equal(n('#mpRoomChallengeToggle').closest('.room-rule-field').hidden,false);
@@ -750,7 +765,7 @@ test.each(['th06mp', 'th16mp'])('%s opens a restart vote, submits consent, and l
   const f = await fixture({product}).live();
   const seats = [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}];
   const state = {playerCount: 2, difficulty: 1, inputDelay: 0, seats, phase: 'starting', startSerial: 1,
-    ...(product === 'th16mp' ? {adonisMode: 1, predictionLimit: 0} : {})};
+    ...(product === 'th16mp' ? {adonisMode: 0, predictionLimit: 12, challengeMode: true, challengeKeepBullets: true} : {})};
   const send = message => act(() => f.socket.emit('message', {data: JSON.stringify(message)}));
   await act(() => f.preparations[0].resolve());
   await send({type: 'state', roomDirectory: {version: 1, restartVote: true}, room: state});
@@ -804,7 +819,7 @@ test.each(['th06mp', 'th16mp'])('%s opens a restart vote, submits consent, and l
   assert.equal(f.service.getSnapshot().room.restartVote, null);
 });
 
-for (const product of ['th12mp', 'th15mp']) test(`${product} defaults to rollback and permits pure delay`, async () => {
+for (const product of ['th12mp', 'th15mp', 'th16mp']) test(`${product} defaults to rollback and permits pure delay`, async () => {
   const f = await fixture({product}).live(); await mountRoom(f);
   assert.equal(n('#mpRollbackToggle').getAttribute('aria-checked'), 'true');
   await click('#mpRollbackToggle');

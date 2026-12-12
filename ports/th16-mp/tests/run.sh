@@ -8,7 +8,8 @@ build="$here/build"
 mkdir -p "$build"
 CXX="${CXX:-clang++}"
 common="${EAGLER_COMMON_ROOT:-$port/../../common}"
-sources=("$here/harness/harness.cpp" "$port/web/cpp/multiplayer/ReplayArchive.cpp" "$common/src/netplay/InputReplay.cpp")
+sources=("$here/harness/harness.cpp" "$port/web/cpp/multiplayer/ReplayArchive.cpp" "$common/src/netplay/InputReplay.cpp"
+         "$port/web/cpp/multiplayer/FrameState.cpp" "$common/src/netplay/RollbackJournal.cpp")
 for f in "$port"/web/cpp/game/*.cpp; do sources+=("$f"); done
 "$CXX" -std=c++17 -O2 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra \
   -I"$port/web/cpp" -I"$port/web/cpp/multiplayer" -I"$common/include" -o "$build/harness" "${sources[@]}"

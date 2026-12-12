@@ -9,8 +9,6 @@ namespace {
 constexpr int kTextScript = 0x3b;   // text.anm：RT1 全幅精灵的合成脚本
 constexpr int kLayer = 0x22;        // 绘制链 0x43d2f0 在 RT1 → RT2 拷贝后画的层
 
-void free_vertices(void* p) { delete[] static_cast<ScreenColorUvVertex*>(p); }
-
 }  // namespace
 
 // 0x418c70
@@ -59,10 +57,8 @@ u32 DistortionGrid::make_strip_vm(AnmManager& animations, AnmFile& text, i32 row
     AnmVm* vm = nullptr;
     const u32 id = animations.spawn(text, kTextScript, kLayer, &vm);
     const u32 count = u32(rows) * 2u;
-    auto* vertices = new ScreenColorUvVertex[count]();
-    vm->vertex_buffer_size = count * u32(sizeof(ScreenColorUvVertex));
-    vm->vertex_buffer = vertices;
-    vm->vertex_buffer_free = free_vertices;
+    vm->allocate_strip(count);
+    auto* vertices = static_cast<ScreenColorUvVertex*>(vm->vertex_buffer);
     if (rows < 3) {
         vm->flags_lo &= 0xc1ffffffu;   // 节点太少：退回 mode 0
         return id;

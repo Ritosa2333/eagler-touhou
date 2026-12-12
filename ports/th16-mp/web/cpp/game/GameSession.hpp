@@ -45,6 +45,7 @@ class GameSession {
 public:
     struct CoopStart {
         int count = 0;
+        bool challenge = false, keep_bullets_on_miss = false;
         int difficulty = 1;
         u32 seed = 0;
         int shot[GameGlobals::kMaxPlayers] = {};
@@ -172,6 +173,7 @@ public:
     AnmResource* resource(const char* name);
 
 private:
+    friend class FrameState;
     Archive archive_;
     std::vector<std::unique_ptr<AnmResource>> resources_;  // 地址稳定：AnmManager 持有 resource 指针；逐关累加不设上限
     std::vector<std::string> resource_names_;

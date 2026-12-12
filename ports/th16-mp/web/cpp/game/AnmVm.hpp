@@ -160,6 +160,14 @@ struct AnmVm {
     void* owner = nullptr;
     // 0x46eab0 回收时 free(vertex_buffer)：原版为 CRT 堆块；移植版由分配方给出析构函数（EffectManager 的种类缓冲等）
     void (*vertex_buffer_free)(void*) = nullptr;
+    void* (*clone_buffer)(const AnmVm&) = nullptr;
+    u32 vertex_capacity = 0;
+    template<class T> void own_effect(T* value) {
+        vertex_buffer = value;
+        vertex_buffer_free = [](void* p) { delete static_cast<T*>(p); };
+        clone_buffer = [](const AnmVm& vm) -> void* { return new T(*static_cast<const T*>(vm.vertex_buffer)); };
+    }
+    void allocate_strip(u32 count);
 
     // 原版 flags_lo（0x530）位
     enum : u32 {

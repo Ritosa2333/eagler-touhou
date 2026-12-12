@@ -154,7 +154,7 @@ void mark_for_destroy(Laser& l) noexcept {
 // 原版各遍历（0x431510 / 0x431a70 / 0x431af0 / 0x431950 / 0x4319e0）都先取好 next 再处理当前激光：
 // 链尾激光处理期间派生的子激光（反弹 / 切分）要到下一次遍历才被访问。fn 返回 true 表示摘除当前激光
 template <typename Fn>
-void visit_existing(std::vector<std::unique_ptr<Laser>>& lasers, Fn&& fn) {
+void visit_existing(std::vector<std::shared_ptr<Laser>>& lasers, Fn&& fn) {
     size_t i = 0;
     while (i < lasers.size()) {
         const bool had_next = i + 1 < lasers.size();
@@ -226,7 +226,7 @@ Laser* LaserManager::allocate(LaserKind kind) {
     if (i32(lasers.size()) >= kMaxLasers) return nullptr;
     ++next_handle;
     if (next_handle < kFirstHandle) next_handle = kFirstHandle;
-    lasers.push_back(std::make_unique<Laser>());
+    lasers.push_back(std::make_shared<Laser>());
     Laser& l = *lasers.back();
     l.kind = kind;
     l.id = next_handle;

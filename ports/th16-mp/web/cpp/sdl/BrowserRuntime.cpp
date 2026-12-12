@@ -130,7 +130,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* eagler_replay_state() {
 
 EMSCRIPTEN_KEEPALIVE int eagler_replay_step(unsigned render) {
     if (!app || !app->initialized || !app->room.playing()) return 0;
-    if (!app->room.advance(app->session, 0) || !app->session.logic_step()) {
+    if (!app->room.step(app->session, 0)) {
         last_error = app->room.error.empty() ? app->session.failure : app->room.error;
         return 0;
     }
@@ -150,6 +150,13 @@ EMSCRIPTEN_KEEPALIVE int th16_room_open(const unsigned* words, unsigned count, c
     if (!candidate->room.open(words, count, url, viewer, th16::u64(emscripten_get_now()))) return 0;
     app = std::move(candidate);
     return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE const unsigned* th16_room_rollback() {
+    static std::array<unsigned, 4> data;
+    if (!app || !app->room.live_player()) return nullptr;
+    data = app->room.timing();
+    return data.data();
 }
 
 EMSCRIPTEN_KEEPALIVE const int* th16_room_status() {

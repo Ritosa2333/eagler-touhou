@@ -18,7 +18,9 @@ public:
     static bool inspect(const u8* data, size_t size, Metadata& meta, Netplay::InputReplayInfo& info);
     bool begin(GameSession& game, const GameSession::CoopStart& start, unsigned local, const Build& build);
     bool append(u32 frame, u32 stage, const Netplay::InputReplay::Frame& inputs);
-    void mark_playable();
+    struct Result { u32 score; bool playable; };
+    Result result() const;
+    void mark_playable(Result result);
     bool autosave();
     bool load(const u8* data, size_t size, const Build& build);
     const Metadata& metadata() const { return meta_; }

@@ -76,8 +76,8 @@ i32 ChainManager::run_list(EntryList& list) {
             break;
         case ChainResult::Destroy: {
             // 删除回调通常会把本条（及配对的绘制链）从链表摘掉并释放
-            std::function<void()> destroy = std::move(e->on_destroy);
-            if (destroy) destroy();
+            // executing 持有节点，回滚恢复同一条链时还会使用销毁回调。
+            if (e->on_destroy) e->on_destroy();
             else remove(e);
             e = nullptr;
             ++ran;

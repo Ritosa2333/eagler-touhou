@@ -84,7 +84,16 @@ assert.equal(th16Options.netplayAdonisMode, 1);
 assert.equal(th16Options.netplayInputDelay, 2);
 assert.equal(th16Options.netplayPredictionLimit, 0);
 assert.deepEqual(th16Options.netplayLoadouts, th16Room.loadouts);
-assert.throws(() => buildMultiplayerRuntimeOptions({...th16Room, adonisMode: 0}, th16), /纯延迟/);
+const th16Rollback = buildMultiplayerRuntimeOptions({...th16Room, adonisMode: undefined,
+  challengeMode: true, challengeKeepBullets: true}, th16);
+assert.equal(th16Rollback.netplayAdonisMode, 0);
+assert.equal(th16Rollback.netplayInputDelay, 0);
+assert.equal(th16Rollback.netplayInputDelayAuto, false);
+assert.equal(th16Rollback.netplayPredictionLimit, 12);
+assert.equal(th16Rollback.netplayChallengeMode, true);
+assert.equal(th16Rollback.netplayChallengeKeepBullets, true);
+assert.throws(() => buildMultiplayerRuntimeOptions({...th16Room, adonisMode: 0, predictionLimit: 8}, th16), /12 帧/);
+assert.throws(() => buildMultiplayerRuntimeOptions({...th16Room, challengeKeepBullets: true}, th16), /bullet clearing/);
 const th17=PRODUCT_GAMES.th17.multiplayer;
 const th17Room={...base,url:base.url.replace('th06mp','th17mp'),playerCount:3,inputDelay:2,
   loadouts:[{character:0,shot:0},{character:1,shot:1},{character:2,shot:2}]};

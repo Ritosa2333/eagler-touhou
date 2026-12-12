@@ -502,9 +502,9 @@ for (const productId of ['th11', 'th11mp']) test(`${productId} high refresh sett
   assert.deepEqual(configure(), {...unlimited, limitPresentationTo60: true});
 });
 
-for (const productId of ['th17', 'th17mp']) test(`${productId} forwards both render scales through runtime configure`, () => {
+for (const productId of ['th16', 'th16mp', 'th17', 'th17mp']) test(`${productId} forwards both render scales through runtime configure`, () => {
   const {model} = settingsFixture({productId});
-  const multiplayer = productId === 'th17mp' ? {kind: 'room-preload'} : undefined;
+  const multiplayer = productId.endsWith('mp') ? {kind: 'room-preload'} : undefined;
   const configure = () => api.gameRuntimeOptions({productId, settings: model.getSnapshot(), multiplayer}, 'ja', 'none', null);
   assert.equal(configure().renderScale, undefined);
   model.setOption('renderScale', 1);

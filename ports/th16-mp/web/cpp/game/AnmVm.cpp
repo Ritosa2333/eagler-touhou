@@ -13,6 +13,19 @@
 
 namespace th16 {
 
+void AnmVm::allocate_strip(u32 count) {
+    if (vertex_buffer && vertex_buffer_free) vertex_buffer_free(vertex_buffer);
+    vertex_buffer = new ScreenColorUvVertex[count]();
+    vertex_capacity = count;
+    vertex_buffer_size = count * sizeof(ScreenColorUvVertex);
+    vertex_buffer_free = [](void* p) { delete[] static_cast<ScreenColorUvVertex*>(p); };
+    clone_buffer = [](const AnmVm& vm) -> void* {
+        auto* copy = new ScreenColorUvVertex[vm.vertex_capacity];
+        std::memcpy(copy, vm.vertex_buffer, vm.vertex_capacity * sizeof(ScreenColorUvVertex));
+        return copy;
+    };
+}
+
 void AnmVm::clear() noexcept {
     std::memset(static_cast<void*>(this), 0, sizeof *this);
     sprite_source_slot = -1;
@@ -412,13 +425,7 @@ void generate_strip_geometry(AnmVm& vm, const AnmGeometry& geometry) {
     if (mode != 9 && mode != 0xd && mode != 0xe) return;
     const i32 nodes = vm.int_vars[0];
     if (nodes <= 0) return;
-    const u32 bytes = u32(nodes) * 2u * sizeof(ScreenColorUvVertex);
-    if (vm.vertex_buffer == nullptr || vm.vertex_buffer_size < bytes) {
-        if (vm.vertex_buffer != nullptr && vm.vertex_buffer_free != nullptr) vm.vertex_buffer_free(vm.vertex_buffer);
-        vm.vertex_buffer = new ScreenColorUvVertex[size_t(nodes) * 2];
-        vm.vertex_buffer_size = bytes;
-        vm.vertex_buffer_free = [](void* p) { delete[] static_cast<ScreenColorUvVertex*>(p); };
-    }
+    if (!vm.vertex_buffer || vm.vertex_capacity < u32(nodes) * 2) vm.allocate_strip(u32(nodes) * 2);
     auto* out = static_cast<ScreenColorUvVertex*>(vm.vertex_buffer);
     const Vec3 world = geometry.world_position(vm);   // 0x406c40
     float outer, inner;

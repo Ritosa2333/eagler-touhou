@@ -12,6 +12,8 @@
 #include "AnmVm.hpp"
 #include "Rng.hpp"
 
+namespace Netplay { class RollbackJournal; }
+
 namespace th16 {
 
 struct AnmGeometry;
@@ -60,6 +62,7 @@ struct AnmVmHooks {
 
 class AnmManager {
 public:
+    Netplay::RollbackJournal* journal = nullptr;
     static constexpr u32 kPoolSize = 0x1fff;
     // 层链表 0..0x23 为世界表（0x46e340 每帧清空并重建），0x24..0x2a 为 UI 表（0x46e490：层 0x18..0x1f 映射到 +0xc，
     // 其余归 0x26）；两段共用一组哨兵（+0x1c6fc30 起每层 0x5fc）
@@ -170,6 +173,7 @@ public:
     u32 render_target_height = 480;   // DAT_004d9d30
 
 private:
+    friend class FrameState;
     friend struct AnmInterpreter;
     AnmVm* allocate();                       // 0x46f600
     void release(AnmVm& vm);                 // 0x46eab0
@@ -185,6 +189,7 @@ private:
     void init_pool();
 
     std::vector<AnmVm> pool_;
+    std::vector<std::shared_ptr<AnmVm>> overflow_;
     std::vector<u8> pool_in_use_;
     std::vector<u32> free_stack_;
     std::unique_ptr<AnmFile> banks_[kBankSlots];

@@ -320,11 +320,11 @@ void Player::die(AnmManager& manager, GameGlobals& globals, AnmFile* effect_anm)
         if (practice->fast_retry && globals.practice_selection && globals.practice_selection->custom)
             practice->retry_countdown = 15;
     }
-    if (!practice || !practice->infinite_lives || (practice->lives_without_continue && globals.lives > 0))
+    if (globals.misses < 999999) ++globals.misses;
+    if (!globals.challenge && (!practice || !practice->infinite_lives || (practice->lives_without_continue && globals.lives > 0)))
         --globals.lives;
-    globals.bombs = 3;
+    globals.bombs = globals.challenge ? 0 : 3;
     if (gui != nullptr) {
-        gui->refresh_bombs_display(3, globals.bomb_fragments);
         if (globals.lives >= 0) gui->refresh_lives_display(globals.lives, globals.life_fragments);
         gui->refresh_bombs_display(globals.bombs, globals.bomb_fragments);
     }
@@ -379,8 +379,8 @@ void Player::respawn(AnmManager& manager, GameGlobals& globals) {
     game_speed_ = 1.0f;
     if (global_game_speed != nullptr) *global_game_speed = game_speed_;
     alloc_circle_damage_source(pos, 32.0f, 16.0f, 0x1e, 0x96);
-    globals.bombs = 3;
-    if (gui != nullptr) gui->refresh_bombs_display(3, globals.bomb_fragments);
+    globals.bombs = globals.challenge ? 0 : 3;
+    if (gui != nullptr) gui->refresh_bombs_display(globals.bombs, globals.bomb_fragments);
     pos_copy = pos;
     set_position(globals.spawn_x(), 480.0f);
     invincible.set(0x118);
@@ -572,14 +572,14 @@ void Player::update(AnmManager& manager, GameGlobals& globals, const InputState&
         fixed_y = 0xf000 - (state_timer.current * 0x2800) / 0x3c;
         pos.y = float(fixed_y) * kFixedToFloat;
         for (PlayerOption& o : options) o.snap = 1;
-        if (state_timer.current < 0x1e) {
+        if (!globals.keep_bullets_on_miss && state_timer.current < 0x1e) {
             // 前 30 帧：以 pos_copy 为中心、半径从 64 线性扩到 576 切断激光（先尊重免疫，再按 1/4 半径无视免疫）
             const float radius = (float(state_timer.current) * 512.0f) / 30.0f + 64.0f;
             if (laser_manager != nullptr) {
                 laser_manager->cancel_radius(pos_copy, radius, 0, true);          // 0x431a70
                 laser_manager->cancel_radius(pos_copy, radius * 0.25f, 0, false);
             }
-        } else {
+        } else if (!globals.keep_bullets_on_miss) {
             if (bullet_manager != nullptr) bullet_manager->cancel_radius(pos, 640.0f, 0, true);   // 0x416d20
             if (laser_manager != nullptr) laser_manager->cancel_radius(pos, 640.0f, 0, false); // 0x431a70
         }
@@ -631,7 +631,7 @@ void Player::update(AnmManager& manager, GameGlobals& globals, const InputState&
         break;
     case kState3:
         // 第 0xf 帧：激光全部终止并转得点道具
-        if (state_timer.current == 0xf && laser_manager != nullptr) laser_manager->cancel_all(1);  // 0x431af0(1)
+        if (!globals.keep_bullets_on_miss && state_timer.current == 0xf && laser_manager != nullptr) laser_manager->cancel_all(1);  // 0x431af0(1)
         break;
     default:
         break;

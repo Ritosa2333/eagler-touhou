@@ -5478,10 +5478,10 @@
       "game": "th16",
       "variant": "multiplayer",
       "directory": "ports/th16-mp",
-      "sourceDigest": "0e8b30415dd259896eac9c91557bf6a9e310e5c6b171ef5bf9c856f00fda6bc2",
+      "sourceDigest": "6cf1e3ea23129819ed81f98c5585c07358a2fdd19ae7d7570ae7fc5d970356eb",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
-      "translationUnits": 66,
+      "translationUnits": 68,
       "features": {
         "thcrap": true,
         "thprac": false

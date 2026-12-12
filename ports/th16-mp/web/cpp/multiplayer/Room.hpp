@@ -1,5 +1,7 @@
 #pragma once
 #include "ReplayArchive.hpp"
+#include "FrameState.hpp"
+#include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <deque>
@@ -14,7 +16,8 @@ public:
     bool begin_recording(GameSession& game);
     bool open(const u32* words, u32 count, const char* url, const char* viewer, u64 now);
     bool pump(u64 now);
-    bool advance(GameSession& session, u64 now);
+    bool step(GameSession& session, u64 now);
+    std::array<u32, 4> timing() const { return {next_frame, next_commit, corrections, resimulated}; }
     void after_step(GameSession& session, u64 now);
     bool playing() const { return replay_stage != 0; }
     bool live_player() const { return configured() && !spectator && !playing(); }
@@ -42,6 +45,18 @@ private:
     u64 retire_until = 0;
     u32 next_frame = 0;
     u32 next_capture = 0;
+    struct Pending {
+        u32 stage;
+        ReplayArchive::Result result;
+    };
+    std::array<Pending, FrameState::limit> pending{};
+    std::unique_ptr<FrameState> history;
+    Netplay::ConfirmedInputClock capture_clock;
+    u32 next_commit = 0, replay_end = 0, corrections = 0, resimulated = 0;
+    bool step_player(GameSession& session, u64 now);
+    bool advance(GameSession& session);
+    bool simulate(GameSession& session, bool intermediate);
+    bool commit();
     bool fail(const char* reason);
 };
 

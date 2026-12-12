@@ -51,9 +51,9 @@ const flags = [...common, '-DTH_ENABLE_THPRAC=0', '-DTH16_MULTIPLAYER=1', '-I' +
   '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 
 const sources = [
-  'cpp/multiplayer/Room.cpp', 'cpp/multiplayer/ReplayArchive.cpp',
+  'cpp/multiplayer/Room.cpp', 'cpp/multiplayer/FrameState.cpp', 'cpp/multiplayer/ReplayArchive.cpp',
   ...['BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayProtocol',
-    'NetplaySession', 'SessionChannel', 'WebSocketTransport'].map(name => resolve(sharedRoot, 'src/netplay', name + '.cpp')),
+    'NetplaySession', 'RollbackJournal', 'SessionChannel', 'WebSocketTransport'].map(name => resolve(sharedRoot, 'src/netplay', name + '.cpp')),
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),

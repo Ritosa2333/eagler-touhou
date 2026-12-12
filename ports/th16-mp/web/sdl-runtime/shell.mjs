@@ -108,8 +108,11 @@ async function openRoom(){
  const spectator=options.netplaySpectator===true,seat=spectator?0:options.netplayPlayer,viewer=spectator?options.netplaySpectatorId:'';
  const relay=new URL(options.netplayUrl),room=relay.searchParams.get('room'),run=relay.searchParams.get('run');
  const inRange=(value,limit)=>Number.isInteger(value)&&value>=0&&value<=limit;
- if((options.netplayAdonisMode??1)!==1||options.netplayInputDelayAuto||
-    (options.netplayPredictionLimit??0)!==0||options.replayPath||options.thpracEnabled||
+ const {netplayAdonisMode:mode=0,netplayChallengeMode:challenge=false,netplayChallengeKeepBullets:keep=false}=options;
+ const limit=mode===0?12:0;
+ if(![0,1].includes(mode)||options.netplayInputDelayAuto||mode===0&&delay!==0||
+    typeof challenge!=='boolean'||typeof keep!=='boolean'||keep&&!challenge||
+    (options.netplayPredictionLimit!==undefined&&options.netplayPredictionLimit!==limit)||options.replayPath||options.thpracEnabled||
     !['ws:','wss:'].includes(relay.protocol)||relay.username||relay.password||relay.hash||
     !room?.startsWith('th16mp-')||!/^[1-9]\d*$/.test(run??'')||![2,3].includes(count)||
     !inRange(seat,count-1)||!inRange(seed,65535)||!inRange(difficulty,4)||!inRange(delay,9)||
@@ -118,16 +121,26 @@ async function openRoom(){
  const build=await runtimeBuild();
  const digest=async value=>new DataView(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
  const pairs=loadouts.flatMap(pilot=>[pilot.character,pilot.shot]);
- const session=await digest(`th16mp:${room}:${run}`),gameplay=await digest(JSON.stringify([build,count,difficulty,delay,...pairs]));
+ const session=await digest(`th16mp:${room}:${run}`),gameplay=await digest(JSON.stringify([build,count,difficulty,delay,limit,challenge,keep,...pairs]));
  const words=[count,seat,difficulty,seed,delay,session.getUint32(0,true),session.getUint32(4,true)||1,gameplay.getUint32(0,true)||1,...pairs];
- const params=core.graphics_allocate(18*4);
+ const params=core.graphics_allocate(20*4);
  if(!params)throw Error('th16 房间内存不足');
  try{
-  const values=u32(params,18);values.fill(0);values.set(words);values.set(build,14);
-  if(!cstring(relay.href,url=>cstring(viewer,id=>core.th16_room_open(params,18,url,id))))throw Error('th16 房间连接失败');
+  const values=u32(params,20);values.fill(0);values.set(words);values.set(build,14);
+  values[18]=limit;values[19]=Number(challenge)+2*Number(keep);
+  if(!cstring(relay.href,url=>cstring(viewer,id=>core.th16_room_open(params,20,url,id))))throw Error('th16 房间连接失败');
  }finally{core.graphics_free(params);}
  globalThis.__eaglerNetplayLanActive=true;globalThis.__eaglerNetplaySpectator=spectator;
- globalThis.__eaglerNetplayInputDelayFrames=delay;globalThis.__eaglerNetplayAdonisMode=1;
+ globalThis.__eaglerNetplayInputDelayFrames=delay;globalThis.__eaglerNetplayAdonisMode=mode;
+}
+function reportRoom(){
+ if(options.netplayMode!=='lan'||options.netplaySpectator)return;
+ const p=core.th16_room_rollback();
+ if(!p)return;
+ const [frame,confirmed,corrections,replayedFrames]=u32(p,4);
+ globalThis.__eaglerNetplayLanFrame=frame;globalThis.__eaglerNetplayLanConfirmed=confirmed;
+ globalThis.__eaglerNetplayLanRollback=corrections;globalThis.__eaglerNetplayLanResimulated=replayedFrames;
+ globalThis.__eaglerNetplayRollback={enabled:globalThis.__eaglerNetplayAdonisMode===0,corrections,replayedFrames};
 }
 async function launch(){
  if(launched)return;clearKeyboard();
@@ -265,6 +278,7 @@ const initialized=(async()=>{
  for(const lang of ['jp','chs'])Module.FS.mkdirTree(saveRoot+'/'+lang+'/replay');await mountData();cstring('#canvas',core.sdl_canvas);
  Module.runtimePrepare=()=>!document.hidden;
  Module.runtimeFinish=(result,duration)=>{
+  reportRoom();
   const now=performance.now(),p=u32(core.sdl_stats(),6)[5];if(p!==lastPresented){frames++;if(lastFrame)maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;lastPresented=p;if(!first){first=true;emit('first-frame');}}
   if(result||core.application_error(app)){if(core.application_error(app)){error('Game error: '+Module.UTF8ToString(core.th16_error()));core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}

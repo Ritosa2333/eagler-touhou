@@ -16,10 +16,15 @@ Netplay::FrameInput capture(const GameSession& session) {
     return input;
 }
 
-bool unpack(const Netplay::FrameInput& input, GameSession::CoopInput& result) {
+bool unpack(Netplay::FrameInput input, GameSession::CoopInput& result, bool predicted = false) {
     result.held = (input.buttons & 0xbffu) | (u32(input.buttons & 0xf000u) << 4) | (u32(input.buttons & 0x400u) << 11);
     result.touch = {};
     if (input.analogMode == Netplay::AnalogMode::None) return true;
+    // 预测轨迹可以越过场地边缘，实际输入仍须通过坐标校验。
+    if (predicted) {
+        input.x = std::clamp(input.x, float(PlayerTouch::kMinX), float(PlayerTouch::kMaxX));
+        input.y = std::clamp(input.y, float(PlayerTouch::kMinY), float(PlayerTouch::kMaxY));
+    }
     if (input.analogMode != Netplay::AnalogMode::DirectTouch ||
         input.x < PlayerTouch::kMinX || input.x > PlayerTouch::kMaxX ||
         input.y < PlayerTouch::kMinY || input.y > PlayerTouch::kMaxY) return false;
@@ -35,11 +40,14 @@ bool Room::fail(const char* reason) {
 }
 
 bool Room::open(const u32* words, u32 count, const char* url, const char* viewer, u64 now) {
-    if (!words || count != 14 + build.size() || !url || words[0] > GameGlobals::kMaxPlayers ||
-        words[1] >= words[0] || words[4] > 9 || !words[7]) return false;
+    if (!words || count != 16 + build.size() || !url || words[0] > GameGlobals::kMaxPlayers ||
+        words[1] >= words[0] || words[4] > 9 || !words[7] || words[19] > 3 ||
+        (words[18] && (words[18] != FrameState::limit || words[4]))) return false;
     start.count = int(words[0]);
     start.difficulty = int(words[2]);
     start.seed = words[3];
+    start.challenge = words[19] & 1;
+    start.keep_bullets_on_miss = words[19] & 2;
     std::copy_n(words + 14, build.size(), build.begin());
     for (int seat = 0; seat < start.count; ++seat) {
         start.shot[seat] = int(words[8 + seat * 2]);
@@ -54,7 +62,15 @@ bool Room::open(const u32* words, u32 count, const char* url, const char* viewer
     input.localPlayer = identity.localPlayer;
     input.playerCount = identity.playerCount;
     input.inputDelay = u8(words[4]);
-    input.allowPrediction = false;
+    input.allowPrediction = words[18] != 0;
+    input.maxRollbackFrames = FrameState::limit;
+    input.predictableButtons = InputState::kShot | InputState::kSlow | InputState::kSkip |
+                               InputState::kLeft | InputState::kRight | InputState::kUp | InputState::kDown;
+    input.directionButtons = 0xf0;
+    input.prediction = Netplay::InputPrediction::ConfirmedHold;
+    input.directTouchIsAbsolute = true;
+    input.absoluteTouchForecastFrames = 6;
+    if (input.allowPrediction) history = std::make_unique<FrameState>();
     Netplay::SessionChannelConfig settings;
     settings.inputResendMs = 16;
     if (!transport.Connect(url, identity.localPlayer, identity.playerCount, true) ||
@@ -116,52 +132,115 @@ bool Room::pump(u64 now) {
     return true;
 }
 
-bool Room::advance(GameSession& session, u64 now) {
+bool Room::commit() {
+    Netplay::InputReplay::Frame inputs;
+    while (core.ConfirmedInputs(next_commit, &inputs)) {
+        const auto& frame = pending[next_commit % pending.size()];
+        if (next_commit < Netplay::InputReplay::MaxFrames) {
+            if (!replay.append(next_commit, frame.stage, inputs)) return fail("Could not record room input");
+            replay.mark_playable(frame.result);
+        }
+        if (publish) {
+            Netplay::SpectatorFramePacket confirmed{identity.sessionId, next_commit, identity.gameplayAbi,
+                                                    identity.playerCount, inputs};
+            if (!Netplay::EncodeSpectatorFramePacket(confirmed, &packet) ||
+                !transport.SendSpectator(packet.data(), packet.size())) {
+                transport.StopSpectators();
+                publish = false;
+            }
+        }
+        if (history) history->confirm(next_commit);
+        core.DiscardSimulatedBefore(++next_commit);
+    }
+    return true;
+}
+
+bool Room::simulate(GameSession& session, bool intermediate) {
+    const auto decision = core.PrepareFrame(next_frame);
+    if (!decision.canAdvance) return false;
+    const auto confirmed = core.ConfirmedThroughAllRemotes();
+    const bool speculative = confirmed == Netplay::INVALID_FRAME || confirmed < next_frame;
+    if (speculative) {
+        if (!history || !FrameState::can_predict(session) || next_frame - next_commit >= FrameState::limit) return false;
+        for (int seat = 0; seat < start.count; ++seat)
+            if (decision.inputs[seat].buttons & InputState::kEscape) return false;
+    }
+    GameSession::CoopInput inputs[GameGlobals::kMaxPlayers];
+    for (int seat = 0; seat < start.count; ++seat)
+        if (!unpack(decision.inputs[seat], inputs[seat], decision.predictedMask & (1u << seat)))
+            return fail("Invalid room movement");
+    if (speculative && !history->begin(session, next_frame)) return fail("Could not snapshot th16 battle");
+    auto& frame = pending[next_frame % pending.size()];
+    frame.stage = session.globals.stage;
+    std::copy_n(inputs, start.count, session.coop_input);
+
+    // 追帧仍执行绘制链中的计时逻辑，不向屏幕提交中间帧。
+    auto* device = session.renderer.device;
+    if (intermediate) session.attach_device(nullptr);
+    const bool stepped = session.logic_step();
+    session.attach_device(device);
+    if (speculative && !history->end(session)) return fail("Could not finish th16 battle snapshot");
+    if (!stepped) return fail(session.failure.c_str());
+    if (!core.MarkSimulated(next_frame, decision)) return fail("Could not commit room input");
+    frame.result = replay.result();
+    ++next_frame;
+    return commit();
+}
+
+bool Room::step(GameSession& session, u64 now) {
+    if (live_player() && !local_ending) return step_player(session, now);
+    if (configured() && !advance(session)) return false;
+    return session.logic_step() || fail(session.failure.c_str());
+}
+
+bool Room::step_player(GameSession& session, u64 now) {
+    if (!channel.Active() || !gate.CanStart()) return false;
+    if (!commit()) return false;
+    // 物理采样不回退，菜单与切关等待确定输入时也按原频率发送。
+    const u32 head = std::max(next_frame, replay_end);
+    const bool exact = history && !FrameState::can_predict(session);
+    if (capture_clock.CanCapture(next_capture, head, exact, now * 1000)) {
+        if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
+            return fail("Could not schedule room input");
+        capture_clock.Captured(now * 1000);
+        ++next_capture;
+    }
+    if (core.HasRollbackRequest()) {
+        const u32 first = core.RollbackFrame();
+        replay_end = head;
+        if (!history || first < next_commit || !history->restore(session, first) || !core.RewindSimulationTo(first))
+            return fail("Invalid th16 rollback checkpoint");
+        next_frame = first;
+        ++corrections;
+    }
+    const bool repairing = next_frame < replay_end;
+    while (next_frame < replay_end) {
+        if (!simulate(session, next_frame + 1 < replay_end)) return false;
+        ++resimulated;
+        if (session.ending_live || session.quit_requested) break;
+    }
+    replay_end = 0;
+    if (session.ending_live || session.quit_requested) return true;
+    return simulate(session, false) || (repairing && error.empty());
+}
+
+bool Room::advance(GameSession& session) {
     if (local_ending) {
         session.coop_input[session.coop_viewer()].held =
             session.host_input | session.injected_input | session.globals.pad_input_bits(session.pad_buttons);
         return true;
     }
-    Netplay::FrameDecision decision;
-    if (playing()) {
-        const auto* inputs = replay.frame(next_frame);
-        if (!inputs) return false;
-        decision.inputs = *inputs;
-    } else if (spectator) {
-        if (backlog.empty()) return false;
-        decision.inputs = backlog.front().inputs;
-        backlog.pop_front();
-    } else {
-        if (!channel.Active() || !gate.CanStart()) return false;
-        if (next_capture == next_frame) {
-            if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
-                return fail("Could not schedule room input");
-            ++next_capture;
-        }
-        decision = core.PrepareFrame(next_frame);
-        if (!decision.canAdvance) return false;
-        if (!core.MarkSimulated(next_frame, decision)) return fail("Could not commit room input");
-        core.DiscardSimulatedBefore(next_frame + 1);
-        if (publish) {
-            Netplay::SpectatorFramePacket confirmed{identity.sessionId, next_frame, identity.gameplayAbi,
-                                                    identity.playerCount, decision.inputs};
-            if (!Netplay::EncodeSpectatorFramePacket(confirmed, &packet) || !transport.SendSpectator(packet.data(), packet.size())) {
-                transport.StopSpectators();
-                publish = false;
-            }
-        }
-    }
+    const auto* inputs = playing() ? replay.frame(next_frame) : backlog.empty() ? nullptr : &backlog.front().inputs;
+    if (!inputs) return false;
     for (int seat = 0; seat < start.count; ++seat)
-        if (!unpack(decision.inputs[seat], session.coop_input[seat])) return fail("Invalid room movement");
-    if (live_player() && next_frame < Netplay::InputReplay::MaxFrames &&
-        !replay.append(next_frame, session.globals.stage, decision.inputs)) return fail("Could not record room input");
+        if (!unpack((*inputs)[seat], session.coop_input[seat])) return fail("Invalid room movement");
+    if (spectator) backlog.pop_front();
     ++next_frame;
     return true;
 }
 
 void Room::after_step(GameSession& session, u64 now) {
     if (local_ending || playing()) return;
-    if (live_player() && next_frame <= Netplay::InputReplay::MaxFrames) replay.mark_playable();
     if (!session.ending_live) return;
     local_ending = true;
     backlog.clear();

@@ -1,5 +1,6 @@
 // th16 ItemManager——道具池、生成、每帧运动 / 吸引 / 拾取结算（锚点见 Item.hpp 头注释）。
 #include "Item.hpp"
+#include <eagler/netplay/RollbackJournal.hpp>
 
 #include "AnmManager.hpp"
 #include "AnmRenderer.hpp"
@@ -83,13 +84,19 @@ void ItemManager::reset() {
 void ItemManager::push_front(Item*& head, Item& it) {
     it.next = head;
     it.prev = nullptr;
-    if (head != nullptr) head->prev = &it;
+    if (head != nullptr) {
+        if (journal) journal->Touch(head, sizeof(*head));
+        head->prev = &it;
+    }
     head = &it;
 }
 
 void ItemManager::unlink(Item*& head, Item& it) {
     // 0x405610（prev 为空即为链头，对应原版 prev 指向哨兵）
-    if (it.next != nullptr) it.next->prev = it.prev;
+    if (it.next != nullptr) {
+        if (journal) journal->Touch(it.next, sizeof(*it.next));
+        it.next->prev = it.prev;
+    }
     if (it.prev != nullptr) it.prev->next = it.next;
     else head = it.next;
     it.next = nullptr;
@@ -110,6 +117,7 @@ Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i3
     if (!is_season_value(type) && type != kItemSeason) {
         Item* it = normal_free;
         if (it == nullptr) return nullptr;
+        if (journal) journal->Touch(it, sizeof(*it));
         it->state = 1;
         it->pos = pos;
         if (it->pos.x <= -192.0f) it->pos.x = -192.0f;
@@ -136,6 +144,7 @@ Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i3
     }
     Item* it = point_free;
     if (it == nullptr) return nullptr;
+    if (journal) journal->Touch(it, sizeof(*it));
     it->serial = serial;
     // 出现延迟：按得点池活动数分档，对生成计数取模（+0x1c972e4 原版恒 0 → 常走 % 4）
     if (point_active < 0x100) it->counter = spawn_count % 4;
@@ -534,6 +543,7 @@ void ItemManager::collect_full_power(Item& it) {
 }
 
 void ItemManager::collect_bomb(bool fragment) {
+    if (globals->challenge) return;
     bool gained_bomb = false;
     for (int seat = 0; seat < globals->player_count; ++seat) {
         if (globals->stock(seat).eliminated) continue;
