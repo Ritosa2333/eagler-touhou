@@ -2056,7 +2056,8 @@ function draw(interpolation=1){
   if(coreError())throw new Error(coreError());
   const records=decodeDrawBuffer(state.module.HEAPU8.buffer,state.module._th128_draw_ptr(),count,state.module._th128_draw_stride());
   state.renderer.render(records,{nativeMenu:true});
-  state.lastTitleDraw={frame,module:state.module,renderer:state.renderer};
+  // An empty pass cannot satisfy the host first-frame handshake. Retry this frame after loading.
+  state.lastTitleDraw=records.length?{frame,module:state.module,renderer:state.renderer}:null;
   if(records.length>0)state.presentationSerial=(state.presentationSerial??0)+1;
   syncOriginalFPSPresentation(null,[]);
   const snapshot=nativeMenuSnapshot();

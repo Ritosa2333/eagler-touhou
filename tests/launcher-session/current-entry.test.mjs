@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fakeWindow,envelope,flush} from './environment.mjs';
-import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
+import {installPageLifecycle,mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 const url=new URL('../../site/runtime/page-launch-context.mjs',import.meta.url),contextModule=fs.existsSync(url)?await import(url):{};
 const source=fs.readFileSync(new URL('../../site/import-entry.mjs',import.meta.url),'utf8');
 function element(){return{hidden:false,disabled:true,textContent:'',events:{},files:null,addEventListener(type,fn){this.events[type]=fn;},remove(){this.removed=true;}};}
@@ -17,8 +17,8 @@ async function setup({heldRuntime=false,importError=null,stopError=null}={}){
  const provider={revision:'release',fetch:async(url,init)=>{assert.equal(url,'https://game.example/assets/catalog.json');assert(init.signal instanceof AbortSignal);return new Response(JSON.stringify({variants:{zh:{},ja:{}}}));},dispose(){calls.dispose++;}};
  class Store{close(){calls.close++;}}
  const body=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
- const fn=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','return(async()=>{'+body+'})();');
- await fn(document,{indexedDB:{open(){}}},env.win.location,env.win,(t,f)=>localHandlers[t]=f,Store,async()=>provider,async()=>provider,()=>{calls.provider++;},async()=>null,async()=>({provider,cached:true}),mountLauncherSession,make,()=>{},
+ const fn=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','installPageLifecycle','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','importPlay','return(async()=>{'+body+'})();');
+ await fn(document,{indexedDB:{open(){}}},env.win.location,env.win,(t,f)=>localHandlers[t]=f,Store,async()=>provider,async()=>provider,()=>{calls.provider++;},async()=>null,async()=>({provider,cached:true}),installPageLifecycle,mountLauncherSession,make,()=>{},
  async()=>{calls.imports++;if(importError)throw importError;if(!heldRuntime){activeContext.bindRuntime(runtime);activeContext.finish();}return {};});
  return{...env,calls,main,file,start,status,retry,loader,localHandlers,runtime,get context(){return activeContext;}};
 }
