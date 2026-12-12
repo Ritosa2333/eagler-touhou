@@ -50,7 +50,7 @@ int eagler_replay_open(const char*,u32);
 const u32* eagler_replay_state();
 int eagler_replay_step(u32);
 void sdl_audio_pump();
-void sdl_master_volume(float,float);
+void set_touch_volume(int music,int effects,bool committed);
 void application_touch_display(Application*,int);
 void application_touch_state(Application*,u32*);
 void sdl_loop_pause(u32);
@@ -369,7 +369,7 @@ int main(int argc,char** argv){
     configure_egl();
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-    initialize_android_touch(sdl_master_volume);
+    initialize_android_touch(set_touch_volume);
     if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
 #endif
 #ifdef __ANDROID__
