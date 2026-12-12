@@ -143,6 +143,23 @@ void main() {
     );
   });
 
+  test('th12 and th15 use their own replay and presentation options', () {
+    const path = 'saved/replay/a.rpy';
+    final th12 = arguments('th12', replay: path);
+    final th15 = arguments('th15', replay: path);
+    expect(th12, containsAllInOrder(['--replay', 'a.rpy']));
+    expect(th15, containsAllInOrder([
+      '--replay',
+      Platform.isWindows ? r'saved\replay\a.rpy' : path,
+    ]));
+    expect(th12, contains('--full-music'));
+    expect(th15, isNot(contains('--full-music')));
+    for (final args in [th12, th15]) {
+      expect(args, isNot(contains('--limit-presentation-to-60')));
+      expect(args, isNot(contains('--paced')));
+    }
+  });
+
   test('Interactive replays use the correct clock and never open a room', () {
     for (final id in ['th08', 'th09', 'th10', 'th11']) {
       final args = arguments(
