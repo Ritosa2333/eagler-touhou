@@ -1,0 +1,118 @@
+part of 'room_controller.dart';
+
+extension _RoomHandoff on RoomController {
+  void _receiveGameFrame(Map<String, dynamic> frame) {
+    final serial = _gameSerial;
+    if (_closed || serial == null) return;
+    switch (frame['type']) {
+      case 'room-game-ready':
+        if (frame['serial'] == serial &&
+            _supportsHandoff &&
+            snapshot?.serial == serial &&
+            !_takingGameRoom &&
+            !_gameOwnsRoom) {
+          _takingGameRoom = _send({
+            'type': 'prepare-room-handoff',
+            'serial': serial,
+            'owner': 'game',
+          });
+          if (_takingGameRoom) {
+            _handoffDeadline = Timer(const Duration(seconds: 6), () {
+              _takingGameRoom = false;
+              if (_channel == null)
+                _interrupted(_epoch, RoomProblem.disconnected);
+            });
+          }
+        }
+      case 'room-handoff-result':
+        if (_takingGameRoom && frame['serial'] == serial) {
+          _handoffDeadline?.cancel();
+          _takingGameRoom = false;
+          _gameOwnsRoom = frame['ok'] == true && frame['owner'] == 'game';
+          if (!_gameOwnsRoom && _channel == null) {
+            _interrupted(_epoch, RoomProblem.disconnected);
+          }
+        }
+      case 'room-handoff-ready':
+        if (frame['ticket'] case final String ticket
+            when _gameOwnsRoom &&
+                frame['owner'] == 'lobby' &&
+                frame['serial'] == serial) {
+          unawaited(_takeRoomBack(ticket, serial));
+        }
+      default:
+        if (_takingGameRoom || _gameOwnsRoom) _receive(_epoch, frame);
+    }
+  }
+
+  Future<void> _takeRoomBack(String ticket, int serial) async {
+    if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(ticket)) return;
+    final epoch = _epoch;
+    RoomChannel? candidate;
+    StreamSubscription<Map<String, dynamic>>? listening;
+    var accepted = false;
+    final decision = Completer<void>();
+    final frames = <Map<String, dynamic>>[];
+    try {
+      final address = _address();
+      candidate = await repository.connect(
+        address.replace(
+          queryParameters: {...address.queryParameters, 'intent': 'handoff'},
+        ),
+        origin: _relay.origin.origin,
+      );
+      final channel = candidate;
+      if (!_current(epoch) || _gameSerial != serial) return;
+      listening = channel.frames.listen(
+        (frame) {
+          if (!_current(epoch)) return;
+          if (accepted) {
+            _receive(epoch, frame);
+          } else if (frame['type'] == 'room-handoff-result') {
+            if (frame['ok'] == true &&
+                frame['owner'] == 'lobby' &&
+                frame['serial'] == serial &&
+                _gameSerial == serial) {
+              accepted = true;
+              _channel = channel;
+              _events = listening;
+              _gameOwnsRoom = false;
+              for (final initial in frames) {
+                _receive(epoch, initial);
+              }
+            }
+            if (!decision.isCompleted) decision.complete();
+          } else if (frames.length < 32) {
+            frames.add(frame);
+          }
+        },
+        onError: (Object _) {
+          if (accepted) _interrupted(epoch, RoomProblem.disconnected);
+          if (!decision.isCompleted) decision.complete();
+        },
+        onDone: () {
+          if (accepted) {
+            _interrupted(
+              epoch,
+              RoomProblem.disconnected,
+              terminal: RoomProblem.terminal(
+                channel.closeCode,
+                channel.closeReason,
+              ),
+            );
+          }
+          if (!decision.isCompleted) decision.complete();
+        },
+      );
+      channel.send({'type': 'complete-room-handoff', 'ticket': ticket});
+      await decision.future.timeout(const Duration(seconds: 2));
+    } on Exception {
+      // The game can still exit through the ordinary reconnect path.
+    } finally {
+      if (!accepted) {
+        await listening?.cancel();
+        await candidate?.close();
+      }
+    }
+  }
+}
