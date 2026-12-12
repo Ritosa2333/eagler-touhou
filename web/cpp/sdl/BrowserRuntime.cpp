@@ -27,6 +27,7 @@
 #if TH17_ROOM_BENCHMARK
 #include "../multiplayer/TouchPredictionBudget.hpp"
 #endif
+#include "../multiplayer/netplay/NetplayTransportConfig.hpp"
 #ifdef __EMSCRIPTEN__
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #else
@@ -99,9 +100,9 @@ struct RoomRuntime final : multiplayer::World {
  std::array<Frame,multiplayer::Session::rollback_frames+1> history;
  std::array<Status,16> confirmed{};
 #ifdef __EMSCRIPTEN__
- Netplay::BrowserPeerTransport transport;
+ Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 #else
- Netplay::NativeStagePeerTransport transport{"th17mp"};
+ Netplay::NativeStagePeerTransport transport{Netplay::TransportConfig::Profile};
 #endif
  multiplayer::Session session{transport};
  multiplayer::SessionSetup setup;
