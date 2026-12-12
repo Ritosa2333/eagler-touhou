@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,8 +7,11 @@ plugins {
 }
 
 val runtimeAssets=layout.buildDirectory.dir("generated/native-runtime-assets")
-val th09RoomManifest = providers.gradleProperty("eaglerTh09RoomManifest")
-val th10mpRoomManifest = providers.gradleProperty("eaglerTh10mpRoomManifest")
+val catalogFile = layout.projectDirectory.file("../../../common/android/assets/android-runtimes.json")
+@Suppress("UNCHECKED_CAST")
+val runtimeCatalog = JsonSlurper().parseText(providers.fileContents(catalogFile).asText.get()) as Map<String, Any?>
+@Suppress("UNCHECKED_CAST")
+val androidRuntimes = runtimeCatalog.getValue("runtimes") as Map<String, Map<String, Any?>>
 val roomDeps = providers.gradleProperty("eaglerAndroidRoomDeps")
     .orElse(providers.gradleProperty("eaglerTh09RoomDeps"))
 
@@ -24,6 +29,7 @@ android {
     sourceSets.getByName("main") {
         java.srcDir("../../../common/android/sdl3/java")
         assets.srcDir("../../../common/fonts")
+        assets.srcDir(catalogFile.asFile.parentFile)
         assets.srcDir(runtimeAssets.get().asFile)
     }
     externalNativeBuild {
@@ -47,24 +53,28 @@ android {
             require(abiFilters.isNotEmpty()) { "Native runtimes support android-arm64 and android-x64" }
         }
         externalNativeBuild { cmake {
-            val runtimes = providers.gradleProperty("eaglerAndroidPorts").orElse("th10").get().split(",")
-            require(runtimes.all { it in setOf("th08", "th09", "th10", "th10mp") }) { "Unsupported Android runtime" }
+            val runtimes = providers.gradleProperty("eaglerAndroidPorts")
+                .orElse(runtimeCatalog.getValue("defaultRuntime") as String).get().split(",")
+            require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
-            val roomManifestPath = th09RoomManifest.orNull?.let { file(it).absolutePath }
-            arguments.add("-DEAGLER_ANDROID_TH09_ROOM_MANIFEST=${roomManifestPath.orEmpty()}")
-            val th10mpManifestPath = th10mpRoomManifest.orNull?.let { file(it).absolutePath }
-            arguments.add("-DEAGLER_ANDROID_TH10MP_ROOM_MANIFEST=${th10mpManifestPath.orEmpty()}")
-            if (roomManifestPath != null) {
-                require("th09" in runtimes) { "th09 room identity requires its runtime" }
+            var withRooms = false
+            for ((runtime, entry) in androidRuntimes) {
+                val room = entry.getValue("room") as String
+                if (room == "none") continue
+                val property = "eagler${runtime.replaceFirstChar { it.uppercaseChar() }}RoomManifest"
+                val manifestPath = providers.gradleProperty(property).orNull?.let { file(it).absolutePath }
+                require(manifestPath == null || runtime in runtimes) { "$property requires the $runtime runtime" }
+                require(room != "required" || runtime !in runtimes || manifestPath != null) {
+                    "$runtime requires $property"
+                }
+                arguments.add("-DEAGLER_ANDROID_${runtime.uppercase()}_ROOM_MANIFEST=${manifestPath.orEmpty()}")
+                withRooms = withRooms || manifestPath != null
             }
-            if ("th10mp" in runtimes) {
-                require(th10mpManifestPath != null) { "th10mp requires its room identity" }
-            }
-            if (roomManifestPath != null || "th10mp" in runtimes) {
+            if (withRooms) {
                 require(roomDeps.isPresent) { "Android multiplayer requires its shared native dependencies" }
                 arguments.add("-DEAGLER_ANDROID_ROOM_DEPS=${file(roomDeps.get()).absolutePath}")
             }
-            targets.addAll(runtimes.map { if (it == "th10mp") "th10-mp" else it })
+            targets.addAll(runtimes.map { androidRuntimes.getValue(it).getValue("target") as String })
         } }
 
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).

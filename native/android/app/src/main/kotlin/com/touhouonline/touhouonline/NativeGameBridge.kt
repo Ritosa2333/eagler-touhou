@@ -25,6 +25,7 @@ class NativeGameBridge(
     private val activity: Activity,
     private val roomFrame: (String) -> Unit,
 ) {
+    private val runtimeCatalog by lazy { AndroidRuntimeCatalog(activity.assets) }
     private val handler = Handler(Looper.getMainLooper())
     private var stateFile: File? = null
     private var pending: MethodChannel.Result? = null
@@ -51,7 +52,11 @@ class NativeGameBridge(
                 try {
                     if(disposed)return@execute
                     check(!gameRunning()) { "Game process is still running" }
-                    val root=touchSessionDirectory(call.arguments as? String ?: "th10")
+                    val root=touchSessionDirectory(call.arguments as? String)
+                    if (root == null) {
+                        handler.post { if (!disposed) { pending = null; result.success(null) } }
+                        return@execute
+                    }
                     val file=File(root,"touch-state.json")
                     val snapshot=if(call.method=="completePreferences") {
                         AtomicFile(file).delete(); emptyMap<String,Int>()
@@ -79,8 +84,9 @@ class NativeGameBridge(
                 check(!gameRunning()) { "Game process is still running" }
                 val launch = JSONObject(values)
                 val game = launch.getString("game")
-                val session = touchSessionDirectory(game)
-                if (!hasRuntime(game)) {
+                val roomStart = launch.optJSONObject("roomStart")
+                val runtime = runtimeCatalog.find(game, roomStart != null)
+                if (runtime == null || !hasRuntime(runtime.library())) {
                     handler.post {
                         if (!disposed) {
                             pending = null
@@ -89,11 +95,12 @@ class NativeGameBridge(
                     }
                     return@execute
                 }
-                launch.optJSONObject("roomStart")?.let { options ->
+                val session = checkNotNull(touchSessionDirectory(game))
+                launch.put("runtime", runtime.library())
+                roomStart?.let { options ->
                     val generation = roomGeneration(game)
                     require(generation != null && options.getJSONObject("room").getString("runtimeGeneration") == generation)
                     require(launch.isNull("replayPath"))
-                    launch.put("runtime", roomLibrary(game))
                 }
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)
@@ -202,18 +209,12 @@ class NativeGameBridge(
     }
     private fun hasRuntime(game: String): Boolean =
         (activity.classLoader as? BaseDexClassLoader)?.findLibrary(game) != null
-    private fun touchSessionDirectory(game: String): File = when (game) {
-        "th10" -> File(activity.filesDir, "native-runtime/shared")
-        "th08", "th09" -> File(activity.filesDir, "native-runtime/$game")
-        else -> throw IllegalArgumentException("Unsupported game")
-    }
-    private fun roomLibrary(game: String?): String? = when (game) {
-        "th09" -> "th09"
-        "th10" -> "th10mp"
-        else -> null
+    private fun touchSessionDirectory(game: String?): File? {
+        val runtime = runtimeCatalog.find(game, false) ?: runtimeCatalog.find(game, true) ?: return null
+        return File(activity.filesDir, "native-runtime/${runtime.touchSession()}")
     }
     private fun roomGeneration(game: String?): String? {
-        val runtime = roomLibrary(game) ?: return null
+        val runtime = runtimeCatalog.find(game, true)?.library() ?: return null
         if (!hasRuntime(runtime)) return null
         val manifest = try {
             activity.assets.open("${runtime}-room-runtime.json").bufferedReader().use { JSONObject(it.readText()) }

@@ -17,6 +17,9 @@
 #ifndef __EMSCRIPTEN__
 #include "../../../desktop/Host.hpp"
 #endif
+#ifdef __ANDROID__
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
+#endif
 #include "../game/GamePresentation.hpp"
 #include "../game/BulletDraw.hpp"
 #include "../game/TitleMenus.hpp"
@@ -2389,6 +2392,13 @@ int run_desktop() {
 #if TH09_NATIVE_OVERLAY
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
 #endif
+#ifdef __ANDROID__
+    eagler::presentation::SdlAndroidLifecycle android_lifecycle;
+    if (!android_lifecycle.Start()) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot watch Android lifecycle: %s", SDL_GetError());
+        return 1;
+    }
+#endif
     if (!th09_prepare_loading() || !th09_game_open(u32(std::time(nullptr)))) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", th09_error());
         th09_game_close();
@@ -2596,7 +2606,7 @@ int run_desktop() {
 #if TH09_NATIVE_OVERLAY
     double overlayIdlePresent = 0;
     auto refreshOverlay = [&] {
-        if (!Th09Overlay::NeedsPresentation()) return;
+        if (suspended || !Th09Overlay::NeedsPresentation()) return;
         const auto now = now_ms();
         if (now - overlayIdlePresent >= 1000.0 / 60) {
             probe->graphics.present();
@@ -2605,7 +2615,14 @@ int run_desktop() {
     };
 #endif
     while (!desktop_quit_requested && probe->requested_transition != 0) {
+#ifdef __ANDROID__
+        if (!android_lifecycle.Pump([](bool paused) { th09_loop_pause(paused); })) {
+            probe->error = "Graphics device was reset; reopen the game";
+            break;
+        }
+#else
         SDL_PumpEvents();
+#endif
         if (SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED)) break;
 #if TH09_NATIVE_OVERLAY
         collect_input_events();
@@ -2868,6 +2885,9 @@ int run_desktop() {
 #if TH09_NATIVE_ROOM && (defined(__ANDROID__) || defined(_WIN32))
     if (roomHost) roomHost->Finish();
     eagler::overlay::DetachRoomChat();
+#endif
+#ifdef __ANDROID__
+    android_lifecycle.Stop();
 #endif
     th09_game_close();
 #if TH09_NATIVE_ROOM

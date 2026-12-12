@@ -215,7 +215,7 @@ int app_main(int argc, char** argv) {
             content = std::filesystem::absolute(std::filesystem::u8path(argv[++i]));
         else if (option == "--no-music") music_enabled = false;
 #ifdef __ANDROID__
-        else if (option == "--room" && i + 1 < argc && room.empty())
+        else if ((option == "--room-json" || option == "--room") && i + 1 < argc && room.empty())
             room = argv[++i];
 #endif
 #ifdef EAGLER_NATIVE_TOUCH

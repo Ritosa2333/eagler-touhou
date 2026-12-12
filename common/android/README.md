@@ -4,6 +4,8 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 默认 APK 构建 th10。当前合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
+接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。多人入口使用 `--room-json`，房间身份按实际打包的运行库校验。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
+
 用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 
 Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通过共用宿主报告就绪、接手房间连接并转发聊天。Binder 通知正常退出和进程异常退出。th09 和 th10mp 的双原生双人房通过 N4 建立 ENet 连接，直连失败时使用 Swarm UDP。Android 多人版目前可验音效。
@@ -12,9 +14,11 @@ Flutter 校验 DATA 和运行包身份，再向 Relay 发送准备。游戏通�
 
 SDL 3.4.12、SDL_ttf 3.2.2、json 3.12.0 固定来源和校验值见 [CMakeLists.txt](CMakeLists.txt)。`sdl3/java` 来自同版 SDL 发布归档。JNI 类和方法通过 R8 规则保留，依赖许可随 APK 打包。发布配置统一使用 RelWithDebInfo。
 
+验收 APK 时用 `python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th08 --runtime th09 --runtime th10 --runtime th10mp` 核对运行库、动态依赖和未压缩体积。字体实现是否重复由导出符号和链接图共同验证。
+
 Android 宿主在窗口与 Surface 创建时声明目标刷新率：限制 60 帧时请求 60 Hz，关闭限制时请求当前分辨率的最高刷新率，上限为 240 Hz。API 30 起使用 `Surface.setFrameRate`，较早版本使用窗口偏好。默认交换间隔为 `1`，同步交换负责节拍，宿主跳过软件限帧。实际刷新率和显示间隔由设备采样验收。[平台约定](../../docs/adaptation/presentation.md#原生画面提交)
 
-Android 非同步、Swappy 与自定显示期限实验已归档暂停，正式构建移除实验开关和 Swappy 依赖。SDL 负责交换及窗口生命周期。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
+归档包含 Android 非同步、Swappy 与自定显示期限的实验记录。SDL 负责交换与窗口生命周期。th10 单人关闭同步时选用共用调度器的 Android 截止时间策略，其余入口沿用各自现有节拍。[实验索引与恢复补丁](../../archive/android-unsynchronized-20261208/README.md)
 
 触控复用现有 ImGui 1.82 与独立字体图集。用 `node launcher/scripts/sync-native-touch.mjs` 同步文案，用 `node launcher/scripts/sync-touch-utility-icons.mjs` 从 Lucide SVG 更新原生旋转与设置图标。字体见[生成说明](../../native/assets/fonts/README.md)。
 

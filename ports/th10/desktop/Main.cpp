@@ -11,7 +11,7 @@
 #include <GLES3/gl3.h>
 #include <algorithm>
 #ifdef __ANDROID__
-#include <atomic>
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -75,35 +75,16 @@ struct Options {
     bool no_vsync=false;
 } options;
 
-constexpr int android_compositor_lead_percent=70;
+constexpr auto presentation_mode=eagler::presentation::SdlPacingMode::AndroidDeadline;
 bool stopping=false;
 int exit_code=0;
 #ifdef __ANDROID__
-struct AndroidLifecycle {
-    std::atomic<bool> changed{false},paused{false},device_reset{false};
-} android_lifecycle;
-bool watch_android_lifecycle(void*,SDL_Event* event){
-    switch(event->type){
-    case SDL_EVENT_WILL_ENTER_BACKGROUND:
-        android_lifecycle.paused=true;android_lifecycle.changed=true;break;
-    case SDL_EVENT_DID_ENTER_FOREGROUND:
-        android_lifecycle.paused=false;android_lifecycle.changed=true;break;
-    case SDL_EVENT_RENDER_DEVICE_RESET:
-        android_lifecycle.device_reset=true;break;
-    default:break;
-    }
-    return true;
-}
+eagler::presentation::SdlAndroidLifecycle android_lifecycle;
 bool pump_android_lifecycle(){
-    SDL_PumpEvents();
-    if(android_lifecycle.changed.exchange(false)){
-        sdl_keys_clear();sdl_loop_pause(android_lifecycle.paused?1:0);
-    }
-    if(android_lifecycle.device_reset){
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Graphics device was reset; reopen the game");
-        return false;
-    }
-    return true;
+    return android_lifecycle.Pump([](bool paused) {
+        sdl_keys_clear();
+        sdl_loop_pause(paused);
+    });
 }
 #endif
 
@@ -237,7 +218,7 @@ int run_replay(Application& app){
         if(closed())return 0;
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())return 1;
-        if(android_lifecycle.paused){SDL_Delay(10);continue;}
+        if(android_lifecycle.IsPaused()){SDL_Delay(10);continue;}
 #endif
         if(ticks++==1800){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay title preparation timed out");
@@ -264,7 +245,7 @@ int run_replay(Application& app){
     std::vector<FrameSample> times;
     if(!options.frame_times.empty())times.reserve(160000);
     const auto start=SDL_GetTicksNS();
-    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,android_compositor_lead_percent);
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,presentation_mode);
     if(options.pace_replay)sdl_loop_start(&app);
     Uint64 previous=0;
     unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
@@ -275,7 +256,7 @@ int run_replay(Application& app){
         if(!options.pace_replay&&closed())return write_frame_times(times)?0:1;
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())return 1;
-        if(android_lifecycle.paused){SDL_Delay(10);previous=0;continue;}
+        if(android_lifecycle.IsPaused()){SDL_Delay(10);previous=0;continue;}
 #endif
         const auto previous_stage=app.state.game.stage;
         const bool already_playing=active_gameplay(app);
@@ -377,7 +358,10 @@ int main(int argc,char** argv){
     if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
 #endif
 #ifdef __ANDROID__
-    SDL_AddEventWatch(watch_android_lifecycle,nullptr);
+    if(!android_lifecycle.Start()){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot watch Android lifecycle: %s",SDL_GetError());
+        return 1;
+    }
 #endif
     sdl_music_enabled(options.music);
     SDL_Time now=0;
@@ -387,7 +371,7 @@ int main(int argc,char** argv){
     if(!app){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open th10 content or video: %s",SDL_GetError());
 #ifdef __ANDROID__
-        SDL_RemoveEventWatch(watch_android_lifecycle,nullptr);
+        android_lifecycle.Stop();
 #endif
         sdl_game_close();
         SDL_Quit();
@@ -424,7 +408,7 @@ int main(int argc,char** argv){
     if(!options.replay.empty())exit_code=run_replay(*app);
     else{
         sdl_loop_start(app);
-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,android_compositor_lead_percent);
+        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit,presentation_mode);
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;
@@ -452,7 +436,7 @@ int main(int argc,char** argv){
                 const auto work=SDL_GetTicksNS()-before;
                 bool active=was_playing&&active_gameplay(*app)&&stage==app->state.game.stage;
 #ifdef __ANDROID__
-                active=active&&!android_lifecycle.paused;
+                active=active&&!android_lifecycle.IsPaused();
 #endif
                 times.push_back({u32(app->state.game.stage),0,app->state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app->state.game.score)*10+app->state.game.score_units,app->engine.script_random.seed,app->engine.script_random.calls,graphics_since(graphics),input_sample(*app)});
                 previous=before;
@@ -469,7 +453,7 @@ int main(int argc,char** argv){
     }
     sdl_game_close();
 #ifdef __ANDROID__
-    SDL_RemoveEventWatch(watch_android_lifecycle,nullptr);
+    android_lifecycle.Stop();
 #endif
     SDL_Quit();
     return exit_code;

@@ -22,6 +22,7 @@
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #endif
 
 #include <charconv>
@@ -41,6 +42,8 @@ void sdl_game_close();
 void sdl_music_enabled(u32 enabled);
 #ifdef __ANDROID__
 void sdl_room_volume(float music,float effects);
+void sdl_keys_clear();
+void sdl_loop_pause(u32);
 #endif
 void sdl_loop_start(Application* app);
 void sdl_loop_stop();
@@ -69,6 +72,16 @@ const u32* multiplayer_replay_gameplay_debug(Application* app);
 namespace th10::desktop {
 namespace {
 namespace fs=std::filesystem;
+
+#ifdef __ANDROID__
+eagler::presentation::SdlAndroidLifecycle android_lifecycle;
+bool pump_android_lifecycle(){
+    return android_lifecycle.Pump([](bool paused){
+        sdl_keys_clear();
+        sdl_loop_pause(paused);
+    });
+}
+#endif
 
 bool graphics_ok(){
     if(const char* error=sdl_error();*error){
@@ -307,6 +320,9 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     auto next=SDL_GetTicksNS();
     sdl_loop_start(app);
     while(!closing){
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+#endif
         const auto now=SDL_GetTicksNS();
 #if defined(__ANDROID__) || defined(_WIN32)
         if(room&&room->roomHost){
@@ -416,8 +432,16 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
 int run_replay(Application* app){
     // The title loader waits on wall time, as it does in the browser.
     eagler::presentation::SdlPresentationPacer startup(SDL_GL_GetCurrentWindow(),true);
-    for(unsigned ticks=0;!eagler_replay_ready();++ticks){
-        if(ticks==1800){
+    for(unsigned ticks=0;!eagler_replay_ready();){
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+        if(android_lifecycle.IsPaused()){
+            if(SDL_HasEvent(SDL_EVENT_QUIT))return 1;
+            SDL_Delay(10);
+            continue;
+        }
+#endif
+        if(ticks++==1800){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay title preparation timed out");
             return 1;
         }
@@ -430,7 +454,10 @@ int run_replay(Application* app){
     }
     constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
     auto next=SDL_GetTicksNS();
-    for(unsigned i=0;i<400000&&!closing;++i){
+    for(unsigned i=0;i<400000&&!closing;){
+#ifdef __ANDROID__
+        if(!pump_android_lifecycle())return 1;
+#endif
         if(!options.uncapped){
             const auto now=SDL_GetTicksNS();
             if(now<next)SDL_DelayPrecise(next-now);
@@ -439,8 +466,14 @@ int run_replay(Application* app){
         SDL_Event event;
         while(SDL_PollEvent(&event))handle_event(event);
         if(closing)break;
+#ifdef __ANDROID__
+        if(android_lifecycle.IsPaused()){
+            SDL_Delay(10);
+            continue;
+        }
+#endif
         const auto began=SDL_GetTicksNS();
-        const bool stepped=eagler_replay_step(i);
+        const bool stepped=eagler_replay_step(i++);
         sdl_audio_pump();
         if(!graphics_ok())return 1;
         const auto* state=eagler_replay_state();
@@ -535,6 +568,8 @@ static int app_main(int argc,char** argv){
         initialize_android_touch(sdl_room_volume);
         if(!eagler::touch::Configure(options.touchConfig.u8string().c_str()))
             throw std::runtime_error("Invalid touch configuration");
+        if(!android_lifecycle.Start())
+            throw std::runtime_error(SDL_GetError());
 #endif
         SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
         sdl_music_enabled(options.music);
@@ -548,6 +583,9 @@ static int app_main(int argc,char** argv){
 #endif
             result=options.replay.empty()?run_live(activeApp,hasRoom?&room:nullptr,installed):run_replay(activeApp);
         }else std::fprintf(stderr,"Cannot open th10-mp: %s\n",SDL_GetError());
+#ifdef __ANDROID__
+        android_lifecycle.Stop();
+#endif
         sdl_loop_stop();
 #if defined(__ANDROID__) || defined(_WIN32)
         eagler::overlay::DetachRoomChat();

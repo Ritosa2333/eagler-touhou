@@ -1,0 +1,23 @@
+{
+  "defaultRuntime": "th10",
+  "runtimes": {
+    "th08": {
+      "game": "th08", "target": "th08", "room": "none",
+      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true,
+        "replay": { "firstStage": 0, "lastStage": 8, "timing": "paced" } }
+    },
+    "th09": {
+      "game": "th09", "target": "th09", "room": "optional",
+      "launch": { "effectsOnly": true }
+    },
+    "th10": {
+      "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
+      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true,
+        "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
+    },
+    "th10mp": {
+      "game": "th10", "target": "th10-mp", "room": "required",
+      "launch": { "effectsOnly": true }
+    }
+  }
+}

@@ -19,13 +19,20 @@ inline bool SwapPacesFrames(SDL_Window* window) {
     return window&&SDL_GetBooleanProperty(SDL_GetWindowProperties(window),swapPacingProperty,false);
 }
 
+enum class SdlPacingMode {
+    Standard,
+    AndroidDeadline,
+};
+
 class SdlPresentationPacer
 {
 public:
     SdlPresentationPacer(SDL_Window* window, bool limitTo60,
-                         [[maybe_unused]] int compositorLeadPercent=0):window_(window)
+                         [[maybe_unused]] SdlPacingMode mode = SdlPacingMode::Standard)
 #ifdef __ANDROID__
-        ,compositor_lead_percent_(compositorLeadPercent)
+        : mode_(mode), window_(window)
+#else
+        : window_(window)
 #endif
     {
         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
@@ -38,7 +45,7 @@ public:
     {
         if(SwapPacesFrames(window_)){next_=0;return;}
 #ifdef __ANDROID__
-        if(compositor_lead_percent_>0&&WaitDeadline())return;
+        if (mode_ == SdlPacingMode::AndroidDeadline && WaitDeadline()) return;
 #endif
         const auto now = SDL_GetTicksNS();
         if (now < next_) SDL_DelayPrecise(next_ - now);
@@ -85,7 +92,10 @@ private:
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid clock");
             deadline_failed_=true;return false;
         }
-        const EGLnsecsANDROID margin=period*compositor_lead_percent_/100;
+        // Keep the lead measured on the original th10 Android deadline path.
+        // Synchronized swaps bypass this path.
+        constexpr int compositorLeadPercent = 70;
+        const EGLnsecsANDROID margin=period*compositorLeadPercent/100;
         auto target=values[0]-margin;
         while(target<last_target_+period/2||target<now-period)target+=period;
         if(target-now>period*2) {
@@ -99,7 +109,7 @@ private:
         if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
         return true;
     }
-    int compositor_lead_percent_;
+    SdlPacingMode mode_;
     EGLnsecsANDROID last_target_=0;
     EGLSurface deadline_surface_=EGL_NO_SURFACE;
     bool deadline_logged_=false,deadline_failed_=false;

@@ -153,8 +153,7 @@ class NativeGameRuntime implements GameLauncher {
     if (defaultTargetPlatform == TargetPlatform.windows && Platform.isWindows) {
       return WindowsGameSession().roomGeneration(game.id);
     }
-    if (defaultTargetPlatform != TargetPlatform.android ||
-        !const ['th09', 'th10'].contains(game.id)) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return null;
     }
     return NativeGameSession().roomGeneration(game.id);
@@ -191,7 +190,6 @@ class NativeGameRuntime implements GameLauncher {
           : GameLaunchStatus.nativeRuntimeUnavailable;
     }
     if (defaultTargetPlatform != TargetPlatform.android ||
-        !const {'th08', 'th09', 'th10'}.contains(game.id) ||
         (multiplayer && roomStart == null) ||
         dataPath == null ||
         userDataPath == null) {

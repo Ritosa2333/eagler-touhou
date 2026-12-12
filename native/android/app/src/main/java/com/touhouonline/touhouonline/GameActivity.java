@@ -28,6 +28,7 @@ public final class GameActivity extends SDLActivity {
     private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
     private File preferenceFile;
     private JSONObject launch;
+    private AndroidRuntimeCatalog.Runtime runtime;
     private GameProcessMonitor.Child processMonitor;
     @Keep public byte[] takeRoomFrame() {
         final String frame = processMonitor == null ? null : processMonitor.takeRoomFrame();
@@ -88,8 +89,10 @@ public final class GameActivity extends SDLActivity {
         processMonitor = GameProcessMonitor.connect(getIntent());
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
-            final String game = launch.getString("game");
-            if (!"th10".equals(game) && !"th09".equals(game) && !"th08".equals(game)) throw new IllegalArgumentException("Unsupported game");
+            runtime = new AndroidRuntimeCatalog(getAssets()).find(
+                launch.getString("game"), launch.optJSONObject("roomStart") != null);
+            if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
+                throw new IllegalArgumentException("Unsupported game runtime");
             if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
             configurePresentationRate();
         }
@@ -106,7 +109,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected String[] getLibraries() {
-        return new String[]{"SDL3",launch.optString("runtime", launch.optString("game"))};
+        return new String[]{"SDL3", runtime.library()};
     }
 
     @Override protected String[] getArguments() {
@@ -114,52 +117,44 @@ public final class GameActivity extends SDLActivity {
             if (!launch.isNull("caBundle")) {
                 android.system.Os.setenv("SSL_CERT_FILE", launch.getString("caBundle"), true);
             }
-            if ("th10mp".equals(launch.optString("runtime"))) {
-                return new String[]{"--content", launch.getString("content"),
-                    "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
-                    "--room-json", launch.getJSONObject("roomStart").toString(),
-                    "--touch-config", launch.getString("touchConfig"), "--no-music"};
-            }
-            if ("th09".equals(launch.getString("game"))) {
-                ArrayList<String> args = new ArrayList<>();
-                Collections.addAll(args, "--archive", launch.getString("dataPath"),
-                    "--save", launch.getString("userDataPath"),
-                    "--content", launch.getString("content"), "--no-music");
-                if (!launch.isNull("touchConfig")) {
-                    Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
-                }
-                if (!launch.isNull("replayPath")) {
-                    Collections.addAll(args, "--replay", launch.getString("replayPath"));
-                }
-                if (!launch.isNull("roomStart")) {
-                    Collections.addAll(args, "--room", launch.getJSONObject("roomStart").toString());
-                }
-                return args.toArray(new String[0]);
-            }
+            JSONObject capabilities = runtime.launch();
             JSONObject preferences = launch.getJSONObject("preferences");
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
-            boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
+            JSONObject replay = capabilities.optJSONObject("replay");
+            boolean playingReplay = !launch.isNull("replayPath");
+            boolean unpaced = playingReplay && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
             ArrayList<String> args = new ArrayList<>();
             Collections.addAll(args, "--content", launch.getString("content"),
-                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
-                "--touch-config", launch.getString("touchConfig"),
-                "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
-            if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
-            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
-            if (!preferences.optBoolean("vsyncEnabled", true)) args.add("--no-vsync");
-            if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
-            if ("none".equals(preferences.optString("music"))) args.add("--no-music");
-            if (!launch.isNull("replayPath")) {
+                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"));
+            if (!launch.isNull("touchConfig"))
+                Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
+            if (!launch.isNull("roomStart"))
+                Collections.addAll(args, "--room-json", launch.getJSONObject("roomStart").toString());
+            if (capabilities.optBoolean("practice")) {
+                String locale = launch.optString("locale", "zh-CN");
+                Collections.addAll(args, "--thprac-locale", locale.startsWith("ja") ? "ja" : locale.startsWith("en") ? "en" : "chs");
+                if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+            }
+            if (capabilities.optBoolean("hitbox") && preferences.optBoolean("alwaysHitbox")) args.add("--always-hitbox");
+            if (capabilities.optBoolean("limit60") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
+                args.add("--limit-presentation-to-60");
+            if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) args.add("--no-vsync");
+            if (capabilities.optBoolean("effectsOnly") || "none".equals(preferences.optString("music"))) args.add("--no-music");
+            if (playingReplay) {
                 Collections.addAll(args, "--replay", launch.getString("replayPath"));
-                if (diagnostics != null && diagnostics.has("replayStage")) {
+                if (replay != null && diagnostics != null && diagnostics.has("replayStage")) {
                     int stage = diagnostics.getInt("replayStage");
-                    if (stage < 1 || stage > 7) throw new IllegalArgumentException("Invalid replay stage");
+                    if (stage < replay.getInt("firstStage") || stage > replay.getInt("lastStage"))
+                        throw new IllegalArgumentException("Invalid replay stage");
                     Collections.addAll(args, "--stage", Integer.toString(stage));
                 }
-                if (!unpaced) args.add("--paced");
-                else if ("th08".equals(launch.getString("game"))) args.add("--uncapped");
+                if (replay != null) {
+                    boolean pacedByDefault = "paced".equals(replay.getString("timing"));
+                    if (unpaced && pacedByDefault) args.add("--uncapped");
+                    if (!unpaced && !pacedByDefault) args.add("--paced");
+                }
             }
-            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+            if (replay != null && diagnostics != null && diagnostics.optBoolean("frameTimes")) {
                 Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
             }
             return args.toArray(new String[0]);
