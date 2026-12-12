@@ -12,6 +12,7 @@
 #include "ThpracUi.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/input/LauncherKeyboard.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
@@ -81,9 +82,6 @@ void camera_values(float* out,const SceneCamera& c){
 std::unique_ptr<BrowserRuntime> runtime;touhou::input::TouchController touch;
 struct Key{
     const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
-#ifndef __EMSCRIPTEN__
-    bool pressed=false;
-#endif
 };
 #include "../../../portable/input/KeyboardMap.inc"
 SDL_Gamepad* gamepad=nullptr;u32 prepared=0;bool running=false,suspended=false;double elapsed=0,last=-1,frame_begin=0;u32 frames=0,loop_epoch=0,warm_mask=0;touhou::sdl::FrameCadence cadence;touhou::sdl::PresentationCadence display_cadence;touhou::sdl::PresentationGate presentation_gate;
@@ -154,12 +152,8 @@ void poll(){if(!runtime)return;
 #endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-        SDL_ResetKeyboard();
-        for(auto& key:keyboard_map)key.pressed=false;
-    }
-    if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
-        for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
+    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+    eagler::input::Keyboard().Handle(event);
 #endif
     ThpracUi::process_event(event);
     if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
@@ -167,15 +161,11 @@ void poll(){if(!runtime)return;
     if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}
     }
-    auto* keys=runtime->keyboard_state();std::memset(keys,0,256);const bool* physical=th08_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    auto* keys=runtime->keyboard_state();std::memset(keys,0,256);const bool* physical=eagler::input::GameplayKeys(th08_browser_keyboard());
     for(auto& key:keyboard_map){
         bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
-#ifndef __EMSCRIPTEN__
-        down=down||key.pressed;
-        key.pressed=false;
-#endif
 #ifdef EAGLER_NATIVE_TOUCH
-        down=(down&&eagler::touch::KeyAllowed(key.native))||eagler::touch::KeyDown(key.vk);
+        down=down||eagler::touch::KeyDown(key.vk);
 #endif
         if(!down)continue;
         keys[key.vk]=128;
