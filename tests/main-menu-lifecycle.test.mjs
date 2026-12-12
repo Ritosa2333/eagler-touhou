@@ -116,17 +116,23 @@ test('debug unlock blocks menu navigation until durable write and native EX sync
   assert.deepEqual(inputs,['ArrowDown'],'normal menu input resumes after synchronization');
 });
 test('confirmed debug save pauses title ticks including gamepad polling',async()=>{
-  let steps=0,syncs=0;
-  const env=environment(['advance','advanceSerial'],{syncNativeMenuState(){syncs++;}});
-  env.state.mainController={step:async()=>{steps++;}};
+  let steps=0,syncs=0,resets=0,reads=0;
+  const env=environment(['advance','advanceSerial'],{
+    syncNativeMenuState(){syncs++;},
+    titleDemoClock:{reset(){resets++;}},
+  });
+  env.state.mainController={module:{_th128_frame(){reads++;return steps;}},step:async()=>{steps++;}};
   env.state.mainSaveDebugBusy=true;
   await env.context.advance();
   assert.equal(steps,0);
   assert.equal(syncs,0);
+  assert.equal(reads,0);
   env.state.mainSaveDebugBusy=false;
   await env.context.advance();
   assert.equal(steps,1);
   assert.equal(syncs,1);
+  assert.equal(reads,1);
+  assert.equal(resets,1);
 });
 test('canceling either confirmed debug action leaves storage and native flags unchanged',async()=>{
   const env=environment(['runOwnedSaveDebug'],{window:{confirm:()=>false}});

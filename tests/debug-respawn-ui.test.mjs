@@ -35,7 +35,7 @@ function functionSource(name){
 }
 
 const names=['debugRespawnSupported','syncDebugRespawnControl','syncDebugRespawnUI','refreshDebugRespawnUIFromWorld','setDebugInfiniteRespawn','applyDebugInfiniteRespawn'];
-const factory=new Function('state','find','status','savePreference',
+const factory=new Function('state','find','status','savePreference','resetHighFrameratePresentation',
   `${names.map(functionSource).join('\n')}\nreturn {${names.join(',')}};`);
 
 function setup({supported=true,result=1,requested=false}={}){
@@ -56,7 +56,7 @@ function setup({supported=true,result=1,requested=false}={}){
     '#debug-respawn-note':note,
     '#debug-respawn-indicator':indicator,
   })[selector]??null;
-  const api=factory(state,find,message=>statuses.push(message),(...args)=>saved.push(args));
+  const api=factory(state,find,message=>statuses.push(message),(...args)=>saved.push(args),()=>{state.presentationReset=true;});
   return {checkbox,note,indicator,calls,saved,statuses,state,module,api};
 }
 
@@ -85,6 +85,7 @@ test('supported native toggles call the real setter and persist only success',()
   run.api.syncDebugRespawnControl();
   assert.equal(run.checkbox.disabled,false);
   assert.equal(run.api.setDebugInfiniteRespawn(true),true);
+  assert.equal(run.state.presentationReset,true);
   assert.deepEqual(run.calls,[1]);
   assert.equal(run.state.debugInfiniteRespawnRequested,true);
   assert.equal(run.checkbox.checked,true);

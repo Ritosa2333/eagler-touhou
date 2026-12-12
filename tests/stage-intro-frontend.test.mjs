@@ -25,7 +25,7 @@ const AsyncFunction=Object.getPrototypeOf(async()=>{}).constructor;
 const install=new AsyncFunction('stage','module','renderer','jsonAt','bytesAt','memory','base','signal','stageLogoRecord',functionBody('installStageIntro',true));
 const caption=new Function('state','stageIntroTrackNumber','trackName','role',functionBody('stageIntroCaption'));
 const drawFailure=new Function('module',functionBody('stageIntroDrawFailure'));
-const syncMusic=new Function('state','message','stageIntroCaption',functionBody('syncGameplayMusicState'));
+const syncMusic=new Function('state','message','stageIntroCaption','recordOwnedHeardTrack','error',functionBody('syncGameplayMusicState'));
 
 test('actual frontend stage logo loader binds selected logo, variant base, bank30 texture and native load', async()=>{
   const base=path.join(root,'local/generations/8c71c316a4b24e68827f9fc560242050/zh');
@@ -73,14 +73,16 @@ test('actual caption binding uses first/boss roles once and checksums are not by
   assert.deepEqual(calls,[[0,0],[2,1]]);
   assert.equal(drawFailure({_th128_world_stage_intro_draw_error:()=>1,UTF8ToString:()=> 'sticky logo draw failure'}),'sticky logo draw failure');
   assert.equal(drawFailure({}), '');
-  const switches=[],captions=[];
+  const switches=[],captions=[],heard=[];
+  const record=async track=>{heard.push(track);};
   const musicState={stageSelection:{stage:{music:['th128_00.wav','th128_02.wav']}},stageIntroLoaded:true,
     messageMusicSerial:0,stageMusic:{switchTo(track){switches.push(track);}}};
   const syncCaption=(track,role)=>{captions.push([track,role]);};
-  syncMusic(musicState,{musicSerial:7},syncCaption);
-  syncMusic(musicState,{musicSerial:7},syncCaption);
+  syncMusic(musicState,{musicSerial:7},syncCaption,record,assert.fail);
+  syncMusic(musicState,{musicSerial:7},syncCaption,record,assert.fail);
   assert.deepEqual(switches,['th128_02.wav']);
   assert.deepEqual(captions,[['th128_02.wav',1]]);
-  syncMusic(musicState,{musicSerial:8},syncCaption);
+  syncMusic(musicState,{musicSerial:8},syncCaption,record,assert.fail);
   assert.deepEqual(switches,['th128_02.wav','th128_02.wav']);
+  assert.deepEqual(heard,switches);
 });
