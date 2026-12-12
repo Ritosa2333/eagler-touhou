@@ -86,7 +86,7 @@ class NativeGameBridge(
                 val launch = JSONObject(values)
                 val game = launch.getString("game")
                 val roomStart = launch.optJSONObject("roomStart")
-                val runtime = runtimeCatalog.find(game, roomStart != null)
+                val runtime = runtimeCatalog.forLaunch(launch)
                 if (runtime == null || !hasRuntime(runtime.library())) {
                     handler.post {
                         if (!disposed) {
@@ -101,7 +101,6 @@ class NativeGameBridge(
                 roomStart?.let { options ->
                     val generation = roomGeneration(game)
                     require(generation != null && options.getJSONObject("room").getString("runtimeGeneration") == generation)
-                    require(launch.isNull("replayPath"))
                 }
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)

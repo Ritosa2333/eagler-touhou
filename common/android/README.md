@@ -4,7 +4,7 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 默认 APK 构建 th10。五库合包用 `-PeaglerAndroidPorts=th08,th09,th10,th10mp,th11`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
-接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。多人入口使用 `--room-json`，房间身份按实际打包的运行库校验。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
+接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。启动器按作品和单人或多人模式选库。离线看多人录像时传 `--replay`，联机时传 `--room-json` 并校验运行库身份。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
 
 用 `node launcher/scripts/prepare-native-runtime.mjs android-th09-room PACKAGE TARGET` 和 `android-th10mp-room PACKAGE TARGET` 从兼容包生成房间身份清单。Gradle 接收 `-PeaglerTh09RoomManifest`、`-PeaglerTh10mpRoomManifest` 和 `-PeaglerAndroidRoomDeps`。共用依赖目录含打过补丁的 `libdatachannel/`，每个 Android ABI 下有 `openssl/` 和 `curl/`。
 

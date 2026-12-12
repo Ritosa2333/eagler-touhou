@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
 import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
@@ -28,6 +32,7 @@ void main() {
     Future<void> Function(Map<String, Object>)? save,
   }) => NativeGameSession().launch(
     game: game,
+    multiplayer: false,
     useGlobalSettings: useGlobalSettings,
     dataPath: '/data/user/0/com.touhouonline.touhouonline/files/$game.data',
     userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
@@ -40,6 +45,39 @@ void main() {
     density: 3,
     onPreferencesChanged: save,
   );
+
+  test('Multiplayer replay selects its runtime without a live room', () async {
+    const file = 'replay/confirmed.rpy';
+    final modes = <bool>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      final args = call.arguments as Map;
+      expect(args['replayPath'], file);
+      expect(args.containsKey('roomStart'), isFalse);
+      modes.add(args['multiplayer'] as bool);
+      return {'started': true};
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final game = (await Game.load()).singleWhere((e) => e.id == 'th10');
+    final pads = await GamepadPreferenceStore(KeyValueStore()).load(game.id);
+    for (final mp in [false, true]) {
+      final status = await const NativeGameRuntime().launch(
+        game,
+        multiplayer: mp,
+        preferences: GamePreferences.resolve(game, multiplayer: mp),
+        keyboardAliases: const {},
+        gamepadMappings: pads,
+        localDuel: null,
+        touch: touch,
+        dataPath: 'th10.data',
+        userDataPath: 'saves',
+        replayPath: file,
+      );
+      expect(status, GameLaunchStatus.started);
+    }
+    expect(modes, [false, true]);
+  });
 
   test(
     'crash recovery only applies to the original settings profile',

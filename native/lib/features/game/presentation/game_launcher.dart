@@ -201,12 +201,12 @@ class NativeGameRuntime implements GameLauncher {
           ? GameLaunchStatus.started
           : GameLaunchStatus.nativeRuntimeUnavailable;
     }
-    if (defaultTargetPlatform != TargetPlatform.android ||
-        (multiplayer && roomStart == null)) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
     final started = await NativeGameSession().launch(
       game: game.id,
+      multiplayer: multiplayer,
       useGlobalSettings: preferences.useGlobalSettings,
       onPreferencesChanged: onPreferencesChanged,
       dataPath: dataPath,

@@ -89,8 +89,7 @@ public final class GameActivity extends SDLActivity {
         processMonitor = GameProcessMonitor.connect(getIntent());
         try {
             launch=new JSONObject(getIntent().getStringExtra("launch"));
-            runtime = new AndroidRuntimeCatalog(getAssets()).find(
-                launch.getString("game"), launch.optJSONObject("roomStart") != null);
+            runtime = new AndroidRuntimeCatalog(getAssets()).forLaunch(launch);
             if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
                 throw new IllegalArgumentException("Unsupported game runtime");
             if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));

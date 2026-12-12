@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** The same runtime declarations are read by the build and the App. */
@@ -37,6 +38,15 @@ final class AndroidRuntimeCatalog {
         } catch (Exception error) {
             throw new IllegalStateException("Cannot read the packaged native runtime catalog", error);
         }
+    }
+
+    Runtime forLaunch(JSONObject launch) throws JSONException {
+        boolean multiplayer = launch.getBoolean("multiplayer");
+        boolean room = !launch.isNull("roomStart");
+        boolean replay = !launch.isNull("replayPath");
+        // A recorded multiplayer session uses the multiplayer library offline.
+        if (replay ? room : room != multiplayer) return null;
+        return find(launch.getString("game"), multiplayer);
     }
 
     Runtime find(String game, boolean multiplayer) {

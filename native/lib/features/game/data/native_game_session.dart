@@ -14,6 +14,7 @@ class NativeGameSession {
 
   Future<bool> launch({
     required String game,
+    required bool multiplayer,
     required String dataPath,
     required String userDataPath,
     required String? replayPath,
@@ -29,6 +30,7 @@ class NativeGameSession {
   }) async {
     final launch = <String, Object?>{
       'game': game,
+      'multiplayer': multiplayer,
       'dataPath': dataPath,
       'userDataPath': userDataPath,
       'replayPath': replayPath,
