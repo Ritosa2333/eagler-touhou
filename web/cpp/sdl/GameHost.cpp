@@ -333,6 +333,16 @@ EX("sdl_prepare_next") i32 sdl_prepare_next(){if(!runtime)return -1;if(prepared>
         if(!bytes.empty()&&runtime->app.library.preload(bytes.data(),bytes.size()))warm_mask|=1u<<(prepared-assets-fonts);}
     ++prepared;return ok?i32(prepared):-1;}
 EX("sdl_warm_assets") u32 sdl_warm_assets(){return warm_mask;}
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(!runtime)return;
+    auto config=runtime->app.session.display_config;
+    config.music_volume=i8(music);
+    config.sound_volume=i8(effects);
+    if(committed)runtime->app.session.display_config=config;
+    runtime->apply_volume(config);
+}
+#endif
 EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total()||!runtime->initialize()||!ThpracUi::initialize())return false;sdl_validate_capture();return true;}
 EX("sdl_loop_start") void sdl_loop_start(){if(running||!runtime)return;running=true;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();++loop_epoch;
 #ifdef __EMSCRIPTEN__

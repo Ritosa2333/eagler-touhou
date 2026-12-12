@@ -38,10 +38,8 @@
 #include <memory>
 #include <string>
 #include <vector>
-#ifndef __EMSCRIPTEN__
-#include <eagler/audio/LauncherVolume.hpp>
-#endif
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/DirectSoundGain.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 #ifdef __EMSCRIPTEN__
 EM_JS(void, th08_midi_event, (int op,const unsigned char* data,unsigned length,unsigned time), {
@@ -70,9 +68,6 @@ struct Buffer {
 struct Audio {
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool ready=false,paused=false,music=true,ogg_full=false,refill=true;u32 error=0,pumps=0,mixed=0,min_queue=~0u,resource_changes=0;float rms=0;
     float music_speed=1.f;std::map<u32,std::unique_ptr<Buffer>> buffers;
-#ifndef __EMSCRIPTEN__
-    eagler::audio::LauncherVolume volume=eagler::audio::LauncherVolume::Read();
-#endif
     bool initialize(){if(ready)return true;auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
         if(ma_engine_init(&config,&engine)!=MA_SUCCESS){error=1;return false;}
         SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};
@@ -89,10 +84,7 @@ struct Audio {
         if(!paused)SDL_ResumeAudioStreamDevice(stream);
         return true;}
     bool attach(Buffer& b,ma_data_source* source){if(ma_sound_init_from_data_source(&engine,source,MA_SOUND_FLAG_NO_SPATIALIZATION,nullptr,&b.sound)!=MA_SUCCESS)return false;b.sound_ready=true;return true;}
-    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);float gain=std::pow(10.f,float(b.volume)/2000.f);const float pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
-#ifndef __EMSCRIPTEN__
-        gain*=b.music?volume.music:volume.effects;
-#endif
+    void controls(Buffer& b){if(b.music)ma_sound_set_pitch(&b.sound,music_speed);const float gain=eagler::audio::DirectSoundGain(b.volume);const float pan=b.pan>=0?1.f-std::pow(10.f,-float(b.pan)/2000.f):std::pow(10.f,float(b.pan)/2000.f)-1.f;
         web_sfx::volume(&b.sound,gain);web_sfx::pan(&b.sound,pan);ma_sound_set_volume(&b.sound,gain);ma_sound_set_pan_mode(&b.sound,ma_pan_mode_balance);ma_sound_set_pan(&b.sound,pan);}
     static constexpr int chunk=1024;
     static constexpr int frame_bytes=2*sizeof(float);
@@ -236,13 +228,6 @@ if(!PcmWave::valid(format)||size%format.align)return -1;
 #endif
 };
 SoundDevice& sound_device(){static SDLSound sound;return sound;}
-#ifdef EAGLER_NATIVE_TOUCH
-extern "C" void set_touch_volume(float music,float effects){
-    AudioGraphLock lock;
-    audio.volume={music,effects};
-    for(auto& [id,buffer]:audio.buffers)if(buffer->sound_ready)audio.controls(*buffer);
-}
-#endif
 void sdl_audio_pump(){
 #ifdef __EMSCRIPTEN__
     audio.pump();

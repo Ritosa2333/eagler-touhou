@@ -1,6 +1,7 @@
 #include "BrowserRuntime.hpp"
 #ifdef TH_NATIVE_PLATFORM
 #include "../sdl/ThpracUi.hpp"
+#include <eagler/audio/LauncherVolume.hpp>
 #include "Renderer.hpp"
 #endif
 #include "PlatformDevices.hpp"
@@ -223,7 +224,18 @@ void BrowserRuntime::midi_reset(){audio->midi_reset();}
 void BrowserRuntime::start_bgm(){audio->start_bgm();}
 void BrowserRuntime::process_sounds(){audio->process_sounds();}
 void BrowserRuntime::update_audio_fades(){audio->update_audio_fades();}
-void BrowserRuntime::apply_volume(const GameConfiguration& c){audio->apply_volume(c);}
+void BrowserRuntime::apply_volume(const GameConfiguration& c){
+#ifdef TH_NATIVE_PLATFORM
+    if(!volumesLoaded){
+        auto& config=app.session.display_config;
+        eagler::audio::launcherVolume.Load(config.music_volume,config.sound_volume);
+        volumesLoaded=true;
+    }else if(&c==&app.session.display_config){
+        eagler::audio::launcherVolume.Commit(c.music_volume,c.sound_volume);
+    }
+#endif
+    audio->apply_volume(c);
+}
 bool BrowserRuntime::audio_tick(u32 now){return audio->audio_tick(now);}
 void BrowserRuntime::replay_error(){file_device().replay_error();}
 }
