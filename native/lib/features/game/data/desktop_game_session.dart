@@ -7,6 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
+// Some Windows D3D11 drivers fail during startup with long slash-separated
+// command lines. Keep manifest paths portable and convert only at launch.
+String _nativePath(String path) =>
+    Platform.isWindows ? path.replaceAll('/', Platform.pathSeparator) : path;
+
 class DesktopGameSession {
   DesktopGameSession({Directory? root})
     : root = root ?? File(Platform.resolvedExecutable).parent;
@@ -19,7 +24,7 @@ class DesktopGameSession {
     if (profile == null) return null;
     final folder = Directory('${root.path}/native-runtime/${profile.product}');
     final path = 'bin/${profile.target}${Platform.isWindows ? '.exe' : ''}';
-    final entry = File('${folder.path}/$path');
+    final entry = File(_nativePath('${folder.path}/$path'));
     if (!await entry.exists()) return null;
     // Room packages also carry the identity produced by CMake at install time.
     final build = File('${folder.path}/native-build.json');
@@ -157,7 +162,7 @@ class DesktopGameSession {
           replay: replayPath,
           room: roomStart != null,
         ),
-        workingDirectory: saves.path,
+        workingDirectory: _nativePath(saves.path),
         environment: {
           'EAGLER_BGM_VOLUME': '${volumes['bgmVolume']}',
           if (onPreferencesChanged != null)
@@ -167,8 +172,10 @@ class DesktopGameSession {
           for (final (seat, binding) in gamepads.indexed)
             'EAGLER_PAD_$seat': binding.isEmpty ? 'none' : binding,
           if (Platform.isWindows) ...{
-            'SDL_EGL_LIBRARY': '${entry.parent.path}/libEGL.dll',
-            'SDL_OPENGL_ES_LIBRARY': '${entry.parent.path}/libGLESv2.dll',
+            'SDL_EGL_LIBRARY': _nativePath('${entry.parent.path}/libEGL.dll'),
+            'SDL_OPENGL_ES_LIBRARY': _nativePath(
+              '${entry.parent.path}/libGLESv2.dll',
+            ),
           },
         },
       );
@@ -273,11 +280,11 @@ List<String> desktopGameArguments(
   final has = profile.flags.contains;
   return [
     '--archive',
-    archive,
+    _nativePath(archive),
     '--save',
-    save,
+    _nativePath(save),
     '--content',
-    content,
+    _nativePath(content),
     if (settings['music'] == 'none') '--no-music',
     if (has('oggFull') && settings['music'] == 'ogg-full') '--ogg-full',
     if (has('hitbox') && settings['alwaysHitbox'] == true) '--always-hitbox',
@@ -295,7 +302,7 @@ List<String> desktopGameArguments(
     ],
     if (replay != null) ...[
       '--replay',
-      replay,
+      _nativePath(replay),
       if (profile.replayTiming == 'uncapped') '--paced',
     ],
     if (room) '--launcher-room',

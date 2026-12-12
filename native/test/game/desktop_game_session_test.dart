@@ -102,7 +102,11 @@ void main() {
       final args = arguments(id, multiplayer: mp);
       expect(
         args,
-        containsAll(['游戏/data file.dat', '--always-hitbox', '--no-vsync']),
+        containsAll([
+          Platform.isWindows ? r'游戏\data file.dat' : '游戏/data file.dat',
+          '--always-hitbox',
+          '--no-vsync',
+        ]),
       );
       expect(args.contains('--launcher-room'), mp);
       expect(args.contains('--no-music'), isFalse);
@@ -115,8 +119,18 @@ void main() {
 
   test('Interactive replays use the correct clock and never open a room', () {
     for (final id in ['th08', 'th09', 'th10', 'th11']) {
-      final args = arguments(id, replay: 'a.rpy', multiplayer: id == 'th09');
-      expect(args, containsAllInOrder(['--replay', 'a.rpy']));
+      final args = arguments(
+        id,
+        replay: 'replay/a.rpy',
+        multiplayer: id == 'th09',
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--replay',
+          Platform.isWindows ? r'replay\a.rpy' : 'replay/a.rpy',
+        ]),
+      );
       expect(args.contains('--paced'), id == 'th10' || id == 'th11');
       expect(args.contains('--launcher-room'), isFalse);
     }
