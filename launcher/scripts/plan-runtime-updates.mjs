@@ -133,7 +133,7 @@ function resourcePolicy(product, content, published) {
     if (Object.keys(musicPolicy).length) policy.musicRuntime = musicPolicy;
   }
   if (multiplayer) {
-    const {resourcePreparation, ...multiplayerPolicy} = multiplayer;
+    const {resourcePreparation, inputTiming, ...multiplayerPolicy} = multiplayer;
     if (Object.keys(multiplayerPolicy).length) policy.multiplayer = multiplayerPolicy;
   }
   return policy;
