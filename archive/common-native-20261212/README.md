@@ -24,6 +24,16 @@
 | C14 | 异步取消、线程退出、窗口更换是高风险点 | 房间测试覆盖过期结果与异常关闭。旧 MinGW SDK 的种子对象在线程退出时发生重复析构，配置阶段检查补丁。音频初始化失败测试验证 Worker、节点和上下文回收。没有全平台泄漏检测结果 |
 | C15 | th128 需要跨玩法及连接方式验证 | 双人、三人、迟入观战、模拟手柄、带音乐互放及旧双人结算见下文 |
 
+### 原生启动与录像边界
+
+C11 将[产品目录](../../common/contracts/product-catalog.mjs)、[运行库清单](../../common/android/assets/android-runtimes.json)和[启动器目录](../../native/assets/game_catalog.json)逐项对照。五库提供六个入口。th08、th10、th11 各自提供单机入口。th09 的单机与双人对战共用 `th09mp/bin/th09.exe`，th10 的两人或三人合作使用 `th10mp/bin/th10-mp.exe`。两款联机产品均声明 UDP 和观战，传输配置生成检查通过。th08、th11 的 Web 联机能力未自动映射到单机库。
+
+以四作分别组合单机或多人、有无房间、有无录像。JVM 直接运行 `AndroidRuntimeCatalog.forLaunch`，由文件代替 AssetManager 读取[双架构合包](host-validation.json)内的清单。Dart 单独运行启动条件、运行库选择、可执行文件查找与参数生成，读取 Windows x64 安装目录。两端各接受 12 组、拒绝 20 组。多人实时启动需要房间，离线多人录像使用 `--replay` 加文件路径，不传房间参数，房间和录像互斥。th10mp 的 `required` 要求 APK 携带房间身份，离线回放仍选用该库。
+
+按 Web 录像存储策略对照当前目录和 APK 内目录。每个入口以本作前缀检查 01、ud0004 两种编号与 rpy、rpyx 两种扩展名，再检查非法编号、错误前缀、扩展名和路径共六例。两份目录各 60 例与 Web 一致。单机和多人分库存储，th09 沿用 `th9` 文件名前缀，th10 多人沿用 `savesth10-multiplayer`。除 th11 外，两种扩展名共用同一编号。
+
+`check-apk.py` 复验 arm64-v8a 与 x86_64。两种架构的 th09 库均含清单中的代际及 24 位十六进制标识，th10mp 库均引用含四个构建字的身份文件。Windows 安装包经 `prepare-native-runtime.mjs verify` 校验，th09mp 与 th10mp 的发布摘要分别以 `2e7167425a8c`、`9abb15177b7b` 开头。用同一工具导出 Android 身份，分别对应前三个和全部四个构建字。存量 APK 与 Windows 包分属不同代际。当前 th10 单机比 APK 多 `inputLatency` 和 `playerFrontBuffer` 两项标记，每个版本的启动器与运行库清单内部一致。本次只复核入口、清单与格式，未运行整套 Flutter 界面、实机回放或跨代联机。
+
 ### 独立导出与作品接入
 
 C04、C12 在 Windows 仅导出 common，以 MinGW 15.2、Release 和 Node.js 24 运行 CTest。基线 `ca2f829ada` 的 98 项中有 14 项读取导出目录之外的作品或服务而失败。分离脚本后，库内 85 项通过。键盘和音频仍测试通用行为，嵌入式网页和作品磁盘输入移至[作品接入测试](../../tools/ports/common/)。完整仓库运行 55 项，全部通过且无跳过。另经 CTest 检查 th06、th07 的 CMake 接入和传输配置。此次未重新汇编 PC-98 补丁。
