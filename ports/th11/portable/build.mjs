@@ -10,7 +10,8 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync} from 'node:
 import {resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {commonInclude,commonThpracHeaders} from './common-root.mjs';
+import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
+import {commonRoot,commonInclude,commonThpracHeaders} from './common-root.mjs';
 const diagnostics=process.env.TH11_DIAGNOSTICS==='1'||process.argv.includes('--diagnostics');
 const lab=process.env.TH11_PRESENTATION_LAB==='1'||process.argv.includes('--presentation-lab');
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),root=resolve(workspace,'web'),out=resolve(root,process.env.TH11_OUTPUT||(lab?'artifacts/presentation-lab':diagnostics?'artifacts/presentation-diagnostics':'artifacts/sdl3'));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
@@ -24,22 +25,25 @@ const run=args=>new Promise((done,reject)=>{const p=spawn(python,[emcc,...compil
 const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac');
 const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
 const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH11_DEVELOPMENT_HARNESS=0','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imgui,...(thprac?['-DTH_ENABLE_THPRAC=1']:[]),...(diagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),'--use-port=sdl3','--use-port=sdl3_ttf'];
-common.push('-I'+commonInclude);
+const touch=webTouchBuild(commonRoot,out);
+common.push('-I'+commonInclude,...touch.flags, '-DEAGLER_WEB_FINAL_OVERLAY=1');
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
-const source=[...files('cpp/game'),...files('cpp/sdl'),resolve(workspace,'portable/sdl/Renderer.cpp')];
+const source=[...touch.sources,...files('cpp/game'),...files('cpp/sdl'),resolve(workspace,'portable/sdl/Renderer.cpp')];
 source.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
-const headers=sdlRuntimeHeaders(commonInclude,[
+const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),
   resolve(commonInclude,'eagler/compiler/Intrinsics.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
-  ...commonThpracHeaders,resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),
+  ...commonThpracHeaders,resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
+  resolve(commonInclude,'eagler/audio/DirectSoundGain.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+await touch.prepare();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...touch.compile(file),'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
 console.log('Build th11 C++ / SDL3 / Emscripten');
 // Prepare SDK ports once, including when all game objects are already cached.
 await run([...common,'-x','c++','-fsyntax-only','-']);
@@ -48,7 +52,7 @@ const objectsBuilt=[];let cursor=0,done=0;await Promise.all(Array.from({length:b
 const loader=resolve(out,'th11-sdl.mjs');
 const exported=['_malloc','_free','_th11_validate_file','_th11_save_scores','_th11_save_replay','_th11_initialize','_th11_music_enabled','_th11_audio_statistics','_th11_return_title','_th11_restart','_th11_error','_th11_frame','_th11_phase','_th11_pause','_th11_resume','_th11_loop_start','_th11_loop_stop','_th11_loop_pause','_th11_key','_th11_keys_clear','_th11_always_hitbox','_th11_touch','_th11_touch_cancel','_th11_touch_options','_th11_touch_controls','_th11_touch_stick'];
 if(thprac)exported.push('_th11_practice_configure');
-await run([...common,'--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0','-sEXPORTED_FUNCTIONS='+exported.join(','),...objectsBuilt,'-o',loader]);
+await run([...common,...touch.link,'--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0','-sEXPORTED_FUNCTIONS='+exported.join(','),...objectsBuilt,'-o',loader]);
 const wasm=readFileSync(loader.replace('.mjs','.wasm')),module=new WebAssembly.Module(wasm);
 const sourceFiles=[...source.map(p=>resolve(workspace,relative(workspace,p))),...headers,fileURLToPath(import.meta.url),compilerArgumentsSource].sort();
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]));
