@@ -21,10 +21,11 @@ test('native imports follow declared retail names and separate archive identitie
     const policy = PRODUCT_GAMES[id].package;
     const aliases = (policy.rawDataImport?.fileNames ?? []).filter(
       name => name.toLowerCase() !== data.name.toLowerCase());
-    assert.deepEqual(data.aliases ?? [], aliases, id);
+    const {aliases: imported = [], ...identity} = data;
+    assert.deepEqual(imported, aliases, id);
     const archive = policy.nativeArchive;
     if (!archive) continue;
-    assert.deepEqual(data, {
+    assert.deepEqual(identity, {
       name: archive.path.split('/').at(-1),
       bytes: archive.bytes,
       sha256: archive.sha256,
