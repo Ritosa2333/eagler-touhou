@@ -73,6 +73,18 @@ def main():
                     common / 'browser/browser-gamepad-input.hpp',
                     shared / 'eagler/input/LocalPlayerCue.hpp',
                     shared / 'eagler/gameplay/CooperativeRules.hpp']
+    # Use the same files, generated phrases and compiler flags as the JS builds.
+    hud = json.loads(subprocess.check_output([
+        'node', '--input-type=module', '-e',
+        "import {webRoomHudBuild} from './tools/web-room-hud.mjs';"
+        "const hud=webRoomHudBuild(process.cwd(),process.argv[1]);"
+        "hud.generate();console.log(JSON.stringify(hud));", str(output)
+    ], cwd=common, encoding='utf8'))
+    sources += [Path(name) for name in hud['sources']]
+    flags += hud['flags']
+    common_files += [Path(name) for name in hud['inputs']]
+    for directory in (shared / 'eagler/overlay', common / 'src/overlay', imgui / 'backends'):
+        common_files += sorted(p for p in directory.iterdir() if p.suffix in {'.hpp', '.inc', '.h'})
     netplay = ('InputReplay', 'NetplayCore', 'NetplayProtocol',
                'NetplaySession', 'SessionChannel')
     sources += sorted((cpp / 'multiplayer').glob('*.cpp'))

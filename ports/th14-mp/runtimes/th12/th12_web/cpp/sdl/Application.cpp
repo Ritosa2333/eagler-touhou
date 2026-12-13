@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #if defined(__EMSCRIPTEN__) && (defined(__EMSCRIPTEN_PTHREADS__) || defined(__EMSCRIPTEN_SHARED_MEMORY__) || \
     defined(__EMSCRIPTEN_WASM_WORKERS__) || defined(TH14_CPP_BOOT_WORKER) || defined(TH14_CPP_STAGE_WORKER) || \
     defined(TH14_CPP_STAGE_DECODE) || defined(TH14_CPP_STAGE_RESOURCE_HANDSHAKE) || defined(TH14_SHARED_SCENE_COPY) || \
@@ -276,6 +279,9 @@ struct Application:StageResourceEffects
     GameSession session{initial_ticks,false};
 #if defined(TH14_MULTIPLAYER)
     std::unique_ptr<RoomTh14> room;
+#ifdef EAGLER_WEB_ROOM_HUD
+    u32 hud_rollback_depth=0;
+#endif
     u64 room_clock=0;
     bool room_draw_pending=false;
     bool room_preview=false;
@@ -680,6 +686,9 @@ struct Application:StageResourceEffects
             }
             if(session.battle&&(session.battle->bullets.active_count||session.battle->lasers.active_count))++r.combat_corrections;
             r.replay_until=std::max(r.replay_until,r.frame);
+#ifdef EAGLER_WEB_ROOM_HUD
+            hud_rollback_depth=std::max(hud_rollback_depth,r.replay_until-first);
+#endif
             // Hot slots are already complete in the target image. For an
             // idle slot reused only later, the first write's image is its
             // target payload. Avoid copying the same active slots once per
@@ -2921,6 +2930,9 @@ void cancel_touch(){
 }
 void pump_platform_events(){
     SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_WEB_ROOM_HUD
+        if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
 #if PORT_TITLE == 14
 #ifdef TH14_NATIVE_ROOM
         if(desktop::event(event))continue;
@@ -3404,6 +3416,13 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
         const auto ticks=cadence.advance(delta);bool ok=true;app.graphics.backend.defer=true;
         for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
 #endif
+#ifdef EAGLER_WEB_ROOM_HUD
+        std::optional<eagler::overlay::MatchStats> stats;
+        if(const auto& room=app.room;room&&room->started&&!room->spectator&&!room->playback&&!room->finished&&app.session.battle)
+            stats=eagler::overlay::MatchStats{app.hud_rollback_depth,room->setup.prediction,room->setup.delay,{}};
+        eagler::overlay::SetRoomMatchStats(stats);
+        app.hud_rollback_depth=0;
+#endif
         app.graphics.backend.commit();app.graphics.backend.defer=false;
 #if defined(TH14_MULTIPLAYER)
         if(app.room&&app.room->started&&!app.room->spectator)app.audio.update();
@@ -3427,8 +3446,18 @@ EMSCRIPTEN_KEEPALIVE void th11_touch_stick(float x,float y){using namespace th11
 // Shared-host ABI (mirrors th10/th20 cpp/sdl/GameHost.cpp). The portable
 // eagler-host.mjs drives touch through these names; game entry points above
 // stay TH11-specific for the development harness.
-EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
-EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){th11_touch_cancel();}
+EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
+    th11_touch(type,id,x,y);
+}
+EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
+    th11_touch_cancel();
+}
 EAGLER_WASM_EXPORT("sdl_touch_options") void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
 EAGLER_WASM_EXPORT("sdl_touch_gestures") void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
 EAGLER_WASM_EXPORT("sdl_touch_mode") void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;}

@@ -1,3 +1,4 @@
+import {createRoomHudBridge} from './room-hud-bridge.mjs';
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
@@ -15,7 +16,7 @@ const $=s=>document.querySelector(s);
 const crashReporter=globalThis.__eaglerCrashReporterV1;
 let th14PageLeaving=false;
 let replayViewer=null,roomRuntime=false,roomBuild=[];
-let roomPreview=false,roomOwned=false,roomPresented=null,launchSerial=0;
+let roomHud,roomPreview=false,roomOwned=false,roomPresented=null,launchSerial=0;
 const saveRoot=()=>roomRuntime?'/savesth11mp':'/savesth11';
 let Module,core,app=0,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
 const inputActive=()=>!!core&&(launched||roomPreview)&&!document.hidden&&!stopping;
@@ -181,7 +182,7 @@ async function closeAudio(){
 }
 async function stop(){
  if(stopping)return;
- stopping=true;core?.th14_practice_state?.(10,0);clearKeyboard();
+ stopping=true;roomHud?.close();core?.th14_practice_state?.(10,0);clearKeyboard();
  suspendRuntimeAudio(Module,core);
  try{
   if(roomOwned&&!options.replayViewer){await returnToRoom();emit('room-menu');return;}
@@ -215,7 +216,7 @@ async function presentRoom(command){
 }
 async function returnToRoom(){
  await save();
- clearKeyboard();cancelTouches();core.th11_loop_stop();
+ roomHud?.close();clearKeyboard();cancelTouches();core.th11_loop_stop();
  launched=false;roomPreview=false;
  globalThis.__eaglerNetplayLanActive=false;globalThis.__eaglerNetplaySpectator=false;
  spectatorReport=null;
@@ -336,7 +337,7 @@ async function command(m){switch(m.command){
   if(!roomRuntime)throw Error('请使用多人运行包');
   return returnToRoom();
  case 'resources':await installResources(m.resources);return {};
- case 'keyboard':if(inputActive())keyboard.event(m,!!m.down,'hosted');return {};
+ case 'keyboard':if(inputActive()&&!roomHud?.ownsKey(m))keyboard.event(m,!!m.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'touch-cancel':cancelTouches();return {};
  case 'direct-touch':directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
@@ -382,7 +383,7 @@ canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearK
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  const down=name==='keydown';
- if(!inputActive()||(down&&(event.altKey||event.metaKey)))return;
+ if(!inputActive()||roomHud?.ownsKey(event)||(down&&(event.altKey||event.metaKey)))return;
  if(keyboard.mapped()){
   if(keyboard.mapNative(event,down)){event.preventDefault();event.stopImmediatePropagation();}
  }else if(keyboard.event(event,down)){event.preventDefault();event.stopPropagation();}
@@ -404,6 +405,8 @@ const initialized=(async()=>{
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch(entry+'wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}});
  if(core.th14_audio_levels)Module.eaglerSetAudioLevels=(music,effects)=>core.th14_audio_levels(music,effects);
  if(!(Module.HEAPU8.buffer instanceof ArrayBuffer))throw Error('th14 Web runtime requires non-shared memory');
+ roomHud=createRoomHudBridge({module:Module,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(error)});
+ window.__eaglerRoomHud=roomHud;
  window.Module=Module;window.FS=Module.FS;window.core=core;
  crashReporter?.bindCore(Module,{build:details,autoSample:false,hookAbort:false});
  Module.onWebGpuError=error;
@@ -422,6 +425,7 @@ const initialized=(async()=>{
  // TH14 normal menu retirement stops tick_once with phase=finished.
  // Complete host persistence/cleanup before classifying other false frames.
  Module.onGameFrame=(ok,ms,count)=>{
+  roomHud.frame();
   if(roomPreview){
    if(!ok){const failure=Error(coreError());if(roomPresented)roomPresented.reject(failure);else error(failure);}
    else if(roomPresented&&core.th14_room_preview_ready()){$('#loading').textContent='';roomPresented.resolve();}

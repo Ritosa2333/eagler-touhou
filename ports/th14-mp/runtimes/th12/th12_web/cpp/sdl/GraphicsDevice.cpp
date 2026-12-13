@@ -129,7 +129,9 @@ bool GraphicsDevice::initialize(){
 #endif
     using namespace touhou::graphics;
     for(u32 id:{screen,depth}){auto& image=textures[id].image;image.width=width;image.height=height;image.pitch=width*(id==screen?4:2);image.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;if(id==screen)image.pixels.resize(image.pitch*image.height);}
+#ifndef EAGLER_WEB_ROOM_HUD
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
+#endif
     if(!backend.initialize()){error=backend.error();return false;}
 #if PORT_TITLE == 14
     if(width!=640||height!=480)SDL_SetWindowSize(backend.native_window(),int(width),int(height));

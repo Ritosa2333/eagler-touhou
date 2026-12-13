@@ -1,3 +1,4 @@
+import { roomHudFiles, roomHudModule } from '../../common/tools/web-room-hud.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -117,6 +118,12 @@ const obsoleteRuntimeFiles = new Set([
 for (const name of replacements.keys())
   if (obsoleteRuntimeFiles.has(name)) throw Error('Unexpected threaded or retired th14 core output: ' + name);
 const outputNames = names.filter(name => !obsoleteRuntimeFiles.has(name) && !obsoleteFonts.test(name));
+if (multiplayer && build.flags.includes('-DEAGLER_WEB_ROOM_HUD=1')) {
+  for (const [name, source] of roomHudFiles(resolve(import.meta.dirname, '../../common'))) {
+    replacements.set(name, Buffer.from(roomHudModule(source)));
+    if (!outputNames.includes(name)) outputNames.push(name);
+  }
+}
 for (const name of [reporterName, crashCodeName])
   if (!outputNames.includes(name)) outputNames.push(name);
 for (const name of outputNames) {

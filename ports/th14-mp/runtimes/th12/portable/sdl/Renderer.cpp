@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "Renderer.hpp"
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
@@ -903,6 +906,9 @@ glBlitFramebuffer(0,0,s.width,s.height,0,s.height,s.width,0,GL_COLOR_BUFFER_BIT,
 glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #endif
 #if defined(__EMSCRIPTEN__) && defined(PORT_TITLE) && PORT_TITLE == 14
+#ifdef EAGLER_WEB_ROOM_HUD
+eagler::overlay::DrawRoomHud(window,0,0,s.width,s.height);
+#endif
 fence_browser_frame();
 #ifdef TH14_ASYNC_GLES_STARTUP
 finish_linking_program();
