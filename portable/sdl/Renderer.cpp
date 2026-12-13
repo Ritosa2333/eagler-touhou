@@ -73,7 +73,7 @@ bool Renderer::initialize(){
 #ifdef __ANDROID__
  flags|=SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,flags);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow("Touhou 15",640,480,flags);if(!window){failure=SDL_GetError();return false;}
 #ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
 #endif
