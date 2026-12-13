@@ -6,7 +6,7 @@
 
 本仓库包含完整引擎源代码，**不分发任何原版商业游戏资源文件**；运行需自行提供合法拥有的原版 TH04 数据文件。
 
-[浏览器版](docs/web.md) · [自动对照工具](tools/audit/README.md) · [六面和 Extra 复测结果](tools/audit/fix-results.md)
+[浏览器版](docs/web.md) · [自动对照工具](tools/audit/README.md) · [Windows 逐路线复测](tools/audit/fix-results-r10.md)
 
 ## 主要特性
 
@@ -43,7 +43,9 @@ python scripts/serve-web.py
 
 ## 预编译版本
 
-可在 [Releases](../../releases) 页面下载 Windows x64 预编译压缩包（`th04-port-win64.zip`，包含引擎与运行库，不含原版游戏文件）。解压后将所需原版文件放入 `GENSO/` 目录，运行 `双击开始游戏.bat` 或 `th04-port.exe` 即可。
+从 [Releases](https://github.com/the-hereafter/th04-port/releases) 下载 Windows x64 试玩包 `th04-port-win64-<版本号>.zip`，完整解压到可写目录。将自己的 `東方幻想.郷` 和 `幻想郷ED.DAT` 放进包内的 `GENSO/`，保留程序旁的两个 DLL，运行 `双击开始游戏.bat` 或 `th04-port.exe`。
+
+[R10 对照](tools/audit/fix-results-r10.md) 覆盖 37 条独立路线、254,784 个逻辑帧，已映射的逻辑字段差异为零。其中 19 条仅测开场。画面仍有少量差异，测试未覆盖所有机体与关卡组合或完整跨关流程。
 
 ## 从源码编译（Windows / MinGW-w64）
 
@@ -59,6 +61,8 @@ cmake --build build -j
 ```powershell
 .\build\th04-port.exe --assets "C:\path\to\GENSO"
 ```
+
+如需打包，在干净的 Git 工作区用 Python 3.10+ 运行 `python scripts/package-windows.py`。外部 SDL3 SDK 请先设置环境变量 `TH04_SDL3_ROOT`。脚本在新目录编译 Release 版，将带版本号的 ZIP 和 SHA-256 校验文件写入 `dist/`。这两个文件作为对应版本的 Release 附件发布，不纳入源码仓库。
 
 ## 默认按键
 

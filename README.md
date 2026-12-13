@@ -6,7 +6,13 @@ A C++17 port of **Touhou 04: Lotus Land Story (東方幻想郷 〜 Lotus Land St
 
 This repository contains engine source code only and **redistributes no original retail game assets**.
 
-[Windows build](#build) · [Browser build](#browser-build) · [Comparison tools](tools/audit/README.md) · [Stage 6 and Extra results](tools/audit/fix-results.md)
+[Windows build](#build) · [Browser build](#browser-build) · [Comparison tools](tools/audit/README.md) · [Windows route checks](tools/audit/fix-results-r10.md)
+
+## Windows playtest
+
+Extract the entire `th04-port-win64-<revision>.zip` from [Releases](https://github.com/the-hereafter/th04-port/releases) to a writable directory. Put your own `東方幻想.郷` and `幻想郷ED.DAT` in the included `GENSO` folder, keep the two DLLs next to the executable and launch `th04-port.exe`.
+
+The [R10 comparison](tools/audit/fix-results-r10.md) found no differences in the tracked logic fields over 254,784 frames on 37 independent routes. These include 19 short openings. Some visual differences remain, and these checks do not cover every character and stage combination or full multi-stage runs.
 
 ## Highlights
 
@@ -54,6 +60,8 @@ cmake --build build -j
 ```
 
 Output executable: `build/th04-port.exe` (with `SDL3.dll` and `libwinpthread-1.dll` copied automatically on MinGW builds).
+
+To package a Windows x64 build from a clean Git checkout, run `python scripts/package-windows.py` with Python 3.10+ and the build tools above. Set `TH04_SDL3_ROOT` in the environment if using an external SDL3 SDK. The script builds Release in a fresh directory and writes a versioned ZIP and its SHA-256 checksum to `dist/`. Keep both files outside Git and attach them to the matching release.
 
 ## Run
 
