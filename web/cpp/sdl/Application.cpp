@@ -810,7 +810,7 @@ static bool display_frame(double time,bool follow_vsync=false){
 #endif
     // Display cadence is independent of the fixed 60 Hz simulation. The
     // kill switch restores retail one-tick-per-picture presentation.
-    const bool limit60=th11_limit_presentation_to_60()!=0;
+    const bool limit60=follow_vsync||th11_limit_presentation_to_60()!=0;
     const bool ready=interpolation_ready()&&!limit60&&!custom_speed;
     if(ready)presentation.advance(delta);else{app.reset_presentation_frames();presentation.reset();}
     const auto simulation_delta=follow_vsync&&limit60?touhou::sdl::FrameCadence::interval:delta;
@@ -1069,7 +1069,8 @@ int run(){
         eagler::presentation::SdlPresentationPacer pacer(window,config.limit);
 #ifdef __ANDROID__
         eagler::presentation::AndroidFrameTiming timing;
-        if(config.limit)pacer.UseGameTiming(timing);
+        timing.adaptive=config.adaptive;
+        if(config.limit||timing.adaptive)pacer.UseGameTiming(timing);
 #endif
         while(!closing&&app.session.state.phase!=GameSessionPhase::finished){
             bool follow_vsync=false;
