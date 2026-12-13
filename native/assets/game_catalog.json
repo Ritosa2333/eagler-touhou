@@ -458,7 +458,8 @@
             "hitbox",
             "limit60",
             "vsync",
-            "oggFull"
+            "oggFull",
+            "desktopTouch"
           ],
           "replayTiming": "paced"
         }

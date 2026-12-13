@@ -3,7 +3,7 @@
   "runtimes": {
     "th08": {
       "game": "th08", "target": "th08", "room": "none",
-      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true, "oggFull": true,
+      "launch": { "practice": true, "hitbox": true, "limit60": true, "vsync": true, "oggFull": true, "desktopTouch": true,
         "replay": { "firstStage": 0, "lastStage": 8, "timing": "paced" } }
     },
     "th09": {

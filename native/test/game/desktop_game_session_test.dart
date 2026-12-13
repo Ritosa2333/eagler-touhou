@@ -121,7 +121,7 @@ void main() {
   });
 
   test('Desktop touch follows the device default until explicitly set', () {
-    for (final id in ['th11', 'th12', 'th15']) {
+    for (final id in ['th08', 'th11', 'th12', 'th15']) {
       final title = game(id);
       expect(title.settings.runtime(false)!.flags, contains('desktopTouch'));
       for (final detected in [true, false]) {
