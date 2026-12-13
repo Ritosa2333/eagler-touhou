@@ -110,7 +110,7 @@ TextRaster::TextRaster():impl(std::make_unique<Impl>()){}
 TextRaster::~TextRaster()=default;
 bool TextRaster::initialize(){
     auto& a=*impl;if(!a.ft&&FT_Init_FreeType(&a.ft))return false;
-    for(const char* name:{"unifont.otf","msgothic.ttc","MSGOTHIC.TTC","msgothic.ttf"})if(!a.gothic.face&&a.open(a.gothic,host::paths().data_file(name)))break;
+    for(const char* name:{"unifont.otf","msgothic.ttc","MSGOTHIC.TTC","msgothic.ttf"})if(!a.gothic.face&&a.open(a.gothic,host::paths().font_file(name)))break;
     for(const char* name:{"msmincho.ttc","MSMINCHO.TTC","msmincho.ttf"})if(!a.mincho.face&&a.open(a.mincho,host::paths().data_file(name)))break;
 #ifdef __SWITCH__
     PlFontData font{};
