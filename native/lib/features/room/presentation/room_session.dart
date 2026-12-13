@@ -55,8 +55,10 @@ class RoomSession extends ChangeNotifier {
   bool get restrictsLocalMovement => controller.restrictsLocalMovement;
   bool get canStart => controller.canStart;
 
-  Future<void> prepareNativeGame(String generation) =>
-      controller.prepareNativeGame(generation);
+  bool checkNativeBuild(NativeRoomBuild build) =>
+      controller.checkNativeBuild(build);
+  Future<void> prepareNativeGame(NativeRoomBuild build) =>
+      controller.prepareNativeGame(build);
   Map<String, Object>? nativeGameStart(String generation) =>
       controller.nativeGameStart(generation);
   void gameReturned(int serial) => controller.gameReturned(serial);

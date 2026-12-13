@@ -32,6 +32,9 @@ enum BookCategory {
   };
 }
 
+/// Older packages report their room generation but no transport capability.
+typedef NativeRoomBuild = ({String generation, bool? webRtc});
+
 typedef GameData = ({String name, int bytes, String sha256});
 
 typedef GameLanguage = ({String id, String title, int bytes});

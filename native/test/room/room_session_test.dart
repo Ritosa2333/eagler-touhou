@@ -124,6 +124,81 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = network;
 
+  test('UDP-only preparation follows seats, cancels stale readiness and keeps spectators', () async {
+    final connection = _RoomConnection();
+    final room = RoomController(
+      relay: (
+        endpoint: Uri.parse('wss://relay.example/room'),
+        origin: Uri.https('example.com'),
+        member: 'member-test',
+        products: {_game.multiplayerProduct: _game},
+      ),
+      request: const RoomRequest(game: _game, code: '0104'),
+      repository: connection,
+      clientId: 'client-test',
+      readInput: (_, {required restrictMovement}) async =>
+          (movementMode: 'joystick', touchEnabled: false),
+    );
+    addTearDown(() async {
+      room.dispose();
+      await connection.events.close();
+    });
+    room.start();
+    await Future<void>.delayed(Duration.zero);
+    final generation = 'ab' * 32;
+    final build = (generation: generation, webRtc: false);
+    void update({bool peerNative = false, bool ready = false,
+        bool start = false, int players = 2, bool watch = false}) {
+      connection.events.add({
+        'type': start ? (watch ? 'spectator-start' : 'start') : 'state',
+        'serial': 5,
+        'roomDirectory': {'runReturn': true},
+        'room': {
+          'playerCount': players,
+          'phase': start ? 'starting' : 'lobby',
+          'startSerial': 5,
+          'runtimeGeneration': generation,
+          'seats': [
+            {'clientId': watch ? 'other-user' : 'client-test', 'ready': ready, 'nativeRuntime': true},
+            {'clientId': 'other-test', 'ready': true, if (peerNative) 'nativeRuntime': true},
+            if (players == 3) {'clientId': 'third-user', 'nativeRuntime': true},
+          ],
+          'spectators': [{'clientId': watch ? 'client-test' : 'viewer-test'}],
+        },
+      });
+    }
+
+    update();
+    await room.prepareNativeGame(build);
+    expect(room.notice, RoomProblem.webRtcRequired);
+    expect(connection.sent, isEmpty);
+    update(peerNative: true);
+    expect(room.notice, isNull);
+    await room.prepareNativeGame(build);
+    expect(connection.sent.last['ready'], isTrue);
+    update(peerNative: true, ready: true);
+    expect(room.canStart, isTrue);
+    update(ready: true);
+    expect(room.notice, RoomProblem.webRtcRequired);
+    update(ready: true);
+    expect(room.canStart, isFalse);
+    expect(connection.sent.where((m) => m['ready'] == false), hasLength(1));
+    expect(room.localSeat, 0);
+    update(ready: true, start: true);
+    expect(room.nativeGameStart(generation), isNull);
+    expect(room.notice, RoomProblem.webRtcRequired);
+    expect(connection.sent.last, {'type': 'run-returned', 'serial': 5});
+    update(players: 3, peerNative: true);
+    await room.prepareNativeGame(build);
+    expect(room.notice, RoomProblem.webRtcRequired);
+    update(watch: true, start: true);
+    expect(room.nativeGameStart(generation)?['spectator'], true);
+    update();
+    await room.prepareNativeGame((generation: generation, webRtc: true));
+    expect(connection.sent.last['ready'], true);
+    expect(room.notice, isNull);
+  });
+
   test('native handoff binds the run without forwarding the Flutter account ticket', () async {
     const game = Game(
       id: 'th09',
@@ -184,7 +259,7 @@ void main() {
       'type': 'account-nickname',
       'ticket': 'room-account-ticket',
     });
-    await room.prepareNativeGame(generation);
+    await room.prepareNativeGame((generation: generation, webRtc: null));
     expect(connection.sent.last['runtimeGeneration'], generation);
     expect(connection.sent.last['nativeRuntime'], isTrue);
     connection.events.add({

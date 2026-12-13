@@ -50,7 +50,7 @@ class DesktopGameSession {
     return entry;
   }
 
-  Future<String?> roomGeneration(Game game) async {
+  Future<NativeRoomBuild?> roomBuild(Game game) async {
     final entry = await _entry(game.settings.runtime(true));
     if (entry == null) {
       debugPrint(
@@ -96,7 +96,14 @@ class DesktopGameSession {
       if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)) {
         fail('invalid_output', error: error);
       }
-      return generation;
+      final profile = File('${entry.parent.path}/native-room.json');
+      if (!await profile.exists()) return (generation: generation, webRtc: null);
+      if (await profile.length() > 1024) fail('invalid_room_profile');
+      final value = jsonDecode(await profile.readAsString());
+      if (value case {'webRtc': final bool enabled}) {
+        return (generation: generation, webRtc: enabled);
+      }
+      fail('invalid_room_profile');
     } on ProcessException catch (error) {
       fail('start', code: error.errorCode, error: error.message);
     }

@@ -130,7 +130,7 @@ void main() {
             title,
             multiplayer: false,
             touchByDefault: detected,
-            stored: {if (manual != null) 'touchEnabled': manual},
+            stored: {'touchEnabled': ?manual},
           );
           expect(settings.values['touchEnabled'], manual ?? detected);
         }
@@ -190,7 +190,7 @@ void main() {
         room: false,
       );
       const musicFlags = {'--ogg-full', '--full-music', '--no-music'};
-      final expected = [if (flag != null) flag];
+      final expected = [?flag];
       expect(args.where(musicFlags.contains), expected, reason: id);
     }
   });
@@ -238,7 +238,7 @@ void main() {
       addTearDown(() => root.delete(recursive: true));
       final session = DesktopGameSession(root: root);
       final title = game('th09');
-      expect(await session.roomGeneration(title), isNull);
+      expect(await session.roomBuild(title), isNull);
       final folder = Directory('${root.path}/native-runtime/th09mp');
       await Directory('${folder.path}/bin').create(recursive: true);
       final entry = 'bin/th09${Platform.isWindows ? '.exe' : ''}';

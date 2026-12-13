@@ -11,17 +11,62 @@ extension RoomCommands on RoomController {
         state.seats[index] == null;
   }
 
+  // A watch connection consumes the spectator stream, not a player link.
+  bool get _unsupportedTransport {
+    final seats = snapshot?.seats;
+    final local = localSeat;
+    if (!_nativePairOnly || local == null || seats == null) return false;
+    return seats.length != 2 || seats[1 - local]?.nativeRuntime == false;
+  }
+
+  bool checkNativeBuild(NativeRoomBuild build) {
+    final previous = notice;
+    _nativePairOnly = build.webRtc == false;
+    _recheckTransport();
+    if (notice != previous) _commandsChanged();
+    return !_unsupportedTransport;
+  }
+
+  void _recheckTransport() {
+    final state = snapshot;
+    final seat = localSeat;
+    if (state == null || seat == null || !_unsupportedTransport) {
+      _cancelInFlight = false;
+      if (notice == RoomProblem.webRtcRequired) _setNotice(null);
+      return;
+    }
+    if (state.waiting) {
+      if (state.seats[seat]?.ready != true) {
+        _cancelInFlight = false;
+      } else if (!_cancelInFlight) {
+        _cancelInFlight = _send({
+          'type': 'set-ready',
+          'ready': false,
+          'nativeRuntime': true,
+        });
+      }
+    } else if (_gameSerial == null && _gameStart != null) {
+      // The other seat can change between preparation and the start frame.
+      _gameStart = null;
+      gameReturned(state.serial);
+    }
+    // A successful send clears old notices, including when we cancel readiness.
+    if (connected) _setNotice(RoomProblem.webRtcRequired);
+  }
+
   bool get canStart =>
+      !_unsupportedTransport &&
       ownsRoom &&
       snapshot?.seats.every(
             (seat) => seat != null && seat.ready && !seat.offline,
           ) ==
           true;
 
-  Future<void> prepareNativeGame(String generation) async {
+  Future<void> prepareNativeGame(NativeRoomBuild build) async {
     final epoch = _epoch;
     final seat = localSeat;
     if (!connected || snapshot?.waiting != true || seat == null) return;
+    if (!checkNativeBuild(build)) return;
     if (snapshot?.seats[seat]?.ready == true) {
       if (canStart) {
         _startNativeGame();
@@ -36,10 +81,12 @@ extension RoomCommands on RoomController {
     );
     if (!_current(epoch) ||
         localSeat != seat ||
+        _unsupportedTransport ||
         snapshot?.waiting != true ||
         input == null ||
-        restrictsLocalMovement && input.movementMode == 'touch-unlimited')
+        restrictsLocalMovement && input.movementMode == 'touch-unlimited') {
       return;
+    }
     _send({
       'type': 'resource-progress',
       'status': 'ready',
@@ -50,7 +97,7 @@ extension RoomCommands on RoomController {
     _send({
       'type': 'set-ready',
       'ready': true,
-      'runtimeGeneration': generation,
+      'runtimeGeneration': build.generation,
       'nativeRuntime': true,
       'movementMode': input.movementMode,
       'touchEnabled': input.touchEnabled,
@@ -68,6 +115,7 @@ extension RoomCommands on RoomController {
     final seat = localSeat;
     final spectator = seat == null && watching && watchReady;
     if (!connected ||
+        _unsupportedTransport ||
         start == null ||
         state == null ||
         state.waiting ||
@@ -145,6 +193,7 @@ extension RoomCommands on RoomController {
       }
       final sent = _send({
         'type': 'take-seat',
+        'nativeRuntime': true,
         'seat': index,
         'loadout': 0,
         'movementMode': input.movementMode,

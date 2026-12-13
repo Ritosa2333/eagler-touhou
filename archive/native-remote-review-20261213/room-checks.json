@@ -1,0 +1,153 @@
+{
+  "build": "53a9696b38d38c00296ef4e6a7078f109ab05b3b",
+  "scope": "Windows x64 | isolated desktop | Flutter RoomSession and GameLaunchService | loopback Relay | fixture accounts | SDL dummy audio",
+  "rooms": {
+    "th09mp": {
+      "sha256": "421856bf47a54ac8c30b9dc679907aa482d3d10581d5bff172e4bee659996d0b",
+      "route": "native-udp",
+      "windows": 2,
+      "testSeats": [
+        0,
+        1
+      ],
+      "verifiedPerSeat": [
+        "room ownership transferred",
+        "GAME EXIT ok=true error=null",
+        "same room, same seat",
+        "registration restored"
+      ],
+      "chatReceivedAndAcknowledgedPerSeat": [
+        "before",
+        "playing",
+        "mid1",
+        "mid2",
+        "mid3",
+        "after"
+      ],
+      "closedDuringMatch": true,
+      "newReplayFiles": 0
+    },
+    "th10mp": {
+      "sha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "route": "native-udp",
+      "windows": 2,
+      "testSeats": [
+        0,
+        1
+      ],
+      "verifiedPerSeat": [
+        "room ownership transferred",
+        "GAME EXIT ok=true error=null",
+        "same room, same seat",
+        "registration restored"
+      ],
+      "chatReceivedAndAcknowledgedPerSeat": [
+        "before",
+        "playing",
+        "mid1",
+        "mid2",
+        "mid3",
+        "after"
+      ],
+      "closedDuringMatch": true,
+      "newReplayFiles": 0
+    }
+  },
+  "mixed": {
+    "game": "th10mp",
+    "otherSeat": "simulated non-native seat, same generation, signaling only",
+    "reachedLaunch": true,
+    "host": "th10 runtime error -5: This room requires a WebRTC-enabled build (seat 0, next 0, confirmed [-1,-1,-1], peer next [-1,-1,-1], capture -1, sent 0, recv 0, repair 0, queued 0, screen 4->4)",
+    "relay": "failed",
+    "launcher": "game_failed",
+    "waitingRestored": true
+  },
+  "playback": [
+    {
+      "game": "th09mp",
+      "input": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "rowsCompared": 7996,
+      "columns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash"
+      ],
+      "differentRows": 0,
+      "last": [
+        7996,
+        9,
+        7996,
+        184075,
+        892651,
+        4022144968
+      ]
+    },
+    {
+      "game": "th09mp",
+      "input": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002",
+      "rowsCompared": 8006,
+      "columns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash"
+      ],
+      "differentRows": 0,
+      "last": [
+        8006,
+        9,
+        8006,
+        205053,
+        651267,
+        2871316364
+      ]
+    },
+    {
+      "game": "th10mp",
+      "input": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "webEndFrame": 2499,
+      "nativeEndFrame": 2499,
+      "nativeEndHash": 3904678940,
+      "comparedOnly": "end frame"
+    }
+  ],
+  "afterCapabilityCheck": [
+    {
+      "otherSeat": "simulated web",
+      "webRtc": false,
+      "generation": "9eec276e67db9a375cc6e36763867df63a8f3c531af4bfa57f6e420b002eb269",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "webRtcRequired before ready",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "simulated web",
+      "webRtc": true,
+      "generation": "01b69a948b05222e2f35ad1d6c3c6f3f8efe52d8f9f1c2696608d71a2bfa6972",
+      "exeSha256": "815e1e10d6bc219a5358dd69a16dbc1cefac7a1faaf8ced6909d8cbf7e70f6e2",
+      "outcome": "ready only",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "simulated web",
+      "webRtc": null,
+      "generation": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "ready only",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "native",
+      "webRtc": false,
+      "generation": "9eec276e67db9a375cc6e36763867df63a8f3c531af4bfa57f6e420b002eb269",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "two native games exited normally",
+      "bothSeatsChatAfter": true
+    }
+  ]
+}

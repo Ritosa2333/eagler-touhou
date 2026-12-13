@@ -64,6 +64,8 @@ class RoomController extends ChangeNotifier {
   int _movementRevision = 0;
   Map<String, dynamic>? _gameStart;
   bool _startRequested = false;
+  bool _nativePairOnly = false;
+  bool _cancelInFlight = false;
   bool _supportsRunReturn = false;
   int? _returnedSerial;
   RoomChannel? _reportedReturnChannel;
@@ -448,6 +450,7 @@ class RoomController extends ChangeNotifier {
         } else {
           _wantWatch = watching;
         }
+        _recheckTransport();
         _reportGameReturn();
         notifyListeners();
         if (!wasRestricted && restrictsLocalMovement && updated.waiting) {
@@ -548,8 +551,9 @@ class RoomController extends ChangeNotifier {
     ++_epoch;
     _deadline?.cancel();
     _retry?.cancel();
-    if (_gameSerial case final int serial)
+    if (_gameSerial case final int serial) {
       unbindNativeGame(serial, returned: false);
+    }
     await _retireSocket(leave: true);
     repository.close();
   }

@@ -309,16 +309,17 @@ class _RoomPageState extends State<RoomPage> {
     var returned = false;
     try {
       Map<String, Object>? roomStart;
-      if (game.id == 'th09' || game.id == 'th10') {
-        final generation = await widget.launcher.roomGeneration(game);
+      if (game.settings.runtime(true) != null) {
+        final build = await widget.launcher.roomBuild(game);
         if (!mounted || !_stillInRoom(game) || session.localSeat != seat) return;
-        if (generation != null) {
-          _roomGeneration = generation;
+        if (build != null) {
+          _roomGeneration = build.generation;
           if (session.snapshot?.waiting == true && seat != null) {
-            await session.prepareNativeGame(generation);
+            await session.prepareNativeGame(build);
             return;
           }
-          roomStart = session.nativeGameStart(generation);
+          if (!session.checkNativeBuild(build)) return;
+          roomStart = session.nativeGameStart(build.generation);
           if (roomStart == null) {
             _notice(context.strings.roomPrepareError);
             return;

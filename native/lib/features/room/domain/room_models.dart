@@ -185,6 +185,7 @@ enum RoomProblem {
   disconnected,
   unavailableGame,
   movementRequired,
+  webRtcRequired,
   rejected,
   expired,
   unavailable,
@@ -214,6 +215,7 @@ typedef RoomParticipant = ({
   String? account,
   bool offline,
   bool ready,
+  bool nativeRuntime,
   int loadout,
   RoomMovement? movement,
   int? ratingGames,
@@ -338,6 +340,7 @@ RoomParticipant? _participant(Object? value) {
         : null,
     offline: value['offline'] == true,
     ready: value['ready'] == true,
+    nativeRuntime: value['nativeRuntime'] == true,
     loadout: value['loadout'] is int ? value['loadout'] as int : 0,
     movement: RoomMovement.parse(value['controlMode']),
     ratingGames: switch (stats) {

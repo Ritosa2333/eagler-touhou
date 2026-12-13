@@ -7,6 +7,7 @@ extension RoomProblemLabel on RoomProblem {
     RoomProblem.disconnected => strings.roomConnectionError,
     RoomProblem.unavailableGame => strings.roomGameMissing,
     RoomProblem.movementRequired => strings.roomMovementRequired,
+    RoomProblem.webRtcRequired => strings.roomWebRtcRequired,
     RoomProblem.rejected => strings.roomRejected,
     RoomProblem.expired => strings.roomExpired,
     RoomProblem.unavailable => strings.roomGone,

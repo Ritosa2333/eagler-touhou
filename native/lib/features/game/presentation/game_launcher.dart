@@ -49,14 +49,14 @@ class GameLaunchService {
   final GameUserFiles files;
   final GamePlayHistory? history;
 
-  Future<String?> roomGeneration(Game game) async {
+  Future<NativeRoomBuild?> roomBuild(Game game) async {
     final runner = runtime;
     if (runner is! NativeGameRuntime) return null;
     if (await resources.installed(game.data) == null) {
       debugPrint('Room generation unavailable for ${game.id} | missing DATA');
       return null;
     }
-    return runner.roomGeneration(game);
+    return runner.roomBuild(game);
   }
 
   Future<T> withArchivedReplay<T>(
@@ -160,14 +160,15 @@ class NativeGameRuntime implements GameLauncher {
       (defaultTargetPlatform == TargetPlatform.windows && Platform.isWindows) ||
       (defaultTargetPlatform == TargetPlatform.linux && Platform.isLinux);
 
-  Future<String?> roomGeneration(Game game) async {
+  Future<NativeRoomBuild?> roomBuild(Game game) async {
     if (_isDesktop) {
-      return (desktop ?? DesktopGameSession()).roomGeneration(game);
+      return (desktop ?? DesktopGameSession()).roomBuild(game);
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
       return null;
     }
-    return NativeGameSession().roomGeneration(game.id);
+    final generation = await NativeGameSession().roomGeneration(game.id);
+    return generation == null ? null : (generation: generation, webRtc: null);
   }
 
   @override

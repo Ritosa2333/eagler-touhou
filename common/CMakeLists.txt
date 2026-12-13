@@ -178,6 +178,14 @@ if(EAGLER_COMMON_NATIVE_ROOM)
         target_link_libraries(eagler_common_native_peer_transport PRIVATE
             eagler::native_webrtc LibDataChannel::LibDataChannel SDL3::SDL3)
     endif()
+    # Include transport capabilities in the installed, hashed runtime file set.
+    if(NOT ANDROID)
+        set(_room_profile "${CMAKE_CURRENT_BINARY_DIR}/native-room.json")
+        file(GENERATE OUTPUT "${_room_profile}"
+            CONTENT "{\"webRtc\":$<IF:$<BOOL:${EAGLER_COMMON_NATIVE_WEBRTC}>,true,false>}\n")
+        set_property(TARGET eagler_common_native_peer_transport APPEND PROPERTY
+            EAGLER_NATIVE_RUNTIME_FILES "${_room_profile}")
+    endif()
 elseif(EAGLER_COMMON_NATIVE_WEBRTC)
     add_library(eagler_common_native_peer_transport INTERFACE)
     add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
