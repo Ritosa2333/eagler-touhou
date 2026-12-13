@@ -149,6 +149,10 @@ static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices
 // batches on intermediate swaps instead of calling the scene a second time.
 struct RecordedDraw { State state; GLenum mode; GLuint vbo; GLsizei count; };
 static std::vector<RecordedDraw> draws;
+// Screen effects sample the layers below them, so a cached texture would
+// cover interpolated actors with a still image from the logic tick.
+struct ScreenPass { size_t before; std::function<void()> draw; };
+static std::vector<ScreenPass> screenPasses;
 static size_t recorded=0;
 static bool recording=false, moving=false, reusable=false;
 static int phase=256;
@@ -159,12 +163,22 @@ static unsigned frame=0;
 
 void BeginMotion(bool enabled) {
     recorded=0;
+    screenPasses.clear();
     recording=reusable=enabled;
     moving=false;
     ++frame;
     if(!enabled) samples.clear();
 }
 void EndMotion() { recording=false; }
+void FramebufferEffect(const std::function<void()>& draw) {
+    if(!recording || !reusable) { draw(); return; }
+    Flush();
+    screenPasses.push_back({recorded,draw});
+    recording=false;
+    draw();
+    Flush();
+    recording=true;
+}
 void Forget(const void* slot) { if(!samples.empty()) samples.erase(slot); }
 
 Offset Track(const void* slot,float x,float y,bool snapped) {
@@ -417,7 +431,13 @@ bool MotionPhase(int value,bool redraw) {
  glColorMask(1,1,1,1);
  glClearColor(0,0,0,1);
  glClear(GL_COLOR_BUFFER_BIT);
- for(size_t i=0;i<recorded;++i) {
+ size_t pass=0;
+ for(size_t i=0;i<=recorded;++i) {
+    while(pass<screenPasses.size() && screenPasses[pass].before==i) {
+        screenPasses[pass++].draw();
+        Flush();
+    }
+    if(i==recorded) break;
     const auto& d=draws[i];
     glBindBuffer(GL_ARRAY_BUFFER,d.vbo);
     Submit(d.state,d.mode,d.count);

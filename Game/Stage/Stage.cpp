@@ -1391,9 +1391,7 @@ void CStage::TickLockTimer(){
 bool CStage::MotionAllowed() const
 {
 	return !m_bLogo && !BrowserMenu() && !BrowserDialogue() && !m_bQuit &&
-	       !m_pSummary->m_bRunning && !m_bInCharaBomb && m_curScrFade==100 &&
-	       (m_curFrame<m_shakeFromFrame || m_curFrame>=m_shakeUntilFrame) &&
-	       (!m_pBoss || m_pBoss->GetCurPhase()<0xfe);
+	       !m_pSummary->m_bRunning && (!m_pBoss || m_pBoss->GetCurPhase()<0xff);
 }
 
 void CStage::Draw()
@@ -1503,7 +1501,9 @@ void CStage::Draw()
 		const int phase = m_curFrame;
 		const int dx = shake ? ((phase & 1) ? shake : -shake) : 0;
 		const int dy = (shake ? ((phase & 3) <= 1 ? -shake : shake) : 0) + dialogueShakeY;
-		m_playfieldShake.Draw(m_playAreaUpperLeftX, m_playAreaUpperLeftY, dx, dy);
+		web::graphics::FramebufferEffect([this,dx,dy] {
+			m_playfieldShake.Draw(m_playAreaUpperLeftX, m_playAreaUpperLeftY, dx, dy);
+		});
 	}
 	// The unshaken TRAM border masks the shifted graphics. Keep the hidden
 	// tile rows until after the EGC copy so no black seams enter the field.
@@ -1514,7 +1514,8 @@ void CStage::Draw()
 	// Boss explosions use the same global GVRAM palette as bombs.
 	const int displayTone=allClearFront ? 60 : dialogFront ? 100 : int(m_curScrFade);
 	const int bombTone=std::max(100,displayTone);
-	if (bombTone<=100) PlayAreaFade(float(displayTone));
+	if (displayTone<100)
+		web::graphics::FramebufferEffect([this,displayTone] { PlayAreaFade(float(displayTone)); });
 	// TRAM is not affected by the hardware palette (ReC98 th04_main.asm:420-423).
 	if (bombTone<=100) {
 		m_pTextOverlay->DrawDemoPlay();
@@ -1525,7 +1526,7 @@ void CStage::Draw()
 
 	// ReC98 th04_main.asm:420-423 applies PaletteTone to all GVRAM, HUD too.
 	if (bombTone>100) {
-		m_pStageRes->ApplyBombPaletteTone(bombTone);
+		web::graphics::FramebufferEffect([this,bombTone] { m_pStageRes->ApplyBombPaletteTone(bombTone); });
 		m_pTextOverlay->DrawDemoPlay();
 		m_pDialogue->DrawText();
 	}

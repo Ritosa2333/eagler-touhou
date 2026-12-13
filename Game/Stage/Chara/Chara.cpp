@@ -665,8 +665,11 @@ void CChara::DrawBomb()
 			backdrop->Draw(float(stage.m_playAreaUpperLeftX),float(stage.m_playAreaUpperLeftY+40),1,1,false);
 		const auto tint=color(marisa?8:14);
 		if (auto* sprite=res.m_patternArray.LoadedImage(120)) {
-			for (const auto& star:m_bombStars) res.DrawStageObjectImageColorScaled(sprite,
-				float((star.x>>4)*16),float((star.y>>4)*16),tint[0],tint[1],tint[2]);
+			for (const auto& star:m_bombStars) {
+				web::graphics::Motion motion(&star,star.x,star.y);
+				res.DrawStageObjectImageColorScaled(sprite,
+					float((star.x>>4)*16),float((star.y>>4)*16),tint[0],tint[1],tint[2]);
+			}
 		}
 	}
 }

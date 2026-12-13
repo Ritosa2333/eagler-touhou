@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #ifdef _WIN32
 #ifndef APIENTRY
 #define APIENTRY __stdcall
@@ -21,6 +22,7 @@ namespace th5w::web::graphics {
 struct Offset { float x0=0, y0=0, x1=0, y1=0; };
 void BeginMotion(bool enabled);
 void EndMotion();
+void FramebufferEffect(const std::function<void()>& draw);
 void BeginTerrain();
 void EndTerrain(int left,int bottom,Offset scroll);
 bool MotionPhase(int phase, bool redraw);

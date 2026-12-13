@@ -159,7 +159,9 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
 }
 EMSCRIPTEN_KEEPALIVE void th05_post_present(){if(game&&!failed&&game->m_pCurScheme)game->m_pCurScheme->PostPresent();}
 EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
- if(!th5w::web::graphics::MotionPhase(int(std::clamp(fraction,0.,1.)*256+.5),redraw!=0))return 0;
+ const bool rendered=th5w::web::graphics::MotionPhase(int(std::clamp(fraction,0.,1.)*256+.5),redraw!=0);
+ if(!redraw)return game && game->m_curSchemeID==4 && game->m_globalVar.m_options.smoothMotion;
+ if(!rendered)return 0;
  ++renderVersion;
  return 1;
 }
