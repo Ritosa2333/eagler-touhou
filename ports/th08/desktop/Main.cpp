@@ -12,7 +12,11 @@
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#else
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <eagler/input/NativeTouch.hpp>
 #endif
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -178,6 +182,9 @@ void usage(){
               "     [--replay FILE [--stage 0..8] [--uncapped [--trace FILE]] [--frame-times FILE]]\n"
               "     [--limit-presentation-to-60] [--ogg-full] [--no-thprac]\n"
               "     [--thprac-locale chs|en|ja]");
+#ifdef EAGLER_NATIVE_TOUCH
+    std::puts("     [--touch-config FILE]");
+#endif
 #ifdef TH08_NATIVE_ROOM
     std::puts("     [--room FILE [--frame-times FILE]]");
 #endif
@@ -614,9 +621,14 @@ int main(int argc,char** argv){
         return 1;
     }
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch(set_touch_volume);
+#endif
     constexpr auto touch_controls=eagler::touch::GameControls{eagler::touch::FireMode::Toggle,false};
     if(!eagler::touch::Configure(options.touch_config.c_str(),touch_controls))return 1;
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
     if(!options.replay.empty())eagler::touch::SetReplayMode(true);
 #endif
     if(!eagler::presentation::SelectLinkedGlesDriver()){

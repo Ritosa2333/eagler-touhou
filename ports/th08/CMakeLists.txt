@@ -61,7 +61,9 @@ if(EAGLER_BUILD_SDL_HOST)
         add_library(th08 SHARED)
         target_link_libraries(th08 PRIVATE eagler_android_imgui)
     else()
+        include("${EAGLER_COMMON_ROOT}/cmake/NativeTouch.cmake")
         add_executable(th08)
+        eagler_enable_desktop_touch(th08)
         target_sources(th08 PRIVATE desktop/Midi.cpp
             "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
             "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
