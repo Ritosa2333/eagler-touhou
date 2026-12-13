@@ -1,6 +1,6 @@
 const STYLE_ID = 'eagler-pixel-perfect-display';
 
-/** Final browser scaling only. A stylesheet also covers canvases created later. */
+/** Legacy CSS scaling for fixed-size browser canvases. A stylesheet also covers canvases created later. */
 export function setPixelPerfectDisplay(document: Document, enabled: boolean) {
   const existing = document.getElementById(STYLE_ID);
   if (!enabled) { existing?.remove(); return; }

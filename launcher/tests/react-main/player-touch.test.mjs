@@ -226,10 +226,18 @@ test('ordinary C pulse survives pointerup followed by lost-capture and releases 
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => x.down), [true]);
   await wait(60); assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down]), [['KeyC', true], ['KeyC', false]]);
 });
-test('joystick uses original dead zone and signed axes; cancellation cannot restore stale RAF movement', async () => {
-  const f = fixture({movement: 'joystick'}); f.pointer('joystick', 'pointerdown', {clientX: 52, clientY: 50}); await wait(25);
+test('joystick sends changed axes immediately and releases without a queued frame', async () => {
+  const f = fixture({movement: 'joystick'});
+  f.pointer('joystick', 'pointerdown', {clientX: 52, clientY: 50});
   assert.equal(f.sent.at(-1).joystickX, 0);
-  f.pointer('joystick', 'pointermove', {clientX: 84, clientY: 50}); f.touch.cancelPointers(); await wait(25);
+  f.pointer('joystick', 'pointermove', {clientX: 84, clientY: 50});
+  assert.equal(f.sent.at(-1).joystickX, 32767);
+  const sent = f.sent.length;
+  f.pointer('joystick', 'pointermove', {clientX: 90, clientY: 50});
+  assert.equal(f.sent.length, sent);
+  f.touch.cancelPointers();
+  assert.equal(f.sent.at(-1).joystickX, 0);
+  await wait(25);
   assert.equal(f.sent.at(-1).joystickX, 0); assert.equal(f.sent.at(-1).joystickY, 0);
   assert.equal(f.elements.joystickKnob.style.transform, 'translate(-50%,-50%)');
 });

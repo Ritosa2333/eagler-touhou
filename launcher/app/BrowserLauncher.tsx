@@ -79,12 +79,6 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const roomWorkspace = hasRoom && !replayWorkspace && (state.th09NetworkOverlayOpen || !state.roomPlayerExpanded && !state.fullscreen);
   const metadataProducts = useStoreSelector(session.metadata, value => value.products);
   const lessMotion = useStoreSelector(session.preferences, value => value.lessMotion);
-  const diagnostics = session.getDiagnostics();
-  const diagnosticsEnabled = useSyncExternalStore(
-    diagnostics?.subscribe ?? emptySubscribe,
-    () => diagnostics?.getSnapshot().enabled ?? false,
-    diagnosticsDisabled,
-  );
   const beta = testFeaturesEnabled(window);
   const firstUse = useRef<FirstUseNoticeHandle>(null), network = useRef<NetworkDiagnosticsHandle>(null);
   const [networkRunning, setNetworkRunning] = useState(false);
@@ -112,7 +106,6 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     launcherPreferences: {
       languageControl: <LanguageControl session={session}/>,
       lessMotion, onToggleMotion: session.preferences.toggleMotion,
-      diagnosticsEnabled, onToggleDiagnostics: () => diagnostics?.toggle(),
       testFeatures: beta, onToggleTestFeatures: () => reloadTestFeatures(window, !beta),
     },
     metadataRevision: state.metadataRevision,
@@ -147,7 +140,6 @@ function RecentLaunchRecorder({session, replayWorkspace}: {session: BrowserSessi
   return null;
 }
 const emptySubscribe = () => () => {};
-const diagnosticsDisabled = () => false;
 
 /** History stays active before the large replay view is requested or ready. */
 export function ReplayWorkspaceHost({session, products}: {session: BrowserSession; products?: readonly ProductId[]}) {
@@ -207,12 +199,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
 }) {
   const navigation = useSurfaceNavigation(), {locale} = useLocale();
   const prefs = useSyncExternalStore(session.preferences.subscribe, session.preferences.getSnapshot, session.preferences.getSnapshot);
-  const diagnostics = session.getDiagnostics();
-  const diagnosticsEnabled = useSyncExternalStore(
-    diagnostics?.subscribe ?? emptySubscribe,
-    () => diagnostics?.getSnapshot().enabled ?? false,
-    diagnosticsDisabled,
-  );
   const updatedAge = useSyncExternalStore(session.appShell.brandAge.subscribe, session.appShell.brandAge.getSnapshot, session.appShell.brandAge.getSnapshot);
   const [menuOpen, setMenuOpen] = useState(false), url = (path: string) => new URL(path, session.baseUrl).href;
   return <LauncherMasthead updatedAge={updatedAge} variant={navigation.context} assetUrl={url} launcherHref={url(localeHome(locale))}
@@ -221,7 +207,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     onReplay={() => {const product = navigation.context === 'lobby' ? session.directory.getSnapshot().selectedProduct || session.directory.getSnapshot().products[0] || 'th06mp' : navigation.productId ?? session.settings.getSnapshot()?.context.productId ?? session.metadata.getSnapshot().products[0]; if (product) void session.openReplayViewer(product).catch(session.reportError);}}
     faqHref={withUiLanguage(url('faq.html'),locale)} aboutHref={withUiLanguage(url('about.html'),locale)}
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
-    diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
     onCommunity={() => navigation.openInfoDialog('communityDialog')}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;

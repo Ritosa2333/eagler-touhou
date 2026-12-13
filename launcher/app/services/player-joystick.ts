@@ -1,10 +1,12 @@
+// Legacy browser input for runtimes without NativeTouch.
 import {touchMovementUsesJoystick, type TouchMovementMode} from '../../src/launcher/game-preferences.mts';
 /** Original .34 travel and .16 radial dead-zone; native adapters own thresholds. */
-export function bindPlayerJoystick({element, knob, allowed, movement, axes, schedule, flush}: {
+export function bindPlayerJoystick({element, knob, allowed, movement, axes, flush}: {
   element: HTMLElement; knob: HTMLElement; allowed(): boolean; movement(): TouchMovementMode;
-  axes(x: number, y: number): void; schedule(): void; flush(): void;
+  axes(x: number, y: number): void; flush(): void;
 }) {
   let pointer: number | null = null;
+  let lastX = 0, lastY = 0;
   const cleanup: (() => void)[] = [];
   function on(type: 'pointerdown' | 'pointermove' | 'pointerleave', listener: (event: PointerEvent) => void) {
     element.addEventListener(type, listener);
@@ -15,6 +17,7 @@ export function bindPlayerJoystick({element, knob, allowed, movement, axes, sche
     const released = pointer;
     pointer = null;
     if (element.hasPointerCapture(released)) element.releasePointerCapture(released);
+    lastX = lastY = 0;
     axes(0, 0);
     knob.style.transform = 'translate(-50%,-50%)';
     element.classList.remove('active');
@@ -29,7 +32,11 @@ export function bindPlayerJoystick({element, knob, allowed, movement, axes, sche
     const ux = distance > 0 ? dx / distance : 0, uy = distance > 0 ? dy / distance : 0;
     knob.style.transform = `translate(calc(-50% + ${ux * clamped}px),calc(-50% + ${uy * clamped}px))`;
     const radial = Math.min(1, distance / maxTravel), magnitude = radial <= .16 ? 0 : (radial - .16) / (1 - .16);
-    axes(Math.round(ux * magnitude * 32767), Math.round(uy * magnitude * 32767)); schedule();
+    const x = Math.round(ux * magnitude * 32767), y = Math.round(uy * magnitude * 32767);
+    if (event.type === 'pointermove' && x === lastX && y === lastY) return;
+    lastX = x; lastY = y;
+    axes(x, y);
+    flush();
   }
   on('pointerdown', event => {
     if (!allowed() || !touchMovementUsesJoystick(movement()) || pointer !== null) return;

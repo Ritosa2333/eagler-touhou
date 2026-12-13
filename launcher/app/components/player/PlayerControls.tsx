@@ -17,8 +17,6 @@ import { playerUsesGameInput } from '../../models/player-mode';
 import { TouchHelp } from './TouchHelp';
 import { TitleNetworkOverlay } from './TitleNetworkOverlay';
 import { NetplayConnectionWindow } from '../NetplayConnectionWindow';
-import { NetplayCalibrationReport } from '../NetplayCalibrationReport';
-import { RuntimeDiagnostics, type NetplayDiagnosticLines } from './RuntimeDiagnostics';
 import { TransferPanel } from './TransferPanel';
 import { FullscreenTransient } from '../FullscreenTransient';
 import { TouchControlPreview } from '../settings/TouchControlPreview';
@@ -76,8 +74,7 @@ export function PlayerControls({
   const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
     onCancelInstall={installingForRoom && activeInstall ? () => session.downloads.cancelJob(activeInstall) : undefined}
     preparingRoom={!!installingForRoom} inRoom={inRoom}/>;
-  const settings = session.getActiveSettings() ?? selected,
-    diagnostics = session.getDiagnostics();
+  const settings = session.getActiveSettings() ?? selected;
   const gameplay = session.getGameplayNetwork();
   const network = useSyncExternalStore(
     gameplay?.subscribe ?? noopSubscribe,
@@ -123,7 +120,6 @@ export function PlayerControls({
       (state.activity > 0 || room.launchBusy || (runtime?.launched && runtime.runtimeVariant !== 'multiplayer'))));
   const loadingStatus = state.roomLaunchStage === 'path' ? 'multiplayer.connection'
     : room.checkBusy ? 'multiplayer.checkingGame' : room.spectatorRequested ? 'room.loadingSpectator' : 'player.loading';
-  const netplay = network?.diagnostics as NetplayDiagnosticLines | undefined;
   const th09Information = state.runtime?.launched === true && (room.product === 'th075mp' || room.product === 'th09mp' || room.product === 'th19mp') && !state.replayViewer;
   const cooperativeSpectator =
     state.runtime?.launched === true &&
@@ -215,14 +211,7 @@ export function PlayerControls({
               spectators={Math.max(room.room?.spectatorCount ?? 0, room.room?.spectators?.length ?? 0)}
             />
           ) : null)}
-        {diagnostics && !replayWorkspace && (
-          <RuntimeDiagnostics model={diagnostics} netplay={netplay} playbackControls={!!spectatorTimeline}>
-            <NetplayCalibrationReport
-              model={session.calibration}
-              currentNetwork={() => gameplay?.getSnapshot().diagnostics.runtimeNetplayQualityDiag ?? ''}
-            />
-          </RuntimeDiagnostics>
-        )}
+        {/* Legacy browser HUD for runtimes without game-owned room UI. */}
         {!runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}

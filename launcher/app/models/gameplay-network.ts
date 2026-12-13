@@ -96,7 +96,8 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
     }
     const visible = !!net && state.launched && !context.replayViewer && !net.spectator && !runtime.getRoomHud?.()?.active;
     snapshot = Object.freeze({connection, calibrationEligible: !!net?.peerState && !context.replayViewer && !net.failed && !net.spectator && !net.peerState.disconnected && !net.peerState.isRecovering?.(), returnToRoom: !!net && (!net.spectator || net.nativeFailed) && !!connection && !connection.hidden && (!!connection.ended || connection.reconnecting), playerStatusVisible: visible,
-      playerStatus: visible && net ? playerRows(net, context) : [], diagnostics: net ? formatNetplayDiagnostics(net, context, quality, now, options.translate) : {}});
+      playerStatus: visible && net ? playerRows(net, context) : [],
+      get diagnostics() {return net ? formatNetplayDiagnostics(net, context, quality, now, options.translate) : {};}});
     for (const listener of listeners) listener();
   }
   async function sampleQuality() {

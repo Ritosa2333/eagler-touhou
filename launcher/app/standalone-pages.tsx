@@ -13,7 +13,6 @@ import {usePageEntrance} from './navigation/navigation-motion';
 import {documentPageContent} from './navigation/page-entrance';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, readUiLocalePreference, saveUiLocalePreference, withUiLanguage} from '../src/launcher/i18n.mts';
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from './models/site-preferences';
-import {RUNTIME_DIAGNOSTICS_STORAGE_KEY} from './models/runtime-diagnostics';
 import {createBrandUpdateAge, type BrandUpdateAgeSnapshot} from './models/brand-update-age';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
 
@@ -45,7 +44,7 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
   const attachContent = useCallback((element: HTMLElement | null) => {content.current = element;}, [content]);
   const [menu, setMenu] = useState(false), [donation, setDonation] = useState(false), [notice, setNotice] = useState(false);
   const [community, setCommunity] = useState(false);
-  const [donationAvailable, setDonationAvailable] = useState(true), [diagnostics, setDiagnostics] = useState(false);
+  const [donationAvailable, setDonationAvailable] = useState(true);
   const firstUse = useRef<FirstUseNoticeHandle>(null);
   const [updatedAge, setUpdatedAge] = useState<BrandUpdateAgeSnapshot>();
   useEffect(() => {
@@ -61,7 +60,6 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
   }, [base, locale]);
   useEffect(() => {
     setPreferences(createSitePreferencesModel({storage: localStorageOrNull()}));
-    try {setDiagnostics(localStorageOrNull()?.getItem(RUNTIME_DIAGNOSTICS_STORAGE_KEY) === '1');} catch {}
   }, []);
   useEffect(() => bindSitePreferencesToDocument(preferences), [preferences]);
   useEffect(() => {
@@ -79,8 +77,6 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
     <StandaloneSurfaceLayers><LauncherMasthead variant="help" nativeLinks updatedAge={updatedAge} assetUrl={assetUrl} launcherHref={assetUrl(localeHome(locale))}
       faqHref={withUiLanguage(assetUrl('faq.html'), locale)} aboutHref={withUiLanguage(assetUrl('about.html'), locale)}
       menuOpen={menu} onMenuOpenChange={setMenu} lessMotion={prefs.lessMotion} onToggleMotion={preferences.toggleMotion}
-      diagnosticsEnabled={diagnostics}
-      onToggleDiagnostics={() => {const next = !diagnostics; try {localStorageOrNull()?.setItem(RUNTIME_DIAGNOSTICS_STORAGE_KEY, next ? '1' : '0');} catch {} setDiagnostics(next);}}
       onDonation={() => setDonation(true)} donationAvailable={donationAvailable} onFirstUse={() => {void firstUse.current?.showManual();}}
       onCommunity={() => setCommunity(true)}
       languageControl={<MainSelect id="uiLanguageSelect" density="compact" aria-label={t('ui.language')} value={locale} onChange={event => {

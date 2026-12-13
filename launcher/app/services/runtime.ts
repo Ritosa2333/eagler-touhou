@@ -215,8 +215,6 @@ export interface RuntimeSnapshot {
   /** Native Runtime report only; validating/mirroring/fixing room timing is outside this seam. */
   readonly netplayTiming: unknown;
   readonly progress: Readonly<RuntimeEventPayloads['transfer']> | null;
-  readonly frameHealth: Readonly<RuntimeEventPayloads['frame-health']> | null;
-  readonly audioHealth: Readonly<RuntimeEventPayloads['audio-health']> | null;
   readonly exit: Readonly<RuntimeEventPayloads['exit']> | null;
 }
 export interface RuntimeDependencies {
@@ -285,7 +283,7 @@ const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
   ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
   saveRoot: null, scoreFile: null, configFiles: Object.freeze([]), runtimeInfo: Object.freeze({}),
-  netplayTiming: null, progress: null, frameHealth: null, audioHealth: null, exit: null,
+  netplayTiming: null, progress: null, exit: null,
   music: null, musicWarning: null,
 });
 interface PendingRequest {
@@ -374,8 +372,6 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   interface FileSessionOwner { token: RuntimeSessionToken; promise: Promise<unknown>; invalidated: boolean; restarting: boolean; invalidate(): void }
   let fileSession: FileSessionOwner | null = null;
   function invalidateFileSession() { fileSession?.invalidate(); }
-  let telemetry: Partial<Pick<RuntimeSnapshot, 'frameHealth' | 'audioHealth'>> | null = null;
-  let telemetryTimer: Timer | null = null;
   let firstFrameWatchdog: Timer | null = null;
   function clearFirstFrameWatchdog() {
     if (firstFrameWatchdog !== null) timers.clearTimeout(firstFrameWatchdog);
@@ -391,21 +387,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
 
   const warn = (error: unknown) => options.onWarning?.(error);
-  function takeTelemetry() {
-    if (telemetryTimer !== null) timers.clearTimeout(telemetryTimer);
-    telemetryTimer = null;
-    const patch = telemetry ?? {}; telemetry = null;
-    return patch;
-  }
-  function queueHealth(patch: NonNullable<typeof telemetry>) {
-    telemetry = { ...telemetry, ...patch };
-    if (telemetryTimer === null) telemetryTimer = timers.setTimeout(() => update({}), 250);
-  }
   function update(patch: Partial<RuntimeSnapshot>) {
     if (disposed) return;
-    // Only display health is coalesced. An immediate business/protocol update
-    // carries the latest health in one notification and cancels the display tick.
-    snapshot = Object.freeze({ ...snapshot, ...takeTelemetry(), ...patch });
+    snapshot = Object.freeze({ ...snapshot, ...patch });
     for (const listener of listeners) listener();
   }
   function assertOwned(token: RuntimeSessionToken) {
@@ -510,7 +494,6 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     audioMix.detach();
     runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
-    takeTelemetry(); // A display tick from an old epoch cannot repopulate reset state.
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
     snapshot = initialSnapshot(); update({ phase, error, exit, saveError,
       fileOperationBusy: fileSession !== null, saveUnavailable });
@@ -725,10 +708,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     } else if (message.event === 'transfer') {
       for (const item of pending.values()) item.progress?.(String(message.mode ?? ''), Number(message.loaded));
       update({ progress: Object.freeze({ ...message }) });
-    } else if (message.event === 'frame-health') queueHealth({ frameHealth: Object.freeze({ ...message }) });
-    else if (message.event === 'audio-health') {
+    } else if (message.event === 'audio-health') {
       audioMix.refresh();
-      queueHealth({ audioHealth: Object.freeze({ ...message }) });
     }
     else if (message.event === 'error') {
       // Main emits a diagnostic plus runtime-error for readiness/frame waiters.
@@ -1688,7 +1669,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     detachedFrameLost = hadSession;
     invalidateFileSession();
     operation++; finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
-    rejectPending(failure); takeTelemetry();
+    rejectPending(failure);
     runtimeDocument = null; preparedPlan = null; launchRequested = false;
     preflightEpoch = null;
     // Do not post input/sync or navigate a frame which its DOM owner destroyed.

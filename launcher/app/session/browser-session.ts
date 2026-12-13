@@ -37,13 +37,11 @@ import {createGameDataImportModel} from '../models/game-data-import';
 import {roomCodeFromUrl, resolveRoomInvite, routedProductFromUrl} from '../../src/launcher/route-state.mts';
 import {createStartupErrorModel} from '../models/startup-error';
 import {createFeedbackModel} from '../models/feedback';
-import {createRuntimeDiagnostics} from '../models/runtime-diagnostics';
 import {createSpectatorPlayback, spectatorPlaybackCommand, type SpectatorPlaybackAction} from '../../src/launcher/spectator-playback.mts';
 import {createPlaybackWakeLock, playbackKeepsScreenAwake} from '../services/playback-wake-lock';
 import {createGameplayNetwork} from '../models/gameplay-network';
 import {createNetplayCalibration} from '../models/netplay-calibration';
 import {createTitleNetwork} from '../models/title-network';
-import {describeBrowserEnvironment} from '../../src/launcher/runtime-diagnostics-model.mts';
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from '../models/site-preferences';
 import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
@@ -59,7 +57,7 @@ import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} f
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
 import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
 import {configureGameDisplay} from '../services/player-input';
-import {bindPixelPerfectDisplay} from '../services/pixel-perfect-display';
+import {bindPixelPerfectDisplay, setPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
 import {createMidiBridge} from '../services/midi-bridge';
 import {createTouchNativePorts, playbackFullscreenOrientation} from '../services/touch-native';
@@ -181,7 +179,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   let unbindPixelPerfectDisplay: (() => void) | null = null;
   let replays: ReplayModel | null = null, files: ReturnType<typeof createFileActions> | null = null;
   let midi: ReturnType<typeof createMidiBridge> | null = null;
-  let diagnostics: ReturnType<typeof createRuntimeDiagnostics> | null = null;
   let telemetryTimer: number | null = null;
   let gameplayNetwork: ReturnType<typeof createGameplayNetwork> | null = null;
   let roomSession: RoomSession | null = null;
@@ -389,7 +386,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (active && active.context.beautyInstalled !== current.beautyInstalled.has(active.gameId)) {
       settings.refreshContext(settingsContext(active.context.productId, snapshot.locale));
     }
-    diagnostics?.refresh();
     publish({metadataRevision: snapshot.metadataRevision + 1});
   });
   const localManifest = createLocalProductManifest();
@@ -756,6 +752,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
       configureDisplay: (target, controls, current) => {
         if (activeSettings?.gameId !== controls.game) return false;
+        // The full canvas owns sampling even when controls are off.
+        if (target.core?.eagler_touch_configure && element.contentDocument) setPixelPerfectDisplay(element.contentDocument, false);
         const applyVolume = (music: number, effects: number, commit: boolean) => {
           if (!current() || settings.getSnapshot()?.gameId !== controls.game) return;
           const previous = settings.getSnapshot()!.options;
@@ -825,12 +823,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
             roomSession?.service.leave();
         }).catch(reportError);
       }}});
-    const browser = describeBrowserEnvironment({userAgent: window.navigator.userAgent, platform: window.navigator.platform,
-      userAgentDataPlatform: (window.navigator as Navigator & {userAgentData?: {platform?: string}}).userAgentData?.platform,
-      mobile, brave: !!(window.navigator as Navigator & {brave?: unknown}).brave});
-    diagnostics = createRuntimeDiagnostics({runtime, frame: element, window, storage, translate: stringTranslate,
-      browser: () => browser.browser, testBuild: () => testBuild || metadata.getSnapshot().siteManifest?.shared.testBuild === true,
-      frameLimit60: () => activeSettings?.options.frameLimit60Enabled === true});
     gameplayNetwork = createGameplayNetwork({runtime, timers: window, english: () => snapshot.locale === 'en', translate: stringTranslate,
       context: () => {
         const control = runtime?.getLauncherControlContext(), config = control?.options;
@@ -1956,7 +1948,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if (orientation) publish({});
       } catch (error) {feedback.playerStatus(t('fullscreen.switchFailed', {reason: errorText(error)}));}
     },
-    getRuntime: () => runtime, getReplays: () => replays, getDiagnostics: () => diagnostics, getGameplayNetwork: () => gameplayNetwork,
+    getRuntime: () => runtime, getReplays: () => replays, getGameplayNetwork: () => gameplayNetwork,
     async chooseReplayFile(product: ProductId) {const file = await ports.pickFile(replayImportAcceptFor(product)); if (file) await importReplayFile(file, product);},
     accessMatchReplay,
     async warnDiscouragedBrowser(isCurrent: () => boolean = () => true): Promise<boolean> {
@@ -1971,7 +1963,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     },
     importFile: (kind: ImportFileKind, file: File, product: ProductId) => kind === 'replay' ? importReplayFile(file, product) :
       activity(async () => {if (!files) throw new Error('File service is not attached'); await files.importFile(kind, file, product);}),
-    setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); diagnostics?.refresh(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
+    setLocale(locale: UiLocale) {saveUiLocalePreference(document, storage, new URL(baseUrl), locale); requiredNavigation().setLocaleAddress(locale); if (!runtime?.getSnapshot().launched) settings.restoreLocalePreferences(settingsContext(settings.getSnapshot()!.context.productId, locale)); publish({locale}); feedback.refreshLocale(); externalMidi.refreshLocale(t); document.documentElement.lang = locale; document.documentElement.dataset.uiLocale = locale; window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale}})); appShellOwner.refreshLocale(); gameplayNetwork?.refresh(); const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]'); if (canonical) canonical.href = new URL(localeHome(locale), canonical.href).href;},
     reportError,
     async dispose() {
       playbackWakeLock.dispose();
@@ -1981,7 +1973,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       cloudSync?.dispose();
       unbindPixelPerfectDisplay?.();
       if (disposed) return; disposed = true; if (telemetryTimer !== null) window.clearInterval(telemetryTimer); launchAbort?.abort(); for (const type of playerGestureTypes) document.removeEventListener(type, preventPlayerBrowserGesture, true); primaryTouchPointer.removeEventListener('change', syncTouchSettingsOrder); activityObserver.disconnect(); unsubscribeGameProfile(); unsubscribeTouchActivity(); unsubscribeAppShell(); metadataRetry.dispose(); localPackageMaintenance.dispose(); appShellOwner.dispose(); document.body.classList.remove('app-shell-activation-pending'); unsubscribeRoom(); room.dispose(); networkDiagnostics.dispose(); metadata.dispose(); directory.dispose(); startup.dispose(); unsubscribeMetadata(); unbindPreferences();
-      document.removeEventListener('fullscreenchange', fullscreenChanged); document.removeEventListener('webkitfullscreenchange', fullscreenChanged); unsubscribeTitle(); titleNetwork.dispose(); calibration.dispose(); gameData.dispose(); transfer.dispose(); startupError.dispose(); if (crashWindow.__eaglerCrashReportHostV1 === crashReportHost) delete crashWindow.__eaglerCrashReportHostV1; gameUpdates?.dispose(); decisions.dispose(); feedback.dispose(); replays?.dispose(); unsubscribeRuntime?.(); diagnostics?.dispose(); gameplayNetwork?.dispose(); midi?.dispose(); externalMidi.dispose();
+      document.removeEventListener('fullscreenchange', fullscreenChanged); document.removeEventListener('webkitfullscreenchange', fullscreenChanged); unsubscribeTitle(); titleNetwork.dispose(); calibration.dispose(); gameData.dispose(); transfer.dispose(); startupError.dispose(); if (crashWindow.__eaglerCrashReportHostV1 === crashReportHost) delete crashWindow.__eaglerCrashReportHostV1; gameUpdates?.dispose(); decisions.dispose(); feedback.dispose(); replays?.dispose(); unsubscribeRuntime?.(); gameplayNetwork?.dispose(); midi?.dispose(); externalMidi.dispose();
       await nativeTouch.dispose();
       if (runtime && frame?.isConnected === false) runtime.disposeDetachedFrame();
       listeners.clear();

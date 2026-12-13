@@ -53,9 +53,8 @@ try{
   await frame.locator('#spectatorLive').click();const live=await waitRuntime(viewer,s=>s.viewer[7]===1&&!s.viewer[6]&&s.viewer[2]-s.viewer[1]>60&&s.viewer[2]-s.viewer[1]<=110,'delayed live');report.checks.liveDelay=live.viewer[2]-live.viewer[1];
   async function unobstructedTimeline() {
     const timeline = await frame.locator('#spectatorTimeline').boundingBox();
-    const diagnostics = await viewer.page.locator('#runtimeDiagnostics').boundingBox();
-    assert.ok(timeline && diagnostics && diagnostics.y + diagnostics.height <= timeline.y,
-      'diagnostics must stay above the playback controls');
+    assert.ok(timeline);
+    assert.equal(await viewer.page.locator('#runtimeDiagnostics').count(), 0);
   }
   await unobstructedTimeline();await viewer.page.screenshot({path:resolve(out,'timeline-desktop.png')});stage('playback-controls-pass',{target,delay:report.checks.liveDelay});
   await viewer.page.setViewportSize({width:390,height:844});await unobstructedTimeline();await viewer.page.screenshot({path:resolve(out,'timeline-mobile-layout.png')});await viewer.page.setViewportSize({width:1280,height:900});

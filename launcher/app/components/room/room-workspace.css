@@ -35,7 +35,7 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 #player.room-workspace .player-stage{grid-column:1;grid-row:2/5;display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px;padding:0;border:0;background:none}
 #player.room-workspace #gameViewport{position:relative!important;inset:auto!important;margin:0!important;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#090a09;transform:none!important}
 #player.room-workspace #gameFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none;transform:none!important;opacity:.2}
-#player.room-workspace :is(.player-information-column,.runtime-diagnostics,.netplay-player-status,.mp-quick-chat){display:none!important}
+#player.room-workspace :is(.player-information-column,.netplay-player-status,.mp-quick-chat){display:none!important}
 #player.room-workspace .room-workspace-playback{order:1;flex:none;min-width:0;min-height:0;overflow:clip;margin-top:-12px}
 #player.room-workspace .room-workspace-playback[data-visible=true]{margin-top:0}
 .room-workspace-playback-content{display:flow-root;min-width:0}

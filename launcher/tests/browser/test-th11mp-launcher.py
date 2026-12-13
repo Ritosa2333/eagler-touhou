@@ -362,16 +362,6 @@ def main() -> int:
         page.frame_locator("#gameFrame").locator("canvas").screenshot(path=str(file))
         report["screenshots"].append({"name": name, "path": str(file), "surface": "original Runtime canvas"})
 
-    def calibration_report(page):
-        # Call only after the original native Pause and after releasing game
-        # keys. This existing dialog keeps a stable copy of the actual report.
-        page.locator("#netplayCalibrationReport").click()
-        page.wait_for_selector("#netplayCalibrationDialog[open]")
-        report["standardCalibrationReport"] = json.loads(page.locator("#netplayCalibrationText").input_value())
-        screenshot(page, "standard-calibration-report", "#netplayCalibrationDialog")
-        page.locator("#netplayCalibrationDialog").get_by_role("button", name=re.compile(r"^(关闭|Close)$")).click()
-        page.wait_for_selector("#netplayCalibrationDialog:not([open])", state="attached")
-
     def dismiss_decisions(page) -> None:
         page.wait_for_function("""() => localStorage.getItem('eagler-touhou-first-use-notice-seen-v1') === '1' ||
             document.querySelector('#firstUseNoticeDialog')?.open === true""", timeout=15000)
@@ -669,13 +659,6 @@ def main() -> int:
             trace(label + ": opening the real product card and multiplayer directory")
             page.wait_for_function("window.__eaglerBoot?.done===true", timeout=60000)
             dismiss_decisions(page)
-            # Production hosts hide diagnostics by default. Enable the actual
-            # user setting so the calibration report remains accessible.
-            if page.locator("#runtimeDiagnosticsToggle").get_attribute("aria-checked") != "true":
-                page.locator("#mastheadMenuToggle").click()
-                page.locator("#runtimeDiagnosticsToggle").click()
-                if page.locator("#mastheadMenuToggle").get_attribute("aria-expanded") == "true":
-                    page.locator("#mastheadMenuToggle").click()
             page.locator('[data-product="th11mp"]').click()
             page.wait_for_url("**/lobby.html?game=th11mp", timeout=30000)
             page.wait_for_function("!document.querySelector('#createButton')?.disabled", timeout=30000)
@@ -877,7 +860,7 @@ def main() -> int:
             pause_frame = max(snapshot(page)["net"][3] for page in live)
             wait_for(lambda: min(snapshot(page)["net"][3] for page in live) >= pause_frame + 20, "Native pause entrance did not finish")
             report["pause"] = [snapshot(page) for page in live]
-            calibration_report(host)
+            assert host.locator("#runtimeDiagnostics").count() == 0
             key(host, "Escape")
             wait_for(lambda: all(snapshot(page)["game"][3] != 2 for page in live), "Native Pause did not resume after the standard report")
         if a.restart:
@@ -902,7 +885,7 @@ def main() -> int:
             # The ready connection window automatically hides after 8 seconds.
             # Its actual views remain asserted below. Use the existing stable
             # report dialog after the original native pause for visual evidence.
-            calibration_report(host)
+            assert host.locator("#runtimeDiagnostics").count() == 0
             if a.restart_menu:
                 menu_tap(host, "ArrowDown")
                 menu_tap(host, "ArrowDown")

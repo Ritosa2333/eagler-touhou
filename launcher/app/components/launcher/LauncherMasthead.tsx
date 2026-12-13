@@ -59,8 +59,6 @@ export interface LauncherMastheadProps {
   onMenuOpenChange: (open: boolean) => void;
   lessMotion: boolean;
   onToggleMotion: () => void;
-  diagnosticsEnabled: boolean;
-  onToggleDiagnostics: () => void;
   onDonation: () => void;
   donationAvailable?: boolean;
   onCommunity?: () => void;
@@ -132,7 +130,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   useLayoutEffect(() => {
     if (!menuOpen) return;
     if(developerOpen)
-      content.current?.querySelector<HTMLElement>('#runtimeDiagnosticsToggle')?.focus();
+      content.current?.querySelector<HTMLElement>('#betaFeaturesToggle')?.focus();
     else if (languagesOpen)
       content.current?.querySelector<HTMLElement>('[role="menuitemradio"][data-state="checked"]')?.focus();
     else if(returnToDeveloper.current){
@@ -242,7 +240,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
           {props.languageControl}
         </div>}
         {compact ? <MastheadOverview host={props} developerSettings={{
-          diagnosticsEnabled:props.diagnosticsEnabled, onToggleDiagnostics:props.onToggleDiagnostics,
           testFeatures, onToggleTestFeatures:toggleTestFeatures,
         }} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <ActionMenu
           trigger={menuTrigger} label={t('nav.more')} open={interactive && menuOpen}
@@ -272,10 +269,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   <ChevronLeft aria-hidden="true"/>{t('developer.options')}
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="ui-menu-separator"/>
-                <DropdownMenu.CheckboxItem className="ui-menu-item" id="runtimeDiagnosticsToggle"
-                  checked={props.diagnosticsEnabled} onCheckedChange={props.onToggleDiagnostics}>
-                  <ActivityLogIcon/>{t('diagnostics.toggle')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
-                </DropdownMenu.CheckboxItem>
                 <DropdownMenu.CheckboxItem className="ui-menu-item" id="betaFeaturesToggle" checked={testFeatures}
                   onCheckedChange={toggleTestFeatures}>
                   <FlaskConical/>{t('developer.betaFeatures')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>

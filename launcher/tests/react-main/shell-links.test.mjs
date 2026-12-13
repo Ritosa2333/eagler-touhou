@@ -73,7 +73,7 @@ test('Original hidden legacy online fold preserves readiness, retained normalize
  await click('#mpJoinRoom');assert.deepEqual(joins,['12345678']);await click('[data-mp-fold=online]');assert.equal(head.getAttribute('aria-expanded'),'false');assert.equal(n('[data-mp-fold-body=online]').hasAttribute('inert'),true);
  await React.act(async()=>update('missing'));await React.act(async()=>update('ready'));assert.equal(head.getAttribute('aria-expanded'),'true');assert.equal(input.value,'12345678');assert.equal(fold.hidden,true);
 });
-function Masthead({variant='lobby',assetUrl=x=>x,launcherHref='/en.html',faqHref='faq.html',aboutHref='about.html',...props}){const[open,setOpen]=React.useState(false);return el(owners.LauncherMasthead,{...props,variant,assetUrl,launcherHref,faqHref,aboutHref,menuOpen:open,onMenuOpenChange:setOpen,lessMotion:false,onToggleMotion(){},diagnosticsEnabled:false,onToggleDiagnostics(){},onDonation(){},onFirstUse(){},languageControl:el(owners.MainSelect,{id:'uiLanguageSelect',className:'option-select ui-language-select','data-trigger-i18n':'ui.language.menu',value:'en',onChange(){}},el('option',{value:'zh-CN'},'简体中文'),el('option',{value:'en'},'English'),el('option',{value:'ja'},'日本語'))});}
+function Masthead({variant='lobby',assetUrl=x=>x,launcherHref='/en.html',faqHref='faq.html',aboutHref='about.html',...props}){const[open,setOpen]=React.useState(false);return el(owners.LauncherMasthead,{...props,variant,assetUrl,launcherHref,faqHref,aboutHref,menuOpen:open,onMenuOpenChange:setOpen,lessMotion:false,onToggleMotion(){},onDonation(){},onFirstUse(){},languageControl:el(owners.MainSelect,{id:'uiLanguageSelect',className:'option-select ui-language-select','data-trigger-i18n':'ui.language.menu',value:'en',onChange(){}},el('option',{value:'zh-CN'},'简体中文'),el('option',{value:'en'},'English'),el('option',{value:'ja'},'日本語'))});}
 test('the shared Help menu puts feedback first, then help documents',async()=>{
  await mount(el(Masthead,{variant:'help',nativeLinks:true}),{initialEntries:['/faq.html?lang=en']});
  assert.equal(env.document.querySelector('.masthead-links a[href="https://feedback.touhouonline.com/"]'),null);
@@ -132,13 +132,13 @@ test('developer options follows language within settings',async()=>{
  assert.equal(items.at(-1).textContent,owners.translate('en','developer.options'));
 });
 
-test('developer options contains diagnostics and beta mode and returns with Escape',async()=>{
+test('developer options contains beta mode and returns with Escape',async()=>{
  await mount(el(Masthead));await openMasthead();
  assert.equal(env.document.querySelector('#runtimeDiagnosticsToggle'),null);
  await React.act(async()=>{n('.masthead-developer-trigger').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));});
- assert.equal(n('#runtimeDiagnosticsToggle').textContent,owners.translate('en','diagnostics.toggle'));
+ assert.equal(env.document.querySelector('#runtimeDiagnosticsToggle'),null);
  assert.equal(n('#betaFeaturesToggle').getAttribute('aria-checked'),'false');
- await React.act(async()=>n('#runtimeDiagnosticsToggle').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+ await React.act(async()=>n('#betaFeaturesToggle').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
  assert.equal(env.document.activeElement,n('.masthead-developer-trigger'));
  assert.equal(n('#mastheadMenuToggle').getAttribute('aria-expanded'),'true');
 });

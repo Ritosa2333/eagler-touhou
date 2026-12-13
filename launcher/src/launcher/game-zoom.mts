@@ -42,6 +42,7 @@ export interface GameZoomSnapshot {
   pointerCount: number;
 }
 
+/** Legacy browser viewport transform for games without native zoom. */
 export function createGameZoomController(options: GameZoomControllerOptions) {
   const {
     player,

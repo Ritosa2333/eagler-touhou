@@ -23,14 +23,13 @@ const bundle = await build({absWorkingDir: project, stdin: {resolveDir: project,
   const base = new URL('./', location.href).href;
   function App() {
     const [open,setOpen] = React.useState(false);
-    const [diagnostics,setDiagnostics] = React.useState(false);
     const testBuild = testFeaturesEnabled(window);
     const products = createLibraryProducts(PRODUCT_IDS.filter(id=>productEnabledForBuild(id,testBuild)),
       path=>new URL(path,base).href,id=>new URL('index.html?game='+id,base).href);
     return <><LauncherMasthead variant="library" assetUrl={path=>new URL(path,base).href}
       launcherHref={base} faqHref="faq.html" aboutHref="about.html" menuOpen={open} onMenuOpenChange={setOpen}
       lessMotion={false} onToggleMotion={()=>{}}
-      diagnosticsEnabled={diagnostics} onToggleDiagnostics={()=>setDiagnostics(value=>!value)} onDonation={()=>{}} onFirstUse={()=>{}}
+      onDonation={()=>{}} onFirstUse={()=>{}}
       languageControl={<select value="zh-CN" readOnly><option value="zh-CN">中文</option></select>}/>
       <main><BookLibrary products={products} onSelect={()=>{}} onActivate={()=>{}}/></main></>;
   }
@@ -129,8 +128,7 @@ try {
     await page.waitForSelector(mobileBeta,{visible:true});
   };
   await enterMobileDeveloper();
-  await page.tap(diagnostics);
-  assert.equal(await page.$eval(diagnostics, element => element.getAttribute('aria-checked')), 'true');
+  assert.equal(await page.$(diagnostics), null);
   await page.tap(drawer + ' .masthead-overview-subheading button');
   await page.waitForFunction(selector => document.activeElement.matches(selector), {}, developerEntry);
   await page.tap(developerEntry);

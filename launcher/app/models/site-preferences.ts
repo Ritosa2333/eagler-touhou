@@ -60,7 +60,7 @@ export function createSitePreferencesModel({storage}: {
       publish({quickChatVolume});
     },
     syncStorageEvent(event: Pick<StorageEvent, 'key' | 'newValue'>) {
-      // Motion remains document-shared; RuntimeDiagnostics owns its own key.
+      // Motion remains document-shared.
       if (event.key === LESS_MOTION_STORAGE_KEY) publish({lessMotion: event.newValue === '1'});
       if (event.key === volumeKey) publish({quickChatVolume: readVolume(event.newValue)});
     },
