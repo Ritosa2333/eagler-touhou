@@ -1,13 +1,13 @@
 #pragma once
 namespace th5w { namespace practice {
-struct HealthPhase {int phase,start,end,enrage,cut2;};
+struct HealthPhase {int phase,start,end;};
 struct BossBarData {
  const HealthPhase* phases=nullptr;
  int index=0,count=0,drawn=0;
  bool vulnerable=false;
  int Full() const {return phases[0].start;}
- bool present;int key,hp,start,end,remaining,enrage,cut2;
- BossBarData():present(false),key(0),hp(0),start(1),end(0),remaining(0),enrage(0),cut2(0){}
+ bool present;int key,hp,start,end,remaining;
+ BossBarData():present(false),key(0),hp(0),start(1),end(0),remaining(0){}
 };
 // TH06 Gui::UpdateStageElements: opacity +/-4, health fill +.01 / depletion -.02.
 struct BossBarAnimation {
@@ -32,8 +32,8 @@ struct BossBarAnimation {
 // and dim inside 80px with a 96px recovery threshold. Positions use native
 // game pixels; the 112px ring radius in TH15's doubled HUD is 56px here.
 struct BossRingData {
- bool present;int key,hp,full,markerCount;float x,y;int markers[24];
- BossRingData():present(false),key(-1),hp(0),full(1),markerCount(0),x(0),y(0),markers{}{}
+ bool present;int key,hp,full;float x,y;
+ BossRingData():present(false),key(-1),hp(0),full(1),x(0),y(0){}
 };
 struct BossRingAnimation {
  BossRingData data;float displayed;bool dimmed;

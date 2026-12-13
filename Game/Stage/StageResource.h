@@ -133,9 +133,11 @@ public:
 	void DrawEnemyGauge(int drawn);
 	void DrawNumber(int numX,int numY,int number,int nDigit,bool leadingZero,bool rightAlign,
 					float colorR,float colorG,float colorB);
-	void DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY,float opacity=1.f);
+	void DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void DrawStageObjectImageColorScaled(C2DImage *pImage,float gameCoordX,float gameCoordY,
 										 float colorR,float colorG,float colorB,float opacity=1.f);
+	void DrawEnemyHitAt(C2DImage *image,float left,float top,bool pureWhite=false);
+	void DrawEnemyHit(C2DImage *image,float gameCoordX,float gameCoordY);
 	void DrawStageObjectImageWhiteMask(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void DrawStageObjectImageRedMask(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void DrawDialogueFace(C2DImage* image,int x,int y);

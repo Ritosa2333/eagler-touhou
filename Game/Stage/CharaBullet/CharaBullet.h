@@ -28,7 +28,6 @@ typedef struct strCHARA_BULLET{
 	float moveAngle;
 	bool inHitSnapshot;
 	signed char laserSide;
-	bool bossHit;
 }CHARA_BULLET;
 
 class CStage;

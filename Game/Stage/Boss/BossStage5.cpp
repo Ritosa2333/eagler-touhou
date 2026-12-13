@@ -21,7 +21,7 @@ void PutPattern(CStageResource& res, int pat, float x, float y, bool hit)
 		// DrawStageObjectImage already adds the playfield origin (32,16).
 		x += (img->m_width / 2 - 32) * P;
 		y += (img->m_height / 2 - 16) * P;
-		if (hit) res.DrawStageObjectImageWhiteMask(img, x, y);
+		if (hit) res.DrawEnemyHit(img, x, y);
 		else res.DrawStageObjectImage(img, x, y);
 	}
 }

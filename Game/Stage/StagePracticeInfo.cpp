@@ -97,12 +97,6 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
             CCommonFunctionGraphic::DrawRectangle(pos-gap,y+19,pos,y+28,0,0,0);
             CCommonFunctionGraphic::DrawRectangle(pos,y+28,pos,y+30,i==bar.index?1:0,1,i==bar.index?0:1);
         }
-        if(phase.enrage) {
-            const int pos=mark(phase.enrage);
-            if(practice::Options().hpPhaseMarkers)
-                CCommonFunctionGraphic::DrawRectangle(pos,y+20,pos,y+26,0,0,0);
-            CCommonFunctionGraphic::DrawRectangle(pos,y+27,pos,y+30,1,0,0);
-        }
     }
     if(!detailed) return 0;
     Print(left,y+36,"HP",gold);

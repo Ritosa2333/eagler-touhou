@@ -266,7 +266,7 @@ void CMidBossStage4::Draw()
 	const int pat = m_curPhase == 0xfe ? m_curImage : 156 + (m_curX >= Sp(192) ? 4 : 0) + m_curImage;
 	auto& res = *m_pStage->m_pStageRes;
 	if (auto* image = res.m_patternArray.GetImagePtr(pat)) {
-		if (m_hit && m_curPhase < 0xfe) res.DrawStageObjectImageWhiteMask(image, drawX, drawY);
+		if (m_hit && m_curPhase < 0xfe) res.DrawEnemyHit(image, drawX, drawY);
 		else res.DrawStageObjectImage(image, drawX, drawY);
 	}
 }

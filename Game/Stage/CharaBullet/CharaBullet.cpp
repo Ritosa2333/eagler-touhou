@@ -288,8 +288,7 @@ void CCharaBullet::DrawBullets()
 		web::graphics::Motion projectile(&shot,x,shot.curY);
 		const float drawX=float((int(x)>>4)*16);
 		const float drawY=float((int(shot.curY)>>4)*16);
-		const float opacity=shot.flag>=HIT && shot.bossHit && CGame::GVar().m_options.reduceFlashes ? .5f : 1.f;
-		res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(pat),drawX,drawY,opacity);
+		res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(pat),drawX,drawY);
 	}
 }
 
@@ -314,7 +313,6 @@ int CCharaBullet::GetDamage(float x,float y,float halfW,float halfH,bool isBoss,
 
 int CCharaBullet::HittestAndClear(float x,float y,float halfW,float halfH,Target target,bool reflect)
 {
-	const auto source=target==Target::Enemy ? SparkSource::Other : SparkSource::BossHit;
 	const int left=int(x-halfW),top=int(y-halfH),width=int(halfW*2),height=int(halfH*2);
 	int ordinal=0,damage=0;
 	const int frame=m_pStage->m_curFrame;
@@ -322,7 +320,7 @@ int CCharaBullet::HittestAndClear(float x,float y,float halfW,float halfH,Target
 		const auto& shot=m_bullets[i];
 		if (!shot.inHitSnapshot || !Within(int(shot.curX),left,width) || !Within(int(shot.curY),top,height)) continue;
 		damage+=shot.damage/++ordinal;
-		if (++m_originalHitCounter&1) m_pStage->m_pSparkEffect->AddEffect(shot.curX,shot.curY,128,1,false,source);
+		if (++m_originalHitCounter&1) m_pStage->m_pSparkEffect->AddEffect(shot.curX,shot.curY,128,1,false);
 		if (reflect && (CGame::GVar().m_playDifficulty!=0 || (frame&3)==0)) {
 			ENEMY_SHOOT_INFO info{};
 			info.bulletBornType=18;
@@ -336,7 +334,6 @@ int CCharaBullet::HittestAndClear(float x,float y,float halfW,float halfH,Target
 			m_pStage->m_pEnemyBullet->Shoot(&info);
 		}
 		ConvertToHitRecord(i);
-		m_bullets[i].bossHit=target!=Target::Enemy;
 	}
 	if (m_pStage->m_bInCharaBomb) {
 		if (!(frame&3)) damage+=5;
@@ -348,7 +345,7 @@ int CCharaBullet::HittestAndClear(float x,float y,float halfW,float halfH,Target
 			const int beam=int(m_laserX)+side*OPTION_DISTANCE;
 			if (!Within(beam,left,width)) continue;
 			damage+=3;
-			if (!(++m_originalHitCounter&3)) m_pStage->m_pSparkEffect->AddEffect(float(beam),y,128,1,false,source);
+			if (!(++m_originalHitCounter&3)) m_pStage->m_pSparkEffect->AddEffect(float(beam),y,128,1,false);
 		}
 	}
 	return damage;

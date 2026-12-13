@@ -226,14 +226,14 @@ void CMidBossStage1::Draw()
 		if (pTop)
 		{
 			if (m_bHitThisFrame)
-				m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(pTop,drawX,drawY-16.0f*16.0f);
+				m_pStage->m_pStageRes->DrawEnemyHit(pTop,drawX,drawY-16.0f*16.0f);
 			else
 				m_pStage->m_pStageRes->DrawStageObjectImage(pTop,drawX,drawY-16.0f*16.0f);
 		}
 		if (pBot)
 		{
 			if (m_bHitThisFrame)
-				m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(pBot,drawX,drawY+16.0f*16.0f);
+				m_pStage->m_pStageRes->DrawEnemyHit(pBot,drawX,drawY+16.0f*16.0f);
 			else
 				m_pStage->m_pStageRes->DrawStageObjectImage(pBot,drawX,drawY+16.0f*16.0f);
 		}

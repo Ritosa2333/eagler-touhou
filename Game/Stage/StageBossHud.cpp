@@ -36,22 +36,22 @@ practice::BossBarData CStage::GetBossBarData() const {
   if(m_pBoss->m_curPhase>=0xfd)return out;
   nativeGaugeVisible=m_pBoss->m_lastDrawnHP>0;
   phase=m_pBoss->m_curPhase;hp=m_pBoss->m_curHP;variant=1;
-  static const HealthPhase s1[]={{2,3050,1950,0,0},{3,1950,450,700,0},{4,450,0,0,0}};
-  static const HealthPhase s2[]={{2,4800,3300,0,0},{3,3300,2050,0,0},{4,2050,550,0,0},{5,550,0,0,0}};
-  static const HealthPhase s3[]={{3,6000,4700,0,0},{3,4700,3300,0,0},{3,3300,2100,0,0},{3,2100,700,0,0},{3,700,0,0,0}};
+  static const HealthPhase s1[]={{2,3050,1950},{3,1950,450},{4,450,0}};
+  static const HealthPhase s2[]={{2,4800,3300},{3,3300,2050},{4,2050,550},{5,550,0}};
+  static const HealthPhase s3[]={{3,6000,4700},{3,4700,3300},{3,3300,2100},{3,2100,700},{3,700,0}};
   // Marisa clears bullets and drops items without restarting the attack clock.
   static constexpr auto& drops=CBossStage4::MarisaDrops;
   static constexpr HealthPhase s4m[]={
-   {2,CBossStage4::MarisaHP,drops[0],0,0},
-   {2,drops[0],drops[1],0,0},
-   {2,drops[1],drops[2],0,0},
-   {2,drops[2],0,0,0}
+   {2,CBossStage4::MarisaHP,drops[0]},
+   {2,drops[0],drops[1]},
+   {2,drops[1],drops[2]},
+   {2,drops[2],0}
   };
-  static const HealthPhase s4r[]={{2,9100,7900,0,0},{4,7900,6300,0,0},{6,6300,4500,0,0},{8,4500,2700,0,0},{9,2700,900,0,0},{11,900,0,0,0}};
-  static const HealthPhase s5[]={{2,9000,7900,0,0},{4,7900,7100,0,0},{5,7100,6000,0,0},{7,6000,5200,0,0},{8,5200,4100,0,0},{10,4100,3300,0,0},{11,3300,2100,0,0},{14,2100,900,0,0},{17,900,0,0,0}};
-  static const HealthPhase s6[]={{2,13300,10600,0,0},{4,10600,7600,0,0},{8,7600,5400,0,0},{12,5400,3400,0,0},{14,3400,1200,0,0},{16,1200,0,0,0}};
-  static const HealthPhase exM[]={{2,9400,3700,0,0},{6,3700,0,0,0}};
-  static const HealthPhase exG[]={{2,18700,14700,0,0},{3,14700,12700,0,0},{4,12700,8900,0,0},{5,8900,5500,0,0},{7,5500,3000,0,0},{8,3000,0,0,0}};
+  static const HealthPhase s4r[]={{2,9100,7900},{4,7900,6300},{6,6300,4500},{8,4500,2700},{9,2700,900},{11,900,0}};
+  static const HealthPhase s5[]={{2,9000,7900},{4,7900,7100},{5,7100,6000},{7,6000,5200},{8,5200,4100},{10,4100,3300},{11,3300,2100},{14,2100,900},{17,900,0}};
+  static const HealthPhase s6[]={{2,13300,10600},{4,10600,7600},{8,7600,5400},{12,5400,3400},{14,3400,1200},{16,1200,0}};
+  static const HealthPhase exM[]={{2,9400,3700},{6,3700,0}};
+  static const HealthPhase exG[]={{2,18700,14700},{3,14700,12700},{4,12700,8900},{5,8900,5500},{7,5500,3000},{8,3000,0}};
   switch(stage){
    case 0:use(s1,3);break;
    case 1:use(s2,4);break;
@@ -71,8 +71,8 @@ practice::BossBarData CStage::GetBossBarData() const {
   if(m_pMidBoss->m_curPhase>=0xfe||stage==6)return out;
   nativeGaugeVisible=m_pMidBoss->m_lastDrawnHP>0;
   phase=m_pMidBoss->m_curPhase;hp=m_pMidBoss->m_curHP;variant=4;
-  static const HealthPhase m1[]={{3,800,0,0,0}},m2[]={{1,750,0,0,0}};
-  static const HealthPhase m3[]={{1,850,0,0,0}},m4[]={{1,1200,0,0,0}};
+  static const HealthPhase m1[]={{3,800,0}},m2[]={{1,750,0}};
+  static const HealthPhase m3[]={{1,850,0}},m4[]={{1,1200,0}};
   switch(stage){case 0:use(m1,1);break;case 1:use(m2,1);break;case 2:use(m3,1);break;case 3:use(m4,1);break;}
  }
  int first=0;
@@ -86,7 +86,7 @@ practice::BossBarData CStage::GetBossBarData() const {
   out.drawn=m_pBoss?m_pBoss->m_lastDrawnHP:m_pMidBoss->m_lastDrawnHP;
   out.vulnerable=!practice::Enabled(practice::EnemyInvincible) &&
                  (m_pBoss?m_pBoss->m_acceptsDamage:phase==phases[i].phase);
-  out.start=phases[i].start;out.end=phases[i].end;out.enrage=phases[i].enrage;out.cut2=phases[i].cut2;
+  out.start=phases[i].start;out.end=phases[i].end;
   out.remaining=count-i-1+extra;
   break;
  }
@@ -125,15 +125,6 @@ void CStage::DrawBossBar(){
  const int filled=int(m_bossBar.displayed*width);
  if(!ring&&filled>0){
   CCommonFunctionGraphic::DrawRectangle(float(left),float(y+8),float(left+filled-1),float(y+9),1,1,0,alpha);
-  const int thresholds[]={data.enrage,data.cut2};
-  if(data.enrage>data.end){
-   int red=(data.enrage-data.end)*width/(data.start-data.end);if(red>filled)red=filled;
-   if(red>0)CCommonFunctionGraphic::DrawRectangle(float(left),float(y+8),float(left+red-1),float(y+9),1,.25f,.25f,alpha);
-  }
-  for(int i=0;i<2;i++)if(thresholds[i]>data.end&&thresholds[i]<data.start){
-   const int cut=(thresholds[i]-data.end)*width/(data.start-data.end);
-   if(cut>0&&cut<filled)CCommonFunctionGraphic::DrawRectangle(float(left+cut),float(y+8),float(left+cut),float(y+9),0,0,0,alpha);
-  }
  }
  const practice::PhaseTimeout timer=GetPhaseTimeout();
  if(timer.unit!=practice::PhaseTimeout::None){
@@ -158,8 +149,6 @@ practice::BossRingData CStage::GetBossRingData(int slot) const {
  if(m_pBoss){
   out.x=m_pBoss->m_curX/16.f;out.y=m_pBoss->m_curY/16.f;
  }else {out.x=m_pMidBoss->m_curX/16.f;out.y=m_pMidBoss->m_curY/16.f;}
- const int thresholds[]={bar.enrage,bar.cut2};
- for(int hp:thresholds)if(hp>bar.end&&hp<bar.start)out.markers[out.markerCount++]=hp-bar.end;
  return out;
 }
 namespace {
@@ -183,23 +172,10 @@ void CStage::DrawBossRings(){
   const auto& data=ring.data;if(!data.present)continue;
   web::graphics::Motion arc(&ring,data.x*16,data.y*16,false);
   const float x=m_playAreaUpperLeftX+data.x,y=CGame::s_pCurGame->m_gameWindow.m_height-1-(m_playAreaUpperLeftY+data.y),alpha=ring.dimmed?.25f:1.f;
-  // TH15: 112 HUD pixels / 2 = 56 game pixels. The marker starts at the top,
-  // then rotates counter-clockwise by fraction * 2pi (GameHudFrame).
   // Opaque dark shoulders separate the white arc from light boss sprites.
   RingArc(x,y,53.f,59.f,0,1,0,0,0,alpha);
   RingArc(x,y,54.5f,57.5f,0,1,1,1,1,alpha*.16f);
   RingArc(x,y,54.5f,57.5f,0,ring.displayed,1,1,1,alpha);
-  if(data.markerCount){float rage=float(data.markers[0])/data.full;if(rage>ring.displayed)rage=ring.displayed;RingArc(x,y,54.5f,57.5f,0,rage,1,.25f,.25f,alpha);}
-  for(int i=0;i<data.markerCount;i++){
-   const float fraction=float(data.markers[i])/data.full;if(fraction>=ring.displayed)continue;
-   const float a=fraction*2.f*float(PI),s=-sinf(a),c=cosf(a),tx=cosf(a),ty=sinf(a);
-   for(int pass=0;pass<2;pass++){
-    const float width=pass?.6f:1.8f,lo=pass?51.f:50.f,hi=pass?62.f:63.f;
-    glColor4f(pass?1.f:0.f,pass?1.f:0.f,pass?.5f:0.f,alpha);glBegin(GL_QUADS);
-    glVertex2f(x+s*lo-tx*width,y+c*lo-ty*width);glVertex2f(x+s*hi-tx*width,y+c*hi-ty*width);
-    glVertex2f(x+s*hi+tx*width,y+c*hi+ty*width);glVertex2f(x+s*lo+tx*width,y+c*lo+ty*width);glEnd();
-   }
-  }
  }
  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();glPopAttrib();
 }

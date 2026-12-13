@@ -1072,7 +1072,7 @@ void CBossStage4::DrawPattern(int pat, float x, float y, bool hit)
 {
 	auto& res = *m_pStage->m_pStageRes;
 	if (auto* image = res.m_patternArray.LoadedImage(pat)) {
-		if (hit) res.DrawStageObjectImageWhiteMask(image, x, y);
+		if (hit) res.DrawEnemyHit(image, x, y);
 		else res.DrawStageObjectImage(image, x, y);
 	}
 }

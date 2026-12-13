@@ -119,7 +119,7 @@ void DrawPattern(CStageResource& res, int pat, float x, float y, bool hit)
 		// offset must not depend on the cel size.
 		x += (image->m_width / 2 - 32) * P;
 		y += (image->m_height / 2 - 32) * P;
-		if (hit) res.DrawStageObjectImageWhiteMask(image, x, y);
+		if (hit) res.DrawEnemyHit(image, x, y);
 		else res.DrawStageObjectImage(image, x, y);
 	}
 }

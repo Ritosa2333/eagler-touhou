@@ -888,8 +888,7 @@ void CBossStageEx::DrawCel(int pat,float left,float top,bool wave,bool flash,flo
 	auto* image=m_pStage->m_pStageRes->m_patternArray.LoadedImage(pat);
 	if (!image) return;
 	if (!wave) {
-		if (flash && CGame::GVar().m_options.reduceFlashes) image->DrawColorScaled(left,top,1.f,.82f,.82f);
-		else if (flash) image->DrawWhiteMask(left,top);
+		if (flash) m_pStage->m_pStageRes->DrawEnemyHitAt(image,left,top,true);
 		else if (scale==1) image->Draw(left,top);
 		else image->Draw(left,top+(scale-1)*image->m_height,1,scale);
 		return;

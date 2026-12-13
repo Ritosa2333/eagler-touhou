@@ -21,6 +21,7 @@ extern "C" void th05_key(int,int);
 #include "Game/Stage/PopupNumber/PopupNumber.h"
 #include "Game/Stage/CharaBullet/CharaBullet.h"
 #include "Game/Stage/SparkEffect/SparkEffect.h"
+#include "Game/Stage/Boss/BossStage1.h"
 #include "Game/Stage/Boss/BossStage3.h"
 #include "Game/Stage/FloatingText/FloatingText.h"
 #include "Game/Stage/Boss/BossStage4.h"
@@ -195,8 +196,9 @@ struct PracticeTests {
         const auto saved=v.m_options.reduceFlashes;
         res.m_palette[36]=255;
         res.m_palette[37]=res.m_palette[38]=0;
-        sparks.AddEffect(40*16,80*16,32,1,false,SparkSource::Graze);
+        sparks.AddEffect(40*16,80*16,32,1,false);
         sparks.AddEffect(80*16,80*16,64,1,false);
+        sparks.AddEffect(160*16,80*16,128,1,true);
         shots.m_originalHitCounter=0;
         auto* shot=shots.Allocate(120*16,80*16,28,8);
         shot->inHitSnapshot=true;
@@ -219,11 +221,67 @@ struct PracticeTests {
             sparks.Draw();
             web::graphics::Flush();
             check(40,reduced);
-            check(80,false);
+            check(80,reduced);
             check(120,reduced);
+            check(160,reduced);
         }
+        const auto render=[&](bool reduced,auto draw){
+            v.m_options.reduceFlashes=reduced;
+            web::graphics::BeginFrame();
+            glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+            draw();
+            web::graphics::Flush();
+            std::array<unsigned char,32*32*4> pixels{};
+            glReadPixels(real.m_playAreaUpperLeftX+104,480-real.m_playAreaUpperLeftY-96,
+                         32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+            return pixels;
+        };
+        const auto empty=render(false,[]{});
+        const auto impact=[&]{shots.DrawBullets();};
+        const auto hit=render(false,impact);
+        assert(hit!=empty && hit==render(true,impact));
+        auto& player=*real.m_pChara;
+        const auto oldX=player.m_curX,oldY=player.m_curY;
+        const int oldFrame=real.m_curFrame,oldInv=player.m_invulnerableTimeLeft;
+        player.m_curX=120*16;player.m_curY=80*16;
+        player.m_invulnerableTimeLeft=30;
+        const auto drawPlayer=[&]{player.Draw();};
+        real.m_curFrame=4;
+        const auto white=render(false,drawPlayer);
+        assert(white!=empty && white==render(true,drawPlayer));
+        real.m_curFrame=5;
+        const auto normal=render(false,drawPlayer);
+        assert(normal!=empty && normal!=white && normal==render(true,drawPlayer));
+        player.m_curX=oldX;player.m_curY=oldY;
+        player.m_invulnerableTimeLeft=oldInv;real.m_curFrame=oldFrame;
         v.m_options.reduceFlashes=saved;
-        puts("graze and boss sparks blend over blue, other sparks stay opaque");
+        puts("all sparks blend at 50%; impact and invulnerability frames unchanged");
+    }
+    {
+        CBossStage1 orange;
+        const int stage=v.m_playStage;
+        const bool logo=real.m_bLogo;
+        auto* originalBoss=real.m_pBoss;
+        real.m_bLogo=false;v.m_playStage=0;
+        real.m_pBoss=&orange;orange.m_pStage=&real;
+        orange.m_curPhase=3;orange.m_curHP=1350;orange.m_lastDrawnHP=56;
+        const auto bar=real.GetBossBarData();
+        assert(bar.present && bar.index==1 && bar.count==3 && bar.end==450);
+        for(bool detailed:{false,true}){
+            web::graphics::BeginFrame();
+            glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+            real.DrawEnemyInfo(bar,detailed);
+            web::graphics::Flush();
+            const int width=detailed?160:128;
+            unsigned char row[160*4];
+            glReadPixels(detailed?432:448,479-(detailed?150:168)-29,width,1,GL_RGBA,GL_UNSIGNED_BYTE,row);
+            for(int i=0;i<width;++i){
+                const bool tick=i==450*width/3050 || i==1950*width/3050;
+                assert((row[i*4] || row[i*4+1] || row[i*4+2])==tick);
+            }
+        }
+        real.m_pBoss=originalBoss;real.m_bLogo=logo;v.m_playStage=stage;
+        puts("stage 1 HUD and Tab show only the two phase boundaries");
     }
     auto sprite=res.m_patternArray.LoadedImage(128);
     assert(sprite && !sprite->GetDataPointer() && !sprite->m_planeBits.empty());

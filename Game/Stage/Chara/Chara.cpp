@@ -418,9 +418,7 @@ void CChara::Draw()
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
 		web::graphics::Motion player(this,m_curX,m_curY);
 		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
-		if (m_invulnerableTimeLeft && CGame::GVar().m_options.reduceFlashes)
-			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(GetStagePattern(imgIdx),drawX,drawY,.60f,.85f,1.f);
-		else if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
+		if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
 		else
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);

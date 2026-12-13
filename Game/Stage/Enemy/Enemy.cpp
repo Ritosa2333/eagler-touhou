@@ -752,14 +752,8 @@ void CEnemy::Draw() const
 		auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(enemy.image);
 		if (!enemy.flash)
 			image->Draw(left,top);
-		else if (CGame::GVar().m_options.reduceFlashes)
-			image->DrawColorScaled(left,top,1.f,.82f,.82f);
 		else
-		{
-			// PLANE_PUT or GC_BRGI selects the current palette entry 15.
-			const auto* rgb=m_pStage->m_pStageRes->m_palette+45;
-			image->DrawColorMask(left,top,rgb[0]/255.0f,rgb[1]/255.0f,rgb[2]/255.0f);
-		}
+			m_pStage->m_pStageRes->DrawEnemyHitAt(image,left,top);
 	}
 }
 

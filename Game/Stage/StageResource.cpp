@@ -1085,10 +1085,10 @@ void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float co
 			}
 }
 
-void CStageResource::DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY,float opacity)
+void CStageResource::DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY)
 {
 	pImage->Draw(gameCoordX/16-pImage->m_width/2+m_pStage->m_playAreaUpperLeftX,
-				 gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY,opacity);
+				 gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY);
 }
 void CStageResource::DrawStageObjectImageColorScaled(C2DImage *pImage,float gameCoordX,float gameCoordY,
 												   float colorR,float colorG,float colorB,float opacity)
@@ -1175,12 +1175,24 @@ void CStageResource::SetGlobalPalette0(unsigned char r,unsigned char g,unsigned 
 	}
 }
 
+void CStageResource::DrawEnemyHitAt(C2DImage *image,float left,float top,bool pureWhite)
+{
+	if (CGame::GVar().m_options.reduceFlashes)
+		image->DrawColorScaled(left,top,1.f,.82f,.82f);
+	else if (pureWhite)
+		image->DrawWhiteMask(left,top);
+	else
+		image->DrawColorMask(left,top,m_palette[45]/255.f,m_palette[46]/255.f,m_palette[47]/255.f);
+}
+
+void CStageResource::DrawEnemyHit(C2DImage *image,float gameCoordX,float gameCoordY)
+{
+	DrawEnemyHitAt(image,gameCoordX/16-image->m_width/2+m_pStage->m_playAreaUpperLeftX,
+	                     gameCoordY/16-image->m_height/2+m_pStage->m_playAreaUpperLeftY);
+}
+
 void CStageResource::DrawStageObjectImageWhiteMask(C2DImage *pImage,float gameCoordX,float gameCoordY)
 {
-	if (CGame::GVar().m_options.reduceFlashes) {
-		DrawStageObjectImageColorScaled(pImage,gameCoordX,gameCoordY,1.f,.82f,.82f);
-		return;
-	}
 	pImage->DrawColorMask(gameCoordX/16-pImage->m_width/2+m_pStage->m_playAreaUpperLeftX,
 						  gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY,
 						  m_palette[45]/255.0f,m_palette[46]/255.0f,m_palette[47]/255.0f);
