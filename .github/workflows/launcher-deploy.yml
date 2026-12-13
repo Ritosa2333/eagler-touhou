@@ -293,6 +293,7 @@ jobs:
           sparse-checkout: |
             launcher
             common
+            native/assets/fonts
             ports/${{ matrix.game }}
             ports/${{ matrix.game }}-mp
             services/relay/src

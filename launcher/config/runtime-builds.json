@@ -303,7 +303,15 @@
         "build": [
           "portable/build.mjs"
         ],
-        "practiceFlag": "--thprac"
+        "practiceFlag": "--thprac",
+        "workspaceInputs": [
+          "native/assets/fonts/OFL-NotoSansJP.txt",
+          "native/assets/fonts/OFL-NotoSansSC.txt",
+          "native/assets/fonts/touch-jp-600.ttf",
+          "native/assets/fonts/touch-jp-700.ttf",
+          "native/assets/fonts/touch-sc-600.ttf",
+          "native/assets/fonts/touch-sc-700.ttf"
+        ]
       },
       "workspaceRepository": "th11",
       "variants": {

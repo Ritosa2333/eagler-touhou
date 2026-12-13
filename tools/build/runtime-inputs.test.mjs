@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {embeddedInputs} from './runtime-inputs.mjs';
+import {WEB_TOUCH_FONT_ASSETS, WEB_TOUCH_FONT_DIR} from '../../common/tools/web-touch.mjs';
 
 test('the journal cache follows its private Web implementation independently of the peer bridge',()=>{
   const root=fileURLToPath(new URL('../../common/',import.meta.url));
@@ -56,6 +57,23 @@ test('game builds track window input with or without the optional room HUD',()=>
       const digest=createHash('sha256').update(readFileSync(new URL(path,cwd))).digest('hex');
       assert.equal(enabled['../../'+path]?.sha256,digest,script+' '+header);
       assert.equal(disabled['../../'+path],undefined,script+' '+header);
+    }
+  }
+});
+
+test('web touch builds track all six JP/SC touch font assets and licenses',()=>{
+  const cwd=new URL('../../',import.meta.url);
+  assert.equal(WEB_TOUCH_FONT_ASSETS.length,6);
+  for(const [script,...flags] of [
+    ['ports/th11/portable/build.mjs'],
+    ['ports/th11-mp/portable/build.mjs','--multiplayer'],
+  ]){
+    const manifest=JSON.parse(execFileSync(process.execPath,[script,...flags,'--print-inputs'],
+      {cwd,encoding:'utf8',maxBuffer:4*1024*1024})).inputs;
+    for(const asset of WEB_TOUCH_FONT_ASSETS){
+      const rel=`${WEB_TOUCH_FONT_DIR}/${asset}`;
+      const digest=createHash('sha256').update(readFileSync(new URL(rel,cwd))).digest('hex');
+      assert.equal(manifest['../../'+rel]?.sha256,digest,script+' '+rel);
     }
   }
 });

@@ -14,6 +14,8 @@ for (const [game, entry] of Object.entries(builds.games)) for (const [variant, d
   await access(resolve(root, directory, recipe.kind === 'cmake' ? 'CMakeLists.txt' : recipe.build[0]));
   for (const input of [recipe.commonMarker ?? 'include/eagler/input/DialogueGesture.hpp', ...(recipe.commonInputs ?? [])])
     await access(resolve(root, workspace.repositories.common, input));
+  for (const input of recipe.workspaceInputs ?? [])
+    await access(resolve(root, input));
   if (variant === 'multiplayer') await access(resolve(root, workspace.repositories.common, 'include/eagler/netplay/SessionChannel.hpp'));
   checked++;
 }
