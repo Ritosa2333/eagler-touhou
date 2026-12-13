@@ -9,6 +9,7 @@ struct CoopSeat {
     th128::playershot::PlayerShotHost shots;
     th128::player::RawPosition raw{};
     th128::player::Input input{};
+    th128::player::TouchMotion motion{};
     std::unique_ptr<th128::player::FocusIndicator> focus;
     th128::damagefield::DamageFieldPool fields;
     th128::player::death::Position deathPosition{};
@@ -261,7 +262,7 @@ bool advanceCoopBody(unsigned index,CoopSeat& seat,bool& focused,std::string& er
     if(gate==0){const auto entry=body.entryUnit([&](int t,float r,std::string& why){return coopEntryCancel(seat.deathPosition,t,r,why);},error);
         if(!entry)return false;seat.raw=*entry;if(body.snapshot().gate.stateF78!=1)return body.stepProtection(1,error)&&body.advanceAnimationUnit(error)&&body.advanceEntryTimersUnit(error);}
     if(!body.stepProtection(1,error))return false;
-    const auto move=body.moveUnit(seat.raw,seat.input,{true,true,body.focusCounter(),body.snapshot().heldTimer.current},error);
+    const auto move=body.moveUnit(seat.raw,seat.input,{true,true,body.focusCounter(),body.snapshot().heldTimer.current},error,seat.motion);
     if(!move||!body.advanceNormalTimersUnit(error))return false;seat.raw=move->position;focused=move->focused;return true;
 }
 bool advanceCoopSeats(std::string& error){
@@ -449,8 +450,16 @@ extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize
     if(!world->setPlayerAimPosition({px.horizontal,px.vertical,0},operationError))return 0;
     playerRaw.horizontal=spawnX(0);coop=std::move(owner);return 1;
 }
-extern "C" int th128_coop_tick(unsigned frame,unsigned count,unsigned p0,unsigned p1,unsigned p2){
+extern "C" int th128_coop_tick(unsigned frame,unsigned count,unsigned p0,unsigned p1,unsigned p2,
+    unsigned m0,int x0,int y0,unsigned m1,int x1,int y1,unsigned m2,int x2,int y2){
     operationError.clear();const std::array<unsigned,3> keys{p0,p1,p2};
+    const std::array<th128::player::TouchMotion,3> motion{{{m0,x0,y0},{m1,x1,y1},{m2,x2,y2}}};
+    for(unsigned i=0;i<motion.size();++i){
+        const auto cmd=motion[i];
+        if(!th128::player::validTouch(cmd)||(cmd.mode!=0&&(i>=count||(cmd.mode!=1&&cmd.mode!=3)))){
+            operationError="Invalid co-op touch command";return 0;
+        }
+    }
     if(!coopActive()||frame!=world->frame()||count!=coop->seats||(count==2&&p2)||((p0|p1|p2)&~CoopBasicKeys)||world->faulted()||worldTickExecuting){operationError="Invalid co-op frame, seats or input mask";return 0;}
     // A normal freeze still pays on time. Its latest result can use the
     // shared panel when the Perfect bonus has had its normal display time.
@@ -468,6 +477,8 @@ extern "C" int th128_coop_tick(unsigned frame,unsigned count,unsigned p0,unsigne
     for(unsigned i=0;i<count;i++){
         const auto held=keys[i]&mask,prev=coop->prev[i];
         auto& dest=i?coop->extra[i-1]->input:playerInput;
+        if(i)coop->extra[i-1]->motion=motion[i];
+        else {nativeTouch.generation=worldGeneration;nativeTouch.command=motion[i];}
         dest={std::uint16_t(held),std::uint16_t(held&~prev),std::uint16_t(prev&~held&(mask|~castKey))};
         // Retain the physical X hold through a stage transition so a blocked
         // press cannot turn into a new cast when the next stage accepts input.
@@ -486,6 +497,19 @@ extern "C" int th128_coop_tick(unsigned frame,unsigned count,unsigned p0,unsigne
 static_assert(sizeof(th128::bullet::SoundRequest)==12&&offsetof(th128::bullet::SoundRequest,positionX)==4&&offsetof(th128::bullet::SoundRequest,operation)==8);
 extern "C" unsigned th128_coop_sound_count(){return coopActive()?unsigned(coop->frameSounds.size()):0;}
 extern "C" const void* th128_coop_sound_data(){return coopActive()?coop->frameSounds.data():nullptr;}
+// Only the local device needs this probe. Do not serialize the entire world on pointermove.
+extern "C" const int* th128_coop_touch_state(unsigned seat){
+    if(!coopActive()||seat>=coop->seats)return nullptr;
+    static int result[5];
+    const auto p=seat?coop->extra[seat-1]->raw:playerRaw;
+    const bool dialogue=messagesConfigured&&messages->state().active;
+    const auto phase=routeChoice->status().phase;
+    using Phase=th128::routechoice::Phase;
+    const bool choice=dialogue&&routeChoiceConfigured&&(phase==Phase::Intro||phase==Phase::Select||phase==Phase::Confirm||phase==Phase::Releasing);
+    result[0]=int(worldGeneration);result[1]=seatBody(seat).snapshot().gate.stateF78;
+    result[2]=p.horizontal;result[3]=p.vertical;result[4]=choice?0:dialogue?2:1;
+    return result;
+}
 extern "C" const char* th128_coop_state(){
     static std::string value;if(!coopActive())return "null";
     std::ostringstream s;s<<"{\"frame\":"<<world->frame()<<",\"challengeMode\":"<<(coop->challenge?"true":"false")<<",\"freezeMotivationMultiplier\":"<<double(coop->freezeMotivationMultiplierQuarters)/4<<",\"wipeFrames\":"<<coop->wipeFrames<<",\"lifeGifts\":"<<coop->gifts.size()<<",\"transitionTicks\":"<<(stageTransitionConfigured?stageTransition->elapsed():0)<<",\"carryTicks\":"<<(stageCarry.scalarRestoredGeneration==worldGeneration&&stageCarry.clearScreen?stageCarry.clearScreen->elapsed():0)<<",\"clearStage\":"<<coopClearStage()<<",\"ecl\":\""<<worldStartedName<<"\",\"rank\":"<<worldStartDifficulty<<",\"spawns\":"<<world->spawnCount()<<",\"rngCalls\":"<<world->randomCalls()<<",\"commonTarget\":"<<coop->commonTarget<<",\"teamPixels\":"<<coop->teamPixels<<",\"firepower\":"<<std::setprecision(9)<<cumulativeFrozenArea<<",\"seats\":[";

@@ -5,6 +5,7 @@ import {historyRules,historyWire} from './confirmed-history.mjs';
 import {createCoopMatch} from './coop-match.mjs';
 import {TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
 import {analogGamepadDirections,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from '../../th128/site/runtime/gamepad-input.mjs';
+import {TouchInput,gameTouchPoint} from '../../th128/site/runtime/upstream-touch-input.mjs';
 import {createPlayerMatch} from './player-match.mjs';
 import {createMatchClock} from './match-clock.mjs';
 import {createSeatInput,TH128_HELD} from './seat-input.mjs';
@@ -12,7 +13,7 @@ import {createTh128SpectatorDecoder,createTh128SpectatorEncoder} from './spectat
 import {openTh128SpectatorRelay} from './spectator-link.mjs';
 import {createManagedSpectatorPlayback} from './managed-spectator-playback.mjs';
 
-const heldMask=763,controlContact=Number.MIN_SAFE_INTEGER;
+const heldMask=763;
 
 const menuDirections=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 const rawPadKeys=[['KeyZ',0],['KeyX',1],['KeyC',2],['ShiftLeft',4],['Escape',9]];
@@ -24,9 +25,14 @@ function padCodes(window){
   for(const [code,i] of rawPadKeys)if(pad.buttons?.[i]?.pressed||pad.buttons?.[i]?.value>=.5)directions.push(code);
   return directions;
 }
-export function createManagedMenuInput(send){
-  let held=new Set(),blocked=new Set(),touchDirections=0,bombSerial=0,escapeSerial=0,fire=false;
-  const directContacts=new Map();
+export function createManagedMenuInput(send,options={}){
+  let held=new Set(),blocked=new Set(),touchDirections=0,fire=false;
+  const device=new TouchInput();
+  const menuState={key:'local-menu',kind:'menu',ready:false};
+  const idleState={key:'idle',kind:'game',ready:false};
+  // The shared room permits arbitrary angles but not unlimited displacement.
+  device.configure({...options,touchEnabled:options.touchEnabled!==false,
+    touchMovementMode:options.touchMovementMode==='touch-unlimited'?'touch':options.touchMovementMode??'touch'});
   function gamepad(codes,menu){
     const next=new Set(codes);
     for(const code of blocked)if(!next.has(code))blocked.delete(code);
@@ -37,44 +43,41 @@ export function createManagedMenuInput(send){
     held=next;
     return menu?0:codes.reduce((bits,code)=>blocked.has(code)?bits:bits|(TH128_HELD[code]??0),0);
   }
-  function touch(value,menu){
-    const next=analogGamepadDirections(value.joystickX/32767,value.joystickY/32767),nextFire=value.fireEnabled===true;
-    const cancel=value.bombSerial>bombSerial,pause=value.escapeSerial>escapeSerial;
-    bombSerial=value.bombSerial;escapeSerial=value.escapeSerial;
-    if(pause)send('Escape');
-    else if(cancel)send('KeyX');
-    else if(menu){for(const code of directionCodes(next&~touchDirections))send(code);if(nextFire!==fire)send('KeyZ');}
-    touchDirections=next;fire=nextFire;
-    return menu?0:next|(nextFire?1:0)|(value.focusEnabled?8:0);
+  function dispatch(menu,toggled=false){
+    if(device.takeEscape()){send('Escape');return;}
+    if(!menu)return;
+    const {held,pressed}=device.sample(menuState);
+    const directions=held&240;
+    if(pressed&2)send('KeyX');
+    else if((pressed&1)||toggled)send('KeyZ');
+    else for(const code of directionCodes((directions&~touchDirections)|(pressed&240)))send(code);
+    touchDirections=directions;
   }
-  function direct({type,id,x,y},menu){
-    const saved=directContacts.get(id);
-    if(type==='down'){
-      if(!menu)return false;
-      if(directContacts.size>=16)return true;
-      const contact={x,y,used:directContacts.size>0};
-      directContacts.set(id,contact);
-      if(directContacts.size===2){for(const p of directContacts.values())p.used=true;send('KeyX');}
-      return true;
-    }
-    if(!saved)return menu;
-    if(type==='cancel'||type==='up')directContacts.delete(id);
-    if(!menu||saved.used||type==='cancel')return true;
-    const dx=x-saved.x,dy=y-saved.y;
-    if(Math.abs(dy)>=.055&&Math.abs(dy)>=Math.abs(dx)*.65){saved.used=true;send(dy<0?'ArrowUp':'ArrowDown');}
-    else if(type==='up'&&Math.hypot(dx,dy)<.025)send('KeyZ');
-    return true;
+  function touch(value,menu,state=idleState){
+    if(!device.options.touchEnabled)return;
+    device.controls(value,menu?menuState:state);
+    const toggled=fire!==value.fireEnabled;fire=value.fireEnabled;
+    dispatch(menu,toggled);
   }
-  return Object.freeze({gamepad,touch,direct,clearDirect:()=>directContacts.clear(),clearGamepad(){held.clear();blocked.clear();}});
+  function direct(contact,menu,state){
+    if(!menu&&!state)return false;
+    const point=state?contact:{...contact,x:contact.x*640,y:contact.y*480};
+    device.pointer(point,menu?menuState:state);
+    dispatch(menu);return true;
+  }
+  function sample(state,physical){
+    return device.sample(state,{arrows:!!(physical&240),keyFocused:!!(physical&8)});
+  }
+  return Object.freeze({gamepad,touch,direct,sample,clearDirect(){device.cancel();touchDirections=0;},clearGamepad(){held.clear();blocked.clear();}});
 }
 
-export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,audioLevels,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},touchFocusMode='two-finger',initialTouchSensitivity=150,openEnding=openCoopEnding}){
+export async function launchManagedRun({room,view,build,signal,openPeer,present,onError,onStatus=()=>{},onReplay=()=>{},canvas,soundResources,audioEventTargets,audioLevels,musicEnabled=false,limitPresentationTo60=true,onLocalResult=()=>{},onNativeResult=()=>{},openPauseArt,openReplaySave,onReplaySaveActive=()=>{},touchOptions={},openEnding=openCoopEnding}){
   const scope=new AbortController(),live=AbortSignal.any([signal,scope.signal]),scenes=new Map();
   let match=null,link=null,viewer=null,playback=null,sounds=null,renderFrame=null,networkTask=null,closed=false,errorAfterClose=false;
   let readyClock=null,shown=false,path=null,resetDraw=false;
   let inputEpoch=null,audioEpoch=null;
   const player=room.role==='player',input=player?createSeatInput({allowedMask:heldMask,controllerIndex:room.seat}):null;
-  const contacts=new Map();let primaryTouch=null,touchSensitivity=initialTouchSensitivity,padBattle=0,restartHeld=false,lastPaused=false,pauseArt=null;
+  let padBattle=0,restartHeld=false,lastPaused=false,pauseArt=null,touchActive=false;
   const cooperative=room.rules.mode==='same-stage-coop';
   let terminal=null,viewerFrame=null,saveOnFinish=false,ending=null,replaySave=null;
   const replaySaveKeys=new Set(['KeyZ','KeyC','ControlLeft','Enter','Escape','KeyX','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
@@ -189,32 +192,29 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     return input.key(value.code,value.down,value.inputSource);
   }
   function cancelTouch(){
-    contacts.clear();primaryTouch=null;input?.clearTouch();menuInputs.clearDirect();
+    input?.clearTouch();menuInputs.clearDirect();
+  }
+  function touchState(){
+    const world=scenes.get(inputEpoch);
+    if(cooperative)return world?.touchState?.(room.seat);
+    // Legacy parallel matches have a key-only protocol.
+    return {key:'parallel',kind:'game',instance:inputEpoch,x:0,y:51200,ready:true};
   }
   function directTouch({type,id,x,y}){
     if(live.aborted||!player)return;
     adoptPlayerEpoch();
-    if(menuInputs.direct({type,id,x,y},inMenu()))return;
-    if(type==='down'&&!contacts.has(id)&&contacts.size<16){
-      contacts.set(id,[x,y]);
-      primaryTouch??=id;
-    }else if(type==='move'&&contacts.has(id)&&(touchFocusMode!=='two-finger'||id===primaryTouch)){
-      const [startX,startY]=contacts.get(id),gain=touchSensitivity*.08;
-      input.touch(id,analogGamepadDirections((x-startX)*gain,(y-startY)*gain));
-    }else if(type==='up'||type==='cancel'){
-      contacts.delete(id);
-      if(id===primaryTouch)primaryTouch=null;
-      if(type==='up')input.finishTouch(id);else input.touch(id,0);
-    }
+    const point=gameTouchPoint(canvas,x*window.innerWidth,y*window.innerHeight);
+    if(!point){cancelTouch();return;}
+    touchActive=true;
+    menuInputs.direct({type,id,...point},inMenu(),touchState());
   }
-  const menuInputs=createManagedMenuInput(code=>{key({code,down:true});key({code,down:false});});
+  const menuInputs=createManagedMenuInput(code=>{key({code,down:true});key({code,down:false});},touchOptions);
   const inMenu=()=>Boolean(replaySave||ending||pauseMenu?.status());
   function touchControls(value){
     if(live.aborted||!player)return;
     adoptPlayerEpoch();
-    touchSensitivity=value.touchSensitivity??touchSensitivity;
-    const menu=inMenu(),bits=menuInputs.touch(value,menu);
-    input.touch(controlContact,menu||inMenu()?0:bits);
+    touchActive=true;
+    menuInputs.touch(value,inMenu(),touchState());
   }
   function pollGamepad(){
     if(document.hidden||document.hasFocus?.()!==true){padBattle=0;return;}
@@ -222,8 +222,14 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
   }
   function sample(){
     if(pauseMenu?.status())return 0;
-    const twoFingerFocus=touchFocusMode==='two-finger'&&contacts.size>=2&&!inMenu();
-    return input.read()|(twoFingerFocus?8:0)|(document.hasFocus?.()===true?padBattle:0);
+    const physical=input.read()|(document.hasFocus?.()===true?padBattle:0);
+    const state=touchActive&&!inMenu()?touchState():null;
+    if(!state)return physical;
+    const {held,motion}=menuInputs.sample(state,physical),keys=physical|(held&heldMask);
+    if(!motion)return keys;
+    if(cooperative)return {held:keys,motion};
+    const scale=motion.mode===3?32767:1280;
+    return keys|analogGamepadDirections((motion.x-state.x)/scale,(motion.y-(motion.mode===3?0:state.y))/scale);
   }
   function attachKeyboard(){
     const options={signal:live};

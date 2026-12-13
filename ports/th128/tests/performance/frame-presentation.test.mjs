@@ -94,9 +94,19 @@ function presentationHarness({endWithPostrun=false,handoffAt=0}={}){
  const tick=async()=>{calls.inputs.push(state.frame);calls.ticks++;state.frame++;};
  const ending=async()=>{state.endingHost=null;state.normalPostrun={redraw(){calls.presentations.push('postrun');}};
   state.module._th128_world_bullet_draw_error=()=> 'geometry526 requires a loaded, non-reentrant text host';};
- const h=construct(state,menu,{hidden:false},CountedHistory,clock,new FrameStepper(),fps,renderInterpolationPhase,()=>'',tick,tick,endWithPostrun?ending:tick,()=>{},()=>{},()=>{},performance,()=>{},()=>{},e=>{throw e;},calls,()=>{},null,null,()=>{},()=>{});
+ const h=construct(state,menu,{hidden:false},CountedHistory,clock,new FrameStepper(),fps,renderInterpolationPhase,()=>'',tick,tick,endWithPostrun?ending:tick,()=>{},()=>{},()=>{},performance,()=>{state.paused=true;},()=>{},e=>{throw e;},calls,()=>{},null,null,()=>{},()=>{});
  return {calls,state,...h};
 }
+test('foreground stalls in stages 2 and 3 do not open Escape or skip simulation frames',async()=>{
+ const h=presentationHarness();await h.present(0);
+ for(const stage of [2,3]){
+  h.state.stageSelection.stage.id=stage;
+  await h.present(stage*1000);
+  assert.equal(h.state.paused,false);
+  await h.present(stage*1000+17);
+ }
+ assert.deepEqual(h.calls.inputs,[0,1]);
+});
 test('four catch-up logic ticks export only the final display and keep all four inputs',async()=>{
  const h=presentationHarness();h.setHighFramerateMode(true);await h.present(0);
  for(const k of ['states','draws','captures','samples'])h.calls[k]=0;h.calls.presentations=[];

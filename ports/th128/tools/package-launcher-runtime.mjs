@@ -4,6 +4,7 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describeCoreInputs, matchesBuiltCore} from './build-runtime.mjs';
 import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
+import {buildTouch,touchInputs} from './build-touch.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sharedReplaySource='common/browser/local-replay.mjs';
@@ -53,12 +54,12 @@ function launcherSource(name) {
 export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
- const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
+ const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/build-touch.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
    'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
  for(const source of [sharedReplaySource,sharedKeyboardSource])inputs[source]=sha(read(workspace,source));
- for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
+ for(const [name,file] of Object.entries({...practiceUiInputs(),...touchInputs}))inputs[name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
 }
 
@@ -106,6 +107,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  payload.set('runtime/local-replay.mjs',read(workspace,sharedReplaySource));
  payload.set('runtime/keyboard-input-bridge.mjs',read(workspace,sharedKeyboardSource));
  buildPracticeUi({output:join(site,'runtime')});
+ payload.set('runtime/touch-core.mjs',readFileSync(buildTouch()));
  for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
   const file='runtime/'+name;payload.set(file,read(site,file));
  }
