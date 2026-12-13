@@ -192,6 +192,7 @@ public:
 	void StepRescue();
 	bool CollectPower(int seat,bool large,float x,float y);
 	void DrawCoopHud();
+	void DrawMarisaBits(const class CBossStage4& boss,int y,int pitch);
 	int& Lives(int seat) { return seat ? m_seats[seat].lives : m_nCurLife; }
 	bool Alive(int seat) const { return !seat ? m_nCurLife>0 : m_seats[seat].lives>0; }
 	bool TeamAlive() const;

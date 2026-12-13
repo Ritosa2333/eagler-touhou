@@ -4,7 +4,6 @@
 #include "../../portable/GameText.hpp"
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "Chara/Chara.h"
-
 #include "Boss/BossStage4.h"
 #include "Boss/BossStage6.h"
 #include <algorithm>
@@ -52,74 +51,109 @@ void Native(int x,int y,int first,int count) {
 }
 }
 
+void CStage::DrawMarisaBits(const CBossStage4& boss,int y,int pitch) {
+    // Preserve the four pattern slots across kills; they rotate and can reverse.
+    if(!boss.m_bits[0].pat) return;
+    for(int i=0;i<int(boss.m_bits.size());++i) {
+        const auto& bit=boss.m_bits[i];
+        const int full=boss.BitHP[i], hp=bit.active?bit.hp:0;
+        const int bx=left+(i%2)*86, by=y+(i/2)*pitch;
+        auto* icon=m_pStageRes->m_patternArray.LoadedImage(bit.pat);
+        // Draw anchors the lower edge at the original, unscaled sprite height.
+        icon->Draw(bx,by+16-icon->m_height,bit.active?1.f:.35f,16.f/icon->m_width);
+        Right(bx+74,by,to_string(hp)+"/"+to_string(full),bit.active?white:muted);
+        TargetBar(bx,by+16,74,hp,full,bit.hit);
+    }
+}
+
 void CStage::DrawCoopHud() {
+    constexpr int powerLeft=424,powerRight=600;
     constexpr Ink colors[]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
     for(int i=0;i<m_playerCount;++i) {
-        const int y=172+i*28;
+        const int y=160+i*35;
         const auto ink=colors[i];
         Print(left,y,"P"+to_string(i+1),ink,false);
         m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(left+20,y);
 
         if(!Alive(i)) {
-            Print(476,y,"GHOST",muted,false);
+            Print(488,y,"GHOST",muted,false);
         } else if(Challenge()) {
-            Print(476,y,"MISS",ink,false);
-            Right(550,y,to_string(m_seats[i].misses),white,false);
+            Print(488,y,"MISS",ink,false);
+            Right(right,y,to_string(m_seats[i].misses),white,false);
         } else {
             const auto stock=[&](int x,int icon,int value) {
                 CTh5ExtFont::DrawExtChar(icon,x,y,1,1,1);
-                Right(x+36,y+2*int(value>=100),to_string(value),white,value>=100);
+                const bool small=value>=100;
+                Right(x+44,y+(small?2:0),to_string(value),white,small);
             };
-            stock(474,0xd4,Lives(i)-1);
-            stock(518,0xd3,Bombs(i));
+            stock(488,0xd4,Lives(i)-1);
+            stock(548,0xd3,Bombs(i));
         }
-        Print(564,y+2,"P",ink);
-        Right(right,y+2,to_string(Player(i)->GetPower()));
+        // One native pixel per power point. Keep the value outside the fill.
+        constexpr int width=128;
+        const int power=Player(i)->GetPower();
+        const int top=y+19;
+        CCommonFunctionGraphic::DrawRectangle(powerLeft-1,top,powerLeft+width,top+7,.31f,.31f,.31f);
+        CCommonFunctionGraphic::DrawRectangle(powerLeft,top+1,powerLeft+width-1,top+6,.125f,.125f,.125f);
+        if(power>0)
+            CCommonFunctionGraphic::DrawRectangle(powerLeft,top+1,powerLeft+power-1,top+6,ink.r,ink.g,ink.b);
+        Right(powerRight,top-2,to_string(power)+"/128",muted);
         const int taps=m_seats[i].rescue.presses;
         if(taps) Right(620,y+2,to_string(taps)+"/5",ink);
     }
-    const int totalsY=172+m_playerCount*28+12;
-    Native(left,totalsY,0xe6,1);
-    Right(474,totalsY,to_string(m_curNPointItem),white,false);
-    Native(484,totalsY,0xe8,1);
-    Right(526,totalsY,to_string(m_curNGraze),white,false);
-    Native(536,totalsY,0xe7,1);
-    Right(right,totalsY,to_string(m_dreamScore*10),white,false);
+    const auto total=[&](int y,int icon,int value) {
+        Native(448,y,icon,1);
+        m_pStageRes->DrawNumber(496,y,value,5,false,true,1,1,1);
+    };
+    total(264,0xe6,m_curNPointItem);
+    total(282,0xe8,m_curNGraze);
+    total(300,0xe7,m_dreamScore*10);
 
     const auto bar=GetBossBarData();
     if(!bar.present) return;
     const auto timer=GetPhaseTimeout();
-    Native(448,324,0xea,3);
-    Print(501,325,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
+    Native(left,320,0xea,3);
+    Print(left+54,321,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
     if(timer.unit!=practice::PhaseTimeout::None) {
         const bool turns=timer.unit==practice::PhaseTimeout::Turns;
         const bool ticks=timer.unit==practice::PhaseTimeout::Ticks;
         const auto value=(timer.estimated?"~":"")+to_string(timer.value)+(turns?"T":ticks?"F":"");
-        Right(576,325,value,timer.value<=(turns?5:ticks?560:10)?red:white);
+        Right(right,321,value,timer.value<=(turns?5:ticks?560:10)?red:white);
     }
-    constexpr int x=448,width=128;
+    constexpr int x=left,width=right-left;
     const auto mark=[&](int hp){return x+std::clamp(hp,0,bar.Full())*width/bar.Full();};
-    CCommonFunctionGraphic::DrawRectangle(x,344,x+width-1,349,0,.2f,.35f);
-    if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,344,mark(bar.hp)-1,349,0,.65f,1);
+    CCommonFunctionGraphic::DrawRectangle(x,338,x+width-1,343,0,.2f,.35f);
+    if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,338,mark(bar.hp)-1,343,0,.65f,1);
     if(mark(bar.end)<mark(bar.hp))
-        CCommonFunctionGraphic::DrawRectangle(mark(bar.end),344,mark(bar.hp)-1,349,0,1,1);
+        CCommonFunctionGraphic::DrawRectangle(mark(bar.end),338,mark(bar.hp)-1,343,0,1,1);
     for(int i=0;i<bar.count-1;++i) {
         const int pos=mark(bar.phases[i].end);
-        CCommonFunctionGraphic::DrawRectangle(pos,343,pos,350,0,0,0);
-        CCommonFunctionGraphic::DrawRectangle(pos,350,pos,352,i==bar.index?1:0,1,i==bar.index?0:1);
+        CCommonFunctionGraphic::DrawRectangle(pos,337,pos,344,0,0,0);
+        CCommonFunctionGraphic::DrawRectangle(pos,344,pos,346,i==bar.index?1:0,1,i==bar.index?0:1);
     }
-    Print(x,356,"HP",gold);
-    Right(576,356,to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full()),white,false);
-    const bool drops=m_pBoss && CGame::GVar().m_playStage==3 && !static_cast<CBossStage4*>(m_pBoss)->m_reimu;
-    Print(x,376,drops?Text(u8"\u4e0b\u6b21\u6d88\u5f39"):bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),muted);
-    Right(576,376,bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c"),bar.vulnerable?cyan:red);
+    const auto* marisa=m_pBoss && CGame::GVar().m_playStage==3
+        ? static_cast<const CBossStage4*>(m_pBoss) : nullptr;
+    const bool drops=marisa && !marisa->m_reimu;
+    const auto hp=to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full());
+    const auto remaining=bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c");
+    Print(x,348,"HP",gold);
     if(drops) {
-        const int bits=static_cast<CBossStage4*>(m_pBoss)->m_bitsAlive;
-        Print(x,392,Text(u8"\u50da\u673a"),muted);
-        Right(576,392,to_string(bits)+"  DMG 1/"+to_string(bits+1));
-    } else if(timer.cycles>=0) {
-        Print(x,392,Text(u8"\u5269\u4f59\u8f6e\u6b21"),muted);
-        Right(576,392,to_string(timer.cycles));
+        const int bits=marisa->m_bitsAlive;
+        Right(x+76,348,hp);
+        Right(right,348,"DMG 1/"+to_string(bits+1),cyan);
+        Print(x,362,Text(u8"\u4e0b\u6b21\u6d88\u5f39"),muted);
+        Right(x+84,362,remaining,bar.vulnerable?cyan:red);
+        Print(right-44,362,Text(u8"\u50da\u673a"),muted);
+        Right(right,362,to_string(bits));
+        DrawMarisaBits(*marisa,378,22);
+        return;
+    }
+    Right(right,348,hp,white,false);
+    Print(x,368,bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),muted);
+    Right(right,368,remaining,bar.vulnerable?cyan:red);
+    if(timer.cycles>=0) {
+        Print(x,388,Text(u8"\u5269\u4f59\u8f6e\u6b21"),muted);
+        Right(right,388,to_string(timer.cycles));
     }
 }
 
@@ -182,19 +216,8 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
         const auto& boss=*static_cast<const CBossStage4*>(m_pBoss);
         const int bits=boss.m_bitsAlive;
         Row(y+96,Text(u8"\u50da\u673a"),to_string(bits)+"   DMG 1/"+to_string(bits+1));
-        // Preserve the four pattern slots across kills; they rotate and can reverse.
-        if(!boss.m_bits[0].pat) return 0;
-        for(int i=0;i<int(boss.m_bits.size());++i) {
-            const auto& bit=boss.m_bits[i];
-            const int full=boss.BitHP[i], hp=bit.active?bit.hp:0;
-            const int bx=left+(i%2)*86, by=y+116+(i/2)*24;
-            auto* icon=m_pStageRes->m_patternArray.LoadedImage(bit.pat);
-            // Draw anchors the lower edge at the original, unscaled sprite height.
-            icon->Draw(bx,by+16-icon->m_height,bit.active?1.f:.35f,16.f/icon->m_width);
-            Right(bx+74,by,to_string(hp)+"/"+to_string(full),bit.active?white:muted);
-            TargetBar(bx,by+16,74,hp,full,bit.hit);
-        }
-        return 48;
+        DrawMarisaBits(boss,y+116,24);
+        return boss.m_bits[0].pat?48:0;
     } else if(m_pBoss && CGame::GVar().m_playStage==5) {
         const auto& boss=*static_cast<CBossStage6*>(m_pBoss);
         int crosses=0;
