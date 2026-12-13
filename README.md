@@ -2,13 +2,7 @@
 
 English | [简体中文](README_zh.md)
 
-This is an unofficial port of the PC-98 game *東方幻想郷 〜 Lotus Land Story* (TH04) for Windows and web browsers.
-
-The aim is to keep the game as close to the original as we can. We pay particular attention to whether the same inputs give the same results, down to the frame a bullet appears or a graze adds to the score. We also try to match the original graphics and sound.
-
-We started with the TH05 port from [eagler-touhou](https://github.com/Ritosa2333/eagler-touhou). The two games have a lot in common, but [some details differ](docs/TH05_TO_TH04_DELTA.md). When we're unsure how something worked in TH04, we check the TH04 disassembly in [ReC98](https://github.com/nmlgc/ReC98) and run the original game in DOSBox-X.
-
-Stages 1–6 and Extra are playable as Reimu or Marisa, each with shot types A and B. The port also lets you practice individual sections and save and watch replays.
+A port of *東方幻想郷 〜 Lotus Land Story* (TH04) for Windows and web browsers.
 
 ## Run
 
@@ -45,14 +39,6 @@ Select or drop the game files onto the game page, then start the game. Your brow
 | `P` / `R` on the title screen | Practice / Replays |
 | `F11` | Toggle fullscreen on Windows |
 | `F12` / `Tab` | Advanced practice settings / Practice information |
-
-## Differences from the original
-
-We give the original and the port the same starting conditions and inputs, then compare player position, bullets, scores, random number state and other values frame by frame. We compare the images separately.
-
-In [one round of Windows tests](tools/audit/fix-results-r10.md), the values we tracked matched across 37 single-stage runs. Of those, 19 covered only the opening of a stage. Some visual differences remain. We haven't fully checked what carries over between stages or the ending sequences. The browser version shares the game logic, but it hasn't had the same level of frame-by-frame testing.
-
-If you notice a difference, please [open an issue](https://github.com/the-hereafter/th04-port/issues). Include the build, platform, character, shot type, difficulty, stage and what you were doing when it happened. A screenshot or a `.rpy` replay helps. Please leave out the original game files.
 
 ## Build
 
