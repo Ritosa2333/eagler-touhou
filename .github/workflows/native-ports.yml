@@ -180,7 +180,7 @@ jobs:
             ports/${{ matrix.port }}
             ports/th17/tests/native
       - uses: actions/setup-node@v7
-        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th11-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
+        if: endsWith(matrix.port, '-mp')
         with:
           node-version: '24.13.0'
           package-manager-cache: false
@@ -243,22 +243,22 @@ jobs:
           case "$PORT" in
             th08|th08-mp) ;;
             th09) ctest --test-dir "$build" -R '^th09\.(spectator-stream|room-services)$' --no-tests=error --output-on-failure ;;
-            th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+            th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             *) ctest --test-dir "$build" --output-on-failure ;;
           esac
           case "$PORT" in
-            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
+            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp)
               cmake --install "$build" --prefix "$RUNNER_TEMP/native-install/$PORT" --component NativeRuntime
               ;;
           esac
           case "$PORT" in
-            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp)
+            th08|th08-mp|th09|th10|th10-mp|th11|th11-mp|th12)
               ${{ matrix.emulator }} "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
               ;;
           esac
 
       - name: Check prepared native entry and file binding
-        if: matrix.port == 'th08-mp' || matrix.port == 'th10-mp' || matrix.port == 'th11-mp' || matrix.port == 'th15-mp' || matrix.port == 'th13-mp' || matrix.port == 'th14-mp' || matrix.port == 'th17-mp'
+        if: endsWith(matrix.port, '-mp')
         run: |
           node tools/ports/check-native-entry.mjs '${{ matrix.port }}' \
             "$RUNNER_TEMP/native-install/${{ matrix.port }}" \
