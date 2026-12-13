@@ -407,6 +407,10 @@ export class NetPeer {
     this._pingSeq = 0;
     this._pendingPing = new Map();   // seq -> 发送时刻
     this.remoteAck = -1;             // 对端确认收到的最大 INPUT 帧号
+    // Round29 eagler 对齐：本端确认收到的最大对端 INPUT 帧号（= eagler
+    // confirmedThrough_[peer]）。INPUT_BATCH/repair 线上 ACK 必须填这个方向，
+    // 不能回显 remoteAck（那是相反方向，拥塞+非对称前沿下会永久跳过对端帧）。
+    this._peerConfirmed = -1;
     this._lastSentFrame = -1;        // 本端已发出的最大帧号（用于校验对端 ACK 越界/伪造）
     this.frameAdvantage = 0;         // 本端领先对端的帧数（来自对端 INPUT_BATCH）
     this._outInputs = [];            // 未确认的本地输入 [{frame,keys}]，冗余尾重传用
@@ -984,7 +988,11 @@ export class NetPeer {
         }
         // 批里的输入也要逐批 ACK：否则对端收不到确认会一直重发整条尾
         // （对齐 eagler SendInputs 收到 inputCount>0 必须回 ACK）。
-        if (maxRecvFrame >= 0) this.sendAck(maxRecvFrame);
+        if (maxRecvFrame >= 0) {
+          // Round29：记录本端确认的对端前沿（批次 ack 字段的正确方向）。
+          if (maxRecvFrame > this._peerConfirmed) this._peerConfirmed = maxRecvFrame;
+          this.sendAck(maxRecvFrame);
+        }
         return;
       }
       const p = unpackInput(ev.data);
@@ -1010,6 +1018,8 @@ export class NetPeer {
         this.stats.recv++;
         this.stats.lastFrame = p.frame;
         // 可靠有序通道：收到第 N 帧即可确认到 N（缓冲层的空洞由应用侧判断）。
+        // Round29：同步记录本端确认的对端前沿（批次/repair ACK 的正确方向）。
+        if (p.frame > this._peerConfirmed) this._peerConfirmed = p.frame;
         this.sendAck(p.frame);
         this._inputCbs.forEach((cb) => cb(p.frame, p.player, p.keys));
       } else if (p.type === MSG.ACK) {
@@ -1818,7 +1828,10 @@ export class NetPeer {
     const senderFrame = maxSent + 1;
     const peerFrame = this.remoteAck >= 0 ? this.remoteAck : senderFrame;
     const adv = Math.max(-32768, Math.min(32767, senderFrame - peerFrame));
-    const ack = this.remoteAck >= 0 ? this.remoteAck : 0;
+    // Round29 eagler 对齐：ACK 字段 = 本端确认收到的对端前沿（_peerConfirmed），
+    // 不回显 remoteAck（那是相反方向：对端确认本端的帧）。对齐 NetplayCore.cpp:710
+    // `packet.ackFrame = confirmedThrough_[peer]`。
+    const ack = this._peerConfirmed >= 0 ? this._peerConfirmed : 0;
     this.dc.send(packInputBatch(this.player, ack, adv, tail));
     this.stats.sent++;
     this._lastBatchSendMs = Date.now();
@@ -1854,8 +1867,10 @@ export class NetPeer {
     // 发一个带 ACK 的 repair 批次（复用冗余尾构造；_sendInputBatch 内部会设 _lastBatchSendMs）。
     const sent = this._sendInputBatch();
     if (!sent && this._peerNeedsAck) {
-      // 没有输入尾也要回纯 ACK：packText 的单帧 ACK 足够让对端推进确认前沿。
-      this.dc.send(packInput(MSG.ACK, this.player, Math.max(0, frontier), 0));
+      // 没有输入尾也要回纯 ACK：Round29 用 _peerConfirmed（本端确认的对端前沿），
+      // 而非 frontier=remoteAck（相反方向）。对齐 eagler 单向 ACK 语义。
+      const peerConfirmed = this._peerConfirmed >= 0 ? this._peerConfirmed : 0;
+      this.dc.send(packInput(MSG.ACK, this.player, peerConfirmed, 0));
       this.stats.sent++;
     }
     this._lastRepairMs = now;
@@ -1903,6 +1918,7 @@ export class NetPeer {
    */
   resetSession() {
     this.remoteAck = -1;
+    this._peerConfirmed = -1;
     this._lastSentFrame = -1;
     this._outInputs.length = 0;
     this.frameAdvantage = 0;
