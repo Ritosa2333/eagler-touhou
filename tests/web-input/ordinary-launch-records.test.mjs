@@ -34,6 +34,7 @@ function launch({profile=null,carryToken=0,playback=null}={}){
   installPreparedStageAudio:noop,practiceMenu:null,stageGamepadOwner:()=>null,
   verifyFreshExtraOwner:noop,
   nativeMainMemory:(bytes,apply)=>apply(9,bytes.length),
+  transitionAnimationResource(){calls.push(['transition']);return {module:Promise.resolve({})};},
   pendingOriginalEndingRequest:()=>null,drainGameSounds:noop,drainMusicControl:noop,
  };
  const production=functionSource('checkWorld').replace(/\r\n/g,'\n');
@@ -74,5 +75,5 @@ test('a fresh profile, carried ordinary record and native playback keep distinct
  let bound=false;
  const replay=launch({playback:{bindNativeStage(){bound=true;}}});await replay.finish();
  assert.equal(bound,true);
- assert.deepEqual(replay.calls,[]);
+ assert.deepEqual(replay.calls,[['transition']]);
 });
