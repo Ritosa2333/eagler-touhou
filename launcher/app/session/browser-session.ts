@@ -245,7 +245,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const selected = game && preference?.gameId !== game ? activeSettings : preference;
     const options = selected?.options ?? DEFAULT_GAME_OPTIONS;
     const musicGain = roomMusicAudible ? 0 : options.bgmVolume / 100;
-    runtime?.setAudioLevels(musicGain, options.sfxVolume / 100);
+    runtime?.setAudioLevels(options.bgmVolume / 100, options.sfxVolume / 100, roomMusicAudible);
     midi?.setMusicGain(musicGain);
   }
   const settings = createGameSettingsModel({storage, onChange: change => {
