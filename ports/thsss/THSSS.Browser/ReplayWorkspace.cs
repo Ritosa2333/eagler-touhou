@@ -192,7 +192,7 @@ namespace Shooting
 			}
 			if (info.StartStage == "StEx")
 			{
-				if (stageId != 7 || info.MyPlaneData.Count < 2)
+				if (stageId != 7)
 				{
 					return false;
 				}
@@ -228,10 +228,7 @@ namespace Shooting
 		{
 			if (info.StartStage == "StEx")
 			{
-				if (info.MyPlaneData.Count > 1)
-				{
-					AppendStage(stages, ref any, 7, "StEx", info.MyPlaneData[1].Score);
-				}
+				AppendStage(stages, ref any, 7, "StEx", info.MyPlaneData.Count > 1 ? info.MyPlaneData[1].Score : -1);
 				return;
 			}
 			int startNum;

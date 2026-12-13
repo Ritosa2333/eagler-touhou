@@ -49,6 +49,12 @@ test("a story replay lists the stages that follow its start", () => {
   ]);
 });
 
+test("Extra can start from its only snapshot without a final score", () => {
+  const info = describeReplay(replay([...header, "StEx", "StEx", "0", plane(100)]));
+  assert.deepEqual(info.stages, [{ id: 7, label: "StEx", score: null }]);
+  assert.throws(() => describeReplay(replay([...header, "StEx", "StEx", "0"])));
+});
+
 test("touch and practice trailers stay out of the stage list", () => {
   const description = describeReplay(replay([
     ...header.slice(0, 5),
