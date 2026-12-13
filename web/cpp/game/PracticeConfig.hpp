@@ -1,13 +1,12 @@
 #pragma once
 #include "Types.hpp"
 #include <eagler/thprac/PracticeInput.hpp>
-#include "Types.hpp"
 #include <eagler/thprac/PracticeSpeed.hpp>
-#include "PracticeCadence.hpp"
 #include <vector>
 #include <string>
 #include <functional>
 namespace th11 {
+using eagler::thprac::PracticeCadence;
 // THPracParam in thprac_th11.cpp. stage is zero-based in menu/replay JSON.
 // power uses the upstream GUI's twentieth-level units (80, or 96 for MA).
 struct PracticeConfig {
