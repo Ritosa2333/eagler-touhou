@@ -433,7 +433,7 @@ int main(int argc,char** argv){
             timing.adaptive=options.latency=="adaptive";
             timing.full=options.latency=="front";
             timing.pair_refreshes=options.latency=="stable"&&options.limit&&!playerfront::requested&&!options.no_vsync;
-            if(timing.adaptive||timing.full||timing.pair_refreshes)pacer.UseTiming(timing);
+            if(timing.adaptive||timing.full||!options.no_vsync)pacer.UseTiming(timing);
             SDL_Log("Input latency: %s player=%d limit60=%d",options.latency.c_str(),playerfront::requested,options.limit);
         }
 #endif
