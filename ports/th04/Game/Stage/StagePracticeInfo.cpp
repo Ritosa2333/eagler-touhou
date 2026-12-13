@@ -70,7 +70,7 @@ void CStage::DrawCoopHud() {
     constexpr int powerLeft=424,powerRight=600;
     constexpr Ink colors[]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
     for(int i=0;i<m_playerCount;++i) {
-        const int y=160+i*35;
+        const int y=128+i*36;
         const auto ink=colors[i];
         Print(left,y,"P"+to_string(i+1),ink,false);
         m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(left+20,y);
@@ -105,55 +105,55 @@ void CStage::DrawCoopHud() {
         Native(448,y,icon,1);
         m_pStageRes->DrawNumber(496,y,value,5,false,true,1,1,1);
     };
-    total(264,0xe6,m_curNPointItem);
-    total(282,0xe8,m_curNGraze);
-    total(300,0xe7,m_dreamScore*10);
+    total(238,0xe6,m_curNPointItem);
+    total(257,0xe8,m_curNGraze);
+    total(276,0xe7,m_dreamScore*10);
 
     const auto bar=GetBossBarData();
     if(!bar.present) return;
     const auto timer=GetPhaseTimeout();
-    Native(left,320,0xea,3);
-    Print(left+54,321,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
+    Native(left,300,0xea,3);
+    Print(left+54,301,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
     if(timer.unit!=practice::PhaseTimeout::None) {
         const bool turns=timer.unit==practice::PhaseTimeout::Turns;
         const bool ticks=timer.unit==practice::PhaseTimeout::Ticks;
         const auto value=(timer.estimated?"~":"")+to_string(timer.value)+(turns?"T":ticks?"F":"");
-        Right(right,321,value,timer.value<=(turns?5:ticks?560:10)?red:white);
+        Right(right,301,value,timer.value<=(turns?5:ticks?560:10)?red:white);
     }
     constexpr int x=left,width=right-left;
     const auto mark=[&](int hp){return x+std::clamp(hp,0,bar.Full())*width/bar.Full();};
-    CCommonFunctionGraphic::DrawRectangle(x,338,x+width-1,343,0,.2f,.35f);
-    if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,338,mark(bar.hp)-1,343,0,.65f,1);
+    CCommonFunctionGraphic::DrawRectangle(x,318,x+width-1,323,0,.2f,.35f);
+    if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,318,mark(bar.hp)-1,323,0,.65f,1);
     if(mark(bar.end)<mark(bar.hp))
-        CCommonFunctionGraphic::DrawRectangle(mark(bar.end),338,mark(bar.hp)-1,343,0,1,1);
+        CCommonFunctionGraphic::DrawRectangle(mark(bar.end),318,mark(bar.hp)-1,323,0,1,1);
     for(int i=0;i<bar.count-1;++i) {
         const int pos=mark(bar.phases[i].end);
-        CCommonFunctionGraphic::DrawRectangle(pos,337,pos,344,0,0,0);
-        CCommonFunctionGraphic::DrawRectangle(pos,344,pos,346,i==bar.index?1:0,1,i==bar.index?0:1);
+        CCommonFunctionGraphic::DrawRectangle(pos,317,pos,324,0,0,0);
+        CCommonFunctionGraphic::DrawRectangle(pos,324,pos,326,i==bar.index?1:0,1,i==bar.index?0:1);
     }
     const auto* marisa=m_pBoss && CGame::GVar().m_playStage==3
         ? static_cast<const CBossStage4*>(m_pBoss) : nullptr;
     const bool drops=marisa && !marisa->m_reimu;
     const auto hp=to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full());
     const auto remaining=bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c");
-    Print(x,348,"HP",gold);
+    Print(x,330,"HP",gold);
     if(drops) {
         const int bits=marisa->m_bitsAlive;
-        Right(x+76,348,hp);
-        Right(right,348,"DMG 1/"+to_string(bits+1),cyan);
-        Print(x,362,Text(u8"\u4e0b\u6b21\u6d88\u5f39"),muted);
-        Right(x+84,362,remaining,bar.vulnerable?cyan:red);
-        Print(right-44,362,Text(u8"\u50da\u673a"),muted);
-        Right(right,362,to_string(bits));
-        DrawMarisaBits(*marisa,378,22);
+        Right(x+76,330,hp);
+        Right(right,330,"DMG 1/"+to_string(bits+1),cyan);
+        Print(x,346,Text(u8"\u4e0b\u6b21\u6d88\u5f39"),muted);
+        Right(x+84,346,remaining,bar.vulnerable?cyan:red);
+        Print(right-44,346,Text(u8"\u50da\u673a"),muted);
+        Right(right,346,to_string(bits));
+        DrawMarisaBits(*marisa,364,24);
         return;
     }
-    Right(right,348,hp,white,false);
-    Print(x,368,bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),muted);
-    Right(right,368,remaining,bar.vulnerable?cyan:red);
+    Right(right,330,hp,white,false);
+    Print(x,350,bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),muted);
+    Right(right,350,remaining,bar.vulnerable?cyan:red);
     if(timer.cycles>=0) {
-        Print(x,388,Text(u8"\u5269\u4f59\u8f6e\u6b21"),muted);
-        Right(right,388,to_string(timer.cycles));
+        Print(x,370,Text(u8"\u5269\u4f59\u8f6e\u6b21"),muted);
+        Right(right,370,to_string(timer.cycles));
     }
 }
 

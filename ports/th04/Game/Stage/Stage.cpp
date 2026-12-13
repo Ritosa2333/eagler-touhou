@@ -2229,10 +2229,11 @@ void CStage::DrawStatistics()
 		for(int i=0;i<cells;++i)
 			CTh5ExtFont::DrawExtChar(first+i,center-cells*8+i*16,row*16+40,1,1,0);
 	};
-	label(512,3,0xd6,4);
-	label(512,5,0xd7,3);
-	m_pStageRes->DrawNumber(0x38*8,4*16+40,m_drawHighScore*10,8,true,false,1,1,1);
-	m_pStageRes->DrawNumber(0x38*8,6*16+40,m_drawScore*10+m_nContinueUsed,8,true,false,1,1,1);
+	const int scoreRow=m_playerCount>1?1:3;
+	label(512,scoreRow,0xd6,4);
+	label(512,scoreRow+2,0xd7,3);
+	m_pStageRes->DrawNumber(0x38*8,(scoreRow+1)*16+40,m_drawHighScore*10,8,true,false,1,1,1);
+	m_pStageRes->DrawNumber(0x38*8,(scoreRow+3)*16+40,m_drawScore*10+m_nContinueUsed,8,true,false,1,1,1);
 	if (m_playerCount>1) DrawCoopHud();
 	else {
 	label(472,11,reimu?0xda:0xe0,2);
@@ -2294,7 +2295,7 @@ void CStage::DrawStatistics()
 										 {0xae,0xc1,0xbd,0xbb,0xaa,2,2,0}};			//"EXTRA"
 	float color[][3]={{0,1,0},{0,1,1},{1,0,1},{1,0,0},{1,0,0}};
 	int dif=CGame::GVar().m_playDifficulty;
-	const int difficultyY=m_playerCount>1?422:0x17*16+40;
+	const int difficultyY=m_playerCount>1?414:0x17*16+40;
 	CTh5ExtFont::DrawExtString(difficultyExtStr[dif],100,0x39*8,difficultyY,color[dif][0],color[dif][1],color[dif][2]);
 
 	if (m_playerCount==1) {
