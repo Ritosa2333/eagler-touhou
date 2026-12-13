@@ -1,4 +1,7 @@
 #include "Renderer.hpp"
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "Platform.hpp"
 #include "GraphicsApi.hpp"
 #include <SDL3/SDL.h>
@@ -241,6 +244,9 @@ void Renderer::present(i32 ww,i32 wh){
     glBindFramebuffer(GL_READ_FRAMEBUFFER,target);glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);
     if(w!=ww||h!=wh){glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);}
     glBlitFramebuffer(0,0,tw,th,x,y,x+w,y+h,GL_COLOR_BUFFER_BIT,w==tw&&h==th?GL_NEAREST:GL_LINEAR);
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::DrawRoomHud(SDL_GL_GetCurrentWindow(),x,y,w,h);
+#endif
     glBindFramebuffer(GL_FRAMEBUFFER,target);
 }
 const u8* Renderer::read_pixels(){
