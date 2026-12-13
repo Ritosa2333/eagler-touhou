@@ -124,6 +124,7 @@ CStage::~CStage(void)
 void CStage::UploadVarToGlobal()
 {
 	CGame::GVar().m_nCurLife=m_nCurLife;
+	for (int i=0; i<m_playerCount; ++i) CGame::GVar().coopLives[i]=Lives(i);
 	CGame::GVar().m_nCurBomb=m_nCurBomb;
 	CGame::GVar().m_powerOverflowLevel=m_powerOverflowLevel;
 	CGame::GVar().m_curDream=m_curDream;
@@ -321,6 +322,7 @@ void CStage::Initialize()
 	m_playAreaUpperLeftX=CGame::s_pCurGame->m_playArea.left;
 	m_playAreaUpperLeftY=CGame::s_pCurGame->m_playArea.top;
 
+	m_playerCount=(g.m_bReplayMode || original::DemoActive() || original::TraceReplayActive()) ? 1 : localPlayers;
 	m_pStageRes=new CStageResource(this);
 
 	const int curStage = CGame::GVar().m_playStage;
@@ -329,9 +331,11 @@ void CStage::Initialize()
 		!original::DemoActive() && !original::TraceReplayActive());
 	const bool replayCarried = (CGame::GVar().m_bReplayMode && curStage >= 0 && curStage < 7 &&
 		CGame::GVar().m_replay.m_stageCarry[curStage].valid != 0);
-	m_playerCount=(g.m_bReplayMode || original::DemoActive() || original::TraceReplayActive()) ? 1 : localPlayers;
 	if (m_playerCount>1) g.DisableReplaySave();
-	for (int i=0; i<m_playerCount; ++i) InitChara(i);
+	for (int i=0; i<m_playerCount; ++i) {
+		if (i) Lives(i)=carryingOver ? g.coopLives[i] : m_nCurLife;
+		InitChara(i);
+	}
 	m_pChara=Player(0);
 	m_pCharaBullet=m_seats[0].shots;
 	m_bomber=m_pChara;
@@ -920,8 +924,13 @@ void CStage::UpdateScoreExtend()
 	if (!extend) return;
 	ChangePlayerPerformance(4);
 	++m_extendsGained;
-	if (m_nCurLife>99) return;
-	++m_nCurLife;
+	bool awarded=false;
+	for (int i=0; i<m_playerCount; ++i) {
+		if (!Alive(i) || Lives(i)>99) continue;
+		++Lives(i);
+		awarded=true;
+	}
+	if (!awarded) return;
 	m_pEnemyBullet->SetClearBulletTimeLeft(20);
 	m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 	m_bPlaySound[7]=true;
@@ -1313,6 +1322,18 @@ int CStage::StepFrame(unsigned short liveInput)
 	return FinishFrame();
 }
 
+bool CStage::TeamAlive() const
+{
+	for (int i=0; i<m_playerCount; ++i) if (Alive(i)) return true;
+	return false;
+}
+
+CChara* CStage::AimPlayer() const
+{
+	for (int i=0; i<m_playerCount; ++i) if (Alive(i)) return Player(i);
+	return m_pChara;
+}
+
 void CStage::StepPlayers()
 {
 	for (int i=0; i<m_playerCount; ++i) {
@@ -1321,7 +1342,7 @@ void CStage::StepPlayers()
 		p->m_bBombDisabled=m_pChara->m_bBombDisabled;
 		p->m_bCharaCanMove=m_pChara->m_bCharaCanMove;
 		p->m_bCharaCanShoot=m_pChara->m_bCharaCanShoot;
-		p->Step();
+		if (Alive(i)) p->Step();
 		m_seats[i].shots->Step();
 	}
 }
@@ -1418,6 +1439,28 @@ bool CStage::MotionAllowed() const
 	       !m_pSummary->m_bRunning && (!m_pBoss || m_pBoss->GetCurPhase()<0xff);
 }
 
+float CStage::SeatOpacity(int seat,bool ghost) const
+{
+	if (m_playerCount==1) return 1.f;
+	int alpha=ghost ? 80 : 255;
+	if (viewSeat>=0 && seat!=viewSeat) {
+		const float dx=(Player(seat)->GetCurX()-Player(viewSeat)->GetCurX())/16.f;
+		const float dy=(Player(seat)->GetCurY()-Player(viewSeat)->GetCurY())/16.f;
+		const float distance=std::sqrt(dx*dx+dy*dy);
+		alpha=std::min(alpha,std::min(128,51+int(std::max(0.f,distance-50.f)*204.f/50.f)));
+	}
+	return alpha/255.f;
+}
+
+void CStage::DrawSeats()
+{
+	const int local=m_playerCount==1 ? 0 : viewSeat;
+	for (int i=0; i<m_playerCount; ++i) if (i!=local) m_seats[i].shots->Draw();
+	if (local>=0) m_seats[local].shots->Draw();
+	for (int i=0; i<m_playerCount; ++i) if (i!=local) Player(i)->Draw();
+	if (local>=0) Player(local)->Draw();
+}
+
 void CStage::Draw()
 {
 	if (m_bLogo)
@@ -1478,8 +1521,9 @@ void CStage::Draw()
 #ifdef TH04_DETAIL_AUDIT
 	detail_audit::layer=7;
 #endif
-	for (int i=0; i<m_playerCount; ++i) m_seats[i].shots->Draw();
-	for (int i=0; i<m_playerCount; ++i) Player(i)->Draw();
+	if (splitViews && m_playerCount>1)
+		web::graphics::FramebufferEffect([this]{ DrawSeats(); });
+	else DrawSeats();
 #ifdef TH04_DETAIL_AUDIT
 	detail_audit::layer=8;
 #endif
@@ -1500,7 +1544,14 @@ void CStage::Draw()
 	m_pCircle->Draw();
 	if (!BrowserDialogue() && !m_bContinueScr && !m_pSummary->m_bRunning && !m_bQuit &&
 	    (!m_pBoss || m_pBoss->GetCurPhase() != 0xff))
-		for (int i=0; i<m_playerCount; ++i) Player(i)->DrawCollisionArea();
+	{
+		const auto markers=[this]{
+			for (int i=0; i<m_playerCount; ++i)
+				if (m_playerCount==1 || viewSeat<0 || viewSeat==i) Player(i)->DrawCollisionArea();
+		};
+		if (splitViews) web::graphics::FramebufferEffect(markers);
+		else markers();
+	}
 	m_pTextOverlay->Draw();
 	// TH04 boss.cpp:248-312, dialog/shared.cpp:168-174,378-385.
 	// After the last explosion flip, dialog_pre writes to the FRONT page
@@ -1637,6 +1688,7 @@ void CStage::CommitContinueAccept()
 	// and resets _hiscore_popup_shown via sub_EEB0.
 	ResetDreamCountOnly();
 	m_nCurLife=m_nLifeOnContinue;
+	for (int i=1; i<m_playerCount; ++i) Lives(i)=m_nLifeOnContinue;
 	m_nCurBomb=m_nBombOnMiss;
 	m_nContinueUsed++;
 	m_curScore=0;
@@ -2033,17 +2085,21 @@ void CStage::DrawStatistics()
 		for (int i=0;i<m_nCurBomb;i++)
 			CTh5ExtFont::DrawExtChar(0xd3,0x3e*8+i*16,0xb*16+40,1,1,1);
 	}
-	//draw life row
-	if (m_nCurLife>6)
+	const auto drawLives=[this] {
+	const int lives=Lives(m_playerCount>1 && viewSeat>=0 ? viewSeat : 0);
+	if (lives>6)
 	{
 		CPC98Font::DrawString((char*)m_pStageRes->m_crossRow,100,0x3e*8,0xd*16+40,1,1,1);
-		m_pStageRes->DrawNumber(0x44*8,0xd*16+40,m_nCurLife-1,2,false,true,1,1,1);
+		m_pStageRes->DrawNumber(0x44*8,0xd*16+40,lives-1,2,false,true,1,1,1);
 	}
 	else
 	{
-		for (int i=0;i<m_nCurLife-1;i++)
+		for (int i=0;i<lives-1;i++)
 			CTh5ExtFont::DrawExtChar(0xd4,0x3e*8+i*16,0xd*16+40,1,1,1);
 	}
+	};
+	if (splitViews) web::graphics::FramebufferEffect(drawLives);
+	else drawLives();
 
 	// TH04 HUD: Point items (58,15)/(62,15), Dream numeric (58,17)/(62,17), Graze (58,19)/(62,19), Power bar (56,22)
 	label(472,15,0xe6,1);

@@ -183,7 +183,7 @@ void CChara::OnMissDropItem()
 			curPosArea=1;
 		else
 			curPosArea=2;
-	m_pStage->m_pItem->AddMissItems(m_curX,m_curY,bigPowerIdx,curPosArea,m_pStage->m_nCurLife==1);
+	m_pStage->m_pItem->AddMissItems(m_curX,m_curY,bigPowerIdx,curPosArea,m_pStage->Lives(m_seat)==1);
 }
 
 void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
@@ -260,7 +260,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		break;
 	case ITEM_1UP:													//no clear enemy bullet here, same as PC98 ver
 		m_pStage->ChangePlayerPerformance(3);
-		m_pStage->m_nCurLife++;										//no clamp to 99 here, which is the same as PC98 ver
+		++m_pStage->Lives(m_seat);
 		m_pStage->m_bPlaySound[7]=1;
 		m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 		score=100;
@@ -377,7 +377,7 @@ void CChara::Step()
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;
 			if (m_nextLifeComeTimeLeft<4 &&
-			    (m_pStage->m_nCurLife>1 || practice::Enabled(practice::InfiniteLives)))
+			    (m_pStage->Lives(m_seat)>1 || practice::Enabled(practice::InfiniteLives)))
 				m_pStage->m_curScrFade=100+m_nextLifeComeTimeLeft%2*50;
 			if (m_nextLifeComeTimeLeft==0)
 			{
@@ -387,14 +387,18 @@ void CChara::Step()
 				m_lastY=m_curY;
 				m_deltaX=0;
 				m_deltaY=-2.0f*16.0f;
-				if (m_pStage->m_nCurLife<=1 && !practice::Enabled(practice::InfiniteLives))
+				auto& lives=m_pStage->Lives(m_seat);
+				if (lives<=1 && !practice::Enabled(practice::InfiniteLives))
 				{
 					DisableDraw();
-					m_pStage->EnableContinueScreen();
+					if (m_pStage->PlayerCount()>1) lives=0;
+					if (!lives) m_curY=320*16;
+					if (m_pStage->PlayerCount()==1 || !m_pStage->TeamAlive())
+						m_pStage->EnableContinueScreen();
 				}
 				else
 				{
-					if (practice::ConsumeLife(m_pStage->m_nCurLife)) m_pStage->m_nCurLife--;
+					if (practice::ConsumeLife(lives)) --lives;
 					m_pStage->m_nCurBomb=m_pStage->m_nBombOnMiss;
 					m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
 				}
@@ -405,8 +409,16 @@ void CChara::Step()
 
 void CChara::Draw()
 {
+	if (m_pStage->PlayerCount()>1 && !m_pStage->Alive(m_seat)) {
+		auto& res=*m_pStage->m_pStageRes;
+		res.DrawStageObjectImageColorScaled(res.SeatImage(m_seat,CStageResource::GhostPattern),
+			m_spawnX,320*16,1,1,1,m_pStage->SeatOpacity(m_seat,true));
+		return;
+	}
 	if (m_bDraw==false)
 		return;
+	auto& res=*m_pStage->m_pStageRes;
+	const float alpha=m_pStage->SeatOpacity(m_seat);
 
 	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
 	{
@@ -419,17 +431,18 @@ void CChara::Draw()
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
 		web::graphics::Motion player(this,m_curX,m_curY);
 		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
-		if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
-			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
+		auto* body=res.SeatImage(m_seat,imgIdx);
+		if (alpha<1.f || m_invulnerableTimeLeft==0 || m_pStage->m_curFrame%4!=0)
+			res.DrawStageObjectImageColorScaled(body,drawX,drawY,1,1,1,alpha);
 		else
-			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
+			res.DrawStageObjectImageWhiteMask(body,drawX,drawY);
 		if (m_powerLevel>=2)
 		{
 			web::graphics::Motion options(&m_powerLevel,GetOptionX(),GetOptionY());
 			const float optionX=float((int(GetOptionX())>>4)*16), optionY=float((int(GetOptionY())>>4)*16);
-			auto* option=GetStagePattern(CGame::GVar().m_playChara==1?39:38);
-			m_pStage->m_pStageRes->DrawStageObjectImage(option,optionX-24*16,optionY);
-			m_pStage->m_pStageRes->DrawStageObjectImage(option,optionX+24*16,optionY);
+			auto* option=res.SeatImage(m_seat,CGame::GVar().m_playChara==1?39:38);
+			res.DrawStageObjectImageColorScaled(option,optionX-24*16,optionY,1,1,1,alpha);
+			res.DrawStageObjectImageColorScaled(option,optionX+24*16,optionY,1,1,1,alpha);
 		}
 	}
 	else
@@ -444,7 +457,7 @@ void CChara::Draw()
 				const int x=int(m_curX)+original::math::X(angle,radius);
 				const int y=int(m_curY)+original::math::Y(angle,radius);
 				if (x < -8*16 || x >= 392*16 || y < -8*16 || y >= 376*16) continue;
-				m_pStage->m_pStageRes->DrawStageObjectImage(image,float((x>>4)*16),float((y>>4)*16));
+				res.DrawStageObjectImageColorScaled(image,float((x>>4)*16),float((y>>4)*16),1,1,1,alpha<1.f?alpha/4:alpha);
 			}
 		}
 	}
@@ -452,7 +465,7 @@ void CChara::Draw()
 
 void CChara::DrawCollisionArea()
 {
-	if (!m_bDraw || (m_nextLifeComeTimeLeft && m_nextLifeComeTimeLeft <= 32)) return;
+	if (!m_pStage->Alive(m_seat) || !m_bDraw || (m_nextLifeComeTimeLeft && m_nextLifeComeTimeLeft <= 32)) return;
 	const auto& display = CGame::GVar().m_options;
 	const auto& practiceOptions = practice::Options();
 	const bool boxes = display.hitboxes != ExtraOptions::HitboxesOff;

@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 args = argparse.ArgumentParser()
 args.add_argument('--url', default='http://127.0.0.1:8045/')
 args.add_argument('--players', nargs='+', type=int, default=[3, 2, 1])
+args.add_argument('--elimination', action='store_true')
 opt = args.parse_args()
 
 
@@ -16,7 +17,7 @@ def check(browser, count):
     page.on('pageerror', lambda e: print('Error:', e))
     page.on('console', lambda msg: print(msg.text[:300]) if msg.type == 'error' else None)
     page.set_default_timeout(15000)
-    page.goto(f'{opt.url}?players={count}&debug=1')
+    page.goto(f'{opt.url}?players={count}&debug=1&view=split')
     page.wait_for_function('window.th04 && th04.m._th05_ticks()>1')
 
     def ticks(n):
@@ -31,14 +32,21 @@ def check(browser, count):
 
     def state():
         return page.evaluate('''n=>Array.from({length:n},(_,i)=>
-            [0,1,2,3,4,5].map(k=>th04.m._th04_local_state(i,k)))''', count)
+            [0,1,2,3,4,5,6,7].map(k=>th04.m._th04_local_state(i,k)))''', count)
 
     def capture(label):
-        box = page.locator('canvas').bounding_box()
-        size = page.viewport_size
-        assert box['width'] <= size['width'] and box['height'] <= size['height'], box
-        data = page.locator('canvas').screenshot(path=Path('artifacts') / f'{count}p-{label}.png')
-        assert len(Image.open(BytesIO(data)).getcolors(1000000)) > 12
+        boxes = [c.bounding_box() for c in page.locator('canvas:visible').all()]
+        assert len(boxes) == count, boxes
+        data = page.screenshot(path=Path('artifacts') / f'{count}p-{label}.png')
+        image = Image.open(BytesIO(data))
+        views = []
+        for box in boxes:
+            x,y,w,h = (round(box[k]) for k in ('x','y','width','height'))
+            assert 0 <= x <= image.width-w and 0 <= y <= image.height-h, box
+            view = image.crop((x,y,x+w,y+h))
+            assert len(view.getcolors(1000000)) > 12
+            views.append(view.tobytes())
+        assert len(set(views)) == count, label
 
     if page.evaluate('th04.m._th05_scene()') == 1:
         press('z')
@@ -86,6 +94,31 @@ def check(browser, count):
     page.set_viewport_size({'width': 390, 'height': 844})
     ticks(8)
     capture('mobile')
+    if opt.elimination and count>1:
+        page.set_viewport_size({'width': 1920, 'height': 480})
+        for key in ['z', 'f', 'u'][:count]:
+            page.keyboard.up(key)
+        seen = set()
+        captured = False
+        for _ in range(350):
+            page.evaluate('''()=>{const m=th04.m;
+                for(let j=0;j<20 && m._th05_scene()===4 && !m._th04_local_state(0,7);j++)
+                    m._th05_tick(0);
+            }''')
+            rows = state()
+            lives = tuple(p[6] for p in rows)
+            if lives not in seen:
+                print('lives', lives, 'continue', rows[0][7])
+                seen.add(lives)
+            assert bool(rows[0][7]) == (max(lives)==0)
+            if not max(lives):
+                break
+            if min(lives)==0 and not captured:
+                ticks(3)
+                capture('ghost')
+                captured = True
+        assert any(min(v)==0<max(v) for v in seen)
+        assert rows[0][7]
     page.close()
 
 

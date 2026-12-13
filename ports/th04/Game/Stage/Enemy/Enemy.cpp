@@ -335,7 +335,7 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 			return;
 		case 0x09: // aim + [angleOffset, speed] (3B)
 			pEnemy->curSpeed=ptr[2];
-			pEnemy->curAngle=m_pStage->m_pChara->AngleToChara(pEnemy->curX,pEnemy->curY,true)+*(char *)(ptr+1);
+			pEnemy->curAngle=m_pStage->AimPlayer()->AngleToChara(pEnemy->curX,pEnemy->curY,true)+*(char *)(ptr+1);
 			UpdateVelXYFromSpeedAngle(pEnemy);
 			ptr+=3;
 			break;
@@ -632,6 +632,7 @@ void CEnemy::Step()
 			m_pStage->m_collisionOverlay.Square(int(m_enemy[i].curX), int(m_enemy[i].curY), -192 + 1, 192, &m_enemy[i]);
 			bool hit=false;
 			for (int seat=0; seat<m_pStage->PlayerCount(); ++seat) {
+				if (!m_pStage->Alive(seat)) continue;
 				auto* p=m_pStage->Player(seat);
 				const float x=m_enemy[i].curX, y=m_enemy[i].curY;
 				if (p->TestCrash(x,y,192,192) && x<p->GetCurX()+192 && y<p->GetCurY()+192)
@@ -649,7 +650,7 @@ void CEnemy::Step()
       if(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16)
 					{
 						nAliveEnemy++;
-						if (m_enemy[i].curY<=m_pStage->m_pChara->GetCurY() && (m_pStage->m_bHomingEnemyExist==false||m_pStage->m_homingEnemyY<m_enemy[i].curY))
+						if (m_enemy[i].curY<=m_pStage->AimPlayer()->GetCurY() && (m_pStage->m_bHomingEnemyExist==false||m_pStage->m_homingEnemyY<m_enemy[i].curY))
 						{
 							m_pStage->m_bHomingEnemyExist=true;
 							m_pStage->m_homingEnemyX=m_enemy[i].curX;
@@ -683,8 +684,8 @@ void CEnemy::Step()
 			if (m_enemy[i].autoShootTimer>=m_enemy[i].autoShootInterval)
 				if (m_enemy[i].curY<304.f*16.0f)
 					// Autofire is blocked inside the original half-open 96x96 safe box.
-					if ((static_cast<unsigned short>(int(m_enemy[i].curX-m_pStage->m_pChara->GetCurX())+48*16)>=96*16 ||
-						 static_cast<unsigned short>(int(m_enemy[i].curY-m_pStage->m_pChara->GetCurY())+48*16)>=96*16))
+					if ((static_cast<unsigned short>(int(m_enemy[i].curX-m_pStage->AimPlayer()->GetCurX())+48*16)>=96*16 ||
+						 static_cast<unsigned short>(int(m_enemy[i].curY-m_pStage->AimPlayer()->GetCurY())+48*16)>=96*16))
 					{
 						m_enemy[i].autoShootTimer=0;
 						ENEMY_SHOOT_INFO shootInfo;

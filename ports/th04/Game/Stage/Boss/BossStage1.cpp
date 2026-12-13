@@ -199,7 +199,7 @@ void CBossStage1::Phase2Mode2()
 		return;
 	if (m_curPhaseFrame == 86)
 	{
-		m_bossAngle = (unsigned char)(int)m_pStage->m_pChara->AngleToChara(m_curX, m_curY, true);
+		m_bossAngle = (unsigned char)(int)m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true);
 		m_p2Speed = 16;
 	}
 	if ((m_pStage->GetCurFrameCount() % 4) == 0)

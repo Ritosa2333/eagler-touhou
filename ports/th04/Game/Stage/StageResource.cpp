@@ -2,6 +2,7 @@
 #include "DetailAudit.h"
 #endif
 #include "StageResource.h"
+#include "CoopArt.inc"
 #include "../Game.h"
 #include "../Practice/Practice.h"
 #include "Stage.h"
@@ -98,6 +99,8 @@ CStageResource::CStageResource(CStage *pStage)
 
 CStageResource::~CStageResource(void)
 {
+	for (auto& bank:m_seatImages)
+		for (auto*& image:bank) SAFE_DESTROY(image);
 #ifdef __EMSCRIPTEN__
  if(m_spriteAtlas)glDeleteTextures(1,&m_spriteAtlas);
 #endif
@@ -477,6 +480,53 @@ void CStageResource::LoadSpriteBank(const char* name,int first,int end)
 // palette also changes previously loaded patterns, including player shots
 // and bullets. Only update textures using the changed DAC entries. The
 // monochrome bomb/shape masks are tinted by their callers and stay white.
+C2DImage* CStageResource::SeatImage(int seat,int pattern)
+{
+	auto* image=m_seatImages[seat][pattern];
+	return image ? image : m_patternArray.GetImagePtr(pattern);
+}
+
+const unsigned char* CStageResource::LaserColor(int seat,int phase) const
+{
+	return seat ? coop_art::lasers[seat-1][phase] : m_palette+(8+phase)*3;
+}
+
+void CStageResource::RefreshSeatImages(unsigned changed)
+{
+	if (m_pStage->PlayerCount()==1) return;
+	unsigned char pixels[32*48*4];
+	for (const auto& frame:coop_art::frames) {
+		if (frame.role!=int(Marisa()) || frame.seat>=m_pStage->PlayerCount()) continue;
+		const bool ghost=frame.pattern==GhostPattern;
+		auto*& image=m_seatImages[frame.seat][frame.pattern];
+		const auto& original=m_patternColors[frame.pattern];
+		if (image && (ghost || !(changed&original.used))) continue;
+		const int w=frame.pattern<3 || ghost ? 32 : 16;
+		const int h=frame.pattern<3 ? 48 : w;
+		for (int i=0;i<w*h;++i) {
+			auto* pixel=pixels+i*4;
+			const int code=frame.pixels[i]-'0';
+			if (code) memcpy(pixel,coop_art::rgb[code],3);
+			else if (ghost || original.indices[i]==0xff) {
+				memset(pixel,0,4);
+				continue;
+			} else {
+				for (int c=0;c<3;++c)
+					pixel[c]=Palette4To8(m_patternPalette[original.indices[i]*3+c]>>4);
+			}
+			pixel[3]=255;
+		}
+		if (!image) {
+			image=C2DImage::Create2DImage(w,h);
+			memcpy(image->GetDataPointer(),pixels,w*h*4);
+			image->UploadToTexture();
+		} else {
+			glBindTexture(GL_TEXTURE_2D,image->GetTexID());
+			glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+		}
+	}
+}
+
 void CStageResource::RefreshPatternColors()
 {
 	const auto* palette=DisplayPalette();
@@ -487,6 +537,7 @@ void CStageResource::RefreshPatternColors()
 	if (!changed) return;
 	memcpy(m_patternPalette.data(),palette,m_patternPalette.size());
 	m_patternsChanged=false;
+	RefreshSeatImages(changed);
 
 	std::vector<unsigned char> rgba;
 	const auto refresh=[&](C2DImage* img,const PatternColors& colors) {

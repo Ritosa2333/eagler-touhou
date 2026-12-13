@@ -26,6 +26,7 @@ void FramebufferEffect(const std::function<void()>& draw);
 void BeginTerrain();
 void EndTerrain(int left,int bottom,Offset scroll);
 bool MotionPhase(int phase, bool redraw);
+bool ReplayView();
 void Forget(const void* slot);
 Offset Track(const void* slot, float x, float y, bool snapped=true);
 Offset Follow(const void* slot);

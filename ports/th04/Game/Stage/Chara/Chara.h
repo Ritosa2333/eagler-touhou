@@ -41,6 +41,7 @@ protected:
 protected:
 	CStage *m_pStage;
 	int m_seat = 0;
+	friend class CCharaBullet;
 	unsigned short m_keys = 0;
 	float m_spawnX = 3072;
 

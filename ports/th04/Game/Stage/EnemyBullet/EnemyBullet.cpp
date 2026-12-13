@@ -242,7 +242,7 @@ int CEnemyBullet::FindFreeRecord(int *retIdxArray,int startIdx,int nIdx,int nNee
 
 void CEnemyBullet::FillRecordSpeedAndAngle(int *freeRecIdx,ENEMY_SHOOT_INFO *shootInfo,bool originalPattern)
 {
-	float angleToChara=m_pStage->m_pChara->AngleToChara(shootInfo->shootOrigX,shootInfo->shootOrigY,originalPattern);
+	float angleToChara=m_pStage->AimPlayer()->AngleToChara(shootInfo->shootOrigX,shootInfo->shootOrigY,originalPattern);
  if(originalPattern){
   const int type=shootInfo->shootType<=EST17_FORCESINGLE_RANDOM?shootInfo->shootType:EST14_DEFAULT_SINGLE;int way=1,stack=1;
   if((type>=2&&type<=5)||(type>=8&&type<=13)||type==EST16_RANDOM_CONSTRAINED_AIMED)way=shootInfo->nWay?shootInfo->nWay:1;
@@ -424,6 +424,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 		shootInfo->shootOrigY<=m_clipYLow||shootInfo->shootOrigY>=m_clipYHigh)
 		return;
 	for (int seat=0; seat<m_pStage->PlayerCount(); ++seat) {
+		if (!m_pStage->Alive(seat)) continue;
 		auto* player=m_pStage->Player(seat);
 		if (player->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,64,64)) {
 			player->m_bMiss=true;
@@ -570,7 +571,7 @@ void CEnemyBullet::SpecialMove(int recordIdx)
 		{
 			pBul.accumulator++;
 			if (bTurnToChara)
-				pBul.curAngle=m_pStage->m_pChara->AngleToChara(pBul.curX,pBul.curY,nativeMotion);
+				pBul.curAngle=m_pStage->AimPlayer()->AngleToChara(pBul.curX,pBul.curY,nativeMotion);
 			else
 				pBul.curAngle+=pBul.delta;
 			pBul.imgIdx=AdjustBulletImageBasedOnAngle(pBul.imgIdx,pBul.curAngle);
@@ -787,6 +788,7 @@ void CEnemyBullet::Step()
 					continue;
 				}
 				for (int seat=0; !m_clearEnemyBulletTimeLeft && seat<m_pStage->PlayerCount(); ++seat) {
+					if (!m_pStage->Alive(seat)) continue;
 					auto* player=m_pStage->Player(seat);
 					if (nativeMotion && player->m_invulnerableTimeLeft) continue;
 					float charaX=player->GetCurX();

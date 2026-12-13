@@ -169,6 +169,7 @@ void CLaser::TestCrash(int laserIdx)
    const int testY=int(laser.srcY)+original::math::Y(int(laser.angle),length);
    m_pStage->m_collisionOverlay.Square(testX, testY, -96 + 1, 96);
    for(int seat=0;seat<m_pStage->PlayerCount();++seat){
+    if (!m_pStage->Alive(seat)) continue;
     auto* p=m_pStage->Player(seat);
     const int x=int(p->GetCurX()),y=int(p->GetCurY());
     if(testX>=x-96&&testX<x+96&&testY>=y-96&&testY<y+96)p->m_bMiss=true;
@@ -186,6 +187,7 @@ void CLaser::TestCrash(int laserIdx)
 		//(adjacent centers are 16.0f*16.0f away. which is larger than 2*6.0f*16.0f)
 		m_pStage->m_collisionOverlay.Square(int(testX), int(testY), -128, 128);
 		for (int seat=0; seat<m_pStage->PlayerCount(); ++seat) {
+			if (!m_pStage->Alive(seat)) continue;
 			auto* p=m_pStage->Player(seat);
 			if (p->TestCrash(testX,testY,128,128)) p->m_bMiss=true;
 		}
@@ -319,6 +321,7 @@ void CLaser::StepTh04ThickLasers()
 			const int halfX = (l.radiusCur << 4) - inset;
 			m_pStage->m_collisionOverlay.Bounds(ox - halfX, topY, ox + halfX, 368 * 16, &l);
 			for (int seat=0; seat<count; ++seat) {
+				if (!m_pStage->Alive(seat)) continue;
 				auto* p=m_pStage->Player(seat);
 				const int px=int(p->GetCurX()), py=int(p->GetCurY());
 				if (topY<=py && ox-halfX<=px && ox+halfX>=px) p->m_bMiss=true;

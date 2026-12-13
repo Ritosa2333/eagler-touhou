@@ -86,7 +86,7 @@ void CMidBossStage4::Attack()
 	shot.shootOrigX = m_curX;
 	shot.shootOrigY = m_curY - Sp(16);
 	shot.fromStageScript = true; // Use native subpixel and angle geometry.
-	const auto aim = [&] { return int(m_pStage->m_pChara->AngleToChara(m_curX, m_curY, true)); };
+	const auto aim = [&] { return int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true)); };
 	bool fired = false;
 	switch (m_mode) {
 	case 0: // sub_14F78: two independent, randomized aimed spreads.

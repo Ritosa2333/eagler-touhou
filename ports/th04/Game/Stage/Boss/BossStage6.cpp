@@ -394,8 +394,8 @@ void CBossStage6::ShieldAttack()
 		} else m_curImage = 146;
 		Charge(16, 3);
 		if (f == 48) {
-			m_bulletAngle = (16 + vector::Angle(int(m_curY - m_pStage->m_pChara->GetCurY()),
-			                                  int(m_curX - m_pStage->m_pChara->GetCurX()))) & 255;
+			m_bulletAngle = (16 + vector::Angle(int(m_curY - m_pStage->AimPlayer()->GetCurY()),
+			                                  int(m_curX - m_pStage->AimPlayer()->GetCurX()))) & 255;
 			m_pStage->m_pEnemyBullet->SetTemplateAngle(static_cast<unsigned char>(m_bulletAngle)); // loc_1B13C
 			m_angle = m_rank ? ((Random() & 1) ? 1 : -1) : 0;
 		}
@@ -505,8 +505,8 @@ void CBossStage6::AddSafetyCircle()
 {
 	m_safety = {};
 	m_safety.state = SafetyCircle::Grow;
-	m_safety.x = int(m_pStage->m_pChara->GetCurX()) / P;
-	m_safety.y = int(m_pStage->m_pChara->GetCurY()) / P;
+	m_safety.x = int(m_pStage->AimPlayer()->GetCurX()) / P;
+	m_safety.y = int(m_pStage->AimPlayer()->GetCurY()) / P;
 	Sound(8);
 }
 

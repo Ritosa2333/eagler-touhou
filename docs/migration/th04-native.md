@@ -10,4 +10,8 @@
 | 2P | WASD | F | G | H |
 | 3P | IJKL | U | O | P |
 
-1P 操作菜单和暂停。各席位使用同一机型，独立移动、射击和受击。火力、残机、炸弹和分数由队伍共享。单人与合作分别挂载 `/savesth04` 和 `/savesth04mp`。合作对局不写入单人录像。
+1P 操作菜单和暂停。各席位使用同一机型，独立移动、射击、受击和结算残机。1UP 归拾取者，分数奖命发给各存活玩家。生命耗尽时该玩家进入幽灵状态，全员出局后进入续关。火力、炸弹和分数由队伍共享。单人与合作分别挂载 `/savesth04` 和 `/savesth04mp`。合作对局不写入单人录像。
+
+本地启动页使用 `?players=3&view=split` 并排查看三位玩家的个人视角；`view=1`、`view=2`、`view=3` 选择单一视角，`view=all` 使用公共视角。个人视角按与本机的距离淡化队友及其射弹。运行 `python scripts/check-local-coop.py --players 3 --elimination` 验证分屏、独立扣命及续关。
+
+`python scripts/generate-coop-art.py <ghost-preview目录>` 从自机、幽灵 PNG 和 TH04 专用射弹图集生成 `Game/Stage/CoopArt.inc`。自机和射弹保留未换色区域的关卡调色板。

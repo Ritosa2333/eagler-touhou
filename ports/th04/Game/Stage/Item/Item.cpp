@@ -163,6 +163,7 @@ void CItem::Step()
 			m_item[i].velX=0;
 		auto& drop=m_item[i];
 		for (int seat=0; seat<m_pStage->PlayerCount(); ++seat) {
+			if (!m_pStage->Alive(seat)) continue;
 			auto* player=m_pStage->Player(seat);
 			if (player->GetNextLifeComeTimeLeft()!=0) continue;
 			const float dx=drop.curX-player->GetCurX(), dy=drop.curY-player->GetCurY();

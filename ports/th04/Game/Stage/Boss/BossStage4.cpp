@@ -730,7 +730,7 @@ void CBossStage4::MarisaAttack()
 	case 2: // marisa_17079: accelerating aimed pellets or stars.
 		if (f % 4 == 0) {
 			if (m_bitsAlive) {
-				m_angle = int(m_pStage->m_pChara->AngleToChara(m_curX, m_curY, true));
+				m_angle = int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true));
 				m_preparedShot.bulletSpeed = m_speed;
 				m_preparedShot.shootAngle = m_angle;
 				FireBits(m_preparedShot, false);

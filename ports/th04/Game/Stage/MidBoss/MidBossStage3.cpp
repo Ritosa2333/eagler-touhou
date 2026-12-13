@@ -72,7 +72,7 @@ void CMidBossStage3::Attack()
 	switch (m_mode) {
 	case 0:
 		if (f == 2) {
-			m_angle = int(m_pStage->m_pChara->AngleToChara(m_curX, m_curY, true));
+			m_angle = int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true));
 			shoot(EST04_NWAY_ALLAROUND, 0, 40, 32, 0, 57);
 		}
 		if (f % 4 == 0) {

@@ -339,7 +339,7 @@ void CBossStageEx::MugetsuPattern()
 			ShootShared(true,true,true);
 			bt.specialBulletDelta=32;
 			ShootShared(true,true,false);
-			bt.shootAngle=float(int(m_pStage->m_pChara->AngleToChara(m_curX,m_curY,true))&255);
+			bt.shootAngle=float(int(m_pStage->AimPlayer()->AngleToChara(m_curX,m_curY,true))&255);
 			m_pStage->m_pEnemyBullet->SetTemplateAngle(static_cast<unsigned char>(int(bt.shootAngle)));
 			bt.nWayUnitAngle=bt.deltaSpeed=66;
 		} else {
@@ -508,7 +508,7 @@ void CBossStageEx::GengetsuPattern()
 	if (state==4) { m_curMode=-1; m_curPhaseFrame=0; return; }
 	const bool fire=state==2, firing=state==3;
 	const auto se=[this](int id) { m_pStage->m_bPlaySound[id]=true; };
-	const auto aim=[this]() { return int(m_pStage->m_pChara->AngleToChara(m_shotX,m_shotY,true)); };
+	const auto aim=[this]() { return int(m_pStage->AimPlayer()->AngleToChara(m_shotX,m_shotY,true)); };
 	auto& bt=m_pStage->m_pEnemyBullet->SharedTemplate();
 	if (m_curPhase==2) {
 		if (!m_curMode) {
@@ -726,7 +726,7 @@ void CBossStageEx::StepGengetsu()
 		if (m_curMode>=0) GengetsuPattern();
 		else {
 			if (f==1) {
-				m_targetX=(m_nModeChange&1)?std::clamp(m_pStage->m_pChara->GetCurX(),float(px(32)),float(px(352)))
+				m_targetX=(m_nModeChange&1)?std::clamp(m_pStage->AimPlayer()->GetCurX(),float(px(32)),float(px(352)))
 					:float(px(64)+original::Random()%px(256));
 				m_velX=int(m_targetX-m_curX)/64;
 			}

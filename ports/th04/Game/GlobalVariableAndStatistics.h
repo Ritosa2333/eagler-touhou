@@ -101,6 +101,7 @@ public:
 
 	//changeable during game
 	int m_nCurLife;
+	int coopLives[3]{};
 	int m_nCurBomb;
 	int m_curPower;
 	int m_powerOverflowLevel;

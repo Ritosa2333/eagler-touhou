@@ -159,6 +159,7 @@ protected:
 		CChara *player = nullptr;
 		CCharaBullet *shots = nullptr;
 		int damage = 0;
+		int lives = 0;
 	};
 	Seat m_seats[3];
 	int m_playerCount = 1;
@@ -166,11 +167,20 @@ protected:
 	void StepPlayers();
 public:
 	inline static int localPlayers = 1;
+	inline static int viewSeat = -1;
+	inline static bool splitViews = false;
+	float SeatOpacity(int seat,bool ghost=false) const;
+	void DrawSeats();
 	inline static unsigned short localInput[3]{};
 	int PlayerCount() const { return m_playerCount; }
 	CChara *Player(int i) const { return m_seats[i].player; }
 	int PlayerDamage(int i) const { return m_seats[i].damage; }
 	int BombsLeft() const { return m_nCurBomb; }
+	int& Lives(int seat) { return seat ? m_seats[seat].lives : m_nCurLife; }
+	bool Alive(int seat) const { return !seat ? m_nCurLife>0 : m_seats[seat].lives>0; }
+	bool TeamAlive() const;
+	CChara* AimPlayer() const;
+	bool Continuing() const { return m_bContinueScr; }
 	int HitBossPart(float x, float y, float halfWidth, float halfHeight);
 protected:
 	CEnemyBullet *m_pEnemyBullet;

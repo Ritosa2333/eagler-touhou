@@ -388,6 +388,10 @@ bool MotionPhase(int value,bool redraw) {
  if(!redraw) { phase=value; return false; }
  if(!reusable || !recorded || !moving || value<=phase) return false;
  phase=value;
+ return ReplayView();
+}
+bool ReplayView() {
+ if(!reusable || !recorded) return false;
  drawCalls=submitted=0;
  glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);
  glViewport(0,0,640,surfaceHeight);

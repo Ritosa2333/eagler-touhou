@@ -266,17 +266,19 @@ void CCharaBullet::DrawLaser()
 	const int height=std::clamp(int(m_laserY)>>4,0,368);
 	if (!height) return;
 	auto& res=*m_pStage->m_pStageRes;
-	const auto* rgb=res.m_palette+(8+(m_pStage->m_curFrame&1))*3;
+	const auto* rgb=res.LaserColor(m_owner->m_seat,m_pStage->m_curFrame&1);
 	web::graphics::Motion beam(&m_laserX,m_laserX,0);
 	const int left=((int(m_laserX)>>4)-4)*16;
 	for (int side:{-1,1}) for (int i=0;i<8;i++) if (mask&(0x80u>>i))
 		res.DrawRectangle(float(left+side*OPTION_DISTANCE+i*16),0,16,float(height*16),
-			rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,true,1.0f);
+			rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,true,m_pStage->SeatOpacity(m_owner->m_seat));
 }
 
 void CCharaBullet::DrawBullets()
 {
 	auto& res=*m_pStage->m_pStageRes;
+	const int seat=m_owner->m_seat;
+	const float alpha=m_pStage->SeatOpacity(seat);
 	for (int i=CHARA_BULLET_N_RECORD-1;i>=0;i--) {
 		const auto& shot=m_bullets[i];
 		if (shot.flag==FREE || shot.flag>=REMOVE) continue;
@@ -288,7 +290,7 @@ void CCharaBullet::DrawBullets()
 		web::graphics::Motion projectile(&shot,x,shot.curY);
 		const float drawX=float((int(x)>>4)*16);
 		const float drawY=float((int(shot.curY)>>4)*16);
-		res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(pat),drawX,drawY);
+		res.DrawStageObjectImageColorScaled(res.SeatImage(seat,pat),drawX,drawY,1,1,1,alpha);
 	}
 }
 

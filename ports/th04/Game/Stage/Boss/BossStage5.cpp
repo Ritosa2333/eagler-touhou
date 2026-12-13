@@ -212,8 +212,8 @@ void CBossStage5::LateFlowers()
 		}
 	} else {
 		if (f == 1) {
-			m_angle = original::math::Angle(int(m_pStage->m_pChara->GetCurY() - y),
-			                               int(m_pStage->m_pChara->GetCurX() - m_curX));
+			m_angle = original::math::Angle(int(m_pStage->AimPlayer()->GetCurY() - y),
+			                               int(m_pStage->AimPlayer()->GetCurX() - m_curX));
 			m_pStage->m_pEnemyBullet->SetTemplateAngle(static_cast<unsigned char>(m_angle));
 			m_spread = 66;
 			ENEMY_SHOOT_INFO spread{};

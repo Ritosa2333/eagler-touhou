@@ -123,6 +123,18 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void th04_local_players(int count) {
 	th5w::CStage::localPlayers=count;
 }
+EMSCRIPTEN_KEEPALIVE void th04_view(int seat,int split) {
+	th5w::CStage::viewSeat=seat;
+	th5w::CStage::splitViews=split;
+}
+EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
+	using namespace th5w;
+	if (!game || lastStep || game->m_curSchemeID!=4) return 0;
+	CStage::viewSeat=seat;
+	if (!web::graphics::ReplayView()) return 0;
+	web::graphics::Present();
+	return 1;
+}
 EMSCRIPTEN_KEEPALIVE void th04_local_input(int second, int third) {
 	th5w::CStage::localInput[1]=second;
 	th5w::CStage::localInput[2]=third;
@@ -139,6 +151,8 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 3: return stage->BombsLeft();
 	case 4: return player->GetPower();
 	case 5: return player->GetNextLifeComeTimeLeft();
+	case 6: return stage->Lives(seat);
+	case 7: return stage->Continuing();
 	default: return -1;
 	}
 }
@@ -154,8 +168,8 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
     lastStep = practice::AdvancedOpen() ? 0 : game->m_pCurScheme->Step();
     if (render) {
         const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
-        web::graphics::BeginMotion(stage && !lastStep && CGame::GVar().m_options.smoothMotion &&
-            !practice::AdvancedOpen() && stage->MotionAllowed());
+        web::graphics::BeginMotion(stage && !lastStep && (CStage::splitViews ||
+            (CGame::GVar().m_options.smoothMotion && !practice::AdvancedOpen() && stage->MotionAllowed())));
         game->m_pCurScheme->Draw();
         practice::DrawStatus();
         practice::EndFrame();
