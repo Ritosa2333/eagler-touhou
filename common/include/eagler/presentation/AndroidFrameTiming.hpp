@@ -36,14 +36,22 @@ public:
               const EGLnsecsANDROID* values,bool limit60) {
         constexpr EGLnsecsANDROID tick=(1000000000LL+59)/60;
         const auto period=values[1];
+        // High refresh is a preference. Use the current surface cadence for simulation.
+        const bool active=!full && SwapFrameDeadline::Follows60Hz(1.e9/double(period));
+        const bool entering60=adaptive && active && !follow_swap && last_period_>0;
+        if((adaptive||full) && (!last_period_ || std::abs(period-last_period_)>period/32 ||
+                                now-last_deadline_>2*period)) {
+            Reset();
+            render_budget_=tick;
+            SDL_Log("Android pacing: period_ns=%lld adaptive=%d", (long long)period, adaptive);
+        }
+        last_period_=period;
+        if(active!=follow_swap) {
+            SDL_Log("Swap tick: %s, period_ns=%lld",active?"on":"off",(long long)period);
+            swap_deadline_={};
+            follow_swap=active;
+        }
         if(!adaptive&&!full) {
-            // A high-refresh request can still land on a 60 Hz compositor.
-            const bool active=SwapFrameDeadline::Follows60Hz(1.e9/double(period));
-            if(active!=follow_swap) {
-                SDL_Log("Swap tick: %s, period_ns=%lld",active?"on":"off",(long long)period);
-                swap_deadline_={};
-                follow_swap=active;
-            }
             if(follow_swap) {
                 last_deadline_=0;
                 if(const auto delay=swap_deadline_.DelayFor60Hz(now))SDL_DelayPrecise(delay);
@@ -70,16 +78,13 @@ public:
             last_deadline_=deadline;
             return;
         }
-        if(!last_period_ || std::abs(period-last_period_)>period/32 || now-last_deadline_>2*period){
-            Reset();
-            render_budget_=tick;
-            SDL_Log("Android pacing: period_ns=%lld adaptive=%d", (long long)period, adaptive);
-        }
-        last_period_=period;
         if(adaptive)ReadRenderBudget(display,surface,now,period);
         const auto margin=adaptive ? std::clamp<EGLnsecsANDROID>(render_budget_+tick/5,tick/2,tick) : tick;
         auto deadline=values[0];
-        while(deadline<last_deadline_+period/2 || deadline-margin<now-period)deadline+=period;
+        // At a rate change the first reported slot can overlap the previous
+        // high-refresh frame. Start on the new schedule, then tolerate late wakes.
+        const auto earliest=entering60 ? now : now-period;
+        while(deadline<last_deadline_+period/2 || deadline-margin<earliest)deadline+=period;
         // Do not skip a slot on an isolated miss. Recover if the compositor
         // consistently latches one slot late after startup.
         if(late_latches_>=6 && !adjusted_ && deadline-last_deadline_<period*3/2 &&
@@ -89,8 +94,8 @@ public:
             late_latches_=0;
             render_samples_={};
         }
-        // A changing work allowance must not shift the game clock at 60 Hz.
-        if(limit60 && std::abs(1.e9/double(period)-60.)<=.060) {
+        // Direct front-buffer rendering has no synchronized swap to advance the game.
+        if(full && limit60 && std::abs(1.e9/double(period)-60.)<=.060) {
             const auto elapsed=deadline-last_deadline_;
             if(!logic_ms_||elapsed>2*period||elapsed<period/2)logic_ms_=double(SDL_GetTicksNS())/1.e6;
             else logic_ms_+=std::round(double(elapsed)/double(period))*(1000./60.);
