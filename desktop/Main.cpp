@@ -171,7 +171,7 @@ int run(const Options& options) {
         SDL_Quit();
         return 1;
     }
-    if(auto* renderer=touhou::sdl::current())renderer->display_timing.SetEnabled(!options.uncapped);
+    if(auto* renderer=touhou::sdl::current())renderer->display_timing.SetEnabled(!options.uncapped,/*limit60=*/true);
 #endif
     SDL_Log("th15 render size: %ux%u",640*options.scale,480*options.scale);
 #endif
