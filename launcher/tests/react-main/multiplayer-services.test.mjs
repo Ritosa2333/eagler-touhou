@@ -26,6 +26,7 @@ before(async () => {
       contents: `
     export {createLobbyDirectory,directoryRoomCanEnter} from './app/services/lobby-directory.ts';
     export {createMultiplayerRoom} from './app/services/multiplayer-room.ts';
+    export {roomHandoffSocket} from './app/services/room-handoff-socket.ts';
     export {AccountRequestError} from './app/services/account-client.ts';
     export {createRoomPreparation} from './app/services/room-preparation.ts';
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
@@ -2336,4 +2337,51 @@ test('existing local nickname migrates only after the moderation handshake witho
   assert.deepEqual(socket.sent.at(-1), { type: 'set-name', name: 'Alice Wonder' });
   assert.equal(f.service.getSnapshot().nickname.status, 'reviewing');
   f.service.dispose();
+});
+
+test('roomHandoffSocket ignores invalid or stale frames, rejects duplicate transfers, and restores lobby safely', async () => {
+  const initial = new Socket('wss://relay.invalid/socket?room=1234&lobby=1&member=m1');
+  const lobbySockets = [], gameSockets = [], received = [], closes = [];
+  const handoff = owner.roomHandoffSocket(initial, initial.url, url => {
+    const s = new Socket(url); lobbySockets.push(s); return s;
+  });
+  handoff.socket.addEventListener('message', event => received.push(event.data));
+  handoff.socket.addEventListener('close', event => closes.push(event));
+  initial.open();
+  initial.emit('message', { data: '{bad json' });
+  initial.emit('message', { data: 'null' });
+  initial.emit('message', { data: '[]' });
+  initial.message({ type: 'state', roomHandoff: 1 });
+  assert.equal(received.length, 3, 'malformed JSON is dropped while non-handoff JSON values pass through');
+
+  const first = handoff.toGame(7, url => { const s = new Socket(url); gameSockets.push(s); return s; });
+  assert.equal(await handoff.toGame(7, () => { throw Error('duplicate transfer'); }), false);
+  initial.message({ type: 'room-handoff-ready', owner: 'game', serial: 7, ticket: 'short', expiresAt: Date.now() + 5000 });
+  initial.message({ type: 'room-handoff-ready', owner: 'game', serial: 7, ticket: 'a'.repeat(43), expiresAt: 'not-a-number' });
+  initial.message({ type: 'room-handoff-ready', owner: 'game', serial: 7, ticket: 'a'.repeat(43), expiresAt: Date.now() - 10 });
+  assert.equal(gameSockets.length, 0, 'invalid or expired ready offers are ignored');
+
+  initial.message({ type: 'room-handoff-ready', owner: 'game', serial: 7, ticket: 'a'.repeat(43), expiresAt: Date.now() + 5000 });
+  assert.equal(gameSockets.length, 1);
+  const game = gameSockets[0];
+  game.open();
+  game.message({ type: 'chat', text: 'buffered-before-result' });
+  game.message({ type: 'room-handoff-result', ok: true, owner: 'game', serial: 7 });
+  assert.equal(await first, true);
+  assert.equal(await handoff.toGame(7, () => { throw Error('already game owner'); }), true);
+  assert.ok(received.at(-1).includes('buffered-before-result'));
+
+  const beforeStale = received.length;
+  initial.message({ type: 'chat', text: 'stale-lobby-message' });
+  initial.close(1006);
+  assert.equal(received.length, beforeStale, 'stale lobby socket messages are ignored after handoff');
+  assert.equal(closes.length, 0, 'stale lobby socket close does not close active game transport');
+
+  const back = handoff.toLobby(7);
+  game.message({ type: 'room-handoff-ready', owner: 'lobby', serial: 7, ticket: 'b'.repeat(43), expiresAt: Date.now() + 5000 });
+  const lobby = lobbySockets[0];
+  lobby.open();
+  lobby.message({ type: 'room-handoff-result', ok: true, owner: 'lobby', serial: 7 });
+  assert.equal(await back, true);
+  handoff.socket.close(1000, 'done');
 });

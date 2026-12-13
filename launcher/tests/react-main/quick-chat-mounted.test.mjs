@@ -1332,3 +1332,32 @@ test('room settings replace a favorite and gameplay uses the same slot', async (
   assert.equal(calls.at(-1)[1].phrase, 'you-first');
   env.window.localStorage.removeItem('eagler.quick-chat.slots.v1');
 });
+
+test('runtimeHud takeover cancels active fade and returning re-attaches expiry and picker focus', async () => {
+  const native = animations();
+  try {
+    const { model, clock } = fixture();
+    await mount(model, { strict: true });
+    await act(() => model.receive(message()));
+    await act(() => clock.tick(10000));
+    const firstFade = native.records.find(expiryAnimation);
+    assert.ok(firstFade);
+
+    await act(() => model.update({ ...context(), runtimeHud: true }));
+    assert.equal(firstFade.cancelled, true);
+    assert.equal(env.document.querySelector('.mp-quick-chat'), null);
+
+    await act(() => model.openComposer());
+    await act(() => model.update({ ...context(), runtimeHud: false }));
+    assert.equal(env.document.activeElement, query('.mp-quick-chat-picker'));
+
+    await act(() => model.receive(message({ phrase: 'thanks' })));
+    await act(() => clock.tick(10000));
+    const resumedFade = native.records.findLast(expiryAnimation);
+    assert.ok(resumedFade && resumedFade !== firstFade);
+    await act(() => resumedFade.finish());
+    assert.equal(query('.mp-quick-chat-log').children.length, 0);
+  } finally {
+    native.restore();
+  }
+});

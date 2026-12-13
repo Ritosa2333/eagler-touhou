@@ -527,6 +527,11 @@ for (const product of ['th02mp', 'th04mp']) test(`${product} challenge settings 
  assert.equal(n('#mpPc98InitialSpares').disabled,true);assert.equal(n('#mpPc98InitialBombs').disabled,true);
  assert.equal(n('#mpRoomChallengeToggle').getAttribute('aria-checked'),'true');
  await f.receive({challengeMode:false});assert.equal(n('#mpPc98InitialSpares').disabled,false);assert.equal(n('#mpPc98InitialBombs').disabled,false);
+ const sparesOptions = all('#mpPc98InitialSpares option').map(option => Number(option.value));
+ const bombsOptions = all('#mpPc98InitialBombs option').map(option => Number(option.value));
+ assert.equal(sparesOptions[0], 0);
+ assert.equal(bombsOptions[0], 0);
+ assert.ok(sparesOptions.at(-1) > 0 && bombsOptions.at(-1) > 0);
 });
 
 test('Ready/start gates use synchronized occupied seats and check-game calls real preparation/runtime port', async () => {
