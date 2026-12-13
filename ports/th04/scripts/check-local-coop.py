@@ -80,6 +80,48 @@ def check(browser, count):
         }''')
         assert remaining['dialog'] or remaining['frame']>=7030, remaining
         assert max(remaining['counts'],default=0)<=count, remaining
+        if count==1:
+            page.close()
+            return
+        variants = page.evaluate('''count=>{
+            const m=th04.m;
+            const read=(s,k)=>m._th04_local_state(s,k);
+            const cases=[];
+            for(const [label,dx,dy,late] of [
+                ['spawn',0,0,0], ['left',-11,0,0], ['right',15,0,0],
+                ['far',28,8,0], ['top',-16,-42,0], ['diagonal',6,-16,0],
+                ['dodge',0,0,8]
+            ]){
+                if(!m._th04_launch_practice(1,0,0,2,0)) throw Error('Practice launch');
+                const hits=Array(count).fill(null);
+                let positions, lives, shots;
+                for(let t=0;t<300;t++){
+                    const x=t<Math.abs(dx)?Math.sign(dx):(t>=130 && t<130+late?1:0);
+                    const y=t<Math.abs(dy)?Math.sign(dy):0;
+                    const keys=(x<0?4:x>0?8:0)|(y<0?1:y>0?2:0);
+                    m._th05_key(37,+(x<0)); m._th05_key(39,+(x>0));
+                    m._th05_key(38,+(y<0)); m._th05_key(40,+(y>0));
+                    m._th04_local_input(keys,keys);
+                    if(!m._th05_tick(0)) throw Error('Impact tick');
+                    const frame=read(0,12);
+                    if(frame===6957) {
+                        positions=hits.map((_,s)=>[read(s,0),read(s,1)]);
+                        lives=hits.map((_,s)=>read(s,6));
+                        shots=[14,15,16,17].map(k=>read(0,k)).filter(a=>a>=0);
+                    }
+                    for(let s=0;s<count;s++) if(!hits[s] && read(s,5)>0) hits[s]=frame;
+                    if(frame>=7120)break;
+                }
+                cases.push({label,positions,shots,hits,lost:lives.map((v,s)=>v-read(s,6))});
+            }
+            return cases;
+        }''',count)
+        for case in variants:
+            expected = 0 if case['label']=='dodge' else 1
+            assert len(case['shots'])==count, case
+            assert [int(frame is not None) for frame in case['hits']]==[expected]*count, case
+            assert case['lost']==[expected]*count, case
+            print(count, case['label'], case['hits'])
         page.close()
         return
     if page.evaluate('th04.m._th05_scene()') == 1:

@@ -706,8 +706,9 @@ void CEnemy::Step()
 								if (!m_pStage->Targetable(seat)) continue;
 								auto shot=shootInfo;
 								shot.shootType=EST00_SINGLE;
-								shot.shootAngle=m_pStage->Player(seat)->AngleToChara(shot.shootOrigX,shot.shootOrigY,true);
-								m_pStage->m_pEnemyBullet->Shoot(&shot);
+								auto* target=m_pStage->Player(seat);
+								shot.shootAngle=target->AngleToChara(shot.shootOrigX,shot.shootOrigY,true);
+								m_pStage->m_pEnemyBullet->Shoot(&shot,false,true,target);
 							}
 						} else m_pStage->m_pEnemyBullet->Shoot(&shootInfo);
 					}

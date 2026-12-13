@@ -389,7 +389,7 @@ void CEnemyBullet::RestoreTemplate(const ENEMY_SHOOT_INFO& info)
 	SyncSharedTemplate(info);
 }
 
-void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bAdjustSpeed)
+void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bAdjustSpeed,CChara* preciseTarget)
 {
 	RememberSpreadAngle(*shootInfo);
 	SyncSharedTemplate(*shootInfo);
@@ -515,6 +515,17 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 		m_bullets[freeRecIdx[i]].age=0;
 		m_bullets[freeRecIdx[i]].bulletType=shootInfo->shootType;
 		m_bullets[freeRecIdx[i]].fixedPoint=originalPattern;
+		auto& bullet=m_bullets[freeRecIdx[i]];
+		bullet.aimX=bullet.aimY=0;
+		if (preciseTarget) {
+			const float dx=preciseTarget->GetCurX()-bullet.curX;
+			const float dy=preciseTarget->GetCurY()-bullet.curY;
+			const float distance=std::sqrt(dx*dx+dy*dy);
+			if (distance>0) {
+				bullet.aimX=dx/distance;
+				bullet.aimY=dy/distance;
+			}
+		}
 	}
 
 	if (bSpecialBullet && shootInfo->bulletMoveType!=0 &&

@@ -67,6 +67,8 @@ typedef struct strENEMY_BULLET{
 	float totalDistanceTravelled;
 	unsigned char specialMoveVar;			//this field is new, PC98 ver uses a global var to store it
 	bool fixedPoint;
+	// Kurumi's co-op volley keeps the launch direction through the speed ramp.
+	float aimX,aimY;
 }ENEMY_BULLET;
 
 typedef struct strENEMY_SHOOT_INFO{
@@ -91,6 +93,7 @@ typedef struct strENEMY_SHOOT_INFO{
 }ENEMY_SHOOT_INFO;
 
 class CStage;
+class CChara;
 
 class CEnemyBullet
 {
@@ -159,13 +162,19 @@ public:
 
 	__forceinline void UpdateVelXYFromSpeedAngle(int recordIdx)
 	{
+		auto& bullet=m_bullets[recordIdx];
+		if (bullet.aimX!=0 || bullet.aimY!=0) {
+			bullet.velX=bullet.aimX*bullet.curSpeed;
+			bullet.velY=bullet.aimY*bullet.curSpeed;
+			return;
+		}
 		if(m_bullets[recordIdx].fixedPoint||original::MotionEnabled()){auto& b=m_bullets[recordIdx];b.curAngle=float(int(b.curAngle)&255);b.curSpeed=float(int(b.curSpeed)&255);b.velX=float(original::math::X(int(b.curAngle),int(b.curSpeed)));b.velY=float(original::math::Y(int(b.curAngle),int(b.curSpeed)));return;}
 		m_bullets[recordIdx].velX=(float)cos(m_bullets[recordIdx].curAngle/256.0*2*PI)*m_bullets[recordIdx].curSpeed;
 		m_bullets[recordIdx].velY=(float)sin(m_bullets[recordIdx].curAngle/256.0*2*PI)*m_bullets[recordIdx].curSpeed;
 
 	}
 public:
-	void Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet=false,bool bAdjustSpeed=true);
+	void Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet=false,bool bAdjustSpeed=true,CChara* preciseTarget=nullptr);
 
 public:
 	CEnemyBullet(CStage *pStage);
