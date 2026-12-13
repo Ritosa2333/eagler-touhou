@@ -320,7 +320,10 @@ void NetplayRuntime::NoteInputStarved() {
 
 bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_input) {
 #ifdef TH13_NATIVE_ROOM
-    if (configured_ && !local_simulation_) transport_.Pump();
+    if (configured_ && !local_simulation_) {
+        transport_.SetAdaptiveRouteActive(!spectator_ && world_ready && expects_input);
+        transport_.Pump();
+    }
 #endif
     if (!configured_) return true;
     if (digest_mismatch_ || transport_lost_) return false;
@@ -354,6 +357,7 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_i
 bool NetplayRuntime::PumpTerminal(std::uint64_t now_ms) {
     if (!configured_ || local_simulation_ || spectator_) return true;
 #ifdef TH13_NATIVE_ROOM
+    transport_.SetAdaptiveRouteActive(false);
     transport_.Pump();
 #endif
     const auto terminal = core_.LastSimulatedFrame();
