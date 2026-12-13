@@ -331,7 +331,7 @@ bool Renderer::commit(){
     bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);
     bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);
     glDisable(GL_SCISSOR_TEST);
-#ifdef EAGLER_NATIVE_TOUCH
+#ifndef __EMSCRIPTEN__
     const auto viewport=eagler::presentation::SdlGameViewport(window);
     const int top=viewport.drawableHeight-viewport.y;
     if(viewport.x!=0||viewport.y!=0||viewport.width!=viewport.drawableWidth||viewport.height!=viewport.drawableHeight){
@@ -339,8 +339,10 @@ bool Renderer::commit(){
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glClearBufferfv(GL_COLOR,0,black);
     }
-    glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+    glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
+#ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Render(window);
+#endif
     drawState=DrawStateCache{};
 #else
     glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
