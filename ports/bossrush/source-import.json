@@ -84,8 +84,8 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 96330,
-      "sha256": "0dd0cfba47a9e65c34567bbfd4d1a060121aa76924af9a8e5fa2f18222020aa8"
+      "bytes": 97923,
+      "sha256": "93e82574458f9394048c8d1e6a2e71568dc6bfb43dc8b53142e25651f0754777"
     },
     {
       "path": "src/netcode.mjs",

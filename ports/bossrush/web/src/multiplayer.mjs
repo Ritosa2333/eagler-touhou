@@ -37,6 +37,10 @@ import { AdonisPhase, encodeAdonisPhaseSample, decodeAdonisPhaseSample } from '.
 
 const KEY_NAMES = Object.keys(KEY_BIT);
 
+// 与 multiplayer.lua 的 DIGEST_KEEP（multiplayer.lua:1125）保持一致的摘要保留窗口。
+// Lua 对端摘要表按此值环形裁剪；JS 镜像也必须同界，否则整局线性增长。
+const DIGEST_KEEP = 320;
+
 /** 把 JS 值安全写成 Lua 字面量（只支持简单类型，避免把任意 JSON 拼进源码） */
 function luaValue(v) {
   if (v === null || v === undefined) return 'nil';
@@ -160,6 +164,9 @@ export class BROMultiplayer {
     // InputBuffer/InputClock 按此容量分配；Lua 侧 _G.BRO_MAX_PLAYERS 恒为 4（本体上限）。
     this.maxPlayers = Number(opts.maxPlayers) > 0 ? (Number(opts.maxPlayers) | 0) : 2;
     this.net = null;
+    // Round33：RTT survey 的 generation 令牌。reset()/新 survey 会 +1，
+    // 让在途 survey 的晚到报告（旧 session 契约）无法回写新会话。
+    this._surveyGen = 0;
     // 3T：>2 人时 this.net 指向 NetMesh（接口与 NetPeer 同形），1v1 不动。
     this.mesh = null;
     this.meshFactory = opts.meshFactory || null;     // 单测注入假 mesh
@@ -580,6 +587,8 @@ export class BROMultiplayer {
     this._divergenceRecovery = { seen: 0, converged: 0, unresolved: 0, lastFrame: -1 };
     this._fullReplay = { runs: 0, frames: 0, lastFrame: -1, lastConverged: null, lastMs: 0 };
     this._startVars = null;
+    // Round33：reset 使在途 survey 作废——晚到的旧报告凭 gen 被 beginRouteSurvey 拦下。
+    this._surveyGen++;
     this.routeSurvey = { active: false, startedAt: null, finishedAt: null, progress: null, lastReport: null };
     this._routeMonitorArmed = false;
     if (this.net && typeof this.net.cancelRouteSurvey === 'function') this.net.cancelRouteSurvey();
@@ -1566,6 +1575,10 @@ export class BROMultiplayer {
    * 返回 survey 报告（或 null：连接未就绪）。
    */
   async beginRouteSurvey(opts = {}) {
+    // Round33：每次发起 survey 都推进 generation；reset() 也会 +1。
+    // 在途的旧 survey 晚到时凭 gen 判定为陈旧，直接返回 null（不写回、不 emit、
+    // 不折算 D/P），避免 rematch 复用同一 multi 时用旧 session 契约污染新会话。
+    const gen = ++this._surveyGen;
     this.routeSurvey = {
       active: true, startedAt: Date.now(), progress: null,
       lastReport: this.routeSurvey ? this.routeSurvey.lastReport : null,
@@ -1582,10 +1595,14 @@ export class BROMultiplayer {
       count: opts.count, intervalMs: opts.intervalMs, timeoutMs: opts.timeoutMs,
       selectorOpts: opts.selectorOpts,
       onProgress: (done, total, metrics, rtt, player) => {
+        if (gen !== this._surveyGen) return; // 陈旧 survey 的进度也不写回
         this.routeSurvey.progress = { done, total, metrics, rtt, player };
         this.emit('route-survey', { status: 'progress', done, total, metrics, rtt, player });
       },
     });
+    // await 返回后先校验令牌：reset()/新 survey 已把本次作废时，
+    // 绝不能让旧报告落到新会话的 routeSurvey / D-P 提交上。
+    if (gen !== this._surveyGen) return null;
     this.routeSurvey.active = false;
     this.routeSurvey.finishedAt = Date.now();
     this.routeSurvey.lastReport = report;
@@ -1988,6 +2005,14 @@ export class BROMultiplayer {
         const h = hash >>> 0;
         this.call('BRO_net_peer_digest', f, h);
         this._remoteDigests.set(f, h);
+        // 与 Lua 对端摘要表同界（DIGEST_KEEP=320，multiplayer.lua:1226）：
+        // 旧帧已被 Lua 环形淘汰，镜像里再留既无用又让 Map 整局线性增长。
+        if (this._remoteDigests.size > DIGEST_KEEP) {
+          const cutoff = f - DIGEST_KEEP;
+          for (const k of this._remoteDigests.keys()) {
+            if (k <= cutoff) this._remoteDigests.delete(k);
+          }
+        }
         this.emit('digest', { frame: f, player: who, hash: h, objCount });
         // 本地手感优先（对齐 eagler 输入确认前沿）：DIGEST 只做「远端状态检测」，
         // 默认绝不因分叉触发本地回滚。reactToDivergence 关闭时连回滚队列都不入，
