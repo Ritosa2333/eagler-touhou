@@ -4,7 +4,6 @@
 #include "../../portable/GameText.hpp"
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "Chara/Chara.h"
-#include "Item/Item.h"
 #include "Boss/BossStage4.h"
 #include "Boss/BossStage6.h"
 #include <algorithm>
@@ -59,20 +58,23 @@ void CStage::DrawCoopHud() {
         const int y=166+i*pitch;
         const auto color=colors[i];
         Print(448,y,"P"+to_string(i+1),color,false);
-        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(468,y);
+        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(464,y);
         if(Alive(i)) {
-            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_1UP))->Draw(488,y);
-            Right(520,y,to_string(Lives(i)-1),white,false);
-            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_BOMB))->Draw(536,y);
-            Right(576,y,to_string(Bombs(i)),white,false);
+            CTh5ExtFont::DrawExtChar(0xd4,480,y,1,1,1);
+            m_pStageRes->DrawNumber(496,y,Lives(i)-1,2,false,true,1,1,1);
+            CTh5ExtFont::DrawExtChar(0xd3,528,y,1,1,1);
+            m_pStageRes->DrawNumber(544,y,Bombs(i),2,false,true,1,1,1);
         } else {
             Print(496,y,"GHOST",muted,false);
         }
         const int power=Player(i)->GetPower();
-        if(practice::Options().numericPower) {
-            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_POWER))->Draw(448,y+16);
-            Right(576,y+16,to_string(power)+"/128",white,false);
-        } else m_pStageRes->DrawGauge(power,128,448,y+16,color.r,color.g,color.b);
+        // Leave seven 6px cells for the widest value, 128/128.
+        constexpr int gaugeWidth=80, maxPower=128;
+        const int fill=(power*gaugeWidth+maxPower/2)/maxPower;
+        CCommonFunctionGraphic::DrawRectangle(448,y+20,529,y+27,.31f,.31f,.31f);
+        CCommonFunctionGraphic::DrawRectangle(449,y+21,528,y+26,.125f,.125f,.125f);
+        if(fill) CCommonFunctionGraphic::DrawRectangle(449,y+21,448+fill,y+26,color.r,color.g,color.b);
+        Right(576,y+18,to_string(power)+"/128",muted);
         if(m_seats[i].rescue.presses)
             Right(605,y,to_string(m_seats[i].rescue.presses)+"/5",color);
     }
