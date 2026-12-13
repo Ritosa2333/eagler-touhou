@@ -65,7 +65,7 @@ class _GameDataImportDialogState extends State<GameDataImportDialog> {
       setState(
         () => _error = switch (error.reason) {
           DataImportError.filename => strings.importPackageIncorrectName(
-            widget.game.data!.name,
+            [widget.game.data!.name, ...widget.game.dataAliases].join(' / '),
           ),
           DataImportError.size => strings.importPackageSizeMismatch,
           DataImportError.checksum => strings.importPackageDigestMismatch,

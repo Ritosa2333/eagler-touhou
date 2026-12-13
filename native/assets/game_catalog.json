@@ -408,7 +408,10 @@
     "data": {
       "name": "th08.data",
       "bytes": 46838025,
-      "sha256": "9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb"
+      "sha256": "9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb",
+      "aliases": [
+        "th08.dat"
+      ]
     },
     "files": {
       "score": "score.dat",
@@ -518,7 +521,10 @@
     "data": {
       "name": "th09.data",
       "bytes": 88180006,
-      "sha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0"
+      "sha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0",
+      "aliases": [
+        "th09.dat"
+      ]
     },
     "files": {
       "score": "score.dat",
@@ -633,7 +639,11 @@
     "data": {
       "name": "th10.data",
       "bytes": 27696219,
-      "sha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea"
+      "sha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+      "aliases": [
+        "th10.dat",
+        "th101.dat"
+      ]
     },
     "files": {
       "score": "scoreth10.dat",

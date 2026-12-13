@@ -15,10 +15,14 @@ test('native games use the common room dependencies and allow disabling WebRTC',
   }
 });
 
-test('native imports use the declared retail identity when Web ships a container', () => {
+test('native imports follow declared retail names and separate archive identities', () => {
   const catalog = JSON.parse(read('native/assets/game_catalog.json'));
   for (const {id, data} of catalog) {
-    const archive = PRODUCT_GAMES[id].package?.nativeArchive;
+    const policy = PRODUCT_GAMES[id].package;
+    const aliases = (policy.rawDataImport?.fileNames ?? []).filter(
+      name => name.toLowerCase() !== data.name.toLowerCase());
+    assert.deepEqual(data.aliases ?? [], aliases, id);
+    const archive = policy.nativeArchive;
     if (!archive) continue;
     assert.deepEqual(data, {
       name: archive.path.split('/').at(-1),

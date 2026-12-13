@@ -43,6 +43,8 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const music=[];
   const {path,bytes,sha256}=game.package.nativeArchive??published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};
+  const aliases=game.package.rawDataImport?.fileNames.filter(name=>name.toLowerCase()!==data.name.toLowerCase());
+  if (aliases?.length) data.aliases=aliases;
   if (published.music?.ogg?.files?.length) {
     music.push('ogg-stream','ogg-full');
     if (game.musicRuntime?.sources?.includes('akyu')) music.push('ogg-akyu');

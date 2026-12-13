@@ -114,7 +114,9 @@ class GameResources {
     }
     final name = source.name.toLowerCase();
     final zipped = name.endsWith('.zip');
-    if (!zipped && name != data.name.toLowerCase()) {
+    if (!zipped &&
+        name != data.name.toLowerCase() &&
+        !game.dataAliases.any((alias) => alias.toLowerCase() == name)) {
       throw const GameDataImportException(DataImportError.filename);
     }
     final declaredLength = await source.length();

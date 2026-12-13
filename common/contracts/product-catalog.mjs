@@ -566,6 +566,7 @@ export const PRODUCT_GAMES = Object.freeze({
         dataProvider: "retail-memory",
         package: Object.freeze({
             dataFileId: "game-data", dataTarget: "/th10.data",
+            rawDataImport: Object.freeze({ fileNames: Object.freeze(["th10.dat", "th101.dat"]) }),
             musicSourceDirectories: Object.freeze({ ogg: "bgm-ogg" }),
             musicMounts: Object.freeze({ ogg: "/bgm-ogg" }),
         }),

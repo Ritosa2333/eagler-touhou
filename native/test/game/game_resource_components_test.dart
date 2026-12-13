@@ -150,6 +150,52 @@ void main() {
     resources = GameResources(appDirectory: () async => root);
   });
 
+  test('Declared retail names share one verified archive and preserve it on failure', () async {
+    final catalog =
+        jsonDecode(File('assets/game_catalog.json').readAsStringSync()) as List;
+    for (final id in ['th08', 'th09', 'th10']) {
+      final row = catalog.singleWhere((entry) => entry['id'] == id) as Map;
+      final game = Game.fromJson({
+        ...row.cast<String, dynamic>(),
+        'data': {
+          ...row['data'] as Map,
+          'bytes': _data.length,
+          'sha256': _hash(_data),
+        },
+      });
+      Future<File> add(String name, Uint8List bytes) =>
+          resources.importData(game, _input(name, bytes), progress: (_) {});
+      final file = await add('$id.dat', _data);
+      expect(file.uri.pathSegments.last, '$id.data');
+      expect((await add('$id.data', _data)).path, file.path);
+      if (id == 'th10') {
+        expect((await add('TH101.DAT', _data)).path, file.path);
+      }
+      for (final (name, bytes, reason) in [
+        ('wrong.dat', _data, DataImportError.filename),
+        ('../$id.dat', _data, DataImportError.filename),
+        ('$id.dat', Uint8List(5), DataImportError.size),
+        (
+          id == 'th10' ? 'th101.dat' : '$id.dat',
+          Uint8List(4),
+          DataImportError.checksum,
+        ),
+      ]) {
+        await expectLater(
+          add(name, bytes),
+          throwsA(
+            isA<GameDataImportException>().having(
+              (e) => e.reason,
+              'reason',
+              reason,
+            ),
+          ),
+        );
+        expect(await file.readAsBytes(), _data);
+      }
+    }
+  });
+
   test('Desktop mounts selected components and drops stale or mismatched paths', () async {
     final file = await import('release.zip', _release());
     final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');

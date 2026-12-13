@@ -227,6 +227,7 @@ class Game {
     this.shortTitle = '',
     this.multiplayerRules,
     this.data,
+    this.dataAliases = const [],
     this.packageMaxBytes = 256 * 1024 * 1024,
     this.files,
     this.settings = const GameSettingsCatalog(),
@@ -254,6 +255,7 @@ class Game {
       bytes: row['data']['bytes'] as int,
       sha256: row['data']['sha256'] as String,
     ),
+    dataAliases: (row['data']['aliases'] as List?)?.cast<String>() ?? const [],
     packageMaxBytes: row['packageMaxBytes'] as int? ?? 256 * 1024 * 1024,
     files: GameFilesCatalog.fromJson(row['files'] as Map<String, dynamic>),
     settings: GameSettingsCatalog.fromJson(
@@ -274,6 +276,7 @@ class Game {
 
   String get multiplayerProduct => multiplayerRules?.product ?? '${id}mp';
   final GameData? data;
+  final List<String> dataAliases;
   final int packageMaxBytes;
   final GameFilesCatalog? files;
   final GameSettingsCatalog settings;
