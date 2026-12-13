@@ -8,11 +8,11 @@
     },
     "th09": {
       "game": "th09", "target": "th09", "room": "optional",
-      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true }
+      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true }
     },
     "th10": {
       "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
-      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "inputLatency": true, "oggFull": true,
+      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "inputLatency": true, "oggFull": true, "desktopTouch": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th10mp": {

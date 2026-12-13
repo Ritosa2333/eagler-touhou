@@ -571,7 +571,8 @@
           "flags": [
             "hitbox",
             "vsync",
-            "pixelPerfect"
+            "pixelPerfect",
+            "desktopTouch"
           ]
         },
         "multiplayer": {
@@ -580,7 +581,8 @@
           "flags": [
             "hitbox",
             "vsync",
-            "pixelPerfect"
+            "pixelPerfect",
+            "desktopTouch"
           ]
         }
       },
@@ -701,7 +703,8 @@
             "vsync",
             "pixelPerfect",
             "inputLatency",
-            "oggFull"
+            "oggFull",
+            "desktopTouch"
           ],
           "replayTiming": "uncapped"
         },
