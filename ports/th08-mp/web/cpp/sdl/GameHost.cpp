@@ -4,7 +4,10 @@
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
 #include "../platform/MonotonicClock.hpp"
@@ -202,6 +205,8 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
         SDL_ResetKeyboard();
         for(auto& key:keyboard_map)key.pressed=false;
     }
+    eagler::input::Keyboard().Handle(event);
+    eagler::input::Gamepads().Handle(event);
 #ifdef TH08_NATIVE_ROOM
     if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&runtime->app.session.netplay.Spectator()){
         if(event.key.scancode==SDL_SCANCODE_ESCAPE){desktop::request_room_return();continue;}
@@ -228,11 +233,11 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     ThpracUi::process_event(event);
     if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-    if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
+    if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!eagler::input::ClaimGamepad(event.gdevice.which)&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}
     }
     auto* keys=runtime->keyboard_state();std::memset(keys,0,256);
-    const bool* physical=th08_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    const bool* physical=eagler::input::GameplayKeys(th08_browser_keyboard());
     for(auto& key:keyboard_map){
         bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
 #ifndef __EMSCRIPTEN__
@@ -243,7 +248,7 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
         keys[key.vk]=128;
         if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=128;
     }
-    const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
+    const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
     if(mappedPad<0&&gamepad&&SDL_GamepadConnected(gamepad)){u8 buttons[128]{};for(size_t i=0;i<sizeof(gamepad_slots)/sizeof(*gamepad_slots);++i)buttons[i]=SDL_GetGamepadButton(gamepad,gamepad_slots[i])?128:0;
         int x=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTX),y=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTY);
         const int dx=int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_RIGHT))-int(SDL_GetGamepadButton(gamepad,SDL_GAMEPAD_BUTTON_DPAD_LEFT));
@@ -619,7 +624,7 @@ EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)r
     audit_timing_next=audit_timing_count=0;std::fill(std::begin(audit_phase_profile),std::end(audit_phase_profile),0.0);
 #endif
     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
-    SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);if(count)gamepad=SDL_OpenGamepad(ids[0]);SDL_free(ids);return runtime.get();}
+    SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;++i)if(!eagler::input::ClaimGamepad(ids[i])&&!gamepad)gamepad=SDL_OpenGamepad(ids[i]);SDL_free(ids);return runtime.get();}
 EX("sdl_prepare_total") u32 sdl_prepare_total(){return runtime?runtime->resources().size()+runtime->native_font_steps()+warmCount:0;}
 EX("sdl_prepare_loading") bool sdl_prepare_loading(){return runtime&&runtime->prepare_loading();}
 EX("sdl_draw_loading") bool sdl_draw_loading(u32 advance){return runtime&&runtime->draw_loading(advance!=0);}
@@ -768,7 +773,7 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
 #ifdef TH_MULTIPLAYER_FIXTURES
 EX("mp_fixture_audio_service_calls") u32 mp_fixture_audio_service_calls(){return audio_service_calls;}
 #endif
-EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();eagler::input::CloseGamepads();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 milliseconds){
     if(!runtime||!runtime->ReplayViewer())return nullptr;
