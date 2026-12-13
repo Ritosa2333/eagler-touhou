@@ -15,6 +15,19 @@ test('native games use the common room dependencies and allow disabling WebRTC',
   }
 });
 
+test('native imports use the declared retail identity when Web ships a container', () => {
+  const catalog = JSON.parse(read('native/assets/game_catalog.json'));
+  for (const {id, data} of catalog) {
+    const archive = PRODUCT_GAMES[id].package?.nativeArchive;
+    if (!archive) continue;
+    assert.deepEqual(data, {
+      name: archive.path.split('/').at(-1),
+      bytes: archive.bytes,
+      sha256: archive.sha256,
+    }, id);
+  }
+});
+
 test('native catalog exports exactly the declared Web function keys', () => {
   const catalog = JSON.parse(read('native/assets/touch_layout_catalog.json'));
   const expected = {};
