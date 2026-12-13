@@ -475,6 +475,33 @@ void main() {
     expect(restored.values['renderScale'], 1);
   });
 
+  test('Native display settings follow the device and the selected game', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final games = await Game.load();
+    final first = games.singleWhere((game) => game.id == 'th12');
+    final second = games.singleWhere((game) => game.id == 'th15');
+    final storage = KeyValueStore();
+    final store = GamePreferenceStore(storage);
+    Future<GamePreferences> read(Game game) => store.load(game, multiplayer: false);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect((await read(first)).values, contains('frameLimit60Enabled'));
+    expect((await read(second)).values, isNot(contains('frameLimit60Enabled')));
+    expect((await read(first)).values, isNot(contains('pixelPerfectEnabled')));
+    await store.save(first, 'renderScale', 2, multiplayer: false);
+    await store.save(second, 'renderScale', 1, multiplayer: false);
+    expect((await read(first)).values['renderScale'], 2);
+    expect((await read(second)).values['renderScale'], 1);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect((await read(second)).values, contains('frameLimit60Enabled'));
+    expect((await read(first)).values['renderScale'], 1);
+    expect((await read(second)).values['renderScale'], 2);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    await storage.setString('game-options.v2.device.linux', '{"renderScale":2}');
+    expect((await read(first)).values['renderScale'], 2);
+    await store.save(second, 'renderScale', 1, multiplayer: false);
+    expect((await read(first)).values['renderScale'], 2);
+  });
+
   test('Android VSync defaults on and keeps a saved false value', () async {
     const th10 = Game(
       id: 'th10',

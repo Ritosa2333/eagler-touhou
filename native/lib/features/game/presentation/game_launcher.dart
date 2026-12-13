@@ -185,10 +185,22 @@ class NativeGameRuntime implements GameLauncher {
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     final pads = nativeGamepadBindings(gamepadMappings, localDuel);
+    final nativeResources =
+        game.settings
+                .runtime(multiplayer)
+                ?.flags
+                .contains('resourceComponents') !=
+            true
+        ? null
+        : await GameResources.nativeMounts(
+            File(dataPath),
+            preferences.values['language'] as String,
+          );
     if (_isDesktop) {
       final started = await (desktop ?? DesktopGameSession()).launch(
         game: game,
         touch: touch,
+        resources: nativeResources,
         keyboard: keyboard,
         gamepads: pads,
         multiplayer: multiplayer,
@@ -208,17 +220,6 @@ class NativeGameRuntime implements GameLauncher {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
     }
-    final nativeResources =
-        game.settings
-                .runtime(multiplayer)
-                ?.flags
-                .contains('resourceComponents') !=
-            true
-        ? null
-        : await GameResources.nativeMounts(
-            File(dataPath),
-            preferences.values['language'] as String,
-          );
     final started = await NativeGameSession().launch(
       game: game.id,
       multiplayer: multiplayer,

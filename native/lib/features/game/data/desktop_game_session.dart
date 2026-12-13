@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
+import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -148,6 +149,7 @@ class DesktopGameSession {
     required String keyboard,
     required List<String> gamepads,
     TouchConfiguration? touch,
+    NativeGameResources? resources,
     bool useGlobalSettings = true,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
     String? replayPath,
@@ -214,6 +216,10 @@ class DesktopGameSession {
           save: saves.path,
           content: entry.parent.path,
           replay: replayPath,
+          musicDirectory: resources?.music,
+          languagePack: resources?.language == null
+              ? null
+              : '${resources!.language}/${game.id}',
           room: roomStart != null,
           touchConfig: touchConfig?.path,
         ),
@@ -339,6 +345,8 @@ List<String> desktopGameArguments(
   required String? replay,
   required bool room,
   String? touchConfig,
+  String? languagePack,
+  String? musicDirectory,
 }) {
   final has = profile.flags.contains;
   return [
@@ -348,6 +356,11 @@ List<String> desktopGameArguments(
     _nativePath(save),
     '--content',
     _nativePath(content),
+    if (languagePack != null) ...['--language-pack', _nativePath(languagePack)],
+    if (musicDirectory != null && settings['music'] != 'none') ...[
+      '--music-dir',
+      _nativePath(musicDirectory),
+    ],
     if (settings['music'] == 'none') '--no-music',
     if (has('renderScale')) ...[
       '--render-scale',

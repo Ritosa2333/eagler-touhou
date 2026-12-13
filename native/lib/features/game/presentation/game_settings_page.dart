@@ -185,7 +185,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         strings.gameDisplaySettings,
         LucideIcons.monitor,
         [
-          if (layout.highRefresh)
+          if (preferences.values.containsKey(GameToggle.frameLimit60Enabled.name))
             _switch(
               preferences,
               GameToggle.frameLimit60Enabled,

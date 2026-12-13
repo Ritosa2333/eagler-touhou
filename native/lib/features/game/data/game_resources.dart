@@ -93,7 +93,9 @@ class GameResources {
     final entries = await _resourceIndex(data.parent);
     String? locate(String key) {
       final path = entries[key];
-      if (path is! String || !_resourcePath.hasMatch(path)) return null;
+      if (path is! String) return null;
+      final component = key == 'music' ? 'music' : '$key/thcrap';
+      if (_resourcePath.firstMatch(path)?.group(1) != component) return null;
       final dir = Directory.fromUri(data.parent.uri.resolve('resources/$path'));
       return dir.existsSync() ? dir.path : null;
     }
@@ -238,7 +240,7 @@ class GameResources {
 }
 
 final _resourcePath = RegExp(
-  r'^[a-f0-9]{64}/(?:music|lang_[a-z0-9-]+/thcrap)$',
+  r'^[a-f0-9]{64}/(music|lang_[a-z0-9-]+/thcrap)$',
 );
 
 File _resourceIndexFile(Directory data) =>

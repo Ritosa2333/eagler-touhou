@@ -33,7 +33,14 @@ enum GameToggle {
   final bool defaultValue;
 
   bool available(Game game, {required bool multiplayer}) => switch (this) {
-    frameLimit60Enabled => game.settings.highRefresh,
+    frameLimit60Enabled =>
+      game.settings.highRefresh &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              (game.settings.runtime(multiplayer)?.flags.contains('limit60') ??
+                  true)),
+    pixelPerfectEnabled =>
+      game.settings.runtime(multiplayer)?.flags.contains('pixelPerfect') ??
+          true,
     vsyncEnabled =>
       game.settings.runtime(multiplayer)?.flags.contains('vsync') == true,
     playerFrontBuffer =>
@@ -289,10 +296,12 @@ class GamePreferenceStore {
     final device = useGlobal
         ? await scope.read(GameSettingScope.device)
         : shared;
-    String field(String key) =>
-        !useGlobal && GameSettingScope.deviceKeys.contains(key)
-        ? GameSettingScope.platformField(key)
-        : key;
+    String field(String key) {
+      if (!GameSettingScope.deviceKeys.contains(key)) return key;
+      return useGlobal
+          ? scope.deviceField(key)
+          : GameSettingScope.platformField(key);
+    }
     GamePreferences resolve() => GamePreferences.resolve(
       game,
       multiplayer: multiplayer,
@@ -304,7 +313,9 @@ class GamePreferenceStore {
         for (final key in GameSettingScope.deviceKeys)
           key:
               (multiplayer ? overrides[field(key)] : null) ??
-              device[field(key)],
+              device[field(key)] ??
+              // Before per-game scales, the device had one shared value.
+              (useGlobal && key == 'renderScale' ? device[key] : null),
       },
     );
     final current = resolve();

@@ -50,6 +50,9 @@ class GameSettingScope {
   };
   static String get device =>
       'game-options.v2.device.${defaultTargetPlatform.name}';
+  String deviceField(String name) =>
+      name == 'renderScale' ? '$name.$game' : name;
+
   static String platformField(String name) =>
       '$name.${defaultTargetPlatform.name}';
 
@@ -77,9 +80,8 @@ class GameSettingScope {
       final shared = await read(global);
       final currentDevice = await read(device);
       for (final key in deviceKeys) {
-        if (currentDevice.containsKey(key)) {
-          shared[platformField(key)] = currentDevice[key];
-        }
+        final value = currentDevice[deviceField(key)] ?? currentDevice[key];
+        if (value != null) shared[platformField(key)] = value;
       }
       await _snapshotInputs(shared);
       data['shared'] = shared;

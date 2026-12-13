@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 import 'package:touhouonline/features/game/data/game_file_picker.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -147,6 +148,39 @@ void main() {
     final root = await Directory.systemTemp.createTemp('th11-resources-');
     addTearDown(() => root.delete(recursive: true));
     resources = GameResources(appDirectory: () async => root);
+  });
+
+  test('Desktop mounts selected components and drops stale or mismatched paths', () async {
+    final file = await import('release.zip', _release());
+    final mounts = await GameResources.nativeMounts(file, 'lang_zh-hans');
+    final pack = Directory.fromUri(Directory(mounts.language!).uri.resolve('th11/'));
+    List<String> args(String music) => desktopGameArguments(
+      _game.settings.runtime(false)!,
+      {'music': music},
+      locale: 'ja',
+      archive: file.path,
+      content: 'bin',
+      save: 'save',
+      room: false,
+      replay: null,
+      musicDirectory: mounts.music,
+      languagePack: pack.path,
+    );
+    final launched = args('ogg-stream');
+    final lang = launched[launched.indexOf('--language-pack') + 1];
+    final tracks = launched[launched.indexOf('--music-dir') + 1];
+    expect(await File('$lang/st01.msg').readAsBytes(), [8]);
+    expect(await File('$tracks/th11_00.ogg').readAsBytes(), _music);
+    expect(args('none'), isNot(contains('--music-dir')));
+    final index = File.fromUri(file.parent.uri.resolve('resources.json'));
+    final entries = jsonDecode(await index.readAsString()) as Map;
+    await index.writeAsString(jsonEncode({
+      'music': entries['lang_zh-hans'],
+      'lang_en': entries['lang_zh-hans'],
+    }));
+    final invalid = await GameResources.nativeMounts(file, 'lang_en');
+    expect(invalid.language, isNull);
+    expect(invalid.music, isNull);
   });
 
   for (final id in ['th12', 'th15']) {
