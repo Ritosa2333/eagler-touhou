@@ -98,7 +98,6 @@ protected:
 	__forceinline void EnableDraw() {m_bDraw=true;}
 
 protected:
-	int m_collisionAreaAlpha;
 	void DrawCollisionArea();
 
 public:
