@@ -808,6 +808,7 @@
             "hitbox",
             "limit60",
             "vsync",
+            "desktopTouch",
             "resourceComponents"
           ],
           "replayTiming": "uncapped"
@@ -921,6 +922,7 @@
             "limit60",
             "vsync",
             "renderScale",
+            "desktopTouch",
             "resourceComponents",
             "nativeTables",
             "highRefresh",
@@ -1041,6 +1043,7 @@
             "hitbox",
             "vsync",
             "renderScale",
+            "desktopTouch",
             "resourceComponents"
           ],
           "replayTiming": "paced"

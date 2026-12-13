@@ -120,7 +120,25 @@ void main() {
     expect(arguments('th10', music: 'none'), contains('--no-music'));
   });
 
-  test('Desktop touch is opt-in and uses the packaged runtime capability', () {
+  test('Desktop touch follows the device default until explicitly set', () {
+    for (final id in ['th11', 'th12', 'th15']) {
+      final title = game(id);
+      expect(title.settings.runtime(false)!.flags, contains('desktopTouch'));
+      for (final detected in [true, false]) {
+        for (final manual in [null, true, false]) {
+          final settings = GamePreferences.resolve(
+            title,
+            multiplayer: false,
+            touchByDefault: detected,
+            stored: {if (manual != null) 'touchEnabled': manual},
+          );
+          expect(settings.values['touchEnabled'], manual ?? detected);
+        }
+      }
+    }
+  });
+
+  test('Desktop touch uses the packaged runtime capability', () {
     expect(
       game('th10').settings.runtime(true)!.flags,
       contains('desktopTouch'),

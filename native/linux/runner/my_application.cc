@@ -70,6 +70,7 @@ static gboolean my_application_local_command_line(GApplication* application,
                                                   int* exit_status) {
   MyApplication* self = MY_APPLICATION(application);
   // Strip out the first argument as it is the binary name.
+  g_strfreev(self->dart_entrypoint_arguments);
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
 
   g_autoptr(GError) error = nullptr;
@@ -79,6 +80,15 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
+  GdkDisplay* display = gdk_display_get_default();
+  GdkSeat* seat = display ? gdk_display_get_default_seat(display) : nullptr;
+  if (seat && (gdk_seat_get_capabilities(seat) & GDK_SEAT_CAPABILITY_TOUCH)) {
+    const guint count = g_strv_length(self->dart_entrypoint_arguments);
+    self->dart_entrypoint_arguments =
+        g_renew(gchar*, self->dart_entrypoint_arguments, count + 2);
+    self->dart_entrypoint_arguments[count] = g_strdup("--eagler-touchscreen");
+    self->dart_entrypoint_arguments[count + 1] = nullptr;
+  }
   g_application_activate(application);
   *exit_status = 0;
 

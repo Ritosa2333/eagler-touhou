@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
 import 'package:touhouonline/app/app.dart';
 import 'package:touhouonline/app/bootstrap.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
@@ -8,8 +6,10 @@ import 'package:touhouonline/features/game/data/game_preferences.dart';
 
 export 'package:touhouonline/app/app.dart' show LauncherApp;
 
+const _touchscreen = '--eagler-touchscreen';
+
 Future<void> main(List<String> arguments) => bootstrapLauncher(
-  arguments,
+  arguments.where((arg) => arg != _touchscreen).toList(),
   (data) => LauncherApp(
     book: BookState(data.games, data.favorites, history: data.history),
     lobby: BookState(data.games, data.favorites),
@@ -19,7 +19,7 @@ Future<void> main(List<String> arguments) => bootstrapLauncher(
     lobbyDirectory: data.lobbyDirectory,
     gamePreferences: GamePreferenceStore(
       data.storage,
-      touchByDefault: defaultTargetPlatform == TargetPlatform.android,
+      touchByDefault: arguments.contains(_touchscreen),
     ),
     accountApi: data.accountApi,
     storage: data.storage,

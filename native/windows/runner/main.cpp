@@ -28,6 +28,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  const int digitizer = ::GetSystemMetrics(SM_DIGITIZER);
+  if ((digitizer & NID_READY) &&
+      (digitizer & (NID_INTEGRATED_TOUCH | NID_EXTERNAL_TOUCH))) {
+    command_line_arguments.emplace_back("--eagler-touchscreen");
+  }
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
