@@ -1,3 +1,4 @@
+import {createRoomHudBridge} from './room-hud-bridge.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import createModule from './th17.mjs';
@@ -10,7 +11,7 @@ const game='th17',protocol='eagler-touhou/1',query=new URLSearchParams(location.
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 let configured=false;
 let roomRuntime=false;
-let roomPreview=false,roomOwned=false,runtimeLanguage='ja',saveRoot='/savesth17',launchSerial=0;
+let roomHud,roomPreview=false,roomOwned=false,runtimeLanguage='ja',saveRoot='/savesth17',launchSerial=0;
 let core,gpuMonitor,launched=false,first=false,stopping=false,options={},music=true,chain=Promise.resolve(),queue=Promise.resolve();
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
 const inputActive=()=>(launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;
@@ -33,7 +34,7 @@ async function stop(){
  try{
   await save();
   if(roomOwned&&!options.replayViewer){await command({command:'return-room'});emit('room-menu');return;}
-  localReplay.close();spectatorPlayback.stop();core._th17_loop_stop();core._th17_room_close?.();
+  roomHud?.close();localReplay.close();spectatorPlayback.stop();core._th17_loop_stop();core._th17_room_close?.();
   gpuMonitor?.close();gpuMonitor=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});
  }finally{stopping=false;}
 }
@@ -199,7 +200,7 @@ for(const event of ['resize','scroll'])
 function dispatchInput(m){
  if(!core)return false;
  switch(m.command){
-case 'keyboard':if(typeof m.code!=='string'||typeof m.down!=='boolean')throw Error('键盘参数无效');if(inputActive())keyboard.event(m,m.down,'hosted');return true;
+case 'keyboard':if(typeof m.code!=='string'||typeof m.down!=='boolean')throw Error('键盘参数无效');if(inputActive()&&!roomHud?.ownsKey(m))keyboard.event(m,m.down,'hosted');return true;
 case 'keyboard-clear':clearKeyboard();return true;
 case 'touch-cancel':invalidateTouchGeometry();core._th17_touch_cancel();return true;
 case 'direct-touch':{if(m.type==='cancel'){invalidateTouchGeometry();core._th17_touch_cancel();return true;}if(!['down','move','up'].includes(m.type)||!Number.isSafeInteger(m.id)||!Number.isFinite(m.x)||!Number.isFinite(m.y))throw Error('触点参数无效');if(!inputActive())return true;if(m.type==='down')invalidateTouchGeometry();const b=touchGeometry();if(b.width&&b.height)core._th17_touch(({down:0,move:1,up:2})[m.type],m.id,(m.x*b.viewportWidth-b.left)/b.width,(m.y*b.viewportHeight-b.top)/b.height);return true;}
@@ -245,7 +246,7 @@ case 'playback':
  return localReplay.command(m);
 case 'return-room':
  if(!roomRuntime)throw Error('请使用多人运行包');
- roomOwned=true;spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
+ roomOwned=true;roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th17_loop_stop();
  if(!core._th17_room_return()||!core._th17_room_preview())throw Error(err()||'房间标题恢复失败');
  globalThis.__eaglerNetplayLanActive=false;
  roomPreview=true;launched=false;first=false;core._th17_loop_start();return {presented:true};
@@ -294,7 +295,7 @@ document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clea
 window.addEventListener('blur',()=>{clearKeyboard();cancelCanvasPointers();});
 // Keyboard events in the child realm do not bubble to the launcher. SDL's
 // canvas listener alone misses keys when the child BODY owns focus.
-for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{if(!inputActive()||e.altKey||e.metaKey)return;if(keyboard.mapNative(e,event==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}if(keyboard.event(e,event==='keydown')){e.preventDefault();e.stopPropagation();}},{capture:true});
+for(const event of ['keydown','keyup'])window.addEventListener(event,e=>{if(!inputActive()||e.altKey||e.metaKey||roomHud?.ownsKey(e))return;if(keyboard.mapNative(e,event==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}if(keyboard.event(e,event==='keydown')){e.preventDefault();e.stopPropagation();}},{capture:true});
 for(const event of ['pointerdown','keydown'])window.addEventListener(event,()=>core?.SDL3?.audioContext?.resume().catch(()=>{}),{capture:true});
 const canvasPointers=new Set();
 function cancelCanvasPointers(){
@@ -337,6 +338,7 @@ const initialized=(async()=>{
    gpuMonitor?.end();
    if(!ok){fatal(Error(err()));return;}
    if(!launched)return;
+   roomHud?.frame();
    reportRoom();
    const now=performance.now();
    ticks+=count;
@@ -360,6 +362,8 @@ const initialized=(async()=>{
   }
  });
  core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
+ roomHud=createRoomHudBridge({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(fatal)});
+ window.__eaglerRoomHud=roomHud;
  window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
  roomRuntime=typeof core._th17_room_open==='function';
  saveRoot=roomRuntime?'/savesth17mp':'/savesth17';

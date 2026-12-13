@@ -1,3 +1,4 @@
+import {roomHudFiles,roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 // Freeze code and the CP932 map. Retail DATA, music and shared fonts stay in Package Store.
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
@@ -23,7 +24,8 @@ for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
  if(/^(?:application_|th17_probe|audit_|presentation_lab_)/.test(name)||(!roomBenchmark&&name.startsWith('th17_room_benchmark_')))throw Error('Diagnostic export in production: '+name);
 const mappingPath='fonts/cp932.bin';
 const browserHelpers=['direct-input-bridge.mjs','local-replay.mjs','local-replay-native.mjs','spectator-playback.mjs'];
-const names=['th17.html','manifest.json','gpu-timing.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th17.mjs','th17.wasm','resources.json',mappingPath,...browserHelpers];
+const hudFiles=roomHudFiles(resolve(root,'../../common'));
+const names=[...hudFiles.keys(),'th17.html','manifest.json','gpu-timing.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th17.mjs','th17.wasm','resources.json',mappingPath,...browserHelpers];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 for(const file of walk(out))if(!allowed.has(relative(out,file).replaceAll('\\','/')))throw Error('Unexpected Runtime file: '+file);
@@ -32,6 +34,7 @@ const shellRoot=resolve(root,'web/sdl-runtime');
 put('th17.html',readFileSync(resolve(shellRoot,'managed.html'),'utf8').replace('<head>','<head><meta name="eagler-data-provider" content="retail-memory">').replace('src="managed.mjs"','src="shell.mjs"'));
 const version='1.0.14-eagler-'+build.sha256.slice(0,12);
 const marker="/*TH17_BUILD_INFO*/{version:'development-incomplete',completeGame:false}";
+for(const [name,source] of hudFiles)put(name,roomHudModule(source));
 const shell=readFileSync(resolve(shellRoot,'shell.mjs'),'utf8');
 if(!shell.includes(marker))throw Error('Missing build-info marker');
 put('shell.mjs',shell.replace(marker,JSON.stringify({version,completeGame:true})));

@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/input/BrowserGamepad.hpp>
 #include "ApplicationState.hpp"
 #include "ThpracUi.hpp"
@@ -134,6 +137,9 @@ struct RoomRuntime final : multiplayer::World {
  std::array<u32,3> phase_corrections{};
  u32 barrier=Netplay::INVALID_FRAME;
  u32 restored_checkpoint=Netplay::INVALID_FRAME;
+#ifdef EAGLER_WEB_ROOM_HUD
+ u32 hud_rollback_depth=0;
+#endif
  u32 combat_corrections=0,spell_corrections=0;
 #if TH17_ROOM_BENCHMARK
  u32 benchmark_input_frame=0;
@@ -244,6 +250,9 @@ struct RoomRuntime final : multiplayer::World {
   const auto begin=trace?runtime_milliseconds():0;
 #endif
   if(!saved.image.restore())return false;
+#ifdef EAGLER_WEB_ROOM_HUD
+  if(rewinding)hud_rollback_depth=std::max(hud_rollback_depth,session.next_frame()-frame);
+#endif
   restored_checkpoint=rewinding?frame:Netplay::INVALID_FRAME;
 #if TH17_ROOM_BENCHMARK
   if(trace){++benchmark_history[0];benchmark_history[1]+=u32((runtime_milliseconds()-begin)*1000);}
@@ -643,6 +652,9 @@ u32 sample_controller(u32& buttons){
 }
 bool sample_and_tick(double input_time=-1,bool capture_only=false){
  if(!app)return false;SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_WEB_ROOM_HUD
+  if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
 #ifndef __EMSCRIPTEN__
   if(desktop::event(event))continue;
 #endif
@@ -806,6 +818,13 @@ bool run_paced_frame(double time,FrameWork* metrics=nullptr){
   {
 #if TH17_MULTIPLAYER
    const RoomPhaseTimer timing{Canvas};
+#endif
+#ifdef EAGLER_WEB_ROOM_HUD
+   std::optional<eagler::overlay::MatchStats> stats;
+   if(room&&room->entered&&!room->spectator&&!room->playing_replay&&!room->local_results&&app->scene())
+    stats=eagler::overlay::MatchStats{room->hud_rollback_depth,room->setup.rollback?multiplayer::Session::rollback_frames:0u,room->setup.delay,{}};
+   eagler::overlay::SetRoomMatchStats(stats);
+   if(room)room->hud_rollback_depth=0;
 #endif
    presented=app->graphics.backend.commit();
 #if defined(__EMSCRIPTEN__) && TH17_ROOM_BENCHMARK
@@ -1116,6 +1135,9 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #endif
 }
 EMSCRIPTEN_KEEPALIVE void th17_touch(unsigned type,int id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+ if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
  using namespace th17::sdl;
  if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
  const float px=x*640,py=y*480;
@@ -1141,7 +1163,11 @@ EMSCRIPTEN_KEEPALIVE void th17_touch(unsigned type,int id,float x,float y){
  gestures.pointer(type,id,x,y,now,state,false);
 }
 EMSCRIPTEN_KEEPALIVE void th17_thprac_mouse(int type,float x,float y){th17::sdl::ThpracUi::mouse(type,x,y);}
-EMSCRIPTEN_KEEPALIVE void th17_touch_cancel(){using namespace th17::sdl;practice_pointers.reset();imgui_touch.reset();gestures.reset();ThpracUi::cancel_pointer();if(app){app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}}
+EMSCRIPTEN_KEEPALIVE void th17_touch_cancel(){
+#ifdef EAGLER_WEB_ROOM_HUD
+ eagler::overlay::CancelBrowserRoomTouch();
+#endif
+ using namespace th17::sdl;practice_pointers.reset();imgui_touch.reset();gestures.reset();ThpracUi::cancel_pointer();if(app){app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}}
 EMSCRIPTEN_KEEPALIVE void th17_touch_options(unsigned enabled,unsigned mode,float sensitivity,unsigned two_finger,unsigned double_tap){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.mode=mode<=3?int(mode):0;gestures.unlimited=mode==1;gestures.sensitivity=std::isfinite(sensitivity)?std::clamp(sensitivity,.25f,4.f):1;gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;gestures.cancel();}
 EMSCRIPTEN_KEEPALIVE void th17_touch_controls(unsigned enabled,unsigned fire,unsigned focus,unsigned bomb,unsigned escape){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
 EMSCRIPTEN_KEEPALIVE void th17_touch_stick(float x,float y){using namespace th17::sdl;gestures.stick_x=std::isfinite(x)?std::clamp(x/32767.f,-1.f,1.f):0;gestures.stick_y=std::isfinite(y)?std::clamp(y/32767.f,-1.f,1.f):0;}
