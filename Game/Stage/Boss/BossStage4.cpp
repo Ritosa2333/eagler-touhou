@@ -926,6 +926,7 @@ void CBossStage4::StepMarisa()
 	bool defeated = false;
 	if (!timeout) {
 		++m_curPhaseFrame;
+		m_acceptsDamage = true;
 		const int damage = Byte(GetDmgAndTestCrash(Sp(24), Sp(24), 4));
 		m_bHitThisFrame = damage != 0;
 		m_HPLostThisFrame = damage / (m_bitsAlive + 1);

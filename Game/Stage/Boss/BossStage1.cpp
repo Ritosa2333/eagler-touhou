@@ -756,7 +756,12 @@ void CBossStage1::DrawStatistics()
 }
 
 practice::PhaseTimeout CBossStage1::GetPhaseTimeout() const {
-	if (m_curPhase == 2) return practice::PhaseTimeout::WithCycles(practice::PhaseTimeout::Frames((16 - m_nModeChange) * 128, 0), 16 - m_nModeChange);
+	if (m_curPhase == 2) {
+		// All four patterns finish at frame 118. The next selection exits on roll 16.
+		const int cycles = 16 - std::max(1, m_nModeChange);
+		return practice::PhaseTimeout::WithCycles(
+			practice::PhaseTimeout::Frames(119 * cycles + 1, m_curPhaseFrame), cycles);
+	}
 	if (m_curPhase == 3) return practice::PhaseTimeout::Frames(1500, m_curPhaseFrame);
 	if (m_curPhase == 4) return practice::PhaseTimeout::Frames(600, m_curPhaseFrame);
 	return practice::PhaseTimeout();

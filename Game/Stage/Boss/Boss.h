@@ -61,6 +61,7 @@ protected:
 	int m_imgGoRight;
 
 	bool m_bHitThisFrame;
+	bool m_acceptsDamage = false;
 	int m_HPLostThisFrame;
 
 	float m_deathExplodeCenterX,m_deathExplodeCenterY;

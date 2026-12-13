@@ -92,6 +92,7 @@ void CBoss::GetDmgOffAndCrashChara()
 
 int CBoss::GetDmgOnAndCrashChara()
 {
+	m_acceptsDamage = true;
 	int dmg=GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,4);
 	if (dmg!=0)
 		m_bHitThisFrame=true;

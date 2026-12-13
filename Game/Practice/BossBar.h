@@ -1,6 +1,11 @@
 #pragma once
 namespace th5w { namespace practice {
+struct HealthPhase {int phase,start,end,enrage,cut2;};
 struct BossBarData {
+ const HealthPhase* phases=nullptr;
+ int index=0,count=0,drawn=0;
+ bool vulnerable=false;
+ int Full() const {return phases[0].start;}
  bool present;int key,hp,start,end,remaining,enrage,cut2;
  BossBarData():present(false),key(0),hp(0),start(1),end(0),remaining(0),enrage(0),cut2(0){}
 };

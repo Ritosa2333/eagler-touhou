@@ -305,7 +305,8 @@ public:
 	__forceinline unsigned short GetLastKeyState() {return m_lastGameKeyState;}
 
 public:
-	practice::PhaseTimeout GetPhaseTimeout() const;
+	practice::PhaseTimeout GetPhaseTimeout(bool nativeUnits=false) const;
+	void DrawEnemyInfo(const practice::BossBarData& bar, bool detailed);
  void DrawPracticeInfo();
  int LockTimerFrames() const {return m_lockTimer;}
  void RequestFastRetry();
