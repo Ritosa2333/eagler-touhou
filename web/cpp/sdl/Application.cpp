@@ -485,6 +485,7 @@ void clear_inputs(){
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_touch(){
+    if(!eagler::touch::Configured())return;
     const auto c=eagler::touch::Sample();
     gestures.enabled=c.enabled;gestures.unlimited=c.mode==1;
     gestures.two_finger=c.twoFinger;gestures.double_tap=c.doubleTap;gestures.sensitivity=c.sensitivity;
@@ -542,14 +543,17 @@ bool sample_and_tick(){
 #ifdef TH_ENABLE_THPRAC
         browser::ThpracUi::process_event(event);
 #endif
-#ifndef EAGLER_NATIVE_TOUCH
-        // Canvas gestures belong to SDL; the host bridge handles only gestures
-        // originating outside it. Match TH08/TH10's native finger-event path.
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
-        if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
-            touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
-                        int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
+#ifdef EAGLER_NATIVE_TOUCH
+        if(!eagler::touch::Configured())
 #endif
+        {
+            // Canvas gestures belong to SDL; the host bridge handles only gestures
+            // originating outside it. Match TH08/TH10's native finger-event path.
+            if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
+            if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
+                touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
+                            int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
+        }
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
@@ -1016,25 +1020,41 @@ int run_replay(){
 }
 }
 
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(!sdl::app.initialized)return;
+    if(committed){
+        sdl::app.session.config.set_volumes(u8(music),u8(effects));
+        if(sdl::app.session.title)sdl::app.session.title->set_volumes(u8(music),u8(effects));
+    }
+    sdl::app.audio.music_volume=music;
+    sdl::app.audio.effects.master_volume=effects;
+    sdl::app.audio.refresh_volume();
+}
+#endif
+
 int run(){
     using namespace sdl;
     const auto& config=options();
     app.audio.music_enabled=config.music;
+#ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
-    initialize_android_touch([](int music,int effects,bool committed){
-        if(!app.initialized)return;
-        if(committed){
-            app.session.config.set_volumes(u8(music),u8(effects));
-            if(app.session.title)app.session.title->set_volumes(u8(music),u8(effects));
-        }
-        app.audio.music_volume=music;
-        app.audio.effects.master_volume=effects;
-        app.audio.refresh_volume();
-    });
-    if(!eagler::touch::Configure(config.touch_config.u8string().c_str())||!lifecycle.Start())return 1;
+    initialize_android_touch(set_touch_volume);
+    if(!lifecycle.Start())return 1;
+#endif
+    if(!eagler::touch::Configure(config.touch_config.u8string().c_str()))return 1;
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
     eagler::touch::SetReplayMode(config.playback());
 #endif
     if(!th11_initialize()){
+#ifdef __ANDROID__
+        lifecycle.Stop();
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+        eagler::touch::Shutdown();
+#endif
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",app.error.c_str());
         return 1;
     }
@@ -1074,6 +1094,8 @@ int run(){
 #ifdef __ANDROID__
     lifecycle.Stop();
     app.graphics.backend.display_timing.SetEnabled(false);
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
 #endif
 #ifdef TH_ENABLE_THPRAC
