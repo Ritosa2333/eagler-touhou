@@ -1,0 +1,238 @@
+文件	接入方式	远端新增行	远端移除行	接入后变化	远端对象	接入对象	复核对象	要求	调用链	核对与处理	证据组
+.github/workflows/native-ports.yml	适配	24	12	有改动	7f01bad56fcd	eb1109e2ea89	51bca8fdba5e	C13 G01	CI 交叉编译矩阵、安装清单和入口反例	新增 th11 矩阵已覆盖预设，补 th12 单人安装及多人身份负例，按多人目录选择校验任务。	CI
+common/android/CMakeLists.txt	适配	40	16	未变	235041654c98	47d1a548d242	47d1a548d242	C04 G08	Gradle → CMake → 各作品目标	按运行库目录选库，公共 SDL、ImGui、触控只生成一份。拒绝在此枚举作品和反向读许可证。	构建
+common/android/README.md	适配	4	2	未变	078b05635696	dc428df53762	dc428df53762	G07 G14	Android 宿主说明 → 运行库清单、依赖与启动参数	保留默认单库和五库示例。区分可选作品和已验设备。	文档
+common/cmake/NativeGles.cmake	原样接入	5	0	未变	e3a48b4d7312	e3a48b4d7312	e3a48b4d7312	C04 G09	eagler_link_native_gles → 目标 SDK	Switch 搜索只在对应工具链分支发生，不影响 Windows、Android 和 Linux 的 GLES。	静态
+common/cmake/NativeJson.cmake	原样接入	17	0	未变	6cb2b787d938	6cb2b787d938	6cb2b787d938	C04 G08	NativeJson → CMake 目标	已有 JSON 目标优先，Android 固定源码与许可证，桌面优先使用安装包。	构建
+common/contracts/product-catalog.mjs	适配	2	0	有改动	f52816ae566d	cd83bb3269bc	1210062e2460	C11 G02 G06	产品目录 → 目录生成 → 设置解析	声明 th10 原件名并补 th12 原生 DAT 身份，隔离 Web 容器，核验两作倍率顺序，修正类型声明。	目录
+common/include/eagler/input/NativeTouch.hpp	保留本地	1	0	未变	0f54ab7cd615	0b71e4ecfab8	0b71e4ecfab8	U06 C14	触控绘制 → ImGui 后端 → 宿主交换	保留本地上下文资源和状态恢复，删除全局 VAO 入口及残留声明。交换由宿主完成。	构建
+common/include/eagler/input/TouchController.hpp	原样接入	98	0	未变	c56f1f946201	c56f1f946201	c56f1f946201	U04 U05	触摸样本 → TouchController → 作品移动状态	th11 两版公共手势入口，th12 单人复用。th15 护盾和移动恢复有专用约束，分别核对。	输入
+common/include/eagler/io/SdlReadFile.hpp	原样接入	3	1	未变	ddf1b7f776e2	ddf1b7f776e2	ddf1b7f776e2	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+common/include/eagler/presentation/AndroidPresentMonitor.hpp	原样接入	7	2	未变	107f39a52351	107f39a52351	107f39a52351	G07 G09 U06	GameActivity 刷新率 → 调度器 → 显示时间采样	检查 JNI 方法保留、失败回退、EGL 间隔验证和帧时关闭。保留自适应路径和混合刷新率处理。	安卓
+common/include/eagler/presentation/FrameDeadline.hpp	原样接入	25	0	未变	da595912211d	da595912211d	da595912211d	G09 L03	SwapFrameDeadline → 60 Hz 节拍	验证 60.38 Hz 与短时快交换，不用软件限速重复等待。不能推断手机实际延迟。	时钟
+common/include/eagler/presentation/SdlGameViewport.hpp	适配	9	3	未变	987bdbfda5d6	44ccf6d30199	44ccf6d30199	U04 G09	物理窗口尺寸 → 4 比 3 目标矩形与触摸反算	尺寸与窗口重载共用缩放、平移和安全区坐标。	静态
+common/include/eagler/presentation/SdlPresentationPacer.hpp	适配	53	3	未变	c82a83dc0246	a3e497b7cd3d	a3e497b7cd3d	G07 G09 U06	GameActivity 刷新率 → 调度器 → 显示时间采样	检查 JNI 方法保留、失败回退、EGL 间隔验证和帧时关闭。保留自适应路径和混合刷新率处理。	安卓
+common/include/eagler/presentation/SdlSwapInterval.hpp	原样接入	20	9	未变	823aec8c1557	823aec8c1557	823aec8c1557	G07 G09 U06	GameActivity 刷新率 → 调度器 → 显示时间采样	检查 JNI 方法保留、失败回退、EGL 间隔验证和帧时关闭。保留自适应路径和混合刷新率处理。	安卓
+common/src/input/NativeTouch.cpp	适配	32	7	有改动	1facf74462d4	3bc8d840edd7	d7bf507f831e	U04 U05 U06	ProcessEvent → Geometry → Render → Shutdown	布局缓存补齐换窗、旋转、练习与录像失效条件。仅无窗口手指事件回退到当前窗口。GL 着色器按实际上下文选择。	构建
+common/src/io/FileIdentity.cpp	原样接入	6	0	未变	a93b6e1ba017	a93b6e1ba017	a93b6e1ba017	C14 G01	文件身份 → Windows 文件标识	MinGW 单翻译单元提高声明级别，保留同一文件判断。	入口
+common/src/io/NativeRuntime.cpp	适配	1	1	未变	53ed9376cbf8	03c3fd499dd1	03c3fd499dd1	C11 G01	打包目标解析 ↔ NativeRuntime 读入	ARM32 标识在发布器和 C++ 两端同时接受。目标串放宽不代替读者版本、入口和内容核验。	入口
+common/tests/frame-deadline-test.cpp	原样接入	33	0	未变	243f3738a242	243f3738a242	243f3738a242	G09 L03	SwapFrameDeadline → 60 Hz 节拍	验证 60.38 Hz 与短时快交换，不用软件限速重复等待。不能推断手机实际延迟。	时钟
+common/third_party/imgui/backends/imgui_impl_opengl3.cpp	保留本地	63	24	未变	6cb7acbe95e2	505e848065d3	505e848065d3	U06 C14	触控绘制 → ImGui 后端 → 宿主交换	保留本地上下文资源和状态恢复，删除全局 VAO 入口及残留声明。交换由宿主完成。	构建
+common/third_party/imgui/backends/imgui_impl_opengl3.h	保留本地	2	0	未变	b60a70421ea5	b1e5b1b09517	b1e5b1b09517	U06 C14	触控绘制 → ImGui 后端 → 宿主交换	保留本地上下文资源和状态恢复，删除全局 VAO 入口及残留声明。交换由宿主完成。	构建
+docs/adaptation/port-sync.json	适配	180	3	有改动	c224f11555fe	bbba5725fb9a	7e52fc3dddcc	C13 D03	普通版同步记录 → 对应多人来源	核对三组手工记录、基点和路径，区分本轮后续双版修改与历史快照。	历史
+docs/migration/th12-eagler-20261020.json	原样接入	3	3	未变	bf3ee079c26e	bf3ee079c26e	bf3ee079c26e	C13 D03	th12 独立源 → 子树连接和分支来源说明	检查来源哈希、第二父链与目录树相符，不将旧快照重写为最新结果。	历史
+docs/migration/th12-subtree-20261024.md	原样接入	2	2	未变	2d1531394ec5	2d1531394ec5	2d1531394ec5	C13 D03	th12 独立源 → 子树连接和分支来源说明	检查来源哈希、第二父链与目录树相符，不将旧快照重写为最新结果。	历史
+launcher/lib/native-runtime-release.mjs	原样接入	1	1	未变	3fa015bf4ee4	3fa015bf4ee4	3fa015bf4ee4	C11 G01	打包目标解析 ↔ NativeRuntime 读入	ARM32 标识在发布器和 C++ 两端同时接受。目标串放宽不代替读者版本、入口和内容核验。	入口
+native/android/app/build.gradle.kts	保留本地	3	2	未变	57587d01973e	00c7fc31bbde	00c7fc31bbde	G07 G08	Gradle 配置 → ABI 和目标	沿用运行库声明、按所选目标打包，不恢复固定作品数组。	静态
+native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java	适配	38	27	未变	ee343e4c0193	a5602206a3a0	a5602206a3a0	G07 G09	GameActivity → 参数、帧率、进程内资源交接	核对限帧语义、正常与全速录像、倍率、语言、无曲目和整曲解码。	安卓
+native/android/app/src/main/kotlin/com/touhouonline/touhouonline/NativeGameBridge.kt	适配	34	3	未变	34fad2ff0b4a	f9dbd942b4f9	f9dbd942b4f9	G05 G07	NativeGameBridge → 私有资源目录 → 游戏进程	检查共享字体、目标数据表、语言与音乐链接切换、回执与进程结束。	安卓
+native/assets/game_catalog.json	适配	17	8	有改动	f1a87f013a06	0a5d768ffbc9	6c4885993b6b	C11 G02	发布清单与运行库目录 → game_catalog	实跑生成器，核对原件别名与数据身份。其他作品的发布范围和排序不以该样本覆盖。	目录
+native/docs/game.md	保留本地	1	1	有改动	8bb081ba0c14	a1ff798ca586	3fca54f3f714	G14	设置规格 → 可用性判断	显示设置按运行库和平台能力决定，旧截图只作历史参考。	文档
+native/lib/app/app.dart	原样接入	2	1	未变	a0f1fa72d460	a0f1fa72d460	a0f1fa72d460	G03 U04	原生 runner → Dart 入口 → GamePreferenceStore	从实际触屏能力取初值。保留已有手动设置和原始深链参数。	宿主
+native/lib/features/game/data/game_language_pack.dart	原样接入	79	0	未变	9d19c8c5c8d0	9d19c8c5c8d0	9d19c8c5c8d0	C11 G07	语言包解出 → 格式校验 → 运行时语言标识	th12 的覆盖格式、原作指纹和 th15 的语言标记属于格式兼容。核对不一致回滚。	设置
+native/lib/features/game/data/game_preferences.dart	适配	15	7	有改动	c37f6228bf48	5d87c37573bf	d207d48fb341	G05 G06	设置页 → 解析 → 设备及作品存储	修复整曲解码筛选和不同作品倍率串用。缺少桌面高刷或邻近缩放的运行库不显示无效开关。	设置
+native/lib/features/game/data/game_resource_zip.dart	适配	382	0	未变	178f324ca0ec	fcbf7ddc6f06	fcbf7ddc6f06	C14 G02	文件选择 → ZIP 清单、解压上限、哈希 → 资源索引	从声明接入原件别名并规范落盘，原作、语言和音乐分别核验，禁止串用索引键。覆盖失败、独立语言包与再次导入。	设置
+native/lib/features/game/data/game_resources.dart	原样接入	97	124	有改动	d2a07cb27ae1	d2a07cb27ae1	e35df8b38926	C14 G02	文件选择 → ZIP 清单、解压上限、哈希 → 资源索引	从声明接入原件别名并规范落盘，原作、语言和音乐分别核验，禁止串用索引键。覆盖失败、独立语言包与再次导入。	设置
+native/lib/features/game/data/native_game_session.dart	适配	6	1	未变	e4bffd03cc3b	25b838ec70f2	25b838ec70f2	G01 G02 G05	GameLaunchService → NativeGameRuntime → 游戏会话	缺数据时请求导入并重新查找，桌面和 Android 共用资源索引，按宿主传音乐和语言目录。离线多人录像与房间启动互斥。	进程
+native/lib/features/game/presentation/game_launcher.dart	适配	10	1	有改动	73ab24de4d94	b411e9986f6c	2646055bb141	G01 G02 G05	GameLaunchService → NativeGameRuntime → 游戏会话	缺数据时请求导入并重新查找，桌面和 Android 共用资源索引，按宿主传音乐和语言目录。离线多人录像与房间启动互斥。	进程
+native/lib/features/game/presentation/game_settings_page.dart	保留本地	3	11	有改动	2ab9dd2b89cf	7aabe8f88c3b	b85c66188434	G05 G06	设置页 → 解析 → 设备及作品存储	修复整曲解码筛选和不同作品倍率串用。缺少桌面高刷或邻近缩放的运行库不显示无效开关。	设置
+native/lib/main.dart	原样接入	6	1	有改动	328fcf5c6cfe	328fcf5c6cfe	12f5487a403f	G03 U04	原生 runner → Dart 入口 → GamePreferenceStore	从实际触屏能力取初值。保留已有手动设置和原始深链参数。	宿主
+native/test/game/game_resource_components_test.dart	适配	311	0	有改动	bebf58c2e130	b8ce3f897e3d	a9be0c8a6254	C14 G02	文件选择 → ZIP 清单、解压上限、哈希 → 资源索引	从声明接入原件别名并规范落盘，原作、语言和音乐分别核验，禁止串用索引键。覆盖失败、独立语言包与再次导入。	设置
+native/test/game/game_settings_controller_test.dart	适配	53	24	有改动	77d27d6db8dc	4c6439f5ed40	dc7f34588732	G05 G06	设置页 → 解析 → 设备及作品存储	修复整曲解码筛选和不同作品倍率串用。缺少桌面高刷或邻近缩放的运行库不显示无效开关。	设置
+native/test/game/native_game_session_test.dart	保留本地	1	0	未变	77ac0f5e7889	18c3501f8b4f	18c3501f8b4f	G01 G02 G05	GameLaunchService → NativeGameRuntime → 游戏会话	缺数据时请求导入并重新查找，桌面和 Android 共用资源索引，按宿主传音乐和语言目录。离线多人录像与房间启动互斥。	进程
+native/tools/generate-catalog.mjs	保留本地	1	1	有改动	0eececfbf98b	497726d12360	def8560d36ea	C11 G02	发布清单与运行库目录 → game_catalog	实跑生成器，核对原件别名与数据身份。其他作品的发布范围和排序不以该样本覆盖。	目录
+ports/th11-mp/CMakeLists.txt	适配	72	28	未变	4de0d47be330	13f7c7ca42bd	13f7c7ca42bd	C04 C13 G01	预设 → 编译器与游戏核心 → 宿主、依赖和安装	核对 VS、GNU 继承关系、汇编器外的公共内在函数、整库链接和多人身份，不把额外 ABI 当作本期验收。	构建
+ports/th11-mp/CMakePresets.json	原样接入	57	0	未变	f9ee8c0bf9d2	f9ee8c0bf9d2	f9ee8c0bf9d2	C04 C13 G01	预设 → 编译器与游戏核心 → 宿主、依赖和安装	核对 VS、GNU 继承关系、汇编器外的公共内在函数、整库链接和多人身份，不把额外 ABI 当作本期验收。	构建
+ports/th11-mp/desktop/Host.hpp	原样接入	2	2	有改动	0bbb785fd427	0bbb785fd427	bfdb3d42cce9	G01 G02 G09	命令行解析 → 路径解析与启动快照	核对原作数据、语言、音乐和调试输出参数及录像互斥。多人仍用房间文件，未开放启动器接管。	进程
+ports/th11-mp/desktop/Main.cpp	原样接入	13	5	有改动	cf08d9c694b6	cf08d9c694b6	9643693260b0	G01 G02 G09	命令行解析 → 路径解析与启动快照	核对原作数据、语言、音乐和调试输出参数及录像互斥。多人仍用房间文件，未开放启动器接管。	进程
+ports/th11-mp/docs/DEVELOPMENT.md	原样接入	3	3	未变	46bcd4205b13	46bcd4205b13	46bcd4205b13	G14	开发指南 → CMake 预设、录像和观战快捷键	对照声明与实际参数。额外平台只记录构建说明，未计入运行验收。	文档
+ports/th11-mp/portable/build.mjs	适配	4	3	未变	b1cf0b970aee	0279f347c0b2	0279f347c0b2	C13 C12	Web 源清单 → 对象缓存 → 运行时报告	普通版用 sdlRuntimeHeaders，联机版显式含手势、字体、文件与内在函数。确认变更进入构建输入。	输入清单
+ports/th11-mp/portable/input/TouchController.hpp	原样接入	1	97	未变	eb1b5549f635	eb1b5549f635	eb1b5549f635	U04 U05	触摸样本 → TouchController → 作品移动状态	th11 两版公共手势入口，th12 单人复用。th15 护盾和移动恢复有专用约束，分别核对。	输入
+ports/th11-mp/portable/sdl/Renderer.cpp	适配	28	3	未变	971e11ddae2f	424b6202fcf7	424b6202fcf7	G09 U06	Renderer 初始化、流上传、提交 → SDL 交换	核对平台条件、视口、绘制状态失效和交换错误。显示监测归窗口所有。	静态
+ports/th11-mp/portable/sdl/Renderer.hpp	原样接入	1	1	未变	0d2348e8ef1b	0d2348e8ef1b	0d2348e8ef1b	G09 U06	Renderer 初始化、流上传、提交 → SDL 交换	核对平台条件、视口、绘制状态失效和交换错误。显示监测归窗口所有。	静态
+ports/th11-mp/web/cpp/game/ActiveSlotIndex.hpp	原样接入	3	2	未变	1bc617211679	1bc617211679	1bc617211679	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/AnmGeometry.cpp	原样接入	1	1	未变	54a9da40de9b	54a9da40de9b	54a9da40de9b	C09 G09	ANM 角度归一化 → 旋转几何	核对捕获常量和取模范围，不把编译器兼容改动扩展为数学替换。	静态
+ports/th11-mp/web/cpp/game/AnmInterpreter.cpp	原样接入	2	1	未变	4a7b6e23055e	4a7b6e23055e	4a7b6e23055e	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EclInterpreter.cpp	原样接入	7	6	未变	93368c3c6160	93368c3c6160	93368c3c6160	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EclOwner.cpp	原样接入	2	1	未变	aa2674c4d805	aa2674c4d805	aa2674c4d805	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EnemyCommands.cpp	原样接入	2	1	未变	0a3be26a2fa6	0a3be26a2fa6	0a3be26a2fa6	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EnemyEmitterCommands.cpp	原样接入	4	3	未变	8819f4dea74a	8819f4dea74a	8819f4dea74a	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EnemyRollback.cpp	原样接入	3	2	未变	15ccebd9cca8	15ccebd9cca8	15ccebd9cca8	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/EnemyStateCommands.cpp	原样接入	2	1	未变	1804d1cb8063	1804d1cb8063	1804d1cb8063	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11-mp/web/cpp/game/GameResources.cpp	原样接入	4	11	未变	9d049f638a5d	9d049f638a5d	9d049f638a5d	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11-mp/web/cpp/game/LaserState.hpp	原样接入	1	1	未变	84474d31fe96	84474d31fe96	84474d31fe96	C04	激光状态声明 → 动画绘制接口	前置声明与真实类型一致，避免为引用引入渲染实现。	静态
+ports/th11-mp/web/cpp/game/Localization.cpp	原样接入	5	6	未变	1116d76d6d33	1116d76d6d33	1116d76d6d33	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11-mp/web/cpp/game/RuntimeHost.hpp	原样接入	16	0	未变	e1e6788fc719	e1e6788fc719	e1e6788fc719	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11-mp/web/cpp/game/ShotManager.cpp	原样接入	5	2	未变	d7ba00f1b463	d7ba00f1b463	d7ba00f1b463	C09 G11	发射偏移 → 位置和转向更新 → 参考样本	双版共享偏移取整，单人另有随机加速、转向和速度精度调整。没有跨网证据不直接搬到旧联机录像路径。	规则
+ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.cpp	原样接入	2	0	未变	570c38a88237	570c38a88237	570c38a88237	C05 C07 C09 G11	网络运行循环 → SetAdaptiveRouteActive → 选路	仅有效玩家启用，缺输入不等同于退出。对照只读、退休、结算条件，未改变封包。	网络
+ports/th11-mp/web/cpp/sdl/Application.cpp	原样接入	30	11	未变	82da58c94ff8	82da58c94ff8	82da58c94ff8	G01 G03 G07 U06	SDL 事件、资源读取 → 逻辑步进 → 绘制与退出	核对读函数安装、焦点清理、练习速度、纯逻辑跳绘和 Android 前后台。单人与多人控制权分开。	静态
+ports/th11-mp/web/cpp/sdl/GraphicsDevice.cpp	原样接入	2	2	未变	3cadb76208aa	3cadb76208aa	3cadb76208aa	G09	GraphicsDevice.initialize → Renderer.initialize	同步选择随宿主参数传递，图形层不再自行决定启动偏好。	静态
+ports/th11-mp/web/cpp/sdl/GraphicsDevice.hpp	原样接入	1	1	未变	38d9f6edf954	38d9f6edf954	38d9f6edf954	G09	GraphicsDevice.initialize → Renderer.initialize	同步选择随宿主参数传递，图形层不再自行决定启动偏好。	静态
+ports/th11-mp/web/scripts/cpp/build.mjs	原样接入	8	4	有改动	d8f8b6497ca6	d8f8b6497ca6	6e2a3f451caa	C13	WASI 比较夹具 → 头文件哈希 → 对象复用	补多人版共用练习头输入，检查内在函数变化会使缓存失效。	输入清单
+ports/th11-mp/web/tests/cpp/player-frame.test.mjs	原样接入	2	1	未变	4e75d38e0545	4e75d38e0545	4e75d38e0545	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11-mp/web/tests/cpp/shot-damage.test.mjs	原样接入	2	1	未变	6912ff300874	6912ff300874	6912ff300874	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11-mp/web/tests/cpp/shot-manager.test.mjs	原样接入	4	1	未变	bb1ab7f7b26e	bb1ab7f7b26e	bb1ab7f7b26e	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11-mp/web/tests/cpp/shot-oracle.mjs	原样接入	12	0	未变	3c57e79f1571	3c57e79f1571	3c57e79f1571	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11/CMakeLists.txt	适配	66	9	有改动	037609629511	20e7c3d79748	bf8dc5f1c014	C04 C13 G01	预设 → 编译器与游戏核心 → 宿主、依赖和安装	核对 VS、GNU 继承关系、汇编器外的公共内在函数、整库链接和多人身份，不把额外 ABI 当作本期验收。	构建
+ports/th11/CMakePresets.json	原样接入	57	0	未变	f9ee8c0bf9d2	f9ee8c0bf9d2	f9ee8c0bf9d2	C04 C13 G01	预设 → 编译器与游戏核心 → 宿主、依赖和安装	核对 VS、GNU 继承关系、汇编器外的公共内在函数、整库链接和多人身份，不把额外 ABI 当作本期验收。	构建
+ports/th11/desktop/Host.hpp	原样接入	3	2	有改动	b0db2846f7c0	b0db2846f7c0	879984396c34	G01 G02 G09	命令行解析 → 路径解析与启动快照	核对原作数据、语言、音乐和调试输出参数及录像互斥。多人仍用房间文件，未开放启动器接管。	进程
+ports/th11/desktop/Main.cpp	适配	36	6	有改动	d7910a8f5b9b	147a9fdf037e	784df60a37d2	G01 G02 G09	命令行解析 → 路径解析与启动快照	核对原作数据、语言、音乐和调试输出参数及录像互斥。多人仍用房间文件，未开放启动器接管。	进程
+ports/th11/docs/DEVELOPMENT.md	原样接入	24	4	未变	a135078ee2ac	a135078ee2ac	a135078ee2ac	G14	开发指南 → CMake 预设、录像和观战快捷键	对照声明与实际参数。额外平台只记录构建说明，未计入运行验收。	文档
+ports/th11/portable/build.mjs	适配	1	1	未变	31fca9de8323	32e33a19923a	32e33a19923a	C13 C12	Web 源清单 → 对象缓存 → 运行时报告	普通版用 sdlRuntimeHeaders，联机版显式含手势、字体、文件与内在函数。确认变更进入构建输入。	输入清单
+ports/th11/portable/input/TouchController.hpp	原样接入	1	97	未变	eb1b5549f635	eb1b5549f635	eb1b5549f635	U04 U05	触摸样本 → TouchController → 作品移动状态	th11 两版公共手势入口，th12 单人复用。th15 护盾和移动恢复有专用约束，分别核对。	输入
+ports/th11/portable/sdl/Renderer.cpp	适配	32	7	未变	61a573e4294e	0a467712b6da	0a467712b6da	G09 U06	Renderer 初始化、流上传、提交 → SDL 交换	核对平台条件、视口、绘制状态失效和交换错误。显示监测归窗口所有。	静态
+ports/th11/portable/sdl/Renderer.hpp	适配	1	1	未变	fd199211dceb	3ee70dd7c576	3ee70dd7c576	G09 U06	Renderer 初始化、流上传、提交 → SDL 交换	核对平台条件、视口、绘制状态失效和交换错误。显示监测归窗口所有。	静态
+ports/th11/web/cpp/game/AnmGeometry.cpp	原样接入	1	1	未变	54a9da40de9b	54a9da40de9b	54a9da40de9b	C09 G09	ANM 角度归一化 → 旋转几何	核对捕获常量和取模范围，不把编译器兼容改动扩展为数学替换。	静态
+ports/th11/web/cpp/game/AnmInterpreter.cpp	原样接入	2	1	未变	0c1bf3a2d273	0c1bf3a2d273	0c1bf3a2d273	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/BulletLaunch.cpp	原样接入	7	2	未变	81577debd006	81577debd006	81577debd006	C09	弹幕生成、消除、敌人随机量 → 单精度运算	检查中间量舍入顺序、随机调用次数、消除半径边缘。与多人旧路径的差异不能仅凭相似性覆盖。	规则
+ports/th11/web/cpp/game/BulletManager.cpp	原样接入	12	6	未变	94460c1779fd	94460c1779fd	94460c1779fd	C09	弹幕生成、消除、敌人随机量 → 单精度运算	检查中间量舍入顺序、随机调用次数、消除半径边缘。与多人旧路径的差异不能仅凭相似性覆盖。	规则
+ports/th11/web/cpp/game/EclInterpreter.cpp	原样接入	7	6	未变	93368c3c6160	93368c3c6160	93368c3c6160	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/EclOwner.cpp	原样接入	2	1	未变	aa2674c4d805	aa2674c4d805	aa2674c4d805	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/EnemyCommands.cpp	原样接入	2	1	未变	0a3be26a2fa6	0a3be26a2fa6	0a3be26a2fa6	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/EnemyEmitterCommands.cpp	原样接入	4	3	未变	8819f4dea74a	8819f4dea74a	8819f4dea74a	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/EnemyState.cpp	原样接入	6	2	未变	cb3c04f6af2c	cb3c04f6af2c	cb3c04f6af2c	C09	弹幕生成、消除、敌人随机量 → 单精度运算	检查中间量舍入顺序、随机调用次数、消除半径边缘。与多人旧路径的差异不能仅凭相似性覆盖。	规则
+ports/th11/web/cpp/game/EnemyStateCommands.cpp	原样接入	2	1	未变	1804d1cb8063	1804d1cb8063	1804d1cb8063	C04 C09	指令解释、活动位图与回滚槽 → compiler Intrinsics	原有陷阱条件和位图顺序不变，非法除法、堆栈下溢和数组越界仍走显式失败。	静态
+ports/th11/web/cpp/game/GameBattle.cpp	原样接入	15	2	未变	d3c5cb5913d8	d3c5cb5913d8	d3c5cb5913d8	C09	战斗回调 → 玩家碰撞方式和判定结果	区分普通、警告和居中弧段的起止范围与伤害副作用。	规则
+ports/th11/web/cpp/game/GameBattle.hpp	原样接入	1	1	未变	6038f30498cb	6038f30498cb	6038f30498cb	C09	战斗回调 → 玩家碰撞方式和判定结果	区分普通、警告和居中弧段的起止范围与伤害副作用。	规则
+ports/th11/web/cpp/game/GameResources.cpp	原样接入	4	11	未变	9d049f638a5d	9d049f638a5d	9d049f638a5d	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11/web/cpp/game/GameSession.cpp	原样接入	6	0	未变	e131895064f1	e131895064f1	e131895064f1	C09 G09	逻辑帧跳绘 → 当前及离场场景淡出	确认跳绘推进淡出且插帧不二次推进，保留场景切换先后顺序。	规则
+ports/th11/web/cpp/game/GameSession.hpp	原样接入	1	0	未变	65a7260ba67e	65a7260ba67e	65a7260ba67e	C09 G09	逻辑帧跳绘 → 当前及离场场景淡出	确认跳绘推进淡出且插帧不二次推进，保留场景切换先后顺序。	规则
+ports/th11/web/cpp/game/Interpolation.cpp	原样接入	6	1	未变	8854c07aba70	8854c07aba70	8854c07aba70	C09	插值模式 → 二次减速	检查减法、平方和最后差值按原作精度取整。	规则
+ports/th11/web/cpp/game/LaserState.hpp	原样接入	1	1	未变	51f92672243b	51f92672243b	51f92672243b	C04	激光状态声明 → 动画绘制接口	前置声明与真实类型一致，避免为引用引入渲染实现。	静态
+ports/th11/web/cpp/game/Localization.cpp	原样接入	5	6	未变	1116d76d6d33	1116d76d6d33	1116d76d6d33	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11/web/cpp/game/PlayerCollision.cpp	原样接入	7	3	未变	7a74790855c6	7a74790855c6	7a74790855c6	C09	战斗回调 → 玩家碰撞方式和判定结果	区分普通、警告和居中弧段的起止范围与伤害副作用。	规则
+ports/th11/web/cpp/game/PlayerCollision.hpp	原样接入	3	1	未变	b48e8b14bda4	b48e8b14bda4	b48e8b14bda4	C09	战斗回调 → 玩家碰撞方式和判定结果	区分普通、警告和居中弧段的起止范围与伤害副作用。	规则
+ports/th11/web/cpp/game/PracticeCadence.hpp	原样接入	8	1	已移除	a5a407473da7	a5a407473da7	-	C12 G09	PracticeSpeed → PracticeCadence → 练习或回放步进	提取四份同一算法，修复低于 10 Hz 时积累不足。保留正常速度追帧上限和独立联机调度。	练习
+ports/th11/web/cpp/game/RuntimeHost.hpp	原样接入	16	0	未变	e1e6788fc719	e1e6788fc719	e1e6788fc719	C04 C12 C14	SDL 读取器 → RuntimeHost → 覆盖资源和本地化	区分资源过大和缺失，核心不直接访问 SDL。启动时安装读函数，普通版与多人版共用读取限制。	静态
+ports/th11/web/cpp/game/ShotManager.cpp	原样接入	24	6	未变	fcf8a7e95ff3	fcf8a7e95ff3	fcf8a7e95ff3	C09 G11	发射偏移 → 位置和转向更新 → 参考样本	双版共享偏移取整，单人另有随机加速、转向和速度精度调整。没有跨网证据不直接搬到旧联机录像路径。	规则
+ports/th11/web/cpp/game/Stage.hpp	原样接入	3	0	未变	715c7a35b1b2	715c7a35b1b2	715c7a35b1b2	C09 G09	逻辑帧跳绘 → 当前及离场场景淡出	确认跳绘推进淡出且插帧不二次推进，保留场景切换先后顺序。	规则
+ports/th11/web/cpp/game/StageDraw.cpp	原样接入	28	7	未变	3786ee112811	3786ee112811	3786ee112811	C09 G09	逻辑帧跳绘 → 当前及离场场景淡出	确认跳绘推进淡出且插帧不二次推进，保留场景切换先后顺序。	规则
+ports/th11/web/cpp/sdl/Application.cpp	适配	194	20	有改动	da1b9caaba2c	4af2721cf8ef	8d5c41d13d0f	G01 G03 G07 U06	SDL 事件、资源读取 → 逻辑步进 → 绘制与退出	核对读函数安装、焦点清理、练习速度、纯逻辑跳绘和 Android 前后台。单人与多人控制权分开。	静态
+ports/th11/web/cpp/sdl/GraphicsDevice.cpp	原样接入	2	2	未变	ad1fde0e05e1	ad1fde0e05e1	ad1fde0e05e1	G09	GraphicsDevice.initialize → Renderer.initialize	同步选择随宿主参数传递，图形层不再自行决定启动偏好。	静态
+ports/th11/web/cpp/sdl/GraphicsDevice.hpp	原样接入	1	1	未变	38bdfb914056	38bdfb914056	38bdfb914056	G09	GraphicsDevice.initialize → Renderer.initialize	同步选择随宿主参数传递，图形层不再自行决定启动偏好。	静态
+ports/th11/web/scripts/cpp/build.mjs	原样接入	1	0	未变	c95199d78f62	c95199d78f62	c95199d78f62	C13	WASI 比较夹具 → 头文件哈希 → 对象复用	补多人版共用练习头输入，检查内在函数变化会使缓存失效。	输入清单
+ports/th11/web/tests/cpp/bullet-cancellation.test.mjs	原样接入	24	1	未变	6c75900ede49	6c75900ede49	6c75900ede49	C09	原作参照辅助函数 → 弹幕及敌人样本断言	核对边界消除、转换、发射方向和随机全局量的参照精度设置。	规则
+ports/th11/web/tests/cpp/bullet-conversion.test.mjs	原样接入	1	1	未变	52858ae6ef98	52858ae6ef98	52858ae6ef98	C09	原作参照辅助函数 → 弹幕及敌人样本断言	核对边界消除、转换、发射方向和随机全局量的参照精度设置。	规则
+ports/th11/web/tests/cpp/core-exports.cpp	原样接入	2	1	未变	d647efbed241	d647efbed241	d647efbed241	C09	测试导出 → 三种激光模式原作入口	核对模式参数传递、定向边界与随机矩阵。测试导出不进入发行游戏。	规则
+ports/th11/web/tests/cpp/enemy-emitter-commands.test.mjs	原样接入	4	0	未变	8821712f0aa9	8821712f0aa9	8821712f0aa9	C09	原作参照辅助函数 → 弹幕及敌人样本断言	核对边界消除、转换、发射方向和随机全局量的参照精度设置。	规则
+ports/th11/web/tests/cpp/enemy-globals.test.mjs	原样接入	4	2	未变	2b64f307c5f7	2b64f307c5f7	2b64f307c5f7	C09	原作参照辅助函数 → 弹幕及敌人样本断言	核对边界消除、转换、发射方向和随机全局量的参照精度设置。	规则
+ports/th11/web/tests/cpp/helpers.mjs	原样接入	6	0	未变	f46853be0439	f46853be0439	f46853be0439	C09	原作参照辅助函数 → 弹幕及敌人样本断言	核对边界消除、转换、发射方向和随机全局量的参照精度设置。	规则
+ports/th11/web/tests/cpp/player-frame.test.mjs	原样接入	2	1	未变	4e75d38e0545	4e75d38e0545	4e75d38e0545	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11/web/tests/cpp/player-laser-collision.test.mjs	原样接入	13	10	未变	bda897d54df4	bda897d54df4	bda897d54df4	C09	测试导出 → 三种激光模式原作入口	核对模式参数传递、定向边界与随机矩阵。测试导出不进入发行游戏。	规则
+ports/th11/web/tests/cpp/shot-damage.test.mjs	原样接入	2	1	未变	6912ff300874	6912ff300874	6912ff300874	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11/web/tests/cpp/shot-manager.test.mjs	原样接入	4	1	未变	bb1ab7f7b26e	bb1ab7f7b26e	bb1ab7f7b26e	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11/web/tests/cpp/shot-oracle.mjs	原样接入	14	0	未变	e64ab28c2bb2	e64ab28c2bb2	e64ab28c2bb2	C09	玩家帧、伤害、发射测试 → 原作参考机	核对浮点控制字局部修改与返回后恢复、边界样本和单人火箭回调区间。	规则
+ports/th11/web/tests/cpp/stage-transition.test.mjs	原样接入	6	4	未变	99481e61c9b4	99481e61c9b4	99481e61c9b4	C09	过关测试 → 渲染及纯逻辑两条回放	核对场景收尾对应的两种调用分支，不用帧数相同替代原作比较。	规则
+ports/th12-mp/CMakePresets.json	原样接入	43	1	未变	27e641de01c7	27e641de01c7	27e641de01c7	C13 G01	CMake 预设 → 共用 NativePresets	两版额外 32 位预设继承同一工具链，主验范围为 x64 和 arm64，检查 Linux 任务实际启用 SDL 宿主。	静态
+ports/th12-mp/portable/sdl/Application.cpp	原样接入	17	2	有改动	5dacb665a1ea	5dacb665a1ea	30a3f486fc87	G03 G07 U04	SDL 回调 → 输入采样、生命周期与时钟	核对焦点、手柄、按键和前后台。单人处理触控、录像与帧率，多人先校验运行包。	输入
+ports/th12-mp/portable/sdl/Audio.cpp	原样接入	42	12	有改动	c56e1f07b439	c56e1f07b439	a9df17d800f3	G05 G09 C14	音频设备回调 → 混音器 → 轨道缓存与关闭	检查流锁、解码缓冲上限、播放和暂停的写入点、设备先于混音资源释放。缺资源和实听分验。	音量
+ports/th12-mp/portable/sdl/Game.cpp	原样接入	44	9	有改动	8b9713a035b0	8b9713a035b0	38e03f6e3793	G02 G05 G09	Game.boot → 归档、语言资源、音乐 → 菜单与回放	启动先读已准备的数据表，防止把同名宿主当原作程序。核对音量回写及单人最后一命结束分支。	音量
+ports/th12-mp/portable/sdl/Game.hpp	原样接入	2	1	未变	f8179ba85321	f8179ba85321	f8179ba85321	G02 G05 G09	Game.boot → 归档、语言资源、音乐 → 菜单与回放	启动先读已准备的数据表，防止把同名宿主当原作程序。核对音量回写及单人最后一命结束分支。	音量
+ports/th12-mp/portable/sdl/GameHost.cpp	原样接入	3	1	未变	c13e77f243f2	c13e77f243f2	c13e77f243f2	G11	GameHost → 录像进度与对局状态	核对游戏进度、结束标志和宿主消费字段，单人选关与多人流各自处理。	静态
+ports/th12-mp/portable/sdl/Host.cmake	原样接入	32	10	未变	a3db856030a9	a3db856030a9	a3db856030a9	C04 G01 G08	Host.cmake → SDL、JSON、字体和静态宿主	对照 Android 共享字体和桌面依赖，核对主机安装和语言包测试目标。Web 端不链接原生语言读取。	构建
+ports/th12-mp/portable/sdl/Localization.cpp	原样接入	52	1	未变	2ca767e5eab4	2ca767e5eab4	2ca767e5eab4	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12-mp/portable/sdl/Multiplayer.cpp	原样接入	10	2	未变	ab501439e202	ab501439e202	ab501439e202	G11 C09	联机逻辑推进、回滚 → HUD 分数显示	回滚和换关同步真实值，普通帧推进滚动显示，不写回模拟分数。	网络
+ports/th12-mp/portable/sdl/MultiplayerPresentation.cpp	原样接入	1	1	未变	49c77777887c	49c77777887c	49c77777887c	G11 C09	联机逻辑推进、回滚 → HUD 分数显示	回滚和换关同步真实值，普通帧推进滚动显示，不写回模拟分数。	网络
+ports/th12-mp/portable/sdl/Platform.cpp	原样接入	9	2	有改动	c98e245c5cd1	c98e245c5cd1	588ea5db3043	G02 G09	locate_data → 目录及文件别名	核对独立内容、启动器目录、音乐与语言选项，值参数不能被当作位置参数。	进程
+ports/th12-mp/portable/sdl/Platform.hpp	原样接入	3	0	有改动	aecbdef6dc26	aecbdef6dc26	a0189bb13c45	G02 G09	locate_data → 目录及文件别名	核对独立内容、启动器目录、音乐与语言选项，值参数不能被当作位置参数。	进程
+ports/th12-mp/portable/sdl/ResourceImages.cpp	原样接入	30	6	未变	c12418db1813	c12418db1813	c12418db1813	C14 G09	纹理描述 → 内存解码 → 尺寸校验	核对声明尺寸和上限，区分语言包可选覆盖与原有资源损坏。	格式
+ports/th12-mp/portable/sdl/Scene.cpp	原样接入	18	5	未变	fbf5ff2e033a	fbf5ff2e033a	fbf5ff2e033a	G09 G11	HudScore → Scene → 数字绘制	两版都以十为单位滚动，续关尾数和最高分显示使用宽整数。	规则
+ports/th12-mp/portable/sdl/Scene.hpp	原样接入	11	1	未变	e719024f2b93	e719024f2b93	e719024f2b93	G09 G11	HudScore → Scene → 数字绘制	两版都以十为单位滚动，续关尾数和最高分显示使用宽整数。	规则
+ports/th12-mp/portable/sdl/WebLanguagePack.cpp	原样接入	296	0	未变	507910996595	507910996595	507910996595	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12-mp/portable/sdl/WebLanguagePack.hpp	原样接入	24	0	未变	3f72a2bfdf81	3f72a2bfdf81	3f72a2bfdf81	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12-mp/src/game/BulletCancellation.hpp	原样接入	3	4	未变	5ae50ff7da8d	5ae50ff7da8d	5ae50ff7da8d	C09	消除范围 → 边界样本	平方分别舍入后求和。普通版和多人版改动逐行一致。	规则
+ports/th12-mp/src/game/GameTypes.hpp	原样接入	2	1	未变	572d27e553e0	572d27e553e0	572d27e553e0	C09	随机流 → signedUnit → 环形发射角	核对中间精度、种子与调用次数，未引入新的随机源。	规则
+ports/th12-mp/src/game/Items.cpp	原样接入	18	7	未变	178a8b39e84d	178a8b39e84d	178a8b39e84d	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12-mp/src/game/Items.hpp	原样接入	1	0	未变	7f63f225b360	7f63f225b360	7f63f225b360	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12-mp/src/game/PlayerSystem.cpp	原样接入	3	3	未变	3bf9f811e4ef	3bf9f811e4ef	3bf9f811e4ef	C09	玩家发射 → 坐标和速度	双版都先从偏移减去速度，再叠加锚点。	规则
+ports/th12-mp/src/game/Ufo.cpp	原样接入	2	4	未变	7a660c6b2c2b	7a660c6b2c2b	7a660c6b2c2b	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12-mp/src/multiplayer/NetplayRuntime.cpp	原样接入	1	0	未变	657a4c6a5171	657a4c6a5171	657a4c6a5171	C05 C07 C09 G11	网络运行循环 → SetAdaptiveRouteActive → 选路	仅有效玩家启用，缺输入不等同于退出。对照只读、退休、结算条件，未改变封包。	网络
+ports/th12-mp/tests/native/multiplayer-smoke.cpp	原样接入	8	0	未变	bc2504dce53c	bc2504dce53c	bc2504dce53c	C09 C13	多人及单人原生 smoke → 精度边界	核对消除与随机样本，单人额外覆盖计分和吸取边缘。	规则
+ports/th12-mp/tests/native/sdl-host-state.cpp	原样接入	38	24	未变	45cbf18856b7	45cbf18856b7	45cbf18856b7	G11 U01	宿主状态夹具 → 菜单、回放、HUD 与练习	两版核对计数回滚和工具禁用，单人另查回放结束与跳转清理。	规则
+ports/th12-mp/tests/native/sdl-language-pack.cpp	原样接入	137	0	未变	21c76bcb2acd	21c76bcb2acd	21c76bcb2acd	G02 C14	原生语言夹具 → 原版、Web 与预转换包比较	核对非法偏移、源摘要及原文拒绝，区分内建样本和需要三个输入的真包比对。	格式
+ports/th12-mp/tests/native/sdl-order-performance.cpp	原样接入	3	0	未变	fabfc14d9604	fabfc14d9604	fabfc14d9604	C13	多人呈现夹具 → MultiplayerPresentation	条件引入多人绘制，避免普通版测试误替多人入口。	静态
+ports/th12/CMakeLists.txt	适配	2	2	有改动	3d95d45b9e78	0e23c71de19a	732844fbe0fa	G01 G09	单人目标 → 安装与字体	检查安装名、数据表与字体，原生游戏入口避免误读自身。	构建
+ports/th12/CMakePresets.json	原样接入	43	1	未变	27e641de01c7	27e641de01c7	27e641de01c7	C13 G01	CMake 预设 → 共用 NativePresets	两版额外 32 位预设继承同一工具链，主验范围为 x64 和 arm64，检查 Linux 任务实际启用 SDL 宿主。	静态
+ports/th12/portable/sdl/Application.cpp	适配	141	12	有改动	fa703061a042	760ad4eb39f7	26deb520fb4b	G03 G07 U04	SDL 回调 → 输入采样、生命周期与时钟	核对焦点、手柄、按键和前后台。单人处理触控、录像与帧率，多人先校验运行包。	输入
+ports/th12/portable/sdl/Audio.cpp	原样接入	42	12	有改动	c56e1f07b439	c56e1f07b439	a9df17d800f3	G05 G09 C14	音频设备回调 → 混音器 → 轨道缓存与关闭	检查流锁、解码缓冲上限、播放和暂停的写入点、设备先于混音资源释放。缺资源和实听分验。	音量
+ports/th12/portable/sdl/DesktopReplay.cpp	原样接入	32	7	有改动	f864a65afdc2	f864a65afdc2	f1767ffac0fd	G01 G11	DesktopReplay.configure → 自选关卡、完成判断、帧时	拒绝不在录像中的关卡与越目录文件名，核对剩余路由、终局分数和失败写出。	静态
+ports/th12/portable/sdl/DesktopReplay.hpp	适配	2	2	未变	f7ef205c44d0	2f0941eee87d	2f0941eee87d	G01 G11	DesktopReplay.configure → 自选关卡、完成判断、帧时	拒绝不在录像中的关卡与越目录文件名，核对剩余路由、终局分数和失败写出。	静态
+ports/th12/portable/sdl/FrameClock.hpp	原样接入	7	1	未变	597b2eded0a6	597b2eded0a6	597b2eded0a6	G09 L03	FrameClock → 60.38 Hz、144 Hz、追帧与重置	用真实头运行 7200 步和节拍切换，额外计时不应用于交换已定速的分支。	时钟
+ports/th12/portable/sdl/Game.cpp	适配	84	20	有改动	c726cabe68e4	53025a87c296	5e0f0fcefc60	G02 G05 G09	Game.boot → 归档、语言资源、音乐 → 菜单与回放	启动先读已准备的数据表，防止把同名宿主当原作程序。核对音量回写及单人最后一命结束分支。	音量
+ports/th12/portable/sdl/Game.hpp	适配	6	3	未变	d64fd9fac556	f200fdfc4bde	f200fdfc4bde	G02 G05 G09	Game.boot → 归档、语言资源、音乐 → 菜单与回放	启动先读已准备的数据表，防止把同名宿主当原作程序。核对音量回写及单人最后一命结束分支。	音量
+ports/th12/portable/sdl/GameHost.cpp	原样接入	5	2	未变	c3730f9fdafb	c3730f9fdafb	c3730f9fdafb	G11	GameHost → 录像进度与对局状态	核对游戏进度、结束标志和宿主消费字段，单人选关与多人流各自处理。	静态
+ports/th12/portable/sdl/Host.cmake	适配	32	10	未变	a3db856030a9	4a7109a2310d	4a7109a2310d	C04 G01 G08	Host.cmake → SDL、JSON、字体和静态宿主	对照 Android 共享字体和桌面依赖，核对主机安装和语言包测试目标。Web 端不链接原生语言读取。	构建
+ports/th12/portable/sdl/Localization.cpp	原样接入	52	1	未变	2ca767e5eab4	2ca767e5eab4	2ca767e5eab4	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12/portable/sdl/Platform.cpp	原样接入	10	2	有改动	c29f28a39a82	c29f28a39a82	e2d91a9687c2	G02 G09	locate_data → 目录及文件别名	核对独立内容、启动器目录、音乐与语言选项，值参数不能被当作位置参数。	进程
+ports/th12/portable/sdl/Platform.hpp	原样接入	3	0	有改动	aecbdef6dc26	aecbdef6dc26	a0189bb13c45	G02 G09	locate_data → 目录及文件别名	核对独立内容、启动器目录、音乐与语言选项，值参数不能被当作位置参数。	进程
+ports/th12/portable/sdl/PracticeOverlay.cpp	原样接入	9	0	未变	c23039b47bf1	c23039b47bf1	c23039b47bf1	U01 C14	练习记录 → CSV 回调 → 宿主保存	保留浏览器下载路径，原生按已有存档目录写入，未在公共组件添加作品路径。	静态
+ports/th12/portable/sdl/PracticeOverlay.hpp	原样接入	1	0	未变	ecb7af5d362b	ecb7af5d362b	ecb7af5d362b	U01 C14	练习记录 → CSV 回调 → 宿主保存	保留浏览器下载路径，原生按已有存档目录写入，未在公共组件添加作品路径。	静态
+ports/th12/portable/sdl/README.md	原样接入	12	0	有改动	74f447b24b25	74f447b24b25	78f1196e624a	G14	SDL 宿主说明 → 作品参数及数据依赖	核对实际程序名、字体、整曲及语言参数，修正安装入口名和数据表优先级的示例。	文档
+ports/th12/portable/sdl/Renderer.cpp	原样接入	16	2	未变	daee053c1755	daee053c1755	daee053c1755	U04 U06	最终画面 → 输出视口与触摸坐标	复核边缘清屏、动态 GL 上下文和实际像素尺寸，触控单独提交。	构建
+ports/th12/portable/sdl/ResourceImages.cpp	原样接入	30	6	未变	c12418db1813	c12418db1813	c12418db1813	C14 G09	纹理描述 → 内存解码 → 尺寸校验	核对声明尺寸和上限，区分语言包可选覆盖与原有资源损坏。	格式
+ports/th12/portable/sdl/RuntimeOptions.hpp	原样接入	5	0	未变	b5a06f1e7dba	b5a06f1e7dba	b5a06f1e7dba	G02 G09	RuntimeOptions → 启动与运行时采样	核对缩放、练习、整曲、帧率默认值与解析方。	静态
+ports/th12/portable/sdl/Scene.cpp	原样接入	18	5	未变	6813278aefff	6813278aefff	6813278aefff	G09 G11	HudScore → Scene → 数字绘制	两版都以十为单位滚动，续关尾数和最高分显示使用宽整数。	规则
+ports/th12/portable/sdl/Scene.hpp	原样接入	11	1	未变	0f9293da9a37	0f9293da9a37	0f9293da9a37	G09 G11	HudScore → Scene → 数字绘制	两版都以十为单位滚动，续关尾数和最高分显示使用宽整数。	规则
+ports/th12/portable/sdl/TitlePresentation.cpp	原样接入	3	2	未变	0e44b1fbdeae	0e44b1fbdeae	0e44b1fbdeae	U01 G11	原作标题及暂停菜单 → 回放结束操作	保留菜单含义，检查播放、结束和重新选择的状态迁移。	规则
+ports/th12/portable/sdl/TitleScenes.cpp	原样接入	16	5	未变	fe5beca43e9f	fe5beca43e9f	fe5beca43e9f	U01 G11	原作标题及暂停菜单 → 回放结束操作	保留菜单含义，检查播放、结束和重新选择的状态迁移。	规则
+ports/th12/portable/sdl/TitleScenes.hpp	原样接入	1	1	未变	a3c2fc181dde	a3c2fc181dde	a3c2fc181dde	U01 G11	原作标题及暂停菜单 → 回放结束操作	保留菜单含义，检查播放、结束和重新选择的状态迁移。	规则
+ports/th12/portable/sdl/WebLanguagePack.cpp	原样接入	296	0	未变	507910996595	507910996595	507910996595	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12/portable/sdl/WebLanguagePack.hpp	原样接入	24	0	未变	3f72a2bfdf81	3f72a2bfdf81	3f72a2bfdf81	C12 C14 G02	语言文件 → WebLanguagePack → MSG、纹理和曲目覆盖	对比两版解析器，核对原文摘要、锚点范围、歧义消解、异常恢复。按作品双目录同步，不放进跨游戏核心。	格式
+ports/th12/scripts/prepare-native-language.mjs	原样接入	45	0	未变	42024c4eb014	42024c4eb014	42024c4eb014	C12 G02	原作资源及语言包 → mountSdlContent → 预转换归档	复用 Web 语言转换，核对输入为零售档、消息输出、资源路径和逐文件摘要。	格式
+ports/th12/src/game/BulletCancellation.hpp	原样接入	3	4	未变	5ae50ff7da8d	5ae50ff7da8d	5ae50ff7da8d	C09	消除范围 → 边界样本	平方分别舍入后求和。普通版和多人版改动逐行一致。	规则
+ports/th12/src/game/GameTypes.hpp	原样接入	2	1	未变	b3deae76b46b	b3deae76b46b	b3deae76b46b	C09	随机流 → signedUnit → 环形发射角	核对中间精度、种子与调用次数，未引入新的随机源。	规则
+ports/th12/src/game/Items.cpp	原样接入	18	7	未变	b7622f8bd60c	b7622f8bd60c	b7622f8bd60c	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12/src/game/Items.hpp	原样接入	1	0	未变	393209ae3303	393209ae3303	393209ae3303	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12/src/game/PlayerSystem.cpp	原样接入	3	3	未变	aa999cf4a3fe	aa999cf4a3fe	aa999cf4a3fe	C09	玩家发射 → 坐标和速度	双版都先从偏移减去速度，再叠加锚点。	规则
+ports/th12/src/game/Ufo.cpp	原样接入	2	4	未变	7a660c6b2c2b	7a660c6b2c2b	7a660c6b2c2b	C09	聚合道具、飞碟奖励 → 共用分数函数	检查 32 位乘法回绕、单精度舍入和转整数边界，两处显示计算走同一实现。	规则
+ports/th12/src/sdl-content.mjs	原样接入	14	0	未变	f4c4ca53f965	f4c4ca53f965	f4c4ca53f965	C12 G02	原作资源及语言包 → mountSdlContent → 预转换归档	复用 Web 语言转换，核对输入为零售档、消息输出、资源路径和逐文件摘要。	格式
+ports/th12/src/wasm/PracticeUi.cpp	原样接入	11	1	未变	81154f5aba42	81154f5aba42	81154f5aba42	U01 C14	练习记录 → CSV 回调 → 宿主保存	保留浏览器下载路径，原生按已有存档目录写入，未在公共组件添加作品路径。	静态
+ports/th12/tests/native/runtime-smoke.cpp	原样接入	47	0	未变	ac0a9d34e466	ac0a9d34e466	ac0a9d34e466	C09 C13	多人及单人原生 smoke → 精度边界	核对消除与随机样本，单人额外覆盖计分和吸取边缘。	规则
+ports/th12/tests/native/sdl-host-state.cpp	原样接入	78	24	未变	adbb4cbe5360	adbb4cbe5360	adbb4cbe5360	G11 U01	宿主状态夹具 → 菜单、回放、HUD 与练习	两版核对计数回滚和工具禁用，单人另查回放结束与跳转清理。	规则
+ports/th12/tests/native/sdl-language-pack.cpp	原样接入	137	0	未变	21c76bcb2acd	21c76bcb2acd	21c76bcb2acd	G02 C14	原生语言夹具 → 原版、Web 与预转换包比较	核对非法偏移、源摘要及原文拒绝，区分内建样本和需要三个输入的真包比对。	格式
+ports/th12/tests/sdl-clock.test.mjs	原样接入	13	0	未变	e6958daedc30	e6958daedc30	e6958daedc30	G09 L03	FrameClock → 60.38 Hz、144 Hz、追帧与重置	用真实头运行 7200 步和节拍切换，额外计时不应用于交换已定速的分支。	时钟
+ports/th15-mp/desktop/Main.cpp	适配	5	4	有改动	a9d5c5fec5e7	2b579d291cb5	868d67c9df61	G01 G02 G07	主程序 → 参数、路径、前后台及退出	核对单人录像和 1 倍或 2 倍倍率，桌面高刷无消费者时隐藏，多人保留独立文件入口。	进程
+ports/th15-mp/portable/multiplayer/build-spectator-stage.mjs	原样接入	2	2	未变	af9e87a06305	af9e87a06305	af9e87a06305	G11 C10	观战样本构建 → 被动追帧、已确认帧插桩	核对插入位置匹配 BrowserRuntime 当前源码，测试夹具不进入正式游戏。	网络
+ports/th15-mp/web/cpp/game/AnmManager.cpp	原样接入	8	1	未变	6d80a585f81a	6d80a585f81a	6d80a585f81a	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15-mp/web/cpp/game/AnmManager.hpp	原样接入	1	0	未变	58935c3b3697	58935c3b3697	58935c3b3697	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15-mp/web/cpp/game/AnmResource.cpp	原样接入	18	0	未变	375d1f26a4f4	375d1f26a4f4	375d1f26a4f4	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15-mp/web/cpp/game/AnmResource.hpp	原样接入	1	0	未变	83dac71ea4b6	83dac71ea4b6	83dac71ea4b6	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15-mp/web/cpp/game/RunSession.cpp	原样接入	18	1	未变	067732961ab9	067732961ab9	067732961ab9	G11 C09	多人过关 → 飞行员和输入历史重置	遗留录像走旧路径，新路径清理失效槽并保留有效状态。需要旧录像与迟入观战同帧对照。	网络
+ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.cpp	原样接入	1	0	未变	b9862ac1b6d6	b9862ac1b6d6	b9862ac1b6d6	C05 C07 C09 G11	网络运行循环 → SetAdaptiveRouteActive → 选路	仅有效玩家启用，缺输入不等同于退出。对照只读、退休、结算条件，未改变封包。	网络
+ports/th15-mp/web/cpp/sdl/Application.cpp	原样接入	11	2	有改动	e5774c299965	e5774c299965	1a896350604b	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15-mp/web/cpp/sdl/AudioDevice.cpp	适配	21	3	有改动	2ffb65798b7a	e86e78b93545	b8f6ef884bb2	G09 C14	音乐缓存 → 播放、定位与流锁	缺曲不阻止其他轨道和音效，索引与时间合法性先于访问。缓存按启动会话生效。	音量
+ports/th15-mp/web/cpp/sdl/FontDevice.cpp	适配	5	0	未变	89e3f9e6c002	f4c72c6d324b	f4c72c6d324b	G02 G09	字体加载 → 运行语言标记、历史目录和清单	核对英文标记及旧包回退，普通版复用双码表读取，不强制独立编码表文件。	格式
+ports/th15-mp/web/cpp/sdl/FontLocalization.inc	原样接入	24	1	未变	cabaa7df2fab	cabaa7df2fab	cabaa7df2fab	G02 G09	字体加载 → 运行语言标记、历史目录和清单	核对英文标记及旧包回退，普通版复用双码表读取，不强制独立编码表文件。	格式
+ports/th15-mp/web/cpp/sdl/GraphicsDevice.cpp	原样接入	6	3	有改动	c786f33b9ec5	c786f33b9ec5	80ab654adc68	G09 U06	图集选择 → GraphicsDevice → 帧缓冲	两版均修正初始窗口标题，单人安卓低分辨率背景需在切回主目标前完成解析，HUD 保留高分辨率。	静态
+ports/th15-mp/web/cpp/sdl/GraphicsDevice.hpp	原样接入	1	1	未变	8012e2ad12bf	8012e2ad12bf	8012e2ad12bf	G09 U06	图集选择 → GraphicsDevice → 帧缓冲	两版均修正初始窗口标题，单人安卓低分辨率背景需在切回主目标前完成解析，HUD 保留高分辨率。	静态
+ports/th15-mp/web/cpp/sdl/GraphicsLocalization.inc	原样接入	1	1	未变	a9822dd1e065	a9822dd1e065	a9822dd1e065	G02	RuntimePaths → 字体、贴图和音乐定位	核对绝对原作路径、语言目录前缀、曲目单独挂载，保留独立运行默认路径。	进程
+ports/th15-mp/web/cpp/sdl/RuntimePaths.hpp	原样接入	4	0	有改动	8504f0c9ddc3	8504f0c9ddc3	f745c5ad8741	G02	RuntimePaths → 字体、贴图和音乐定位	核对绝对原作路径、语言目录前缀、曲目单独挂载，保留独立运行默认路径。	进程
+ports/th15-mp/web/tests/sdl/application-exports.cpp	原样接入	11	0	未变	84aa918159e5	84aa918159e5	84aa918159e5	G09 C13	浏览器诊断导出 → 实际上传纹理断言	核对两版测试导出和断言配对，诊断数据不能代替设备可见像素验证。	静态
+ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs	原样接入	1	0	未变	a3ba78b51f14	a3ba78b51f14	a3ba78b51f14	G09 C13	浏览器诊断导出 → 实际上传纹理断言	核对两版测试导出和断言配对，诊断数据不能代替设备可见像素验证。	静态
+ports/th15/CMakeLists.txt	适配	26	5	有改动	7d05bbbadcf8	33ddb4d5275d	2325135377f0	C04 G08	桌面和 Android 目标 → JSON、字体与 ImGui	确认 Android 链共享库，桌面复用已存在核心和 JSON，不重复编译 ImGui。	构建
+ports/th15/desktop/Host.hpp	适配	7	0	有改动	75b2a326e52f	c6bc00917238	1a3bfb4f661e	G01 G02 G07	主程序 → 参数、路径、前后台及退出	核对单人录像和 1 倍或 2 倍倍率，桌面高刷无消费者时隐藏，多人保留独立文件入口。	进程
+ports/th15/desktop/Main.cpp	适配	71	9	有改动	8b68d4f4439a	d10f243c88af	bccbeb84be79	G01 G02 G07	主程序 → 参数、路径、前后台及退出	核对单人录像和 1 倍或 2 倍倍率，桌面高刷无消费者时隐藏，多人保留独立文件入口。	进程
+ports/th15/portable/sdl/Renderer.cpp	适配	45	10	有改动	9c15fcd8ee8e	205976816dc8	a8dafcd15854	U06 G09	Renderer → 画面复制、视口和监测生命周期	修正创建时误用旧作标题，检查触控前后状态、交换错误和监测关闭，未采纳共享 VAO。	构建
+ports/th15/portable/sdl/Renderer.hpp	适配	1	1	未变	dc2d8bca543d	209f9328bdd8	209f9328bdd8	U06 G09	Renderer → 画面复制、视口和监测生命周期	修正创建时误用旧作标题，检查触控前后状态、交换错误和监测关闭，未采纳共享 VAO。	构建
+ports/th15/web/cpp/game/AnmManager.cpp	原样接入	8	1	未变	3ff52deff5be	3ff52deff5be	3ff52deff5be	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15/web/cpp/game/AnmManager.hpp	原样接入	1	0	未变	172ed9f2b8a8	172ed9f2b8a8	172ed9f2b8a8	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15/web/cpp/game/AnmResource.cpp	原样接入	18	0	未变	375d1f26a4f4	375d1f26a4f4	375d1f26a4f4	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15/web/cpp/game/AnmResource.hpp	原样接入	1	0	未变	83dac71ea4b6	83dac71ea4b6	83dac71ea4b6	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15/web/cpp/game/PracticeCadence.hpp	原样接入	8	1	已移除	2ae872379b10	2ae872379b10	-	C12 G09	PracticeSpeed → PracticeCadence → 练习或回放步进	提取四份同一算法，修复低于 10 Hz 时积累不足。保留正常速度追帧上限和独立联机调度。	练习
+ports/th15/web/cpp/sdl/Application.cpp	原样接入	11	2	有改动	54433717a348	54433717a348	03103c14b104	G09 C14	加载 ANM → 逻辑布局与高清纹理 → 上传	核对纹理类型、数量与坐标换算。仅高倍率且有对应资源时使用高清图集。	静态
+ports/th15/web/cpp/sdl/AudioDevice.cpp	适配	21	3	有改动	7b248b67447d	4c0c9c205d01	31c22427b452	G09 C14	音乐缓存 → 播放、定位与流锁	缺曲不阻止其他轨道和音效，索引与时间合法性先于访问。缓存按启动会话生效。	音量
+ports/th15/web/cpp/sdl/BrowserRuntime.cpp	适配	98	2	有改动	af8dc9cfdbcc	cae584f53650	ab4604c3506e	G03 G07 U04	BrowserRuntime → 手柄、键盘、触控、失焦和退出	保留护盾恢复语义，检查失焦瞬态清理、前后台暂停、关闭控制器和音量回写。	输入
+ports/th15/web/cpp/sdl/FontDevice.cpp	适配	5	0	未变	89e3f9e6c002	f4c72c6d324b	f4c72c6d324b	G02 G09	字体加载 → 运行语言标记、历史目录和清单	核对英文标记及旧包回退，普通版复用双码表读取，不强制独立编码表文件。	格式
+ports/th15/web/cpp/sdl/FontLocalization.inc	原样接入	24	1	未变	cabaa7df2fab	cabaa7df2fab	cabaa7df2fab	G02 G09	字体加载 → 运行语言标记、历史目录和清单	核对英文标记及旧包回退，普通版复用双码表读取，不强制独立编码表文件。	格式
+ports/th15/web/cpp/sdl/GraphicsDevice.cpp	原样接入	45	6	有改动	0a23f140a208	0a23f140a208	cfd2efac858f	G09 U06	图集选择 → GraphicsDevice → 帧缓冲	两版均修正初始窗口标题，单人安卓低分辨率背景需在切回主目标前完成解析，HUD 保留高分辨率。	静态
+ports/th15/web/cpp/sdl/GraphicsDevice.hpp	原样接入	8	1	未变	dec0ec55d8b9	dec0ec55d8b9	dec0ec55d8b9	G09 U06	图集选择 → GraphicsDevice → 帧缓冲	两版均修正初始窗口标题，单人安卓低分辨率背景需在切回主目标前完成解析，HUD 保留高分辨率。	静态
+ports/th15/web/cpp/sdl/GraphicsLocalization.inc	原样接入	1	1	未变	a9822dd1e065	a9822dd1e065	a9822dd1e065	G02	RuntimePaths → 字体、贴图和音乐定位	核对绝对原作路径、语言目录前缀、曲目单独挂载，保留独立运行默认路径。	进程
+ports/th15/web/cpp/sdl/PracticeAbResult.inc	原样接入	1	1	未变	f68339e75f03	f68339e75f03	f68339e75f03	U01 U06	练习窗口 → 焦点、字体、输入遮挡及 CSV	检查禁用清理、独立字体和按原作目录输出，保留独立练习上下文。	静态
+ports/th15/web/cpp/sdl/RuntimePaths.hpp	原样接入	6	0	有改动	d811e633b8df	d811e633b8df	596bc784708e	G02	RuntimePaths → 字体、贴图和音乐定位	核对绝对原作路径、语言目录前缀、曲目单独挂载，保留独立运行默认路径。	进程
+ports/th15/web/cpp/sdl/SceneDisplay.cpp	原样接入	6	0	未变	724d48d59287	724d48d59287	724d48d59287	G09	SceneDisplay → 安卓背景目标	仅活跃场景且高倍率时分离背景绘制，不改变逻辑分辨率。	静态
+ports/th15/web/cpp/sdl/ThpracUi.cpp	适配	59	11	未变	f87282614fc9	f63d41a79e08	f63d41a79e08	U01 U06	练习窗口 → 焦点、字体、输入遮挡及 CSV	检查禁用清理、独立字体和按原作目录输出，保留独立练习上下文。	静态
+ports/th15/web/tests/sdl/application-exports.cpp	原样接入	11	0	未变	84aa918159e5	84aa918159e5	84aa918159e5	G09 C13	浏览器诊断导出 → 实际上传纹理断言	核对两版测试导出和断言配对，诊断数据不能代替设备可见像素验证。	静态
+ports/th15/web/tests/sdl/render-loading-lifecycle-browser.test.mjs	原样接入	1	0	未变	a3ba78b51f14	a3ba78b51f14	a3ba78b51f14	G09 C13	浏览器诊断导出 → 实际上传纹理断言	核对两版测试导出和断言配对，诊断数据不能代替设备可见像素验证。	静态
+tools/ports/check-native-entry.mjs	原样接入	4	4	有改动	d5ff7ddea627	d5ff7ddea627	66d0c34b2eaa	C13 G01	实际运行包 → 不可用驱动 → 错误入口副本	补 Windows 入口名并核对合法包可抵达 SDL、替代程序被拒绝。	入口
+tools/ports/project-history.py	原样接入	15	4	未变	d0e2c0d65381	d0e2c0d65381	d0e2c0d65381	C13 D03	历史重写 → 目录投影 → 错误父树反例	只在整个子树匹配时采信第二父提交，历史工具回归包含不匹配反例。	历史
+tools/ports/test_project_history.py	原样接入	14	0	未变	41aaeeca9df3	41aaeeca9df3	41aaeeca9df3	C13 D03	历史重写 → 目录投影 → 错误父树反例	只在整个子树匹配时采信第二父提交，历史工具回归包含不匹配反例。	历史
