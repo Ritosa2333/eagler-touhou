@@ -396,6 +396,10 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  // Color fills, textured geometry and cancellation lines share one ordered
  // vertex upload. Texture edits, clears, copies and direct draws still drain it.
  const bool screenColor=d.layout==attributes(VertexLayout::ScreenColor);
+ // A shared WebGL upload directly after lines can leave just the triangle
+ // edges visible in the roaring gauge. Split this transition only.
+ if(staged_uploads&&!draining&&screenColor&&primitive==Topology::Triangles&&
+    !queuedDraws.empty()&&queuedDraws.back().topology==Topology::Lines)drain();
  if(staged_uploads&&!draining&&!index&&(d.layout.uv!=VertexAttributes::absent||primitive==Topology::Lines||screenColor)){
   const size_t alignment=d.stride*(quads?4:1);const u32 offset=u32((vertexArena.size()+alignment-1)/alignment*alignment),io=u32(instanceArena.size());
   vertexArena.resize(offset);
