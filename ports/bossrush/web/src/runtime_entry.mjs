@@ -474,6 +474,10 @@ export async function startBRO(options = {}) {
         lastCanvasW = canvas.width; lastCanvasH = canvas.height;
         input.syncCanvas();
       }
+      // 3BF-fix：把当前逻辑帧号注入音频层。BGM 的 fetch/decode 迟到补偿改用
+      // 这个两端一致的帧钟（而非各自渲染帧），消除联机时 p1/p2 音乐起播错位、
+      // 曲内位置与弹幕卡点漂移。必须在 audio.consume() 前更新。
+      if (typeof audio.setLogicFrame === 'function') audio.setLogicFrame(runtime.frames);
       audio.consume();
 
       // #37：每个 launchSerial 都要发一次 first-frame —— 房间现在复用同一个

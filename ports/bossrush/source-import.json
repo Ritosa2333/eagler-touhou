@@ -59,8 +59,8 @@
     },
     {
       "path": "src/audio.mjs",
-      "bytes": 39537,
-      "sha256": "7168901a5d4e9238fc7c3101794b85d3aa8c5be8af6cf3e11ddbc8c7b773bf5f"
+      "bytes": 40621,
+      "sha256": "637dba68e4b792a627a8e488fdb4682fd57fa0fd8cb1a48cf3bb0c6a0309bbf1"
     },
     {
       "path": "src/eagler_adapter.mjs",
@@ -149,8 +149,8 @@
     },
     {
       "path": "src/runtime_entry.mjs",
-      "bytes": 25979,
-      "sha256": "d31b5a8a8164784701d604d2bffb056ed0c5a66f5ca019f401c8d55594b6f917"
+      "bytes": 26361,
+      "sha256": "96191048f59148fc2a5b0952d8138d0942125e680e050731497d896bdfdcb000"
     },
     {
       "path": "src/storage.mjs",

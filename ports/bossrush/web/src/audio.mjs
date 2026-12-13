@@ -433,6 +433,17 @@ export function createAudioLayer(Module, opts = {}) {
      靠 frame 号判断是不是本帧的。 */
   const seFrame = new Map();
   let frameNo = 0;
+  /* 3BF-fix（联机音乐对齐）：BGM 迟到补偿必须用「逻辑帧」而非渲染帧。
+     联机两端 rAF 抖动/刷新率不同，渲染帧 frameNo 推进速率不一致；而逻辑帧由
+     SessionGate 对齐、按真实时间 60fps 推进，两端一致。用逻辑帧差补偿 fetch
+     延迟后，两局 BGM 曲内位置都锚定到同一个逻辑帧起点 F：起播时 offset +=
+     (起播逻辑帧 - F)/60，此后按真实时间推进 ⇒ 任意真实时刻曲内位置
+     = position + (t - t_F)，与各自 fetch 耗时无关。修掉「p1 音乐先播、
+     p2 滞后导致音乐和弹幕卡点错位」。 */
+  let logicFrame = 0;
+  function setLogicFrame(n) {
+    if (Number.isFinite(n) && n >= 0) logicFrame = Math.floor(n);
+  }
 
   function playSE(name, vol, pan, queuedBuf) {
     const rec = res.get(name);
@@ -528,7 +539,9 @@ export function createAudioLayer(Module, opts = {}) {
        回来时游戏可能已经走了几十帧；不补偿的话整首 BGM 相对弹幕永远慢
        这一截，时非 / 地灵殿这种踩点卡就全错位。start 时把「已经过去的
        游戏时间」加进 offset。流式路径只剩 fetch + 首块解码，补偿量很小。 */
-    const reqFrame = frameNo;
+    /* 3BF-fix：请求基准用逻辑帧（由 runtime_entry 每帧 setLogicFrame 注入）。
+       迟到补偿因此锚定在两端一致的帧钟上，而不是各自渲染帧。 */
+    const reqFrame = logicFrame;
     const tReq = (typeof performance !== 'undefined' ? performance.now() : 0);
     /* 流式路径：读 8192 帧就能起播，不做整首解码。 */
     const streamStart = (bytes) => {
@@ -555,7 +568,7 @@ export function createAudioLayer(Module, opts = {}) {
       });
       const range = loopRange.get(name);
       let offset = position > 0 ? position : 0;
-      const lateFrames = frameNo - reqFrame;
+      const lateFrames = logicFrame - reqFrame;
       if (lateFrames > 0) offset += (lateFrames / 60);
       streams.set(name, player);
       /* bgm 表里放一条与旧路径同形的记录：BGM_VOLUME_ONE / SPEED / LOOP /
@@ -619,7 +632,7 @@ export function createAudioLayer(Module, opts = {}) {
       let offset = position > 0 ? position : 0;
       /* 迟到补偿：见上面 reqFrame 的注释。首播结束后游戏推进的帧数折成秒，
          直接跳过相应长度，让 BGM 重新对齐到「本应在的位置」。 */
-      const lateFrames = frameNo - reqFrame;
+      const lateFrames = logicFrame - reqFrame;
       if (lateFrames > 0) offset += (lateFrames / 60) * rate;
       if (buf.duration > 0) offset = offset % buf.duration;
       if (offset < 0) offset = 0;
@@ -848,6 +861,8 @@ export function createAudioLayer(Module, opts = {}) {
   return {
     consume,
     unlock,
+    /* 3BF-fix：由主循环注入当前逻辑帧号，供 BGM 迟到补偿对齐两端帧钟。 */
+    setLogicFrame,
     /* 快进（R.fastForward / ?stage= 跳转）会清掉攒下来的命令，但 C 侧状态机
        仍认为那几首 BGM 在播。以前只有「首次可播放」补播一次，之后任何一次
        flush 都会让 C/JS 永久失步——实测快进 600 帧后 playing=6 而 JS 一首没播。
