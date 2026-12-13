@@ -64,6 +64,7 @@ protected:
 		int x, y;
 		unsigned char image;
 		bool flash;
+		int slot;
 	};
 	VisibleEnemy m_visible[ENEMY_N_RECORD];
 	int m_visibleCount;

@@ -211,7 +211,7 @@ void CBossStage4::StepOrbs()
 		const int orbHit = m_pStage->m_pCharaBullet->HittestAndClear(orb.x, orb.y, Sp(12), Sp(12), false);
 		m_pStage->AddScore(orbHit);
 		const float dx = player.GetCurX() - orb.x, dy = player.GetCurY() - orb.y;
-		m_pStage->m_collisionOverlay.Square(orb.x, orb.y, Sp(-12), Sp(12) - 1);
+		m_pStage->m_collisionOverlay.Square(orb.x, orb.y, Sp(-12), Sp(12) - 1, &orb);
 		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
 	}
 }
@@ -561,7 +561,7 @@ void CBossStage4::StepBits()
 			continue;
 		}
 		const float dx = player.GetCurX() - bit.x, dy = player.GetCurY() - bit.y;
-		m_pStage->m_collisionOverlay.Square(bit.x, bit.y, Sp(-12), Sp(12) - 1);
+		m_pStage->m_collisionOverlay.Square(bit.x, bit.y, Sp(-12), Sp(12) - 1, &bit);
 		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
 		if (bit.y < m_pStage->m_homingEnemyY) {
 			m_pStage->m_homingEnemyX = bit.x;
@@ -1092,12 +1092,17 @@ void CBossStage4::DrawBoss()
 					m_backdropIndices.empty() ? nullptr : m_backdropIndices.data());
 		}
 		const int pat = m_reimu && m_curImage == 136 ? 136 + (frame & 15) / 4 : m_curImage;
-		DrawPattern(pat, snap(m_curX), snap(m_curY), m_bHitThisFrame);
+		{
+			web::graphics::Motion body(this,m_curX,m_curY);
+			DrawPattern(pat, snap(m_curX), snap(m_curY), m_bHitThisFrame);
+		}
 		// MAIN:4063-4091,9869-9888. Clip orbs/bits before shifting.
 		if (m_reimu) {
 			for (int i = 0; i < int(m_orbs.size()); ++i) {
 				const auto& orb = m_orbs[i];
-				if (orb.active && orb.y > Sp(-16)) DrawPattern(m_orbBase + ((frame + i) & 7) / 2, snap(orb.x), snap(orb.y));
+				if (!orb.active || orb.y <= Sp(-16)) continue;
+				web::graphics::Motion path(&orb,orb.x,orb.y);
+				DrawPattern(m_orbBase + ((frame + i) & 7) / 2, snap(orb.x), snap(orb.y));
 			}
 		} else {
 			const auto* c = res.m_palette + 9 * 3;
@@ -1105,10 +1110,11 @@ void CBossStage4::DrawBoss()
 			// ReC98 th04_main.asm:4007-4055,15128-15144: arithmetic right-shift by 4 to integer pixels before grcg_line.
 			const auto connect = [&](const Bit& a, const Bit& b) {
 				res.DrawGrcgLine(int(a.x) >> 4, int(a.y) >> 4,
-				                 int(b.x) >> 4, int(b.y) >> 4, c);
+				                 int(b.x) >> 4, int(b.y) >> 4, c, &a, &b);
 			};
 			for (const auto& bit : m_bits) {
 				if (!bit.active) continue;
+				web::graphics::Track(&bit,bit.x,bit.y);
 				if (!first) first = &bit;
 				if (previous) connect(*previous, bit);
 				previous = &bit;
@@ -1116,6 +1122,7 @@ void CBossStage4::DrawBoss()
 			if (m_bitsAlive >= 3) connect(*previous, *first);
 			for (const auto& bit : m_bits) {
 				if (bit.x <= Sp(-16) || bit.x >= Sp(384) || bit.y <= Sp(-16) || bit.y >= Sp(368)) continue;
+				web::graphics::Motion path(&bit,bit.x,bit.y);
 				if (bit.active) DrawPattern(bit.pat, snap(bit.x), snap(bit.y), bit.hit);
 				// ReC98 th04_main.asm:4063-4091,15083-15099: lethal-hit frame still flashes white on kill cel 4.
 				else if (bit.killAge >= 0) DrawPattern(4 + bit.killAge / 4, snap(bit.x), snap(bit.y), bit.hit);

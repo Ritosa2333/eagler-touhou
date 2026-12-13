@@ -145,9 +145,10 @@ public:
 	void DrawCircle(float gameCoordX,float gameCoordY,float radius,
 					float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawWarningColumn(int x,int top,const unsigned char* rgb);
-	void DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb);
+	void DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb,
+	                  const void* from=nullptr,const void* to=nullptr);
 	void DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
-				  float colorR,float colorG,float colorB,float width);
+				  float colorR,float colorG,float colorB,float width,const void* tip=nullptr);
 	void DrawRectangle(float gameCoordX,float gameCoordY,float width,float height,
 					   float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawPoint(float gameCoordX,float gameCoordY,float colorR,float colorG,float colorB);

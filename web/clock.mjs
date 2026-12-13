@@ -51,13 +51,16 @@ export function startClock(m,onScene,onError,onQuit) {
                 clock.add(now);
                 // Draw every tick into the FBO. Only the final one is visible per rAF.
                 while(clock.consume(m._th05_frame_seconds())) {
+                    m._th05_motion(clock.credit/m._th05_frame_seconds(),0);
                     if(!m._th05_tick(1))throw Error('游戏已停止，请刷新页面重新启动');
                     m._th05_post_present();
                     const scene=m._th05_scene();
                     if(!scene && !m._th05_alive()){onQuit().catch(onError);return;}
                     if(last!==scene){last=scene;onScene(scene);}
                 }
-                if(display.fresh(now,true,clock.steps,m._th05_frame_seconds()))m._th05_present();
+                const period=m._th05_frame_seconds();
+                const extra=!clock.steps && m._th05_motion(clock.credit/period,1);
+                if(extra || display.fresh(now,true,clock.steps,period))m._th05_present();
             }
             requestAnimationFrame(frame);
         } catch(e){onError(e);}

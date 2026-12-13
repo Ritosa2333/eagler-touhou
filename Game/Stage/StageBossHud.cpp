@@ -181,6 +181,7 @@ void CStage::DrawBossRings(){
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
  for(const auto& ring:m_bossRings){
   const auto& data=ring.data;if(!data.present)continue;
+  web::graphics::Motion arc(&ring,data.x*16,data.y*16,false);
   const float x=m_playAreaUpperLeftX+data.x,y=CGame::s_pCurGame->m_gameWindow.m_height-1-(m_playAreaUpperLeftY+data.y),alpha=ring.dimmed?.25f:1.f;
   // TH15: 112 HUD pixels / 2 = 56 game pixels. The marker starts at the top,
   // then rotates counter-clockwise by fraction * 2pi (GameHudFrame).

@@ -123,7 +123,7 @@ void CBossStage3::StepScythe()
 	m_pStage->AddScore(shotDamage);
 	s.x += original::math::X(s.angle, s.speed);
 	s.y += original::math::Y(s.angle, s.speed) - shotDamage / 2;
-	m_pStage->m_collisionOverlay.Square(s.x, s.y, -24 * P + 1, 24 * P - 1);
+	m_pStage->m_collisionOverlay.Square(s.x, s.y, -24 * P + 1, 24 * P - 1, &s);
 	if (std::abs(chara->GetCurX() - s.x) < 24 * P && std::abs(chara->GetCurY() - s.y) < 24 * P)
 		chara->m_bMiss = true;
 }
@@ -483,9 +483,11 @@ void CBossStage3::DrawBoss()
 			            pixel(m_curY) / P - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
 			            1.0f, 2.0f, true);
 	} else {
+		web::graphics::Motion body(this,m_curX,m_curY);
 		th04boss::DrawPattern(res, m_curImage, pixel(m_curX), pixel(m_curY), m_bHitThisFrame);
 		if (m_scythe.visible && m_scythe.x >= 0 && m_scythe.x < 384 * P && m_scythe.y >= 0 && m_scythe.y < 368 * P) {
 			const int pat = 142 + (m_pStage->GetCurFrameCount() % 8) / 2;
+			web::graphics::Motion scythe(&m_scythe,m_scythe.x,m_scythe.y);
 			th04boss::DrawPattern(res, pat, pixel(m_scythe.x), pixel(m_scythe.y), false);
 		}
 	}

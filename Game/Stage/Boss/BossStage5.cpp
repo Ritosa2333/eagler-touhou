@@ -464,8 +464,10 @@ void CBossStage5::DrawBoss()
 			img->Draw(float(left), float(top + 2 * img->m_height), 1, 3);
 		}
 	} else if (m_curPhase <= 1) {
+		web::graphics::Motion body(this,m_curX,m_curY,false);
 		th04boss::PutPattern(res, 128, m_curX, m_curY - 16 * P);
 	} else if (m_warp == 0) {
+		web::graphics::Motion body(this,m_curX,m_curY,false);
 		// yuuka5_fg_render derives the paired cels without changing boss.sprite.
 		const int pat = 129 + (m_pStage->GetCurFrameCount() % 16) / 4 * 2;
 		th04boss::PutPattern(res, pat, m_curX - 16 * P, m_curY - 32 * P, m_bHitThisFrame);

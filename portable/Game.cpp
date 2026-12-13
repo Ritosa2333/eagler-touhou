@@ -129,10 +129,14 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
     original::BeginTimingFrame();
     lastStep = practice::AdvancedOpen() ? 0 : game->m_pCurScheme->Step();
     if (render) {
+        const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
+        web::graphics::BeginMotion(stage && !lastStep && CGame::GVar().m_options.smoothMotion &&
+            !practice::AdvancedOpen() && stage->MotionAllowed());
         game->m_pCurScheme->Draw();
         practice::DrawStatus();
         practice::EndFrame();
         web::graphics::Flush();
+        web::graphics::EndMotion();
         ++renderVersion;
     } else {
         // Headless trace playback has no swap callback.
@@ -154,6 +158,11 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
  });
 }
 EMSCRIPTEN_KEEPALIVE void th05_post_present(){if(game&&!failed&&game->m_pCurScheme)game->m_pCurScheme->PostPresent();}
+EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
+ if(!th5w::web::graphics::MotionPhase(int(std::clamp(fraction,0.,1.)*256+.5),redraw!=0))return 0;
+ ++renderVersion;
+ return 1;
+}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
 EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){
  if(!game)return 1./56;

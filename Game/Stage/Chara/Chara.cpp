@@ -414,6 +414,7 @@ void CChara::Draw()
 			imgIdx=1;
 
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
+		web::graphics::Motion player(this,m_curX,m_curY);
 		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
 		if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
@@ -421,6 +422,7 @@ void CChara::Draw()
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
 		if (m_powerLevel>=2)
 		{
+			web::graphics::Motion options(&m_powerLevel,GetOptionX(),GetOptionY());
 			const float optionX=float((int(GetOptionX())>>4)*16), optionY=float((int(GetOptionY())>>4)*16);
 			auto* option=GetStagePattern(CGame::GVar().m_playChara==1?39:38);
 			m_pStage->m_pStageRes->DrawStageObjectImage(option,optionX-24*16,optionY);
@@ -483,13 +485,20 @@ void CChara::DrawCollisionArea()
 		rect(l, t, l + 1, b + 1);
 		rect(r, t, r + 1, b + 1);
 	};
+	web::graphics::Motion marker(web::graphics::Follow(this));
 	glBegin(GL_QUADS);
 	if (boxes) {
 		glColor4f(0, 1, 1, 1);
 		if (display.hitboxes == ExtraOptions::HitboxesAll) {
 			const auto& frame = m_pStage->m_collisionOverlay;
-			for (const auto& p : frame.bullets) rect(p.x, p.y, p.x + 1, p.y + 1);
-			for (const auto& b : frame.hazards) outline(b.left, b.top, b.right, b.bottom);
+			for (const auto& p : frame.bullets) {
+				web::graphics::Motion bullet(web::graphics::Follow(p.slot));
+				rect(p.x, p.y, p.x + 1, p.y + 1);
+			}
+			for (const auto& b : frame.hazards) {
+				web::graphics::Motion hazard(web::graphics::Follow(b.slot));
+				outline(b.left, b.top, b.right, b.bottom);
+			}
 		}
 		// Both pellet and large bullet centers use inclusive +/-4 px in TH04.
 		outline(x - 4, y - 4, x + 4, y + 4);

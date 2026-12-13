@@ -928,6 +928,7 @@ void CBossStageEx::DrawCel(int pat,float left,float top,bool wave,bool flash,flo
 
 void CBossStageEx::DrawBoss()
 {
+	web::graphics::Motion body(this,m_curX,m_curY);
 	if (!m_curImage || m_curPhase>=0xff) return;
 	const float x=m_pStage->m_playAreaUpperLeftX+(int(m_curX)>>4);
 	const float y=m_pStage->m_playAreaUpperLeftY+(int(m_curY)>>4)-48;

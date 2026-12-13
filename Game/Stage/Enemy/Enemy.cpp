@@ -108,6 +108,7 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 		{
 //			printf("add enemy\n");
 			m_enemy[i].flag=3;
+			web::graphics::Forget(&m_enemy[i]);
 			m_enemy[i].age=0;
 			m_enemy[i].accumulator=0;
 			m_enemy[i].loopCounter=0;
@@ -628,7 +629,7 @@ void CEnemy::Step()
 		//printf("\t%d %f %f %f %f\n",i,m_enemy[i].curX,m_enemy[i].curY,m_enemy[i].velX,m_enemy[i].velY);
 		if (m_enemy[i].bCrashChara)
 		{
-			m_pStage->m_collisionOverlay.Square(int(m_enemy[i].curX), int(m_enemy[i].curY), -192 + 1, 192);
+			m_pStage->m_collisionOverlay.Square(int(m_enemy[i].curX), int(m_enemy[i].curY), -192 + 1, 192, &m_enemy[i]);
 			if (m_pStage->m_pChara->TestCrash(m_enemy[i].curX,m_enemy[i].curY,12.0f*16.0f,12.0f*16.0f) && (m_enemy[i].curX<m_pStage->m_pChara->GetCurX()+192&&m_enemy[i].curY<m_pStage->m_pChara->GetCurY()+192))
 			{
 				m_pStage->m_pChara->m_bMiss=true;
@@ -729,7 +730,7 @@ void CEnemy::PrepareRender()
 		if (m_enemy[i].curY<=-16.0f*16.0f||m_enemy[i].curY>=384.0f*16.0f)
 			continue;
 		const int y=static_cast<int>(floor(m_enemy[i].curY/16.0f));
-		m_visible[m_visibleCount++]={x,y,img,m_enemy[i].hitThisFrame};
+		m_visible[m_visibleCount++]={x,y,img,m_enemy[i].hitThisFrame,i};
 		// render.asm:58-85 consumes the flash only after both clip tests.
 		m_enemy[i].hitThisFrame=false;
 	}
@@ -740,6 +741,8 @@ void CEnemy::Draw() const
 	for (int i=0;i<m_visibleCount;i++)
 	{
 		const auto& enemy=m_visible[i];
+		const auto& slot=m_enemy[enemy.slot];
+		web::graphics::Motion body(&slot,slot.curX,slot.curY);
 
 		// super_roll_put always uses the 32x32 enemy anchor, regardless of
 		// the actual cel size (notably Stage 2's 64x64 pre-boss Kurumi).

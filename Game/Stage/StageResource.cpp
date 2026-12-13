@@ -900,7 +900,8 @@ void CStageResource::DrawWarningColumn(int x,int top,const unsigned char* rgb)
 
 // master.lib/cutline.asm clips x first, dividing toward zero relative to
 // the opposite endpoint. Clipping after rasterization changes the slope.
-void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb)
+void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb,
+                                  const void* from,const void* to)
 {
 	const auto clip=[](int& x, int& y, int otherX, int otherY) {
 		if (x<0 || x>383) {
@@ -924,6 +925,7 @@ void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned
 	// grcg_line.asm:130-195,250-289. Walk left to right, accumulate a
 	// truncated 16-bit fraction from 0x8000, and include both endpoints.
 	if (x0>x1) {
+		std::swap(from,to);
 		std::swap(x0,x1);
 		std::swap(y0,y1);
 	}
@@ -945,7 +947,12 @@ void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned
 	glDisable(GL_BLEND);
 	glColor3f(rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
 	glBegin(GL_QUADS);
+	const auto a=web::graphics::Follow(from), b=web::graphics::Follow(to);
 	for (int i=0;i<=length;++i) {
+		const float t=length ? float(i)/length : 0;
+		web::graphics::Motion link(web::graphics::Offset{
+			a.x0+(b.x0-a.x0)*t,a.y0+(b.y0-a.y0)*t,
+			a.x1+(b.x1-a.x1)*t,a.y1+(b.y1-a.y1)*t});
 		const int minor=(0x8000+i*step)>>16;
 		const float x=float(left+(dx>=dy ? i : minor));
 		const float y=float(bottom-sign*(dx>=dy ? minor : i));
@@ -959,7 +966,7 @@ void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned
 }
 
 void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
-							  float colorR,float colorG,float colorB,float width)
+							  float colorR,float colorG,float colorB,float width,const void* tip)
 {
 	gameCoordSrcX=gameCoordSrcX/16.0f+m_pStage->m_playAreaUpperLeftX;
 	gameCoordSrcY=gameCoordSrcY/16.0f+m_pStage->m_playAreaUpperLeftY;
@@ -994,8 +1001,13 @@ void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float game
   const float length=sqrtf(dx*dx+dy*dy);
   if(length>0){const float nx=-dy/length*width*.5f,ny=dx/length*width*.5f;
    glBegin(GL_QUADS);
-   glVertex2f(gameCoordSrcX+nx,gameCoordSrcY+ny);glVertex2f(gameCoordTarX+nx,gameCoordTarY+ny);
-   glVertex2f(gameCoordTarX-nx,gameCoordTarY-ny);glVertex2f(gameCoordSrcX-nx,gameCoordSrcY-ny);
+   glVertex2f(gameCoordSrcX+nx,gameCoordSrcY+ny);
+   {
+    web::graphics::Motion end(web::graphics::Follow(tip));
+    glVertex2f(gameCoordTarX+nx,gameCoordTarY+ny);
+    glVertex2f(gameCoordTarX-nx,gameCoordTarY-ny);
+   }
+   glVertex2f(gameCoordSrcX-nx,gameCoordSrcY-ny);
    glEnd();
   }
  }else
@@ -1004,6 +1016,7 @@ void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float game
 	glLineWidth(width);
     glBegin(GL_LINES);
 		glVertex2f(gameCoordSrcX,gameCoordSrcY);
+		web::graphics::Motion end(web::graphics::Follow(tip));
 		glVertex2f(gameCoordTarX,gameCoordTarY);
 	glEnd();
 	glLineWidth(1);

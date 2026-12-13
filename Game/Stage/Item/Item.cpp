@@ -83,6 +83,7 @@ void CItem::AddItem(float itemX,float itemY,unsigned char itemType,float velX,fl
 	for (int i=0;i<ITEM_N_RECORD;i++)
 		if (m_item[i].flag==0)
 		{
+			web::graphics::Forget(&m_item[i]);
 			m_item[i].flag=1;original::ItemSpawned();
 			m_item[i].curX=itemX;
 			m_item[i].curY=itemY;
@@ -214,9 +215,11 @@ void CItem::Draw()
 		}
 	for (int i=0;i<ITEM_N_RECORD;i++)
 		// ReC98 th04/main/item/render.asm:15-25, clip before SAR.
-		if (m_item[i].flag==1 && m_item[i].curY>-8*16)
+		if (m_item[i].flag==1 && m_item[i].curY>-8*16) {
+			web::graphics::Motion item(&m_item[i],m_item[i].curX,m_item[i].curY);
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_item[i].imgIdx),
 										   float((int(m_item[i].curX)>>4)*16),float((int(m_item[i].curY)>>4)*16));
+		}
 }
 
 }

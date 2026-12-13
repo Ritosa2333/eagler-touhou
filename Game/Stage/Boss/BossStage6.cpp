@@ -474,7 +474,7 @@ void CBossStage6::StepCrosses()
 		    cross.y <= -16 * P || cross.y >= (H + 16) * P)
 			cross.hp = 0;
 		const float dx = player.GetCurX() - cross.x, dy = player.GetCurY() - cross.y;
-		m_pStage->m_collisionOverlay.Square(cross.x, cross.y, -12 * P, 12 * P - 1);
+		m_pStage->m_collisionOverlay.Square(cross.x, cross.y, -12 * P, 12 * P - 1, &cross);
 		// ReC98 th04_main.asm:20815-20823: unconditionally set m_bMiss on overlap.
 		if (dx >= -12 * P && dx < 12 * P && dy >= -12 * P && dy < 12 * P)
 			player.m_bMiss = true;
@@ -906,6 +906,7 @@ void CBossStage6::DrawBoss()
 		return;
 	}
 	const int sf = m_pStage->GetCurFrameCount();
+	web::graphics::Motion body(this,m_curX,m_curY);
 	if (m_orb) th04boss::PutPattern(res, 182 + sf % 16 / 4, pixel(m_curX) + 8 * P, pixel(m_curY) - 8 * P);
 	if (m_curImage) {
 		const auto draw = [&](float x, float y, bool flash) {
@@ -929,6 +930,7 @@ void CBossStage6::DrawBoss()
 				m_cloneHitParity = !m_cloneHitParity;
 				m_cloneHit = false;
 			}
+			web::graphics::Motion clone(&m_cloneX,m_cloneX,m_cloneY);
 			draw(pixel(m_cloneX), pixel(m_cloneY), cloneFlash);
 		}
 	}
@@ -942,6 +944,7 @@ void CBossStage6::DrawPostLaserForeground()
 	if (m_curPhase >= 0xfe) return;
 	auto& res = *m_pStage->m_pStageRes;
 	for (const auto& cross : m_crosses) {
+		web::graphics::Motion path(&cross,cross.x,cross.y);
 		if (cross.deathCel >= 0) {
 			th04boss::PutPattern(res, cross.deathCel, pixel(cross.x) + 16 * P, pixel(cross.y));
 		} else if (cross.hp > 0)

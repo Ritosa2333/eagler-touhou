@@ -593,8 +593,10 @@ void CBossStage2::DrawBoss()
 			image->Draw(x - 32 + m_pStage->m_playAreaUpperLeftX,
 			            y - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
 			            1.0f, 2.0f, true);
-	} else
+	} else {
+		web::graphics::Motion body(this,m_curX,m_curY);
 		th04boss::DrawPattern(res, pat, float(x * P), float(y * P), m_bHitThisFrame);
+	}
 	if (!m_curPhase && m_curPhaseFrame > 128) {
 		const int radius = 2 * (320 - m_curPhaseFrame);
 		for (int i = 0; i < 3; ++i) {

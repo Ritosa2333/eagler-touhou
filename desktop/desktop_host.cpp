@@ -32,6 +32,7 @@ int th05_tick(int render);
 void th05_present();
 void th05_post_present();
 double th05_frame_seconds();
+int th05_motion(double fraction,int redraw);
 int th05_alive();
 int th05_scene();
 int th04_current_stage_frame();
@@ -1089,16 +1090,17 @@ int run_desktop(const RunOptions& opt) {
                 // Sample the free-running TRAM clock even after long pauses.
                 // The simulation accumulator and replay inputs are independent.
                 th5w::original::SampleDisplayTime(now_ms);
+                th05_motion((accumulator_s-step_s)/step_s,0);
                 th05_tick(1);
                 if(dump_frames&&!frames.completed_stage_body(dump_segment)){th05_shutdown();return 1;}
             }
             accumulator_s -= step_s;
             ++steps;
         }
-        if (steps > 0) {
+        if (steps > 0 || (!opt.watch && th05_motion(accumulator_s/step_s,1))) {
             th05_present();
             th04_desktop::SwapWindowBuffers();
-            th05_post_present();
+            if (steps > 0) th05_post_present();
         }
         SDL_Delay(1);
     }

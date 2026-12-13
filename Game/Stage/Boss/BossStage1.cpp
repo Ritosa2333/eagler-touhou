@@ -591,6 +591,7 @@ void CBossStage1::DrawBoss()
 	// Keep the actor's gameplay patnum untouched; animation is render-only.
 	if (m_bDrawBoss)
 	{
+		web::graphics::Motion body(this,m_curX,m_curY);
 		// th04_main.asm:7850-7969. Cels advance only in the renderer.
 		const int frame = m_pStage->GetCurFrameCount();
 		const int pat = m_curImage + (m_curPhase < 2 ? (frame & 7) / 4 :

@@ -38,6 +38,7 @@ void CPopupNumber::AddNumber(float origX,float origY,int number,float colorR,flo
 		m_whiteCursor = (m_whiteCursor + 1 >= POPUP_NUMBER_WHITE_COUNT) ? 0 : (m_whiteCursor + 1);
 	}
 	auto &p = m_numbers[slot];
+	web::graphics::Forget(&p);
 	p.flag=1;
 	p.age=0;
 	p.curX=origX;
@@ -100,6 +101,7 @@ void CPopupNumber::Draw()
 		const int i=m_visibleSlots[n];
 		// ReC98 th04/main/pointnum/render.asm:43-72: truncate center to integer
 		// pixels and center the nDigit*8px string without +4px rightward bias.
+		web::graphics::Motion number(&m_numbers[i],m_numbers[i].curX,m_numbers[i].curY);
 		const float baseX=float((int(m_numbers[i].curX)>>4)*16);
 		const float baseY=float((int(m_numbers[i].curY)>>4)*16);
 		for (int j=0;j<m_numbers[i].nDigit;j++)

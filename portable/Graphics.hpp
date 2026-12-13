@@ -17,6 +17,22 @@
 // The game uses a small immediate graphics vocabulary. Translate it to GLES2
 // and keep CPU texture copies for its palette and ending operations.
 namespace th5w::web::graphics {
+// Offsets in screen pixels, from the submitted sprite to its two samples.
+struct Offset { float x0=0, y0=0, x1=0, y1=0; };
+void BeginMotion(bool enabled);
+void EndMotion();
+bool MotionPhase(int phase, bool redraw);
+void Forget(const void* slot);
+Offset Track(const void* slot, float x, float y, bool snapped=true);
+Offset Follow(const void* slot);
+class Motion {
+    Offset saved;
+public:
+    explicit Motion(Offset offset);
+    Motion(const void* slot,float x,float y,bool snapped=true):Motion(Track(slot,x,y,snapped)) {}
+    ~Motion();
+};
+
 bool Initialize();
 void BeginFrame();void Present();void Flush();
 GLuint MakeSpriteAtlas(const GLuint*,int);void SpriteAtlasEnabled(bool);

@@ -53,6 +53,7 @@ CHARA_BULLET* CCharaBullet::Allocate(float x,float y,int pattern,int damage)
 		auto& shot=m_bullets[m_nextSlot++];
 		if (shot.flag!=FREE) continue;
 		shot={};
+		web::graphics::Forget(&shot);
 		shot.flag=ALIVE;
 		shot.imgIdx=static_cast<unsigned char>(pattern);
 		shot.damage=static_cast<unsigned char>(damage);
@@ -266,6 +267,7 @@ void CCharaBullet::DrawLaser()
 	if (!height) return;
 	auto& res=*m_pStage->m_pStageRes;
 	const auto* rgb=res.m_palette+(8+(m_pStage->m_curFrame&1))*3;
+	web::graphics::Motion beam(&m_laserX,m_laserX,0);
 	const int left=((int(m_laserX)>>4)-4)*16;
 	for (int side:{-1,1}) for (int i=0;i<8;i++) if (mask&(0x80u>>i))
 		res.DrawRectangle(float(left+side*OPTION_DISTANCE+i*16),0,16,float(height*16),
@@ -283,6 +285,7 @@ void CCharaBullet::DrawBullets()
 		// Attach live rings to their own beam, leaving the original shot path for hit tests.
 		const bool ring=shot.flag==ALIVE && shot.laserSide && m_laserTime>LASER_COOLDOWN;
 		const float x=ring ? m_laserX+shot.laserSide*OPTION_DISTANCE : shot.curX;
+		web::graphics::Motion projectile(&shot,x,shot.curY);
 		const float drawX=float((int(x)>>4)*16);
 		const float drawY=float((int(shot.curY)>>4)*16);
 		res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(pat),drawX,drawY);

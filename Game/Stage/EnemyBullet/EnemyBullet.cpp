@@ -487,6 +487,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	{
 		if (freeRecIdx[i]==-1)
 			break;
+		web::graphics::Forget(&m_bullets[freeRecIdx[i]]);
 		m_bullets[freeRecIdx[i]].flag=1;
 		m_bullets[freeRecIdx[i]].bornStageAndGrazeFlag=bornStage;
 		m_bullets[freeRecIdx[i]].curX=originalPattern?float(int(shootInfo->shootOrigX)):shootInfo->shootOrigX;
@@ -817,7 +818,7 @@ void CEnemyBullet::Step()
 				}
 				if (m_pStage->m_collisionOverlay.enabled && !m_clearEnemyBulletTimeLeft &&
 				    m_bullets[i].dieStageAndMoveType < 4)
-					m_pStage->m_collisionOverlay.bullets.push_back({int(m_bullets[i].curX) >> 4, int(m_bullets[i].curY) >> 4});
+					m_pStage->m_collisionOverlay.bullets.push_back({int(m_bullets[i].curX) >> 4, int(m_bullets[i].curY) >> 4, &m_bullets[i]});
 				// ReC98 th04/main/bullet/update.cpp:366-374: snapshot updated pellets for
 				// this frame's draw list (newly spawned pellets after Step render next frame).
 				if (i<ENEMY_BULLET_N_RECORD_DOT && m_bullets[i].bornStageAndGrazeFlag<=2 &&
@@ -873,6 +874,10 @@ void CEnemyBullet::Draw()
 	// ReC98 th04_main.asm:9740-9746,9824-9831, scroll_y_1.asm:5
 	// and bullet/update.cpp:367-373 convert Q12.4 with SAR before drawing.
 	// Snap only the submitted sprite, preserving the simulation coordinates.
+	const auto motion = [&](int i) {
+		const auto& b=m_bullets[i];
+		return web::graphics::Track(&b,b.curX,b.curY);
+	};
 	const auto pixel = [](float pos) { return float((int(pos) >> 4) * 16); };
 	// ReC98 th04_main.asm:9729-9802:
 	// - Reverse slot order (high -> low).
@@ -882,6 +887,7 @@ void CEnemyBullet::Draw()
 	{
 		if (m_bullets[i].flag!=1)
 			continue;
+		web::graphics::Motion bullet(motion(i));
 		if (m_bullets[i].bornStageAndGrazeFlag>3)
 		{
 			// ReC98 th04_main.asm:9750-9780: center clip [0,384)x[0,368) and blue-cloud whitelist.
@@ -917,6 +923,7 @@ void CEnemyBullet::Draw()
 		{
 			const auto& pellet=m_bullets[i];
 			if (pellet.flag!=1) continue;
+			web::graphics::Motion bullet(motion(i));
 			// MAIN:736-746 converts only patterns 20..119 to tiny format.
 			// The blitter at 9831 checks for a 0x80 color record before
 			// drawing (z_super_roll_put_tiny.asm:275-277). A new pellet
@@ -933,6 +940,7 @@ void CEnemyBullet::Draw()
 		for (int k=0;k<m_pelletRenderCount;k++)
 		{
 			const int i=m_pelletRenderSlots[k];
+			web::graphics::Motion bullet(motion(i));
 			// th04_main.asm:9807-9812 selects V_WHITE (palette 15).
 			// Keep the shared gather mask white and tint only the pellet pass.
 			const auto* rgb = m_pStage->m_pStageRes->m_palette + 15*3;
@@ -943,6 +951,7 @@ void CEnemyBullet::Draw()
 		for (int k=0;k<m_pelletRenderCount;k++)
 		{
 			const int i=m_pelletRenderSlots[k];
+			web::graphics::Motion bullet(motion(i));
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgDotBulletShadow,pixel(m_bullets[i].curX),
 													  pixel(m_bullets[i].curY),m_dotBulletShadowColor[0],
 													  m_dotBulletShadowColor[1],m_dotBulletShadowColor[2]);
@@ -951,6 +960,7 @@ void CEnemyBullet::Draw()
 		{
 			if (m_bullets[i].flag==1 && m_bullets[i].bornStageAndGrazeFlag>=4)
 			{
+				web::graphics::Motion bullet(motion(i));
 				int cel = (m_bullets[i].bornStageAndGrazeFlag - 4) / 4;
 				if (cel < 0) cel = 0;
 				if (cel > 3) cel = 3;

@@ -1388,6 +1388,14 @@ void CStage::TickLockTimer(){
  m_lockKind=kind;m_lockPhase=phase;
 }
 
+bool CStage::MotionAllowed() const
+{
+	return !m_bLogo && !BrowserMenu() && !BrowserDialogue() && !m_bQuit &&
+	       !m_pSummary->m_bRunning && !m_bInCharaBomb && m_curScrFade==100 &&
+	       (m_curFrame<m_shakeFromFrame || m_curFrame>=m_shakeUntilFrame) &&
+	       (!m_pBoss || m_pBoss->GetCurPhase()<0xfe);
+}
+
 void CStage::Draw()
 {
 	if (m_bLogo)
@@ -1435,8 +1443,10 @@ void CStage::Draw()
 #ifdef TH04_DETAIL_AUDIT
 	detail_audit::layer=6;
 #endif
-	if (m_pMidBoss)
+	if (m_pMidBoss) {
+		web::graphics::Motion mid(m_pMidBoss,m_pMidBoss->m_curX,m_pMidBoss->m_curY);
 		m_pMidBoss->Draw();
+	}
 	m_pEnemy->Draw();
 
  // Keep health rings above large boss sprites (including Shinki wings),
