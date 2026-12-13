@@ -7,6 +7,7 @@
 #include "gameLib/th5DatFile/CD2CDG/CD2CDGFile.h"
 #include "Game/Original/OriginalFeatures.h"
 #include <cassert>
+#include <memory>
 #include <cstdio>
 #include "Game/TitleScreen/TitleScreen.h"
 #include "Game/SelectCharaScreen/SelectCharaScreen.h"
@@ -17,6 +18,10 @@ extern "C" void th05_key(int,int);
 #include "Game/Stage/Enemy/Enemy.h"
 #include "Game/Stage/PopupNumber/PopupNumber.h"
 #include "Game/Stage/CharaBullet/CharaBullet.h"
+#include "Game/Stage/Boss/BossStage3.h"
+#include "Game/Stage/FloatingText/FloatingText.h"
+#include "Game/Stage/Boss/BossStage4.h"
+#include "Game/Stage/EnemyBullet/EnemyBullet.h"
 #include "Game/Stage/Boss/BossStage6.h"
 #include "Game/Stage/StageResource.h"
 #include "portable/Graphics.hpp"
@@ -103,6 +108,58 @@ struct PracticeTests {
     real.m_pEnemy->StepEnemyScript(&e);
     assert(e.flag==2 && e.pScript==loop+768);
     puts("65536 finite loop instructions, same tick");
+    {
+        auto& enemies=*real.m_pEnemy;
+        auto& actor=enemies.m_enemy[0];
+        actor.flag=1; actor.age=4; actor.nImage=4; actor.imgChangeInterval=4;
+        actor.imgIdx=4; actor.curX=actor.curY=actor.lastY=64*16;
+        actor.hitThisFrame=true;
+        enemies.PrepareRender();
+        assert(enemies.m_visibleCount==1 && !actor.hitThisFrame);
+        for(int redraw=0;redraw<127;++redraw) {
+            enemies.Draw();
+            assert(actor.animCurCel==1 && enemies.m_visible[0].image==5 && enemies.m_visible[0].flash);
+        }
+        actor.age=5;
+        enemies.PrepareRender();
+        assert(actor.animCurCel==1 && !enemies.m_visible[0].flash);
+        actor.age=8; actor.curX=-16*16; actor.hitThisFrame=true;
+        enemies.PrepareRender();
+        assert(!enemies.m_visibleCount && actor.animCurCel==2 && actor.hitThisFrame);
+        actor.lastY=-16*16; actor.curX=64*16;
+        enemies.PrepareRender();
+        assert(!enemies.m_visibleCount && actor.animCurCel==2 && actor.hitThisFrame);
+        actor=ENEMY{};
+        puts("enemy animation and hit flash stable across 127 redraws");
+    }
+    {
+        CBossStage4 duel;
+        duel.m_pStage=&real;
+        duel.m_reimu=true;
+        duel.m_rank=1;
+        duel.m_shotX=duel.m_curX=192*16;
+        duel.m_shotY=duel.m_curY=80*16;
+        auto& bullets=*real.m_pEnemyBullet;
+        bullets.SharedTemplate().bulletImg=61;
+        duel.m_curPhase=6;
+        duel.m_curMode=1;
+        duel.m_curPhaseFrame=46;
+        duel.ReimuAttack();
+        assert(bullets.TemplatePatnum()==61 && bullets.TemplateAngle()==duel.m_angle);
+        duel.m_curPhase=9;
+        duel.m_speed=32;
+        duel.m_curPhaseFrame=48;
+        duel.ReimuAttack();
+        assert(bullets.TemplateAngle()==208);
+        int count=0;
+        for(const auto& b:bullets.m_bullets) if(b.flag==1) {
+            assert(b.dieStageAndMoveType==1);
+            ++count;
+        }
+        assert(count==5*8);
+        bullets.Initialize();
+        puts("stage 4 pellet template and five fixed-speed amulet stacks verified");
+    }
     auto& res=*real.m_pStageRes;
     auto sprite=res.m_patternArray.LoadedImage(128);
     assert(sprite && !sprite->GetDataPointer() && !sprite->m_planeBits.empty());
@@ -119,6 +176,17 @@ struct PracticeTests {
       printf("pixel %d %d = %d %d %d\n",x,y,rgb[0],rgb[1],rgb[2]);
       assert(rgb[0]==r && rgb[1]==0 && rgb[2]==b);
     };
+    {
+        // Reversed endpoints, clipping at x=0 and a half-pixel DDA step.
+        const unsigned char red[]={255,0,0};
+        const int ox=real.m_playAreaUpperLeftX,oy=real.m_playAreaUpperLeftY;
+        glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+        res.DrawGrcgLine(4,16,-4,12,red);
+        pixel(ox,oy+14,255,0);
+        pixel(ox+1,oy+14,0,0);
+        pixel(ox+1,oy+15,255,0);
+        pixel(ox+4,oy+16,255,0);
+    }
     glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);
     auto* img=C2DImage::Create2DImage(32,1);
     memcpy(img->GetDataPointer(),out,128);
@@ -168,6 +236,12 @@ struct PracticeTests {
         original::RenderTiming(false);
     }
     puts("sound commit once and shared blink period verified");
+    constexpr double scanMs=1000.0*848*440/21052600;
+    for(int scan : {0,31,32,63,95,96,127,128,159,160,1450,11228,11315}) {
+        original::SampleDisplayTime((scan+0.5)*scanMs);
+        assert(original::TramBlinkVisible()==((scan%128)>=32));
+    }
+    puts("master GDC blink across refresh boundaries and skipped scans verified");
     dlg.m_activeChara=1;
     unsigned char script2[]="\\=4";
     dlg.m_pScript=script2; dlg.m_scriptEnd=script2+3;
@@ -237,6 +311,90 @@ struct PracticeTests {
     assert(!real.m_bHomingEnemyExist);
     puts("palette slot zero and final homing target verified");
     puts("real uploaded BFNT alpha retained, CD2 1 OR 2 = 3");
+    {
+        CBossStage2 kurumi;
+        CBossStage3 elly;
+        const auto checkDefeat=[&](CBoss& target,int phase) {
+            target.m_pStage=&real;
+            target.Initialize();
+            for(bool hit:{false,true}) {
+                target.m_curPhase=phase;
+                target.m_curPhaseFrame=0;
+                target.m_bHitThisFrame=hit;
+                for(int i=1;i<32;++i) {
+                    target.Step();
+                    assert(target.m_curPhaseFrame==i && target.m_bHitThisFrame==hit);
+                }
+            }
+        };
+        checkDefeat(kurumi,6);
+        checkDefeat(elly,4);
+        puts("Kurumi and Elly retain the final hit or timeout through defeat");
+    }
+    {
+        // scoreupd.asm enqueues high score first, then the 3M extend.
+        auto& popup=*real.m_pFloatingText;
+        real.m_extendsGained=0;
+        real.m_hiscorePopupShown=false;
+        real.m_drawScore=299999;
+        real.m_curScore=real.m_drawHighScore=300000;
+        real.m_nCurLife=3;
+        real.StepScore();
+        assert(real.m_hiscorePopupShown && real.m_drawScore==300000);
+        assert(real.m_nCurLife==4 && real.m_extendsGained==1);
+        assert(real.m_pEnemyBullet->GetClearBulletTimeLeft()>=20);
+        for(int i=0;i<128;++i) {
+            if(i==40) popup.SetTextType(FLOATING_TEXT_BONUS,100);
+            if(i==50 || i==110) popup.SetTextType(FLOATING_TEXT_EXTEND);
+            popup.Step();
+            assert(popup.m_popup==FLOATING_TEXT_EXTEND && popup.m_popupFrame==i);
+        }
+        popup.Step();
+        assert(popup.m_popup==FLOATING_TEXT_NONE);
+        popup.SetTextType(FLOATING_TEXT_BONUS,100);
+        popup.Step();
+        popup.SetTextType(FLOATING_TEXT_BONUS,200);
+        popup.Step();
+        assert(popup.m_popupNumber==200 && popup.m_popupFrame==1);
+        popup.SetTextType(FLOATING_TEXT_FULLPOWER);
+        for(int i=2;i<64;++i) {
+            popup.Step();
+            assert(popup.m_popup==FLOATING_TEXT_BONUS);
+        }
+        popup.Step();
+        assert(popup.m_popup==FLOATING_TEXT_FULLPOWER && !popup.m_popupFrame);
+        puts("same-frame score extend, popup replacement and expiry verified");
+    }
+    {
+        // Stage 2 retail #7030: scripted Kurumi is still an enemy, not the boss.
+        v.m_playStage=1; v.m_playChara=v.m_playShotType=0; v.m_playDifficulty=3;
+        v.OnBeginGame();
+        auto scene=std::make_unique<CStage>();
+        scene->Initialize();
+        scene->m_bLogo=false; scene->m_bCanPause=true; scene->m_curFrame=7030;
+        auto& enemies=*scene->m_pEnemy;
+        auto& actor=enemies.m_enemy[0];
+        actor.flag=1; actor.age=200; actor.nImage=4; actor.imgChangeInterval=8;
+        actor.imgIdx=146; actor.curX=176*16; actor.curY=actor.lastY=61*16;
+        enemies.PrepareRender();
+        const auto redraw=[&](){
+            for(int i=0;i<33;++i){
+                scene->StepFrame(0);
+                scene->Draw();
+                assert(scene->m_curFrame==7030 && actor.age==200 && actor.animCurCel==1);
+                assert(enemies.m_visibleCount==1 && enemies.m_visible[0].image==147);
+            }
+        };
+        assert(scene->Pause());
+        redraw();
+        scene->StepFrame(0x20); scene->StepFrame(0);
+        assert(!scene->m_bPaused);
+        scene->m_pDialogue->Run();
+        assert(scene->BrowserDialogue());
+        redraw();
+        assert(scene->BrowserDialogue());
+        puts("stage 2 Kurumi stable across pause and dialogue redraws");
+    }
 
  }
 };

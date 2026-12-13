@@ -34,10 +34,6 @@ protected:
 	void StepStageFadeOut();
 	void DrawStageFadeOut();
 	void DrawDemoPlay();
-	void StepPopup();
-	void DrawPopup();
-	int m_popup=-1,m_popupFrame=0,m_popupNumber=0;
-	int m_nextPopup=-1,m_nextPopupNumber=0;
 	bool m_showStageTitle=false;
 	bool m_demoLabelActive=false;
 
@@ -48,7 +44,8 @@ public:
 	void Step();
 	void Draw();
 	void ClearDemoPlay() { m_demoLabelActive=false; }
-	void SetMode(int mode,char *stageName=NULL,char *bgmName=NULL);
+	void SetMode(int mode,const char *stageName=NULL,const char *bgmName=NULL);
+	void ShowGengetsuTitle();
 public:
 	CTextOverlay(CStage *pStage);
 	~CTextOverlay(void);

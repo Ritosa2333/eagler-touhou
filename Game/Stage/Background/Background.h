@@ -73,6 +73,7 @@ public:
 	void SetTileAtPlayfield(int localX, int localY, unsigned char tileIdx);
 	void SetTileRingVO(int localX, int localY, unsigned short imageVO);
 	void SnapshotPreActor();
+	void DrawStage5Stars(const C2DImage* backdrop, int baseRow=0, int yOff=0);
 public:
 	void Initialize();
 	void Step();

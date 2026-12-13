@@ -1,42 +1,29 @@
 #pragma once
 
-namespace th5w{
+namespace th5w {
 
-#define FLOATING_TEXT_NONE -1
-#define FLOATING_TEXT_HISCORE 0
-#define FLOATING_TEXT_EXTEND 1
-#define FLOATING_TEXT_BONUS 2
-#define FLOATING_TEXT_FULLPOWER 3
-#define FLOATING_TEXT_DREAMMAX 4
+enum {
+	FLOATING_TEXT_NONE = -1,
+	FLOATING_TEXT_HISCORE,
+	FLOATING_TEXT_EXTEND,
+	FLOATING_TEXT_BONUS,
+	FLOATING_TEXT_FULLPOWER
+};
 
 class CStage;
 
 class CFloatingText
 {
-friend class CStage;
-
-protected:
-	CStage *m_pStage;
-
-protected:
-	int m_textType;
-	int m_textAge;
-	int m_textNumber;
-	int m_textLen;
-	int m_textCurX;
-	int m_textDestX;
-	bool m_floating;
+	friend struct PracticeTests;
+	CStage* m_pStage;
+	int m_popup=FLOATING_TEXT_NONE, m_popupFrame=0, m_popupNumber=0;
+	int m_nextPopup=FLOATING_TEXT_NONE, m_nextPopupNumber=0;
 
 public:
-	void Initialize();
+	explicit CFloatingText(CStage* stage);
+	void SetTextType(int type, int number=0);
 	void Step();
-	void Draw();
-
-	void SetTextType(int textType,int number=0);		//number is only needed for FLOATING_TEXT_BONUS
-
-public:
-	CFloatingText(CStage *pStage);
-	~CFloatingText(void);
+	void Draw() const;
 };
 
 }

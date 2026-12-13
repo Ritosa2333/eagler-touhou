@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+extern void TH04_TramMark(unsigned event, unsigned frame);
 static FILE *th04_state, *th04_video;
 static bool th04_enabled = std::getenv("TH04_AUDIT") != nullptr;
 static unsigned th04_demo, th04_key, th04_shift, th04_pending, th04_body;
@@ -41,6 +42,7 @@ static void th04_hook(unsigned ip, unsigned dsbase) {
 }
 void TH04_Scanout(unsigned w,unsigned h,unsigned bpp,unsigned pitch,const unsigned char *src,const unsigned char *pal) {
     if (!th04_pending || !th04_enabled || w!=640 || h!=400) return;
+    TH04_TramMark(0xffff,th04_body);
     if (!th04_video) {
         th04_video=std::fopen("oracle.t4fr","wb");
         const unsigned head[]={0x52463454,1,640,400,1,0};

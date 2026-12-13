@@ -14,6 +14,10 @@ namespace th5w {
 namespace {
 namespace vector = original::math;
 constexpr int P = 16, W = 384, H = 368, HP = 13300;
+
+// MAIN:8073-8335 uses SAR 4 before adding the sprite offsets.
+float pixel(float v) { return float((int(v) >> 4) * P); }
+
 constexpr int Gates[] = {10600, 7600, 5400, 3400, 1200};
 constexpr int BlueBall = 57, YellowCross = 59, SmallRed = 60, RedBall = 61, Blue = 76, Yellow = 92;
 constexpr int NW_SE = 1, SW_NE = 2, Horizontal = 3, Vertical = 4;
@@ -450,7 +454,7 @@ void CBossStage6::AddCross()
 	const int angle = Random() & 255;
 	for (auto& cross : m_crosses) {
 		if (cross.hp > 0 || cross.deathFrame >= 0) continue;
-		cross = {100, 0, angle, -1, m_curX, m_curY, false};
+		cross = {100, 0, angle, -1, -1, m_curX, m_curY, false};
 		break;
 	}
 }
@@ -460,7 +464,6 @@ void CBossStage6::StepCrosses()
 {
 	auto& player = *m_pStage->m_pChara;
 	for (auto& cross : m_crosses) {
-		// ReC98 th04_main.asm:8113-8123: death animation counter advances in DrawBoss().
 		if (cross.deathFrame >= 0) continue;
 		if (cross.hp <= 0) continue;
 		cross.x += vector::X(cross.angle, 32);
@@ -489,6 +492,7 @@ void CBossStage6::StepCrosses()
 				m_pStage->AddScore(3000);
 				m_pStage->m_pSparkEffect->AddEffect(cross.x, cross.y, 4 * P, 8, false);
 				m_pStage->m_pItem->AddItem(cross.x, cross.y, ITEM_BIGPOWER, 0, -48);
+				cross.age = 0; // MAIN:20868 resets age before the common increment.
 				cross.deathFrame = 0;
 			}
 		}
@@ -751,6 +755,12 @@ void CBossStage6::Step()
 	if (runTail) {
 		StepCrosses();
 		StepSafetyCircle();
+		// MAIN:8113-8123 consumes one kill cel tick per logical body, even
+		// when the host skips rendering. Release the slot AFTER AddCross.
+		if (m_curPhase < 0xfe) for (auto& cross : m_crosses) {
+			cross.deathCel = cross.deathFrame < 0 ? -1 : 4 + cross.deathFrame / 4;
+			if (cross.deathFrame >= 0 && ++cross.deathFrame >= 32) cross.deathFrame = -1;
+		}
 		StepHPGauge(m_curHP, HP);
 	}
 	m_pStage->m_bHomingEnemyExist = runTail;
@@ -895,7 +905,7 @@ void CBossStage6::DrawBoss()
 		return;
 	}
 	const int sf = m_pStage->GetCurFrameCount();
-	if (m_orb) th04boss::PutPattern(res, 182 + sf % 16 / 4, m_curX + 8 * P, m_curY - 8 * P);
+	if (m_orb) th04boss::PutPattern(res, 182 + sf % 16 / 4, pixel(m_curX) + 8 * P, pixel(m_curY) - 8 * P);
 	if (m_curImage) {
 		const auto draw = [&](float x, float y, bool flash) {
 			for (int i = 0; i < 2; ++i) {
@@ -911,22 +921,30 @@ void CBossStage6::DrawBoss()
 			m_hitParity = !m_hitParity;
 			m_bHitThisFrame = false;
 		}
-		draw(m_curX, m_curY, mainFlash);
+		draw(pixel(m_curX), pixel(m_curY), mainFlash);
 		if (m_clone == 2) {
 			const bool cloneFlash = m_cloneHit && !m_cloneHitParity;
 			if (m_cloneHit) {
 				m_cloneHitParity = !m_cloneHitParity;
 				m_cloneHit = false;
 			}
-			draw(m_cloneX, m_cloneY, cloneFlash);
+			draw(pixel(m_cloneX), pixel(m_cloneY), cloneFlash);
 		}
 	}
-	for (auto& cross : m_crosses) {
-		if (cross.deathFrame >= 0) {
-			th04boss::PutPattern(res, 4 + cross.deathFrame / 4, cross.x + 16 * P, cross.y);
-			if (++cross.deathFrame >= 32) cross.deathFrame = -1;
+	// MAIN:loc_11D86 draws both explosion rings before the thick lasers.
+	m_explosions.Draw(res);
+}
+
+void CBossStage6::DrawPostLaserForeground()
+{
+	// sub_11B44 follows the thick lasers. Defeat skips both layers.
+	if (m_curPhase >= 0xfe) return;
+	auto& res = *m_pStage->m_pStageRes;
+	for (const auto& cross : m_crosses) {
+		if (cross.deathCel >= 0) {
+			th04boss::PutPattern(res, cross.deathCel, pixel(cross.x) + 16 * P, pixel(cross.y));
 		} else if (cross.hp > 0)
-			th04boss::PutPattern(res, 186 + (cross.age / 2 & 3), cross.x + 16 * P, cross.y, cross.hit);
+			th04boss::PutPattern(res, 186 + (cross.age / 2 & 3), pixel(cross.x) + 16 * P, pixel(cross.y), cross.hit);
 	}
 	const auto& c = m_safety;
 	if (c.state != SafetyCircle::Free) {
@@ -937,13 +955,6 @@ void CBossStage6::DrawBoss()
 			res.DrawCircle(c.x * P, c.y * P, (c.radius + c.ring) * P, rgb[0] / 255.f, rgb[1] / 255.f, rgb[2] / 255.f, false);
 		}
 	}
-}
-
-void CBossStage6::DrawSpecialBullet()
-{
-	// MAIN:8176,8186 branch to 11D92 past both ring renderers at
-	// 11D86. The big defeat cel has already been drawn by DrawBoss.
-	if (m_curPhase < 0xfe) m_explosions.Draw(*m_pStage->m_pStageRes);
 }
 
 void CBossStage6::DrawBackground()

@@ -40,7 +40,90 @@ FIELDS = ('stage rank turbo_mode px py input_key_det input_shift score score_del
           'misses bombs_used dream dream_score power_overflow').split()
 
 
-def decode(raw, demo, index, *, single=False):
+# GAME=4, retail DGROUP. th04/main/bullet/laser_t.hpp and
+# th04_main.asm:30305-30357, th04/main/custom[bss].asm (33 x 26 bytes).
+LASER = struct.Struct('<Bxhh4xhhhBxhhh')
+EXTENDED = [
+    ('enemy_lasers','enemy_laser',2,
+     'slot flag x y timer line_frames hold_frames outline max_radius radius speed'.split()),
+    ('chase_crosses','chase_cross',31,'slot flag angle x y age hp'.split()),
+    ('safety_circle','safety_circle',1,'slot flag x y frame radius ring color'.split()),
+]
+
+
+def boss_private(dg, stage, phase, marisa):
+    """Map live aliases only. The same bytes are reused by different patterns."""
+    # boss/vars[bss].asm, boss/boss[bss].asm. Phase state becomes the
+    # success flag on defeat. Only compare turns in the owning phases.
+    mode, angle, state = dg[0x53dd:0x53e0]
+    b = dg[0xbcde:0xbcee]
+    result = dict(mode=mode)
+    if stage == 1:  # MAIN:20319-20393
+        result['bossAngle'] = angle
+        if phase == 2:
+            result.update(turns=b[15], lastMode=b[14], phaseState=state)
+    elif stage == 2:  # MAIN:19162-19220
+        result.update(turnParity=dg[0x46b0], spreadInterval=b[0],
+                      rightAngle=b[15], leftAngle=b[14], stackCount=b[13])
+        if 2 <= phase <= 5:
+            result.update(turns=state, orbitAngle=angle)
+    elif stage == 3:  # byte_25A24, Elly's circular movement
+        result.update(tier=dg[0x46e4], moveFrame=struct.unpack_from('<H',dg,0x46fa)[0], moveAngle=angle)
+        if phase == 3:
+            result['turns'] = state
+    elif stage == 4:  # MAIN:16593-16671,27448-27503
+        result['reimu'] = int(marisa)
+        if marisa:
+            result['subpattern'] = b[10]
+        else:
+            result.update(bitsAlive=dg[0x4332], previousBits=dg[0x432f],
+                          bitSpin=dg[0x4331], hpDrops=dg[0x4334], reflectTick=b[13])
+        if 2 <= phase < (12 if marisa else 3):
+            result['turns'] = state
+    elif stage == 5:  # MAIN:14161-14322,14427-14634
+        result.update(warp=dg[0x4327], laserRadius=b[0], pelletAngle=b[15])
+        if 2 <= phase < 18:
+            result['turns'] = state
+    elif stage == 6:  # MAIN:22587-22943,30156-30165
+        result.update(laserRadius=b[0], spinRing=b[1], flyPath=dg[0x46c7],
+                      animFrame=struct.unpack_from('<H',dg,0x46ca)[0], clone=dg[0x46db])
+        if 2 <= phase < 17:
+            result['turns'] = state
+    elif stage == 7:  # MAIN:18218-18249,28869-28897,29402-29406,30146-30148
+        result.update(gengetsu=b[0], bombGuard=dg[0x46af],
+                      waveAmplitude=dg[0x24b8], clusterAngle=b[14])
+        if not b[0] and phase == 2:
+            result.update(turns=dg[0x46ae], lane=state)
+        if b[0] and 2 <= phase <= 5:
+            result['turns'] = state
+        if b[0] and phase == 8:
+            result['clusterOffset'] = b[15]
+    return result
+
+
+def extended_state(dg, stage, active, phase, marisa):
+    lasers = [[i, *LASER.unpack_from(dg, pos)] for i in range(2)
+              if dg[pos := 0x42f0 + i*LASER.size]]
+    private = boss_private(dg, stage, phase, marisa) if active else {}
+    crosses, circle = [], []
+    if active and stage == 6:
+        for slot in range(31):
+            pos = 0xb204 + 26*slot
+            if dg[pos]:
+                crosses.append([slot, *struct.unpack_from('<BBhh8xH4xh', dg, pos)])
+        pos = 0xb204 + 31*26
+        if dg[pos]:
+            flag,x,y,t,r,d,col = struct.unpack_from('<Bxhh8xhhh4xB', dg, pos)
+            circle.append([0,flag,x-32,y-16,t,r,d,col])
+    return dict(enemy_lasers=lasers, chase_crosses=crosses,
+                safety_circle=circle, boss_private=private)
+
+
+def pools(single, extended):
+    return OBJECTS + ([BOSS, CIRCLES] if single else []) + (EXTENDED if extended else [])
+
+
+def decode(raw, demo, index, *, single=False, extended=False):
     if len(raw) != SIZE:
         raise ValueError(f'Incomplete record {demo}/{index}')
     num, frame, ip, key, shift, ds = HEADER.unpack_from(raw)
@@ -87,9 +170,20 @@ def decode(raw, demo, index, *, single=False):
             active=(16*seg+off==ds-0x21340+0x2026A)
         x,y,vx,vy,hp,pat,phase,t,end_hp=struct.unpack_from('<hh4xhhhBBH4xh',dg,0x53ca)
         row['boss_state']=[[0,phase,t,x,y,vx,vy,hp,pat,end_hp]] if active else []
+        if extended:
+            row.update(extended_state(dg, demo, active, phase, resident[18] == ord('1')))
     if index:
         del row['resident_hex']
     return row
+
+
+def private_value(row, key):
+    value = row['boss_private'].get(key)
+    # MASM stores negative sentinel modes, angular deltas and spin
+    # direction in single bytes. Keep word counters intact.
+    if key in ('mode','lastMode','leftAngle','rightAngle','moveAngle','bitSpin') and value is not None:
+        return value & 255
+    return value
 
 
 def compare(a,b):
@@ -98,7 +192,12 @@ def compare(a,b):
             raise ValueError('Unavailable: '+key)
         if a[key]!=b[key]:
             yield (key,None,a[key],b[key])
-    for name,kind,count,fields in (OBJECTS+[BOSS,CIRCLES] if 'boss_state' in a else OBJECTS):
+    if 'boss_private' in a:
+        for key, value in a['boss_private'].items():
+            win = private_value(b,key)
+            if value != win:
+                yield ('boss_private.'+key, 0, value, win)
+    for name,kind,count,fields in pools('boss_state' in a, 'boss_private' in a):
         def slots(row):
             pool = {obj[0]:obj for obj in row[name]}
             if (len(pool)!=len(row[name]) or any(len(obj)!=len(fields) or
@@ -115,9 +214,9 @@ def compare(a,b):
                         yield (kind+'.'+key,slot,x,y)
 
 
-def audit(path, target, demo, video=True, count=3996, *, single=False):
+def audit(path, target, demo, video=True, count=3996, *, single=False, extended=None):
     first, mismatches, affected = {}, Counter(), Counter()
-    totals=Counter()
+    totals, counters = Counter(), Counter()
     if video:
         with T4FRReader(path/'oracle.t4fr', validate_rle=False) as g, T4FRReader(target/'demo.t4fr',validate_rle=False) as p:
             if [i for _,i in g.frames_in(demo)]!=list(range(count)) or p.frame_keys!=[(demo,i) for i in range(count)]:
@@ -126,12 +225,18 @@ def audit(path, target, demo, video=True, count=3996, *, single=False):
         if not single:
             src.seek((demo-1)*3997*SIZE)
         for index in range(count+1):
-            a=decode(src.read(SIZE),demo,index,single=single)
             b=json.loads(next(win))
+            if extended is None:
+                extended = single and 'boss_private' in b
+            a=decode(src.read(SIZE),demo,index,single=single,extended=extended)
+            if extended:
+                if 'boss_private' not in b:
+                    raise ValueError('Extended Windows trace required')
+                counters.update(a['boss_private'].keys())
             if (b['demo'],b['type'],b['frame'])!=(a['demo_num'],a['type'],a['frame']):
                 raise ValueError('Windows trace sequence mismatch')
             trace.write(json.dumps(a,separators=(',',':'))+'\n')
-            totals.update({pool[0]:len(a[pool[0]]) for pool in (OBJECTS+[BOSS,CIRCLES] if single else OBJECTS)})
+            totals.update({pool[0]:len(a[pool[0]]) for pool in pools(single, extended)})
             seen=set()
             for key,slot,x,y in compare(a,b):
                 label=key if index else 'init.'+key
@@ -144,6 +249,8 @@ def audit(path, target, demo, video=True, count=3996, *, single=False):
         if (single or count==3996) and win.readline():
             raise ValueError('Unexpected additional Windows frame')
     report=dict(demo=0 if single else demo,segment=demo,frames=count,objects=totals["bullets"],pools=totals,affected=affected,mismatches=mismatches,first=first)
+    if extended:
+        report['boss_private_samples'] = counters
     (target/'logic.json').write_text(json.dumps(report,indent=2))
     print(demo,count,dict(totals),dict(affected))
     return report

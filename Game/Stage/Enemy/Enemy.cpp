@@ -95,6 +95,7 @@ CEnemy::~CEnemy(void)
 void CEnemy::Initialize()
 {
 	memset(m_enemy,0,sizeof(m_enemy));
+	m_visibleCount=0;
 	m_pEnemyTableReadPtr=m_pStage->m_pStageRes->m_pStageStd->m_pEnemyTable;
 	m_enemyDropTableIdx=original::Demo().itemDropIndex;
 	m_noAddEnemy=false;
@@ -692,8 +693,11 @@ void CEnemy::Step()
 	(void)nAliveEnemy;
 }
 
-void CEnemy::Draw()
+// MAIN calls enemies_render once per stage body. Pause and dialog redraws
+// must reuse the same cels and damage flashes even at an animation boundary.
+void CEnemy::PrepareRender()
 {
+	m_visibleCount=0;
 	for (int i=0;i<ENEMY_N_RECORD;i++)
 	{
 		if (m_enemy[i].flag!=1&&m_enemy[i].flag<128)
@@ -705,7 +709,7 @@ void CEnemy::Draw()
 		unsigned char img=m_enemy[i].imgIdx;
 		if (m_enemy[i].nImage>1)
 		{
-			// ReC98 th04/main/enemy/render.asm:23-41: advance cel whenever drawn with low-byte age % interval == 0.
+			// ReC98 th04/main/enemy/render.asm:23-41: advance before current-position clipping.
 			if (static_cast<unsigned char>(m_enemy[i].age)%m_enemy[i].imgChangeInterval==0)
 			{
 				if (++m_enemy[i].animCurCel>=m_enemy[i].nImage)
@@ -722,22 +726,31 @@ void CEnemy::Draw()
 		if (m_enemy[i].curY<=-16.0f*16.0f||m_enemy[i].curY>=384.0f*16.0f)
 			continue;
 		const int y=static_cast<int>(floor(m_enemy[i].curY/16.0f));
+		m_visible[m_visibleCount++]={x,y,img,m_enemy[i].hitThisFrame};
+		// render.asm:58-85 consumes the flash only after both clip tests.
+		m_enemy[i].hitThisFrame=false;
+	}
+}
+
+void CEnemy::Draw() const
+{
+	for (int i=0;i<m_visibleCount;i++)
+	{
+		const auto& enemy=m_visible[i];
 
 		// super_roll_put always uses the 32x32 enemy anchor, regardless of
 		// the actual cel size (notably Stage 2's 64x64 pre-boss Kurumi).
 		// Do not feed these enemies through the image-centered adapter.
-		const float left=float(x+m_pStage->m_playAreaUpperLeftX-16);
-		const float top=float(y+m_pStage->m_playAreaUpperLeftY-16);
-		auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(img);
-		if (m_enemy[i].hitThisFrame==false)
+		const float left=float(enemy.x+m_pStage->m_playAreaUpperLeftX-16);
+		const float top=float(enemy.y+m_pStage->m_playAreaUpperLeftY-16);
+		auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(enemy.image);
+		if (!enemy.flash)
 			image->Draw(left,top);
 		else
 		{
-			// ReC98 th04/main/enemy/render.asm:58-85: clear damage flash only when actually rendered.
 			// PLANE_PUT or GC_BRGI selects the current palette entry 15.
 			const auto* rgb=m_pStage->m_pStageRes->m_palette+45;
 			image->DrawColorMask(left,top,rgb[0]/255.0f,rgb[1]/255.0f,rgb[2]/255.0f);
-			m_enemy[i].hitThisFrame=false;
 		}
 	}
 }

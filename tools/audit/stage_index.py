@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 
-from compare import BOSS, CIRCLES, FIELDS, OBJECTS, STAGE_FIELDS
+from compare import FIELDS, STAGE_FIELDS, pools
 from stage_report import report
 
 
@@ -18,7 +18,7 @@ def inspect(root, n):
             or meta['settings']['stage'] != n-1 or logic['segment'] != n
             or (repeat['stage'], repeat['frames'], repeat['quit']) != (n, meta['frames'], meta['quit'])
             or repeat['sha256']['stage.bin'] != meta['sha256']['stage.bin']
-            or set(logic['pools']) != {p[0] for p in OBJECTS+[BOSS, CIRCLES]}):
+            or set(logic['pools']) != {p[0] for p in pools(True, 'boss_private_samples' in logic)}):
         raise ValueError(f'Incomplete stage or missing repeat receipt in {root}')
     if n >= 6:
         terminal = read('terminal.json')
@@ -31,7 +31,7 @@ def inspect(root, n):
     visual = read('visual.json')
     if boss is None or (n == 7 and swap is None):
         raise ValueError(f'No full boss encounter in {root}')
-    return dict(stage=n, termination=end, boss=boss, swap=swap, **summary,
+    return dict(stage=n, pool_count=len(logic["pools"]), termination=end, boss=boss, swap=swap, **summary,
                 raw_pixels=sum(v['rgb'] for v in visual),
                 previous=sum(v['previous'] for v in visual) if 'previous' in visual[0] else None,
                 new_pixels=sum(v['new'] for v in visual) if 'new' in visual[0] else None,
@@ -107,7 +107,7 @@ td,th{{padding:10px 12px;border-bottom:1px solid #303c47}}th{{font-weight:400}}t
 <article><table><thead><tr><th>关卡详情</th><th>总帧数</th><th>逻辑差异帧</th><th>画面一致帧</th>
 <th>像素差异</th><th>每 1% 进度的峰值 · 对数刻度</th><th>最大差异</th><th>逐帧查看</th></tr></thead>
 <tbody>{''.join(lines)}</tbody></table></article>
-<footer><p>核对 {len(FIELDS)+len(STAGE_FIELDS)} 个状态字段、{len(OBJECTS)+2} 类对象，共 {total('objects'):,} 条原版对象记录。
+<footer><p>核对 {len(FIELDS)+len(STAGE_FIELDS)} 个状态字段、{min(s['pool_count'] for s in stages)} 类对象，共 {total('objects'):,} 条原版对象记录。
 画面统计采用每通道高 4 位，包含边框、文字及 HUD。逐帧页可切换原始 RGB。</p>
 <p>每关独立初始化。选择关卡名可查难度、自机和开局参数。入口校验止于切关或调用结局程序，不含结局动画、对白内部刷新与跨关继承。</p>
 <a href="stages.json">下载统计及输入指纹</a></footer></html>"""

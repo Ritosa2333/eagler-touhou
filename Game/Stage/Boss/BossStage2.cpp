@@ -176,6 +176,16 @@ void Explosions::Step()
 	if (m_big.age < 32) ++m_big.age;
 }
 
+void Explosions::ApplyBigTone(int& tone) const
+{
+	// th04/main/boss/explode.cpp:143-157. Only the live ring writes
+	// PaletteTone. Its lifetime is shorter than the defeat animation.
+	if (m_big.age >= 32) return;
+	const int f = m_big.age + 1;
+	tone = f < 8 && (f & 1) ? 150 :
+		(f >= 8 && f < 16 ? 196 - f * 6 : 100);
+}
+
 void Explosions::Draw(CStageResource& res) const
 {
 	// ReC98 th04/main/boss/explode.cpp:85-88,133-139 & th02/main/playfld.hpp:110-134
@@ -185,16 +195,18 @@ void Explosions::Draw(CStageResource& res) const
 		const int ry = 8 + ring.age * (ring.type == 3 ? 7 : ring.type == 4 ? 13 : 11) * P;
 		const int tilt = ring.type == 1 ? 32 : ring.type == 2 ? -32 : 0;
 		for (int a = 0; a < 256; a += 256 / count) {
-			const int ix = int(ring.x) + original::math::X(a, rx);
-			const int iy = int(ring.y) + original::math::Y(a + tilt, ry);
+			// Use the same whole-pixel center for clipping and the blit.
+			const int x = (int(ring.x) + original::math::X(a, rx)) >> 4;
+			const int y = (int(ring.y) + original::math::Y(a + tilt, ry)) >> 4;
 			if (pat == 3) {
-				const int left = ix >> 4, top = (iy >> 4) - 16;
+				const int left = x, top = y - 16;
 				if (left < 0 || left > 384 || top < 0 || top > 336) continue;
-				DrawPattern(res, pat, float(ix), float(iy), false);
+				DrawPattern(res, pat, float(x * P), float(y * P), false);
 			} else {
-				const int left = (ix >> 4) + 32 - 8, top = (iy >> 4) + 16 - 8;
+				const int left = x + 32 - 8, top = y + 16 - 8;
 				if (left <= 16 || left >= 416 || top <= 0 || top >= 384) continue;
-				if (auto* image = res.m_patternArray.GetImagePtr(pat)) res.DrawStageObjectImage(image, float(ix), float(iy));
+				if (auto* image = res.m_patternArray.GetImagePtr(pat))
+					res.DrawStageObjectImage(image, float(x * P), float(y * P));
 			}
 		}
 	};
@@ -457,7 +469,9 @@ void CBossStage2::Step()
 	const int f = m_curPhaseFrame;
 	m_lastX = m_curX;
 	m_lastY = m_curY;
-	m_bHitThisFrame = false;
+	// boss_hittest_shots writes the damage latch. Kurumi's renderer
+	// reads it without clearing it (MAIN:7757-7767), so phase 6 keeps
+	// the last hit until the enlarged explosion (MAIN:19613-19689).
 	m_explosions.Step();
 	switch (m_curPhase) {
 	case 0:
@@ -577,6 +591,9 @@ void CBossStage2::DrawBoss()
 {
 	auto& res = *m_pStage->m_pStageRes;
 	const int sf = m_pStage->GetCurFrameCount();
+	// kurumi_fg_render (MAIN:7661,7718,7821) uses SAR 4 on the boss
+	// center before placing either the normal or enlarged sprite.
+	const int x = int(m_curX) >> 4, y = int(m_curY) >> 4;
 	int pat = m_curPhase == 0xfe ? m_curImage : 146 + m_curImage;
 	if (m_curPhase < 0xfe) {
 		if (m_curPhase < 2 || m_curImage == 0 || m_curImage == 12) pat += (sf % 16) / 4;
@@ -593,11 +610,11 @@ void CBossStage2::DrawBoss()
 		// argument but grows the quad by m_height * drawScale, so add the
 		// extra zoomed height back to keep the native top-left anchor.
 		if (auto* image = res.m_patternArray.LoadedImage(pat))
-			image->Draw(m_curX / P - 32 + m_pStage->m_playAreaUpperLeftX,
-			            m_curY / P - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
+			image->Draw(x - 32 + m_pStage->m_playAreaUpperLeftX,
+			            y - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
 			            1.0f, 2.0f, true);
 	} else
-		th04boss::DrawPattern(res, pat, m_curX, m_curY, m_bHitThisFrame);
+		th04boss::DrawPattern(res, pat, float(x * P), float(y * P), m_bHitThisFrame);
 	if (!m_curPhase && m_curPhaseFrame > 128) {
 		const int radius = 2 * (320 - m_curPhaseFrame);
 		for (int i = 0; i < 3; ++i) {
@@ -607,15 +624,14 @@ void CBossStage2::DrawBoss()
 			                            c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f);
 		}
 	}
-	// ReC98 th04_main.asm:7780-7838 (kurumi_fg_render): rays drawn before explosions and player/shots,
-	// with integer pixel endpoints (coord / 16).
+	// MAIN:7780-7814 divides with IDIV (toward zero even offscreen)
+	// and calls grcg_line from the target back to the origin.
 	if (m_curPhase >= 2 && m_curPhase < 0xfe) {
 		const auto* c = res.m_palette + 9 * 3;
 		for (const auto& ray : m_rays)
 			if (ray.state != SpawnRay::Free)
-				res.DrawLine(float(int(ray.x) / 16) * P, float(int(ray.y) / 16) * P,
-				             float(int(ray.endX) / 16) * P, float(int(ray.endY) / 16) * P,
-				             c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, 1);
+				res.DrawGrcgLine(int(ray.endX) / 16, int(ray.endY) / 16,
+				                 int(ray.x) / 16, int(ray.y) / 16, c);
 	}
 	m_explosions.Draw(res);
 }

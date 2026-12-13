@@ -125,6 +125,10 @@ function draw(a,b){
 }
 const objectFlags=[6,8,9,10,11,12,13];
 if(data.exact&&!data.demo){$('kind').add(new Option('Boss'));$('kind').add(new Option('圆环'));objectFlags.push(14,15)}
+if(data.privateFields){
+ for(const name of ['敌方粗激光','追踪十字','安全圈','Boss 私有状态']) $('kind').add(new Option(name));
+ objectFlags.push(16,17,18,19);
+}
 const other=changes.map((v,i)=>objectFlags.some(k=>rows[i][k])||v?.some(k=>k!==2&&k!==3&&k<fields.length-2));
 const p=$('plot').getContext('2d'),base=document.createElement('canvas');
 base.width=2000;base.height=100;
@@ -230,6 +234,12 @@ const labels=[
  ['槽位','阶段','阶段帧',...motion,'HP'],['槽位','样式','持续时间','X','Y','周期'],
  ['槽位','阶段','阶段帧',...motion,'HP','图案','阶段阈值'],['槽位','标志','帧龄','X','Y','半径 · px','增量 · px']
 ];
+if(data.privateFields)labels.push(
+ ['槽位','标志','X','Y','计时','预警帧','保持帧','外缘色','最大半径','半径','半径增量'],
+ ['槽位','标志','角度','X','Y','帧龄','HP'],
+ ['槽位','标志','X','Y','收缩帧','半径','环距','颜色'],
+ ['槽位',...data.privateFields]
+);
 const kind=()=>$('kind').selectedIndex;
 $('kind').onchange=()=>{pause();if(lastBlock)updateObjects(lastBlock)};
 function updateObjects(block){
@@ -262,7 +272,9 @@ if(data.exact){
   let best=13,slot=null;
   for(const [k,t] of pools[i===1?1:0]??[]){
    const col=labels[kind()].indexOf('X');
-   const d=Math.hypot(t[col]/16-x,t[col+1]/16-y);
+   if(col<0)continue;
+   const scale=kind()===11?1:16;
+   const d=Math.hypot(t[col]/scale-x,t[col+1]/scale-y);
    if(d<best){best=d;slot=k}
   }
   if(slot!==null){$('slot').value=slot;renderObject()}

@@ -106,6 +106,7 @@ public:
 	virtual void Draw();
 	virtual void StepBomb();
 	virtual void DrawBomb();
+	bool BombOpening() const { return m_bombDrawFrame>=0 && m_bombDrawFrame<48; }
 	bool BombHidesBackground() const { return m_bombDrawFrame>=48 && m_bombDrawFrame<176; }
 	void SetCarriedOptionPos(float x,float y) { m_optionX=x; m_optionY=y; m_optionValid=true; }
 	bool HasValidOptionPos() const { return m_optionValid; }

@@ -109,6 +109,8 @@ static void th04_stage_hook(unsigned ip, unsigned ds) {
         return;
     }
     if (!th04_started) return;
+    if (ip==0xaba7 || ip==0xac8b || ip==0xacf7)
+        TH04_TramMark(ip,th04_count);
     if (ip==0xe7fd) {
         // GameExecl directly replaces MAIN for endings. This partial body
         // never flips or reaches ACF7. Record its boundary separately.

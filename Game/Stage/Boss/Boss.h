@@ -107,6 +107,7 @@ public:
 	virtual void Initialize();
 	// Native background callbacks run before actor updates, even on headless ticks.
 	virtual void StepBackgroundPreActor() {}
+	virtual void ApplyForegroundTone(int&) {}
 	virtual void Step()=0;
 	void Draw();
 	virtual void DrawPostLaserForeground() {}

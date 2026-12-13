@@ -914,6 +914,11 @@ void CEnemyBullet::Draw()
 		{
 			const auto& pellet=m_bullets[i];
 			if (pellet.flag!=1) continue;
+			// MAIN:736-746 converts only patterns 20..119 to tiny format.
+			// The blitter at 9831 checks for a 0x80 color record before
+			// drawing (z_super_roll_put_tiny.asm:275-277). A new pellet
+			// can still carry patnum 0 during a clear, not a player cel.
+			if (pellet.imgIdx<20 || pellet.imgIdx>=120) continue;
 			if (auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(pellet.imgIdx))
 				m_pStage->m_pStageRes->DrawStageObjectImage(image,pixel(pellet.curX),pixel(pellet.curY));
 		}

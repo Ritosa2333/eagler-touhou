@@ -1,127 +1,61 @@
-#include ".\floatingtext.h"
-#include "../../../gameLib/Graphic/Th5ExtFont.h"
+#include "FloatingText.h"
 #include "../Stage.h"
-#include <string.h>
-#include <math.h>
-#ifndef PI
-#define PI 3.1415926535897932384626433832795
-#endif
+#include "../../../gameLib/Graphic/Th5ExtFont.h"
+#include <algorithm>
 
-namespace th5w{
-
-const unsigned char c_floatingText[][15]={{0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0},
-										  {0x48,0x49,0x4a,0x4b,0x4c,0},
-										  {0x58,0x59,0x5a,0x5b,0},
-										  {0x50,0x51,0x52,0x53,0x54,0x55,0x56,0x57,0},
-										  {0x65,0x66,0x67,0x68,0x69,0x6a,0x6b,0x6c,0x6d,0x6e,0}};
-const int c_floatingTextLen[]={8,5,4,8,10};
-
-CFloatingText::CFloatingText(CStage *pStage)
-{
-	m_pStage=pStage;
-	Initialize();
+namespace th5w {
+namespace {
+constexpr unsigned char POPUP_STRINGS[][8]={
+	{0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47}, {0x48,0x49,0x4a,0x4b,0x4c},
+	{0x58,0x59,0x5a,0x5b}, {0x50,0x51,0x52,0x53,0x54,0x55,0x56,0x57}
+};
+constexpr int POPUP_LENGTHS[]={8,5,4,8};
 }
 
-CFloatingText::~CFloatingText(void)
-{
-}
+CFloatingText::CFloatingText(CStage* stage) : m_pStage(stage) {}
 
-void CFloatingText::Initialize()
+void CFloatingText::SetTextType(int type, int number)
 {
-	m_textType=FLOATING_TEXT_NONE;
-	m_textAge=0;
-	m_textNumber=0;
-	m_textLen=0;
-	m_textCurX=0;
-	m_textDestX=0;
-	m_floating=false;
-}
-
-void CFloatingText::SetTextType(int textType,int number)
-{
-	if (m_textType==FLOATING_TEXT_NONE||(m_textType!=textType&&m_textAge>=64))
-	{
-		m_textType=textType;
-		m_textAge=0;
-		m_textLen=c_floatingTextLen[textType];
-		m_textCurX=52-m_textLen*2;
-		if (textType==FLOATING_TEXT_BONUS)
-		{
-			m_textDestX=16;
-			m_textNumber=number;
-		}
-		else
-			m_textDestX=28-m_textLen;
-	}
+	// TH04 has one pending ID. For example, a score extend supersedes
+	// a high-score message from the same update (scoreupd.asm:152-166).
+	if (type < FLOATING_TEXT_HISCORE || type > FLOATING_TEXT_FULLPOWER) return;
+	m_nextPopup=type;
+	m_nextPopupNumber=number;
 }
 
 void CFloatingText::Step()
 {
-	if (m_textType==FLOATING_TEXT_NONE)
-		return;
-	if (m_textAge>=128)
-	{
-		m_textAge=0;
-		m_textType=FLOATING_TEXT_NONE;
-		return;
-	}
-	if (m_textAge>=m_textLen-1)
-		if (m_textCurX>m_textDestX)
-		{
-			m_textCurX-=2;
-			m_floating=true;
+	// ReC98 th04/main/hud/overlay.cpp:449-491. Keep the current
+	// message for at least 64 frames. The same ID replaces any pending
+	// change and updates bonus points without restarting the timer.
+	if (m_popup>=0) {
+		++m_popupFrame;
+		if (m_nextPopup==m_popup) {
+			m_popupNumber=m_nextPopupNumber;
+			m_nextPopup=-1;
 		}
-		else
-			m_floating=false;
-	m_textAge++;
+		if (m_popupFrame>=128) m_popup=-1;
+	}
+	if (m_nextPopup>=0 && (m_popup<0 || m_popupFrame>=64)) {
+		m_popup=m_nextPopup;
+		m_popupNumber=m_nextPopupNumber;
+		m_popupFrame=0;
+		m_nextPopup=-1;
+	}
 }
 
-void CFloatingText::Draw()
+void CFloatingText::Draw() const
 {
-	// No active notification: NONE is -1, not an index into c_floatingText.
-	// Practice starts at full power and may never enqueue the usual startup
-	// notification, so the inactive object must remain a draw-free state.
-	if (m_textType==FLOATING_TEXT_NONE)
-		return;
-	m_textAge--;
-	if (m_textAge>=m_textLen-1)
-	{
-		if (m_floating==true)
-		{
-			CTh5ExtFont::DrawExtString(c_floatingText[m_textType],100,
-									   (m_textCurX+2)*8-32+m_pStage->m_playAreaUpperLeftX,
-									   2*16-16+m_pStage->m_playAreaUpperLeftY,1,1,1);
-		}
-		else
-		{
-			CTh5ExtFont::DrawExtString(c_floatingText[m_textType],100,
-									   m_textDestX*8-32+m_pStage->m_playAreaUpperLeftX,
-									   2*16-16+m_pStage->m_playAreaUpperLeftY,1,1,1);
-			if (m_textType==FLOATING_TEXT_BONUS)
-				m_pStage->m_pStageRes->DrawNumber(0x1c*8-32+m_pStage->m_playAreaUpperLeftX,
-									 2*16-16+m_pStage->m_playAreaUpperLeftY,
-									 m_textNumber,7,false,true,1,1,1);
-		}
-	}
-	else
-	{
-		CTh5ExtFont::DrawExtString(c_floatingText[m_textType],m_textAge,
-								   (m_textCurX+(m_textLen-1-m_textAge+1)*2)*8-32+m_pStage->m_playAreaUpperLeftX,
-								   2*16-16+m_pStage->m_playAreaUpperLeftY,1,1,1);
-	}
-	m_textAge++;
+	if (m_popup<0) return;
+	const int len=POPUP_LENGTHS[m_popup];
+	const int right=m_pStage->m_playAreaUpperLeftX+384;
+	const int y=m_pStage->m_playAreaUpperLeftY+16;
+	const int dest=right-192-(m_popup==FLOATING_TEXT_BONUS?96:len*8);
+	const int n=std::min(len,m_popupFrame+1);
+	const int x=std::max(dest,right-16*(m_popupFrame+1));
+	CTh5ExtFont::DrawExtString(POPUP_STRINGS[m_popup],n,x,y,1,1,1);
+	if (x==dest && m_popup==FLOATING_TEXT_BONUS)
+		m_pStage->m_pStageRes->DrawNumber(right-192,y,m_popupNumber,8,false,true,1,1,1);
 }
 
 }
-
-
-
-
-
-
-
-
-
-
-
-

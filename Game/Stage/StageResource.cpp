@@ -402,25 +402,24 @@ void CStageResource::LoadPatterns(const char* name,int limit,bool applyPalette)
 		const auto* pixels=data+offset+cel*stride;
 		// Slot 120 is the bomb star. Stage 6 shapes use mono masks through 127.
 		const int slot=m_patternArray.NImage();
-		// Yuuka's dialogue replaces the MPN palette after the shared bullet
-		// cels have been uploaded. Keep the original indices, including clouds.
-		const bool bullet=(slot>=20 && slot<28) || (slot>=52 && slot<=62) || (slot>=72 && slot<116);
-		unsigned char* indices=nullptr;
-		if (bullet && (StageIndex()==4 || StageIndex()==5)) {
-			m_bulletPatterns.push_back({image,std::vector<unsigned char>(w*h)});
-			indices=m_bulletPatterns.back().indices.data();
-		}
 		const bool keepMask=(StageIndex()==3 || StageIndex()==5) && slot>=128;
 		if (keepMask) image->m_planeBits.resize(w*h);
 		const bool mono=slot==120 || (StageIndex()==5 && slot>=121 && slot<=127);
+		auto& colors=m_patternColors[slot];
+		colors.used=0;
+		colors.indices.resize(mono ? 0 : w*h);
+		m_patternsChanged=true;
 		for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
 			const int packed=pixels[(y*w+x)/2];
 			const int index=(x&1)?packed&15:packed>>4;
 			auto* px=out+((h-1-y)*w+x)*4;
 			if (mono) memset(px,255,3);
-			else memcpy(px,m_palette+index*3,3);
+			else {
+				memcpy(px,m_palette+index*3,3);
+				colors.indices[(h-1-y)*w+x]=(index==clearColor) ? 0xff : index;
+				if (index!=clearColor) colors.used|=1u<<index;
+			}
 			px[3]=(index==clearColor)?0:255;
-			if (indices) indices[(h-1-y)*w+x]=(index==clearColor)?0xff:index;
 			if (keepMask) image->m_planeBits[(h-1-y)*w+x]=px[3]&15;
 		}
 		image->UploadToTexture();
@@ -474,6 +473,48 @@ void CStageResource::LoadSpriteBank(const char* name,int first,int end)
 		m_spriteArray.SetImage(slot,nullptr);
 }
 
+// TH04 dialog.cpp:41-56,131 and master.lib/bfnt_palette_set.asm. A new
+// palette also changes previously loaded patterns, including player shots
+// and bullets. Only update textures using the changed DAC entries. The
+// monochrome bomb/shape masks are tinted by their callers and stay white.
+void CStageResource::RefreshPatternColors()
+{
+	const auto* palette=DisplayPalette();
+	unsigned changed=0;
+	for (int c=0;c<16;++c)
+		if (memcmp(m_patternPalette.data()+c*3,palette+c*3,3)) changed|=1u<<c;
+	if (m_patternsChanged) changed=0xffff;
+	if (!changed) return;
+	memcpy(m_patternPalette.data(),palette,m_patternPalette.size());
+	m_patternsChanged=false;
+
+	std::vector<unsigned char> rgba;
+	const auto refresh=[&](C2DImage* img,const PatternColors& colors) {
+		if (!img || !img->GetTexID() || colors.indices.size()!=size_t(img->m_width)*img->m_height) return;
+		rgba.resize(colors.indices.size()*4);
+		for (size_t i=0;i<colors.indices.size();++i) {
+			const int c=colors.indices[i];
+			auto* out=rgba.data()+4*i;
+			if (c==0xff) memset(out,0,4);
+			else {
+				for (int channel=0;channel<3;++channel)
+					out[channel]=Palette4To8(palette[c*3+channel]>>4);
+				out[3]=255;
+			}
+		}
+		glBindTexture(GL_TEXTURE_2D,img->GetTexID());
+		glTexSubImage2D(GL_TEXTURE_2D,0,0,0,img->m_width,img->m_height,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+	};
+	for (int slot=0;slot<m_patternArray.NImage();++slot) {
+		const auto& colors=m_patternColors[slot];
+		if (colors.used&changed) refresh(m_patternArray.LoadedImage(slot),colors);
+	}
+	if (m_duelBackdrop.used&changed) refresh(m_spriteArray.LoadedImage(16),m_duelBackdrop);
+#ifdef __EMSCRIPTEN__
+	if (!rgba.empty()) RefreshSpriteAtlas();
+#endif
+}
+
 void CStageResource::AppendStagePatterns(const char* name)
 {
 	while (m_patternArray.NImage()<128) m_patternArray.AddImage(nullptr);
@@ -502,6 +543,7 @@ void CStageResource::ReleaseDialoguePatterns()
 
 void CStageResource::ClearStageSprites()
 {
+	m_duelBackdrop={};
 	// ReC98 th04/main/dialog/dialog.cpp:135-142 (\d): free CDG slots, keeping
 	// already-displayed portrait textures alive until overwritten or FinishScene().
 	while (m_spriteArray.NImage()>1) {
@@ -518,28 +560,6 @@ void CStageResource::LoadBossFaces(int extraSet)
 	char face[]="BSS0.CD2";
 	face[3]='0'+stage+(stage==6?std::clamp(extraSet,0,2):0);
 	LoadSpriteBank(stage==3 ? (Marisa()?"KAO2.CD2":"KAO3.CD2") : face,8,12);
-}
-
-void CStageResource::RefreshBulletPalette()
-{
-	const auto* palette=DisplayPalette();
-	std::vector<unsigned char> rgba;
-	for (const auto& pattern:m_bulletPatterns) {
-		rgba.resize(pattern.indices.size()*4);
-		for (size_t i=0;i<pattern.indices.size();i++) {
-			const int index=pattern.indices[i];
-			auto* pixel=rgba.data()+4*i;
-			if (index==0xff) {
-				memset(pixel,0,4);
-				continue;
-			}
-			pixel[3]=255;
-			for (int c=0;c<3;c++) pixel[c]=Palette4To8(palette[index*3+c]>>4);
-		}
-		auto* image=pattern.image;
-		glBindTexture(GL_TEXTURE_2D,image->GetTexID());
-		glTexSubImage2D(GL_TEXTURE_2D,0,0,0,image->m_width,image->m_height,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
-	}
 }
 
 void CStageResource::ReloadBombBackdrop()
@@ -679,6 +699,7 @@ void CStageResource::InitImages()
 	LoadPatterns(bft,256,useBfntPalette);
 	LoadPatterns(bmt,256,useBfntPalette);
 
+	m_duelBackdrop={};
 	auto loadBackdropTransparent0=[this](const char* name) -> C2DImage* {
 		// Emulate PC-98 hardware palette[0] background fill: make palette[0] pixels transparent
 		// so each boss's ClearPlayArea(bgR,bgG,bgB) blends seamlessly behind ST0*BK.CDG / ST04.CDG.
@@ -691,6 +712,11 @@ void CStageResource::InitImages()
 				auto* img=C2DImage::Create2DImage(w,h);
 				auto* out=img->GetDataPointer();
 				const auto* colors=data+16+(layout==1?plane:0);
+				// MAIN:8818-8847 blits CDG indices with the post-dialog
+				// palette. BossStage4 supplies the animated index-zero mask.
+				if (StageIndex()==3) m_duelBackdrop.indices.resize(w*h);
+				// stage5_render can OR stars over the last boss backdrop.
+				if (StageIndex()==4) img->m_planeBits.resize(w*h);
 				for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
 					const int i=y*w+x;
 					int index=0;
@@ -698,6 +724,11 @@ void CStageResource::InitImages()
 					auto* dst=out+i*4;
 					memcpy(dst,m_palette+index*3,3);
 					dst[3]=index?255:0;
+					if (!img->m_planeBits.empty()) img->m_planeBits[i]=static_cast<unsigned char>(index);
+					if (!m_duelBackdrop.indices.empty()) {
+						m_duelBackdrop.indices[i]=index ? index : 0xff;
+						if (index) m_duelBackdrop.used|=1u<<index;
+					}
 				}
 				img->UploadToTexture();
 				return img;
@@ -739,8 +770,10 @@ void CStageResource::DrawGauge(int curValue,int fullValue,int drawX,int drawY,fl
 	else
 	{
 		curValue=curValue*128/fullValue;
+		// TH04 hud/bar_put.asm:40-62. Full cells in a partial bar use
+		// g_BAR_16W (2F). Only a maxed bar uses the 30..37 sequence.
 		for (int i=0;i<curValue/16;i++)
-			str[i]=0x30;
+			str[i]=0x2f;
 		for (int i=curValue/16;i<8;i++)
 			str[i]=2;
 		if (curValue%16)
@@ -817,11 +850,14 @@ void CStageResource::DrawNumber(int numX,int numY,int number,int nDigit,bool lea
 
 void CStageResource::DrawCircle(float gameCoordX,float gameCoordY,float radius,float colorR,float colorG,float colorB,bool bSolid,float alpha)
 {
-	gameCoordX=gameCoordX/16.0f+m_pStage->m_playAreaUpperLeftX;
-	gameCoordY=gameCoordY/16.0f+m_pStage->m_playAreaUpperLeftY;
-	gameCoordY=CGame::s_pCurGame->m_gameWindow.m_height-1-gameCoordY;
-
-	radius/=16.0f;
+	// TH04 MAIN:3204,3911,8137 uses master.lib/grcg_circle[fill].asm.
+	// Work in screen pixels and emit inclusive horizontal spans, including
+	// the poles. A GL polygon misses the endpoints and shifts the outline.
+	const int cx=(int(gameCoordX)>>4)+m_pStage->m_playAreaUpperLeftX;
+	const int cy=CGame::s_pCurGame->m_gameWindow.m_height-1-
+		((int(gameCoordY)>>4)+m_pStage->m_playAreaUpperLeftY);
+	const int r=int(radius)>>4;
+	if (r<0) return;
 
 	glDisable(GL_TEXTURE_2D);
 	glMatrixMode(GL_PROJECTION);
@@ -837,21 +873,38 @@ void CStageResource::DrawCircle(float gameCoordX,float gameCoordY,float radius,f
 	glDisable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-	if (bSolid==false)
-		glPolygonMode(GL_FRONT_AND_BACK,GL_LINE);
-	else
-		glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
-    glBegin(GL_POLYGON);
-	int nSeg=(int)radius;
-	if (nSeg<16) nSeg=16;
-	for (int i=0;i<nSeg;i++)
-	{
-		float x=(float)(gameCoordX+cos(i*2*PI/nSeg)*radius);
-		float y=(float)(gameCoordY+sin(i*2*PI/nSeg)*radius);
-		glVertex2f(x,y);
+	glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
+	glBegin(GL_QUADS);
+	const auto span=[&](int left,int right,int dy) {
+		// grcg_circle.asm:228-229 uses JAE for the lower half (including
+		// the center row). The upper half and circlefill include ClipYH.
+		if (!bSolid && dy<=0 && (int(gameCoordY)>>4)-dy>=367) return;
+		const float x0=float(cx+left), x1=float(cx+right+1), y=float(cy+dy);
+		glVertex2f(x0,y); glVertex2f(x1,y);
+		glVertex2f(x1,y+1); glVertex2f(x0,y+1);
+	};
+	const auto rows=[&](int x,int y) {
+		if (bSolid) {
+			span(-x,x,y);
+			if (y) span(-x,x,-y);
+		} else {
+			span(x,x,y);
+			if (x) span(-x,-x,y);
+			if (y) span(x,x,-y);
+			if (x && y) span(-x,-x,-y);
+		}
+	};
+	for (int x=r,y=0,error=r;x>=y;++y) {
+		rows(x,y);
+		error-=2*y+1;
+		// A filled outer row is emitted only at its widest extent.
+		if (x!=y && (!bSolid || error<0)) rows(y,x);
+		if (error<0) {
+			--x;
+			error+=2*x;
+		}
 	}
 	glEnd();
-	glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
 	glPopMatrix();
 	glMatrixMode(GL_PROJECTION);
 	glPopMatrix();
@@ -871,6 +924,66 @@ void CStageResource::DrawWarningColumn(int x,int top,const unsigned char* rgb)
 	top=std::max(0,top);
 	DrawRectangle(float(x*16),float(top*16),16.f,float((bottom-top+1)*16),
 		rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,true);
+}
+
+// master.lib/cutline.asm clips x first, dividing toward zero relative to
+// the opposite endpoint. Clipping after rasterization changes the slope.
+void CStageResource::DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb)
+{
+	const auto clip=[](int& x, int& y, int otherX, int otherY) {
+		if (x<0 || x>383) {
+			if (x==otherX) return false;
+			const int edge=std::clamp(x,0,383);
+			y=otherY+(edge-otherX)*(y-otherY)/(x-otherX);
+			x=edge;
+		}
+		if (y<0 || y>367) {
+			if (y==otherY) return false;
+			const int edge=std::clamp(y,0,367);
+			x=otherX+(edge-otherY)*(x-otherX)/(y-otherY);
+			y=edge;
+		}
+		return x>=0 && x<=383;
+	};
+	if (std::max(x0,x1)<0 || std::min(x0,x1)>383 ||
+	    std::max(y0,y1)<0 || std::min(y0,y1)>367) return;
+	if (!clip(x0,y0,x1,y1) || !clip(x1,y1,x0,y0)) return;
+
+	// grcg_line.asm:130-195,250-289. Walk left to right, accumulate a
+	// truncated 16-bit fraction from 0x8000, and include both endpoints.
+	if (x0>x1) {
+		std::swap(x0,x1);
+		std::swap(y0,y1);
+	}
+	const int dx=x1-x0, dy=std::abs(y1-y0), sign=y1<y0 ? -1 : 1;
+	const int length=std::max(dx,dy);
+	const int step=length ? (std::min(dx,dy)<<16)/length : 0;
+	const int left=m_pStage->m_playAreaUpperLeftX+x0;
+	const int bottom=CGame::s_pCurGame->m_gameWindow.m_height-m_pStage->m_playAreaUpperLeftY-y0;
+
+	glDisable(GL_TEXTURE_2D);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	gluOrtho2D(0,CGame::s_pCurGame->m_windowWidth,0,CGame::s_pCurGame->m_windowHeight);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_BLEND);
+	glColor3f(rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+	glBegin(GL_QUADS);
+	for (int i=0;i<=length;++i) {
+		const int minor=(0x8000+i*step)>>16;
+		const float x=float(left+(dx>=dy ? i : minor));
+		const float y=float(bottom-sign*(dx>=dy ? minor : i));
+		glVertex2f(x,y); glVertex2f(x,y-1);
+		glVertex2f(x+1,y-1); glVertex2f(x+1,y);
+	}
+	glEnd();
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
 }
 
 void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
@@ -1044,13 +1157,7 @@ int CStageResource::ResolveMapTileVRAMOffset(unsigned short imageVO)
 void CStageResource::SetGlobalPalette0(unsigned char r,unsigned char g,unsigned char b)
 {
 	// The caller submits the entire palette even if entry zero is unchanged.
-	if (m_holdDialoguePalette) {
-		m_holdDialoguePalette=false;
-		RefreshBulletPalette();
-#ifdef __EMSCRIPTEN__
-		RefreshSpriteAtlas();
-#endif
-	}
+	m_holdDialoguePalette=false;
 	if (m_palette[0]==r && m_palette[1]==g && m_palette[2]==b) return;
 	m_palette[0]=r;
 	m_palette[1]=g;

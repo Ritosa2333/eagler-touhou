@@ -440,55 +440,65 @@ void CBackground::Draw()
 	glMatrixMode(GL_PROJECTION);
 	glPopMatrix();
 
-	// stage5_render / cdg_put_plane_roll_8: OR PL_B into VRAM plane E,
-	// preserving all other background index bits (including invisible stripes).
-	if (CGame::GVar().m_playStage==4 && m_stage5StarComposite)
-	{
-		const bool bossBackdrop=m_pStage->m_pBoss!=NULL &&
-			m_pStage->m_pBoss->GetCurPhase()>=1 && m_pStage->m_pBoss->GetCurPhase()<0xfe;
-		const auto& res=*m_pStage->m_pStageRes;
-		if (!bossBackdrop && res.m_hasStage5StarMask && !res.m_stage5TileIndices.empty()) {
-			constexpr int starW=96,starH=80,playW=384,playH=368;
-			constexpr int margin=(playW-starW*3)/6,stride=margin*2+starW;
-			std::fill(m_stage5StarPixels.begin(),m_stage5StarPixels.end(),0);
-			for (int s=0;s<3;s++) {
-				// scroll_subpixel_y_to_vram_seg1 adds scroll_line for VRAM;
-				// the displayed raster subtracts it again. Work in screen space.
-				int top=(m_stage5StarY[s]>>4)+16-starH/2;
-				if (top<0) top+=400;
-				const int left=margin+s*stride;
-				for (int wrapOffset : {0,-400}) {
-					const int localTop=top-16+wrapOffset;
-					for (int sy=0;sy<starH;sy++) {
-						const int py=localTop+sy;
-						if (py<0 || py>=playH) continue;
-						// Invert the tile quads using the same pre-scroll baseRow/yOff.
-						const int tileY=py+16-yOff;
-						const int mapRow=baseRow+24-tileY/16;
-						const int pixelY=15-tileY%16; // CMPNFile's bottom-up rows.
-						for (int sx=0;sx<starW;sx++) {
-							// CDG row 0 is at top+79; row 79 is at top (no 1px shift).
-							const int bit=(starH-1-sy)*starW+sx;
-							if (!(res.m_stage5StarMask[bit/8]&(0x80>>(bit%8)))) continue;
-							const int px=left+sx;
-							if (px<0 || px>=playW) continue;
-							const int tile=m_mapTileIdxArray[mapRow*24+px/16];
-							const int idx=res.m_stage5TileIndices[tile*256+pixelY*16+px%16];
-							auto* out=m_stage5StarPixels.data()+((playH-1-py)*playW+px)*4;
-							memcpy(out,res.m_palette+((idx|8)*3),3);
-							out[3]=255;
-						}
+	if (CGame::GVar().m_playStage==4) DrawStage5Stars(nullptr,baseRow,yOff);
+}
+
+// MAIN:365-387 selects the backdrop before boss_update, but stage5_render
+// checks the live phase afterwards. PL_B is ORed into plane E in both cases.
+void CBackground::DrawStage5Stars(const C2DImage* backdrop, int baseRow, int yOff)
+{
+	auto* boss=m_pStage->m_pBoss;
+	if (boss && boss->GetCurPhase()>=1 && boss->GetCurPhase()<0xfe) return;
+	const auto& res=*m_pStage->m_pStageRes;
+	if (!m_stage5StarComposite || !res.m_hasStage5StarMask) return;
+	if (backdrop ? backdrop->m_planeBits.empty() : res.m_stage5TileIndices.empty()) return;
+	constexpr int starW=96,starH=80,playW=384,playH=368;
+	constexpr int margin=(playW-starW*3)/6,stride=margin*2+starW;
+	std::fill(m_stage5StarPixels.begin(),m_stage5StarPixels.end(),0);
+	for (int s=0;s<3;s++) {
+		// scroll_subpixel_y_to_vram_seg1 adds scroll_line for VRAM;
+		// the displayed raster subtracts it again. Work in screen space.
+		int top=(m_stage5StarY[s]>>4)+16-starH/2;
+		if (top<0) top+=400;
+		const int left=margin+s*stride;
+		for (int wrapOffset : {0,-400}) {
+			const int localTop=top-16+wrapOffset;
+			for (int sy=0;sy<starH;sy++) {
+				const int py=localTop+sy;
+				if (py<0 || py>=playH) continue;
+				// Invert the tile quads using the same pre-scroll baseRow/yOff.
+				const int tileY=py+16-yOff;
+				const int mapRow=baseRow+24-tileY/16;
+				const int pixelY=15-tileY%16; // CMPNFile's bottom-up rows.
+				for (int sx=0;sx<starW;sx++) {
+					// CDG row 0 is at top+79; row 79 is at top (no 1px shift).
+					const int bit=(starH-1-sy)*starW+sx;
+					if (!(res.m_stage5StarMask[bit/8]&(0x80>>(bit%8)))) continue;
+					const int px=left+sx;
+					if (px<0 || px>=playW) continue;
+					int idx=0;
+					if (backdrop) {
+						// yuuka5_backdrop_colorfill leaves index 0 above and left of the CDG.
+						const int x=px-96, y=py-112;
+						if (x>=0 && y>=0 && x<backdrop->m_width && y<backdrop->m_height)
+							idx=backdrop->m_planeBits[(backdrop->m_height-1-y)*backdrop->m_width+x];
+					} else {
+						const int tile=m_mapTileIdxArray[mapRow*24+px/16];
+						idx=res.m_stage5TileIndices[tile*256+pixelY*16+px%16];
 					}
+					auto* out=m_stage5StarPixels.data()+((playH-1-py)*playW+px)*4;
+					memcpy(out,res.m_palette+((idx|8)*3),3);
+					out[3]=255;
 				}
 			}
-			glBindTexture(GL_TEXTURE_2D,m_stage5StarComposite->GetTexID());
-			// Packed rows are 384 pixels, not the backing texture's POT width 512.
-			glTexSubImage2D(GL_TEXTURE_2D,0,0,0,playW,playH,GL_RGBA,GL_UNSIGNED_BYTE,
-				m_stage5StarPixels.data());
-			m_stage5StarComposite->Draw(float(m_pStage->m_playAreaUpperLeftX),
-				float(m_pStage->m_playAreaUpperLeftY));
 		}
 	}
+	glBindTexture(GL_TEXTURE_2D,m_stage5StarComposite->GetTexID());
+	// Packed rows are 384 pixels, not the backing texture's POT width 512.
+	glTexSubImage2D(GL_TEXTURE_2D,0,0,0,playW,playH,GL_RGBA,GL_UNSIGNED_BYTE,
+		m_stage5StarPixels.data());
+	m_stage5StarComposite->Draw(float(m_pStage->m_playAreaUpperLeftX),
+		float(m_pStage->m_playAreaUpperLeftY));
 }
 
 void CBackground::SnapshotPreActor()

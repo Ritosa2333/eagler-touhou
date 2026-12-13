@@ -344,12 +344,10 @@ void CBossStage5::Defeat()
 	m_curPhase = 0xfe;
 	m_curPhaseFrame = 0;
 	m_curImage = 4;
-	m_bDrawBoss = false; // Use the TH04 typed explosion, drawn in DrawSpecialBullet.
 	// ReC98 th04_main.asm:14675-14708,3966-3968: thick lasers remain visible during PHASE_EXPLODE_BIG.
 	m_pStage->m_bPlaySound[15] = true;
 	m_pStage->m_bPlaySound[12] = true;
 	m_pStage->m_pChara->m_invulnerableTimeLeft = 255;
-	m_pStage->m_curScrFade = 150;
 	if (m_bSuccessDefeat) {
 		m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 		AddDefeatScoreAndPopupNumbers(60);
@@ -434,9 +432,7 @@ void CBossStage5::Step()
 		break;
 	case 0xfe: {
 		original::RequestSlowdown(2);
-		const int toneFrame = ++m_curPhaseFrame + 1;
-		m_pStage->m_curScrFade = toneFrame < 8 && (toneFrame & 1) ? 150 :
-			(toneFrame >= 8 && toneFrame < 16 ? 196 - toneFrame * 6 : 100);
+		++m_curPhaseFrame;
 		if (m_curPhaseFrame % 8 == 0 && ++m_curImage == 12) {
 			m_curPhase = 0xff;
 			m_curPhaseFrame = 0;
@@ -458,11 +454,18 @@ void CBossStage5::Step()
 void CBossStage5::DrawBoss()
 {
 	auto& res = *m_pStage->m_pStageRes;
-	if (m_curPhase <= 1) {
+	// MAIN:3795-3820,3963-3969. The enlarged defeat sprite and rings
+	// are part of the foreground, before lasers and player shots.
+	if (m_curPhase >= 0xff) return;
+	if (m_curPhase == 0xfe) {
+		if (auto* img = res.m_patternArray.LoadedImage(m_curImage)) {
+			const int left = m_pStage->m_playAreaUpperLeftX + (int(m_curX) >> 4) - 48;
+			const int top = m_pStage->m_playAreaUpperLeftY + (int(m_curY) >> 4) - 48;
+			img->Draw(float(left), float(top + 2 * img->m_height), 1, 3);
+		}
+	} else if (m_curPhase <= 1) {
 		th04boss::PutPattern(res, 128, m_curX, m_curY - 16 * P);
-		return;
-	}
-	if (m_warp == 0) {
+	} else if (m_warp == 0) {
 		// yuuka5_fg_render derives the paired cels without changing boss.sprite.
 		const int pat = 129 + (m_pStage->GetCurFrameCount() % 16) / 4 * 2;
 		th04boss::PutPattern(res, pat, m_curX - 16 * P, m_curY - 32 * P, m_bHitThisFrame);
@@ -473,16 +476,6 @@ void CBossStage5::DrawBoss()
 		const auto* white=res.m_palette+15*3;
 		res.DrawCircle(m_curX, m_curY, r * P, white[0]/255.f, white[1]/255.f, white[2]/255.f, true);
 		if (m_warp != 2) th04boss::PutPattern(res, 128, m_curX, m_curY - 16 * P);
-	}
-}
-
-void CBossStage5::DrawSpecialBullet()
-{
-	auto& res = *m_pStage->m_pStageRes;
-	if (m_curPhase == 0xfe) {
-		if (auto* img = res.m_patternArray.LoadedImage(m_curImage))
-			img->Draw(m_pStage->m_playAreaUpperLeftX + m_curX / P - 48,
-			          m_pStage->m_playAreaUpperLeftY + m_curY / P - 48, 1, 3);
 	}
 	m_explosions.Draw(res);
 }
@@ -499,7 +492,10 @@ void CBossStage5::DrawBackground()
 		// yuuka5_backdrop_colorfill: upper 112 rows, then the left 96 pixels.
 		// Fill behind the CDG too, since the loader makes palette index 0 transparent.
 		res.ClearPlayArea(color[0] / 255.f, color[1] / 255.f, color[2] / 255.f);
-		if (auto* img = res.m_spriteArray.GetImagePtr(16)) img->Draw(float(left + 96), float(top + 112));
+		if (auto* img = res.m_spriteArray.GetImagePtr(16)) {
+			img->Draw(float(left + 96), float(top + 112));
+			if (m_curPhase >= 0xfe) m_pStage->m_pBackground->DrawStage5Stars(img);
+		}
 	}
 	if (m_backgroundPhase == 1 && res.m_pStageBB) {
 		const auto* white=res.m_palette+15*3;

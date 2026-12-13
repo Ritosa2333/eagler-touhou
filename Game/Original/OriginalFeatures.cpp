@@ -34,10 +34,24 @@ void Frame(bool scrolling,int score){++stats.frames;if(scrolling)++stats.stdFram
 void PausedFrame(){++stats.frames;++stats.slowFrames;stats.pendingFrame=false;}
 // ReC98 th04_main.asm:404-419 & slowdown.cpp: only increment slow_frames when
 // elapsed VSyncs reached slowdown_factor BEFORE waiting, not merely because factor>1.
-// TX_BLINK belongs to the display, so scene changes and paused gameplay
-// do not restart its phase. Keep the existing 96/128 duty cycle.
-static unsigned tramVSync=0;
-bool TramBlinkVisible(){return (tramVSync&127u)<96u;}
+// TX_BLINK is a property of the master GDC. An untimed simulation
+// starts on the first visible scan, preserving the old deterministic phase.
+static unsigned tramVSync=32;
+void SampleDisplayTime(double elapsedMs){
+    // 24 kHz PC-98 timing: DOSBox-X vga.cpp:1311-1313, vga_draw.cpp:6488.
+    // One scan per 106 character clocks x 8 dots x 440 raster lines.
+    constexpr double scansPerMs=21052600.0/(106*8*440*1000.0);
+    tramVSync=static_cast<unsigned>(static_cast<uint64_t>(elapsedMs*scansPerMs));
+}
+bool TramBlinkVisible(int stageFrame){
+    // PC-98 GDC master: state 0 masks blinking glyphs, states 1..3 show
+    // them. A stage trace can start at any point in the 128-scan cycle.
+    if (stageFrame>=0 && TraceReplayActive()) {
+        const auto& scans=Trace().displayScans;
+        if (size_t(stageFrame)<scans.size()) return (scans[stageFrame]&127u)>=32u;
+    }
+    return (tramVSync&127u)>=32u;
+}
 void RenderTiming(bool slow){
     tramVSync+=static_cast<unsigned>(FrameDelay());
     if(stats.pendingFrame&&slow)++stats.slowFrames;
@@ -199,6 +213,33 @@ std::vector<unsigned char> Hex(const std::string& s){
 bool traceRngActive=false;
 TraceStart& Trace(){return trace;}
 bool TraceReplayActive(){return traceReplay;}
+// Display timing only. Never change the simulation tick, replay inputs or RNG.
+static void LoadDisplayClock(const char* path){
+ std::ifstream in(std::filesystem::u8path(path));
+ std::string magic;
+ int segment=0;
+ size_t count=0;
+ uint32_t scan=0;
+ if (!(in>>magic>>segment>>count>>scan) || magic!="T4CLK1" ||
+     segment!=trace.segment || count!=trace.inputs.size() || !count)
+  throw std::runtime_error("Display clock does not match trace");
+ auto& scans=trace.displayScans;
+ scans.assign(count,1u);
+ scans[0]=scan;
+ size_t previous=0;
+ while (in>>std::ws && !in.eof()) {
+  size_t frame=0;
+  uint32_t delta=0;
+  if (!(in>>frame>>delta) || frame<=previous || frame>=count || delta<2)
+   throw std::runtime_error("Invalid display clock interval");
+  scans[frame]=delta;
+  previous=frame;
+ }
+ for (size_t i=1;i<count;++i) {
+  scans[i]+=scans[i-1];
+  if (scans[i]<=scans[i-1]) throw std::runtime_error("Display clock overflow");
+ }
+}
 void LoadTrace(const char* path,int segment,int playperf,int turbo){
  traceReplay=false;traceRngActive=false;trace=TraceStart();trace.segment=segment;
  std::ifstream f(std::filesystem::u8path(path));if(!f)throw std::runtime_error("Cannot open golden trace");
@@ -225,6 +266,7 @@ void LoadTrace(const char* path,int segment,int playperf,int turbo){
   else {TraceInput unknown;unknown.interpolated=true;trace.inputs.push_back(unknown);++missing;if(firstMissing<0)firstMissing=n;}
  }
  if(missing)std::cerr<<"[trace] WARNING: "<<missing<<" missing input bodies (first="<<firstMissing<<"); using unknown 0/0, NOT holding or shifting captured inputs.\n";
+ if(const char* clockPath=std::getenv("TH04_TRAM_CLOCK")) LoadDisplayClock(clockPath);
  traceReplay=true;
 }
 void LoadTraceStart(const std::string& init,const std::string& config,int playperf,int turbo){
@@ -240,7 +282,7 @@ void LoadTraceStart(const std::string& init,const std::string& config,int plaype
  if(!Value(init,"rank",false).empty())trace.difficulty=int(Number(init,"rank"));
  if(trace.difficulty<0||trace.difficulty>4)throw std::runtime_error("Invalid live trace rank");
  trace.power=int(Number(init,"power"));trace.score=int(Number(init,"score"));trace.pendingScore=int(Number(init,"score_delta"));trace.continues=trace.score%10;
- for(const char* key:{"playperf_min","playperf_max","score_delta_frame","extends_gained","stage_point_items","stage_graze","dream","dream_score","item_playperf_raise","item_playperf_lower","bullet_template_angle","item_drop_cycle","miss_time","bombing","bomb_frame","player_input_prev","option_x","option_y","shot_hit_counter","power_overflow"})
+ for(const char* key:{"playperf_min","playperf_max","score_delta_frame","extends_gained","stage_point_items","stage_graze","dream","dream_score","item_playperf_raise","item_playperf_lower","bullet_template_angle","item_drop_cycle","miss_time","bombing","bomb_frame","player_input_prev","option_x","option_y","shot_hit_counter","power_overflow","audit_menu_shot"})
   if(!Value(init,key,false).empty())trace.carried[key]=int(Number(init,key));
  if(!Value(init,"continues",false).empty())trace.continues=int(Number(init,"continues"));
  if(!Value(init,"lives",false).empty())trace.lives=int(Number(init,"lives"));

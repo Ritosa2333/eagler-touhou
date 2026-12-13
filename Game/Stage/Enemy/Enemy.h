@@ -31,7 +31,7 @@ typedef struct strENEMY{
 	float deltaAngle;
 	unsigned char nImage;
 	unsigned char imgChangeInterval;
-	unsigned char animCurCel; // ReC98 E_anim_cur_cel; advanced by rendering only.
+	unsigned char animCurCel; // ReC98 E_anim_cur_cel; advanced once per stage body.
 	//unsigned char idx30;
 	unsigned char canLeave;			//bit 0 for horizontal leave, bit 4 for vertical leave
 	unsigned char dropItemType;
@@ -60,6 +60,13 @@ public:
 
 protected:
 	ENEMY m_enemy[ENEMY_N_RECORD];
+	struct VisibleEnemy {
+		int x, y;
+		unsigned char image;
+		bool flash;
+	};
+	VisibleEnemy m_visible[ENEMY_N_RECORD];
+	int m_visibleCount;
 	unsigned char *m_pEnemyTableReadPtr;
 	static const unsigned char s_enemyDropTable[64];
 	int m_enemyDropTableIdx;					//this value is not carried over stages, as in PC98 ver
@@ -97,7 +104,8 @@ public:
 	void Initialize();
 	void StepEnemyTable();
 	void Step();
-	void Draw();
+	void PrepareRender();
+	void Draw() const;
 public:
 	CEnemy(CStage *pStage);
 	~CEnemy(void);

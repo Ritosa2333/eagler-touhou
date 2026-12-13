@@ -87,6 +87,14 @@ def verify_repeat(first, second):
         raise ValueError('Different observation modes')
     if a.get('detail'):
         files.append('detail.bin')
+    if a.get('tram')!=b.get('tram'):
+        raise ValueError('Different TRAM observation modes')
+    if a.get('tram'):
+        files.append('tram.bin')
+    if a.get('graph_frames')!=b.get('graph_frames'):
+        raise ValueError('Different graphics observation frames')
+    if a.get('graph_frames'):
+        files.append('graphics.bin')
     if a['quit']>=256:
         files.append('terminal.bin')
     hashes={}
@@ -121,7 +129,7 @@ def unpack_plan(plan, stage):
     return settings,keys
 
 
-def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False):
+def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False, tram=False, graph_frames=()):
     if digest(source/'MAIN.EXE')!=rec.RETAIL_MAIN_SHA256:
         raise ValueError('Unrecognized retail MAIN.EXE')
     exe=exe or DB/'bin/x64/Release/dosbox-x.exe'
@@ -135,6 +143,13 @@ def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False):
     if detail:
         meta['detail']=1
         meta['sha256']['th04_detail.inc']=digest(HERE/'th04_detail.inc')
+    if tram:
+        meta['tram']=1
+        meta['sha256']['th04_tram.inc']=digest(HERE/'th04_tram.inc')
+    if graph_frames:
+        if not tram or not raw[10] or any(i<0 or i>=raw[9] for i in graph_frames):
+            raise ValueError('Graphics observation needs TRAM and valid frame indices')
+        meta['graph_frames']=sorted(set(graph_frames))
     info=out/'capture.json'
     info.write_text(json.dumps(meta,indent=2))
     with tempfile.TemporaryDirectory(prefix='guest-',dir=out) as name:
@@ -148,6 +163,12 @@ def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False):
         rec.write_conf(cwd/'oracle.conf',cwd/'GENSO',True,maximize=False,output='openglnb')
         meta['sha256']['oracle.conf']=digest(cwd/'oracle.conf')
         env=dict(os.environ,TH04_STAGE='1',TH04_AUDIT='1')
+        env.pop('TH04_GRAPH_FRAMES',None)
+        if graph_frames:
+            env['TH04_GRAPH_FRAMES']=','.join(map(str,meta['graph_frames']))
+        env.pop('TH04_TRAM',None)
+        if tram:
+            env['TH04_TRAM']='1'
         env.pop('TH04_DETAIL',None)
         if detail:
             env['TH04_DETAIL']='1'
@@ -178,7 +199,7 @@ def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False):
                 if proc.poll() is None:
                     proc.terminate()
                 proc.wait()
-                for file in ['oracle.bin','oracle.t4fr','complete.bin','terminal.bin','detail.bin']:
+                for file in ['oracle.bin','oracle.t4fr','complete.bin','terminal.bin','detail.bin','tram.bin','graphics.bin']:
                     if (cwd/file).exists():
                         (cwd/file).replace(out/file)
             if proc.returncode:
@@ -198,6 +219,14 @@ def run(source, out, plan, fast=True, *, guide=False, exe=None, detail=False):
         if not (out/'detail.bin').is_file():
             raise ValueError('Rebuild the audit DOSBox-X with th04_detail.inc')
         meta['detail_sha256']=digest(out/'detail.bin')
+    if tram:
+        if not (out/'tram.bin').is_file() or (out/'tram.bin').stat().st_size < count*224 or (out/'tram.bin').stat().st_size%224:
+            raise ValueError('Missing or incomplete TRAM records. Rebuild the audit DOSBox-X.')
+        meta['tram_sha256']=digest(out/'tram.bin')
+    if graph_frames:
+        if not (out/'graphics.bin').is_file() or not (out/'graphics.bin').stat().st_size:
+            raise ValueError('Missing graphics probe. Check stage length and rebuild DOSBox-X.')
+        meta['graphics_sha256']=digest(out/'graphics.bin')
     if raw[10]:
         with T4FRReader(out/'oracle.t4fr',validate_rle=False) as reader:
             if reader.frame_keys!=[(raw[0]+1,i) for i in range(count)]:
@@ -242,6 +271,8 @@ if __name__=='__main__':
     p.add_argument('--frames',type=int)
     p.add_argument('--logic-only',action='store_true')
     p.add_argument('--realtime',action='store_true')
+    p.add_argument('--graph-frames',nargs='+',type=int,default=[],help='Record selected flip planes and raster addresses, implies --tram')
+    p.add_argument('--tram',action='store_true',help='Record TRAM at CPU and scanline boundaries')
     p.add_argument('--detail',action='store_true',help='Record palette checkpoints and draw calls')
     p.add_argument('--guide',action='store_true',help='Discover a route from retail actors, freeze it before verification')
     for field in 'rank player shot lives bombs power turbo seed'.split():
@@ -249,6 +280,9 @@ if __name__=='__main__':
     args=p.parse_args()
     stage=args.stage-1
     settings=dict(stage=stage,rank=4 if stage==6 else 1,player=0,shot=0,lives=3,bombs=2,power=1,turbo=1,seed=318)
+    args.tram = args.tram or bool(args.graph_frames)
+    if args.tram and args.logic_only:
+        p.error('--tram needs video scanouts')
     if args.frames is not None and not 1<=args.frames<=65535:
         p.error('Frames must be between 1 and 65535')
     if args.plan:
@@ -283,10 +317,10 @@ if __name__=='__main__':
     second=out.with_name(out.name+'-repeat')
     if args.repeat and second.exists():
         p.error(f'Repeat path already exists: {second}')
-    run(args.genso.resolve(),out,plan,not args.realtime,guide=args.guide,detail=args.detail)
+    run(args.genso.resolve(),out,plan,not args.realtime,guide=args.guide,detail=args.detail,tram=args.tram,graph_frames=args.graph_frames)
     plan=(out/'stage.bin').read_bytes()
     if args.repeat:
-        run(args.genso.resolve(),second,plan,not args.realtime,detail=args.detail)
+        run(args.genso.resolve(),second,plan,not args.realtime,detail=args.detail,tram=args.tram,graph_frames=args.graph_frames)
         report=verify_repeat(out,second)
         (out/'repeat.json').write_text(json.dumps(report,indent=2))
         print('Byte-identical repeat verified')

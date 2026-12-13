@@ -72,53 +72,62 @@ void CSummary::Run()
 	}
 }
 
-uint32_t CSummary::ApplyModifiers(uint32_t raw)
+uint32_t CSummary::ApplyModifiers(Snapshot& snapshot) const
 {
-	for (int i=0;i<3;++i) { m_snapshot.modifiers[i]=-1; m_snapshot.red[i]=true; }
+	uint32_t raw=snapshot.raw;
+	for (int i=0;i<3;++i) { snapshot.modifiers[i]=-1; snapshot.red[i]=true; }
 	if (!m_pStage->m_pBoss->m_bSuccessDefeat) {
-		m_snapshot.modifiers[2]=0;
+		snapshot.modifiers[2]=0;
 		return 0;
 	}
 	const int lives=m_pStage->m_nLifeOnContinue;
 	if (lives>=4 && lives<=6) {
 		const unsigned int factors[]={7,5,3};
 		raw=uint32_t(raw*factors[lives-4])/10;
-		m_snapshot.modifiers[0]=7-lives;
+		snapshot.modifiers[0]=7-lives;
 	}
 	const int continues=m_pStage->m_nContinueUsed;
 	if (continues>=1 && continues<=3) {
 		const unsigned int factors[]={8,6,4};
 		raw=uint32_t(raw*factors[continues-1])/10;
-		m_snapshot.modifiers[1]=3+continues;
+		snapshot.modifiers[1]=3+continues;
 	}
 	const int rank=CGame::GVar().m_playDifficulty;
 	if (rank>=0 && rank<=3) {
 		const unsigned int factors[]={5,10,12,14};
 		raw=uint32_t(raw*factors[rank])/10;
-		m_snapshot.modifiers[2]=7+rank;
-		m_snapshot.red[2]=factors[rank]<10;
+		snapshot.modifiers[2]=7+rank;
+		snapshot.red[2]=factors[rank]<10;
 	}
 	return raw;
+}
+
+CSummary::Snapshot CSummary::BuildSnapshot() const
+{
+	Snapshot snapshot{};
+	const int s=CGame::GVar().m_playStage;
+	snapshot.allClear=s>=5;
+	snapshot.extra=CGame::GVar().m_playDifficulty==4;
+	snapshot.components[0]=snapshot.allClear?1000:(s+1)*100;
+	snapshot.components[1]=m_pStage->m_pChara->GetPower()*5;
+	snapshot.components[2]=uint32_t(m_pStage->GetDreamScore());
+	snapshot.components[3]=uint16_t(m_pStage->m_curNGraze*5);
+	snapshot.components[4]=snapshot.allClear?uint16_t(
+		(std::max)(0,m_pStage->m_nCurLife-1)*(snapshot.extra?3000:1000)):0;
+	snapshot.pointCount=uint8_t(m_pStage->m_curNPointItem);
+	uint32_t sum=0;
+	for (int i=0;i<5;++i) sum+=snapshot.components[i];
+	snapshot.raw=uint32_t(sum*snapshot.pointCount);
+	snapshot.bonus=ApplyModifiers(snapshot);
+	return snapshot;
 }
 
 void CSummary::CaptureSnapshot()
 {
 	m_pStage->m_curScrFade=60;
-	const int s=CGame::GVar().m_playStage;
-	m_snapshot.allClear=s>=5;
-	m_snapshot.extra=CGame::GVar().m_playDifficulty==4;
+	m_snapshot=BuildSnapshot();
 	if (m_snapshot.allClear) m_pStage->DisableScoreExtends();
-	m_snapshot.components[0]=m_snapshot.allClear?1000:(s+1)*100;
-	m_snapshot.components[1]=m_pStage->m_pChara->GetPower()*5;
-	m_snapshot.components[2]=uint32_t(m_pStage->GetDreamScore());
-	m_snapshot.components[3]=uint16_t(m_pStage->m_curNGraze*5);
-	m_snapshot.components[4]=m_snapshot.allClear?uint16_t(
-		(std::max)(0,m_pStage->m_nCurLife-1)*(m_snapshot.extra?3000:1000)):0;
-	m_snapshot.pointCount=uint8_t(m_pStage->m_curNPointItem);
-	uint32_t sum=0;
-	for (int i=0;i<5;++i) sum+=m_snapshot.components[i];
-	m_snapshot.raw=uint32_t(sum*m_snapshot.pointCount);
-	m_snapshot.bonus=ApplyModifiers(m_snapshot.raw);
+	const int s=CGame::GVar().m_playStage;
 	m_pStage->AddScore(int(m_snapshot.bonus));
 	if (!m_snapshot.allClear) {
 		const uint32_t raw=m_snapshot.raw;
@@ -172,25 +181,32 @@ void CSummary::DrawRow(char* text,int row,uint32_t value)
 	DrawScore(value,row);
 }
 
-void CSummary::Draw()
+void CSummary::Draw(bool allClearFront)
 {
-	if (!m_bRunning || m_curFrame==0) return;
+	// MAIN:25058-25164 writes the DAC and TRAM without waiting for
+	// another GVRAM flip. Leave all score mutations in CaptureSnapshot.
+	if (allClearFront) DrawSnapshot(BuildSnapshot());
+	else if (m_bRunning && m_curFrame!=0) DrawSnapshot(m_snapshot);
+}
+
+void CSummary::DrawSnapshot(const Snapshot& snapshot)
+{
 	const int offX=m_pStage->m_playAreaUpperLeftX-32;
 	const int offY=m_pStage->m_playAreaUpperLeftY-16;
 	const unsigned char extClearBonus[]={0x4d,0x4e,0x4f,0x02,0x58,0x59,0x5a,0x5b,0};
 	const unsigned char extCongratulation[]={0x5c,0x5d,0x5e,0x5f,0x60,0x61,0x62,0x63,0x64,0};
-	const bool all=m_snapshot.allClear;
+	const bool all=snapshot.allClear;
 	CTh5ExtFont::DrawExtString(all?extCongratulation:extClearBonus,100,(all?19:20)*8+offX,4*16+offY,1,1,1);
-	DrawRow(all?strAllClear:strStageBonus,all?6:7,m_snapshot.components[0]);
-	DrawRow(strPower,all?8:9,m_snapshot.components[1]);
-	DrawRow(strDreamBonus,all?10:11,m_snapshot.components[2]);
-	DrawRow(strGraze_x50,all?12:13,m_snapshot.components[3]);
-	if (all) DrawRow(m_snapshot.extra?strRemainingLifeX30000:strRemainingLifeX10000,14,m_snapshot.components[4]);
+	DrawRow(all?strAllClear:strStageBonus,all?6:7,snapshot.components[0]);
+	DrawRow(strPower,all?8:9,snapshot.components[1]);
+	DrawRow(strDreamBonus,all?10:11,snapshot.components[2]);
+	DrawRow(strGraze_x50,all?12:13,snapshot.components[3]);
+	if (all) DrawRow(snapshot.extra?strRemainingLifeX30000:strRemainingLifeX10000,14,snapshot.components[4]);
 	const int pointRow=all?17:16;
 	// The five gaiji at column 40 replace the trailing text cells, including spaces.
 	CPC98Font::DrawString(strPointItem,17,6*8+offX,pointRow*16+offY,1,1,1);
 	unsigned char count[6]={};
-	unsigned int value=m_snapshot.pointCount,divisor=10000;
+	unsigned int value=snapshot.pointCount,divisor=10000;
 	bool significant=false;
 	for (int i=0;i<5;++i) {
 		unsigned int digit=value/divisor; value%=divisor;
@@ -200,10 +216,10 @@ void CSummary::Draw()
 	}
 	CTh5ExtFont::DrawExtString(count,5,40*8+offX,pointRow*16+offY,1,1,1);
 	for (int i=0;i<3;++i)
-		if (m_snapshot.modifiers[i]>=0) DrawItem(m_snapshot.modifiers[i],18+i,m_snapshot.red[i]);
-	DrawRow(strTotal,21,m_snapshot.bonus);
+		if (snapshot.modifiers[i]>=0) DrawItem(snapshot.modifiers[i],18+i,snapshot.red[i]);
+	DrawRow(strTotal,21,snapshot.bonus);
 	// th04_main.asm:24933 uses the same TX_BLINK clock as DEMO PLAY.
-	if (!all && original::TramBlinkVisible())
+	if (!all && original::TramBlinkVisible(m_pStage->GetCurFrameCount()))
 		CPC98Font::DrawString(strBombExtend,100,6*8+offX,22*16+offY,1,1,0);
 }
 }

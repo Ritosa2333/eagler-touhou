@@ -5,11 +5,10 @@ namespace th5w {
 
 class CBossStage6 : public CBoss
 {
-#ifdef TH04_DETAIL_AUDIT
 	friend class CStage;
-#endif
 	struct ChaseCross {
 		int hp = 0, age = 0, angle = 0, deathFrame = -1;
+		int deathCel = -1;
 		float x = 0, y = 0;
 		bool hit = false;
 	};
@@ -74,7 +73,7 @@ public:
 	void StepBackgroundPreActor() override;
 	void Step() override;
 	void DrawBoss() override;
-	void DrawSpecialBullet() override;
+	void DrawPostLaserForeground() override;
 	void DrawStatistics() override;
 	void DrawBackground() override;
 	practice::PhaseTimeout GetPhaseTimeout() const override;

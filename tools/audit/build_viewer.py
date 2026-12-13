@@ -79,7 +79,9 @@ def main():
         raise ValueError('Invalid stage source or length')
     segment = args.segment if single else demo['demo']
     if exact:
-        from compare import FIELDS as CHECKED, OBJECTS, BOSS, CIRCLES, STAGE_FIELDS
+        from compare import FIELDS as CHECKED, STAGE_FIELDS, pools, private_value
+        extended = single and 'boss_private' in gold.get(0,{})
+        private = sorted({key for row in gold.values() for key in row.get('boss_private',{})})
         inputs = {k:FIELDS.pop(k) for k in ('input_key_det','input_shift')}
         for name in (CHECKED+STAGE_FIELDS if single else CHECKED):
             if name not in inputs:
@@ -113,8 +115,17 @@ def main():
                 before, after = gold[i]['bullets'], native[i]['bullets']
                 block.extend([before, after if before!=after else None])
                 flags=[]
-                for name, *_ in (OBJECTS[1:]+[BOSS,CIRCLES] if single else OBJECTS[1:]):
+                for name, *_ in pools(single,extended)[1:]:
                     left,right=gold[i][name],native[i][name]
+                    block.extend([left,right if left!=right else None])
+                    flags.append(left!=right)
+                if extended:
+                    active = gold[i]['boss_private']
+                    def counters(row):
+                        if not row['boss_private']:
+                            return []
+                        return [[0, *(private_value(row,k) if k in active else None for k in private)]]
+                    left,right = counters(gold[i]),counters(native[i])
                     block.extend([left,right if left!=right else None])
                     flags.append(left!=right)
                 q = changed(a,b,240)
@@ -138,6 +149,8 @@ def main():
                 if n % 25 == 0:
                     print(i, flush=True)
         data = dict(demo=demo['demo'], stage=demo['stage']+1, offset=args.offset, fields=fields, exact=exact, rows=rows)
+        if exact and extended:
+            data['privateFields'] = private
         (out / 'data.js').write_text('const data='+json.dumps(data), encoding='ascii')
     if visual:
         (root/'visual.json').write_text(json.dumps(visual))

@@ -24,11 +24,13 @@ public:
 	__forceinline void Stop() { m_bRunning=false; }
 	void Initialize();
 	void Step();
-	void Draw();
+	void Draw(bool allClearFront=false);
 
 protected:
 	void CaptureSnapshot();
-	uint32_t ApplyModifiers(uint32_t raw);
+	Snapshot BuildSnapshot() const;
+	uint32_t ApplyModifiers(Snapshot& snapshot) const;
+	void DrawSnapshot(const Snapshot& snapshot);
 	void DrawRow(char* text, int row, uint32_t value);
 	void DrawScore(uint32_t value, int row);
 	void DrawItem(int textIdx, int row, bool useRed);

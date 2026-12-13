@@ -22,6 +22,7 @@ public:
 	void AddSmall(int type, float x, float y);
 	void AddBig(int type, float x, float y);
 	void Step();
+	void ApplyBigTone(int& tone) const;
 	void Draw(CStageResource& res) const;
 	static void DrawMidboss(CStageResource& res, int frame, int pat, float x, float y, int baseAngle = 0);
 };
@@ -29,6 +30,7 @@ public:
 
 class CBossStage2 : public CBoss
 {
+	friend class CStage;
 	struct SpawnRay {
 		enum State { Free, Grow, Shrink } state = Free;
 		float x = 0, y = 0, endX = 0, endY = 0, vx = 0, vy = 0;

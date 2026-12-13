@@ -139,8 +139,9 @@ void CMidBossStageEx::Draw()
 {
 	if (m_curY<=px(-16) || m_curX<=px(-16) || m_curX>=px(392)) return;
 	auto& res=*m_pStage->m_pStageRes;
+	// MAIN:1695-1714 clips in subpixels, then shifts to pixel coordinates.
 	if (auto* image=res.m_patternArray.LoadedImage(m_curImage))
-		res.DrawStageObjectImage(image,m_curX,m_curY);
+		res.DrawStageObjectImage(image,float(px(int(m_curX)>>4)),float(px(int(m_curY)>>4)));
 }
 
 void CMidBossStageEx::DrawStatistics() {} // HP is purely a motion parameter here.
