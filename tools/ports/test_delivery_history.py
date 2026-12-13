@@ -46,6 +46,29 @@ class DeliveryHistoryTests(unittest.TestCase):
     def test_adapted_source_keeps_original_delivery_identity(self):
         self.assertEqual(self.check()[0]["files"][0]["sha256"], self.digest)
 
+    def test_source_can_be_removed_after_delivery(self):
+        self.check()
+        self.git("rm", "-q", "ports/th17/game.cpp")
+        self.git("commit", "-qm", "remove obsolete source")
+        self.assertEqual(len(history.delivery_snapshots(self.repo, "HEAD", {"th17": "ports/th17"})), 1)
+
+    def test_later_source_cannot_repair_missing_delivery(self):
+        (self.root / "ports/th17/game.cpp").unlink()
+        with self.assertRaisesRegex(RuntimeError, "missing migrated file"):
+            self.check()
+        self.write("ports/th17/game.cpp", b"late")
+        with self.assertRaisesRegex(RuntimeError, "missing migrated file"):
+            self.check()
+
+    def test_archived_file_must_still_exist(self):
+        path = "archive/th17-20261030/game.cpp"
+        self.record["files"][0]["destination"] = path
+        self.write(path, b"original source")
+        self.check()
+        (self.root / path).unlink()
+        with self.assertRaisesRegex(RuntimeError, "missing migrated file"):
+            self.check()
+
     def test_changed_original_manifest_is_rejected(self):
         self.write("archive/th17-20261030/FILE-SHA256.json", b"{}")
         with self.assertRaisesRegex(RuntimeError, "manifest changed"):
