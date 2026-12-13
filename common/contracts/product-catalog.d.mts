@@ -1005,6 +1005,25 @@ export declare const PRODUCT_GAMES: Readonly<{
             focusHitbox: false;
         }>;
     }>;
+    th155: Readonly<{
+        testOnly: true; importOnly: true;
+        localLanguageOptions: readonly Readonly<{id:"ja";title:"日本語";pack:null}>[];
+        number: "15.5"; title: "東方憑依華"; subtitle: "Antinomy of Common Flowers"; cardArtwork: "th155-card.svg";
+        storage: Readonly<{saveRoot:"/savesth155";scoreFile:"score.dat";configFiles:readonly string[]}>;
+        runtime: "./runtime/th155/th155.html"; inputProfile:"fighting"; runtimeFileLayout:"directory";runtimeFileTree:true;
+        runtimeAssets:readonly string[];requiredShared:readonly string[];dataProvider:"retail-memory";
+        touchMovementModes:readonly ["joystick","joystick-free"];
+        touchActions:Omit<typeof PRODUCT_GAMES.th075.touchActions,"function"> & {
+            function: Readonly<{label:"D";descriptionKey:"touch.fighting.dash";bit:8;code:"KeyA";key:"a";keyCode:65}>;
+        };
+        touchFire:typeof PRODUCT_GAMES.th075.touchFire;
+        package:Readonly<{dataFileId:"game-data";dataTarget:"/th155.pak";maxImportBytes:number;localArchive:"th155.zip";musicSourceDirectories:Readonly<{ogg?:never}>;musicMounts:Readonly<{ogg?:never}>}>;
+        musicCapabilities:Readonly<{midi:false}>;
+        musicRuntime:Readonly<{localOggConfigureMode:"runtime-selection";embeddedOgg:true}>;
+        support:Readonly<{highRefreshRate:false}>;
+        replay:Readonly<{prefix:"th155";extensions:readonly string[];naming:"filename"}>;
+        features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
+    }>;
     th16: Readonly<{
         testOnly: true; buildOptIn: true;
         number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";

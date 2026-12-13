@@ -653,7 +653,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
-    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
+    if (game !== 'th13' && !('localArchive' in PRODUCT_GAMES[game].package)) return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const current = (await readCurrent(game)).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
@@ -748,6 +748,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importFiles(game: GameId, files: readonly (Blob & {name?: string})[],
     options: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
+    if ('localArchive' in PRODUCT_GAMES[game].package) {
+      if(files.length!==1 || !files[0].name?.toLowerCase().endsWith('.zip'))throw Error(t('package.importOnePackage'));
+      return importOriginal(game,files as readonly RetailInput[],options);
+    }
     if (originalFileNames(game).length) {
       const {isOriginalGameSelection} = await import('./retail-input-archive');
       if (await isOriginalGameSelection(files)) {
