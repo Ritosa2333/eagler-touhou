@@ -30,7 +30,8 @@ export const managedAPI={
     state={phase:'loading',generation:[session.room,runId,url.searchParams.get('runtimeGeneration')].join(':'),runId,revision:1,settings,
       slots:{host:0,guest:1,guest2:2},ready:{host:true,guest:true,guest2:true},present:{host:true,guest:true,guest2:count===3}};
     stopped=false;preparing=true;runEpoch++;musicVolume.querySelector('input').value=music==='none'?'0':'70';
-    player.enter();render();await beginGame();
+    // The launcher owns fullscreen so its chat and touch controls stay above the game.
+    await player.enter({native:false});render();await beginGame();
   },
   health(){const render=runtime?.renderInfo()??{};
     Object.assign(globalThis,{__eaglerNetplayLanActive:running,__eaglerNetplayLanFrame:queue?.frame??0,__eaglerNetplayLanConfirmed:queue?.confirmed??0,
