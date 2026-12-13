@@ -201,7 +201,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #endif
     for(int i=1;i<argc;++i){const std::string_view arg=argv[i];
         if(arg=="--help"){
-            std::puts("touhou12 [--data-dir DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--language-pack DIRECTORY] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times FILE]]"
+            std::puts("th12 [--data-dir DIRECTORY] [--music-dir DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--language-pack DIRECTORY] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times FILE]]"
 #ifdef TH12_NATIVE_ROOM
                 " [--room FILE]"
 #endif
@@ -226,7 +226,10 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
             runtime_options.language=locale=="ja"?2:locale=="en"?1:0;
         }
     }
-    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD))return failure(SDL_GetError());
+    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD)){
+        std::fprintf(stderr,"SDL_Init: %s\n",SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
     host::locate_data(argc,argv);
     host::log("TH12 SDL3: data %s; saves %s",host::paths().data.c_str(),host::paths().save.c_str());
 #if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)

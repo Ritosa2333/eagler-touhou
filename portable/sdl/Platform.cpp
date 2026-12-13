@@ -48,6 +48,7 @@ void locate_data(int argc,char** argv){
         if((arg=="--data-dir"||arg=="--content")&&i+1<argc)candidates.push_back(argv[++i]);
         else if((arg=="--save-dir"||arg=="--save")&&i+1<argc)save=argv[++i];
         else if(arg=="--archive"&&i+1<argc)paths().archive=argv[++i];
+        else if(arg=="--music-dir"&&i+1<argc)paths().music=argv[++i];
         else if(arg=="--language-pack"&&i+1<argc)paths().language=argv[++i];
         else if((arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
         else if((arg=="--replay"||arg=="--stage"||arg=="--frame-times")&&i+1<argc)++i;
