@@ -51,6 +51,10 @@ public:
         local_ = local != 0;
     }
 
+    bool Remapped(SDL_Scancode key) const {
+        return unsigned(key) < bindings_.size() && bindings_[key].target != int(key);
+    }
+
     void Clear() {
         pressed_.fill(false);
         seats_[0] = seats_[1] = 0;

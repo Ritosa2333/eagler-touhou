@@ -190,6 +190,7 @@ ChatComposer::Action ChatComposer::Draw(float width, float scale, bool canSend, 
         const auto label = phrase(index);
         ImGui::PushID(static_cast<int>(slot));
         if (ImGui::Button("##phrase",{cellWidth,27 * scale})) result.slot = static_cast<int>(slot);
+        if (!slot) ImGui::SetItemDefaultFocus();
         drawPhraseLabel(slot + 1,label,scale);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%.*s",static_cast<int>(label.size()),label.data());
         ImGui::PopID();
@@ -358,7 +359,10 @@ HudRect ChatHud::DrawPicker(const char* id, ImVec2 bottom, bool alignRight, floa
     ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(.16f,.19f,.23f,1.f));
     ImGui::SetNextWindowPos(bottom,ImGuiCond_Always,{alignRight ? 1.f : 0.f,1});
     ImGui::SetNextWindowSize({pickerWidth,0});
-    ImGui::Begin(id,nullptr,hudWindow | ImGuiWindowFlags_AlwaysAutoResize);
+    auto flags = hudWindow | ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableGamepad)
+        flags &= ~(ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::Begin(id,nullptr,flags);
     ImGui::SetWindowFontScale(.74f * scale);
     drawPicker(pickerWidth,scale);
     const auto picker = ImGui::GetWindowPos();

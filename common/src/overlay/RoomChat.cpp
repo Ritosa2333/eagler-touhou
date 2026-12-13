@@ -4,6 +4,10 @@
 #include "SdlWindowContext.hpp"
 #include <eagler/overlay/SdlImGuiOverlay.hpp>
 #include <SDL3/SDL.h>
+#include <imgui_internal.h>
+#ifndef __EMSCRIPTEN__
+#include <eagler/input/LauncherKeyboard.hpp>
+#endif
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -39,6 +43,45 @@ HudRect routeMenu{};
 constexpr unsigned pageSize = 6;
 unsigned firstRoute = 0;
 
+struct MenuNavigation {
+    RoomMenuBindings keys{};
+    std::uint16_t previous = 0, blocked = 0, held = 0, pressed = 0;
+    bool active = false;
+} nav;
+
+bool BoundToGame(SDL_Scancode key) {
+#ifndef __EMSCRIPTEN__
+    return eagler::input::Keyboard().Remapped(key);
+#else
+    (void)key;
+    return false;
+#endif
+}
+
+const char* RouteTitle() {
+    return BoundToGame(SDL_SCANCODE_TAB) ? "选择线路" : "选择线路  [Tab]";
+}
+
+void PrepareNavigation() {
+    if (!nav.keys.confirm) return;
+    // Both devices already went through the game's mapping. ImGui handles
+    // focus and repeat, while text editing still receives raw SDL events.
+    auto& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    const auto input = nav.held | std::exchange(nav.pressed,0);
+    if (!RoomMenuOpen() || composer.editing || !input) return;
+    io.NavInputs[ImGuiNavInput_DpadUp] = bool(input & nav.keys.up);
+    io.NavInputs[ImGuiNavInput_DpadDown] = bool(input & nav.keys.down);
+    io.NavInputs[ImGuiNavInput_DpadLeft] = bool(input & nav.keys.left);
+    io.NavInputs[ImGuiNavInput_DpadRight] = bool(input & nav.keys.right);
+    io.NavInputs[ImGuiNavInput_Activate] = bool(input & nav.keys.confirm);
+    io.NavInputs[ImGuiNavInput_Input] = bool(input & nav.keys.confirm);
+    GImGui->NavDisableHighlight = false;
+    GImGui->NavDisableMouseHover = true;
+}
+
 void ToggleRoutes(unsigned seat) {
     routeMenu = {};
     if (selecting == seat) {
@@ -48,7 +91,8 @@ void ToggleRoutes(unsigned seat) {
     if (!transport.routes || !transport.select || !peers[seat] ||
         !transport.routes(seat,peers[seat]->choices,true)) return;
     selecting = seat;
-    firstRoute = 0;
+    const int current = peers[seat]->choices.current;
+    firstRoute = current > 0 ? current / pageSize * pageSize : 0;
     expanded = composer.editing = false;
     chat.ResetScroll();
 }
@@ -65,7 +109,7 @@ void RoutePicker(float width, float density) {
     const auto& routes = peer.choices;
     const unsigned count = static_cast<unsigned>(routes.labels.size());
     if (firstRoute >= count) firstRoute = 0;
-    ImGui::TextUnformatted(routes.busy ? "连接中…" : "选择线路  [F6]");
+    ImGui::TextUnformatted(routes.busy ? "连接中…" : RouteTitle());
     if (count > pageSize) {
         ImGui::SameLine();
         if (ImGui::SmallButton("<") && firstRoute) firstRoute -= pageSize;
@@ -87,6 +131,7 @@ void RoutePicker(float width, float density) {
         const auto label = std::to_string(i - firstRoute + 1) + "   " + routes.labels[i];
         if (ImGui::Selectable(label.c_str(),current,0,{0,21 * density})) ChooseRoute(i);
         if (current) {
+            ImGui::SetItemDefaultFocus();
             ImGui::SameLine(width - 64 * density);
             if (link.rtt >= 0) ImGui::TextColored({.62f,.86f,.72f,1.f},"%dms",link.rtt);
             else ImGui::TextUnformatted("当前");
@@ -110,6 +155,7 @@ bool HitsChat(float x, float y) {
 }
 
 void CancelInput() {
+    nav.held = nav.pressed = 0;
     finger.reset();
     mouse.reset();
     composer.editing = false;
@@ -161,7 +207,7 @@ void Draw() {
             if (transport.routes && transport.routes(seat,peer->choices,false)) {
                 peer->hit = {{start,canvas.max.y - 17 * scale},{x - 16 * scale,canvas.max.y}};
                 if (!selecting && !expanded && !finger && peer->hit.Contains(ImGui::GetIO().MousePos.x,ImGui::GetIO().MousePos.y))
-                    ImGui::SetTooltip("选择线路  [F6]");
+                    ImGui::SetTooltip("%s",RouteTitle());
             }
             // One loss figure only describes a single remote link.
             stats->lossPermille = links++ == 0 ? peer->lossPermille : std::nullopt;
@@ -220,6 +266,7 @@ void ClearRoomPeerLinks() {
 }
 
 void DetachRoomChat() {
+    nav = {};
     transport = {};
     font.clear();
     host = {};
@@ -264,7 +311,39 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     const float sx = float(logicalW)/pixelW, sy = float(logicalH)/pixelH;
     canvas = {{x*sx,y*sy},{(x+width)*sx,(y+height)*sy}};
     scale = std::clamp(std::min(width*sx/640,height*sy/480),.65f,2.f);
-    overlay.Draw(Draw);
+    overlay.Draw(Draw,PrepareNavigation);
+}
+
+bool RoomMenuOpen() {
+    return ready && chatAvailable && (expanded || selecting);
+}
+
+std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings) {
+    if (!ready || !chatAvailable) return held;
+    nav.keys = bindings;
+    const auto previous = std::exchange(nav.previous,held);
+    const bool wasOpen = std::exchange(nav.active,RoomMenuOpen());
+    if (nav.active != wasOpen) {
+        // Require release when switching input owners, including a held shot.
+        nav.blocked = previous;
+        nav.held = nav.pressed = 0;
+    }
+    nav.blocked &= held;
+    held &= ~nav.blocked;
+    if (!nav.active) return held;
+    if (composer.editing) {
+        nav.blocked |= held;
+        nav.held = nav.pressed = 0;
+    } else if (held & bindings.cancel) {
+        selecting.reset();
+        expanded = false;
+        chat.ResetScroll();
+        nav.held = nav.pressed = 0;
+    } else {
+        nav.held = held & (bindings.up | bindings.down | bindings.left | bindings.right | bindings.confirm);
+        nav.pressed |= nav.held & ~previous;
+    }
+    return 0;
 }
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
@@ -274,11 +353,15 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
         event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
         selecting.reset();
+        expanded = false;
         CancelInput();
         return false;
     }
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         event.key.windowID && event.key.windowID != id) return false;
+    if (nav.keys.confirm && !composer.editing &&
+        (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
+        BoundToGame(event.key.scancode)) return false;
     if (event.type == SDL_EVENT_KEY_UP &&
         (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
         selecting.reset();
@@ -289,7 +372,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     if (!composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
         const bool press = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
-        if (key == SDL_SCANCODE_F6) {
+        if (key == SDL_SCANCODE_TAB && !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
             for (unsigned seat = 0; seat < peers.size(); ++seat) {
                 if (!peers[seat] || !peers[seat]->hit.max.x || (selecting && *selecting != seat)) continue;
                 if (press) ToggleRoutes(seat);
@@ -297,7 +380,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
             }
         }
         if (selecting) {
-            if (key == SDL_SCANCODE_ESCAPE) {
+            if (!nav.keys.confirm && key == SDL_SCANCODE_ESCAPE) {
                 if (press) selecting.reset();
                 return true;
             }
@@ -315,7 +398,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     }
     if (expanded && !composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
-        if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT) {
+        if (!nav.keys.confirm && (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT)) {
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 if (key == SDL_SCANCODE_LEFT && composer.page) --composer.page;
                 if (key == SDL_SCANCODE_RIGHT && composer.page * ChatComposer::slots < quickPhrases.size())
@@ -328,7 +411,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
                 ChoosePhrase(static_cast<unsigned>(key - SDL_SCANCODE_1));
             return true;
         }
-        if (key == SDL_SCANCODE_ESCAPE && event.type == SDL_EVENT_KEY_DOWN) {
+        if (!nav.keys.confirm && key == SDL_SCANCODE_ESCAPE && event.type == SDL_EVENT_KEY_DOWN) {
             expanded = false;
             CancelInput();
             return true;

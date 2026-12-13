@@ -3,6 +3,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 #include <eagler/overlay/ConnectionStatus.hpp>
+#include <cstdint>
 #include <string>
 
 namespace Netplay { class NativeRoomTransport; }
@@ -23,6 +24,12 @@ bool RoomChatExpanded();
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y);
 void CancelBrowserRoomTouch();
 #endif
+// Use the title's logical menu actions after keyboard and pad mapping, before netplay capture.
+struct RoomMenuBindings {
+    std::uint16_t up, down, left, right, confirm, cancel;
+};
+std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings);
+bool RoomMenuOpen();
 bool RoomChatCapturesKeyboard();
 bool TakeRoomReturnRequest();
 }
