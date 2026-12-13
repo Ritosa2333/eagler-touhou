@@ -99,6 +99,9 @@ class _RoomServer {
       final command = jsonDecode(raw as String) as Map<String, dynamic>;
       commands.add(command);
       switch (command['type']) {
+        case 'startup-route':
+          mine['startupRoute'] = command['route'];
+          publish();
         case 'quick-chat':
           socket.add(
             jsonEncode({
@@ -1441,9 +1444,10 @@ void main() {
                 ...state,
                 'room': {
                   ...room,
+                  'startupRoutes': ['auto', 'direct', 'turn'],
                   'seats': [
                     {...peers[0], 'profile': profile('4201')},
-                    {...peers[1], 'profile': profile('4202')},
+                    {...peers[1], 'nativeRuntime': false, 'profile': profile('4202')},
                   ],
                   'spectators': [
                     {
@@ -1546,6 +1550,14 @@ void main() {
               await tester.pumpAndSettle();
             }
             expect(server.commands, isEmpty);
+            await tester.tap(find.text(strings.roomRouteAuto));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('TURN').last);
+            await tester.pumpAndSettle();
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await tester.pumpAndSettle();
+            expect(server.commands.where((row) => row['type'] == 'startup-route').single['route'], 'turn');
+            expect(find.text('TURN'), findsOneWidget);
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pumpAndSettle();
             final count = api.requests.length;

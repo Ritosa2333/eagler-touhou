@@ -54,6 +54,22 @@ extension RoomCommands on RoomController {
     if (connected) _setNotice(RoomProblem.webRtcRequired);
   }
 
+  // Only mixed pairs negotiate ICE. Native pairs use the UDP transport.
+  bool get canChooseStartupRoute {
+    final state = snapshot;
+    final seat = localSeat;
+    return connected && !_nativePairOnly && seat != null && state != null &&
+        state.waiting && state.seats.length == 2 &&
+        state.seats[1 - seat]?.nativeRuntime == false &&
+        state.startupRoutes.contains('auto') && state.startupRoutes.length > 1;
+  }
+
+  void setStartupRoute(String route) {
+    if (canChooseStartupRoute && snapshot!.startupRoutes.contains(route)) {
+      _send({'type': 'startup-route', 'route': route});
+    }
+  }
+
   bool get canStart =>
       !_unsupportedTransport &&
       ownsRoom &&

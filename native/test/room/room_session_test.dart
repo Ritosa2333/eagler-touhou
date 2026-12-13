@@ -156,6 +156,7 @@ void main() {
         'room': {
           'playerCount': players,
           'phase': start ? 'starting' : 'lobby',
+          'startupRoutes': ['auto', 'direct', 'turn', 'unknown'],
           'startSerial': 5,
           'runtimeGeneration': generation,
           'seats': [
@@ -169,7 +170,17 @@ void main() {
     }
 
     update();
+    expect(room.canChooseStartupRoute, isTrue);
+    room.setStartupRoute('unknown');
+    expect(connection.sent, isEmpty);
+    room.setStartupRoute('turn');
+    expect(connection.sent.single, {'type': 'startup-route', 'route': 'turn'});
+    connection.sent.clear();
+    update(peerNative: true);
+    expect(room.canChooseStartupRoute, isFalse);
+    update();
     await room.prepareNativeGame(build);
+    expect(room.canChooseStartupRoute, isFalse);
     expect(room.notice, RoomProblem.webRtcRequired);
     expect(connection.sent, isEmpty);
     update(peerNative: true);

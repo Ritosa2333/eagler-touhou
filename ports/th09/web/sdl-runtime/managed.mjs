@@ -18,18 +18,6 @@ let core,launched=false,first=false,options={},music=true,chain=Promise.resolve(
 let initializedReady=false,launchSettled=false,lifetime=0,stopPending=false,retired=false,configApplying=null,appliedTouchPolicy=0,autoReplay,replayPlayer;
 let archivePlayback=false;
 const routeSwitch=$('#routeSwitch'),routeSwitchButton=$('#routeSwitchButton'),routeSwitchText=$('#routeSwitchText');
-const startupRoutes=$('#startupRoutes');
-let startupRoute='auto';
-function showStartupRoutes(show){
- if(startupRoutes)startupRoutes.hidden=!show||options.netplaySpectator===true;
-}
-startupRoutes?.addEventListener('click',event=>{
- const button=event.target.closest('[data-route]');
- if(!button||startupRoutes.hidden)return;
- startupRoute=button.dataset.route;
- for(const option of startupRoutes.querySelectorAll('[data-route]'))
-  option.setAttribute('aria-pressed',String(option===button));
-});
 function showRouteSwitch(){
  if(!routeSwitch)return;
  const transport=globalThis.__eaglerPeerTransport;
@@ -62,7 +50,7 @@ function neutralTouch(enabled=!!options.touchEnabled&&!configApplying&&!stopPend
 }
 function revokeLifetime(terminal=false){
  if(routeSwitch)routeSwitch.hidden=true;
- showStartupRoutes(false);
+
  if(!stopPending){stopPending=true;++lifetime;launchSettled=false;neutralTouch(false);}
  launchSettled=false;if(terminal)retired=true;
 }
@@ -198,7 +186,7 @@ case 'configure':{
  if(configApplying&&configApplying!==ticket)throw new SupersededRuntimeCommand('Runtime configuration was superseded');
  if(core.FS.analyzePath('/msgothic.ttc').exists){try{core.FS.unlink('/fonts/msgothic.ttc');}catch{}core.FS.symlink('/msgothic.ttc','/fonts/msgothic.ttc');}
  apply();assertLifetime(receivedLifetime,owner);if(configApplying===ticket)configApplying=null;
- showStartupRoutes(roomPreview&&!launched);return {};
+ return {};
 }
 case 'resources':{
  const owner=core;assertLifetime(receivedLifetime,owner);
@@ -223,7 +211,7 @@ case 'prepare-room':{roomOwned=true;
  if(runtimeVariant!=='multiplayer'||launched)throw Error('Invalid room preview owner');
  await initializeTitle(receivedLifetime);
  if(!core._th09_room_preview(1))throw Error(err());
- roomPreview=true;showStartupRoutes(true);core._th09_loop_start();$('#loading').textContent='';
+ roomPreview=true;core._th09_loop_start();$('#loading').textContent='';
  await new Promise(requestAnimationFrame);assertLifetime(receivedLifetime,core);
  warmRoomPeerConnection();return {presented:true};
 }
@@ -236,8 +224,7 @@ case 'launch':{
  const startupImageAt=performance.now()-(roomPreview?2000:0);performance.mark('eagler-startup-image');
  if(roomPreview){core._th09_loop_stop();if(!core._th09_room_preview(0))throw Error(err());}
  await initializeTitle(receivedLifetime);roomPreview=false;
- showStartupRoutes(false);
- if(options.netplayMode==='lan'&&!options.netplaySpectator)options={...options,netplayRouteChoice:startupRoute};
+
  // The native driver applies this policy only during active rollback battles.
  // Room navigation and URL parameters do not control reconciliation timing.
  const recoveryAfterPresent=options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer;
@@ -301,7 +288,7 @@ case 'return-room':roomOwned=true;
  if(runtimeVariant!=='multiplayer'||!core._th09_room_return)throw Error('Room menu return is unavailable');
  roomHud?.close();
  roomPreview=true;clearKeyboard();neutralTouch();core._th09_loop_stop();netplay?.close(false);netplay=null;
- showStartupRoutes(true);
+
  if(!core._th09_room_return())throw Error(err());
  launched=false;launchSettled=false;first=false;if(!retired)stopPending=false;core._th09_loop_start();await new Promise(requestAnimationFrame);return {presented:true};
 case 'network-cancel':networkOverlayPending=false;clearKeyboard();neutralTouch();core._th09_loop_pause(+document.hidden);canvas.focus();return {};

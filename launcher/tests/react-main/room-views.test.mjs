@@ -579,6 +579,19 @@ test('Nickname preserves focused draft, commits native change/blur with normaliz
   await act(() => f.service.setDisplayName('Restored')); assert.equal(input.value, 'Restored');
 });
 
+test('th09 chooses the opening route in the lobby before gameplay', async () => {
+  const f = await fixture({product:'th09mp'}).live();
+  await f.receive({startupRoutes:['auto','direct','turn']});
+  await mountRoom(f, {panel:{kind:'personal'}});
+  const turn = '.room-startup-routes tr:last-child button';
+  assert.equal(n(turn).textContent,'TURN');
+  await click(turn);
+  assert.equal(f.socket.sent.at(-1).type,'startup-route');
+  assert.equal(f.socket.sent.at(-1).route,'turn');
+  await f.receive({phase:'running'});
+  assert.equal(env.document.querySelector('.room-startup-routes'), null);
+});
+
 for (const locale of ['zh-CN', 'en']) test(`own card TURN preference is local, reaches the next launch, and survives room changes | ${locale}`, async () => {
   const f = await fixture({locale, created:false}).live();
   const {m} = await mountRoom(f, {panel:{kind:'personal'}});

@@ -53,6 +53,8 @@ class RoomSession extends ChangeNotifier {
   bool get ownsRoom => controller.ownsRoom;
   bool get restrictsMovement => controller.restrictsMovement;
   bool get restrictsLocalMovement => controller.restrictsLocalMovement;
+  bool get canChooseStartupRoute => controller.canChooseStartupRoute;
+  void setStartupRoute(String route) => controller.setStartupRoute(route);
   bool get canStart => controller.canStart;
 
   bool checkNativeBuild(NativeRoomBuild build) =>

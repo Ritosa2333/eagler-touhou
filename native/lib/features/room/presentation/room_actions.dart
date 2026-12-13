@@ -80,6 +80,23 @@ extension on _RoomPageState {
               spacing: spacing,
               runSpacing: 4,
               children: [
+                if (connected && room.canChooseStartupRoute)
+                  LauncherSelect<String>(
+                    label: strings.roomStartupRoute,
+                    value: snapshot.seatRoutes[room.localSeat] ?? 'auto',
+                    labels: {
+                      for (final route in snapshot.startupRoutes)
+                        route: switch (route) {
+                          'auto' => strings.roomRouteAuto,
+                          'direct' => strings.roomRouteDirect,
+                          'turn' => 'TURN',
+                          _ => 'Swarm',
+                        },
+                    },
+                    onChanged: (route) {
+                      if (route != null) room.setStartupRoute(route);
+                    },
+                  ),
                 if (seated && snapshot.waiting)
                   if (compactLeaveSeat)
                     IconButton(

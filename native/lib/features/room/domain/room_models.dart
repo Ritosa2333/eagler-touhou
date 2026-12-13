@@ -232,6 +232,8 @@ class RoomSnapshot {
     this.serial = 0,
     this.title,
     this.startTiming = const {},
+    this.startupRoutes = const [],
+    this.seatRoutes = const {},
   });
 
   final RoomOptions options;
@@ -243,6 +245,8 @@ class RoomSnapshot {
   final int serial;
   final String? title;
   final Map<String, Object> startTiming;
+  final List<String> startupRoutes;
+  final Map<int, String> seatRoutes;
   bool get waiting => phase == 'lobby';
 
   static RoomSnapshot? parse(Object? json, Game game) {
@@ -258,6 +262,10 @@ class RoomSnapshot {
         !const ['lobby', 'starting', 'running'].contains(phase)) {
       return null;
     }
+    final advertised = json['startupRoutes'];
+    final routes = advertised is List
+        ? advertised.whereType<String>().where(const {'auto', 'direct', 'turn', 'swarm'}.contains).toSet()
+        : const <String>{};
     final observers = json['spectators'];
     final title = cleanLabel(json['roomName'], 32);
     return RoomSnapshot(
@@ -281,6 +289,12 @@ class RoomSnapshot {
             : const <RoomParticipant>[],
       ),
       phase: phase as String,
+      startupRoutes: List.unmodifiable(routes),
+      seatRoutes: Map.unmodifiable({
+        for (var i = 0; i < count && i < seats.length; i++)
+          if (seats[i] case {'startupRoute': final String route} when routes.contains(route))
+            i: route,
+      }),
       timing: _parseTiming(json, game.multiplayerRules?.timing),
       rules: Map.unmodifiable({
         for (final rule in RoomRule.values)
