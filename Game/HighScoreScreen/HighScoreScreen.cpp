@@ -69,7 +69,7 @@ void CHighScoreScreen::Initialize(bool bViewMode, bool clearFlag)
         auto& entries = m_table[m_entryChara][m_rank];
         const auto points = std::int64_t(g.m_curScore) * 10;
         if ((!g.m_runTurboMode && m_rank != 4) ||
-            (practice::Assisted() && !clearFlag) || points < Points(entries[Rows - 1])) {
+            (practice::Assisted() && !clearFlag) || points == 0 || points < Points(entries[Rows - 1])) {
             m_entryRow = -1;
         } else {
             // Equal scores enter above the existing row (sub_C3B2).
@@ -247,6 +247,7 @@ void CHighScoreScreen::DrawEntry(int chara, int row)
             image->Draw(float(ScoreX[chara] + 16 * i), float(op::ScreenY(y)));
     }
 
+    if (!entry.stage && !entry.score) return;
     const auto stage = StageGlyph(entry.stage);
     Gaiji(&stage, 1, StageX[chara] + 2, y + 2, Shadow);
     Gaiji(&stage, 1, StageX[chara], y, m_viewMode || entering ? StageColor : 12);

@@ -541,7 +541,27 @@ struct PracticeTests {
         key(0x2000);
         assert(scene->StepFrame(0)==STAGE_END_SAVE_EXIT);
         assert(v.m_replay.HasRecordedStage() && v.m_replay.m_keyState[0].size()==frames);
+        assert(v.CanSaveReplay() && v.m_replay.SaveFile("eligible.rpy"));
+        CReplay recorded;
+        assert(recorded.LoadFile("eligible.rpy"));
+        scene->CommitContinueAccept();
+        assert(!scene->CanSavePausedRun() && !v.m_replay.SaveFile("eligible.rpy"));
+        assert(recorded.LoadFile("eligible.rpy"));
+        std::remove("eligible.rpy");
         puts("pause wrap, empty replay, cancel and partial recording verified");
+    }
+    {
+        v.OnBeginGame();
+        assert(v.CanSaveReplay());
+        practice::Toggle(practice::Invincible);
+        assert(!v.CanSaveReplay());
+        v.OnBeginGame();
+        assert(!v.CanSaveReplay());
+        practice::Toggle(practice::Invincible);
+        assert(!v.CanSaveReplay());
+        v.OnBeginGame();
+        assert(v.CanSaveReplay());
+        puts("continue and cheats disable replay saving until a clean restart");
     }
     for(int mode=0;mode<4;++mode){
         v.m_bPracticeMode=true;

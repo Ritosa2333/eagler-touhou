@@ -17,7 +17,6 @@ void ResetRun();
 void RecordHit();
 unsigned int HitCount();
 bool Assisted();
-bool LiveToolUsed();
 bool InGameInfoOpen();
 void MarkAssisted();
 unsigned int TimeoutLockRevision();

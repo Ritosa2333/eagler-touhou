@@ -42,7 +42,7 @@ CGlobalVariableAndStatistics::CGlobalVariableAndStatistics(void)
 	memset(m_clearFlags,0,sizeof(m_clearFlags));
  m_turboMode=m_runTurboMode=true;
 	m_bReplayMode=false;
-	m_bCanSaveReplay=false;
+	DisableReplaySave();
 	memset(m_practiceUnlocked,0,sizeof(m_practiceUnlocked));
 }
 
@@ -360,12 +360,11 @@ void CGlobalVariableAndStatistics::LoadHighScore()
 		for (int j=0;j<5;j++)
 			for (int k=0;k<10;k++)
 			{
-				// ReC98 th04/formats/scoredat/recreate.cpp:63-69: gs_DOT (0xC4) names and 5,5,4,4,3,3,2,2,1,1 stages for all ranks.
 				memset(m_highScoreName[i][j][k], 0xC4, 8);
 				m_highScoreName[i][j][k][8]=0;
 				m_highScoreName[i][j][k][9]=0;
-				m_highScore[i][j][k]=(10-k)*10000;
-				m_highScoreFlag[i][j][k]=(unsigned char)(5 - (k / 2));
+				m_highScore[i][j][k]=0;
+				m_highScoreFlag[i][j][k]=0;
 			}
 
 	// Decode native TH04 GENSOU.SCR (1960 bytes = 2 chars x 5 ranks x 196 bytes)
@@ -509,8 +508,17 @@ bool CGlobalVariableAndStatistics::SaveHighScore()
 	return AtomicWriteBytes(TH05_SAVE("th04_score.dat"), buf.data(), buf.size());
 }
 
+bool CGlobalVariableAndStatistics::CanSaveReplay() const
+{
+	return m_replayEligible && !m_bReplayMode && !m_bDebugWarped && m_nContinueUsed==0 &&
+		!original::DemoActive() && !original::TraceReplayActive();
+}
+
 void CGlobalVariableAndStatistics::OnBeginGame()
 {
+	// A continue or a live assist invalidates the entire run, including earlier stages.
+	m_nContinueUsed=0;
+	m_replayEligible=!m_bReplayMode;
 	practice::ResetRun();
  m_extendsGained=0;
  m_itemMissRankProgress=0;
@@ -538,7 +546,6 @@ void CGlobalVariableAndStatistics::OnBeginGame()
 		m_playDifficulty=m_replay.m_playDifficulty;
 		m_playChara=m_replay.m_playChara & 1;
 		m_playShotType=m_replay.m_playShotType & 1;
-		m_bCanSaveReplay=false;
 		m_nContinueLimit=0;				//although not required, we set it here to avoid bug in replay.
 										//which may cause game over in unexpected places
 	}
@@ -599,7 +606,6 @@ void CGlobalVariableAndStatistics::OnBeginGame()
 			m_replay.m_nInitBomb=8;
 			m_nContinueLimit=0;
 		}
-		m_bCanSaveReplay=true;
 	}
 
 	m_curNGraze=0;
@@ -622,7 +628,6 @@ void CGlobalVariableAndStatistics::OnBeginGame()
   if(m_practiceConfig.lockRank)m_playerPerformanceLowerBound=m_playerPerformanceUpperBound=m_practiceConfig.rank;
  }
 	m_curHighScore=m_highScore[m_playChara & 1][m_playDifficulty][0];
-	m_nContinueUsed=0;
  original::BeginRun();
 
 	int pScore[]={5120,5120,5120,5120,5120};

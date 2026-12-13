@@ -110,7 +110,7 @@ bool CReplay::GetRepFileInfo(REPLAY_BRIEF_INFO* pOut, const char *fileName)
 bool CReplay::SaveFile(const char *fileName)
 {
  if(!fileName||!*fileName)return false;
- if(!HasRecordedStage())return false;
+ if(!CGame::GVar().CanSaveReplay() || !HasRecordedStage())return false;
  if(m_practiceConfig.mode&&(!m_bPracticeMode||!m_practiceConfig.ValidReplay(m_playDifficulty)))return false;
  std::string tmpPath(fileName);
  tmpPath+=".tmp";

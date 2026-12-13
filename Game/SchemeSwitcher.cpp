@@ -80,7 +80,7 @@ bool CSchemeSwitcher::SwitchScheme(CScheme** ppOutNextScheme,int *pOutNextScheme
    *ppOutNextScheme=next;*pOutNextSchemeID=14;
   }else{
    // Post-HighScore VerdictOnly (Extra Clear or Game Over) -> Save Replay (only when replay is valid & unassisted).
-   if (g.m_bCanSaveReplay && !practice::LiveToolUsed() && !g.m_bDebugWarped && g.m_replay.HasRecordedStage()) {
+   if (g.CanSaveReplay() && g.m_replay.HasRecordedStage()) {
     CSelectReplayScreen* next=new CSelectReplayScreen;next->Initialize(false,true);
     *ppOutNextScheme=next;*pOutNextSchemeID=SCHEME_SELECTREPLAYSCREEN;
    } else {
@@ -195,7 +195,7 @@ bool CSchemeSwitcher::SwitchScheme(CScheme** ppOutNextScheme,int *pOutNextScheme
 		if (curSchemeExitValue==STAGE_END_SAVE_EXIT)
 		{
 			const auto& g=CGame::GVar();
-			if (g.m_bCanSaveReplay && !practice::LiveToolUsed() && !g.m_bDebugWarped && g.m_replay.HasRecordedStage())
+			if (g.CanSaveReplay() && g.m_replay.HasRecordedStage())
 			{
 				CSelectReplayScreen *pScheme=new CSelectReplayScreen;
 				pScheme->Initialize(false,true);
@@ -215,7 +215,7 @@ bool CSchemeSwitcher::SwitchScheme(CScheme** ppOutNextScheme,int *pOutNextScheme
 			(curSchemeExitValue==STAGE_END_CLEAR || curSchemeExitValue==STAGE_END_ALL_MISSED))
 		{
 			const auto& g=CGame::GVar();
-			if (g.m_bCanSaveReplay && !practice::LiveToolUsed() && !g.m_bDebugWarped && g.m_replay.HasRecordedStage())
+			if (g.CanSaveReplay() && g.m_replay.HasRecordedStage())
 			{
 				CSelectReplayScreen *pScheme=new CSelectReplayScreen;
 				pScheme->Initialize(false,true);

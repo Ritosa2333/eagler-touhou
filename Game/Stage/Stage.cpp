@@ -668,7 +668,7 @@ void CStage::DebugWarp(int warpMode)
 {
 	// RPY-02: Debug-warped runs cannot be saved as normal replays.
 	CGame::GVar().m_bDebugWarped = true;
-	CGame::GVar().m_bCanSaveReplay = false;
+	CGame::GVar().DisableReplaySave();
 	// warpMode:
 	//   1 = midboss, 2 = boss, 3 = boss + full-power invulnerable (defeat test)
 	//   4 = boss + full-power invulnerable + continueUsed=1 (bad-ending branch test)
@@ -1071,9 +1071,6 @@ int CStage::StepFrame(unsigned short liveInput)
 			CPMDPlayer::Pause();
 			CPMDPlayer::SetVolume(100);
 		}
-		if (m_quitCode==STAGE_END_CLEAR && CGame::GVar().m_bPracticeMode && !CGame::GVar().m_bReplayMode &&
-			!practice::LiveToolUsed() && !CGame::GVar().m_bDebugWarped)
-            CGame::GVar().m_bCanSaveReplay=true;
 		// ReC98 th04_main.asm:3720-3747 (GameExecl -> sub_E7DE):
 		// Transitions into MAINE.EXE copy the already-rolled _score (m_drawScore)
 		// to resident->score_last without committing unrolled _score_delta remainder.
@@ -1621,7 +1618,7 @@ void CStage::CommitContinueAccept()
 	m_drawScoreDelta=0;
 	m_extendsGained=0;
 	m_hiscorePopupShown=false;
-	CGame::GVar().m_bCanSaveReplay=false;
+	CGame::GVar().DisableReplaySave();
 }
 
 void CStage::StepContinue(unsigned short liveInput)
@@ -1824,7 +1821,7 @@ bool CStage::CanSavePausedRun() const
 {
  const auto& g=CGame::GVar();
  // The current stage is only flagged as recorded by CloseStage().
- return g.m_bCanSaveReplay && !practice::LiveToolUsed() && !g.m_bDebugWarped &&
+ return g.CanSaveReplay() &&
         (!g.m_replay.m_keyState[g.m_playStage].empty() || g.m_replay.HasRecordedStage());
 }
 

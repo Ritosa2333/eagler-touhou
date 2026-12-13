@@ -18,7 +18,7 @@ namespace th5w::web { void ReserveLabels(ImFontAtlas&,ImFontGlyphRangesBuilder&)
 namespace th5w { namespace practice {
 namespace {
 bool available=true;
-bool tools[ToolCount] = {}, assisted = false, liveToolUsed = false, initialized = false;
+bool tools[ToolCount] = {}, assisted = false, initialized = false;
 bool overlayOpen = false,infoOpen=false,preparingSection=false;
 unsigned int timeoutLockRevision=0;
 unsigned int hits=0;
@@ -34,12 +34,20 @@ bool Replay() { return CGame::s_pCurGame && (CGame::GVar().m_bReplayMode||origin
 bool Available(){return available;}
 bool UIReady(){return available&&initialized&&ImGui::GetCurrentContext()!=nullptr;}
 bool PracticeRun(){return CGame::s_pCurGame&&CGame::GVar().m_bPracticeMode&&!CGame::GVar().m_bReplayMode&&!original::DemoActive();}
-void Configure(bool value){available=value;if(!value){memset(tools,0,sizeof(tools));overlayOpen=infoOpen=assisted=liveToolUsed=false;if(initialized)SetAdvancedOpen(false);++timeoutLockRevision;}}
+void Configure(bool value){available=value;if(!value){memset(tools,0,sizeof(tools));overlayOpen=infoOpen=assisted=false;if(initialized)SetAdvancedOpen(false);++timeoutLockRevision;}}
 void PreparingSection(bool value){preparingSection=value;}
 bool Enabled(Tool tool) { return available && tools[tool] && !Replay() && !preparingSection; }
-void Toggle(Tool tool) { if (available && !Replay()) { tools[tool] = !tools[tool]; if(tool==LockTimeout)++timeoutLockRevision; if (tools[tool]) { liveToolUsed = true; MarkAssisted(); if (CGame::s_pCurGame) CGame::GVar().m_bCanSaveReplay = false; } } }
+static void UseLiveTool() {
+ MarkAssisted();
+ if (CGame::s_pCurGame) CGame::GVar().DisableReplaySave();
+}
+void Toggle(Tool tool) {
+ if (!available || Replay()) return;
+ tools[tool] = !tools[tool];
+ if(tool==LockTimeout) ++timeoutLockRevision;
+ if(tools[tool]) UseLiveTool();
+}
 bool Assisted() { return assisted; }
-bool LiveToolUsed() { return liveToolUsed; }
 bool InGameInfoOpen(){return infoOpen;}
 void MarkAssisted() {
  if (Replay()) return;
@@ -50,9 +58,7 @@ unsigned int HitCount(){return hits;}
 void ResetRun() {
  hits=0;
  assisted = false;
- liveToolUsed = false;
- for(int i=0;i<ToolCount;i++) if(tools[i]) { assisted=true; liveToolUsed=true; }
- if (liveToolUsed && CGame::s_pCurGame && !Replay()) CGame::GVar().m_bCanSaveReplay = false;
+ for(bool active:tools) if(active) { UseLiveTool(); break; }
 }
 unsigned int TimeoutLockRevision(){return timeoutLockRevision;}
 bool AllowTimeout(bool expired) { return expired && !Enabled(LockTimeout); }
@@ -245,8 +251,6 @@ void DrawTools(panel::Panel& box,bool compact){
 }
 void DrawStatus() {
  if (!available || !initialized || !CGame::s_pCurGame || original::DemoActive()) return;
- if (CGame::s_pCurGame->m_curSchemeID==4 && !Replay())
-  for (int i=0;i<ToolCount;i++) if (tools[i]) { liveToolUsed=true; MarkAssisted(); CGame::GVar().m_bCanSaveReplay=false; break; }
  if(AdvancedOpen()){assist.moving=false;DrawAdvanced();return;}
  DrawRuntimeHUD();
  if (!mobile::Show(mobile::Cheats,overlayOpen)) {assist.moving=false;DrawAdvanced();return;}

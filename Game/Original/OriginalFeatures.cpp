@@ -167,7 +167,7 @@ bool StartDemo(bool extra){
  g.m_runTurboMode=true;
  g.m_randomSeed[g.m_playStage]=318;
  g.m_nContinueLimit=0;
- g.m_bCanSaveReplay=false;
+ g.DisableReplaySave();
  ResetStageRng(318);
  return true;
 }

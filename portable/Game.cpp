@@ -208,8 +208,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE void th05_present(){th5w::web::graphics::Present
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_save(const char* path){
  if(!game||th5w::original::DemoActive()||th5w::original::TraceReplayActive())return 0;
  const auto& g=game->m_globalVar;
- if(th5w::practice::LiveToolUsed()||g.m_bDebugWarped||!g.m_bCanSaveReplay){
-  th5w::web::ReportError("Cannot save replay: run used live assists or debug warp");
+ if(!g.CanSaveReplay()){
+  th5w::web::ReportError("Cannot save replay: this run is not eligible for recording");
   return 0;
  }
  auto snapshot=g.m_replay;
@@ -249,7 +249,7 @@ void StartTraceStage(){using namespace th5w;const auto& t=original::Trace();
  auto& g=CGame::GVar();g.m_bReplayMode=g.m_bPracticeMode=false;g.m_playStage=t.stage;g.m_playDifficulty=t.difficulty;g.m_playChara=t.chara;g.m_playShotType=t.shot;
  g.m_nInitLife=t.creditLives;g.m_nInitBomb=t.creditBombs;g.m_turboMode=t.turbo!=0;g.OnBeginGame();
  g.m_nCurLife=t.lives;g.m_nCurBomb=t.bombs;g.m_nLifeOnContinue=t.creditLives;g.m_nBombOnMiss=t.creditBombs;g.m_playerPerformance=t.playperf;g.m_runTurboMode=t.turbo!=0;
- g.m_curPower=t.power;g.m_curScore=t.score/10+t.pendingScore;g.m_nContinueUsed=t.continues;g.m_bCanSaveReplay=false;
+ g.m_curPower=t.power;g.m_curScore=t.score/10+t.pendingScore;g.m_nContinueUsed=t.continues;g.DisableReplaySave();
  original::Stats().misses=static_cast<unsigned char>(t.misses);original::Stats().bombs=static_cast<unsigned char>(t.bombsUsed);
  // The snapshot is AFTER session initialization. No randring refill here.
  original::traceRngActive=true;original::RestoreTraceRng();
@@ -305,7 +305,7 @@ extern "C" int th04_launch_stage(int stage,int chara,int shot,int warpMode){
    g.m_playDifficulty=(warpMode==2)?4:1;
    g.m_nContinueUsed=(warpMode==1)?1:0;
    g.m_curScore=(warpMode==2)?9000000:(warpMode==0?8500000:500000);
-   g.m_bCanSaveReplay=false;
+   g.DisableReplaySave();
    g.m_runTurboMode=true;
    original::BeginRun();
    original::Stats().frames=36000;
@@ -328,7 +328,7 @@ extern "C" int th04_launch_stage(int stage,int chara,int shot,int warpMode){
   g.m_playStage=stage;
   g.m_playDifficulty=(stage==6)?4:1;
   g.OnBeginGame();
-  if(warpMode>0) g.m_bCanSaveReplay=false;
+  if(warpMode>0) g.DisableReplaySave();
   g.m_curPower=64;
   ApplyLaunchSeed();
   auto* next=new CStage;

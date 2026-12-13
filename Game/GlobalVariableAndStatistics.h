@@ -128,7 +128,11 @@ public:
 	unsigned int m_titleRandSeed = 0; // ReC98 resident->rand incremented per title loop iteration.
 	bool m_scoreSegmentValid[2][5] = {};
 
-	bool m_bCanSaveReplay;
+private:
+	bool m_replayEligible = false;
+public:
+	void DisableReplaySave() { m_replayEligible = false; }
+	bool CanSaveReplay() const;
 	bool m_bDebugSession = false; // CLI --stage / ending preview: never persist progress, scores or config.
 	bool m_bDebugWarped = false;  // CLI --warp > 0: cannot be saved as a normal replay.
 

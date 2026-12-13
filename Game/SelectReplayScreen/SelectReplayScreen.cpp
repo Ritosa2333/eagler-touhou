@@ -58,7 +58,7 @@ void CSelectReplayScreen::Initialize(bool bLoadMode,bool bSwitchMusic)
 	if (bLoadMode) ReadCatalog();
 	else SwitchPage(0);
 
-	if (CGame::GVar().m_bCanSaveReplay==false&&m_bLoadMode==false)
+	if (!m_bLoadMode && !CGame::GVar().CanSaveReplay())
 	{
 		m_quitCode=SELECTREPLAYSCREEN_END_SAVE_REPLAY_SKIPPED;
 		m_bQuit=true;
