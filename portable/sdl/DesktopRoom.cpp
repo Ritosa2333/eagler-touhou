@@ -1,6 +1,7 @@
 #include "DesktopRoom.hpp"
 
 #ifdef TH12_NATIVE_ROOM
+#include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/OutputPath.hpp>
 #include "Game.hpp"
 #include "RuntimeOptions.hpp"
@@ -16,6 +17,10 @@
 
 namespace th12host {
 bool DesktopRoom::configure(int argc,char** argv,std::string& error){
+    eagler::io::NativeRuntime runtime;
+    try{
+        runtime=eagler::io::ReadDesktopNativeRuntime("th12mp",EAGLER_NATIVE_TARGET);
+    }catch(const std::exception& e){error=e.what();return false;}
     std::string file;
     for(int i=1;i<argc;++i){
         const std::string_view arg=argv[i];
@@ -24,13 +29,17 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
             command_line=true;
             if(++i==argc||!*argv[i]){error="Missing value for "+std::string(arg);return false;}
             (arg=="--room"?file:arg=="--replay"?replay_file:timing_file)=argv[i];
-        }else if((arg=="--data-dir"||arg=="--save-dir")&&i+1<argc)++i;
+        }else if((arg=="--data-dir"||arg=="--content"||arg=="--save-dir"||arg=="--save"||
+                  arg=="--archive"||arg=="--language-pack"||arg=="--music-dir"||arg=="--thprac-locale")&&i+1<argc)++i;
     }
     if(replaying()&&!file.empty()){error="Choose --room or --replay";return false;}
     if(!replaying()&&(fast_replay||recording_times())){
         error="--uncapped and --frame-times require --replay";return false;
     }
     if(replaying()){
+        if(runtime.OutputAliases(std::filesystem::u8path(timing_file))){
+            error="Frame-time output refers to a Runtime input";return false;
+        }
         if(eagler::io::OutputAliasesInput(std::filesystem::u8path(timing_file),{std::filesystem::u8path(replay_file)})){
             error="Frame times must use a separate file from the replay";return false;
         }
@@ -40,6 +49,7 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
         }
         if(!replay.Load(bytes.data(),bytes.size())){error="Invalid or incompatible th12 multiplayer replay";return false;}
         setup=replay.Setup();
+        if(setup.build!=runtime.build){error="Replay build differs from installed Runtime";return false;}
         runtime_options.thprac=false;
         phase=Phase::Title;
         if(recording_times())frames.reserve(replay.FrameCount()+512);
@@ -58,6 +68,7 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
             words[n]=raw[n].get<u32>();
         }
         if(!th12::multiplayer::DecodeSessionSetup(setup,words.data(),word_count))throw std::runtime_error("invalid session setup");
+        if(setup.build!=runtime.build)throw std::runtime_error("Room build differs from installed Runtime");
         relay=config.at("relay").get<std::string>();
         viewer=config.value("spectator",std::string{});
         if(!viewer.empty()&&(viewer.size()<8||viewer.size()>64||
