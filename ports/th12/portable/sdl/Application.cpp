@@ -6,6 +6,10 @@
 #include "RuntimeOptions.hpp"
 #include <SDL3/SDL.h>
 #ifndef __EMSCRIPTEN__
+#include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
@@ -94,10 +98,16 @@ struct Application {
 #endif
         eagler::touch::Shutdown();
 #endif
+#ifndef __EMSCRIPTEN__
+        eagler::input::CloseGamepads();
+#endif
         game.reset();for(auto* pad:pads)SDL_CloseGamepad(pad);
         if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);SDL_Quit();
     }
     void add(SDL_JoystickID id){
+#ifndef __EMSCRIPTEN__
+        if(eagler::input::ClaimGamepad(id))return;
+#endif
         for(auto* pad:pads)if(SDL_GetGamepadID(pad)==id)return;
         if(SDL_IsGamepad(id))if(auto* pad=SDL_OpenGamepad(id))pads.push_back(pad);
     }
@@ -106,7 +116,7 @@ struct Application {
         PadSample out;if(!focused)return out;
         auto& held=out.keyboard;held=virtual_held|controls;out.pressed=pulses;pulses=0;
 #ifndef __EMSCRIPTEN__
-        const bool* k=SDL_GetKeyboardState(nullptr);
+        const bool* k=eagler::input::Keyboard().Sample(SDL_GetKeyboardState(nullptr),!advance);
         if(k[SDL_SCANCODE_LEFT])held|=InLeft;if(k[SDL_SCANCODE_RIGHT])held|=InRight;
         if(k[SDL_SCANCODE_UP])held|=InUp;if(k[SDL_SCANCODE_DOWN])held|=InDown;
         if(k[SDL_SCANCODE_Z])held|=InShot;if(k[SDL_SCANCODE_X])held|=InBomb;
@@ -114,6 +124,12 @@ struct Application {
         if(k[SDL_SCANCODE_LCTRL]||k[SDL_SCANCODE_RCTRL])held|=InSkip;
         if(k[SDL_SCANCODE_ESCAPE])held|=InPause;if(k[SDL_SCANCODE_R])held|=InRetry;if(k[SDL_SCANCODE_Q])held|=InQuit;
         if(k[SDL_SCANCODE_RETURN]&&!k[SDL_SCANCODE_LALT]&&!k[SDL_SCANCODE_RALT])held|=InEnter;
+        const int mapped=eagler::input::GameplayPad(-1);
+        if(mapped>0){
+            bool keys[256]{};
+            eagler::input::ApplyGamepadVirtualKeys(keys,mapped);
+            for(int key=0;key<256;++key)if(keys[key])held|=input_bit(key);
+        }
         for(auto* pad:pads)if(SDL_GamepadConnected(pad)){
             const float px=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTX)/32768.f,py=SDL_GetGamepadAxis(pad,SDL_GAMEPAD_AXIS_LEFTY)/32768.f;
             // Original square deadzone: each axis must exceed half its range.
@@ -397,6 +413,11 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
 }
 extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     auto& app=*static_cast<Application*>(state);
+#ifndef __EMSCRIPTEN__
+    if(!eagler::input::IsGameWindowEvent(*event))return SDL_APP_CONTINUE;
+    eagler::input::Keyboard().Handle(*event);
+    eagler::input::Gamepads().Handle(*event);
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
     if(event->type==SDL_EVENT_WILL_ENTER_BACKGROUND||event->type==SDL_EVENT_DID_ENTER_FOREGROUND){
         app.background=event->type==SDL_EVENT_WILL_ENTER_BACKGROUND;app.transition=true;return SDL_APP_CONTINUE;
