@@ -1068,29 +1068,21 @@ int run(){
         auto* const window=SDL_GL_GetCurrentWindow();
         eagler::presentation::SdlPresentationPacer pacer(window,config.limit);
 #ifdef __ANDROID__
-        eagler::presentation::AndroidSwapPacer swap_pacer;
         eagler::presentation::AndroidFrameTiming timing;
-        if(config.limit&&eagler::presentation::SwapPacesFrames(window)){
-            timing.pair_refreshes=true;
-            pacer.UseTiming(timing);
-        }
+        if(config.limit)pacer.UseGameTiming(timing);
 #endif
         while(!closing&&app.session.state.phase!=GameSessionPhase::finished){
             bool follow_vsync=false;
 #ifdef __ANDROID__
             if(!pump_lifecycle()){result=1;break;}
-            if(lifecycle.IsPaused()){swap_pacer.Reset();timing.Reset();SDL_Delay(10);continue;}
+            if(lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
             const auto presented=app.graphics.backend.stats.presentations;
-            follow_vsync=config.limit&&swap_pacer.Pace60Hz(window);
 #endif
-            if(!follow_vsync)pacer.Wait();
+            pacer.Wait();
             double stamp=double(SDL_GetTicksNS())/1e6;
 #ifdef __ANDROID__
-            // At 120 Hz the locked game uses every other compositor deadline.
-            if(!follow_vsync&&timing.requested_ns){
-                timing.BeforeSwap();
-                stamp=timing.frame_ms;
-            }
+            follow_vsync=timing.SingleStep();
+            if(timing.frame_ms>=0)stamp=timing.frame_ms;
 #endif
             const bool alive=display_frame(stamp,follow_vsync);
             if(!graphics_ok()||!alive)break;
