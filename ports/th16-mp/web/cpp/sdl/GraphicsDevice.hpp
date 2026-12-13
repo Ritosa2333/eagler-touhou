@@ -34,6 +34,7 @@ class GraphicsDevice final : public RenderDevice {
     u32 render_scale_ = 2;
     ScreenRect cleared_depth_;
     bool skip_backbuffer_color_ = false;
+    void submit(Topology, VertexLayout, u32, const void*, u32, bool quads);
     static touhou::sdl::Surface resolve(void*, u32);
     u32 handle_of(TextureRef ref);
     bool skipping_backbuffer_color() const { return skip_backbuffer_color_ && backend.state.target == screen; }
@@ -61,6 +62,7 @@ public:
     void set_matrix(MatrixKind kind, const float matrix[16]) override { backend.transform(kind, matrix); }
     void bind_texture(TextureRef texture) override { backend.state.texture = handle_of(texture); }
     void draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) override;
+    void draw_quads(u32 count, const ScreenColorUvVertex* vertices) override;
     void draw_alpha_mask(const ScreenRect& rect) override;
 
     // 0x45a8a0 EndScene / Present：把后备缓冲表面送上窗口

@@ -37,7 +37,8 @@ struct AnmGeometry {
     // 0x4660b0 的四角偏移（不含位置）
     void rotated_corners(const AnmVm& vm, float out[4][2]) const;
     // 0x466390：mode 4 的屏幕四角（已含位置）与投影深度；投影深度不在 [0, 1] 内返回 false（原版返回 -1 不画）
-    bool projected_corners(const AnmVm& vm, const Camera& camera, float out[4][2], float& depth) const;
+    bool projected_corners(const AnmVm& vm, const Camera& camera, const float* transform_base,
+                           float out[4][2], float& depth) const;
     // 0x468c00：mode 0/2/3 轴对齐、mode 1 带旋转；其它模式不写并返回 false
     bool vm_corners(const AnmVm& vm, float out[4][3]) const;
 };

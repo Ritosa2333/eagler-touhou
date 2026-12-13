@@ -41,7 +41,8 @@ const run = (args) => new Promise((done, reject) => {
 
 // -ffp-contract=off：th16 原版为 SSE2 标量单精度，禁 FMA 融合才能逐位对齐。
 const sharedRoot = resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(workspace, '../../common'));
-const common = ['-O2', '-g0', '-fno-strict-aliasing', '-ffp-contract=off',
+// 同 th17 多人版，跨文件内联动画、碰撞和绘制调用，不放宽浮点运算顺序。
+const common = ['-O3', '-flto', '-g0', '-fno-strict-aliasing', '-ffp-contract=off',
   '-DTH_SDL3=1', '-DTH_NATIVE_PLATFORM=1', '--use-port=sdl3',
   '-DTH16_HAS_TTF=1', '--use-port=sdl3_ttf',  // 0x459240 字形光栅（字体文件由宿主装入 MEMFS）
   '-I' + resolve(root, 'cpp'), '-I' + resolve(sharedRoot, 'include')];
@@ -64,6 +65,7 @@ const allHeaders = [
   ...headerInputs(resolve(sharedRoot, 'include/eagler/netplay'), resolve(sharedRoot, 'include/eagler/replay')),
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input')),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
+  resolve(sharedRoot, 'include/eagler/audio/RepeatedSfx.hpp'),
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
@@ -107,7 +109,8 @@ await Promise.all(Array.from({length: buildJobs}, async () => {
   }
 }));
 
-const linkFlags = [...flags, '--emit-symbol-map', '-sDEFAULT_TO_CXX=1', '--no-entry',
+// shell.mjs 通过 WebAssembly 实例直接访问导出，优化构建也须保留这些名字。
+const linkFlags = [...flags, '-lexports.js', '--emit-symbol-map', '-sDEFAULT_TO_CXX=1', '--no-entry',
   '-sMODULARIZE=1', '-sEXPORT_ES6=1', '-sENVIRONMENT=web,worker',
   '-sALLOW_MEMORY_GROWTH=1', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728',
   '-sMAXIMUM_MEMORY=1073741824', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0',

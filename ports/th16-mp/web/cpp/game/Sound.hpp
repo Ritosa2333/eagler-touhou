@@ -44,6 +44,13 @@ struct SoundOutput {
     virtual void set_pan(i32 voice, i32 pan) = 0;        // +0x40
     virtual void set_volume(i32 voice, i32 volume) = 0;  // +0x3c
     virtual void play(i32 voice, u32 flags) = 0;         // +0x30
+    virtual void restart(i32 voice, i32 pan, i32 volume, u32 flags) {
+        stop(voice);
+        set_position(voice, 0);
+        set_pan(voice, pan);
+        set_volume(voice, volume);
+        play(voice, flags);
+    }
 };
 
 class SoundEffects;

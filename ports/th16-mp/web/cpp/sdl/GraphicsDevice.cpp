@@ -175,6 +175,15 @@ void GraphicsDevice::set_viewport(const Viewport& viewport) {
 }
 
 void GraphicsDevice::draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) {
+    submit(topology, layout, primitive_count, vertices, stride, false);
+}
+
+void GraphicsDevice::draw_quads(u32 count, const ScreenColorUvVertex* vertices) {
+    submit(Topology::Triangles, VertexLayout::ScreenColorUv, count * 2, vertices, sizeof(*vertices), true);
+}
+
+void GraphicsDevice::submit(Topology topology, VertexLayout layout, u32 primitive_count,
+                            const void* vertices, u32 stride, bool quads) {
     // D3D records a zero-primitive strip at laser startup. WebGL has no pixels to submit.
     if (primitive_count == 0) return;
     auto& state = backend.pipeline();
@@ -186,7 +195,8 @@ void GraphicsDevice::draw(Topology topology, VertexLayout layout, u32 primitive_
     // submit with depth testing disabled. The game still sees its D3D state.
     if (!state.depthWrite && state.depthCompare == touhou::graphics::Compare::Always) state.depthTest = false;
     backend.state.layout = touhou::graphics::attributes(layout);
-    backend.draw(topology, primitive_count, vertices, stride);
+    if (quads) backend.draw_quads(primitive_count / 2, vertices, stride);
+    else backend.draw(topology, primitive_count, vertices, stride);
     state.depthTest = depth_test;
 }
 
@@ -207,6 +217,7 @@ void GraphicsDevice::write_texture_argb4444(u32 handle, i32 left, i32 top, const
     const i32 x1 = std::min(left + width, i32(t.width));
     const i32 y1 = std::min(top + height, i32(t.height));
     if (x0 >= x1 || y0 >= y1) return;
+    backend.flush();
     if (t.format == PixelFormat::Argb4444) {
         for (i32 y = y0; y < y1; ++y) {
             const u16* src = pixels + size_t(y - top) * width + (x0 - left);

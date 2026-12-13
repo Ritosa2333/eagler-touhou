@@ -12,7 +12,7 @@
 //             边数 = $I0，半径 = 精灵宽 × scale，顶点格式 XYZRHW|DIFFUSE
 //   0x468c70 / 0x469570 / 0x469330 / 0x468fc0  mode 0x10 / 0x14 / 0x15 / 0x16 / 0x1a / 0x1b：无贴图矩形（实心 /
 //             描边 / 线段 / 线框），宽高 = ins_606 族的精灵尺寸 × scale，锚点取 ins_421
-//   0x465b50  入批（每四边形 6 顶点 XYZRHW|DIFFUSE|TEX1）  0x465a80  出批 DrawPrimitiveUP
+//   0x465b50  入批（原版每四边形 6 顶点，移植侧用 4 顶点和索引表）  0x465a80  出批 DrawPrimitiveUP
 //   0x4681f0  宿主顶点条带：出批、绑精灵贴图、FVF XYZRHW|DIFFUSE|TEX1 + ARG2 = DIFFUSE、0x464f10 状态、
 //             MODULATE，再按 TRIANGLESTRIP 直接 DrawPrimitiveUP（曲线激光 0x438750）
 //   0x46e750  遍历一层绘制链
@@ -98,6 +98,7 @@ public:
     // 0x43c710 + SetViewport：出批、下发 view / projection、绘制偏移 = 相机抖动偏移、视口 = 相机视口
     void use_camera(const Camera& camera);
     const Camera* camera() const { return camera_; }
+    const float* camera_transform();
     const AnmGeometry& geometry() const { return geometry_; }
 
     // ---- Supervisor 设备状态缓存 ----
@@ -153,6 +154,8 @@ private:
     AnmManager& manager_;
     const AnmGeometry& geometry_;
     const Camera* camera_ = nullptr;
+    float camera_transform_[16]{};
+    bool camera_transform_ready_ = false;
 
     // Supervisor +0xa0c / +0xa10：-1 未知、0 关、1 开
     i32 fog_cache_ = -1;
@@ -173,7 +176,7 @@ private:
     u32 tint_ = 0x80808080;             // +0x1c7fd88
     float draw_offset_x_ = 0, draw_offset_y_ = 0;   // +0xd0 / +0xd4
 
-    std::vector<ScreenColorUvVertex> batch_;   // +0x184fc1c 起的四边形批（每四边形 6 顶点）
+    std::vector<ScreenColorUvVertex> batch_;   // +0x184fc1c 起的四边形批（每四边形 4 顶点）
 
     const AnmRuntimeSprite* sprite_of(const AnmVm& vm) const;
     // 0x465280：mode 0..3 四角 → 像素对齐 / UV / 顶点色 / 视口剔除 / 入批

@@ -90,12 +90,9 @@ i32 SoundEffects::voice_volume(i16 volume, i32 master) {
 void SoundEffects::restart(i32 voice, i32 pan) {
     if (output == nullptr || !output->available(voice)) return;
     Voice& v = voices[size_t(voice)];
-    output->stop(voice);
-    output->set_position(voice, 0);
-    output->set_pan(voice, pan);
     v.pan = pan;
-    output->set_volume(voice, voice_volume(v.definition != nullptr ? v.definition->volume : 0, master_volume));
-    output->play(voice, v.definition != nullptr ? v.definition->flags : 0);
+    const i32 volume = voice_volume(v.definition != nullptr ? v.definition->volume : 0, master_volume);
+    output->restart(voice, pan, volume, v.definition != nullptr ? v.definition->flags : 0);
 }
 
 void SoundEffects::process() {

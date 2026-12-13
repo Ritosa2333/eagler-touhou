@@ -60,6 +60,12 @@ static_assert(sizeof(Interp<Vec2>) == 0x44, "Interp<Vec2>");
 static_assert(sizeof(Interp<float>) == 0x30, "Interp<float>");
 static_assert(sizeof(Interp<i32>) == 0x30, "Interp<i32>");
 
+// 仅在类型上标记通道，保持脚本和原版内存快照的字段布局。
+template <typename T, unsigned Channel>
+struct AnmInterp : Interp<T> {
+    static constexpr u16 bit = 1u << Channel;
+};
+
 // 侵入式双向链表结点（原版 0x10 字节：owner, next, prev, extra）。
 struct AnmVm;
 struct AnmListNode {
@@ -88,18 +94,18 @@ struct AnmVm {
     Vec2 uv_scroll;                   // 0x078
     Vec2 anchor_offset;               // 0x080（ins_436）
     float unknown_088 = 0;            // 0x088
-    Interp<Vec3> pos_interp;          // 0x08c
-    Interp<IVec3> color_interp;       // 0x0e4
-    Interp<i32> alpha_interp;         // 0x13c
-    Interp<Vec3> rotation_interp;     // 0x16c
-    Interp<float> angle_interp;       // 0x1c4（ins_411）
-    Interp<Vec2> scale_interp;        // 0x1f4
-    Interp<Vec2> scale2_interp;       // 0x238
-    Interp<Vec2> uv_scale_interp;     // 0x27c
-    Interp<IVec3> color2_interp;      // 0x2c0
-    Interp<i32> alpha2_interp;        // 0x318
-    Interp<float> u_scroll_interp;    // 0x348
-    Interp<float> v_scroll_interp;    // 0x378
+    AnmInterp<Vec3, 0> pos_interp;      // 0x08c
+    AnmInterp<IVec3, 1> color_interp;   // 0x0e4
+    AnmInterp<i32, 2> alpha_interp;     // 0x13c
+    AnmInterp<Vec3, 3> rotation_interp; // 0x16c
+    AnmInterp<float, 4> angle_interp;   // 0x1c4（ins_411）
+    AnmInterp<Vec2, 5> scale_interp;    // 0x1f4
+    AnmInterp<Vec2, 6> scale2_interp;   // 0x238
+    AnmInterp<Vec2, 7> uv_scale_interp; // 0x27c
+    AnmInterp<IVec3, 8> color2_interp;  // 0x2c0
+    AnmInterp<i32, 9> alpha2_interp;    // 0x318
+    AnmInterp<float, 10> u_scroll_interp; // 0x348
+    AnmInterp<float, 11> v_scroll_interp; // 0x378
     Vec2 uv[4];                       // 0x3a8 四角 UV：(u0,v0) (u1,v0) (u0,v1) (u1,v1)
     Vec2 uv_scroll_velocity;          // 0x3c8
     float texture_matrix[16];         // 0x3d0 对角 (w/256, h/256, 1, 1)
@@ -162,6 +168,16 @@ struct AnmVm {
     void (*vertex_buffer_free)(void*) = nullptr;
     void* (*clone_buffer)(const AnmVm&) = nullptr;
     u32 vertex_capacity = 0;
+    u16 active_interps = 0;
+    bool used_interps = false;  // 回滚时还要还原已经结束的插值。
+
+    template <class T, unsigned Channel>
+    Interp<T>& activate(AnmInterp<T, Channel>& curve) noexcept {
+        active_interps |= curve.bit;
+        used_interps = true;
+        return curve;
+    }
+
     template<class T> void own_effect(T* value) {
         vertex_buffer = value;
         vertex_buffer_free = [](void* p) { delete static_cast<T*>(p); };

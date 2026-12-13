@@ -286,7 +286,10 @@ float interp_ease(int mode, float t, float end) noexcept { return ease(mode, t, 
 Vec3 anm_world_rotation(AnmVm& v) {
     v.world_rotation = v.rotation;
     if (v.root != nullptr && (v.flags_hi & AnmVm::kHiDetached) == 0) {
-        const Vec3 p = anm_world_rotation(*v.root);
+        auto& root = *v.root;
+        if (root.root != nullptr) anm_world_rotation(root);
+        else root.world_rotation = root.rotation;
+        const Vec3 p = root.world_rotation;
         v.world_rotation.x = p.x + v.world_rotation.x;
         v.world_rotation.y = p.y + v.world_rotation.y;
         v.world_rotation.z = p.z + v.world_rotation.z;
@@ -576,19 +579,6 @@ struct AnmInterpreter {
 
     static void set_bit(u32& flags, u32 mask, int shift, u32 value) { flags ^= ((value << shift) ^ flags) & mask; }
 
-    void begin_vec3_interp(Interp<Vec3>& it, i32 time, i32 mode, const Vec3& initial, const Vec3& goal) {
-        anm_begin_vec3_interp(it, time, mode, initial, goal);
-    }
-    void begin_color_interp(Interp<IVec3>& it, i32 time, i32 mode, const u8* cur, u8 b, u8 g, u8 r) {
-        anm_begin_color_interp(it, time, mode, cur, b, g, r);
-    }
-    void begin_scalar_interp(Interp<i32>& it, i32 time, i32 mode, i32 initial, i32 goal) {
-        anm_begin_scalar_interp(it, time, mode, initial, goal);
-    }
-    void begin_vec2_interp(Interp<Vec2>& it, i32 time, i32 mode, const Vec2& initial, const Vec2& goal) {
-        anm_begin_vec2_interp(it, time, mode, initial, goal);
-    }
-
     // 子 VM 创建（ins_500 系列）
     void create_child(const Ins& ins, u32 list_flags) {
         u32 id = 0;
@@ -856,22 +846,22 @@ struct AnmInterpreter {
                 const i32 time = argi(ins, 0);
                 const Vec3 initial = (vm.flags_lo & AnmVm::kUsePos2) ? vm.pos2 : vm.pos;
                 const float z = argf(ins, 4), y = argf(ins, 3), x = argf(ins, 2);
-                begin_vec3_interp(vm.pos_interp, time, ins.i(1), initial, {x, y, z});
+                anm_begin_vec3_interp(vm.activate(vm.pos_interp), time, ins.i(1), initial, {x, y, z});
                 break;
             }
             case 408: {
                 const u8 b = u8(argi(ins, 4)), g = u8(argi(ins, 3)), r = u8(argi(ins, 2));
-                begin_color_interp(vm.color_interp, argi(ins, 0), ins.p[8 + 4], vm.color, b, g, r);
+                anm_begin_color_interp(vm.activate(vm.color_interp), argi(ins, 0), ins.p[8 + 4], vm.color, b, g, r);
                 break;
             }
             case 409: {
                 const u8 goal = u8(argi(ins, 2));
-                begin_scalar_interp(vm.alpha_interp, argi(ins, 0), ins.p[8 + 4], vm.color[3], goal);
+                anm_begin_scalar_interp(vm.activate(vm.alpha_interp), argi(ins, 0), ins.p[8 + 4], vm.color[3], goal);
                 break;
             }
             case 410: {
                 const float z = argf(ins, 4), y = argf(ins, 3), x = argf(ins, 2);
-                begin_vec3_interp(vm.rotation_interp, argi(ins, 0), ins.i(1), vm.rotation, {x, y, z});
+                anm_begin_vec3_interp(vm.activate(vm.rotation_interp), argi(ins, 0), ins.i(1), vm.rotation, {x, y, z});
                 vm.flags_lo |= AnmVm::kRotationDirty;
                 break;
             }
@@ -879,7 +869,7 @@ struct AnmInterpreter {
                 // 角度插值到 rotation.z：参数 (time, mode, angle)，各量先归一化
                 const float goal = normalize_angle(argf(ins, 2));
                 const float initial = normalize_angle(vm.rotation.z);
-                Interp<float>& it = vm.angle_interp;
+                Interp<float>& it = vm.activate(vm.angle_interp);
                 it.end_time = argi(ins, 0);
                 it.initial = initial;
                 it.goal = goal;
@@ -892,19 +882,19 @@ struct AnmInterpreter {
             }
             case 412: {
                 const float y = argf(ins, 3), x = argf(ins, 2);
-                begin_vec2_interp(vm.scale_interp, argi(ins, 0), ins.p[8 + 4], vm.scale, {x, y});
+                anm_begin_vec2_interp(vm.activate(vm.scale_interp), argi(ins, 0), ins.p[8 + 4], vm.scale, {x, y});
                 vm.flags_lo |= AnmVm::kScaleDirty;
                 break;
             }
             case 413: {
                 const u8 b = u8(argi(ins, 4)), g = u8(argi(ins, 3)), r = u8(argi(ins, 2));
-                begin_color_interp(vm.color2_interp, argi(ins, 0), ins.p[8 + 4], vm.color2, b, g, r);
+                anm_begin_color_interp(vm.activate(vm.color2_interp), argi(ins, 0), ins.p[8 + 4], vm.color2, b, g, r);
                 vm.flags_lo = (vm.flags_lo & 0xfffbffffu) | 0x20000u;
                 break;
             }
             case 414: {
                 const u8 goal = u8(argi(ins, 2));
-                begin_scalar_interp(vm.alpha2_interp, argi(ins, 0), ins.p[8 + 4], vm.color2[3], goal);
+                anm_begin_scalar_interp(vm.activate(vm.alpha2_interp), argi(ins, 0), ins.p[8 + 4], vm.color2[3], goal);
                 vm.flags_lo = (vm.flags_lo & 0xfffbffffu) | 0x20000u;
                 break;
             }
@@ -922,7 +912,7 @@ struct AnmInterpreter {
             }
             case 417: {
                 const i32 time = argi(ins, 1);
-                begin_scalar_interp(vm.alpha_interp, time, 0, vm.color[3], ins.p[8]);
+                anm_begin_scalar_interp(vm.activate(vm.alpha_interp), time, 0, vm.color[3], ins.p[8]);
                 break;
             }
             case 418:
@@ -930,7 +920,7 @@ struct AnmInterpreter {
                 break;
             case 419: set_bit(vm.flags_hi, 0x2000u, 13, u32(argi(ins, 0))); break;
             case 420: {
-                Interp<Vec3>& it = vm.pos_interp;
+                Interp<Vec3>& it = vm.activate(vm.pos_interp);
                 const float b1x = argf(ins, 1), b1y = argf(ins, 2), b1z = argf(ins, 3);
                 const float b2x = argf(ins, 7), b2y = argf(ins, 8), b2z = argf(ins, 9);
                 it.end_time = argi(ins, 0);
@@ -956,7 +946,7 @@ struct AnmInterpreter {
             case 425: vm.flags_hi |= AnmVm::kHiHasVelocity; vm.uv_scroll_velocity.x = argf(ins, 0); break;
             case 426: vm.flags_hi |= AnmVm::kHiHasVelocity; vm.uv_scroll_velocity.y = argf(ins, 0); break;
             case 427: case 428: {
-                Interp<float>& it = op == 427 ? vm.u_scroll_interp : vm.v_scroll_interp;
+                Interp<float>& it = op == 427 ? vm.activate(vm.u_scroll_interp) : vm.activate(vm.v_scroll_interp);
                 const float goal = argf(ins, 2);
                 it.end_time = argi(ins, 0);
                 it.bezier1 = 0; it.bezier2 = 0;
@@ -969,14 +959,14 @@ struct AnmInterpreter {
             case 429: vm.uv_scale.x = argf(ins, 0); vm.uv_scale.y = argf(ins, 1); vm.flags_lo |= AnmVm::kUvScaleDirty; break;
             case 430: {
                 const float y = argf(ins, 3), x = argf(ins, 2);
-                begin_vec2_interp(vm.uv_scale_interp, argi(ins, 0), ins.p[8 + 4], vm.uv_scale, {x, y});
+                anm_begin_vec2_interp(vm.activate(vm.uv_scale_interp), argi(ins, 0), ins.p[8 + 4], vm.uv_scale, {x, y});
                 vm.flags_lo |= AnmVm::kUvScaleDirty;
                 break;
             }
             case 431: set_bit(vm.flags_hi, 0x100u, 8, ins.p[8]); break;
             case 432: set_bit(vm.flags_hi, 0x200u, 9, u32(argi(ins, 0))); break;
             case 433: {
-                Interp<Vec3>& it = vm.pos_interp;
+                Interp<Vec3>& it = vm.activate(vm.pos_interp);
                 it.end_time = argi(ins, 0);
                 it.bezier1 = {}; it.bezier2 = {};
                 it.mode = ins.i(1);
@@ -989,7 +979,7 @@ struct AnmInterpreter {
             case 434: vm.scale2.x = argf(ins, 0); vm.scale2.y = argf(ins, 1); vm.flags_lo |= AnmVm::kScaleDirty; break;
             case 435: {
                 const float y = argf(ins, 3), x = argf(ins, 2);
-                begin_vec2_interp(vm.scale2_interp, argi(ins, 0), ins.p[8 + 4], vm.scale, {x, y});
+                anm_begin_vec2_interp(vm.activate(vm.scale2_interp), argi(ins, 0), ins.p[8 + 4], vm.scale, {x, y});
                 vm.flags_lo |= AnmVm::kScaleDirty;
                 break;
             }
@@ -1058,7 +1048,7 @@ struct AnmInterpreter {
             vm.entity_offset.z = m.entity_offset_delta.z + vm.entity_offset.z;
         }
         // flags_hi & 0x2000：每帧屏幕 UV 映射（0x468c00）——依赖投影子系统
-        step_interps();
+        if (vm.active_interps) step_interps();
         // 0x4632f0：600 系列条带几何（宿主顶点缓冲）
         {
             static const AnmGeometry kDefaultGeometry;
@@ -1095,27 +1085,72 @@ struct AnmInterpreter {
     // 0x463b30
     void step_interps() {
         const float s = m.game_speed;
-        if (vm.pos_interp.end_time != 0) {
+        const u16 active = vm.active_interps;
+        // 脚本也会用零时长终止已有插值。只留下本帧推进后仍有效的通道。
+        u16 next = 0;
+        const auto running = [active](const auto& curve) {
+            return (active & curve.bit) && curve.end_time != 0;
+        };
+        const auto keep = [&next](const auto& curve) {
+            if (curve.end_time) next |= curve.bit;
+        };
+        if (running(vm.scale_interp)) {
+            vm.scale = step_interp(vm.scale_interp, s); vm.flags_lo |= AnmVm::kScaleDirty;
+            keep(vm.scale_interp);
+        }
+        // 大量消弹粒子只做缩放，不必逐个检查其他通道。
+        if (active == vm.scale_interp.bit) {
+            vm.active_interps = next;
+            return;
+        }
+        if (running(vm.pos_interp)) {
             const Vec3 p = step_interp(vm.pos_interp, s);
             if (vm.flags_lo & AnmVm::kUsePos2) vm.pos2 = p; else vm.pos = p;
+            keep(vm.pos_interp);
         }
-        if (vm.color_interp.end_time != 0) {
+        if (running(vm.color_interp)) {
             const IVec3 c = step_interp(vm.color_interp, s);
             vm.color[2] = u8(c.z); vm.color[1] = u8(c.y); vm.color[0] = u8(c.x);
+            keep(vm.color_interp);
         }
-        if (vm.alpha_interp.end_time != 0) vm.color[3] = u8(step_interp_int(vm.alpha_interp, s));
-        if (vm.scale_interp.end_time != 0) { vm.scale = step_interp(vm.scale_interp, s); vm.flags_lo |= AnmVm::kScaleDirty; }
-        if (vm.scale2_interp.end_time != 0) { vm.scale2 = step_interp(vm.scale2_interp, s); vm.flags_lo |= AnmVm::kScaleDirty; }
-        if (vm.uv_scale_interp.end_time != 0) { vm.uv_scale = step_interp(vm.uv_scale_interp, s); vm.flags_lo |= AnmVm::kUvScaleDirty; }
-        if (vm.rotation_interp.end_time != 0) { vm.rotation = step_interp(vm.rotation_interp, s); vm.flags_lo |= AnmVm::kRotationDirty; }
-        if (vm.angle_interp.end_time != 0) { vm.rotation.z = step_interp_angle(vm.angle_interp, s); vm.flags_lo |= AnmVm::kRotationDirty; }
-        if (vm.color2_interp.end_time != 0) {
+        if (running(vm.alpha_interp)) {
+            vm.color[3] = u8(step_interp_int(vm.alpha_interp, s));
+            keep(vm.alpha_interp);
+        }
+        if (running(vm.scale2_interp)) {
+            vm.scale2 = step_interp(vm.scale2_interp, s); vm.flags_lo |= AnmVm::kScaleDirty;
+            keep(vm.scale2_interp);
+        }
+        if (running(vm.uv_scale_interp)) {
+            vm.uv_scale = step_interp(vm.uv_scale_interp, s); vm.flags_lo |= AnmVm::kUvScaleDirty;
+            keep(vm.uv_scale_interp);
+        }
+        if (running(vm.rotation_interp)) {
+            vm.rotation = step_interp(vm.rotation_interp, s); vm.flags_lo |= AnmVm::kRotationDirty;
+            keep(vm.rotation_interp);
+        }
+        if (running(vm.angle_interp)) {
+            vm.rotation.z = step_interp_angle(vm.angle_interp, s); vm.flags_lo |= AnmVm::kRotationDirty;
+            keep(vm.angle_interp);
+        }
+        if (running(vm.color2_interp)) {
             const IVec3 c = step_interp(vm.color2_interp, s);
             vm.color2[2] = u8(c.z); vm.color2[1] = u8(c.y); vm.color2[0] = u8(c.x);
+            keep(vm.color2_interp);
         }
-        if (vm.alpha2_interp.end_time != 0) vm.color2[3] = u8(step_interp_int(vm.alpha2_interp, s));
-        if (vm.u_scroll_interp.end_time != 0) vm.uv_scroll_velocity.x = step_interp(vm.u_scroll_interp, s);
-        if (vm.v_scroll_interp.end_time != 0) vm.uv_scroll_velocity.y = step_interp(vm.v_scroll_interp, s);
+        if (running(vm.alpha2_interp)) {
+            vm.color2[3] = u8(step_interp_int(vm.alpha2_interp, s));
+            keep(vm.alpha2_interp);
+        }
+        if (running(vm.u_scroll_interp)) {
+            vm.uv_scroll_velocity.x = step_interp(vm.u_scroll_interp, s);
+            keep(vm.u_scroll_interp);
+        }
+        if (running(vm.v_scroll_interp)) {
+            vm.uv_scroll_velocity.y = step_interp(vm.v_scroll_interp, s);
+            keep(vm.v_scroll_interp);
+        }
+        vm.active_interps = next;
     }
 };
 

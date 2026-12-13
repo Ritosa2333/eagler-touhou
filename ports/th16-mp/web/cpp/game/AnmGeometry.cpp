@@ -8,17 +8,8 @@ namespace th16 {
 namespace {
 
 // DAT_004a3048 / DAT_004a3078：锚点 × 精灵宽高 → 四角本地坐标（TL, TR, BL, BR）
-constexpr float kAnchorX[4][4] = {
-    {-0.5f, 0.5f, -0.5f, 0.5f},
-    {0.0f, 1.0f, 0.0f, 1.0f},
-    {-1.0f, 0.0f, -1.0f, 0.0f},
-    {-0.5f, -0.5f, 0.5f, 0.5f},
-};
-constexpr float kAnchorY[4][4] = {
-    {-0.5f, -0.5f, 0.5f, 0.5f},
-    {0.0f, 0.0f, 1.0f, 1.0f},
-    {-1.0f, -1.0f, 0.0f, 0.0f},
-    {0.0f, 0.0f, 0.0f, 0.0f},
+constexpr float kAnchor[4][2] = {
+    {-0.5f, 0.5f}, {0.0f, 1.0f}, {-1.0f, 0.0f}, {0.0f, 0.0f},
 };
 
 }  // namespace
@@ -65,48 +56,40 @@ void AnmGeometry::axis_corners(const AnmVm& vm, float out[4][2]) const {
     // 0x465c40 顺序：锚点 × 精灵尺寸 → 减 anchor_offset → × 窗口缩放（scale mode）→ × scale·scale2（含父）
     const int ax = int((vm.flags_lo >> 21) & 3u);
     const int ay = int((vm.flags_lo >> 23) & 3u);
-    for (int i = 0; i < 4; ++i) {
-        out[i][0] = kAnchorX[ax][i] * vm.sprite_size.x - vm.anchor_offset.x;
-        out[i][1] = kAnchorY[ay][i] * vm.sprite_size.y - vm.anchor_offset.y;
-    }
     const float window = scale_factor(vm, window_scale);
-    if (window != 1.0f) for (int i = 0; i < 4; ++i) { out[i][0] *= window; out[i][1] *= window; }
     float sx = vm.scale2.x * vm.scale.x;
     float sy = vm.scale2.y * vm.scale.y;
     if (vm.parent != nullptr && (vm.flags_hi & AnmVm::kHiDetached) == 0) {
         sx = sx * vm.parent->scale2.x * vm.parent->scale.x;
         sy = sy * vm.parent->scale2.y * vm.parent->scale.y;
     }
-    for (int i = 0; i < 4; ++i) { out[i][0] *= sx; out[i][1] *= sy; }
+    // 同一条边的两个角共用结果。原表的 X 锚点 3 特殊，按上、下边取值。
+    const float* x = kAnchor[ax == 3 ? 0 : ax];
+    const float* y = kAnchor[ay];
+    const float x0 = (x[0] * vm.sprite_size.x - vm.anchor_offset.x) * window * sx;
+    const float x1 = (x[1] * vm.sprite_size.x - vm.anchor_offset.x) * window * sx;
+    const float y0 = (y[0] * vm.sprite_size.y - vm.anchor_offset.y) * window * sy;
+    const float y1 = (y[1] * vm.sprite_size.y - vm.anchor_offset.y) * window * sy;
+    out[0][0] = x0;                  out[0][1] = y0;
+    out[1][0] = ax == 3 ? x0 : x1;  out[1][1] = y0;
+    out[2][0] = ax == 3 ? x1 : x0;  out[2][1] = y1;
+    out[3][0] = x1;                  out[3][1] = y1;
 }
 
 void AnmGeometry::rotated_corners(const AnmVm& vm, float out[4][2]) const {
-    // 0x4660b0：x 先乘 scale，y 的缩放并入旋转式；保持 (lx·c − (sy·ly)·s) 的单精度顺序
+    // 0x4660b0：旋转前的锚点、窗口和父 VM 缩放与 0x465c40 相同。
     const float angle = anm_world_rotation(const_cast<AnmVm&>(vm)).z;
     const float c = float(std::cos(double(angle))), s = float(std::sin(double(angle)));
-    const int ax = int((vm.flags_lo >> 21) & 3u);
-    const int ay = int((vm.flags_lo >> 23) & 3u);
-    float lx[4], ly[4];
+    axis_corners(vm, out);
     for (int i = 0; i < 4; ++i) {
-        lx[i] = vm.sprite_size.x * kAnchorX[ax][i] - vm.anchor_offset.x;
-        ly[i] = vm.sprite_size.y * kAnchorY[ay][i] - vm.anchor_offset.y;
-    }
-    const float window = scale_factor(vm, window_scale);
-    if (window != 1.0f) for (int i = 0; i < 4; ++i) { lx[i] *= window; ly[i] *= window; }
-    float sx = vm.scale2.x * vm.scale.x;
-    float sy = vm.scale2.y * vm.scale.y;
-    if (vm.parent != nullptr && (vm.flags_hi & AnmVm::kHiDetached) == 0) {
-        sx = sx * vm.parent->scale2.x * vm.parent->scale.x;
-        sy = sy * vm.parent->scale2.y * vm.parent->scale.y;
-    }
-    for (int i = 0; i < 4; ++i) {
-        const float x = sx * lx[i];
-        out[i][0] = x * c - sy * ly[i] * s;
-        out[i][1] = sy * ly[i] * c + x * s;
+        const float x = out[i][0], y = out[i][1];
+        out[i][0] = x * c - y * s;
+        out[i][1] = y * c + x * s;
     }
 }
 
-bool AnmGeometry::projected_corners(const AnmVm& vm, const Camera& camera, float out[4][2], float& depth) const {
+bool AnmGeometry::projected_corners(const AnmVm& vm, const Camera& camera, const float* transform_base,
+                                    float out[4][2], float& depth) const {
     // 位置只取 pos + entity_offset + pos2（不经 0x406a70），用当前相机 D3DXVec3Project 到屏幕
     const float world[3] = {
         vm.entity_offset.x + vm.pos.x + vm.pos2.x,
@@ -115,7 +98,7 @@ bool AnmGeometry::projected_corners(const AnmVm& vm, const Camera& camera, float
     };
     // 两次 D3DXVec3Project 都以 world = 平移(位置)：先投原点，再投相机 right 单位向量
     float transform[16];
-    camera.translated_projection(world, transform);
+    camera.translated_projection(world, transform, transform_base);
     const float origin[3] = {0.0f, 0.0f, 0.0f};
     float sx, sy, sz, rhw;
     camera.project_with_matrix(origin, transform, sx, sy, sz, rhw);

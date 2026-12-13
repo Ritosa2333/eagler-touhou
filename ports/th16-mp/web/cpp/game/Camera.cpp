@@ -143,7 +143,16 @@ void Camera::project_translated(const float translation[3], const float v[3], fl
     project_with_matrix(v, transform, sx, sy, sz, rhw);
 }
 
-void Camera::translated_projection(const float translation[3], float out[16]) const {
+void Camera::translated_projection(const float translation[3], float out[16], const float* base) const {
+    // (World × View) × Projection，平移只改变最后一行。按原来的单精度顺序计算这一行。
+    if (base) {
+        for (int i = 0; i < 12; ++i) out[i] = base[i];
+        const float row[4]{translation[0], translation[1], translation[2], 1.0f};
+        float translated_view[4];
+        matrix::multiply_row(translated_view, row, view);
+        matrix::multiply_row(out + 12, translated_view, projection);
+        return;
+    }
     float world[16];
     matrix::translation(world, translation[0], translation[1], translation[2]);
     matrix::multiply(out, world, view);

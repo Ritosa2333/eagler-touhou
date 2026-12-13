@@ -130,7 +130,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* eagler_replay_state() {
 
 EMSCRIPTEN_KEEPALIVE int eagler_replay_step(unsigned render) {
     if (!app || !app->initialized || !app->room.playing()) return 0;
-    if (!app->room.step(app->session, 0)) {
+    if (!app->room.step(app->session)) {
         last_error = app->room.error.empty() ? app->session.failure : app->room.error;
         return 0;
     }
@@ -211,9 +211,6 @@ EMSCRIPTEN_KEEPALIVE void sdl_loop_start(unsigned /*handle*/) {
         [](double time_ms, void* epoch) -> EM_BOOL {
             if (!running || uintptr_t(epoch) != loop_epoch) return EM_FALSE;
             callback_begin = emscripten_get_now();
-#if TH16_MULTIPLAYER
-            time_ms = callback_begin;
-#endif
             const int result = host_frame(time_ms);
             browser_finish_frame(result, emscripten_get_now() - callback_begin);
             if (result < 0) stop_loop();

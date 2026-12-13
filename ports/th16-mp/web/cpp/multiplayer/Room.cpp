@@ -1,5 +1,7 @@
 #include "Room.hpp"
 #include <algorithm>
+#include <chrono>
+#include <eagler/netplay/FrameBudget.hpp>
 
 namespace th16 {
 namespace {
@@ -100,7 +102,8 @@ bool Room::load_replay(const u8* bytes, size_t size, const u32* runtime, u32 sta
     return fail("Stage missing from multiplayer replay");
 }
 
-bool Room::pump(u64 now) {
+bool Room::pump(u64 now, bool capture_follows) {
+    pump_ms = now;
     if (local_ending) {
         // 结束帧仍可重发给落后的队友。结局播放不再等待输入或依赖连接。
         if (!spectator && now < retire_until) {
@@ -113,7 +116,12 @@ bool Room::pump(u64 now) {
         }
         return true;
     }
-    if (!spectator) return channel.Pump(gate, core, now, next_capture != 0) || fail(channel.ErrorText());
+    if (!spectator) {
+        // 同一回调内有新输入时，允许传输层把普通重发合并进新包。
+        const bool defer = history && capture_follows && next_capture == next_frame;
+        if (!channel.Pump(gate, core, now, next_capture != 0, defer)) return fail(channel.ErrorText());
+        return gate.CanStart() || channel.FlushDeferredInputs(core, now) || fail(channel.ErrorText());
+    }
     u64 room = 0;
     u32 seed = 0;
     if (transport.TakeSpectatorSession(&room, &seed) && (room != identity.sessionId || seed != start.seed))
@@ -161,7 +169,8 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     const auto confirmed = core.ConfirmedThroughAllRemotes();
     const bool speculative = confirmed == Netplay::INVALID_FRAME || confirmed < next_frame;
     if (speculative) {
-        if (!history || !FrameState::can_predict(session) || next_frame - next_commit >= FrameState::limit) return false;
+        if (!history || !next_frame || !FrameState::can_predict(session) ||
+            next_frame - next_commit >= FrameState::limit) return false;
         for (int seat = 0; seat < start.count; ++seat)
             if (decision.inputs[seat].buttons & InputState::kEscape) return false;
     }
@@ -170,8 +179,11 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
         if (!unpack(decision.inputs[seat], inputs[seat], decision.predictedMask & (1u << seat)))
             return fail("Invalid room movement");
     // 同一回调内不会再收到远端输入。补帧先发送本地输入，只推进已确认帧。
-    // 连续滑动只缺当前坐标时，给已在途的包一次回调机会，落后于队友时直接预测。
-    if (speculative && !replay_end && !catch_up && touch_wait_frame != next_frame &&
+    // 仅缺当前触点时给在途包留出半帧，240 Hz 下不因第一次回调过早而反复重演。
+    // 落后于队友时直接预测，超时不会因重试延长。
+    bool wait_for_touch = false;
+    if (speculative && !replay_end && !catch_up &&
+        (touch_wait_frame != next_frame || pump_ms < touch_wait_until) &&
         confirmed != Netplay::INVALID_FRAME && confirmed + 1 == next_frame &&
         inputs[local()].touch.mode == PlayerTouch::Unlimited) {
         bool missing_touch = false;
@@ -183,11 +195,14 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
             missing_touch |= (decision.predictedMask & (1u << seat)) &&
                              inputs[seat].touch.mode == PlayerTouch::Unlimited;
         }
-        retry = missing_touch && !behind;
+        wait_for_touch = missing_touch && !behind;
     }
-    if (speculative && (catch_up || retry)) {
-        touch_wait_frame = next_frame;
-        retry = true;
+    if (speculative && (catch_up || wait_for_touch)) {
+        if (touch_wait_frame != next_frame) {
+            touch_wait_frame = next_frame;
+            constexpr u64 half_frame_ms = Netplay::ConfirmedInputClock::IntervalUs / 2000;
+            touch_wait_until = pump_ms + (catch_up ? 0 : half_frame_ms);
+        }
         return false;
     }
     if (speculative && !history->begin(session, next_frame)) return fail("Could not snapshot th16 battle");
@@ -208,37 +223,41 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     return commit();
 }
 
-bool Room::can_sample_touch(const GameSession& session) const {
-    return history && !local_ending && next_capture == next_frame && !replay_end &&
-           session.host_touch.mode == PlayerTouch::Unlimited && gate.CanStart() &&
-           channel.Active() && FrameState::can_predict(session);
+bool Room::needs_input(const GameSession& session, u64 now_us, bool early, bool fast) const {
+    if (!live_player() || local_ending) return !early;
+    if (!channel.Active() || !gate.CanStart()) return false;
+    if (early) {
+        return history && !replay_end && next_capture == next_frame &&
+               session.host_touch.mode == PlayerTouch::Unlimited && FrameState::can_predict(session);
+    }
+    const u32 head = std::max(next_frame, replay_end);
+    const bool exact = history && !FrameState::can_predict(session);
+    // 有空闲刷新时，只抢先发送当前输入。追平后不可把触摸永久排在下一帧。
+    const bool touch_ahead = !fast && history && session.host_touch.mode == PlayerTouch::Unlimited &&
+                             next_capture == head + 1;
+    return capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now_us);
 }
 
-bool Room::send_input(const GameSession& session, u64 now) {
+bool Room::send_input(const GameSession& session, u64 now_us) {
+    if (!live_player() || local_ending) return true;
+    const u64 now = now_us / 1000;
     if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
         return fail("Could not schedule room input");
-    capture_clock.Captured(now * 1000);
+    capture_clock.Captured(now_us);
     ++next_capture;
     return true;
 }
 
-bool Room::step(GameSession& session, u64 now, bool catch_up) {
-    retry = false;
-    if (live_player() && !local_ending) return step_player(session, now, catch_up);
+bool Room::step(GameSession& session, bool catch_up) {
+    if (live_player() && !local_ending) return step_player(session, catch_up);
     if (configured() && !advance(session)) return false;
     return session.logic_step() || fail(session.failure.c_str());
 }
 
-bool Room::step_player(GameSession& session, u64 now, bool catch_up) {
+bool Room::step_player(GameSession& session, bool catch_up) {
     if (!channel.Active() || !gate.CanStart()) return false;
     if (!commit()) return false;
-    // 物理采样不回退，菜单与切关等待确定输入时也按原频率发送。
     const u32 head = std::max(next_frame, replay_end);
-    const bool exact = history && !FrameState::can_predict(session);
-    const bool touch_ahead = history && session.host_touch.mode == PlayerTouch::Unlimited &&
-                             next_capture == head + 1;
-    if (capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now * 1000) &&
-        !send_input(session, now)) return false;
     if (core.HasRollbackRequest()) {
         const u32 first = core.RollbackFrame();
         replay_end = head;
@@ -251,10 +270,22 @@ bool Room::step_player(GameSession& session, u64 now, bool catch_up) {
     // 等下次完整画面再提交，不把中间帧当作新画面。
     const bool repairing = next_frame < replay_end;
     const bool present_repair = repairing && !core.PrepareFrame(replay_end).canAdvance;
+    // 分批重演时给浏览器留出收包时间。中途不提交画面，采样仍按回滚前的进度。
+    using Clock = std::chrono::steady_clock;
+    const auto begin = repairing ? Clock::now() : Clock::time_point{};
+    unsigned done = 0;
     while (next_frame < replay_end) {
         if (!simulate(session, !present_repair || next_frame + 1 < replay_end)) return false;
         ++resimulated;
         if (session.ending_live || session.quit_requested) break;
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count();
+        if (!Netplay::FrameBudget::CanStartTick(++done, elapsed)) {
+            if (next_frame < replay_end) return false;
+            if (!present_repair) {
+                replay_end = 0;
+                return false;
+            }
+        }
     }
     replay_end = 0;
     if (session.ending_live || session.quit_requested) return true;

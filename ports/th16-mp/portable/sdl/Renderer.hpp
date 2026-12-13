@@ -55,7 +55,7 @@ public:
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
-    void draw_batch(u32 count,const void*,u32 stride);
+    void draw_quads(u32 count,const void*,u32 stride);
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
     void copy(u32 source,const i32* rect,u32 target,const i32* point);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
@@ -71,10 +71,11 @@ private:
     SDL_Window* window=nullptr;SDL_GLContext context=nullptr;
     std::map<u32,GPU> surfaces;std::map<u32,Depth> depths;std::map<std::array<u32,10>,Program> programs;
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
-    std::map<std::array<u32,6>,GLuint> layouts;GLuint currentLayout=0;
+    struct VertexArray { GLuint id=0,elements=0; };
+    std::map<std::array<u32,6>,VertexArray> layouts;GLuint currentLayout=0;
     // Lookup results only; utility draws can still change the GL bindings.
     std::array<u32,10> lastProgramKey{};Program* lastProgram=nullptr;
-    std::array<u32,6> lastLayoutKey{};GLuint* lastLayout=nullptr;
+    std::array<u32,6> lastLayoutKey{};VertexArray* lastLayout=nullptr;
     GLuint resampleProgram=0,resampleVao=0,weightTexture=0;
 #if TH_ENABLE_THPRAC
     GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;GLint imguiProjMtx=-1,imguiTexture=-1;
@@ -83,8 +84,17 @@ private:
     UnormBlendProfile unorm_blend_profile=UnormBlendProfile::NativeGles;u32 unorm_blend_target=0;
     Stream vertices{},indices{},instances{};State batchState{};
     std::vector<u8> batchBytes,batchScratch,quad,worlds,pixels;Topology batchTopology=Topology::Triangles;bool batching=false,instancing=false;
+    struct DrawSpan { State state; Topology topology; u32 count,offset; bool quads; };
+    std::vector<DrawSpan> spans;
+    GLuint quadIndices=0;
+    u32 quadIndexCapacity=0;
+    bool batchQuads=false;
+    void begin_batch(bool quads);
+    u32 batchStart=0;
+    void finish_batch();
+    void drain();
     u32 batchCount=0,pending=0,presented=0;std::string failure;
-    GPU& surface(u32);GPU& target(u32,u32);void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32);
+    GPU& surface(u32);GPU& target(u32,u32);void issue(const State&,Topology,u32,const void*,u32,const void*,IndexType,const void*,u32,u32 first=0,bool quads=false);
     void bind_texture(GLuint);void bind_framebuffer(GLenum,GLuint);
     void select(const State&);void uniform(int,int,const float*);void integer(int,int);
     u32 upload(Stream&,GLenum,const void*,u32,u32);

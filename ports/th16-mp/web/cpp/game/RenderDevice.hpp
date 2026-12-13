@@ -50,6 +50,8 @@ enum ClearFlags : u32 {
     kClearDepth = 2u,
 };
 
+struct ScreenColorUvVertex;
+
 class RenderDevice : public touhou::graphics::StateCommands {
 public:
     using MatrixKind = touhou::graphics::MatrixKind;
@@ -72,6 +74,8 @@ public:
     virtual void bind_texture(TextureRef texture) = 0;
     // primitive_count 与 D3D 口径一致（三角形列表 = 三角形数，条带 = 顶点数 - 2）
     virtual void draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) = 0;
+    // TL、TR、BL、BR 各一份，由设备展开为原顺序的两组三角形。
+    virtual void draw_quads(u32 count, const ScreenColorUvVertex* vertices) = 0;
     // 以当前混合状态绘制透明度遮罩，矩形使用左上含、右下不含的像素边界。
     virtual void draw_alpha_mask(const ScreenRect& rect) { draw_alpha_mask_quad(rect, 0.0f); }
 

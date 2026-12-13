@@ -70,17 +70,31 @@ bool Renderer::initialize(){
  glGenVertexArrays(1,&resampleVao);glGenTextures(1,&weightTexture);
  warming=false;initialized=true;set_current(this);return true;
 }
-Renderer::~Renderer(){discard();if(context){SDL_GL_MakeCurrent(window,context);for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);SDL_GL_DestroyContext(context);}if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
+Renderer::~Renderer(){discard();if(context){SDL_GL_MakeCurrent(window,context);for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second.id);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&quadIndices);glDeleteBuffers(1,&instances.id);SDL_GL_DestroyContext(context);}if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
 void Renderer::bind_texture(GLuint id){if(boundTexture!=id){glBindTexture(GL_TEXTURE_2D,id);boundTexture=id;++stats.textureBinds;}}
 void Renderer::bind_framebuffer(GLenum target,GLuint id){
  const bool read=target!=GL_DRAW_FRAMEBUFFER,draw=target!=GL_READ_FRAMEBUFFER;
  if((read&&readFramebuffer!=id)||(draw&&drawFramebuffer!=id)){glBindFramebuffer(target,id);++stats.framebufferBinds;if(read)readFramebuffer=id;if(draw)drawFramebuffer=id;}
 }
-void Renderer::draw_batch(u32 count,const void* data,u32 stride){
- // The game already coalesced these triangles. Consume while its arena is
- // valid, without retaining a pointer to a buffer the next sprite can reuse.
- flush();++stats.calls;state.stride=stride;stats.directBytes+=count*3*stride;
- issue(state,Topology::Triangles,count,data,count*3*stride,nullptr,IndexType::UInt16,nullptr,0);
+void Renderer::begin_batch(bool quads){
+ if(batching&&(instancing||batchQuads!=quads||!equal(batchState,state)))finish_batch();
+ if(batching)return;
+ batchState=state;batching=true;instancing=false;batchQuads=quads;batchTopology=Topology::Triangles;
+ // An indexed span must start at a four-vertex boundary in the shared stream.
+ const u32 alignment=state.stride*(quads?4:1);
+ batchStart=(batchBytes.size()+alignment-1)/alignment*alignment;
+ batchBytes.resize(batchStart);
+}
+void Renderer::draw_quads(u32 count,const void* data,u32 stride){
+ if(!count)return;
+ ++stats.calls;
+ state.stride=stride;
+ begin_batch(true);
+ const auto* src=static_cast<const u8*>(data);
+ const auto size=size_t(count)*4*stride;
+ batchBytes.insert(batchBytes.end(),src,src+size);stats.copiedBytes+=size;
+ batchCount+=count*2;
+ if(batchBytes.size()-batchStart>=1048576)finish_batch();
 }
 void Renderer::transform(MatrixKind kind,const void* p){auto& m=state.matrix[u32(kind)];if(std::memcmp(m.data(),p,64))std::memcpy(m.data(),p,64);}
 void Renderer::viewport(const Viewport& v){state.viewport=v;}
@@ -182,28 +196,58 @@ void Renderer::draw(Topology primitive,u32 count,const void* data,u32 stride,con
  stats.calls++;state.stride=stride;
  if(index||primitive<Topology::Triangles||primitive>Topology::Fan){flush();issue(state,primitive,count,data,vertex_count(primitive,count)*stride,index,indexFormat,nullptr,0);return;}
  const bool instance=version==10&&state.layout==attributes(VertexLayout::WorldUv)&&stride==20&&primitive==Topology::Strip&&count==2;
- if(instance){if(batching&&(!instancing||!equal(batchState,state,true)||quad.size()!=80||std::memcmp(quad.data(),data,80)))flush();if(!batching){batchState=state;quad.assign(static_cast<const u8*>(data),static_cast<const u8*>(data)+80);batching=instancing=true;}const auto old=worlds.size();worlds.resize(old+instanceStride);std::memcpy(worlds.data()+old,state.matrix[0].data(),64);std::memcpy(worlds.data()+old+64,&state.pipeline.textureFactor,4);std::memcpy(worlds.data()+old+68,state.matrix[3].data(),48);if(worlds.size()>=1024*instanceStride)flush();return;}
- if(batching&&(instancing||!equal(batchState,state)))flush();if(!batching){batchState=state;batching=true;instancing=false;batchTopology=Topology::Triangles;}
+ if(instance){if(batching&&(!instancing||!equal(batchState,state,true)||quad.size()!=80||std::memcmp(quad.data(),data,80)))finish_batch();if(!batching){batchState=state;quad.assign(static_cast<const u8*>(data),static_cast<const u8*>(data)+80);batching=instancing=true;}const auto old=worlds.size();worlds.resize(old+instanceStride);std::memcpy(worlds.data()+old,state.matrix[0].data(),64);std::memcpy(worlds.data()+old+64,&state.pipeline.textureFactor,4);std::memcpy(worlds.data()+old+68,state.matrix[3].data(),48);if(worlds.size()>=1024*instanceStride)finish_batch();return;}
+ begin_batch(false);
  // Keep an isolated long strip/fan in its original topology. If a following
  // draw joins the batch, normalize it backwards before appending, preserving
  // triangle order and winding without retaining caller-owned vertex memory.
  if(version==10&&!batchCount&&count>=16&&(primitive==Topology::Strip||primitive==Topology::Fan)){
   const auto* src=static_cast<const u8*>(data);const size_t size=(count+2)*stride;
-  batchTopology=primitive;batchBytes.assign(src,src+size);stats.copiedBytes+=size;batchCount=count;if(size>=1048576)flush();return;
+  batchTopology=primitive;batchBytes.insert(batchBytes.end(),src,src+size);stats.copiedBytes+=size;batchCount=count;if(size>=1048576)finish_batch();return;
  }
  if(batchTopology!=Topology::Triangles){
-  batchScratch.resize(3*stride);batchBytes.resize(size_t(batchCount)*3*stride);
+  batchScratch.resize(3*stride);batchBytes.resize(batchStart+size_t(batchCount)*3*stride);
   for(u32 i=batchCount;i-->0;){const u32 a=batchTopology==Topology::Fan?0:i&1?i+1:i,b=batchTopology==Topology::Fan?i+1:i&1?i:i+1,c=i+2;u32 j=0;
-   for(u32 v:{a,b,c}){std::memcpy(batchScratch.data()+j*stride,batchBytes.data()+v*stride,stride);++j;}
-   std::memcpy(batchBytes.data()+size_t(i)*3*stride,batchScratch.data(),3*stride);
+   for(u32 v:{a,b,c}){std::memcpy(batchScratch.data()+j*stride,batchBytes.data()+batchStart+v*stride,stride);++j;}
+   std::memcpy(batchBytes.data()+batchStart+size_t(i)*3*stride,batchScratch.data(),3*stride);
   }stats.copiedBytes+=batchCount*3*stride;batchTopology=Topology::Triangles;
  }
- const auto* src=static_cast<const u8*>(data);const size_t start=batchBytes.size(),size=count*3*stride;stats.copiedBytes+=size;batchBytes.resize(start+size);auto* dest=batchBytes.data()+start;
- if(primitive==Topology::Triangles)std::memcpy(dest,src,size);else if(count){std::memcpy(dest,src,3*stride);dest+=3*stride;for(u32 i=1;i<count;i++){u32 a=primitive==Topology::Fan?0:i&1?i+1:i,b=primitive==Topology::Fan?i+1:i&1?i:i+1,c=i+2;for(u32 v:{a,b,c}){std::memcpy(dest,src+v*stride,stride);dest+=stride;}}}batchCount+=count;if(batchBytes.size()>=1048576)flush();
+ const auto* src=static_cast<const u8*>(data);const size_t start=batchBytes.size(),size=count*3*stride;stats.copiedBytes+=size;
+ if(primitive==Topology::Triangles)batchBytes.insert(batchBytes.end(),src,src+size);
+ else if(count){batchBytes.resize(start+size);auto* dest=batchBytes.data()+start;std::memcpy(dest,src,3*stride);dest+=3*stride;for(u32 i=1;i<count;i++){u32 a=primitive==Topology::Fan?0:i&1?i+1:i,b=primitive==Topology::Fan?i+1:i&1?i:i+1,c=i+2;for(u32 v:{a,b,c}){std::memcpy(dest,src+v*stride,stride);dest+=stride;}}}batchCount+=count;if(batchBytes.size()-batchStart>=1048576)finish_batch();
 }
-void Renderer::flush(){if(!batching)return;batching=false;if(instancing)issue(batchState,Topology::Strip,2,quad.data(),quad.size(),nullptr,IndexType::UInt16,worlds.size()>instanceStride?worlds.data():nullptr,worlds.size()>instanceStride?worlds.size():0);else issue(batchState,batchTopology,batchCount,batchBytes.data(),batchBytes.size(),nullptr,IndexType::UInt16,nullptr,0);batchBytes.clear();worlds.clear();batchCount=0;instancing=false;}
-void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();batchCount=0;}
-void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize){
+void Renderer::finish_batch(){
+ if(!batching)return;
+ batching=false;
+ if(instancing){
+  drain();
+  issue(batchState,Topology::Strip,2,quad.data(),quad.size(),nullptr,IndexType::UInt16,
+        worlds.size()>instanceStride?worlds.data():nullptr,worlds.size()>instanceStride?worlds.size():0);
+  worlds.clear();
+ }else{
+#ifdef __EMSCRIPTEN__
+  spans.push_back({batchState,batchTopology,batchCount,batchStart,batchQuads});
+  if(batchBytes.size()>=4*1048576)drain();
+#else
+  issue(batchState,batchTopology,batchCount,batchBytes.data(),batchBytes.size(),nullptr,IndexType::UInt16,nullptr,0,0,batchQuads);
+  batchBytes.clear();
+#endif
+ }
+ batchCount=0;
+ instancing=false;
+}
+void Renderer::drain(){
+ if(spans.empty())return;
+ upload(vertices,GL_ARRAY_BUFFER,batchBytes.data(),batchBytes.size(),1048576);
+ for(const auto& span:spans)
+  issue(span.state,span.topology,span.count,nullptr,0,nullptr,IndexType::UInt16,nullptr,0,
+        span.offset/span.state.stride,span.quads);
+ batchBytes.clear();
+ spans.clear();
+}
+void Renderer::flush(){finish_batch();drain();}
+void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();spans.clear();batchCount=0;}
+void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize,u32 first,bool quads){
  stats.batches++;const auto& p=d.pipeline;auto& cached=drawState.pipeline;const bool all=!drawState.valid;
  if(all||cached.dither!=p.dither)p.dither?glEnable(GL_DITHER):glDisable(GL_DITHER);
  GPU* texture=d.texture?&surface(d.texture):nullptr;auto& g=target(d.target,d.depth);const auto& v=d.viewport;
@@ -213,10 +257,33 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  const Viewport physical{v.x*scale,v.y*scale,v.width*scale,v.height*scale,v.min,v.max};
  if(!drawState.has_viewport||std::memcmp(&drawState.viewport,&physical,sizeof(physical))){glViewport(physical.x,physical.y,physical.width,physical.height);glDepthRangef(v.min,v.max);drawState.viewport=physical;drawState.has_viewport=true;}select(d);
  float vp[]{float(v.x),float(v.y),float(v.width),float(v.height)};uniform(0,4,vp);const bool transformed=d.layout.screen;
- integer(1,transformed);integer(2,p.textureTransform);integer(3,!!instance);for(int i=0;i<4;i++)uniform(4+i,16,d.matrix[i].data());
- integer(8,p.fog);integer(9,p.rangeFog);integer(10,u32(p.fogMode));float fog[]{p.fogNear,p.fogFar,p.fogDensity};uniform(11,3,fog);uniform(12,4,color(p.fogColor).data());integer(13,!!texture);uniform(14,4,color(p.textureFactor).data());
- auto arg=[](Argument a){return int(u32(a.source)|(a.complement?16u:0u)|(a.alphaOnly?32u:0u));};
- integer(15,u32(p.color.operation));integer(16,arg(p.color.first));integer(17,arg(p.color.second));integer(18,u32(p.alpha.operation));integer(19,arg(p.alpha.first));integer(20,arg(p.alpha.second));integer(21,p.alphaTest);float alpha=float(p.alphaReference)/255;uniform(22,1,&alpha);integer(23,u32(p.alphaCompare));integer(24,version==10&&p.depthTest&&d.depth&&resolve(owner,d.depth).format==PixelFormat::Depth16);
+ integer(1,transformed);integer(2,p.textureTransform);integer(3,!!instance);
+ // Screen positions and UVs bypass both transforms. Instanced values come from the VAO.
+ if(!transformed){
+  if(!instance)uniform(4,16,d.matrix[0].data());
+  uniform(5,16,d.matrix[1].data());
+  uniform(6,16,d.matrix[2].data());
+  if(!instance&&p.textureTransform)uniform(7,16,d.matrix[3].data());
+ }
+ integer(8,p.fog);
+ if(p.fog){
+  if(!transformed){
+   integer(9,p.rangeFog);integer(10,u32(p.fogMode));
+   float fog[]{p.fogNear,p.fogFar,p.fogDensity};uniform(11,3,fog);
+  }
+  uniform(12,4,color(p.fogColor).data());
+ }
+ if(!instance&&program->uniforms[14].location>=0)uniform(14,4,color(p.textureFactor).data());
+ // Prelinked fragment programs specialize the combiner and test modes.
+ if(program==&generic){
+  auto arg=[](Argument a){return int(u32(a.source)|(a.complement?16u:0u)|(a.alphaOnly?32u:0u));};
+  integer(13,!!texture);
+  integer(15,u32(p.color.operation));integer(16,arg(p.color.first));integer(17,arg(p.color.second));
+  integer(18,u32(p.alpha.operation));integer(19,arg(p.alpha.first));integer(20,arg(p.alpha.second));
+  integer(21,p.alphaTest);integer(23,u32(p.alphaCompare));
+ }
+ if(p.alphaTest){float alpha=float(p.alphaReference)/255;uniform(22,1,&alpha);}
+ if(program->uniforms[24].location>=0)integer(24,version==10&&p.depthTest&&d.depth&&resolve(owner,d.depth).format==PixelFormat::Depth16);
  if(texture){
   // Unit 0 stays active between draws. Resampling restores it after using unit 1.
   bind_texture(texture->texture);
@@ -243,9 +310,9 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  cached=p;drawState.valid=true;
  const std::array<u32,6> layoutKey{d.stride,u32(d.layout.screen),d.layout.diffuse,d.layout.specular,d.layout.uv,u32(!!instance)};
  if(!lastLayout||lastLayoutKey!=layoutKey){lastLayout=&layouts[layoutKey];lastLayoutKey=layoutKey;}
- auto& vao=*lastLayout;const bool setup=!vao;
+ auto& vao=lastLayout->id;const bool setup=!vao;
  if(setup)glGenVertexArrays(1,&vao);if(currentLayout!=vao){glBindVertexArray(vao);currentLayout=vao;}
- const u32 base=upload(vertices,GL_ARRAY_BUFFER,data,size,1048576);
+ const u32 base=data?upload(vertices,GL_ARRAY_BUFFER,data,size,1048576):0;
 #ifdef __EMSCRIPTEN__
  if(setup){
 #else
@@ -266,8 +333,29 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,fa
  for(int i=0;i<4;i++){glEnableVertexAttribArray(4+i);glVertexAttribPointer(4+i,4,GL_FLOAT,false,instanceStride,reinterpret_cast<void*>(b+i*16));glVertexAttribDivisor(4+i,1);}glEnableVertexAttribArray(8);glVertexAttribPointer(8,4,GL_UNSIGNED_BYTE,true,instanceStride,reinterpret_cast<void*>(b+64));glVertexAttribDivisor(8,1);
  for(int i=0;i<3;i++){glEnableVertexAttribArray(9+i);glVertexAttribPointer(9+i,4,GL_FLOAT,false,instanceStride,reinterpret_cast<void*>(b+68+i*16));glVertexAttribDivisor(9+i,1);}}
  glDrawArraysInstanced(mode,0,n,instanceSize/instanceStride);}
- else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4),65536);glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
- else glDrawArrays(mode,0,n);g.rendered=true;
+ else if(quads){
+  const u32 start=first/4,required=start+count/2;
+  if(!quadIndices)glGenBuffers(1,&quadIndices);
+  // Element bindings belong to the VAO, not to the active program.
+  if(lastLayout->elements!=quadIndices){
+   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,quadIndices);
+   lastLayout->elements=quadIndices;
+  }
+  if(required>quadIndexCapacity){
+   quadIndexCapacity=std::max(required,std::max(1024u,quadIndexCapacity*2));
+   std::vector<u32> table(size_t(quadIndexCapacity)*6);
+   for(u32 i=0;i<quadIndexCapacity;i++){
+    const u32 v=i*4;
+    const u32 row[]={v,v+1,v+2,v+1,v+2,v+3};
+    std::copy(std::begin(row),std::end(row),table.begin()+size_t(i)*6);
+   }
+   glBufferData(GL_ELEMENT_ARRAY_BUFFER,table.size()*sizeof(u32),table.data(),GL_STATIC_DRAW);
+   stats.vertexUploadBytes+=table.size()*sizeof(u32);++stats.bufferReplacements;
+  }
+  glDrawElements(GL_TRIANGLES,n,GL_UNSIGNED_INT,reinterpret_cast<void*>(size_t(start)*6*sizeof(u32)));
+ }
+ else if(index){u32 b=upload(indices,GL_ELEMENT_ARRAY_BUFFER,index,n*(indexFormat==IndexType::UInt16?2:4),65536);lastLayout->elements=indices.id;glDrawElements(mode,n,indexFormat==IndexType::UInt16?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,reinterpret_cast<void*>(b));}
+ else glDrawArrays(mode,first,n);g.rendered=true;
 }
 void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){flush();auto& g=target(state.target,state.depth);const auto& v=state.viewport;i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};if(!rects){rects=box;count=1;}glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;auto rgba=color(c);glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;const auto scale=resolve(owner,state.target).renderScale;glScissor(p[0]*scale,p[1]*scale,(p[2]-p[0])*scale,(p[3]-p[1])*scale);glClear(bits);}glDisable(GL_SCISSOR_TEST);g.rendered=true;}
 void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);const auto as=resolve(owner,src).renderScale,bs=resolve(owner,dst).renderScale;glBlitFramebuffer(rect[0]*as,rect[1]*as,rect[2]*as,rect[3]*as,point[0]*bs,point[1]*bs,(point[0]+rect[2]-rect[0])*bs,(point[1]+rect[3]-rect[1])*bs,GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}

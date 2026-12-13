@@ -5,6 +5,7 @@
 #include <eagler/input/BrowserGamepad.hpp>
 #if TH16_MULTIPLAYER
 #include <eagler/netplay/RoomRestartVote.hpp>
+#include <eagler/netplay/FrameBudget.hpp>
 #endif
 
 #include <chrono>
@@ -31,8 +32,8 @@ bool read_file(const char* path, std::vector<u8>& out) {
     return got == out.size();
 }
 
-std::uint64_t touch_time_ms() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
+std::uint64_t monotonic_us() {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 constexpr u32 movement_keys = InputState::kLeft | InputState::kRight | InputState::kUp | InputState::kDown;
@@ -105,7 +106,7 @@ void Application::sample_input() {
     const u32 pad = session.globals.pad_input_bits(buttons);
     const u32 other_input = physical | pad | held;
     const auto state = touch_state();
-    const auto touch = touch_controls.sample(state, touch_time_ms(),
+    const auto touch = touch_controls.sample(state, monotonic_us() / 1000,
                                              (other_input & InputState::kSlow) != 0,
                                              (other_input & movement_keys) != 0);
     if (touch.keys[90]) held |= InputState::kShot;
@@ -212,7 +213,7 @@ void Application::touch_pointer(unsigned type, int id, float x, float y) {
     if (practice.touch(type, id, x * 640.f, y * 480.f) || practice.captures_input()) return;
 #endif
     const bool slow = (keyboard_input_bits(hosted_keys) & InputState::kSlow) != 0;
-    touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
+    touch_controls.pointer(type, id, x, y, monotonic_us() / 1000, touch_state(), slow);
 }
 
 bool Application::initialize(const char* archive_path, u32 render_scale) {
@@ -239,6 +240,8 @@ bool Application::initialize(const char* archive_path, u32 render_scale) {
     session.load_config();
     graphics.animations = &session.animations;
     if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
+    // 进房时先打开字库并准备编码表，避免在第一句对话里同步建字体。缺字体仍由绘字路径回退。
+    fonts.initialize();
 #if TH_ENABLE_THPRAC
     if (!practice.initialize(*this)) return false;
 #endif
@@ -303,14 +306,25 @@ bool Application::step() {
 bool Application::step_at(double wall_seconds) {
     if (!initialized) return false;
 #if TH16_MULTIPLAYER
-    const u64 now = u64(wall_seconds * 1000.0);
-    if (room.configured() && !room.pump(now)) { failure = room.error; return false; }
-    const u32 steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
-    // 高刷屏在两次逻辑更新之间发送下一帧的滑动位置，不提前推进模拟。
-    if (!steps && clock.now >= clock.logical && room.can_sample_touch(session)) {
+    // rAF 的显示时间可能早于入房或上次收包。网络超时始终按单调时钟计算。
+    const u64 now_us = monotonic_us();
+    const u64 now = now_us / 1000;
+    const bool live = room.live_player();
+    u32 steps = live ? clock.begin_network_frame(wall_seconds) : 0;
+    const bool fast = live && clock.high_refresh();
+    const bool early = live && !steps && clock.now >= clock.logical;
+    const bool capture = (steps || early) && room.needs_input(session, now_us, early, fast);
+    if (room.configured() && !room.pump(now, capture)) { failure = room.error; return false; }
+    if (!live) steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
+    // 每个联机帧只消耗一次触控脉冲。高刷屏可先送出已按下的滑动，不提前推进模拟。
+    const auto sample = [&](bool ahead) {
+        if (!room.needs_input(session, now_us, ahead, fast)) return true;
         sample_input();
-        if (!room.send_input(session, now)) { failure = room.error; return false; }
-    }
+        if (room.send_input(session, now_us)) return true;
+        failure = room.error;
+        return false;
+    };
+    if (early && !sample(true)) return false;
 #elif TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
@@ -319,7 +333,16 @@ bool Application::step_at(double wall_seconds) {
     session.wall_clock_seconds = wall_seconds;
     bool present = false;
     for (u32 i = 0; i < steps; ++i) {
+#if TH16_MULTIPLAYER
+        // 不在一次昂贵的回调里连续画多帧，未消费的时间交还下次刷新。
+        if (live && i && !Netplay::FrameBudget::CanStartTick(i, (monotonic_us() - now_us) * 1000)) {
+            clock.logical -= (steps - i) * FrameClock::kStep;
+            break;
+        }
+        if (!sample(false)) return false;
+#else
         sample_input();
+#endif
         // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
         // 追帧时保留绘制链的状态更新、场地纹理合成，以及共享深度缓冲写入。
         const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
@@ -331,12 +354,12 @@ bool Application::step_at(double wall_seconds) {
             (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
         graphics.set_skip_backbuffer_color(skip_backbuffer_color);
 #if TH16_MULTIPLAYER
-        const bool advanced = room.step(session, now, i != 0);
+        const bool advanced = room.step(session, i != 0);
         graphics.set_skip_backbuffer_color(false);
         if (!advanced) {
             if (!room.error.empty()) { failure = room.error; return false; }
-            // 等输入时不消费这一逻辑步，高刷新率下下一次回调即可重试。
-            if (room.deferred()) clock.logical -= FrameClock::kStep;
+            // 对话和暂停菜单只接受确认输入。等包时归还尚未推进的逻辑步，收包后可立即重试。
+            if (room.waiting_for_input()) clock.logical -= (steps - i) * FrameClock::kStep;
             break;
         }
 #else
@@ -347,6 +370,8 @@ bool Application::step_at(double wall_seconds) {
         present = !skip_backbuffer_color;
 #if TH16_MULTIPLAYER
         if (room.configured()) {
+            // 仅按已推进的帧微调下一次刷新时刻。同步策略按各端最近的进度差取平滑值。
+            clock.logical += (room.interval_scale() - 1.0) * FrameClock::kStep;
             room.after_step(session, now);
             if (session.supervisor.current == SceneId::Title) session.quit_requested = true;
         }

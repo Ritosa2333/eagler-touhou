@@ -730,12 +730,9 @@ bool StageManager::instance_visible(const StdObject& object, const Vec3& instanc
         {cx, cy - hy, cz - hz},      {cx, cy + hy, cz - hz},      {cx, cy - hy, cz + hz},      {cx, cy + hy, cz + hz},
         {cx, cy - hy, cz},           {cx, cy + hy, cz},           {cx, cy - hy, cz - hz * 0.5f}, {cx, cy + hy, cz + hz * 0.5f},
     };
-    // D3DXVec3ProjectArray 的世界矩阵仅最后一行随实例变化。每行保持 (World · View) · Projection 的运算顺序。
-    const float translation[4]{instance_pos.x, instance_pos.y, instance_pos.z, 1.0f};
-    float translated_view[4], full[16];
-    std::memcpy(full, camera_transform, 12 * sizeof(float));
-    matrix::multiply_row(translated_view, translation, cam.view);
-    matrix::multiply_row(full + 12, translated_view, cam.projection);
+    const float translation[3]{instance_pos.x, instance_pos.y, instance_pos.z};
+    float full[16];
+    cam.translated_projection(translation, full, camera_transform);
     // 0x40ab1c / 0x40abcc：投影坐标与实际场地左上角比较，不能把场地当成从 (0,0) 开始。
     const float field_x = geometry.field_offset_x - float(kFieldWidth) * 0.5f;
     const float field_y = geometry.field_offset_y;
@@ -773,10 +770,7 @@ void StageManager::draw_layer(int layer, AnmManager& manager, AnmRenderer& rende
         renderer.set_depth_write(false);
         return;
     }
-    float identity[16], view[16], camera_transform[16];
-    matrix::identity(identity);
-    matrix::multiply(view, identity, global_camera.view);
-    matrix::multiply(camera_transform, view, global_camera.projection);
+    const float* camera_transform = renderer.camera_transform();
     for (size_t index : instances) {
         StdInstance& inst = std.instances[index];
         StdObject& obj = std.objects[inst.object];

@@ -211,6 +211,8 @@ AnmVm* AnmManager::allocate() {
 void AnmManager::init_from_template(AnmFile& file, AnmVm& vm, int script) {
     reset_tail(vm);
     std::memcpy(static_cast<void*>(&vm), static_cast<const void*>(&file.templates[script]), 0x538);
+    vm.active_interps = file.templates[script].active_interps;
+    vm.used_interps = file.templates[script].used_interps;
     vm.age.reset();
     vm.time.reset();
 }
@@ -450,9 +452,20 @@ AnmVm* AnmManager::create_detached(AnmFile& file, int script, AnmVm& parent, u32
 AnmVm* AnmManager::find(u32 id) {
     if (id == 0) return nullptr;
     if ((id & 0x1fffu) == 0x1fffu) {
-        for (AnmListNode* n = world_head_; n != nullptr; n = n->next) if (n->owner->id == id) return n->owner;
-        for (AnmListNode* n = ui_head_; n != nullptr; n = n->next) if (n->owner->id == id) return n->owner;
-        return nullptr;
+        // 只有池外 VM 的低 13 位是 0x1fff。消弹挤满池后，查找自机弹不必遍历整个世界。
+        AnmVm* match = nullptr;
+        for (const auto& vm : overflow_) {
+            if (vm->id != id) continue;
+            if (match) {
+                // 19 位序号绕回且旧 VM 仍存活时，按原版的世界、UI 链表顺序取首个。
+                for (auto* head : {world_head_, ui_head_})
+                    for (auto* n = head; n; n = n->next)
+                        if (n->owner->id == id) return n->owner;
+                return nullptr;
+            }
+            match = vm.get();
+        }
+        return match;
     }
     const u32 index = id & 0x1fffu;
     if (pool_in_use_[index] != 0 && pool_[index].id == id) return &pool_[index];
