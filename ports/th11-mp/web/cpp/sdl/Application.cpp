@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/io/SdlReadFile.hpp>
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
@@ -927,6 +930,9 @@ void cancel_touch(){
 }
 void poll_input_events(){
     SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_WEB_ROOM_HUD
+        if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
         if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)desktop_command=event.key.scancode;
@@ -1523,6 +1529,14 @@ static bool display_frame(double time){
             app.rollback_revisions,app.session.state.stage,app.netplay.NextFrame(),phase);
         if(draw){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(multiplayer_presentation.alpha()),true,true);}
         if(!ok||app.netplay.Correcting())app.graphics.backend.cancel_present();
+#ifdef EAGLER_WEB_ROOM_HUD
+        std::optional<eagler::overlay::MatchStats> stats;
+        if(app.multiplayer_world&&!app.netplay.ReadOnly()&&app.session.state.phase==th11::GameSessionPhase::stage)
+            stats=eagler::overlay::MatchStats{app.hud_rollback_depth,app.netplay.PredictionLimit(),
+                app.netplay.Setup().input_delay,{}};
+        eagler::overlay::SetRoomMatchStats(stats);
+        app.hud_rollback_depth=0;
+#endif
         {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
     }else{cadence.reset();rollback_cadence.reset();exact_cadence.reset();}
     if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
@@ -1595,8 +1609,18 @@ EMSCRIPTEN_KEEPALIVE void th11_touch_stick(float x,float y){using namespace th11
 // Shared-host ABI (mirrors th10/th20 cpp/sdl/GameHost.cpp). The portable
 // eagler-host.mjs drives touch through these names; game entry points above
 // stay TH11-specific for the development harness.
-EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
-EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){th11_touch_cancel();}
+EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
+    th11_touch(type,id,x,y);
+}
+EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
+    th11_touch_cancel();
+}
 EAGLER_WASM_EXPORT("sdl_touch_options") void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
 EAGLER_WASM_EXPORT("sdl_touch_gestures") void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
 EAGLER_WASM_EXPORT("sdl_touch_mode") void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))neutralize_live_touch();}

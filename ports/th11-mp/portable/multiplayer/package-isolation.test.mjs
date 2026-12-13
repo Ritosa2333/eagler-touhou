@@ -8,6 +8,7 @@ import {
   createRuntimeManifest, packageEagler, MULTIPLAYER_EXPORTS, sha256,
 } from '../package-eagler.mjs';
 
+import {roomHudFiles} from '../../../../common/tools/web-room-hud.mjs';
 import {COMMON_REVISION as revision} from '../common-revision.mjs';
 const leb = value => {
   const bytes = [];
@@ -63,6 +64,8 @@ function withFixture(multiplayer, body) {
     'eagler-host.mjs', 'multiplayer.mjs', 'multiplayer.css']) put('web/sdl-runtime/' + name, '// shell\n');
   put('portable/browser/motion-replay.mjs', '// replay\n');
   put('portable/browser/multiplayer-replay.mjs', '// mp replay\n');
+  if (multiplayer) for (const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
+    put(source, '// hud dependency\n');
   put('third_party/eagler-common/browser/adonis-calibration.mjs', '// calibration\n');
   put('third_party/eagler-common/browser/direct-input-bridge.mjs','// input bridge\n');
   for (const name of ['cp932.bin'])
@@ -135,10 +138,11 @@ test('closed runtime inventories include the complete MP browser module closure 
     assert.match(shell, new RegExp('"multiplayer":' + multiplayer));
     assert.match(shell,/\.\/direct-input-bridge\.mjs/);
     assert(Object.hasOwn(inventory.files,'direct-input-bridge.mjs'));
-    for (const name of ['multiplayer.mjs', 'multiplayer.css', 'multiplayer-replay.mjs', 'adonis-calibration.mjs']) {
+    for (const name of ['multiplayer.mjs', 'multiplayer.css', 'multiplayer-replay.mjs', 'adonis-calibration.mjs', ...roomHudFiles(fixture.root).keys()]) {
       assert.equal(Object.hasOwn(inventory.files, name), multiplayer);
       assert.equal(existsSync(resolve(fixture.plan.out, name)), multiplayer);
     }
+    assert.equal(shell.includes('./room-hud-bridge.mjs'), multiplayer);
     const multiplayerImport = /['"]\.\/multiplayer\.mjs['"]/;
     if (multiplayer) assert.match(shell, multiplayerImport);
     else assert.doesNotMatch(shell, multiplayerImport,
