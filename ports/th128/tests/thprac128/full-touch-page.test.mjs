@@ -20,7 +20,9 @@ test('a fresh touch layout uses limited direct motion while an explicit unlimite
 test('hosted TH128 owns no on-canvas controls but still consumes parent direct movement and keyboard',()=>{
  const e=fixture({},true,true);
  try{
-  assert.equal(e.input.layer.parentElement,null,'managed play must not mount an in-game duplicate controller');
+  assert.equal(e.input.layer,null,'managed play must not construct a second control tree');
+  assert.equal(e.node('touchWindowsRoot'),undefined);
+  assert.equal(e.input.beginTouchLayout,undefined);
   assert.equal(e.node('touchDirectSurface'),undefined,'only the parent captures touch');
   e.input.touchControls({fireEnabled:true,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0});
   e.input.directTouch({id:-1000000,type:'down',x:.5,y:.5});
