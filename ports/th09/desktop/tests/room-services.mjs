@@ -21,6 +21,7 @@ const file=join(root,'含 空格.rpy');writeFileSync(file,bytes);
 const empty=join(root,'empty.rpy'),maximum=join(root,'maximum.rpy'),oversize=join(root,'oversize.rpy');
 writeFileSync(empty,Buffer.alloc(0));writeFileSync(maximum,Buffer.alloc(1024*1024,0xa7));writeFileSync(oversize,Buffer.alloc(1024*1024+1,0xa7));
 const sockets=new Set(),servers=[];let active;
+const createDeferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const track=socket=>{sockets.add(socket);socket.on('close',()=>sockets.delete(socket));};
 function receive(req,res){
  const chunks=[];req.on('data',data=>chunks.push(data));req.on('end',()=>{
@@ -88,7 +89,7 @@ const reports=[];
 try{
  for(const test of cases){
   // Keep every accepted request outstanding until the driver submits the full batch.
-  active={...test,requests:[],connects:[],gate:test.uploads>1?Promise.withResolvers():null};
+  active={...test,requests:[],connects:[],gate:test.uploads>1?createDeferred():null};
   const cfg={...test,file:test.file??file,waitMs:test.waitMs??1100};
   const config=join(root,test.name+'.json');writeFileSync(config,JSON.stringify(cfg));
   const env={...process.env};
@@ -103,7 +104,7 @@ try{
   });
   child.stderr.on('data',data=>stderr+=data);
   const timer=setTimeout(()=>child.kill(),20000);
-  let code;try{[code]=await once(child,'exit');}finally{clearTimeout(timer);}
+  let code;try{[code]=await once(child,'exit');}finally{clearTimeout(timer);active.gate?.resolve();}
   writeFileSync(join(root,test.name+'.log'),stdout+stderr);
   assert.equal(code,0,test.name+'\n'+stdout+stderr);
   const result=JSON.parse(stdout.trim().split('\n').at(-1));
