@@ -82,11 +82,13 @@ bool Game::boot(){
     const auto& input=paths.archive.empty()?(host::exists(retail)?retail:paths.data):paths.archive;
     if(!archive.open(input)){error="th12.dat: "+archive.error;return false;}
     std::vector<u8> exe_bytes;
-    if(host::read_file(paths.language_file("native-tables.bin"),exe_bytes,1024*1024)){
+    // The installed Windows host is itself named th12.exe.
+    if(host::read_file(paths.language_file("native-tables.bin"),exe_bytes,1024*1024)||
+       host::read_file(paths.data_file("native-tables.bin"),exe_bytes,1024*1024)){
         if(!exe.load_prepared(exe_bytes)){error=exe.error;return false;}
     }else if(host::read_file(paths.data_file("th12.exe"),exe_bytes,64*1024*1024)){
         if(!exe.load(exe_bytes)){error=exe.error;return false;}
-    }else if(!host::read_file(paths.data_file("native-tables.bin"),exe_bytes,1024*1024)||!exe.load_prepared(exe_bytes)){
+    }else{
         error="Original EXE tables are missing: supply th12.exe or the prepared platform tables";return false;
     }
     host::log("th12.exe: %s (%s)",exe.version.empty()?"unknown version, tables look valid":exe.version.c_str(),exe.sha256.c_str());

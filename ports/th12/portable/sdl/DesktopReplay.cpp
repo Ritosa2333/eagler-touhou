@@ -25,7 +25,7 @@ bool DesktopReplay::configure(int argc,char** argv,std::string& error){
                 error="Invalid replay stage";return false;
             }
         }else if((arg=="--data-dir"||arg=="--content"||arg=="--save-dir"||arg=="--save"||
-                  arg=="--archive"||arg=="--language-pack"||arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
+                  arg=="--archive"||arg=="--music-dir"||arg=="--language-pack"||arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
     }
     if(file.empty()){
         if(!uncapped&&output.empty()&&!first_stage)return true;

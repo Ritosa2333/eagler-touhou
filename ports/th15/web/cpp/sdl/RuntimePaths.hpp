@@ -13,12 +13,14 @@ inline std::string mapping;
 inline std::string gothic;
 inline std::string unifont;
 inline std::string language;
+inline std::string music;
 #endif
 
 inline std::string asset(std::string_view file) {
 #ifdef __EMSCRIPTEN__
     return "/" + std::string(file);
 #else
+    if(file=="music"&&!music.empty())return music;
     constexpr std::string_view overlay = "thcrap/th15/";
     if (!language.empty() && file.substr(0, overlay.size()) == overlay)
         return language + "/" + std::string(file.substr(overlay.size()));

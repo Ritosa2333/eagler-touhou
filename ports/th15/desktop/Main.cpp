@@ -68,6 +68,7 @@ bool parse(Options& result, int argc, char** argv) {
         else if (option == "--font") paths::gothic = value;
         else if (option == "--font-map") paths::mapping = value;
         else if (option == "--unifont") paths::unifont = value;
+        else if (option == "--music-dir") paths::music = value;
         else if (option == "--language-pack") paths::language = value;
         else if (option == "--thprac-locale" && (value=="chs" || value=="en" || value=="ja"))
             desktop::practice_locale = value=="ja" ? 2 : value=="en" ? 1 : 0;
@@ -285,7 +286,7 @@ int main(int argc, char** argv) {
     Options options;
     if (!parse(options, argc, argv)) {
         std::fputs("th15 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-                   "[--language-pack DIR] [--no-thprac] [--thprac-locale chs|en|ja] [--always-hitbox] "
+                   "[--language-pack DIR] [--music-dir DIR] [--no-thprac] [--thprac-locale chs|en|ja] [--always-hitbox] "
                    "[--render-scale 1|2] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
         return 2;
     }
