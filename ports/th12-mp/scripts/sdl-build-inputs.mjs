@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {relative,resolve} from 'node:path';
@@ -12,7 +13,7 @@ function walk(directory,pattern=compiled){
 }
 
 export function sdlBuildInputs(root,common=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'))){
-  const files=[...walk(resolve(root,'portable/sdl')),...walk(resolve(root,'src')),
+  const files=[...webRoomHudBuild(common,root).inputs,...walk(resolve(root,'portable/sdl')),...walk(resolve(root,'src')),
     ...walk(resolve(common,'browser'),/\.(?:mjs|js)$/),...walk(resolve(common,'contracts'),/\.(?:mjs|js)$/),
     ...walk(resolve(common,'include')),...walk(resolve(common,'src')),...walk(resolve(common,'third_party/imgui')),
     ...walk(resolve(common,'core/netplay')),...walk(resolve(common,'platform/web/netplay')),

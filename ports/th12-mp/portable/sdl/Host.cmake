@@ -94,7 +94,7 @@ else()
   target_compile_options(th12_runtime PUBLIC -ffp-contract=off -fsigned-char -fno-strict-aliasing)
   target_compile_options(th12_sdl_host PRIVATE -ffp-contract=off -fsigned-char -fno-strict-aliasing)
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86)$" AND NOT MSVC)
+if(NOT EMSCRIPTEN AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86)$" AND NOT MSVC)
   target_compile_options(th12_runtime PUBLIC -msse2 -mfpmath=sse)
 endif()
 
@@ -119,6 +119,20 @@ if(TH12_BUILD_SDL_HOST)
   endif()
   if(EMSCRIPTEN)
     if(TH12_MULTIPLAYER)
+      find_program(TH12_NODE node REQUIRED)
+      set(HUD_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+      file(MAKE_DIRECTORY "${HUD_DIR}")
+      execute_process(COMMAND "${TH12_NODE}" --input-type=module -e
+        "import {webRoomHudBuild} from './tools/web-room-hud.mjs';const hud=webRoomHudBuild(process.cwd(),process.argv[1]);hud.generate();console.log([...hud.sources,...hud.imguiSources].join(';'));"
+        "${HUD_DIR}" WORKING_DIRECTORY "${EAGLER_COMMON_ROOT}" OUTPUT_VARIABLE HUD_SOURCES
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${EAGLER_COMMON_ROOT}/tools/web-room-hud.mjs" "${EAGLER_COMMON_ROOT}/tools/generate-native-quick-chat.mjs"
+        "${EAGLER_COMMON_ROOT}/contracts/multiplayer-quick-chat.mjs")
+      target_compile_definitions(th12_sdl_host PUBLIC EAGLER_WEB_ROOM_HUD=1)
+      target_compile_definitions(touhou12 PRIVATE IMGUI_IMPL_OPENGL_ES3 IMGUI_DISABLE_WIN32_FUNCTIONS)
+      target_include_directories(touhou12 PRIVATE "${HUD_DIR}" "${EAGLER_COMMON_ROOT}/third_party/imgui" "${EAGLER_COMMON_ROOT}/third_party/imgui/backends")
+      target_sources(touhou12 PRIVATE ${HUD_SOURCES})
       set(TH12_MP_EXPORTS "['_th12_host_mp_stage','_th12_host_mp_ready','_th12_host_mp_start','_th12_host_mp_finish','_th12_host_mp_room','_th12_host_mp_sound'")
       file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/wasm/MultiplayerExports.cpp" TH12_MP_API)
       string(REGEX MATCHALL "th12_mp_[a-z_]+\\(" TH12_MP_NAMES "${TH12_MP_API}")

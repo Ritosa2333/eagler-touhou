@@ -1,6 +1,9 @@
 // Shared SDL3 application lifecycle. Platform code supplies files and inputs;
 // Game owns menus, stages, playback and rendering on desktop and Web alike.
 #include "Game.hpp"
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "DesktopRoom.hpp"
 #include "FrameClock.hpp"
 #include "RuntimeOptions.hpp"
@@ -268,6 +271,15 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
     if(draw_frame&&w>0&&h>0){
         const double start=host::seconds();
+#ifdef EAGLER_WEB_ROOM_HUD
+        auto& session=th12::multiplayer::session;
+        const auto& network=session.network;
+        std::optional<eagler::overlay::MatchStats> stats;
+        const auto depth=session.takeRollbackDepth();
+        if(th12::multiplayer::active&&network.CanStart()&&!network.ReadOnly())
+            stats=eagler::overlay::MatchStats{depth,network.PredictionLimit(),network.Setup().input_delay,{}};
+        eagler::overlay::SetRoomMatchStats(stats);
+#endif
         app.game->present(w,h);
         if(!SDL_GL_SwapWindow(app.window))return failure(SDL_GetError());
         const double submitted=host::seconds()-start;
@@ -297,6 +309,9 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     return SDL_APP_CONTINUE;
 }
 extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleRoomChatEvent(*event))return SDL_APP_CONTINUE;
+#endif
     auto& app=*static_cast<Application*>(state);
 #ifndef __EMSCRIPTEN__
     if(!eagler::input::IsGameWindowEvent(*event))return SDL_APP_CONTINUE;

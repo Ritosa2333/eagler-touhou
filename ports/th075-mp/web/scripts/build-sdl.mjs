@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 // Named C++ game application using the same shared SDL3/WebGL2 renderer.
 import {spawn,execFileSync} from 'node:child_process';import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';import {resolve,relative} from 'node:path';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
@@ -23,8 +24,15 @@ headers.push(resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,
 if(multiplayer)headers.push(...headerInputs(resolve(common,'include')),resolve(common,'browser/adonis-calibration.mjs'));
 else headers.push(...['include/eagler/audio/WebSfx.hpp','include/eagler/input/BrowserGamepad.hpp'].map(path=>resolve(common,path)));
 headers.push(resolve(workspace,'../th075/web/cpp/sdl/ReplayPlayback.hpp'));
+const hud=multiplayer ? webRoomHudBuild(common,out) : null;
+if(hud){
+ flags.push(...hud.flags,'-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+hud.imgui);
+ headers.push(...hud.inputs,...headerInputs(hud.imgui,hud.overlay));
+ sources.push(...hud.sources,...hud.imguiSources);
+}
 const embedded=embeddedInputs(sources,workspace);
 await printRuntimeInputs({workspace,root:workspace,sources,headers,flags});
+hud?.generate();
 await run([...flags,'-x','c++','-fsyntax-only','-']);
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n')),settings=JSON.stringify([flags,headerHash]);
 const built=[];let cursor=0;await Promise.all(Array.from({length:Math.max(1,Math.min(16,Number(process.env.TH_BUILD_JOBS)||4))},async()=>{while(cursor<sources.length){const i=cursor++,file=sources[i],harnessRuntime=testHarness&&file.endsWith('BrowserRuntime.cpp'),object=resolve(objects,relative(workspace,file).replaceAll('\\','_').replaceAll('/','_')+(harnessRuntime?'.harness':'')+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file))+(harnessRuntime?'test-harness':''));if(!existsSync(object)||!existsSync(object+'.key')||readFileSync(object+'.key','utf8')!==key){await run([...flags,...(harnessRuntime?['-UTH075_DEVELOPMENT_HARNESS','-DTH075_DEVELOPMENT_HARNESS=1']:[]),'-c',file,'-o',object]);writeFileSync(object+'.key',key);}built[i]=object;}}));

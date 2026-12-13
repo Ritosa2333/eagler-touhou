@@ -183,5 +183,5 @@ export async function mountSdlContent(core,assets,{progress=()=>{}}={}){
 
 async function mountSharedResources(FS,assets){
   for(const [name,blob]of assets.music)FS.writeFile('/game/music/'+name.split('/').at(-1),new Uint8Array(await blob.arrayBuffer()));
-  for(const [name,blob]of assets.fonts)FS.writeFile('/game/'+name.split('/').at(-1),new Uint8Array(await blob.arrayBuffer()));
+  for(const [name,blob]of assets.fonts)FS.writeFile(name,new Uint8Array(await blob.arrayBuffer()));
 }

@@ -84,6 +84,16 @@ EAGLER_WASM_EXPORT("eagler_room_hud_input") int eagler_room_hud_input() {
     return eagler::overlay::RoomChatCapturesKeyboard() ? 2 : eagler::overlay::RoomChatExpanded() ? 1 : 0;
 }
 
+EAGLER_WASM_EXPORT("eagler_room_hud_touch")
+bool eagler_room_hud_touch(unsigned type, int id, float x, float y) {
+    return eagler::overlay::HandleBrowserRoomTouch(type,id,x,y);
+}
+
+EAGLER_WASM_EXPORT("eagler_room_hud_cancel_touch")
+void eagler_room_hud_cancel_touch() {
+    eagler::overlay::CancelBrowserRoomTouch();
+}
+
 EAGLER_WASM_EXPORT("eagler_room_hud_text") void eagler_room_hud_text(const char* text) {
     auto* window = SDL_GL_GetCurrentWindow();
     if (!window || !text || !*text || !eagler::overlay::RoomChatCapturesKeyboard()) return;
