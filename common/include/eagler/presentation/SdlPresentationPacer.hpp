@@ -51,7 +51,7 @@ public:
         const auto now=SDL_GetTicksNS();
         if(now>=nextCheck_){
             const float rate=SwapPacesFrames(window)?AndroidPresentationRate():0.f;
-            const bool active=std::abs(rate-SwapFrameDeadline::nominalHz)<SwapFrameDeadline::toleranceHz;
+            const bool active=SwapFrameDeadline::Follows60Hz(rate);
             if(!nextCheck_||active_!=active)
                 SDL_Log("active display: %.2f Hz, tick per swap: %s",rate,active?"on":"off");
             active_=active;
@@ -91,7 +91,8 @@ public:
             timing_->frame_ms=-1;
             timing_->requested_ns=0;
         }
-        if((!swap||(timing_&&(timing_->adaptive||timing_->direct||timing_->pair_refreshes)))&&WaitDeadline())return;
+        if((!swap||(timing_&&(!timing_->full||timing_->direct)))&&WaitDeadline())return;
+        if(timing_)timing_->follow_swap=false;
         if(swap&&(!timing_||!timing_->direct)){next_=0;return;}
 #else
         if(swap){next_=0;return;}

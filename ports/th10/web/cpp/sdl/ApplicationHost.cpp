@@ -116,14 +116,21 @@ bool frame(double timestamp,void* epoch){
     // a late/early callback's CPU work moving the next deadline across a VSync.
     // Match TH08: locked presentation uses the authored fixed-tick draw, with
     // no extra interpolated draws. Keep logic/input and audio cadence intact.
-    const bool limit60=th10_limit_presentation_to_60()!=0;
+#ifdef __ANDROID__
+    const bool follow_swap=touhou::sdl::current()->timing.follow_swap;
+#else
+    constexpr bool follow_swap=false;
+#endif
+    const bool limit60=follow_swap||th10_limit_presentation_to_60()!=0;
 #ifdef __ANDROID__
     const bool native_deadline_sampling=!limit60;
 #else
     constexpr bool native_deadline_sampling=false;
 #endif
     const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||!native_deadline_sampling&&(!presentation.high_refresh||!fast))presentation_primed=false;
-    unsigned ticks=cadence.advance(delta);int result=0;sdl_defer(1);
+    // A slightly early swap must not replace a gameplay tick with a draw-only frame.
+    const double simulation_delta=follow_swap?touhou::sdl::FrameCadence::interval:delta;
+    unsigned ticks=cadence.advance(simulation_delta);int result=0;sdl_defer(1);
 #ifdef TH_ENABLE_THPRAC
     const double period=th10::browser::ThpracUi::simulation_interval(*application);
     if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();}

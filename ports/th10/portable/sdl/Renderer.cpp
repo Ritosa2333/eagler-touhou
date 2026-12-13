@@ -381,7 +381,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   }
  }
  if(present_monitor&&!timing.direct){
-  present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible(),th10::desktop::limit_presentation());
+  present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible(),timing.follow_swap||th10::desktop::limit_presentation());
   const char* profile=timing.adaptive?
       (playerfront::active?"Adaptive | Player":"Adaptive"):
       (playerfront::active?"Stable | Player":timing.pair_refreshes&&timing.requested_ns?"Stable | 120/60":"Stable");

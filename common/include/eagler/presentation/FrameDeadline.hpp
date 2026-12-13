@@ -16,6 +16,11 @@ public:
     static constexpr unsigned nominalHz = 60;
     static constexpr unsigned toleranceHz = 1;
 
+    static bool Follows60Hz(double rate) noexcept
+    {
+        return std::abs(rate - nominalHz) < toleranceHz;
+    }
+
     std::uint64_t DelayFor60Hz(std::uint64_t now) noexcept
     {
         // Use the top of the accepted band so an initially empty swap queue

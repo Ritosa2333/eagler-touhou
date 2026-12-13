@@ -25,6 +25,10 @@ int main()
     // Actual OnePlus swap periods: 60.38 Hz, a 120 Hz burst while the
     // display still reports 60 Hz, then a long load and normal play.
     eagler::presentation::SwapFrameDeadline swaps;
+    for (const auto rate : {59.94, 60., 60.38})
+        assert(swaps.Follows60Hz(rate));
+    for (const auto rate : {0., 30., 59., 61., 90., 120.})
+        assert(!swaps.Follows60Hz(rate));
     std::uint64_t time = 0;
     for (unsigned i = 0; i < 7200; ++i) {
         time += 16'562'000;

@@ -16,7 +16,7 @@ namespace eagler::presentation {
 class AndroidFrameTiming {
 public:
     bool adaptive=false, full=false, pair_refreshes=false;
-    bool direct=false;
+    bool direct=false, follow_swap=false;
     EGLSurface attempted=EGL_NO_SURFACE;
     double frame_ms=-1;
     EGLnsecsANDROID requested_ns=0;
@@ -28,13 +28,28 @@ public:
         adjusted_=false;
         logic_ms_=0;
         presentation_failed_=false;
+        follow_swap=false;
+        swap_deadline_={};
     }
 
     void Wait(EGLDisplay display,EGLSurface surface,EGLnsecsANDROID now,
               const EGLnsecsANDROID* values,bool limit60) {
         constexpr EGLnsecsANDROID tick=(1000000000LL+59)/60;
         const auto period=values[1];
-        if(pair_refreshes) {
+        if(!adaptive&&!full) {
+            // A high-refresh request can still land on a 60 Hz compositor.
+            const bool active=SwapFrameDeadline::Follows60Hz(1.e9/double(period));
+            if(active!=follow_swap) {
+                SDL_Log("Swap tick: %s, period_ns=%lld",active?"on":"off",(long long)period);
+                swap_deadline_={};
+                follow_swap=active;
+            }
+            if(follow_swap) {
+                last_deadline_=0;
+                if(const auto delay=swap_deadline_.DelayFor60Hz(now))SDL_DelayPrecise(delay);
+                return;
+            }
+            if(!pair_refreshes)return;
             const auto start=values[2]>=0 && !presentation_failed_ && PresentationTime()
                 ? PairedRefreshStart(now,values[0],period,last_deadline_) : 0;
             if(!start) {
@@ -97,6 +112,7 @@ public:
     }
 
 private:
+    SwapFrameDeadline swap_deadline_;
     bool presentation_failed_=false;
     static PFNEGLPRESENTATIONTIMEANDROIDPROC PresentationTime() {
         static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(
