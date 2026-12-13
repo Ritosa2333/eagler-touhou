@@ -17,7 +17,7 @@ canvas[data-aspect=fill] { width:100vw; height:100dvh; }
 <canvas id="canvas" width="640" height="400" tabindex="0"></canvas>
 <script type="module">
 import factory from './th04.mjs';
-import {createAudio} from './audio.mjs';
+import {createAudio, hasAkyu} from './audio.mjs';
 import {createStore} from './storage.mjs';
 import {installAssets, REQUIRED} from './data.mjs';
 import {bindInput, configurePractice} from './input.mjs';
@@ -34,7 +34,7 @@ focus();
 // The engine loads the bank and starts music before Chrome allows audio.
 let audio;
 const pending = [];
-const sound = {measure: () => audio?.measure() ?? -1};
+const sound = {measure: () => audio?.measure() ?? -1, akyuAvailable:await hasAkyu()};
 for (const method of ['bank','song','action','select','sound','focus']) {
     sound[method] = (...args) => {
         if (audio) return audio[method](...args);

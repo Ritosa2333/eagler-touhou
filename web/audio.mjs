@@ -1,14 +1,20 @@
 // The game sends commands and small decoded DAT members, never queued PCM.
 // Compile on the main thread and clone the Module to avoid worklet compilation.
+let albumCheck;
+export function hasAkyu() {
+    return albumCheck ??= fetch(new URL('./akyu/01.opus',import.meta.url),{method:'HEAD'})
+        .then(response => response.ok && !response.headers.get('content-type')?.includes('text/html'))
+        .catch(() => false);
+}
 export async function createAudio() {
     const context = new AudioContext({ latencyHint: 'interactive' });
     try {
-        const [module] = await Promise.all([
+        const [module,akyuAvailable] = await Promise.all([
             fetch(new URL('./th04-opna.wasm', import.meta.url)).then(async response => {
                 if (!response.ok) throw Error('OPNA download failed: ' + response.status);
                 return WebAssembly.compile(await response.arrayBuffer());
             }),
-            context.resume(),
+            hasAkyu(), context.resume(),
             context.audioWorklet.addModule(new URL('./opna-worklet.mjs', import.meta.url))
         ]);
         const node = new AudioWorkletNode(context, 'th04-opna', {
@@ -35,14 +41,86 @@ export async function createAudio() {
             if (!bank) { generation++; bar = 0; }
             node.port.postMessage({ bytes, bank, generation }, [bytes.buffer]);
         }
+        // Keep PMD running silently for staff-roll measure cues and the separate SE voices.
+        const gain = context.createGain();
+        gain.connect(analyser);
+        let album=0, recording=null, request=null, playing=false, volume=1;
+        let decoded=null, offset=0, started=0;
+        function pauseRecording() {
+            if (!recording) return;
+            offset=(offset+context.currentTime-started)%decoded.duration;
+            recording.stop();
+            recording.disconnect();
+            recording=null;
+        }
+        function startRecording() {
+            if (!playing || !decoded || recording) return;
+            recording=context.createBufferSource();
+            recording.buffer=decoded;
+            recording.loop=true;
+            recording.connect(gain);
+            started=context.currentTime;
+            recording.start(0,offset);
+        }
+        function stopRecording() {
+            request?.abort();
+            request=null;
+            pauseRecording();
+            decoded=null;
+            offset=0;
+        }
+        function setGain() {
+            gain.gain.cancelScheduledValues(context.currentTime);
+            gain.gain.setValueAtTime(playing ? volume*.7 : 0,context.currentTime);
+            node.port.postMessage({command:5,value:album ? 0 : volume,generation});
+        }
+        async function loadRecording(number) {
+            const job = request = new AbortController();
+            try {
+                const file = String(number).padStart(2,'0')+'.opus';
+                const response=await fetch(new URL('./akyu/'+file,import.meta.url),{signal:job.signal});
+                if (!response.ok) throw Error(file+' unavailable');
+                const buffer=await context.decodeAudioData(await response.arrayBuffer());
+                if (request!==job) return;
+                decoded=buffer;
+                startRecording();
+            } catch(error) {
+                if (request!==job) return;
+                console.warn('Akyu playback failed, using FM86',error);
+                album=0;
+                setGain();
+            }
+        }
         return {
-            context, analyser,
+            context, analyser, akyuAvailable,
+            get albumTrack(){return recording ? album : 0;},
             bank(bytes) { transfer(bytes, true); },
-            song(bytes) { transfer(bytes, false); },
+            song(bytes,number=0,level=1) {
+                stopRecording();
+                album=number;
+                volume=level;
+                playing=false;
+                transfer(bytes, false);
+                setGain();
+                if (album) loadRecording(album);
+            },
             select(name, title) { this.track = { name, title }; },
             measure() { return context.state === 'running' ? bar : -1; },
             action(command, value = 0) {
-                if (command === 0) { generation++; bar = -1; }
+                if (command === 0) { generation++; bar = -1; stopRecording(); album=0; playing=false; }
+                if (command === 5) { volume=value; setGain(); return; }
+                if (command===1 || command===2 || command===3) {
+                    playing=command!==2;
+                    if(album) {
+                        setGain();
+                        if (playing) startRecording();
+                        else pauseRecording();
+                    }
+                }
+                if (command===6 && album && value>0) {
+                    gain.gain.cancelAndHoldAtTime(context.currentTime);
+                    gain.gain.linearRampToValueAtTime(0,context.currentTime+4.7/value);
+                }
                 node.port.postMessage({ command, value, generation });
             },
             sound(id) { this.action(7, id); },
@@ -50,6 +128,7 @@ export async function createAudio() {
                 if (context.state !== 'closed') return active ? context.resume() : context.suspend();
             },
             close() {
+                stopRecording();
                 node.port.close();
                 node.disconnect();
                 analyser.disconnect();

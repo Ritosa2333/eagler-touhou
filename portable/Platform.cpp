@@ -2,6 +2,7 @@
 #include "Window.hpp"
 #include "Audio.hpp"
 #include "../Game/Game.h"
+#include "../Game/MusicRoom/MusicTracks.h"
 #include "../Game/Practice/Practice.h"
 #include "../gameLib/CommonFunction/CommonFunctionSystem.h"
 #include "../gameLib/Misc/md5.h"
@@ -66,18 +67,31 @@ void CGameWindow::ToggleFullScreen(){
  th04_desktop::ToggleFullscreen();
 #endif
 }
-bool CPMDPlayer::LoadPMDData(unsigned char* data,int size){
+bool CPMDPlayer::AkyuAvailable(){
+#ifdef __EMSCRIPTEN__
+ return EM_ASM_INT({return Module['eaglerAudio']?.akyuAvailable ? 1 : 0;});
+#else
+ return th04_desktop::AkyuAvailable();
+#endif
+}
+bool CPMDPlayer::LoadPMDData(unsigned char* data,int size,const char* stem){
  if(!CGame::s_pCurGame||!data||size<=0)return false;
+ int album=0;
+ if(CGame::GVar().m_bgmMode==3){
+  for(int i=0;i<MusicTrackCount;++i)
+   if(!_stricmp(stem,MusicTracks[i].stem)){album=i+1;break;}
+ }
+ const float gain=CGame::GVar().m_options.musicVolume/100.f;
 #ifdef __EMSCRIPTEN__
  if(size>65536)return false;
  return EM_ASM_INT({
   const audio=Module['eaglerAudio'];
   if(!audio)return 0;
-  audio.song(HEAPU8.slice($0,$0+$1));
+  audio.song(HEAPU8.slice($0,$0+$1),$2,$3);
   return 1;
- },data,size)!=0;
+ },data,size,album,gain)!=0;
 #else
- return th04_desktop::LoadPmdSong(data,size);
+ return th04_desktop::LoadPmdSong(data,size,album,gain);
 #endif
 }
 void CCommonFunctionSystem::CreateConsoleWindow(){}
@@ -113,6 +127,8 @@ void SampleUIKeys(){if(!ImGui::GetCurrentContext())return;BYTE keys[256];ReadKey
 void SampleKeys(BYTE* scans){BYTE keys[256];ReadKeys(keys);
  memset(scans,0,256);
  scans[DIK_TAB]=keys[VK_TAB];
+ scans[DIK_F4]=keys[VK_F4];
+ scans[DIK_F5]=keys[VK_F5];
  scans[DIK_NUMPAD7]=keys[103];scans[DIK_NUMPAD9]=keys[105];
  scans[DIK_NUMPAD1]=keys[97];scans[DIK_NUMPAD3]=keys[99];
  scans[DIK_UP]=keys[VK_UP];scans[DIK_DOWN]=keys[VK_DOWN];scans[DIK_LEFT]=keys[VK_LEFT];scans[DIK_RIGHT]=keys[VK_RIGHT];scans[DIK_Z]=keys['Z']|keys[VK_SPACE];scans[DIK_X]=keys['X'];scans[DIK_LSHIFT]=keys[VK_SHIFT]|keys[VK_LSHIFT]|keys[VK_RSHIFT];scans[DIK_LCONTROL]=keys[VK_CONTROL]|keys[VK_LCONTROL]|keys[VK_RCONTROL];scans[DIK_ESCAPE]=keys[VK_ESCAPE];scans[DIK_RETURN]=keys[VK_RETURN];scans[DIK_Q]=keys['Q'];scans[DIK_R]=keys['R'];scans[DIK_P]=keys['P'];
@@ -135,6 +151,7 @@ void MusicRoomTrack(const char* name,const char* label){
 #endif
 }
 void MusicAction(int action,double value){
+ if(action==5)value*=CGame::GVar().m_options.musicVolume/100.;
 #ifdef __EMSCRIPTEN__
  EM_ASM({Module.eaglerAudio?.action($0,$1);},action,value);
 #else

@@ -52,7 +52,7 @@ public:
 	int m_nInitBomb;
 	int m_initDifficulty;
 	ExtraOptions m_options;
-	int m_bgmMode; // 0=off, 1=FM26 (.M26), 2=FM86 (.M86)
+	int m_bgmMode; // 0=off, 1=FM26 (.M26), 2=FM86 (.M86), 3=Akyu Vol. 1
 	int m_seMode;  // 0=off, 1=FM (MIKO.EFC), 2=beep
 	int m_activeSeMode=1; // Runtime SE mode (ReC98 TH04 Options OC_SE does not immediately reload).
  bool m_turboMode; // Saved option: true = Turbo, false = native bullet-dependent Slow.

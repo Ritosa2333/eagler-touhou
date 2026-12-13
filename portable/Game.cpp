@@ -39,6 +39,7 @@ void ExtraOptions::ApplyAspect() const {
 }
 bool CGame::Initialize(bool){
  m_globalVar.Initialize();
+ if(m_globalVar.m_bgmMode==3 && !CPMDPlayer::AkyuAvailable())m_globalVar.m_bgmMode=2;
  if(locale::LaunchLanguage()>=0)m_globalVar.m_options.language=locale::LaunchLanguage();
  locale::Select(m_globalVar.m_options.language);
  m_globalVar.m_options.ApplyAspect();

@@ -190,7 +190,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
  unsigned char speed[9];fseek(fp,92,SEEK_SET);
  if(fread(speed,1,9,fp)==9&&!memcmp(speed,"TH4SPD1",8)&&speed[8]<=1)m_turboMode=speed[8]!=0;
  unsigned char aud[10];
- if(fread(aud,1,10,fp)==10&&!memcmp(aud,"TH4AUD1",8)&&aud[8]<=2&&aud[9]<=2){m_bgmMode=aud[8];m_seMode=aud[9];m_activeSeMode=m_seMode;}
+ if(fread(aud,1,10,fp)==10&&!memcmp(aud,"TH4AUD1",8)&&aud[8]<=3&&aud[9]<=2){m_bgmMode=aud[8];m_seMode=aud[9];m_activeSeMode=m_seMode;}
 	unsigned char options[15];
 	if (fread(options,1,sizeof(options),fp)==sizeof(options) && !memcmp(options,"TH4OPT1",8) &&
 	    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {

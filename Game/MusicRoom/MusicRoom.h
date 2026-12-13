@@ -14,6 +14,7 @@ class CMusicRoom : public CScheme {
     int m_selection = 0, m_fade = 100, m_commentFadeStep = 8, m_pendingTrack = -1;
     bool m_quit = false, m_playFailed = false, m_exitFadeRequested = false;
     unsigned short m_lastKey = 0;
+    bool m_lastF4=false, m_lastF5=false, m_preview=false;
 
     static unsigned Random();
     void ResetPolygon(Polygon& polygon, bool initial);

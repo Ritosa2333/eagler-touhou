@@ -1,5 +1,7 @@
 #include "MusicRoom.h"
 #include "MusicTracks.h"
+#include "../Practice/Practice.h"
+#include "../Practice/PracticePanel.h"
 
 namespace th5w {
 namespace {
@@ -7,6 +9,7 @@ constexpr char CommentFile[] = "_MUSIC.TXT";
 constexpr int QuitRow = MusicTrackCount + 1; // The line at MusicTrackCount is blank.
 constexpr int TrackY(int row) { return 8 + 16 * row; }
 constexpr int Selected = 3, Unselected = 5, CommentColor = 7;
+constexpr int ControlY=376, PreviewX=320, SourceX=408;
 int LastTrack = 0; // ReC98's track_playing survives re-entering this menu.
 // ReC98 th02/op/m_music.cpp:362,383: polygon state and master.lib PRNG persist across entries.
 bool PersistentPolygonsReady = false;
@@ -68,6 +71,7 @@ bool CMusicRoom::Initialize()
     m_lastKey = op::MenuKeys();
     CGame::s_pCurGame->m_fpsLimit = 56;
     m_selection = LastTrack;
+    m_preview = LastTrack == 0 && CGame::GVar().m_bgmMode != 0;
     m_commentFadeStep = 8; // Direct show on entry; fade-in plays only on track switch.
     LoadComment(LastTrack); // Entry keeps the current OP BGM; no song reload.
     return true;
@@ -96,6 +100,7 @@ void CMusicRoom::StartTrackSwitch(int track)
     // 4-stage comment fade-in, then load and play the new track.
     LastTrack = track;
     LoadComment(track);
+    m_preview = CGame::GVar().m_bgmMode!=0;
     if (CGame::GVar().m_bgmMode) CPMDPlayer::FadeOut(32);
     m_pendingTrack = track;
     m_commentFadeStep = 0;
@@ -113,7 +118,7 @@ void CMusicRoom::Play(int track)
     }
     const std::string name = std::string(MusicTracks[track].stem) + (mode == 1 ? ".M26" : ".M86");
     const int id = dat.GetChildFileIndex(name.c_str());
-    if (id < 0 || !CPMDPlayer::LoadPMDData(dat.GetChildFileContentPointer(id), dat.GetChildFileLength(id))) {
+    if (id < 0 || !CPMDPlayer::LoadPMDData(dat.GetChildFileContentPointer(id), dat.GetChildFileLength(id),MusicTracks[track].stem)) {
         CPMDPlayer::Pause();
         m_playFailed = true;
         return;
@@ -129,6 +134,44 @@ void CMusicRoom::Input(unsigned short held)
 {
     const auto key = static_cast<unsigned short>(m_lastKey ? 0 : held);
     m_lastKey = held;
+    const auto& input=CGame::s_pCurGame->m_input;
+    const bool f4=input.GetKeyState(DIK_F4)!=0, f5=input.GetKeyState(DIK_F5)!=0;
+    bool previous=op::Input::LeftKey(key);
+    bool cycle=(f5 && !m_lastF5) || op::Input::RightKey(key) || previous;
+    bool preview=f4 && !m_lastF4;
+    if (practice::UIReady() && !practice::AdvancedOpen() && !practice::panel::blocked && ImGui::IsMouseClicked(0)) {
+        const auto mouse=ImGui::GetIO().MousePos;
+#if defined(__EMSCRIPTEN__)
+        const float y=mouse.y*5/6;
+#else
+        const float y=mouse.y-40;
+#endif
+        if (y>=ControlY-6 && y<400 && mouse.x>=PreviewX-4 && mouse.x<632) {
+            if (mouse.x<SourceX-4) preview=true;
+            else {
+                cycle=true;
+                previous=mouse.x>=SourceX+26 && mouse.x<SourceX+42;
+            }
+        }
+    }
+    m_lastF4=f4;
+    m_lastF5=f5;
+    auto& g=CGame::GVar();
+    if (cycle) {
+        const int last=CPMDPlayer::AkyuAvailable()?3:2;
+        if (previous) g.m_bgmMode=g.m_bgmMode<=1?last:g.m_bgmMode-1;
+        else g.m_bgmMode=g.m_bgmMode==last?1:g.m_bgmMode+1;
+        g.SaveConfig();
+        StartTrackSwitch(m_selection==QuitRow?LastTrack:m_selection);
+        return;
+    }
+    if (preview && m_selection!=QuitRow) {
+        if (m_preview && m_selection==LastTrack) {
+            CPMDPlayer::UnloadPMDData();
+            m_preview=false;
+        } else StartTrackSwitch(m_selection);
+        return;
+    }
     // ReC98 th02/op/m_music.cpp:857-1008: evaluate Up, Down, Confirm, Cancel sequentially.
     if (op::Input::UpKey(key)) {
         m_selection = m_selection == 0 ? QuitRow : m_selection == QuitRow ? MusicTrackCount - 1 : m_selection - 1;
@@ -283,6 +326,18 @@ void CMusicRoom::Draw()
     }else for (int i = 0; i < CommentLines; ++i)
         op::BoldText(m_comment[i], 320, 64 + 16 * i, m_palette, CommentColor);
     if (m_commentFadeStep < 8) glDisable(GL_POLYGON_STIPPLE);
+    const char* sources[]={locale::Text(u8"\u5173\u95ed"),"FM26","FM86",locale::Text(u8"\u5e7a\u4e50\u56e2\u7684\u5386\u53f2")};
+    const std::string source=std::string("< ")+sources[CGame::GVar().m_bgmMode]+" >";
+    const bool stop=m_preview && !m_playFailed && m_selection==LastTrack;
+    for(int x:{PreviewX,SourceX}){
+        op::Box(x,ControlY,24,16,m_palette,Unselected);
+        locale::Print(x==PreviewX?"F4":"F5",x+4,op::ScreenY(ControlY),0,0,0,2);
+    }
+    if(stop) op::Box(PreviewX+32,ControlY+4,9,9,m_palette,Selected);
+    else for(int i=0;i<7;++i) op::Box(PreviewX+32+i,ControlY+2+i,1,13-2*i,m_palette,Selected);
+    if(m_preview && !m_playFailed)
+        locale::Print(std::to_string(LastTrack+1),PreviewX+50,op::ScreenY(ControlY),1,.8f,1);
+    locale::Print(source,SourceX+30,op::ScreenY(ControlY),1,1,1);
     if (m_playFailed) {
         const auto* rgb=m_palette.data()+CommentColor*3;
         locale::Print(locale::Text(u8"\u97f3\u4e50\u64ad\u653e\u5931\u8d25"),320,op::ScreenY(48),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);

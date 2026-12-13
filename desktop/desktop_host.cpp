@@ -19,6 +19,7 @@
 #include <cwchar>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <mutex>
 #include <map>
@@ -72,6 +73,27 @@ int g_win_rect[4] = {0,0,0,0};
 th04::PmdSynth g_synth(th04::AudioDriver::kSampleRate);
 th04::AudioDriver g_audio;
 bool g_audio_ready = false;
+struct AlbumPlayer {
+    std::vector<std::int16_t> pcm;
+    std::size_t position=0;
+    float volume=1;
+    bool playing=false;
+    int fadeLeft=0,fadeFrames=0;
+
+    void mix(std::int16_t* out,std::size_t frames) {
+        if(!playing || pcm.empty())return;
+        for(std::size_t i=0;i<frames;++i){
+            const float gain=.70f*volume*(fadeFrames?float(fadeLeft)/fadeFrames:1.f);
+            for(int channel=0;channel<2;++channel){
+                *out=static_cast<std::int16_t>(std::clamp(int(*out)+int(pcm[position++]*gain),-32768,32767));
+                ++out;
+            }
+            if(position==pcm.size())position=0;
+            if(fadeLeft && --fadeLeft==0){playing=false;break;}
+        }
+    }
+};
+AlbumPlayer g_album;
 
 std::filesystem::path g_asset_dir;
 bool g_explicit_asset_dir = false;
@@ -341,6 +363,7 @@ bool InitAudio() {
     if (g_audio_ready) return true;
     g_audio_ready = g_audio.init([](std::int16_t* out, std::size_t frames) {
         g_synth.render_stereo_i16(out, frames);
+        g_album.mix(out,frames);
     });
     if (!g_audio_ready) {
         std::cerr << "[th04-port] Audio device initialization failed: " << SDL_GetError() << "\n";
@@ -369,37 +392,58 @@ bool LoadEfcBank(const unsigned char* data, int size) {
     return true; // prepared destroys the old bank outside the audio lock.
 }
 
-bool LoadPmdSong(const unsigned char* data, int size) {
+bool AkyuAvailable() {
+    return std::filesystem::is_regular_file(resolve_asset_fs_path("akyu/01.pcm"));
+}
+
+bool LoadPmdSong(const unsigned char* data, int size, int album, float gain) {
     th04::PmdSynth prepared(th04::AudioDriver::kSampleRate);
     std::string error;
     if (!prepared.load_pmd(data, size > 0 ? static_cast<std::size_t>(size) : 0, &error)) {
         std::cerr << "[th04-port] load_pmd failed (" << size << " bytes): " << error << "\n";
         return false;
     }
+    AlbumPlayer next;
+    next.volume=gain;
+    if(album){
+        char file[32];
+        std::snprintf(file,sizeof(file),"akyu/%02d.pcm",album);
+        std::ifstream stream(resolve_asset_fs_path(file),std::ios::binary|std::ios::ate);
+        const auto bytes=stream.tellg();
+        if(bytes<=0 || std::streamoff(bytes)%4!=0)return false;
+        next.pcm.resize(std::size_t(bytes)/sizeof(std::int16_t));
+        stream.seekg(0);
+        if(!stream.read(reinterpret_cast<char*>(next.pcm.data()),bytes))return false;
+    }
     {
         std::lock_guard<std::mutex> lock(g_audio.mutex());
+        std::swap(next,g_album);
         g_synth.adopt_bgm(prepared);
+        g_synth.set_bgm_volume(album?0.f:gain);
     }
     return true;
 }
 
 void AudioPlay() noexcept {
     std::lock_guard<std::mutex> lock(g_audio.mutex());
+    g_album.playing=true;
     g_synth.set_paused(false);
 }
 
 void AudioPause() noexcept {
     std::lock_guard<std::mutex> lock(g_audio.mutex());
+    g_album.playing=false;
     g_synth.set_paused(true);
 }
 
 void AudioResume() noexcept {
-    std::lock_guard<std::mutex> lock(g_audio.mutex());
-    g_synth.set_paused(false);
+    AudioPlay();
 }
 
 void AudioStop() noexcept {
     std::lock_guard<std::mutex> lock(g_audio.mutex());
+    g_album.playing=false;
+    g_album.pcm.clear();
     g_synth.stop_bgm();
 }
 
@@ -411,13 +455,15 @@ int AudioMeasure() noexcept {
 
 void AudioSetVolume(float vol_0_1) noexcept {
     std::lock_guard<std::mutex> lock(g_audio.mutex());
-    g_synth.set_bgm_volume(std::clamp(vol_0_1, 0.0f, 1.0f));
+    g_album.volume=std::clamp(vol_0_1,0.f,1.f);
+    g_synth.set_bgm_volume(g_album.pcm.empty()?g_album.volume:0.f);
 }
 
 void AudioFadeOut(int speed) noexcept {
     if (speed <= 0 || speed > 255) return;
     std::lock_guard<std::mutex> lock(g_audio.mutex());
     g_synth.start_fadeout(4.7f / static_cast<float>(speed));
+    g_album.fadeFrames=g_album.fadeLeft=int(4.7f*th04::AudioDriver::kSampleRate/speed);
 }
 
 void AudioPlaySe(int id) noexcept {

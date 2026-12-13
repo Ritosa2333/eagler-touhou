@@ -27,6 +27,12 @@ You can also specify the game data directory at launch.
 
 Select or drop the game files onto the game page, then start the game. Your browser stores the files and your progress locally. Return using the same browser profile and address, including the port number. Clearing site data also removes your saves. See the [browser guide](docs/web.md) for details.
 
+### Optional Akyu soundtrack
+
+Run `node scripts/stage-akyu.mjs "<TH04 web/bgm/akyu directory>" --desktop` with the Vol. 1 manifest and 22 numbered Opus files. This verifies and stages the recordings under `artifacts/runtime/akyu`. The optional `--desktop` flag uses FFmpeg to prepare `build/GENSO/akyu` for Windows. Keep that folder alongside the game archives.
+
+Music Room: F5 or left/right switches between FM26, FM86 and Akyu (when installed); F4 previews or stops the selected track. The source is shared with Option → Sound.
+
 ### Controls
 
 | Key | Action |

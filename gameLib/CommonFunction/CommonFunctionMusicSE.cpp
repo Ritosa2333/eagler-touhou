@@ -45,7 +45,7 @@ bool CCommonFunctionMusicSE::LoadMusicToPMDFromDat(Cth5DatFile *pDatFile,char *m
 		{
 			return th5w::CPMDPlayer::LoadPMDData(
 				pDatFile->GetChildFileContentPointer(musicFileIdx),
-				pDatFile->GetChildFileLength(musicFileIdx));
+				pDatFile->GetChildFileLength(musicFileIdx),stem);
 		}
 	}
 	return false;
