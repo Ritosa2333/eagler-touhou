@@ -4,9 +4,12 @@ namespace th5w{
 
 #define SPARK_EFFECT_N_RECORD 96
 
+enum class SparkSource : unsigned char { Other, Graze, BossHit };
+
 typedef struct strSPARK_EFFECT{
 	unsigned char flag;
 	unsigned char age;
+	SparkSource source;
 	float curX,curY;
 	float lastX,lastY;
 	float velX,velY;
@@ -30,7 +33,7 @@ protected:
  int m_nativeRingOffset;
 
 public:
-	void AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode);
+	void AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode,SparkSource source=SparkSource::Other);
 	void Initialize();
 	void Step();
 	void Draw();

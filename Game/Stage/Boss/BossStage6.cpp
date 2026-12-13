@@ -482,7 +482,7 @@ void CBossStage6::StepCrosses()
 			const int diff = (vector::Angle(int(dy), int(dx)) - cross.angle) & 255;
 			cross.angle = (cross.angle + (diff < 128 ? 1 : -1)) & 255;
 		}
-		const int damage = m_pStage->m_pCharaBullet->GetDamage(cross.x, cross.y, 12 * P, 12 * P, false);
+		const int damage = m_pStage->m_pCharaBullet->HittestAndClear(cross.x, cross.y, 12 * P, 12 * P, CCharaBullet::Target::BossPart);
 		m_pStage->AddScore(damage);
 		cross.hit = damage != 0;
 		if (cross.hit) Sound(4);
@@ -680,7 +680,7 @@ void CBossStage6::Step()
 			if (m_curMode >= 0) {
 				Hit();
 				if (m_clone == 2) {
-					const int damage = m_pStage->m_pCharaBullet->GetDamage(m_cloneX, m_cloneY, 24 * P, 48 * P, false);
+					const int damage = m_pStage->m_pCharaBullet->HittestAndClear(m_cloneX, m_cloneY, 24 * P, 48 * P, CCharaBullet::Target::BossPart);
 					m_pStage->AddScore(damage);
 					m_cloneHit = damage != 0 && !practice::Enabled(practice::EnemyInvincible);
 					if (m_cloneHit) {

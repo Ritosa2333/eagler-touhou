@@ -208,7 +208,7 @@ void CBossStage4::StepOrbs()
 			if (orb.y >= Sp(368)) orb.active = false;
 		}
 		// Orbs intercept shots but have no HP. ReC98 th04_main.asm:26583,7235: shots_hittest scores damage.
-		const int orbHit = m_pStage->m_pCharaBullet->HittestAndClear(orb.x, orb.y, Sp(12), Sp(12), false);
+		const int orbHit = m_pStage->m_pCharaBullet->HittestAndClear(orb.x, orb.y, Sp(12), Sp(12), CCharaBullet::Target::BossPart);
 		m_pStage->AddScore(orbHit);
 		const float dx = player.GetCurX() - orb.x, dy = player.GetCurY() - orb.y;
 		m_pStage->m_collisionOverlay.Square(orb.x, orb.y, Sp(-12), Sp(12) - 1, &orb);
@@ -548,7 +548,7 @@ void CBossStage4::StepBits()
 		bit.y = m_curY + original::math::Y(bit.angle, bit.radius);
 		if (bit.radius >= Sp(64)) bit.outward = 0;
 		// ReC98 th04_main.asm:15083,7235: shots_hittest scores hit damage.
-		const int hit = m_pStage->m_pCharaBullet->HittestAndClear(bit.x, bit.y, Sp(12), Sp(12), false);
+		const int hit = m_pStage->m_pCharaBullet->HittestAndClear(bit.x, bit.y, Sp(12), Sp(12), CCharaBullet::Target::BossPart);
 		m_pStage->AddScore(hit);
 		const int damage = practice::Enabled(practice::EnemyInvincible) ? 0 : hit;
 		bit.hit = damage != 0;

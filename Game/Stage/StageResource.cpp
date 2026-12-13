@@ -1084,17 +1084,17 @@ void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float co
 			}
 }
 
-void CStageResource::DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY)
+void CStageResource::DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY,float opacity)
 {
 	pImage->Draw(gameCoordX/16-pImage->m_width/2+m_pStage->m_playAreaUpperLeftX,
-				 gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY);
+				 gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY,opacity);
 }
 void CStageResource::DrawStageObjectImageColorScaled(C2DImage *pImage,float gameCoordX,float gameCoordY,
-												   float colorR,float colorG,float colorB)
+												   float colorR,float colorG,float colorB,float opacity)
 {
 	pImage->DrawColorScaled(gameCoordX/16-pImage->m_width/2+m_pStage->m_playAreaUpperLeftX,
 							gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY,
-							colorR,colorG,colorB);
+							colorR,colorG,colorB,true,opacity);
 }
 int CStageResource::ResolveMapTileVRAMOffset(unsigned short imageVO)
 {

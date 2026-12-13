@@ -119,7 +119,7 @@ void CBossStage3::StepScythe()
 	}
 	if (!s.visible) return;
 	// ReC98 th04_main.asm:23319,7235: shots_hittest adds damage to score_delta.
-	const int shotDamage = m_pStage->m_pCharaBullet->HittestAndClear(s.x, s.y, 32 * P, 32 * P, false);
+	const int shotDamage = m_pStage->m_pCharaBullet->HittestAndClear(s.x, s.y, 32 * P, 32 * P, CCharaBullet::Target::BossPart);
 	m_pStage->AddScore(shotDamage);
 	s.x += original::math::X(s.angle, s.speed);
 	s.y += original::math::Y(s.angle, s.speed) - shotDamage / 2;

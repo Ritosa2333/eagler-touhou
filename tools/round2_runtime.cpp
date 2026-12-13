@@ -20,6 +20,7 @@ extern "C" void th05_key(int,int);
 #include "Game/Stage/Enemy/Enemy.h"
 #include "Game/Stage/PopupNumber/PopupNumber.h"
 #include "Game/Stage/CharaBullet/CharaBullet.h"
+#include "Game/Stage/SparkEffect/SparkEffect.h"
 #include "Game/Stage/Boss/BossStage3.h"
 #include "Game/Stage/FloatingText/FloatingText.h"
 #include "Game/Stage/Boss/BossStage4.h"
@@ -163,6 +164,42 @@ struct PracticeTests {
         puts("stage 4 pellet template and five fixed-speed amulet stacks verified");
     }
     auto& res=*real.m_pStageRes;
+    {
+        auto& sparks=*real.m_pSparkEffect;
+        auto& shots=*real.m_pCharaBullet;
+        const auto saved=v.m_options.reduceFlashes;
+        res.m_palette[36]=255;
+        res.m_palette[37]=res.m_palette[38]=0;
+        sparks.AddEffect(40*16,80*16,32,1,false,SparkSource::Graze);
+        sparks.AddEffect(80*16,80*16,64,1,false);
+        shots.m_originalHitCounter=0;
+        auto* shot=shots.Allocate(120*16,80*16,28,8);
+        shot->inHitSnapshot=true;
+        assert(shots.GetDamage(120*16,80*16,128,128,true)==8);
+        const auto check=[&](int x,bool translucent){
+            unsigned char pixels[8*8*4];
+            glReadPixels(real.m_playAreaUpperLeftX+x-4,480-real.m_playAreaUpperLeftY-84,8,8,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+            int count=0;
+            for(int i=0;i<8*8*4;i+=4)if(pixels[i]){
+                ++count;
+                assert(std::abs(int(pixels[i])-(translucent?128:255))<=1);
+                assert(std::abs(int(pixels[i+2])-(translucent?128:0))<=1);
+            }
+            assert(count>0);
+        };
+        for(bool reduced:{false,true}){
+            v.m_options.reduceFlashes=reduced;
+            web::graphics::BeginFrame();
+            glClearColor(0,0,1,1);glClear(GL_COLOR_BUFFER_BIT);
+            sparks.Draw();
+            web::graphics::Flush();
+            check(40,reduced);
+            check(80,false);
+            check(120,reduced);
+        }
+        v.m_options.reduceFlashes=saved;
+        puts("graze and boss sparks blend over blue, other sparks stay opaque");
+    }
     auto sprite=res.m_patternArray.LoadedImage(128);
     assert(sprite && !sprite->GetDataPointer() && !sprite->m_planeBits.empty());
     web::graphics::BeginFrame();

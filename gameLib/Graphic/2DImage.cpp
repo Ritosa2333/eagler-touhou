@@ -113,7 +113,7 @@ void C2DImage::Draw(float drawX,float drawY,float fadeInScale,float drawScale,
 }
 
 void C2DImage::DrawColorScaled(float drawX,float drawY,float colorScaleR,float colorScaleG,
-							   float colorScaleB,bool coordIsUpperLeft)
+							   float colorScaleB,bool coordIsUpperLeft,float opacity)
 {
 	if (m_texID==0)
 		return;
@@ -137,7 +137,7 @@ void C2DImage::DrawColorScaled(float drawX,float drawY,float colorScaleR,float c
 
 	glTexEnvf(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 
-	glColor4f(colorScaleR,colorScaleG,colorScaleB,1.0f);
+	glColor4f(colorScaleR,colorScaleG,colorScaleB,opacity);
 
 	glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
 	glEnable(GL_BLEND);

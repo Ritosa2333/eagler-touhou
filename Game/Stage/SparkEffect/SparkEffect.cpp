@@ -1,5 +1,6 @@
 #include ".\sparkeffect.h"
 #include "../Stage.h"
+#include "../../Game.h"
 #include <string.h>
 
 namespace th5w{
@@ -25,7 +26,7 @@ void CSparkEffect::Initialize()
 	m_clipYHigh=5952;
 }
 
-void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode)
+void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode,SparkSource source)
 {
 	if (origX<0||origX>384*16||origY<0||origY>368*16) return;
 	for (int i=0;i<nTrail;i++) {
@@ -34,6 +35,7 @@ void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,
 		if (p.flag) continue;
 		web::graphics::Forget(&p);
 		p.flag=1;p.age=0;p.curX=origX;p.curY=origY;
+		p.source=source;
 		const int angle=isExplode?((nTrail-i)*256/nTrail)&255:int(p.angle);
 		const int speed=int(baseSpeed)+(isExplode?0:(original::Random()&31));
 		p.velX=float(original::math::X(angle,speed));p.velY=float(original::math::Y(angle,speed));
@@ -80,8 +82,9 @@ void CSparkEffect::Draw()
 			web::graphics::Motion spark(&m_spark[i],m_spark[i].curX,m_spark[i].curY);
 			const float drawX = float(((int)m_spark[i].curX >> 4) * 16);
 			const float drawY = float(((int)m_spark[i].curY >> 4) * 16);
+			const float opacity=CGame::GVar().m_options.reduceFlashes && m_spark[i].source!=SparkSource::Other ? .5f : 1.f;
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgSpark[m_spark[i].age%8],
-													  drawX,drawY,color[0],color[1],color[2]);
+				drawX,drawY,color[0],color[1],color[2],opacity);
 		}
 }
 
