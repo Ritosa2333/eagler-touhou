@@ -1,4 +1,7 @@
 #include "Game.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include "RuntimeOptions.hpp"
 #include "BinaryReader.hpp"
 #ifdef TH12_NATIVE_THCRAP
@@ -104,7 +107,13 @@ bool Game::boot(){
     host::log("text fonts: %s",text.font_names().c_str());
     if(!audio.initialize(archive,exe))host::log("audio: %s",audio.error.c_str());
     practice_ui.initialize(gpu);
-    profile.load(paths.save);audio.set_volumes(profile.bgm_volume(),profile.se_volume());
+    profile.load(paths.save);
+#ifndef __EMSCRIPTEN__
+    auto music=profile.bgm_volume(),effects=profile.se_volume();
+    eagler::audio::launcherVolume.Load(music,effects);
+    profile.set_volumes(music,effects);
+#endif
+    audio.set_volumes(profile.bgm_volume(),profile.se_volume());
     music_tracks=prepared_music_comments();
     std::vector<u8> comments;
     if(music_tracks.empty()&&archive.read("musiccmt.txt",comments))music_tracks=parse_music_comments(comments);
@@ -582,7 +591,11 @@ void Game::actions(){
         case MenuAction::SaveExit:audio.stop_music();complete_run(false,true);break;
         case MenuAction::Settings:{
             const auto& st=menus->settings;profile.set_volumes(st.bgm_volume,st.se_volume);profile.set_joy_buttons(st.joy_buttons);
-            audio.set_volumes(st.bgm_volume,st.se_volume);profile.save();break;}
+            audio.set_volumes(st.bgm_volume,st.se_volume);
+#ifndef __EMSCRIPTEN__
+            eagler::audio::launcherVolume.Commit(st.bgm_volume,st.se_volume);
+#endif
+            profile.save();break;}
         }
     }
 }
