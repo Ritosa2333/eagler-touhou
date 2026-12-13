@@ -51,11 +51,23 @@ public:
 #endif
     }
 
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+    template<void (*Apply)(int, int, bool)>
+    static void BindTouch();
+#endif
+
     void Commit(int music, int effects) {
 #ifdef EAGLER_NATIVE_TOUCH
         touch::SetVolumes(music, effects);
 #endif
 #ifndef __ANDROID__
+        Publish(music, effects);
+#endif
+    }
+
+#ifndef __ANDROID__
+private:
+    void Publish(int music, int effects) {
         if (music == music_ && effects == effects_) return;
         if (!initialMusic_ || !initialEffects_ || !scope_ || *scope_ > 1) return;
         // Publish both channels together, even on a change back to the initial value.
@@ -73,8 +85,24 @@ public:
         }
         music_ = music;
         effects_ = effects;
-#endif
     }
+#endif
 };
 inline LauncherVolume launcherVolume;
+
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+template<void (*Apply)(int, int, bool)>
+void LauncherVolume::BindTouch() {
+    // Bind after Configure. Initial placement and volume are not user edits.
+    int music, effects;
+    if (!touch::GetVolumes(music, effects)) return;
+    launcherVolume.Load(music, effects);
+    touch::SetVolumes(music, effects);
+    touch::SetCallbacks([](int m, int s, bool) {
+        Apply(m, s, true);
+        // The panel already holds this value. Do not notify it a second time.
+        launcherVolume.Publish(m, s);
+    }, [](int m, int s) { Apply(m, s, false); }, nullptr);
+}
+#endif
 }
