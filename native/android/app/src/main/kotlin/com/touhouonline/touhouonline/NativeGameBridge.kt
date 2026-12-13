@@ -266,11 +266,18 @@ class NativeGameBridge(
         val stamp = activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime.toString()
         val marker = File(root, "fonts-version")
         val cp932 = File(root, "fonts/cp932.bin")
-        if (marker.isFile && marker.readText() == stamp && cp932.isFile) return
-        for ((asset, target) in listOf("msgothic.ttc" to "fonts/msgothic.ttc", "unifont.otf" to "unifont.otf", "blend.bin" to "fonts/blend.bin", "codepages.bin" to "fonts/codepages.bin")) {
+        val codepages = File(root, "fonts/codepages.bin")
+        val tableBytes = 65536 * 2
+        if (marker.isFile && marker.readText() == stamp &&
+            cp932.length() == tableBytes.toLong() && codepages.length() == 2L * tableBytes) return
+        for ((asset, target) in listOf("msgothic.ttc" to "fonts/msgothic.ttc", "unifont.otf" to "unifont.otf", "blend.bin" to "fonts/blend.bin")) {
             write(File(root, target), activity.assets.open(asset).use { it.readBytes() })
         }
-        write(cp932, activity.assets.open("cp932.bin").use { it.readBytes() })
+        // The shared table contains CP932 then CP936. th09 also reads CP932 separately.
+        val tables = activity.assets.open("codepages.bin").use { it.readBytes() }
+        require(tables.size == 2 * tableBytes) { "Invalid codepages.bin" }
+        write(codepages, tables)
+        write(cp932, tables.copyOf(tableBytes))
         val loader = FlutterInjector.instance().flutterLoader()
         for (language in listOf("sc", "jp")) for (weight in listOf(600,700)) {
             val key = loader.getLookupKeyForAsset("assets/fonts/touch-$language-$weight.ttf")

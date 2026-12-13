@@ -102,6 +102,12 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
             if runtime not in catalog:
                 raise ValueError(f"Runtime absent from Android catalog: {runtime}")
         check_launch_options(archive, catalog, runtime_names)
+        if require_shared_fonts:
+            if archive.getinfo("assets/codepages.bin").file_size != 2 * 65536 * 2:
+                raise ValueError("Expected CP932 and CP936 in codepages.bin")
+            for font in ("msgothic.ttc", "unifont.otf", "blend.bin"):
+                if not archive.getinfo(f"assets/{font}").file_size:
+                    raise ValueError(f"Empty font asset: {font}")
         for abi in abis:
             prefix = f"lib/{abi}/"
             entries = [entry for entry in archive.infolist()
