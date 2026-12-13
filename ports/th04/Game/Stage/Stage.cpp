@@ -1405,7 +1405,7 @@ bool CStage::CanAutoShoot(float x,float y) const
 void CStage::AwardLife(int seat)
 {
 	if (Alive(seat)) {
-		if (Lives(seat)<6 || m_playerCount==1) ++Lives(seat);
+		++Lives(seat);
 		return;
 	}
 	auto* p=Player(seat);
@@ -1429,9 +1429,8 @@ void CStage::TeamLife()
 void CStage::TeamBomb()
 {
 	if (Challenge()) return;
-	if (m_playerCount==1) { ++m_nCurBomb; return; }
 	for (int i=0; i<m_playerCount; ++i)
-		if (Alive(i)) Bombs(i)=std::min(5,Bombs(i)+1);
+		if (Alive(i)) ++Bombs(i);
 }
 
 bool CStage::CollectPower(int seat,bool large,float x,float y)
@@ -1470,8 +1469,8 @@ void CStage::StepRescue()
 		float best=48*16*48*16;
 		for (int j=0; j<m_playerCount; ++j) {
 			if (i==j || Player(j)->m_nextLifeComeTimeLeft) continue;
-			const int donor=Alive(i)?i:j, recipient=Alive(i)?j:i;
-			if (Lives(donor)<=1 || Lives(recipient)>=6 || !Targetable(donor)) continue;
+			const int donor=Alive(i)?i:j;
+			if (Lives(donor)<=1 || !Targetable(donor)) continue;
 			const float dx=s.player->m_curX-Player(j)->m_curX;
 			const float dy=s.player->m_curY-Player(j)->m_curY;
 			if (dx*dx+dy*dy<best) { best=dx*dx+dy*dy; target=j; }

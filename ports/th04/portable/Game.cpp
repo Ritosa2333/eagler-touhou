@@ -124,8 +124,8 @@ EMSCRIPTEN_KEEPALIVE void th04_local_players(int count) {
 	th5w::CStage::localPlayers=count;
 }
 EMSCRIPTEN_KEEPALIVE void th04_coop_rules(int spares,int bombs,int challenge) {
-	th5w::CStage::initialSpares=std::clamp(spares,0,5);
-	th5w::CStage::initialBombs=std::clamp(bombs,0,3);
+	th5w::CStage::initialSpares=std::max(spares,0);
+	th5w::CStage::initialBombs=std::max(bombs,0);
 	th5w::CStage::challenge=challenge!=0;
 }
 EMSCRIPTEN_KEEPALIVE void th04_view(int seat,int split) {
