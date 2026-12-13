@@ -871,7 +871,7 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "15.5", title: "東方憑依華", subtitle: "Antinomy of Common Flowers", cardArtwork: "th155-card.svg",
         storage: Object.freeze({saveRoot:"/savesth155",scoreFile:"score.dat",configFiles:Object.freeze(["system.dat","config.ini"])}),
         runtime: "./runtime/th155/th155.html", inputProfile: "fighting", runtimeFileLayout: "directory", runtimeFileTree: true,
-        runtimeAssets: Object.freeze(["th155.html","manifest.json","managed.mjs","player.mjs","game-worker.mjs","archive.mjs","stored-zip.mjs","fonts.mjs","input.mjs","retail.mjs","texture.mjs","session.mjs","storage.mjs","audio.mjs","layout.gz","th155.mjs","th155.wasm","msgothic.ttc","Umefont.LICENSE.html"]),
+        runtimeAssets: Object.freeze(["th155.html","manifest.json","managed.mjs","language.mjs","player.mjs","game-worker.mjs","archive.mjs","stored-zip.mjs","fonts.mjs","input.mjs","retail.mjs","texture.mjs","session.mjs","storage.mjs","audio.mjs","layout.gz","th155.mjs","th155.wasm","msgothic.ttc","Umefont.LICENSE.html"]),
         touchMovementModes: Object.freeze(["joystick","joystick-free"]),
         touchActions: Object.freeze({
             fire: Object.freeze({label:"A",descriptionKey:"touch.fighting.light",bit:1,code:"KeyZ",key:"z",keyCode:90}),
@@ -887,7 +887,7 @@ export const PRODUCT_GAMES = Object.freeze({
         musicRuntime: Object.freeze({localOggConfigureMode:"runtime-selection",embeddedOgg:true}),
         support: Object.freeze({highRefreshRate:false}),
         replay: Object.freeze({prefix:"th155",extensions:Object.freeze(["rep"]),naming:"filename"}),
-        features: Object.freeze({thprac:false,languages:false,focusHitbox:false}),
+        features: Object.freeze({thprac:false,languages:true,focusHitbox:false}),
     }),
     th16: Object.freeze({
         testOnly: true,

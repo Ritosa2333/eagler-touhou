@@ -217,7 +217,8 @@ export function createMetadataService(options: MetadataServiceOptions) {
     const builtinLanguages='builtinLanguages' in product?product.builtinLanguages:[];
     const importServer = productRequiresImport(gameId);
     // A product with a fixed import catalog mounts its own game language.
-    const importLanguages = importServer && 'localLanguageOptions' in product ? product.localLanguageOptions : null;
+    // Retail ZIP imports can also use independently cached static translations.
+    const importLanguages = importServer && !('localArchive' in product.package) && 'localLanguageOptions' in product ? product.localLanguageOptions : null;
     const installedEditions = gameId === 'th128' ? th128InstalledEditions(generation) : [];
     const hasTh128OnlinePackage = gameId === 'th128' && !requiresLocalGameData(snapshot, gameId);
     const publishedLocales = hasTh128OnlinePackage ? snapshot.releaseCatalog?.games.th128?.locales : undefined;

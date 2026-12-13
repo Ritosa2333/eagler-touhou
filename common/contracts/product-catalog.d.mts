@@ -1022,7 +1022,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicRuntime:Readonly<{localOggConfigureMode:"runtime-selection";embeddedOgg:true}>;
         support:Readonly<{highRefreshRate:false}>;
         replay:Readonly<{prefix:"th155";extensions:readonly string[];naming:"filename"}>;
-        features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
+        features:Readonly<{thprac:false;languages:true;focusHitbox:false}>;
     }>;
     th16: Readonly<{
         testOnly: true; buildOptIn: true;

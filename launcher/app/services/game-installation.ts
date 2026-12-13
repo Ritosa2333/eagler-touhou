@@ -83,7 +83,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const edition = editions?.[entry.id as keyof typeof editions];
         const ready = !!entry.packageObjectId || cached?.ok===true || !!edition && await cachedTh128Edition(languageCache, entry.id, edition, baseUrl);
         return {id:entry.id,title:entry.title||entry.id,ready,bytes:source?.bytes,
-          downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || host?.shared.resourceMode!=='import' && !!source};
+          downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || !!source && (host?.shared.resourceMode!=='import' || 'localArchive' in PRODUCT_GAMES[game].package)};
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
@@ -245,6 +245,11 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     if (localMusic && !localMusic.getSnapshot().done) await waitWithAbort(localMusic.done,signal);
     checkPreparationAbort(signal);
     const installed=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
+    if (installed && 'localArchive' in product.package && job.languages?.length) {
+      options.onRequiredReady?.();
+      await prepareLanguages(job,installed,signal,packageFetch);
+      return;
+    }
     if(installed)await acquisition.reuseSharedFonts?.(installed,required,signal);
     const language=job.languages?.[0] ?? (game==='th128' && installed ? th128MountedLanguage(installed) : undefined) ?? 'ja';
     const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language,signal,

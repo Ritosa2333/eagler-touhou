@@ -28,3 +28,14 @@ node node_modules/@react-router/dev/bin.cjs dev --host 127.0.0.1 --port 5185 --s
 - 共享安装服务写入单个本地数据对象。顺序为 th155.pak 然后 th155b.pak，合计 1,146,031,631 字节。运行时按固定版本的边界拆成两个 Blob 视图。大 Blob 使用分块 SHA-256。取消、错误包或重试应保留已安装的版本。
 - 从共享入口验收单 ZIP 导入、取消再试、重复导入、开始游戏、键盘菜单和对战、设置中退出游戏、文件管理下的 score.dat 与 system.dat、再次启动。浏览器必须支持 WebAssembly SIMD、WebGL 2 与 S3TC。
 - 当前只验证本地测试入口。正式发布、联机和真实设备兼容性不在本次验收范围。
+
+## 独立简中包
+
+在 TH155 工程按 th155_native/web/README.md 生成 build/web/th155-zh-hans.zip，放在 managed 旁边，再启动 preview-th155.mjs。没有 ZIP 时仍可按原版启动。预览服务只在启动时读取包和计算 SHA-256，更新包后需要重启该服务并刷新主站。
+
+1. 通过共享安装界面导入玩家自己的 th155.zip。默认保留原版。
+2. 在「文件管理 → 游戏资源管理」勾选「中文（简体）」并点「下载」。勾选的是可选包。「导入」仍只接受游戏本体。
+3. 下载成功后由共享队列更新偏好。「游戏设置 → 游戏语言」可切换简体中文或日本語(原版)，下次启动生效。缓存按 SHA-256 区分，复用时无需重新下载语言包。
+4. 中断下载应保留原有选择与游戏数据。重试后核对 configure 的 language 和 runtimePack，以及选人图和剧情。可屏蔽 /thcrap/ 后重启，检查缓存命中。单独验证语言包缓存并不代表整个站点可离线访问。
+
+测试站需同步 runtimeAssets、/thcrap/th155/lang_zh-hans.zip 和 site-manifest 的 languageOptions 与 languages。版本为 th155-1.21b-zh-1，文件大小和 SHA-256 按实际 ZIP 生成，参考 scripts/preview-th155.mjs。游戏仍为 gameDataImportOnly。保留包内译者署名、许可和字体授权，公开部署前核对汉化图的使用范围。不要上传游戏、上游缓存或字体构建目录。
