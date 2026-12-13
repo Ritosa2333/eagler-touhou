@@ -504,7 +504,7 @@ bool Renderer::commit(){if(!pending)return false;flush_raster();auto s=resolve(o
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
  glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
  glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,
-     GL_COLOR_BUFFER_BIT,GL_NEAREST);
+     GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
  drawState=DrawStateCache{};
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
