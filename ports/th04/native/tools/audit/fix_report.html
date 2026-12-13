@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TH04 · 逐项修复复测</title>
+<style>
+*{box-sizing:border-box}body{margin:32px auto 68px;padding:0 4%;max-width:1560px;background:#10161f;color:#f1f5fa;font:15px/1.65 system-ui;font-variant-numeric:tabular-nums}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}h1{font-size:26px}h2{font-size:21px}p,th,figcaption{color:#b2c3d7}section{overflow:auto;margin:18px 0 22px}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap}td,th{padding:7px 14px;border-bottom:1px solid #2a3543}td:first-child,th:first-child{text-align:left}tr.active{background:#263648}tbody tr:hover{background:#1d2b3b;cursor:pointer}
+button,select{border:1px solid #496175;color:#edf6ff;font:inherit;background:#182537;padding:4px 12px;border-radius:5px;cursor:pointer}td button{border:none;background:transparent;padding:0;color:#94cfff}.gain{color:#37d5af}.loss{color:#ff7762}b{color:#dae5f2}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}img{width:100%;display:block;aspect-ratio:4/3;image-rendering:pixelated;cursor:zoom-in;background:black}figcaption{padding:4px 0}#sample{margin:8px 0}dialog{width:min(94vw,1180px);padding:0;border:none}dialog::backdrop{background:#000c}dialog img{cursor:zoom-out}
+@media(max-width:700px){body{margin-top:18px}main{grid-template-columns:1fr}td,th{padding:6px 9px}}
+</style>
+<header><h1>TH04　逐项修复复测</h1><b>六面 / Extra　·　640 × 400　·　每通道 4 位</b></header>
+<p>点选一行查看实录。每项与上一版比较，总计行直接与全部修复前比较。计数跨帧累计，同一位置在不同帧分别计算。</p>
+<section><table><thead><tr><th>修复项</th><th>修复前差异</th><th>消除</th><th>新增</th><th>修复后差异</th><th>有新增的帧</th><th>逻辑记录</th></tr></thead><tbody id="rows"></tbody></table></section>
+<nav><h2 id="title"></h2><label>实录样本　<select id="samples"></select></label></nav>
+<p id="note"></p><p id="sample"></p>
+<main id="grid"></main><dialog id="zoom"><img alt="放大预览"></dialog>
+<p>图像按 4:3 显示。点击图片放大。灰色表示仍有差异，包括之前和现在都未对齐而颜色发生变化的像素。逐帧数值保存在各次复测目录的 visual.json。</p>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('zh-CN');
+let active;
+function frame(){
+ const r=active.samples[+$('samples').value];
+ $('sample').innerHTML='<b>#'+r.frame+'</b>　差异 '+fmt(r.previous)+' → '+fmt(r.rgb4)+'　<span class="gain">消除 '+fmt(r.fixed)+'</span>　<span class="loss">新增 '+fmt(r.new)+'</span>';
+ $('grid').textContent='';
+ ['原版 · DOSBox-X','Windows · 修复前','Windows · 修复后','差异变化　<span class="gain">消除</span> / <span class="loss">新增</span> / 仍有差异'].forEach((s,i)=>{
+  const el=document.createElement('figure');el.innerHTML='<figcaption>'+s+'</figcaption>';
+  const img=new Image();img.alt=el.textContent;img.src=r.images[i];img.onclick=()=>{$('zoom').firstChild.src=img.src;$('zoom').showModal()};el.append(img);$('grid').append(el)
+ });
+}
+function select(i){
+ active=data[i];$('title').textContent=active.title;$('note').textContent=active.note;
+ [...$('rows').children].forEach((r,j)=>r.classList.toggle('active',j===i));
+ $('samples').replaceChildren(...active.samples.map((s,j)=>new Option('#'+s.frame+(s.new&&s.frame===active.peak_new?' · 新增最多':''),j)));frame()
+}
+data.forEach((r,i)=>{
+ const row=$('rows').insertRow(),btn=document.createElement('button');btn.textContent=r.title;row.insertCell().append(btn);
+ [r.previous,r.fixed,r.new,r.rgb4,r.regressed_frames].forEach((n,j)=>{const cell=row.insertCell();cell.textContent=fmt(n);cell.className=j===1?'gain':j===2&&n?'loss':''});
+ row.insertCell().textContent=r.logic_identical?'逐字节一致':'映射值一致';row.onclick=()=>select(i)
+});
+$('samples').onchange=frame;$('zoom').onclick=()=>$('zoom').close();select(0);
+</script></html>
