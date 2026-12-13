@@ -49,7 +49,8 @@ try {
   assert.equal(first.room.seats[0].runtimeGeneration,A);
   for(const runtimeGeneration of [undefined,B,'invalid']) {
     const payload={type:'set-ready',ready:true,...(runtimeGeneration===undefined?{}:{runtimeGeneration})};
-    await send(guest,payload,m=>m.code==='runtime-version');
+    const denied=await send(guest,payload,m=>m.code==='runtime-version');
+    assert.match(denied.error,/行为协议/);
   }
   await send(host,{type:'start'},m=>m.code==='runtime-version');
   assert.equal(host.messages.some(m=>m.type==='start'),false);
@@ -62,8 +63,8 @@ try {
   const hostPlay=connect({...params,runtimeGeneration:A});await once(hostPlay.socket,'open');
   const guestPlay=connect({...params,player:'1',member:'guest_member_123',runtimeGeneration:A});await once(guestPlay.socket,'open');
   const bytes=Buffer.from([1,2,3,4]),received=guestPlay.wait(Buffer.isBuffer);hostPlay.socket.send(bytes);
-  assert.deepEqual(await received,bytes,'same-generation gameplay keeps its existing transport');
-  console.log('Relay Runtime agreement: mixed/missing/malformed versions blocked; matching start and transport PASS');
+  assert.deepEqual(await received,bytes,'matching gameplay protocols allow data transfer');
+  console.log('Relay Runtime agreement: different/missing/malformed protocol identities blocked; matching start and transport PASS');
 } finally {
   for(const socket of sockets)if(socket.readyState<2)socket.terminate();
   if(relay.exitCode===null){const ended=once(relay,'exit');relay.kill();await ended;}

@@ -2897,8 +2897,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       return;
     }
     if (message.type === 'set-ready') {
-      // Versioned clients opt this room into exact immutable-program agreement.
-      // An old client with no identity cannot join a versioned start.
+      // runtimeGeneration identifies gameplay compatibility across verified builds.
+      // Once declared, every ready player must supply the same protocol identity.
       const generation = message.runtimeGeneration;
       const versioned = generation !== undefined || room.lobby.seats.some(entry => entry?.runtimeGeneration);
       if (message.ready && versioned &&
@@ -2906,7 +2906,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
            room.lobby.seats.some(entry => entry && entry !== occupant && entry.ready && entry.runtimeGeneration !== generation))) {
         occupant.ready = false;
         occupant.readyVersion = 0;
-        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'无法确认联机行为协议一致，请各方检查游戏运行包后重新准备。'});
         sendLobby(socket, {type:'state', room:lobbySnapshot(room)});
         broadcastLobby(room);
         return;
@@ -3125,7 +3125,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const activeSeats = room.lobby.seats.slice(0, room.lobby.playerCount);
       const runtimeGeneration = activeSeats.find(entry => entry?.runtimeGeneration)?.runtimeGeneration;
       if (runtimeGeneration && activeSeats.some(entry => entry?.runtimeGeneration !== runtimeGeneration)) {
-        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'无法确认联机行为协议一致，请各方检查游戏运行包后重新准备。'});
         return;
       }
       if (
