@@ -238,7 +238,10 @@ void CTitleScreen::Draw()
     if (m_background) {
         if (m_introFrame != m_lastPaletteFrame) {
             op::Palette colors = m_palette;
-            if (m_introFrame < PaletteFadeFrames) {
+            if (m_introFrame < PaletteFadeFrames && CGame::GVar().m_options.reduceFlashes) {
+                const int level = m_introFrame + 1;
+                for (auto& channel : colors) channel = static_cast<unsigned char>(int(channel) * level / PaletteFadeFrames);
+            } else if (m_introFrame < PaletteFadeFrames) {
                 colors.fill(255);
                 if (m_introFrame >= 0) {
                     const int black = 240 - 16 * (std::min)(m_introFrame, 14);

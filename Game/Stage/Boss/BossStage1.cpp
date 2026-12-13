@@ -605,8 +605,11 @@ void CBossStage1::DrawBoss()
 			const float y = float(m_pStage->m_playAreaUpperLeftY - 16 +
 				(int(m_curY) >> 4) - (m_curPhase < 2 ? 8 : m_curPhase < 0xfe ? 24 : 16));
 			if (m_bHitThisFrame && m_curPhase >= 2 && m_curPhase < 0xfe) {
-				const auto* rgb = m_pStage->m_pStageRes->m_palette + 45;
-				image->DrawColorMask(x,y,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+				if (CGame::GVar().m_options.reduceFlashes) image->DrawColorScaled(x,y,1.f,.82f,.82f);
+				else {
+					const auto* rgb = m_pStage->m_pStageRes->m_palette + 45;
+					image->DrawColorMask(x,y,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+				}
 			} else if (m_curPhase == 0xfe) {
 				// th04_main.asm:7955-7963 super_large_put doubles the
 				// 32px enemy-kill cel at the same top-left anchor.

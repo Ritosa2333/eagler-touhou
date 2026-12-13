@@ -912,7 +912,8 @@ void CBossStage6::DrawBoss()
 		const auto draw = [&](float x, float y, bool flash) {
 			for (int i = 0; i < 2; ++i) {
 				const float left = x + (i ? 32 : -16) * P, top = y - 32 * P;
-				if (!flash) th04boss::PutPattern(res, m_curImage + i, left, top);
+				if (!flash || CGame::GVar().m_options.reduceFlashes)
+					th04boss::PutPattern(res, m_curImage + i, left, top, flash);
 				else if (auto* img = res.m_patternArray.LoadedImage(m_curImage + i))
 					res.DrawStageObjectImagePlaneOR(img, left + (img->m_width / 2 - 32) * P, top + (img->m_height / 2 - 16) * P, 0x02);
 			}
@@ -955,7 +956,7 @@ void CBossStage6::DrawPostLaserForeground()
 		const auto* fill = res.m_palette + 2 * 3;
 		res.DrawCircle(c.x * P, c.y * P, c.radius * P, fill[0] / 255.f, fill[1] / 255.f, fill[2] / 255.f, true);
 		if (c.state == SafetyCircle::Shrink) {
-			const auto* rgb = res.m_palette + c.color * 3;
+			const auto* rgb = res.m_palette + (CGame::GVar().m_options.reduceFlashes ? 9 : c.color) * 3;
 			res.DrawCircle(c.x * P, c.y * P, (c.radius + c.ring) * P, rgb[0] / 255.f, rgb[1] / 255.f, rgb[2] / 255.f, false);
 		}
 	}

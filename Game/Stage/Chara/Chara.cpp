@@ -418,7 +418,9 @@ void CChara::Draw()
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
 		web::graphics::Motion player(this,m_curX,m_curY);
 		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
-		if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
+		if (m_invulnerableTimeLeft && CGame::GVar().m_options.reduceFlashes)
+			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(GetStagePattern(imgIdx),drawX,drawY,.60f,.85f,1.f);
+		else if (m_invulnerableTimeLeft==0||m_pStage->m_curFrame%4!=0)
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
 		else
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),drawX,drawY);
@@ -662,9 +664,13 @@ void CChara::DrawBomb()
 		res.DrawPlayAreaMask(res.m_pCharaBombBB->GetMaskPtr(cel),rgb[0],rgb[1],rgb[2]);
 	} else if (frame<176) {
 		const auto backing=color(marisa?1:15);
-		res.ClearPlayArea(backing[0],backing[1],backing[2]);
-		if (auto* backdrop=res.m_spriteArray.LoadedImage(0))
-			backdrop->Draw(float(stage.m_playAreaUpperLeftX),float(stage.m_playAreaUpperLeftY+40),1,1,false);
+		const float level=CGame::GVar().m_options.reduceFlashes ? .55f : 1.f;
+		res.ClearPlayArea(backing[0]*level,backing[1]*level,backing[2]*level);
+		if (auto* backdrop=res.m_spriteArray.LoadedImage(0)) {
+			const float x=float(stage.m_playAreaUpperLeftX),y=float(stage.m_playAreaUpperLeftY+40);
+			if (level<1.f) backdrop->DrawColorScaled(x,y,level,level,level);
+			else backdrop->Draw(x,y,1,1,false);
+		}
 		const auto tint=color(marisa?8:14);
 		if (auto* sprite=res.m_patternArray.LoadedImage(120)) {
 			for (const auto& star:m_bombStars) {

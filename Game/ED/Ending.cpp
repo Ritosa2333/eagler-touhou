@@ -845,7 +845,7 @@ void CEnding::Draw()
 		glMatrixMode(GL_MODELVIEW);
 		glPopAttrib();
 	}
-	CCommonFunctionGraphic::ScreenFade(float(m_tone));
+	CCommonFunctionGraphic::ScreenFade(float(CGame::GVar().m_options.reduceFlashes ? std::min(100,m_tone) : m_tone));
 }
 
 }

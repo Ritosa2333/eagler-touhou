@@ -1068,6 +1068,11 @@ void CStageResource::DrawRectangle(float gameCoordX,float gameCoordY,float width
 void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float colorG,float colorB)
 {
 	if (!pMask) return;
+	if (CGame::GVar().m_options.reduceFlashes) {
+		colorR*=0.35f;
+		colorG*=0.35f;
+		colorB*=0.35f;
+	}
 	for (int i=0;i<23;i++)
 		for (int j=0;j<24;j++)
 			if ((pMask[i*4+j/8]&(1<<(7-j%8)))!=0)
@@ -1171,6 +1176,10 @@ void CStageResource::SetGlobalPalette0(unsigned char r,unsigned char g,unsigned 
 
 void CStageResource::DrawStageObjectImageWhiteMask(C2DImage *pImage,float gameCoordX,float gameCoordY)
 {
+	if (CGame::GVar().m_options.reduceFlashes) {
+		DrawStageObjectImageColorScaled(pImage,gameCoordX,gameCoordY,1.f,.82f,.82f);
+		return;
+	}
 	pImage->DrawColorMask(gameCoordX/16-pImage->m_width/2+m_pStage->m_playAreaUpperLeftX,
 						  gameCoordY/16-pImage->m_height/2+m_pStage->m_playAreaUpperLeftY,
 						  m_palette[45]/255.0f,m_palette[46]/255.0f,m_palette[47]/255.0f);

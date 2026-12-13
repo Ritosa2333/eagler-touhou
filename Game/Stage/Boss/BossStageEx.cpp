@@ -888,7 +888,8 @@ void CBossStageEx::DrawCel(int pat,float left,float top,bool wave,bool flash,flo
 	auto* image=m_pStage->m_pStageRes->m_patternArray.LoadedImage(pat);
 	if (!image) return;
 	if (!wave) {
-		if (flash) image->DrawWhiteMask(left,top);
+		if (flash && CGame::GVar().m_options.reduceFlashes) image->DrawColorScaled(left,top,1.f,.82f,.82f);
+		else if (flash) image->DrawWhiteMask(left,top);
 		else if (scale==1) image->Draw(left,top);
 		else image->Draw(left,top+(scale-1)*image->m_height,1,scale);
 		return;
@@ -967,7 +968,7 @@ void CBossStageEx::DrawPostLaserForeground()
 	// before enemies/shots/player, using signed integer pixel X (x / 16).
 	if (!m_gengetsu || m_curPhase!=5 || m_curMode!=1 || m_curPhaseFrame<32 || m_curPhaseFrame>=96) return;
 	auto& res=*m_pStage->m_pStageRes;
-	const auto* rgb=res.m_palette+((m_pStage->GetCurFrameCount()&1)?9:15)*3;
+	const auto* rgb=res.m_palette+((CGame::GVar().m_options.reduceFlashes || (m_pStage->GetCurFrameCount()&1))?9:15)*3;
 	for (float x : m_columns)
 		res.DrawWarningColumn(int(x)/16,0,rgb);
 }

@@ -1514,7 +1514,8 @@ void CStage::Draw()
 	CCommonFunctionGraphic::DrawRectangle((float)m_playAreaUpperLeftX+384,0,639,479,0,0,0);
 	// Boss explosions use the same global GVRAM palette as bombs.
 	const int displayTone=allClearFront ? 60 : dialogFront ? 100 : int(m_curScrFade);
-	const int bombTone=std::max(100,displayTone);
+	// Leave script timing and recorded state intact. Only suppress the white DAC boost.
+	const int bombTone=CGame::GVar().m_options.reduceFlashes ? 100 : std::max(100,displayTone);
 	if (displayTone<100)
 		web::graphics::FramebufferEffect([this,displayTone] { PlayAreaFade(float(displayTone)); });
 	// TRAM is not affected by the hardware palette (ReC98 th04_main.asm:420-423).

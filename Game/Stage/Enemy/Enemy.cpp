@@ -752,6 +752,8 @@ void CEnemy::Draw() const
 		auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(enemy.image);
 		if (!enemy.flash)
 			image->Draw(left,top);
+		else if (CGame::GVar().m_options.reduceFlashes)
+			image->DrawColorScaled(left,top,1.f,.82f,.82f);
 		else
 		{
 			// PLANE_PUT or GC_BRGI selects the current palette entry 15.
