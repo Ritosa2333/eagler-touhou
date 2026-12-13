@@ -37,7 +37,9 @@ void GraphicsDevice::release_startup_branding(){
 bool GraphicsDevice::initialize(){
     using namespace touhou::graphics;
     for(u32 id:{screen,depth}){textures[id].renderScale=render_scale;auto& image=textures[id].image;image.width=640;image.height=480;image.pitch=640*(id==screen?4:2);image.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;if(id==screen)image.pixels.resize(image.pitch*image.height);}
+#ifndef EAGLER_WEB_ROOM_HUD
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
+#endif
     if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
 }
 bool GraphicsDevice::preload(AnmResource& file,bool low_color,const AnmResource* atlas){

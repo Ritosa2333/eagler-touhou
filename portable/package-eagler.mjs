@@ -1,3 +1,4 @@
+import {roomHudFiles,roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 // Freeze code and the small encoding map. Font files are shared Host content.
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
@@ -21,7 +22,9 @@ if(hash(wasm)!==build.sha256)throw Error('Wasm build identity mismatch');
 for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
  if(/^(?:application_|th15_probe|sdl_test_|th15_spectator_lab_|audit_|presentation_lab_)/.test(name))throw Error('Diagnostic export in production: '+name);
 const fontNames=['cp932.bin'];
-const names=['crash-code-identities.json','runtime-crash-reporter.js','th15.html','manifest.json','startup-branding.mjs','shell.mjs','save-sync.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th15.mjs','th15.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
+const commonRoot=resolve(process.env.EAGLER_COMMON_NETPLAY_ROOT||resolve(root,'../../common'));
+const hudFiles=multiplayer?roomHudFiles(commonRoot):new Map();
+const names=[...hudFiles.keys(),'crash-code-identities.json','runtime-crash-reporter.js','th15.html','manifest.json','startup-branding.mjs','shell.mjs','save-sync.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th15.mjs','th15.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
 if(multiplayer)names.push('multiplayer.mjs','adonis-calibration.mjs');
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
@@ -33,12 +36,13 @@ put('runtime-crash-reporter.js',readFileSync(resolve(process.env.EAGLER_COMMON_R
 put('th15.html',readFileSync(resolve(shellRoot,'managed.html'),'utf8').replace('<head>','<head><script src="runtime-crash-reporter.js"></script><meta name="eagler-data-provider" content="retail-memory">').replace('src="managed.mjs"','src="shell.mjs"'));
 const version='1.0.3-eagler-'+build.sha256.slice(0,12);
 const marker="/*TH15_BUILD_INFO*/{version:'development-incomplete',completeGame:false}";
-const shell=readFileSync(resolve(shellRoot,'shell.mjs'),'utf8');
+const shell=readFileSync(resolve(shellRoot,'shell.mjs'),'utf8')
+ .replace('/*TH15_ROOM_HUD*/null',multiplayer?"(await import('./room-hud-bridge.mjs')).createRoomHudBridge":'null');
 if(!shell.includes(marker))throw Error('Missing build-info marker');
 put('shell.mjs',shell.replace(marker,JSON.stringify({version,completeGame:true,multiplayer})));
 for(const name of ['startup-branding.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs'])put(name,readFileSync(resolve(shellRoot,name)));
 if(multiplayer){
- const commonRoot=process.env.EAGLER_COMMON_NETPLAY_ROOT?resolve(process.env.EAGLER_COMMON_NETPLAY_ROOT):resolve(root,'../../common');
+ for(const [name,source] of hudFiles)put(name,roomHudModule(source));
  put('multiplayer.mjs',readFileSync(resolve(shellRoot,'multiplayer.mjs')));
  put('adonis-calibration.mjs',readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs')));
 }
