@@ -27,13 +27,18 @@ public:
         if(!b.active||b.shot_type!=0)return colors;
         if(b.visual==BombCore::Mask)colors[3]={64,16,64};
         if(b.visual==BombCore::Body&&b.frame>=32&&b.frame<136){
-            if(reduced)colors[0]={0,0,0};
-            else if(b.frame<64){
+            if(b.frame<64){
                 const auto purple=std::uint8_t(256-4*b.frame);
-                colors[0]={purple,0,purple};
+                if(reduced){
+                    const auto dim=[](std::uint8_t c){return std::uint8_t(dac_component(c>>4,40));};
+                    colors[0]={dim(purple),0,dim(purple)};
+                }else colors[0]={purple,0,purple};
             }else{
                 const auto grey=std::uint8_t(b.frame>=86&&b.frame%3==0?160:255);
-                colors[0]={grey,grey,grey};
+                if(reduced){
+                    const auto dim=[](std::uint8_t c){return std::uint8_t(dac_component(c>>4,40));};
+                    colors[0]={dim(grey),dim(grey),dim(grey)};
+                }else colors[0]={grey,grey,grey};
             }
         }
         return colors;
@@ -106,23 +111,17 @@ public:
         };
         // th02_main.asm loc_E6CC, loc_EB32, loc_E915: three separate graphics
         // programs. Their white fills and skipped PI puts are intentional.
-        if(reduced){
-            // Steady artwork on a dark backing, rather than alternating a
-            // white fill and a portrait (including A's frame-70 omission).
-            fill(b.shot_type==2&&f<100?color(2):0);
-            if(b.shot_type==0&&f>=64&&f<136)image(112,90);
-            else if(b.shot_type==1&&f>=133&&f<164)image(32,84);
-            else if(b.shot_type==2&&f>=100&&f<112)image(32,16);
-        }else if(b.shot_type==0&&f<136){
-            fill(color(f>64?11:0));
+        const auto flash_color=[&](unsigned i){return reduced?toned(color(i),40):color(i);};
+        if(b.shot_type==0&&f<136){
+            fill(f>64?flash_color(11):color(0));
             if(f>64&&f!=70)image(112,90);
         }else if(b.shot_type==1&&f<164){
-            fill(color(15));
+            fill(flash_color(15));
             if(f>=133&&(!reduced||(f&1)))image(32,84);
         }else if(b.shot_type==2&&f<112){
             if(f<100)fill(color(2));
             else if(f&1)image(32,16);
-            else fill(color(15));
+            else fill(flash_color(15));
         }
         for(const auto &p:b.particles)if(p.draw_state)particle((p.x/8)*8,p.y,p.draw_state-1,b.shot_type==0?15:b.shot_type==1?4:14);
         if(b.shot_type==2&&f>32&&f<100)for(unsigned col=0;col<48;++col){
