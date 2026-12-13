@@ -756,16 +756,21 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
       configureDisplay: (target, controls, current) => {
         if (activeSettings?.gameId !== controls.game) return false;
-        return configureGameDisplay(target, controls, activeSettings, touchFireState.getEnabled(),
-          (music, effects, fire) => {
-            if (!current() || settings.getSnapshot()?.gameId !== controls.game) return;
-            const previous = settings.getSnapshot()!.options;
-            if (music !== previous.bgmVolume) settings.previewVolume('bgmVolume', music);
-            if (effects !== previous.sfxVolume) settings.previewVolume('sfxVolume', effects);
-            if (fire !== undefined) {
-              settings.commitPreferences();
-              touchFireState.setEnabled(fire);
-            }
+        const applyVolume = (music: number, effects: number, commit: boolean) => {
+          if (!current() || settings.getSnapshot()?.gameId !== controls.game) return;
+          const previous = settings.getSnapshot()!.options;
+          if (music !== previous.bgmVolume) settings.previewVolume('bgmVolume', music);
+          if (effects !== previous.sfxVolume) settings.previewVolume('sfxVolume', effects);
+          if (commit) settings.commitPreferences();
+        };
+        if (target.Module?.eaglerSetGameVolumes)
+          target.Module.onGameVolume = (music, effects) => applyVolume(music, effects, true);
+        const latest = settings.getSnapshot();
+        return configureGameDisplay(target, controls, latest?.gameId === controls.game ? latest : activeSettings,
+          touchFireState.getEnabled(), (music, effects, fire) => {
+            if (!current()) return;
+            applyVolume(music, effects, fire !== undefined);
+            if (fire !== undefined) touchFireState.setEnabled(fire);
           });
       },
       onUpdateReady: (game, epoch) => {

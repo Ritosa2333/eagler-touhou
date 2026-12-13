@@ -1325,7 +1325,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;
     const display = runtimeIdentity(token).runtime;
     const current = () => {
-      try {return snapshot.nativeTouch === true && serial === roomLaunchSerial &&
+      try {return launchRequested && serial === roomLaunchSerial &&
         runtimeIdentity(token).runtime === display;} catch {return false;}
     };
     const nativeTouch = launcherControlContext && options.configureDisplay?.(display, launcherControlContext, current);

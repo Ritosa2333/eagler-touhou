@@ -121,3 +121,27 @@ test('TH14 native mixer gets independent gains without attenuating SDL PCM again
   expect(output.gain.value).toBe(1);
   mix.detach();
 });
+
+test('Options owns both curves while temporary room mute affects only the music output', () => {
+  const context = new Context();
+  const processor = context.createScriptProcessor(), merge = context.createChannelMerger();
+  processor.connect(context.destination);
+  merge.connect(context.destination);
+  const volumes = vi.fn();
+  const runtime = {AudioContext: Context, Module: {eaglerSetGameVolumes: volumes,
+    SDL3: {audioContext: context, audio_playback: {scriptProcessorNode: processor}},
+    eaglerSfxOutput: {context, voices: new Map([[1, {merge}]])}}};
+  const mix = createRuntimeAudioMix();
+  mix.set(.42, .31);
+  mix.attach(runtime, 'th11');
+  const gains = () => [processor, merge].map(node => [...node.outputs][0].gain.value);
+  expect(gains()).toEqual([1, 1]);
+  mix.set(.42, .31, true);
+  expect(gains()).toEqual([0, 1]);
+  mix.set(.65, .27, true);
+  expect(gains()).toEqual([0, 1]);
+  mix.set(.65, .27);
+  expect(gains()).toEqual([1, 1]);
+  expect(volumes.mock.calls).toEqual([[42, 31], [65, 27]]);
+  mix.detach();
+});
