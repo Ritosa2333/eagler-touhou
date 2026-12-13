@@ -7,14 +7,18 @@ namespace th5w {
 namespace {
 enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, Quit, MainCount };
 enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
-                 Hitboxes, Smooth, Effects, MusicVolume, EffectVolume, Reset, LeaveOptions };
+                 Hitboxes, Smooth, Effects, Aspect, MusicVolume, EffectVolume, Reset, LeaveOptions };
 struct OptionPage {
     const char* name;
     std::vector<OptionRow> rows;
 };
 const OptionPage Pages[] = {
     {"Main", {PageTitle, Rank, Lives, Bombs, Speed, Language, Reset, LeaveOptions}},
-    {"Display", {PageTitle, PlayerPoint, Hitboxes, Smooth, Effects, Reset, LeaveOptions}},
+    {"Display", {PageTitle, PlayerPoint, Hitboxes, Smooth, Effects,
+#ifdef __EMSCRIPTEN__
+                 Aspect,
+#endif
+                 Reset, LeaveOptions}},
     {"Sound", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
 };
 int OptionY(int row, OptionRow item)
@@ -386,6 +390,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
     case Hitboxes: o.hitboxes = !o.hitboxes; break;
     case Smooth: o.smoothMotion = !o.smoothMotion; break;
+    case Aspect: Cycle(o.aspect, delta, 0, 3); o.ApplyAspect(); break;
     case Effects: o.reduceFlashes = !o.reduceFlashes; break;
     case MusicVolume: o.musicVolume = std::clamp(o.musicVolume + 5 * delta, 0, 100); break;
     case EffectVolume: o.effectVolume = std::clamp(o.effectVolume + 5 * delta, 0, 100); break;
@@ -402,6 +407,8 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             break;
         case 1:
             o.playerPoint = o.hitboxes = o.smoothMotion = o.reduceFlashes = false;
+            o.aspect = 0;
+            o.ApplyAspect();
             break;
         case 2:
             g.m_bgmMode = 2;
@@ -477,6 +484,12 @@ void CTitleScreen::DrawOptionMenu()
         case Hitboxes: setting(locale::Text(u8"\u78b0\u649e\u7bb1"), toggle(o.hitboxes)); break;
         case Smooth: setting(locale::Text(u8"\u5e73\u6ed1"), toggle(o.smoothMotion)); break;
         case Effects: setting(locale::Text(u8"\u95ea\u70c1"), o.reduceFlashes ? "Reduced" : "Normal"); break;
+        case Aspect: {
+            const char* modes[]={"16:10", "4:3", "16:9", locale::Text(u8"\u94fa\u6ee1")};
+            localized(locale::Text(u8"\u753b\u9762\u6bd4\u4f8b"),272);
+            localized(modes[o.aspect],368);
+            break;
+        }
         case MusicVolume: setting(locale::Text(u8"\u97f3\u4e50\u97f3\u91cf"), std::to_string(o.musicVolume) + "%"); break;
         case EffectVolume: setting(locale::Text(u8"\u97f3\u6548\u97f3\u91cf"), std::to_string(o.effectVolume) + "%"); break;
         case Reset: case LeaveOptions:

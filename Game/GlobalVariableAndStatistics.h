@@ -18,6 +18,8 @@ struct ExtraOptions {
 	bool reduceFlashes = false;
 	int musicVolume = 100;
 	int effectVolume = 100;
+	int aspect = 0;
+	void ApplyAspect() const;
 };
 
 class CGlobalVariableAndStatistics

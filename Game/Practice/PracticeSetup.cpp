@@ -147,7 +147,7 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
  number(Text(u8"\u64e6\u5f39"),p.graze,0,999);
  number(Text(u8"\u7d2f\u8ba1\u84dd\u70b9"),p.totalPoints,0,99999);
  number(Text(u8"\u5355\u5173\u84dd\u70b9"),p.points,0,999);
- choice(Text(u8"\u68a6\u70b9"),p.dream,{"0","1000","2000","4000","6000","8000","10000","12800"});
+ number(Text(u8"\u68a6\u70b9"),p.dream,0,7);
  number("Rank",p.rank,Config::RankMin(difficulty),Config::RankMax(difficulty));
  toggle(Text(u8"\u9501Rank"),p.lockRank);
  return rows;

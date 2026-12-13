@@ -1,6 +1,6 @@
 # TH04 浏览器版
 
-浏览器版与 Windows 版共用游戏逻辑，优先保持相同输入下的判定、计分、随机数消耗和回放结果。保留 640×400 渲染和 4:3 显示。若实测出现性能问题，先定位浏览器端的耗时，再用相同输入核对改动前后的画面和逻辑。Windows 的逐帧对照结果仅适用于其测试构建。
+浏览器版与 Windows 版共用游戏逻辑，优先保持相同输入下的判定、计分、随机数消耗和回放结果。默认按 640×400（8:5）等比显示，与桌面版可见画面一致。在 Option 的画面页可切换 16:10、4:3、16:9 或铺满。固定比例会在容器内尽量放大并居中，铺满会分别拉伸宽高。若实测出现性能问题，先定位浏览器端的耗时，再用相同输入核对改动前后的画面和逻辑。Windows 的逐帧对照结果仅适用于其测试构建。
 
 在仓库根目录使用 Node.js、Python 3 和已安装并激活的 Emscripten SDK。PowerShell 示例（如已设置 EMSDK，略过第一行。本次验证使用 Emscripten 7.0.5）：
 
@@ -21,7 +21,7 @@ python scripts/serve-web.py
 | 桌面符号 | 浏览器实现 |
 | --- | --- |
 | NowMs, ReportError | Emscripten 计时与模块错误回调 |
-| CreateWindowAndGL, DestroyWindowAndGL, GetGLProcAddress, GetDrawableSize, SwapWindowBuffers, ToggleFullscreen | portable/Platform.cpp 与 Graphics.cpp 复用 GLES2，640×400 帧缓冲保留逻辑坐标 y=40…439。CSS 在容器内按 4:3 居中，网页负责全屏与帧调度 |
+| CreateWindowAndGL, DestroyWindowAndGL, GetGLProcAddress, GetDrawableSize, SwapWindowBuffers, ToggleFullscreen | portable/Platform.cpp 与 Graphics.cpp 复用 GLES2，640×400 帧缓冲保留逻辑坐标 y=40…439。CSS 在容器内按所选比例居中，网页负责全屏与帧调度 |
 | OpenAssetPath, OpenAssetFile | web/data.mjs 在 IndexedDB 缓存原版文件，启动时写入 MEMFS 的 /data。仅在构建副本启用两个可选文件的读取并改用 fopen。web/storage.mjs 将 IDBFS 挂到 /savesth04 |
 | InitAudio, ShutdownAudio, LoadEfcBank, LoadPmdSong, AudioPlay, AudioPause, AudioResume, AudioStop, AudioMeasure, AudioSetVolume, AudioFadeOut, AudioPlaySe | web/audio.mjs 管理 AudioContext，传送 DAT 内 PMD 和 MIKO.EFC。AudioWorklet 独占 th04-opna.wasm，使用 desktop/web_opna.cpp 调用原有 pmd_synth.cpp 与 opna_chip.cpp，每次合成最多 128 帧立体声 |
 | RasterTextRgba | web/font-cells.mjs 按需缓存 8×16 半角与 16×16 全角字形，游戏文字与练习器共用。portable/UI.cpp 在首次显示时上传练习字形。 |

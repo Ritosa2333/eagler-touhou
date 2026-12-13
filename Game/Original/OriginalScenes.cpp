@@ -35,6 +35,12 @@ bool COriginalEnd::Initialize(){
     m_grade.assign(reinterpret_cast<const char*>(text),30);
     const auto end=m_grade.find_first_of("\r\n\0",0,3);
     if(end!=std::string::npos)m_grade.resize(end);
+    // _UDE records are padded to 28 bytes before CRLF; translations omit right padding.
+    while(!m_grade.empty()){
+     if(m_grade.back()==' ')m_grade.pop_back();
+     else if(m_grade.size()>=2 && m_grade.compare(m_grade.size()-2,2,"\x81\x40")==0)m_grade.resize(m_grade.size()-2);
+     else break;
+    }
    }
   }
  }
@@ -77,10 +83,19 @@ void COriginalEnd::Fraction(unsigned int value,int x,int y,bool percent){
 void COriginalEnd::DrawVerdict(){
  using namespace original;
  const int tops[]={48,72,96,120,144,168,192,216,240,264,288,336};
- for(int i=0;i<12;++i)Text(VerdictLabels[i],16,tops[i],15);
+ const auto centered=[&](const char* key,int y,int originalX){
+  const auto* tr=locale::Line(key);
+  Text(key,tr?160-locale::Pixels(tr)/2:originalX,y,15);
+ };
+ centered(VerdictLabels[0],tops[0],16);
+ for(int i=1;i<12;++i)Text(VerdictLabels[i],16,tops[i],15);
  const int rank=m_stats.stage==6?4:std::clamp(m_stats.difficulty,0,3);
  const auto* rgb=m_palette+14*3;
- CTh5ExtFont::DrawExtString(VerdictDifficulties[rank],7,176,72+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+ if(locale::LanguageIndex(locale::GameLanguage())>=2){
+  const char* levels[]={u8"\u7b80\u5355",u8"\u666e\u901a",u8"\u56f0\u96be",u8"\u75af\u72c2",u8"\u989d\u5916"};
+  const auto* name=locale::Text(levels[rank]);
+  locale::Print(name,288-locale::Pixels(name),112,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
+ }else CTh5ExtFont::DrawExtString(VerdictDifficulties[rank],7,176,72+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
  // sub_B81D uses exactly eight cells (and suppresses even the units zero).
  // Its top BCD digit is binary on overflow, just like the resident score.
  unsigned char score[8];unsigned points=(std::max)(0,m_stats.finalScore);
@@ -95,9 +110,9 @@ void COriginalEnd::DrawVerdict(){
  for(int i=0;i<6;++i)Fraction(m_verdict.fractions[i],192,168+24*i,true);
  if(m_verdict.valid){
   Fraction(m_verdict.skill,192,336,false);Text(VerdictPoint,288,336,14);
-  if(m_age>=132)Text(m_grade.c_str(),64,360,15);
+  if(m_age>=132)centered(m_grade.c_str(),360,64);
  }else{
-  Text(VerdictInvalid,192,336,14);Text(VerdictLabels[12],64,360,15);
+  Text(VerdictInvalid,192,336,14);centered(VerdictLabels[12],360,64);
  }
 }
 void COriginalEnd::Draw(){

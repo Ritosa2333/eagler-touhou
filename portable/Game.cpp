@@ -32,10 +32,16 @@ void CGame::SetVSYNC(bool){}
 void CGame::UpdateFPS(){}
 Cth5DatFile* CGame::FindResource(const char* name){for(auto* pack:{&m_modDat,&m_th5Dat1,&m_th5Dat2})if(pack->GetChildFileIndex(name)>=0)return pack;return nullptr;}
 void CGame::LoadModConfig(){int id=m_modDat.GetChildFileIndex("mod.ini");if(id<0)return;char line[1024];while(m_modDat.Childfgets(line,sizeof(line),id)){unsigned value;if(sscanf(line," TEXT_CODEPAGE = %u",&value)==1)GVar().m_textCodePage=value;if(sscanf(line," USE_SYSTEM_FONT = %u",&value)==1)GVar().m_bUseSystemFont=value!=0;}}
+void ExtraOptions::ApplyAspect() const {
+#ifdef __EMSCRIPTEN__
+ EM_ASM({ Module.canvas.dataset.aspect = 'native classic wide fill'.split(' ')[$0]; }, aspect);
+#endif
+}
 bool CGame::Initialize(bool){
  m_globalVar.Initialize();
  if(locale::LaunchLanguage()>=0)m_globalVar.m_options.language=locale::LaunchLanguage();
  locale::Select(m_globalVar.m_options.language);
+ m_globalVar.m_options.ApplyAspect();
  if(!m_gameWindow.Create(false,640,480)){web::ReportError("OpenGL initialization failed");return false;}
  m_input.Initialize();
  m_modDat.SetAllowLooseFallback(false);

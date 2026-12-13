@@ -4,7 +4,7 @@ namespace th5w { namespace practice {
 // Versioned replay payload: fixed-width x86 integers, never raw bool/padding.
 struct Config {
  int mode,stage,warp,frame,lives,bombs,score,power,graze,points,totalPoints,dream,rank,lockRank,section,rage,trigger,startHP,dialogue;
- Config():mode(0),stage(0),warp(0),frame(0),lives(8),bombs(8),score(0),power(128),graze(0),points(0),totalPoints(0),dream(7),rank(16),lockRank(0),section(0),rage(0),trigger(0),startHP(-1),dialogue(0){}
+ Config():mode(0),stage(0),warp(0),frame(0),lives(8),bombs(8),score(0),power(128),graze(0),points(0),totalPoints(0),dream(0),rank(16),lockRank(0),section(0),rage(0),trigger(0),startHP(-1),dialogue(0){}
  bool HasDialogue() const {
   if(!mode||warp!=2||rage)return false;
   if(!section)return true;

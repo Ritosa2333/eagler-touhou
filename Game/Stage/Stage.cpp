@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include ".\stage.h"
 #include "../Game.h"
+#include "../../portable/GameText.hpp"
 #include "../Practice/Practice.h"
 #include "../Practice/KeyMonitor.h"
 #include <stdexcept>
@@ -1898,32 +1899,23 @@ void CStage::DrawStatistics()
    if(turns){const unsigned char turn[]={0xbd,0xbe,0xbb,0xb7,0};CTh5ExtFont::DrawExtString(turn,4,right-64,y,1,tint,tint);}
   }
  }
-	//draw score and highscore
-	unsigned char extHiScore[]={0xd6,0xd7,0xd8,0xd9,0};
-	CTh5ExtFont::DrawExtString(extHiScore,100,0x3c*8,3*16+40,1,1,0);
-	unsigned char extScore[]={0xd7,0xd8,0xd9,0};
-	CTh5ExtFont::DrawExtString(extScore,100,0x3d*8,5*16+40,1,1,0);
+	const bool reimu=CGame::GVar().m_playChara==0;
+	const auto label=[](const char* key,int center,int row,int first,int cells) {
+		if (locale::Japanese()) {
+			for(int i=0;i<cells;++i)
+				CTh5ExtFont::DrawExtChar(first+i,center-cells*8+i*16,row*16+40,1,1,0);
+		} else {
+			const auto* text=locale::Text(key);
+			locale::Print(text,center-locale::Pixels(text)/2,row*16+40,1,1,0,2);
+		}
+	};
+	label(u8"\u6700\u9ad8\u5206",512,3,0xd6,4);
+	label(u8"\u5206\u6570",512,5,0xd7,3);
 	m_pStageRes->DrawNumber(0x38*8,4*16+40,m_drawHighScore*10,8,true,false,1,1,1);
 	m_pStageRes->DrawNumber(0x38*8,6*16+40,m_drawScore*10+m_nContinueUsed,8,true,false,1,1,1);
-
-	if (CGame::GVar().m_playChara==0)
-	{
-		unsigned char extReigeki[]={0xda,0xdb,0};
-		CTh5ExtFont::DrawExtString(extReigeki,100,0x39*8,0xb*16+40,1,1,0);
-		unsigned char extReimu[]={0xdc,0xdd,0};
-		CTh5ExtFont::DrawExtString(extReimu,100,0x39*8,0xd*16+40,1,1,0);
-		unsigned char extReiryoku[]={0xde,0xdf,0};
-		CTh5ExtFont::DrawExtString(extReiryoku,100,(practice::Options().numericPower?0x39:0x3e)*8,0x15*16+40,1,1,0);
-	}
-	else
-	{
-		unsigned char extBomb[]={0xe0,0xe1,0};
-		CTh5ExtFont::DrawExtString(extBomb,100,0x39*8,0xb*16+40,1,1,0);
-		unsigned char extPlayer[]={0xe2,0xe3,0};
-		CTh5ExtFont::DrawExtString(extPlayer,100,0x39*8,0xd*16+40,1,1,0);
-		unsigned char extPower[]={0xe4,0xe5,0};
-		CTh5ExtFont::DrawExtString(extPower,100,(practice::Options().numericPower?0x39:0x3e)*8,0x15*16+40,1,1,0);
-	}
+	label(reimu?u8"\u7075\u51fb":u8"\u70b8\u5f39",472,11,reimu?0xda:0xe0,2);
+	label(u8"\u6b8b\u673a",472,13,reimu?0xdc:0xe2,2);
+	label(reimu?u8"\u7075\u529b":u8"\u706b\u529b",practice::Options().numericPower?472:512,21,reimu?0xde:0xe4,2);
 
 	//draw bomb row
 	if (m_nCurBomb>5)
@@ -1950,11 +1942,11 @@ void CStage::DrawStatistics()
 	}
 
 	// TH04 HUD: Point items (58,15)/(62,15), Dream numeric (58,17)/(62,17), Graze (58,19)/(62,19), Power bar (56,22)
-	CTh5ExtFont::DrawExtChar(0xe6,0x3a*8,15*16+40,1,1,0);
+	label(u8"\u84dd\u70b9",472,15,0xe6,1);
 	m_pStageRes->DrawNumber(0x3e*8,15*16+40,m_curNPointItem,5,false,true,1,1,1);
-	CTh5ExtFont::DrawExtChar(0xe7,0x3a*8,17*16+40,1,1,0);
+	label(u8"\u68a6\u70b9",472,17,0xe7,1);
 	m_pStageRes->DrawNumber(0x3e*8,17*16+40,m_dreamScore*10,5,false,true,1,1,1);
-	CTh5ExtFont::DrawExtChar(0xe8,0x3a*8,19*16+40,1,1,0);
+	label(u8"\u64e6\u5f39",472,19,0xe8,1);
 	m_pStageRes->DrawNumber(0x3e*8,19*16+40,m_curNGraze,5,false,true,1,1,1);
 
 	// TH04 power gauge color ramp by shot level 0..9: red/red/red/magenta/magenta/blue/green/cyan/yellow/white

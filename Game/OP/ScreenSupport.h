@@ -76,18 +76,20 @@ inline int Sine8(int angle)
     return (angle & 128) ? -value : value;
 }
 
-inline void Text(std::string text, int x, int y, const Palette& palette, int color, float alpha = 1, bool bold = false, int fieldWidth = 0)
+inline void Text(std::string text, int x, int y, const Palette& palette, int color, float alpha = 1, bool bold = false)
 {
     const auto* rgb = palette.data() + color * 3;
     const float r=rgb[0]/255.f, g=rgb[1]/255.f, b=rgb[2]/255.f;
     if (auto* translated=locale::Line(text))
-        locale::Print(translated,x+(fieldWidth ? (fieldWidth-locale::Pixels(translated))/2 : 0),ScreenY(y),r,g,b,bold?2:0);
+        locale::Print(translated,x,ScreenY(y),r,g,b,bold?2:0);
     else locale::Original(text,x,ScreenY(y),r,g,b,bold?2:0);
 }
 
-inline void CenteredText(const std::string& text, int x, int y, const Palette& palette, int color)
+inline void CenteredText(const std::string& text, int center, int y, const Palette& palette, int color, bool bold = true)
 {
-    Text(text, x, y, palette, color, 1, true, 176);
+    const auto* translation = locale::Line(text);
+    const int width = translation ? locale::Pixels(translation) : int(text.size()) * 8;
+    Text(text, center - width / 2, y, palette, color, 1, bold);
 }
 
 inline void BoldText(std::string text, int x, int y, const Palette& palette, int color)
@@ -166,6 +168,8 @@ public:
         for (std::size_t i = 0; i < m_indices.size(); ++i) m_indices[i] = m_rgba[i * 4];
         return true;
     }
+
+    unsigned char TopLeft() const { return m_indices[(m_height-1)*m_width]; }
 
     const Palette& FilePalette() const { return m_filePalette; }
 

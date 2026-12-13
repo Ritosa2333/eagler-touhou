@@ -9,7 +9,10 @@
 main{max-width:920px;margin:auto;padding:18px}header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header{justify-content:space-between}h1{font:500 30px serif;letter-spacing:.12em;margin:0}small,label,footer{color:#c7bdca}
 #screen{position:relative;display:grid;place-items:center;background:#030307;height:clamp(320px,73vh,960px);margin:16px 0;overflow:hidden;container-type:size}
-canvas{position:absolute;width:min(100cqw,133.333cqh);height:auto;aspect-ratio:4/3;image-rendering:pixelated;outline:0;touch-action:none}
+canvas{position:absolute;width:min(100cqw,160cqh);height:auto;aspect-ratio:8/5;image-rendering:pixelated;outline:0;touch-action:none}
+canvas[data-aspect=classic]{width:min(100cqw,133.333333cqh);aspect-ratio:4/3}
+canvas[data-aspect=wide]{width:min(100cqw,177.777778cqh);aspect-ratio:16/9}
+canvas[data-aspect=fill]{width:100%;height:100%}
 #panel{position:relative;padding:32px;text-align:center;max-width:96%;border:1px dashed #82636d;background:#1d1923}
 #panel.drag{border-color:#ffc782}button,select,.file{font:inherit;color:inherit;padding:6px 14px;background:#342c39;border:1px solid #68505e;border-radius:5px;cursor:pointer}
 button:hover,.file:hover{border-color:#fac088}button:disabled{opacity:.5;cursor:default}#start{background:#a92e47;border-color:#d35263}

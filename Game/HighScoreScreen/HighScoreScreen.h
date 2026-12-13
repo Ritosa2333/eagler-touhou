@@ -18,6 +18,7 @@ class CHighScoreScreen : public CScheme {
     Entry m_table[2][5][Rows]{};
     unsigned char m_charTable[3][17]{};
     op::Palette m_palette{};
+    int m_headerColor = 0;
     C2DImage* m_background = nullptr;
     C2DImageArray m_patterns;
     bool m_viewMode = true, m_storeHighScore = false, m_waitReleased = false;

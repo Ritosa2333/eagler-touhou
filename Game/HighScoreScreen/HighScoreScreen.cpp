@@ -85,7 +85,10 @@ void CHighScoreScreen::Initialize(bool bViewMode, bool clearFlag)
 
     auto& dat = CGame::s_pCurGame->m_th5Dat1;
     op::IndexedPI background;
-    if (background.Load(dat, "HI01.PI", m_palette)) m_background = background.Image(m_palette);
+    if (background.Load(dat, "HI01.PI", m_palette)) {
+        m_headerColor = background.TopLeft();
+        m_background = background.Image(m_palette);
+    }
     char numbers[] = "SCNUM.BFT", entryNumbers[] = "SCNUM2.BFT", ranks[] = "HI_M.BFT";
     CCommonFunctionGraphic::LoadBFTAllPatternFromDat(&m_patterns, nullptr, &dat, m_viewMode ? numbers : entryNumbers, 0, m_palette.data());
     if (m_viewMode) {
@@ -255,6 +258,19 @@ void CHighScoreScreen::Draw()
     glClear(GL_COLOR_BUFFER_BIT);
     if (!m_fade) return;
     if (m_background) m_background->Draw(0, op::ScreenY(0));
+    if (!locale::Japanese()) {
+        // HI01.PI includes the registration heading and both name labels.
+        const auto heading=[&](const char* key,int center,int y,float r,float g,float b) {
+            const auto* text=locale::Text(key);
+            locale::Print(text,center-locale::Pixels(text)/2,op::ScreenY(y),r,g,b,2);
+        };
+        op::Box(136,2,380,44,m_palette,m_headerColor);
+        op::Box(148,53,60,22,m_palette,m_headerColor);
+        op::Box(436,53,72,22,m_palette,m_headerColor);
+        heading(m_viewMode?u8"\u79ef\u5206\u699c":u8"\u5f97\u5206\u767b\u8bb0",320,16,1,0,0);
+        heading(u8"\u7075\u68a6",176,55,0,0,1);
+        heading(u8"\u9b54\u7406\u6c99",470,55,0,0,1);
+    }
     for (int chara = 0; chara < 2; ++chara)
         for (int row = 0; row < Rows; ++row) DrawEntry(chara, row);
 
@@ -274,8 +290,8 @@ void CHighScoreScreen::Draw()
     if (!m_viewMode && !CGame::GVar().m_runTurboMode && m_rank != 4) {
         // th04_maine.asm aGxgnbGvbGhvVGv / aGxgnbGvbGhvV_1.
         const char* message = "\x83\x58\x83\x8d\x81\x5b\x83\x82\x81\x5b\x83\x68\x82\xc5\x82\xcc\x83\x76\x83\x8c\x83\x43\x82\xc5\x82\xcd\x81\x41\x83\x58\x83\x52\x83\x41\x82\xcd\x8b\x4c\x98\x5e\x82\xb3\x82\xea\x82\xdc\x82\xb9\x82\xf1";
-        for (int dx = 0; dx < 2; ++dx) op::Text(message, 124-dx, 196, m_palette, 9);
-        for (int dx = 0; dx < 2; ++dx) op::Text(message, 120-dx, 192, m_palette, 2);
+        for (int dx = 0; dx < 2; ++dx) op::CenteredText(message, 324-dx, 196, m_palette, 9, false);
+        for (int dx = 0; dx < 2; ++dx) op::CenteredText(message, 320-dx, 192, m_palette, 2, false);
     }
     CCommonFunctionGraphic::ScreenFade(float(m_fade));
 }

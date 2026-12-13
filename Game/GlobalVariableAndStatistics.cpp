@@ -196,6 +196,8 @@ void CGlobalVariableAndStatistics::LoadConfig()
 	    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {
 		m_options = {options[8], options[9]!=0, options[10]!=0, options[11]!=0,
 		             options[12]!=0, options[13], options[14]};
+		const int aspect = fgetc(fp);
+		if (aspect >= 0 && aspect < 4) m_options.aspect = aspect;
 	}
 	fclose(fp);
 }
@@ -271,7 +273,7 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 	const auto& o = m_options;
 	const unsigned char options[] = {
 		static_cast<unsigned char>(o.language), o.playerPoint, o.hitboxes, o.smoothMotion, o.reduceFlashes,
-		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume)
+		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume), static_cast<unsigned char>(o.aspect)
 	};
 	append(options, sizeof(options));
 	return AtomicWriteBytes(TH05_SAVE("th04_game.cfg"), buf.data(), buf.size());
@@ -590,7 +592,6 @@ void CGlobalVariableAndStatistics::OnBeginGame()
 		if (m_bPracticeMode)
 		{
 			m_curPower=128;
-			m_curDream=7;
 			m_nCurLife=9; // Eight spare lives; the native HUD displays life - 1.
 			m_nCurBomb=8;
 			m_nBombOnMiss=8;

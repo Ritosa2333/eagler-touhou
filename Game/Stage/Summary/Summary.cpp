@@ -199,7 +199,10 @@ void CSummary::DrawSnapshot(const Snapshot& snapshot)
 	const unsigned char extClearBonus[]={0x4d,0x4e,0x4f,0x02,0x58,0x59,0x5a,0x5b,0};
 	const unsigned char extCongratulation[]={0x5c,0x5d,0x5e,0x5f,0x60,0x61,0x62,0x63,0x64,0};
 	const bool all=snapshot.allClear;
-	CTh5ExtFont::DrawExtString(all?extCongratulation:extClearBonus,100,(all?19:20)*8+offX,4*16+offY,1,1,1);
+	if (!locale::Japanese()) {
+		const auto* heading=locale::Text(all?u8"\u5168\u5173\u901a\u5173":u8"\u8fc7\u5173\u5956\u52b1");
+		locale::Print(heading,224-locale::Pixels(heading)/2+offX,64+offY,1,1,1,2);
+	} else CTh5ExtFont::DrawExtString(all?extCongratulation:extClearBonus,100,(all?19:20)*8+offX,4*16+offY,1,1,1);
 	DrawRow(all?strAllClear:strStageBonus,all?6:7,snapshot.components[0]);
 	DrawRow(strPower,all?8:9,snapshot.components[1]);
 	DrawRow(strDreamBonus,all?10:11,snapshot.components[2]);
@@ -207,7 +210,10 @@ void CSummary::DrawSnapshot(const Snapshot& snapshot)
 	if (all) DrawRow(snapshot.extra?strRemainingLifeX30000:strRemainingLifeX10000,14,snapshot.components[4]);
 	const int pointRow=all?17:16;
 	// The five gaiji at column 40 replace the trailing text cells, including spaces.
-	CPC98Font::DrawString(strPointItem,17,6*8+offX,pointRow*16+offY,1,1,1);
+	if (auto* label=locale::Line(strPointItem)) {
+		locale::Print(label,48+offX,pointRow*16+offY,1,1,1);
+		locale::Print("x",300+offX,pointRow*16+offY,1,1,1);
+	} else CPC98Font::DrawString(strPointItem,17,6*8+offX,pointRow*16+offY,1,1,1);
 	unsigned char count[6]={};
 	unsigned int value=snapshot.pointCount,divisor=10000;
 	bool significant=false;
@@ -222,7 +228,10 @@ void CSummary::DrawSnapshot(const Snapshot& snapshot)
 		if (snapshot.modifiers[i]>=0) DrawItem(snapshot.modifiers[i],18+i,snapshot.red[i]);
 	DrawRow(strTotal,21,snapshot.bonus);
 	// th04_main.asm:24933 uses the same TX_BLINK clock as DEMO PLAY.
-	if (!all && original::TramBlinkVisible(m_pStage->GetCurFrameCount()))
-		CPC98Font::DrawString(strBombExtend,100,6*8+offX,22*16+offY,1,1,0);
+	if (!all && original::TramBlinkVisible(m_pStage->GetCurFrameCount())) {
+		if (auto* label=locale::Line(strBombExtend))
+			locale::Print(label,224-locale::Pixels(label)/2+offX,22*16+offY,1,1,0);
+		else CPC98Font::DrawString(strBombExtend,100,6*8+offX,22*16+offY,1,1,0);
+	}
 }
 }
