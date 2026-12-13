@@ -155,7 +155,11 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
 }
 EMSCRIPTEN_KEEPALIVE void th05_post_present(){if(game&&!failed&&game->m_pCurScheme)game->m_pCurScheme->PostPresent();}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
-EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){return game?double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit):1./56;}
+EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){
+ if(!game)return 1./56;
+ if(th5w::practice::AdvancedOpen())return 1./60;
+ return double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit);
+}
 EMSCRIPTEN_KEEPALIVE int th05_alive(){return game&&game->m_pCurScheme&&!failed;}
 EMSCRIPTEN_KEEPALIVE int th05_scene(){return game?game->m_curSchemeID:0;}
 EMSCRIPTEN_KEEPALIVE int th05_ticks(){return int(ticks);}

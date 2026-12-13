@@ -4,7 +4,8 @@ export class FrameClock {
     add(time){
         const elapsed=this.last===null?0:Math.max(0,time-this.last);
         this.last=time;
-        this.credit=Math.min(.07,this.credit+elapsed/1000);
+        // Limit a single stall, not the time saved toward a slow frame (14 fps = 71.4 ms).
+        this.credit+=Math.min(.07,elapsed/1000);
         this.steps=0;
         return elapsed;
     }
@@ -14,6 +15,7 @@ export class FrameClock {
         if(!this.due(period))return false;
         this.credit-=period;
         this.steps++;
+        if(this.steps===4 && this.credit>=period)this.credit%=period;
         return true;
     }
 }
