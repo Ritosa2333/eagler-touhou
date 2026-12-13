@@ -8,7 +8,10 @@
 #include <eagler/wasm/Export.hpp>
 #include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include "GraphicsDevice.hpp"
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
@@ -882,7 +885,7 @@ void reset_cadences(){
 }
 std::array<u8,256> previous_scans{};
 SDL_Joystick* controller=nullptr;
-void add_controller(SDL_JoystickID id){if(!controller)controller=SDL_OpenJoystick(id);}
+void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);}
 void initialize_controller(){
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);
@@ -977,6 +980,8 @@ void poll_input_events(){
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
         if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)desktop_command=event.key.scancode;
+        eagler::input::Keyboard().Handle(event);
+        eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef TH_ENABLE_THPRAC
         browser::ThpracUi::process_event(event);
@@ -1009,7 +1014,7 @@ bool sample_and_tick(bool advance=true){
          phase==GameSessionPhase::ending||phase==GameSessionPhase::game_over),SDL_GetTicksNS()/1000);
     if(!app.room_preview&&!app.multiplayer_viewer&&!app.multiplayer_local_results&&(app.multiplayer_finish_pending||!app.netplay.NeedsCapture()||app.netplay.CaptureFrame()>=multiplayer::ReplayArchive::MaxFrames))return advance?app.multiplayer_tick():true;
 #endif
-    bool keys[256]{};std::array<u8,256> scans{};const auto* physical=th11_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
+    bool keys[256]{};std::array<u8,256> scans{};const auto* physical=eagler::input::GameplayKeys(th11_browser_keyboard());
     for(const auto& k:keyboard_map){
         bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
 #ifdef EAGLER_NATIVE_TOUCH
@@ -1024,7 +1029,7 @@ bool sample_and_tick(bool advance=true){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SyncControls(gestures))neutralize_live_touch();
 #endif
-    const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
+    const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
     // Live/recorded shared UI consumes the committed seat words below. A
     // future physical capture must not overwrite its current title key edges.
     bool local_title_input=true;
@@ -1903,6 +1908,7 @@ int run(){
     if(!ok)std::fprintf(stderr,"%s\n",th11_mp_error());
     th11_loop_stop();
     th11_mp_stop();
+    eagler::input::CloseGamepads();
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     th11_audio_close();
     if(!config.frame_times.empty()){
