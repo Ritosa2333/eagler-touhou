@@ -2,13 +2,12 @@
 #include "Types.hpp"
 #include "PracticeNativeHooks.hpp"
 #include <eagler/thprac/PracticeInput.hpp>
-#include "Types.hpp"
 #include <eagler/thprac/PracticeSpeed.hpp>
-#include "PracticeCadence.hpp"
 #include <string>
 #include <vector>
 #include <functional>
 namespace th15 {
+using eagler::thprac::PracticeCadence;
 enum PracticeCheat:u32 {PracticeInvincible=1u,PracticeLives=2u,PracticeBombs=4u,PracticePower=8u,PracticeTime=16u,PracticeAutoBomb=32u,PracticeBgm=64u,PracticeEnemyInvincible=128u};
 class EclProgram;
 // THPracParam from purple thprac_th15.cpp. Stage is zero-based; score
