@@ -53,7 +53,6 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   let disposed = false, muted = false, heldFire = false, firePointer: number | null = null;
   let heldFireKey: Readonly<HostedKeySpec> | null = null, functionDown = false, thpracMenuOpen = false;
   let thpracPanelOpen = false, thpracPracticeOpen = false;
-  let raf: number | null = null;
   let native: RuntimeMidiEventContext | null = null, unbindNative: (() => void) | null = null;
   let identity = runtime.getInputContext();
   const controls: TouchControlsSnapshot = {fireEnabled: options.fireState.getEnabled(), focusEnabled: false, bombSerial: 0, escapeSerial: 0, joystickX: 0, joystickY: 0};
@@ -75,7 +74,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   }
   const context = () => {
     const value = runtime.getInputContext();
-    return disposed || muted || value.spectator ? {...value, launched: false, target: null} : value;
+    return disposed || muted || value.spectator || runtime.getSnapshot().nativeTouch ? {...value, launched: false, target: null} : value;
   };
   const settings = () => options.getSettings();
   const allowed = () => !disposed && !options.editing() && !options.controlsBlocked?.() && options.playerOpen() && !!settings()?.options.touchEnabled && !!context().launched;
@@ -89,14 +88,10 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       thpracMobilePanelsVisible: thpracMenuOpen && !options.editing(),
     }, current.options.touchSensitivity);
   }
-  function queueControls() {
-    if (raf !== null || !context().launched) return;
-    raf = win.requestAnimationFrame(() => {raf = null; if (!disposed) syncControls();});
-  }
   const direct = bindPlayerDirectTouch({surface: el.directSurface, frame: el.frame, ios, zoom: options.zoom, context, allowed});
   const joystick = bindPlayerJoystick({element: el.joystick, knob: el.joystickKnob, allowed,
     movement: () => settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
-    axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, schedule: queueControls, flush: syncControls});
+    axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, flush: syncControls});
   function refocus() {if (!(ios && direct.hasPointers())) options.refocus();}
   let binding: ReturnType<typeof touchFunction> = null;
   let owner: ReturnType<typeof createFunctionKeyOwner> | null = null;
@@ -237,7 +232,6 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   function reset(notify = true) {
     const previousMuted = muted; if (!notify) muted = true;
     clearCustomActions(); releaseHeldTouchFire(); cancelTouchFunction(); direct.cancel(notify); joystick.reset(false);
-    if (raf !== null) win.cancelAnimationFrame(raf); raf = null;
     for (const timer of timers) win.clearTimeout(timer); timers.clear();
     controls.focusEnabled = false; controls.bombSerial = 0; controls.escapeSerial = 0; thpracMenuOpen = false; thpracPanelOpen = false; thpracPracticeOpen = false;
     muted = previousMuted; publish();

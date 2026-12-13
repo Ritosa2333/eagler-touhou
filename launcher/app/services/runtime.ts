@@ -52,6 +52,8 @@ export interface RuntimeFilesystem {
   writeFile(path: string, bytes: Uint8Array, options: { canOwn: boolean }): void;
 }
 export interface RuntimeWindow extends RuntimeMessageTarget, RuntimeAudioWindow {
+  readonly core?: {eagler_touch_configure?(enabled: number, held: number): number};
+  readonly devicePixelRatio?: number;
   readonly __eaglerRoomHud?: {
     readonly active: boolean;
     openRoomSocket(url: string, serial: number): WebSocket;
@@ -62,7 +64,11 @@ export interface RuntimeWindow extends RuntimeMessageTarget, RuntimeAudioWindow 
   addEventListener?(type: string, listener: EventListener): void;
   removeEventListener?(type: string, listener: EventListener): void;
   FS?: RuntimeFilesystem;
-  Module?: RuntimeAudioWindow['Module'] & { FS?: RuntimeFilesystem; touhouMusicMode?: 'ogg' | 'midi' | 'none' };
+  Module?: RuntimeAudioWindow['Module'] & { FS?: RuntimeFilesystem;
+    eaglerPixelPerfect?: boolean;
+    onTouchPanel?: (open: boolean) => void;
+    onTouchPreferences?: (music: number, effects: number, fire?: boolean) => void;
+    touhouMusicMode?: 'ogg' | 'midi' | 'none' };
 }
 /** Read-only native event surface; no filesystem or lifecycle mutation port. */
 export interface RuntimeMidiEventTarget {
@@ -100,7 +106,7 @@ export interface RuntimeLauncherControls {
   readonly thpracTouchControlsEnabled: boolean;
   readonly magnifierEnabled: boolean;
   readonly touchLayout: TouchLayout | null;
-  /** Presentation-only alpha for the Launcher-owned touch HUD. Never sent to Runtime. */
+  /** Applied by the active touch renderer. */
   readonly touchControlOpacity?: number;
 }
 export interface RuntimeLauncherControlContext {
@@ -169,6 +175,8 @@ export interface RuntimeFileSession {
 }
 export type RuntimeInputCommand = 'keyboard' | 'keyboard-clear' | 'touch-controls' | 'touch-cancel' | 'direct-touch' | 'thprac-mouse' | 'network-cancel';
 export interface RuntimeSnapshot {
+  readonly nativeTouch?: boolean;
+  readonly touchPanelOpen?: boolean;
   readonly phase: RuntimePhase;
   readonly fileOperationBusy: boolean;
   /** Current token's authored plan role; presentation only, never an RPC bypass. */
@@ -237,6 +245,8 @@ export interface RuntimeLocalResourceProgress {
   speed: number;
 }
 export interface RuntimeServiceOptions {
+  configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
+    current: () => boolean): boolean;
   translate: Translate;
   frame: RuntimeFrame;
   hostWindow?: RuntimeHost;
@@ -272,7 +282,7 @@ export class RuntimeOperationError extends Error { errno?: number }
 class LocalOggBytesError extends Error {}
 const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
   phase: 'idle', fileOperationBusy: false, fileOnly: false, game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
-  ready: false, launched: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
+  ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
   saveRoot: null, scoreFile: null, configFiles: Object.freeze([]), runtimeInfo: Object.freeze({}),
   netplayTiming: null, progress: null, frameHealth: null, audioHealth: null, exit: null,
@@ -1271,7 +1281,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     const configure = roomMenuConfigure ?? {...plan.configure, options: Object.fromEntries(
       Object.entries(plan.configure.options ?? {}).filter(([name]) => !name.startsWith('netplay') && name !== 'multiplayerPreflight'))};
-    update({phase:'configuring',launched:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
+    update({phase:'configuring',launched:false,nativeTouch:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
     try {
       await send('configure', {music: configure.music, language: configure.language, options: configure.options,
         resources: [], runtimeResources: [], sharedResources: []}, options.timeouts?.configure ?? 120_000);
@@ -1313,7 +1323,16 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     roomReturnContext = snapshot.roomReturnSupported && networked && roomOptions?.netplayUrl
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;
-    update({ phase: 'launching' });
+    const display = runtimeIdentity(token).runtime;
+    const current = () => {
+      try {return snapshot.nativeTouch === true && serial === roomLaunchSerial &&
+        runtimeIdentity(token).runtime === display;} catch {return false;}
+    };
+    const nativeTouch = launcherControlContext && options.configureDisplay?.(display, launcherControlContext, current);
+    if (nativeTouch && display.Module) display.Module.onTouchPanel = open => {
+      if (current()) update({touchPanelOpen: open});
+    };
+    update({ phase: 'launching', nativeTouch: !!nativeTouch, touchPanelOpen: false });
     const resourceWait=isTh075Resources(plan.generation)?600_000:undefined;
     const presented = awaitFirstFrame && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? resourceWait ?? (directory || networked ? 122_000 : 14_000)) : null;
     if (presented) void presented.catch(() => {});

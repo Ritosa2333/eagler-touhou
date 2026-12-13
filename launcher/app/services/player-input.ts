@@ -10,6 +10,48 @@ import { createPlayerKeyboard } from './player-keyboard';
 import { createPlayerGamepad } from './player-gamepad';
 import type { BrowserSession } from '../session/browser-session';
 import type { Translate } from '../i18n';
+import type { RuntimeWindow, RuntimeLauncherControlContext } from './runtime';
+import type { SettingsSnapshot } from '../models/game-settings';
+import { PRODUCT_GAMES } from '../../src/contracts/product-catalog.mts';
+import { touchFunction } from '../../src/launcher/touch-function-key.mts';
+import catalog from '../../../native/assets/touch_layout_catalog.json' with { type: 'json' };
+
+// Older runtimes continue using the browser controls and the same editor.
+export function configureGameDisplay(target: RuntimeWindow, controls: RuntimeLauncherControlContext,
+  settings: SettingsSnapshot, fireEnabled: boolean,
+  onChange: (music: number, effects: number, fire?: boolean) => void) {
+  const module = target.Module, configure = target.core?.eagler_touch_configure;
+  if (!module) return false;
+  const {game, options, launcherControls} = controls;
+  module.eaglerPixelPerfect = settings.options.pixelPerfectEnabled;
+  if (!configure) return false;
+  if (!options.touchEnabled || options.netplaySpectator || options.replayViewer) {
+    configure(0, 0);
+    return false;
+  }
+  const defaults = game === 'th075' ? catalog.profiles.th075 : catalog.profiles.shared;
+  const profiles = Object.fromEntries((['portrait', 'landscape'] as const).map(direction => {
+    const profile = launcherControls.touchLayout?.profiles[direction];
+    const controls = Object.fromEntries(touchLayoutControlNames.map(name =>
+      [name, {...defaults[direction].controls[name], ...profile?.controls[name]}]));
+    return [direction, {controls, viewport: profile?.viewport ?? {x: 0}, custom: !!profile}];
+  }));
+  const action = touchFunction(game), locale = settings.context.uiLocale;
+  const {bgmVolume, sfxVolume} = settings.options;
+  const {touchLayout: _, ...buttons} = launcherControls;
+  const {touchMovementMode, touchFocusMode, touchSensitivity, doubleTapBombEnabled} = options;
+  const config = {schema: 'eagler-touhou/native-touch/1', profiles, bgmVolume, sfxVolume, fireEnabled,
+    functionKey: action ? {keyCode: action.key.keyCode, label: action.label, hold: action.mode === 'hold'} : {},
+    fontPrefix: locale === 'ja' ? '/fonts/touch-jp' : '/fonts/touch-sc',
+    locale: locale === 'ja' ? 2 : locale === 'en' ? 1 : 0, density: target.devicePixelRatio ?? 1,
+    magnifierEnabled: buttons.magnifierEnabled,
+    options: {...buttons, touchMovementMode, touchFocusMode, touchSensitivity, doubleTapBombEnabled}};
+  if (!module.FS) return false;
+  module.FS.writeFile('/touch.json', new TextEncoder().encode(JSON.stringify(config)), {canOwn: true});
+  if (!configure(1, Number(PRODUCT_GAMES[game].touchFire.mode === 'held-key'))) return false;
+  module.onTouchPreferences = onChange;
+  return true;
+}
 
 const keyboardUiSelector = 'input,select,textarea,button,dialog,[role=dialog],[role=menu]';
 function chatKeyboardPort(session: BrowserSession) {
@@ -202,6 +244,7 @@ export function bindPlayerInput({
     (window.visualViewport?.height || document.documentElement.clientHeight || player.clientHeight)
       ? 'landscape'
       : 'portrait';
+  const nativeTouch = () => runtime.getSnapshot().nativeTouch === true;
   const profile = () => session.touchLayout.getSnapshot().saved?.profiles[orientation()] ?? null;
   const zoom = createGameZoomController({
     player,
@@ -211,10 +254,10 @@ export function bindPlayerInput({
     toggleLabel: toggle.querySelector('strong')!,
     scaleLabel: element('gameZoomScale'),
     directSurface,
-    getBaseOffset: () => ({ x: (profile()?.viewport.x ?? 0) * player.clientWidth, y: 0 }),
+    getBaseOffset: () => ({ x: nativeTouch() ? 0 : (profile()?.viewport.x ?? 0) * player.clientWidth, y: 0 }),
     getResetLabel: () => t('action.reset'),
     isAvailable: () =>
-      !!session.getActiveSettings()?.options.magnifierEnabled &&
+      !nativeTouch() && !!session.getActiveSettings()?.options.magnifierEnabled &&
       (session.mobile || window.navigator.maxTouchPoints > 0) &&
       runtime.getSnapshot().launched &&
       !editing(),
@@ -229,7 +272,7 @@ export function bindPlayerInput({
     fireState: session.touchFireState,
     getSettings: session.getActiveSettings,
     editing,
-    controlsBlocked: () => player.classList.contains('browser-practice-open'),
+    controlsBlocked: () => nativeTouch() || player.classList.contains('browser-practice-open'),
     playerOpen: () => session.getSnapshot().playerOpen,
     iosWebKitTouch: ios,
     refocus,
@@ -316,6 +359,7 @@ export function bindPlayerInput({
   const nativeKeyboard = (
     window.navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void>; unlock?(): void } }
   ).keyboard;
+  let nativeBound = false;
   let wasFullscreen = false;
   // Fullscreen precedes Runtime preparation. Lock Escape at that boundary,
   // including long DATA/font startup, so a short press remains game input.
@@ -343,10 +387,12 @@ export function bindPlayerInput({
   function sync() {
     const next = runtime.getMidiEventContext(),
       snapshot = runtime.getSnapshot();
-    if (next?.document !== currentNative?.document || next?.epoch !== currentNative?.epoch) {
+    player.toggleAttribute('data-native-touch', nativeTouch());
+    if (next?.document !== currentNative?.document || next?.epoch !== currentNative?.epoch || nativeTouch() !== nativeBound) {
+      nativeBound = nativeTouch();
       zoom.uninstallInputBridge();
       currentNative = next;
-      if (next) zoom.bindInputWindow(next.target as Window);
+      if (next && !nativeTouch()) zoom.bindInputWindow(next.target as Window);
     }
     if (snapshot.phase === 'launching' && snapshot.epoch !== requestedEpoch) {
       requestedEpoch = snapshot.epoch;
@@ -389,6 +435,7 @@ export function bindPlayerInput({
     zoom,
     relayoutAfterOrientation: layoutUpdates.relayoutAfterOrientation,
     dispose() {
+      player.removeAttribute('data-native-touch');
       layoutUpdates.dispose();
       document.removeEventListener('fullscreenchange', fullscreen);
       document.removeEventListener('webkitfullscreenchange', fullscreen);

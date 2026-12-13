@@ -458,7 +458,9 @@ function PlayerUtilities({
           new URLSearchParams(location.search).get('iosHelpPreview') === '1'
         }
       />
-      <nav className="touch-utility-row" aria-label={t('touch.tools')}>
+      <nav className="touch-utility-row" aria-label={t('touch.tools')}
+        hidden={!!state.runtime?.nativeTouch && state.runtime.touchPanelOpen}
+        data-zoom={settings.options.magnifierEnabled || undefined}>
         {canExitPlayback && state.runtime?.launched && (
           <UiButton
             variant="unstyled"
@@ -531,7 +533,7 @@ function PlayerUtilities({
           <strong>{t('action.reset')}</strong>
           <small id="gameZoomScale">100%</small>
         </UiButton>
-        {!roomWorkspace && state.runtime?.ready && (
+        {!roomWorkspace && state.runtime?.ready && !state.runtime.nativeTouch && (
           <GameSettingsPopover model={session.settings}
             exit={state.runtime.launched && !state.replayViewer && !spectating
               ? {label: t(inRoom ? canReturnToRoom ? 'netplay.return' : 'player.leaveRoom' : 'player.exitGame'),

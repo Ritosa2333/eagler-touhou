@@ -58,6 +58,7 @@ import {createRoomSession, type RoomSession} from './room-session';
 import type {RoomLaunchContext, RoomOperationContext, RoomPreparationProgress} from '../services/multiplayer-room';
 import {isGameDataAcquisitionFailure} from '../services/game-data-acquisition';
 import {createRuntimeService, RuntimeSessionSupersededError, RuntimeWaitTimeoutError, type RuntimeService, type RuntimeSnapshot} from '../services/runtime';
+import {configureGameDisplay} from '../services/player-input';
 import {bindPixelPerfectDisplay} from '../services/pixel-perfect-display';
 import {createExternalMidiPort} from '../services/external-midi';
 import {createMidiBridge} from '../services/midi-bridge';
@@ -753,6 +754,20 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     let nativeFailure: {epoch:number; reason:string}|null=null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
+      configureDisplay: (target, controls, current) => {
+        if (activeSettings?.gameId !== controls.game) return false;
+        return configureGameDisplay(target, controls, activeSettings, touchFireState.getEnabled(),
+          (music, effects, fire) => {
+            if (!current() || settings.getSnapshot()?.gameId !== controls.game) return;
+            const previous = settings.getSnapshot()!.options;
+            if (music !== previous.bgmVolume) settings.previewVolume('bgmVolume', music);
+            if (effects !== previous.sfxVolume) settings.previewVolume('sfxVolume', effects);
+            if (fire !== undefined) {
+              settings.commitPreferences();
+              touchFireState.setEnabled(fire);
+            }
+          });
+      },
       onUpdateReady: (game, epoch) => {
         if (activeSettings?.gameId === game && runtime?.getSnapshot().epoch === epoch)
           gameUpdates?.ready({product:activeSettings.context.productId, gameVersion:activeSettings.gameVersion, epoch});
