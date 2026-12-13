@@ -28,6 +28,8 @@ class CBossStage4 : public CBoss
 		bool active = false;
 	};
 	static constexpr std::array<int, 4> BitHP{220, 400, 280, 450};
+	static constexpr int MarisaHP = 6000;
+	static constexpr int MarisaDrops[] = {4500, 2500, 1000};
 	std::array<Bit, BitHP.size()> m_bits{};
 	std::array<Orb, 32> m_orbs{};
 	th04boss::Explosions m_smallExplosions;

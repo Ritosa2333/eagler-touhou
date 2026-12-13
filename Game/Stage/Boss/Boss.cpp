@@ -58,21 +58,6 @@ void CBoss::StepHPGauge(int curHP,int fullHP)
 		m_lastDrawnHP=valueCur;
 }
 
-void CBoss::DrawHPGaugeAndExtStrEnemy(int fullHP)
-{
- if(practice::Options().eosdBar||practice::Options().ringBar)return;
-	const float gaugeColor[][3]={{1,0,0},{1,0,1},{0,1,1},{1,1,0},{1,1,1}};
-	if (m_lastDrawnHP>0)
-	{
-		int colorIdx=m_lastDrawnHP/32;
-		m_pStage->m_pStageRes->DrawGauge(m_lastDrawnHP,128,0x38*8,0x9*16+40,
-							gaugeColor[colorIdx][0],gaugeColor[colorIdx][1],gaugeColor[colorIdx][2]);
-		m_pStage->m_pStageRes->DrawHPPhaseMarkers(m_curHP,fullHP,0x38*8,0x9*16+40,false);
-		unsigned char extEnemy[]={0xea,0xeb,0xec,0};
-		CTh5ExtFont::DrawExtString(extEnemy,100,0x3d*8,0x8*16+40,1,1,0);
-	}
-}
-
 int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
 	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);

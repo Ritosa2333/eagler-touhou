@@ -782,43 +782,15 @@ void CStageResource::DrawGauge(int curValue,int fullValue,int drawX,int drawY,fl
 	CTh5ExtFont::DrawExtString(str,8,drawX,drawY,colorR,colorG,colorB);
 }
 
-// Native phase boundaries plus discrete HP-triggered changes; no time/cycle thresholds.
-void CStageResource::DrawHPPhaseMarkers(int curHP,int fullHP,int drawX,int drawY,bool midBoss)
+void CStageResource::DrawEnemyGauge(int drawn)
 {
- if(!practice::Options().hpPhaseMarkers||curHP<=0||fullHP<=0)return;
- const int* marks=NULL;int count=0;
- const auto use=[&](const int* values,int n){marks=values;count=n;};
- const int stage=CGame::GVar().m_playStage;
- if(midBoss){
-  return;
- }else{
-  static const int stage1[]={1950,700,450};
-  static const int stage2[]={3300,2050,550};
-  static const int stage3[]={4700,3300,2100,700};
-  static const int stage4Marisa[]={4500,2500,1000};
-  static const int stage4Reimu[]={7900,6300,4500,2700,900};
-  static const int stage5[]={7900,7100,6000,5200,4100,3300,2100,900};
-  static const int stage6[]={10600,7600,5400,3400,1200};
-  static const int extraMugetsu[]={3700};
-  static const int extraGengetsu[]={14700,12700,8900,5500,3000};
-  switch(stage){
-   case 0:use(stage1,3);break;
-   case 1:use(stage2,3);break;
-   case 2:use(stage3,4);break;
-   case 3:if(fullHP==9100)use(stage4Reimu,5);else use(stage4Marisa,3);break;
-   case 4:use(stage5,8);break;
-   case 5:use(stage6,5);break;
-   case 6:if(fullHP==18700)use(extraGengetsu,5);else use(extraMugetsu,1);break;
-  }
- }
- const int filled=(curHP<fullHP?curHP:fullHP)*128/fullHP;
- for(int i=0;i<count;i++){
-  const int pixel=marks[i]*128/fullHP;
-  if(pixel<=0||pixel>=filled)continue;
-  // ZUN.COM's gauge glyph occupies rows 4..11. Inclusive rectangle = one pixel wide.
-  const float x=float(drawX+pixel);
-  CCommonFunctionGraphic::DrawRectangle(x,float(drawY+4),x,float(drawY+11),0,0,0);
- }
+	if (drawn <= 0 || practice::Options().eosdBar || practice::Options().ringBar) return;
+	// All actors supply the animated TRAM width, already in 0..128 units.
+	constexpr float colors[][3] = {{1,0,0},{1,0,1},{0,1,1},{1,1,0},{1,1,1}};
+	const auto& color = colors[drawn / 32];
+	DrawGauge(drawn,128,448,184,color[0],color[1],color[2]);
+	const unsigned char enemy[] = {0xea,0xeb,0xec};
+	CTh5ExtFont::DrawExtString(enemy,3,488,168,1,1,0);
 }
 
 void CStageResource::DrawNumber(int numX,int numY,int number,int nDigit,bool leadingZero,bool rightAlign,float colorR,float colorG,float colorB)

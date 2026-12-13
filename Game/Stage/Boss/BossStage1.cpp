@@ -752,7 +752,7 @@ void CBossStage1::DrawBackground()
 
 void CBossStage1::DrawStatistics()
 {
-	DrawHPGaugeAndExtStrEnemy(3050);
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStage1::GetPhaseTimeout() const {

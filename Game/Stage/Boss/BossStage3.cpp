@@ -511,7 +511,7 @@ void CBossStage3::DrawBackground()
 
 void CBossStage3::DrawStatistics()
 {
-	if (m_curPhase < 0xfe) th04boss::DrawGauge(*m_pStage->m_pStageRes, m_lastDrawnHP, HP, HPGates, 4);
+	if (m_curPhase < 0xfe) m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStage3::GetPhaseTimeout() const

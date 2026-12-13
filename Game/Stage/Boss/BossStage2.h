@@ -12,7 +12,6 @@ namespace th04boss {
 void DrawBackdrop(CStageResource& res, CBackground& background, int left, int top,
                   int imageY, float red, float blue, int dissolveFrame);
 void DrawPattern(CStageResource& res, int pat, float x, float y, bool hit);
-void DrawGauge(CStageResource& res, int hp, int fullHP, const int* gates = nullptr, int gateCount = 0);
 
 class Explosions {
 	struct Ring { int age = 32, type = 0; float x = 0, y = 0; };

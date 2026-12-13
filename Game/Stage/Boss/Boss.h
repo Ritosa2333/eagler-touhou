@@ -78,7 +78,6 @@ public:
 protected:
 	int m_lastDrawnHP;
 	void StepHPGauge(int curHP,int fullHP);
-	void DrawHPGaugeAndExtStrEnemy(int fullHP);
 	void GetDmgOffAndCrashChara();
 	int GetDmgOnAndCrashChara();
 	int GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx);

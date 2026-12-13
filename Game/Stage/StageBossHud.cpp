@@ -39,7 +39,14 @@ practice::BossBarData CStage::GetBossBarData() const {
   static const HealthPhase s1[]={{2,3050,1950,0,0},{3,1950,450,700,0},{4,450,0,0,0}};
   static const HealthPhase s2[]={{2,4800,3300,0,0},{3,3300,2050,0,0},{4,2050,550,0,0},{5,550,0,0,0}};
   static const HealthPhase s3[]={{3,6000,4700,0,0},{3,4700,3300,0,0},{3,3300,2100,0,0},{3,2100,700,0,0},{3,700,0,0,0}};
-  static const HealthPhase s4m[]={{2,6000,0,1000,2500}};
+  // Marisa clears bullets and drops items without restarting the attack clock.
+  static constexpr auto& drops=CBossStage4::MarisaDrops;
+  static constexpr HealthPhase s4m[]={
+   {2,CBossStage4::MarisaHP,drops[0],0,0},
+   {2,drops[0],drops[1],0,0},
+   {2,drops[1],drops[2],0,0},
+   {2,drops[2],0,0,0}
+  };
   static const HealthPhase s4r[]={{2,9100,7900,0,0},{4,7900,6300,0,0},{6,6300,4500,0,0},{8,4500,2700,0,0},{9,2700,900,0,0},{11,900,0,0,0}};
   static const HealthPhase s5[]={{2,9000,7900,0,0},{4,7900,7100,0,0},{5,7100,6000,0,0},{7,6000,5200,0,0},{8,5200,4100,0,0},{10,4100,3300,0,0},{11,3300,2100,0,0},{14,2100,900,0,0},{17,900,0,0,0}};
   static const HealthPhase s6[]={{2,13300,10600,0,0},{4,10600,7600,0,0},{8,7600,5400,0,0},{12,5400,3400,0,0},{14,3400,1200,0,0},{16,1200,0,0,0}};
@@ -51,7 +58,7 @@ practice::BossBarData CStage::GetBossBarData() const {
    case 2:use(s3,5);break;
    case 3:
     if(static_cast<const CBossStage4*>(m_pBoss)->m_reimu){use(s4r,6);variant=2;}
-    else {use(s4m,1);variant=1;}
+    else {use(s4m,4);variant=1;}
     break;
    case 4:use(s5,9);break;
    case 5:use(s6,6);break;
@@ -68,7 +75,9 @@ practice::BossBarData CStage::GetBossBarData() const {
   static const HealthPhase m3[]={{1,850,0,0,0}},m4[]={{1,1200,0,0,0}};
   switch(stage){case 0:use(m1,1);break;case 1:use(m2,1);break;case 2:use(m3,1);break;case 3:use(m4,1);break;}
  }
- const int first=m_pBoss&&stage==2?static_cast<const CBossStage3*>(m_pBoss)->m_tier:0;
+ int first=0;
+ if(m_pBoss && stage==2) first=static_cast<const CBossStage3*>(m_pBoss)->m_tier;
+ if(m_pBoss && stage==3 && variant==1) first=static_cast<const CBossStage4*>(m_pBoss)->m_hpDrops;
  for(int i=first;i<count;i++)if(phase<=phases[i].phase){
   // A practice start can enter an active attack before the native gauge fills.
   if(!nativeGaugeVisible&&phase!=phases[i].phase)return out;

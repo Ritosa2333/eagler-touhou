@@ -11,13 +11,12 @@ namespace th5w {
 namespace {
 constexpr int Sp(int px) { return px * 16; }
 constexpr int Byte(int value) { return value & 255; }
-constexpr int ReimuHP = 9100, MarisaHP = 6000;
+constexpr int ReimuHP = 9100;
 constexpr int Pellet = 0, Star = 56, BlueBall = 57, RedBall = 61;
 constexpr int BlueNeedle = 76, YellowNeedle = 92;
 constexpr int CloudForward = 2, CloudBackward = 3;
 constexpr int Rest = -1, BigExplosion = 0xfe, Gone = 0xff;
 enum Explosion { None = -1, Circle, NW_SE, SW_NE, Horizontal, Vertical };
-constexpr int MarisaDrops[] = {4500, 2500, 1000};
 constexpr int ReimuGates[] = {7900, 6300, 4500, 2700, 900};
 constexpr int OrbCounts[] = {4, 6, 8, 12};
 constexpr int OrbIntervals[] = {16, 12, 8, 6};
@@ -1209,24 +1208,7 @@ void CBossStage4::DrawStatistics()
 {
 	// ReC98 th04_main.asm:16783-16826,27800-27859: timeout defeat leaves positive HP on TRAM
 	// during BigExplosion; clean defeat converges m_lastDrawnHP to 0.
-	if (m_lastDrawnHP <= 0 || practice::Options().ringBar || practice::Options().eosdBar) return;
-	const int full = m_reimu ? ReimuHP : MarisaHP;
-	// m_lastDrawnHP is already in 0..128 bar units (ReC98 th04/main/hud/hp.cpp).
-	const int drawn = std::min(m_lastDrawnHP, 128);
-	constexpr int X = 0x38 * 8, Y = 0x9 * 16 + 40;
-	constexpr float Color[][3] = {{1,0,0}, {1,0,1}, {0,1,1}, {1,1,0}, {1,1,1}};
-	const auto* c = Color[drawn / 32];
-	m_pStage->m_pStageRes->DrawGauge(drawn, 128, X, Y, c[0], c[1], c[2]);
-	unsigned char enemy[] = {0xea, 0xeb, 0xec, 0};
-	CTh5ExtFont::DrawExtString(enemy, 100, 0x3d * 8, 0x8 * 16 + 40, 1, 1, 0);
-	if (practice::Options().hpPhaseMarkers) {
-		const int* gates = m_reimu ? ReimuGates : MarisaDrops;
-		const int count = m_reimu ? 5 : 3;
-		for (int i = 0; i < count; ++i) {
-			const int x = X + gates[i] * 128 / full;
-			if (x < X + drawn) CCommonFunctionGraphic::DrawRectangle(float(x), Y + 4.f, float(x), Y + 11.f, 0, 0, 0);
-		}
-	}
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStage4::GetPhaseTimeout() const

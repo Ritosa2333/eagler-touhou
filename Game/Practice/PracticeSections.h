@@ -16,7 +16,7 @@ inline const Section* Sections(int stage,int warp,int& count){
   {5,0,550,0,0,0,th5w::locale::Text(u8"4 \u00b7 \u6700\u7ec8\u73af\u5f39")},
  };
  static const Section b2[]={
-  {2,0,6000,0,0,1,th5w::locale::Text(u8"\u57c3\u8389 \u00b7 \u5168\u9636\u6bb5")},
+  {3,0,6000,0,0,1,th5w::locale::Text(u8"\u57c3\u8389 \u00b7 \u5168\u9636\u6bb5")},
  };
  static const Section b3[]={
   {2,0,6000,0,0,1,th5w::locale::Text(u8"\u9b54\u7406\u6c99 \u00b7 \u5168\u9636\u6bb5")},

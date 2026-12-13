@@ -124,26 +124,6 @@ void DrawPattern(CStageResource& res, int pat, float x, float y, bool hit)
 	}
 }
 
-void DrawGauge(CStageResource& res, int hp, int fullHP, const int* gates, int gateCount)
-{
-	if (hp <= 0 || practice::Options().eosdBar || practice::Options().ringBar) return;
-	constexpr int x = 448, y = 184;
-	constexpr float colors[][3] = {{1, 0, 0}, {1, 0, 1}, {0, 1, 1}, {1, 1, 0}, {1, 1, 1}};
-	// m_lastDrawnHP is already in 0..128 bar units (ReC98 th04/main/hud/hp.cpp).
-	const int drawn = std::min(hp, 128);
-	const auto& c = colors[drawn / 32];
-	res.DrawGauge(drawn, 128, x, y, c[0], c[1], c[2]);
-	if (practice::Options().hpPhaseMarkers) {
-		for (int i = 0; i < gateCount; ++i) {
-			const int px = gates[i] * 128 / fullHP;
-			if (px < drawn)
-				CCommonFunctionGraphic::DrawRectangle(x + px, y + 4, x + px, y + 11, 0, 0, 0);
-		}
-	}
-	unsigned char enemy[] = {0xea, 0xeb, 0xec, 0};
-	CTh5ExtFont::DrawExtString(enemy, 100, 488, 168, 1, 1, 0);
-}
-
 void Explosions::DrawMidboss(CStageResource& res, int frame, int pat, float cx, float cy, int baseAngle)
 {
 	// ReC98 th04_main.asm:7985-8046 (midboss_defeat_render): sixteen
@@ -655,9 +635,8 @@ void CBossStage2::DrawStatistics()
 {
 	// ReC98 th04_main.asm:19613-19701 & boss.cpp:224-246:
 	// Timeout defeat leaves positive HP on TRAM during big explosion (0xfe); clean defeat has m_lastDrawnHP==0.
-	constexpr int gates[] = {FirstGate, SecondGate, ThirdGate};
 	if (m_curPhase < 0xff || m_lastDrawnHP > 0)
-		th04boss::DrawGauge(*m_pStage->m_pStageRes, m_lastDrawnHP, HP, gates, 3);
+		m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStage2::GetPhaseTimeout() const

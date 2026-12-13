@@ -93,21 +93,26 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
         const auto& phase=bar.phases[i];
         if(phase.end) {
             const int pos=mark(phase.end);
-            CCommonFunctionGraphic::DrawRectangle(pos,y+19,pos,y+28,0,0,0);
+            const int gap=practice::Options().hpPhaseMarkers?1:0;
+            CCommonFunctionGraphic::DrawRectangle(pos-gap,y+19,pos,y+28,0,0,0);
             CCommonFunctionGraphic::DrawRectangle(pos,y+28,pos,y+30,i==bar.index?1:0,1,i==bar.index?0:1);
         }
         if(phase.enrage) {
             const int pos=mark(phase.enrage);
+            if(practice::Options().hpPhaseMarkers)
+                CCommonFunctionGraphic::DrawRectangle(pos,y+20,pos,y+26,0,0,0);
             CCommonFunctionGraphic::DrawRectangle(pos,y+27,pos,y+30,1,0,0);
         }
     }
     if(!detailed) return 0;
     Print(left,168,"HP",gold);
     Right(right,168,to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full()),white,false);
-    Row(188,bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),
+    const bool marisa=m_pBoss && CGame::GVar().m_playStage==3 && !static_cast<CBossStage4*>(m_pBoss)->m_reimu;
+    const char* next=marisa?Text(u8"\u4e0b\u6b21\u6d88\u5f39"):Text(u8"\u8f6c\u9636\u6bb5");
+    Row(188,bar.end?next:Text(u8"\u51fb\u7834"),
         bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c"),bar.vulnerable?cyan:red);
     if(timer.frames>=0) Row(208,Text(u8"\u5269\u4f59\u5e27"),prefix+to_string(timer.frames));
-    if(m_pBoss && CGame::GVar().m_playStage==3 && !static_cast<CBossStage4*>(m_pBoss)->m_reimu) {
+    if(marisa) {
         const auto& boss=*static_cast<const CBossStage4*>(m_pBoss);
         const int bits=boss.m_bitsAlive;
         Row(228,Text(u8"\u50da\u673a"),to_string(bits)+"   DMG 1/"+to_string(bits+1));

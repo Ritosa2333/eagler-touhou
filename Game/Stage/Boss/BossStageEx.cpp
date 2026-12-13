@@ -1000,7 +1000,7 @@ void CBossStageEx::DrawBackground()
 
 void CBossStageEx::DrawStatistics()
 {
-	DrawHPGaugeAndExtStrEnemy(m_gengetsu?GengetsuHP:MugetsuHP);
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStageEx::GetPhaseTimeout() const

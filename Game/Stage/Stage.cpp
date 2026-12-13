@@ -812,7 +812,15 @@ void CStage::ApplyPracticeSection()
  const auto ready=[&](){return actualReady()||branchDialogue();};
  const auto step=[&](){
   ++m_curFrame;
-  if(m_pDialogue->IsRunning()){m_curGameKeyState=128;m_pDialogue->Step();m_curGameKeyState=0;return;}
+  if(m_pDialogue->IsRunning()){
+   m_curGameKeyState=128;
+   const bool finished=m_pDialogue->Step()!=0;
+   m_curGameKeyState=0;
+   // Seeking skips StepFrame's resume after Mugetsu's defeat dialogue.
+   if(finished && p.stage==6 && p.warp==2 && targetVariant==1 && variant()==0 && m_pBoss->GetCurPhase()==0xff)
+    static_cast<CBossStageEx*>(m_pBoss)->FinishDefeatDialogue();
+   return;
+  }
   if(p.warp==1){if(!m_pMidBoss||m_pMidBoss->Step())throw std::runtime_error("Practice midboss phase ended before destination");}
   else {if(!m_pBoss)throw std::runtime_error("Practice boss is missing");m_pBoss->Step();}
  };

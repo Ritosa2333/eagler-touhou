@@ -40,7 +40,6 @@ protected:
 protected:
 	int m_lastDrawnHP;
 	void StepHPGauge(int curHP,int fullHP);
-	void DrawHPGaugeAndExtStrEnemy(int fullHP);
 public:
 	virtual practice::PhaseTimeout GetPhaseTimeout() const {return practice::PhaseTimeout();}
 	virtual void Initialize();

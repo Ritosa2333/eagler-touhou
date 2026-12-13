@@ -197,7 +197,7 @@ void CMidBossStage2::Draw()
 
 void CMidBossStage2::DrawStatistics()
 {
-	th04boss::DrawGauge(*m_pStage->m_pStageRes, m_lastDrawnHP, HP);
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CMidBossStage2::GetPhaseTimeout() const

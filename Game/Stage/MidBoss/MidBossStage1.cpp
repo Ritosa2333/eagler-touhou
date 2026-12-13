@@ -246,7 +246,7 @@ void CMidBossStage1::Draw()
 
 void CMidBossStage1::DrawStatistics()
 {
-	DrawHPGaugeAndExtStrEnemy(620);
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CMidBossStage1::GetPhaseTimeout() const {

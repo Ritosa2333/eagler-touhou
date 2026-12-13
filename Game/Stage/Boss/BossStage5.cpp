@@ -506,7 +506,7 @@ void CBossStage5::DrawBackground()
 
 void CBossStage5::DrawStatistics()
 {
-	th04boss::DrawGauge(*m_pStage->m_pStageRes, m_lastDrawnHP, HP, Gates, 8);
+	m_pStage->m_pStageRes->DrawEnemyGauge(m_lastDrawnHP);
 }
 
 practice::PhaseTimeout CBossStage5::GetPhaseTimeout() const
