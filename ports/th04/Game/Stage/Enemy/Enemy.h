@@ -38,6 +38,7 @@ typedef struct strENEMY{
 	bool hitThisFrame;
 	bool bTakeDamage;
 	bool bAutoShoot;
+	bool kurumiVolley;
 	bool bCrashChara;
 	bool atLeftHalfOfScreen;
 	unsigned char autoShootTimer;

@@ -58,14 +58,13 @@ void CBossStage3::StartScythe()
 	m_scythe = {};
 	m_scythe.state = Scythe::Windup;
 	m_scythe.speed = 8;
-	m_scythe.angle = int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true));
+	m_scythe.angle = int(m_pStage->AimAngle(m_curX, m_curY, true));
 }
 
 void CBossStage3::StepScythe()
 {
 	auto& s = m_scythe;
 	const int odd = m_pStage->GetCurFrameCount() & 1;
-	auto* chara = m_pStage->m_pChara;
 	if (s.state == Scythe::Windup) {
 		if (s.frame < 64 && s.frame % 8 == 0) m_curImage = 134 + s.frame / 8;
 		if (s.frame == 0) m_pStage->m_bPlaySound[8] = true;
@@ -82,7 +81,7 @@ void CBossStage3::StepScythe()
 	if (s.state == Scythe::Windup) ++s.frame;
 	else if (s.state == Scythe::Outward) {
 		if (s.frame < 80) {
-			const int diff = (int(chara->AngleToChara(s.x, s.y, true)) - s.angle) & 255;
+			const int diff = (int(m_pStage->AimAngle(s.x,s.y,true,s.angle)) - s.angle) & 255;
 			s.turn = (diff >= 16 && diff < 128) ? 1 : (diff >= 128 && diff <= 240) ? -1 : 0;
 			s.speed += s.turn ? odd : 1;
 			s.angle = (s.angle + s.turn) & 255;
@@ -124,8 +123,7 @@ void CBossStage3::StepScythe()
 	s.x += original::math::X(s.angle, s.speed);
 	s.y += original::math::Y(s.angle, s.speed) - shotDamage / 2;
 	m_pStage->m_collisionOverlay.Square(s.x, s.y, -24 * P + 1, 24 * P - 1, &s);
-	if (std::abs(chara->GetCurX() - s.x) < 24 * P && std::abs(chara->GetCurY() - s.y) < 24 * P)
-		chara->m_bMiss = true;
+	m_pStage->HitPlayers(s.x,s.y,-24*P+1,24*P);
 }
 
 void CBossStage3::StepApproach()
@@ -228,7 +226,7 @@ void CBossStage3::ChargeAttack()
 				      EST04_NWAY_ALLAROUND, 32, 16, original::Random());
 			m_pStage->m_bPlaySound[9] = true;
 		} else {
-			m_bulletAngle = int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true)) + (mode == 5 ? 64 : -64);
+			m_bulletAngle = int(m_pStage->AimAngle(m_curX, m_curY, true)) + (mode == 5 ? 64 : -64);
 			bullets.SetTemplateAngle(static_cast<unsigned char>(m_bulletAngle));
 		}
 		return;

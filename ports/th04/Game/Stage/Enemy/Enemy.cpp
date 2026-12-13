@@ -144,6 +144,13 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 			m_enemy[i].bCrashChara=false;
 			m_enemy[i].autoShootTimer=original::Random()%256;
 			m_enemy[i].autoShootInterval=128;
+			// ST01.STD's last spawn is Kurumi, before the dialogue gate.
+			m_enemy[i].kurumiVolley=m_pStage->PlayerCount()>1 &&
+				CGame::GVar().m_playStage==1 && m_pStage->GetCurFrameCount()==6830;
+			if (m_enemy[i].kurumiVolley) {
+				m_enemy[i].bAutoShoot=true;
+				m_enemy[i].autoShootTimer=0;
+			}
 			m_enemy[i].shootInfo.shootType=EST15_DEFAULT_SINGLE_TO_CHARA;
 			m_enemy[i].shootInfo.bulletBornType=0;
 			m_enemy[i].shootInfo.bulletSpeed=42.0f;
@@ -335,7 +342,7 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 			return;
 		case 0x09: // aim + [angleOffset, speed] (3B)
 			pEnemy->curSpeed=ptr[2];
-			pEnemy->curAngle=m_pStage->AimPlayer()->AngleToChara(pEnemy->curX,pEnemy->curY,true)+*(char *)(ptr+1);
+			pEnemy->curAngle=m_pStage->AimAngle(pEnemy->curX,pEnemy->curY,true)+*(char *)(ptr+1);
 			UpdateVelXYFromSpeedAngle(pEnemy);
 			ptr+=3;
 			break;
@@ -650,7 +657,8 @@ void CEnemy::Step()
       if(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16)
 					{
 						nAliveEnemy++;
-						if (m_enemy[i].curY<=m_pStage->AimPlayer()->GetCurY() && (m_pStage->m_bHomingEnemyExist==false||m_pStage->m_homingEnemyY<m_enemy[i].curY))
+						const int seat=m_pStage->TargetSeat(m_enemy[i].curX,m_enemy[i].curY);
+						if (seat>=0 && m_enemy[i].curY<=m_pStage->Player(seat)->GetCurY() && (!m_pStage->m_bHomingEnemyExist||m_pStage->m_homingEnemyY<m_enemy[i].curY))
 						{
 							m_pStage->m_bHomingEnemyExist=true;
 							m_pStage->m_homingEnemyX=m_enemy[i].curX;
@@ -684,8 +692,7 @@ void CEnemy::Step()
 			if (m_enemy[i].autoShootTimer>=m_enemy[i].autoShootInterval)
 				if (m_enemy[i].curY<304.f*16.0f)
 					// Autofire is blocked inside the original half-open 96x96 safe box.
-					if ((static_cast<unsigned short>(int(m_enemy[i].curX-m_pStage->AimPlayer()->GetCurX())+48*16)>=96*16 ||
-						 static_cast<unsigned short>(int(m_enemy[i].curY-m_pStage->AimPlayer()->GetCurY())+48*16)>=96*16))
+					if (m_enemy[i].kurumiVolley || m_pStage->CanAutoShoot(m_enemy[i].curX,m_enemy[i].curY))
 					{
 						m_enemy[i].autoShootTimer=0;
 						ENEMY_SHOOT_INFO shootInfo;
@@ -693,7 +700,16 @@ void CEnemy::Step()
 						shootInfo.shootOrigX+=m_enemy[i].curX;
 						shootInfo.shootOrigY+=m_enemy[i].curY;
 						m_pStage->m_pEnemyBullet->TuneEnemyShootInfo(&shootInfo);
-						m_pStage->m_pEnemyBullet->Shoot(&shootInfo);
+						if (m_enemy[i].kurumiVolley) {
+							m_enemy[i].bAutoShoot=false;
+							for (int seat=0;seat<m_pStage->PlayerCount();++seat) {
+								if (!m_pStage->Targetable(seat)) continue;
+								auto shot=shootInfo;
+								shot.shootType=EST00_SINGLE;
+								shot.shootAngle=m_pStage->Player(seat)->AngleToChara(shot.shootOrigX,shot.shootOrigY,true);
+								m_pStage->m_pEnemyBullet->Shoot(&shot);
+							}
+						} else m_pStage->m_pEnemyBullet->Shoot(&shootInfo);
 					}
 		}
 		m_enemy[i].age++;

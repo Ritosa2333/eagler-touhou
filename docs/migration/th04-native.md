@@ -14,6 +14,10 @@
 
 侧栏按玩家配色排列，使用 TH04 原版侧栏的残机和炸弹图标。每位玩家的火力槽右侧显示当前值与上限 128。Boss 战显示阶段、原生计时、血量与转阶段阈值。单人与合作分别挂载 `/savesth04` 和 `/savesth04mp`。合作对局不写入单人录像。
 
+多人默认 2 残、3 Bomb，参数 `spares=0..5`、`bombs=0..3`。残机与炸弹上限各为 5。每累计 100 个点道具全队奖命。释放炸弹只扣除施放者的库存，存活玩家共享无敌时间。`challenge=1` 关闭炸弹、奖命和转命，改为记录各人 Miss 次数。
+
+自机狙按发射位置选择最近的可操作玩家，转向弹从当前弹位重选。幽灵和复活过渡中的玩家不参与索敌。二面胡桃在对话前向每位有效玩家各发一颗。运行 `python scripts/check-local-coop.py --kurumi` 检查单人、双人、三人的弹数和方向。
+
 本地启动页使用 `?players=3&view=split` 并排查看三位玩家的个人视角；`view=1`、`view=2`、`view=3` 选择单一视角，`view=all` 使用公共视角。个人视角按与本机的距离淡化队友及其射弹。运行 `python scripts/check-local-coop.py --players 3 --elimination` 验证分屏、独立扣命及续关。
 
 `python scripts/generate-coop-art.py <ghost-preview目录>` 从自机、幽灵 PNG 和 TH04 专用射弹图集生成 `Game/Stage/CoopArt.inc`。自机和射弹保留未换色区域的关卡调色板。

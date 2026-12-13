@@ -3,7 +3,7 @@ import {createAudio} from './audio.mjs';
 import {createStore} from './storage.mjs';
 import {loadAssets,importAssets,installAssets,clearAssets,REQUIRED,OPTIONAL} from './data.mjs';
 import {bindReplays} from './replay.mjs';
-import {bindInput, configurePractice, localPlayers} from './input.mjs';
+import {bindInput, configurePractice, configureCoop, localPlayers} from './input.mjs';
 import {startClock} from './clock.mjs';
 import {fontCells} from './font-cells.mjs';
 
@@ -47,7 +47,7 @@ el('start').onclick=async()=>{
         audio=await createAudio();
         const m=await factory({canvas,eaglerAudio:audio,eaglerError:fail,printErr:console.error});
         m.eaglerFontCells=await fontCells(fonts);
-        m._th04_local_players(localPlayers);
+        configureCoop(m);
         const store=createStore(m,localPlayers);
         await store.initialize();
         installAssets(m,assets);

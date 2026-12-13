@@ -8,6 +8,13 @@ export function configurePractice(m) {
 
 export const localPlayers = ({2:2,3:3})[new URLSearchParams(location.search).get('players')] ?? 1;
 
+export function configureCoop(m) {
+    const params = new URLSearchParams(location.search);
+    m._th04_local_players(localPlayers);
+    m._th04_coop_rules(Number(params.get('spares') ?? 2), Number(params.get('bombs') ?? 3),
+        +(params.get('challenge')==='1'));
+}
+
 export function bindInput(m, canvas) {
     const held = new Set();
     const layouts = [

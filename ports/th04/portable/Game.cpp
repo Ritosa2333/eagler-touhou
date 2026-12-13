@@ -123,6 +123,11 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void th04_local_players(int count) {
 	th5w::CStage::localPlayers=count;
 }
+EMSCRIPTEN_KEEPALIVE void th04_coop_rules(int spares,int bombs,int challenge) {
+	th5w::CStage::initialSpares=std::clamp(spares,0,5);
+	th5w::CStage::initialBombs=std::clamp(bombs,0,3);
+	th5w::CStage::challenge=challenge!=0;
+}
 EMSCRIPTEN_KEEPALIVE void th04_view(int seat,int split) {
 	th5w::CStage::viewSeat=seat;
 	th5w::CStage::splitViews=split;
@@ -154,6 +159,12 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 6: return stage->Lives(seat);
 	case 7: return stage->Continuing();
 	case 8: return stage->BossVisible();
+	case 9: return stage->TargetSeat(player->GetCurX(),player->GetCurY());
+	case 10: return player->m_invulnerableTimeLeft;
+	case 11: return stage->Targetable(seat);
+	case 12: return stage->GetCurFrameCount();
+	case 13: return stage->BrowserDialogue();
+	case 14: case 15: case 16: case 17: return stage->ActiveBulletAngle(field-14);
 	default: return -1;
 	}
 }
@@ -377,7 +388,7 @@ extern "C" int th04_launch_stage(int stage,int chara,int shot,int warpMode){
   if(warpMode>0) next->DebugWarp(warpMode);
  });
 }
-extern "C" int th04_launch_practice(int stage,int chara,int shot,int warp,int section){
+extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_practice(int stage,int chara,int shot,int warp,int section){
  if(!game||stage<0||stage>6)return 0;
  return Guard([&]{
   using namespace th5w;

@@ -242,7 +242,7 @@ int CEnemyBullet::FindFreeRecord(int *retIdxArray,int startIdx,int nIdx,int nNee
 
 void CEnemyBullet::FillRecordSpeedAndAngle(int *freeRecIdx,ENEMY_SHOOT_INFO *shootInfo,bool originalPattern)
 {
-	float angleToChara=m_pStage->AimPlayer()->AngleToChara(shootInfo->shootOrigX,shootInfo->shootOrigY,originalPattern);
+	float angleToChara=m_pStage->AimAngle(shootInfo->shootOrigX,shootInfo->shootOrigY,originalPattern);
  if(originalPattern){
   const int type=shootInfo->shootType<=EST17_FORCESINGLE_RANDOM?shootInfo->shootType:EST14_DEFAULT_SINGLE;int way=1,stack=1;
   if((type>=2&&type<=5)||(type>=8&&type<=13)||type==EST16_RANDOM_CONSTRAINED_AIMED)way=shootInfo->nWay?shootInfo->nWay:1;
@@ -571,7 +571,7 @@ void CEnemyBullet::SpecialMove(int recordIdx)
 		{
 			pBul.accumulator++;
 			if (bTurnToChara)
-				pBul.curAngle=m_pStage->AimPlayer()->AngleToChara(pBul.curX,pBul.curY,nativeMotion);
+				pBul.curAngle=m_pStage->AimAngle(pBul.curX,pBul.curY,nativeMotion,pBul.curAngle);
 			else
 				pBul.curAngle+=pBul.delta;
 			pBul.imgIdx=AdjustBulletImageBasedOnAngle(pBul.imgIdx,pBul.curAngle);

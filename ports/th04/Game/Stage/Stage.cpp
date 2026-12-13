@@ -125,7 +125,7 @@ void CStage::UploadVarToGlobal()
 {
 	CGame::GVar().m_nCurLife=m_nCurLife;
 	for (int i=0; i<m_playerCount; ++i)
-		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].halfPower};
+		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].misses,m_seats[i].halfPower};
 	CGame::GVar().m_nCurBomb=m_nCurBomb;
 	CGame::GVar().m_powerOverflowLevel=m_powerOverflowLevel;
 	CGame::GVar().m_curDream=m_curDream;
@@ -332,7 +332,11 @@ void CStage::Initialize()
 		!original::DemoActive() && !original::TraceReplayActive());
 	const bool replayCarried = (CGame::GVar().m_bReplayMode && curStage >= 0 && curStage < 7 &&
 		CGame::GVar().m_replay.m_stageCarry[curStage].valid != 0);
-	if (m_playerCount>1) g.DisableReplaySave();
+	if (m_playerCount>1) {
+		g.DisableReplaySave();
+		m_nCurLife=m_nLifeOnContinue=initialSpares+1;
+		m_nCurBomb=m_nBombOnMiss=Challenge()?0:initialBombs;
+	}
 	for (int i=0; i<m_playerCount; ++i) {
 		InitChara(i);
 		if (i) {
@@ -345,6 +349,7 @@ void CStage::Initialize()
 			Bombs(i)=stock.bombs;
 			Overflow(i)=stock.overflow;
 			m_seats[i].halfPower=stock.halfPower;
+			m_seats[i].misses=stock.misses;
 			Player(i)->m_power=stock.power;
 			Player(i)->SetPower(stock.power);
 		}
@@ -1272,7 +1277,7 @@ int CStage::StepFrame(unsigned short liveInput)
 
 	m_collisionOverlay.Begin(CGame::GVar().m_options.hitboxes == ExtraOptions::HitboxesAll);
 	m_pEnemy->StepEnemyTable();
-	if (m_kurumiIntro && m_curFrame==6830) {
+	if (m_playerCount==1 && m_kurumiIntro && m_curFrame==6830) {
 		// The intro is the only live actor at this warp. Use one normal
 		// aimed shot after she has scrolled into view, even below Lunatic.
 		auto& kurumi=m_pEnemy->m_enemy[0];
@@ -1336,16 +1341,71 @@ bool CStage::TeamAlive() const
 	return false;
 }
 
-CChara* CStage::AimPlayer() const
+int CStage::ActiveBulletAngle(int index) const
 {
-	for (int i=0; i<m_playerCount; ++i) if (Alive(i)) return Player(i);
-	return m_pChara;
+	for (const auto& bullet:m_pEnemyBullet->m_bullets)
+		if (bullet.flag==1 && index--==0) return int(bullet.curAngle)&255;
+	return -1;
+}
+
+bool CStage::Targetable(int seat) const
+{
+	const auto* p=Player(seat);
+	return Alive(seat) && !p->m_bMiss && !p->m_nextLifeComeTimeLeft && !p->m_cannotControlTimeLeft;
+}
+
+int CStage::TargetSeat(float x,float y) const
+{
+	if (m_playerCount==1) return 0;
+	int target=-1;
+	float best=0;
+	for (int i=0; i<m_playerCount; ++i) {
+		const auto* p=Player(i);
+		if (!Targetable(i)) continue;
+		const float dx=p->m_curX-x, dy=p->m_curY-y;
+		const float d=dx*dx+dy*dy;
+		if (target<0 || d<best) { target=i; best=d; }
+	}
+	return target;
+}
+
+float CStage::AimAngle(float x,float y,bool originalAngle,float untargeted) const
+{
+	const int target=TargetSeat(x,y);
+	return target<0 ? untargeted : Player(target)->AngleToChara(x,y,originalAngle);
+}
+
+CStage::AimPoint CStage::TargetPosition(float x,float y) const
+{
+	const int target=TargetSeat(x,y);
+	if (target<0) return {x,y+16};
+	return {Player(target)->GetCurX(),Player(target)->GetCurY()};
+}
+
+void CStage::HitPlayers(float x,float y,int low,int high)
+{
+	for (int i=0; i<m_playerCount; ++i) {
+		if (!Alive(i)) continue;
+		auto* p=Player(i);
+		const float dx=p->m_curX-x, dy=p->m_curY-y;
+		if (dx>=low && dx<high && dy>=low && dy<high) p->m_bMiss=true;
+	}
+}
+
+bool CStage::CanAutoShoot(float x,float y) const
+{
+	for (int i=0; i<m_playerCount; ++i) {
+		if (m_playerCount>1 && !Targetable(i)) continue;
+		if (static_cast<unsigned short>(int(x-Player(i)->m_curX)+48*16)<96*16 &&
+		    static_cast<unsigned short>(int(y-Player(i)->m_curY)+48*16)<96*16) return false;
+	}
+	return true;
 }
 
 void CStage::AwardLife(int seat)
 {
 	if (Alive(seat)) {
-		if (Lives(seat)<99 || m_playerCount==1) ++Lives(seat);
+		if (Lives(seat)<6 || m_playerCount==1) ++Lives(seat);
 		return;
 	}
 	auto* p=Player(seat);
@@ -1361,14 +1421,17 @@ void CStage::AwardLife(int seat)
 
 void CStage::TeamLife()
 {
+	if (Challenge()) return;
 	for (int i=0; i<m_playerCount; ++i) AwardLife(i);
+	if (m_playerCount>1) m_pEnemyBullet->SetClearBulletTimeLeft(20);
 }
 
 void CStage::TeamBomb()
 {
+	if (Challenge()) return;
 	if (m_playerCount==1) { ++m_nCurBomb; return; }
 	for (int i=0; i<m_playerCount; ++i)
-		if (Alive(i)) Bombs(i)=std::min(99,Bombs(i)+1);
+		if (Alive(i)) Bombs(i)=std::min(5,Bombs(i)+1);
 }
 
 bool CStage::CollectPower(int seat,bool large,float x,float y)
@@ -1402,13 +1465,13 @@ void CStage::StepRescue()
 		auto& r=s.rescue;
 		const auto keys=s.player->m_keys;
 		if (r.age && --r.age==0) r={};
-		if ((keys&48) || s.player->m_nextLifeComeTimeLeft) { r={}; continue; }
+		if ((keys&48) || s.player->m_nextLifeComeTimeLeft || s.player->m_bMiss) { r={}; continue; }
 		int target=-1;
 		float best=48*16*48*16;
 		for (int j=0; j<m_playerCount; ++j) {
 			if (i==j || Player(j)->m_nextLifeComeTimeLeft) continue;
 			const int donor=Alive(i)?i:j, recipient=Alive(i)?j:i;
-			if (Lives(donor)<=1 || Lives(recipient)>=99) continue;
+			if (Lives(donor)<=1 || Lives(recipient)>=6 || !Targetable(donor)) continue;
 			const float dx=s.player->m_curX-Player(j)->m_curX;
 			const float dy=s.player->m_curY-Player(j)->m_curY;
 			if (dx*dx+dy*dy<best) { best=dx*dx+dy*dy; target=j; }
@@ -1439,7 +1502,7 @@ void CStage::StepPlayers()
 		if (Alive(i)) p->Step();
 		m_seats[i].shots->Step();
 	}
-	if (m_playerCount>1 && !m_bContinueScr) StepRescue();
+	if (m_playerCount>1 && !Challenge() && !m_bContinueScr) StepRescue();
 }
 
 int CStage::FinishFrame()

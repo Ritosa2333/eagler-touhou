@@ -103,6 +103,7 @@ public:
 	int m_nCurLife;
 	struct CoopStock {
 		int lives=0, bombs=0, power=1, overflow=0;
+		int misses=0;
 		bool halfPower=false;
 	};
 	CoopStock coopStock[3]{};

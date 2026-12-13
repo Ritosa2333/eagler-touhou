@@ -26,7 +26,7 @@ import factory from './th04.mjs';
 import {createAudio, hasAkyu} from './audio.mjs';
 import {createStore} from './storage.mjs';
 import {installAssets, REQUIRED} from './data.mjs';
-import {bindInput, configurePractice, localPlayers} from './input.mjs';
+import {bindInput, configurePractice, configureCoop, localPlayers} from './input.mjs';
 import {startClock} from './clock.mjs';
 import {fontCells} from './font-cells.mjs';
 
@@ -62,7 +62,7 @@ const fontFiles = Promise.all(names.map(async name => [name, await fetch('/local
 const m = await factory({canvas, eaglerAudio:sound, eaglerError:console.error});
 const fonts = new Map(await fontFiles);
 m.eaglerFontCells = await fontCells(fonts);
-m._th04_local_players(localPlayers);
+configureCoop(m);
 const view = new URLSearchParams(location.search).get('view');
 const split = view==='split' && localPlayers>1;
 const seat = view==='all' ? -1 : [1,2,3].slice(0,localPlayers).indexOf(Number(view));

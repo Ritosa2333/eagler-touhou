@@ -394,8 +394,8 @@ void CBossStage6::ShieldAttack()
 		} else m_curImage = 146;
 		Charge(16, 3);
 		if (f == 48) {
-			m_bulletAngle = (16 + vector::Angle(int(m_curY - m_pStage->AimPlayer()->GetCurY()),
-			                                  int(m_curX - m_pStage->AimPlayer()->GetCurX()))) & 255;
+			const auto target=m_pStage->TargetPosition(m_curX,m_curY);
+			m_bulletAngle = (16 + vector::Angle(int(m_curY-target.y),int(m_curX-target.x))) & 255;
 			m_pStage->m_pEnemyBullet->SetTemplateAngle(static_cast<unsigned char>(m_bulletAngle)); // loc_1B13C
 			m_angle = m_rank ? ((Random() & 1) ? 1 : -1) : 0;
 		}
@@ -462,7 +462,6 @@ void CBossStage6::AddCross()
 // yuuka6_chasecrosses: steer by one angle unit per frame for the first 56 frames.
 void CBossStage6::StepCrosses()
 {
-	auto& player = *m_pStage->m_pChara;
 	for (auto& cross : m_crosses) {
 		if (cross.deathFrame >= 0) continue;
 		if (cross.hp <= 0) continue;
@@ -473,12 +472,13 @@ void CBossStage6::StepCrosses()
 		if (cross.x <= -16 * P || cross.x >= (W + 16) * P ||
 		    cross.y <= -16 * P || cross.y >= (H + 16) * P)
 			cross.hp = 0;
-		const float dx = player.GetCurX() - cross.x, dy = player.GetCurY() - cross.y;
+		const int target=m_pStage->TargetSeat(cross.x,cross.y);
 		m_pStage->m_collisionOverlay.Square(cross.x, cross.y, -12 * P, 12 * P - 1, &cross);
 		// ReC98 th04_main.asm:20815-20823: unconditionally set m_bMiss on overlap.
-		if (dx >= -12 * P && dx < 12 * P && dy >= -12 * P && dy < 12 * P)
-			player.m_bMiss = true;
-		if (cross.age < 56) {
+		m_pStage->HitPlayers(cross.x,cross.y,-12*P,12*P);
+		if (cross.age < 56 && target>=0) {
+			auto* p=m_pStage->Player(target);
+			const float dx=p->GetCurX()-cross.x,dy=p->GetCurY()-cross.y;
 			const int diff = (vector::Angle(int(dy), int(dx)) - cross.angle) & 255;
 			cross.angle = (cross.angle + (diff < 128 ? 1 : -1)) & 255;
 		}
@@ -505,8 +505,9 @@ void CBossStage6::AddSafetyCircle()
 {
 	m_safety = {};
 	m_safety.state = SafetyCircle::Grow;
-	m_safety.x = int(m_pStage->AimPlayer()->GetCurX()) / P;
-	m_safety.y = int(m_pStage->AimPlayer()->GetCurY()) / P;
+	const auto target=m_pStage->TargetPosition(m_curX,m_curY);
+	m_safety.x = int(target.x) / P;
+	m_safety.y = int(target.y) / P;
 	Sound(8);
 }
 

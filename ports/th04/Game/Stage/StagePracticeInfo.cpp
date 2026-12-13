@@ -4,6 +4,7 @@
 #include "../../portable/GameText.hpp"
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "Chara/Chara.h"
+#include "Item/Item.h"
 #include "Boss/BossStage4.h"
 #include "Boss/BossStage6.h"
 #include <algorithm>
@@ -53,37 +54,46 @@ void Native(int x,int y,int first,int count) {
 
 void CStage::DrawCoopHud() {
     constexpr Ink colors[]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
-    const int pitch=m_playerCount==2 ? 52 : 36;
+    const int pitch=m_playerCount==2 ? 64 : 48;
     for(int i=0;i<m_playerCount;++i) {
-        const int y=166+i*pitch;
-        const auto color=colors[i];
-        Print(448,y,"P"+to_string(i+1),color,false);
-        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(464,y);
-        if(Alive(i)) {
-            CTh5ExtFont::DrawExtChar(0xd4,480,y,1,1,1);
-            m_pStageRes->DrawNumber(496,y,Lives(i)-1,2,false,true,1,1,1);
-            CTh5ExtFont::DrawExtChar(0xd3,528,y,1,1,1);
-            m_pStageRes->DrawNumber(544,y,Bombs(i),2,false,true,1,1,1);
+        const int y=156+i*pitch;
+        const auto ink=colors[i];
+        const auto heading="P"+to_string(i+1);
+        Print(448,y,heading,ink,false);
+        Print(449,y,heading,ink,false);
+        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 39 : 38)->Draw(474,y);
+        if(!Alive(i)) Print(528,y,"GHOST",ink,false);
+        const int taps=m_seats[i].rescue.presses;
+        if(taps) Right(518,y+2,to_string(taps)+"/5",ink);
+
+        const auto stock=[&](int x,int icon,int value) {
+            CTh5ExtFont::DrawExtChar(icon,x,y+16,1,1,1);
+            m_pStageRes->DrawNumber(x+18,y+16,value,1,false,true,1,1,1);
+            Right(x+46,y+18,"/5",muted);
+        };
+        if(Challenge()) {
+            CTh5ExtFont::DrawExtChar(0xd4,448,y+16,1,1,1);
+            Print(468,y+16,"MISS",ink,false);
+            Right(576,y+16,to_string(m_seats[i].misses),white,false);
         } else {
-            Print(496,y,"GHOST",muted,false);
+            stock(448,0xd4,std::max(0,Lives(i)-1));
+            stock(512,0xd3,Bombs(i));
         }
+        m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_BIGPOWER))->Draw(448,y+32);
         const int power=Player(i)->GetPower();
-        // Leave seven 6px cells for the widest value, 128/128.
-        constexpr int gaugeWidth=80, maxPower=128;
-        const int fill=(power*gaugeWidth+maxPower/2)/maxPower;
-        CCommonFunctionGraphic::DrawRectangle(448,y+20,529,y+27,.31f,.31f,.31f);
-        CCommonFunctionGraphic::DrawRectangle(449,y+21,528,y+26,.125f,.125f,.125f);
-        if(fill) CCommonFunctionGraphic::DrawRectangle(449,y+21,448+fill,y+26,color.r,color.g,color.b);
-        Right(576,y+18,to_string(power)+"/128",muted);
-        if(m_seats[i].rescue.presses)
-            Right(605,y,to_string(m_seats[i].rescue.presses)+"/5",color);
+        constexpr int width=86;
+        const int fill=(power*width+64)/128;
+        CCommonFunctionGraphic::DrawRectangle(467,y+36,554,y+43,.31f,.31f,.31f);
+        CCommonFunctionGraphic::DrawRectangle(468,y+37,553,y+42,.125f,.125f,.125f);
+        if(fill) CCommonFunctionGraphic::DrawRectangle(468,y+37,467+fill,y+42,ink.r,ink.g,ink.b);
+        Right(600,y+34,to_string(power)+"/128",muted);
     }
-    Native(448,280,0xe6,1);
-    Right(510,280,to_string(m_curNPointItem),white,false);
-    Native(520,280,0xe8,1);
-    Right(576,280,to_string(m_curNGraze),white,false);
-    Native(448,298,0xe7,1);
-    Right(576,298,to_string(m_dreamScore*10),white,false);
+    Native(448,304,0xe6,1);
+    Right(490,304,to_string(m_curNPointItem),white,false);
+    Native(500,304,0xe8,1);
+    Right(542,304,to_string(m_curNGraze),white,false);
+    Native(552,304,0xe7,1);
+    Right(610,304,to_string(m_dreamScore*10),white,false);
 
     const auto bar=GetBossBarData();
     if(!bar.present) return;

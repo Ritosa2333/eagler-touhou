@@ -188,7 +188,6 @@ void CBossStage4::AddOrbs(int count, int angle, int spinFrames)
 
 void CBossStage4::StepOrbs()
 {
-	auto& player = *m_pStage->m_pChara;
 	for (auto& orb : m_orbs) {
 		if (!orb.active) continue;
 		if (orb.remainingSpin) {
@@ -210,9 +209,8 @@ void CBossStage4::StepOrbs()
 		// Orbs intercept shots but have no HP. ReC98 th04_main.asm:26583,7235: shots_hittest scores damage.
 		const int orbHit = m_pStage->HitBossPart(orb.x, orb.y, Sp(12), Sp(12));
 		m_pStage->AddScore(orbHit);
-		const float dx = player.GetCurX() - orb.x, dy = player.GetCurY() - orb.y;
 		m_pStage->m_collisionOverlay.Square(orb.x, orb.y, Sp(-12), Sp(12) - 1, &orb);
-		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
+		m_pStage->HitPlayers(orb.x,orb.y,Sp(-12),Sp(12));
 	}
 }
 
@@ -253,7 +251,6 @@ void CBossStage4::ReimuAttack()
 		return;
 	}
 
-	auto& player = *m_pStage->m_pChara;
 	const float x = m_shotX, y = m_shotY;
 	const auto sound = [this](int se) { m_pStage->m_bPlaySound[se] = true; };
 	const auto randomX = [this] { return m_curX - Sp(32) + original::Random() % Sp(64); };
@@ -284,8 +281,8 @@ void CBossStage4::ReimuAttack()
 	case 2:
 		if (mode == 0) { // reimu_1ED15: sweeping yellow needle fan.
 			if (charge == 2) {
-				m_angle = int(player.AngleToChara(m_curX, m_curY, true));
-				m_angleDelta = player.GetCurX() < Sp(192) ? -2 : 2;
+				m_angle = int(m_pStage->AimAngle(m_curX, m_curY, true));
+				m_angleDelta = m_pStage->TargetPosition(m_curX,m_curY).x < Sp(192) ? -2 : 2;
 				m_preparedShot = Shot(x, y, YellowNeedle, 96, EST02_NWAY, m_angle, 6, NeedleSteps[m_rank]);
 				m_pStage->m_pEnemyBullet->TuneEnemyShootInfo(&m_preparedShot);
 			} else if (f % 4 == 0) {
@@ -339,7 +336,7 @@ void CBossStage4::ReimuAttack()
 			end = 192;
 		} else if (phase == 6) { // reimu_1F04E
 			if (charge == 2) {
-				m_angle = int(player.AngleToChara(m_curX, m_curY, true));
+				m_angle = int(m_pStage->AimAngle(m_curX, m_curY, true));
 				bullets.SetTemplateAngle(Byte(m_angle)); // MAIN:26956, two frames before firing.
 				m_preparedShot = Shot(x, y, Pellet, 54, EST13_RANDOM_BASE_SPEED_32, m_angle, 3);
 				// MAIN:26946-26959 only changes spawn_type. Tuning copies
@@ -534,7 +531,6 @@ void CBossStage4::SummonBits()
 
 void CBossStage4::StepBits()
 {
-	auto& player = *m_pStage->m_pChara;
 	m_bitsAlive = 0;
 	for (auto& bit : m_bits) {
 		bit.hit = false;
@@ -560,9 +556,8 @@ void CBossStage4::StepBits()
 			m_pStage->m_bPlaySound[3] = true;
 			continue;
 		}
-		const float dx = player.GetCurX() - bit.x, dy = player.GetCurY() - bit.y;
 		m_pStage->m_collisionOverlay.Square(bit.x, bit.y, Sp(-12), Sp(12) - 1, &bit);
-		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
+		m_pStage->HitPlayers(bit.x,bit.y,Sp(-12),Sp(12));
 		if (bit.y < m_pStage->m_homingEnemyY) {
 			m_pStage->m_homingEnemyX = bit.x;
 			m_pStage->m_homingEnemyY = bit.y;
@@ -730,7 +725,7 @@ void CBossStage4::MarisaAttack()
 	case 2: // marisa_17079: accelerating aimed pellets or stars.
 		if (f % 4 == 0) {
 			if (m_bitsAlive) {
-				m_angle = int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true));
+				m_angle = int(m_pStage->AimAngle(m_curX, m_curY, true));
 				m_preparedShot.bulletSpeed = m_speed;
 				m_preparedShot.shootAngle = m_angle;
 				FireBits(m_preparedShot, false);

@@ -133,6 +133,7 @@ void CChara::MoveChara(unsigned short keyState)
 
 void CChara::DropBomb()
 {
+	if (m_pStage->Challenge()) return;
 	if (m_pStage->m_bInCharaBomb)
 		return;
 	if (m_pStage->Bombs(m_seat)<=0 && !practice::Enabled(practice::InfiniteBombs))
@@ -154,6 +155,12 @@ void CChara::DropBomb()
 	m_bombTimer=0;
 	m_bombDrawFrame=0;
 	m_invulnerableTimeLeft=m_bombInvulnerableTime;
+	for (int i=0; i<m_pStage->PlayerCount(); ++i) {
+		if (i==m_seat || !m_pStage->Alive(i)) continue;
+		auto& timer=m_pStage->Player(i)->m_invulnerableTimeLeft;
+		// Later seats still decrement their timer on this tick.
+		timer=std::max(timer,m_bombInvulnerableTime+int(i>m_seat));
+	}
 	m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(m_bombClearEnemyBulletTime);
 	m_pStage->m_bPlaySound[13]=true;
 	m_pStage->m_bInCharaBombForItem=true;
@@ -225,6 +232,11 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 			itemRank+=(highLine?4:2)*(pulling?2:1);
 			score=(highLine?5120:3300-int(itemY)/2)+m_pStage->GetDreamScore();
 			m_pStage->m_totalNPointItem++;
+			if (m_pStage->PlayerCount()>1 && !m_pStage->Challenge() && m_pStage->m_totalNPointItem%100==0) {
+				m_pStage->TeamLife();
+				m_pStage->m_bPlaySound[7]=true;
+				m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
+			}
 			m_pStage->m_curNPointItem=(m_pStage->m_curNPointItem+1)&0xff;
 
 			break;
@@ -370,6 +382,7 @@ void CChara::Step()
 					m_pStage->ChangePlayerPerformance(21-m_pStage->m_playerPerformance);
 				m_pStage->ChangePlayerPerformance(-4);
 				m_pStage->m_nMiss++;original::Miss();
+				++m_pStage->m_seats[m_seat].misses;
 				m_pStage->SetDream(std::clamp(m_pStage->GetDream()-1,0,7));
 			}
 			m_missExplodeRadius+=7.0f*16.0f;
@@ -386,7 +399,7 @@ void CChara::Step()
 				m_deltaX=0;
 				m_deltaY=-2.0f*16.0f;
 				auto& lives=m_pStage->Lives(m_seat);
-				if (lives<=1 && !practice::Enabled(practice::InfiniteLives))
+				if (lives<=1 && !m_pStage->Challenge() && !practice::Enabled(practice::InfiniteLives))
 				{
 					DisableDraw();
 					if (m_pStage->PlayerCount()>1) lives=0;
@@ -401,7 +414,7 @@ void CChara::Step()
 				}
 				else
 				{
-					if (practice::ConsumeLife(lives)) --lives;
+					if (!m_pStage->Challenge() && practice::ConsumeLife(lives)) --lives;
 					m_pStage->Bombs(m_seat)=m_pStage->m_nBombOnMiss;
 					m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
 				}

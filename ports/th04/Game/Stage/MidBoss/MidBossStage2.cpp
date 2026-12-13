@@ -91,7 +91,7 @@ void CMidBossStage2::Attack()
 		break;
 	case 3: {
 		const int t = f - 1;
-		const auto aim = [&] { return int(m_pStage->AimPlayer()->AngleToChara(m_curX, m_curY, true)); };
+		const auto aim = [&] { return int(m_pStage->AimAngle(m_curX, m_curY, true)); };
 		if (!t) m_aim = aim();
 		if (t % 8 == 0) {
 			shoot(EST02_NWAY, m_aim, 40, 5, 16);

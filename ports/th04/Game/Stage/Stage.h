@@ -161,6 +161,7 @@ protected:
 		int damage = 0;
 		int lives = 0;
 		int bombs=0, overflow=0;
+		int misses=0;
 		bool halfPower=false;
 		unsigned short previousKeys=0;
 		struct Rescue { int presses=0, age=0, target=-1; } rescue;
@@ -171,6 +172,10 @@ protected:
 	void StepPlayers();
 public:
 	inline static int localPlayers = 1;
+	inline static int initialSpares=2, initialBombs=3;
+	inline static bool challenge=false;
+	bool Challenge() const { return m_playerCount>1 && challenge; }
+	bool Targetable(int seat) const;
 	inline static int viewSeat = -1;
 	inline static bool splitViews = false;
 	float SeatOpacity(int seat,bool ghost=false) const;
@@ -190,9 +195,15 @@ public:
 	int& Lives(int seat) { return seat ? m_seats[seat].lives : m_nCurLife; }
 	bool Alive(int seat) const { return !seat ? m_nCurLife>0 : m_seats[seat].lives>0; }
 	bool TeamAlive() const;
-	CChara* AimPlayer() const;
+	int TargetSeat(float x,float y) const;
+	float AimAngle(float x,float y,bool originalAngle,float untargeted=64.f) const;
+	struct AimPoint { float x,y; };
+	AimPoint TargetPosition(float x,float y) const;
+	void HitPlayers(float x,float y,int low,int high);
+	bool CanAutoShoot(float x,float y) const;
 	bool Continuing() const { return m_bContinueScr; }
 	bool BossVisible() const { return GetBossBarData().present; }
+	int ActiveBulletAngle(int index) const;
 	int HitBossPart(float x, float y, float halfWidth, float halfHeight);
 protected:
 	CEnemyBullet *m_pEnemyBullet;

@@ -10,6 +10,7 @@ args.add_argument('--url', default='http://127.0.0.1:8045/')
 args.add_argument('--players', nargs='+', type=int, default=[3, 2, 1])
 args.add_argument('--elimination', action='store_true')
 args.add_argument('--transfer', action='store_true')
+args.add_argument('--kurumi', action='store_true')
 opt = args.parse_args()
 
 
@@ -33,7 +34,7 @@ def check(browser, count):
 
     def state():
         return page.evaluate('''n=>Array.from({length:n},(_,i)=>
-            [0,1,2,3,4,5,6,7,8].map(k=>th04.m._th04_local_state(i,k)))''', count)
+            Array.from({length:12},(_,k)=>th04.m._th04_local_state(i,k)))''', count)
 
     def capture(label):
         boxes = [c.bounding_box() for c in page.locator('canvas:visible').all()]
@@ -49,6 +50,38 @@ def check(browser, count):
             views.append(view.tobytes())
         assert len(set(views)) == count, label
 
+    if opt.kurumi:
+        page.set_viewport_size({'width':640*count, 'height':480})
+        result = page.evaluate('''()=>{
+            const m=th04.m, read=k=>m._th04_local_state(0,k);
+            if(!m._th04_launch_practice(1,0,0,2,0)) throw Error('Practice launch');
+            const trace=[];
+            for(let tick=0;tick<500;++tick){
+                if(!m._th05_tick(0)) throw Error('Stage tick');
+                const a=[14,15,16,17].map(read).filter(v=>v>=0);
+                if(a.length!==trace.at(-1)?.angles.length) trace.push({frame:read(12),angles:a});
+                if(a.length || read(13)) break;
+            }
+            return trace;
+        }''')
+        print('Kurumi', count, result)
+        angles = result[-1]['angles']
+        assert len(angles)==count and len(set(angles))==count, result
+        ticks(30)
+        capture('kurumi')
+        remaining = page.evaluate('''()=>{
+            const m=th04.m, read=k=>m._th04_local_state(0,k);
+            const counts=[];
+            while(read(12)<7030 && !read(13) && counts.length<100) {
+                if(!m._th05_tick(0)) throw Error('Stage tick');
+                counts.push([14,15,16,17].map(read).filter(v=>v>=0).length);
+            }
+            return {frame:read(12), dialog:read(13), counts};
+        }''')
+        assert remaining['dialog'] or remaining['frame']>=7030, remaining
+        assert max(remaining['counts'],default=0)<=count, remaining
+        page.close()
+        return
     if page.evaluate('th04.m._th05_scene()') == 1:
         press('z')
     page.wait_for_function('th04.m._th05_scene()===2')
@@ -63,6 +96,7 @@ def check(browser, count):
     before = state()
     print(count, 'spawn', before)
     assert len(set(p[0] for p in before)) == count
+    assert [p[9] for p in before] == list(range(count)), before
     if opt.transfer and count>1:
         page.keyboard.down('ArrowRight')
         ticks(8)
@@ -108,6 +142,7 @@ def check(browser, count):
     print(count, 'bomb', state())
     bombs[-1] -= 1
     assert [p[3] for p in state()] == bombs
+    assert all(p[10]>0 for p in state())
     page.set_viewport_size({'width': 390, 'height': 844})
     ticks(8)
     capture('mobile')
@@ -130,6 +165,11 @@ def check(browser, count):
                 print('Boss HUD', rows)
                 boss = True
             lives = tuple(p[6] for p in rows)
+            targets = {i for i,p in enumerate(rows) if p[11]}
+            for p in rows:
+                assert p[9] in targets if targets else p[9]==-1, rows
+                if p[6]==0:
+                    assert not p[11], rows
             if lives not in seen:
                 print('lives', lives, 'continue', rows[0][7])
                 seen.add(lives)
