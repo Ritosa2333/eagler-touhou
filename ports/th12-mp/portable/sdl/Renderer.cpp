@@ -2,6 +2,9 @@
 #ifdef EAGLER_WEB_ROOM_HUD
 #include <eagler/overlay/RoomChat.hpp>
 #endif
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #include "Platform.hpp"
 #include "GraphicsApi.hpp"
 #include <SDL3/SDL.h>
@@ -240,10 +243,18 @@ void Renderer::capture_pause_field(){
 void Renderer::present(i32 ww,i32 wh){
     flush();glDisable(GL_SCISSOR_TEST);
     // Aspect-correct fit with pure black bars (OLED friendly), like the other ports.
-    const i32 tw=i32(640*scale_),th=i32(480*scale_);i32 w=ww,h=ww*3/4;if(h>wh){h=wh;w=wh*4/3;}const i32 x=(ww-w)/2,y=(wh-h)/2;
+    const i32 tw=i32(640*scale_),th=i32(480*scale_);
+#ifndef __EMSCRIPTEN__
+    const auto viewport=eagler::presentation::SdlGameViewport(ww,wh);
+    const auto filter=eagler::presentation::NearestScalingEnabled(false) ? GL_NEAREST : GL_LINEAR;
+    const i32 w=viewport.width,h=viewport.height,x=viewport.x,y=wh-viewport.y-h;
+#else
+    i32 w=ww,h=ww*3/4;if(h>wh){h=wh;w=wh*4/3;}const i32 x=(ww-w)/2,y=(wh-h)/2;
+    const auto filter=w==tw&&h==th?GL_NEAREST:GL_LINEAR;
+#endif
     glBindFramebuffer(GL_READ_FRAMEBUFFER,target);glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);
-    if(w!=ww||h!=wh){glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);}
-    glBlitFramebuffer(0,0,tw,th,x,y,x+w,y+h,GL_COLOR_BUFFER_BIT,w==tw&&h==th?GL_NEAREST:GL_LINEAR);
+    if(x>0||y>0||x+w<ww||y+h<wh){glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);}
+    glBlitFramebuffer(0,0,tw,th,x,y,x+w,y+h,GL_COLOR_BUFFER_BIT,filter);
 #ifdef EAGLER_WEB_ROOM_HUD
     eagler::overlay::DrawRoomHud(SDL_GL_GetCurrentWindow(),x,y,w,h);
 #endif
