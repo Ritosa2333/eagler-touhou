@@ -9,6 +9,7 @@
 #include <eagler/input/NativeTouch.hpp>
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
+#include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "../portable/sdl/Renderer.hpp"
 #endif
 #endif
@@ -132,6 +133,7 @@ int run(const Options& options) {
     }
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
+    eagler::presentation::SdlAndroidLifecycle lifecycle;
     initialize_android_touch(th15_set_native_volume);
 #endif
     if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
@@ -159,12 +161,21 @@ int run(const Options& options) {
     }
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
+    if(!lifecycle.Start()){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot watch Android lifecycle: %s",SDL_GetError());
+        shutdown();
+        SDL_Quit();
+        return 1;
+    }
     if(auto* renderer=touhou::sdl::current())renderer->display_timing.SetEnabled(!options.uncapped);
 #endif
     SDL_Log("th15 render size: %ux%u",640*options.scale,480*options.scale);
 #endif
     th15_loop_start();
     if (*th15_error()) {
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
+        lifecycle.Stop();
+#endif
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
         shutdown();
         SDL_Quit();
@@ -187,6 +198,18 @@ int run(const Options& options) {
     std::vector<Sample> samples;
     if (!options.frame_times.empty()) samples.reserve(120000);
     while (!quitting) {
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
+        // Stop before opening or stepping a replay, loading a stage or counting a frame.
+        if(!lifecycle.Pump([&](bool paused){
+            previous_presented=false;
+            swap_pacer.Reset();
+            next=SDL_GetTicksNS();
+            eagler::touch::Cancel();
+            th15_loop_pause(paused);
+            if(paused&&!th15_save_scores())ok=false;
+        })||!ok){ok=false;break;}
+        if(lifecycle.IsPaused()){SDL_Delay(10);continue;}
+#endif
         const auto before = state();
         if (before.exiting) break;
         if (title_requested) {
@@ -254,6 +277,9 @@ int run(const Options& options) {
         }
         if (!ok) break;
     }
+#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
+    lifecycle.Stop();
+#endif
     const bool saved = th15_save_scores();
     if ((!ok || !saved) && *th15_error()) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
     shutdown();
