@@ -90,7 +90,7 @@ void CItem::AddItem(float itemX,float itemY,unsigned char itemType,float velX,fl
 			m_item[i].velX=velX;
 			m_item[i].velY=velY;
 			m_item[i].itemType=itemType;
-			m_item[i].imgIdx=itemType+44; // TH04 MIKO16.BFT: items 0..6 are patnums 44..50
+			m_item[i].imgIdx=ItemPattern(itemType);
 			m_item[i].bLastFrameInBomb=false;
 			if (bSplash)
 				AddSplash(itemX,itemY);
@@ -116,7 +116,7 @@ void CItem::AddMissItems(float x,float y,int bigPowerIdx,int curPosArea,bool las
 		m_item[s].velX=velX[curPosArea][dropped];
 		m_item[s].velY=velY[curPosArea][dropped];
 		m_item[s].itemType=itemType;
-		m_item[s].imgIdx=itemType+44;
+		m_item[s].imgIdx=ItemPattern(itemType);
 		m_item[s].bLastFrameInBomb=false;
 		dropped++;
 	}

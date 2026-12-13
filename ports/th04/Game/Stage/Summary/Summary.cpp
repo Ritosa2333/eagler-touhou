@@ -137,7 +137,8 @@ void CSummary::CaptureSnapshot()
 		else if (raw>=500000) m_pStage->ChangePlayerPerformance(1);
 		else if (raw<=100000) m_pStage->ChangePlayerPerformance(-2);
 		else if (raw<=200000) m_pStage->ChangePlayerPerformance(-1);
-		m_pStage->m_nCurBomb=(m_pStage->m_nCurBomb+1)&0xff;
+		if (m_pStage->PlayerCount()>1) m_pStage->TeamBomb();
+		else m_pStage->m_nCurBomb=(m_pStage->m_nCurBomb+1)&0xff;
 		if (original::Stats().misses<=s) m_pStage->ChangePlayerPerformance(2);
 		if (original::Stats().bombs<=2*s) m_pStage->ChangePlayerPerformance(2);
 	}

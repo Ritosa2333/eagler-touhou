@@ -8,6 +8,8 @@ namespace th5w{
 #define ITEM_BIGPOWER 3
 #define ITEM_BOMB 4
 #define ITEM_1UP 5
+
+inline constexpr int ItemPattern(int type) { return 44+type; } // TH04 MIKO16.BFT
 #define ITEM_FULLPOWER 6
 
 #define ITEM_N_RECORD 32
@@ -22,7 +24,7 @@ typedef struct strITEM{
 	float velX,velY;
 	unsigned char itemType;
 	//unsigned char unknown;		//PC98 ver has 1 byte here which is always initialized to 0 but never used
-	unsigned char imgIdx;			//always itemType+36;
+	unsigned char imgIdx;
 	bool bLastFrameInBomb;
 }ITEM;
 

@@ -135,7 +135,7 @@ void CChara::DropBomb()
 {
 	if (m_pStage->m_bInCharaBomb)
 		return;
-	if (m_pStage->m_nCurBomb<=0 && !practice::Enabled(practice::InfiniteBombs))
+	if (m_pStage->Bombs(m_seat)<=0 && !practice::Enabled(practice::InfiniteBombs))
 		return;
 	if (m_bBombDisabled)
 		return;
@@ -148,7 +148,7 @@ void CChara::DropBomb()
 			m_cannotControlTimeLeft=0; // Original player_bomb also clears byte_2CEBD.
 			m_bMiss=false;
 		}
-	if (!practice::Enabled(practice::InfiniteBombs)) m_pStage->m_nCurBomb--;
+	if (!practice::Enabled(practice::InfiniteBombs)) --m_pStage->Bombs(m_seat);
 	m_pStage->m_bInCharaBomb=true;
 	m_pStage->m_bomber=this;
 	m_bombTimer=0;
@@ -203,20 +203,19 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 	switch(itemType)
 	{
 	case ITEM_POWER:
-		if (m_power<128)
+		if (m_pStage->CollectPower(m_seat,false,itemX,itemY))
 		{
-			SetPower(m_power+1);
 			score=1;
 		}
 		else
 		{
-			m_pStage->m_powerOverflowLevel++;
-			if (m_pStage->m_powerOverflowLevel>=42)
+			m_pStage->Overflow(m_seat)++;
+			if (m_pStage->Overflow(m_seat)>=42)
 			{
-				m_pStage->m_powerOverflowLevel=42;
+				m_pStage->Overflow(m_seat)=42;
 				popupNumberColor=1;
 			}
-			score=powerOverflowBonus[m_pStage->m_powerOverflowLevel];
+			score=powerOverflowBonus[m_pStage->Overflow(m_seat)];
 			if (pulling) itemRank++;
 		}
 		break;
@@ -236,31 +235,30 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		itemRank+=pulling?4:2;
 		break;
 	case ITEM_BIGPOWER:
-		if (m_power<128)
+		if (m_pStage->CollectPower(m_seat,true,itemX,itemY))
 		{
-			SetPower(m_power+10);
 			score=1;
 		}
 		else
 		{
-			m_pStage->m_powerOverflowLevel+=5;
-			if (m_pStage->m_powerOverflowLevel>=42)
+			m_pStage->Overflow(m_seat)+=5;
+			if (m_pStage->Overflow(m_seat)>=42)
 			{
-				m_pStage->m_powerOverflowLevel=42;
+				m_pStage->Overflow(m_seat)=42;
 				popupNumberColor=1;
 				score=2560;
 			}
 			else
-				score=powerOverflowBonus[m_pStage->m_powerOverflowLevel];
+				score=powerOverflowBonus[m_pStage->Overflow(m_seat)];
 		}
 	    break;
 	case ITEM_BOMB:
-		m_pStage->m_nCurBomb++;
+		m_pStage->TeamBomb();
 		score=100;
 		break;
 	case ITEM_1UP:													//no clear enemy bullet here, same as PC98 ver
 		m_pStage->ChangePlayerPerformance(3);
-		++m_pStage->Lives(m_seat);
+		m_pStage->TeamLife();
 		m_pStage->m_bPlaySound[7]=1;
 		m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 		score=100;
@@ -361,7 +359,7 @@ void CChara::Step()
 			if (m_nextLifeComeTimeLeft==32)
 			{
 				m_deltaX=0;m_deltaY=0;
-				m_pStage->m_powerOverflowLevel=0;
+				m_pStage->Overflow(m_seat)=0;
 				m_missExplodeRadius=0.0f;
 				OnMissDropItem();
 				int powerDec=m_power/4;
@@ -392,14 +390,19 @@ void CChara::Step()
 				{
 					DisableDraw();
 					if (m_pStage->PlayerCount()>1) lives=0;
-					if (!lives) m_curY=320*16;
+					if (!lives) {
+						m_curY=m_lastY=320*16;
+						m_deltaY=0;
+						m_pStage->Bombs(m_seat)=0;
+						m_pStage->m_seats[m_seat].rescue={};
+					}
 					if (m_pStage->PlayerCount()==1 || !m_pStage->TeamAlive())
 						m_pStage->EnableContinueScreen();
 				}
 				else
 				{
 					if (practice::ConsumeLife(lives)) --lives;
-					m_pStage->m_nCurBomb=m_pStage->m_nBombOnMiss;
+					m_pStage->Bombs(m_seat)=m_pStage->m_nBombOnMiss;
 					m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
 				}
 			}
@@ -472,7 +475,7 @@ void CChara::DrawCollisionArea()
 	const bool focused = CCommonFunctionInput::LShiftKey(m_keys);
 	const bool point = (focused && (display.playerPoint || practiceOptions.showHitbox)) ||
 	                   (CGame::GVar().m_bPracticeMode && practiceOptions.alwaysHitbox);
-	if (!boxes && !point && m_pStage->PlayerCount()==1) return;
+	if (!boxes && !point) return;
 
 	const int x = int(m_curX) >> 4, y = int(m_curY) >> 4;
 	const int left = m_pStage->m_playAreaUpperLeftX, top = m_pStage->m_playAreaUpperLeftY;
@@ -503,16 +506,6 @@ void CChara::DrawCollisionArea()
 	};
 	web::graphics::Motion marker(web::graphics::Follow(this));
 	glBegin(GL_QUADS);
-	if (m_pStage->PlayerCount()>1) {
-		const int y0=y<23 ? y+16 : y-21;
-		for (int i=0; i<=m_seat; ++i) {
-			const int x0=x-m_seat*2+i*4;
-			glColor4f(0,0,0,1);
-			rect(x0-2,y0-1,x0+2,y0+4);
-			glColor4f(m_seat==1 ? .2f : 1.f, m_seat==0 ? .3f : 1.f, m_seat==1 ? 1.f : .25f,1);
-			rect(x0-1,y0,x0+1,y0+3);
-		}
-	}
 	if (boxes) {
 		glColor4f(0, 1, 1, 1);
 		if (!m_seat && display.hitboxes == ExtraOptions::HitboxesAll) {
@@ -724,11 +717,6 @@ void CChara::SetPower(int newPower)
 	m_power=newPower;
 	constexpr int thresholds[]={6,12,16,24,32,48,72,96,128};
 	m_powerLevel=int(std::upper_bound(thresholds,thresholds+9,m_power)-thresholds);
-	for (auto& seat : m_pStage->m_seats) {
-		if (!seat.player) break;
-		seat.player->m_power=m_power;
-		seat.player->m_powerLevel=m_powerLevel;
-	}
 }
 
 

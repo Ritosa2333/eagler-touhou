@@ -101,7 +101,11 @@ public:
 
 	//changeable during game
 	int m_nCurLife;
-	int coopLives[3]{};
+	struct CoopStock {
+		int lives=0, bombs=0, power=1, overflow=0;
+		bool halfPower=false;
+	};
+	CoopStock coopStock[3]{};
 	int m_nCurBomb;
 	int m_curPower;
 	int m_powerOverflowLevel;

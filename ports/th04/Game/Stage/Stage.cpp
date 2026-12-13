@@ -124,7 +124,8 @@ CStage::~CStage(void)
 void CStage::UploadVarToGlobal()
 {
 	CGame::GVar().m_nCurLife=m_nCurLife;
-	for (int i=0; i<m_playerCount; ++i) CGame::GVar().coopLives[i]=Lives(i);
+	for (int i=0; i<m_playerCount; ++i)
+		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].halfPower};
 	CGame::GVar().m_nCurBomb=m_nCurBomb;
 	CGame::GVar().m_powerOverflowLevel=m_powerOverflowLevel;
 	CGame::GVar().m_curDream=m_curDream;
@@ -333,8 +334,20 @@ void CStage::Initialize()
 		CGame::GVar().m_replay.m_stageCarry[curStage].valid != 0);
 	if (m_playerCount>1) g.DisableReplaySave();
 	for (int i=0; i<m_playerCount; ++i) {
-		if (i) Lives(i)=carryingOver ? g.coopLives[i] : m_nCurLife;
 		InitChara(i);
+		if (i) {
+			Lives(i)=m_nCurLife;
+			Bombs(i)=m_nCurBomb;
+		}
+		if (carryingOver && m_playerCount>1) {
+			const auto& stock=g.coopStock[i];
+			Lives(i)=stock.lives;
+			Bombs(i)=stock.bombs;
+			Overflow(i)=stock.overflow;
+			m_seats[i].halfPower=stock.halfPower;
+			Player(i)->m_power=stock.power;
+			Player(i)->SetPower(stock.power);
+		}
 	}
 	m_pChara=Player(0);
 	m_pCharaBullet=m_seats[0].shots;
@@ -924,13 +937,8 @@ void CStage::UpdateScoreExtend()
 	if (!extend) return;
 	ChangePlayerPerformance(4);
 	++m_extendsGained;
-	bool awarded=false;
-	for (int i=0; i<m_playerCount; ++i) {
-		if (!Alive(i) || Lives(i)>99) continue;
-		++Lives(i);
-		awarded=true;
-	}
-	if (!awarded) return;
+	if (m_playerCount==1 && m_nCurLife>99) return;
+	TeamLife();
 	m_pEnemyBullet->SetClearBulletTimeLeft(20);
 	m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 	m_bPlaySound[7]=true;
@@ -1334,10 +1342,96 @@ CChara* CStage::AimPlayer() const
 	return m_pChara;
 }
 
+void CStage::AwardLife(int seat)
+{
+	if (Alive(seat)) {
+		if (Lives(seat)<99 || m_playerCount==1) ++Lives(seat);
+		return;
+	}
+	auto* p=Player(seat);
+	Lives(seat)=1;
+	Bombs(seat)=1;
+	p->EnableDraw();
+	p->m_bMiss=false;
+	p->m_nextLifeComeTimeLeft=p->m_cannotControlTimeLeft=0;
+	p->m_deltaX=p->m_deltaY=0;
+	p->m_invulnerableTimeLeft=192;
+	m_seats[seat].rescue={};
+}
+
+void CStage::TeamLife()
+{
+	for (int i=0; i<m_playerCount; ++i) AwardLife(i);
+}
+
+void CStage::TeamBomb()
+{
+	if (m_playerCount==1) { ++m_nCurBomb; return; }
+	for (int i=0; i<m_playerCount; ++i)
+		if (Alive(i)) Bombs(i)=std::min(99,Bombs(i)+1);
+}
+
+bool CStage::CollectPower(int seat,bool large,float x,float y)
+{
+	// A full player passes the pickup to the lowest-power living teammate.
+	if (Player(seat)->GetPower()==128) {
+		int lowest=128;
+		float nearest=0;
+		for (int i=0; i<m_playerCount; ++i) {
+			auto* p=Player(i);
+			const int power=p->GetPower();
+			if (!Alive(i) || power==128) continue;
+			const float dx=p->m_curX-x, dy=p->m_curY-y, distance=dx*dx+dy*dy;
+			if (power<lowest || (power==lowest && distance<nearest)) {
+				seat=i; lowest=power; nearest=distance;
+			}
+		}
+		if (lowest==128) return false;
+	}
+	auto& half=m_seats[seat].halfPower;
+	const int gain=large ? 5*(m_playerCount+1) : (m_playerCount==3 || half ? 2 : 1);
+	if (!large && m_playerCount==2) half=!half;
+	Player(seat)->SetPower(Player(seat)->GetPower()+gain);
+	return true;
+}
+
+void CStage::StepRescue()
+{
+	for (int i=0; i<m_playerCount; ++i) {
+		auto& s=m_seats[i];
+		auto& r=s.rescue;
+		const auto keys=s.player->m_keys;
+		if (r.age && --r.age==0) r={};
+		if ((keys&48) || s.player->m_nextLifeComeTimeLeft) { r={}; continue; }
+		int target=-1;
+		float best=48*16*48*16;
+		for (int j=0; j<m_playerCount; ++j) {
+			if (i==j || Player(j)->m_nextLifeComeTimeLeft) continue;
+			const int donor=Alive(i)?i:j, recipient=Alive(i)?j:i;
+			if (Lives(donor)<=1 || Lives(recipient)>=99) continue;
+			const float dx=s.player->m_curX-Player(j)->m_curX;
+			const float dy=s.player->m_curY-Player(j)->m_curY;
+			if (dx*dx+dy*dy<best) { best=dx*dx+dy*dy; target=j; }
+		}
+		if (r.target!=target) r={};
+		if (target<0 || !(keys&64) || (s.previousKeys&64)) continue;
+		r.target=target;
+		r.age=25;
+		if (++r.presses<5) continue;
+		const int donor=Alive(i)?i:target, recipient=Alive(i)?target:i;
+		--Lives(donor);
+		if (!Alive(recipient)) Bombs(donor)/=2;
+		AwardLife(recipient);
+		r={};
+		m_bPlaySound[7]=true;
+	}
+}
+
 void CStage::StepPlayers()
 {
 	for (int i=0; i<m_playerCount; ++i) {
 		auto* p=Player(i);
+		m_seats[i].previousKeys=p->m_keys;
 		p->m_keys=i ? localInput[i] : m_curGameKeyState;
 		p->m_bBombDisabled=m_pChara->m_bBombDisabled;
 		p->m_bCharaCanMove=m_pChara->m_bCharaCanMove;
@@ -1345,6 +1439,7 @@ void CStage::StepPlayers()
 		if (Alive(i)) p->Step();
 		m_seats[i].shots->Step();
 	}
+	if (m_playerCount>1 && !m_bContinueScr) StepRescue();
 }
 
 int CStage::FinishFrame()
@@ -1688,7 +1783,14 @@ void CStage::CommitContinueAccept()
 	// and resets _hiscore_popup_shown via sub_EEB0.
 	ResetDreamCountOnly();
 	m_nCurLife=m_nLifeOnContinue;
-	for (int i=1; i<m_playerCount; ++i) Lives(i)=m_nLifeOnContinue;
+	for (int i=0; i<m_playerCount; ++i) {
+		Lives(i)=m_nLifeOnContinue;
+		Bombs(i)=m_nBombOnMiss;
+		Overflow(i)=0;
+		Player(i)->SetPower(1);
+		m_seats[i].halfPower=false;
+		m_seats[i].rescue={};
+	}
 	m_nCurBomb=m_nBombOnMiss;
 	m_nContinueUsed++;
 	m_curScore=0;
@@ -2036,7 +2138,7 @@ practice::PhaseTimeout CStage::GetPhaseTimeout(bool nativeUnits) const {
 void CStage::DrawStatistics()
 {
  if(practice::Options().eosdBar||practice::Options().ringBar)DrawBossBar();
- if(practice::Options().phaseTimeout&&!practice::Options().eosdBar&&!practice::Options().ringBar){
+ if(m_playerCount==1 && practice::Options().phaseTimeout&&!practice::Options().eosdBar&&!practice::Options().ringBar){
   const practice::PhaseTimeout timer=GetPhaseTimeout();
   if(timer.unit!=practice::PhaseTimeout::None){
    const int right=m_playAreaUpperLeftX+384-8;
@@ -2069,6 +2171,8 @@ void CStage::DrawStatistics()
 	label(512,5,0xd7,3);
 	m_pStageRes->DrawNumber(0x38*8,4*16+40,m_drawHighScore*10,8,true,false,1,1,1);
 	m_pStageRes->DrawNumber(0x38*8,6*16+40,m_drawScore*10+m_nContinueUsed,8,true,false,1,1,1);
+	if (m_playerCount>1) DrawCoopHud();
+	else {
 	label(472,11,reimu?0xda:0xe0,2);
 	label(472,13,reimu?0xdc:0xe2,2);
 	label(practice::Options().numericPower?472:512,21,reimu?0xde:0xe4,2);
@@ -2119,6 +2223,7 @@ void CStage::DrawStatistics()
 	else m_pStageRes->DrawGauge(m_pChara->GetPower(),128,0x38*8,0x16*16+40,powerGaugeColor[pwrLv][0],
 			  powerGaugeColor[pwrLv][1],powerGaugeColor[pwrLv][2]);
 
+	}
 	//draw difficulty
 	unsigned char difficultyExtStr[][8]={{0xae,0xaa,0xbc,0xc2,2,2,2,0},				//"EASY"
 										 {0xb7,0xb8,0xbb,0xb6,0xaa,0xb5,2,0},		//"NORMAL"
@@ -2129,12 +2234,12 @@ void CStage::DrawStatistics()
 	int dif=CGame::GVar().m_playDifficulty;
 	CTh5ExtFont::DrawExtString(difficultyExtStr[dif],100,0x39*8,0x17*16+40,color[dif][0],color[dif][1],color[dif][2]);
 
-	if (m_pMidBoss)
-		m_pMidBoss->DrawStatistics();
-	if (m_pBoss)
-		m_pBoss->DrawStatistics();
-	if (!practice::Options().eosdBar && !practice::Options().ringBar && !original::DemoActive())
-		DrawEnemyInfo(GetBossBarData(),false);
+	if (m_playerCount==1) {
+		if (m_pMidBoss) m_pMidBoss->DrawStatistics();
+		if (m_pBoss) m_pBoss->DrawStatistics();
+		if (!practice::Options().eosdBar && !practice::Options().ringBar && !original::DemoActive())
+			DrawEnemyInfo(GetBossBarData(),false);
+	}
 
 	//draw fps
 	char str[20];

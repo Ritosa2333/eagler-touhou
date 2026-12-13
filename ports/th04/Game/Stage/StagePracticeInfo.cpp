@@ -4,6 +4,7 @@
 #include "../../portable/GameText.hpp"
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "Chara/Chara.h"
+#include "Item/Item.h"
 #include "Boss/BossStage4.h"
 #include "Boss/BossStage6.h"
 #include <algorithm>
@@ -49,6 +50,74 @@ void TargetBar(int x,int y,int width,int hp,int full,bool hit) {
 void Native(int x,int y,int first,int count) {
     for(int i=0;i<count;++i) CTh5ExtFont::DrawExtChar(first+i,x+i*16,y,1,1,0);
 }
+}
+
+void CStage::DrawCoopHud() {
+    constexpr Ink colors[]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
+    const int pitch=m_playerCount==2 ? 52 : 36;
+    for(int i=0;i<m_playerCount;++i) {
+        const int y=166+i*pitch;
+        const auto color=colors[i];
+        Print(448,y,"P"+to_string(i+1),color,false);
+        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(468,y);
+        if(Alive(i)) {
+            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_1UP))->Draw(488,y);
+            Right(520,y,to_string(Lives(i)-1),white,false);
+            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_BOMB))->Draw(536,y);
+            Right(576,y,to_string(Bombs(i)),white,false);
+        } else {
+            Print(496,y,"GHOST",muted,false);
+        }
+        const int power=Player(i)->GetPower();
+        if(practice::Options().numericPower) {
+            m_pStageRes->m_patternArray.GetImagePtr(ItemPattern(ITEM_POWER))->Draw(448,y+16);
+            Right(576,y+16,to_string(power)+"/128",white,false);
+        } else m_pStageRes->DrawGauge(power,128,448,y+16,color.r,color.g,color.b);
+        if(m_seats[i].rescue.presses)
+            Right(605,y,to_string(m_seats[i].rescue.presses)+"/5",color);
+    }
+    Native(448,280,0xe6,1);
+    Right(510,280,to_string(m_curNPointItem),white,false);
+    Native(520,280,0xe8,1);
+    Right(576,280,to_string(m_curNGraze),white,false);
+    Native(448,298,0xe7,1);
+    Right(576,298,to_string(m_dreamScore*10),white,false);
+
+    const auto bar=GetBossBarData();
+    if(!bar.present) return;
+    const auto timer=GetPhaseTimeout();
+    Native(448,324,0xea,3);
+    Print(501,325,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
+    if(timer.unit!=practice::PhaseTimeout::None) {
+        const bool turns=timer.unit==practice::PhaseTimeout::Turns;
+        const bool ticks=timer.unit==practice::PhaseTimeout::Ticks;
+        const auto value=(timer.estimated?"~":"")+to_string(timer.value)+(turns?"T":ticks?"F":"");
+        Right(576,325,value,timer.value<=(turns?5:ticks?560:10)?red:white);
+    }
+    constexpr int x=448,width=128;
+    const auto mark=[&](int hp){return x+std::clamp(hp,0,bar.Full())*width/bar.Full();};
+    CCommonFunctionGraphic::DrawRectangle(x,344,x+width-1,349,0,.2f,.35f);
+    if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,344,mark(bar.hp)-1,349,0,.65f,1);
+    if(mark(bar.end)<mark(bar.hp))
+        CCommonFunctionGraphic::DrawRectangle(mark(bar.end),344,mark(bar.hp)-1,349,0,1,1);
+    for(int i=0;i<bar.count-1;++i) {
+        const int pos=mark(bar.phases[i].end);
+        CCommonFunctionGraphic::DrawRectangle(pos,343,pos,350,0,0,0);
+        CCommonFunctionGraphic::DrawRectangle(pos,350,pos,352,i==bar.index?1:0,1,i==bar.index?0:1);
+    }
+    Print(x,356,"HP",gold);
+    Right(576,356,to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full()),white,false);
+    const bool drops=m_pBoss && CGame::GVar().m_playStage==3 && !static_cast<CBossStage4*>(m_pBoss)->m_reimu;
+    Print(x,376,drops?Text(u8"\u4e0b\u6b21\u6d88\u5f39"):bar.end?Text(u8"\u8f6c\u9636\u6bb5"):Text(u8"\u51fb\u7834"),muted);
+    Right(576,376,bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c"),bar.vulnerable?cyan:red);
+    if(drops) {
+        const int bits=static_cast<CBossStage4*>(m_pBoss)->m_bitsAlive;
+        Print(x,392,Text(u8"\u50da\u673a"),muted);
+        Right(576,392,to_string(bits)+"  DMG 1/"+to_string(bits+1));
+    } else if(timer.cycles>=0) {
+        Print(x,392,Text(u8"\u5269\u4f59\u8f6e\u6b21"),muted);
+        Right(576,392,to_string(timer.cycles));
+    }
 }
 
 // Return the height occupied by independent targets below the boss readout.

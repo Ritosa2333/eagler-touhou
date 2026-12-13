@@ -160,6 +160,10 @@ protected:
 		CCharaBullet *shots = nullptr;
 		int damage = 0;
 		int lives = 0;
+		int bombs=0, overflow=0;
+		bool halfPower=false;
+		unsigned short previousKeys=0;
+		struct Rescue { int presses=0, age=0, target=-1; } rescue;
 	};
 	Seat m_seats[3];
 	int m_playerCount = 1;
@@ -175,12 +179,20 @@ public:
 	int PlayerCount() const { return m_playerCount; }
 	CChara *Player(int i) const { return m_seats[i].player; }
 	int PlayerDamage(int i) const { return m_seats[i].damage; }
-	int BombsLeft() const { return m_nCurBomb; }
+	int& Bombs(int seat) { return seat ? m_seats[seat].bombs : m_nCurBomb; }
+	int& Overflow(int seat) { return seat ? m_seats[seat].overflow : m_powerOverflowLevel; }
+	void AwardLife(int seat);
+	void TeamLife();
+	void TeamBomb();
+	void StepRescue();
+	bool CollectPower(int seat,bool large,float x,float y);
+	void DrawCoopHud();
 	int& Lives(int seat) { return seat ? m_seats[seat].lives : m_nCurLife; }
 	bool Alive(int seat) const { return !seat ? m_nCurLife>0 : m_seats[seat].lives>0; }
 	bool TeamAlive() const;
 	CChara* AimPlayer() const;
 	bool Continuing() const { return m_bContinueScr; }
+	bool BossVisible() const { return GetBossBarData().present; }
 	int HitBossPart(float x, float y, float halfWidth, float halfHeight);
 protected:
 	CEnemyBullet *m_pEnemyBullet;

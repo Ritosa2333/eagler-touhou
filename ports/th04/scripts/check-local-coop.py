@@ -9,6 +9,7 @@ args = argparse.ArgumentParser()
 args.add_argument('--url', default='http://127.0.0.1:8045/')
 args.add_argument('--players', nargs='+', type=int, default=[3, 2, 1])
 args.add_argument('--elimination', action='store_true')
+args.add_argument('--transfer', action='store_true')
 opt = args.parse_args()
 
 
@@ -32,7 +33,7 @@ def check(browser, count):
 
     def state():
         return page.evaluate('''n=>Array.from({length:n},(_,i)=>
-            [0,1,2,3,4,5,6,7].map(k=>th04.m._th04_local_state(i,k)))''', count)
+            [0,1,2,3,4,5,6,7,8].map(k=>th04.m._th04_local_state(i,k)))''', count)
 
     def capture(label):
         boxes = [c.bounding_box() for c in page.locator('canvas:visible').all()]
@@ -62,6 +63,21 @@ def check(browser, count):
     before = state()
     print(count, 'spawn', before)
     assert len(set(p[0] for p in before)) == count
+    if opt.transfer and count>1:
+        page.keyboard.down('ArrowRight')
+        ticks(8)
+        page.keyboard.up('ArrowRight')
+        for _ in range(5):
+            page.keyboard.down('ShiftLeft')
+            ticks(2)
+            page.keyboard.up('ShiftLeft')
+            ticks(2)
+        print('transfer',state())
+        assert [p[6] for p in state()[:2]] == [before[0][6]-1,before[1][6]+1]
+        page.set_viewport_size({'width':640*count,'height':480})
+        capture('transfer')
+        page.close()
+        return
     assert page.evaluate('n=>th04.m._th04_local_state(n,0)', count) == -1
     directions = ['ArrowLeft', 'w', 'l'][:count]
     for key in directions:
@@ -87,10 +103,11 @@ def check(browser, count):
     capture('combat')
     print(count, 'shots', state())
     assert all(p[2] > 0 for p in state())
-    bombs = state()[0][3]
+    bombs = [p[3] for p in state()]
     press(['x', 'g', 'o'][count-1])
     print(count, 'bomb', state())
-    assert state()[0][3] == bombs-1
+    bombs[-1] -= 1
+    assert [p[3] for p in state()] == bombs
     page.set_viewport_size({'width': 390, 'height': 844})
     ticks(8)
     capture('mobile')
@@ -100,12 +117,18 @@ def check(browser, count):
             page.keyboard.up(key)
         seen = set()
         captured = False
+        boss = False
         for _ in range(350):
             page.evaluate('''()=>{const m=th04.m;
                 for(let j=0;j<20 && m._th05_scene()===4 && !m._th04_local_state(0,7);j++)
                     m._th05_tick(0);
             }''')
             rows = state()
+            if rows[0][8] and not boss:
+                ticks(8)
+                capture('boss')
+                print('Boss HUD', rows)
+                boss = True
             lives = tuple(p[6] for p in rows)
             if lives not in seen:
                 print('lives', lives, 'continue', rows[0][7])

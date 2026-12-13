@@ -148,11 +148,12 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 0: return int(player->GetCurX())/16;
 	case 1: return int(player->GetCurY())/16;
 	case 2: return stage->PlayerDamage(seat);
-	case 3: return stage->BombsLeft();
+	case 3: return stage->Bombs(seat);
 	case 4: return player->GetPower();
 	case 5: return player->GetNextLifeComeTimeLeft();
 	case 6: return stage->Lives(seat);
 	case 7: return stage->Continuing();
+	case 8: return stage->BossVisible();
 	default: return -1;
 	}
 }
