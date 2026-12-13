@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
@@ -44,10 +45,12 @@ const common = ['-O3', '-flto=thin', '-g0', '-Wall', '-Wextra', '-fno-strict-ali
   '-I' + resolve(root, 'cpp/multiplayer')];
 const flags = [...common, '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 flags.push('-ffile-prefix-map=' + workspace + '=' + resolve(workspace, '../th13'));
-flags.push('-DTH13_MULTIPLAYER=1');
+const hud = webRoomHudBuild(resolve(workspace, '../../common'), out);
+flags.push('-DTH13_MULTIPLAYER=1', ...hud.flags, '-I' + hud.imgui);
 if (captureBuild) flags.push('-DTH13_DRAW_CAPTURE=1');
 
 const sources = [
+  ...hud.sources, ...hud.imguiSources,
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/multiplayer')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/multiplayer/' + n),
@@ -61,6 +64,7 @@ const sources = [
 ];
 
 const allHeaders = [
+  ...hud.inputs, ...headerInputs(hud.imgui, hud.overlay, resolve(workspace, '../../common/include/eagler/overlay')),
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'),
                   resolve(workspace, 'portable/input'),
                   resolve(workspace, '../../common/include/eagler/input')),
@@ -71,6 +75,7 @@ const allHeaders = [
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
+hud.generate();
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);
 const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFileSync(emcc)).digest('hex'),
