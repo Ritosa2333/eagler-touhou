@@ -14,6 +14,8 @@ bool Enabled(Tool tool);
 void PreparingSection(bool value);
 void Toggle(Tool tool);
 void ResetRun();
+void RecordHit();
+unsigned int HitCount();
 bool Assisted();
 bool LiveToolUsed();
 bool InGameInfoOpen();

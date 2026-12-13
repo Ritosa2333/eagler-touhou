@@ -5,6 +5,7 @@
 #include ".\stage.h"
 #include "../Game.h"
 #include "../../portable/PracticeMobile.hpp"
+#include "../../portable/GameText.hpp"
 #include "../Practice/Practice.h"
 #include "../Practice/KeyMonitor.h"
 #include <stdexcept>
@@ -87,7 +88,7 @@ CStage::CStage(void) : m_bPlaySound(this)
 	m_bPaused=false;
 	m_pauseOwner=PauseOwnerNone;
 	m_vPausePhase=VPauseInitialRelease;
-	m_vPauseQuitPending=false;
+	m_pauseExitCode=0;
 	m_pauseCursorPos=0;
 	m_curMenuKeyState=0;
 	m_lastMenuKeyState=0;
@@ -279,7 +280,7 @@ void CStage::Initialize()
 	m_bPaused=false;
 	m_pauseOwner=PauseOwnerNone;
 	m_vPausePhase=VPauseInitialRelease;
-	m_vPauseQuitPending=false;
+	m_pauseExitCode=0;
 	m_pauseCursorPos=0;
 	m_curMenuKeyState=0;
 	m_lastMenuKeyState=0;
@@ -1819,11 +1820,12 @@ void CStage::DrawLogo()
 	DrawStatistics();
 }
 
-void CStage::QuitPause()
+bool CStage::CanSavePausedRun() const
 {
- SetQuit(CGame::GVar().m_bReplayMode?STAGE_END_REPLAY_END:STAGE_END_PLAYER_QUIT);
- m_nQuitFrameLeft=0; // Pause quit has no fifty-frame palette/music fade.
- PracticeResume();
+ const auto& g=CGame::GVar();
+ // The current stage is only flagged as recorded by CloseStage().
+ return g.m_bCanSaveReplay && !practice::LiveToolUsed() && !g.m_bDebugWarped &&
+        (!g.m_replay.m_keyState[g.m_playStage].empty() || g.m_replay.HasRecordedStage());
 }
 
 void CStage::StepPause(unsigned short liveInput)
@@ -1835,10 +1837,13 @@ void CStage::StepPause(unsigned short liveInput)
   m_pauseOwner=PauseOwnerVanilla;
   m_pauseCursorPos=0;
   m_vPausePhase=VPauseInitialRelease;
-  m_vPauseQuitPending=false;
+  m_pauseExitCode=0;
  }
  if(m_pauseOwner!=PauseOwnerVanilla)return;
- const unsigned short sensed=liveInput&0x703f;
+ const bool replay=CGame::GVar().m_bReplayMode;
+ const int count=replay?2:4;
+ const bool restart=!replay && CGame::s_pCurGame->m_input.GetKeyState(DIK_R);
+ const bool sensed=(liveInput&0x703f)||restart;
  switch(m_vPausePhase){
  case VPauseInitialRelease:
  case VPauseMenuRelease:
@@ -1846,21 +1851,30 @@ void CStage::StepPause(unsigned short liveInput)
   break;
  case VPauseMenuPress:
   if(!sensed)break;
-  if(sensed&3)m_pauseCursorPos=1-m_pauseCursorPos;
-  if(sensed&0x4000){QuitPause();return;}
-  if(sensed&0x1000){
-   m_vPauseQuitPending=false;
-   m_vPausePhase=VPauseExitRelease;
-  }else if(sensed&0x2020){
-   m_vPauseQuitPending=m_pauseCursorPos==1;
-   m_vPausePhase=VPauseExitRelease;
-  }else m_vPausePhase=VPauseMenuRelease;
+  m_vPausePhase=VPauseMenuRelease;
+  if(liveInput&0x1010)m_pauseExitCode=0;
+  else if(restart)m_pauseExitCode=STAGE_END_RESTART;
+  else if(liveInput&0x4000)m_pauseExitCode=replay?STAGE_END_REPLAY_END:STAGE_END_PLAYER_QUIT;
+  else if(liveInput&0x2020){
+   if(replay)m_pauseExitCode=m_pauseCursorPos?STAGE_END_REPLAY_END:0;
+   else {
+    static constexpr int actions[]={0,STAGE_END_RESTART,STAGE_END_SAVE_EXIT,STAGE_END_PLAYER_QUIT};
+    if(actions[m_pauseCursorPos]==STAGE_END_SAVE_EXIT&&!CanSavePausedRun())break;
+    m_pauseExitCode=actions[m_pauseCursorPos];
+   }
+  }else{
+   if(liveInput&3)m_pauseCursorPos=(m_pauseCursorPos+((liveInput&1)?count-1:1))%count;
+   break;
+  }
+  m_vPausePhase=VPauseExitRelease;
   break;
  case VPauseExitRelease:
   if(!sensed){
-   const bool quit=m_vPauseQuitPending;
+   if(m_pauseExitCode){
+    SetQuit(m_pauseExitCode);
+    m_nQuitFrameLeft=0;
+   }
    PracticeResume();
-   if(quit)QuitPause();
   }
   break;
  }
@@ -1876,6 +1890,22 @@ void CStage::DrawPause()
  const unsigned char extExit[]={0xf4,0xf5,0};
  const int x=m_playAreaUpperLeftX+0x1a*8-32;
  const int y=m_playAreaUpperLeftY-16;
+ if(!CGame::GVar().m_bReplayMode){
+  const char* labels[]={
+   locale::Text(u8"\u7ee7\u7eed\u6e38\u620f"),locale::Text(u8"\u91cd\u65b0\u5f00\u59cb"),
+   locale::Text(u8"\u4fdd\u5b58\u5f55\u50cf\u5e76\u9000\u51fa"),locale::Text(u8"\u4e0d\u4fdd\u5b58\u5e76\u9000\u51fa")
+  };
+  CTh5ExtFont::DrawExtString(extPause,100,x,y+160,1,1,0);
+  for(int i=0;i<4;++i){
+   const int width=locale::Pixels(labels[i]),left=x+16-width/2,top=y+192+i*20;
+   const bool selected=i==m_pauseCursorPos,disabled=i==2&&!CanSavePausedRun();
+   const float bright=disabled?.45f:1.f;
+   locale::Print(labels[i],left+1,top+1,0,0,0);
+   locale::Print(labels[i],left,top,bright,bright,selected||disabled?bright:0);
+   if(selected)CCommonFunctionGraphic::DrawRectangle(left,top+16,left+width-1,top+16,bright,bright,bright);
+  }
+  return;
+ }
  CTh5ExtFont::DrawExtString(extPause,100,x,y+0xc*16,1,1,0);
  CTh5ExtFont::DrawExtString(extResume,100,x,y+0xe*16,1,1,m_pauseCursorPos==0);
  CTh5ExtFont::DrawExtString(extExit,100,x,y+0xf*16,1,1,m_pauseCursorPos==1);
@@ -1893,7 +1923,7 @@ bool CStage::Pause()
  else{
   m_pauseCursorPos=0;
   m_vPausePhase=VPauseInitialRelease;
-  m_vPauseQuitPending=false;
+  m_pauseExitCode=0;
  }
  return true;
 }

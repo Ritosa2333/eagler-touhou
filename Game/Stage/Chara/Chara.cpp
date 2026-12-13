@@ -295,6 +295,9 @@ void CChara::Step()
  // Collision is reported by the previous enemy/bullet callbacks.
  // Resolve the tool before the native death sequence consumes that collision.
  if (m_bMiss && m_invulnerableTimeLeft==0 && m_nextLifeComeTimeLeft==0) {
+  // Count the hit before tools or a deathbomb can cancel the life loss.
+  practice::RecordHit();
+  m_pStage->RequestFastRetry();
   if (practice::Enabled(practice::Invincible)) {
    m_bMiss=false;
    m_invulnerableTimeLeft=6;
@@ -313,7 +316,6 @@ void CChara::Step()
 		{
 			GetCharaBullet()->ClampLaserOnMiss();
 			m_nextLifeComeTimeLeft=40;
-   m_pStage->RequestFastRetry();
 			m_bMiss=false;
 			m_invulnerableTimeLeft=192;
 			m_cannotControlTimeLeft=72;

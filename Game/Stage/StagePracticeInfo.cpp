@@ -178,7 +178,7 @@ void CStage::DrawPracticeInfo() {
     const int stats=extra?y+94:406;
     Rule(extra?stats-6:390);
     Print(left,stats,"MISS",muted);
-    Right(504,stats,to_string(original::Stats().misses));
+    Right(504,stats,to_string(practice::HitCount()));
     Print(520,stats,"BOMB",muted);
     Right(right,stats,to_string(original::Stats().bombs));
 }

@@ -4,6 +4,8 @@
 #include "portable/Platform.hpp"
 #include "Game/Game.h"
 #include "Game/Stage/Stage.h"
+#include "Game/Stage/Chara/Chara.h"
+#include "Game/Practice/Practice.h"
 #include "gameLib/th5DatFile/CD2CDG/CD2CDGFile.h"
 #include "Game/Original/OriginalFeatures.h"
 #include <cassert>
@@ -395,6 +397,62 @@ struct PracticeTests {
         assert(scene->BrowserDialogue());
         puts("stage 2 Kurumi stable across pause and dialogue redraws");
     }
+    {
+        v.m_replay.CloseStage();
+        v.m_bPracticeMode=v.m_bReplayMode=false;
+        v.m_playStage=0;
+        v.OnBeginGame();
+        auto scene=std::make_unique<CStage>();
+        scene->Initialize();
+        scene->m_bLogo=false;
+        const auto key=[&](int input){scene->StepFrame(input);scene->StepFrame(0);};
+        key(0x1000);
+        key(1);
+        assert(scene->m_pauseCursorPos==3);
+        key(1);
+        key(32);
+        assert(scene->m_bPaused && !scene->m_bQuit);
+        key(16);
+        assert(!scene->m_bPaused && !scene->m_bInCharaBomb);
+        scene->StepFrame(0);
+        const auto frames=v.m_replay.m_keyState[0].size();
+        key(0x1000);
+        key(2);key(2);
+        key(0x2000);
+        assert(scene->StepFrame(0)==STAGE_END_SAVE_EXIT);
+        assert(v.m_replay.HasRecordedStage() && v.m_replay.m_keyState[0].size()==frames);
+        puts("pause wrap, empty replay, cancel and partial recording verified");
+    }
+    for(int mode=0;mode<4;++mode){
+        v.m_bPracticeMode=true;
+        v.OnBeginGame();
+        auto scene=std::make_unique<CStage>();
+        scene->Initialize();
+        auto& player=*scene->m_pChara;
+        const int lives=scene->m_nCurLife;
+        assert(practice::HitCount()==0);
+        if(mode==2)practice::Toggle(practice::AutoBomb);
+        if(mode==3)practice::Toggle(practice::Invincible);
+        player.m_invulnerableTimeLeft=2;
+        player.m_bMiss=true;
+        player.Step();
+        assert(practice::HitCount()==0);
+        player.m_bMiss=true;
+        player.Step();
+        assert(practice::HitCount()==1 && original::Stats().misses==0);
+        if(mode==1)scene->m_curGameKeyState=16;
+        player.m_bMiss=true;
+        player.Step();
+        scene->m_curGameKeyState=0;
+        for(int i=0;i<40;++i)player.Step();
+        assert(practice::HitCount()==1 && original::Stats().misses==(mode==0));
+        assert(scene->m_nCurLife==lives-(mode==0));
+        assert(original::Stats().bombs==(mode==1||mode==2));
+        if(mode==2)practice::Toggle(practice::AutoBomb);
+        if(mode==3)practice::Toggle(practice::Invincible);
+        v.m_replay.CloseStage();
+    }
+    puts("practice hit count: death, deathbomb, auto bomb and invincibility verified");
 
  }
 };

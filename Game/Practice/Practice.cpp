@@ -21,6 +21,7 @@ bool available=true;
 bool tools[ToolCount] = {}, assisted = false, liveToolUsed = false, initialized = false;
 bool overlayOpen = false,infoOpen=false,preparingSection=false;
 unsigned int timeoutLockRevision=0;
+unsigned int hits=0;
 int pauseIndex=0;
 int pauseAge = 0, pauseAction = -1, actionAge = 0;
 const char* keys[ToolCount] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "U"};
@@ -44,7 +45,10 @@ void MarkAssisted() {
  if (Replay()) return;
  assisted = true;
 }
+void RecordHit(){if(!preparingSection)++hits;}
+unsigned int HitCount(){return hits;}
 void ResetRun() {
+ hits=0;
  assisted = false;
  liveToolUsed = false;
  for(int i=0;i<ToolCount;i++) if(tools[i]) { assisted=true; liveToolUsed=true; }

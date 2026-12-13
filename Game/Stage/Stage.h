@@ -227,10 +227,10 @@ protected:
 	bool m_bPaused;
 	PauseOwner m_pauseOwner;
 	enum VanillaPausePhase { VPauseInitialRelease, VPauseMenuRelease, VPauseMenuPress, VPauseExitRelease } m_vPausePhase;
-	bool m_vPauseQuitPending;
+	int m_pauseExitCode;
 	int m_pauseCursorPos;
 	bool Pause();
-	void QuitPause();
+	bool CanSavePausedRun() const;
 	void StepPause(unsigned short liveInput);
 	void DrawPause();
 
