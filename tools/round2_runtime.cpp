@@ -165,6 +165,31 @@ struct PracticeTests {
     }
     auto& res=*real.m_pStageRes;
     {
+        const bool saved=v.m_options.reduceFlashes;
+        const auto sample=[&](int tone,bool reduced){
+            v.m_options.reduceFlashes=reduced;
+            web::graphics::BeginFrame();
+            glClearColor(0,.4f,1,1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            res.ApplyBombPaletteTone(tone);
+            web::graphics::Flush();
+            std::array<unsigned char,4> rgba{};
+            glReadPixels(100,200,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+            return rgba;
+        };
+        const auto base=sample(100,false);
+        assert(sample(100,true)==base);
+        for(int tone:{150,196,200}){
+            const auto normal=sample(tone,false),reduced=sample(tone,true);
+            for(int i=0;i<3;++i){
+                if(tone==200)assert(normal[i]==255);
+                assert(std::abs(2*reduced[i]-normal[i]-base[i])<=1);
+            }
+        }
+        v.m_options.reduceFlashes=saved;
+        puts("white flash blends with the original playfield at half opacity");
+    }
+    {
         auto& sparks=*real.m_pSparkEffect;
         auto& shots=*real.m_pCharaBullet;
         const auto saved=v.m_options.reduceFlashes;

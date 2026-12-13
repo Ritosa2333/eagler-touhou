@@ -262,7 +262,7 @@ void CSelectCharaScreen::Draw()
             m_practiceSetup = false;
         }
     }
-    CCommonFunctionGraphic::ScreenFade(float(m_flash && !CGame::GVar().m_options.reduceFlashes ? 100 + m_flash : m_fade));
+    CCommonFunctionGraphic::ScreenFade(float(m_flash ? 100 + m_flash : m_fade));
     glDisable(GL_SCISSOR_TEST);
 }
 

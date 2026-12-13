@@ -664,13 +664,9 @@ void CChara::DrawBomb()
 		res.DrawPlayAreaMask(res.m_pCharaBombBB->GetMaskPtr(cel),rgb[0],rgb[1],rgb[2]);
 	} else if (frame<176) {
 		const auto backing=color(marisa?1:15);
-		const float level=CGame::GVar().m_options.reduceFlashes ? .55f : 1.f;
-		res.ClearPlayArea(backing[0]*level,backing[1]*level,backing[2]*level);
-		if (auto* backdrop=res.m_spriteArray.LoadedImage(0)) {
-			const float x=float(stage.m_playAreaUpperLeftX),y=float(stage.m_playAreaUpperLeftY+40);
-			if (level<1.f) backdrop->DrawColorScaled(x,y,level,level,level);
-			else backdrop->Draw(x,y,1,1,false);
-		}
+		res.ClearPlayArea(backing[0],backing[1],backing[2]);
+		if (auto* backdrop=res.m_spriteArray.LoadedImage(0))
+			backdrop->Draw(float(stage.m_playAreaUpperLeftX),float(stage.m_playAreaUpperLeftY+40),1,1,false);
 		const auto tint=color(marisa?8:14);
 		if (auto* sprite=res.m_patternArray.LoadedImage(120)) {
 			for (const auto& star:m_bombStars) {

@@ -592,7 +592,12 @@ void CStageResource::ApplyBombPaletteTone(int tone)
 #endif
 	glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,m_bombTonePixels.data());
 	unsigned char ramp[256];
-	for (int c=0;c<256;c++) ramp[c]=Palette4To8(15-(15-(c>>4))*(200-tone)/100);
+	const bool reduced=CGame::GVar().m_options.reduceFlashes;
+	for (int c=0;c<256;c++) {
+		const int flashed=Palette4To8(15-(15-(c>>4))*(200-tone)/100);
+		// Blend after DAC quantization so the underlying art keeps its original colors.
+		ramp[c]=reduced ? (c+flashed+1)/2 : flashed;
+	}
 	const auto hudCell=[](int x,int row) {
 		// TRAM columns/rows and gaiji widths: th04_main.asm:4579-4678,
 		// 4324-4355,4407-4438,24664-24732; th04/main/scoreupd.asm:60-82.
@@ -1068,11 +1073,7 @@ void CStageResource::DrawRectangle(float gameCoordX,float gameCoordY,float width
 void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float colorG,float colorB)
 {
 	if (!pMask) return;
-	if (CGame::GVar().m_options.reduceFlashes) {
-		colorR*=0.35f;
-		colorG*=0.35f;
-		colorB*=0.35f;
-	}
+	const float opacity=CGame::GVar().m_options.reduceFlashes ? .5f : 1.f;
 	for (int i=0;i<23;i++)
 		for (int j=0;j<24;j++)
 			if ((pMask[i*4+j/8]&(1<<(7-j%8)))!=0)
@@ -1080,7 +1081,7 @@ void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float co
 				float x,y;
 				x=(float)(m_pStage->m_playAreaUpperLeftX+j*16);
 				y=(float)(m_pStage->m_playAreaUpperLeftY+i*16);
-				CCommonFunctionGraphic::DrawRectangle(x,y,x+15,y+15,colorR,colorG,colorB);
+				CCommonFunctionGraphic::DrawRectangle(x,y,x+15,y+15,colorR,colorG,colorB,opacity);
 			}
 }
 

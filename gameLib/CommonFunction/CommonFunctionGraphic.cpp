@@ -224,9 +224,10 @@ void CCommonFunctionGraphic::ApplyHardwarePaletteTone(int tone,int x,int yTop,in
 	if (yTop+height>winH) height=winH-yTop;
 	if (width<=0 || height<=0) return;
 
+	const bool halfFlash=tone>100 && CGame::GVar().m_options.reduceFlashes;
 	if (tone==0 || tone==200) {
 		const float c=tone==200 ? 1.0f : 0.0f;
-		DrawRectangle(float(x),float(yTop),float(x+width-1),float(yTop+height-1),c,c,c,1.0f,true);
+		DrawRectangle(float(x),float(yTop),float(x+width-1),float(yTop+height-1),c,c,c,halfFlash ? .5f : 1.f,true);
 		return;
 	}
 
@@ -239,6 +240,7 @@ void CCommonFunctionGraphic::ApplyHardwarePaletteTone(int tone,int x,int yTop,in
 		const int v4=(tone<100) ? ((c4*tone)/100) : (15-((15-c4)*(200-tone))/100);
 		const unsigned int dac=(static_cast<unsigned int>(v4)<<2)|(static_cast<unsigned int>(v4)>>2);
 		ramp[c]=static_cast<unsigned char>((dac<<2)|(dac>>4));
+		if (halfFlash) ramp[c]=(c+ramp[c]+1)/2;
 	}
 	static std::vector<unsigned char> s_pixels;
 	static GLuint s_tex=0;
