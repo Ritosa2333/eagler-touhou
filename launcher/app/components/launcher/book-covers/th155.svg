@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 660" width="480" height="660">
-<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#130e26"/><stop offset="1" stop-color="#602440"/></linearGradient>
-<radialGradient id="moon" cx=".3" cy=".35" r=".7"><stop stop-color="#fff7d8"/><stop offset="1" stop-color="#ce954e"/></radialGradient></defs>
-<rect width="480" height="660" fill="url(#sky)"/><circle cx="214" cy="280" r="183" fill="url(#moon)"/>
-<g stroke="#ffdb96" fill="none"><circle cx="250" cy="300" r="194"/><circle cx="250" cy="300" r="199"/><path d="M24 26H456V634H24Z"/></g>
-<text x="45" y="75" fill="#ffdfa2" font-family="serif" font-size="27" letter-spacing="5">TH 15.5</text>
-<text x="340" y="154" fill="#271431" font-size="62" font-family="serif" font-weight="bold" writing-mode="tb">東方憑依華</text>
-<text x="45" y="552" font-family="serif" font-size="37" fill="#ffdf9c">Antinomy of</text>
-<text x="45" y="597" font-family="serif" font-size="37" fill="#ffdf9c">Common Flowers</text></svg>

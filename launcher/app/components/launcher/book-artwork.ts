@@ -21,7 +21,7 @@ import th13 from './book-covers/th13.webp?url';
 import th14 from './book-covers/th14.webp?url';
 import th143 from './book-covers/th143.webp?url';
 import th15 from './book-covers/th15.webp?url';
-import th155 from './book-covers/th155.svg?url';
+import th155 from './book-covers/th155.webp?url';
 import th16 from './book-covers/th16.webp?url';
 import th17 from './book-covers/th17.webp?url';
 import th19 from './book-covers/th19.webp?url';
