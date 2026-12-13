@@ -95,13 +95,14 @@ export class InputBuffer {
     const h = this.history[p];
     if (h.has(f) && h.get(f) !== k) {
       this.stats.conflicts++;
-      // eagler 对齐：已连续确认的帧被改写是致命的 InputConflict
-      // （NetplayCore::HasConfirmedInputConflict → SessionChannel Fail）。
-      // 未确认帧的改写只算正常纠错（冗余尾/重传输到的旧值），不升级为致命。
-      if (f <= (this.confirmedAt[p] ?? -1)) {
-        this.stats.confirmedConflicts++;
-        this.conflictEvents.push({ player: p, frame: f, from: h.get(f), to: k });
-      }
+      // Round28 eagler 对齐：HasConfirmedInputConflict 只查【该帧是否已有槽且值不同】，
+      // 不看 confirmedThrough 前沿（NetplayCore.cpp:91-99 → SessionChannel Fail）。
+      // BRO 旧实现仅在 f<=confirmedAt 才上报，前沿前方有洞时（槽已存在但连续
+      // 确认指针未到）同一帧的异值改写被静默覆盖 → 对端可伪造第二值蒙混过关。
+      // 本端冗余尾/重传对同一帧恒发同一值（_outInputs 记录每帧 keys 不再改写），
+      // 故收紧为「凡异值改写即上报」不会误伤正常重传，与权威语义一致。
+      this.stats.confirmedConflicts++;
+      this.conflictEvents.push({ player: p, frame: f, from: h.get(f), to: k });
     }
 
     // 若曾对该帧做过预测，记录是否猜错（回滚阶段要用这个指标）。

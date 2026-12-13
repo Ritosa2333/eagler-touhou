@@ -69,8 +69,8 @@
     },
     {
       "path": "src/input_buffer.mjs",
-      "bytes": 13906,
-      "sha256": "ea018eba3c944481d6cd24d1759ae98c550317887a653a8403e9c3b5df6c1b74"
+      "bytes": 14205,
+      "sha256": "1a42922e42a9d7f9e31d95e00550b971f1a9064f8de809ba1c98ff78a0bc4e7e"
     },
     {
       "path": "src/input.mjs",
