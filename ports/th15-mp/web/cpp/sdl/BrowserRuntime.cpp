@@ -804,7 +804,7 @@ EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type,int id,float x,float y){
 }
 EMSCRIPTEN_KEEPALIVE void th15_thprac_mouse(int type,float x,float y){th15::sdl::ThpracUi::mouse(type,x,y);}
 EMSCRIPTEN_KEEPALIVE void th15_always_hitbox(unsigned on){th15::presentation::always_hitbox=on!=0;}
-EMSCRIPTEN_KEEPALIVE void th15_touch_cancel(){using namespace th15::sdl;practice_pointers.reset();gestures.cancel();ThpracUi::cancel_pointer();if(app){app->touch={};
+EMSCRIPTEN_KEEPALIVE void th15_touch_cancel(){using namespace th15::sdl;practice_pointers.reset();gestures.reset();ThpracUi::cancel_pointer();if(app){app->touch={};
 #if TH15_MULTIPLAYER
  if(!mp_started)
 #endif

@@ -26,5 +26,13 @@ extern "C" __attribute__((export_name("verify"))) int verify(){
  talk.pointer(0,31,.5f,.5f,800,dialog,false);talk.pointer(2,31,.5f,.5f,810,dialog,false);
  if(!talk.sample(dialog,811,false,false).keys[90])return 18;
  talk.reset();talk.pointer(0,32,.5f,.5f,900,dialog,false);if(!talk.sample(dialog,1400,false,false).keys[17])return 19;
+ // A blur releases held controls but preserves auto-fire and serial baselines.
+ TouchController held;held.mode=3;held.sample(live,0,false,false);
+ held.controls(true,true,4,7,32767,-32767);held.reset();
+ const auto reset=held.sample(live,1,false,false);
+ if(reset.motion||reset.keys[16]||reset.keys[88]||reset.keys[27]||!reset.keys[90])return 20;
+ held.controls(true,false,4,7,0,0);
+ const auto resumed=held.sample(live,2,false,false);
+ if(resumed.keys[88]||resumed.keys[27])return 21;
  return 0;
 }
