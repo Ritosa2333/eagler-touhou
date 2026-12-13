@@ -34,8 +34,9 @@ struct AnmGeometry {
     Vec3 world_position(const AnmVm& vm) const;
     // 0x465c40 的四角偏移（不含位置）：TL, TR, BL, BR
     void axis_corners(const AnmVm& vm, float out[4][2]) const;
+    struct Rotation { float angle = 0, c = 1, s = 0; };
     // 0x4660b0 的四角偏移（不含位置）
-    void rotated_corners(const AnmVm& vm, float out[4][2]) const;
+    void rotated_corners(const AnmVm& vm, float out[4][2], Rotation* cache = nullptr) const;
     // 0x466390：mode 4 的屏幕四角（已含位置）与投影深度；投影深度不在 [0, 1] 内返回 false（原版返回 -1 不画）
     bool projected_corners(const AnmVm& vm, const Camera& camera, const float* transform_base,
                            float out[4][2], float& depth) const;

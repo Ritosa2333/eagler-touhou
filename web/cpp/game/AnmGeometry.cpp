@@ -2,6 +2,7 @@
 #include "AnmGeometry.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace th16 {
 
@@ -76,10 +77,19 @@ void AnmGeometry::axis_corners(const AnmVm& vm, float out[4][2]) const {
     out[3][0] = x1;                  out[3][1] = y1;
 }
 
-void AnmGeometry::rotated_corners(const AnmVm& vm, float out[4][2]) const {
+void AnmGeometry::rotated_corners(const AnmVm& vm, float out[4][2], Rotation* cache) const {
     // 0x4660b0：旋转前的锚点、窗口和父 VM 缩放与 0x465c40 相同。
     const float angle = anm_world_rotation(const_cast<AnmVm&>(vm)).z;
-    const float c = float(std::cos(double(angle))), s = float(std::sin(double(angle)));
+    // 消弹粒子常连续多帧只改缩放。逐位比较世界角（含正负零），无须在回滚时恢复缓存。
+    float c, s;
+    if (cache && std::memcmp(&angle, &cache->angle, sizeof angle) == 0) {
+        c = cache->c;
+        s = cache->s;
+    } else {
+        c = float(std::cos(double(angle)));
+        s = float(std::sin(double(angle)));
+        if (cache) *cache = {angle, c, s};
+    }
     axis_corners(vm, out);
     for (int i = 0; i < 4; ++i) {
         const float x = out[i][0], y = out[i][1];

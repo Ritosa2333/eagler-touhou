@@ -612,9 +612,17 @@ struct AnmInterpreter {
                 return 0;
             }
             // 等待下一条定时指令的 VM 不进入分发循环，帧末速度、插值和计时仍正常推进。
-            if (execute && Ins{script_base() + vm.ins_offset}.time() <= vm.time.current) {
-                const int r = execute_instructions();
-                if (r >= 0) { m.game_speed = saved_speed; return r; }
+            if (execute) {
+                const Ins ins{script_base() + vm.ins_offset};
+                if (ins.time() <= vm.time.current) {
+                    // 静止弹常逐帧停在 stop 指令。仍需抵消计时并执行末尾的插值与速度更新。
+                    if (ins.type() == 3 && !vm.pending_interrupt) {
+                        stop();
+                    } else {
+                        const int r = execute_instructions();
+                        if (r >= 0) { m.game_speed = saved_speed; return r; }
+                    }
+                }
             }
             end_of_frame();
         }
@@ -624,29 +632,22 @@ struct AnmInterpreter {
 
     // LAB_0045fac6：查找中断标签；返回 true 继续执行指令，false 表示进入帧末处理
     bool handle_interrupt() {
-        const u8* base = script_base();
-        const u8* p = base;
-        const u8* fallback = nullptr;
-        u32 fallback_offset = 0, offset = 0;
-        for (;;) {
-            const u16 type = read_u16(p);
-            if (type == 5 && read_i32(p + 8) == vm.pending_interrupt) break;
-            if (type == 0xffff) break;
-            if (type == 5 && read_i32(p + 8) == -1) { fallback = p; fallback_offset = offset; }
-            offset += read_u16(p + 2);
-            p += read_u16(p + 2);
+        // 同批消弹的 VM 通常共用脚本。只遍历装载时记录的标签，保持首个命中、末个兜底的顺序。
+        const auto& script = *file.scripts[vm.script_index];
+        const AnmScript::Label* target = nullptr;
+        for (const auto& entry : script.interrupts) {
+            if (entry.id == vm.pending_interrupt) { target = &entry; break; }
+            if (entry.id == -1) target = &entry;
         }
         vm.flags_lo &= ~AnmVm::kStopped;
         vm.pending_interrupt = 0;
-        if (read_u16(p) != 5) {
-            if (fallback == nullptr) {
-                // 0x4629fa：找不到标签时只回退计时；kStopped 已在 0x45fb21 清掉且不再置位（0x4629f0 被跳过）
-                vm.time.untick(m.game_speed);
-                return false;
-            }
-            offset = fallback_offset;
-            p = fallback;
+        if (!target) {
+            // 0x4629fa：找不到标签时只回退计时，kStopped 不再置位。
+            vm.time.untick(m.game_speed);
+            return false;
         }
+        const u32 offset = target->offset;
+        const u8* p = script.bytes.data() + offset;
         vm.interrupt_return_time.set(vm.time.current);
         vm.interrupt_return_offset = vm.ins_offset;
         vm.time.set(i16(read_u16(p + 4)));
@@ -657,6 +658,11 @@ struct AnmInterpreter {
 
     void jump(const Ins& ins, i32 offset, i32 time) { vm.time.set(time); vm.ins_offset = offset; (void)ins; }
     void next(const Ins& ins) { vm.ins_offset += ins.length(); }
+
+    void stop() {
+        vm.flags_lo |= AnmVm::kStopped;
+        vm.time.untick(m.game_speed);
+    }
 
     // LAB_0045fba0 循环；返回 -1 表示继续帧末处理，0/1 表示直接返回该值
     int execute_instructions() {
@@ -677,8 +683,7 @@ struct AnmInterpreter {
                 [[fallthrough]];
             case 3:
                 if (vm.pending_interrupt == 0) {
-                    vm.flags_lo |= AnmVm::kStopped;
-                    vm.time.untick(m.game_speed);
+                    stop();
                     return -1;
                 }
                 if (!handle_interrupt()) return -1;

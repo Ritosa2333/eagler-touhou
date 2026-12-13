@@ -333,7 +333,7 @@ private:
 
     void release_bullet(Bullet& b);                     // 0x412670
     int step_bullet(Bullet& b, float game_speed);       // 0x411e70
-    void run_ex(Bullet& b, float game_speed);           // 0x413860
+    void run_ex(Bullet& b);                             // 0x413860
     int check_player_collision(Bullet& b, bool force_graze, float game_speed); // 0x4124b0
     void start_hit_dissolve(Bullet& b, float game_speed);                     // 0x4124b0 / 0x411e70 状态 5 共用：中断 1 + 消弹特效飞散
     void bind_appearance(Bullet& b, i32 type, i32 color);  // 0x412cb0 / Ex 0x200 共用：VM 重建 + 消弹脚本 + 判定/桶

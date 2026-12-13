@@ -1,6 +1,7 @@
 #pragma once
 #include "ReplayArchive.hpp"
 #include "FrameState.hpp"
+#include "../game/FrameClock.hpp"
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -19,7 +20,7 @@ public:
     bool step(GameSession& session, bool catch_up = false);
     std::array<u32, 4> timing() const { return {replay_end ? replay_end : next_frame, next_commit, corrections, resimulated}; }
     void after_step(GameSession& session, u64 now);
-    bool needs_input(const GameSession& session, u64 now_us, bool early, bool fast) const;
+    bool needs_input(const GameSession& session, u64 now_us, InputTiming timing) const;
     bool send_input(const GameSession& session, u64 now_us);
     // 本地已发送该帧输入，等包期间保留这一逻辑步。握手和旁观不触发追帧。
     bool waiting_for_input() const { return history && next_capture > next_frame; }

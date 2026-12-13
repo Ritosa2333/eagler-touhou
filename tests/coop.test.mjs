@@ -25,6 +25,12 @@ test('th16 | 联机节拍在半帧边界稳定推进，高刷追帧不合并绘�
     assert.equal(Math.max(...ticks), 1);
   }
   assert.deepEqual(steps([0, 0.0042, 0.0375, 0.0417, 0.0458, 2]), [1, 0, 1, 1, 0, 1]);
+  // 高刷落后三步才预送触点，追平后恢复空闲采样。休眠后首次刷新恢复常规采样。
+  const sampling = times => execFileSync(harness, ['room-clock', '--sampling', ...times.map(String)],
+    {encoding: 'utf8'}).trim().split(',');
+  assert.deepEqual(sampling([0, 0.0042, 0.0708, 0.075, 0.0792, 0.0833, 0.0875, 0.0917, 2]),
+    ['regular', 'idle', 'catch-up', 'fast', 'fast', 'fast', 'fast', 'idle', 'regular']);
+  assert.deepEqual(sampling([0, 0.0167, 0.1]), ['regular', 'regular', 'regular']);
 });
 
 for (const count of [2, 3]) {

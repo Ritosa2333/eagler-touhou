@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <iterator>
 #include <type_traits>
 
 namespace th16 {
@@ -23,28 +24,48 @@ struct VmFrame {
     static_assert(std::is_standard_layout_v<AnmVm> && std::is_trivially_copyable_v<AnmVm>);
     static constexpr auto first = offsetof(AnmVm, pos_interp);
     static constexpr auto last = offsetof(AnmVm, uv);
-    struct Curves {
-        u8 data[last - first];
-        explicit Curves(const u8* source) { std::memcpy(data, source, sizeof data); }
+    // 按 AnmInterp 通道的位序排列。大批消弹粒子通常只写过一个缩放通道。
+    static constexpr u16 offsets[] = {
+        first, offsetof(AnmVm, color_interp), offsetof(AnmVm, alpha_interp), offsetof(AnmVm, rotation_interp),
+        offsetof(AnmVm, angle_interp), offsetof(AnmVm, scale_interp), offsetof(AnmVm, scale2_interp),
+        offsetof(AnmVm, uv_scale_interp), offsetof(AnmVm, color2_interp), offsetof(AnmVm, alpha2_interp),
+        offsetof(AnmVm, u_scroll_interp), offsetof(AnmVm, v_scroll_interp), last,
     };
+    struct Curve {
+        u8 data[sizeof(Interp<Vec3>)];
+        Curve(const u8* source, size_t size) { std::memcpy(data, source, size); }
+    };
+    static_assert([] {
+        for (size_t i = 1; i < std::size(offsets); ++i)
+            if (size_t(offsets[i] - offsets[i - 1]) > sizeof(Curve)) return false;
+        return true;
+    }());
     AnmVm* target;
     u8 head[first];
     u8 tail[sizeof(AnmVm) - last];
 
-    VmFrame(AnmVm& vm, std::vector<Curves>& curves) : target(&vm) {
+    VmFrame(AnmVm& vm, std::vector<Curve>& curves) : target(&vm) {
         const auto* bytes = reinterpret_cast<const u8*>(&vm);
         std::memcpy(head, bytes, sizeof head);
         std::memcpy(tail, bytes + last, sizeof tail);
-        if (vm.used_interps) curves.emplace_back(bytes + first);
+        for (unsigned mask = vm.used_interps; mask; mask &= mask - 1) {
+            const int i = __builtin_ctz(mask);
+            curves.emplace_back(bytes + offsets[i], offsets[i + 1] - offsets[i]);
+        }
     }
 
-    void restore(std::vector<Curves>::const_iterator& curves) const {
-        const bool dirty = target->used_interps;
+    void restore(std::vector<Curve>::const_iterator& curves) const {
+        const unsigned dirty = target->used_interps;
         auto* bytes = reinterpret_cast<u8*>(target);
         std::memcpy(bytes, head, sizeof head);
         std::memcpy(bytes + last, tail, sizeof tail);
-        if (target->used_interps) std::memcpy(bytes + first, (curves++)->data, last - first);
-        else if (dirty) std::memset(bytes + first, 0, last - first);
+        // 预测期间新用的通道原本全零。其余通道按保存时的位序逐个恢复。
+        for (unsigned mask = dirty | target->used_interps; mask; mask &= mask - 1) {
+            const int i = __builtin_ctz(mask);
+            const auto size = offsets[i + 1] - offsets[i];
+            if (target->used_interps & (1u << i)) std::memcpy(bytes + offsets[i], (curves++)->data, size);
+            else std::memset(bytes + offsets[i], 0, size);
+        }
     }
 };
 
@@ -72,6 +93,26 @@ struct BulletFrame {
         std::memcpy(bytes, head, sizeof head);
         std::memcpy(bytes + body, motion, sizeof motion);
         std::memcpy(bytes + timers, tail, sizeof tail);
+    }
+};
+
+// 主、副 VM 共用动画快照，另存道具的链表指针和运动、吸附等状态。
+struct ItemFrame {
+    static_assert(std::is_standard_layout_v<Item> && std::is_trivially_copyable_v<Item>);
+    static constexpr auto body = offsetof(Item, pos);
+    Item* target;
+    Item* next;
+    Item* prev;
+    u8 motion[sizeof(Item) - body];
+
+    explicit ItemFrame(Item& it) : target(&it), next(it.next), prev(it.prev) {
+        std::memcpy(motion, reinterpret_cast<const u8*>(&it) + body, sizeof motion);
+    }
+
+    void restore() const {
+        target->next = next;
+        target->prev = prev;
+        std::memcpy(reinterpret_cast<u8*>(target) + body, motion, sizeof motion);
     }
 };
 
@@ -122,8 +163,9 @@ struct FrameState::Snapshot {
     std::vector<std::shared_ptr<AnmVm>> overflow;
     std::vector<Buffer> buffers;
     std::vector<BulletFrame> bullets;
+    std::vector<ItemFrame> item_frames;
     std::vector<VmFrame> vms;
-    std::vector<VmFrame::Curves> curves;
+    std::vector<VmFrame::Curve> curves;
     std::unique_ptr<DistortionGrid> stage_grid;
     // 保持宿主地址不变，ECL、激光精灵映射和链表回调均持有这些对象的指针。
     std::list<std::shared_ptr<Enemy>> enemies;
@@ -221,13 +263,23 @@ struct FrameState::Snapshot {
         bullets.clear();
         vms.clear();
         curves.clear();
+        // 大量消弹期间可同时存在上万个 VM。趁容器为空时预留空间，避免搬运半份快照。
+        const size_t animated = a.pool_.size() - a.free_stack_.size() + a.overflow_.size();
+        const size_t count = animated + b.active_count + items.active_count * 2;
+        if (vms.capacity() < count) vms.reserve(count + count / 4);
+        if (curves.capacity() < animated) curves.reserve(animated + animated / 4);
         for (auto* bullet = b.active_head; bullet; bullet = bullet->active_next) {
             bullets.emplace_back(*bullet);
             vms.emplace_back(bullet->vm_main, curves);
             if (bullet->extra_vm_flags & 1u) vms.emplace_back(bullet->vm_extra, curves);
         }
-        for (int i = items.next_active(0); i < ItemManager::kSlots; i = items.next_active(i + 1))
-            if (!save(items.items[i])) return false;
+        item_frames.clear();
+        for (int i = items.next_active(0); i < ItemManager::kSlots; i = items.next_active(i + 1)) {
+            auto& item = items.items[i];
+            item_frames.emplace_back(item);
+            vms.emplace_back(item.vm, curves);
+            vms.emplace_back(item.vm2, curves);
+        }
 
         free_stack = a.free_stack_;
         overflow = a.overflow_;
@@ -291,6 +343,7 @@ struct FrameState::Snapshot {
         for (size_t i = 0; i < lasers.size(); ++i) *lasers[i] = laser_states[i];
         g.bullets->cancel_effect_ids = cancel_ids;
         for (const auto& bullet : bullets) bullet.restore();
+        for (const auto& item : item_frames) item.restore();
     }
 
     void release() {
@@ -321,9 +374,15 @@ bool FrameState::can_predict(const GameSession& s) {
 
 bool FrameState::begin(GameSession& s, unsigned frame) {
     auto& slot = slots[frame % limit];
+    if (slot && slot->frame != Netplay::INVALID_FRAME) return false;
+    // 预测往往只持续一两帧。优先复用已确认或撤销的快照，避免十二个槽位逐个扩容。
+    for (auto& spare : slots) {
+        if (spare && spare->frame == Netplay::INVALID_FRAME &&
+            (!slot || spare->vms.capacity() > slot->vms.capacity())) slot.swap(spare);
+    }
     if (!slot) slot = std::make_unique<Snapshot>();
-    if (slot->frame != Netplay::INVALID_FRAME || !journal.BeginFrame(frame) ||
-        !journal.BeginReadOnlyCapture() || !slot->store(s, Capture{journal}) || !journal.EndReadOnlyCapture()) return false;
+    if (!journal.BeginFrame(frame) || !journal.BeginReadOnlyCapture() ||
+        !slot->store(s, Capture{journal}) || !journal.EndReadOnlyCapture()) return false;
     slot->frame = frame;
     // 逻辑队列正常推进，真实声道只在输入确认后消费一次。
     s.sound.output = nullptr;

@@ -169,12 +169,12 @@ struct AnmVm {
     void* (*clone_buffer)(const AnmVm&) = nullptr;
     u32 vertex_capacity = 0;
     u16 active_interps = 0;
-    bool used_interps = false;  // 回滚时还要还原已经结束的插值。
+    u16 used_interps = 0;      // 包括已经结束的插值，供回滚按通道还原。
 
     template <class T, unsigned Channel>
     Interp<T>& activate(AnmInterp<T, Channel>& curve) noexcept {
         active_interps |= curve.bit;
-        used_interps = true;
+        used_interps |= curve.bit;
         return curve;
     }
 

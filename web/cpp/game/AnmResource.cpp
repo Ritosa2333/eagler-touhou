@@ -32,6 +32,8 @@ bool parse_script(const u8* base, u32 size, u32 offset, AnmScript& script, std::
             return false;
         }
         ins.arg_bytes = ins.length - 8;
+        if (ins.type == 5 && ins.arg_bytes >= 4)
+            script.interrupts.push_back({read_i32(base + cursor + 8), ins.offset});
         script.instructions.push_back(ins);
         cursor += ins.length;
     }
