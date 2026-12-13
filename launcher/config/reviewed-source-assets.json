@@ -2,6 +2,19 @@
   "schema": "eagler-touhou/reviewed-source-assets/1",
   "entries": [
     {
+      "path": "common/android/assets/android-runtimes.json",
+      "hashMode": "lf-text",
+      "sha256": "f0b40bde13b5365d58933eaf015bb583fcfec6bdab0ba4fe614ae5cdc663c10b",
+      "classification": "resource-provenance-metadata",
+      "evidence": [
+        {
+          "path": "common/android/assets/android-runtimes.json",
+          "hashMode": "lf-text",
+          "sha256": "f0b40bde13b5365d58933eaf015bb583fcfec6bdab0ba4fe614ae5cdc663c10b"
+        }
+      ]
+    },
+    {
       "path": "common/fonts/msgothic.ttc",
       "hashMode": "bytes",
       "sha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
