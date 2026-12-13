@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 export function frontendAffected(files) {
-  const inputs = ['launcher/', 'common/', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
+  const inputs = ['launcher/', 'common/', 'native/assets/', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
   return files === null || files.some(file => inputs.some(prefix => file.startsWith(prefix)));
 }
 

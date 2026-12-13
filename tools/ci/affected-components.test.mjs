@@ -13,6 +13,7 @@ test('frontend and workflow changes do not schedule game or service suites', () 
   assert.equal(frontendAffected(files), true);
   assert.deepEqual(affectedComponents(files, workspace, builds), ['launcher']);
   assert.equal(frontendAffected(['docs/README.md', 'ports/th12/src/main.cpp']), false);
+  assert.equal(frontendAffected(['native/assets/touch_layout_catalog.json']), true);
 });
 test('an ordinary fix schedules its independently maintained MP source', () => {
   const ordinary = workspace.repositories.th08, mp = workspace.repositories.th08mp;

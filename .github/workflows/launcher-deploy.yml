@@ -230,6 +230,7 @@ jobs:
             launcher
             common
             docs
+            native/assets
             tools
             ports/th09/web/sdl-runtime
             ports/th128/site
