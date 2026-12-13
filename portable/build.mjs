@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 // TH11 ordinary and multiplayer builds have separate objects, binaries and attestations.
 import {spawn, execFileSync} from 'node:child_process';
@@ -39,6 +40,8 @@ const emcc = sdk && ['install/emscripten/emcc.py', 'upstream/emscripten/emcc.py'
   .map(name => resolve(sdk, name)).find(existsSync);
 if (!emcc && !printPlan) throw Error('TH11 build needs Emscripten; set EMSDK to the shared pinned SDK.');
 const imgui = resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
+const hud = webRoomHudBuild(netplayRoot, out);
+const hudInputs = multiplayer ? [...hud.inputs, ...headerInputs(hud.overlay)] : [];
 const flags = [
   lto?'-O3':'-O2', ...(lto?['-flto']:[]), '-g0', '-std=c++17', '-ffp-contract=off', '-fno-strict-aliasing',
   ...(simdExperiment?['-msimd128']:[]),
@@ -50,7 +53,7 @@ const flags = [
   ...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),
   '--use-port=sdl3', '--use-port=sdl3_ttf',
 ];
-if (multiplayer) flags.push('-DTH11_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
+if (multiplayer) flags.push(...hud.flags, '-DTH11_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
   '-I' + resolve(netplayRoot, 'include'));
 if (!multiplayer) flags.push('-I' + resolve(netplayRoot, 'include'));
 const files = dir => existsSync(dir) ? readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
@@ -62,7 +65,7 @@ source.push(renderer);
 source.push(...['imgui.cpp', 'imgui_draw.cpp', 'imgui_freetype.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp']
   .map(name => resolve(imgui, name)));
 if (multiplayer) {
-  source.push(...files(resolve(root, 'cpp/multiplayer')));
+  source.push(...hud.sources, ...files(resolve(root, 'cpp/multiplayer')));
   source.push(resolve(netplayRoot, 'platform/web/netplay/BrowserPeerTransport.cpp'),
     ...['NetplayProtocol', 'NetplayCore', 'NetplaySession', 'SessionChannel', 'InputReplay', 'RollbackJournal']
     .map(name => resolve(netplayRoot, 'core/netplay', name + '.cpp')));
@@ -85,7 +88,7 @@ const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 if(lto)linkFlags.push('-lexports.js');
 const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler',name));
-await printRuntimeInputs({workspace,root,sources:source,headers:[...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
+await printRuntimeInputs({workspace,root,sources:source,headers:[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
     packageDirectory: resolve(workspace, multiplayer ? 'build-eagler-multiplayer' : 'build-eagler'),
@@ -99,6 +102,7 @@ if (multiplayer) {
   if (!diagnostic && COMMON_SOURCE.dirty) throw Error('Formal TH11 MP build requires a clean shared source; use --diagnostic for local changes.');
 }
 mkdirSync(out, {recursive: true});
+if (multiplayer) hud.generate();
 const env = {...process.env, EM_CONFIG: process.env.EM_CONFIG || resolve(sdk, '.emscripten'),
   EMSDK: sdk, EMCC_CORES: process.env.EMCC_CORES || '4'};
 const python = process.env.TH_PYTHON || 'python';
@@ -114,7 +118,7 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
   entry.isDirectory() ? ((!multiplayer && (entry.name === 'multiplayer' || entry.name === 'netplay')) ? [] :
     headerFiles(resolve(dir, entry.name))) :
     /\.(h|hpp|inc)$/.test(entry.name) ? [resolve(dir, entry.name)] : []);
-const headers = [...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
+const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));

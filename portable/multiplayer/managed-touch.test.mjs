@@ -117,7 +117,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
     if(modules.has(name))return modules.get(name);
     let module;
     if(name==='./direct-input-bridge.mjs')
-      module=new SourceTextModule(readFileSync(resolve(runtime,'../../third_party/eagler-common/browser/direct-input-bridge.mjs'),'utf8'),{context,identifier:name});
+      module=new SourceTextModule(readFileSync(resolve(runtime,'../../../../common/browser/direct-input-bridge.mjs'),'utf8'),{context,identifier:name});
     else if(['./directory-keyboard.mjs','./eagler-host.mjs','./keyboard.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:resolve(runtime,name)});
     else{
