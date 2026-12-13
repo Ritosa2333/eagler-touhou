@@ -26,6 +26,7 @@
 #include <eagler/presentation/AndroidDisplayTiming.hpp>
 #endif
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/input/TouchController.hpp>
 #include <atomic>
 #endif
@@ -164,6 +165,9 @@ struct Application {
 };
 Application* active=nullptr;
 #ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(active&&active->game)active->game->set_native_volume(music,effects,committed);
+}
 void touch_pointer(int type,int id,float x,float y){
     auto& app=*active;app.native_controls();
     if(app.game->practice_pointer(type,id,x*640,y*480,false))return;
@@ -202,6 +206,9 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     for(int i=1;i<argc;++i){const std::string_view arg=argv[i];
         if(arg=="--help"){
             std::puts("th12 [--data-dir DIRECTORY] [--music-dir DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--language-pack DIRECTORY] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times FILE]]"
+#ifdef EAGLER_NATIVE_TOUCH
+                " [--touch-config FILE]"
+#endif
 #ifdef TH12_NATIVE_ROOM
                 " [--room FILE]"
 #endif
@@ -269,11 +276,12 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     int count=0;if(auto* ids=SDL_GetGamepads(&count)){for(int i=0;i<count;++i)active->add(ids[i]);SDL_free(ids);}
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
-    initialize_android_touch([](int music,int effects,bool committed){
-        if(active&&active->game)active->game->set_native_volume(music,effects,committed);
-    });
+    initialize_android_touch(set_touch_volume);
 #endif
     if(touch_config&&!eagler::touch::Configure(touch_config))return failure("Cannot load touch configuration");
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
     eagler::touch::SetReplayMode(active->replay.enabled());
 #ifdef __ANDROID__
     active->display_timing.SetEnabled(!active->replay.is_uncapped());
