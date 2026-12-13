@@ -147,23 +147,28 @@ void check_dialogue_tones(const std::filesystem::path &root){
     s.enable_stage5_preview();
     s.dialogue_snapshot.resize(640*400);
     s.dialogue.postboss=true;
-    s.dialogue.current=54;
     s.mima.event=MimaCore::Event::FinalDefeated;
-    s.mima_delay=10;s.mima_delay_frame=1;
     std::vector<std::uint32_t> normal(640*400),reduced(normal.size());
-    s.render(normal);
-    s.reduced_effects=true;s.render(reduced);
-    check(normal[0]==0xffffff&&reduced[0]==0,"Reduced Mima defeat pulse must not brighten the entire screen");
-    s.mima_delay_frame=2;
-    s.render(reduced);check(reduced[0]==0,"non-flash dialogue frame keeps normal tone");
+    for(const bool limited:{false,true}){
+        s.reduced_effects=limited;
+        for(const unsigned box:{54u,55u,56u,57u}){
+            s.dialogue.current=box;
+            s.mima_delay=std::array<unsigned,4>{12,52,20,118}[box-54];
+            for(unsigned frame=0;frame<s.mima_delay;++frame){
+                s.mima_delay_frame=frame;
+                s.render(normal);
+                check(normal[0]==0,"Final Mima defeat must keep the normal screen tone");
+            }
+        }
+    }
     s.dialogue.postboss=false;
     s.dialogue.current=StageDialogue::stage5_winged;
     s.dialogue.phase=DialoguePhase::IntroAppearance;
-    s.appearance_frame=18;s.mima_delay=0;
+    s.appearance_frame=18;s.mima_delay=s.mima_delay_frame=0;
     s.reduced_effects=false;s.render(normal);
     s.reduced_effects=true;s.render(reduced);
     check(normal[0]==0xffffff&&reduced[0]==0,"Reduced winged reveal must not brighten the entire screen");
-    check(s.appearance_frame==18&&s.mima_delay_frame==2&&s.mima_tone==100&&s.ticks==0,"rendering effects cannot advance dialogue or alter battle tone");
+    check(s.appearance_frame==18&&s.mima_delay_frame==0&&s.mima_tone==100&&s.ticks==0,"rendering effects cannot advance dialogue or alter battle tone");
     for(const auto box:{StageDialogue::stage5_intro_end,StageDialogue::stage5_winged}){
         s.dialogue.current=box;
         for(unsigned frame=0;frame<(box==StageDialogue::stage5_intro_end?190u:70u);++frame){
@@ -172,16 +177,12 @@ void check_dialogue_tones(const std::filesystem::path &root){
         }
     }
     s.dialogue.postboss=true;s.dialogue.phase=DialoguePhase::Dormant;
-    for(const auto event:{MimaCore::Event::Form1Defeated,MimaCore::Event::FinalDefeated}){
-        s.mima.event=event;s.mima_delay=221;
-        for(const unsigned box:{54u,55u,57u}){
-            s.dialogue.current=box;
-            s.mima_delay_frame=0;s.render(normal);
-            for(unsigned frame=1;frame<=220;++frame){
-                s.mima_delay_frame=frame;s.render(reduced);
-                check(reduced==normal,"Reduced Mima defeat still alternates screen brightness");
-            }
-        }
+    s.mima.event=MimaCore::Event::Form1Defeated;s.mima_delay=221;
+    s.dialogue.current=54;
+    s.mima_delay_frame=0;s.render(normal);
+    for(unsigned frame=1;frame<=220;++frame){
+        s.mima_delay_frame=frame;s.render(reduced);
+        check(reduced==normal,"Reduced Mima defeat still alternates screen brightness");
     }
     s.mima_delay=0;s.dialogue.postboss=false;s.mima.event=MimaCore::Event::None;s.mima_enabled=true;
     s.mima_tone=100;s.render(normal);

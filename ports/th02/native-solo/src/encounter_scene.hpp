@@ -721,7 +721,7 @@ public:
                 const bool slide_out=stock_boss_timing&&mima.event==MimaCore::Event::Form1Defeated&&!continues_used;
                 const bool complete=dialogue.tick(action_input!=0,dialogue_group_key,dialogue_fast_forward,slide_out);
                 if(mima.event==MimaCore::Event::FinalDefeated&&dialogue.current!=before){
-                    // dialog.cpp:551–587: five flashes, with 10/30/20/20/20/20/20 VSYNC delays.
+                    // Preserve the dialogue and sound timing without the white flashes.
                     constexpr std::array<unsigned,4> delays={12,52,20,118};
                     mima_delay=delays.at(dialogue.current-54);
                     mima_delay_frame=0;
@@ -1443,11 +1443,9 @@ public:
             if(winged&&revealing)tone=appearance_frame<18?100+6*(appearance_frame?appearance_frame-1:0):200-6*((appearance_frame-18)/3);
         }
         if(dialogue_art)dialogue_art->render(pixels,background,bank,dialogue);
-        if(mima_delay){
+        if(mima_delay&&mima.event==MimaCore::Event::Form1Defeated){
             const unsigned f=mima_delay_frame;
-            if(mima.event==MimaCore::Event::Form1Defeated)tone=100+std::min(100u,(f?f-1:0)/10*6);
-            else if((dialogue.current==54&&f==1)||(dialogue.current==55&&f==31)||(dialogue.current==57&&(f==1||f==21||f==41)))tone=200;
-            else if(dialogue.current==57&&f>61)tone=100+std::min(100u,(f-61)/3*6);
+            tone=100+std::min(100u,(f?f-1:0)/10*6);
         }
         // Rings, sprites and dialogue retain the cue without a global white wash.
         apply_mima_tone(pixels,flash_tone(tone));
