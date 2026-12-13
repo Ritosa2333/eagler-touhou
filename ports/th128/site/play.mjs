@@ -5336,7 +5336,8 @@ async function present(timestamp){
       // Practice rates are scoped to the playable World. The original ending
       // runs its own 60 Hz media and durable-receipt sequence.
       const practiceWorld=!!state.stageSelection?.thprac&&!!state.thpracTools&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun;
-      const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate()):clock.advance(timestamp,active);presentationSteps=timing.steps;
+      const liveBattle=state.worldMode&&!state.replayPlayback&&!state.titleDemoRun&&!state.handoff&&!state.endingHost&&!state.normalPostrun;
+      const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate(),liveBattle):clock.advance(timestamp,active,liveBattle);presentationSteps=timing.steps;
       highFramerateCatchup=timing.steps>1;
       if(highFramerateCatchup)resetHighFrameratePresentation();
       // A slow foreground frame is not an Escape request. The fixed clock has

@@ -107,6 +107,22 @@ test('foreground stalls in stages 2 and 3 do not open Escape or skip simulation 
  }
  assert.deepEqual(h.calls.inputs,[0,1]);
 });
+for(const high of [false,true])test(`consecutive foreground stalls keep live input responsive without a catch-up burst (high=${high})`,async()=>{
+ const h=presentationHarness();h.setHighFramerateMode(high);await h.present(0);
+ for(const now of [300,600,900,1200])await h.present(now);
+ assert.deepEqual(h.calls.inputs,[0,1,2]);
+ assert.equal(h.state.paused,false);
+ await h.present(1217);assert.equal(h.calls.ticks,4);
+ h.state.paused=true;await h.present(1517);await h.present(1817);assert.equal(h.calls.ticks,4);
+ h.state.paused=false;await h.present(2117);assert.equal(h.calls.ticks,4);
+});
+test('repeated long frames do not build an unbounded fast-forward queue',async()=>{
+ const h=presentationHarness();await h.present(0);
+ for(let i=1;i<=12;i++)await h.present(i*150);
+ const before=h.calls.ticks;
+ for(let i=1;i<=12;i++)await h.present(1800+i*1000/60);
+ assert.ok(h.calls.ticks-before<=16,`recovery ran ${h.calls.ticks-before} ticks in 12 displays`);
+});
 test('four catch-up logic ticks export only the final display and keep all four inputs',async()=>{
  const h=presentationHarness();h.setHighFramerateMode(true);await h.present(0);
  for(const k of ['states','draws','captures','samples'])h.calls[k]=0;h.calls.presentations=[];

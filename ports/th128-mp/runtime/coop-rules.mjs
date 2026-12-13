@@ -29,5 +29,16 @@ export function matchesCoopResources(rules,build){
   return rules.resourceSHA256===build?.resourceSHA256||rules.resourceSHA256===build?.gameplayResourceSHA256;
 }
 export function coopWire(rules){const wire=wireOf.get(rules);if(!wire)throw Error('Not a validated co-op rule');return wire;}
-export async function coopFingerprint(rules){const bytes=new TextEncoder().encode(JSON.stringify(coopWire(rules)));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');}
+// The validated rule object is immutable. Match, history and lockstep share
+// a single digest per epoch, including while a restart is opening.
+const fingerprints=new WeakMap();
+export async function coopFingerprint(rules){
+ const wire=coopWire(rules);
+ if(!fingerprints.has(rules)){
+  const bytes=new TextEncoder().encode(JSON.stringify(wire));
+  fingerprints.set(rules,crypto.subtle.digest('SHA-256',bytes).then(hash=>
+   Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')));
+ }
+ return fingerprints.get(rules);
+}
 export async function checkCoopAgreement(local,wire,claim){const remote=makeCoopRules(wire);if(JSON.stringify(coopWire(local))!==JSON.stringify(coopWire(remote))||claim!==await coopFingerprint(remote))throw Error('Co-op room settings or build differ');return remote;}

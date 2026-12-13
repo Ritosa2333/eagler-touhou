@@ -275,7 +275,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
       if(!live.aborted){const state=match.status();syncPlayerAudio(state);adoptPlayerEpoch(state);reportArchive();}
     },live);
     if(live.aborted){link.close();live.throwIfAborted();}
-    readyClock=createMatchClock({stepFrame:options=>match.tick(sample,options),
+    readyClock=createMatchClock({stepFrame:options=>match.tick(sample,options),liveCoop:cooperative,
       predictWhenDue:cooperative&&room.rules.rollbackWindow>0});attachKeyboard();
 
     async function publishSpectator(){
@@ -339,7 +339,8 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
       pollGamepad();
       const active=!document.hidden&&!state.history.end&&['running','voting'].includes(state.phase);
       const stalled=readyClock.advance(now,active).stalled;
-      if(stalled){input.presentationStall();cancelTouch();}
+      // A foreground hitch does not end a held gesture; blur/visibility do.
+      if(stalled&&!cooperative){input.presentationStall();cancelTouch();}
       // A restart promoted by a clock callback adopts its own scene before paint.
       const current=match.status();syncPlayerAudio(current);adoptPlayerEpoch(current);const world=scenes.get(current.epoch);
       if(drawEnding(now)||drawClearSave(current.epoch,now))return;
