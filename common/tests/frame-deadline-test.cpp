@@ -7,6 +7,21 @@ int main()
     using eagler::presentation::DueFrameSlots;
     using eagler::presentation::SingleFrameRemainingTime;
     using eagler::presentation::WebFrameEarlyTolerance;
+    using eagler::presentation::PairedRefreshStart;
+    constexpr std::int64_t refresh = 8'333'333, base = 5'000'000'000;
+    for (const auto unsupported : {0, 6'944'444, 11'111'111, 16'666'667})
+        assert(PairedRefreshStart(base, base, unsupported, 0) == 0);
+    assert(PairedRefreshStart(base, base + 200, refresh, 0) == base + 200);
+    // Both early and slightly late wakes keep the same two-refresh cadence.
+    auto deadline = base;
+    for (int i = 0; i < 7200; ++i) {
+        const auto now = deadline + (i % 2 ? 2'000'000 : -1'000'000);
+        const auto next = deadline + (i % 2 ? refresh : 0);
+        assert(PairedRefreshStart(now, next, refresh, deadline) == deadline);
+        deadline += 2 * refresh;
+    }
+    assert(PairedRefreshStart(base + 3 * refresh, base + 4 * refresh, refresh, base) == base + 2 * refresh);
+    assert(PairedRefreshStart(base + 100 * refresh, base + 101 * refresh, refresh, base) == base + 100 * refresh);
     // Actual OnePlus swap periods: 60.38 Hz, a 120 Hz burst while the
     // display still reports 60 Hz, then a long load and normal play.
     eagler::presentation::SwapFrameDeadline swaps;

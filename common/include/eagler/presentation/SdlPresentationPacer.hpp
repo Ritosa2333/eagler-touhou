@@ -91,7 +91,7 @@ public:
             timing_->frame_ms=-1;
             timing_->requested_ns=0;
         }
-        if((!swap||(timing_&&(timing_->adaptive||timing_->direct)))&&WaitDeadline())return;
+        if((!swap||(timing_&&(timing_->adaptive||timing_->direct||timing_->pair_refreshes)))&&WaitDeadline())return;
         if(swap&&(!timing_||!timing_->direct)){next_=0;return;}
 #else
         if(swap){next_=0;return;}

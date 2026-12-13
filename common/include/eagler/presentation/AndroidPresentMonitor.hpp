@@ -111,7 +111,7 @@ public:
     ~AndroidPresentMonitor(){if(watching_)SDL_RemoveEventWatch(Watch,this);}
     AndroidPresentMonitor(const AndroidPresentMonitor&)=delete;
     AndroidPresentMonitor& operator=(const AndroidPresentMonitor&)=delete;
-    void before_swap(SDL_Window* target,bool enabled) {
+    void before_swap(SDL_Window* target,bool enabled,bool limit60=false) {
         has_active_=false;
         if(!enabled){if(enabled_)reset();enabled_=false;return;}
         const auto epoch=epoch_.load(std::memory_order_relaxed);
@@ -121,7 +121,8 @@ public:
         if(!initialized_&&!initialize(surface))return;
         if(!snapshot_.supported)return;
         const auto time=now();
-        if(time>=last_rate_check_+1000000000) {
+        if(limit60)period_=16666667;
+        else if(time>=last_rate_check_+1000000000) {
             float rate=AndroidPresentationRate();
             if(rate<=0){
                 const auto* mode=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(target));

@@ -31,6 +31,24 @@ private:
     std::uint64_t next_ = 0;
 };
 
+// A 60 fps surface can still be composited at 120 Hz. Pick every other
+// compositor deadline, tolerating a late start without changing parity.
+inline std::int64_t PairedRefreshStart(std::int64_t now, std::int64_t next,
+                                       std::int64_t refresh, std::int64_t previousDeadline) noexcept
+{
+    constexpr std::int64_t tick = 16'666'667;
+    if (refresh <= 0 || refresh > tick || std::abs(2 * refresh - tick) > tick / 1000) return 0;
+    const auto period = 2 * refresh;
+    auto start = next - period;
+    if (!previousDeadline || now - previousDeadline > 3 * period) {
+        while (start < now) start += refresh;
+    } else {
+        start += std::llround(double(previousDeadline - start) / refresh) * refresh;
+        while (start < now - period) start += period;
+    }
+    return start <= now + 2 * period ? start : 0;
+}
+
 // Allow a browser callback that lands just before a logical deadline to serve
 // it now. Callers subtract the full interval so this advance is carried to
 // subsequent callbacks and does not increase the long-term simulation rate.

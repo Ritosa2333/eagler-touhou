@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <eagler/presentation/FrameDeadline.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,7 +15,7 @@ namespace eagler::presentation {
 // the main surface's render budget. Only a swapped surface supplies samples.
 class AndroidFrameTiming {
 public:
-    bool adaptive=false, full=false;
+    bool adaptive=false, full=false, pair_refreshes=false;
     bool direct=false;
     EGLSurface attempted=EGL_NO_SURFACE;
     double frame_ms=-1;
@@ -26,12 +27,34 @@ public:
         render_cursor_=late_latches_=0;
         adjusted_=false;
         logic_ms_=0;
+        presentation_failed_=false;
     }
 
     void Wait(EGLDisplay display,EGLSurface surface,EGLnsecsANDROID now,
               const EGLnsecsANDROID* values,bool limit60) {
         constexpr EGLnsecsANDROID tick=(1000000000LL+59)/60;
         const auto period=values[1];
+        if(pair_refreshes) {
+            const auto start=values[2]>=0 && !presentation_failed_ && PresentationTime()
+                ? PairedRefreshStart(now,values[0],period,last_deadline_) : 0;
+            if(!start) {
+                if(last_deadline_)SDL_Log("Stable: resuming swap pacing");
+                last_deadline_=0;
+                return;
+            }
+            const auto deadline=start+2*period;
+            if(start>now)SDL_DelayPrecise(Uint64(start-now));
+            if(!last_deadline_ || now-last_deadline_>6*period) {
+                SDL_Log("Stable: paired refreshes, period_ns=%lld",(long long)period);
+                logic_ms_=double(SDL_GetTicksNS())/1.e6;
+            } else {
+                logic_ms_+=std::max(1.,std::round(double(deadline-last_deadline_)/(2*period)))*(1000./60.);
+            }
+            frame_ms=logic_ms_;
+            requested_ns=deadline+period/2+values[2]%period;
+            last_deadline_=deadline;
+            return;
+        }
         if(!last_period_ || std::abs(period-last_period_)>period/32 || now-last_deadline_>2*period){
             Reset();
             render_budget_=tick;
@@ -66,14 +89,20 @@ public:
         }
     }
 
-    void BeforeSwap() const {
+    void BeforeSwap() {
         if(!requested_ns)return;
-        static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(
-            SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
-        if(setTime)setTime(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW),requested_ns);
+        const auto setTime=PresentationTime();
+        if(setTime && !setTime(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW),requested_ns) && pair_refreshes)
+            presentation_failed_=true;
     }
 
 private:
+    bool presentation_failed_=false;
+    static PFNEGLPRESENTATIONTIMEANDROIDPROC PresentationTime() {
+        static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(
+            SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
+        return setTime;
+    }
     struct RenderSample {
         EGLuint64KHR frame=0;
         EGLnsecsANDROID start=0,deadline=0;
