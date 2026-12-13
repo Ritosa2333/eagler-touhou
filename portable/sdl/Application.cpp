@@ -11,6 +11,7 @@
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
+#include <optional>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #endif
 #include <array>
@@ -65,8 +66,8 @@ struct Application {
     u32 virtual_held=0,controls=0,pulses=0;int motion=0,x=0,y=0;
     bool focused=true,stop=false;
 #if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-    eagler::presentation::AndroidSwapPacer swap_pacer;
-    bool previous_presented=false;
+    eagler::presentation::AndroidFrameTiming timing;
+    std::optional<eagler::presentation::SdlPresentationPacer> pacer;
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
@@ -270,6 +271,12 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     if(!active->context)return failure(std::string("GLES 3 / desktop OpenGL: ")+SDL_GetError());
 #ifndef __EMSCRIPTEN__
     if(!eagler::presentation::ConfigureSwapSynchronization(unsynchronized))return failure(SDL_GetError());
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+    if(runtime_options.limit_presentation && !active->replay.is_uncapped() && eagler::presentation::SwapPacesFrames(active->window)){
+        active->pacer.emplace(active->window,true);
+        active->pacer->UseGameTiming(active->timing);
+    }
+#endif
 #else
     SDL_GL_SetSwapInterval(1);
 #endif
@@ -300,7 +307,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(app.transition.exchange(false)){
         app.virtual_held=app.controls=app.pulses=0;app.motion=0;app.clock.reset();
 #if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-        app.previous_presented=false;app.swap_pacer.Reset();
+        if(app.pacer)app.pacer->Reset();
 #endif
         app.touch.cancel_transient();eagler::touch::Cancel();app.game->clear_inputs(true);
         app.game->suspend_audio(app.background);
@@ -323,8 +330,9 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         keyboard[SDL_SCANCODE_LSHIFT]||keyboard[SDL_SCANCODE_RSHIFT]||(app.virtual_held&InFocus),
         keyboard[SDL_SCANCODE_SPACE]);
 #if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-    const bool swap_paced=runtime_options.limit_presentation&&period==FrameClock::interval&&
-        app.previous_presented&&app.swap_pacer.Pace60Hz(app.window);
+    const bool swap_paced=app.pacer && period==FrameClock::interval;
+    if(swap_paced)app.pacer->Wait();
+    else if(app.pacer)app.pacer->Reset();
 #else
     constexpr bool swap_paced=false;
 #endif
@@ -377,9 +385,6 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         stop_source="menu-quit";return SDL_APP_SUCCESS;
     }
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
-#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-    app.previous_presented=draw_frame&&w>0&&h>0;
-#endif
     if(draw_frame&&w>0&&h>0){
         const double start=host::seconds();
         app.game->present(w,h);
