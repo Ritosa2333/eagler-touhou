@@ -1076,6 +1076,8 @@ body.mp-room-active #mpRoomView.mp-room-view{animation:mp-room-surface-in .18s c
 .player-information-column,.th09-player-information{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100% - 16px);pointer-events:none}
 .player-information-column.opposite-room-chat{right:auto;left:max(8px,env(safe-area-inset-left));align-items:flex-start}
 .opposite-room-chat .th09-match-stats{justify-items:start;text-align:left}
+.player.touch-enabled:not(.touch-layout-custom):has(.opposite-room-chat) .touch-hud.native-actions{bottom:max(12px,calc(60% - 85px))}
+.player.touch-joystick-enabled:not(.touch-layout-custom):has(.native-actions) .opposite-room-chat{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 136px)}
 #player:has(>.room-restart-fullscreen) .opposite-room-chat{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px)}
 .player-information-column .runtime-diagnostics,.player-information-column .runtime-diagnostics.runtime-diagnostics-playback,.player.netplay-player-status-visible .player-information-column .runtime-diagnostics:not([hidden]),.player-information-column .netplay-player-status{position:static;inset:auto;max-width:100%}
 .th09-match-stats{display:grid;justify-items:end;gap:4px;padding:8px 10px;color:#e8e6e8;font:12px/1.4 var(--ui-font);text-align:right}

@@ -172,6 +172,14 @@
 
 /* Game overlay uses a compact, fixed-height 3 by 3 quick-chat grid. */
 .mp-quick-chat {width:min(360px, calc(100vw - 20px));}
+.player.touch-joystick-enabled:not(.touch-layout-custom) .mp-quick-chat[data-player] {
+  left:auto;
+  right:max(10px,env(safe-area-inset-right));
+  align-items:flex-end;
+}
+.player.touch-joystick-enabled.netplay-player-status-visible:not(.touch-layout-custom) .mp-quick-chat[data-player] {
+  bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--netplay-status-lines,1) * 22px + 14px);
+}
 .mp-quick-chat .mp-quick-chat-picker {position:relative;bottom:auto;max-height:calc(100dvh - 65px);overflow:hidden;flex-direction:column-reverse;gap:4px;padding:8px;background:var(--kit-popover);border-color:var(--kit-border)}
 .mp-quick-chat .chat-phrase-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:36px;overflow:visible}
 .mp-quick-chat .chat-phrase-grid button {display:flex;align-items:center;min-width:0;min-height:0;height:36px;gap:5px;padding:4px 6px;white-space:nowrap;overflow:hidden}
