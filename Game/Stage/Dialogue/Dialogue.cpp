@@ -99,6 +99,7 @@ void CDialogue::FinishScene()
 	m_pStage->m_pStageRes->ReleaseDialoguePatterns();
 	if (CGame::GVar().m_playStage==6 && m_scene<2) m_pStage->m_pStageRes->LoadBossFaces(m_scene+1);
 	++m_scene;
+	m_pStage->m_pStageRes->RefreshBulletPalette();
 	m_pStage->m_pStageRes->ReloadBombBackdrop();
 	// Native schedules two future tile redraws; it does not run two stage
 	// bodies here. Only dialog_post's frame_delay(1) blocks the return.

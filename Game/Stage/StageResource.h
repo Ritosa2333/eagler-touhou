@@ -90,6 +90,7 @@ public:
 	void ClearStageSprites();
 	void LoadBossFaces(int extraSet=0);
 	void ReloadBombBackdrop();
+	void RefreshBulletPalette();
 	void ApplyBombPaletteTone(int tone);
 	void SetGlobalPalette0(unsigned char r,unsigned char g,unsigned char b);
 	int ResolveMapTileVRAMOffset(unsigned short imageVO);
@@ -110,6 +111,11 @@ private:
 	int m_baseMpnTileCount=0;
 	std::unordered_map<unsigned short,int> m_customMapTiles;
 	std::vector<C2DImage*> m_dialoguePatterns;
+	struct BulletPattern {
+		C2DImage* image;
+		std::vector<unsigned char> indices;
+	};
+	std::vector<BulletPattern> m_bulletPatterns;
 	unsigned char m_emptyBB[2048]{};
 	unsigned char m_emptySTD[8]{};
 	unsigned char m_safeScrollSpeeds[256]{};

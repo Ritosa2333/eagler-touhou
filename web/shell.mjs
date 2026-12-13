@@ -3,13 +3,15 @@ import {createAudio} from './audio.mjs';
 import {createStore} from './storage.mjs';
 import {loadAssets,importAssets,installAssets,clearAssets,REQUIRED,OPTIONAL} from './data.mjs';
 import {bindReplays} from './replay.mjs';
-import {bindInput} from './input.mjs';
+import {bindInput, configurePractice} from './input.mjs';
 import {startClock} from './clock.mjs';
+import {fontCells} from './font-cells.mjs';
 
 const el=id=>document.getElementById(id),canvas=el('canvas');
 const notify=text=>el('status').textContent=text;
 const fail=e=>{console.error(e);notify(e.message||String(e));};
 let assets,starting=false;
+const fonts=new Map();
 function show(files){
     assets=files;
     el('assets').textContent=[...REQUIRED,...OPTIONAL.filter(n=>files.has(n))].map(n=>(files.has(n)?'✓ ':'○ ')+n).join('　');
@@ -19,6 +21,13 @@ function show(files){
 }
 async function receive(files){
     if(starting)return;
+    files=files.filter(file=>{
+        const name=file.name.toLowerCase();
+        if(name!=='msgothic.ttc'&&name!=='unifont.otf')return true;
+        fonts.set('/'+name,file);
+        return false;
+    });
+    if(!files.length)return;
     try {show(await importAssets(files));}catch(e){fail(e);}
 }
 el('files').onchange=e=>{receive([...e.target.files]);e.target.value='';};
@@ -37,10 +46,11 @@ el('start').onclick=async()=>{
     try {
         audio=await createAudio();
         const m=await factory({canvas,eaglerAudio:audio,eaglerError:fail,printErr:console.error});
+        m.eaglerFontCells=await fontCells(fonts);
         const store=createStore(m);
         await store.initialize();
         installAssets(m,assets);
-        m._th05_practice_configure(1);
+        configurePractice(m);
         if(!m._th05_initialize())throw Error(el('status').textContent);
         bindInput(m,canvas);
         const refresh=bindReplays(m,store,notify);
@@ -57,7 +67,7 @@ el('start').onclick=async()=>{
         el('panel').hidden=true;el('controls').hidden=false;canvas.focus();
         document.addEventListener('visibilitychange',()=>{if(document.hidden)save().catch(fail);});
         window.addEventListener('pagehide',()=>save().catch(fail));
-        if(location.search.includes('debug=1')) window.th04={m,store,audio};
+        if(new URLSearchParams(location.search).has('debug')) window.th04={m,store,audio};
         notify('游戏已启动');
         startClock(m,scene=>{
             if(scene!==4)refresh();

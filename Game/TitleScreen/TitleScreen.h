@@ -26,9 +26,9 @@ class CTitleScreen : public CScheme {
     int m_fade = 0, m_quitCode = 0;
     int m_introFrame = 0, m_lastPaletteFrame = -1, m_idleFrame = 0;
     unsigned short m_lastKey = 0;
-    bool m_sliding = false, m_optionMenu = false, m_lastR = false, m_lastP = false;
+    bool m_sliding = false, m_optionMenu = false, m_lastR = false;
     bool m_extraUnlocked = false, m_musicRoomAvailable = false;
-    bool m_rPressed = false, m_pPressed = false, m_switchMusic = true;
+    bool m_rPressed = false, m_switchMusic = true;
 
     void LoadTitle(bool animate);
     void DrawMainMenu();

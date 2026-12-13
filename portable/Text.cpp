@@ -9,55 +9,37 @@
 #include <list>
 #include <string>
 #ifdef __EMSCRIPTEN__
-// Rasterize only requested strings. UI uploads run top-down, game textures bottom-up.
-EM_JS(void,th05_raster_text,(const void* ptr,int size,int codepage,int out,int width),{
- const ui=codepage===12001;
+EM_JS(void,raster_cells,(const void* ptr,int size,int codepage,int out,int width,int chinese,int ui),{
  const stats=Module.eaglerFontStats || (Module.eaglerFontStats={strings:0,practiceGlyphs:0});
- const canvas=Module.th04TextCanvas || (Module.th04TextCanvas=
-     typeof OffscreenCanvas==='function'?new OffscreenCanvas(16,16):document.createElement('canvas'));
- if(canvas.width<width)canvas.width=width;
- if(canvas.height!==16)canvas.height=16;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- ctx.clearRect(0,0,width,16);
- ctx.font='15px "MS Gothic", "Yu Gothic", "Microsoft YaHei", "Noto Sans CJK JP", monospace';
- ctx.textBaseline='middle';
- ctx.textAlign='center';
- ctx.fillStyle='white';
  let text="";
- if(codepage===12000 || ui){
+ if(codepage===12000){
    for(let i=0;i<size;++i)text+=String.fromCodePoint(HEAPU32[(ptr>>2)+i]);
  }else{
    const encoding=codepage===932?'shift_jis':codepage===936?'gbk':'utf-8';
    text=new TextDecoder(encoding).decode(HEAPU8.subarray(ptr,ptr+size));
  }
- let x=0;
- for(const glyph of text){
-   const c=glyph.codePointAt(0);
-   const cell=c<128 || (codepage===932 && c>=65377 && c<=65439)?8:16;
-   ctx.fillText(glyph,x+cell/2,8,cell);
-   x+=cell;
- }
- const data=ctx.getImageData(0,0,width,16).data;
- if(ui){
-   ++stats.practiceGlyphs;
-   for(let i=0;i<data.length;i+=4)data[i]=data[i+1]=data[i+2]=255;
-   HEAPU8.set(data,out);
- }else{
-   ++stats.strings;
-   for(let y=0;y<16;++y)HEAPU8.set(data.subarray(y*width*4,(y+1)*width*4),out+(15-y)*width*4);
- }
+ if(ui)++stats.practiceGlyphs;else ++stats.strings;
+ Module.eaglerFontCells.raster(HEAPU32.subarray(out>>2,(out>>2)+width*16),text,width,chinese,ui);
 });
-namespace th5w::web {
-void RasterPracticeGlyph(unsigned codepoint,unsigned char* rgba){
- th05_raster_text(&codepoint,1,12001,reinterpret_cast<intptr_t>(rgba),16);
-}
-}
 #else
-static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,int width){
- th04_desktop::RasterTextRgba(ptr,size,codepage,reinterpret_cast<unsigned char*>(out),width);
+static void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int width,bool chinese,bool ui){
+ th04_desktop::RasterTextRgba(ptr,size,codepage,reinterpret_cast<unsigned char*>(out),width,chinese,ui);
 }
 static void th05_simplify_atlas(intptr_t,intptr_t,int){}
 #endif
+
+static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,int width){
+ const bool chinese=codepage==936 || (codepage==12000 && th5w::locale::GameLanguage()=="lang_zh-hans");
+ raster_cells(ptr,size,codepage,out,width,chinese,false);
+}
+namespace th5w::web {
+int CellWidth(unsigned c){return c<128 || (c>=0xff61 && c<=0xff9f) ? 8 : 16;}
+void RasterPracticeGlyph(unsigned codepoint,unsigned char* rgba){
+ const auto& lang=locale::PracticeLanguage();
+ const wchar_t c=static_cast<wchar_t>(codepoint);
+ raster_cells(&c,1,12000,reinterpret_cast<intptr_t>(rgba),CellWidth(c),lang=="zh-CN" || lang=="lang_zh-hans" || locale::Traditional(lang),true);
+}
+}
 namespace th5w {
 bool CPC98Font::s_bFontLoaded=false;GLuint CPC98Font::s_fontTex=0;
 bool CPC98Font::s_bCacheInited=false;int CPC98Font::s_curCacheWriteIdx=0;int CPC98Font::s_charIdxInCache[65536]{};int CPC98Font::s_cacheList[200]{};GLuint CPC98Font::s_displayListBase=0;GLuint CPC98Font::s_CommonCharTex=0;
@@ -101,6 +83,6 @@ bool CPC98Font::DrawString(char* text,int count,int x,int y,float r,float g,floa
 }
 bool CCommonFunctionGraphic::LoadBinaryImageFile(C2DImage** result,unsigned char transparent[3],const char* path){auto bitmap=web::ReadBitmap(path);if(!bitmap.width)return false;if(transparent)for(size_t i=0;i<bitmap.rgba.size();i+=4)if(!memcmp(bitmap.rgba.data()+i,transparent,3))bitmap.rgba[i+3]=0;auto* image=C2DImage::Create2DImage(bitmap.width,bitmap.height);memcpy(image->GetDataPointer(),bitmap.rgba.data(),bitmap.rgba.size());image->UploadToTexture();*result=image;return true;}
 namespace web {
-C2DImage* WideText(const wchar_t* text){if(!text||!*text)return nullptr;auto translated=locale::GameText(text);int size=translated.size(),width=0;for(auto c:translated)width+=c<128?8:16;auto* image=C2DImage::Create2DImage(width,16);th05_raster_text(translated.c_str(),size,12000,reinterpret_cast<intptr_t>(image->GetDataPointer()),image->m_width);image->UploadToTexture();return image;}
+C2DImage* WideText(const wchar_t* text){if(!text||!*text)return nullptr;auto translated=locale::GameText(text);int size=translated.size(),width=0;for(auto c:translated)width+=CellWidth(c);auto* image=C2DImage::Create2DImage(width,16);th05_raster_text(translated.c_str(),size,12000,reinterpret_cast<intptr_t>(image->GetDataPointer()),image->m_width);image->UploadToTexture();return image;}
 }
 }

@@ -5,14 +5,24 @@
 #include <cstring>
 #include <algorithm>
 namespace th5w { namespace locale {
-struct Translation {const char *source,*english,*japanese;};
+struct Translation {const char *source,*english,*japanese,*traditional;};
 inline const Translation* Table(){static const Translation table[]={
 #include "LocalizationTable.inc"
-{nullptr,nullptr,nullptr}};return table;}
+{nullptr,nullptr,nullptr,nullptr}};return table;}
 inline std::string& PracticeLanguage(){static std::string value="zh-CN";return value;}
 inline std::string& GameLanguage(){static std::string value="ja";return value;}
 inline std::map<std::string,std::array<char,2048>>& Buffers(){static std::map<std::string,std::array<char,2048>> values;return values;}
-inline const char* Lookup(const char* source,const std::string& language){if(language=="zh-CN"||language=="lang_zh-hans")return source;for(const auto* t=Table();t->source;t++)if(!strcmp(t->source,source))return language=="en-US"?t->english:t->japanese;return source;}
+inline bool Traditional(const std::string& language){
+ return language=="zh-TW"||language=="zh-Hant"||language=="lang_zh-hant";
+}
+inline const char* Lookup(const char* source,const std::string& language){
+ if(language=="zh-CN"||language=="lang_zh-hans")return source;
+ for(const auto* t=Table();t->source;t++)if(!strcmp(t->source,source)){
+  if(Traditional(language))return t->traditional;
+  return language=="en-US"||language=="lang_en"||language=="en"?t->english:t->japanese;
+ }
+ return source;
+}
 // Static widget label arrays retain these stable addresses. A Launcher locale
 // change updates every registered label before a game scene is constructed.
 inline const char* Text(const char* source){if(strlen(source)>=2048)return source;auto& buffer=Buffers()[source];const char* text=Lookup(source,PracticeLanguage());strncpy(buffer.data(),text,buffer.size()-1);buffer.back()=0;return buffer.data();}

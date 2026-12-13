@@ -217,6 +217,12 @@ void CSelectCharaScreen::DrawShots()
         {"\x83\x43\x83\x8a\x83\x85\x81\x5b\x83\x57\x83\x87\x83\x93\x83\x8c\x81\x5b\x83\x55\x81\x5b",
          "\x20\x20\x20\x83\x89\x83\x73\x83\x62\x83\x68\x83\x56\x83\x87\x83\x62\x83\x67\x20\x20\x20"},
     };
+    if (m_practiceSetup) {
+        DrawPortrait(m_chara, 12, 48, true);
+        TitleBox(40, 308, 193, 32, m_palette);
+        op::BoldText(shots[m_chara][m_shot], 48, 316, m_palette, Selected);
+        return;
+    }
     DrawPortrait(m_chara, 184, 44, true);
     // The two shot shadows are one pixel narrower than their foregrounds.
     RoundedBox(328, 320, 192, 24, m_palette, Shadow);

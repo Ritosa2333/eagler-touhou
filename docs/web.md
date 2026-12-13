@@ -10,7 +10,7 @@ python scripts/serve-web.py
 
 浏览器打开 http://127.0.0.1:8044/ ，选择或拖入「東方幻想.郷」与「幻想郷ED.DAT」，点击启动以解锁声音。可一起导入 MIKO.CFG 与 GENSOU.SCR。原版配置与成绩用于初始化，已有的移植版存档优先。使用相同浏览器配置和相同源（含端口）即可再次启动。清除资源缓存只移除原版文件，清除站点数据会同时丢失存档。原版文件不上传，部署时只需 artifacts/runtime 目录，入口为 th04.html。远程部署请使用 HTTPS 以启用 AudioWorklet。
 
-方向键移动，Z 确认与射击，X 使用炸弹，Shift 低速，Esc 返回。标题按 P 进入练习，按 R 进入回放。F1–F7 与 U 切换练习辅助，F12 打开高级选项。使用辅助会按引擎规则限制保存回放。网页可在正常游戏中保存当前回放，导入与导出 .rpy，并按关卡选择播放。请在退出前点击保存进度并等到保存成功提示。
+方向键移动，Z 确认与射击，X 使用炸弹，Shift 低速，Esc 返回。标题菜单选择 Practice 进入练习，按 R 进入回放。F1–F7 与 U 切换练习辅助，F12 打开高级选项。使用辅助会按引擎规则限制保存回放。网页可在正常游戏中保存当前回放，导入与导出 .rpy，并按关卡选择播放。请在退出前点击保存进度并等到保存成功提示。
 
 ## 桌面接口与替换范围
 
@@ -22,7 +22,9 @@ python scripts/serve-web.py
 | CreateWindowAndGL, DestroyWindowAndGL, GetGLProcAddress, GetDrawableSize, SwapWindowBuffers, ToggleFullscreen | portable/Platform.cpp 与 Graphics.cpp 复用 GLES2，640×400 帧缓冲保留逻辑坐标 y=40…439。CSS 在容器内按 4:3 居中，网页负责全屏与帧调度 |
 | OpenAssetPath, OpenAssetFile | web/data.mjs 在 IndexedDB 缓存原版文件，启动时写入 MEMFS 的 /data。仅在构建副本启用两个可选文件的读取并改用 fopen。web/storage.mjs 将 IDBFS 挂到 /savesth04 |
 | InitAudio, ShutdownAudio, LoadEfcBank, LoadPmdSong, AudioPlay, AudioPause, AudioResume, AudioStop, AudioMeasure, AudioSetVolume, AudioFadeOut, AudioPlaySe | web/audio.mjs 管理 AudioContext，传送 DAT 内 PMD 和 MIKO.EFC。AudioWorklet 独占 th04-opna.wasm，使用 desktop/web_opna.cpp 调用原有 pmd_synth.cpp 与 opna_chip.cpp，每次合成最多 128 帧立体声 |
-| RasterTextRgba | portable/Text.cpp 按需用 Canvas2D 绘制，portable/UI.cpp 在首次显示时上传练习字形。浏览器需有可用的中日文字体，实际字形随系统而异 |
+| RasterTextRgba | web/font-cells.mjs 按需缓存 8×16 半角与 16×16 全角字形，游戏文字与练习器共用。portable/UI.cpp 在首次显示时上传练习字形。 |
+
+本地直启（run_web_local.bat，端口 8045）从 build/fonts 读取 msgothic.ttc 和 unifont.otf。8044 页面可在选择游戏文件时一同选择这两份字体，仅用于当前页面。未提供时使用系统字体。字体文件不打进 runtime。
 
 ## 构建与自测
 

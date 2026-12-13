@@ -136,6 +136,10 @@ def main():
         page.wait_for_function('th04.m._th05_scene()===2')
         ticks(260)
         press('p')
+        ticks(24)
+        assert scene()==2
+        press('ArrowDown')  # Extra is locked in the fresh test profile.
+        press('z')
         page.wait_for_function('th04.m._th05_scene()===3')
         ticks(32)
         press('z')

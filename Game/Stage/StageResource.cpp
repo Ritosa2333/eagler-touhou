@@ -402,6 +402,14 @@ void CStageResource::LoadPatterns(const char* name,int limit,bool applyPalette)
 		const auto* pixels=data+offset+cel*stride;
 		// Slot 120 is the bomb star. Stage 6 shapes use mono masks through 127.
 		const int slot=m_patternArray.NImage();
+		// Yuuka's dialogue replaces the MPN palette after the shared bullet
+		// cels have been uploaded. Keep the original indices, including clouds.
+		const bool bullet=(slot>=20 && slot<28) || (slot>=52 && slot<=62) || (slot>=72 && slot<116);
+		unsigned char* indices=nullptr;
+		if (bullet && (StageIndex()==4 || StageIndex()==5)) {
+			m_bulletPatterns.push_back({image,std::vector<unsigned char>(w*h)});
+			indices=m_bulletPatterns.back().indices.data();
+		}
 		const bool keepMask=(StageIndex()==3 || StageIndex()==5) && slot>=128;
 		if (keepMask) image->m_planeBits.resize(w*h);
 		const bool mono=slot==120 || (StageIndex()==5 && slot>=121 && slot<=127);
@@ -412,6 +420,7 @@ void CStageResource::LoadPatterns(const char* name,int limit,bool applyPalette)
 			if (mono) memset(px,255,3);
 			else memcpy(px,m_palette+index*3,3);
 			px[3]=(index==clearColor)?0:255;
+			if (indices) indices[(h-1-y)*w+x]=(index==clearColor)?0xff:index;
 			if (keepMask) image->m_planeBits[(h-1-y)*w+x]=px[3]&15;
 		}
 		image->UploadToTexture();
@@ -509,6 +518,28 @@ void CStageResource::LoadBossFaces(int extraSet)
 	char face[]="BSS0.CD2";
 	face[3]='0'+stage+(stage==6?std::clamp(extraSet,0,2):0);
 	LoadSpriteBank(stage==3 ? (Marisa()?"KAO2.CD2":"KAO3.CD2") : face,8,12);
+}
+
+void CStageResource::RefreshBulletPalette()
+{
+	const auto* palette=DisplayPalette();
+	std::vector<unsigned char> rgba;
+	for (const auto& pattern:m_bulletPatterns) {
+		rgba.resize(pattern.indices.size()*4);
+		for (size_t i=0;i<pattern.indices.size();i++) {
+			const int index=pattern.indices[i];
+			auto* pixel=rgba.data()+4*i;
+			if (index==0xff) {
+				memset(pixel,0,4);
+				continue;
+			}
+			pixel[3]=255;
+			for (int c=0;c<3;c++) pixel[c]=Palette4To8(palette[index*3+c]>>4);
+		}
+		auto* image=pattern.image;
+		glBindTexture(GL_TEXTURE_2D,image->GetTexID());
+		glTexSubImage2D(GL_TEXTURE_2D,0,0,0,image->m_width,image->m_height,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+	}
 }
 
 void CStageResource::ReloadBombBackdrop()
@@ -1013,7 +1044,13 @@ int CStageResource::ResolveMapTileVRAMOffset(unsigned short imageVO)
 void CStageResource::SetGlobalPalette0(unsigned char r,unsigned char g,unsigned char b)
 {
 	// The caller submits the entire palette even if entry zero is unchanged.
-	m_holdDialoguePalette=false;
+	if (m_holdDialoguePalette) {
+		m_holdDialoguePalette=false;
+		RefreshBulletPalette();
+#ifdef __EMSCRIPTEN__
+		RefreshSpriteAtlas();
+#endif
+	}
 	if (m_palette[0]==r && m_palette[1]==g && m_palette[2]==b) return;
 	m_palette[0]=r;
 	m_palette[1]=g;
@@ -1084,12 +1121,7 @@ void CStageResource::DrawStageObjectImagePlaneOR(C2DImage *pImage,float gameCoor
 	web::graphics::Flush();
 #endif
 	m_planeOrPixels.resize(size_t(rw)*size_t(rh)*4);
-#if defined(__EMSCRIPTEN__)
-	const int readY=glY-40; // 400-line framebuffer, 480-line virtual coordinates.
-#else
-	const int readY=glY;
-#endif
-	glReadPixels(x0,readY,rw,rh,GL_RGBA,GL_UNSIGNED_BYTE,m_planeOrPixels.data());
+	glReadPixels(x0,glY,rw,rh,GL_RGBA,GL_UNSIGNED_BYTE,m_planeOrPixels.data());
 	unsigned char pal[16][3];
 	for (int i=0;i<16;i++) {
 		pal[i][0]=Palette4To8(m_palette[i*3+0]>>4);

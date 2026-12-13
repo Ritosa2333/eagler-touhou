@@ -29,7 +29,7 @@ void AudioPlaySe(int id) noexcept;
 
 // Dynamic on-demand Win32 GDI text rasterization (bottom-up RGBA8888, 16px tall).
 // No prebaked glyph bitmaps; handles CP932 (Shift-JIS), CP936 (GBK), UTF-8, and UTF-32 (12000).
-void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba_bottom_up, int width);
+void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba, int width, bool chinese, bool ui);
 
 void ReportError(const char* message) noexcept;
 

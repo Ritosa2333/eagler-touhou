@@ -1,6 +1,7 @@
 #include "Platform.hpp"
 #include "PracticeMobile.hpp"
 #include "../Game/Practice/Practice.h"
+#include "../Game/Practice/PracticePanel.h"
 #include "../third_party/imgui/imgui_internal.h"
 #ifdef __EMSCRIPTEN__
 #include <eagler/thprac/PracticePointer.hpp>
@@ -14,6 +15,7 @@ struct MouseEdge {float x,y;bool down;};
 std::deque<MouseEdge> edges;
 bool Hit(float x,float y) {
  if(!ImGui::GetCurrentContext())return false;
+ if(th5w::practice::panel::Hit(x,y))return true;
  for(auto* window:ImGui::GetCurrentContext()->Windows)
   if(!window->IsFallbackWindow&&window->Active&&!window->Hidden&&!(window->Flags&ImGuiWindowFlags_NoMouseInputs)&&window->OuterRectClipped.Contains({x,y}))return true;
  return false;

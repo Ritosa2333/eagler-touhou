@@ -141,14 +141,8 @@ static GLint transformUniform,textureUniform,stippleUniform,envUniform,maskUnifo
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
 static Matrix& Current(){return matrixMode==GL_PROJECTION?projection:model;}
 GLuint Shader(GLenum kind,const char* source){GLuint id=glCreateShader(kind);glShaderSource(id,1,&source,nullptr);glCompileShader(id);GLint ok=0;glGetShaderiv(id,GL_COMPILE_STATUS,&ok);if(!ok){char error[2048];glGetShaderInfoLog(id,sizeof(error),nullptr,error);throw std::runtime_error(error);}return id;}
-// Game coordinates include two 40-row desktop margins. Keep the viewport
-// transform while rendering only the PC-98 scanlines into the browser FBO.
-#ifdef __EMSCRIPTEN__
-constexpr int margin = 40;
-#else
-constexpr int margin = 0;
-#endif
-constexpr int surfaceHeight = 480 - 2 * margin;
+// Draws, readbacks and framebuffer copies share the same 480-line coordinates.
+constexpr int surfaceHeight = 480;
 bool Initialize(){
 #ifndef __EMSCRIPTEN__
  if(!dgl.Load())return false;
@@ -156,11 +150,11 @@ bool Initialize(){
  const char* vs="attribute vec4 position;attribute vec2 texcoord;attribute vec4 color;uniform mat4 transform;varying vec2 uv;varying vec4 tint;void main(){gl_Position=transform*position;uv=texcoord;tint=color;}";
  const char* fs=
 #ifdef __EMSCRIPTEN__
- "#define SURFACE_MARGIN 40.0\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+ "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
 #else
- "#version 120\n#define SURFACE_MARGIN 0.0\n"
+ "#version 120\n"
 #endif
- "uniform sampler2D image;uniform sampler2D maskImage;uniform bool useStipple;uniform bool replaceTexture;uniform bool whiteMask;varying vec2 uv;varying vec4 tint;void main(){if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy+vec2(0.,SURFACE_MARGIN)),32.)/32.).a<.5)discard;vec4 pixel=texture2D(image,uv);gl_FragColor=whiteMask?vec4(tint.rgb,pixel.a):(replaceTexture?pixel:pixel*tint);}";
+ "uniform sampler2D image;uniform sampler2D maskImage;uniform bool useStipple;uniform bool replaceTexture;uniform bool whiteMask;varying vec2 uv;varying vec4 tint;void main(){if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;vec4 pixel=texture2D(image,uv);gl_FragColor=whiteMask?vec4(tint.rgb,pixel.a):(replaceTexture?pixel:pixel*tint);}";
  GLuint a=Shader(GL_VERTEX_SHADER,vs),b=Shader(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,a);glAttachShader(program,b);
  glBindAttribLocation(program,0,"position");glBindAttribLocation(program,1,"texcoord");glBindAttribLocation(program,2,"color");glLinkProgram(program);glDeleteShader(a);glDeleteShader(b);GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok){char error[2048]{};glGetProgramInfoLog(program,sizeof(error),nullptr,error);
 #ifndef __EMSCRIPTEN__
@@ -178,12 +172,13 @@ bool Initialize(){
  glGenTextures(1,&gameTexture);glBindTexture(GL_TEXTURE_2D,gameTexture);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,640,surfaceHeight,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
  glGenFramebuffers(1,&gameFramebuffer);glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,gameTexture,0);glGenRenderbuffers(1,&gameDepth);glBindRenderbuffer(GL_RENDERBUFFER,gameDepth);glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT16,640,surfaceHeight);glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,gameDepth);return glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
 }
-void BeginFrame(){Flush();drawCalls=submitted=0;glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);glViewport(0,-margin,640,480);}
+void BeginFrame(){Flush();drawCalls=submitted=0;glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);glViewport(0,0,640,surfaceHeight);}
 void Present(){
  Flush();const auto oldProjection=projection,oldModel=model;const auto oldMode=matrixMode;PushAttrib(GL_ALL_ATTRIB_BITS);
  glBindFramebuffer(GL_FRAMEBUFFER,0);
 #ifdef __EMSCRIPTEN__
- glViewport(0,0,640,surfaceHeight);
+ // Crop only at presentation: canvas rows 0..399 show game rows 40..439.
+ glViewport(0, -(surfaceHeight - 400) / 2, 640, surfaceHeight);
 #else
  int fbW=640,fbH=480;th04_desktop::GetDrawableSize(&fbW,&fbH);
  glDisable(GL_SCISSOR_TEST);glColorMask(1,1,1,1);
@@ -224,11 +219,11 @@ void Flush(){
  for(int n=0;n<3;n++)glEnableVertexAttribArray(n);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),nullptr);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(4*sizeof(float)));glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(6*sizeof(float)));
  const Matrix transform=Unit();glUniformMatrix4fv(transformUniform,1,GL_FALSE,transform.data());glUniform1i(textureUniform,0);glUniform1i(maskUniform,1);glUniform1i(stippleUniform,batchState.stipple);glUniform1i(envUniform,batchState.textured&&batchState.env==GL_REPLACE);glUniform1i(whiteMaskUniform,batchState.textured&&batchState.env==GL_ADD);
  batchState.blend?glEnable(GL_BLEND):glDisable(GL_BLEND);batchState.depth?glEnable(GL_DEPTH_TEST):glDisable(GL_DEPTH_TEST);batchState.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);glBlendFunc(batchState.src,batchState.dst);glColorMask(batchState.mask[0],batchState.mask[1],batchState.mask[2],batchState.mask[3]);
- if(batchState.scissor)glScissor(batchState.clip[0],batchState.clip[1]-margin,batchState.clip[2],batchState.clip[3]);
+ if(batchState.scissor)glScissor(batchState.clip[0],batchState.clip[1],batchState.clip[2],batchState.clip[3]);
  glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,maskTexture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,batchState.textured&&batchState.texture?batchState.texture:white);
  glDrawArrays(batchMode,0,batch.size());++drawCalls;submitted+=batch.size();batch.clear();glBindTexture(GL_TEXTURE_2D,state.texture);
 }
-void Clear(GLbitfield bits){Flush();state.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);if(state.scissor)glScissor(state.clip[0],state.clip[1]-margin,state.clip[2],state.clip[3]);glColorMask(state.mask[0],state.mask[1],state.mask[2],state.mask[3]);glClear(bits);}
+void Clear(GLbitfield bits){Flush();state.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);if(state.scissor)glScissor(state.clip[0],state.clip[1],state.clip[2],state.clip[3]);glColorMask(state.mask[0],state.mask[1],state.mask[2],state.mask[3]);glClear(bits);}
 void Scissor(GLint x,GLint y,GLsizei w,GLsizei h){state.clip={x,y,w,h};}
 
 void MatrixMode(GLenum value){matrixMode=value;}
@@ -279,6 +274,6 @@ extern "C" void th05_read_framebuffer(unsigned char* out_rgba640x480){
  Flush();
  glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);
  std::vector<unsigned char> tmp(640*480*4);
- glReadPixels(0,0,640,surfaceHeight,GL_RGBA,GL_UNSIGNED_BYTE,tmp.data()+margin*640*4);
+ glReadPixels(0,0,640,surfaceHeight,GL_RGBA,GL_UNSIGNED_BYTE,tmp.data());
  for(int y=0;y<480;y++)memcpy(out_rgba640x480+y*640*4,tmp.data()+(479-y)*640*4,640*4);
 }

@@ -86,7 +86,8 @@ Run `python -B -m unittest discover -s tools` with NumPy installed. The [runtime
 | `X` / `K` | Bomb (and backspace in High Score entry) |
 | `Shift` | Slow movement (focus) |
 | `Esc` | Pause / Menu cancel |
-| `P` / `R` (Title) | Practice Mode / Replay |
+| Practice (title menu) | Select with the arrow keys and confirm with `Z` or `Enter` |
+| `R` (Title) | Replay |
 | `F11` | Toggle fullscreen |
 | `F12` | Advanced Practice options |
 | `Tab` | Toggle in-game Practice info |

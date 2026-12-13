@@ -424,9 +424,9 @@ void AudioPlaySe(int id) noexcept {
     g_synth.play_se_id(id);
 }
 
-void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba_bottom_up, int width) {
-    if (!out_rgba_bottom_up || width <= 0) return;
-    std::memset(out_rgba_bottom_up, 0, static_cast<std::size_t>(width) * 16U * 4U);
+void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba, int width, bool chinese, bool ui) {
+    if (!out_rgba || width <= 0) return;
+    std::memset(out_rgba, 0, static_cast<std::size_t>(width) * 16U * 4U);
 #ifdef _WIN32
     const std::wstring wtext = decode_to_wide(ptr, size, codepage);
     if (wtext.empty()) return;
@@ -451,10 +451,11 @@ void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_
     }
 
     HGDIOBJ old_bmp = SelectObject(hdc, bmp);
-    const wchar_t* face = (codepage == 936) ? L"SimSun" : L"MS Gothic";
+    if (ui && wtext.front() < 128) chinese = false;
+    const wchar_t* face = chinese ? L"SimSun" : L"MS Gothic";
     HFONT font = CreateFontW(
-        -15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        (codepage == 936) ? GB2312_CHARSET : SHIFTJIS_CHARSET,
+        -16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        chinese ? GB2312_CHARSET : SHIFTJIS_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY,
         FIXED_PITCH | FF_DONTCARE, face
     );
@@ -467,23 +468,23 @@ void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_
     int pen_x = 0;
     for (std::size_t i = 0; i < wtext.size() && pen_x < width; ++i) {
         const wchar_t ch = wtext[i];
-        const int adv = (ch < 0x80) ? 8 : 16;
+        const int adv = (ch < 0x80 || (ch >= 0xff61 && ch <= 0xff9f)) ? 8 : 16;
         TextOutW(hdc, pen_x, 0, &ch, 1);
         pen_x += adv;
     }
 
     const auto* src = static_cast<const unsigned char*>(bits);
     for (int y = 0; y < 16; ++y) {
-        const int dst_y = 15 - y; // OpenGL bottom-up
+        const int dst_y = ui ? y : 15 - y;
         for (int x = 0; x < width; ++x) {
             const std::size_t si = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
             const std::size_t di = (static_cast<std::size_t>(dst_y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
             const unsigned char v = src[si + 1];
-            if (v >= 64) {
-                out_rgba_bottom_up[di + 0] = 255;
-                out_rgba_bottom_up[di + 1] = 255;
-                out_rgba_bottom_up[di + 2] = 255;
-                out_rgba_bottom_up[di + 3] = 255;
+            if (v >= 96) {
+                out_rgba[di + 0] = 255;
+                out_rgba[di + 1] = 255;
+                out_rgba[di + 2] = 255;
+                out_rgba[di + 3] = 255;
             }
         }
     }

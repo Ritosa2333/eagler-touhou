@@ -3,7 +3,7 @@
 
 namespace th5w {
 namespace {
-enum MainRow { MainGame, Extra, HighScore, MusicRoom, Option, Quit, MainCount };
+enum MainRow { MainGame, Extra, Practice, HighScore, MusicRoom, Option, Quit, MainCount };
 enum OptionRow { Rank, Lives, Bombs, BGM, SE, Speed, Reset, LeaveOptions, OptionCount };
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
@@ -39,6 +39,37 @@ static constexpr const char* MenuDescriptions[] = {
 constexpr int MainY(int row) { return 224 + 20 * row; }
 constexpr int OptionY(int row) { return row == LeaveOptions ? 340 : 224 + 16 * row; }
 
+C2DImage* PracticeLabel(CCD2CDGFile& labels, op::Palette& white)
+{
+    // SFT2.CD2 stores complete 96x16 words. Use its original letter spacing.
+    struct Strip { int cel, left, width; };
+    constexpr Strip strips[] = {
+        {7, 23, 11}, // P from Player
+        {2, 62, 8},  // r from HiScore
+        {7, 37, 9},  // a from Player
+        {2, 42, 9},  // c from HiScore
+        {14, 59, 18}, // tic from Lunatic
+        {2, 71, 9},  // e from HiScore
+    };
+    constexpr int width = 96, height = 16;
+    auto* image = C2DImage::Create2DImage(width, height);
+    unsigned char source[width * height * 4];
+    auto* pixels = image->GetDataPointer();
+    std::memset(pixels, 0, sizeof(source));
+    int x = 0;
+    for (auto strip : strips) x += strip.width + 1;
+    x = (width - (x - 1)) / 2;
+    for (auto strip : strips) {
+        labels.ExtractImage(source, strip.cel, white.data());
+        for (int y = 0; y < height; ++y)
+            std::memcpy(pixels + (y * width + x) * 4,
+                        source + (y * width + strip.left) * 4, strip.width * 4);
+        x += strip.width + 1;
+    }
+    image->UploadToTexture();
+    return image;
+}
+
 void Cycle(int& value, int delta, int first, int last)
 {
     value += delta;
@@ -64,6 +95,7 @@ void CTitleScreen::Initialize(bool bRollTama, int cursorInitialPos, bool bSwitch
     // SchemeSwitcher still passes pre-port cursor IDs (4 = High Score, 5 = Music Room).
     switch (cursorInitialPos) {
     case 1: m_mainCursor = Extra; break;
+    case 2: m_mainCursor = Practice; break;
     case 4: m_mainCursor = HighScore; break;
     case 5: m_mainCursor = MainGame; break; // TH04 returns here after Music Room.
     default: m_mainCursor = MainGame; break;
@@ -71,7 +103,6 @@ void CTitleScreen::Initialize(bool bRollTama, int cursorInitialPos, bool bSwitch
     if (!MainEnabled(m_mainCursor)) m_mainCursor = MainGame;
     m_lastKey = op::MenuKeys();
     m_lastR = CGame::s_pCurGame->m_input.GetKeyState(DIK_R) != 0;
-    m_lastP = CGame::s_pCurGame->m_input.GetKeyState(DIK_P) != 0;
     m_idleFrame = 0;
     CGame::s_pCurGame->m_fpsLimit = 56;
     m_sliding = bRollTama;
@@ -107,6 +138,9 @@ void CTitleScreen::LoadTitle(bool animate)
     m_menuSprites.UnloadRange(10);
     while (m_menuSprites.NImage() < 10) m_menuSprites.AddImage(nullptr);
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_menuSprites, &dat, labels, white.data());
+    const int index = dat.GetChildFileIndex(labels);
+    CCD2CDGFile sheet(dat.GetChildFileContentPointer(index), dat.GetChildFileLength(index));
+    m_menuSprites.AddImage(PracticeLabel(sheet, white));
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_cursors, &dat, cursors, m_palette.data());
 }
 
@@ -121,11 +155,8 @@ int CTitleScreen::Step()
     const auto pressed = static_cast<unsigned short>(m_lastKey ? 0 : held);
     m_lastKey = held;
     const bool rDown = CGame::s_pCurGame->m_input.GetKeyState(DIK_R) != 0;
-    const bool pDown = CGame::s_pCurGame->m_input.GetKeyState(DIK_P) != 0;
     m_rPressed = rDown && !m_lastR;
-    m_pPressed = pDown && !m_lastP;
     m_lastR = rDown;
-    m_lastP = pDown;
     if (m_quitCode) {
         m_fade = (std::max)(0, m_fade - 6);
         return m_fade ? 0 : m_quitCode;
@@ -233,10 +264,18 @@ void CTitleScreen::DrawDescription(const char* text)
 
 void CTitleScreen::DrawMainMenu()
 {
-    for (int row = 0; row < MainCount; ++row)
-        DrawLabel(10 + row, 272, MainY(row), !MainEnabled(row) ? Locked : row == m_mainCursor ? Active : Inactive);
+    // SFT2.CD2 and MenuDescriptions use the original six-row ordering.
+    constexpr int originalRow[MainCount] = {0, 1, -1, 2, 3, 4, 5};
+    for (int row = 0; row < MainCount; ++row) {
+        const int color = !MainEnabled(row) ? Locked : row == m_mainCursor ? Active : Inactive;
+        const int slot = row == Practice ? m_menuSprites.NImage() - 1 : 10 + originalRow[row];
+        DrawLabel(slot, 272, MainY(row), color);
+    }
     DrawCursors(256, 352, MainY(m_mainCursor));
-    DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : m_mainCursor]);
+    if (m_mainCursor == Practice)
+        DrawDescription("\x97\xfb\x8f\x4b\x83\x82\x81\x5b\x83\x68"); // Practice mode
+    else
+        DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : originalRow[m_mainCursor]]);
 }
 
 void CTitleScreen::DrawOptionMenu()
@@ -277,15 +316,6 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
             m_quitCode = TITLESCREEN_END_CHOOSE_REPLAY;
             return;
         }
-        if (m_pPressed) {
-            op::Sound(11);
-            g.m_playDifficulty = g.m_initDifficulty;
-            g.m_playStage = 0;
-            g.m_bPracticeMode = true;
-            g.m_bReplayMode = false;
-            m_quitCode = TITLESCREEN_END_START_PRACTICE;
-            return;
-        }
         // ReC98 th04/op/m_main.cpp:283-299,367-420: evaluate Up and Down independently, then confirm, then cancel.
         if (op::Input::UpKey(key)) {
             do { Cycle(m_mainCursor, -1, MainGame, Quit); } while (!MainEnabled(m_mainCursor));
@@ -300,11 +330,13 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
             switch (m_mainCursor) {
             case MainGame:
             case Extra:
+            case Practice:
                 g.m_playDifficulty = m_mainCursor == Extra ? 4 : g.m_initDifficulty;
                 g.m_playStage = m_mainCursor == Extra ? 6 : 0;
-                g.m_bPracticeMode = false;
+                g.m_bPracticeMode = m_mainCursor == Practice;
                 g.m_bReplayMode = false;
-                m_quitCode = m_mainCursor == Extra ? TITLESCREEN_END_START_EXTRA : TITLESCREEN_END_START_GAME;
+                m_quitCode = g.m_bPracticeMode ? TITLESCREEN_END_START_PRACTICE :
+                    m_mainCursor == Extra ? TITLESCREEN_END_START_EXTRA : TITLESCREEN_END_START_GAME;
                 break;
             case HighScore: m_quitCode = TITLESCREEN_END_VIEW_HIGHSCORE; break;
             case MusicRoom: m_quitCode = TITLESCREEN_END_MUSIC_ROOM; break;
