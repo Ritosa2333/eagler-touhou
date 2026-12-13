@@ -1940,7 +1940,7 @@ test('book details read only current single-player cloud statistics and keep the
 });
 
 for (const [game, character, shot, name, difficulty] of [
-  ['th16', 2, 'none', 'Aya', 'normal'], ['th17', 2, 1, 'Otter', 'lunatic'],
+  ['th14', 2, 1, 'Sakuya', 'lunatic'], ['th16', 2, 'none', 'Aya', 'normal'], ['th17', 2, 1, 'Otter', 'lunatic'],
 ]) test(`book details show ${game} local clears after a save import without an account`, async () => {
   const host = developmentAcquisitionHost([game]);
   host.shared.testBuild = true;
