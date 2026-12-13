@@ -407,7 +407,6 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   stats.presentations++;
   return true;
  }
- if(timing.adaptive)timing.BeforeSwap(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW));
  if(present_trace)present_trace->before_swap();
  const bool swapped=SDL_GL_SwapWindow(window);
  if(present_trace)present_trace->after_swap(swapped);
