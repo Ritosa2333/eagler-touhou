@@ -5,11 +5,13 @@
 #include <eagler/overlay/ConnectionStatus.hpp>
 #include <string>
 
+namespace Netplay { class NativeRoomTransport; }
 namespace eagler::netplay { class RoomHost; }
 namespace eagler::overlay {
 
 enum class RoomChatLayout { Cooperative, Versus };
-void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout);
+void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout,
+                          Netplay::NativeRoomTransport* routes = nullptr);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
 void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);

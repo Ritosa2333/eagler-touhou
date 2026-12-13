@@ -77,12 +77,37 @@ void Refresh(RoomChatView& view, const Json& fresh) {
 }
 }
 
-void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout) {
+static std::string RouteName(std::int64_t worker) {
+    return worker == Netplay::NativeRoomTransport::Routes::direct ? "直连" : "Swarm #" + std::to_string(worker);
+}
+
+void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout,
+                          Netplay::NativeRoomTransport* routes) {
     AttachRoomChat({
-        [&host](RoomChatView& view) {
+        [&host,routes,notice=std::uint64_t{}](RoomChatView& view) mutable {
             auto* connection = host.Connection();
             if (!connection) return false;
             Refresh(view,connection->TakeSnapshot());
+            if (!routes) return true;
+            for (unsigned i = 0; i < view.playerNames.size(); ++i) {
+                const auto* info = routes->ManualRoutes(i);
+                if (!info || info->notice == notice) continue;
+                notice = info->notice;
+                if (!notice) continue;
+                using Result = Netplay::NativeRoomTransport::Routes::Result;
+                const auto sender = info->initiator;
+                std::string text;
+                if (info->result == Result::Switched) {
+                    const auto name = sender < view.playerNames.size() ? view.playerNames[sender] : "";
+                    text = CompactHudText(name,12) + " 已切换至 " + RouteName(info->current);
+                    if (info->previousMs && info->nextMs)
+                        text += "\n" + std::to_string(*info->previousMs) + "ms → " +
+                                std::to_string(*info->nextMs) + "ms";
+                } else if (info->result == Result::Busy) text = "请稍后再试";
+                else text = "切换失败，继续使用 " + RouteName(info->current);
+                if (view.messages.size() >= 24) view.messages.erase(view.messages.begin());
+                view.messages.push_back({"系统",std::move(text)});
+            }
             return true;
         },
         [&host](unsigned round, RoomChatAction action, std::string_view value) {
@@ -92,6 +117,23 @@ void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLay
                 connection->Send({{"type","quick-chat"},{"serial",round},{"phrase",value}});
             else
                 connection->Send({{"type","free-chat"},{"serial",round},{"text",value}});
+        },
+        [routes](unsigned seat, PeerRoutes& out, bool refresh) {
+            const auto* info = routes ? routes->ManualRoutes(seat) : nullptr;
+            if (!info) return false;
+            if (refresh) routes->RefreshRoutes(seat);
+            out.busy = info->busy;
+            if (out.ids != info->choices) {
+                out.ids = info->choices;
+                out.labels.clear();
+                for (const auto worker : info->choices) out.labels.push_back(RouteName(worker));
+            }
+            const auto it = std::find(info->choices.begin(),info->choices.end(),info->current);
+            out.current = it == info->choices.end() ? -1 : static_cast<int>(it - info->choices.begin());
+            return true;
+        },
+        [routes](unsigned seat, std::int64_t id) {
+            return routes && routes->SelectRoute(seat,id);
         },
     },std::move(font),layout);
 }

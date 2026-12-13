@@ -36,6 +36,16 @@ struct NativeRoomTransport::Impl
     bool relayReleased = false;
     std::unique_ptr<NativeUdpTransport> roomUdp;
     bool nativeUdpCapable = false, nativeMode = false, nativeFailed = false;
+    Routes routes;
+    std::unique_ptr<NativeUdpTransport> candidate, draining;
+    Clock::time_point switchDeadline{}, drainUntil{};
+    std::int64_t target = Routes::direct;
+    std::uint64_t revision = 0;
+    unsigned attempt = 0;
+    bool prepared = false;
+    void manualSignal(const Json &message, const std::string &type);
+    void pumpSwitch();
+    void finishSwitch(bool commit);
     std::string tag;
     std::uint8_t player = 0;
     std::uint8_t count = 0;
@@ -55,6 +65,7 @@ struct NativeRoomTransport::Impl
     void reconnectSignal();
     void send(const Json &message);
     bool sendService(const std::string &message);
+    std::unique_ptr<NativeUdpTransport> openNative(const Json &message);
     void nativeSignal(const Json &message, const std::string &type);
     void pumpNative();
     void receive(const Json &message, const std::atomic_bool *cancelled);

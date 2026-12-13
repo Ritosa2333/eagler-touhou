@@ -732,7 +732,7 @@ try {
       await until(() => lobby[0].state()?.seats.slice(0,2).every(seat => seat?.ready));
       lobby[0].send({type:'start'});
       await until(() => lobby[1].received.some(message => message.type === 'start'));
-      const signal = `${roomName}&run=1&players=2&signal=1&rtcStartup=1&nativeUdp=1&runtimeGeneration=${generation}`;
+      const signal = `${roomName}&run=1&players=2&signal=1&rtcStartup=1&nativeUdp=1&runtimeGeneration=${generation}${product === 'th09mp' ? '&udpSwitch=1' : ''}`;
       players = await Promise.all([0,1].map(seat => connect(seat, signal + `&player=${seat}&member=native_member_${seat}`, network[seat])));
       const start = await until(() => {
         const first = players.map(peer => peer.received.find(message => message.type === 'native-udp-start'));
@@ -779,6 +779,38 @@ try {
         const selected = await until(() => peer.received.find(message => message.type === 'route'));
         assert.equal(selected.mode, 'native-udp');
         assert.ok(!peer.received.some(message => ['peers','signal','rtc-startup'].includes(message.type)));
+      }
+      if (product === 'th09mp' && !fallback) {
+        const options = await until(() => players[0].received.find(m => m.type === 'udp-routes'));
+        assert.deepEqual(options.workers, [0,12]);
+        assert.equal(options.worker, null);
+        players[1].send({type:'udp-switch', worker:999});
+        await until(() => players[1].received.some(m => m.type === 'udp-switch-rejected'));
+        assert.equal(swarmAllocations, beforeNativeRooms);
+        players[1].send({type:'udp-switch', worker:0});
+        const {id, player} = await until(() => players[0].received.find(m => m.type === 'udp-switch-start'));
+        assert.equal(player, 1);
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-prepare' && m.id === id)));
+        players[0].send({type:'udp-switch-ready', id});
+        players[0].send({type:'udp-switch-ready', id});
+        players[1].send({type:'udp-switch-ready', id:id+1});
+        players[0].send({type:'udp-switch', worker:12});
+        await until(() => players[0].received.some(m => m.type === 'udp-switch-rejected'));
+        assert.equal(swarmAllocations, beforeNativeRooms + 2);
+        assert.ok(players.every(p => !p.received.some(m => m.type === 'udp-switch-commit')));
+        players[1].send({type:'udp-switch-ready', id});
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-commit' && m.id === id)));
+      } else if (product === 'th09mp') {
+        players[0].send({type:'udp-switch', worker:null});
+        const next = await until(() => players[1].received.find(m => m.type === 'udp-switch-prepare'));
+        assert.ok(next.registration && next.roomKey !== start[0].roomKey);
+        players[1].send({type:'udp-switch-failed', id:next.id});
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-abort')));
+        players[0].send({type:'udp-routes'});
+        await until(() => players[0].received.filter(m => m.type === 'udp-routes').length === 2);
+        assert.equal(players[0].received.at(-1).worker, players[0].received.find(m => m.type === 'udp-routes').worker);
+      } else {
+        assert.ok(players.every(p => !p.received.some(m => m.type === 'udp-routes')));
       }
       players[0].send({type:'peer-disconnected'});
       await until(() => players[1].received.some(message => message.type === 'peer-disconnected'));

@@ -339,28 +339,35 @@ ChatHudHitboxes ChatHud::Draw(const HudRect& canvas, float right, float bottom, 
     ImGui::PopStyleVar(3);
 
     if (expanded && drawPicker) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{padX,5 * scale});
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{4 * scale,4 * scale});
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,2 * scale);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.07f,.08f,.10f,.90f));
-        ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.23f,.26f,.31f,1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.35f,.38f,.43f,1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.42f,.45f,.51f,1.f));
-        ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(.16f,.19f,.23f,1.f));
-        ImGui::SetNextWindowPos({right,pos.y - 3 * scale},ImGuiCond_Always,{1,1});
-        ImGui::SetNextWindowSize({pickerWidth,0});
-        ImGui::Begin("##hud-chat-picker",nullptr,hudWindow | ImGuiWindowFlags_AlwaysAutoResize);
-        ImGui::SetWindowFontScale(.74f * scale);
-        drawPicker(pickerWidth,scale);
-        const auto picker = ImGui::GetWindowPos();
-        const auto size = ImGui::GetWindowSize();
-        hit.picker = {picker,{picker.x + size.x,picker.y + size.y}};
-        ImGui::End();
-        ImGui::PopStyleColor(5);
-        ImGui::PopStyleVar(3);
+        hit.picker = DrawPicker("##hud-chat-picker",{right,pos.y - 3 * scale},true,pickerWidth,scale,drawPicker);
     }
     hit.togglePressed = pressed;
     return hit;
+}
+
+HudRect ChatHud::DrawPicker(const char* id, ImVec2 bottom, bool alignRight, float pickerWidth,
+                            float scale, const Picker& drawPicker) {
+    const float padX = 8 * scale;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{padX,5 * scale});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{4 * scale,4 * scale});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,2 * scale);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.07f,.08f,.10f,.90f));
+    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.23f,.26f,.31f,1.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.35f,.38f,.43f,1.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.42f,.45f,.51f,1.f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(.16f,.19f,.23f,1.f));
+    ImGui::SetNextWindowPos(bottom,ImGuiCond_Always,{alignRight ? 1.f : 0.f,1});
+    ImGui::SetNextWindowSize({pickerWidth,0});
+    ImGui::Begin(id,nullptr,hudWindow | ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::SetWindowFontScale(.74f * scale);
+    drawPicker(pickerWidth,scale);
+    const auto picker = ImGui::GetWindowPos();
+    const auto size = ImGui::GetWindowSize();
+    const HudRect bounds = {picker,{picker.x + size.x,picker.y + size.y}};
+    ImGui::End();
+    ImGui::PopStyleColor(5);
+    ImGui::PopStyleVar(3);
+    return bounds;
 }
 
 } // namespace eagler::overlay

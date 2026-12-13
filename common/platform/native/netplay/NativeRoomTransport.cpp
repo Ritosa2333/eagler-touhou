@@ -66,6 +66,20 @@ void NativeRoomTransport::Impl::reconnectSignal()
     signalRetry = (std::min)(signalRetry * 2, std::chrono::milliseconds(1500));
 }
 
+std::unique_ptr<NativeUdpTransport> NativeRoomTransport::Impl::openNative(const Json &message)
+{
+    const auto identity = tag + ":" + message.at("roomKey").get<std::string>();
+    const auto runNumber = message.at("runNumber").get<std::uint32_t>();
+    if (message.contains("rendezvous")) {
+        const NativeUdpPunchConfig punch{message.at("rendezvous").get<std::string>(),
+            message.at("roomKey").get<std::string>(), {}, {}, message.at("registration").get<std::string>()};
+        return std::make_unique<NativeUdpTransport>(player == 0, punch, identity, runNumber);
+    }
+    NativeUdpSwarmGrant grant{message.at("address").get<std::string>(),
+        message.at("code").get<std::uint32_t>(), message.at("peer").get<std::string>()};
+    return std::make_unique<NativeUdpTransport>(player == 0, std::move(grant), identity, runNumber);
+}
+
 void NativeRoomTransport::Impl::nativeSignal(const Json &message, const std::string &type)
 {
     if (!nativeUdpCapable || Active() || route) return;
@@ -82,18 +96,7 @@ void NativeRoomTransport::Impl::nativeSignal(const Json &message, const std::str
     nativeFailed = ready = false;
     if (service) service->Negotiated(message);
     try {
-        const auto identity = tag + ":" + message.at("roomKey").get<std::string>();
-        const auto runNumber = message.at("runNumber").get<std::uint32_t>();
-        if (type == "native-udp-start") {
-            const NativeUdpPunchConfig punch{message.at("rendezvous").get<std::string>(),
-                message.at("roomKey").get<std::string>(), {}, {}, message.at("registration").get<std::string>()};
-            roomUdp = std::make_unique<NativeUdpTransport>(player == 0, punch, identity, runNumber);
-        } else {
-            NativeUdpSwarmGrant grant{message.at("address").get<std::string>(),
-                message.at("code").get<std::uint32_t>(), message.at("peer").get<std::string>()};
-            if (roomUdp) roomUdp->FallBackToSwarm(std::move(grant));
-            else roomUdp = std::make_unique<NativeUdpTransport>(player == 0, std::move(grant), identity, runNumber);
-        }
+        roomUdp = openNative(message);
     } catch (const std::exception &error) {
         std::fprintf(stderr, "Native UDP setup: %s\n", error.what());
         nativeFailed = true;
@@ -101,9 +104,107 @@ void NativeRoomTransport::Impl::nativeSignal(const Json &message, const std::str
     }
 }
 
+void NativeRoomTransport::Impl::manualSignal(const Json &message, const std::string &type)
+{
+    if (!nativeMode || !route || !roomUdp || disconnected || relayReleased) return;
+    const auto worker = [&]() -> std::int64_t {
+        const auto &id = message.at("worker");
+        return id.is_null() ? Routes::direct : id.get<std::int64_t>();
+    };
+    if (type == "udp-routes") {
+        routes.choices.clear();
+        if (message.value("direct", false)) routes.choices.push_back(Routes::direct);
+        for (const auto &value : message.at("workers")) {
+            if (value.is_number_unsigned() && routes.choices.size() < 25)
+                routes.choices.push_back(value.get<std::int64_t>());
+        }
+        routes.current = worker();
+        return;
+    }
+    if (type == "udp-switch-rejected") {
+        if (!routes.busy) {
+            routes.result = Routes::Result::Busy;
+            ++routes.notice;
+        }
+        return;
+    }
+    const auto id = message.value("id", 0u);
+    if (!id) return;
+    if (type == "udp-switch-start") {
+        if (routes.busy || draining) {
+            sendService(Json{{"type","udp-switch-failed"},{"id",id}}.dump());
+            return;
+        }
+        attempt = id;
+        target = worker();
+        routes.initiator = message.at("player").get<unsigned>();
+        routes.busy = true;
+        switchDeadline = Clock::now() + std::chrono::seconds(12);
+        return;
+    }
+    if (id != attempt || !routes.busy) return;
+    if (type == "udp-switch-commit" || type == "udp-switch-abort") {
+        finishSwitch(type == "udp-switch-commit" && prepared);
+        return;
+    }
+    try {
+        if (type == "udp-switch-prepare" && !candidate)
+            candidate = openNative(message);
+        if (type == "udp-switch-peer" && candidate)
+            candidate->SetPunchPeer(message.at("endpoint").get<std::string>());
+    } catch (const std::exception &) {
+        finishSwitch(false);
+    }
+}
+
+void NativeRoomTransport::Impl::finishSwitch(bool commit)
+{
+    if (commit && candidate && candidate->IsOpen()) {
+        routes.previousMs = roomUdp->RoundTripMs();
+        routes.nextMs = candidate->RoundTripMs();
+        roomUdp->FinishSending();
+        draining = std::move(roomUdp);
+        drainUntil = Clock::now() + std::chrono::seconds(5);
+        roomUdp = std::move(candidate);
+        routes.current = target;
+        ++revision;
+        routes.result = Routes::Result::Switched;
+    } else {
+        sendService(Json{{"type","udp-switch-failed"},{"id",attempt}}.dump());
+        candidate.reset();
+        routes.result = Routes::Result::Failed;
+    }
+    ++routes.notice;
+    routes.busy = prepared = false;
+    attempt = 0;
+}
+
+void NativeRoomTransport::Impl::pumpSwitch()
+{
+    if (draining) {
+        draining->Pump();
+        if (Clock::now() >= drainUntil) draining.reset();
+    }
+    if (!routes.busy) return;
+    if (candidate) {
+        candidate->Pump();
+        if (candidate->Failed() || candidate->Disconnected()) return finishSwitch(false);
+        if (!prepared && candidate->IsOpen()) {
+            if (!sendService(Json{{"type","udp-switch-ready"},{"id",attempt}}.dump()))
+                return finishSwitch(false);
+            prepared = true;
+        }
+        // A peer that received the commit can finish the handoff even if
+        // our signaling socket closed immediately before its copy arrived.
+        if (prepared && !socket->IsOpen() && roomUdp->PeerFinished()) return finishSwitch(true);
+    }
+    if (Clock::now() >= switchDeadline || (!prepared && !socket->IsOpen())) finishSwitch(false);
+}
+
 void NativeRoomTransport::Impl::pumpNative()
 {
     if (roomUdp) roomUdp->Pump();
+    if (route) pumpSwitch();
     if (roomUdp && !nativeFailed && (roomUdp->Failed() || roomUdp->Disconnected())) {
         nativeFailed = true;
         if (!route && socket->IsOpen()) send({{"type", "native-udp-failed"}});
@@ -128,6 +229,8 @@ void NativeRoomTransport::Impl::receive(const Json &message, const std::atomic_b
         error = message.value("error", "The room rejected the connection");
     } else if (type == "native-udp-start" || type == "native-udp-peer" || type == "native-udp-swarm") {
         nativeSignal(message, type);
+    } else if (type == "udp-routes" || type.rfind("udp-switch-", 0) == 0) {
+        manualSignal(message, type);
     } else if (type == "route" && nativeMode) {
         route = message.value("mode", "") == "native-udp" && ready;
         if (!route) error = message.value("reason", "The room did not select native UDP");
@@ -304,7 +407,10 @@ void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
 #ifndef EAGLER_ROOM_WEBRTC
     if (!nativeUdp) throw std::invalid_argument("This build requires a two-player native UDP room");
 #endif
-    if (nativeUdp) url += url.find('?') == std::string::npos ? "?nativeUdp=1" : "&nativeUdp=1";
+    if (nativeUdp) {
+        url += url.find('?') == std::string::npos ? "?nativeUdp=1" : "&nativeUdp=1";
+        url += "&udpSwitch=1";
+    }
     auto next = Impl::create(playerCount == 2, preferTurn, initialRoute,
                              capabilities.manualRouteConfirmation, url);
     next->signalUrl = std::move(url);
@@ -379,6 +485,7 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
     auto &state = *this;
     if (relayReleased) {
         if (roomUdp) roomUdp->Pump();
+        if (draining || routes.busy) pumpSwitch();
         const auto *active = Gameplay();
         disconnected = !active || active->Failed() || active->Disconnected();
         peerDisconnected = active && !active->Failed() && active->Disconnected();
@@ -416,7 +523,7 @@ NativeRoomTransport::Link NativeRoomTransport::LinkStatus(std::uint8_t remote) c
     if (!IsOpen()) return {};
     if (impl_->roomUdp)
         return {impl_->roomUdp->UsesSwarm() ? Route::Swarm : Route::Nat4, impl_->roomUdp->RoundTripMs(),
-            0, false, impl_->roomUdp->PacketLossPermille()};
+            impl_->revision, false, impl_->roomUdp->PacketLossPermille()};
     return impl_->link(remote);
 }
 
@@ -424,6 +531,28 @@ bool NativeRoomTransport::IsOpen() const
 {
     if (udp_) return udp_->IsOpen();
     return impl_ && !Recovering() && impl_->open();
+}
+
+const NativeRoomTransport::Routes *NativeRoomTransport::ManualRoutes(std::uint8_t remote) const
+{
+    if (!IsOpen() || !impl_ || !impl_->roomUdp || impl_->relayReleased ||
+        !impl_->socket->IsOpen() || remote >= impl_->count || remote == impl_->player ||
+        impl_->routes.choices.empty()) return nullptr;
+    return &impl_->routes;
+}
+
+void NativeRoomTransport::RefreshRoutes(std::uint8_t remote)
+{
+    if (ManualRoutes(remote)) impl_->sendService(R"({"type":"udp-routes"})");
+}
+
+bool NativeRoomTransport::SelectRoute(std::uint8_t remote, std::int64_t worker)
+{
+    const auto *routes = ManualRoutes(remote);
+    if (!routes || routes->busy || routes->current == worker ||
+        std::find(routes->choices.begin(), routes->choices.end(), worker) == routes->choices.end()) return false;
+    return impl_->sendService(Json{{"type","udp-switch"},
+        {"worker",worker == Routes::direct ? Json(nullptr) : Json(worker)}}.dump());
 }
 
 RouteSwitchStatus NativeRoomTransport::SwitchStatus() const
@@ -482,7 +611,14 @@ bool NativeRoomTransport::SendControl(const std::uint8_t *data, std::size_t size
 bool NativeRoomTransport::Poll(std::vector<std::uint8_t> *packet)
 {
     if (udp_) return udp_->Poll(packet);
-    return IsOpen() && impl_->poll(packet);
+    if (!IsOpen()) return false;
+    // Drain old ordered traffic before new control packets. Fresh gameplay
+    // inputs can still advance while the last reliable packet is in flight.
+    if (auto *old = impl_->draining.get(); old && old->IsOpen() && !old->FinishedReceiving()) {
+        if (old->Poll(packet)) return true;
+        return impl_->roomUdp->PollInput(packet);
+    }
+    return impl_->poll(packet);
 }
 
 std::size_t NativeRoomTransport::BufferedAmount() const

@@ -546,7 +546,9 @@ void NativeUdpTransport::Pump()
             const auto *data = packet->data;
             const auto size = packet->dataLength;
             if (ready_) {
-                if (size && incoming_.size() < queueLimit) incoming_.emplace_back(data, data + size);
+                if (!size && event.channelID == control) finished_ = true;
+                else if (size && incoming_.size() < queueLimit)
+                    incoming_.push_back({{data, data + size}, event.channelID == inputs});
                 else if (event.channelID == control) error_ = "UDP 控制消息无效";
             } else if (event.channelID == control) {
                 if (size != identity_.size() + 4 ||
@@ -626,10 +628,34 @@ bool NativeUdpTransport::SendControl(const std::uint8_t *data, std::size_t size)
     return IsOpen() && Send(control, data, size);
 }
 
+// Gameplay rejects empty payloads. A reliable empty packet on the old
+// ordered channel marks its last control/repair before a negotiated switch.
+bool NativeUdpTransport::FinishSending()
+{
+    if (!IsOpen()) return false;
+    auto *packet = enet_packet_create(nullptr, 0, ENET_PACKET_FLAG_RELIABLE);
+    if (!packet) return false;
+    if (enet_peer_send(peer_, control, packet) != 0) {
+        enet_packet_destroy(packet);
+        return false;
+    }
+    enet_host_flush(socket_.get());
+    return true;
+}
+
+bool NativeUdpTransport::PollInput(std::vector<std::uint8_t> *packet)
+{
+    const auto next = std::find_if(incoming_.begin(),incoming_.end(),[](const Packet &p) { return p.input; });
+    if (next == incoming_.end()) return false;
+    *packet = std::move(next->bytes);
+    incoming_.erase(next);
+    return true;
+}
+
 bool NativeUdpTransport::Poll(std::vector<std::uint8_t> *packet)
 {
     if (!IsOpen() || incoming_.empty()) return false;
-    *packet = std::move(incoming_.front());
+    *packet = std::move(incoming_.front().bytes);
     incoming_.pop_front();
     return true;
 }

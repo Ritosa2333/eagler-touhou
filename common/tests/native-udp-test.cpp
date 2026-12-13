@@ -121,6 +121,15 @@ int main()
             return !hostPacket.empty() && !guestPacket.empty() && !host->BufferedAmount();
         }));
         assert(hostPacket == input && guestPacket == control);
+        assert(host->SendRepairTo(1,control.data(),control.size()));
+        assert(host->SendTo(1,input.data(),input.size()));
+        assert(host->FinishSending());
+        assert(pumpUntil(*host,guest,[&] { return guest.PeerFinished(); }));
+        assert(!guest.FinishedReceiving());
+        assert(guest.PollInput(&guestPacket) && guestPacket == input);
+        assert(!guest.PollInput(&guestPacket));
+        assert(guest.Poll(&guestPacket) && guestPacket == control);
+        assert(guest.FinishedReceiving() && !guest.Poll(&guestPacket));
         // The guest closes before the host. A new listener can then reuse the port.
     }
     const auto deadline = std::chrono::steady_clock::now() + 4s;

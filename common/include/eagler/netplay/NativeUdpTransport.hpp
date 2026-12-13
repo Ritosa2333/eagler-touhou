@@ -44,6 +44,10 @@ public:
     void SetPunchPeer(std::string_view endpoint);
     void FallBackToSwarm(NativeUdpSwarmGrant grant);
     bool UsesSwarm() const { return bool(swarm_); }
+    bool FinishSending();
+    bool PollInput(std::vector<std::uint8_t> *packet);
+    bool FinishedReceiving() const { return finished_ && incoming_.empty(); }
+    bool PeerFinished() const { return finished_; }
     std::uint32_t Run() const { return run_; }
     std::optional<unsigned> RoundTripMs() const;
     std::optional<unsigned> PacketLossPermille() const;
@@ -77,10 +81,14 @@ private:
     std::uint32_t punchPeerAddress_ = 0;
     std::uint16_t punchPeerPort_ = 0;
     _ENetPeer *peer_ = nullptr;
-    std::deque<std::vector<std::uint8_t>> incoming_;
+    struct Packet {
+        std::vector<std::uint8_t> bytes;
+        bool input;
+    };
+    std::deque<Packet> incoming_;
     std::string identity_, error_;
     std::uint32_t run_, helloSentAt_ = 0;
     std::uint32_t initialLossEpoch_ = 0;
-    bool host_, ready_ = false;
+    bool host_, ready_ = false, finished_ = false;
 };
 }

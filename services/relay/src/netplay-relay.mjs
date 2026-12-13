@@ -1261,12 +1261,101 @@ function canSurveyRoutes(run) {
   return run.adaptiveTurn || run.adaptiveSwarmWorkers?.length > 0;
 }
 
+// A manual choice belongs to one pair of current gameplay sockets. A failed
+// attempt must never run the room-start failure handler or retire the match.
+function nativeRouteSelection(run, sockets, current, state) {
+  let attempt;
+  let serial = 0;
+  let nextRequest = 0;
+  const available = () => current() && run.route === 'native-udp' &&
+    !run.disconnectedPlayers?.size && !run.releasedPlayers?.size;
+  const notify = payload => sockets.forEach(socket => sendSignal(socket, payload));
+  function close() {
+    if (!attempt) return;
+    clearTimeout(attempt.timer);
+    attempt.registration?.close();
+    attempt = null;
+  }
+  function finish(commit) {
+    const {id, worker} = attempt;
+    close();
+    if (!available()) return;
+    if (commit) state.worker = worker;
+    notify({type:commit ? 'udp-switch-commit' : 'udp-switch-abort', id});
+  }
+  function list() {
+    const workers = swarmAccessToken ? swarmWorkers.current().map(node => node.id) : [];
+    return {type:'udp-routes', workers, direct:!!nativeUdpRendezvous, worker:state.worker};
+  }
+  async function start(player, worker) {
+    const id = ++serial;
+    const roomKey = randomBytes(16).toString('base64url');
+    const ticket = attempt = {id, worker, ready:new Set()};
+    ticket.timer = setTimeout(() => finish(false), 9500);
+    ticket.timer.unref();
+    nextRequest = Date.now() + 3000;
+    notify({type:'udp-switch-start', id, player, worker});
+    const setup = {type:'udp-switch-prepare', id, roomKey, runNumber:state.runNumber};
+    if (worker === null) {
+      ticket.registration = nativeUdpRendezvous.start(mappings => {
+        if (attempt !== ticket || !available()) return;
+        sockets.forEach((socket, seat) =>
+          sendSignal(socket, {type:'udp-switch-peer', id, endpoint:mappings[1-seat]}));
+      });
+      if (!ticket.registration) return finish(false);
+      const {endpoint, tokens} = ticket.registration;
+      sockets.forEach((socket, seat) =>
+        sendSignal(socket, {...setup, rendezvous:endpoint, registration:tokens[seat]}));
+      return;
+    }
+    const grants = await allocateNativePair(worker);
+    if (attempt !== ticket || !available()) return;
+    if (!grants) return finish(false);
+    sockets.forEach((socket, seat) => sendSignal(socket, {...setup, ...grants[seat]}));
+  }
+  function receive(player, message) {
+    if (!available()) return;
+    if (message.type === 'udp-routes') {
+      if (Date.now() < (sockets[player].nextRouteList ?? 0)) return;
+      sockets[player].nextRouteList = Date.now() + 1000;
+      sendSignal(sockets[player], list());
+    } else if (message.type === 'udp-switch') {
+      const {worker} = message;
+      const routes = list();
+      if (attempt || Date.now() < nextRequest || worker === state.worker ||
+          !(worker === null ? routes.direct : routes.workers.includes(worker))) {
+        sendSignal(sockets[player], {type:'udp-switch-rejected'});
+        return;
+      }
+      void start(player, worker);
+    } else if (attempt && message.id === attempt.id) {
+      if (message.type === 'udp-switch-failed') finish(false);
+      if (message.type === 'udp-switch-ready') {
+        attempt.ready.add(player);
+        if (attempt.ready.size === 2) {
+          nextRequest = Date.now() + 5500;
+          finish(true);
+        }
+      }
+    }
+  }
+  return {close, receive, announce:() => notify(list())};
+}
+
+async function allocateNativePair(worker) {
+  if (!swarmAccessToken) return;
+  const grants = await Promise.all([0,1].map(() =>
+    allocateSwarmPort(swarmControlUrl, swarmAccessToken, worker).catch(() => undefined)));
+  if (!grants[0] || !grants[1] || grants[0].address === grants[1].address) return;
+  return grants.map(({address,code}, seat) => ({address,code,peer:grants[1-seat].address}));
+}
+
 function startNativeUdp(roomId, runId, room, run) {
   clearTimeout(run.routeTimer);
   run.routeTimer = null;
   const sockets = [run.signalClients.get(0), run.signalClients.get(1)];
   const state = {
-    phase: 'direct', ready: new Set(), roomKey: randomBytes(16).toString('base64url'),
+    phase: 'direct', worker:null, ready: new Set(), roomKey: randomBytes(16).toString('base64url'),
     runNumber: randomBytes(4).readUInt32LE() || 1,
     close() { clearTimeout(this.timer); this.registration?.close(); },
   };
@@ -1276,6 +1365,7 @@ function startNativeUdp(roomId, runId, room, run) {
     : {};
   const current = () => !run.ended && rooms.get(roomId) === room && room.runs.get(runId) === run &&
     sockets.every((socket, seat) => run.signalClients.get(seat) === socket && socket.readyState === WebSocket.OPEN);
+  if (sockets.every(socket => socket.udpSwitch)) state.selection = nativeRouteSelection(run, sockets, current, state);
   state.fallback = async () => {
     if (state.phase !== 'direct' || run.route || !current()) return;
     state.close();
@@ -1284,18 +1374,16 @@ function startNativeUdp(roomId, runId, room, run) {
     const workers = await swarmWorkers.refresh().catch(() => []);
     if (!current()) return;
     const worker = run.swarmWorkers?.[0] ?? workers[0]?.id ?? 0;
-    const grants = swarmAccessToken
-      ? await Promise.all(sockets.map(() => allocateSwarmPort(swarmControlUrl, swarmAccessToken, worker).catch(() => undefined)))
-      : [];
+    const grants = await allocateNativePair(worker);
     if (!current()) return;
-    if (!grants[0] || !grants[1] || grants[0].address === grants[1].address) {
+    if (!grants) {
       failRoute(roomId, runId, run, 'Native Swarm UDP allocations unavailable');
       return;
     }
     state.phase = 'swarm';
+    state.worker = worker;
     for (const [seat, socket] of sockets.entries()) {
-      const {address, code} = grants[seat];
-      sendSignal(socket, {type:'native-udp-swarm', address, code, peer:grants[1-seat].address,
+      sendSignal(socket, {type:'native-udp-swarm', ...grants[seat],
         roomKey:state.roomKey, runNumber:state.runNumber, ...matchServices});
     }
     state.timer = setTimeout(() => failRoute(roomId, runId, run, 'Native Swarm UDP connection timed out'), 14000);
@@ -1447,11 +1535,13 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         if (state.ready.size === playerCount) {
           state.close();
           chooseRoute(roomId, runId, room, run, 'native-udp');
+          state.selection?.announce();
         }
       } else if (!run.route && message.type === 'native-udp-failed') {
         if (state.phase === 'direct') void state.fallback();
         else if (state.phase === 'swarm') failRoute(roomId, runId, run, 'A player could not connect through Swarm UDP');
       } else if (run.route === 'native-udp' && message.type === 'peer-disconnected') {
+        state.selection?.close();
         run.disconnectedPlayers ??= new Set();
         if (!run.disconnectedPlayers.has(player)) {
           run.disconnectedPlayers.add(player);
@@ -1459,7 +1549,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
           broadcastSignal(run, {type:'peer-disconnected', from:player});
           publishExpiredLobbySeats(room);
         }
-      }
+      } else state.selection?.receive(player, message);
       return;
     }
     if (eligibleNativeRoom) return;
@@ -1574,6 +1664,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     if (run.signalClients.get(player) === socket) {
       if (run.rtcReplacement) failRtcReplacement(run, 'signaling closed');
       run.nat4?.close();
+      run.nativeUdp?.selection?.close();
       run.signalClients.delete(player);
       run.swarmSurvey?.close();
       run.swarmSurvey = null;
@@ -3544,6 +3635,7 @@ server.on('connection', (socket, request) => {
 
   if (signaling) {
     socket.nativeUdp = url.searchParams.get('nativeUdp') === '1';
+    socket.udpSwitch = url.searchParams.get('udpSwitch') === '1';
     socket.rtcStartup = url.searchParams.get('rtcStartup') === '1';
     socket.rtcKeepPrimary = socket.rtcStartup && url.searchParams.get('rtcKeepPrimary') === '1';
     const iceChoice = url.searchParams.get('rtcRoute');

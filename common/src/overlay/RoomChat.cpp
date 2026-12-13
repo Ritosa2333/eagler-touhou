@@ -19,6 +19,8 @@ MatchStatsBuffer matchStats;
 struct PeerLink {
     PeerHudStatus status;
     std::optional<unsigned> lossPermille;
+    HudRect hit{};
+    PeerRoutes choices{};
 };
 std::array<std::optional<PeerLink>, std::tuple_size_v<decltype(view.playerNames)>> peers;
 detail::SdlWindowContext host;
@@ -32,8 +34,79 @@ RoomChatLayout layout{};
 float scale = 1;
 bool ready = false, chatAvailable = false, expanded = false, returnRequested = false;
 
+std::optional<unsigned> selecting;
+HudRect routeMenu{};
+constexpr unsigned pageSize = 6;
+unsigned firstRoute = 0;
+
+void ToggleRoutes(unsigned seat) {
+    routeMenu = {};
+    if (selecting == seat) {
+        selecting.reset();
+        return;
+    }
+    if (!transport.routes || !transport.select || !peers[seat] ||
+        !transport.routes(seat,peers[seat]->choices,true)) return;
+    selecting = seat;
+    firstRoute = 0;
+    expanded = composer.editing = false;
+    chat.ResetScroll();
+}
+
+void ChooseRoute(unsigned index) {
+    if (!selecting) return;
+    const auto& routes = peers[*selecting]->choices;
+    if (routes.busy || index >= routes.ids.size() || static_cast<int>(index) == routes.current) return;
+    if (transport.select(*selecting,routes.ids[index])) selecting.reset();
+}
+
+void RoutePicker(float width, float density) {
+    const auto& peer = *peers[*selecting];
+    const auto& routes = peer.choices;
+    const unsigned count = static_cast<unsigned>(routes.labels.size());
+    if (firstRoute >= count) firstRoute = 0;
+    ImGui::TextUnformatted(routes.busy ? "连接中…" : "选择线路  [F6]");
+    if (count > pageSize) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("<") && firstRoute) firstRoute -= pageSize;
+        ImGui::SameLine();
+        if (ImGui::SmallButton(">") && firstRoute + pageSize < count) firstRoute += pageSize;
+    }
+    ImGui::SameLine(width - 28 * density);
+    if (ImGui::SmallButton("X")) {
+        selecting.reset();
+        return;
+    }
+    const auto& link = peer.status;
+    const auto loss = peer.lossPermille ? std::to_string(*peer.lossPermille / 10) + "." +
+        std::to_string(*peer.lossPermille % 10) + "%" : "--";
+    const auto jitter = link.variation < 0 ? "--" : std::to_string(link.variation) + "ms";
+    ImGui::TextColored({.77f,.79f,.84f,1.f},"抖动 %s   丢包 %s",jitter.c_str(),loss.c_str());
+    for (unsigned i = firstRoute; i < std::min(count,firstRoute + pageSize); ++i) {
+        const bool current = static_cast<int>(i) == routes.current;
+        const auto label = std::to_string(i - firstRoute + 1) + "   " + routes.labels[i];
+        if (ImGui::Selectable(label.c_str(),current,0,{0,21 * density})) ChooseRoute(i);
+        if (current) {
+            ImGui::SameLine(width - 64 * density);
+            if (link.rtt >= 0) ImGui::TextColored({.62f,.86f,.72f,1.f},"%dms",link.rtt);
+            else ImGui::TextUnformatted("当前");
+        }
+    }
+}
+
+bool OpenRouteAt(float x, float y) {
+    if (composer.editing || !matchStats) return false;
+    for (unsigned seat = 0; seat < peers.size(); ++seat) {
+        if (!peers[seat] || !peers[seat]->hit.Contains(x,y)) continue;
+        ToggleRoutes(seat);
+        return true;
+    }
+    return false;
+}
+
 bool HitsChat(float x, float y) {
-    return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y);
+    return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y) ||
+           (selecting && routeMenu.Contains(x,y));
 }
 
 void CancelInput() {
@@ -70,6 +143,7 @@ void Picker(float width, float density) {
 }
 
 void Draw() {
+    for (auto& peer : peers) if (peer) peer->hit = {};
     if (auto stats = matchStats.Take()) {
         auto& draw = *ImGui::GetBackgroundDrawList();
         draw.PushClipRect(canvas.min,canvas.max,true);
@@ -77,12 +151,18 @@ void Draw() {
         float x = left;
         unsigned links = 0;
         for (unsigned seat = 0; seat < peers.size(); ++seat) {
-            const auto& peer = peers[seat];
+            auto& peer = peers[seat];
             if (!peer) continue;
             const auto& name = view.playerNames[seat];
+            const float start = x;
             x = DrawPeerStatus(draw,{x,canvas.max.y - 12 * scale},scale,
                 name.empty() ? "P" + std::to_string(seat + 1) : name,
                 {},peer->status,overlay.BoldFont()) + 16 * scale;
+            if (transport.routes && transport.routes(seat,peer->choices,false)) {
+                peer->hit = {{start,canvas.max.y - 17 * scale},{x - 16 * scale,canvas.max.y}};
+                if (!selecting && !expanded && !finger && peer->hit.Contains(ImGui::GetIO().MousePos.x,ImGui::GetIO().MousePos.y))
+                    ImGui::SetTooltip("选择线路  [F6]");
+            }
             // One loss figure only describes a single remote link.
             stats->lossPermille = links++ == 0 ? peer->lossPermille : std::nullopt;
         }
@@ -90,12 +170,24 @@ void Draw() {
         draw.PopClipRect();
     }
     if (!chatAvailable) return;
+    if (selecting) {
+        const auto& peer = peers[*selecting];
+        if (!peer || peer->choices.labels.empty() || !peer->hit.max.x)
+            selecting.reset();
+        else {
+            const float width = 180 * scale;
+            const float x = std::min(peer->hit.min.x,canvas.max.x - width);
+            routeMenu = ChatHud::DrawPicker("##hud-route-picker",{x,peer->hit.min.y - 2 * scale},
+                                            false,width,scale,RoutePicker);
+        }
+    }
     const bool versus = layout == RoomChatLayout::Versus;
     const float right = canvas.max.x - (versus ? 0 : ChatHud::coopRight * scale);
     const float bottom = canvas.max.y - (versus ? 0 : ChatHud::coopBottom * scale);
     hits = chat.Draw(canvas,right,bottom,
         scale,view.messages,overlay.BoldFont(),expanded,Picker);
     if (hits.togglePressed) {
+        selecting.reset();
         expanded = !expanded;
         if (!expanded) { composer.editing = false; chat.ResetScroll(); }
     }
@@ -114,10 +206,18 @@ void SetRoomMatchStats(std::optional<MatchStats> stats) {
 }
 
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille) {
-    if (remoteSeat < peers.size()) peers[remoteSeat] = PeerLink{std::move(status),lossPermille};
+    if (remoteSeat >= peers.size()) return;
+    auto& peer = peers[remoteSeat];
+    if (!peer) peer.emplace();
+    peer->status = std::move(status);
+    peer->lossPermille = lossPermille;
 }
 
-void ClearRoomPeerLinks() { peers = {}; }
+void ClearRoomPeerLinks() {
+    peers = {};
+    selecting.reset();
+    routeMenu = {};
+}
 
 void DetachRoomChat() {
     transport = {};
@@ -138,6 +238,7 @@ void DetachRoomChat() {
 void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     const bool available = transport.poll && transport.poll(view);
     if (chatAvailable && !available) {
+        selecting.reset();
         expanded = false;
         hits = {};
         CancelInput();
@@ -152,7 +253,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
         if (!host.Bind(owner)) return;
         CancelInput();
         hits = {};
-        std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言";
+        std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
         ready = overlay.Open(owner,font,glyphs,true);
     }
@@ -172,6 +273,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     const auto id = SDL_GetWindowID(window);
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
         event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
+        selecting.reset();
         CancelInput();
         return false;
     }
@@ -179,9 +281,37 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         event.key.windowID && event.key.windowID != id) return false;
     if (event.type == SDL_EVENT_KEY_UP &&
         (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
+        selecting.reset();
         expanded = !expanded;
         if (!expanded) CancelInput();
         return true;
+    }
+    if (!composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
+        const auto key = event.key.scancode;
+        const bool press = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
+        if (key == SDL_SCANCODE_F6) {
+            for (unsigned seat = 0; seat < peers.size(); ++seat) {
+                if (!peers[seat] || !peers[seat]->hit.max.x || (selecting && *selecting != seat)) continue;
+                if (press) ToggleRoutes(seat);
+                return true;
+            }
+        }
+        if (selecting) {
+            if (key == SDL_SCANCODE_ESCAPE) {
+                if (press) selecting.reset();
+                return true;
+            }
+            if (key >= SDL_SCANCODE_1 && key < SDL_SCANCODE_1 + pageSize) {
+                if (press) ChooseRoute(firstRoute + key - SDL_SCANCODE_1);
+                return true;
+            }
+            if (key == SDL_SCANCODE_PAGEUP || key == SDL_SCANCODE_PAGEDOWN) {
+                if (press && key == SDL_SCANCODE_PAGEUP && firstRoute) firstRoute -= pageSize;
+                if (press && key == SDL_SCANCODE_PAGEDOWN &&
+                    firstRoute + pageSize < peers[*selecting]->choices.ids.size()) firstRoute += pageSize;
+                return true;
+            }
+        }
     }
     if (expanded && !composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
@@ -212,7 +342,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         if (!SDL_GetWindowSize(window,&width,&height)) return false;
         const float x = event.tfinger.x * width, y = event.tfinger.y * height;
         const auto contact = std::pair{event.tfinger.touchID,event.tfinger.fingerID};
-        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && HitsChat(x,y)) finger = contact;
+        if (event.type == SDL_EVENT_FINGER_DOWN && !finger && !mouse && (OpenRouteAt(x,y) || HitsChat(x,y))) finger = contact;
         if (finger != contact) return false;
         SDL_Event pointer{};
         if (event.type == SDL_EVENT_FINGER_MOTION) {
@@ -242,7 +372,7 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         if (finger || button.windowID != id || button.which == SDL_TOUCH_MOUSEID || button.button != SDL_BUTTON_LEFT)
             return false;
         if (mouse && mouse != button.which) return false;
-        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && HitsChat(button.x,button.y)) mouse = button.which;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !mouse && (OpenRouteAt(button.x,button.y) || HitsChat(button.x,button.y))) mouse = button.which;
         const bool owned = mouse.has_value();
         if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) mouse.reset();
         overlay.HandleEvent(event);

@@ -57,6 +57,21 @@ public:
         std::optional<unsigned> lossPermille;
     };
     Link LinkStatus(std::uint8_t remote) const;
+    struct Routes {
+        // -1 is the direct N4 path. Zero is a valid Swarm worker ID.
+        static constexpr std::int64_t direct = -1;
+        std::int64_t current = direct;
+        std::vector<std::int64_t> choices;
+        bool busy = false;
+        enum class Result { None, Switched, Failed, Busy };
+        Result result = Result::None;
+        unsigned initiator = 0;
+        std::optional<unsigned> previousMs, nextMs;
+        std::uint64_t notice = 0;
+    };
+    const Routes *ManualRoutes(std::uint8_t remote) const;
+    void RefreshRoutes(std::uint8_t remote);
+    bool SelectRoute(std::uint8_t remote, std::int64_t worker);
     RouteSwitchStatus SwitchStatus() const;
     bool ConfirmRouteSwitch();
     const std::string &LastError() const;

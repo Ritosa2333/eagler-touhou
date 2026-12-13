@@ -56,6 +56,8 @@ public:
     ChatHudHitboxes Draw(const HudRect& canvas, float right, float bottom, float scale,
                          const std::vector<ChatHudMessage>& messages, const ImFont* font,
                          bool expanded, const Picker& drawPicker = {});
+    static HudRect DrawPicker(const char* id, ImVec2 bottom, bool alignRight, float width,
+                              float scale, const Picker& drawPicker);
     void ResetScroll() { chatScroll = 0; }
 
 private:
