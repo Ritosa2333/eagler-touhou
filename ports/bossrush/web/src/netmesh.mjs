@@ -43,6 +43,10 @@ export class NetMesh {
     /** @type {Map<number, NetPeer>} remotePlayer -> peer */
     this.peers = new Map();
     this.started = false;
+    // Round21：逐链路 start 状态。全局 started 只保证 start() 幂等，
+    // 但 configure() 可在 start 之后增量加入席位（中途加入/重连），
+    // 这些新链路必须单独 start，否则 ready=false、DC 从不开且无补救路径。
+    this._startedPeers = new Set();
     this.routeLocked = false;                      // 与 NetPeer 同名字段，门面会写
     this.stats = { sent: 0, recv: 0, dropped: 0, lastFrame: -1 };
     this._lastSurvey = null;                       // 3U：最近一次多链路选路报告
@@ -94,7 +98,26 @@ export class NetMesh {
       if (wanted.includes(p)) continue;
       peer.close();
       this.peers.delete(p);
+      this._startedPeers.delete(p);
       this._emit('close', { player: p });
+    }
+    // Round21：若 mesh 已 start，任何后来才加入 roster 的链路必须立即补 start。
+    // 门面 _startMesh 一生只跑一次（!_meshStarted 守卫），不会为新席位重试。
+    if (this.started) {
+      for (const p of wanted) {
+        if (this._startedPeers.has(p)) continue;
+        const peer = this.peers.get(p);
+        if (!peer) continue;
+        this._startedPeers.add(p);
+        // 直接发起（不 await，configure 保持同步）：start() 体内的同步部分立即执行，
+        // 与门面首轮 start() 的调用时机一致；返回的 Promise 错误就地消化。
+        try {
+          const r = peer.start();
+          if (r && typeof r.catch === 'function') {
+            r.catch((e) => this._emit('error', { player: p, error: e }));
+          }
+        } catch (e) { this._emit('error', { player: p, error: e }); }
+      }
     }
     return this.peers.size;
   }
@@ -219,7 +242,7 @@ export class NetMesh {
     this.started = true;
     const all = [...this.peers.entries()];
     const results = await Promise.all(all.map(async ([p, peer]) => {
-      try { await peer.start(); return { player: p, ok: true }; }
+      try { await peer.start(); this._startedPeers.add(p); return { player: p, ok: true }; }
       catch (e) { this._emit('error', { player: p, error: e }); return { player: p, ok: false, error: String(e) }; }
     }));
     this._emit('state', { kind: 'started', results, ready: this.ready });
@@ -248,6 +271,7 @@ export class NetMesh {
       try { peer.close(); n++; } catch (_) { /* noop */ }
     }
     this.peers.clear();
+    this._startedPeers.clear();
     this.started = false;
     this._emit('close', { player: null, closed: n });
     return n > 0;

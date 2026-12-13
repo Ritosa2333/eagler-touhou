@@ -94,8 +94,8 @@
     },
     {
       "path": "src/netmesh.mjs",
-      "bytes": 18974,
-      "sha256": "0461aa2b021a29cd3a2dec5b6db5b47120f395fb12d67b20580be4f02ca49578"
+      "bytes": 20267,
+      "sha256": "247e02ff0d68c9bc23bebe1fc4c4629e56a2ba0ae802902c823bb1535b952163"
     },
     {
       "path": "src/output_queue.mjs",
