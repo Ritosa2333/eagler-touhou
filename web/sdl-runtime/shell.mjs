@@ -59,7 +59,7 @@ async function stop(){
  if(closing)return;
  closing=true;clearKeyboard();localReplay?.close();localReplay=null;core.sdl_loop_stop();
  try{await save();}
- finally{core.sdl_game_close();app=0;launched=false;closing=false;}
+ finally{closeGame();launched=false;closing=false;}
  emit('exit',{code:0,status:'success'});
 }
 async function runtimeBuild(){
@@ -72,6 +72,12 @@ function withBytes(bytes,callback){
  if(!pointer)throw Error('录像内存不足');
  try{Module.HEAPU8.set(bytes,pointer);return callback(pointer,bytes.byteLength);}
  finally{core.graphics_free(pointer);}
+}
+function closeGame(){
+ // 回放倒退会立即重建设备，先取消旧节点尚未派发的音频回调。
+ const node=Module.SDL3?.audio_playback?.scriptProcessorNode;
+ if(node)node.onaudioprocess=null;
+ core.sdl_game_close();app=0;
 }
 function openGame(renderScale){
  app=core.sdl_game_open(language==='chs'?1:0,Date.now()&65535,renderScale);
@@ -89,7 +95,7 @@ function createReplayViewer(renderScale){
   async openReplay(path,stage){
    const build=new Uint32Array(await runtimeBuild());
    const bytes=Module.FS.readFile(physical(path));
-   core.sdl_game_close();app=0;
+   closeGame();
    const ready=withBytes(new Uint8Array(build.buffer),identity=>withBytes(bytes,(pointer,size)=>
     core.th16_mp_replay_load(pointer,size,identity,stage)));
    if(!ready)throw Error('多人录像无法读取，请使用录制时的 th16 多人运行包');
