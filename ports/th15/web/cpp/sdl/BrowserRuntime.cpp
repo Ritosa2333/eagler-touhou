@@ -440,7 +440,6 @@ bool frame(bool benchmark, FrameTiming* timing) {
     }
     measure(&FrameTiming::update_draw);
     const bool presented=backend.commit();
-    if(timing)timing->presented=presented;
     measure(&FrameTiming::present);
     backend.defer=false;
     if(const char* error=backend.error();*error)return app->fail(error);

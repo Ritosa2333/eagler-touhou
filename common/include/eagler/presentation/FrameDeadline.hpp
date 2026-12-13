@@ -7,28 +7,20 @@
 
 namespace eagler::presentation {
 
-// Android may continue reporting 60 Hz through a burst of 90/120 Hz swaps.
-// Follow normal swaps (including 60.38 Hz) directly, even when slightly early.
-// Only a substantially early return needs the remainder of a 60 Hz frame.
-class SwapFrameDeadline
+// Synchronized swaps can return early while Android changes display modes.
+// Use the actual period near 60 Hz, including fractional displays. Otherwise
+// keep an absolute 60 fps grid so wake-up jitter cannot accumulate.
+class FixedFrameDeadline
 {
 public:
-    static constexpr unsigned nominalHz = 60;
-    static constexpr unsigned toleranceHz = 1;
+    static constexpr std::uint64_t interval = 16'666'667;
+    static bool Follows60Hz(double rate) noexcept { return std::abs(rate - 60.) < 1.; }
 
-    static bool Follows60Hz(double rate) noexcept
+    std::uint64_t Delay(std::uint64_t now, std::uint64_t period = interval)
     {
-        return std::abs(rate - nominalHz) < toleranceHz;
-    }
-
-    std::uint64_t DelayFor60Hz(std::uint64_t now) noexcept
-    {
-        // Use the top of the accepted band so an initially empty swap queue
-        // can fill. A separate exact 60 Hz timer would starve a 60.38 Hz panel.
-        constexpr std::uint64_t interval = 1'000'000'000 / (nominalHz + toleranceHz);
-        constexpr std::uint64_t tolerance = 2'000'000;
-        const std::uint64_t delay = next_ > now && next_ - now > tolerance ? next_ - now : 0;
-        next_ = now + delay + interval;
+        if (!next_ || now >= next_ + period) next_ = now;
+        const auto delay = next_ > now ? next_ - now : 0;
+        next_ += period;
         return delay;
     }
 
@@ -36,14 +28,21 @@ private:
     std::uint64_t next_ = 0;
 };
 
-// A 60 fps surface can still be composited at 120 Hz. Pick every other
-// compositor deadline, tolerating a late start without changing parity.
-inline std::int64_t PairedRefreshStart(std::int64_t now, std::int64_t next,
-                                       std::int64_t refresh, std::int64_t previousDeadline) noexcept
+// One game frame spans one refresh at 60 Hz or two at 120 Hz. A late
+// callback may still reach its deadline, so keep the current slot.
+inline std::int64_t RefreshSpan(std::int64_t refresh) noexcept
 {
-    constexpr std::int64_t tick = 16'666'667;
-    if (refresh <= 0 || refresh > tick || std::abs(2 * refresh - tick) > tick / 1000) return 0;
-    const auto period = 2 * refresh;
+    if (refresh <= 0 || refresh > 20'000'000) return 0;
+    if (FixedFrameDeadline::Follows60Hz(1.e9 / double(refresh))) return refresh;
+    constexpr std::int64_t tick = FixedFrameDeadline::interval;
+    return std::abs(2 * refresh - tick) <= tick / 1000 ? 2 * refresh : 0;
+}
+
+inline std::int64_t AlignedRefreshStart(std::int64_t now, std::int64_t next,
+                                        std::int64_t refresh, std::int64_t previousDeadline) noexcept
+{
+    const auto period = RefreshSpan(refresh);
+    if (!period) return 0;
     auto start = next - period;
     if (!previousDeadline || now - previousDeadline > 3 * period) {
         while (start < now) start += refresh;

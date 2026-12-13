@@ -15,13 +15,23 @@ namespace eagler::presentation {
 // the main surface's render budget. Only a swapped surface supplies samples.
 class AndroidFrameTiming {
 public:
-    bool adaptive=false, full=false, pair_refreshes=false;
+    bool adaptive=false, full=false, locked=false;
     bool direct=false, follow_swap=false;
     EGLSurface attempted=EGL_NO_SURFACE;
     double frame_ms=-1;
     EGLnsecsANDROID requested_ns=0;
 
+    // A locked game advances exactly once per host callback. The host owns
+    // the wait even when the surface cannot supply a usable presentation time.
+    bool SingleStep() const { return follow_swap || locked; }
+
+    std::uint64_t StepPeriod() const {
+        return follow_swap ? std::uint64_t(last_period_) : FixedFrameDeadline::interval;
+    }
+
     void Reset() {
+        frame_ms=-1;
+        requested_ns=0;
         last_deadline_=last_period_=render_budget_=0;
         render_samples_={};
         render_cursor_=late_latches_=0;
@@ -29,7 +39,6 @@ public:
         logic_ms_=0;
         presentation_failed_=false;
         follow_swap=false;
-        swap_deadline_={};
     }
 
     void Wait(EGLDisplay display,EGLSurface surface,EGLnsecsANDROID now,
@@ -37,7 +46,7 @@ public:
         constexpr EGLnsecsANDROID tick=(1000000000LL+59)/60;
         const auto period=values[1];
         // High refresh is a preference. Use the current surface cadence for simulation.
-        const bool active=!full && SwapFrameDeadline::Follows60Hz(1.e9/double(period));
+        const bool active=!full && FixedFrameDeadline::Follows60Hz(1.e9/double(period));
         const bool entering60=adaptive && active && !follow_swap && last_period_>0;
         if((adaptive||full) && (!last_period_ || std::abs(period-last_period_)>period/32 ||
                                 now-last_deadline_>2*period)) {
@@ -45,36 +54,34 @@ public:
             render_budget_=tick;
             SDL_Log("Android pacing: period_ns=%lld adaptive=%d", (long long)period, adaptive);
         }
+        if(locked && period!=last_period_)last_deadline_=0;
         last_period_=period;
         if(active!=follow_swap) {
             SDL_Log("Swap tick: %s, period_ns=%lld",active?"on":"off",(long long)period);
-            swap_deadline_={};
             follow_swap=active;
         }
         if(!adaptive&&!full) {
-            if(follow_swap) {
-                last_deadline_=0;
-                if(const auto delay=swap_deadline_.DelayFor60Hz(now))SDL_DelayPrecise(delay);
-                return;
-            }
-            if(!pair_refreshes)return;
+            if(!locked)return;
             const auto start=values[2]>=0 && !presentation_failed_ && PresentationTime()
-                ? PairedRefreshStart(now,values[0],period,last_deadline_) : 0;
+                ? AlignedRefreshStart(now,values[0],period,last_deadline_) : 0;
             if(!start) {
-                if(last_deadline_)SDL_Log("Stable: resuming swap pacing");
+                if(last_deadline_)SDL_Log("Stable: using software deadlines");
                 last_deadline_=0;
                 return;
             }
-            const auto deadline=start+2*period;
+            const auto span=RefreshSpan(period);
+            const auto deadline=start+span;
             if(start>now)SDL_DelayPrecise(Uint64(start-now));
             if(!last_deadline_ || now-last_deadline_>6*period) {
-                SDL_Log("Stable: paired refreshes, period_ns=%lld",(long long)period);
+                SDL_Log("Stable: aligned refreshes, period_ns=%lld",(long long)period);
                 logic_ms_=double(SDL_GetTicksNS())/1.e6;
             } else {
-                logic_ms_+=std::max(1.,std::round(double(deadline-last_deadline_)/(2*period)))*(1000./60.);
+                logic_ms_+=std::max(1.,std::round(double(deadline-last_deadline_)/double(span)))*(1000./60.);
             }
             frame_ms=logic_ms_;
-            requested_ns=deadline+period/2+values[2]%period;
+            // At 1:1 the extra half-refresh would select the following scan.
+            requested_ns=deadline+(follow_swap?-period/2:period/2)+values[2]%period;
+            BeforeSwap(display,surface);
             last_deadline_=deadline;
             return;
         }
@@ -109,15 +116,14 @@ public:
         }
     }
 
-    void BeforeSwap() {
+    void BeforeSwap(EGLDisplay display, EGLSurface surface) {
         if(!requested_ns)return;
         const auto setTime=PresentationTime();
-        if(setTime && !setTime(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW),requested_ns) && pair_refreshes)
+        if(setTime && !setTime(display,surface,requested_ns) && locked)
             presentation_failed_=true;
     }
 
 private:
-    SwapFrameDeadline swap_deadline_;
     bool presentation_failed_=false;
     static PFNEGLPRESENTATIONTIMEANDROIDPROC PresentationTime() {
         static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(

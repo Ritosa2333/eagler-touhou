@@ -384,7 +384,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible(),timing.follow_swap||th10::desktop::limit_presentation());
   const char* profile=timing.adaptive?
       (playerfront::active?"Adaptive | Player":"Adaptive"):
-      (playerfront::active?"Stable | Player":timing.pair_refreshes&&timing.requested_ns?"Stable | 120/60":"Stable");
+      (playerfront::active?"Stable | Player":timing.locked&&timing.requested_ns&&!timing.follow_swap?"Stable | 120/60":"Stable");
   const auto& timing=present_monitor->snapshot();
   eagler::touch::SetDisplayTiming(monitor_enabled,timing.supported,timing.ready,double(timing.interval)/1.e6,double(timing.peak)/1.e6,unsigned(timing.long_intervals),profile);
   if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
@@ -407,7 +407,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   stats.presentations++;
   return true;
  }
- timing.BeforeSwap();
+ if(timing.adaptive)timing.BeforeSwap(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW));
  if(present_trace)present_trace->before_swap();
  const bool swapped=SDL_GL_SwapWindow(window);
  if(present_trace)present_trace->after_swap(swapped);

@@ -7,58 +7,62 @@ int main()
     using eagler::presentation::DueFrameSlots;
     using eagler::presentation::SingleFrameRemainingTime;
     using eagler::presentation::WebFrameEarlyTolerance;
-    using eagler::presentation::PairedRefreshStart;
+    using eagler::presentation::FixedFrameDeadline;
+    FixedFrameDeadline clock;
+    constexpr auto slot = FixedFrameDeadline::interval;
+    std::uint64_t wake = 1'000'000'000;
+    assert(clock.Delay(wake) == 0);
+    const auto epoch = wake;
+    for (unsigned i = 1; i <= 7200; ++i) {
+        // Swaps on a 90 Hz screen return at varying phases of a game step.
+        const auto ready = wake + (i % 2 ? 11'111'111 : 4'000'000);
+        const auto target = ready + clock.Delay(ready);
+        assert(target == epoch + i * slot);
+        wake = target + i % 5 * 100'000;
+    }
+    assert(clock.Delay(wake + slot + 500'000) == 0);
+    assert(clock.Delay(wake + slot + 1'000'000) == slot - 1'000'000);
+    const auto resumed = wake + 100 * slot;
+    assert(clock.Delay(resumed) == 0);
+    assert(clock.Delay(resumed + 1) == slot - 1);
+    using eagler::presentation::AlignedRefreshStart;
     constexpr std::int64_t refresh = 8'333'333, base = 5'000'000'000;
-    for (const auto unsupported : {0, 6'944'444, 11'111'111, 16'666'667})
-        assert(PairedRefreshStart(base, base, unsupported, 0) == 0);
-    assert(PairedRefreshStart(base, base + 200, refresh, 0) == base + 200);
+    for (const auto unsupported : {0, 6'944'444, 11'111'111, 13'333'333})
+        assert(AlignedRefreshStart(base, base, unsupported, 0) == 0);
+    assert(AlignedRefreshStart(base, base + 200, refresh, 0) == base + 200);
+    for (const auto one : {16'666'667LL, 16'562'000LL, 16'683'333LL}) {
+        assert(eagler::presentation::RefreshSpan(one) == one);
+        assert(AlignedRefreshStart(base + 100'000, base + one, one, base) == base);
+        assert(AlignedRefreshStart(base - 100'000, base, one, base) == base);
+    }
     // Both early and slightly late wakes keep the same two-refresh cadence.
     auto deadline = base;
     for (int i = 0; i < 7200; ++i) {
         const auto now = deadline + (i % 2 ? 2'000'000 : -1'000'000);
         const auto next = deadline + (i % 2 ? refresh : 0);
-        assert(PairedRefreshStart(now, next, refresh, deadline) == deadline);
+        assert(AlignedRefreshStart(now, next, refresh, deadline) == deadline);
         deadline += 2 * refresh;
     }
-    assert(PairedRefreshStart(base + 3 * refresh, base + 4 * refresh, refresh, base) == base + 2 * refresh);
-    assert(PairedRefreshStart(base + 100 * refresh, base + 101 * refresh, refresh, base) == base + 100 * refresh);
+    assert(AlignedRefreshStart(base + 3 * refresh, base + 4 * refresh, refresh, base) == base + 2 * refresh);
+    assert(AlignedRefreshStart(base + 100 * refresh, base + 101 * refresh, refresh, base) == base + 100 * refresh);
     // Actual OnePlus swap periods: 60.38 Hz, a 120 Hz burst while the
     // display still reports 60 Hz, then a long load and normal play.
-    eagler::presentation::SwapFrameDeadline swaps;
     for (const auto rate : {59.94, 60., 60.38})
-        assert(swaps.Follows60Hz(rate));
+        assert(FixedFrameDeadline::Follows60Hz(rate));
     for (const auto rate : {0., 30., 59., 61., 90., 120.})
-        assert(!swaps.Follows60Hz(rate));
-    std::uint64_t time = 0;
-    for (unsigned i = 0; i < 7200; ++i) {
-        time += 16'562'000;
-        assert(swaps.DelayFor60Hz(time) == 0);
-    }
-    for (const auto gap : {8'281'000, 11'111'111, 1'500'000}) {
-        const auto start = time;
-        for (unsigned i = 0; i < 120; ++i) {
-            time += gap;
-            time += swaps.DelayFor60Hz(time);
+        assert(!FixedFrameDeadline::Follows60Hz(rate));
+    for (const auto scan : {16'562'000ULL, 16'666'667ULL, 16'683'333ULL}) {
+        FixedFrameDeadline swaps;
+        std::uint64_t time = 0;
+        for (unsigned i = 0; i < 7200; ++i) {
+            // Some swaps wait for the scan. Others finish at the previous
+            // 120 Hz rate or earlier, even after the system reports 60 Hz.
+            const auto ready = time + (i % 3 == 0 ? scan : i % 3 == 1 ? 8'281'000 : 1'500'000);
+            time = ready + swaps.Delay(ready, scan);
+            assert(time == scan * (i + 1));
         }
-        assert(time - start == 120ULL * (1'000'000'000 / 61));
+        assert(swaps.Delay(time + scan * 9, scan) == 0);
     }
-    // Model a bounded swap queue. It must eventually block on every swap,
-    // even if the renderer completed the first few frames in just 2 ms.
-    swaps = {};
-    time = 0;
-    std::uint64_t lastScan = 0;
-    for (unsigned i = 0; i < 7200; ++i) {
-        time += swaps.DelayFor60Hz(time);
-        const auto ready = time + 2'000'000;
-        constexpr std::uint64_t scan = 16'562'000;
-        const auto displayed = std::max(lastScan + scan, (ready / scan + 1) * scan);
-        if (i > 120) assert(displayed - lastScan == scan);
-        time = std::max(ready, lastScan);
-        lastScan = displayed;
-    }
-    time += 132'504'115;
-    assert(swaps.DelayFor60Hz(time) == 0);
-    assert(swaps.DelayFor60Hz(time + 16'562'000) == 0);
     constexpr double period = 1.0 / 60.0;
     const double tolerance = WebFrameEarlyTolerance(period);
     double previous = 0.0;

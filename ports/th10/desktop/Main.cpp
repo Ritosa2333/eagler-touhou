@@ -428,23 +428,21 @@ int main(int argc,char** argv){
         sdl_loop_start(app);
         eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
 #ifdef __ANDROID__
-        if(!options.latency.empty()){
-            auto& timing=touhou::sdl::current()->timing;
-            timing.adaptive=options.latency=="adaptive";
-            timing.full=options.latency=="front";
-            timing.pair_refreshes=options.latency=="stable"&&options.limit&&!playerfront::requested&&!options.no_vsync;
-            if(timing.adaptive||timing.full||!options.no_vsync)pacer.UseTiming(timing);
-            SDL_Log("Input latency: %s player=%d limit60=%d",options.latency.c_str(),playerfront::requested,options.limit);
-        }
+        auto& timing=touhou::sdl::current()->timing;
+        timing.adaptive=options.latency=="adaptive";
+        timing.full=options.latency=="front";
+        pacer.UseGameTiming(timing,!playerfront::requested);
+        SDL_Log("Input latency: %s player=%d limit60=%d",options.latency.c_str(),playerfront::requested,options.limit);
 #endif
         std::vector<FrameSample> times;
         if(!options.frame_times.empty())times.reserve(160000);
         Uint64 previous=0;
         while(!stopping){
-            pacer.Wait();
 #ifdef __ANDROID__
             if(!pump_android_lifecycle()){exit_code=1;break;}
+            if(android_lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
 #endif
+            pacer.Wait();
             const bool recording=!options.frame_times.empty()&&times.size()<1000000;
             touhou::sdl::Statistics graphics{};
             if(recording)graphics=*sdl_stats();

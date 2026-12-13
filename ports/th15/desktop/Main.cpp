@@ -195,8 +195,10 @@ int run(const Options& options) {
     unsigned last_stage = 0, steps = 0, next_progress = 6000;
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
     auto* window=SDL_GL_GetCurrentWindow();
-    eagler::presentation::AndroidSwapPacer swap_pacer;
-    bool previous_presented=false;
+    eagler::presentation::AndroidFrameTiming presentation;
+    eagler::presentation::SdlPresentationPacer pacer(window,true);
+    pacer.UseGameTiming(presentation);
+    const bool synchronized=eagler::presentation::SwapPacesFrames(window);
 #endif
     State departing;
     std::vector<Sample> samples;
@@ -205,8 +207,7 @@ int run(const Options& options) {
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
         // Stop before opening or stepping a replay, loading a stage or counting a frame.
         if(!lifecycle.Pump([&](bool paused){
-            previous_presented=false;
-            swap_pacer.Reset();
+            pacer.Reset();
             next=SDL_GetTicksNS();
             eagler::touch::Cancel();
             th15_loop_pause(paused);
@@ -234,22 +235,19 @@ int run(const Options& options) {
             }
         }
         if (!started || !options.uncapped || before.loading) {
-            bool software_pacing=true;
 #if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
-            software_pacing=!(previous_presented&&swap_pacer.Pace60Hz(window));
+            if(synchronized)pacer.Wait();
+            else
 #endif
-            const auto now = SDL_GetTicksNS();
-            if (software_pacing&&now<next)SDL_DelayPrecise(next-now);
-            next = (!software_pacing || now > next + interval ? now : next) + interval;
+            {
+                const auto now = SDL_GetTicksNS();
+                if (now<next) SDL_DelayPrecise(next-now);
+                next = (now > next + interval ? now : next) + interval;
+            }
         }
         const auto began = SDL_GetTicksNS();
         FrameTiming timing;
-#if defined(EAGLER_NATIVE_TOUCH) && defined(__ANDROID__)
-        ok = frame(benchmark && started, &timing);
-        previous_presented=timing.presented;
-#else
         ok = frame(benchmark && started, options.frame_times.empty() ? nullptr : &timing);
-#endif
         const auto after = state();
         if (started) {
             if (!options.frame_times.empty())

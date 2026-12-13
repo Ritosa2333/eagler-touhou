@@ -41,32 +41,6 @@ inline float AndroidPresentationRate()
     return failed?0.f:rate;
 }
 
-class AndroidSwapPacer
-{
-public:
-    void Reset() { nextCheck_=0;deadline_={}; }
-
-    bool Pace60Hz(SDL_Window* window)
-    {
-        const auto now=SDL_GetTicksNS();
-        if(now>=nextCheck_){
-            const float rate=SwapPacesFrames(window)?AndroidPresentationRate():0.f;
-            const bool active=SwapFrameDeadline::Follows60Hz(rate);
-            if(!nextCheck_||active_!=active)
-                SDL_Log("active display: %.2f Hz, tick per swap: %s",rate,active?"on":"off");
-            active_=active;
-            nextCheck_=now+SDL_NS_PER_SECOND;
-        }
-        if(!active_)return false;
-        if(const auto delay=deadline_.DelayFor60Hz(now))SDL_DelayPrecise(delay);
-        return true;
-    }
-
-private:
-    SwapFrameDeadline deadline_;
-    Uint64 nextCheck_=0;
-    bool active_=false;
-};
 #endif
 
 class SdlPresentationPacer
@@ -74,6 +48,9 @@ class SdlPresentationPacer
 public:
     SdlPresentationPacer(SDL_Window* window, bool limitTo60) : window_(window)
     {
+#ifdef __ANDROID__
+        limited_=limitTo60;
+#endif
         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
         const float rate = display && display->refresh_rate > 60.0f
             ? std::min(display->refresh_rate, 240.0f) : 60.0f;
@@ -81,7 +58,22 @@ public:
     }
 
 #ifdef __ANDROID__
-    void UseTiming(AndroidFrameTiming& timing) { timing_=&timing; }
+    // Opt in only for offline gameplay. Network and replay clocks can still
+    // use Wait() without handing over the simulation rate.
+    void UseGameTiming(AndroidFrameTiming& timing, bool align=true)
+    {
+        const bool sync=SwapPacesFrames(window_);
+        timing.locked=sync && align && limited_ && !timing.adaptive && !timing.full;
+        timing_=(sync || timing.adaptive || timing.full) ? &timing : nullptr;
+    }
+
+    void Reset()
+    {
+        if(timing_)timing_->Reset();
+        software_={};
+        last_target_=next_=0;
+        deadline_failed_=false;
+    }
 #endif
     void Wait()
     {
@@ -90,6 +82,14 @@ public:
         if(timing_){
             timing_->frame_ms=-1;
             timing_->requested_ns=0;
+        }
+        if(timing_ && !timing_->adaptive && !timing_->full){
+            if(!WaitDeadline())timing_->follow_swap=false;
+            if(timing_->SingleStep() && !timing_->requested_ns){
+                const auto delay=software_.Delay(SDL_GetTicksNS(),timing_->StepPeriod());
+                if(delay)SDL_DelayPrecise(delay);
+            }else software_={};
+            return;
         }
         if((!swap||(timing_&&(!timing_->full||timing_->direct)))&&WaitDeadline())return;
         if(timing_)timing_->follow_swap=false;
@@ -104,6 +104,8 @@ public:
 
 private:
 #ifdef __ANDROID__
+    bool limited_=false;
+    FixedFrameDeadline software_;
     AndroidFrameTiming* timing_=nullptr;
     bool WaitDeadline()
     {
@@ -147,7 +149,7 @@ private:
             deadline_failed_=true;return false;
         }
         if(timing_){
-            timing_->Wait(display,draw_surface,now,values,interval_==16666667);
+            timing_->Wait(display,draw_surface,now,values,limited_);
             return true;
         }
         // Keep the lead measured on the original th10 Android deadline path.
