@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync} from 'node:fs';
@@ -18,6 +19,11 @@ function fixture(t) {
   for (const name of ['game', 'platform', 'sdl']) put('ports/th13/web/cpp/' + name + '/a.cpp', '// synthetic');
   put('ports/th13/web/cpp/multiplayer/session.cpp', '// multiplayer translation unit');
   put('ports/th13/web/cpp/multiplayer/session.hpp', '// multiplayer header');
+  const hud = webRoomHudBuild(resolve(dir, 'common'), dir);
+  put('common/tools/web-room-hud.mjs', readFileSync(new URL('../../../common/tools/web-room-hud.mjs', import.meta.url)));
+  for (const source of [...hud.inputs.slice(1), ...hud.sources, ...hud.imguiSources]) put(source, '// HUD dependency');
+  put('common/third_party/imgui/imgui.h', '// imgui');
+  put('common/include/eagler/overlay/RoomChat.hpp', '// room chat');
   put('common/platform/web/netplay/BrowserPeerTransport.cpp', '#include "BrowserPeerBridge.inc"');
   put('common/platform/web/netplay/BrowserPeerBridge.inc', '// bridge 1');
   for (const name of ['InputReplay', 'NetplayCore', 'NetplayInput', 'NetplayProtocol',
