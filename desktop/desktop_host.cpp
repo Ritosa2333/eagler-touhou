@@ -425,7 +425,7 @@ void AudioPlaySe(int id) noexcept {
     g_synth.play_se_id(id);
 }
 
-void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba, int width, bool chinese, bool ui) {
+void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_rgba, int width, bool chinese, bool ui, int fontSize) {
     if (!out_rgba || width <= 0) return;
     std::memset(out_rgba, 0, static_cast<std::size_t>(width) * 16U * 4U);
 #ifdef _WIN32
@@ -455,7 +455,7 @@ void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_
     if (ui && wtext.front() < 128) chinese = false;
     const wchar_t* face = chinese ? L"SimSun" : L"MS Gothic";
     HFONT font = CreateFontW(
-        -16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        -fontSize, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         chinese ? GB2312_CHARSET : SHIFTJIS_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY,
         FIXED_PITCH | FF_DONTCARE, face
@@ -469,8 +469,8 @@ void RasterTextRgba(const void* ptr, int size, int codepage, unsigned char* out_
     int pen_x = 0;
     for (std::size_t i = 0; i < wtext.size() && pen_x < width; ++i) {
         const wchar_t ch = wtext[i];
-        const int adv = (ch < 0x80 || (ch >= 0xff61 && ch <= 0xff9f)) ? 8 : 16;
-        TextOutW(hdc, pen_x, 0, &ch, 1);
+        const int adv = (ch < 0x80 || (ch >= 0xff61 && ch <= 0xff9f)) ? fontSize/2 : fontSize;
+        TextOutW(hdc, pen_x, (16-fontSize)/2, &ch, 1);
         pen_x += adv;
     }
 

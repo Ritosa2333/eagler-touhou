@@ -15,13 +15,13 @@ export async function fontCells(fonts = new Map()) {
     const chineseFace = fonts.has('/unifont.otf') ? '"Eagler Unicode"' : 'Unifont, SimSun, monospace';
     const japaneseFace = fonts.has('/msgothic.ttc') ? '"MS Gothic", "Eagler Unicode"' : '"MS Gothic", "Eagler Unicode", Unifont, monospace';
     const masks = new Map();
-    function glyph(cp, chinese) {
+    function glyph(cp, chinese, size=16) {
         const unicode = chinese && cp >= 128;
-        const key = unicode ? cp + 0x110000 : cp;
+        const key = cp + (unicode ? 0x110000 : 0) + size * 0x220000;
         if (masks.has(key)) return masks.get(key);
         ctx.clearRect(0, 0, 16, 16);
-        ctx.font = '16px ' + (unicode ? chineseFace : japaneseFace);
-        ctx.fillText(String.fromCodePoint(cp), 0, 14);
+        ctx.font = size + 'px ' + (unicode ? chineseFace : japaneseFace);
+        ctx.fillText(String.fromCodePoint(cp), 0, size-2+(16-size)/2);
         const rgba = ctx.getImageData(0, 0, 16, 16).data;
         const mask = new Uint8Array(256);
         for (let i = 0; i < 256; ++i) mask[i] = rgba[4*i+3] >= 96;
@@ -30,13 +30,13 @@ export async function fontCells(fonts = new Map()) {
     }
 
     // ImGui uses top-down UVs, game textures use bottom-up rows.
-    function raster(pixels, text, width, chinese, ui) {
+    function raster(pixels, text, width, chinese, ui, size=16) {
         pixels.fill(0x00ffffff);
         let x = 0;
         for (const char of text) {
             const cp = char.codePointAt(0);
-            const mask = glyph(cp, chinese);
-            const advance = cellWidth(cp);
+            const mask = glyph(cp, chinese, size);
+            const advance = cellWidth(cp)*size/16;
             const cols = Math.min(advance, width - x);
             for (let y = 0; y < 16; ++y) {
                 const row = (ui ? y : 15-y) * width + x;

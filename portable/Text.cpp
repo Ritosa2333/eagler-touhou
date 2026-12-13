@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 #ifdef __EMSCRIPTEN__
-EM_JS(void,raster_cells,(const void* ptr,int size,int codepage,int out,int width,int chinese,int ui),{
+EM_JS(void,raster_cells,(const void* ptr,int size,int codepage,int out,int width,int chinese,int ui,int fontSize),{
  const stats=Module.eaglerFontStats || (Module.eaglerFontStats={strings:0,practiceGlyphs:0});
  let text="";
  if(codepage===12000){
@@ -21,25 +21,25 @@ EM_JS(void,raster_cells,(const void* ptr,int size,int codepage,int out,int width
    text=new TextDecoder(encoding).decode(HEAPU8.subarray(ptr,ptr+size));
  }
  if(ui)++stats.practiceGlyphs;else ++stats.strings;
- Module.eaglerFontCells.raster(HEAPU32.subarray(out>>2,(out>>2)+width*16),text,width,chinese,ui);
+ Module.eaglerFontCells.raster(HEAPU32.subarray(out>>2,(out>>2)+width*16),text,width,chinese,ui,fontSize);
 });
 #else
-static void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int width,bool chinese,bool ui){
- th04_desktop::RasterTextRgba(ptr,size,codepage,reinterpret_cast<unsigned char*>(out),width,chinese,ui);
+static void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int width,bool chinese,bool ui,int fontSize){
+ th04_desktop::RasterTextRgba(ptr,size,codepage,reinterpret_cast<unsigned char*>(out),width,chinese,ui,fontSize);
 }
 
 #endif
 
-static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,int width){
+static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,int width,int fontSize=16){
  const bool chinese=codepage==936 || ((codepage==12000 || codepage==65001) && th5w::locale::LanguageIndex(th5w::locale::GameLanguage())>=2);
- raster_cells(ptr,size,codepage,out,width,chinese,false);
+ raster_cells(ptr,size,codepage,out,width,chinese,false,fontSize);
 }
 namespace th5w::web {
 int CellWidth(unsigned c){return c<128 || (c>=0xff61 && c<=0xff9f) ? 8 : 16;}
 void RasterPracticeGlyph(unsigned codepoint,unsigned char* rgba){
  const auto& lang=locale::PracticeLanguage();
  const wchar_t c=static_cast<wchar_t>(codepoint);
- raster_cells(&c,1,12000,reinterpret_cast<intptr_t>(rgba),CellWidth(c),lang=="zh-CN" || lang=="lang_zh-hans" || locale::Traditional(lang),true);
+ raster_cells(&c,1,12000,reinterpret_cast<intptr_t>(rgba),CellWidth(c),lang=="zh-CN" || lang=="lang_zh-hans" || locale::Traditional(lang),true,16);
 }
 }
 namespace th5w {
@@ -107,8 +107,8 @@ int Pixels(const std::string& s){
  return pixels;
 }
 
-static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight){
- const std::string key=std::to_string(cp)+":"+std::to_string(weight)+":"+GameLanguage()+":"+bytes;
+static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight,int fontSize=16){
+ const std::string key=std::to_string(fontSize)+":"+std::to_string(cp)+":"+std::to_string(weight)+":"+GameLanguage()+":"+bytes;
  auto it=textCache.find(key);
  if(it!=textCache.end()){
   textAge.splice(textAge.begin(),textAge,it->second.age);
@@ -122,7 +122,7 @@ static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight){
  }
  auto* image=C2DImage::Create2DImage(width,16);
  auto* p=image->GetDataPointer();
- th05_raster_text(bytes.data(),int(bytes.size()),cp,reinterpret_cast<intptr_t>(p),width);
+ th05_raster_text(bytes.data(),int(bytes.size()),cp,reinterpret_cast<intptr_t>(p),width,fontSize);
  // Apply the original horizontal stroke weights to the runtime mask.
  if(weight)for(int y=0;y<16;y++){
   auto* row=p+y*width*4+3;
@@ -143,6 +143,9 @@ void Original(const std::string& sjis,int x,int y,float r,float g,float b,int we
  if(!sjis.empty())Cached(sjis,int(sjis.size())*8,932,weight)->DrawColorScaled(x,y,r,g,b);
 }
 
+void PrintSmall(const std::string& text,int x,int y,float r,float g,float b){
+ Cached(text,Pixels(text)*3/4,65001,0,12)->DrawColorScaled(x,y,r,g,b);
+}
 void Print(const std::string& text,int x,int y,float r,float g,float b,int weight){
  std::istringstream lines(text);
  std::string line;
