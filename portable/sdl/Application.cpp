@@ -219,6 +219,9 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #ifdef EAGLER_NATIVE_TOUCH
         if(arg=="--touch-config"&&i+1<argc)touch_config=argv[++i];
 #endif
+#if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
+        if(arg=="--adaptive-pacing")active->timing.adaptive=true;
+#endif
         if(arg=="--high-refresh")runtime_options.limit_presentation=false;
         if(arg=="--render-scale"&&i+1<argc){
             const std::string_view scale=argv[++i];
@@ -272,9 +275,11 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #ifndef __EMSCRIPTEN__
     if(!eagler::presentation::ConfigureSwapSynchronization(unsynchronized))return failure(SDL_GetError());
 #if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-    if(runtime_options.limit_presentation && !active->replay.is_uncapped() && eagler::presentation::SwapPacesFrames(active->window)){
-        active->pacer.emplace(active->window,true);
-        active->pacer->UseGameTiming(active->timing);
+    const bool limited=runtime_options.limit_presentation;
+    if((limited && !active->replay.is_uncapped() && eagler::presentation::SwapPacesFrames(active->window)) ||
+       (!limited && !active->replay.enabled())){
+        active->pacer.emplace(active->window,limited);
+        if(limited || active->timing.adaptive)active->pacer->UseGameTiming(active->timing);
     }
 #endif
 #else
@@ -318,7 +323,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(eagler::touch::SetGameState(app.touch_state().context==3,runtime_options.thprac,practice_open))app.touch.cancel_transient();
     app.game->mobile_panels(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
 #endif
-#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER) && !defined(__ANDROID__)
     if(!app.replay.enabled()&&!runtime_options.limit_presentation){
         static eagler::presentation::SdlPresentationPacer pacer(app.window,false);
         pacer.Wait();
@@ -330,9 +335,11 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
         keyboard[SDL_SCANCODE_LSHIFT]||keyboard[SDL_SCANCODE_RSHIFT]||(app.virtual_held&InFocus),
         keyboard[SDL_SCANCODE_SPACE]);
 #if defined(__ANDROID__) && !defined(TH12_MULTIPLAYER)
-    const bool swap_paced=app.pacer && period==FrameClock::interval;
-    if(swap_paced)app.pacer->Wait();
-    else if(app.pacer)app.pacer->Reset();
+    if(app.pacer){
+        if(period==FrameClock::interval || !runtime_options.limit_presentation)app.pacer->Wait();
+        else app.pacer->Reset();
+    }
+    const bool swap_paced=app.timing.SingleStep() && period==FrameClock::interval;
 #else
     constexpr bool swap_paced=false;
 #endif
