@@ -556,7 +556,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     expect((await read(first)).values, contains('frameLimit60Enabled'));
     expect((await read(second)).values, isNot(contains('frameLimit60Enabled')));
-    expect((await read(first)).values, isNot(contains('pixelPerfectEnabled')));
+    expect((await read(first)).values['pixelPerfectEnabled'], isFalse);
+    await store.save(first, 'pixelPerfectEnabled', true, multiplayer: false);
+    expect((await read(first)).values['pixelPerfectEnabled'], isTrue);
     await store.save(first, 'renderScale', 2, multiplayer: false);
     await store.save(second, 'renderScale', 1, multiplayer: false);
     expect((await read(first)).values['renderScale'], 2);

@@ -162,6 +162,9 @@ public final class GameActivity extends SDLActivity {
                 }
             }
             JSONObject preferences = launch.getJSONObject("preferences");
+            if (capabilities.optBoolean("pixelPerfect")) {
+                android.system.Os.setenv("EAGLER_PIXEL_PERFECT", preferences.optBoolean("pixelPerfectEnabled") ? "1" : "0", true);
+            }
 
             JSONObject diagnostics = launch.optJSONObject("diagnostics");
             JSONObject replay = capabilities.optJSONObject("replay");

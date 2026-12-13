@@ -366,7 +366,7 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
 #ifndef __EMSCRIPTEN__
  const auto viewport=eagler::presentation::SdlGameViewport(window);
  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
- glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.drawableHeight-viewport.y-(flip_present_y?viewport.height:0),viewport.x+viewport.width,viewport.drawableHeight-viewport.y-(flip_present_y?0:viewport.height),GL_COLOR_BUFFER_BIT,GL_LINEAR);
+ glBlitFramebuffer(0,0,s.width,s.height,viewport.x,viewport.drawableHeight-viewport.y-(flip_present_y?viewport.height:0),viewport.x+viewport.width,viewport.drawableHeight-viewport.y-(flip_present_y?0:viewport.height),GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled(false) ? GL_NEAREST : GL_LINEAR);
  #ifdef __ANDROID__
  #ifdef EAGLER_NATIVE_TOUCH
  if(timing.full){

@@ -107,7 +107,7 @@ struct PlayerSurface {
             // texture uses top-down logical coordinates before presentation.
             const int y0=j.flip?480-src.top:src.top,y1=j.flip?480-src.bottom:src.bottom;
             glBlitFramebuffer(src.left,y0,src.right,y1,dst.left,height-dst.top,dst.right,height-dst.bottom,
-                              GL_COLOR_BUFFER_BIT,GL_LINEAR);
+                              GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled(false) ? GL_NEAREST : GL_LINEAR);
         }
         j.done=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
         glFlush();

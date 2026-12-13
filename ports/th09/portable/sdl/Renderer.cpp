@@ -455,16 +455,8 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  #if TH09_NATIVE_ROOM
     windowHeight=pixelsHigh;
  #endif
-#ifdef EAGLER_NATIVE_TOUCH
-    const auto viewport=eagler::presentation::SdlGameViewport(window);
+    const auto viewport=eagler::presentation::SdlGameViewport(pixelsWide,pixelsHigh);
     gameX=viewport.x;gameTop=pixelsHigh-viewport.y;gameBottom=gameTop-viewport.height;gameWidth=viewport.width;
-#else
-    const int scale=std::min(pixelsWide/4,pixelsHigh/3);
-    if(scale<=0)return false;
-    const int viewWidth=scale*4,viewHeight=scale*3;
-    gameX=(pixelsWide-viewWidth)/2;gameBottom=(pixelsHigh-viewHeight)/2;
-    gameWidth=viewWidth;gameTop=gameBottom+viewHeight;
-#endif
     if(gameX!=0||gameBottom!=0||gameWidth!=pixelsWide||gameTop!=pixelsHigh){
         const GLfloat black[]={0,0,0,1};
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
@@ -473,7 +465,7 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
     }
  }
 #endif
- glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
  drawState=DrawStateCache{};

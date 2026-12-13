@@ -236,6 +236,10 @@ class DesktopGameSession {
           if (onPreferencesChanged != null)
             'EAGLER_VOLUME_GLOBAL': useGlobalSettings ? '1' : '0',
           'EAGLER_SFX_VOLUME': '${volumes['sfxVolume']}',
+          if (profile.flags.contains('pixelPerfect'))
+            'EAGLER_PIXEL_PERFECT': preferences['pixelPerfectEnabled'] == true
+                ? '1'
+                : '0',
           'EAGLER_KEYBOARD': keyboard,
           for (final (seat, binding) in gamepads.indexed)
             'EAGLER_PAD_$seat': binding.isEmpty ? 'none' : binding,

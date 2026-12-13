@@ -459,6 +459,7 @@
             "adaptivePacing",
             "limit60",
             "vsync",
+            "pixelPerfect",
             "oggFull",
             "desktopTouch"
           ],
@@ -569,7 +570,8 @@
           "target": "th09",
           "flags": [
             "hitbox",
-            "vsync"
+            "vsync",
+            "pixelPerfect"
           ]
         },
         "multiplayer": {
@@ -577,7 +579,8 @@
           "target": "th09",
           "flags": [
             "hitbox",
-            "vsync"
+            "vsync",
+            "pixelPerfect"
           ]
         }
       },
@@ -696,6 +699,7 @@
             "adaptivePacing",
             "limit60",
             "vsync",
+            "pixelPerfect",
             "inputLatency",
             "oggFull"
           ],
@@ -708,6 +712,7 @@
             "hitbox",
             "limit60",
             "vsync",
+            "pixelPerfect",
             "oggFull",
             "desktopTouch"
           ]
@@ -821,6 +826,7 @@
             "adaptivePacing",
             "limit60",
             "vsync",
+            "pixelPerfect",
             "desktopTouch",
             "resourceComponents"
           ],
@@ -935,6 +941,7 @@
             "adaptivePacing",
             "limit60",
             "vsync",
+            "pixelPerfect",
             "renderScale",
             "desktopTouch",
             "resourceComponents",
@@ -1056,6 +1063,7 @@
             "practice",
             "hitbox",
             "vsync",
+            "pixelPerfect",
             "renderScale",
             "desktopTouch",
             "resourceComponents"
