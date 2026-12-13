@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "../../../portable/input/TouchController.hpp"
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/FrameRateMeter.hpp"
@@ -299,6 +302,9 @@ struct SampledFrame {
 void poll_input_events() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+#ifdef EAGLER_WEB_ROOM_HUD
+        if (eagler::overlay::HandleRoomChatEvent(event)) continue;
+#endif
 #ifndef __EMSCRIPTEN__
         if (th13_desktop_event(event)) continue;
         if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
@@ -806,6 +812,9 @@ bool drive_one_frame(double delta, unsigned source = 0) {
     }
     bool ok = true;
     const bool mp_active = multiplayer::session.Active();
+#ifdef EAGLER_WEB_ROOM_HUD
+    const auto restores_before = multiplayer::session.Restores();
+#endif
     app->graphics.backend.defer = true;
     unsigned executed = 0;
     for (; executed < ticks && ok; executed++) {
@@ -817,6 +826,15 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         }
     }
     frame_meter.frame(live_mp ? mp_schedule.take_completed() : executed);
+#ifdef EAGLER_WEB_ROOM_HUD
+    std::optional<eagler::overlay::MatchStats> stats;
+    if (live_mp && app->run) {
+        const auto& session = multiplayer::session;
+        const auto depth = session.Restores() > restores_before ? session.LastRollbackDistance() : 0;
+        stats = eagler::overlay::MatchStats{depth, session.Setup().prediction_limit, session.Setup().input_delay, {}};
+    }
+    eagler::overlay::SetRoomMatchStats(stats);
+#endif
     const bool fresh = app->graphics.backend.pending_presentation();
     const bool submitted = [&] {
 #ifndef __EMSCRIPTEN__
@@ -2439,6 +2457,9 @@ EMSCRIPTEN_KEEPALIVE void th13_touch_controls(unsigned enabled, unsigned fire, u
 }
 
 EMSCRIPTEN_KEEPALIVE void th13_touch(unsigned type, int id, float x, float y) {
+#ifdef EAGLER_WEB_ROOM_HUD
+    if (eagler::overlay::HandleBrowserRoomTouch(type, id, x, y)) return;
+#endif
     using namespace th13::sdl;
     if (type > 2 || !std::isfinite(x) || !std::isfinite(y)) return;
     if (th13::multiplayer::session.Simulating()) {
@@ -2450,6 +2471,9 @@ EMSCRIPTEN_KEEPALIVE void th13_touch(unsigned type, int id, float x, float y) {
 }
 
 EMSCRIPTEN_KEEPALIVE void th13_touch_cancel() {
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
     using namespace th13::sdl;
     gestures.cancel();
     if (app && app->run) app->run->battle.touch = {};
