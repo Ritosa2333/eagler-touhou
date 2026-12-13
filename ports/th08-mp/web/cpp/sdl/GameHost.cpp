@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
@@ -190,6 +193,9 @@ bool interpolation_ready(){
 #endif
 }
 void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
 #ifndef __EMSCRIPTEN__
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
     if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
@@ -318,6 +324,14 @@ bool frame(double now,void* epoch
     const bool catchup=runtime&&runtime->app.session.netplay.Configured()&&
         !runtime->app.session.netplay.ReadOnly()&&!runtime->app.session.netplay.Retired();
     constexpr double interval=touhou::sdl::FrameCadence::interval;
+#ifdef EAGLER_WEB_ROOM_HUD
+    std::optional<eagler::overlay::MatchStats> stats;
+    if(catchup&&runtime->app.in_game()&&runtime->network_driver()){
+        const auto& setup=runtime->app.session.netplay.Setup();
+        stats=eagler::overlay::MatchStats{runtime->network_driver()->TakeRollbackDepth(),setup.prediction_limit,setup.input_delay,{}};
+    }
+    eagler::overlay::SetRoomMatchStats(stats);
+#endif
     const double network_scale=catchup&&runtime->network_driver()?runtime->network_driver()->Network().IntervalScale():1.;
     const bool live_rollback=catchup&&!runtime->app.session.netplay.ReadOnly()&&
         runtime->app.session.netplay.Mode()==Netplay::AdonisMode::Rollback;
@@ -771,9 +785,17 @@ EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 mi
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
 EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
     pointer(type,id,x,y);
 }
-EX("sdl_touch_cancel") void sdl_touch_cancel(){cancel_touch();}
+EX("sdl_touch_cancel") void sdl_touch_cancel(){
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
+    cancel_touch();
+}
 EX("sdl_thprac_mouse") void sdl_thprac_mouse(u32 type,float x,float y){ThpracUi::mouse(type,x,y);}
 EX("sdl_touch_options") void sdl_touch_options(u32 on,u32 free,float speed){touch.enabled=on;touch.unlimited=free;touch.sensitivity=std::clamp(speed,1.f,3.f);if(!on)sdl_touch_cancel();}
 EX("sdl_touch_gestures") void sdl_touch_gestures(u32 two,u32 taps){touch.two_finger=two;touch.double_tap=taps;}

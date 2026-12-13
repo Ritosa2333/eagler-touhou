@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
 #if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
@@ -372,6 +375,9 @@ bool Renderer::commit(){
 #endif
  auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
 #ifdef __EMSCRIPTEN__
+#ifdef EAGLER_WEB_ROOM_HUD
+ eagler::overlay::DrawRoomHud(window,0,0,640,480);
+#endif
  SDL_GL_SwapWindow(window);
 #else
  if(!SDL_GL_SwapWindow(window)){
