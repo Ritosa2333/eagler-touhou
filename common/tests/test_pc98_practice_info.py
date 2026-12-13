@@ -4,7 +4,7 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_HOOK_INSN
 from unicorn.x86_const import *
 
 root = Path(__file__).resolve().parents[1] / 'families/pc98'
-for game in (2, 4):
+for game in (4,):
     with tempfile.TemporaryDirectory() as tmp:
         source, binary = Path(tmp)/'info.asm', Path(tmp)/'info.bin'
         host = root.parents[2] / f'ports/th{game:02d}/patches/practice-host.inc'
@@ -22,14 +22,11 @@ for game in (2, 4):
         def run(at):
             for reg,n in ((UC_X86_REG_CS,0x1000),(UC_X86_REG_DS,0x3000),(UC_X86_REG_SS,0x8000),(UC_X86_REG_SP,0xff00)):u.reg_write(reg,n)
             write(0x8ff00,'<H',0xfff0);u.emu_start(code+at,code+0xfff0,count=2000)
-        if game==2:
-            write(data+0xbde,'<B',7);write(data+0xb2c,'<BB',3,2);write(data+0xaa6,'<B',64);write(data+0x2802,'<h',-3);write(data+0x2538,'<H',49)
-        else:
-            write(data+0xba86,'<HH',0x100,0x4000);write(resident+50,'<B',7);write(resident+11,'<B',4);write(resident+13,'<B',2);write(data+0x4664,'<B',64);write(data+0x5395,'<B',16);write(data+0x3974,'<H',49)
+        write(data+0xba86,'<HH',0x100,0x4000);write(resident+50,'<B',7);write(resident+11,'<B',4);write(resident+13,'<B',2);write(data+0x4664,'<B',64);write(data+0x5395,'<B',16);write(data+0x3974,'<H',49)
         run(reset);write(code+misses,'<H',2);write(code+options+7,'<B',1);write(code+frames,'<I',111)
-        write((data+0xbde) if game==2 else (resident+50),'<B',10);run(tick)
+        write(resident+50,'<B',10);run(tick)
         result=struct.unpack('<8H',u.mem_read(code+values,16))
-        assert result==(3,2,2,3,64,0 if game==2 else 16,2,49),(game,result)
+        assert result==(3,2,2,3,64,16,2,49),(game,result)
         write(code+preparing,'<B',1);run(tick);assert struct.unpack('<I',u.mem_read(code+frames,4))[0]==112
         write(code+preparing,'<B',0);write(code+outcome,'<B',1);run(tick);assert struct.unpack('<I',u.mem_read(code+frames,4))[0]==112
         # Text panel must never touch the planar pages used by the game's
@@ -42,11 +39,10 @@ for game in (2, 4):
             write(0x8ff00,'<H',0xfff0);u.emu_start(code+draw,code+0xfff0,count=100000)
             assert u.reg_read(UC_X86_REG_IP)==0xfff0
         # TH04's own difficulty label occupies the row below the mask.
-        if game==4:
-            difficulty=0xa0000+23*160+52*2
-            u.mem_write(difficulty,b'\x5a\x00'*28)
+        difficulty=0xa0000+23*160+52*2
+        u.mem_write(difficulty,b'\x5a\x00'*28)
         write(code+enabled,'<B',1);draw_panel();draw_panel()
-        if game==4:assert bytes(u.mem_read(difficulty,56))==b'\x5a\x00'*28,'difficulty row must remain visible'
+        assert bytes(u.mem_read(difficulty,56))==b'\x5a\x00'*28,'difficulty row must remain visible'
         write(code+enabled,'<B',0);draw_panel()
         assert [bytes(u.mem_read(a,32000)) for a in planes]==original,(game,'graphics cache changed')
-print('PASS TH02/TH04 native information counters and graphics preservation')
+print('PASS TH04 native information counters and graphics preservation')

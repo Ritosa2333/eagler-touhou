@@ -250,6 +250,35 @@ test('public profile statistics omit career data hidden by the profile privacy s
   assert.equal(env.document.querySelector('.profile-social-tools label'),null);
 });
 
+test('another member can open visible th09 matchups and loses replay controls on sign-out',async()=>{
+  const original=globalThis.__profileAccountRequest;
+  const duelId='a1c12a01-195d-49f3-b229-15aac5260704';
+  let viewer='player';
+  const actions=[];
+  globalThis.__profileAccountRequest=async(path,body,options)=>{
+    if(path==='auth/get-session')return viewer?{user:{username:viewer}}:null;
+    if(path==='v1/profiles/visitor/th09-duels')return {
+      summary:{games:1,wins:1},duels:[{duelId,playedAt:Date.UTC(2026,10,6),wins:1,losses:0,opponent:null,
+        replayCount:options.anonymous?undefined:1}],
+    };
+    if(path==='v1/th09/duels/'+duelId+'/replays')return {files:[{roundId:'1:1000',characters:[3,4],frames:120}]};
+    return original(path,body,options);
+  };
+  await mount(owners.ProfilePage,{watchMatchReplay:async(match,action)=>{actions.push([match.duelId,match.roundId,action]);}},['/u/visitor?lang=en&game=th09']);
+  const trigger=()=>env.document.querySelector('.profile-th09-history button[aria-expanded]');
+  await waitForProfile(()=>!!trigger());
+  await React.act(async()=>trigger().click());
+  await waitForProfile(()=>!!env.document.querySelector('.th09-replay-matchup'));
+  const row=env.document.querySelector('.th09-replay-row');
+  assert.match(row.textContent,/Youmu.*Reisen/);
+  for(const button of row.querySelectorAll('button'))await React.act(async()=>button.click());
+  assert.deepEqual(actions,[[duelId,'1:1000','play'],[duelId,'1:1000','download']]);
+  viewer='';
+  await React.act(async()=>owners.notifyAccountChange());
+  await waitForProfile(()=>!!env.document.querySelector('.profile-th09-history li')&&!trigger());
+  assert.equal(env.document.querySelector('.th09-replay-matchup'),null);
+});
+
 test('profile ownership and private statistics refresh when the signed-in account changes',async()=>{
   let viewer='player',profileCalls=0,statisticsCalls=0;
   globalThis.__profileAccountRequest=async path=>{

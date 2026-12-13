@@ -532,7 +532,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
     lobby: {
       playerCount: defaultPlayerCount(multiplayer),
       difficulty: id.startsWith('th03mp-') ? 3 : 1,
-      ...(id.startsWith('th03mp-') ? {disableFocus:true,showHitboxes:false} : id.startsWith('th02mp-') ? {disableFocus:false} : {}),
+      ...(id.startsWith('th03mp-') ? {disableFocus:true,showHitboxes:false} : id.startsWith('th02mp-') ? {disableFocus:false,rapidFire:true} : {}),
       ...(id.startsWith('th01mp-') ? {ballCount:2} : {}),
       ...initialStockSettings(multiplayer?.initialStock),
       ...(multiplayer?.versusRules?{th19Rules:[...TH19_VERSUS_RULES]}:{}),
@@ -1869,7 +1869,7 @@ function lobbySnapshot(room) {
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
     ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
-    ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus} : {}),
+    ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus,rapidFire:room.lobby.rapidFire} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
     ...(room.multiplayer?.versusRules?{th19Rules:[...room.lobby.th19Rules]}:{}),
     ...(room.multiplayer?.chapterReward ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
@@ -2237,7 +2237,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority!==false;
     if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=initialPolicy?.reworkPoFV===true;
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
-    if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=initialPolicy?.disableFocus===true;
+    if(room.id.startsWith('th02mp-')){
+      room.lobby.disableFocus=initialPolicy?.disableFocus===true;
+      room.lobby.rapidFire=initialPolicy?.rapidFire!==false;
+    }
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
     Object.assign(room.lobby,initialStockSettings(room.multiplayer?.initialStock,initialPolicy??{}));
     const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
@@ -2998,6 +3001,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const disableLocalChargePriority=message.disableLocalChargePriority ?? room.lobby.disableLocalChargePriority;
       if(message.disableFocus!==undefined&&(!(room.id.startsWith('th02mp-')||room.id.startsWith('th03mp-'))||typeof message.disableFocus!=='boolean')){sendLobby(socket,{type:'error',error:'invalid focus rule'});return;}
       const disableFocus=message.disableFocus??room.lobby.disableFocus;
+      if(message.rapidFire!==undefined&&(!room.id.startsWith('th02mp-')||typeof message.rapidFire!=='boolean')){sendLobby(socket,{type:'error',error:'invalid rapid fire rule'});return;}
+      const rapidFire=message.rapidFire??room.lobby.rapidFire;
       if(message.showHitboxes!==undefined&&(!room.id.startsWith('th03mp-')||typeof message.showHitboxes!=='boolean')){sendLobby(socket,{type:'error',error:'invalid hitbox rule'});return;}
       const showHitboxes=message.showHitboxes??room.lobby.showHitboxes;
       if(message.ballCount!==undefined && (!room.id.startsWith('th01mp-') || ![1,2,3,4,6,8,9].includes(message.ballCount))){sendLobby(socket,{type:'error',error:'invalid ball count'});return;}
@@ -3036,6 +3041,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.reworkPoFV !== reworkPoFV ||
         room.lobby.disableLocalChargePriority !== disableLocalChargePriority ||
         room.lobby.disableFocus !== disableFocus ||
+        room.lobby.rapidFire !== rapidFire ||
         room.lobby.showHitboxes !== showHitboxes ||
         room.lobby.ballCount !== ballCount ||
         room.lobby.randomCirnoPalette !== randomCirnoPalette ||
@@ -3053,7 +3059,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.unrated = unrated;
         if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=disableLocalChargePriority;
         if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
-        if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=disableFocus;
+        if(room.id.startsWith('th02mp-')){room.lobby.disableFocus=disableFocus;room.lobby.rapidFire=rapidFire;}
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
         if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
         if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
@@ -3446,6 +3452,7 @@ server.on('connection', (socket, request) => {
       disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') !== '0',
       reworkPoFV: url.searchParams.get('reworkPoFV') === '1',
       disableFocus: url.searchParams.has('disableFocus') ? url.searchParams.get('disableFocus') === '1' : undefined,
+      rapidFire: url.searchParams.get('rapidFire') !== '0',
       showHitboxes: url.searchParams.get('showHitboxes') === '1',
       ballCount: url.searchParams.has('ballCount') ? Number(url.searchParams.get('ballCount')) : undefined,
       initialSpares: url.searchParams.has('initialSpares') ? Number(url.searchParams.get('initialSpares')) : undefined,

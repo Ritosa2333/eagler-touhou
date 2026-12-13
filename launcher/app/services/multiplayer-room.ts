@@ -308,6 +308,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         disableLocalChargePriority: room.disableLocalChargePriority,
         reworkPoFV: room.reworkPoFV,
         disableFocus: room.disableFocus,
+        rapidFire: room.rapidFire,
         showHitboxes: room.showHitboxes,
         ballCount: room.ballCount,
         chapterThreshold: room.chapterThreshold,
@@ -498,7 +499,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       visibility: room.visibility || 'public',
       disableCheatMovement: !!room.disableCheatMovement,
       ...(product === 'th09mp' ? {disableLocalChargePriority:!!room.disableLocalChargePriority, reworkPoFV:room.reworkPoFV === true} : {}),
-      ...(product === 'th03mp' ? {disableFocus:room.disableFocus !== false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus === true} : {}),
+      ...(product === 'th03mp' ? {disableFocus:room.disableFocus !== false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus === true,rapidFire:room.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
       ...(policy()?.chapterReward
         ? {
@@ -545,7 +546,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...(policy()?.versusRules?{th19Rules:[...(normalized.th19Rules??TH19_VERSUS_RULES)]}:{}),
       ...initialStockSettings(policy()?.initialStock, normalized),
       ...(product === 'th09mp' ? {disableLocalChargePriority:normalized.disableLocalChargePriority ?? true, reworkPoFV:normalized.reworkPoFV === true} : {}),
-      ...(product === 'th03mp' ? {disableFocus:normalized.disableFocus !== false,showHitboxes:normalized.showHitboxes===true} : product === 'th02mp' ? {disableFocus:normalized.disableFocus === true} : {}),
+      ...(product === 'th03mp' ? {disableFocus:normalized.disableFocus !== false,showHitboxes:normalized.showHitboxes===true} : product === 'th02mp' ? {disableFocus:normalized.disableFocus === true,rapidFire:normalized.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:normalized.ballCount ?? 2} : {}),
       prankMode: false,
       inputDelayAuto: normalized.inputDelayAuto ?? false,
@@ -608,6 +609,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         disableLocalChargePriority: room.disableLocalChargePriority,
         reworkPoFV: room.reworkPoFV,
         disableFocus: room.disableFocus,
+        rapidFire: room.rapidFire,
         showHitboxes: room.showHitboxes,
         ballCount: room.ballCount,
         ...initialStockSettings(policy()?.initialStock, room),
@@ -993,7 +995,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       disableCheatMovement: saved?.room.disableCheatMovement ?? invite.c === true,
       ...(product === 'th09mp' && (saved?.room.unrated ?? invite.u) ? {unrated: true} : {}),
       ...(product === 'th09mp' ? {disableLocalChargePriority:saved?.room.disableLocalChargePriority ?? true, reworkPoFV:saved?.room.reworkPoFV === true} : {}),
-      ...(product === 'th03mp' ? {disableFocus:saved?.room.disableFocus ?? true,showHitboxes:saved?.room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:saved?.room.disableFocus === true} : {}),
+      ...(product === 'th03mp' ? {disableFocus:saved?.room.disableFocus ?? true,showHitboxes:saved?.room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:saved?.room.disableFocus === true,rapidFire:saved?.room.rapidFire !== false} : {}),
       ...(product === 'th01mp' ? {ballCount:saved?.room.ballCount ?? 2} : {}),
       chapterThreshold: saved?.room.chapterThreshold,
       ...(policy()?.versusRules?{th19Rules:[...(saved?.room.th19Rules??TH19_VERSUS_RULES)]}:{}),
@@ -1032,7 +1034,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       code,
       playerCount: policy()!.playerCounts[0],
       difficulty: nextProduct === 'th03mp' ? 3 : Math.min(1, policy()!.difficulties.length - 1),
-      ...(nextProduct === 'th03mp' ? {disableFocus:true,showHitboxes:false} : nextProduct === 'th02mp' ? {disableFocus:false} : {}),
+      ...(nextProduct === 'th03mp' ? {disableFocus:true,showHitboxes:false} : nextProduct === 'th02mp' ? {disableFocus:false,rapidFire:true} : {}),
       ...initialStockSettings(policy()?.initialStock),
       created,
       ...(created && nextProduct === 'th09mp' ? {disableLocalChargePriority: true} : {}),
@@ -1237,7 +1239,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       Pick<
         MultiplayerRoomState,
         | 'playerCount' | 'difficulty' | 'visibility' | 'disableCheatMovement' | 'challengeMode' | 'challengeKeepBullets' | 'disableLocalChargePriority' | 'reworkPoFV' | 'unrated'
-        | 'disableFocus' | 'showHitboxes' | 'ballCount' | 'randomCirnoPalette' | 'freezeMotivationMultiplier'
+        | 'disableFocus' | 'rapidFire' | 'showHitboxes' | 'ballCount' | 'randomCirnoPalette' | 'freezeMotivationMultiplier'
         | "chapterThreshold"
         | 'initialSpares' | 'initialBombs' | 'th19Rules'
       >
@@ -1253,6 +1255,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         patch.disableLocalChargePriority !== undefined ||
         patch.reworkPoFV !== undefined ||
         patch.disableFocus !== undefined ||
+        patch.rapidFire !== undefined ||
         patch.showHitboxes !== undefined ||
         patch.ballCount !== undefined ||
         patch.unrated !== undefined ||
@@ -1267,6 +1270,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if(patch.freezeMotivationMultiplier!==undefined&&(!policy()?.freezeMotivation||room.freezeMotivationMultiplier===undefined||!validTh128FreezeMotivationMultiplier(patch.freezeMotivationMultiplier)))return;
     if(patch.ballCount !== undefined && (product !== 'th01mp' || ![1,2,3,4,6,8,9].includes(patch.ballCount)))return;
     if(patch.disableFocus !== undefined && ((product !== 'th02mp' && product !== 'th03mp')||typeof patch.disableFocus!=='boolean'))return;
+    if(patch.rapidFire !== undefined && (product !== 'th02mp'||typeof patch.rapidFire!=='boolean'))return;
     if(patch.showHitboxes !== undefined && (product !== 'th03mp'||typeof patch.showHitboxes!=='boolean'))return;
     if (patch.unrated !== undefined && (product !== 'th09mp' || room.unrated === undefined)) return;
     if(patch.th19Rules!==undefined&&(!policy()?.versusRules||room.phase!=='lobby'||!validTh19VersusRules(patch.th19Rules)))return;
@@ -1320,7 +1324,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       disableCheatMovement: patch.disableCheatMovement ?? !!room.disableCheatMovement,
       ...(patch.unrated !== undefined ? {unrated: patch.unrated} : {}),
       ...(product === 'th09mp' ? {disableLocalChargePriority:patch.disableLocalChargePriority ?? room.disableLocalChargePriority ?? true, reworkPoFV:patch.reworkPoFV ?? (room.reworkPoFV === true)} : {}),
-      ...(product === 'th03mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus !== false),showHitboxes:patch.showHitboxes ?? (room.showHitboxes===true)} : product === 'th02mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus === true)} : {}),
+      ...(product === 'th03mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus !== false),showHitboxes:patch.showHitboxes ?? (room.showHitboxes===true)} : product === 'th02mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus === true),rapidFire:patch.rapidFire ?? (room.rapidFire !== false)} : {}),
       ...(product === 'th01mp' ? {ballCount:patch.ballCount ?? room.ballCount ?? 2} : {}),
       challengeMode: patch.challengeMode ?? !!room.challengeMode,
       ...(patch.randomCirnoPalette!==undefined?{randomCirnoPalette:patch.randomCirnoPalette}:{}),
@@ -1480,7 +1484,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         spectatorId: spectator ? clientId : '',
         spectatorCount: Math.max(0, Number(room.spectatorCount) || 0),
         spectatorTimeline: room.spectatorTimeline === true,
-        ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true} : {}),
+        ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true,rapidFire:room.rapidFire !== false} : {}),
+        ...(product === 'th02mp' && room.disableCheatMovement ? {disableCheatMovement:true} : {}),
         ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
         ...(product === 'th09mp' ? {
           disableLocalChargePriority:room.disableLocalChargePriority !== false,

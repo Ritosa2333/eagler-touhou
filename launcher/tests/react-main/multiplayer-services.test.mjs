@@ -492,12 +492,13 @@ test('room name draft stays out of the invite and is submitted once after host s
     directory.service.dispose();
   }
 });
-test('rollback products default to D0 for both room creation and restored invites',async()=>{
+test('room creation and restored invites follow each product rollback default',async()=>{
   for(const product of ['th06mp','th07mp','th08mp','th09mp','th10mp','th11mp']){
     const f=roomFixture();f.service.enterRoom(product,'1234',true);await flush();
-    const rollback=true;assert.equal(f.service.getSnapshot().rollbackEnabled,rollback,product);
+    const rollback=product!=='th11mp';assert.equal(f.service.getSnapshot().rollbackEnabled,rollback,product);
     const socket=f.sockets[0],id=f.identity.lobbyClientId(product);socket.open();
     socket.message({type:'state',room:roomState(id,{predictionLimit:product==='th11mp'?12:8,seats:[{clientId:id,name:'A',loadout:0,ready:true},{clientId:'guest12345',name:'B',loadout:1,ready:true}]})});
+    if(product==='th11mp')f.service.setRollbackEnabled(true);
     f.service.setTimingChoice(7);f.service.start();const started=socket.sent.findLast(m=>m.type==='start');
     assert.ok(started,product);if(['th08mp','th09mp','th10mp'].includes(product)){assert.equal(started.adonisMode,0);assert.equal(started.inputDelay,0);assert.equal(started.inputDelayAuto,false);
       f.service.setRollbackEnabled(false);f.service.start();const delay=socket.sent.findLast(m=>m.type==='start');assert.equal(delay.adonisMode,1);assert.equal(delay.inputDelay,7);
@@ -525,6 +526,41 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
+  for (const mode of [0, 1]) {
+    const f = roomFixture();
+    try {
+      if (mode === 0) f.service.enterRoom('th02mp', '1234', true);
+      else assert.equal(f.service.restoreInvite('https://launcher.invalid/?j=' + fOwnerInvite('th02mp'), 'th02mp'), true);
+      await flush();
+      assert.equal(f.service.getSnapshot().rollbackEnabled, true);
+      const socket = f.sockets[0], id = f.identity.lobbyClientId('th02mp');
+      socket.open();
+      const state = roomState(id, {
+        predictionLimit: 6, adonisMode: mode, timingChoice: 'auto',
+        seats: [{clientId: id, name: 'A', loadout: 0, ready: true}, {clientId: 'guest12345', name: 'B', loadout: 1, ready: true}],
+      });
+      socket.message({type: 'state', room: state});
+      const {room, rollbackEnabled} = f.service.getSnapshot();
+      assert.equal(room.synced, true);
+      assert.equal(room.rapidFire, true);
+      assert.equal(rollbackEnabled, mode === 0);
+      f.service.start();
+      const start = socket.sent.findLast(m => m.type === 'start');
+      assert.equal(start.adonisMode, mode);
+      assert.equal(start.predictionLimit, 6);
+      if (mode === 0) assert.equal(start.inputDelay, 0);
+      socket.message({type: 'start', serial: 1, room: {...state, phase: 'starting', startSerial: 1}});
+      await flush();
+      const options = f.events.findLast(([kind]) => kind === 'launch')[1].runtimeOptions;
+      assert.equal(options.netplayAdonisMode, mode);
+      assert.equal(options.netplayPredictionLimit, 6);
+      if (mode === 0) assert.equal(options.netplayInputDelay, 0);
+    } finally {
+      f.service.dispose();
+    }
+  }
+});
 async function joinedRoom(extra = {}) {
   const fixture = roomFixture(extra);
   fixture.service.enterRoom('th06mp', '1234', true);

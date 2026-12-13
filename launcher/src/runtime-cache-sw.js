@@ -211,14 +211,19 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
   async function select(path, options = {}) {
     let group, error;
     const excluded = new Set(options.exclude || []);
+    const parsed = C.parseRuntimeGenerationPath(path);
+    // The native TH02 launcher sends resources before configure. Older TH02
+    // snapshots can report ready but cannot handle that command.
+    const pinned = parsed && (parsed.root === 'runtime/th02/' || parsed.root === 'runtime/th02/multiplayer/')
+      ? parsed.generation : null;
+    const canUseFallback = generation => !excluded.has(generation) && (!pinned || generation === pinned);
     if (options.localOnly) {
-      const parsed = C.parseRuntimeGenerationPath(path);
       const root = parsed?.root || path.slice(0, path.lastIndexOf('/') + 1);
       const entry = parsed?.file || path.slice(path.lastIndexOf('/') + 1);
       if (!C.isRuntimeRoot(root)) throw new Error('Invalid local Runtime root');
       const findLocal = async () => {
         for (const snapshot of await snapshots(root)) {
-          if (snapshot.descriptor.entry === entry && !excluded.has(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
+          if (snapshot.descriptor.entry === entry && canUseFallback(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
         }
         return null;
       };
@@ -238,12 +243,12 @@ function createRuntimeCache({ scopeUrl, catalog, fetchTimeoutMs = 8000, siteRout
     if (group) {
       await migrateLocal(group.root, group.current.entry);
       for (const snapshot of await snapshots(group.root)) {
-        if (!excluded.has(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
+        if (canUseFallback(snapshot.descriptor.generation) && await complete(snapshot)) return snapshot;
       }
       // No usable local set: a retained complete server generation can still
       // recover a first visit when the current release is only partially present.
       for (const descriptor of group.previous) {
-        if (excluded.has(descriptor.generation)) continue;
+        if (!canUseFallback(descriptor.generation)) continue;
         try { return await stage(group.root, descriptor, {onProgress: options.onProgress}); } catch (cause) { error = cause; }
       }
       // Legacy per-file bytes can be reused only against a known whole set.

@@ -154,7 +154,19 @@ if (recipe === 'crash-reporter') {
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
   }
-} else if (/^th0[1-4]$/.test(game)) {
+} else if (game === 'th02') {
+  const port = resolve(root, 'ports/th02');
+  const native = resolve(output, 'native-core'), upstream = resolve(output, 'th98port');
+  const source = resolve(port, 'native-solo');
+  run('pwsh', ['-NoProfile', '-File', resolve(source, 'bootstrap.ps1'), '-Destination', upstream]);
+  const emscripten = resolve(sdk, 'upstream/emscripten');
+  run(resolve(emscripten, 'emcmake'), ['cmake', '-S', source, '-B', native, '-G', 'Ninja',
+    '-DCMAKE_BUILD_TYPE=Release', '-DTH98PORT_DIR=' + upstream],
+    {PATH: emscripten + ':' + process.env.PATH});
+  run('cmake', ['--build', native, '--target', 'soew-full', '--parallel', String(jobs)]);
+  run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
+  await cp(builds.normal, builds.multiplayer, {recursive: true});
+} else if (/^th0[134]$/.test(game)) {
   const site = publishedManifest(baselineRelease, 'site-manifest.json');
   const descriptor = publishedManifest(baselineRelease, site.games[game].package.descriptor);
   const {assets, content} = await preparePc98CandidateInputs({root, game, directory: output, descriptor,

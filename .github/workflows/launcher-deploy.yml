@@ -190,7 +190,7 @@ jobs:
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
           if ! jq -e --arg hosted "$HOSTED_GAME" '.removedGames == [] and all(.updates[]; .rebuild and
             (((.newGame == false) or (.managedImport == true and .testOnly == true and .resources == false)) and
-            ((.resources == false) or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
+            ((.resources == false) or (.game == "th02") or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
             (.game == $hosted and .newGame == true and .testOnly == true and .managedImport == false and .resources == true)))' \
             "$RUNNER_TEMP/release-plan.json" >/dev/null; then
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
@@ -273,7 +273,7 @@ jobs:
       group: launcher-runtime-${{ matrix.game }}-${{ inputs.benchmark != '' && inputs.benchmark != 'none' && github.run_id || 'latest' }}
       cancel-in-progress: true
     env:
-      EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
+      EMSDK_VERSION: ${{ (matrix.game == 'th128' || matrix.game == 'th02') && '4.0.22' || '6.0.9' }}
       EAGLER_BUILD_JOBS: auto
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 256M
@@ -337,7 +337,6 @@ jobs:
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
-          EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
           if ! command -v ccache >/dev/null; then
             sudo apt-get update -qq
@@ -348,12 +347,12 @@ jobs:
           if [[ $GAME == thsss ]]; then
             exit 0
           fi
-          if [[ $GAME == th02 || $GAME == th04 ]]; then
+          if [[ $GAME == th04 ]]; then
             rustup target add wasm32-unknown-unknown
             sudo apt-get update -qq
             sudo apt-get install -y nasm
           fi
-          if [[ $GAME =~ ^th0[124]$ ]]; then
+          if [[ $GAME =~ ^th0[14]$ ]]; then
             exit 0
           fi
           if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then

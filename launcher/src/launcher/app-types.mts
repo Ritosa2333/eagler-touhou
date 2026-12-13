@@ -80,6 +80,7 @@ export interface MultiplayerRoomState {
   disableLocalChargePriority?: boolean;
   reworkPoFV?: boolean;
   disableFocus?: boolean;
+  rapidFire?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;

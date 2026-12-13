@@ -141,7 +141,7 @@ bool ApplicationState::initialize(bool device){
   if(!read(bank.first,bytes)||!logical.open(bytes.data(),bytes.size()))return fail("Application ANM load: "+std::string(bank.first));
   const AnmResource* atlas=nullptr;
   if(bank.second==2&&graphics.render_scale>=2&&
-     (archive_bytes.empty()?SDL_GetPathInfo("/assets/ascii_1280.anm",nullptr):archive_names.count("ascii_1280.anm")!=0)){
+     (archive_bytes.empty()?SDL_GetPathInfo(paths::asset("assets/ascii_1280.anm").c_str(),nullptr):archive_names.count("ascii_1280.anm")!=0)){
    if(!read("ascii_1280.anm",bytes)||!detailed.open(bytes.data(),bytes.size())||
       !logical.use_ascii_layout(detailed))return fail("Invalid high-resolution ASCII atlas");
    atlas=&detailed;

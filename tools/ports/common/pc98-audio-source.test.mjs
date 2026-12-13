@@ -1,6 +1,5 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {audioSource as fixed} from '../../../ports/th02/scripts/pmd-source.mjs';
 import {audioSource as chained} from '../../../ports/th04/scripts/pmd-source.mjs';
 import {extractOriginalEffectBank, extractOriginalPmd, pmdHeaderHash} from '../../../common/families/pc98/pmd-archives.mjs';
 import {OriginalSfx} from '../../../common/families/pc98/original-sfx.mjs';
@@ -37,7 +36,7 @@ function archive(encrypted) {
   return data;
 }
 
-for (const [source, folder, encrypted] of [[fixed,'HUMAROKU',false], [chained,'GENSO',true]]) {
+for (const [source, folder, encrypted] of [[chained,'GENSO',true]]) {
   test(folder+' uses the same disk source for music and effects', () => {
     const files = new Set();
     const disk = {find(path){files.add(path); return path;}, read(){return archive(encrypted);}};

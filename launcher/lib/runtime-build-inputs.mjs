@@ -7,7 +7,7 @@ import {buildSync} from 'esbuild';
 
 // Discover the actual build tools. Publication and deployment tools do not change
 // a compiled game, and must not invalidate every game's artifact cache.
-export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION ?? (game === 'th128' ? '4.0.22' : '6.0.9')) {
+export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION ?? (['th02','th128'].includes(game) ? '4.0.22' : '6.0.9')) {
   if (!/^[a-z0-9]+$/.test(game) || !/^sha256-[a-f0-9]{64}$/.test(plan?.baseReleaseId ?? '')) throw Error('Invalid Runtime cache inputs');
   const launcher = resolve(root, 'launcher');
   const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', 'package-cmake-runtime', 'assemble-game-runtime']
