@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_video.h>
 #include <algorithm>
+#include <cstdlib>
 
 namespace eagler::presentation {
 
@@ -10,6 +11,16 @@ inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL|SDL_WINDOW_FULLSCREEN
 #else
 inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL;
 #endif
+
+// Only the final game image is filtered. Standalone launches keep the title's default.
+inline bool NearestScalingEnabled(bool standalone = true)
+{
+    static const char mode = [] {
+        const char* value = std::getenv("EAGLER_PIXEL_PERFECT");
+        return value && value[0] && !value[1] ? value[0] : '\0';
+    }();
+    return mode == '1' || (mode != '0' && standalone);
+}
 
 struct NativeViewportTransform {float offsetX=0,scale=1,panX=0,panY=0;};
 inline NativeViewportTransform nativeViewport;
