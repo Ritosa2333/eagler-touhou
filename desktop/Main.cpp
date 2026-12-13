@@ -50,6 +50,7 @@ bool parse(Options& options,int argc,char** argv){
         const std::string_view value(argv[i]);
         if(option=="--data-dir"||option=="--content")paths::assets=value;
         else if(option=="--save-dir"||option=="--save")paths::saves=value;
+        else if(option=="--music-dir")paths::music=value;
         else if(option=="--language-pack")paths::language=value;
         else if(option=="--font")paths::gothic=value;
         else if(option=="--font-map")paths::mapping=value;
@@ -315,7 +316,7 @@ int main(int argc,char** argv){
     Options options;
     if(!parse(options,argc,argv)){
         std::fputs("th15-mp [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-            "[--language-pack DIR] [--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
+            "[--language-pack DIR] [--music-dir DIR] [--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
         return 2;
     }
     try{
