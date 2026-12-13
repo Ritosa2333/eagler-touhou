@@ -21,6 +21,8 @@ namespace th5w::web::graphics {
 struct Offset { float x0=0, y0=0, x1=0, y1=0; };
 void BeginMotion(bool enabled);
 void EndMotion();
+void BeginTerrain();
+void EndTerrain(int left,int bottom,Offset scroll);
 bool MotionPhase(int phase, bool redraw);
 void Forget(const void* slot);
 Offset Track(const void* slot, float x, float y, bool snapped=true);

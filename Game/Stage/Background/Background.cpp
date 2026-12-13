@@ -81,6 +81,7 @@ void CBackground::Initialize()
 #endif
 	m_curPos=0;
 	m_renderPos=0;
+	m_renderFraction=0;
 	{
 		const auto* std=m_pStage->m_pStageRes->m_pStageStd;
 		// std_load assigns the chunk's count byte, not its first speed.
@@ -268,6 +269,7 @@ void CBackground::Step()
 	// sub_AB88 renders body f with the old scroll_line; sub_CCD6 then
 	// advances gameplay scroll for body f+1. Draw may run after this Step.
 	m_renderPos=m_curPos;
+	m_renderFraction=m_scrollFraction;
 	UpdateStage4CarpetLighting();
 	if (CGame::GVar().m_playStage==4) {
 		const bool bossBackdrop=m_pStage->m_pBoss!=NULL &&
@@ -383,7 +385,14 @@ void CBackground::Draw()
 		ptr+=baseRow*24;
 		yOff=m_renderPos%256/16;
 	}
-	if (CGame::GVar().m_playStage==3 && m_stage4CarpetLastFrame<=CARPET_LIGHTING_END+2 && !m_bForceDraw)
+	const bool carpet=CGame::GVar().m_playStage==3 && m_stage4CarpetLastFrame<=CARPET_LIGHTING_END+2 && !m_bForceDraw;
+	// Track the continuous map position, not the wrapping tile or page offset.
+	// Forced screens and the carpet-to-map switch start a fresh sample.
+	const auto scroll=m_bForceDraw ? web::graphics::Offset{} :
+		web::graphics::Track(carpet ? &m_stage4CarpetPage : &m_renderPos,0,m_renderPos+m_renderFraction);
+	const bool filter=scroll.y0!=0 || scroll.y1!=0;
+	if (filter) web::graphics::BeginTerrain();
+	if (carpet)
 		DrawStage4Carpet();
 	else {
 #ifdef __EMSCRIPTEN__
@@ -435,6 +444,11 @@ void CBackground::Draw()
 		}
 	}
 	}
+	}
+	if (filter) {
+		const int top=m_pStage->m_playAreaUpperLeftY-16+(carpet?0:yOff);
+		web::graphics::EndTerrain(m_pStage->m_playAreaUpperLeftX,
+			CGame::s_pCurGame->m_gameWindow.m_height-top-400,scroll);
 	}
 	glPopMatrix();
 	glMatrixMode(GL_PROJECTION);

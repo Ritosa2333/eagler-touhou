@@ -141,6 +141,8 @@ static Matrix projection=Unit(),model=Unit();static std::vector<Matrix> ps,ms;
 static GLenum matrixMode=GL_MODELVIEW,primitive;static std::array<float,4> color{1,1,1,1};static float u=0,v=0;
 static GLuint program=0,buffer=0,white=0,maskTexture=0;
 static GLuint gameFramebuffer=0,gameTexture=0,gameDepth=0;
+static GLuint terrainTexture=0;
+static bool drawingTerrain=false;
 static GLint phaseUniform,transformUniform,textureUniform,stippleUniform,envUniform,maskUniform,whiteMaskUniform;
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
 // A tick can consume hit flashes and advance draw-side state. Reuse its
@@ -224,6 +226,25 @@ bool Initialize(){
     vec4 c=texture2D(image,p);
     return vec4(c.rgb*c.a,c.a);
  }
+ // TH02 StageBackgroundFilter: sample complete raster rows, including
+ // across tile boundaries. Alternating lines otherwise pulse at half steps.
+ vec4 terrain(vec2 coord,float dy){
+    float f=fract(.5-coord.y/dy);
+    vec2 row=vec2(0.,dy), p=coord+row*f;
+    vec4 a=texture2D(image,p+row), b=texture2D(image,p);
+    vec4 c=texture2D(image,p-row), d=texture2D(image,p-2.*row);
+    vec4 e=texture2D(image,p-3.*row);
+    bool first=all(equal(a,c)) && all(equal(b,d));
+    bool second=all(equal(b,d)) && all(equal(c,e));
+    if(first && second) return (a+b)*.5;
+    float t=floor(f*64.+.5);
+    float farNext=floor((t+2.)*.25), farPrev=16.-farNext;
+    float nearPrev=224.-floor((13.*t+2.)*.25);
+    float s0=first ? 64.-t-farPrev : 0.;
+    float s1=second ? t-farNext : 0.;
+    return (a*(farPrev+s0)+b*(nearPrev-2.*s0+s1)
+           +c*(240.-nearPrev+s0-2.*s1)+d*(farNext+s1))/256.;
+ }
  void main(){
     if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
     vec4 pixel;
@@ -233,7 +254,8 @@ bool Initialize(){
         pixel=mix(mix(tap(p),tap(p+vec2(stepUV.x,0.)),f.x),
                   mix(tap(p+vec2(0.,stepUV.y)),tap(p+stepUV),f.x),f.y);
         if(pixel.a>0.)pixel.rgb/=pixel.a;
-    }else pixel=texture2D(image,uv);
+    }else if(stepUV.y>0.) pixel=terrain(uv,stepUV.y);
+    else pixel=texture2D(image,uv);
     gl_FragColor=whiteMask?vec4(tint.rgb,pixel.a):(replaceTexture?pixel:pixel*tint);
  })";
  GLuint a=Shader(GL_VERTEX_SHADER,vs),b=Shader(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,a);glAttachShader(program,b);
@@ -341,7 +363,7 @@ static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
 void Flush(){
  if(batch.empty())return;
  GLuint target=buffer;
- if(recording && reusable) {
+ if(recording && reusable && !drawingTerrain) {
     if(recorded==draws.size()) {
         GLuint vbo;
         glGenBuffers(1,&vbo);
@@ -354,6 +376,39 @@ void Flush(){
  glBufferData(GL_ARRAY_BUFFER,batch.size()*sizeof(VertexData),batch.data(),GL_STREAM_DRAW);
  Submit(batchState,batchMode,GLsizei(batch.size()));
  batch.clear();
+}
+// Compose the tile ring once per tick. Only its flattened quad needs to
+// survive for subsequent refreshes, before any effects or actors are drawn.
+void BeginTerrain() {
+ Flush();
+ drawingTerrain=true;
+}
+void EndTerrain(int left,int bottom,Offset scroll) {
+ Flush();
+ drawingTerrain=false;
+ constexpr int width=384,height=400;
+ if(!terrainTexture) {
+    glGenTextures(1,&terrainTexture);
+    glBindTexture(GL_TEXTURE_2D,terrainTexture);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ } else glBindTexture(GL_TEXTURE_2D,terrainTexture);
+ glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,left,bottom,width,height);
+ const GLuint saved=state.texture;
+ BindTexture(GL_TEXTURE_2D,terrainTexture);
+ Motion layer(scroll);
+ Begin(GL_QUADS);
+ TexCoord(0,0); Vertex(left,bottom);
+ TexCoord(1,0); Vertex(left+width,bottom);
+ TexCoord(1,1); Vertex(left+width,bottom+height);
+ TexCoord(0,1); Vertex(left,bottom+height);
+ // Only a vertical texel step: horizontal pixels stay nearest sampled.
+ for(auto& vertex:vertices) vertex.dv=1.f/height;
+ End();
+ BindTexture(GL_TEXTURE_2D,saved);
 }
 bool MotionPhase(int value,bool redraw) {
  if(!redraw) { phase=value; return false; }
