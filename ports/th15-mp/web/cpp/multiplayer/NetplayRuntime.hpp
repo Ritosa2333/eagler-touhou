@@ -22,6 +22,7 @@ namespace th15::multiplayer {
 // physical captures survive correction; only simulated decisions are rewound.
 class NetplayRuntime {
 public:
+    static constexpr unsigned MaxRollbackFrames=12;
     bool Reset(const SessionSetup&);
     void Clear();
     bool Connect(const char*);

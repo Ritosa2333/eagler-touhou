@@ -1,3 +1,4 @@
+import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn,execFileSync} from 'node:child_process';
@@ -41,7 +42,9 @@ if(multiplayer){
  common.unshift('-I'+resolve(netplayCommon,'include'));
  common.push('-I'+resolve(root,'cpp/multiplayer'));
 }
-if(thprac)common.push('-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui'));
+const hud=webRoomHudBuild(netplayCommon,out);
+if(multiplayer)common.push(...hud.flags);
+if(thprac||multiplayer)common.push('-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui'));
 // The full object list can exceed Windows' 32K process command limit after extraction.
 // Emscripten expands UTF-8 response files before parsing the same compiler flags.
 const run=args=>{
@@ -51,17 +54,18 @@ const run=args=>{
 };
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
 const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
-if(multiplayer)source.push(...files('cpp/multiplayer'),
+if(multiplayer)source.push(...hud.sources,...files('cpp/multiplayer'),
  resolve(netplayCommon,'platform/web/netplay/BrowserPeerTransport.cpp'),...['InputReplay','NetplayCore','NetplayProtocol','NetplaySession',
   'RollbackJournal','SessionChannel'].map(name=>resolve(netplayCommon,'core/netplay',name+'.cpp')));
-if(thprac)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(p=>resolve(imgui,p)));
+if(thprac||multiplayer)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(p=>resolve(imgui,p)));
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(imgui),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...commonThpracHeaders,resolve(commonInclude,'eagler/input/DialogueGesture.hpp'),resolve(commonInclude,'eagler/audio/WebSfx.hpp'),resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp')].sort();
-if(multiplayer)headers.push(...headerFiles(resolve(netplayCommon,'include')));
+if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerFiles(resolve(netplayCommon,'include')));
 const diagnosticHeaders=multiplayer&&!release?[resolve(root,'tests/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
 headers.push(...diagnosticHeaders);
 const embedded=embeddedInputs(source,root);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+if(multiplayer)hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.filter(p=>!diagnosticHeaders.includes(p)).map(p=>p+sha(readFileSync(p))).join('\n'));
 const diagnosticHash=sha(diagnosticHeaders.map(p=>p+sha(readFileSync(p))).join('\n'));
