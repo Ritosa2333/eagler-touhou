@@ -20,10 +20,7 @@ class CTitleScreen : public CScheme {
     op::Palette m_palette{};
     C2DImage* m_background = nullptr;
     C2DImageArray m_menuSprites;
-    C2DImageArray m_cursors, m_optionImages;
-    C2DImage* m_optionLetters[128]{};
-    void LoadOptionLetters(CCD2CDGFile& sheet, op::Palette& white);
-    void OptionText(const std::string& text, int center, int y, int color);
+    C2DImageArray m_cursors;
     int m_mainCursor = 0, m_optionCursor = 0;
     int m_optionPage = 0;
     bool m_lastTab = false;

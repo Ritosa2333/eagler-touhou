@@ -27,6 +27,7 @@ typedef struct strCHARA_BULLET{
 	unsigned char damage;
 	float moveAngle;
 	bool inHitSnapshot;
+	signed char laserSide;
 }CHARA_BULLET;
 
 class CStage;

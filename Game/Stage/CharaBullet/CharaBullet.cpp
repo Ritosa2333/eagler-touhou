@@ -166,7 +166,10 @@ void CCharaBullet::ShotLaserUpdate(int duration,int style,float x,float y)
 	if (m_laserTime<48) return;
 	if (++m_ringCycle<=4) {
 		for (int side:{-1,1}) {
-			if (auto* shot=Allocate(anchorX+side*OPTION_DISTANCE,y,RING,9)) shot->velY=-18*16;
+			if (auto* shot=Allocate(anchorX+side*OPTION_DISTANCE,y,RING,9)) {
+				shot->velY=-18*16;
+				shot->laserSide=static_cast<signed char>(side);
+			}
 		}
 	} else if (m_ringCycle==8) m_ringCycle=0;
 }
@@ -277,7 +280,10 @@ void CCharaBullet::DrawBullets()
 		if (shot.flag==FREE || shot.flag>=REMOVE) continue;
 		const int pat=shot.imgIdx+(shot.flag==ALIVE ? (shot.age&1) : 0);
 		// ReC98 th04_main.asm:7073-7091: integer pixel coordinates via arithmetic right shift.
-		const float drawX=float((int(shot.curX)>>4)*16);
+		// Attach live rings to their own beam, leaving the original shot path for hit tests.
+		const bool ring=shot.flag==ALIVE && shot.laserSide && m_laserTime>LASER_COOLDOWN;
+		const float x=ring ? m_laserX+shot.laserSide*OPTION_DISTANCE : shot.curX;
+		const float drawX=float((int(x)>>4)*16);
 		const float drawY=float((int(shot.curY)>>4)*16);
 		res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(pat),drawX,drawY);
 	}

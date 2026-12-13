@@ -13,13 +13,13 @@ struct OptionPage {
     std::vector<OptionRow> rows;
 };
 const OptionPage Pages[] = {
-    {"Main", {PageTitle, Rank, Lives, Bombs, Speed, Language, Reset, LeaveOptions}},
-    {"Display", {PageTitle, PlayerPoint, Hitboxes, Smooth, Effects,
+    {u8"\u5e38\u89c4", {PageTitle, Rank, Lives, Bombs, Speed, Language, Reset, LeaveOptions}},
+    {u8"\u663e\u793a", {PageTitle, PlayerPoint, Hitboxes, Smooth, Effects,
 #ifdef __EMSCRIPTEN__
                  Aspect,
 #endif
                  Reset, LeaveOptions}},
-    {"Sound", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
+    {u8"\u58f0\u97f3", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
 };
 int OptionY(int row, OptionRow item)
 {
@@ -83,69 +83,6 @@ C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_li
     return image;
 }
 
-// SFT2 words are 96x16. Keep the menu's original proportions and baseline.
-struct Letter { char code; int cel, left, width; };
-constexpr Letter Letters[] = {
-    {'M',3,0,15}, {'a',6,41,9}, {'i',4,52,1}, {'n',6,51,9},
-    {'D',17,19,11}, {'s',3,26,9}, {'p',4,36,9}, {'l',7,35,1}, {'y',7,46,10},
-    {'S',10,34,11}, {'o',8,39,9}, {'u',3,16,9}, {'d',22,77,9},
-    {'L',14,20,10}, {'c',2,42,9}, {'e',2,71,9}, {'P',7,23,11}, {'E',11,28,10},
-    {'N',12,21,11}, {'H',2,16,11}, {'t',0,62,6}, {'b',8,61,9}, {'x',1,11,10},
-    {'m',8,49,11}, {'f',18,50,6}, {'R',6,29,11}, {'O',4,23,12},
-    {'.',10,46,2}, {'T',22,0,13}, {'r',2,62,8},
-    // Derive missing letters from matching strokes in the same sheet.
-    {'h',6,51,9}, {'C',4,23,12}, {'J',5,45,9}, {'W',3,0,15}, {'V',7,46,10}
-};
-}
-
-void CTitleScreen::LoadOptionLetters(CCD2CDGFile& sheet, op::Palette& white)
-{
-    unsigned char source[96 * 16 * 4];
-    for (const auto& glyph : Letters) {
-        sheet.ExtractImage(source, glyph.cel, white.data());
-        auto* image = C2DImage::Create2DImage(glyph.width, 16);
-        auto* pixels = image->GetDataPointer();
-        for (int y = 0; y < 16; ++y) {
-            const int row = glyph.code == 'W' ? 15-y : glyph.code == 'V' ? 1+(y*9/15) : y;
-            std::memcpy(pixels + y*glyph.width*4, source + (row*96+glyph.left)*4, glyph.width*4);
-        }
-        auto pixel = [&](int x, int y, bool on) {
-            std::memset(pixels + ((15-y)*glyph.width+x)*4, on ? 255 : 0, 4);
-        };
-        if (glyph.code == 'h') for (int y=1; y<6; ++y) pixel(0,y,true);
-        if (glyph.code == 'C') for (int y=5; y<11; ++y) pixel(11,y,false);
-        if (glyph.code == 'J') {
-            for (int y=1; y<12; ++y) { pixel(0,y,false); pixel(8,y,true); }
-            pixel(8,14,false);
-        }
-        image->UploadToTexture();
-        m_optionLetters[glyph.code] = image;
-        m_optionImages.AddImage(image);
-    }
-}
-
-void CTitleScreen::OptionText(const std::string& text, int center, int y, int color)
-{
-    const auto width = [&](char c) {
-        if (c == ' ') return 4;
-        if (c >= '0' && c <= '9') return 12;
-        if (c == '%' || c == '<' || c == '>') return 8;
-        return m_optionLetters[c]->m_width;
-    };
-    int length = -1;
-    for (char c : text) length += width(c)+1;
-    int x = center - length/2;
-    const auto* rgb = m_palette.data() + color*3;
-    for (char c : text) {
-        if (c >= '0' && c <= '9') DrawLabel(c-'0',x+6-48,y,color);
-        else if (auto* letter = m_optionLetters[c])
-            letter->DrawColorScaled(float(x),float(op::ScreenY(y)),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
-        else if (c != ' ') op::Text(std::string(1,c),x,y,m_palette,color);
-        x += width(c)+1;
-    }
-}
-
-namespace {
 void Cycle(int& value, int delta, int first, int last)
 {
     value += delta;
@@ -217,7 +154,6 @@ void CTitleScreen::LoadTitle(bool animate)
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_menuSprites, &dat, labels, white.data());
     const int index = dat.GetChildFileIndex(labels);
     CCD2CDGFile sheet(dat.GetChildFileContentPointer(index), dat.GetChildFileLength(index));
-    LoadOptionLetters(sheet, white);
     m_menuSprites.AddImage(MenuLabel(sheet, white, { // Practice
         {7, 23, 11}, {2, 62, 8}, {7, 37, 9}, {2, 42, 9}, {14, 59, 18}, {2, 71, 9}
     }));
@@ -434,7 +370,11 @@ void CTitleScreen::DrawOptionMenu()
     const auto& o = g.m_options;
     const auto& page = Pages[m_optionPage];
     constexpr const char* languages[] = {"JP", "EN", "CN", "TW"};
-    const auto toggle = [](bool enabled) { return enabled ? "On" : "Off"; };
+    using locale::Text;
+    const auto toggle = [](bool enabled) { return Text(enabled ? u8"\u5f00\u542f" : u8"\u5173\u95ed"); };
+    const char* ranks[]={Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2")};
+    const char* music[]={Text(u8"\u5173\u95ed"),"FM26","FM86"};
+    const char* effects[]={Text(u8"\u5173\u95ed"),"FM",Text(u8"\u8702\u9e23\u5668")};
     for (int row = 0; row < int(page.rows.size()); ++row) {
         const auto item = page.rows[row];
         const bool selected = row == m_optionCursor;
@@ -447,55 +387,38 @@ void CTitleScreen::DrawOptionMenu()
             locale::Print(text,center-locale::Pixels(text)/2,op::ScreenY(y),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
         };
         const auto setting = [&](const char* label, const std::string& value) {
-            if (o.language==1) OptionText(label, 272, y, color);
-            else localized(label,272);
-            if (value == "Off") DrawLabel(28, 320, y, color);
-            else if (value == "Normal") DrawLabel(22, 320, y, color);
-            else if (value=="Reduced" && o.language!=1) localized(locale::Text(u8"\u51cf\u5f31"),368);
-            else OptionText(value, 368, y, color);
+            localized(label,272);
+            localized(value,368);
         };
         switch (item) {
-        case PageTitle: {
-            const std::string name = std::string("<  ") + page.name + "  >";
-            if (o.language==1) OptionText(name, 320, y, color);
-            else {
-                const char* names[]={locale::Text(u8"\u5e38\u89c4"),locale::Text(u8"\u663e\u793a"),locale::Text(u8"\u58f0\u97f3")};
-                const std::string title=std::string("<  ")+names[m_optionPage]+"  >";
-                localized(title,320);
-            }
+        case PageTitle:
+            localized(std::string("<  ")+Text(page.name)+"  >",320);
             break;
-        }
-        case Rank: case Lives: case Bombs: case BGM: case SE: {
-            const int values[] = {21 + g.m_initDifficulty, g.m_nInitLife, g.m_nInitBomb,
-                g.m_bgmMode ? 24 + g.m_bgmMode : 28, g.m_seMode ? 31 - g.m_seMode : 28};
-            const int descriptions[] = {6 + g.m_initDifficulty, 10, 11, 12 + g.m_bgmMode, 15 + g.m_seMode};
-            DrawLabel(16 + item - Rank, 224, y, color);
-            DrawLabel(values[item - Rank], 320, y, color);
-            description = descriptions[item - Rank];
-            break;
-        }
+        case Rank: setting(Text(u8"\u96be\u5ea6"),ranks[g.m_initDifficulty]); description=6+g.m_initDifficulty; break;
+        case Lives: setting(Text(u8"\u6b8b\u673a"),std::to_string(g.m_nInitLife)); description=10; break;
+        case Bombs: setting(Text(u8"\u70b8\u5f39"),std::to_string(g.m_nInitBomb)); description=11; break;
+        case BGM: setting(Text(u8"\u80cc\u666f\u97f3\u4e50"),music[g.m_bgmMode]); description=12+g.m_bgmMode; break;
+        case SE: setting(Text(u8"\u97f3\u6548"),effects[g.m_seMode]); description=15+g.m_seMode; break;
         case Speed:
-            centered = true;
-            DrawLabel(g.m_turboMode ? 32 : 33, 272, y, color);
-            description = 18 + int(g.m_turboMode);
+            setting(Text(u8"\u6e38\u620f\u901f\u5ea6"),Text(g.m_turboMode ? u8"\u6807\u51c6" : u8"\u6162\u901f"));
+            description=18+int(g.m_turboMode);
             break;
-        case Language: setting(o.language==1?"Locale":locale::Text(u8"\u8bed\u8a00"), languages[o.language]); break;
-        case PlayerPoint: setting(locale::Text(u8"\u5224\u5b9a\u70b9"), toggle(o.playerPoint)); break;
-        case Hitboxes: setting(locale::Text(u8"\u78b0\u649e\u7bb1"), toggle(o.hitboxes)); break;
-        case Smooth: setting(locale::Text(u8"\u5e73\u6ed1"), toggle(o.smoothMotion)); break;
-        case Effects: setting(locale::Text(u8"\u95ea\u70c1"), o.reduceFlashes ? "Reduced" : "Normal"); break;
+        case Language: setting("Language",languages[o.language]); break;
+        case PlayerPoint: setting(Text(u8"\u5224\u5b9a\u70b9"),toggle(o.playerPoint)); break;
+        case Hitboxes: setting(Text(u8"\u78b0\u649e\u7bb1"),toggle(o.hitboxes)); break;
+        case Smooth: setting(Text(u8"\u5e73\u6ed1"),toggle(o.smoothMotion)); break;
+        case Effects: setting(Text(u8"\u95ea\u70c1"),Text(o.reduceFlashes ? u8"\u51cf\u5f31" : u8"\u6b63\u5e38")); break;
         case Aspect: {
-            const char* modes[]={"16:10", "4:3", "16:9", locale::Text(u8"\u94fa\u6ee1")};
-            localized(locale::Text(u8"\u753b\u9762\u6bd4\u4f8b"),272);
-            localized(modes[o.aspect],368);
+            const char* modes[]={"16:10","4:3","16:9",Text(u8"\u94fa\u6ee1")};
+            setting(Text(u8"\u753b\u9762\u6bd4\u4f8b"),modes[o.aspect]);
             break;
         }
-        case MusicVolume: setting(locale::Text(u8"\u97f3\u4e50\u97f3\u91cf"), std::to_string(o.musicVolume) + "%"); break;
-        case EffectVolume: setting(locale::Text(u8"\u97f3\u6548\u97f3\u91cf"), std::to_string(o.effectVolume) + "%"); break;
+        case MusicVolume: setting(Text(u8"\u97f3\u4e50\u97f3\u91cf"),std::to_string(o.musicVolume)+"%"); break;
+        case EffectVolume: setting(Text(u8"\u97f3\u6548\u97f3\u91cf"),std::to_string(o.effectVolume)+"%"); break;
         case Reset: case LeaveOptions:
-            centered = true;
-            DrawLabel(item == Reset ? 31 : 15, 272, y, color);
-            if (item == LeaveOptions) description = 21;
+            centered=true;
+            localized(Text(item==Reset ? u8"\u91cd\u7f6e" : u8"\u8fd4\u56de"),320);
+            description=item==Reset ? 20 : 21;
             break;
         }
         if (selected) {

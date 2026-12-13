@@ -742,10 +742,14 @@ void CStage::ApplyPracticeWarp()
  const auto& p=CGame::GVar().m_practiceConfig;
  if(!CGame::GVar().m_bPracticeMode||!p.mode||!p.warp||((p.stage==4||p.stage==5)&&p.warp==1))return;
  const int midFrames[]={3100,2600,1600,2800,300000,300000,5400};
- const int target=p.warp==1?midFrames[CGame::GVar().m_playStage]:p.warp==3?p.frame:60000;
+ // ST01.STD spawns Kurumi as its last enemy before the dialogue gate.
+ const auto& game=CGame::GVar();
+ m_kurumiIntro=p.stage==1 && p.warp==2 && (!p.section || (p.HasDialogue() && p.dialogue))
+     && (!game.m_bReplayMode || game.m_replay.m_practiceVersion>=CReplay::KurumiIntroVersion);
+ const int target=m_kurumiIntro?6830:p.warp==1?midFrames[game.m_playStage]:p.warp==3?p.frame:60000;
  // Do not run combat, collect items, change resources or record fake inputs.
  // Advance the original background scroll.
- for(int frame=1;frame<target;frame++){
+ for(int frame=m_kurumiIntro?0:1;frame<target;frame++){
   m_curFrame=frame;
   if(m_pBackground->GetCurScrollSpeed()!=0)m_pBackground->Step();
   if(p.warp==2&&m_pBackground->GetCurScrollSpeed()==0){m_curFrame=frame-1;break;}
@@ -762,6 +766,11 @@ void CStage::ApplyPracticeWarp()
  else
   sprintf(bgm, "ST0%d", CGame::GVar().m_playStage);
  CPMDPlayer::UnloadPMDData();CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgm);CPMDPlayer::SetVolume(100);CPMDPlayer::Play();
+ if(m_kurumiIntro){
+  m_practiceDialoguePending=p.section!=0;
+  ResetSound();
+  return;
+ }
  if(p.warp==2){
   // Execute the original dialogue VM so boss graphics, palettes and music are
   // loaded in the original order. Holding Ctrl skips only its visible text.
@@ -951,9 +960,14 @@ void CStage::CheckBoss(int stageFrame)
 			// std_update enters the blocking dialog on EVEN stage frames. There
 			// is no fixed pre-dialog delay, nor a wait for stage enemies to die.
 			if (m_pChara->BombScrollFrozen() ||
-				(!CGame::GVar().m_bPracticeMode && (stageFrame&1))) return;
+				((!CGame::GVar().m_bPracticeMode || m_kurumiIntro) && (stageFrame&1))) return;
 			m_bInBossBattle=true;
 			m_pDialogue->Run();
+			if (m_kurumiIntro) {
+				m_kurumiIntro=false;
+				if (!CGame::GVar().m_practiceConfig.dialogue)
+					while (m_pDialogue->IsRunning()) m_pDialogue->StepWithInput(128);
+			}
 		}
 		// dialog_animate returns to std_update, which activates the boss in
 		// this same body, before the stage VM and all actor updates.
@@ -1219,6 +1233,14 @@ int CStage::StepFrame(unsigned short liveInput)
 #endif
 
 	m_pEnemy->StepEnemyTable();
+	if (m_kurumiIntro && m_curFrame==6830) {
+		// The intro is the only live actor at this warp. Use one normal
+		// aimed shot after she has scrolled into view, even below Lunatic.
+		auto& kurumi=m_pEnemy->m_enemy[0];
+		kurumi.bAutoShoot=true;
+		kurumi.autoShootTimer=0;
+		kurumi.autoShootInterval=128;
+	}
 
 	m_pBackground->SnapshotPreActor();
 	// ReC98 th04_main.asm:6654-6697: Bomb replaces stage_render with nullfunc

@@ -306,7 +306,7 @@ bool CReplay::LoadFile(const char *fileName)
   FAIL_CLOSE_RETURN(fread(&version,4,1,fp)!=1||(version<1||version>CurrentPracticeVersion))
   FAIL_CLOSE_RETURN(fread(&size,4,1,fp)!=1||size!=(version==1?14*4:version==2?18*4:sizeof(practice::Config)))
   FAIL_CLOSE_RETURN(fread(&m_practiceConfig,1,size,fp)!=size)
-  if(version==CurrentPracticeVersion)m_practiceVersion=version;
+  if(version>=4)m_practiceVersion=version;
   FAIL_CLOSE_RETURN(m_playDifficulty<0||m_playDifficulty>4||m_playChara<0||m_playChara>3)
   FAIL_CLOSE_RETURN(!m_bPracticeMode||m_practiceConfig.mode!=1||!m_practiceConfig.ValidReplay(m_playDifficulty))
   for(int stage=0;stage<7;stage++)FAIL_CLOSE_RETURN((m_stageFlag[stage]!=0)!=(stage==m_practiceConfig.stage))
