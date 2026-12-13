@@ -1,4 +1,5 @@
 #include "ThpracUi.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
 #include "HostPaths.hpp"
 #include <eagler/thprac/PracticeSdlKeyboard.hpp>
 #include <eagler/thprac/PracticeNavigation.hpp>
@@ -233,7 +234,19 @@ bool initialize(){
  if(!io.FontDefault||!ImGuiFreeType::BuildFontAtlas(io.Fonts,0)){ImGui::DestroyContext();return false;}initialized=true;return true;
 }
 void shutdown(){if(!initialized)return;if(frame_open){ImGui::EndFrame();frame_open=false;}publish_menu(false);ImGui::DestroyContext();initialized=false;}
-void process_event(const SDL_Event& event){if(!initialized)return;if(event.type==SDL_EVENT_MOUSE_MOTION){if(event.motion.which==SDL_TOUCH_MOUSEID)return;desktop_pointer=true;mouse(0,event.motion.x,event.motion.y);}else if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP){if(event.button.which==SDL_TOUCH_MOUSEID)return;desktop_pointer=true;if(event.button.button==SDL_BUTTON_LEFT)mouse(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN?1:2,event.button.x,event.button.y);}else if(event.type==SDL_EVENT_MOUSE_WHEEL){ImGui::GetIO().MouseWheel+=event.wheel.y;ImGui::GetIO().MouseWheelH+=event.wheel.x;}}
+void process_event(const SDL_Event& event){
+ if(!initialized)return;
+ if(event.type==SDL_EVENT_MOUSE_WHEEL){
+  ImGui::GetIO().MouseWheel+=event.wheel.y;ImGui::GetIO().MouseWheelH+=event.wheel.x;return;
+ }
+ const bool motion=event.type==SDL_EVENT_MOUSE_MOTION;
+ if(!motion&&event.type!=SDL_EVENT_MOUSE_BUTTON_DOWN&&event.type!=SDL_EVENT_MOUSE_BUTTON_UP)return;
+ if((motion?event.motion.which:event.button.which)==SDL_TOUCH_MOUSEID||(!motion&&event.button.button!=SDL_BUTTON_LEFT))return;
+ float x=motion?event.motion.x:event.button.x,y=motion?event.motion.y:event.button.y;
+ if(!eagler::presentation::GamePointer(SDL_GetWindowFromEvent(&event),x,y))return;
+ desktop_pointer=true;
+ mouse(motion?0:event.type==SDL_EVENT_MOUSE_BUTTON_DOWN?1:2,x,y);
+}
 void mouse(int type,float x,float y){mouse_x=x;mouse_y=y;if(type==1||type==2){const bool down=type==1;if(down!=mouse_down){if(pointer_edges.size()>=64){cancel_pointer();return;}pointer_edges.push_back({down,x,y});mouse_down=down;}}}
 void cancel_pointer(){pointer_edges.clear();mouse_down=pointer_sample_down=false;mouse_x=mouse_y=-FLT_MAX;}
 bool passive_pointer(float x,float y){if(!initialized||captures_game_input())return false;return MobileThprac::passive_pointer(x,y);}

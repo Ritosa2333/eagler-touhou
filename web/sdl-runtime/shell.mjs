@@ -163,8 +163,23 @@ const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 const $=s=>document.querySelector(s);
 let Module,core,app=0,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
-let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null,storageSync=Promise.resolve();
-const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>launched&&options.touchEnabled);
+let frames=0,lastHealth=0,lastFrame=0,maxGap=0,storageSync=Promise.resolve();
+function resetHealth(){lastHealth=lastFrame=frames=maxGap=0;}
+function reportHealth(ms,count){
+ if(!launched||!first||document.hidden)return;
+ const now=performance.now();
+ if(!lastFrame){lastHealth=lastFrame=now;return;}
+ frames+=count;
+ maxGap=Math.max(maxGap,now-lastFrame);
+ lastFrame=now;
+ if(now-lastHealth<1000)return;
+ emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:ms});
+ const a=u32(core.th11_audio_statistics(),9);
+ emit('audio-health',{queuedMs:a[4]*1000/44100,backend:'script',underruns:a[3]});
+ frames=maxGap=0;lastHealth=now;
+}
+const acceptsTouch=()=>launched&&options.touchEnabled&&!document.hidden&&!stopping&&!core?.eagler_touch_configured?.();
+const cancelTouches=bindOutsideTouches(document,canvas,()=>core,acceptsTouch);
 const error=reason=>{const message=reason?.stack||String(reason);const node=$('#error');if(node)node.textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Int32Array(Module.HEAPU8.buffer,ptr,count);
 const sync=(populate=false)=>{const current=storageSync.then(()=>new Promise((r,j)=>Module.FS.syncfs(populate,e=>e?j(e):r())));storageSync=current.catch(()=>{});return current;};
@@ -238,7 +253,7 @@ async function launch(){
  const startupImageAt=performance.now();performance.mark('eagler-startup-image');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
  if(!core.th11_initialize())throw Error(coreError());await finishStartupAnimation(startupImageAt,frames=>core.th11_draw_loading(frames));performance.mark('eagler-startup-menu-ready');
  if(core.th11_phase()===4&&!core.th11_return_title())throw Error(coreError());
- launched=true;apply();first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
+ launched=true;apply();first=false;resetHealth();
  const loading=$('#loading');if(loading)loading.textContent='';
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();core.th11_loop_start();
  emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,version:runtimeBuild.version});
@@ -249,9 +264,9 @@ async function command(m){switch(m.command){
  case 'keyboard':if(launched&&!document.hidden&&!stopping)keyboard.event(m,!!m.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'thprac-mouse':{if(!options.thpracEnabled||!core.sdl_thprac_mouse)return {};const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);core.sdl_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(Number(m.x)-r.left-(r.width-640*scale)/2)/scale,(Number(m.y)-r.top-(r.height-480*scale)/2)/scale);return {};}
- case 'touch-cancel':cancelTouches();return {};
- case 'direct-touch':directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
- case 'touch-controls':touchControls(core,options,m,Module);return {};
+ case 'touch-cancel':if(core)cancelTouches();return {};
+ case 'direct-touch':if(acceptsTouch())directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
+ case 'touch-controls':if(acceptsTouch())touchControls(core,options,m,Module);return {};
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
  case 'launch':await launch();return {};
  case 'sync':await save();return {};
@@ -274,14 +289,14 @@ async function dispatchCommand(m){
 }
 window.addEventListener('message',event=>{
  const m=event.data;if(!validEpoch||event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||m.epoch!==epoch||typeof m.command!=='string')return;
- if(m.command==='keyboard'||m.command==='keyboard-clear'){void dispatchCommand(m);return;}
+ if(m.command==='keyboard'||m.command==='keyboard-clear'||m.command==='touch-cancel'||m.command==='direct-touch'||m.command==='touch-controls'){void dispatchCommand(m);return;}
  queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
 });
-document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{resetHealth();if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{clearKeyboard();if(core)cancelTouches();});
 window.addEventListener('eagler-thprac-menu',event=>emit('thprac-menu',{open:!!event.detail?.open}));
 window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
-window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
+window.addEventListener('pageshow',()=>{resetHealth();if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
@@ -297,12 +312,17 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th11-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}});
  window.Module=Module;window.FS=Module.FS;window.core=core;
+ Module.eaglerSetGameVolumes=core.eagler_game_volumes;
  observeMusicWrites(Module,core,game);
  Module.FS.mkdirTree('/savesth11');Module.FS.mount(Module.IDBFS,{},'/savesth11');await sync(true);
  Module.FS.mkdirTree('/savesth11/replay');Module.FS.symlink('/savesth11','/save');
  await mountData();
- let last=performance.now(),ticks=0;
- Module.onGameFrame=(ok,ms,count)=>{if(!ok){error(Error(coreError()));return;}ticks+=count;if(!first){first=true;last=performance.now();ticks=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){emit('frame-health',{fps:ticks*1000/(now-last),maxGapMs:ms});const a=u32(core.th11_audio_statistics(),9);emit('audio-health',{queuedMs:a[4]*1000/44100,minQueuedMs:0,backend:'script',underruns:a[3]});last=now;ticks=0;}if(core.th11_phase()===4)void stop().catch(error);};
+ Module.onGameFrame=(ok,ms,count)=>{
+  if(!ok){error(Error(coreError()));return;}
+  if(!first){first=true;emit('first-frame');}
+  reportHealth(ms,count);
+  if(core.th11_phase()===4)void stop().catch(error);
+ };
  emit('ready');
 })().catch(e=>{if(isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
 async function mountData(){

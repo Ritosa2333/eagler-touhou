@@ -1,5 +1,6 @@
 #include <eagler/io/SdlReadFile.hpp>
 #include <eagler/wasm/Export.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include "browser-gamepad-input.hpp"
 #include "GraphicsDevice.hpp"
@@ -27,7 +28,6 @@
 #include <emscripten/html5.h>
 #else
 #include <eagler/io/OutputPath.hpp>
-#include <eagler/audio/LauncherVolume.hpp>
 #include "Host.hpp"
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
@@ -35,15 +35,15 @@
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include "TouchHost.hpp"
 #endif
+#include <fstream>
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
-#endif
-#include <fstream>
-#define EMSCRIPTEN_KEEPALIVE
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/PresentationCadence.hpp"
@@ -167,9 +167,7 @@ struct Application:StageResourceEffects {
                 audio.music_volume=session.config.music_volume();
                 audio.effects.master_volume=session.config.sound_volume();
                 audio.refresh_volume();
-#ifndef __EMSCRIPTEN__
                 eagler::audio::launcherVolume.Commit(audio.music_volume,audio.effects.master_volume);
-#endif
             }
             session.title->sounds.clear();
         }
@@ -283,12 +281,10 @@ struct Application:StageResourceEffects {
         SDL_CreateDirectory(sdl_host_path("/save/replay").c_str());
         if(SDL_GetPathInfo(sdl_host_path("/save/scoreth11.dat").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/scoreth11.dat",saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error="Invalid scoreth11.dat: "+session.scores.error;return false;}}
         if(SDL_GetPathInfo(sdl_host_path("/save/th11.cfg").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/th11.cfg",saved,60)||!session.config.open(saved.data(),u32(saved.size()))){error="Invalid th11.cfg";return false;}saved_config_state=saved;}
-#ifndef __EMSCRIPTEN__
         auto music=session.config.music_volume(),effects=session.config.sound_volume();
         eagler::audio::launcherVolume.Load(music,effects);
         session.config.set_volumes(u8(music),u8(effects));
-#endif
-        audio.music_volume=session.config.music_volume();audio.effects.master_volume=session.config.sound_volume();audio.refresh_volume();
+        audio.music_volume=music;audio.effects.master_volume=effects;audio.refresh_volume();
         session.recording_timestamp=u64(std::time(nullptr));
         if(!session.open_title(resources,true)){error=session.error;return false;}
         auto& core=session.resources.core;
@@ -421,6 +417,18 @@ struct Application:StageResourceEffects {
     }
 };
 Application app;
+#if defined(EAGLER_NATIVE_TOUCH) || defined(__EMSCRIPTEN__)
+void set_touch_volume(int music,int effects,bool committed){
+    if(!app.initialized)return;
+    if(committed){
+        app.session.config.set_volumes(u8(music),u8(effects));
+        if(app.session.title)app.session.title->set_volumes(u8(music),u8(effects));
+    }
+    app.audio.music_volume=music;
+    app.audio.effects.master_volume=effects;
+    app.audio.refresh_volume();
+}
+#endif
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
@@ -476,6 +484,9 @@ touhou::input::TouchState touch_state(){
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
 void clear_inputs(){
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Cancel();
+#endif
     practice_pointers.reset();
 #ifdef TH_ENABLE_THPRAC
     browser::ThpracUi::cancel_pointer();
@@ -485,12 +496,7 @@ void clear_inputs(){
 }
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_touch(){
-    if(!eagler::touch::Configured())return;
-    const auto c=eagler::touch::Sample();
-    gestures.enabled=c.enabled;gestures.unlimited=c.mode==1;
-    gestures.two_finger=c.twoFinger;gestures.double_tap=c.doubleTap;gestures.sensitivity=c.sensitivity;
-    if(gestures.set_mode(c.mode)&&app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
-    gestures.controls(c.fire,c.focus,c.bomb,c.escape,c.joystickX,c.joystickY);
+    if(eagler::touch::SyncControls(gestures)&&app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 #endif
 void touch_event(int type,int id,float x,float y){
@@ -531,6 +537,8 @@ bool sample_and_tick(){
         if(window_closed(event)){closing=true;return true;}
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
+#elif defined(EAGLER_NATIVE_TOUCH)
+        if(event.type==SDL_EVENT_QUIT){app.session.state.phase=GameSessionPhase::finished;return true;}
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
         if(eagler::touch::ProcessEvent(event,touch_event))continue;
@@ -676,6 +684,13 @@ EMSCRIPTEN_KEEPALIVE void th11_keys_clear(){th11::sdl::clear_inputs();}
 #ifdef TH_ENABLE_THPRAC
 EAGLER_WASM_EXPORT("sdl_thprac_mouse") void sdl_thprac_mouse(int type,float x,float y){th11::browser::ThpracUi::mouse(type,x,y);}
 EMSCRIPTEN_KEEPALIVE int th11_practice_configure(const double* words,unsigned count){th11::PracticeConfig p;if(!p.decode(words,count))return 0;auto& s=th11::sdl::app.session;s.practice.configured=p;s.practice.warp=p.section>=10000?1:p.section?(th11::practice_sections[p.section].spell?5:4):0;if(p.section>0&&p.section<10000)s.practice.spell_category=th11::practice_sections[p.section].appearance>7?th11::practice_sections[p.section].appearance-7:0;return 1;}
+#endif
+#ifdef __EMSCRIPTEN__
+EAGLER_WASM_EXPORT("eagler_game_volumes") void eagler_game_volumes(int music,int effects){
+    if(unsigned(music)>100||unsigned(effects)>100)return;
+    eagler::audio::launcherVolume.Receive(music,effects);
+    th11::sdl::set_touch_volume(music,effects,true);
+}
 #endif
 EMSCRIPTEN_KEEPALIVE void th11_music_enabled(unsigned on){using namespace th11::sdl;app.audio.music_enabled=on!=0;app.audio.refresh_volume();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th11_audio_statistics(){return th11::sdl::app.audio.statistics();}
@@ -854,7 +869,12 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
 #endif
 }
 EMSCRIPTEN_KEEPALIVE void th11_touch(unsigned type,int id,float x,float y){th11::sdl::touch_event(type,id,x,y);}
-EMSCRIPTEN_KEEPALIVE void th11_touch_cancel(){th11::sdl::cancel_touch();}
+EMSCRIPTEN_KEEPALIVE void th11_touch_cancel(){
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Cancel();
+#endif
+    th11::sdl::cancel_touch();
+}
 EMSCRIPTEN_KEEPALIVE void th11_always_hitbox(unsigned on){th11::sdl::app.session.always_hitbox=on!=0;}
 EMSCRIPTEN_KEEPALIVE void th11_touch_options(unsigned enabled,unsigned mode,float sensitivity,unsigned two_finger,unsigned double_tap){using namespace th11::sdl;gestures.enabled=enabled!=0;gestures.unlimited=mode==1;gestures.sensitivity=std::isfinite(sensitivity)?std::clamp(sensitivity,1.f,3.f):1;gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;if(gestures.set_mode(mode<=3?int(mode):0))if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;if(!enabled)gestures.cancel();}
 EMSCRIPTEN_KEEPALIVE void th11_touch_controls(unsigned enabled,unsigned fire,unsigned focus,unsigned bomb,unsigned escape){using namespace th11::sdl;gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
@@ -1020,31 +1040,18 @@ int run_replay(){
 }
 }
 
-#ifdef EAGLER_NATIVE_TOUCH
-void set_touch_volume(int music,int effects,bool committed){
-    if(!sdl::app.initialized)return;
-    if(committed){
-        sdl::app.session.config.set_volumes(u8(music),u8(effects));
-        if(sdl::app.session.title)sdl::app.session.title->set_volumes(u8(music),u8(effects));
-    }
-    sdl::app.audio.music_volume=music;
-    sdl::app.audio.effects.master_volume=effects;
-    sdl::app.audio.refresh_volume();
-}
-#endif
-
 int run(){
     using namespace sdl;
     const auto& config=options();
     app.audio.music_enabled=config.music;
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
-    initialize_android_touch(set_touch_volume);
+    initialize_android_touch(sdl::set_touch_volume);
     if(!lifecycle.Start())return 1;
 #endif
     if(!eagler::touch::Configure(config.touch_config.u8string().c_str()))return 1;
 #ifndef __ANDROID__
-    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+    eagler::audio::LauncherVolume::BindTouch<sdl::set_touch_volume>();
 #endif
     eagler::touch::SetReplayMode(config.playback());
 #endif
