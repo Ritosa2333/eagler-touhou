@@ -1006,7 +1006,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th155: Readonly<{
-        testOnly: true; importOnly: true;
+        testOnly: true; buildOptIn: true; importOnly: true;
         localLanguageOptions: readonly Readonly<{id:"ja";title:"日本語";pack:null}>[];
         number: "15.5"; title: "東方憑依華"; subtitle: "Antinomy of Common Flowers"; cardArtwork: "th155-card.svg";
         storage: Readonly<{saveRoot:"/savesth155";scoreFile:"score.dat";configFiles:readonly string[]}>;

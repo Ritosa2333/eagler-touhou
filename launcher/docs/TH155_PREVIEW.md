@@ -4,6 +4,8 @@
 
 ## 开发预览
 
+TH155 在独立仓库构建。主站产品目录设为 `buildOptIn: true`，默认构建不包含 TH155。下方预览服务显式加载已构建的 `managed` 目录，无需在主站工作区配置 TH155 源码路径。
+
 先按 TH155 工程的 th155_native/web/README.md 编译 WebGL 版并生成 layout.gz。用本工作树的 common/fonts 打包，旁边的 launcher/package/stored-zip.mjs 是共享 ZIP 读取器。下面的命令在已有两份工作树和已安装主站依赖时执行。开发预览只绑定本机。
 
 ~~~powershell

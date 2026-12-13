@@ -866,7 +866,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th155: Object.freeze({
-        testOnly: true, importOnly: true,
+        testOnly: true, buildOptIn: true, importOnly: true,
         localLanguageOptions: Object.freeze([Object.freeze({id:'ja',title:'日本語',pack:null})]),
         number: "15.5", title: "東方憑依華", subtitle: "Antinomy of Common Flowers", cardArtwork: "th155-card.svg",
         storage: Object.freeze({saveRoot:"/savesth155",scoreFile:"score.dat",configFiles:Object.freeze(["system.dat","config.ini"])}),
