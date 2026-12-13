@@ -3,7 +3,6 @@
 #include <eagler/thprac/PracticeInput.hpp>
 #include "../web/cpp/game/Types.hpp"
 #include <eagler/thprac/PracticeSpeed.hpp>
-#include "../web/cpp/game/PracticeCadence.hpp"
 #include <cassert>
 #include <iostream>
 #include <memory>
@@ -25,6 +24,6 @@ int main(){
  input.enable_fast_retry=true;input.begin_retry(0);assert(!input.fast_retry_count_down);input.begin_retry(1);assert(input.fast_retry_count_down==15);
  for(int i=15;i>0;i--){std::fill(std::begin(state),std::end(state),0);input.apply(state);assert(state[27]==128);assert(bool(state[82])==(i==1));input.gui_tick();}assert(!input.fast_retry_count_down);input.reset();assert(!input.is_auto_shooting&&!input.last_is_auto_shoot_key_down);
  eagler::thprac::PracticeSpeed speed;assert(speed.interval(false,false,false,false)==1./60.);assert(speed.interval(true,false,true,false)==1./15.);speed.fps=120;speed.fps_replay_fast=180;assert(speed.interval(true,true,false,false)==1./180.);speed.fps_debug_acc=1;assert(speed.interval(false,false,false,true)==1./180.);speed.fps_replay_fast=1260;assert(speed.interval(false,false,false,true)==1./9999.);
- PracticeCadence cadence;assert(cadence.advance(.1)==4);cadence.reset();cadence.period=1./120.;assert(cadence.advance(1./60.)==2);cadence.reset();cadence.period=1./15.;assert(cadence.advance(1./30.)==0);assert(cadence.advance(1./30.)==1);
+ eagler::thprac::PracticeCadence cadence;assert(cadence.advance(.1)==4);cadence.reset();cadence.period=1./120.;assert(cadence.advance(1./60.)==2);cadence.reset();cadence.period=1./15.;assert(cadence.advance(1./30.)==0);assert(cadence.advance(1./30.)==1);
  std::cout<<"Purple APS/CSV, input precedence/latch/retry, speed cadence passed\n";
 }
