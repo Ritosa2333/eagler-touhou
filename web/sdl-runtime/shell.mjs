@@ -585,7 +585,7 @@ const initialized=(async()=>{
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th10-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
- roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),bottomInset:38,clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(error)});
+ roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
