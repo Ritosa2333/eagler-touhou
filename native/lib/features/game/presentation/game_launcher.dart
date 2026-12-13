@@ -82,6 +82,7 @@ class GameLaunchService {
     required bool multiplayer,
     required bool Function() isActive,
     File? replayFile,
+    Future<bool> Function()? requestData,
     Map<String, Object>? roomStart,
     Future<TouchOptions?> Function(TouchOptions)? prepareTouch,
   }) async {
@@ -92,8 +93,17 @@ class GameLaunchService {
       language: options.values['language'] as String,
     );
     if (!isActive()) return null;
+    var data = await resources.installed(game.data);
+    if (!isActive()) return null;
+    if (data == null &&
+        game.data != null &&
+        game.settings.runtime(multiplayer) != null &&
+        requestData != null) {
+      if (!await requestData() || !isActive()) return null;
+      data = await resources.installed(game.data);
+      if (data == null || !isActive()) return null;
+    }
     final userData = await workspace?.directory();
-    final data = await resources.installed(game.data);
     if (!isActive()) return null;
     final keyboard = await preferences.keyboard.load(game);
     final gamepad = await preferences.gamepad.load(game.id);

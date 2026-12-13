@@ -237,13 +237,13 @@ class _GameDetailState extends State<GameDetail> {
   String get _settingsPath =>
       '${gamePath(widget.game.id, multiplayer: widget.multiplayer)}/settings';
 
-  Future<void> _import() async {
+  Future<bool> _import({bool forLaunch = false}) async {
     final data = widget.game.data;
-    if (_openingImport || data == null) return;
+    if (_openingImport || data == null) return false;
     _openingImport = true;
     try {
-      final existing = await widget.resources.installed(data);
-      if (!mounted) return;
+      final existing = forLaunch ? null : await widget.resources.installed(data);
+      if (!mounted) return false;
       final imported = await showDialog<bool>(
         context: context,
         animationStyle: LauncherControl.overlayMotion(context),
@@ -254,17 +254,19 @@ class _GameDetailState extends State<GameDetail> {
           installed: existing != null,
         ),
       );
-      if (imported == true && mounted) {
+      if (!forLaunch && imported == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.strings.resourcesImported)),
         );
       }
+      return imported == true;
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.strings.resourceFolderError)),
         );
       }
+      return false;
     } finally {
       _openingImport = false;
     }
@@ -278,6 +280,7 @@ class _GameDetailState extends State<GameDetail> {
         widget.game,
         multiplayer: widget.multiplayer,
         isActive: () => mounted,
+        requestData: () => _import(forLaunch: true),
       );
       if (!mounted) return;
       if (result == GameLaunchStatus.nativeRuntimeUnavailable) {

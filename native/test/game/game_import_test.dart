@@ -15,6 +15,8 @@ import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/features/game/presentation/game_detail.dart';
 import 'package:touhouonline/features/game/data/game_file_picker.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/features/game/presentation/game_import_dialog.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
@@ -54,13 +56,16 @@ void main() {
   final scratch = Platform.environment['TOUHOU_CAPTURE_SCRATCH'];
   final captures = Platform.environment['TOUHOU_PACKAGE_CAPTURE'];
   late Game th06;
+  late Game th11;
   final manifestPath = Platform.environment['TOUHOU_PACKAGE_MANIFEST'];
   var fallback = (
     address: Uri.https('download.example', '/touhou/release-package'),
     hint: 'fixture',
   );
   setUpAll(() async {
-    th06 = (await Game.load()).singleWhere((game) => game.id == 'th06');
+    final games = await Game.load();
+    th06 = games.singleWhere((game) => game.id == 'th06');
+    th11 = games.singleWhere((game) => game.id == 'th11');
     if (manifestPath != null) {
       final manifest =
           jsonDecode(await File(manifestPath).readAsString()) as Map;
@@ -78,6 +83,87 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
   });
+  test(
+    'first launch reads the imported archive and the next skips import',
+    () async {
+      final root = await Directory.systemTemp.createTemp('launch-import-');
+      addTearDown(() => root.delete(recursive: true));
+      final rows = jsonDecode(
+        await rootBundle.loadString('assets/game_catalog.json'),
+      ) as List;
+      final row = rows.singleWhere(
+        (item) => item['id'] == 'th11',
+      ) as Map<String, dynamic>;
+      final bytes = utf8.encode('archive fixture');
+      final game = Game.fromJson({
+        ...row,
+        'data': {
+          'name': 'th11.dat',
+          'bytes': bytes.length,
+          'sha256': sha256.convert(bytes).toString(),
+        },
+      });
+      final resources = GameResources(appDirectory: () async => root);
+      final runtime = launcher.RecordingGameLauncher(
+        status: GameLaunchStatus.started,
+      );
+      final service = GameLaunchService(
+        runtime,
+        GamePreferenceStore(KeyValueStore()),
+        resources,
+        GameUserFiles(appDirectory: () async => root),
+      );
+      var prompts = 0;
+      for (var i = 0; i < 2; i++) {
+        final result = await service.start(
+          game,
+          multiplayer: false,
+          isActive: () => true,
+          requestData: () async {
+            prompts++;
+            await resources.importData(game, (
+              name: 'th11.dat',
+              length: () async => bytes.length,
+              read: () => Stream.value(bytes),
+            ), progress: (_) {});
+            return true;
+          },
+        );
+        expect(result, GameLaunchStatus.started);
+        expect(await File(runtime.data!).readAsBytes(), bytes);
+      }
+      expect(prompts, 1);
+    },
+  );
+
+  testWidgets(
+    'Start opens import for a missing native archive and can cancel',
+    (tester) async {
+      final game = th11;
+      final runtime = launcher.RecordingGameLauncher();
+      await tester.pumpWidget(
+        launcher.fixture(
+          games: [game],
+          launcher: runtime,
+          gameResources: _ObservedResources(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(GameArtwork).last);
+      await tester.pumpAndSettle();
+      final strings = tester.element(find.byType(GameDetail)).strings;
+      await tester.tap(find.text(strings.startGame));
+      await tester.pumpAndSettle();
+      expect(find.byType(GameDataImportDialog), findsOneWidget);
+      expect(find.textContaining('th11.dat'), findsOneWidget);
+      expect(find.text(strings.runtimeUnavailable), findsNothing);
+      Navigator.of(tester.element(find.byType(GameDataImportDialog))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text(strings.startGame), findsOneWidget);
+      expect(runtime.lastOptions, isNull);
+    },
+  );
+
   for (final (device, size, language) in [
     ('mobile-narrow', const Size(320, 640), LauncherLanguage.english),
     ('mobile', const Size(390, 844), LauncherLanguage.japanese),
