@@ -961,6 +961,54 @@ void CBossStage6::DrawPostLaserForeground()
 	}
 }
 
+void CBossStage6::DrawCheckerGradient(const unsigned char* palette)
+{
+	constexpr int cell = 32, period = 2 * cell;
+	const int x = m_pStage->m_playAreaUpperLeftX, y = m_pStage->m_playAreaUpperLeftY;
+	glPushAttrib(GL_ALL_ATTRIB_BITS);
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_BLEND);
+	const auto& game = *CGame::s_pCurGame;
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	gluOrtho2D(0, game.m_windowWidth, game.m_windowHeight, 0);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(x, game.m_windowHeight - y - H, W, H);
+	// At the 60 -> 0 wrap the preceding position is four pixels below.
+	auto scroll = web::graphics::Track(&m_checkerDrawOffset, 0, -m_checkerDrawOffset * P, false);
+	if (scroll.y0 < -period / 2) scroll.y0 += period;
+	web::graphics::Motion layer(scroll);
+
+	// Shade each intact cell before clipping. The black squares stay untouched.
+	const auto shade = [&](float intensity) {
+		const float scale = intensity / 255.f;
+		glColor3f(palette[0] * scale, palette[1] * scale, palette[2] * scale);
+	};
+	glBegin(GL_QUADS);
+	for (int row = -1; row * cell - m_checkerDrawOffset < H; ++row) {
+		const int top = y + row * cell - m_checkerDrawOffset;
+		for (int col = (row + 1) & 1; col * cell < W; col += 2) {
+			const int left = x + col * cell;
+			shade(1.25f);
+			glVertex2f(left, top);
+			glVertex2f(left + cell, top);
+			shade(.75f);
+			glVertex2f(left + cell, top + cell);
+			glVertex2f(left, top + cell);
+		}
+	}
+	glEnd();
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glPopAttrib();
+}
+
 void CBossStage6::DrawBackground()
 {
 	if (m_drawBombTiles) {
@@ -972,7 +1020,9 @@ void CBossStage6::DrawBackground()
 	const auto* blue = palette + 3;
 	const bool checker = m_backgroundPhase >= 1 && m_backgroundPhase < 0xfe && (m_backgroundPhase != 1 || m_backgroundFrame >= 32);
 	res.ClearPlayArea(blue[0] / 255.f, blue[1] / 255.f, blue[2] / 255.f);
-	if (checker) {
+	if (checker && CGame::GVar().m_options.smoothMotion) {
+		DrawCheckerGradient(palette);
+	} else if (checker) {
 		for (int row = 0; row * 32 - m_checkerDrawOffset < H; ++row) {
 			const int y = std::max(0, row * 32 - m_checkerDrawOffset);
 			const int bottom = std::min(H, (row + 1) * 32 - m_checkerDrawOffset);

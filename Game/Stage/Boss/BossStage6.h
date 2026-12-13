@@ -38,6 +38,7 @@ class CBossStage6 : public CBoss
 	bool m_drawBombTiles = false;
 	int m_bgState = 0, m_bgClock = 0, m_bgPattern = 120, m_bgSpeed = 16, m_checkerOffset = 0;
 	int m_checkerDrawOffset = 0; // Pre-update checker position for DrawBackground.
+	void DrawCheckerGradient(const unsigned char* palette);
 	int m_bgDrawColor = 8;
 	int m_bgRed = 0, m_bgGreen = 0, m_bgBlue = 0;
 	bool m_bgRespawn = false, m_bgFinalBlue = false;
