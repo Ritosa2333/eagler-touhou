@@ -5,7 +5,7 @@
 
 namespace th5w {
 namespace {
-enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, Quit, MainCount };
+enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, About, Quit, MainCount };
 enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
                  Hitboxes, Smooth, Effects, Aspect, MusicVolume, EffectVolume, Reset, LeaveOptions };
 struct OptionPage {
@@ -23,9 +23,9 @@ const OptionPage Pages[] = {
 };
 int OptionY(int row, OptionRow item)
 {
-    if (item == Reset) return 340;
-    if (item == LeaveOptions) return 360;
-    return 216 + row * 20;
+    if (item == Reset) return 298;
+    if (item == LeaveOptions) return 318;
+    return 168 + row * 20;
 }
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
@@ -58,7 +58,7 @@ static constexpr const char* MenuDescriptions[] = {
     "\x83\x51\x81\x5b\x83\x80\x82\xf0\x8a\x4a\x8e\x6e\x82\xb5\x82\xdc\x82\xb7\x81\x69\x83\x6e\x81\x5b\x83\x68\x81\x6a",
     "\x83\x51\x81\x5b\x83\x80\x82\xf0\x8a\x4a\x8e\x6e\x82\xb5\x82\xdc\x82\xb7\x81\x69\x83\x8b\x83\x69\x83\x65\x83\x42\x83\x62\x83\x4e\x81\x6a",
 };
-constexpr int MainY(int row) { return 224 + 20 * row; }
+constexpr int MainY(int row) { return 156 + 20 * row; }
 
 struct Strip { int cel, left, width; };
 C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_list<Strip> strips)
@@ -73,6 +73,18 @@ C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_li
     for (auto strip : strips) x += strip.width + 1;
     x = (width - (x - 1)) / 2;
     for (auto strip : strips) {
+        // SFT2 has no capital A. Use the same single-pixel stroke and cap height.
+        if (strip.cel == -1) {
+            for (int y = 1; y <= 14; ++y) {
+                const int edge = (14-y)*5/13;
+                auto* line = pixels + ((15-y)*width+x)*4;
+                std::memset(line+edge*4,255,4);
+                std::memset(line+(10-edge)*4,255,4);
+                if (y==10) std::memset(line+4,255,9*4);
+            }
+            x += strip.width + 1;
+            continue;
+        }
         labels.ExtractImage(source, strip.cel, white.data());
         for (int y = 0; y < height; ++y)
             std::memcpy(pixels + (y * width + x) * 4,
@@ -93,6 +105,7 @@ void Cycle(int& value, int delta, int first, int last)
 
 CTitleScreen::~CTitleScreen()
 {
+    if (m_aboutArt) m_aboutArt->Destroy();
     if (m_background) m_background->Destroy();
 }
 
@@ -160,6 +173,9 @@ void CTitleScreen::LoadTitle(bool animate)
     m_menuSprites.AddImage(MenuLabel(sheet, white, { // Replay: Rank, HiScore, Option, Player
         {6, 29, 11}, {2, 71, 9}, {4, 36, 9}, {7, 34, 21}
     }));
+    m_menuSprites.AddImage(MenuLabel(sheet, white, { // About: Bomb, Quit
+        {-1, 0, 11}, {8, 61, 9}, {8, 39, 9}, {5, 45, 9}, {5, 57, 6}
+    }));
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_cursors, &dat, cursors, m_palette.data());
 }
 
@@ -210,7 +226,7 @@ int CTitleScreen::Step()
         return 0;
     }
     // OP resumes at the loop tail only if character selection returns.
-    const bool mainMenu = !m_optionMenu;
+    const bool mainMenu = !m_optionMenu && !m_about;
     const bool tab = CGame::s_pCurGame->m_input.GetKeyState(DIK_TAB) != 0;
     if (m_optionMenu && tab && !m_lastTab) TurnPage(1);
     else ParseMenuKey(pressed);
@@ -221,7 +237,7 @@ int CTitleScreen::Step()
         m_quitCode = TITLESCREEN_END_DEMO;
         return 0;
     }
-    if (held) m_idleFrame = 0;
+    if (held || m_about) m_idleFrame = 0;
     else if (m_idleFrame < 640) ++m_idleFrame;
     ++CGame::GVar().m_titleRandSeed;
     return 0;
@@ -233,6 +249,10 @@ void CTitleScreen::Draw()
     glClear(GL_COLOR_BUFFER_BIT);
     if (m_sliding) {
         m_tama.Draw();
+        return;
+    }
+    if (m_about) {
+        DrawAbout();
         return;
     }
     if (m_background) {
@@ -291,19 +311,53 @@ void CTitleScreen::DrawDescription(const char* text)
 void CTitleScreen::DrawMainMenu()
 {
     // SFT2.CD2 and MenuDescriptions use the original six-row ordering.
-    constexpr int originalRow[MainCount] = {0, 1, -2, -1, 2, 3, 4, 5};
+    constexpr int originalRow[MainCount] = {0, 1, -3, -2, 2, 3, 4, -1, 5};
     for (int row = 0; row < MainCount; ++row) {
         const int color = !MainEnabled(row) ? Locked : row == m_mainCursor ? Active : Inactive;
         const int slot = originalRow[row] < 0 ? m_menuSprites.NImage() + originalRow[row] : 10 + originalRow[row];
         DrawLabel(slot, 272, MainY(row), color);
     }
     DrawCursors(256, 352, MainY(m_mainCursor));
-    if (m_mainCursor == Practice)
+    if (m_mainCursor == About) {
+        const auto* text=locale::Text(u8"\u5173\u4e8e\u672c\u4f5c");
+        locale::Print(text,624-locale::Pixels(text),op::ScreenY(384),1,1,1,2);
+    } else if (m_mainCursor == Practice)
         DrawDescription("\x97\xfb\x8f\x4b\x83\x82\x81\x5b\x83\x68"); // Practice mode
     else if (m_mainCursor == Replay)
         DrawDescription("\x83\x8a\x83\x76\x83\x8c\x83\x43\x82\xf0\x8d\xc4\x90\xb6\x82\xb5\x82\xdc\x82\xb7");
     else
         DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : originalRow[m_mainCursor]]);
+}
+
+void CTitleScreen::DrawAbout()
+{
+    const int top=op::ScreenY(0);
+    CCommonFunctionGraphic::DrawRectangle(0,top,639,top+399,.086f,.059f,.125f);
+    if (m_aboutArt) {
+        // The top left quarter of ED04.PI is a complete 320x200 portrait.
+        glPushAttrib(GL_SCISSOR_BIT | GL_ENABLE_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(304,CGame::s_pCurGame->m_windowHeight-top-300,320,200);
+        m_aboutArt->Draw(304,top+100);
+        glPopAttrib();
+    }
+    const auto line=[&](int y,const char* text,bool bright=false) {
+        locale::Print(locale::Text(text),24,top+y,bright?1.f:.87f,bright?1.f:.79f,bright?1.f:.92f);
+    };
+    locale::Print("ABOUT",24,top+32,1,1,0,2);
+    line(64,u8"\u8fd9\u662f\u4e1c\u65b9 Project \u7684\u975e\u5b98\u65b9\u4e8c\u6b21\u521b\u4f5c\u3002",true);
+    line(90,u8"\u539f\u4f5c\uff1aZUN",true);
+    line(108,u8"\u00a9 ZUN / \u4e0a\u6d77\u7231\u4e3d\u4e1d\u5e7b\u4e50\u56e2");
+    line(136,u8"\u8bf7\u4f7f\u7528\u5408\u6cd5\u53d6\u5f97\u7684\u539f\u4f5c\u3002");
+    line(154,u8"\u672a\u7ecf\u6388\u6743\uff0c\u8bf7\u52ff\u8f6c\u8f7d");
+    line(172,u8"\u6216\u518d\u5206\u53d1\u539f\u4f5c\u8d44\u6e90\u3002");
+    line(200,"the-hereafter",true);
+    line(218,u8"\u57fa\u4e8e ReC98 \u7684\u7814\u7a76\u5b9e\u73b0\u79fb\u690d");
+    line(244,"IxinorTyan",true);
+    line(262,u8"\u67e5\u9519\u53ca\u4f18\u5316");
+    line(292,u8"\u611f\u8c22\u6e38\u73a9\uff01",true);
+    line(310,u8"\u4e5f\u8c22\u8c22\u4f60\u770b\u5230\u8fd9\u91cc\u3002");
+    line(352,u8"Esc\uff1a\u8fd4\u56de");
 }
 
 void CTitleScreen::TurnPage(int delta)
@@ -345,7 +399,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             locale::Select(o.language);
             break;
         case 1:
-            o.playerPoint = o.smoothMotion = o.reduceFlashes = false;
+            o.playerPoint = o.smoothMotion = o.reduceFlashes = true;
             o.hitboxes = ExtraOptions::HitboxesOff;
             o.aspect = 0;
             o.ApplyAspect();
@@ -385,18 +439,24 @@ void CTitleScreen::DrawOptionMenu()
         const int color = selected ? Active : Inactive;
         const int y = OptionY(row, item);
         int description = -1;
-        bool centered = false;
+        bool centered = item==PageTitle;
         const auto localized = [&](const std::string& text, int center) {
             const auto* rgb=m_palette.data()+color*3;
             locale::Print(text,center-locale::Pixels(text)/2,op::ScreenY(y),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
         };
         const auto setting = [&](const char* label, const std::string& value) {
-            localized(label,272);
-            localized(value,368);
+            const auto* rgb=m_palette.data()+color*3;
+            if (o.language==ExtraOptions::English || o.language==ExtraOptions::Japanese) {
+                locale::PrintSmall(label,262,op::ScreenY(y+2),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+                locale::PrintSmall(value,382-locale::Pixels(value)*3/4,op::ScreenY(y+2),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+            } else {
+                localized(label,262+locale::Pixels(label)/2);
+                localized(value,382-locale::Pixels(value)/2);
+            }
         };
         switch (item) {
         case PageTitle:
-            localized(std::string("<  ")+Text(page.name)+"  >",320);
+            localized(std::string("< ")+Text(page.name)+" >",320);
             break;
         case Rank: setting(Text(u8"\u96be\u5ea6"),ranks[g.m_initDifficulty]); description=6+g.m_initDifficulty; break;
         case Lives: setting(Text(u8"\u6b8b\u673a"),std::to_string(g.m_nInitLife)); description=10; break;
@@ -431,13 +491,13 @@ void CTitleScreen::DrawOptionMenu()
             break;
         }
         if (selected) {
-            DrawCursors(centered ? 256 : 224, centered ? 352 : 384, y);
+            DrawCursors(centered ? 256 : 250, centered ? 352 : 362, y);
             if (description >= 0) DrawDescription(MenuDescriptions[description]);
         }
     }
     if (practice::UIReady() && !practice::panel::blocked && !practice::AdvancedOpen()) {
         using namespace practice::panel;
-        regions.push_back({216, 0, 208, 480});
+        regions.push_back({250, 0, 144, 480});
         if (!ImGui::IsMouseClicked(0)) return;
         const auto mouse = ImGui::GetIO().MousePos;
 #if defined(__EMSCRIPTEN__)
@@ -446,7 +506,7 @@ void CTitleScreen::DrawOptionMenu()
         const int y = int(mouse.y) - 40;
 #endif
         for (int row = 0; row < int(page.rows.size()); ++row) {
-            if (Bounds{216, OptionY(row, page.rows[row]) - 2, 208, 20}.contains(mouse.x, float(y))) {
+            if (Bounds{250, OptionY(row, page.rows[row]) - 2, 144, 20}.contains(mouse.x, float(y))) {
                 m_optionCursor = row;
                 ChangeOption(mouse.x < 320 ? -1 : 1, true);
                 break;
@@ -459,6 +519,13 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
 {
     auto& g = CGame::GVar();
     const bool confirm = op::Confirm(key);
+    if (m_about) {
+        if (confirm || op::Cancel(key) || op::Input::XKey(key)) {
+            m_about=false;
+            op::Sound(1);
+        }
+        return;
+    }
     if (!m_optionMenu) {
         if (m_rPressed) {
             op::Sound(11);
@@ -491,6 +558,15 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
             case HighScore: m_quitCode = TITLESCREEN_END_VIEW_HIGHSCORE; break;
             case MusicRoom: m_quitCode = TITLESCREEN_END_MUSIC_ROOM; break;
             case Option: m_optionMenu = true; m_optionPage = 0; m_optionCursor = 1; break;
+            case About:
+                if (!m_aboutArt) {
+                    op::IndexedPI art;
+                    op::Palette palette{};
+                    if (art.Load(CGame::s_pCurGame->m_th5Dat1,"ED04.PI",palette))
+                        m_aboutArt=art.Image(palette);
+                }
+                m_about=true;
+                break;
             case Quit: m_quitCode = TITLESCREEN_END_QUIT_GAME; break;
             }
             return;

@@ -12,11 +12,11 @@ namespace th5w{
 struct ExtraOptions {
 	enum Language { Japanese, English, SimplifiedChinese, TraditionalChinese, LanguageCount };
 	int language = Japanese;
-	bool playerPoint = false;
+	bool playerPoint = true;
 	enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
 	int hitboxes = HitboxesOff;
-	bool smoothMotion = false;
-	bool reduceFlashes = false;
+	bool smoothMotion = true;
+	bool reduceFlashes = true;
 	int musicVolume = 100;
 	int effectVolume = 100;
 	int aspect = 0;

@@ -19,6 +19,8 @@ class CTitleScreen : public CScheme {
     op::IndexedPI m_title;
     op::Palette m_palette{};
     C2DImage* m_background = nullptr;
+    C2DImage* m_aboutArt = nullptr;
+    bool m_about = false;
     C2DImageArray m_menuSprites;
     C2DImageArray m_cursors;
     int m_mainCursor = 0, m_optionCursor = 0;
@@ -34,6 +36,7 @@ class CTitleScreen : public CScheme {
 
     void LoadTitle(bool animate);
     void DrawMainMenu();
+    void DrawAbout();
     void DrawOptionMenu();
     void ChangeOption(int delta, bool confirm);
     void TurnPage(int delta);

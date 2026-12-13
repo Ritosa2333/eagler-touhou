@@ -1,5 +1,77 @@
 [
   [
+    "关于本作",
+    "About this project",
+    "この作品について",
+    "關於本作"
+  ],
+  [
+    "这是东方 Project 的非官方二次创作。",
+    "An unofficial Touhou fan project.",
+    "東方Projectの非公式二次創作です。",
+    "這是東方 Project 的非官方二次創作。"
+  ],
+  [
+    "原作：ZUN",
+    "Original game by ZUN",
+    "原作：ZUN",
+    "原作：ZUN"
+  ],
+  [
+    "© ZUN / 上海爱丽丝幻乐团",
+    "© ZUN / Team Shanghai Alice",
+    "© ZUN / 上海アリス幻樂団",
+    "© ZUN / 上海愛麗絲幻樂團"
+  ],
+  [
+    "请使用合法取得的原作。",
+    "Please use a legally obtained",
+    "原作は正規に入手したものを",
+    "請使用合法取得的原作。"
+  ],
+  [
+    "未经授权，请勿转载",
+    "copy. Do not redistribute game",
+    "ご使用ください。原作素材の",
+    "未經授權，請勿轉載"
+  ],
+  [
+    "或再分发原作资源。",
+    "assets without permission.",
+    "無断転載・再配布はご遠慮ください。",
+    "或再散布原作資源。"
+  ],
+  [
+    "基于 ReC98 的研究实现移植",
+    "Port based on ReC98 research",
+    "ReC98の解析に基づく移植",
+    "基於 ReC98 的研究實作移植"
+  ],
+  [
+    "查错及优化",
+    "Debugging and optimization",
+    "不具合調査・最適化",
+    "查錯及最佳化"
+  ],
+  [
+    "感谢游玩！",
+    "Thank you for playing!",
+    "プレイありがとう！",
+    "感謝遊玩！"
+  ],
+  [
+    "也谢谢你看到这里。",
+    "Thanks for stopping by.",
+    "ここまで見てくれてありがとう。",
+    "也謝謝你看到這裡。"
+  ],
+  [
+    "Esc：返回",
+    "Esc: Back",
+    "Esc：戻る",
+    "Esc：返回"
+  ],
+  [
     "下次消弹",
     "Next clear",
     "次の弾消し",
