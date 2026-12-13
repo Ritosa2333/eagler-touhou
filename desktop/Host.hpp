@@ -13,7 +13,6 @@ struct State {
 };
 struct FrameTiming {
     std::uint64_t update_draw = 0, present = 0, audio = 0;
-    bool presented = false;
 };
 
 bool frame(bool benchmark, FrameTiming* timing);
