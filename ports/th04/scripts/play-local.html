@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TH04</title>
+<style>
+html, body { margin:0; overflow:hidden; background:black }
+canvas {
+    position:fixed; inset:0; margin:auto;
+    width:min(100vw, 160dvh); height:auto; aspect-ratio:8/5;
+    outline:none; image-rendering:pixelated; touch-action:none;
+}
+canvas[data-aspect=classic] { width:min(100vw, 133.333333dvh); aspect-ratio:4/3; }
+canvas[data-aspect=wide] { width:min(100vw, 177.777778dvh); aspect-ratio:16/9; }
+canvas[data-aspect=fill] { width:100vw; height:100dvh; }
+</style>
+<canvas id="canvas" width="640" height="400" tabindex="0"></canvas>
+<script type="module">
+import factory from './th04.mjs';
+import {createAudio, hasAkyu} from './audio.mjs';
+import {createStore} from './storage.mjs';
+import {installAssets, REQUIRED} from './data.mjs';
+import {bindInput, configurePractice, localPlayers} from './input.mjs';
+import {startClock} from './clock.mjs';
+import {fontCells} from './font-cells.mjs';
+
+const canvas = document.querySelector('canvas');
+const focus = () => canvas.focus({preventScroll:true});
+window.addEventListener('focus', focus);
+window.addEventListener('keydown', focus, true);
+window.addEventListener('pointerdown', focus);
+focus();
+
+// The engine loads the bank and starts music before Chrome allows audio.
+let audio;
+const pending = [];
+const sound = {measure: () => audio?.measure() ?? -1, akyuAvailable:await hasAkyu()};
+for (const method of ['bank','song','action','select','sound','focus']) {
+    sound[method] = (...args) => {
+        if (audio) return audio[method](...args);
+        pending.push([method, args]);
+    };
+}
+async function unlock() {
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('pointerdown', unlock);
+    audio = await createAudio();
+    for (const [method,args] of pending) audio[method](...args);
+    pending.length = 0;
+}
+window.addEventListener('keydown', unlock);
+window.addEventListener('pointerdown', unlock);
+
+const names = await (await fetch('/local/fonts')).json();
+const fontFiles = Promise.all(names.map(async name => [name, await fetch('/local' + name)]));
+const m = await factory({canvas, eaglerAudio:sound, eaglerError:console.error});
+const fonts = new Map(await fontFiles);
+m.eaglerFontCells = await fontCells(fonts);
+m._th04_local_players(localPlayers);
+const store = createStore(m,localPlayers);
+await store.initialize();
+installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
+    const response = await fetch('/local/' + i);
+    if (!response.ok) throw Error(name);
+    return [name, new Uint8Array(await response.arrayBuffer())];
+}))));
+configurePractice(m);
+if (!m._th05_initialize()) throw Error('TH04 initialization failed');
+bindInput(m, canvas);
+canvas.focus();
+if (new URLSearchParams(location.search).has('debug')) window.th04 = {m, get audio(){ return audio; }};
+function save() {
+    m._th05_save();
+    return store.sync();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+startClock(m, () => store.sync(), console.error, async () => {
+    await save();
+    location.reload();
+});
+</script>
