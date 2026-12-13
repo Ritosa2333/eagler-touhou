@@ -3,7 +3,7 @@
 
 namespace th5w {
 namespace {
-enum MainRow { MainGame, Extra, Practice, HighScore, MusicRoom, Option, Quit, MainCount };
+enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, Quit, MainCount };
 enum OptionRow { Rank, Lives, Bombs, BGM, SE, Speed, Reset, LeaveOptions, OptionCount };
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
@@ -39,18 +39,10 @@ static constexpr const char* MenuDescriptions[] = {
 constexpr int MainY(int row) { return 224 + 20 * row; }
 constexpr int OptionY(int row) { return row == LeaveOptions ? 340 : 224 + 16 * row; }
 
-C2DImage* PracticeLabel(CCD2CDGFile& labels, op::Palette& white)
+struct Strip { int cel, left, width; };
+C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_list<Strip> strips)
 {
     // SFT2.CD2 stores complete 96x16 words. Use its original letter spacing.
-    struct Strip { int cel, left, width; };
-    constexpr Strip strips[] = {
-        {7, 23, 11}, // P from Player
-        {2, 62, 8},  // r from HiScore
-        {7, 37, 9},  // a from Player
-        {2, 42, 9},  // c from HiScore
-        {14, 59, 18}, // tic from Lunatic
-        {2, 71, 9},  // e from HiScore
-    };
     constexpr int width = 96, height = 16;
     auto* image = C2DImage::Create2DImage(width, height);
     unsigned char source[width * height * 4];
@@ -96,6 +88,7 @@ void CTitleScreen::Initialize(bool bRollTama, int cursorInitialPos, bool bSwitch
     switch (cursorInitialPos) {
     case 1: m_mainCursor = Extra; break;
     case 2: m_mainCursor = Practice; break;
+    case 3: m_mainCursor = Replay; break;
     case 4: m_mainCursor = HighScore; break;
     case 5: m_mainCursor = MainGame; break; // TH04 returns here after Music Room.
     default: m_mainCursor = MainGame; break;
@@ -140,7 +133,12 @@ void CTitleScreen::LoadTitle(bool animate)
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_menuSprites, &dat, labels, white.data());
     const int index = dat.GetChildFileIndex(labels);
     CCD2CDGFile sheet(dat.GetChildFileContentPointer(index), dat.GetChildFileLength(index));
-    m_menuSprites.AddImage(PracticeLabel(sheet, white));
+    m_menuSprites.AddImage(MenuLabel(sheet, white, { // Practice
+        {7, 23, 11}, {2, 62, 8}, {7, 37, 9}, {2, 42, 9}, {14, 59, 18}, {2, 71, 9}
+    }));
+    m_menuSprites.AddImage(MenuLabel(sheet, white, { // Replay: Rank, HiScore, Option, Player
+        {6, 29, 11}, {2, 71, 9}, {4, 36, 9}, {7, 34, 21}
+    }));
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_cursors, &dat, cursors, m_palette.data());
 }
 
@@ -265,15 +263,17 @@ void CTitleScreen::DrawDescription(const char* text)
 void CTitleScreen::DrawMainMenu()
 {
     // SFT2.CD2 and MenuDescriptions use the original six-row ordering.
-    constexpr int originalRow[MainCount] = {0, 1, -1, 2, 3, 4, 5};
+    constexpr int originalRow[MainCount] = {0, 1, -2, -1, 2, 3, 4, 5};
     for (int row = 0; row < MainCount; ++row) {
         const int color = !MainEnabled(row) ? Locked : row == m_mainCursor ? Active : Inactive;
-        const int slot = row == Practice ? m_menuSprites.NImage() - 1 : 10 + originalRow[row];
+        const int slot = originalRow[row] < 0 ? m_menuSprites.NImage() + originalRow[row] : 10 + originalRow[row];
         DrawLabel(slot, 272, MainY(row), color);
     }
     DrawCursors(256, 352, MainY(m_mainCursor));
     if (m_mainCursor == Practice)
         DrawDescription("\x97\xfb\x8f\x4b\x83\x82\x81\x5b\x83\x68"); // Practice mode
+    else if (m_mainCursor == Replay)
+        DrawDescription("\x83\x8a\x83\x76\x83\x8c\x83\x43\x82\xf0\x8d\xc4\x90\xb6\x82\xb5\x82\xdc\x82\xb7");
     else
         DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : originalRow[m_mainCursor]]);
 }
@@ -338,6 +338,7 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
                 m_quitCode = g.m_bPracticeMode ? TITLESCREEN_END_START_PRACTICE :
                     m_mainCursor == Extra ? TITLESCREEN_END_START_EXTRA : TITLESCREEN_END_START_GAME;
                 break;
+            case Replay: m_quitCode = TITLESCREEN_END_CHOOSE_REPLAY; break;
             case HighScore: m_quitCode = TITLESCREEN_END_VIEW_HIGHSCORE; break;
             case MusicRoom: m_quitCode = TITLESCREEN_END_MUSIC_ROOM; break;
             case Option: m_optionMenu = true; m_optionCursor = Rank; break;

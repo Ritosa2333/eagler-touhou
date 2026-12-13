@@ -15,21 +15,37 @@ class CSelectReplayScreen : public CScheme
 friend struct PracticeTests;
 protected:
 	bool m_bLoadMode;
-	int m_curFrame;
 	unsigned short m_lastKeyState,m_curKeyState;
 
 protected:
-	int m_nFilePerPage;
-	int m_nPage;
+	static constexpr int m_nFilePerPage=10;
+	static constexpr int m_nPage=100/m_nFilePerPage;
 	int m_curPage;
 	int m_curCursorPos;
-	int m_curCursorColPos;
 	int m_listUpperLeftX;
 	int m_listUpperLeftY;
-	bool m_bCurPageRepFileExist[50];
-	REPLAY_BRIEF_INFO m_repInfo[50];
+	bool m_bCurPageRepFileExist[m_nFilePerPage];
+	REPLAY_BRIEF_INFO m_repInfo[m_nFilePerPage];
 
-	th5w::C2DImageArray m_shineArray;
+	struct Entry {
+		std::string path, name, date, style, difficulty;
+		unsigned int time;
+		struct Segment { int stage, score; };
+		std::vector<Segment> stages;
+	};
+	struct Column {
+		std::vector<Entry> entries;
+		int cursor=0;
+	};
+	Column m_columns[3];
+	int m_column=0;
+	int m_segment=-1;
+	void ReadCatalog();
+	void StepBrowser();
+	void DrawBrowser();
+	void ChooseReplay();
+	void Back();
+
 	C2DImage *m_pBGImage;
 
 	bool m_bEnterNameMode;
