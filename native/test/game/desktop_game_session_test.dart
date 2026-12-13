@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 void main() {
@@ -141,6 +142,39 @@ void main() {
         '--launcher-room',
       ]),
     );
+  });
+
+  test('Music choices resolve to the supported launch flags', () {
+    for (final (id, stored, resolved, flag) in [
+      ('th10', 'ogg-full', 'ogg-full', '--ogg-full'),
+      ('th12', 'ogg-full', 'ogg-full', '--full-music'),
+      ('th12', 'ogg-stream', 'ogg-stream', null),
+      ('th12', 'none', 'none', '--no-music'),
+      ('th15', 'ogg-full', 'ogg-stream', null),
+    ]) {
+      final title = game(id);
+      final modes = GamePreferences.musicModes(title, multiplayer: false);
+      expect(modes.contains(stored), stored == resolved, reason: id);
+      final settings = GamePreferences.resolve(
+        title,
+        multiplayer: false,
+        stored: {'music': stored},
+      );
+      expect(settings.values['music'], resolved, reason: id);
+      final args = desktopGameArguments(
+        title.settings.runtime(false)!,
+        settings.values,
+        locale: 'en',
+        archive: 'data.dat',
+        save: 'saved',
+        content: 'bin',
+        replay: null,
+        room: false,
+      );
+      const musicFlags = {'--ogg-full', '--full-music', '--no-music'};
+      final expected = [if (flag != null) flag];
+      expect(args.where(musicFlags.contains), expected, reason: id);
+    }
   });
 
   test('th12 and th15 use their own replay and presentation options', () {

@@ -101,7 +101,9 @@ class GamePreferences {
   static List<String> musicModes(Game game, {required bool multiplayer}) {
     final settings = game.settings;
     final flags = settings.runtime(multiplayer)?.flags;
-    if (flags == null || flags.contains('oggFull')) {
+    if (flags == null ||
+        flags.contains('oggFull') ||
+        flags.contains('fullMusic')) {
       return settings.music;
     }
     return settings.music.where((mode) => mode != 'ogg-full').toList();
