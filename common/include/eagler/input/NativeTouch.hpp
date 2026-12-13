@@ -22,7 +22,7 @@ bool Configure(const char* path, GameControls game = {});
 bool Configured();
 bool Healthy();
 bool GetVolumes(int& music,int& effects);
-void SetVolumes(int music,int effects);
+void SetVolumes(int music,int effects,bool notify=true);
 void SetReplayMode(bool replay);
 bool SetGameState(bool replayRules, bool practice, bool practiceOpen);
 void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*preview)(int music,int effects),void (*rotate)());

@@ -458,12 +458,12 @@ bool GetVolumes(int& music,int& effects){
     effects=state.panels.effects;
     return true;
 }
-void SetVolumes(int music,int effects){
+void SetVolumes(int music,int effects,bool notify){
     if(!state.configured||(state.panels.music==music&&state.panels.effects==effects))return;
     state.panels.Cancel();
     state.panels.music=music;
     state.panels.effects=effects;
-    if(state.preferences)state.preferences(music,effects,state.autoFire);
+    if(notify&&state.preferences)state.preferences(music,effects,state.autoFire);
 }
 void SetReplayMode(bool replay){Cancel();state.replay=replay;state.panels.replay=replay;state.layoutDirty=true;}
 bool SetGameState(bool replay,bool practice,bool practiceOpen){

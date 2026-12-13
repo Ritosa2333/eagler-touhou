@@ -4,6 +4,9 @@
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <charconv>
 #include <cstdlib>
 #include <optional>
@@ -13,7 +16,9 @@ namespace eagler::audio {
 
 // One game runtime per process. The title mixer owns the gain curves.
 class LauncherVolume {
-#ifndef __ANDROID__
+#ifdef __EMSCRIPTEN__
+    std::optional<int> music_, effects_;
+#elif !defined(__ANDROID__)
     static std::optional<int> Percent(const char* key) {
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
         const char* raw = std::getenv(key);
@@ -37,6 +42,15 @@ class LauncherVolume {
 #endif
 
 public:
+#ifdef __EMSCRIPTEN__
+    void Receive(int music, int effects) {
+        music_ = music;
+        effects_ = effects;
+#ifdef EAGLER_NATIVE_TOUCH
+        touch::SetVolumes(music, effects, false);
+#endif
+    }
+#endif
     template<class M, class S>
     void Load(M& music, S& effects) const {
 #ifdef __ANDROID__
@@ -51,21 +65,27 @@ public:
 #endif
     }
 
-#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
     template<void (*Apply)(int, int, bool)>
     static void BindTouch();
 #endif
 
     void Commit(int music, int effects) {
+#ifdef __EMSCRIPTEN__
+        if (music_ == music && effects_ == effects) return;
+        Receive(music, effects);
+        EM_ASM({ Module.onGameVolume?.($0, $1); }, music, effects);
+#else
 #ifdef EAGLER_NATIVE_TOUCH
         touch::SetVolumes(music, effects);
 #endif
 #ifndef __ANDROID__
         Publish(music, effects);
 #endif
+#endif
     }
 
-#ifndef __ANDROID__
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
 private:
     void Publish(int music, int effects) {
         if (music == music_ && effects == effects_) return;
@@ -90,7 +110,7 @@ private:
 };
 inline LauncherVolume launcherVolume;
 
-#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
 template<void (*Apply)(int, int, bool)>
 void LauncherVolume::BindTouch() {
     // Bind after Configure. Initial placement and volume are not user edits.
