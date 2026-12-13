@@ -5,7 +5,11 @@
 #include <eagler/io/SdlReadFile.hpp>
 #include "Host.hpp"
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#else
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <eagler/input/NativeTouch.hpp>
 #endif
 #include <filesystem>
@@ -245,9 +249,14 @@ int app_main(int argc, char** argv) {
     SDL_SetHint("TH09_LAUNCHER_CONTENT", content.u8string().c_str());
     th09::sdl::set_launch_resources(archive.u8string(), save.u8string(), music_enabled);
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch(th09::sdl::set_touch_volume);
+#endif
     constexpr auto touch_controls = eagler::touch::GameControls{eagler::touch::FireMode::Held,false};
     if (!eagler::touch::Configure(touch_config.u8string().c_str(),touch_controls)) return 2;
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<th09::sdl::set_touch_volume>();
+#endif
     eagler::touch::SetReplayMode(!replay.empty());
 #endif
     if (!room.empty()) {
