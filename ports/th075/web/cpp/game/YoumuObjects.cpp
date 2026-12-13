@@ -2677,9 +2677,8 @@ const auto ownedVisual=[&](i16 id,float x,float y,i8 facing,u8 layer,u8 visual,u
             setChannel(16,u8(0xff));
             setChannel(8,u8(0xff));
             setChannel(0,u8(0xff));
-            uVar11 = 0x40a00000;
             particles = random.range(0,0x78);
-            p.polar((float)-particles,uVar11);
+            p.polar((float)-particles,5.0f);
             angleRadians = (double)atan(double(p.motion.velocityY),double(p.motion.velocityX));
             p.pose.rotation[2] = (float)(angleRadians / (double)double(0.017453289f));
           }

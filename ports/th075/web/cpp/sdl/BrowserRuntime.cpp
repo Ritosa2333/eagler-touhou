@@ -57,7 +57,14 @@ BattleSystemInput sample(){
             if (SDL_GetGamepadButton(joystick, buttons[i])) padHeld |= u8(1u << i);
         if (SDL_GetGamepadButton(joystick, SDL_GAMEPAD_BUTTON_START)) input.keys[1] = 128;
     }
+    if (touchEnabled && touchEscape) input.keys[1] = 128;
     const u8 active = app->selection.activePlayer < 2 ? app->selection.activePlayer : 0;
+    // The launcher maps Pause to Escape. Character select reads the ninth
+    // player button instead. B still backs out of the current selection.
+    const bool selectionMenu = app->current_scene() == 3 &&
+        (app->selection.mode != GameMode::Story || app->progress.stages() > 0);
+    const bool pause = selectionMenu && (input.keys[88] || input.keys[1]);
+    if (selectionMenu) input.keys[1] = 0;
     for (u8 side = 0; side < 2; ++side) {
         u8 held = 0;
         const auto& mapping = app->settings.mappings[side];
@@ -70,11 +77,11 @@ BattleSystemInput sample(){
         }
         controlCounts[side].from_held(held);
         input.players[side] = controlCounts[side];
-        const bool cancel = mapping.bindings[8] < 256 && input.keys[mapping.bindings[8]];
+        const bool cancel = (side == active && pause) ||
+            (mapping.bindings[8] < 256 && input.keys[mapping.bindings[8]]);
         cancelCounts[side] = cancel ? increment_wrapped(cancelCounts[side], 1) : 0;
         input.cancel[side] = cancelCounts[side];
     }
-    if (touchEnabled && touchEscape) input.keys[1] = 128;
     return input;
 }
 }
