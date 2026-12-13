@@ -53,7 +53,7 @@ struct Panel {
    enabled=ready;
    Rect(0,0,w,h,IM_COL32(0,0,0,128));
   }else if(type==Surface::Selection){
-   Box(8,8,w,h,shadow);
+   Box(8,8,w,h,black);
    Box(0,0,w,h,ink);
   }else{
    Rect(0,0,w,h,IM_COL32(0,0,0,241));
