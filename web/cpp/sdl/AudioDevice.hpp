@@ -19,6 +19,7 @@ public:
  bool prepare_music(const std::string&);bool music_file(const std::string&,bool initial=false);bool music(i32,bool initial=false);void stop_music();void fade_music(i32 frames=240);void pause_music(bool);bool seek_music(double seconds);bool current_music(std::string&,double&);
  bool queue_music(i32 code,i32 value,const std::string& text="");bool finish_music_requests();const MusicCommands& music_commands()const;
  bool queue_music_track(i32 slot,const std::string& stem);void clear_current_wave();
+ void set_volumes(i32 music,i32 sound);
  void refresh_volume();void update();void pump();void suspend(bool);bool mix(float*,u32 frames);
  bool sound_available(u32)const override;bool sound_playing(u32)override;
  void sound_stop(u32)override;void sound_position(u32,u32)override;void sound_pan(u32,i32)override;void sound_volume(u32,i32)override;void sound_play(u32,u32)override;

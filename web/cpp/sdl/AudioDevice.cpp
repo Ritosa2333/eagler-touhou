@@ -145,6 +145,21 @@ bool AudioDevice::seek_music(double seconds){if(!music_enabled)return true;auto&
  if(!voice)return true;
  u64 frame=u64(seconds*track->rate);if(frame>=track->frames())frame=track->loop_frame()+(frame-track->loop_frame())%(track->frames()-track->loop_frame());return ma_sound_seek_to_pcm_frame(&voice->sound,frame)==MA_SUCCESS;}
 bool AudioDevice::current_music(std::string& wave,double& seconds){auto& a=*impl;const MixerLock lock(a.stream);auto* voice=a.current();const auto* track=a.layout.track(u32(a.track));if(!voice||!track){wave.clear();seconds=0;return true;}ma_uint64 cursor=0;if(ma_sound_get_cursor_in_pcm_frames(&voice->sound,&cursor)!=MA_SUCCESS)return false;wave=track->filename;seconds=double(cursor)/track->rate;return true;}
+void AudioDevice::set_volumes(i32 music,i32 sound){
+ const MixerLock lock(impl->stream);
+ music_volume=music;
+ if(effects.master_volume!=sound){
+  effects.master_volume=sound;
+#ifndef __EMSCRIPTEN__
+  // A held shot can outlive the slider drag. Use the same curve as start_voice.
+  for(u32 id=0;id<effects.voices.size();++id){
+   const auto* definition=effects.voices[id].definition;
+   if(definition&&sound_available(id))sound_volume(id,SoundEffects::adjusted_volume(definition->volume,sound));
+  }
+#endif
+ }
+ refresh_volume();
+}
 void AudioDevice::refresh_volume(){auto& a=*impl;const MixerLock lock(a.stream);if(auto* voice=a.current()){const i32 base=a.fade_total?i32(i64(a.fade)*5000/a.fade_total)-5000:0;ma_sound_set_volume(&voice->sound,music_enabled?amplitude(adjusted_music_volume(base,music_volume)):0.f);}}
 bool AudioDevice::queue_music(i32 code,i32 value,const std::string& text){if(!impl->commands.enqueue(code,value,text)){error=impl->commands.error;return false;}return true;}
 bool AudioDevice::queue_music_track(i32 slot,const std::string& stem){if(!impl->commands.preload_track(slot,stem)){error=impl->commands.error;return false;}return true;}

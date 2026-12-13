@@ -242,9 +242,14 @@ EMSCRIPTEN_KEEPALIVE void th15_key(unsigned scan,unsigned down){for(auto& key:th
 EMSCRIPTEN_KEEPALIVE void th15_keys_clear(){th15::sdl::clear_inputs();}
 EMSCRIPTEN_KEEPALIVE void th15_music_enabled(unsigned enabled){using namespace th15::sdl;music_enabled=enabled!=0;if(app){app->audio_device.music_enabled=music_enabled;app->audio_device.refresh_volume();}}
 #ifdef EAGLER_NATIVE_TOUCH
-void th15_set_native_volume(int music,int effects,bool){
+void th15_set_native_volume(int music,int effects,bool committed){
  using namespace th15::sdl;
- if(app)app->volume(music,effects,0);
+ if(!app)return;
+ if(committed){
+  app->volumes.music_volume=music;
+  app->volumes.sound_volume=effects;
+ }
+ app->audio_device.set_volumes(music,effects);
 }
 #endif
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_audio_statistics(){using namespace th15::sdl;return app?app->audio_device.statistics():nullptr;}
