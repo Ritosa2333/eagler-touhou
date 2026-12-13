@@ -1,5 +1,8 @@
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
 #include "ApplicationState.hpp"
 #include "../game/HitboxDisplay.hpp"
 #include "ThpracUi.hpp"
@@ -37,7 +40,7 @@ EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); 
 void th15_browser_frame(int,double,unsigned) {}
 bool th15_host_has_focus() { return SDL_GetKeyboardFocus()!=nullptr; }
 bool th15_browser_keyboard_owned() { return false; }
-void th15_browser_keyboard_reset() {}
+void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();}
 #endif
 namespace th15::sdl {
 namespace {
@@ -79,7 +82,7 @@ i32 draw_frame_rate(void*){
  char text[32];std::snprintf(text,sizeof text,"%2.1ffps",double(presentation_fps)+.05);
  return app->captions.enqueue({{588,470,0},style,text})?1:5;
 }
-void add_controller(SDL_JoystickID id){if(!controller)controller=SDL_OpenJoystick(id);}
+void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);}
 // Stage loads retain physical holds and their edge history.
 void clear_inputs(bool preserve_keyboard=false){
  practice_pointers.reset();gestures.reset();
@@ -98,7 +101,18 @@ void clear_inputs(bool preserve_keyboard=false){
   if(app->scene())app->scene()->battle.player->motion.touch={};
  }
 }
-void initialize_controller(){if(controller){SDL_CloseJoystick(controller);controller=nullptr;}SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
+void initialize_controller(){
+ if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+ eagler::input::CloseGamepads();
+#ifndef __EMSCRIPTEN__
+ SDL_InitSubSystem(eagler::input::Gamepads().Enabled()?SDL_INIT_GAMEPAD:SDL_INIT_JOYSTICK);
+#else
+ SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+#endif
+ int count=0;auto* ids=SDL_GetJoysticks(&count);
+ for(int i=0;i<count;i++)add_controller(ids[i]);
+ SDL_free(ids);
+}
 touhou::input::TouchState touch_state(){
  touhou::input::TouchState value;if(!app||!app->scene()||!app->session)return value;
  if(app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive)return value;
@@ -138,7 +152,9 @@ bool android_back=false;
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
-  if(desktop::event(event))continue;
+  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
+  eagler::input::Keyboard().Handle(event);
+  eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND||event.type==SDL_EVENT_DID_ENTER_FOREGROUND){
@@ -166,9 +182,9 @@ bool sample_and_tick(){
 #endif
  poll_events();
  if(suspended)return true;
- bool keys[256]{};const auto* physical=SDL_GetKeyboardState(nullptr);const bool browser_keyboard=th15_browser_keyboard_owned();
- for(const auto& key:keyboard_map)if(key.hosted||(!browser_keyboard&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native])){if(key.vk<256)keys[key.vk]=true;if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;if(key.scan==28||key.scan==156)keys[13]=true;if(key.scan==14)keys[8]=true;if(key.scan==15)keys[9]=true;}
- const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
+ bool keys[256]{};const auto* physical=eagler::input::GameplayKeys(th15_browser_keyboard_owned());
+ for(const auto& key:keyboard_map)if(key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native])){if(key.vk<256)keys[key.vk]=true;if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;if(key.scan==28||key.scan==156)keys[13]=true;if(key.scan==14)keys[8]=true;if(key.scan==15)keys[9]=true;}
+ const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
 #ifdef EAGLER_NATIVE_TOUCH
  native_controls();keys[27]|=android_back;android_back=false;
  keys[27]|=eagler::touch::KeyDown(27);
@@ -462,6 +478,7 @@ bool return_to_title() {
 void shutdown() {
     using namespace sdl;
     th15_loop_stop();
+    eagler::input::CloseGamepads();
     if (controller) {
         SDL_CloseJoystick(controller);
         controller=nullptr;
