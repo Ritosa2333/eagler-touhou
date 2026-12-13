@@ -300,7 +300,13 @@ bool Initialize(SDL_Window* window){
     io.FontDefault=state.buttonFont;
     io.FontGlobalScale=1/state.density;
     bool ok=fontsReady&&ImGuiFreeType::BuildFontAtlas(io.Fonts,0);
-    if(ok)ok=ImGui_ImplOpenGL3_Init("#version 300 es");
+    const char* shader="#version 300 es";
+#ifdef IMGUI_IMPL_OPENGL_LOADER_CUSTOM
+    int profile=0;
+    if(ok)ok=SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,&profile);
+    if(ok && !(profile&SDL_GL_CONTEXT_PROFILE_ES))shader="#version 330 core";
+#endif
+    if(ok)ok=ImGui_ImplOpenGL3_Init(shader);
     if(!ok){state.failed=true;SDL_Event quit{};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);ImGui::DestroyContext(state.context);state.context=nullptr;SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot initialize touch font or renderer");}
     return ok;
 }

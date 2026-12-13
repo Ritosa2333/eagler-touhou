@@ -98,11 +98,8 @@ if(EAGLER_BUILD_SDL_HOST)
     elseif(TH10_MP_CHAT_PREVIEW)
         target_sources(th10-mp PRIVATE desktop/ChatPreview.cpp)
     elseif(NOT ANDROID)
-        target_compile_definitions(th10-mp PRIVATE EAGLER_NATIVE_TOUCH=1)
-        target_sources(th10-mp PRIVATE
-            "${overlay_root}/src/input/NativeTouch.cpp" "${overlay_root}/src/input/TouchPanels.cpp")
-        set_property(SOURCE "${overlay_root}/src/input/NativeTouch.cpp"
-            APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
+        include("${EAGLER_COMMON_ROOT}/cmake/NativeTouch.cmake")
+        eagler_enable_desktop_touch(th10-mp)
     endif()
     if(TH10_MP_CHAT_PREVIEW OR TH10_MP_OVERLAY_PROBE)
         set_property(SOURCE desktop/Main.cpp desktop/ChatPreview.cpp portable/sdl/Renderer.cpp
@@ -111,11 +108,14 @@ if(EAGLER_BUILD_SDL_HOST)
     if(NOT ANDROID)
         target_sources(th10-mp PRIVATE
             "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
-            "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp"
-            "${imgui}/backends/imgui_impl_opengl3.cpp")
-        target_include_directories(th10-mp PRIVATE "${imgui}/backends")
-        set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
-            "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp"
+            "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp")
+        if(TH10_MP_CHAT_PREVIEW OR TH10_MP_OVERLAY_PROBE)
+            target_sources(th10-mp PRIVATE "${imgui}/backends/imgui_impl_opengl3.cpp")
+            target_include_directories(th10-mp PRIVATE "${imgui}/backends")
+            set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp"
+                APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
+        endif()
+        set_property(SOURCE "${overlay_root}/src/overlay/SdlImGuiOverlay.cpp"
             APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
         target_sources(th10-mp PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
         include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
