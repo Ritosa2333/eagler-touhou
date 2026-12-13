@@ -1,6 +1,8 @@
 # 联机自适应选路
 
-公共 `BrowserPeerTransport` 在同一玩家会话下比较当前路径和 TURN 备用路径。游戏继续使用既有输入、确认和维修协议，路径切换保留原生帧号、会话身份与已采样输入。全部接入公共传输的多人作品共享这套实现。
+本文描述 WebRTC 房间的选路。已启用原生 UDP 的双原生双人房按[原生联机与浏览器互通](native-platforms.md#原生联机与浏览器互通)选择直连或中继。
+
+公共 `BrowserPeerTransport` 在同一玩家会话下比较当前路径和 TURN 备用路径。游戏继续使用既有输入、确认和维修协议，路径切换保留原生帧号、会话身份与已采样输入。
 
 ## 设计依据
 
@@ -25,7 +27,7 @@ node launcher/tests/test-peer-runtime-update.mjs
 
 ## 路径与兼容
 
-玩家对战默认使用 WebRTC，建立失败后返回等待室。启用旧 WebSocket 对战兼容时，服务端设置 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1`，客户端同时设置 `netplayAllowWebsocketFallback=true`。房间、信令与旁观继续由 Relay 承载。生命周期测试对兼容场景显式开启回退，默认关闭场景由服务端专项检查覆盖。
+在这类房间中，WebRTC 建立失败后默认返回等待室。启用旧 WebSocket 对战兼容时，服务端设置 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1`，客户端同时设置 `netplayAllowWebsocketFallback=true`。房间、信令与旁观继续由 Relay 承载。生命周期测试对兼容场景显式开启回退，默认关闭场景由服务端专项检查覆盖。
 
 双方运行包均支持按需 TURN 时，普通自动双人房先用 STUN 建立直连。直连质量达标便开局。开局试探满 500 ms 仍未选定线路，或直连提前失败时，信令服务下发当时的 TURN 池，建立一条强制中继的候选连接。玩家进入房间时的网络诊断使用首选自建 TURN。
 

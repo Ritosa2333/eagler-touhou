@@ -450,7 +450,7 @@
 | Launcher | [launcher/docs/RUNTIME_STORAGE_TESTING.md](../launcher/docs/RUNTIME_STORAGE_TESTING.md) | Runtime 存档验证 |
 | Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自行托管 |
 | Launcher | [launcher/docs/SELF_HOSTING_REFERENCE.md](../launcher/docs/SELF_HOSTING_REFERENCE.md) | 自托管参考 |
-| Launcher | [launcher/docs/TOUCH_FUNCTION_KEY.md](../launcher/docs/TOUCH_FUNCTION_KEY.md) | 移动端 C 功能键 |
+| Launcher | [launcher/docs/TOUCH_FUNCTION_KEY.md](../launcher/docs/TOUCH_FUNCTION_KEY.md) | 移动端功能键 |
 | Launcher | [launcher/docs/TOUHOU_PROGRESS.md](../launcher/docs/TOUHOU_PROGRESS.md) | 东方作品进度 |
 | Launcher | [launcher/docs/assets/game-covers/README.md](../launcher/docs/assets/game-covers/README.md) | 游戏封面 |
 | Launcher | [launcher/docs/frontend-tooling.md](../launcher/docs/frontend-tooling.md) | 前端检查与测试 |

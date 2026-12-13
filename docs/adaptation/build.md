@@ -11,6 +11,13 @@
 ```sh
 node tools/workspace.mjs list
 node tools/workspace.mjs select th10 --variant=both
+```
+
+桌面与 Android 从[原生构建](#原生构建)开始。验证启动器交接时，同时准备[对应平台的宿主](../../native/docs/platforms.md)。
+
+构建 Web 版本时，先检查浏览器构建计划。
+
+```sh
 node launcher/scripts/build-runtime.mjs --game=th10 --variant=normal --emsdk=/path/to/emsdk --dry-run
 ```
 
@@ -19,6 +26,8 @@ node launcher/scripts/build-runtime.mjs --game=th10 --variant=normal --emsdk=/pa
 TH06、TH07 共目录双构建；TH08、TH10、TH11、TH15 分普通版和 MP 目录；TH09 共目录并保留两种产品身份。
 
 ## 工具链
+
+以下 Emscripten 配置用于 Web 版本。原生目标由各平台的 CMake 工具链选择架构。
 
 使用仓库外或被忽略的 `toolchains/` 目录安装官方 [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)。Windows、Linux 和 macOS 共用同一源码构建入口，通过 `--emsdk` 指定 SDK，通过 `--emscripten-version` 核对版本。Node 构建使用 6.0.9，TH06 和 TH07 的 CMake 构建使用 6.0.5。
 

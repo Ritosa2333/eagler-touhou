@@ -1,6 +1,8 @@
 # 东方 Online Flutter 启动器
 
-桌面和移动启动器，布局和功能基准是网页提交 85941f0d56。游戏本体由统一原生入口预留。
+Flutter 启动器负责作品管理、设置、账号与房间交接。Windows 和 Linux 通过桌面宿主启动游戏进程，Android 在同一个 App 内用独立进程加载作品运行库。各平台的接入与实测范围见[平台启动与原生边界](docs/platforms.md)。
+
+先按[原生构建](../docs/adaptation/build.md#原生构建)准备游戏和资源。桌面运行包放在启动器旁的 `native-runtime/<产品>/bin`，Android 按[运行库清单](../common/android/README.md)选择合包内容。[设置与局内界面](../docs/architecture/native-platforms.md#设置归属)约定了启动器和游戏之间的状态传递。
 
 当前设计还原集中于书架、游戏详情、单作设置和联机大厅，均覆盖桌面与手机。个人主页和全部账号界面使用正式站应用内网页，旧 Flutter 页面已归档。消息、云存档和联机配套继续支持，可复用网页；其余独立页面已归档并改用网页，详见[交付范围](docs/baseline.md#当前交付范围)。代码结构、分层与测试布局见[架构](docs/architecture.md)。
 

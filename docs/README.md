@@ -1,5 +1,15 @@
 # 开发与验收
 
+开发以 Windows、Linux、Android 为先。游戏逻辑、录像与回滚在各端共用，宿主负责窗口、设备和生命周期。当前先在 th08、th09、th10、th10mp、th11 上验证完整流程，再推广到其他作品。各端实际可用范围见[平台记录](../native/docs/platforms.md)。
+
+| 开发任务 | 入口 |
+| --- | --- |
+| 启动原生游戏 | [原生构建](adaptation/build.md#原生构建) → [Flutter 启动器](../native/README.md) → [实际启动与重开](adaptation/README.md#先跑一个完整的启动流程) |
+| 修改公共能力 | [源码归属](architecture/source-layout.md#共享代码归属) → [共享运行库](../common/README.md) |
+| 调整设置、触控或局内界面 | [设置归属](architecture/native-platforms.md#设置归属)与[浮层验收](architecture/native-platforms.md#局内界面与上下文) |
+| 调整房间与联机 | [原生 UDP 与浏览器互通](architecture/native-platforms.md#原生联机与浏览器互通)与[房间交接](architecture/native-platforms-details.md) |
+| 维护 Web 入口 | [Web 启动器联调](../launcher/docs/DEVELOPMENT.md) |
+
 ## 接入新作品
 
 ```mermaid
@@ -17,7 +27,6 @@ flowchart LR
 
 - **修 Bug。** 用最短输入复现，修复后重跑原场景和受影响的适配项。[修复已知问题](adaptation/maintenance.md#修复已知问题)
 - **补功能。** 例如让游戏支持启动器改键，先查这一能力的接入和验收要求。[增加或补齐能力](adaptation/maintenance.md#增加或补齐能力)
-- **原生多平台。** 各作使用同一套宿主约定和验收标准。[原生适配入口](architecture/native-platforms.md)
 
 ## 部署站点
 
