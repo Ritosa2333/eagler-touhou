@@ -367,7 +367,7 @@ void main() {
     expect(linux.enabled(GameToggle.frameLimit60Enabled), true);
   });
 
-  test('Android th10 combines player writes with either main timing', () async {
+  test('Android th10 ignores legacy player front buffer settings', () async {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final games = await Game.load();
@@ -379,7 +379,7 @@ void main() {
     final defaults = (await read()).forLaunch(externalMidiEnabled: false);
     expect(defaults.values['inputLatency'], 'adaptive');
     expect(defaults.enabled(limit), isFalse);
-    expect(defaults.enabled(player), isTrue);
+    expect(defaults.values, isNot(contains(player.name)));
     expect(defaults.values, isNot(contains(vsync.name)));
     for (final other in [
       await store.load(title, multiplayer: true),
@@ -394,24 +394,22 @@ void main() {
       expect(other.values, isNot(contains(player.name)));
     }
     await store.save(title, limit.name, true, multiplayer: false);
-    await store.save(title, player.name, false, multiplayer: false);
     await store.save(title, 'inputLatency', 'stable', multiplayer: false);
     final saved = (await read()).forLaunch(externalMidiEnabled: false);
     expect(saved.enabled(limit), isTrue);
-    expect(saved.enabled(player), isFalse);
     expect(saved.values['inputLatency'], 'stable');
-    for (final mode in ['adaptive', 'stable']) {
-      await store.save(title, 'inputLatency', mode, multiplayer: false);
-      await store.save(title, player.name, true, multiplayer: false);
-      final settings = (await read()).forLaunch(externalMidiEnabled: false);
+    for (final mode in ['adaptive', 'stable', 'front']) {
+      final settings = GamePreferences.resolve(
+        title,
+        multiplayer: false,
+        stored: {'inputLatency': mode, player.name: true},
+      );
       expect(settings.values['inputLatency'], mode);
-      expect(settings.enabled(player), isTrue);
-      await store.save(title, 'inputLatency', 'front', multiplayer: false);
-      final full = (await read()).forLaunch(externalMidiEnabled: false);
-      expect(full.values['inputLatency'], 'front');
-      expect(full.values, isNot(contains(player.name)));
-      await store.save(title, 'inputLatency', mode, multiplayer: false);
-      expect((await read()).enabled(player), isTrue);
+      expect(settings.values, isNot(contains(player.name)));
+      expect(
+        settings.forLaunch(externalMidiEnabled: false).values,
+        isNot(contains(player.name)),
+      );
     }
     expect(
       GamePreferences.resolve(

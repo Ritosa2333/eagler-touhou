@@ -694,7 +694,6 @@
             "limit60",
             "vsync",
             "inputLatency",
-            "playerFrontBuffer",
             "oggFull"
           ],
           "replayTiming": "uncapped"
