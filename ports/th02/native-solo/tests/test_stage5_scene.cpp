@@ -149,18 +149,24 @@ void check_dialogue_tones(const std::filesystem::path &root){
     s.dialogue.postboss=true;
     s.mima.event=MimaCore::Event::FinalDefeated;
     std::vector<std::uint32_t> normal(640*400),reduced(normal.size());
-    for(const bool limited:{false,true}){
-        s.reduced_effects=limited;
-        for(const unsigned box:{54u,55u,56u,57u}){
-            s.dialogue.current=box;
-            s.mima_delay=std::array<unsigned,4>{12,52,20,118}[box-54];
-            for(unsigned frame=0;frame<s.mima_delay;++frame){
-                s.mima_delay_frame=frame;
-                s.render(normal);
-                check(normal[0]==0,"Final Mima defeat must keep the normal screen tone");
-            }
+    constexpr std::array<unsigned,4> delays{12,52,20,118};
+    unsigned flashes=0;
+    for(unsigned i=0;i<delays.size();++i){
+        s.dialogue.current=54+i;
+        s.mima_delay=delays[i];
+        s.mima_delay_frame=0;
+        s.reduced_effects=false;s.render(normal);
+        const auto baseline=normal;
+        for(unsigned frame=1;frame<s.mima_delay;++frame){
+            s.mima_delay_frame=frame;
+            s.reduced_effects=false;s.render(normal);
+            s.reduced_effects=true;s.render(reduced);
+            check(reduced==baseline,"Reduced Mima defeat changed screen brightness");
+            if(s.dialogue.current==57&&frame>61)continue;
+            if(normal[0]==0xffffff)++flashes;
         }
     }
+    check(flashes==5&&normal[0]==0xffffff,"Normal Mima defeat lost its five flashes or final fade");
     s.dialogue.postboss=false;
     s.dialogue.current=StageDialogue::stage5_winged;
     s.dialogue.phase=DialoguePhase::IntroAppearance;
