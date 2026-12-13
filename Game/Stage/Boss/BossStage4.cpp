@@ -519,7 +519,6 @@ int CBossStage4::MarisaCharge()
 
 void CBossStage4::SummonBits()
 {
-	constexpr int HP[] = {220, 400, 280, 450};
 	const int angle = original::Random() & 255;
 	for (int i = 0; i < int(m_bits.size()); ++i) {
 		auto& bit = m_bits[i];
@@ -528,7 +527,7 @@ void CBossStage4::SummonBits()
 		bit.angle = Byte(angle + i * 64);
 		bit.spin = m_bitSpin;
 		bit.pat = 136 + i;
-		bit.hp = HP[i];
+		bit.hp = BitHP[i];
 		bit.outward = Sp(2);
 	}
 	m_bitSpin = -m_bitSpin;

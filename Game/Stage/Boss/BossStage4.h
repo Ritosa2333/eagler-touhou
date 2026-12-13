@@ -27,7 +27,8 @@ class CBossStage4 : public CBoss
 		int vx = 0, vy = 0, angle = 0, spin = 0, remainingSpin = 0, radius = 0;
 		bool active = false;
 	};
-	std::array<Bit, 4> m_bits{};
+	static constexpr std::array<int, 4> BitHP{220, 400, 280, 450};
+	std::array<Bit, BitHP.size()> m_bits{};
 	std::array<Orb, 32> m_orbs{};
 	th04boss::Explosions m_smallExplosions;
 	C2DImage* m_backdropIndexZero = nullptr;

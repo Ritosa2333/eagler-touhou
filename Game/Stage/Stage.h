@@ -306,7 +306,7 @@ public:
 
 public:
 	practice::PhaseTimeout GetPhaseTimeout(bool nativeUnits=false) const;
-	void DrawEnemyInfo(const practice::BossBarData& bar, bool detailed);
+	int DrawEnemyInfo(const practice::BossBarData& bar, bool detailed);
  void DrawPracticeInfo();
  int LockTimerFrames() const {return m_lockTimer;}
  void RequestFastRetry();

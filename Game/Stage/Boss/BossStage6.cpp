@@ -454,7 +454,7 @@ void CBossStage6::AddCross()
 	const int angle = Random() & 255;
 	for (auto& cross : m_crosses) {
 		if (cross.hp > 0 || cross.deathFrame >= 0) continue;
-		cross = {100, 0, angle, -1, -1, m_curX, m_curY, false};
+		cross = {CrossHP, 0, angle, -1, -1, m_curX, m_curY, false};
 		break;
 	}
 }

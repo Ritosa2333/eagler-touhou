@@ -6,6 +6,7 @@ namespace th5w {
 class CBossStage6 : public CBoss
 {
 	friend class CStage;
+	static constexpr int CrossHP = 100;
 	struct ChaseCross {
 		int hp = 0, age = 0, angle = 0, deathFrame = -1;
 		int deathCel = -1;
