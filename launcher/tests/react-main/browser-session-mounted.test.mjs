@@ -2332,6 +2332,7 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
     await React.act(async () => {env.window.dispatchEvent(new env.window.KeyboardEvent('keydown', {code: 'KeyZ', key: 'z', keyCode: 90, bubbles: true, cancelable: true}));});
     assert.equal(f.outbound.filter(message => message.command === 'keyboard').length, inputs, 'Replay workspace does not forward game keyboard input');
     assert.equal(f.outbound.find(message => message.command === 'playback')?.path, 'replay/th9_01.rpy');
+    await React.act(async () => {api.getTestSession().setLocale('en');});
     const labels=['Reimu','Marisa','Sakuya','Youmu','Reisen','Cirno','Lyrica','Mystia','Tewi','Yuuka','Aya','Medicine','Komachi','Shikieiki','Merlin','Lunasa'];
     const playback={kind:'replay',path:'replay/th9_01.rpy',frame:120,total:600,paused:true,seeking:false,target:null,rate:1,ended:false,difficulty:1,stage:9,roundStarts:[0,160,400]};
     for(let left=0;left<16;left++){
@@ -3310,7 +3311,7 @@ test('runtime reports do not rebuild unchanged launcher settings', async () => {
 
 test('touch coordinate changes do not rebuild unchanged launcher settings', async () => {
   await mountBrowser();
-  await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+  await click('#touchLayoutEdit');
   const model = api.getTestSession().touchLayout;
   await until(() => model.getSnapshot().isEditing, 'the editor owns its measured draft');
   await React.act(() => model.updateControl('bomb', {x:.3}));
