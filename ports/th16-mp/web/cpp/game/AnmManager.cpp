@@ -587,8 +587,8 @@ void AnmManager::release(AnmVm& vm) {
     }
     if (vm.vertex_buffer && vm.vertex_buffer_free) vm.vertex_buffer_free(vm.vertex_buffer);
     vm.vertex_buffer = nullptr;
-    overflow_.erase(std::remove_if(overflow_.begin(), overflow_.end(),
-                                   [&](const auto& p) { return p.get() == &vm; }), overflow_.end());
+    // 立即令旧句柄失效，待本批删除回调全部结束后再统一回收池外实例。
+    vm.id = 0;
 }
 
 void AnmManager::tick_list(AnmListNode*& head, bool ui) {
@@ -624,10 +624,17 @@ void AnmManager::tick_list(AnmListNode*& head, bool ui) {
         }
         n = next;
     }
+    bool released_overflow = false;
     for (AnmListNode* n = pending.next; n != nullptr;) {
         AnmListNode* next = n->next;
+        released_overflow |= n->owner->pool_index == kPoolSize;
         release(*n->owner);
         n = next;
+    }
+    // 激光消除后可有数千个实例同时结束。保留存活者顺序，只压缩一次。
+    if (released_overflow) {
+        overflow_.erase(std::remove_if(overflow_.begin(), overflow_.end(),
+                                      [](const auto& vm) { return vm->id == 0; }), overflow_.end());
     }
 }
 

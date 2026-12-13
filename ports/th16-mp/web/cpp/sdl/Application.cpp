@@ -311,20 +311,20 @@ bool Application::step_at(double wall_seconds) {
     const u64 now = now_us / 1000;
     const bool live = room.live_player();
     u32 steps = live ? clock.begin_network_frame(wall_seconds) : 0;
-    const bool fast = live && clock.high_refresh();
-    const bool early = live && !steps && clock.now >= clock.logical;
-    const bool capture = (steps || early) && room.needs_input(session, now_us, early, fast);
+    const auto timing = live ? clock.input_timing() : InputTiming::Regular;
+    const bool early = timing == InputTiming::Idle && clock.now >= clock.logical;
+    const bool capture = (steps || early) && room.needs_input(session, now_us, timing);
     if (room.configured() && !room.pump(now, capture)) { failure = room.error; return false; }
     if (!live) steps = room.catching_up() ? 8 : clock.begin_frame(wall_seconds);
     // 每个联机帧只消耗一次触控脉冲。高刷屏可先送出已按下的滑动，不提前推进模拟。
-    const auto sample = [&](bool ahead) {
-        if (!room.needs_input(session, now_us, ahead, fast)) return true;
+    const auto sample = [&]() {
+        if (!room.needs_input(session, now_us, timing)) return true;
         sample_input();
         if (room.send_input(session, now_us)) return true;
         failure = room.error;
         return false;
     };
-    if (early && !sample(true)) return false;
+    if (early && !sample()) return false;
 #elif TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
@@ -339,7 +339,7 @@ bool Application::step_at(double wall_seconds) {
             clock.logical -= (steps - i) * FrameClock::kStep;
             break;
         }
-        if (!sample(false)) return false;
+        if (!sample()) return false;
 #else
         sample_input();
 #endif

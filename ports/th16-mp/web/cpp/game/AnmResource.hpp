@@ -35,6 +35,8 @@ struct AnmScript {
     u32 offset = 0;
     std::vector<u8> bytes;                 // 原始指令流（含哨兵）
     std::vector<AnmInstruction> instructions;
+    struct Label { i32 id; u32 offset; };
+    std::vector<Label> interrupts;
 };
 
 struct AnmTexture {

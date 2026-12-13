@@ -24,7 +24,7 @@
 //   harness pad-input-bits                      → 0x4018e0 手柄按钮表 → 输入位
 //   harness config-file <th16.cfg>              → 0x43c050 读 + 校验 + 回写；打印字段与 100 字节映像
 //   harness chain-demo                          → ChainManager 走法自检
-//   harness frame-clock|room-clock <t0> <t1> ...           → 每个墙钟时刻应执行的逻辑步数
+//   harness frame-clock|room-clock [--sampling] <t0> ... → 逻辑步数或联机采样时机
 //   harness input-edges <held0> <held1> ...     → 0x405580 边沿/连发/释放位
 //   harness std <th16.dat> <stNN.std>          → STD 头 / 对象 / 四边形 / 实例 / 脚本（0x40ac30）
 //   harness stage-run <th16.dat> <stage> <frames>    → StageManager 单独驱动（0x409db0→0x40add0→每帧 0x409e50），逐帧 JSON
@@ -1160,10 +1160,18 @@ int main(int argc, char** argv) {
         // FrameClock：按给定墙钟序列（秒）输出每次应执行的逻辑步数
         FrameClock clock;
         std::string out;
-        for (int a = 2; a < argc; ++a) {
+        const bool sampling = command == "room-clock" && argc > 2 && std::string(argv[2]) == "--sampling";
+        for (int a = sampling ? 3 : 2; a < argc; ++a) {
             const double now = std::atof(argv[a]);
             const u32 steps = command == "room-clock" ? clock.begin_network_frame(now) : clock.begin_frame(now);
-            out += std::to_string(steps);
+            if (sampling) {
+                switch (clock.input_timing()) {
+                case InputTiming::Idle: out += "idle"; break;
+                case InputTiming::Regular: out += "regular"; break;
+                case InputTiming::HighRefresh: out += "fast"; break;
+                case InputTiming::CatchUp: out += "catch-up"; break;
+                }
+            } else out += std::to_string(steps);
             if (a + 1 < argc) out += ",";
         }
         std::printf("%s\n", out.c_str());
@@ -1750,9 +1758,27 @@ int main(int argc, char** argv) {
             const u32 front_id = anm.spawn_front(blank, 0, 0, &front);
             if ((id & 0x1fff) != 0x1fff || !anm.find(id) || anm.find(ui_id) != ui || anm.find(front_id) != front)
                 return fail("overflow lookup");
+            // 池外实例交替销毁，保留同一世界链上的邻居及 UI，回滚后还原被释放的实例。
+            const u32 tail_id = anm.spawn(blank, 0, 0);
+            auto& survivor = *anm.find(id);
+            survivor.activate(survivor.scale_interp).current.x = 2.0f;
+            survivor.active_interps = 0;  // 缩放插值已结束，仍需保留结果。
+            if (!history.end(session) || !history.begin(session, 2)) return fail("overflow release checkpoint");
+            survivor.scale_interp.current.x = 3.0f;
+            survivor.activate(survivor.alpha_interp).current = 127;
+            anm.kill(front_id);
+            anm.kill(tail_id);
+            anm.tick_world();
+            if (anm.find(front_id) || anm.find(tail_id) || !anm.find(id) || anm.find(ui_id) != ui)
+                return fail("overflow release");
+            if (!history.end(session) || !history.restore(session, 2) || anm.find(front_id) != front ||
+                !anm.find(tail_id) || !anm.find(id) || anm.find(ui_id) != ui) return fail("overflow release rollback");
+            if (survivor.scale_interp.current.x != 2.0f || survivor.alpha_interp.current != 0 ||
+                survivor.used_interps != survivor.scale_interp.bit || survivor.active_interps)
+                return fail("restored interpolation channels");
             ui->id = front->id = id;
-            if (anm.find(id) != front || !history.end(session) || !history.restore(session, 1) ||
-                anm.find(id) || anm.find(ui_id) || anm.find(front_id)) return fail("overflow rollback");
+            if (anm.find(id) != front || !history.restore(session, 1) ||
+                anm.find(id) || anm.find(ui_id) || anm.find(front_id) || anm.find(tail_id)) return fail("overflow rollback");
 
             globals.misses = 1;
             if (!session.restart_game(SceneId::Restart, 0) || globals.misses || globals.bombs ||

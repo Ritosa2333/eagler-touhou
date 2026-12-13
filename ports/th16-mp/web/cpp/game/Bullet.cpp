@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 namespace th16 {
 namespace {
@@ -32,6 +33,14 @@ void normalize2(float& x, float& y) noexcept {
     if (len == 0.0f) { x = 0.0f; y = 0.0f; return; }
     x = x / len;
     y = y / len;
+}
+
+// 直线弹和等待上一步结束的敌弹无需进入 Ex 分发循环。
+bool can_run_ex(const Bullet& b) {
+    if (u32(b.ex_index) >= std::size(b.ex)) return false;
+    const auto& step = b.ex[b.ex_index];
+    return step.type != 0 && (step.async != 0 || !(b.ex_flags & ~kExBoundsGuard)) &&
+           !(step.type & b.ex_flags);
 }
 
 }  // namespace
@@ -352,7 +361,7 @@ int BulletManager::spawn_single(const EtShooter& sh, i32 way_idx, i32 stack_idx,
     } else {
         b.vm_main.pending_interrupt = 2;
     }
-    run_ex(b, 1.0f);
+    if (can_run_ex(b)) run_ex(b);
     animations->run(b.vm_main);
     if ((b.extra_vm_flags & 1u) != 0) animations->run(b.vm_extra);
     return 0;
@@ -436,7 +445,7 @@ int BulletManager::step_bullet(Bullet& b, float gs) {
         state_1: {
             int again;
             do {
-                if ((b.ex_flags & kExHide) == 0) run_ex(b, gs);
+                if (!(b.ex_flags & kExHide) && can_run_ex(b)) run_ex(b);
                 if (b.ex_flags == 0) break;
                 again = 0;
                 if ((b.ex_flags & kExInitialBoost) != 0) again += ex_initial_boost(b, gs);
@@ -746,13 +755,10 @@ void BulletManager::cancel_all(i32 item_mode) {
 // ---------------------------------------------------------------------------------------------
 // 0x413860：解释 Ex 步骤直到遇到需等待的步骤
 
-void BulletManager::run_ex(Bullet& b, float gs) {
-    (void)gs;
-    while (b.ex_index < 18) {
-        if (b.ex_index < 0) break;
+void BulletManager::run_ex(Bullet& b) {
+    do {
         const BulletExStep& st = b.ex[b.ex_index];
         const u32 t = st.type;
-        if (t == 0 || (st.async == 0 && (b.ex_flags & ~kExBoundsGuard) != 0) || (t & b.ex_flags) != 0) break;
 
         // 角度参数通用解析：≤ -999990 保持当前角度；≥ 999990 自机狙（+ offset）；否则取参数；结果折回
         auto resolve_angle = [&](float v, float offset) -> float {
@@ -1067,7 +1073,7 @@ void BulletManager::run_ex(Bullet& b, float gs) {
                 ++b.ex_index;
                 break;
         }
-    }
+    } while (can_run_ex(b));
 }
 
 // ---------------------------------------------------------------------------------------------

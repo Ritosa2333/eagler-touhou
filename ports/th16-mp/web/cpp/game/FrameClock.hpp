@@ -9,6 +9,8 @@
 
 namespace th16 {
 
+enum class InputTiming { Idle, Regular, HighRefresh, CatchUp };
+
 struct FrameClock {
     static constexpr double kStep = 1.0 / 60.0;
     static constexpr double kResyncGap = 0.5;  // 超过半秒（标签页挂起等）直接对齐，不补帧
@@ -23,6 +25,13 @@ struct FrameClock {
     // 只用最近几次刷新判断能否分次追帧，单次长停顿不代表显示器切回低刷新率。
     u32 fast_samples = 0;
     bool high_refresh() const { return fast_samples != 0; }
+
+    InputTiming input_timing() const {
+        if (!subframes) return InputTiming::Idle;
+        if (!high_refresh()) return InputTiming::Regular;
+        // 高刷每次最多推进一步。扣除这一步后仍积压三步才预送，避免轻微抖动增加触控延迟。
+        return now - logical >= 3 * kStep ? InputTiming::CatchUp : InputTiming::HighRefresh;
+    }
 
     // 两次 60 Hz 回调都在半帧舍入边界附近时，微小抖动可能交替发出 2 步和 0 步。
     // 一帧内的相位差留在 logical 中，连续准点的回调各取一步，不抹去慢漂移。

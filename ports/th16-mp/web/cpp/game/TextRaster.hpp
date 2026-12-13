@@ -35,11 +35,6 @@ public:
 // GDI 写像素：按 4 位通道混合 colorref（0x00BBGGRR），α 位写 0
 u16 text_dib_blend(u16 before, u32 colorref, u8 coverage) noexcept;
 
-// 0x458c80 / 0x458af0 / 0x458730（格式 0x1a 分支）；rows = 0x459240 的 uVar1
-void text_dib_flip_alpha(TextDib& dib, i32 rows);
-void text_dib_soften_alpha(TextDib& dib, i32 rows);
-void text_dib_bleed_color(TextDib& dib, i32 rows);
-
 // 0x459240：画字并给出贴向精灵矩形的 A4R4G4B4 像素（out_w × out_h，行优先）
 void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyphs, TextDib& dib,
                        std::vector<u16>& out, i32& out_w, i32& out_h);

@@ -7,6 +7,9 @@
 namespace th16 {
 
 u16 text_dib_blend(u16 before, u32 colorref, u8 coverage) noexcept {
+    // 实心字形和同色描边不需要逐通道混合，写入仍清除 alpha。
+    const u16 solid = u16(((colorref & 0xf0u) << 4) | ((colorref >> 8) & 0xf0u) | ((colorref >> 20) & 15u));
+    if (coverage == 255 || (before & 0xfffu) == solid) return solid;
     auto channel = [coverage](u32 old, u32 target8) {
         const u32 target = target8 >> 4;
         return (old * (255u - coverage) + target * coverage + 127u) / 255u;
@@ -16,39 +19,47 @@ u16 text_dib_blend(u16 before, u32 colorref, u8 coverage) noexcept {
                channel(before & 15u, (colorref >> 16) & 0xffu));
 }
 
-void text_dib_flip_alpha(TextDib& dib, i32 rows) {
-    const i32 count = TextDib::kWidth * std::min(rows, TextDib::kAllocRows);
+namespace {
+// 0x458c80 翻转覆盖率时记录最右着墨列。柔化和取邻色各向外扩一列。
+// 0x458af0 的最右列会读到下一行首列，首列着墨时应覆盖整行。
+i32 text_dib_flip_alpha(TextDib& dib, i32 rows) {
+    i32 width = 0;
+    const i32 count = TextDib::kWidth * rows;
     for (i32 i = 0; i < count; ++i) {
         u16& p = dib.pixels[size_t(i)];
         p ^= 0xf000;
-        const u16 a = p & 0xf000;
-        if (a != 0 && a != 0xf000) p |= 0xf000;
+        if (!p) continue;
+        if (p & 0xf000) p |= 0xf000;
+        const int x = i % TextDib::kWidth;
+        width = x == 0 ? TextDib::kWidth : std::max(width, x + 1);
     }
+    return width;
 }
 
-void text_dib_soften_alpha(TextDib& dib, i32 rows) {
+void text_dib_soften_alpha(TextDib& dib, i32 rows, i32 width) {
     constexpr i32 w = TextDib::kWidth;
-    rows = std::min(rows, TextDib::kAllocRows);
     if (rows < 3) return;
     // 原版副本只拷 rows 行（+1 字节）；末像素右下邻读到副本之外，这里取 DIB 下一行（memset 后为 0）
     std::vector<u16> copy(dib.pixels.begin(), dib.pixels.begin() + std::min<size_t>(size_t(w) * rows + 1, dib.pixels.size()));
     if (copy.size() < size_t(w) * rows + 1) copy.resize(size_t(w) * rows + 1, 0);
     auto a = [&copy](i32 i) { return u32(copy[size_t(i)] >> 12); };
-    for (i32 k = 0; k < (rows - 2) * w; ++k) {
-        const i32 i = w + k;
-        if (copy[size_t(i)] >= 0x1000 || k % w == 0) continue;
-        const u32 sum = (a(i - w) + a(i + w) + a(i - 1) + a(i + 1)) * 2 +
-                        a(i + w - 1) + a(i + w + 1) + a(i - w - 1) + a(i - w + 1);
-        u16& p = dib.pixels[size_t(i)];
-        p = u16(((sum / 14u) << 12) | (p & 0xfffu));
+    const i32 cols = std::min(w, width + 1);
+    for (i32 y = 1; y < rows - 1; ++y) {
+        for (i32 i = y * w + 1; i < y * w + cols; ++i) {
+            if (copy[size_t(i)] >= 0x1000) continue;
+            const u32 sum = (a(i - w) + a(i + w) + a(i - 1) + a(i + 1)) * 2 +
+                            a(i + w - 1) + a(i + w + 1) + a(i - w - 1) + a(i - w + 1);
+            u16& p = dib.pixels[size_t(i)];
+            p = u16(((sum / 14u) << 12) | (p & 0xfffu));
+        }
     }
 }
 
-void text_dib_bleed_color(TextDib& dib, i32 rows) {
+void text_dib_bleed_color(TextDib& dib, i32 rows, i32 width) {
+    const i32 cols = std::min(TextDib::kWidth, width + 2);
     constexpr i32 w = TextDib::kWidth;
-    rows = std::min(rows, TextDib::kAllocRows);
     for (i32 y = 0; y < rows; ++y) {
-        for (i32 x = 0; x < w; ++x) {
+        for (i32 x = 0; x < cols; ++x) {
             u16& p = dib.pixels[size_t(y) * w + size_t(x)];
             if (p >= 0x1000) continue;
             u32 r = 0, g = 0, b = 0, n = 0;
@@ -73,6 +84,8 @@ void text_dib_bleed_color(TextDib& dib, i32 rows) {
     }
 }
 
+}  // namespace
+
 void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyphs, TextDib& dib,
                        std::vector<u16>& out, i32& out_w, i32& out_h) {
     std::fill(dib.pixels.begin(), dib.pixels.end(), u16(0));
@@ -86,9 +99,10 @@ void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyph
     out.assign(size_t(out_w) * out_h, 0);
     // Gui 的换行命令用两个空格清空四个文字精灵，透明矩形不必再做阴影和逐像素柔化。
     if (req.text.empty() || (req.presentation == TextPresentation::Dialogue && req.text == "  ")) return;
-    const i32 height = req.height > 0x10 ? req.height : 0x11;
-    const i32 rows = height * 2 + 0xc;
-    text_dib_flip_alpha(dib, rows);
+    const i32 height = std::clamp(req.height, 0x11, TextDib::kAllocRows);
+    const i32 rows = std::min(height * 2 + 0xc, TextDib::kAllocRows);
+    // 清空后的预翻转等价于不透明黑底。
+    std::fill_n(dib.pixels.begin(), size_t(rows) * TextDib::kWidth, u16(0xf000));
 
     const char* text = req.text.c_str();
     const i32 len = i32(req.text.size());
@@ -116,9 +130,11 @@ void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyph
         }
     }
 
-    text_dib_flip_alpha(dib, rows);
-    text_dib_soften_alpha(dib, rows);
-    text_dib_bleed_color(dib, rows);
+    const i32 width = text_dib_flip_alpha(dib, rows);
+    if (width > 0) {
+        text_dib_soften_alpha(dib, rows, width);
+        text_dib_bleed_color(dib, rows, width);
+    }
 
     const i32 offset = !is_localized_text(req.text) && glyphs.meiryo() && font != 6 && font != 2 ? 6 : 0;
     for (i32 y = 0; y < out_h; ++y) {

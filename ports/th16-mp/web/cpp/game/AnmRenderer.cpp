@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -231,6 +232,9 @@ bool AnmRenderer::in_camera_viewport(const float corners[4][2], bool axis_aligne
         return !(std::max(x0, x1) < float(vp.x) || std::max(y0, y1) < float(vp.y) ||
                  float(vp.x + vp.width) < std::min(x0, x1) || float(vp.y + vp.height) < std::min(y0, y1));
     }
+    // 首个顶点在视口内即可接受，其余情况仍按完整包围盒判定。
+    if (corners[0][0] >= float(vp.x) && corners[0][0] <= float(vp.x + vp.width) &&
+        corners[0][1] >= float(vp.y) && corners[0][1] <= float(vp.y + vp.height)) return true;
     float min_x = corners[0][0], max_x = corners[0][0], min_y = corners[0][1], max_y = corners[0][1];
     for (int i = 1; i < 4; ++i) {
         if (corners[i][0] > max_x) max_x = corners[i][0];
@@ -306,7 +310,9 @@ int AnmRenderer::draw_vm(AnmVm& vm) {
     case AnmRenderMode::RotatedQuad2: {
         if (!has_alpha || sprite == nullptr) return -1;
         float corners[4][2];
-        geometry_.rotated_corners(vm, corners);
+        // 内嵌的敌弹 VM 没有代数，以地址分散到各槽；实际命中只取决于角度。
+        const u32 key = vm.id ? vm.id >> 13 : u32(reinterpret_cast<std::uintptr_t>(&vm) >> 4);
+        geometry_.rotated_corners(vm, corners, &rotations_[key & (kRotationSlots - 1)]);
         return submit_screen_quad(vm, *sprite, corners, false);
     }
     case AnmRenderMode::ProjectedQuad: {

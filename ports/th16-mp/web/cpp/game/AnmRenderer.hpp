@@ -153,6 +153,9 @@ public:
 private:
     AnmManager& manager_;
     const AnmGeometry& geometry_;
+    // 以实例代数寻址，池外实例也有独立代数。碰撞时按角度重算。
+    static constexpr u32 kRotationSlots = 1u << 14;
+    std::vector<AnmGeometry::Rotation> rotations_{kRotationSlots};
     const Camera* camera_ = nullptr;
     float camera_transform_[16]{};
     bool camera_transform_ready_ = false;

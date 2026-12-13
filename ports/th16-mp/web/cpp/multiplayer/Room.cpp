@@ -223,18 +223,22 @@ bool Room::simulate(GameSession& session, bool intermediate, bool catch_up) {
     return commit();
 }
 
-bool Room::needs_input(const GameSession& session, u64 now_us, bool early, bool fast) const {
-    if (!live_player() || local_ending) return !early;
+bool Room::needs_input(const GameSession& session, u64 now_us, InputTiming timing) const {
+    if (!live_player() || local_ending) return timing != InputTiming::Idle;
     if (!channel.Active() || !gate.CanStart()) return false;
-    if (early) {
+    if (timing == InputTiming::Idle) {
         return history && !replay_end && next_capture == next_frame &&
                session.host_touch.mode == PlayerTouch::Unlimited && FrameState::can_predict(session);
     }
     const u32 head = std::max(next_frame, replay_end);
     const bool exact = history && !FrameState::can_predict(session);
-    // 有空闲刷新时，只抢先发送当前输入。追平后不可把触摸永久排在下一帧。
-    const bool touch_ahead = !fast && history && session.host_touch.mode == PlayerTouch::Unlimited &&
-                             next_capture == head + 1;
+    const bool touch_ahead = timing != InputTiming::HighRefresh && history &&
+                             session.host_touch.mode == PlayerTouch::Unlimited && next_capture == head + 1;
+    // 追帧时若当前输入已齐，在绘制前发出下一步触点。至多额外排一步，追平后自动排空。
+    if (touch_ahead && timing == InputTiming::CatchUp && !exact && !replay_end && !core.HasRollbackRequest()) {
+        const auto confirmed = core.ConfirmedThroughAllRemotes();
+        if (confirmed != Netplay::INVALID_FRAME && confirmed >= head) return true;
+    }
     return capture_clock.CanCapture(next_capture, head, exact || touch_ahead, now_us);
 }
 
