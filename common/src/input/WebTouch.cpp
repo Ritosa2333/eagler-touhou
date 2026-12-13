@@ -18,3 +18,7 @@ extern "C" EAGLER_WASM_EXPORT("eagler_touch_configure") int ConfigureWebTouch(in
     SetCallbacks(Save,Preview,nullptr);
     return 1;
 }
+
+extern "C" EAGLER_WASM_EXPORT("eagler_touch_configured") int WebTouchConfigured(){
+    return eagler::touch::Configured();
+}

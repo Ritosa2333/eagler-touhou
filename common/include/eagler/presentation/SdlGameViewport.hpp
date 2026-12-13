@@ -9,7 +9,7 @@
 
 namespace eagler::presentation {
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && defined(EAGLER_NATIVE_TOUCH)
 inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #elif defined(__ANDROID__)
 inline constexpr auto SdlGameWindowFlags=SDL_WINDOW_OPENGL|SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
