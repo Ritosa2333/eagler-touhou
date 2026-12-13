@@ -267,7 +267,6 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     SDL_GL_SetSwapInterval(1);
 #endif
     int count=0;if(auto* ids=SDL_GetGamepads(&count)){for(int i=0;i<count;++i)active->add(ids[i]);SDL_free(ids);}
-    active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
     initialize_android_touch([](int music,int effects,bool committed){
@@ -280,6 +279,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     active->display_timing.SetEnabled(!active->replay.is_uncapped());
 #endif
 #endif
+    active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);
 #ifdef __EMSCRIPTEN__
     EM_ASM({Module.th12Started?.();});
 #endif

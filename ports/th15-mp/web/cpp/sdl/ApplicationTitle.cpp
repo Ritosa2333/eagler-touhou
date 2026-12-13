@@ -1,5 +1,8 @@
 #include "../multiplayer/FrameFence.hpp"
 #include "ApplicationState.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <SDL3/SDL.h>
 #include <ctime>
 #include <cstdio>
@@ -28,7 +31,13 @@ bool ApplicationState::music(const std::string& name){return request_music(0,1,0
 bool ApplicationState::music(const std::string& name,i32 track){return music(name)&&music_command(2)&&records.unlock_music(track);}
 bool ApplicationState::music_command(i32 code){return request_music(0,code,0,"dummy");}
 bool ApplicationState::start_title_music(){return music_command(2)&&records.unlock_music(0);}
-bool ApplicationState::volume(i32 music,i32 sound,i32){audio_device.music_volume=music;audio_device.effects.master_volume=sound;audio_device.refresh_volume();return true;}
+bool ApplicationState::volume(i32 music,i32 sound,i32){
+ audio_device.set_volumes(music,sound);
+#ifndef __EMSCRIPTEN__
+ eagler::audio::launcherVolume.Commit(music,sound);
+#endif
+ return true;
+}
 bool ApplicationState::save(const TitleControllerSettings& value){controller=value;return save_settings();}
 bool ApplicationState::checkpoint_available(i32 character,i32 difficulty,bool& value){CheckpointHeader header;bool present=false;if(!files.checkpoint_header(character,difficulty,header,present))return fail(files.error);value=present&&header.compatible(character,difficulty,0)&&header.stage()>=1&&header.stage()<=7;return true;}
 bool ApplicationState::checkpoint_stage(i32 character,i32 difficulty,i32& stage){CheckpointHeader header;bool present=false;if(!files.checkpoint_header(character,difficulty,header,present))return fail(files.error);if(!present||!header.compatible(character,difficulty,0)||header.stage()<1||header.stage()>7)return fail("Selected Pointdevice checkpoint is unavailable");stage=header.stage();return true;}

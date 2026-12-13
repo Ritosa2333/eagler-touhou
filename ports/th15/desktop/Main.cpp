@@ -130,10 +130,23 @@ int run(const Options& options) {
         std::fputs("Invalid th15 replay\n", stderr);
         return 1;
     }
+#ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+    initialize_android_touch(th15_set_native_volume);
+#endif
+    if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the Android touch profile");
+        return 1;
+    }
+    eagler::touch::SetReplayMode(benchmark);
+#endif
     th15_render_scale(options.scale);
     th15_music_enabled(options.music);
     if (!th15_initialize()) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",th15_error());
+#ifdef EAGLER_NATIVE_TOUCH
+        eagler::touch::Shutdown();
+#endif
         return 1;
     }
     if ((options.no_vsync || options.uncapped) &&
@@ -145,16 +158,6 @@ int run(const Options& options) {
         return 1;
     }
 #ifdef EAGLER_NATIVE_TOUCH
-#ifdef __ANDROID__
-    initialize_android_touch(th15_set_native_volume);
-#endif
-    if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the Android touch profile");
-        shutdown();
-        SDL_Quit();
-        return 1;
-    }
-    eagler::touch::SetReplayMode(benchmark);
 #ifdef __ANDROID__
     if(auto* renderer=touhou::sdl::current())renderer->display_timing.SetEnabled(!options.uncapped);
 #endif

@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include "RuntimePaths.hpp"
 #include "../game/Localization.hpp"
 #include <eagler/io/SdlReadFile.hpp>
@@ -127,7 +130,10 @@ bool ApplicationState::initialize(bool device){
  if(!files.initialize(records,config,visual))return fail(files.error);
  records.checkpoint_remove=[this](i32 character,i32 difficulty){if(checkpoint_encoder&&checkpoint_header.character()==character&&checkpoint_header.difficulty()==difficulty){checkpoint_encoder.reset();checkpoint_payload.clear();}return files.remove_checkpoint(character,difficulty);};
  volumes.music_volume=config.music_volume();volumes.sound_volume=config.sound_volume();volumes.controller_option=config.bytes[0x24];std::memcpy(controller.values.data(),config.bytes.data()+4,20);
- volume(volumes.music_volume,volumes.sound_volume,0);
+#ifndef __EMSCRIPTEN__
+ eagler::audio::launcherVolume.Load(volumes.music_volume,volumes.sound_volume);
+#endif
+ audio_device.set_volumes(volumes.music_volume,volumes.sound_volume);
  animations.resource_release=[this](const AnmResource& resource){graphics.unload(resource);};
  std::vector<u8> bytes;for(const auto& bank:std::array<std::pair<const char*,i32>,7>{{{"text.anm",0},{"sig.anm",1},{"ascii.anm",2},{"effect.anm",8},{"title.anm",16},{"title_v.anm",17},{"help.anm",19}}}){
   AnmResource logical,detailed;
