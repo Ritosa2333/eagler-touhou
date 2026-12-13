@@ -884,6 +884,14 @@ const native = {
   gameLatencyAdaptive: ["自适应","Adaptive","自動調整"],
   gameLatencyFront: ["全画面前缓冲","Full front buffer","全画面直描画"],
   gameLatencyFrontHint: ["可能出现画面撕裂","May cause screen tearing","画面がずれる場合があります"],
+  gameHighFrameRate: ["高帧率","High frame rate","高フレームレート"],
+  gameHighFrameRateHint: ["关闭后游戏锁 60 帧，屏幕仍优先高刷。","When off, the game is capped at 60 fps. The display still requests its highest rate.","オフにするとゲームは 60 fps に制限され、画面には最高リフレッシュレートを要求します。"],
+  gameRefreshCompatibility: ["刷新率兼容模式","Refresh rate compatibility","リフレッシュレート互換モード"],
+  gameRefreshCompatibilityHint: ["全作共用。可缓解卡顿，可能增加输入延迟和耗电。","Applies to all games. May reduce stutter at the cost of input lag and battery life.","全作品に適用されます。カクつきが軽減する場合がありますが、入力遅延や消費電力が増えることがあります。"],
+  refreshLimitTitle: ["屏幕刷新率","Display refresh rate","画面のリフレッシュレート"],
+  refreshLimitNotice: ["系统上限为 {limit} Hz，屏幕支持 {maximum} Hz。建议调至最高档，减少卡顿。","The system limit is {limit} Hz. Your display supports {maximum} Hz. Try the highest rate if games stutter.","現在の上限は {limit} Hz です。画面がカクつく場合は、端末の最大値 {maximum} Hz に設定してみてください。"],
+  openDisplaySettings: ["去设置","Settings","設定を開く"],
+  dismissRefreshNotice: ["不再提醒","Don’t remind me","今後表示しない"],
   gamePlayerFrontBuffer: ["自机前缓冲","Player front buffer","自機のフロントバッファ"],
   gameHighRefreshHint: ["提高画面呈现频率，游戏逻辑保持 60 Hz","Renders at a higher refresh rate while the game logic stays at 60 Hz","描画頻度を上げます。ゲーム処理は 60 Hz のままです。"],
   gameMusicStream: ["OGG | 流式解码","OGG | Stream","OGG | ストリーム"],
@@ -1397,6 +1405,7 @@ for (const [index, [locale, webLocale]] of args.entries()) {
       arb['@' + id] = {placeholders: {[name]: {type}}};
     }
     arb['@playtimeHoursMinutes'] = {placeholders: {hours: {type: 'int'}, minutes: {type: 'int'}}};
+    arb['@refreshLimitNotice'] = {placeholders: {limit: {type: 'int'}, maximum: {type: 'int'}}};
     arb['@inputAxisNumber'] = {placeholders: {number: {type: 'int'}, direction: {type: 'String'}}};
     arb['@announcementByline'] = {placeholders: {author: {type: 'String'}, time: {type: 'String'}}};
     arb['@spellStageProgress'] = {placeholders: {stage: {type: 'String'}, captured: {type: 'int'}, total: {type: 'int'}}};

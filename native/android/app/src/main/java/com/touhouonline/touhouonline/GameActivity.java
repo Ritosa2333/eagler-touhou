@@ -40,6 +40,7 @@ public final class GameActivity extends SDLActivity {
     }
     private String inputLatency;
     private boolean playerFrontBuffer;
+    private RefreshRateCompatibility refreshCompatibility;
     @Keep private static native void frontWindow(Surface surface);
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -54,17 +55,10 @@ public final class GameActivity extends SDLActivity {
             holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
         }
     }
-    private void configurePresentationRate() throws Exception {
-        boolean limited=launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true);
-        Display display=getWindowManager().getDefaultDisplay();
-        Display.Mode current=display.getMode();
-        Display.Mode target=current;
-        for (Display.Mode mode:display.getSupportedModes()) {
-            if (mode.getPhysicalWidth()!=current.getPhysicalWidth() || mode.getPhysicalHeight()!=current.getPhysicalHeight()) continue;
-            if (limited ? Math.abs(mode.getRefreshRate()-60.f)<Math.abs(target.getRefreshRate()-60.f)
-                        : mode.getRefreshRate()>target.getRefreshRate()) target=mode;
-        }
-        presentationRate=limited?60.f:Math.max(60.f,Math.min(target.getRefreshRate(),240.f));
+    private void configurePresentationRate() {
+        // Gameplay limits are passed to the runtime separately in getArguments().
+        Display.Mode target = GameDisplayModes.highest(getWindowManager().getDefaultDisplay());
+        presentationRate = target.getRefreshRate();
         WindowManager.LayoutParams attributes=getWindow().getAttributes();
         attributes.preferredRefreshRate=presentationRate;
         attributes.preferredDisplayModeId=target.getModeId();
@@ -100,6 +94,8 @@ public final class GameActivity extends SDLActivity {
                 throw new IllegalArgumentException("Unsupported game runtime");
             if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
             JSONObject capabilities = runtime.launch();
+            if (launch.getJSONObject("preferences").optBoolean("refreshRateCompatibility"))
+                refreshCompatibility = new RefreshRateCompatibility();
             if (capabilities.optBoolean("inputLatency") && launch.isNull("replayPath")) {
                 JSONObject prefs = launch.getJSONObject("preferences");
                 String mode = prefs.optString("inputLatency");
@@ -135,6 +131,16 @@ public final class GameActivity extends SDLActivity {
                 mLayout.addView(overlay, -1, -1);
             }
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (refreshCompatibility != null && !isFinishing()) refreshCompatibility.start(this);
+    }
+
+    @Override protected void onPause() {
+        if (refreshCompatibility != null) refreshCompatibility.stop();
+        super.onPause();
     }
 
     @Override protected String[] getLibraries() {

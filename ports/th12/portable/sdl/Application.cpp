@@ -284,7 +284,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 #endif
     eagler::touch::SetReplayMode(active->replay.enabled());
 #ifdef __ANDROID__
-    active->display_timing.SetEnabled(!active->replay.is_uncapped());
+    active->display_timing.SetEnabled(!active->replay.is_uncapped(),runtime_options.limit_presentation);
 #endif
 #endif
     active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);

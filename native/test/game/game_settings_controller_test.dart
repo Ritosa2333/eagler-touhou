@@ -367,6 +367,43 @@ void main() {
     expect(linux.enabled(GameToggle.frameLimit60Enabled), true);
   });
 
+  test(
+    'refresh compatibility is opt-in and shared across Android profiles',
+    () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final games = await Game.load();
+      final a = games.singleWhere((g) => g.id == 'th10');
+      final b = games.singleWhere((g) => g.id == 'th11');
+      const option = GameToggle.refreshRateCompatibility;
+      expect(
+        (await store.load(a, multiplayer: false)).enabled(option),
+        isFalse,
+      );
+      await store.save(b, GamePreferences.scopeKey, false, multiplayer: false);
+      await store.save(a, option.name, true, multiplayer: false);
+      final fresh = GamePreferenceStore(KeyValueStore());
+      for (final multi in [true, false]) {
+        final prefs = await fresh.load(b, multiplayer: multi);
+        expect(prefs.useGlobalSettings, isFalse);
+        expect(
+          prefs.forLaunch(externalMidiEnabled: false).enabled(option),
+          isTrue,
+        );
+      }
+      await fresh.save(b, option.name, false, multiplayer: true);
+      expect(
+        (await store.load(a, multiplayer: false)).enabled(option),
+        isFalse,
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(
+        (await store.load(a, multiplayer: false)).values,
+        isNot(contains(option.name)),
+      );
+    },
+  );
+
   test('Android th10 ignores legacy player front buffer settings', () async {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

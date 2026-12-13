@@ -12,6 +12,7 @@ import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 
 enum GameToggle {
   frameLimit60Enabled(true),
+  refreshRateCompatibility(false),
   vsyncEnabled(true),
   playerFrontBuffer(true),
   pixelPerfectEnabled(false),
@@ -33,6 +34,7 @@ enum GameToggle {
   final bool defaultValue;
 
   bool available(Game game, {required bool multiplayer}) => switch (this) {
+    refreshRateCompatibility => defaultTargetPlatform == TargetPlatform.android,
     frameLimit60Enabled =>
       game.settings.highRefresh &&
           (defaultTargetPlatform == TargetPlatform.android ||
@@ -293,15 +295,20 @@ class GamePreferenceStore {
     final overrides = useGlobal
         ? <String, dynamic>{}
         : GameSettingScope.fields(record['multiplayer']);
-    final device = useGlobal
+    // The compositor workaround is shared even by games with private profiles.
+    final compatibility = GameToggle.refreshRateCompatibility.name;
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final globalDevice = useGlobal || android
         ? await scope.read(GameSettingScope.device)
-        : shared;
+        : <String, dynamic>{};
+    final device = useGlobal ? globalDevice : shared;
     String field(String key) {
       if (!GameSettingScope.deviceKeys.contains(key)) return key;
       return useGlobal
           ? scope.deviceField(key)
           : GameSettingScope.platformField(key);
     }
+
     GamePreferences resolve() => GamePreferences.resolve(
       game,
       multiplayer: multiplayer,
@@ -316,6 +323,7 @@ class GamePreferenceStore {
               device[field(key)] ??
               // Before per-game scales, the device had one shared value.
               (useGlobal && key == 'renderScale' ? device[key] : null),
+        if (android) compatibility: globalDevice[compatibility],
       },
     );
     final current = resolve();
@@ -340,6 +348,14 @@ class GamePreferenceStore {
       touchByDefault: touchByDefault,
       stored: {...current.values, for (final key in keys) key: changes[key]},
     );
+    if (keys.remove(compatibility)) {
+      globalDevice[compatibility] = next.values[compatibility];
+      await _storage.setString(
+        GameSettingScope.device,
+        jsonEncode(globalDevice),
+      );
+      if (keys.isEmpty) return resolve();
+    }
     for (final key in keys) {
       final target = GameSettingScope.deviceKeys.contains(key)
           ? device

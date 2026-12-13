@@ -876,6 +876,14 @@
   "gameLatencyAdaptive": "自适应",
   "gameLatencyFront": "全画面前缓冲",
   "gameLatencyFrontHint": "可能出现画面撕裂",
+  "gameHighFrameRate": "高帧率",
+  "gameHighFrameRateHint": "关闭后游戏锁 60 帧，屏幕仍优先高刷。",
+  "gameRefreshCompatibility": "刷新率兼容模式",
+  "gameRefreshCompatibilityHint": "全作共用。可缓解卡顿，可能增加输入延迟和耗电。",
+  "refreshLimitTitle": "屏幕刷新率",
+  "refreshLimitNotice": "系统上限为 {limit} Hz，屏幕支持 {maximum} Hz。建议调至最高档，减少卡顿。",
+  "openDisplaySettings": "去设置",
+  "dismissRefreshNotice": "不再提醒",
   "gamePlayerFrontBuffer": "自机前缓冲",
   "gameHighRefreshHint": "提高画面呈现频率，游戏逻辑保持 60 Hz",
   "gameMusicStream": "OGG | 流式解码",
@@ -1489,6 +1497,16 @@
         "type": "int"
       },
       "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@refreshLimitNotice": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "maximum": {
         "type": "int"
       }
     }

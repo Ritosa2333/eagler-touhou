@@ -2,11 +2,13 @@ package com.touhouonline.touhouonline
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -40,6 +42,19 @@ class NativeGameBridge(
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         if (disposed) { result.error("launcher_closed", "Launcher is closed", null); return }
+        if (call.method == "refreshLimit") {
+            result.success(GameDisplayModes.refreshLimit(activity))
+            return
+        }
+        if (call.method == "openDisplaySettings") {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+            result.success(null)
+            return
+        }
         if (call.method == "roomGeneration") {
             result.success(roomGeneration(call.arguments as? String))
             return

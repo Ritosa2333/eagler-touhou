@@ -10,7 +10,8 @@ namespace eagler::presentation {
 // The host owns the swap and releases the event watch before SDL shutdown.
 class AndroidDisplayTiming {
 public:
-    void SetEnabled(bool enabled) {
+    void SetEnabled(bool enabled, bool limit60 = false) {
+        limit60_ = limit60;
         enabled = enabled && touch::Configured();
         if (enabled && !monitor_) monitor_ = std::make_unique<AndroidPresentMonitor>();
         if (!enabled) monitor_.reset();
@@ -19,7 +20,7 @@ public:
 
     void BeforeSwap(SDL_Window* window) {
         if (!monitor_) return;
-        monitor_->before_swap(window, touch::DisplayTimingVisible());
+        monitor_->before_swap(window, touch::DisplayTimingVisible(), limit60_);
         const auto& timing = monitor_->snapshot();
         touch::SetDisplayTiming(true, timing.supported, timing.ready,
             double(timing.interval) / 1.e6, double(timing.peak) / 1.e6, unsigned(timing.long_intervals));
@@ -30,6 +31,7 @@ public:
     }
 
 private:
+    bool limit60_ = false;
     std::unique_ptr<AndroidPresentMonitor> monitor_;
 };
 

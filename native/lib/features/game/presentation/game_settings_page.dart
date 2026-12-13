@@ -169,29 +169,32 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
       language: preferences.values['language'] as String,
     );
     final layout = game.settings;
+    bool has(GameToggle toggle) => preferences.values.containsKey(toggle.name);
     const player = GameToggle.playerFrontBuffer;
-    const vsync = GameToggle.vsyncEnabled;
-    final music = GamePreferences.musicModes(
-      game,
-      multiplayer: widget.multiplayer,
-    );
+    const visibility = GameToggle.multiplayerLocalPlayerVisibility;
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final multi = widget.multiplayer;
+    final music = GamePreferences.musicModes(game, multiplayer: multi);
     final strings = context.strings;
     final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final frontHint = strings.gameLatencyFrontHint;
     final entries = [
       (
         'display',
         strings.gameDisplaySettings,
         LucideIcons.monitor,
         [
-          if (preferences.values.containsKey(GameToggle.frameLimit60Enabled.name))
+          if (has(GameToggle.frameLimit60Enabled))
             _switch(
               preferences,
               GameToggle.frameLimit60Enabled,
-              strings.gameHighRefresh,
+              android ? strings.gameHighFrameRate : strings.gameHighRefresh,
               inverted: true,
-              description: strings.gameHighRefreshHint,
+              description: android
+                  ? strings.gameHighFrameRateHint
+                  : strings.gameHighRefreshHint,
             ),
           if (preferences.values['inputLatency'] case final String mode) ...[
             _choice<String>(
@@ -203,15 +206,19 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                 'adaptive': strings.gameLatencyAdaptive,
                 'front': strings.gameLatencyFront,
               },
-              description: mode == 'front'
-                  ? strings.gameLatencyFrontHint
-                  : null,
+              description: mode == 'front' ? frontHint : null,
             ),
-            if (mode != 'front' && preferences.values.containsKey(player.name))
+            if (mode != 'front' && has(player))
               _switch(preferences, player, strings.gamePlayerFrontBuffer),
-          ] else if (defaultTargetPlatform == TargetPlatform.android &&
-              preferences.values.containsKey(vsync.name))
-            _switch(preferences, vsync, strings.gameVsync),
+          ] else if (android && has(GameToggle.vsyncEnabled))
+            _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
+          if (has(GameToggle.refreshRateCompatibility))
+            _switch(
+              preferences,
+              GameToggle.refreshRateCompatibility,
+              strings.gameRefreshCompatibility,
+              description: strings.gameRefreshCompatibilityHint,
+            ),
           if (layout.renderScales.isNotEmpty)
             _choice<int>(
               preferences,
@@ -242,8 +249,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
             (GameToggle.th03FocusPointEnabled, strings.gameFocusHitbox),
             (GameToggle.th075NativeResolution, strings.gameLowOverhead),
           ])
-            if (toggle.available(game, multiplayer: widget.multiplayer))
-              _switch(preferences, toggle, label),
+            if (has(toggle)) _switch(preferences, toggle, label),
           if (preferences.th05Display case final display?)
             ..._th05Display(preferences, display),
         ],
@@ -361,17 +367,11 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                   ? null
                   : (id) => _save(preferences, 'externalMidiDeviceId', id),
             ),
-          if (GameToggle.thpracEnabled.available(
-            game,
-            multiplayer: widget.multiplayer,
-          ))
-            _switch(preferences, GameToggle.thpracEnabled, 'thprac'),
-          if (widget.multiplayer)
-            _switch(
-              preferences,
-              GameToggle.multiplayerLocalPlayerVisibility,
-              strings.gameLocalVisibility,
-            ),
+          for (final (toggle, label) in [
+            (GameToggle.thpracEnabled, 'thprac'),
+            (visibility, strings.gameLocalVisibility),
+          ])
+            if (has(toggle)) _switch(preferences, toggle, label),
         ],
       ),
     ];

@@ -23,6 +23,7 @@ import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/ui/launcher_fonts.dart';
 import 'package:touhouonline/shared/ui/launcher_theme.dart';
 import 'package:touhouonline/app/router.dart';
+import 'package:touhouonline/app/shell/refresh_rate_reminder.dart';
 
 class LauncherApp extends StatefulWidget {
   const LauncherApp({
@@ -78,10 +79,17 @@ class _LauncherAppState extends State<LauncherApp> {
         preferences: widget.storage ?? KeyValueStore(),
       );
   late final lobbySelection = LobbySelection();
+  RefreshRateReminder? _refreshReminder;
 
   @override
   void initState() {
     super.initState();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      _refreshReminder = RefreshRateReminder(
+        _routerDeps.rootNavigator,
+        widget.storage ?? KeyValueStore(),
+      );
+    }
     lobbySelection.addListener(_filterLobbyDirectory);
     unawaited(session.restore());
   }
@@ -112,6 +120,7 @@ class _LauncherAppState extends State<LauncherApp> {
 
   @override
   void dispose() {
+    _refreshReminder?.dispose();
     router.dispose();
     widget.gamePreferences.midi.dispose();
     lobbySelection.removeListener(_filterLobbyDirectory);

@@ -9,6 +9,14 @@ class NativeGameSession {
   static bool _fireEnabled = true;
   static const _channel = MethodChannel('touhouonline/native-game');
 
+  static Future<(int, int)?> refreshLimit() async {
+    final rates = await _channel.invokeListMethod<int>('refreshLimit');
+    return rates == null ? null : (rates[0], rates[1]);
+  }
+
+  static Future<void> openDisplaySettings() =>
+      _channel.invokeMethod<void>('openDisplaySettings');
+
   Future<String?> roomGeneration(String game) =>
       _channel.invokeMethod<String>('roomGeneration', game);
 
