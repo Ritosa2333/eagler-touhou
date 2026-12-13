@@ -60,9 +60,6 @@ installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
     if (!response.ok) throw Error(name);
     return [name, new Uint8Array(await response.arrayBuffer())];
 }))));
-if (fonts.has('/anex86.bmp')) {
-    m.FS.writeFile('/data/anex86.bmp', new Uint8Array(await fonts.get('/anex86.bmp').arrayBuffer()));
-}
 configurePractice(m);
 if (!m._th05_initialize()) throw Error('TH04 initialization failed');
 bindInput(m, canvas);

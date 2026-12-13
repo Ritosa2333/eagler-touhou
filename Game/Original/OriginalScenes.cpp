@@ -60,11 +60,8 @@ int COriginalEnd::Step(){
 }
 void COriginalEnd::Text(const char* text,int x,int y,int color){
  const auto* rgb=m_palette+color*3;
- auto& cp=CGame::GVar().m_textCodePage;const auto old=cp;cp=932;
- // DrawStringFromAtlas delegates to DrawString with an unlocalized ROM atlas.
- if(const auto atlas=m_font.Atlas(2))CPC98Font::DrawStringFromAtlas(atlas,const_cast<char*>(text),int(std::strlen(text)),x,y+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
- else CPC98Font::DrawString(const_cast<char*>(text),int(std::strlen(text)),x,y+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
- cp=old;
+ if(auto* tr=locale::Line(text)) locale::Print(tr,x,y+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
+ else locale::Original(text,x,y+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
 }
 void COriginalEnd::Number(const char* value,int x,int y,int color){
  const auto* rgb=m_palette+color*3;

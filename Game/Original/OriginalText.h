@@ -5,39 +5,6 @@
 // TH04 has no goal/comment line or stage-score page. Grade titles are the
 // 26 fixed 30-byte records in _UDE.TXT, not strings embedded in MAINE.EXE.
 namespace th5w { namespace original {
-// Private, unlocalized font ROM atlases. Reproduce the horizontal row
-// operations in th04/hardware/grppsafx.asm, including BOLD's preserved gaps.
-class CutsceneFont {
- GLuint m_atlas[4]{};
-public:
- CutsceneFont()=default;
- CutsceneFont(const CutsceneFont&)=delete;
- CutsceneFont& operator=(const CutsceneFont&)=delete;
- ~CutsceneFont(){for(auto id:m_atlas)if(id)glDeleteTextures(1,&id);}
- GLuint Atlas(int weight){
-  if(m_atlas[weight])return m_atlas[weight];
-  GLuint id=CPC98Font::LoadAuxiliaryAtlas("anex86.bmp");
-  if(!id)return 0;
-  if(weight){
-   std::vector<unsigned char> pixels(2048*2048*4);
-   glBindTexture(GL_TEXTURE_2D,id);glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
-   for(int y=0;y<2048;++y){
-    const int width=y>=2032?8:16;
-    for(int x=0;x<2048;x+=width){
-     unsigned row=0;
-     for(int bit=0;bit<width;++bit)if(pixels[(y*2048+x+bit)*4+3])row|=1u<<(width-1-bit);
-     if(weight==1||weight==3)row|=row<<1;
-     if(weight>=2){const unsigned old=row;row|=row<<1;row&=~((old^row)<<1);}
-     for(int bit=0;bit<width;++bit){
-      auto* p=&pixels[(y*2048+x+bit)*4];p[0]=p[1]=p[2]=255;p[3]=(row&(1u<<(width-1-bit)))?255:0;
-     }
-    }
-   }
-   glTexSubImage2D(GL_TEXTURE_2D,0,0,0,2048,2048,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
-  }
-  return m_atlas[weight]=id;
- }
-};
 static const char* const VerdictLabels[]={
 "\x81\x40\x81\x40\x81\x40\x81\x40\x81\x40\x81\x40\x81\x40\x20\x98\x72\x91\x4f\x94\xbb\x92\xe8",
 "\x93\xef\x88\xd5\x93\x78",

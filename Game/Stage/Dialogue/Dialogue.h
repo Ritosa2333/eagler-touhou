@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 
 namespace th5w {
 class CStage;
@@ -27,6 +28,8 @@ class CDialogue
 	bool m_fadeAligned=false;
 	C2DImage* m_boxImages[3]{};
 	std::vector<Glyph> m_words[2];
+    std::string m_scriptKey,m_boxKey[2];
+    int m_boxIndex=0;
 	std::vector<LayerOp> m_layerOps;
 
 	void LoadScript(bool badEnding);

@@ -34,6 +34,8 @@ Cth5DatFile* CGame::FindResource(const char* name){for(auto* pack:{&m_modDat,&m_
 void CGame::LoadModConfig(){int id=m_modDat.GetChildFileIndex("mod.ini");if(id<0)return;char line[1024];while(m_modDat.Childfgets(line,sizeof(line),id)){unsigned value;if(sscanf(line," TEXT_CODEPAGE = %u",&value)==1)GVar().m_textCodePage=value;if(sscanf(line," USE_SYSTEM_FONT = %u",&value)==1)GVar().m_bUseSystemFont=value!=0;}}
 bool CGame::Initialize(bool){
  m_globalVar.Initialize();
+ if(locale::LaunchLanguage()>=0)m_globalVar.m_options.language=locale::LaunchLanguage();
+ locale::Select(m_globalVar.m_options.language);
  if(!m_gameWindow.Create(false,640,480)){web::ReportError("OpenGL initialization failed");return false;}
  m_input.Initialize();
  m_modDat.SetAllowLooseFallback(false);
@@ -96,8 +98,7 @@ bool CGame::Initialize(bool){
  }
 #endif
  if(GVar().m_bUseMod){if(!m_modDat.LoadFile(GVar().m_modFileName))return false;LoadModConfig();}
- // PC-98 text is independent of the practice UI's Unicode font.
- GVar().m_bUseSystemFont=GVar().m_textCodePage!=932||!CPC98Font::LoadAnex86BMP("anex86.bmp",false);
+ GVar().m_bUseSystemFont=true;
  QueryPerformanceFrequency(&m_performanceFreq);QueryPerformanceCounter(&m_lastFrameTime);srand(unsigned(time(nullptr)));return true;
 }
 void CGame::Run(){s_pCurGame=this;if(!Initialize())return;practice::Initialize(nullptr);CSchemeSwitcher::GetFirstScheme(&m_pCurScheme,&m_curSchemeID);}
@@ -173,7 +174,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE void th05_practice_configure(int enabled){th5w::
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_practice_enabled(){return th5w::practice::Available();}
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_practice_tool(int tool){return tool>=0&&tool<th5w::practice::ToolCount?th5w::practice::Enabled(th5w::practice::Tool(tool)):0;}
 
-extern "C" EMSCRIPTEN_KEEPALIVE void th05_language_configure(const char* game,const char* practice){th5w::locale::Configure(game,practice);}
+extern "C" EMSCRIPTEN_KEEPALIVE void th05_language_configure(const char* language,const char* practice){
+ const int index=th5w::locale::LanguageIndex(language);
+ th5w::locale::LaunchLanguage()=index;
+ if(game)game->m_globalVar.m_options.language=index;
+ th5w::locale::Configure(language,practice);
+}
 extern "C" EMSCRIPTEN_KEEPALIVE const char* th05_practice_label(){return th5w::locale::Text(u8"\u65e0\u654c");}
 
 extern "C" EMSCRIPTEN_KEEPALIVE void th05_present(){th5w::web::graphics::Present();if(!game)return;const double now=emscripten_get_now();if(!fpsStart)fpsStart=now;if(renderVersion!=presentVersion){++freshFrames;presentVersion=renderVersion;}if(now-fpsStart>=500){game->m_fps=freshFrames*1000./(now-fpsStart);freshFrames=0;fpsStart=now;}}

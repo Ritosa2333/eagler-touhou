@@ -4,7 +4,8 @@
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionInput.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
-#include "../../gameLib/Graphic/PC98Font.h"
+#include "../../portable/GameText.hpp"
+#include <sstream>
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "../../gameLib/PMDPlayer/PMDPlayer.h"
 #if defined(TH04_PORTABLE) || defined(__EMSCRIPTEN__)
@@ -109,6 +110,8 @@ void CEnding::Initialize(int edType)
 	const auto& gv=CGame::GVar();
 	const int character=gv.m_playChara&1, shot=gv.m_playShotType&1;
 	const bool good=edType==1 && gv.m_playDifficulty!=0;
+	m_pageIndex=0;
+	m_translation="E"+std::to_string(character)+std::to_string(shot)+(good?"0-":"1-");
 	char name[16];
 	std::snprintf(name,sizeof(name),"_ED%d%d%d.TXT",character,shot,good?0:1);
 	auto file=ReadMember(name);
@@ -240,6 +243,7 @@ int CEnding::Finish()
 
 void CEnding::ClearText(bool restoreBoxBg)
 {
+	if (restoreBoxBg) ++m_pageIndex;
 	m_text.clear(); m_visibleText=m_revealText=0;
 	m_x=BoxLeft; m_y=BoxTop;
 	// ReC98 cutscene.cpp:619,796-802: clearing the textbox copies box_bg back
@@ -766,9 +770,22 @@ void CEnding::Draw()
 	if (m_pictureFade) Mask(PicMasks[std::clamp((m_pictureFadeTotal-m_pictureFade)*4/m_pictureFadeTotal,0,3)]);
 	DrawPicture(m_picture,dy,1);
 	glDisable(GL_POLYGON_STIPPLE);
-	auto& cp=CGame::GVar().m_textCodePage;const auto old=cp;cp=932;
 	const auto count=m_displayPage==1 ? m_text.size() : (m_textFade?m_revealText:m_visibleText);
-	for (std::size_t i=0;i<count;++i) {
+	const auto* page=locale::Line(m_translation+std::to_string(m_pageIndex));
+	if (count && page) {
+		if (!m_displayPage && m_textFade)
+			Mask(BoxMasks[std::clamp((4*m_textInterval-m_textFade)/(std::max)(1,m_textInterval),0,3)]);
+		std::istringstream lines(page);
+		std::string line;
+		int y=BoxTop;
+		for (size_t i=0; std::getline(lines,line); y+=16) {
+			while (i+1<count && m_text[i].y<y) ++i;
+			const auto& glyph=m_text[i];
+			const auto* c=m_palette.data()+glyph.color*3;
+			locale::Print(line,BoxLeft,y+dy,c[0]/255.f,c[1]/255.f,c[2]/255.f,glyph.weight);
+		}
+		glDisable(GL_POLYGON_STIPPLE);
+	} else for (std::size_t i=0;i<count;++i) {
 		const auto& glyph=m_text[i];
 		if (m_displayPage==0 && m_textFade && i>=m_visibleText)
 			Mask(BoxMasks[std::clamp((4*m_textInterval-m_textFade)/(std::max)(1,m_textInterval),0,3)]);
@@ -776,13 +793,10 @@ void CEnding::Draw()
 		if (glyph.gaiji) CTh5ExtFont::DrawExtChar(glyph.a,glyph.x,glyph.y+dy,c[0]/255.f,c[1]/255.f,c[2]/255.f);
 		else {
 			char text[]={static_cast<char>(glyph.a),static_cast<char>(glyph.b),0};
-			if(const auto atlas=m_font.Atlas(glyph.weight))
-				CPC98Font::DrawStringFromAtlas(atlas,text,2,glyph.x,glyph.y+dy,c[0]/255.f,c[1]/255.f,c[2]/255.f);
-			else CPC98Font::DrawString(text,2,glyph.x,glyph.y+dy,c[0]/255.f,c[1]/255.f,c[2]/255.f);
+			locale::Original(text,glyph.x,glyph.y+dy,c[0]/255.f,c[1]/255.f,c[2]/255.f,glyph.weight);
 		}
 		glDisable(GL_POLYGON_STIPPLE);
 	}
-	cp=old;
 	// ReC98 cutscene.cpp:745 & script.hpp:145-157: \g uses hardware graph_scrollup
 	// (4 or 396 lines), wrapping scrolled edges around the 400-line graphics page.
 	if (m_shake && CGame::s_pCurGame) {

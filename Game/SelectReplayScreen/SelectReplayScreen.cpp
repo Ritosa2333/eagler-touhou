@@ -151,7 +151,7 @@ void CSelectReplayScreen::StepEnterNameMode()
 			}
 			else
 			{
-				snprintf(m_statusError,sizeof(m_statusError),"Failed to save replay slot %02d",m_curPage*m_nFilePerPage+m_selectedSlot);
+				snprintf(m_statusError,sizeof(m_statusError),"%s %02d",locale::Text(u8"\u5f55\u50cf\u4fdd\u5b58\u5931\u8d25"),m_curPage*m_nFilePerPage+m_selectedSlot);
 			}
 		}
 		else
@@ -393,29 +393,23 @@ void CSelectReplayScreen::Draw()
 
 		if (!m_bCurPageRepFileExist[i])
 		{
-			char *outInfo=NULL;
-			char errorInfo[][100]={"-------- -------------- -------- ------- - - - - - - --",
-								   "           Invalid replay file           - - - - - - --",
-								   "     Replay under other game version     - - - - - - --",
-								   "       Replay under other mod file       - - - - - - --",
-									};
+			const char* outInfo="-------- -------------- -------- ------- - - - - - - --";
 			switch(m_repInfo[i].infoRes)
 			{
 			case InfoRes_FileNotExist:
-				outInfo=errorInfo[0];
 				break;
 			case InfoRes_InvalidReplay:
-				outInfo=errorInfo[1];
+				outInfo=locale::Text(u8"\u5f55\u50cf\u6587\u4ef6\u65e0\u6548");
 				break;
 			case InfoRes_GameVersionMismatch:
-				outInfo=errorInfo[2];
+				outInfo=locale::Text(u8"\u5f55\u50cf\u7248\u672c\u4e0d\u7b26");
 			    break;
 			case InfoRes_ModFileMisMatch:
-				outInfo=errorInfo[3];
+				outInfo=locale::Text(u8"\u5f55\u50cf\u6a21\u7ec4\u4e0d\u7b26");
 			    break;
 			}
-			CPC98Font::DrawString(outInfo,100,x+soffx,y+soffy,sc[0],sc[1],sc[2],salpha);
-			CPC98Font::DrawString(outInfo,100,x,y,color[0],color[1],color[2]);
+			locale::Print(outInfo,x+soffx,y+soffy,sc[0],sc[1],sc[2]);
+			locale::Print(outInfo,x,y,color[0],color[1],color[2]);
 		}
 		else
 		{
@@ -486,7 +480,7 @@ void CSelectReplayScreen::Draw()
 	sprintf(page,"<  %02d / %02d  >",m_curPage+1,m_nPage);
 	CPC98Font::DrawString(page,32,270,386,1,1,1);
 	if (m_statusError[0])
-		CPC98Font::DrawString(m_statusError,128,52,410,1.0f,0.3f,0.3f);
+		locale::Print(m_statusError,52,410,1.0f,0.3f,0.3f);
 
 	CCommonFunctionGraphic::ScreenFade((float)m_curScrFade);
 }

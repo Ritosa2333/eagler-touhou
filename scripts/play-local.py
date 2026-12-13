@@ -16,8 +16,6 @@ FILES = {
        if (FONTS / name).is_file()},
 }
 
-if (ROOT / 'build/GENSO/anex86.bmp').is_file():
-    FILES['/local/anex86.bmp'] = ROOT / 'build/GENSO/anex86.bmp'
 
 
 class LocalGame(SimpleHTTPRequestHandler):
@@ -26,7 +24,7 @@ class LocalGame(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/local/fonts':
-            names = [path.removeprefix('/local') for path in FILES if path.endswith(('.ttc', '.otf', '.bmp'))]
+            names = [path.removeprefix('/local') for path in FILES if path.endswith(('.ttc', '.otf'))]
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()

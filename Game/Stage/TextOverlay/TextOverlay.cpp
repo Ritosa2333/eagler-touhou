@@ -3,7 +3,7 @@
 #include "../../Original/OriginalFeatures.h"
 #include "../Stage.h"
 #include "../../../gameLib/Graphic/Th5ExtFont.h"
-#include "../../../gameLib/Graphic/PC98Font.h"
+#include "../../../portable/GameText.hpp"
 #include "../../Game.h"
 #include <algorithm>
 #include <cstring>
@@ -156,19 +156,33 @@ void CTextOverlay::DrawStageNameBGMName()
 		const int x=224-cells*8;
 		dissolve(x,176,cells,true);
 		if (show) CTh5ExtFont::DrawExtString(stage<5?numbered:stage==5?final:extra,cells,x+dx,176+dy,1,1,0);
-		const int len=int(strlen(m_stageName));
+		const auto* title=locale::Line("S"+std::to_string(stage==0 ? int(CGame::GVar().m_playChara==1) : stage+1));
+		const int len=title ? locale::Pixels(title)/8 : int(strlen(m_stageName));
 		const int titleX=224-len*4;
 		dissolve(titleX,208,(len+1)/2,false);
-		if (show) CPC98Font::DrawString(m_stageName,len,titleX+dx,208+dy,1,1,1);
+		if (show) {
+			if (title) locale::Print(title,titleX+dx,208+dy,1,1,1);
+			else locale::Original(m_stageName,titleX+dx,208+dy,1,1,1);
+		}
 	}
 	if (*m_bgmName) {
-		const int len=int(strlen(m_bgmName));
+		// The overlay lists the two Stage 4 bosses in a different order from Music Room.
+		constexpr int track[]={1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,9};
+		const char* title=nullptr;
+		for (int i=0;i<17;++i) {
+			if (!strcmp(m_bgmName,BGM_TITLES[i])) {
+				title=locale::Line("T"+std::to_string(track[i]));
+				break;
+			}
+		}
+		const int len=title ? locale::Pixels(title)/8 : int(strlen(m_bgmName));
 		const int x=(51-len)*8;
 		dissolve(x-24,368,1,true);
 		dissolve(x,368,(len+1)/2,false);
 		if (show) {
 			CTh5ExtFont::DrawExtChar(3,x-24+dx,368+dy,1,1,0);
-			CPC98Font::DrawString(m_bgmName,len,x+dx,368+dy,1,1,1);
+			if (title) locale::Print(title,x+dx,368+dy,1,1,1);
+			else locale::Original(m_bgmName,x+dx,368+dy,1,1,1);
 		}
 	}
 }

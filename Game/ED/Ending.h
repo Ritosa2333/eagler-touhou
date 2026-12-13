@@ -27,7 +27,8 @@ class CEnding : public CScheme
 	bool m_textFadeFast=false;
 	bool m_waitFast=false;
 	bool m_shakeFast=false;
-	original::CutsceneFont m_font;
+	std::string m_translation;
+	int m_pageIndex=0;
 	Palette m_palette{},m_picturePalette{};
 	Image m_loadedImage,m_background,m_boxBgSnapshot;
 	struct IndexedImage { Image image; op::IndexedPI indices; };

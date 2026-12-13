@@ -1,5 +1,7 @@
 #include "Platform.hpp"
-#include "Localization.hpp"
+#include "GameText.hpp"
+#include <unordered_map>
+#include <sstream>
 #include "Bitmap.hpp"
 #include "../Game/Game.h"
 #include "../gameLib/Graphic/PC98Font.h"
@@ -29,7 +31,7 @@ static void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int 
 #endif
 
 static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,int width){
- const bool chinese=codepage==936 || (codepage==12000 && th5w::locale::GameLanguage()=="lang_zh-hans");
+ const bool chinese=codepage==936 || ((codepage==12000 || codepage==65001) && th5w::locale::LanguageIndex(th5w::locale::GameLanguage())>=2);
  raster_cells(ptr,size,codepage,out,width,chinese,false);
 }
 namespace th5w::web {
@@ -53,42 +55,107 @@ bool CPC98Font::CreateTextureForCommonChar(){return true;}
 void CPC98Font::DestroyTextureForCommonChar(){}
 GLuint CPC98Font::GetDisplayListForChar(int){return 0;}
 void CPC98Font::FinalizeCache(){for(auto& pair:textCache)pair.second.image->Destroy();textCache.clear();textAge.clear();}
-int CPC98Font::ConvertCharToTexXY(float* x,float* y,unsigned char* str){
- unsigned a=str[0],b=str[1];if(a<128){*x=8*a/2048.f;*y=2032/2048.f;return 1;}
- if(a>=0xa1&&a<=0xdf){*x=8*(a-0xa0)/2048.f;*y=2016/2048.f;return 1;}
- if(!((a>=0x81&&a<=0x9f)||(a>=0xe0&&a<=0xfc))||b<0x40||b>0xfc||b==0x7f)return 0;
- if(b>0x7f)b--;if(a>=0xe0)a-=0x40;int cx=16+(a-0x81)*32;if(b>=0x9e){cx+=16;b-=0x5e;}*x=cx/2048.f;*y=(2032-(528+(b-0x40)*16))/2048.f;return 2;
-}
-GLuint CPC98Font::LoadAuxiliaryAtlas(const char* path,bool){
-#ifndef __EMSCRIPTEN__
- char resolved[4096];
- if(const char* custom=std::getenv("TH04_PC98_FONT");custom&&*custom)path=custom;
- else if(th04_desktop::OpenAssetPath(path,resolved,sizeof(resolved)))path=resolved;
-#endif
- auto bitmap=web::ReadBitmap(path);
- if(bitmap.width!=2048||bitmap.height!=2048)return 0;
- for(size_t i=0;i<bitmap.rgba.size();i+=4){
-  bitmap.rgba[i+3]=255-bitmap.rgba[i];
-  bitmap.rgba[i]=bitmap.rgba[i+1]=bitmap.rgba[i+2]=255;
+namespace locale {
+const char* Line(const std::string& key,int* glyphs){
+ if(Japanese())return nullptr;
+ struct Row {const char *key,*en,*zh,*tw;int glyphs=0;};
+ static constexpr Row rows[]={
+#include "StoryText.inc"
+#include "MenuText.inc"
+#include "EndingText.inc"
+ };
+ static const auto index=[](){
+  std::unordered_map<std::string,const Row*> entries;
+  for(auto& row:rows)entries.emplace(row.key,&row);
+  return entries;
+ }();
+ const auto i=index.find(key);
+ if(i==index.end())return nullptr;
+ const auto& row=*i->second;
+ if(glyphs)*glyphs=row.glyphs;
+ switch(LanguageIndex(GameLanguage())){
+ case 1:return row.en;
+ case 2:return row.zh;
+ case 3:return row.tw;
+ default:return nullptr;
  }
- GLuint id;
- glGenTextures(1,&id);
- glBindTexture(GL_TEXTURE_2D,id);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,2048,2048,0,GL_RGBA,GL_UNSIGNED_BYTE,bitmap.rgba.data());
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
- return id;
 }
-bool CPC98Font::LoadAnex86BMP(const char* path,bool chinese){s_fontTex=LoadAuxiliaryAtlas(path,chinese);return s_bFontLoaded=s_fontTex!=0;}
-bool CPC98Font::DrawStringFromAtlas(GLuint atlas,char* text,int count,int x,int y,float r,float g,float b,float alpha){if(!atlas)return DrawString(text,count,x,y,r,g,b,alpha);for(int n=0;n<count&&*text;n++){float sx,sy;int len=ConvertCharToTexXY(&sx,&sy,reinterpret_cast<unsigned char*>(text));if(!len||len==2&&!text[1])break;Quad(atlas,len*8,16,x,480-y-16,sx,sy,len*8/2048.f,16/2048.f,r,g,b,alpha);x+=len*8;text+=len;}return true;}
+
+// Keep waits, skipped text and input sampling tied to the original script.
+std::string Reveal(const std::string& text,int visible,int total){
+ if(visible>=total)return text;
+ auto start=[](unsigned char c){return c!='\n' && (c&0xc0)!=0x80;};
+ int length=0;
+ for(auto c:text)if(start(c))++length;
+ int limit=(length*visible+total-1)/total;
+ for(size_t i=0;i<text.size();++i)
+  if(start(text[i]) && !limit--)return text.substr(0,i);
+ return text;
+}
+
+int Pixels(const std::string& s){
+ int pixels=0;
+ for(size_t pos=0;pos<s.size();){
+  unsigned c=static_cast<unsigned char>(s[pos++]);
+  if(c>=128){
+   int n=c<224?1:c<240?2:3;
+   c&=0x7f>>(n+1);
+   while(n-- && pos<s.size())c=c*64+(s[pos++]&63);
+  }
+  pixels+=web::CellWidth(c);
+ }
+ return pixels;
+}
+
+static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight){
+ const std::string key=std::to_string(cp)+":"+std::to_string(weight)+":"+GameLanguage()+":"+bytes;
+ auto it=textCache.find(key);
+ if(it!=textCache.end()){
+  textAge.splice(textAge.begin(),textAge,it->second.age);
+  return it->second.image;
+ }
+ if(textCache.size()>=512){
+  auto old=textCache.find(textAge.back());
+  old->second.image->Destroy();
+  textCache.erase(old);
+  textAge.pop_back();
+ }
+ auto* image=C2DImage::Create2DImage(width,16);
+ auto* p=image->GetDataPointer();
+ th05_raster_text(bytes.data(),int(bytes.size()),cp,reinterpret_cast<intptr_t>(p),width);
+ // Apply the original horizontal stroke weights to the runtime mask.
+ if(weight)for(int y=0;y<16;y++){
+  auto* row=p+y*width*4+3;
+  for(int pass=0;pass<(weight==3?2:1);++pass){
+   for(int x=0;x+1<width;++x){
+    auto* pixel=row+x*4;
+    if(weight==1 || !x || !pixel[-4])pixel[0]|=pixel[4];
+   }
+  }
+ }
+ image->UploadToTexture();
+ textAge.push_front(key);
+ textCache.emplace(key,TextEntry{image,textAge.begin()});
+ return image;
+}
+
+void Original(const std::string& sjis,int x,int y,float r,float g,float b,int weight){
+ if(!sjis.empty())Cached(sjis,int(sjis.size())*8,932,weight)->DrawColorScaled(x,y,r,g,b);
+}
+
+void Print(const std::string& text,int x,int y,float r,float g,float b,int weight){
+ std::istringstream lines(text);
+ std::string line;
+ while(std::getline(lines,line)){
+  if(!line.empty())Cached(line,Pixels(line),65001,weight)->DrawColorScaled(x,y,r,g,b);
+  y+=16;
+ }
+}
+}
 bool CPC98Font::DrawString(char* text,int count,int x,int y,float r,float g,float b,float alpha,bool upper,float scale){
  if(!text)return false;std::string bytes;for(int n=0;n<count&&*text;n++){unsigned char c=*text++;bytes.push_back(c);if((CGame::GVar().m_textCodePage==936?(c>=0x81&&c<=0xfe):(c>=0x81&&c<=0x9f||c>=0xe0&&c<=0xfc))&&*text)bytes.push_back(*text++);}
  if(bytes.empty())return true;
- if(!CGame::GVar().m_bUseSystemFont&&s_bFontLoaded&&scale==1&&upper)return DrawStringFromAtlas(s_fontTex,bytes.data(),count,x,y,r,g,b,alpha);
- std::string key=std::to_string(CGame::GVar().m_textCodePage)+":"+bytes;auto it=textCache.find(key);C2DImage* image;
- if(it==textCache.end()){if(textCache.size()>=512){auto old=textCache.find(textAge.back());old->second.image->Destroy();textCache.erase(old);textAge.pop_back();}image=C2DImage::Create2DImage(bytes.size()*8,16);th05_raster_text(bytes.data(),bytes.size(),CGame::GVar().m_textCodePage,reinterpret_cast<intptr_t>(image->GetDataPointer()),image->m_width);image->UploadToTexture();textAge.push_front(key);textCache.emplace(key,TextEntry{image,textAge.begin()});}else{image=it->second.image;textAge.splice(textAge.begin(),textAge,it->second.age);}
+ auto* image=locale::Cached(bytes,int(bytes.size())*8,CGame::GVar().m_textCodePage,0);
  GLint w,h;glBindTexture(GL_TEXTURE_2D,image->GetTexID());glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&w);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&h);Quad(image->GetTexID(),image->m_width,16,x,upper?480-y-16*scale:y,0,0,float(image->m_width)/w,16.f/h,r,g,b,alpha,scale);return true;
 }
 bool CCommonFunctionGraphic::LoadBinaryImageFile(C2DImage** result,unsigned char transparent[3],const char* path){auto bitmap=web::ReadBitmap(path);if(!bitmap.width)return false;if(transparent)for(size_t i=0;i<bitmap.rgba.size();i+=4)if(!memcmp(bitmap.rgba.data()+i,transparent,3))bitmap.rgba[i+3]=0;auto* image=C2DImage::Create2DImage(bitmap.width,bitmap.height);memcpy(image->GetDataPointer(),bitmap.rgba.data(),bitmap.rgba.size());image->UploadToTexture();*result=image;return true;}

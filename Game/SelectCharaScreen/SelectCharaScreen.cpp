@@ -204,8 +204,8 @@ void CSelectCharaScreen::DrawCharacters()
         DrawPortrait(i, 48 + i * 288 - (raised ? 8 : 0), raised ? 44 : 52, raised);
         const int x = 80 + i * 288;
         TitleBox(x, 312, 193, 65, m_palette);
-        op::BoldText(names[i], x + 8, 320, m_palette, raised ? Selected : Inactive);
-        op::BoldText(roles[i], x + 8, 352, m_palette, raised ? Selected : Inactive);
+        op::CenteredText(names[i], x + 8, 320, m_palette, raised ? Selected : Inactive);
+        op::CenteredText(roles[i], x + 8, 352, m_palette, raised ? Selected : Inactive);
     }
 }
 
@@ -220,7 +220,7 @@ void CSelectCharaScreen::DrawShots()
     if (m_practiceSetup) {
         DrawPortrait(m_chara, 12, 48, true);
         TitleBox(40, 308, 193, 32, m_palette);
-        op::BoldText(shots[m_chara][m_shot], 48, 316, m_palette, Selected);
+        op::CenteredText(shots[m_chara][m_shot], 48, 316, m_palette, Selected);
         return;
     }
     DrawPortrait(m_chara, 184, 44, true);
@@ -236,7 +236,7 @@ void CSelectCharaScreen::DrawShots()
         const int y = 312 + 24 * i;
         const auto& g = CGame::GVar();
         const auto clear = g.m_clearFlags[m_chara][g.m_playDifficulty] & (1 << i);
-        op::BoldText(shots[m_chara][i], 328, y + 4, m_palette, i == m_shot ? Selected : Inactive);
+        op::CenteredText(shots[m_chara][i], 328, y + 4, m_palette, i == m_shot ? Selected : Inactive);
         // Native normal-weight fullwidth star straddles the box edge at x=312.
         if (clear) op::Text("\x81\x99", 312, y + 4, m_palette, Selected);
     }

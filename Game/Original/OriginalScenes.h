@@ -19,7 +19,6 @@ private:
  Mode m_mode;
  original::RunStats m_stats;
  original::Verdict m_verdict;
- original::CutsceneFont m_font;
  C2DImage* m_background=nullptr;
  unsigned char m_palette[48]{};
  std::string m_grade;

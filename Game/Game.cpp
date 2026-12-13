@@ -213,12 +213,7 @@ bool CGame::Initialize(bool showWindow)
 			LoadModConfig();
 		}
 
-	//load anex86 font
-	if (GVar().m_bUseSystemFont==false&&th5w::CPC98Font::LoadAnex86BMP("anex86.bmp")==false)
-	{
-		MessageBox(m_gameWindow.m_hWnd,_T("anex86.bmp not found. Using system font instead."),NULL,MB_OK|MB_APPLMODAL|MB_ICONWARNING);
-		GVar().m_bUseSystemFont=true;
-	}
+	GVar().m_bUseSystemFont=true;
 
 	//create and select system font
 	if (GVar().m_bUseSystemFont)

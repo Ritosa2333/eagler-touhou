@@ -23,10 +23,6 @@ async function receive(files){
     if(starting)return;
     files=files.filter(file=>{
         const name=file.name.toLowerCase();
-        if(name==='font.bmp'||name==='anex86.bmp'){
-            fonts.set('/anex86.bmp',file);
-            return false;
-        }
         if(name!=='msgothic.ttc'&&name!=='unifont.otf')return true;
         fonts.set('/'+name,file);
         return false;
@@ -54,9 +50,6 @@ el('start').onclick=async()=>{
         const store=createStore(m);
         await store.initialize();
         installAssets(m,assets);
-        if(fonts.has('/anex86.bmp')){
-            m.FS.writeFile('/data/anex86.bmp',new Uint8Array(await fonts.get('/anex86.bmp').arrayBuffer()));
-        }
         configurePractice(m);
         if(!m._th05_initialize())throw Error(el('status').textContent);
         bindInput(m,canvas);

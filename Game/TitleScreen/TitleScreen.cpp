@@ -341,7 +341,8 @@ void CTitleScreen::DrawCursors(int left, int right, int y)
 
 void CTitleScreen::DrawDescription(const char* text)
 {
-    op::BoldText(text, 624 - int(std::strlen(text)) * 8, 384, m_palette, Description);
+    const auto* line=locale::Line(text);
+    op::BoldText(text, 624 - (line ? locale::Pixels(line) : int(std::strlen(text))*8), 384, m_palette, Description);
 }
 
 void CTitleScreen::DrawMainMenu()
@@ -381,7 +382,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case Speed: g.m_turboMode = !g.m_turboMode; break;
     case BGM: Cycle(g.m_bgmMode, delta, 0, 2); g.m_activeSeMode = g.m_seMode; op::PlayCue("OP"); break;
     case SE: Cycle(g.m_seMode, -delta, 0, 2); break;
-    case Language: Cycle(o.language, delta, 0, ExtraOptions::LanguageCount - 1); break;
+    case Language: Cycle(o.language, delta, 0, ExtraOptions::LanguageCount - 1); locale::Select(o.language); break;
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
     case Hitboxes: o.hitboxes = !o.hitboxes; break;
     case Smooth: o.smoothMotion = !o.smoothMotion; break;
@@ -397,6 +398,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             g.m_nInitBomb = 2;
             g.m_turboMode = true;
             o.language = ExtraOptions::Japanese;
+            locale::Select(o.language);
             break;
         case 1:
             o.playerPoint = o.hitboxes = o.smoothMotion = o.reduceFlashes = false;
@@ -433,16 +435,27 @@ void CTitleScreen::DrawOptionMenu()
         const int y = OptionY(row, item);
         int description = -1;
         bool centered = false;
+        const auto localized = [&](const std::string& text, int center) {
+            const auto* rgb=m_palette.data()+color*3;
+            locale::Print(text,center-locale::Pixels(text)/2,op::ScreenY(y),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
+        };
         const auto setting = [&](const char* label, const std::string& value) {
-            OptionText(label, 272, y, color);
+            if (o.language==1) OptionText(label, 272, y, color);
+            else localized(label,272);
             if (value == "Off") DrawLabel(28, 320, y, color);
             else if (value == "Normal") DrawLabel(22, 320, y, color);
+            else if (value=="Reduced" && o.language!=1) localized(locale::Text(u8"\u51cf\u5f31"),368);
             else OptionText(value, 368, y, color);
         };
         switch (item) {
         case PageTitle: {
             const std::string name = std::string("<  ") + page.name + "  >";
-            OptionText(name, 320, y, color);
+            if (o.language==1) OptionText(name, 320, y, color);
+            else {
+                const char* names[]={locale::Text(u8"\u5e38\u89c4"),locale::Text(u8"\u663e\u793a"),locale::Text(u8"\u58f0\u97f3")};
+                const std::string title=std::string("<  ")+names[m_optionPage]+"  >";
+                localized(title,320);
+            }
             break;
         }
         case Rank: case Lives: case Bombs: case BGM: case SE: {
@@ -459,13 +472,13 @@ void CTitleScreen::DrawOptionMenu()
             DrawLabel(g.m_turboMode ? 32 : 33, 272, y, color);
             description = 18 + int(g.m_turboMode);
             break;
-        case Language: setting("Locale", languages[o.language]); break;
-        case PlayerPoint: setting("Hit Point", toggle(o.playerPoint)); break;
-        case Hitboxes: setting("Hitboxes", toggle(o.hitboxes)); break;
-        case Smooth: setting("Smooth", toggle(o.smoothMotion)); break;
-        case Effects: setting("Effects", o.reduceFlashes ? "Reduced" : "Normal"); break;
-        case MusicVolume: setting("Music Vol", std::to_string(o.musicVolume) + "%"); break;
-        case EffectVolume: setting("S.E. Vol", std::to_string(o.effectVolume) + "%"); break;
+        case Language: setting(o.language==1?"Locale":locale::Text(u8"\u8bed\u8a00"), languages[o.language]); break;
+        case PlayerPoint: setting(locale::Text(u8"\u5224\u5b9a\u70b9"), toggle(o.playerPoint)); break;
+        case Hitboxes: setting(locale::Text(u8"\u78b0\u649e\u7bb1"), toggle(o.hitboxes)); break;
+        case Smooth: setting(locale::Text(u8"\u5e73\u6ed1"), toggle(o.smoothMotion)); break;
+        case Effects: setting(locale::Text(u8"\u95ea\u70c1"), o.reduceFlashes ? "Reduced" : "Normal"); break;
+        case MusicVolume: setting(locale::Text(u8"\u97f3\u4e50\u97f3\u91cf"), std::to_string(o.musicVolume) + "%"); break;
+        case EffectVolume: setting(locale::Text(u8"\u97f3\u6548\u97f3\u91cf"), std::to_string(o.effectVolume) + "%"); break;
         case Reset: case LeaveOptions:
             centered = true;
             DrawLabel(item == Reset ? 31 : 15, 272, y, color);

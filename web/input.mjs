@@ -1,8 +1,8 @@
 export function configurePractice(m) {
     const languages = {'zh-CN':'zh-CN','zh-TW':'zh-TW','ja-JP':'ja-JP','en-US':'en-US',
         'lang_zh-hans':'zh-CN','lang_zh-hant':'zh-TW',lang_ja:'ja-JP',lang_en:'en-US'};
-    const language = languages[new URLSearchParams(location.search).get('lang')] ?? 'zh-CN';
-    m.ccall('th05_language_configure', null, ['string','string'], ['ja', language]);
+    const language = languages[new URLSearchParams(location.search).get('lang')];
+    if(language)m.ccall('th05_language_configure', null, ['string','string'], [language, language]);
     m._th05_practice_configure(1);
 }
 

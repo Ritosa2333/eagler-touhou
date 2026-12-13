@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Game.h"
+#include "../../portable/GameText.hpp"
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionInput.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
@@ -75,74 +76,18 @@ inline int Sine8(int angle)
     return (angle & 128) ? -value : value;
 }
 
-// Apply ReC98's glyph_weight_bold to the original bitmap font. Simply
-// overstriking a second copy would implement WEIGHT_HEAVY, not WEIGHT_BOLD.
-class NativeFont : public CPC98Font {
-public:
-    static GLuint BoldAtlas()
-    {
-        static GLuint source = 0, bold = 0;
-        if (!s_bFontLoaded || !s_fontTex) return 0;
-        if (source == s_fontTex) return bold;
-        source = s_fontTex;
-        if (bold) glDeleteTextures(1, &bold);
-        glBindTexture(GL_TEXTURE_2D, source);
-        std::vector<unsigned char> pixels(2048 * 2048 * 4);
-        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-        const auto original = pixels;
-        auto glyph = [&](unsigned char lead, unsigned char trail, int width) {
-            unsigned char code[] = {lead, trail, 0};
-            float u, v;
-            if (!ConvertCharToTexXY(&u, &v, code)) return;
-            const int x = int(u * 2048), y = int(v * 2048);
-            for (int row = 0; row < 16; ++row) {
-                unsigned bits = 0;
-                for (int col = 0; col < width; ++col)
-                    bits = (bits << 1) | (original[((y + row) * 2048 + x + col) * 4 + 3] >= 128);
-                const unsigned wide = bits | (bits << 1);
-                bits = wide & ~((bits ^ wide) << 1);
-                for (int col = 0; col < width; ++col) {
-                    auto* pixel = pixels.data() + ((y + row) * 2048 + x + col) * 4;
-                    pixel[0] = pixel[1] = pixel[2] = 255;
-                    pixel[3] = (bits & (1u << (width - col - 1))) ? 255 : 0;
-                }
-            }
-        };
-        for (int c = 1; c < 128; ++c) glyph(static_cast<unsigned char>(c), 0, 8);
-        for (int lead = 0x81; lead <= 0xfc; ++lead) {
-            if (lead > 0x9f && lead < 0xe0) continue;
-            for (int trail = 0x40; trail <= 0xfc; ++trail)
-                if (trail != 0x7f) glyph(static_cast<unsigned char>(lead), static_cast<unsigned char>(trail), 16);
-        }
-        glGenTextures(1, &bold);
-        glBindTexture(GL_TEXTURE_2D, bold);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2048, 2048, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        return bold;
-    }
-};
-
-inline void Text(std::string text, int x, int y, const Palette& palette, int color, float alpha = 1, bool bold = false)
+inline void Text(std::string text, int x, int y, const Palette& palette, int color, float alpha = 1, bool bold = false, int fieldWidth = 0)
 {
-    if (text.empty()) return;
     const auto* rgb = palette.data() + color * 3;
-    // Original OP text (including _MUSIC.TXT) is CP932, not mod text.
-    auto& codePage = CGame::GVar().m_textCodePage;
-    struct RestoreCodePage {
-        unsigned int& option;
-        unsigned int previous;
-        ~RestoreCodePage() { option = previous; }
-    } restore{codePage, codePage};
-    codePage = 932;
-    const GLuint atlas = bold ? NativeFont::BoldAtlas() : 0;
-    if (atlas) {
-        CPC98Font::DrawStringFromAtlas(atlas, text.data(), int(text.size()), x, ScreenY(y),
-                                      rgb[0] / 255.f, rgb[1] / 255.f, rgb[2] / 255.f, alpha);
-    } else {
-        CPC98Font::DrawString(text.data(), int(text.size()), x, ScreenY(y),
-                             rgb[0] / 255.f, rgb[1] / 255.f, rgb[2] / 255.f, alpha);
-    }
+    const float r=rgb[0]/255.f, g=rgb[1]/255.f, b=rgb[2]/255.f;
+    if (auto* translated=locale::Line(text))
+        locale::Print(translated,x+(fieldWidth ? (fieldWidth-locale::Pixels(translated))/2 : 0),ScreenY(y),r,g,b,bold?2:0);
+    else locale::Original(text,x,ScreenY(y),r,g,b,bold?2:0);
+}
+
+inline void CenteredText(const std::string& text, int x, int y, const Palette& palette, int color)
+{
+    Text(text, x, y, palette, color, 1, true, 176);
 }
 
 inline void BoldText(std::string text, int x, int y, const Palette& palette, int color)

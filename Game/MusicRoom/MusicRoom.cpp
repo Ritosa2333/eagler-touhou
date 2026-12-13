@@ -256,7 +256,10 @@ void CMusicRoom::Draw()
     // highlights the cursor selection, NOT the playing track, with no box,
     // shadow, yellow/green replacement, or reverse-video attribute.
     for (int i = 0; i < MusicTrackCount; ++i)
-        op::BoldText(MusicTracks[i].title, 16, TrackY(i), m_palette, i == m_selection ? Selected : Unselected);
+        if(auto* title=locale::Line("T"+std::to_string(i))){
+            const auto* rgb=m_palette.data()+(i==m_selection?Selected:Unselected)*3;
+            locale::Print("No."+std::to_string(i+1)+" "+title,16,op::ScreenY(TrackY(i)),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
+        }else op::BoldText(MusicTracks[i].title,16,TrackY(i),m_palette,i==m_selection?Selected:Unselected);
     op::BoldText(MusicQuit, 16, TrackY(QuitRow), m_palette, m_selection == QuitRow ? Selected : Unselected);
     // ReC98 th04/hardware/grppsafx.asm:214-251. Mask the bold glyph,
     // keeping lit pixels at the original palette intensity.
@@ -273,10 +276,17 @@ void CMusicRoom::Draw()
         glPolygonStipple(bits);
         glEnable(GL_POLYGON_STIPPLE);
     }
-    for (int i = 0; i < CommentLines; ++i)
+    if(auto* body=locale::Line("M"+std::to_string(LastTrack))){
+        const auto* rgb=m_palette.data()+CommentColor*3;
+        locale::Print(locale::Line("T"+std::to_string(LastTrack)),320,op::ScreenY(64),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
+        locale::Print(body,320,op::ScreenY(96),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+    }else for (int i = 0; i < CommentLines; ++i)
         op::BoldText(m_comment[i], 320, 64 + 16 * i, m_palette, CommentColor);
     if (m_commentFadeStep < 8) glDisable(GL_POLYGON_STIPPLE);
-    if (m_playFailed) op::Text("Music playback failed", 320, 48, m_palette, CommentColor);
+    if (m_playFailed) {
+        const auto* rgb=m_palette.data()+CommentColor*3;
+        locale::Print(locale::Text(u8"\u97f3\u4e50\u64ad\u653e\u5931\u8d25"),320,op::ScreenY(48),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+    }
     CCommonFunctionGraphic::ScreenFade(float(m_fade));
     glDisable(GL_SCISSOR_TEST);
 }

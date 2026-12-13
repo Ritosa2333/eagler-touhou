@@ -305,8 +305,10 @@ void DrawAdvanced(){
  const char* names[]={u8"\u7b80\u4f53\u4e2d\u6587",u8"\u7e41\u9ad4\u4e2d\u6587",u8"\u65e5\u672c\u8a9e","English"};
  for(int i=0;i<4;++i)
   if(language.Row(46+i*32,names[i],locale::PracticeLanguage()==languages[i],32)){
-   auto game=locale::GameLanguage();
-   locale::Configure(game.c_str(),languages[i]);
+   auto& g=CGame::GVar();
+   g.m_options.language=locale::LanguageIndex(languages[i]);
+   locale::Select(g.m_options.language);
+   g.SaveConfig();
   }
  Panel box(Surface::Score,318,12,314,456);
  box.Heading(Text(u8"\u9ad8\u7ea7\u9009\u9879"));

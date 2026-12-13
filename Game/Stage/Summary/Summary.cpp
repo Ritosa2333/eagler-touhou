@@ -1,4 +1,5 @@
 #include "Summary.h"
+#include "../../../portable/GameText.hpp"
 #include "../../Original/OriginalFeatures.h"
 #include "../../../gameLib/Graphic/Th5ExtFont.h"
 #include "../../../gameLib/Graphic/PC98Font.h"
@@ -153,7 +154,8 @@ void CSummary::DrawItem(int textIdx,int row,bool useRed)
 {
 	const int offX=m_pStage->m_playAreaUpperLeftX-32;
 	const int offY=m_pStage->m_playAreaUpperLeftY-16;
-	CPC98Font::DrawString(rateText[textIdx],100,6*8+offX,row*16+offY,useRed?1.f:0.f,useRed?0.f:1.f,0);
+	if(auto* tr=locale::Line(rateText[textIdx]))locale::Print(tr,48+offX,row*16+offY,useRed?1.f:0.f,useRed?0.f:1.f,0);
+    else CPC98Font::DrawString(rateText[textIdx],100,6*8+offX,row*16+offY,useRed?1.f:0.f,useRed?0.f:1.f,0);
 }
 
 void CSummary::DrawScore(uint32_t value,int row)
@@ -176,7 +178,8 @@ void CSummary::DrawScore(uint32_t value,int row)
 
 void CSummary::DrawRow(char* text,int row,uint32_t value)
 {
-	CPC98Font::DrawString(text,100,6*8+m_pStage->m_playAreaUpperLeftX-32,
+	if(auto* tr=locale::Line(text))locale::Print(tr,16+m_pStage->m_playAreaUpperLeftX,row*16+m_pStage->m_playAreaUpperLeftY-16,1,1,1);
+    else CPC98Font::DrawString(text,100,6*8+m_pStage->m_playAreaUpperLeftX-32,
 		row*16+m_pStage->m_playAreaUpperLeftY-16,1,1,1);
 	DrawScore(value,row);
 }

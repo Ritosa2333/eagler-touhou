@@ -1,4 +1,5 @@
 #include "Dialogue.h"
+#include "../../../portable/GameText.hpp"
 #include "../Stage.h"
 #include "../TextOverlay/TextOverlay.h"
 #include "../Chara/Chara.h"
@@ -37,6 +38,8 @@ void CDialogue::LoadScript(bool badEnding)
 	if (!badEnding) { name[5]='.'; name[6]='T'; name[7]='X'; name[8]='T'; name[9]=0; }
 	name[3]='0'+(CGame::GVar().m_playChara==1);
 	name[4]='0'+std::clamp(CGame::GVar().m_playStage,0,6);
+	m_scriptKey="D"+std::string(name+3,badEnding?3:2)+"-";
+	m_boxIndex=0;
 	auto& pack=CGame::s_pCurGame->m_th5Dat2;
 	const int index=pack.GetChildFileIndex(name);
 	m_pScript=m_scriptBegin=m_scriptEnd=nullptr;
@@ -122,6 +125,7 @@ int CDialogue::StepScript(bool fast)
 				m_activeChara=c-'0';
 				m_inBox=true;
 				m_words[m_activeChara].clear();
+				m_boxKey[m_activeChara]=m_scriptKey+std::to_string(m_boxIndex++);
 				m_x=TEXT_X[m_activeChara];
 				m_y=BOX_Y[m_activeChara];
 			}
@@ -367,12 +371,21 @@ void CDialogue::DrawText()
 	const int dy=m_pStage->m_playAreaUpperLeftY-16;
 	// TRAM is above every graphics-plane blit and does not shake or fade
 	// with the graphics palette. Keep dynamic font rasterization.
-	for (const auto& words:m_words) for (const auto& glyph:words) {
-		const int gx=glyph.x+dx,gy=glyph.y+dy;
-		if (glyph.gaiji) CTh5ExtFont::DrawExtChar(glyph.first,gx,gy,1,1,1);
-		else {
-			char text[]={static_cast<char>(glyph.first),static_cast<char>(glyph.second),0};
-			CPC98Font::DrawString(text,2,gx,gy,1,1,1);
+	for (int side=0;side<2;++side) {
+		const auto& words=m_words[side];
+		if (words.empty()) continue;
+		int total=0;
+		if (auto* translated=locale::Line(m_boxKey[side],&total)) {
+			locale::Print(locale::Reveal(translated,int(words.size()),total),TEXT_X[side]+dx,BOX_Y[side]+dy,1,1,1);
+			continue;
+		}
+		for (const auto& glyph:words) {
+			const int gx=glyph.x+dx,gy=glyph.y+dy;
+			if (glyph.gaiji) CTh5ExtFont::DrawExtChar(glyph.first,gx,gy,1,1,1);
+			else {
+				char text[]={static_cast<char>(glyph.first),static_cast<char>(glyph.second),0};
+				CPC98Font::DrawString(text,2,gx,gy,1,1,1);
+			}
 		}
 	}
 }
