@@ -30,8 +30,8 @@ EM_JS(double, eagler_web_sfx_command,
         const stop = (v, restarting = false) => {
             v.offset = restarting ? 0 : cursor(v);
             if (v.node) {
-                v.node.onended = null;
-                v.node.stop();
+                if (v.node === v.repeated) v.node.port.postMessage(0);
+                else { v.node.onended = null;v.node.stop(); }
                 v.node.disconnect();
                 v.node = null;
             }
@@ -44,31 +44,42 @@ EM_JS(double, eagler_web_sfx_command,
             if (left !== v.leftGain) {v.left.gain.setValueAtTime(left, ctx.currentTime);v.leftGain = left;}
             if (right !== v.rightGain) {v.right.gain.setValueAtTime(right, ctx.currentTime);v.rightGain = right;}
         };
+        const ended = (v,node) => {
+            if (v.node !== node) return;
+            node.disconnect();v.node = null;v.playing = false;v.offset = v.buffer.duration;releaseOutput(v);
+        };
         const start = v => {
             v.playing = true;
             if (Module['eaglerSfxPaused']) return;
             if (!v.loop && v.offset >= v.buffer.duration) { v.playing = false; return; }
-            const node = ctx.createBufferSource();
-            node.buffer = v.buffer;
-            node.loop = v.loop;
-            node.playbackRate.value = v.speed;
+            const repeated = !v.loop && !v.offset && v.speed === 1 && pool.repeatSource && pool.repeatSource(v);
+            const node = repeated || ctx.createBufferSource();
+            if (!repeated) {
+                node.buffer = v.buffer;
+                node.loop = v.loop;
+                node.playbackRate.value = v.speed;
+            }
             node.connect(v.split);
             if (!v.outputConnected) {v.merge.connect(ctx.destination);v.outputConnected = true;}
             v.node = node;
             v.started = ctx.currentTime;
-            node.onended = () => {
-                if (v.node !== node) return;
-                node.disconnect();v.node = null;v.playing = false;v.offset = v.buffer.duration;releaseOutput(v);
-            };
-            node.start(0, v.offset);
+            if (repeated) node.port.postMessage(++v.sequence);
+            else {
+                node.onended = () => ended(v,node);
+                node.start(0, v.offset);
+            }
         };
         const erase = key => {
             const v = voices.get(key);
             if (!v) return;
-            stop(v);v.split.disconnect();v.left.disconnect();v.right.disconnect();v.merge.disconnect();
+            stop(v);
+            if (v.repeated) {
+                v.repeated.port.postMessage(-1);v.repeated.port.close();v.repeated = null;
+            }
+            v.split.disconnect();v.left.disconnect();v.right.disconnect();v.merge.disconnect();
             voices.delete(key);
         };
-        pool = Module['eaglerSfxOutput'] = {context:ctx, voices, cursor, stop, gains, start, erase};
+        pool = Module['eaglerSfxOutput'] = {context:ctx, voices, cursor, stop, gains, start, ended, erase};
     }
     if (op === 0) {
         pool.erase(id);
@@ -116,10 +127,16 @@ EM_JS(double, eagler_web_sfx_command,
     case 8: return pool.cursor(v)*v.buffer.sampleRate;
     case 9: return +v.playing;
     case 11: return 1;
-    case 13:
-        pool.stop(v,true);
+    case 13: {
+        // Retrigger a running source in one message, avoiding a gap between audio blocks.
+        const reuse = v.node && v.node === v.repeated && !format && !Module['eaglerSfxPaused'];
+        if (!reuse) pool.stop(v,true);
         v.volume=Math.max(0,value);v.pan=Math.max(-1,Math.min(1,balance));v.loop=!!format;
-        pool.gains(v);pool.start(v);break;
+        pool.gains(v);
+        if (reuse) { v.started=ctx.currentTime;v.node.port.postMessage(++v.sequence); }
+        else pool.start(v);
+        break;
+    }
     }
     return 1;
     // END_WEB_SFX_JS

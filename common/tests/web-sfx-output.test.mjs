@@ -63,3 +63,74 @@ assert.equal(voice.merge.connections.length,0,'natural completion releases the o
 assert.equal(call(9),0);
 call(12);
 console.log('Web SFX PCM, gain/balance, cursor, suspend, replacement and context lifecycle: PASS');
+
+// Exercise the optional source with the same processor code as the browser.
+const repeated=readFileSync(new URL('../include/eagler/audio/RepeatedSfx.hpp',import.meta.url),'utf8');
+const prepare=new Function('Module','AudioWorkletNode',repeated.split('// BEGIN_REPEATED_SFX_JS')[1].split('// END_REPEATED_SFX_JS')[0]);
+let Processor;
+const audio=Module.SDL3.audioContext;
+audio.audioWorklet={addModule(url){
+ return this.ready=fetch(url).then(result=>result.text()).then(code=>{
+ class Base {port={};}
+ new Function('AudioWorkletProcessor','registerProcessor','sampleRate',code)(Base,(_,ctor)=>{Processor=ctor;},200);
+ });
+}};
+class Source {
+ constructor(context,name,options){
+  const sample=this.sample=new Processor(options);
+  this.port={postMessage:data=>sample.port.onmessage({data}),close:()=>{this.closed=true;}};
+  sample.port.postMessage=data=>{this.completed=data;};
+ }
+ connect(split){this.split=split;}
+ disconnect(){this.split=null;}
+ render(){
+  const output=[new Float32Array(4),new Float32Array(4)];
+  this.alive=this.sample.process([], [output]);
+  return output.map(channel=>[...channel]);
+ }
+}
+call(0);
+const pool=Module.eaglerSfxOutput;
+voice=pool.voices.get(1);
+prepare(Module,Source);
+await audio.audioWorklet.ready;
+assert.equal(typeof pool.repeatSource,'function');
+const retrigger=(loop=false)=>command(Module,heap,13,1,0,0,0,0,+loop,.6,.5);
+for(let i=0;i<8;++i)retrigger();
+const shared=voice.node;
+assert.ok(shared instanceof Source);
+assert.deepEqual(shared.render(),[[.25,.375,.5,.625],[-.5,-.375,-.25,-.125]]);
+const previousPlay=shared.completed;
+retrigger();
+shared.port.onmessage({data:previousPlay});
+assert.equal(voice.node,shared,'a late completion must not stop the next shot');
+assert.equal(voice.left.gain.value,.3);
+assert.equal(voice.right.gain.value,.6);
+shared.render();
+shared.port.onmessage({data:shared.completed});
+assert.equal(call(9),0);
+assert.equal(voice.merge.connections.length,0);
+retrigger();
+audio.currentTime+=.005;
+call(10,0,1);
+assert.equal(shared.split,null);
+assert.deepEqual(shared.render(),[[0,0,0,0],[0,0,0,0]]);
+call(10,0,0);
+assert.ok(Math.abs(voice.node.offset-.005)<1e-9,'resume from the stored offset');
+retrigger(true);
+assert.equal(voice.node.loop,true);
+retrigger();
+assert.equal(voice.node,shared);
+call(12);
+shared.render();
+assert.equal(shared.alive,false);
+assert.equal(shared.closed,true);
+call(0);
+for(let i=0;i<8;++i)retrigger();
+const failed=pool.voices.get(1).node;
+failed.onprocessorerror();
+assert.equal(failed.closed,true);
+assert.equal(call(9),1);
+assert.ok(!(pool.voices.get(1).node instanceof Source),'processor error restores the regular source');
+call(12);
+console.log('Web SFX repeated source: PASS');
