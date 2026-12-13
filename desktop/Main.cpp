@@ -432,8 +432,8 @@ int main(int argc,char** argv){
             auto& timing=touhou::sdl::current()->timing;
             timing.adaptive=options.latency=="adaptive";
             timing.full=options.latency=="front";
-            // Stable uses the normal SDL swap and the game's own clock.
-            if(timing.adaptive||timing.full)pacer.UseTiming(timing);
+            timing.pair_refreshes=options.latency=="stable"&&options.limit&&!playerfront::requested&&!options.no_vsync;
+            if(timing.adaptive||timing.full||timing.pair_refreshes)pacer.UseTiming(timing);
             SDL_Log("Input latency: %s player=%d limit60=%d",options.latency.c_str(),playerfront::requested,options.limit);
         }
 #endif

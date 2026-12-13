@@ -1,6 +1,7 @@
 #include <eagler/wasm/Export.hpp>
 #include "Renderer.hpp"
 #ifdef __ANDROID__
+#include "../../desktop/Host.hpp"
 #include "PlayerFront.hpp"
 #include <eagler/presentation/AndroidFrontBuffer.hpp>
 #endif
@@ -380,10 +381,10 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   }
  }
  if(present_monitor&&!timing.direct){
-  present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible());
+  present_monitor->before_swap(window,monitor_enabled&&eagler::touch::DisplayTimingVisible(),th10::desktop::limit_presentation());
   const char* profile=timing.adaptive?
       (playerfront::active?"Adaptive | Player":"Adaptive"):
-      (playerfront::active?"Stable | Player":"Stable");
+      (playerfront::active?"Stable | Player":timing.pair_refreshes&&timing.requested_ns?"Stable | 120/60":"Stable");
   const auto& timing=present_monitor->snapshot();
   eagler::touch::SetDisplayTiming(monitor_enabled,timing.supported,timing.ready,double(timing.interval)/1.e6,double(timing.peak)/1.e6,unsigned(timing.long_intervals),profile);
   if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
