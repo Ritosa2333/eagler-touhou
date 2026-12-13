@@ -175,6 +175,14 @@ th10 Android 的 osu! 同步候选由宿主管理显示回调、呈现时间戳�
 
 th10 普通版经共享 Flutter 启动器，在 Android 11 arm64 的 60、90 Hz 横屏完整回放 Extra，各有 39,111 个共同实战游标与参考一致并正常退出。正常速度录像复用共用游戏循环，额外显示帧不增加逻辑步。实际显示 P99 分别为 16.746、11.200 ms，长间隔与输入延迟的测量范围见[平台呈现验收](../../archive/th10-platform-pacing-20261208/README.md)。启动器每次创建独立游戏进程，退出后销毁；房间、GPU 重建和运行库分发继续按能力验收，设备重置事件结束本次运行。[设备接入](../../archive/android-presentation-20261205/README.md#设备验收)
 
+## 键盘与手柄映射
+
+启动器负责选择设备、编辑和保存全局或单作配置。输入槽表示本机玩家。th11 单人和联机只读第一个槽，加入第二个网络席位也一样。th09 本地双人可为两个槽分别指定设备。触控接管只改变触控和画布的归属。
+
+Windows 和 Android 通过启动参数传入映射，由 [LauncherKeyboard](../../common/include/eagler/input/LauncherKeyboard.hpp) 和 [LauncherGamepad](../../common/include/eagler/input/LauncherGamepad.hpp) 消费。Web 目前沿用[键盘映射](../../launcher/app/services/player-keyboard.ts)和[手柄映射](../../launcher/app/services/player-gamepad.ts)。支持桥接的游戏在当前输入采样点同步读取动作位。旧运行包和不同引擎仍依赖该行为。
+
+后续目标是把按键、死区、按住和释放规则统一到共用 C++。浏览器负责设备枚举、原始输入和页面焦点。先核对存量设备标识、按钮索引和轴方向，按游戏采样点批量传递状态，避免逐键跨语言调用。用相同输入比较逐帧动作、按住时改键、失焦、断开重连、th09 本地双人和联机第二席。记录采样耗时和首次响应帧，尚无证据表明迁移能降低延迟。
+
 ## 触控布局与运行时输入
 
 在启动器中编辑、预览和保存，进入游戏验证。复用 Flutter 的 `TouchLayoutEditor`、`TouchPreferenceStore` 与启动参数中的 `TouchConfiguration`。普通作品共用布局，横竖屏分别保存。Android 11 已验 th08 横屏编辑预览、一面拖动、开火和暂停，th09 已验菜单确认和双画面实战蓄力，th10 已验单机布局及低速按放。th10mp 的同机布局和联机触控继续回归。
