@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <cerrno>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/DirectSoundGain.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th11::sdl {
@@ -33,7 +34,7 @@ using MixerLock=eagler::audio::SdlStreamLock;
 namespace {
 u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
-float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
+float volume(i32 db){return eagler::audio::DirectSoundGain(db);}
 }
 struct AudioDevice::Impl {
     struct Voice {
