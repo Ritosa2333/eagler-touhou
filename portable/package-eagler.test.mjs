@@ -1,3 +1,4 @@
+import {roomHudFiles} from '../../../common/tools/web-room-hud.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -52,7 +53,9 @@ function makeFixture() {
   write('web/cpp/game/AnmRenderer.cpp', 'TH08 game marker');
   write('web/cpp/game/source.cpp', source);
   write('web/sdl-runtime/th08.html', '<!doctype html><head></head><body></body>');
-  write('web/sdl-runtime/shell.mjs', 'export const shell = true;');
+  write('web/sdl-runtime/shell.mjs', 'const createRoomHud=/*TH08_ROOM_HUD*/null;');
+  for(const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
+    write(source, '// HUD dependency');
   write('web/sdl-runtime/startup-branding.mjs', 'export const branding = true;');
   write('web/sdl-runtime/eagler-host.mjs', 'export const host = true;');
   write('web/sdl-runtime/directory-keyboard.mjs', 'export const keyboard = true;');
@@ -94,7 +97,7 @@ function makeFixture() {
     }));
   }
 
-  return {root, fonts, dispose: () => rmSync(root, {recursive: true, force: true})};
+  return {root, fonts, commonRoot:resolve(root,'third_party/eagler-common'), dispose: () => rmSync(root, {recursive: true, force: true})};
 }
 
 test('package plans isolate ordinary, multiplayer and presentation-lab outputs', () => {
@@ -118,11 +121,11 @@ test('package plans isolate ordinary, multiplayer and presentation-lab outputs',
 });
 
 test('ordinary, multiplayer and diagnostic packages retain their manifests and file hashes', () => {
-  const {root, fonts, dispose} = makeFixture();
+  const {root, fonts, commonRoot, dispose} = makeFixture();
   try {
-    const normal = packageEagler({root, fonts, args: []});
-    const multiplayer = packageEagler({root, fonts, args: ['--multiplayer']});
-    const lab = packageEagler({root, fonts, args: ['--presentation-lab']});
+    const normal = packageEagler({root, fonts, commonRoot, args: []});
+    const multiplayer = packageEagler({root, fonts, commonRoot, args: ['--multiplayer']});
+    const lab = packageEagler({root, fonts, commonRoot, args: ['--presentation-lab']});
     assert.equal(normal.out, resolve(root, 'build-eagler'));
     assert.equal(multiplayer.out, resolve(root, 'build-eagler-multiplayer'));
     assert.equal(lab.out, resolve(root, 'artifacts/presentation-lab/runtime'));
@@ -145,6 +148,10 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
     for (const directory of [normal.out, multiplayer.out, lab.out]) {
       const manifestBytes = readFileSync(resolve(directory, 'manifest.json'));
       const runtimeFiles = JSON.parse(readFileSync(resolve(directory, 'runtime-files.json'), 'utf8'));
+      const isMultiplayer=directory===multiplayer.out;
+      const shell=readFileSync(resolve(directory,'shell.mjs'),'utf8');
+      assert.equal(shell.includes('./room-hud-bridge.mjs'),isMultiplayer);
+      for(const name of roomHudFiles(root).keys())assert.equal(name in runtimeFiles.files,isMultiplayer,name);
       assert.deepEqual(runtimeFiles.files['manifest.json'], {
         bytes: manifestBytes.length,
         sha256: sha256(manifestBytes),
@@ -170,28 +177,28 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
 });
 
 test('packaging rejects build-variant, export-inventory and binary-hash mismatches before output', () => {
-  const {root, fonts, dispose} = makeFixture();
+  const {root, fonts, commonRoot, dispose} = makeFixture();
   try {
     const buildPath = resolve(root, 'web/artifacts/multiplayer/build.json');
     const sourcePath = resolve(root, 'web/cpp/game/source.cpp');
     const build = JSON.parse(readFileSync(buildPath, 'utf8'));
     writeFileSync(buildPath, JSON.stringify({...build, variant: 'normal'}));
-    assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), /profile or variant/);
+    assert.throws(() => packageEagler({root, fonts, commonRoot, args: ['--multiplayer']}), /profile or variant/);
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
 
     writeFileSync(buildPath, JSON.stringify(build));
     writeFileSync(buildPath, JSON.stringify({...build, exports: [{name: 'unexpected'}]}));
-    assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), /export inventory/);
+    assert.throws(() => packageEagler({root, fonts, commonRoot, args: ['--multiplayer']}), /export inventory/);
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
 
     writeFileSync(buildPath, JSON.stringify(build));
     writeFileSync(sourcePath, 'changed source');
-    assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), /Rebuild modified source/);
+    assert.throws(() => packageEagler({root, fonts, commonRoot, args: ['--multiplayer']}), /Rebuild modified source/);
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
     writeFileSync(sourcePath, 'packager source identity');
 
     writeFileSync(buildPath, JSON.stringify({...build, sha256: '0'.repeat(64)}));
-    assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), /Build identity mismatch/);
+    assert.throws(() => packageEagler({root, fonts, commonRoot, args: ['--multiplayer']}), /Build identity mismatch/);
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
   } finally {
     dispose();

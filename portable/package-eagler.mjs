@@ -1,3 +1,4 @@
+import {roomHudFiles,roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 import {
   readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync,
 } from 'node:fs';
@@ -28,7 +29,8 @@ export function resolvePackagePlan(root, args = []) {
   const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT) : presentationLab
     ? resolve(root, 'artifacts/presentation-lab/runtime')
     : multiplayer ? resolve(root, 'build-eagler-multiplayer') : resolve(root, 'build-eagler');
-  const buildRoot = resolve(root, 'web/artifacts', buildProfile);
+  const buildRoot = process.env.TH08_OUTPUT ? resolve(root, 'web', process.env.TH08_OUTPUT)
+    : resolve(process.env.TH08_MP_BUILD_ROOT || resolve(root, 'web/artifacts', buildProfile));
   return {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot};
 }
 
@@ -98,6 +100,7 @@ export function packageEagler({
   root = resolve(import.meta.dirname, '..'),
   args = process.argv.slice(2),
   fonts = process.env.EAGLER_FONT_ROOT,
+  commonRoot = process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common'),
 } = {}) {
   const plan = resolvePackagePlan(root, args);
   const {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot} = plan;
@@ -123,7 +126,9 @@ export function packageEagler({
     'startup-branding.mjs', 'shell.mjs', 'eagler-host.mjs', 'directory-keyboard.mjs', 'save-storage.mjs',
     ...(game === 'th08' ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs','multiplayer-host.mjs'] : []),
   ];
+  const hudFiles = multiplayer ? roomHudFiles(commonRoot) : new Map();
   const names = [
+    ...hudFiles.keys(),
     entry, 'manifest.json', ...runtimeNames, 'motion-replay.mjs', 'adonis-calibration.mjs',
     game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json',
     ...fontNames.map(name => 'fonts/' + name),
@@ -145,7 +150,10 @@ export function packageEagler({
   const html = readFileSync(resolve(shellRoot, game + '.html'), 'utf8')
     .replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
-  shellFiles['adonis-calibration.mjs']=readFileSync(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/adonis-calibration.mjs'));
+  shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
+  shellFiles['shell.mjs']=Buffer.from(shellFiles['shell.mjs'].toString('utf8')
+    .replace('/*TH08_ROOM_HUD*/null',multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null'));
+  for(const [name,source] of hudFiles)shellFiles[name]=Buffer.from(roomHudModule(source));
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
   const loader = readFileSync(resolve(buildRoot, game + '-sdl.mjs'));
   if (hash(wasm) !== build.sha256 || hash(loader) !== build.loaderSha256) {
