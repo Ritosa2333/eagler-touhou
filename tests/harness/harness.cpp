@@ -24,7 +24,7 @@
 //   harness pad-input-bits                      → 0x4018e0 手柄按钮表 → 输入位
 //   harness config-file <th16.cfg>              → 0x43c050 读 + 校验 + 回写；打印字段与 100 字节映像
 //   harness chain-demo                          → ChainManager 走法自检
-//   harness frame-clock <t0> <t1> ...           → 每个墙钟时刻应执行的逻辑步数
+//   harness frame-clock|room-clock <t0> <t1> ...           → 每个墙钟时刻应执行的逻辑步数
 //   harness input-edges <held0> <held1> ...     → 0x405580 边沿/连发/释放位
 //   harness std <th16.dat> <stNN.std>          → STD 头 / 对象 / 四边形 / 实例 / 脚本（0x40ac30）
 //   harness stage-run <th16.dat> <stage> <frames>    → StageManager 单独驱动（0x409db0→0x40add0→每帧 0x409e50），逐帧 JSON
@@ -439,6 +439,16 @@ int main(int argc, char** argv) {
         req.font = 2;
         text_raster_paint(req, glyphs, dib, rect, w, h);
         std::printf("font2 r2_6=%04x\n", unsigned(rect[size_t(2) * w + 6]));
+        // 换行时必须用整块透明纹理盖住上一句，不能复用旧字形或缩小更新区域。
+        req.presentation = TextPresentation::Dialogue;
+        req.shadow = true;
+        for (const char* blank : {"  ", ""}) {
+            req.text = blank;
+            std::fill(rect.begin(), rect.end(), u16(0xffff));
+            text_raster_paint(req, glyphs, dib, rect, w, h);
+            if (w != 16 || h != 8 || rect.size() != 128 ||
+                std::any_of(rect.begin(), rect.end(), [](u16 p) { return p != 0; })) return fail("dialogue clear");
+        }
         return 0;
     }
     if (command == "spell-table") {
@@ -1146,12 +1156,13 @@ int main(int argc, char** argv) {
         std::printf("%s r=%d,%d,%d count=%u\n", trace.c_str(), r1, r2, r3, chains.update_count());
         return 0;
     }
-    if (command == "frame-clock") {
+    if (command == "frame-clock" || command == "room-clock") {
         // FrameClock：按给定墙钟序列（秒）输出每次应执行的逻辑步数
         FrameClock clock;
         std::string out;
         for (int a = 2; a < argc; ++a) {
-            const u32 steps = clock.begin_frame(std::atof(argv[a]));
+            const double now = std::atof(argv[a]);
+            const u32 steps = command == "room-clock" ? clock.begin_network_frame(now) : clock.begin_frame(now);
             out += std::to_string(steps);
             if (a + 1 < argc) out += ",";
         }
@@ -1691,9 +1702,6 @@ int main(int argc, char** argv) {
             history.confirm(0);
             if (history.restore(session, 0)) return fail("rewind confirmed frame");
 
-            auto& pilot = game.pilot(viewer);
-            pilot.state = Player::kEnter;
-            pilot.state_timer.set(31);
             EtShooter shooter;
             shooter.pos = {0, 200, 0};
             shooter.speed1 = 0;
@@ -1701,13 +1709,51 @@ int main(int argc, char** argv) {
             shooter.flags = 0;
             game.bullets->shoot(shooter);
             auto* bullet = game.bullets->active_head;
-            if (!bullet || !session.logic_step() || (bullet->state == 1) != start.keep_bullets_on_miss)
+            if (!bullet || (bullet->extra_vm_flags & 1u)) return fail("initial bullet");
+            // 换型会重置两个 VM，包括当前没有启用的附加 VM。回退后逐字节核对整弹。
+            bullet->vm_extra.int_vars[3] = 42;
+            bullet->ex[0].type = kExChangeType;
+            bullet->ex[0].a = 1;
+            auto& vm = bullet->vm_main;
+            anm_begin_scalar_interp(vm.activate(vm.alpha_interp), 2, 0, 200, 100);
+            std::array<u8, sizeof(Bullet)> original;
+            std::memcpy(original.data(), bullet, original.size());
+            if (!history.begin(session, 1) || !session.logic_step() || !history.end(session) ||
+                bullet->type != 1 || bullet->vm_extra.int_vars[3] == 42 ||
+                !history.restore(session, 1) || std::memcmp(original.data(), bullet, original.size()))
+                return fail("rollback bullet appearance");
+            if (session.animations.run(vm) || vm.color[3] != 150 || !(vm.active_interps & vm.alpha_interp.bit) ||
+                session.animations.run(vm) || vm.color[3] != 100 || (vm.active_interps & vm.alpha_interp.bit))
+                return fail("restored bullet interpolation");
+
+            auto& pilot = game.pilot(viewer);
+            pilot.state = Player::kEnter;
+            pilot.state_timer.set(31);
+            if (!session.logic_step() || (bullet->state == 1) != start.keep_bullets_on_miss)
                 return fail("challenge respawn bullets");
             if (!game.items->spawn(kItemBomb, pilot.pos, 0, 0, 0) ||
                 !game.items->spawn(kItemBombFragment, pilot.pos, 0, 0, 0)) return fail("challenge items");
             for (int i = 0; i < 12; ++i) if (!session.logic_step()) return fail("challenge pickup");
             for (int seat = 0; seat < start.count; ++seat)
                 if (globals.stock(seat).bombs || globals.stock(seat).bomb_fragments) return fail("challenge bomb");
+            // 六面密集消弹可能用尽动画池。覆盖预测期间溢出、序号绕回和还原后的失效句柄。
+            auto& anm = session.animations;
+            AnmFile blank;
+            blank.slot = -1;
+            blank.templates.resize(1);
+            blank.templates.front().ins_offset = -1;
+            if (!history.begin(session, 1)) return fail("overflow checkpoint");
+            for (u32 i = 0; i < AnmManager::kPoolSize; ++i) anm.spawn(blank, 0, 0);
+            AnmVm *ui, *front;
+            const u32 ui_id = anm.spawn_ui(blank, 0, &ui);
+            const u32 id = anm.spawn(blank, 0, 0);
+            const u32 front_id = anm.spawn_front(blank, 0, 0, &front);
+            if ((id & 0x1fff) != 0x1fff || !anm.find(id) || anm.find(ui_id) != ui || anm.find(front_id) != front)
+                return fail("overflow lookup");
+            ui->id = front->id = id;
+            if (anm.find(id) != front || !history.end(session) || !history.restore(session, 1) ||
+                anm.find(id) || anm.find(ui_id) || anm.find(front_id)) return fail("overflow rollback");
+
             globals.misses = 1;
             if (!session.restart_game(SceneId::Restart, 0) || globals.misses || globals.bombs ||
                 !globals.challenge || globals.keep_bullets_on_miss != start.keep_bullets_on_miss)

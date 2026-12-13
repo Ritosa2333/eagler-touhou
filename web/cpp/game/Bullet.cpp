@@ -536,7 +536,7 @@ void BulletManager::start_hit_dissolve(Bullet& b, float gs) {
     if (vm == nullptr) return;
     const Vec3 push{globals->push_x, globals->push_y, globals->push_z};
     const Vec3 goal{gs * b.velocity.x * 10.0f, b.velocity.y * gs * 10.0f, b.velocity.z * gs * 10.0f};
-    vm->pos_interp.end_time = 0x1e;
+    vm->activate(vm->pos_interp).end_time = 0x1e;
     vm->pos_interp.bezier1 = push;
     vm->pos_interp.bezier2 = push;
     vm->pos_interp.mode = 6;
@@ -750,7 +750,7 @@ void BulletManager::run_ex(Bullet& b, float gs) {
     (void)gs;
     while (b.ex_index < 18) {
         if (b.ex_index < 0) break;
-        BulletExStep& st = b.ex[b.ex_index];
+        const BulletExStep& st = b.ex[b.ex_index];
         const u32 t = st.type;
         if (t == 0 || (st.async == 0 && (b.ex_flags & ~kExBoundsGuard) != 0) || (t & b.ex_flags) != 0) break;
 
@@ -864,6 +864,8 @@ void BulletManager::run_ex(Bullet& b, float gs) {
                 const BulletTypeInfo& info = bullet_type_info(type);
                 b.hitbox = {info.hitbox, info.hitbox};
                 b.layer_bucket = info.default_layer;
+                // 换型会覆盖先前未启用的附加 VM。与发射共用整槽首次写入记录。
+                if (journal) journal->Touch(&b, sizeof b);
                 bind_appearance(b, type, color);
                 if ((u32(st.b) & 0x8000u) != 0) b.vm_main.pending_interrupt = 2;
                 ++b.ex_index;

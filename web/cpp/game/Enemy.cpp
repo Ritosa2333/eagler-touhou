@@ -1993,13 +1993,13 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
                 case 326: {
                     const u8 r = u8(iarg(3)), g = u8(iarg(4)), b = u8(iarg(5));
                     const i32 mode = iarg(2), time = iarg(1);
-                    anm_begin_color_interp(vm->color_interp, time, mode, vm->color, b, g, r);
+                    anm_begin_color_interp(vm->activate(vm->color_interp), time, mode, vm->color, b, g, r);
                     break;
                 }
                 case 327: vm->color[3] = u8(iarg(1)); break;
                 case 328: {
                     const i32 goal = iarg(3), mode = iarg(2), time = iarg(1);
-                    anm_begin_scalar_interp(vm->alpha_interp, time, mode, vm->color[3], goal & 0xff);
+                    anm_begin_scalar_interp(vm->activate(vm->alpha_interp), time, mode, vm->color[3], goal & 0xff);
                     break;
                 }
                 case 329: {
@@ -2011,13 +2011,13 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
                 case 330: {
                     const float y = farg(4), x = farg(3);
                     const i32 mode = iarg(2), time = iarg(1);
-                    anm_begin_vec2_interp(vm->scale_interp, time, mode, vm->scale, {x, y});
+                    anm_begin_vec2_interp(vm->activate(vm->scale_interp), time, mode, vm->scale, {x, y});
                     break;
                 }
                 case 331: vm->color2[3] = u8(iarg(1)); break;
                 case 332: {
                     const i32 goal = iarg(3), mode = iarg(2), time = iarg(1);
-                    anm_begin_scalar_interp(vm->alpha2_interp, time, mode, vm->color2[3], goal & 0xff);
+                    anm_begin_scalar_interp(vm->activate(vm->alpha2_interp), time, mode, vm->color2[3], goal & 0xff);
                     vm->flags_lo = (vm->flags_lo & ~0x40000u) | 0x20000u;
                     break;
                 }
@@ -2025,7 +2025,7 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
                     const float y = farg(4), x = farg(3);
                     (void)iarg(0);
                     const i32 mode = iarg(2), time = iarg(1);
-                    anm_begin_vec3_interp(vm->pos_interp, time, mode, vm->entity_offset, {x, y, 0.0f});
+                    anm_begin_vec3_interp(vm->activate(vm->pos_interp), time, mode, vm->entity_offset, {x, y, 0.0f});
                     break;
                 }
                 case 335: {

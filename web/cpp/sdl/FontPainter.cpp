@@ -157,6 +157,8 @@ struct FontPainter::Faces final : TextGlyphSource {
             }
             SDL_free(bytes);
         }
+        // SDL_ttf 在首次光栅化时创建排版和字形缓存，趁加载时准备好对话字体。
+        if (fonts[0]) rasterize(fonts[0], "0");
         return true;
     }
 

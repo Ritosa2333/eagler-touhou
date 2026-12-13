@@ -2,6 +2,8 @@
 #include <eagler/netplay/NetplayProtocol.hpp>
 #include "game/GameSession.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <type_traits>
 
 namespace th16 {
@@ -13,6 +15,63 @@ struct Capture {
     template<class... T> bool operator()(T&... values) const {
         static_assert((std::is_trivially_copyable_v<T> && ...));
         return (log.Touch(&values, sizeof(values)) && ...);
+    }
+};
+
+// 插值区占据 VM 的一半。脚本从未写过的区间恒为零，已结束的插值仍要保存。
+struct VmFrame {
+    static_assert(std::is_standard_layout_v<AnmVm> && std::is_trivially_copyable_v<AnmVm>);
+    static constexpr auto first = offsetof(AnmVm, pos_interp);
+    static constexpr auto last = offsetof(AnmVm, uv);
+    struct Curves {
+        u8 data[last - first];
+        explicit Curves(const u8* source) { std::memcpy(data, source, sizeof data); }
+    };
+    AnmVm* target;
+    u8 head[first];
+    u8 tail[sizeof(AnmVm) - last];
+
+    VmFrame(AnmVm& vm, std::vector<Curves>& curves) : target(&vm) {
+        const auto* bytes = reinterpret_cast<const u8*>(&vm);
+        std::memcpy(head, bytes, sizeof head);
+        std::memcpy(tail, bytes + last, sizeof tail);
+        if (vm.used_interps) curves.emplace_back(bytes + first);
+    }
+
+    void restore(std::vector<Curves>::const_iterator& curves) const {
+        const bool dirty = target->used_interps;
+        auto* bytes = reinterpret_cast<u8*>(target);
+        std::memcpy(bytes, head, sizeof head);
+        std::memcpy(bytes + last, tail, sizeof tail);
+        if (target->used_interps) std::memcpy(bytes + first, (curves++)->data, last - first);
+        else if (dirty) std::memset(bytes + first, 0, last - first);
+    }
+};
+
+// 活动弹按链表顺序连续保存，不为每颗弹单独插入日志节点。
+// Ex 指令只在发射时写入。附加 VM 仅在启用时推进，换型和重用槽位前另存整弹。
+struct BulletFrame {
+    static_assert(std::is_standard_layout_v<Bullet> && std::is_trivially_copyable_v<Bullet>);
+    static constexpr auto body = offsetof(Bullet, extra_vm_flags);
+    static constexpr auto timers = offsetof(Bullet, ex1_timer);
+
+    Bullet* target;
+    u8 head[offsetof(Bullet, vm_main)];
+    u8 motion[offsetof(Bullet, ex) - body];
+    u8 tail[sizeof(Bullet) - timers];
+
+    explicit BulletFrame(Bullet& bullet) : target(&bullet) {
+        const auto* bytes = reinterpret_cast<const u8*>(target);
+        std::memcpy(head, bytes, sizeof head);
+        std::memcpy(motion, bytes + body, sizeof motion);
+        std::memcpy(tail, bytes + timers, sizeof tail);
+    }
+
+    void restore() const {
+        auto* bytes = reinterpret_cast<u8*>(target);
+        std::memcpy(bytes, head, sizeof head);
+        std::memcpy(bytes + body, motion, sizeof motion);
+        std::memcpy(bytes + timers, tail, sizeof tail);
     }
 };
 
@@ -62,6 +121,9 @@ struct FrameState::Snapshot {
     std::vector<u32> cancel_ids, free_stack;
     std::vector<std::shared_ptr<AnmVm>> overflow;
     std::vector<Buffer> buffers;
+    std::vector<BulletFrame> bullets;
+    std::vector<VmFrame> vms;
+    std::vector<VmFrame::Curves> curves;
     std::unique_ptr<DistortionGrid> stage_grid;
     // 保持宿主地址不变，ECL、激光精灵映射和链表回调均持有这些对象的指针。
     std::list<std::shared_ptr<Enemy>> enemies;
@@ -156,7 +218,14 @@ struct FrameState::Snapshot {
                   items.occupied, items.normal_free, items.point_free, items.attract_scale, items.active_count, items.spawn_count,
                   items.point_active, items.serial, items.bomb_attract, items.release_attract, items.dialogue,
                   items.focus_held, items.release_bonus)) return false;
-        for (auto* bullet = b.active_head; bullet; bullet = bullet->active_next) if (!save(*bullet)) return false;
+        bullets.clear();
+        vms.clear();
+        curves.clear();
+        for (auto* bullet = b.active_head; bullet; bullet = bullet->active_next) {
+            bullets.emplace_back(*bullet);
+            vms.emplace_back(bullet->vm_main, curves);
+            if (bullet->extra_vm_flags & 1u) vms.emplace_back(bullet->vm_extra, curves);
+        }
         for (int i = items.next_active(0); i < ItemManager::kSlots; i = items.next_active(i + 1))
             if (!save(items.items[i])) return false;
 
@@ -171,7 +240,8 @@ struct FrameState::Snapshot {
                 if (!vm.clone_buffer) return false;
                 buffers.push_back({&vm, {vm.clone_buffer(vm), vm.vertex_buffer_free}});
             }
-            return save(vm);
+            vms.emplace_back(vm, curves);
+            return true;
         };
         for (size_t i = 0; i < a.pool_.size(); ++i)
             if (a.pool_in_use_[i] && !save_vm(a.pool_[i])) return false;
@@ -184,6 +254,8 @@ struct FrameState::Snapshot {
         auto& a = s.animations;
         a.free_stack_ = free_stack;
         a.overflow_ = overflow;
+        auto curve = curves.cbegin();
+        for (const auto& vm : vms) vm.restore(curve);
         for (auto& buffer : buffers) buffer.target->vertex_buffer = buffer.data.release();
         s.menu = menu;
         s.music = music;
@@ -218,6 +290,7 @@ struct FrameState::Snapshot {
         g.lasers->lasers = lasers;
         for (size_t i = 0; i < lasers.size(); ++i) *lasers[i] = laser_states[i];
         g.bullets->cancel_effect_ids = cancel_ids;
+        for (const auto& bullet : bullets) bullet.restore();
     }
 
     void release() {

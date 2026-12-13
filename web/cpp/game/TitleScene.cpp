@@ -1859,7 +1859,7 @@ void TitleScene::layout_music_items(AnmManager& anm) {
         if (i == cursor.index) x = float(double(x) - 8.0);
         const Vec3 goal{x, y, 0.0f};
         if (std::fabs(v->pos.y - y) >= 80.0f) v->pos = goal;
-        else anm_begin_vec3_interp(v->pos_interp, 4, 0, v->pos, goal);
+        else anm_begin_vec3_interp(v->activate(v->pos_interp), 4, 0, v->pos, goal);
         if (i == cursor.index) x = float(double(x) + 8.0);
         y += 40.0f;
         anm.request_interrupt(*v, i != cursor.index ? 3 : 2);
@@ -1971,7 +1971,7 @@ void TitleScene::update_music(AnmManager& anm, const InputState& input) {
                 if (i < music_scroll || i >= music_scroll + 10) AnmManager::hide_tree(*v);
                 else AnmManager::show_tree(*v);
                 if (i == cursor.index) x = float(double(x) - 8.0);
-                anm_begin_vec3_interp(v->pos_interp, 4, 0, v->pos, Vec3{x, y, 0.0f});
+                anm_begin_vec3_interp(v->activate(v->pos_interp), 4, 0, v->pos, Vec3{x, y, 0.0f});
                 if (i == cursor.index) x = float(double(x) + 8.0);
                 y += 40.0f;
                 anm.request_interrupt(*v, i != cursor.index ? 3 : 2);

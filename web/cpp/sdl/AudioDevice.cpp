@@ -27,6 +27,7 @@
 // 共享网页音效输出：预录 se_*.wav 走 WebAudio 独立声部，绕开混音队列的缓冲延迟；
 // 非 Emscripten 构建里所有 web_sfx 命令返回 0，自动回落到 miniaudio 声部。
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/RepeatedSfx.hpp>
 
 #include <algorithm>
 #include <array>
@@ -241,6 +242,12 @@ struct AudioDevice::Impl {
                 ma_sound_set_volume(&v->sound, amplitude(volume));
             }
         }
+        void restart(i32 voice, i32 pan, i32 volume, u32 flags) override {
+            // 连续重播时沿用接到输出端的声像和增益节点。
+            Voice* v = impl->voice(voice);
+            if (v && web_sfx::restart(&v->sound, amplitude(volume), balance(pan), (flags & 1u) != 0)) return;
+            SoundOutput::restart(voice, pan, volume, flags);
+        }
         void play(i32 voice, u32 flags) override {
             if (Voice* v = impl->voice(voice)) {
                 ma_sound_set_looping(&v->sound, (flags & 1u) ? MA_TRUE : MA_FALSE);
@@ -430,7 +437,10 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
         a.voices[size_t(v)] = std::move(voice);
     }
 #ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) SDL_ResumeAudioStreamDevice(a.sdl_stream);
+    if (a.sdl_stream != nullptr) {
+        web_sfx::prepare_repeats();
+        SDL_ResumeAudioStreamDevice(a.sdl_stream);
+    }
 #endif
     a.ready = true;
     error.clear();

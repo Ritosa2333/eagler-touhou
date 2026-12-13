@@ -1217,7 +1217,7 @@ i32 Player::hit_laser(AnmManager& manager, const GameGlobals& globals, PlayerBul
                 spark->flags_lo |= 4u;
                 spark->rotation.z = b.motion.angle;
                 const Vec3 push{globals.push_x, globals.push_y, globals.push_z};
-                spark->pos_interp.end_time = 0x14;
+                spark->activate(spark->pos_interp).end_time = 0x14;
                 spark->pos_interp.bezier1 = push;
                 spark->pos_interp.bezier2 = push;
                 spark->pos_interp.mode = 4;

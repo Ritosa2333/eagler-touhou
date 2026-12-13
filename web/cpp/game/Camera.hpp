@@ -57,7 +57,7 @@ struct Camera {
     void project_translated(const float translation[3], const float v[3], float& sx, float& sy, float& sz,
                             float& rhw) const;
     // 0x466390：同一世界变换下的两点可共用投影矩阵。
-    void translated_projection(const float translation[3], float out[16]) const;
+    void translated_projection(const float translation[3], float out[16], const float* base = nullptr) const;
     void project_with_matrix(const float v[3], const float matrix[16], float& sx, float& sy,
                              float& sz, float& rhw) const;
 };

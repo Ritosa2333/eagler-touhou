@@ -50,6 +50,7 @@ bool address_mode(u32 bits, Address& out) {
 
 void AnmRenderer::use_camera(const Camera& camera) {
     camera_ = &camera;
+    camera_transform_ready_ = false;
     if (device == nullptr) return;
     flush();
     device->set_matrix(MatrixKind::View, camera.view);
@@ -57,6 +58,16 @@ void AnmRenderer::use_camera(const Camera& camera) {
     draw_offset_x_ = camera.shift_x;
     draw_offset_y_ = camera.shift_y;
     device->set_viewport(camera.viewport);
+}
+
+const float* AnmRenderer::camera_transform() {
+    if (!camera_) return nullptr;
+    if (!camera_transform_ready_) {
+        const float origin[3]{};
+        camera_->translated_projection(origin, camera_transform_);
+        camera_transform_ready_ = true;
+    }
+    return camera_transform_;
 }
 
 void AnmRenderer::set_fog(bool enabled) {
@@ -110,8 +121,7 @@ void AnmRenderer::flush() {
     p.alpha.second = {ArgumentSource::Diffuse};
     p.color.second = {ArgumentSource::Diffuse};
     p.textureTransform = false;
-    device->draw(Topology::Triangles, VertexLayout::ScreenColorUv, u32(batch_.size() / 3), batch_.data(),
-                 sizeof(ScreenColorUvVertex));
+    device->draw_quads(u32(batch_.size() / 4), batch_.data());
     batch_.clear();
 }
 
@@ -159,11 +169,11 @@ void AnmRenderer::bind_sprite_texture(const AnmRuntimeSprite& sprite) {
 }
 
 void AnmRenderer::apply_vm_state(const AnmVm& vm) {
-    PipelineState& p = device->pipeline();
     const u8 blend = u8((vm.flags_lo >> 5) & 0xfu);
     if (blend_cache_ != blend) {
         flush();
         blend_cache_ = blend;
+        PipelineState& p = device->pipeline();
         p.alphaTest = true;
         auto set = [&](BlendFactor src, BlendFactor dst, BlendEquation op) {
             p.sourceBlend = src;
@@ -191,6 +201,7 @@ void AnmRenderer::apply_vm_state(const AnmVm& vm) {
     if (filter_cache_ != nearest) {
         flush();
         filter_cache_ = nearest;
+        auto& p = device->pipeline();
         p.magFilter = p.minFilter = nearest ? Filter::Nearest : Filter::Linear;
     }
     const u8 address_u = u8(vm.flags_hi & 3u);
@@ -198,14 +209,14 @@ void AnmRenderer::apply_vm_state(const AnmVm& vm) {
         flush();
         address_u_cache_ = address_u;
         Address mode;
-        if (address_mode(address_u, mode)) p.addressU = mode;
+        if (address_mode(address_u, mode)) device->pipeline().addressU = mode;
     }
     const u8 address_v = u8(vm.flags_lo >> 30);
     if (address_v_cache_ != address_v) {
         flush();
         address_v_cache_ = address_v;
         Address mode;
-        if (address_mode(address_v, mode)) p.addressV = mode;
+        if (address_mode(address_v, mode)) device->pipeline().addressV = mode;
     }
 }
 
@@ -301,7 +312,7 @@ int AnmRenderer::draw_vm(AnmVm& vm) {
     case AnmRenderMode::ProjectedQuad: {
         if (!has_alpha || sprite == nullptr || camera_ == nullptr) return -1;
         float corners[4][2], depth;
-        if (!geometry_.projected_corners(vm, *camera_, corners, depth)) return -1;
+        if (!geometry_.projected_corners(vm, *camera_, camera_transform(), corners, depth)) return -1;
         return submit_screen_corners(vm, *sprite, corners, depth, false, false);
     }
     case AnmRenderMode::World:
@@ -449,7 +460,7 @@ int AnmRenderer::submit_screen_corners(AnmVm& vm, const AnmRuntimeSprite& sprite
         {corners[2][0], corners[2][1], z, 1.0f, colors[2], u[2], v[2]},
         {corners[3][0], corners[3][1], z, 1.0f, colors[3], u[3], v[3]},
     };
-    for (int index : {0, 1, 2, 1, 2, 3}) batch_.push_back(quad[index]);
+    batch_.insert(batch_.end(), quad, quad + 4);
     return 0;
 }
 

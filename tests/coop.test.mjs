@@ -8,6 +8,25 @@ import {resolve} from 'node:path';
 const harness = process.env.TH16_HARNESS ?? resolve(import.meta.dirname, 'build/harness');
 const dat = process.env.TH16_DAT ?? resolve(import.meta.dirname, '../../../games/th16/original/th16.dat');
 
+test('th16 | 联机节拍在半帧边界稳定推进，高刷追帧不合并绘制', () => {
+  const steps = times => execFileSync(harness, ['room-clock', ...times.map(String)], {encoding: 'utf8'})
+    .trim().split(',').map(Number);
+  // 一次延迟后连续准时回调，在 1.5 帧边界两侧抖动。
+  assert.deepEqual(steps([0, 0.0249, 0.0417, 0.0583, 0.0751, 0.0916]), [1, 1, 1, 1, 1, 1]);
+  for (const hz of [60, 120, 144, 240]) {
+    const ticks = steps(Array.from({length: hz * 2 + 1}, (_, i) => Math.round(i * 10000 / hz) / 10000));
+    assert.equal(ticks.reduce((a, b) => a + b), 121);
+    assert.equal(Math.max(...ticks), 1);
+  }
+  // 分别漏掉约 10 和 12 个逻辑帧。高刷恢复后每次最多出一帧，一秒内追回停顿。
+  for (const resume of [40, 49]) {
+    const ticks = steps([0, 1 / 240, ...Array.from({length: 241 - resume}, (_, i) => (resume + i) / 240)]);
+    assert.equal(ticks.reduce((a, b) => a + b), 61);
+    assert.equal(Math.max(...ticks), 1);
+  }
+  assert.deepEqual(steps([0, 0.0042, 0.0375, 0.0417, 0.0458, 2]), [1, 0, 1, 1, 0, 1]);
+});
+
 for (const count of [2, 3]) {
   test(`th16 ${count}P | 原生 HUD、独立季节、共享得分与残机和炸弹拾取、伤害与出局`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
@@ -16,7 +35,7 @@ for (const count of [2, 3]) {
   });
   for (const [command, label, slots] of [
     ['coop-session', '推把、独立结局和多人录像读写', ['th16mp_01.rpy', 'th16mp_02.rpy']],
-    ['coop-rollback', '回滚、季节解放与挑战模式的被弹和录像规则', ['th16mp_01.rpy']],
+    ['coop-rollback', '回滚、弹种切换、插值、季节解放与挑战模式的被弹和录像规则', ['th16mp_01.rpy']],
   ]) test(`th16 ${count}P | ${label}`, {
     skip: !existsSync(dat) && 'original th16.dat not present',
   }, () => {

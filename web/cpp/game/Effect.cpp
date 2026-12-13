@@ -200,7 +200,7 @@ int EffectManager::ring_update(AnmVm& vm) {
             const float len2 = base_scale_f(100.0f, rng.unit(), 100.0f);
             const Vec3 n2 = mul(normalize3(leg), len2);
             // 0x406240：模式 8 贝塞尔（start → end，切线 n2 / n1）
-            dot->pos_interp.end_time = vm.int_vars[0];
+            dot->activate(dot->pos_interp).end_time = vm.int_vars[0];
             dot->pos_interp.mode = 8;
             dot->pos_interp.initial = start;
             dot->pos_interp.goal = end;
@@ -217,7 +217,7 @@ int EffectManager::ring_update(AnmVm& vm) {
             a = mul_pi(rng.signed_unit());
             r = scale_f(rng.unit(), 20.0f);
             const Vec3 tangent = polar(a, r);
-            dot->pos_interp.end_time = vm.int_vars[0];
+            dot->activate(dot->pos_interp).end_time = vm.int_vars[0];
             dot->pos_interp.mode = 8;
             dot->pos_interp.initial = ring->pos[i];
             dot->pos_interp.goal = goal;
@@ -280,7 +280,7 @@ void EffectManager::burst_init(AnmVm& vm, const Vec3& pos, bool orange) {
         vm.layer = 0xf;
         vm.flags_lo = (vm.flags_lo & ~0x1c0u) | 0x20u;
         // 0x406ce0(0x40, 0, 0xff, 0)：alpha 0xff → 0 线性 64 帧
-        vm.alpha_interp.end_time = 0x40;
+        vm.activate(vm.alpha_interp).end_time = 0x40;
         vm.alpha_interp.mode = 0;
         vm.alpha_interp.initial = 0xff;
         vm.alpha_interp.goal = 0;

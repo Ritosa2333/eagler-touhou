@@ -86,6 +86,14 @@ public:
 
     void bind_texture(TextureRef texture) override { texture_ = texture; }
 
+    void draw_quads(u32 count, const ScreenColorUvVertex* vertices) override {
+        std::vector<ScreenColorUvVertex> triangles;
+        triangles.reserve(count * 6);
+        for (u32 i = 0; i < count; ++i)
+            for (int index : {0, 1, 2, 1, 2, 3}) triangles.push_back(vertices[i * 4 + index]);
+        draw(Topology::Triangles, VertexLayout::ScreenColorUv, count * 2, triangles.data(), sizeof(*vertices));
+    }
+
     void draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) override {
         Op op(OpKind::Draw);
         op.target = target_;

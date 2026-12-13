@@ -76,6 +76,16 @@ void text_dib_bleed_color(TextDib& dib, i32 rows) {
 void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyphs, TextDib& dib,
                        std::vector<u16>& out, i32& out_w, i32& out_h) {
     std::fill(dib.pixels.begin(), dib.pixels.end(), u16(0));
+    out_w = std::min(req.right - req.left, TextDib::kWidth);
+    out_h = req.bottom - req.top;
+    if (out_w <= 0 || out_h <= 0) {
+        out_w = out_h = 0;
+        out.clear();
+        return;
+    }
+    out.assign(size_t(out_w) * out_h, 0);
+    // Gui 的换行命令用两个空格清空四个文字精灵，透明矩形不必再做阴影和逐像素柔化。
+    if (req.text.empty() || (req.presentation == TextPresentation::Dialogue && req.text == "  ")) return;
     const i32 height = req.height > 0x10 ? req.height : 0x11;
     const i32 rows = height * 2 + 0xc;
     text_dib_flip_alpha(dib, rows);
@@ -110,15 +120,7 @@ void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyph
     text_dib_soften_alpha(dib, rows);
     text_dib_bleed_color(dib, rows);
 
-    out_w = std::min(req.right - req.left, TextDib::kWidth);
-    out_h = req.bottom - req.top;
-    if (out_w <= 0 || out_h <= 0) {
-        out_w = out_h = 0;
-        out.clear();
-        return;
-    }
     const i32 offset = !is_localized_text(req.text) && glyphs.meiryo() && font != 6 && font != 2 ? 6 : 0;
-    out.assign(size_t(out_w) * out_h, 0);
     for (i32 y = 0; y < out_h; ++y) {
         const i32 sy = y + offset;
         if (sy >= TextDib::kAllocRows) break;
