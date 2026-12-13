@@ -84,18 +84,18 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 95830,
-      "sha256": "ddca67b95c26bcf20b5beb105879d764fcefc39d66e8e0306eba2e6d80d4cc25"
+      "bytes": 96330,
+      "sha256": "0dd0cfba47a9e65c34567bbfd4d1a060121aa76924af9a8e5fa2f18222020aa8"
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 95862,
-      "sha256": "bb72e0b3a439c435f6b5f424491e4cfbc78ed1ae5d150e2b8ca76a7c628a8be0"
+      "bytes": 96488,
+      "sha256": "799b9097e3efeda38d36dfbbc89c89e094cafdc06919376c32e56dc6684f6099"
     },
     {
       "path": "src/netmesh.mjs",
-      "bytes": 20267,
-      "sha256": "247e02ff0d68c9bc23bebe1fc4c4629e56a2ba0ae802902c823bb1535b952163"
+      "bytes": 20667,
+      "sha256": "555d7ce0f9eb422cec7fea585e4c9dae35f0bbc8b9184d9ac3e0cec654bcff37"
     },
     {
       "path": "src/output_queue.mjs",

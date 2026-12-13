@@ -1309,7 +1309,12 @@ export class BROMultiplayer {
     if (!w || !w.enabled || w.timedOut) return;
     const net = this.net;
     // 无真实传输 / 对端还没发过输入：不武装（对齐 eagler 的 Disarm 条件）。
-    if (!net || !net.ready || !(this.stats && this.stats.recv > 0)) {
+    // Round26：链路处于恢复窗口（ICE restart / RTC 替换）时同样 Disarm —— 对齐
+    // eagler SessionChannel.cpp:469 `transport_.Recovering() → watchdog.Disarm()`。
+    // ICE restart 全程不置 ready=false，恢复期前沿必然停滞，若不 disarm 会误报
+    // confirmed-timeout 把正在重连的对端判负。恢复结束后下一帧自动重新武装。
+    const recovering = net && typeof net.isRecovering === 'function' && net.isRecovering();
+    if (!net || !net.ready || recovering || !(this.stats && this.stats.recv > 0)) {
       this._disarmWatchdog();
       return;
     }

@@ -211,6 +211,16 @@ export class NetMesh {
     for (const p of this.peers.values()) if (!p.ready) return false;
     return true;
   }
+  /**
+   * Round26：任一链路处于恢复窗口即为恢复中（对齐 eagler transport_.Recovering()）。
+   * 供确认看门狗在恢复期 Disarm，避免多链路下某条正在 ICE restart 时被误判掉线。
+   */
+  isRecovering() {
+    for (const p of this.peers.values()) {
+      if (typeof p.isRecovering === 'function' && p.isRecovering()) return true;
+    }
+    return false;
+  }
   get remoteAck() {
     let min = Infinity;
     for (const p of this.peers.values()) min = Math.min(min, Number(p.remoteAck));

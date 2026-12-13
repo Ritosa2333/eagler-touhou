@@ -617,6 +617,18 @@ export class NetPeer {
     this._restartInFlight = false;
   }
 
+  /**
+   * Round26 对齐 eagler BrowserPeerTransport::Recovering()/SessionChannel.cpp:469：
+   * 链路处于恢复窗口（ICE restart / RTC 替换 / 恢复挂起）时为真。
+   * 供上层确认看门狗在恢复期 Disarm，避免把「恢复中前沿停滞」误判为对端掉线。
+   * 各标志均有界：_restartInFlight 由 7s _restartWatchdog 兜底清除，
+   * _rtcReplacing 由替换定时器清除，不会永久挂起。
+   */
+  isRecovering() {
+    return this._restartInFlight === true || this._rtcReplacing === true
+      || this._rtcReplaceRequested === true || this._recoveryPending === true;
+  }
+
   _inputStalled() {
     if (!this._lastInputSentAt) return false;             // 还没进局，不算停滞
     if (Date.now() < this._inputStallResumeAt) return false; // 宽限期
