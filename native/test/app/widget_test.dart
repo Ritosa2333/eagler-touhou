@@ -459,7 +459,7 @@ void main() {
       for (final name in ['显示设置', '输入设置', '触控设置', '音量设置', '高级设置']) {
         expect(find.text(name), findsOneWidget);
       }
-      await tester.tap(find.text('高刷新率'));
+      await tester.tap(find.byKey(const ValueKey(GameToggle.frameLimit60Enabled)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('language')));
       await tester.pumpAndSettle();

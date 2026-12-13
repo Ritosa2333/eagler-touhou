@@ -112,10 +112,12 @@ public:
         last_deadline_=deadline;
         if(adaptive){
             if(values[2]>0)requested_ns=deadline+(values[2]%period+period/2)%period;
+            BeforeSwap(display,surface);
             StartRenderSample(display,surface,deadline);
         }
     }
 
+private:
     void BeforeSwap(EGLDisplay display, EGLSurface surface) {
         if(!requested_ns)return;
         const auto setTime=PresentationTime();
@@ -123,7 +125,6 @@ public:
             presentation_failed_=true;
     }
 
-private:
     bool presentation_failed_=false;
     static PFNEGLPRESENTATIONTIMEANDROIDPROC PresentationTime() {
         static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(

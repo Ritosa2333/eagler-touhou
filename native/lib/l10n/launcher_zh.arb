@@ -871,8 +871,6 @@
   "replayActions": "录像操作",
   "replayFolderCount": "{count} 个文件",
   "gameVsync": "垂直同步",
-  "gameInputLatency": "输入延迟",
-  "gameLatencyStable": "稳定",
   "gameLatencyAdaptive": "自适应",
   "gameLatencyFront": "全画面前缓冲",
   "gameLatencyFrontHint": "可能出现画面撕裂",

@@ -456,6 +456,7 @@
           "flags": [
             "practice",
             "hitbox",
+            "adaptivePacing",
             "limit60",
             "vsync",
             "oggFull",
@@ -692,6 +693,7 @@
           "flags": [
             "practice",
             "hitbox",
+            "adaptivePacing",
             "limit60",
             "vsync",
             "inputLatency",
@@ -816,6 +818,7 @@
           "flags": [
             "practice",
             "hitbox",
+            "adaptivePacing",
             "limit60",
             "vsync",
             "desktopTouch",
@@ -929,6 +932,7 @@
           "flags": [
             "practice",
             "hitbox",
+            "adaptivePacing",
             "limit60",
             "vsync",
             "renderScale",

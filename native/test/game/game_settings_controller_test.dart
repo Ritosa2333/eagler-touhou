@@ -404,81 +404,116 @@ void main() {
     },
   );
 
-  test('Android th10 ignores legacy player front buffer settings', () async {
+  test('Android adaptive pacing follows the high frame rate setting', () async {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final games = await Game.load();
-    final title = games.singleWhere((g) => g.id == 'th10');
-    const player = GameToggle.playerFrontBuffer;
-    const vsync = GameToggle.vsyncEnabled;
-    Future<GamePreferences> read() => store.load(title, multiplayer: false);
+    Game title(String id) => games.singleWhere((g) => g.id == id);
+    const adaptive = GameToggle.adaptivePacing;
     const limit = GameToggle.frameLimit60Enabled;
-    final defaults = (await read()).forLaunch(externalMidiEnabled: false);
-    expect(defaults.values['inputLatency'], 'adaptive');
-    expect(defaults.enabled(limit), isFalse);
-    expect(defaults.values, isNot(contains(player.name)));
-    expect(defaults.values, isNot(contains(vsync.name)));
-    for (final other in [
-      await store.load(title, multiplayer: true),
-      await store.load(
-        games.singleWhere((g) => g.id == 'th11'),
-        multiplayer: false,
-      ),
-    ]) {
-      expect(other.enabled(limit), isTrue);
-      expect(other.values, contains(vsync.name));
-      expect(other.values, isNot(contains('inputLatency')));
-      expect(other.values, isNot(contains(player.name)));
-    }
-    await store.save(title, limit.name, true, multiplayer: false);
-    await store.save(title, 'inputLatency', 'stable', multiplayer: false);
-    final saved = (await read()).forLaunch(externalMidiEnabled: false);
-    expect(saved.enabled(limit), isTrue);
-    expect(saved.values['inputLatency'], 'stable');
-    for (final mode in ['adaptive', 'stable', 'front']) {
-      final settings = GamePreferences.resolve(
-        title,
-        multiplayer: false,
-        stored: {'inputLatency': mode, player.name: true},
-      );
-      expect(settings.values['inputLatency'], mode);
-      expect(settings.values, isNot(contains(player.name)));
+    const front = GameToggle.fullFrontBuffer;
+    const player = GameToggle.playerFrontBuffer;
+    for (final id in ['th08', 'th10', 'th11', 'th12']) {
+      final game = title(id);
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final storage = KeyValueStore();
+      final settings = GamePreferenceStore(storage);
+      Future<GamePreferences> read() => settings.load(game, multiplayer: false);
+      Future<Object?> launched() async {
+        final options = (await read()).forLaunch(externalMidiEnabled: false);
+        return options.values[id == 'th10' ? 'inputLatency' : adaptive.name];
+      }
+
+      expect((await read()).enabled(adaptive), isTrue, reason: id);
+      expect((await read()).enabled(limit), id != 'th10');
+      await settings.save(game, limit.name, false, multiplayer: false);
+      expect(await launched(), id == 'th10' ? 'adaptive' : true);
+      await settings.save(game, limit.name, true, multiplayer: false);
+      expect(await launched(), id == 'th10' ? 'stable' : false);
+      expect((await read()).enabled(adaptive), isTrue);
+      await settings.save(game, limit.name, false, multiplayer: false);
+      expect(await launched(), id == 'th10' ? 'adaptive' : true);
+      await settings.save(game, adaptive.name, false, multiplayer: false);
+      await settings.save(game, limit.name, true, multiplayer: false);
+      await settings.save(game, limit.name, false, multiplayer: false);
+      expect(await launched(), id == 'th10' ? 'stable' : false);
       expect(
-        settings.forLaunch(externalMidiEnabled: false).values,
-        isNot(contains(player.name)),
+        (await GamePreferenceStore(
+          storage,
+        ).load(game, multiplayer: false)).enabled(adaptive),
+        isFalse,
       );
+      expect((await read()).values, isNot(contains(player.name)));
+      expect((await read()).values.containsKey(front.name), id == 'th10');
     }
-    expect(
-      GamePreferences.resolve(
-        title,
-        multiplayer: false,
-        stored: {vsync.name: true},
-      ).values['inputLatency'],
-      'stable',
-    );
-    expect(
-      GamePreferences.resolve(
-        title,
-        multiplayer: false,
-        stored: {vsync.name: false},
-      ).values['inputLatency'],
-      'adaptive',
-    );
-    expect(
-      GamePreferences.resolve(
-        title,
-        multiplayer: false,
-        stored: {'inputLatency': 'invalid', vsync.name: false},
-      ).values['inputLatency'],
-      'stable',
-    );
+    for (final options in [
+      await store.load(title('th10'), multiplayer: true),
+      await store.load(title('th15'), multiplayer: false),
+      await store.load(title('th09'), multiplayer: false),
+    ]) {
+      expect(options.values, isNot(contains(adaptive.name)));
+      expect(options.values, isNot(contains(front.name)));
+      expect(options.values, contains(GameToggle.vsyncEnabled.name));
+    }
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final desktop = await read();
-    expect(desktop.values, isNot(contains('inputLatency')));
-    expect(desktop.values, isNot(contains(player.name)));
-    expect(desktop.enabled(vsync), isFalse);
+    final desktop = await store.load(title('th10'), multiplayer: false);
+    expect(desktop.values, isNot(contains(adaptive.name)));
+    expect(desktop.values, isNot(contains(front.name)));
+    expect(desktop.enabled(GameToggle.vsyncEnabled), isFalse);
     expect(desktop.enabled(limit), isTrue);
   });
+
+  test(
+    'Adaptive pacing survives front buffer and per-game overrides',
+    () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final games = await Game.load();
+      final title = games.singleWhere((g) => g.id == 'th10');
+      final other = games.singleWhere((g) => g.id == 'th11');
+      const adaptive = GameToggle.adaptivePacing;
+      const front = GameToggle.fullFrontBuffer;
+      const player = GameToggle.playerFrontBuffer;
+      for (final mode in ['adaptive', 'stable', 'front']) {
+        final settings = GamePreferences.resolve(
+          title,
+          multiplayer: false,
+          stored: {'inputLatency': mode, player.name: true},
+        );
+        final values = settings.forLaunch(externalMidiEnabled: false).values;
+        expect(values['inputLatency'], mode);
+        expect(values, isNot(contains(player.name)));
+        expect(values, isNot(contains(GameToggle.vsyncEnabled.name)));
+      }
+      Future<void> save(String key, bool value) async {
+        await store.save(title, key, value, multiplayer: false);
+      }
+
+      Future<Object?> mode() async => (await store.load(
+        title,
+        multiplayer: false,
+      )).forLaunch(externalMidiEnabled: false).values['inputLatency'];
+      await save(adaptive.name, false);
+      expect(
+        (await store.load(other, multiplayer: false)).enabled(adaptive),
+        isFalse,
+      );
+      await save(front.name, true);
+      expect(await mode(), 'front');
+      await save(front.name, false);
+      expect(await mode(), 'stable');
+      await save(GamePreferences.scopeKey, false);
+      await save(adaptive.name, true);
+      expect(await mode(), 'adaptive');
+      expect(
+        (await store.load(other, multiplayer: false)).enabled(adaptive),
+        isFalse,
+      );
+      await save(GamePreferences.scopeKey, true);
+      expect(await mode(), 'stable');
+    },
+  );
 
   test('native touch defaults on and th15 starts at 2x resolution', () async {
     final catalog = jsonDecode(

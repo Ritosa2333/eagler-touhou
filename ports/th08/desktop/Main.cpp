@@ -95,6 +95,9 @@ struct Options {
     std::string touch_config;
 #endif
     bool no_vsync=false;
+#ifdef __ANDROID__
+    bool adaptive=false;
+#endif
     int practice_language=0;
 } options;
 
@@ -133,12 +136,18 @@ void wait_for_presentation(){
 }
 
 void run_display_loop(){
+    eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit_presentation);
+#ifdef __ANDROID__
+    eagler::presentation::AndroidFrameTiming timing;
+    timing.adaptive=options.adaptive;
+    if(timing.adaptive)pacer.UseGameTiming(timing);
+#endif
     while(!stopping){
 #ifdef __ANDROID__
         if(!pump_android_lifecycle())break;
-        if(android_lifecycle.IsPaused()){SDL_Delay(10);continue;}
+        if(android_lifecycle.IsPaused()){pacer.Reset();SDL_Delay(10);continue;}
 #endif
-        wait_for_presentation();
+        pacer.Wait();
         const bool alive=sdl_desktop_frame();
         if(!graphics_ok()||!alive)break;
     }
@@ -194,6 +203,9 @@ bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
         if(name=="--uncapped"){options.uncapped=true;continue;}
+#ifdef __ANDROID__
+        if(name=="--adaptive-pacing"){options.adaptive=true;continue;}
+#endif
         if(name=="--no-vsync"){options.no_vsync=true;continue;}
         if(name=="--no-music"){options.music="none";continue;}
         if(name=="--always-hitbox"){options.always_hitbox=true;continue;}

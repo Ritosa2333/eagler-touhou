@@ -871,8 +871,6 @@
   "replayActions": "Replay actions",
   "replayFolderCount": "{count, plural, one{{count} file} other{{count} files}}",
   "gameVsync": "Vertical sync",
-  "gameInputLatency": "Input latency",
-  "gameLatencyStable": "Stable",
   "gameLatencyAdaptive": "Adaptive",
   "gameLatencyFront": "Full front buffer",
   "gameLatencyFrontHint": "May cause screen tearing",

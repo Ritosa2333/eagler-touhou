@@ -183,6 +183,9 @@ public final class GameActivity extends SDLActivity {
             if (capabilities.optBoolean("limit60") && !capabilities.optBoolean("highRefresh") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
                 args.add("--limit-presentation-to-60");
             else if (capabilities.optBoolean("highRefresh") && !preferences.optBoolean("frameLimit60Enabled", true)) args.add("--high-refresh");
+            if (!playingReplay && capabilities.optBoolean("adaptivePacing") && inputLatency == null
+                && !preferences.optBoolean("frameLimit60Enabled", true) && preferences.optBoolean("adaptivePacing", true))
+                args.add("--adaptive-pacing");
             if (capabilities.optBoolean("renderScale"))
                 Collections.addAll(args, "--render-scale", preferences.optInt("renderScale", 1) == 2 ? "2" : "1");
             if (inputLatency != null) {

@@ -871,8 +871,6 @@
   "replayActions": "リプレイの操作",
   "replayFolderCount": "{count} 件のファイル",
   "gameVsync": "垂直同期",
-  "gameInputLatency": "入力遅延",
-  "gameLatencyStable": "安定",
   "gameLatencyAdaptive": "自動調整",
   "gameLatencyFront": "全画面直描画",
   "gameLatencyFrontHint": "画面がずれる場合があります",

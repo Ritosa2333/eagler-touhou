@@ -879,8 +879,6 @@ const native = {
   replayActions: ["录像操作","Replay actions","リプレイの操作"],
   replayFolderCount: ["{count} 个文件","{count, plural, one{{count} file} other{{count} files}}","{count} 件のファイル"],
   gameVsync: ["垂直同步","Vertical sync","垂直同期"],
-  gameInputLatency: ["输入延迟","Input latency","入力遅延"],
-  gameLatencyStable: ["稳定","Stable","安定"],
   gameLatencyAdaptive: ["自适应","Adaptive","自動調整"],
   gameLatencyFront: ["全画面前缓冲","Full front buffer","全画面直描画"],
   gameLatencyFrontHint: ["可能出现画面撕裂","May cause screen tearing","画面がずれる場合があります"],

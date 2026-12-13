@@ -63,6 +63,7 @@ public:
     void UseGameTiming(AndroidFrameTiming& timing, bool align=true)
     {
         const bool sync=SwapPacesFrames(window_);
+        timing.adaptive=timing.adaptive && !limited_ && !timing.full;
         timing.locked=sync && align && limited_ && !timing.adaptive && !timing.full;
         timing_=(sync || timing.adaptive || timing.full) ? &timing : nullptr;
     }

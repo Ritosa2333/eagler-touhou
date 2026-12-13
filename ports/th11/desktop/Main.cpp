@@ -30,6 +30,9 @@ void usage(){
 bool parse(int argc,char** argv){
     for(int i=1;i<argc;++i){
         const std::string_view name=argv[i];
+#ifdef __ANDROID__
+        if(name=="--adaptive-pacing"){config.adaptive=true;continue;}
+#endif
         if(name=="--no-vsync"){config.no_vsync=true;continue;}
         if(name=="--logic-only"){config.logic_only=true;continue;}
         if(name=="--always-hitbox"){config.always_hitbox=true;continue;}

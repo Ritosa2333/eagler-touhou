@@ -12,6 +12,8 @@ import 'package:touhouonline/features/game/data/game_setting_scope.dart';
 
 enum GameToggle {
   frameLimit60Enabled(true),
+  adaptivePacing(true),
+  fullFrontBuffer(false),
   refreshRateCompatibility(false),
   vsyncEnabled(true),
   playerFrontBuffer(true),
@@ -40,18 +42,18 @@ enum GameToggle {
           (defaultTargetPlatform == TargetPlatform.android ||
               (game.settings.runtime(multiplayer)?.flags.contains('limit60') ??
                   true)),
+    adaptivePacing || fullFrontBuffer || playerFrontBuffer =>
+      defaultTargetPlatform == TargetPlatform.android &&
+          game.settings
+                  .runtime(multiplayer)
+                  ?.flags
+                  .contains(this == fullFrontBuffer ? 'inputLatency' : name) ==
+              true,
     pixelPerfectEnabled =>
       game.settings.runtime(multiplayer)?.flags.contains('pixelPerfect') ??
           true,
     vsyncEnabled =>
       game.settings.runtime(multiplayer)?.flags.contains('vsync') == true,
-    playerFrontBuffer =>
-      defaultTargetPlatform == TargetPlatform.android &&
-          game.settings
-                  .runtime(multiplayer)
-                  ?.flags
-                  .contains('playerFrontBuffer') ==
-              true,
     focusHitboxEnabled => game.settings.features.contains('focusHitbox'),
     faithBarEnabled => game.id == 'th10',
     th02RapidFire => game.id == 'th02',
@@ -83,7 +85,6 @@ enum Th05DisplayOption {
 class GamePreferences {
   GamePreferences._(this.values, {this.useGlobalSettings = true});
 
-  static const latencyModes = ['stable', 'adaptive', 'front'];
   static const scopeKey = GameSettingScope.selector;
   static const volumes = {'bgmVolume', 'sfxVolume'};
   final bool useGlobalSettings;
@@ -126,13 +127,10 @@ class GamePreferences {
     bool touchByDefault = false,
   }) {
     final capabilities = game.settings;
-    final latency =
-        defaultTargetPlatform == TargetPlatform.android &&
-        capabilities.runtime(multiplayer)?.flags.contains('inputLatency') ==
-            true;
-    final savedMode =
-        stored['inputLatency'] ??
-        (stored['vsyncEnabled'] == true ? 'stable' : 'adaptive');
+    final latency = GameToggle.fullFrontBuffer.available(
+      game,
+      multiplayer: multiplayer,
+    );
     final switches = <String, Object>{
       for (final toggle in GameToggle.values)
         if (toggle.available(game, multiplayer: multiplayer) &&
@@ -141,6 +139,12 @@ class GamePreferences {
               ? stored[toggle.name] as bool
               : switch (toggle) {
                   GameToggle.frameLimit60Enabled => !latency,
+                  // Migrate the former three-way choice. A VSync preference
+                  // from another game is independent of high-refresh pacing.
+                  GameToggle.adaptivePacing =>
+                    stored['inputLatency'] != 'stable',
+                  GameToggle.fullFrontBuffer =>
+                    stored['inputLatency'] == 'front',
                   GameToggle.vsyncEnabled =>
                     defaultTargetPlatform != TargetPlatform.windows,
                   GameToggle.thpracEnabled => true,
@@ -160,10 +164,6 @@ class GamePreferences {
     return GamePreferences._(
       Map.unmodifiable({
         ...switches,
-        if (latency)
-          'inputLatency': latencyModes.contains(savedMode)
-              ? savedMode as String
-              : 'stable',
         if (!useGlobalSettings)
           'quickChatVolume': _volume(stored['quickChatVolume']),
         'bgmVolume': _volume(stored['bgmVolume']),
@@ -190,17 +190,31 @@ class GamePreferences {
 
   final Map<String, Object> values;
 
+  bool get _adaptive =>
+      enabled(GameToggle.adaptivePacing) &&
+      !enabled(GameToggle.frameLimit60Enabled);
+
   GamePreferences forLaunch({required bool externalMidiEnabled}) =>
-      (values['inputLatency'] == 'front' ||
+      (values.containsKey(GameToggle.adaptivePacing.name) ||
           values.containsKey('externalMidiDeviceId') ||
           values.containsKey('quickChatVolume'))
       ? GamePreferences._(
           Map.unmodifiable({
             for (final item in values.entries)
               if (item.key != 'quickChatVolume' &&
-                  !(values['inputLatency'] == 'front' &&
+                  item.key != GameToggle.fullFrontBuffer.name &&
+                  item.key != GameToggle.adaptivePacing.name &&
+                  !(enabled(GameToggle.fullFrontBuffer) &&
                       item.key == GameToggle.playerFrontBuffer.name))
                 item.key: item.value,
+            if (values.containsKey(GameToggle.fullFrontBuffer.name))
+              'inputLatency': enabled(GameToggle.fullFrontBuffer)
+                  ? 'front'
+                  : _adaptive
+                  ? 'adaptive'
+                  : 'stable'
+            else if (values.containsKey(GameToggle.adaptivePacing.name))
+              'adaptivePacing': _adaptive,
             if (values.containsKey('externalMidiDeviceId'))
               'externalMidiEnabled':
                   externalMidiEnabled && values['music'] == 'midi',

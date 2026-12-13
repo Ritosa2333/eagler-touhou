@@ -44,6 +44,8 @@ class GameSettingScope {
   static const deviceKeys = {
     'vsyncEnabled',
     'inputLatency',
+    'adaptivePacing',
+    'fullFrontBuffer',
     'playerFrontBuffer',
     'frameLimit60Enabled',
     'renderScale',

@@ -179,7 +179,10 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
     final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final frontHint = strings.gameLatencyFrontHint;
+    const adaptive = GameToggle.adaptivePacing;
+    const front = GameToggle.fullFrontBuffer;
+    final direct = preferences.enabled(front);
+    final high = !preferences.enabled(GameToggle.frameLimit60Enabled);
     final entries = [
       (
         'display',
@@ -196,21 +199,18 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                   ? strings.gameHighFrameRateHint
                   : strings.gameHighRefreshHint,
             ),
-          if (preferences.values['inputLatency'] case final String mode) ...[
-            _choice<String>(
+          if (high && has(adaptive) && !direct)
+            _switch(preferences, adaptive, strings.gameLatencyAdaptive),
+          if (has(front))
+            _switch(
               preferences,
-              name: 'inputLatency',
-              label: strings.gameInputLatency,
-              options: {
-                'stable': strings.gameLatencyStable,
-                'adaptive': strings.gameLatencyAdaptive,
-                'front': strings.gameLatencyFront,
-              },
-              description: mode == 'front' ? frontHint : null,
+              front,
+              strings.gameLatencyFront,
+              description: direct ? strings.gameLatencyFrontHint : null,
             ),
-            if (mode != 'front' && has(player))
-              _switch(preferences, player, strings.gamePlayerFrontBuffer),
-          ] else if (android && has(GameToggle.vsyncEnabled))
+          if (has(player) && !direct)
+            _switch(preferences, player, strings.gamePlayerFrontBuffer),
+          if (android && has(GameToggle.vsyncEnabled))
             _switch(preferences, GameToggle.vsyncEnabled, strings.gameVsync),
           if (has(GameToggle.refreshRateCompatibility))
             _switch(
