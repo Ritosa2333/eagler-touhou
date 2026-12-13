@@ -1,3 +1,6 @@
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "Renderer.hpp"
 #if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
 #include <eagler/presentation/SdlLinkedGles.hpp>
@@ -616,6 +619,9 @@ bool Renderer::commit(){
  SDL_GetWindowSizeInPixels(window,&width,&height);
  glBlitFramebuffer(0,0,source.width*source.renderScale,source.height*source.renderScale,
                    0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef EAGLER_WEB_ROOM_HUD
+ eagler::overlay::DrawRoomHud(window,0,0,width,height);
+#endif
  if(!SDL_GL_SwapWindow(window)){
   failure=SDL_GetError();
   return false;
