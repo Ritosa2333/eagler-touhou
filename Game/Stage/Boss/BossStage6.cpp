@@ -984,20 +984,15 @@ void CBossStage6::DrawCheckerGradient(const unsigned char* palette)
 	if (scroll.y0 < -period / 2) scroll.y0 += period;
 	web::graphics::Motion layer(scroll);
 
-	// Shade each intact cell before clipping. The black squares stay untouched.
-	const auto shade = [&](float intensity) {
-		const float scale = intensity / 255.f;
-		glColor3f(palette[0] * scale, palette[1] * scale, palette[2] * scale);
-	};
+	// The pulse varies over time only. Use its full RGB values before DAC truncation.
+	glColor3f(palette[0] / 255.f, palette[1] / 255.f, palette[2] / 255.f);
 	glBegin(GL_QUADS);
 	for (int row = -1; row * cell - m_checkerDrawOffset < H; ++row) {
 		const int top = y + row * cell - m_checkerDrawOffset;
 		for (int col = (row + 1) & 1; col * cell < W; col += 2) {
 			const int left = x + col * cell;
-			shade(1.25f);
 			glVertex2f(left, top);
 			glVertex2f(left + cell, top);
-			shade(.75f);
 			glVertex2f(left + cell, top + cell);
 			glVertex2f(left, top + cell);
 		}
