@@ -1,6 +1,5 @@
 @layer foundation {
 /* Leave the first utility slots to the in-canvas settings and zoom controls. */
-#player[data-native-touch] :is(#touchHud,#touchDirectSurface,[data-touch-layout-control]){display:none!important}
 #player[data-native-touch] .touch-utility-row{margin-top:var(--touch-corner-step)}
 #player[data-native-touch] .touch-utility-row[data-zoom]{margin-top:calc(2 * var(--touch-corner-step))}
 @media(orientation:portrait){

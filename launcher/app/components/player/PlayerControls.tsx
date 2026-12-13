@@ -212,7 +212,7 @@ export function PlayerControls({
             />
           ) : null)}
         {/* Legacy browser HUD for runtimes without game-owned room UI. */}
-        {!runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
+        {network?.playerStatusVisible && !runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
         status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}
@@ -303,6 +303,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   const settings = session.getActiveSettings()!,
     latestT = useRef(t);
   latestT.current = t;
+  const legacyTouch = !!(state.runtime?.launched || state.runtime?.roomPreview) && !state.runtime.nativeTouch;
   const [input, setInput] = useState<PlayerTouch | null>(null);
   const touch = useSyncExternalStore(
     input?.subscribe ?? noopSubscribe,
@@ -314,7 +315,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   const wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
   const product = PRODUCT_GAMES[settings.gameId];
   const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
-  const inlineTouchGame = roomWorkspace && enabled && state.runtime?.launched === true &&
+  const inlineTouchGame = legacyTouch && roomWorkspace && enabled && state.runtime?.launched === true &&
     (pc98Direct || settings.gameId === 'th09' && !state.th09NetworkOverlayOpen) ? settings.gameId : null;
   useLayoutEffect(() => {
     const player = document.getElementById('player'), frame = document.getElementById('gameFrame');
@@ -368,19 +369,21 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   useLayoutEffect(() => {
     const player = document.getElementById('player');
     const binding = bindPlayerInput({
+      legacyTouch,
       session,
       document,
       window,
       translate: (key, params) => latestT.current(key, params),
     });
-    setInput(binding.touch);
-    const unbindRelayout = session.bindPlayerRelayout(binding.relayoutAfterOrientation);
+    setInput(binding.touch ?? null);
+    const unbindRelayout = binding.relayoutAfterOrientation && session.bindPlayerRelayout(binding.relayoutAfterOrientation);
     return () => {
-      unbindRelayout();
+      unbindRelayout?.();
       binding.dispose();
       player?.classList.remove('touch-layout-custom');
     };
-  }, [session]);
+  }, [session, legacyTouch]);
+  if (!legacyTouch) return null;
   return (
     <>
       <div className="touch-layout-safe-zone" id="touchLayoutSafeZone" aria-hidden="true" />
@@ -433,6 +436,7 @@ function PlayerUtilities({
   return (
     <>
       <TouchHelp
+        deferMount={!state.bootTouchPreview}
         nativeControls={'touchActions' in PRODUCT_GAMES[settings.gameId]}
         th19Charge={settings.gameId === 'th19'}
         th01={settings.gameId === 'th01'}
@@ -510,7 +514,7 @@ function PlayerUtilities({
           <small>{t('player.rotate')}</small>
           <OrientationIcon />
         </UiButton>
-        <UiButton
+        {!!(state.runtime?.launched || state.runtime?.roomPreview) && !state.runtime.nativeTouch && <UiButton
           variant="unstyled"
           className="game-zoom-toggle"
           id="gameZoomToggle"
@@ -521,7 +525,7 @@ function PlayerUtilities({
         >
           <strong>{t('action.reset')}</strong>
           <small id="gameZoomScale">100%</small>
-        </UiButton>
+        </UiButton>}
         {!roomWorkspace && state.runtime?.ready && !state.runtime.nativeTouch && (
           <GameSettingsPopover model={session.settings}
             exit={state.runtime.launched && !state.replayViewer && !spectating

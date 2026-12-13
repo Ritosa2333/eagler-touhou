@@ -65,7 +65,7 @@ const workspaceView = (state: BrowserSessionSnapshot, session: BrowserSession) =
   roomPlayerExpanded: state.roomPlayerExpanded, th09NetworkOverlayOpen: state.th09NetworkOverlayOpen,
   metadataRevision: state.metadataRevision,
   fullscreen: session.nativeTouch.isFullscreen(), touchFireEnabled: session.touchFireState.getEnabled(),
-  gameplayTouchOptions: state.playerOpen && playerUsesGameInput(session.getPlayerMode())
+  gameplayTouchOptions: state.playerOpen && !state.runtime?.nativeTouch && playerUsesGameInput(session.getPlayerMode())
     ? session.getActiveSettings()?.options ?? (state.bootTouchPreview ? session.settings.getSnapshot()?.options : undefined) : undefined,
   replayModel: session.getReplays(),
 });
@@ -76,6 +76,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const replayOpen = () => replayModel?.getSnapshot().open === true;
   const replayWorkspace = useSyncExternalStore(replayModel?.subscribe ?? emptySubscribe, replayOpen, replayOpen);
   const hasRoom = useStoreSelector(session.room.service, value => !!value.room);
+  const gameChat = useStoreSelector(session.room.quickChat, value => value.context?.runtimeHud === true);
   const roomWorkspace = hasRoom && !replayWorkspace && (state.th09NetworkOverlayOpen || !state.roomPlayerExpanded && !state.fullscreen);
   const metadataProducts = useStoreSelector(session.metadata, value => value.products);
   const lessMotion = useStoreSelector(session.preferences, value => value.lessMotion);
@@ -121,7 +122,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     optionsActions: <SessionLaunchActions session={session}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
     roomSurface: <RoomComposition session={session} settingsClosing={settingsClosing} workspaceVisible={roomWorkspace}/>,
     roomDrawer: <RoomDrawer session={session} onClosingChange={setSettingsClosing}/>,
-    runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
+    runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}{hasRoom && !roomWorkspace && !replayWorkspace && !gameChat && <MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/>}</>,
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
     lobby: {masthead, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},

@@ -214,11 +214,13 @@ export function bindPlayerInput({
   document,
   window,
   translate: t,
+  legacyTouch = true,
 }: {
   session: BrowserSession;
   document: Document;
   window: Window;
   translate: Translate;
+  legacyTouch?: boolean;
 }) {
   const attachedRuntime = session.getRuntime();
   if (!attachedRuntime) throw new Error('Runtime frame must be attached before input');
@@ -231,9 +233,6 @@ export function bindPlayerInput({
   const player = element('player'),
     frame = element<HTMLIFrameElement>('gameFrame'),
     viewport = element('gameViewport');
-  const toggle = element('gameZoomToggle'),
-    directSurface = element('touchDirectSurface'),
-    safe = element('touchLayoutSafeZone');
   const android = /\bAndroid\b/i.test(window.navigator.userAgent);
   const ios =
     /iPad|iPhone|iPod/i.test(window.navigator.userAgent) ||
@@ -246,54 +245,62 @@ export function bindPlayerInput({
       : 'portrait';
   const nativeTouch = () => runtime.getSnapshot().nativeTouch === true;
   const profile = () => session.touchLayout.getSnapshot().saved?.profiles[orientation()] ?? null;
-  const zoom = createGameZoomController({
-    player,
-    frame,
-    viewport,
-    toggle,
-    toggleLabel: toggle.querySelector('strong')!,
-    scaleLabel: element('gameZoomScale'),
-    directSurface,
-    getBaseOffset: () => ({ x: nativeTouch() ? 0 : (profile()?.viewport.x ?? 0) * player.clientWidth, y: 0 }),
-    getResetLabel: () => t('action.reset'),
-    isAvailable: () =>
-      !nativeTouch() && !!session.getActiveSettings()?.options.magnifierEnabled &&
-      (session.mobile || window.navigator.maxTouchPoints > 0) &&
-      runtime.getSnapshot().launched &&
-      !editing(),
-    minScale: 1,
-    maxScale: 3,
-  });
   const refocus = () => {
     if (document.activeElement !== frame) frame.focus({ preventScroll: true });
   };
-  const touch = createPlayerTouch({
-    runtime,
-    fireState: session.touchFireState,
-    getSettings: session.getActiveSettings,
-    editing,
-    controlsBlocked: () => nativeTouch() || player.classList.contains('browser-practice-open'),
-    playerOpen: () => session.getSnapshot().playerOpen,
-    iosWebKitTouch: ios,
-    refocus,
-    zoom,
-    document,
-    window,
-    elements: {
+  const toggle = legacyTouch ? element('gameZoomToggle') : null;
+  const safe = legacyTouch ? element('touchLayoutSafeZone') : null;
+  function bindLegacyControls(toggle: HTMLElement) {
+    const directSurface = element('touchDirectSurface');
+    const zoom = createGameZoomController({
+      player,
       frame,
+      viewport,
+      toggle,
+      toggleLabel: toggle.querySelector('strong')!,
+      scaleLabel: element('gameZoomScale'),
       directSurface,
-      fire: element('touchFire'),
-      focus: element('touchFocus'),
-      functionKey: element('touchFunction'),
-      escape: element('touchEscape'),
-      bomb: element('touchBomb'),
-      restart: element('touchRestart'),
-      joystick: element('touchJoystick'),
-      joystickKnob: element('touchJoystickKnob'),
-      thpracBackspace: element('touchThpracBackspace'),
-      thpracKeys: [...player.querySelectorAll<HTMLElement>('[data-thprac-key]')],
-    },
-  });
+      getBaseOffset: () => ({ x: nativeTouch() ? 0 : (profile()?.viewport.x ?? 0) * player.clientWidth, y: 0 }),
+      getResetLabel: () => t('action.reset'),
+      isAvailable: () =>
+        !nativeTouch() && !!session.getActiveSettings()?.options.magnifierEnabled &&
+        (session.mobile || window.navigator.maxTouchPoints > 0) &&
+        runtime.getSnapshot().launched &&
+        !editing(),
+      minScale: 1,
+      maxScale: 3,
+    });
+    const touch = createPlayerTouch({
+      runtime,
+      fireState: session.touchFireState,
+      getSettings: session.getActiveSettings,
+      editing,
+      controlsBlocked: () => nativeTouch() || player.classList.contains('browser-practice-open'),
+      playerOpen: () => session.getSnapshot().playerOpen,
+      iosWebKitTouch: ios,
+      refocus,
+      zoom,
+      document,
+      window,
+      elements: {
+        frame,
+        directSurface,
+        fire: element('touchFire'),
+        focus: element('touchFocus'),
+        functionKey: element('touchFunction'),
+        escape: element('touchEscape'),
+        bomb: element('touchBomb'),
+        restart: element('touchRestart'),
+        joystick: element('touchJoystick'),
+        joystickKnob: element('touchJoystickKnob'),
+        thpracBackspace: element('touchThpracBackspace'),
+        thpracKeys: [...player.querySelectorAll<HTMLElement>('[data-thprac-key]')],
+      },
+    });
+    return {zoom, touch};
+  }
+  const controls = toggle ? bindLegacyControls(toggle) : null;
+  const zoom = controls?.zoom, touch = controls?.touch;
   const keyboard = createPlayerKeyboard({
     runtime,
     window,
@@ -308,8 +315,8 @@ export function bindPlayerInput({
       {cancelable:true,detail:{event,down}})),
     android,
     ...chatKeyboardPort(session),
-    releaseHeldTouchFire: touch.releaseHeldTouchFire,
-    cancelTouchFunction: touch.cancelTouchFunction,
+    releaseHeldTouchFire: () => touch?.releaseHeldTouchFire(),
+    cancelTouchFunction: () => touch?.cancelTouchFunction(),
     isPlayerFullscreen: session.nativeTouch.isFullscreen,
     toggleFullscreen: () => {
       void session.togglePlayerFullscreen();
@@ -329,8 +336,8 @@ export function bindPlayerInput({
     startedEpoch: number | null = null,
     requestedEpoch: number | null = null;
   function applyLayout() {
-    applySavedPlayerTouchLayout(player, safe, profile());
-    if (runtime.getSnapshot().launched) zoom.applyTransform();
+    if (safe) applySavedPlayerTouchLayout(player, safe, profile());
+    if (runtime.getSnapshot().launched) zoom?.applyTransform();
   }
   const lockCodes = [
     'Escape',
@@ -364,21 +371,21 @@ export function bindPlayerInput({
   // Fullscreen precedes Runtime preparation. Lock Escape at that boundary,
   // including long DATA/font startup, so a short press remains game input.
   const fullscreen = () => {
-    zoom.cancelGesture();
+    zoom?.cancelGesture();
     const isFullscreen = session.nativeTouch.isFullscreen();
     const exitedFullscreen = wasFullscreen && !isFullscreen;
     wasFullscreen = isFullscreen;
     const {playerOpen, touchHelpOpen} = session.getSnapshot();
     if (isFullscreen && playerOpen && !editing()) {
       void nativeKeyboard?.lock?.(lockCodes).catch(() => {});
-      if (!(ios && touch.hasDirectPointers())) refocus();
+      if (!(ios && touch?.hasDirectPointers())) refocus();
     } else if (!isFullscreen) {
       nativeKeyboard?.unlock?.();
       // The browser can leave focus on the fullscreen button after exit.
       const active = document.activeElement;
       if (
         exitedFullscreen && playerOpen && !editing() && !touchHelpOpen && runtime.getSnapshot().launched &&
-        (active === document.body || active?.id === 'fullscreenToggle') && !(ios && touch.hasDirectPointers())
+        (active === document.body || active?.id === 'fullscreenToggle') && !(ios && touch?.hasDirectPointers())
       ) refocus();
     }
   };
@@ -390,9 +397,9 @@ export function bindPlayerInput({
     player.toggleAttribute('data-native-touch', nativeTouch());
     if (next?.document !== currentNative?.document || next?.epoch !== currentNative?.epoch || nativeTouch() !== nativeBound) {
       nativeBound = nativeTouch();
-      zoom.uninstallInputBridge();
+      zoom?.uninstallInputBridge();
       currentNative = next;
-      if (next && !nativeTouch()) zoom.bindInputWindow(next.target as Window);
+      if (next && !nativeTouch()) zoom?.bindInputWindow(next.target as Window);
     }
     if (snapshot.phase === 'launching' && snapshot.epoch !== requestedEpoch) {
       requestedEpoch = snapshot.epoch;
@@ -400,32 +407,31 @@ export function bindPlayerInput({
     }
     if (snapshot.launched && snapshot.epoch !== startedEpoch) {
       startedEpoch = snapshot.epoch;
-      if (session.getActiveSettings()?.gameId === 'th03') touch.resetTh03Fire();
-      zoom.applyTransform(1, 0, 0);
-      touch.syncControls();
+      if (session.getActiveSettings()?.gameId === 'th03') touch?.resetTh03Fire();
+      zoom?.applyTransform(1, 0, 0);
+      touch?.syncControls();
       keyboard.startFocusRelay();
       fullscreen();
     }
     if (!snapshot.launched) startedEpoch = null;
     if (!snapshot.ready) requestedEpoch = null;
-    zoom.refreshUi();
+    zoom?.refreshUi();
   }
   const unsubscribe = runtime.subscribe(sync),
-    unsubscribeEvents = runtime.subscribeEvents((message) => {
-      if (message.event === 'first-frame' && runtime.getSnapshot().launched) touch.syncControls();
+    unsubscribeEvents = touch && runtime.subscribeEvents((message) => {
+      if (message.event === 'first-frame' && runtime.getSnapshot().launched) touch?.syncControls();
     });
-  const unsubscribeLayout = session.touchLayout.subscribe(applyLayout);
-  const applyRoomTouchLayout = () => applySavedPlayerTouchLayout(player, safe, profile());
-  window.addEventListener('room-touch-surface-change', applyRoomTouchLayout);
+  const unsubscribeLayout = safe && session.touchLayout.subscribe(applyLayout);
+  if (safe) window.addEventListener('room-touch-surface-change', applyLayout);
   const reset = (event: Event) => {
     if (!runtime.getSnapshot().launched) return;
     event.preventDefault();
     event.stopPropagation();
-    zoom.reset();
+    zoom?.reset();
     refocus();
   };
-  const layoutUpdates = bindPlayerLayoutUpdates({ window, safeZone: safe, applyLayout });
-  toggle.addEventListener('click', reset);
+  const layoutUpdates = safe && bindPlayerLayoutUpdates({ window, safeZone: safe, applyLayout });
+  toggle?.addEventListener('click', reset);
   sync();
   fullscreen();
   applyLayout();
@@ -433,23 +439,24 @@ export function bindPlayerInput({
     touch,
     keyboard,
     zoom,
-    relayoutAfterOrientation: layoutUpdates.relayoutAfterOrientation,
+    relayoutAfterOrientation: layoutUpdates?.relayoutAfterOrientation,
     dispose() {
       player.removeAttribute('data-native-touch');
-      layoutUpdates.dispose();
+      layoutUpdates?.dispose();
       document.removeEventListener('fullscreenchange', fullscreen);
       document.removeEventListener('webkitfullscreenchange', fullscreen);
       nativeKeyboard?.unlock?.();
       unsubscribe();
-      unsubscribeEvents();
-      unsubscribeLayout();
-      window.removeEventListener('room-touch-surface-change', applyRoomTouchLayout);
+      unsubscribeEvents?.();
+      unsubscribeLayout?.();
+      window.removeEventListener('room-touch-surface-change', applyLayout);
       gamepad.dispose();
       keyboard.dispose();
-      touch.dispose();
-      zoom.uninstallInputBridge();
-      zoom.cancelGesture();
-      toggle.removeEventListener('click', reset);
+      touch?.dispose();
+      zoom?.uninstallInputBridge();
+      zoom?.cancelGesture();
+      if (zoom) viewport.style.removeProperty('transform');
+      toggle?.removeEventListener('click', reset);
     },
   };
 }
