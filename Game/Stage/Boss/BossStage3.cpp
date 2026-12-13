@@ -123,6 +123,7 @@ void CBossStage3::StepScythe()
 	m_pStage->AddScore(shotDamage);
 	s.x += original::math::X(s.angle, s.speed);
 	s.y += original::math::Y(s.angle, s.speed) - shotDamage / 2;
+	m_pStage->m_collisionOverlay.Square(s.x, s.y, -24 * P + 1, 24 * P - 1);
 	if (std::abs(chara->GetCurX() - s.x) < 24 * P && std::abs(chara->GetCurY() - s.y) < 24 * P)
 		chara->m_bMiss = true;
 }

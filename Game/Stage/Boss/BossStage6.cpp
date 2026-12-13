@@ -474,6 +474,7 @@ void CBossStage6::StepCrosses()
 		    cross.y <= -16 * P || cross.y >= (H + 16) * P)
 			cross.hp = 0;
 		const float dx = player.GetCurX() - cross.x, dy = player.GetCurY() - cross.y;
+		m_pStage->m_collisionOverlay.Square(cross.x, cross.y, -12 * P, 12 * P - 1);
 		// ReC98 th04_main.asm:20815-20823: unconditionally set m_bMiss on overlap.
 		if (dx >= -12 * P && dx < 12 * P && dy >= -12 * P && dy < 12 * P)
 			player.m_bMiss = true;

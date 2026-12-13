@@ -13,6 +13,7 @@
 #include "../../gameLib/th5DatFile/std/STDFile.h"
 #include "StageResource.h"
 #include "PlayfieldShake.h"
+#include <vector>
 
 #include <math.h>
 
@@ -166,6 +167,28 @@ protected:
 	CDialogue *m_pDialogue;
 	CLaser *m_pLaser;
 	CSummary *m_pSummary;
+
+	// Display-only snapshot, refreshed on simulation steps (not paused redraws).
+	struct CollisionOverlay {
+		struct Point { int x, y; };
+		struct Box { int left, top, right, bottom; };
+		std::vector<Point> bullets;
+		std::vector<Box> hazards;
+		bool enabled = false;
+
+		void Begin(bool all) {
+			enabled = all;
+			bullets.clear();
+			hazards.clear();
+		}
+		// Inclusive Q12.4 bounds of the player center that would make contact.
+		void Bounds(int left, int top, int right, int bottom) {
+			if (enabled) hazards.push_back({left >> 4, top >> 4, right >> 4, bottom >> 4});
+		}
+		void Square(int x, int y, int low, int high) {
+			Bounds(x + low, y + low, x + high, y + high);
+		}
+	} m_collisionOverlay;
 
 //component that are created when needed
 protected:

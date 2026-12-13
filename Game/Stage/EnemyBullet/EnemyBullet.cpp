@@ -815,6 +815,9 @@ void CEnemyBullet::Step()
 
 					}
 				}
+				if (m_pStage->m_collisionOverlay.enabled && !m_clearEnemyBulletTimeLeft &&
+				    m_bullets[i].dieStageAndMoveType < 4)
+					m_pStage->m_collisionOverlay.bullets.push_back({int(m_bullets[i].curX) >> 4, int(m_bullets[i].curY) >> 4});
 				// ReC98 th04/main/bullet/update.cpp:366-374: snapshot updated pellets for
 				// this frame's draw list (newly spawned pellets after Step render next frame).
 				if (i<ENEMY_BULLET_N_RECORD_DOT && m_bullets[i].bornStageAndGrazeFlag<=2 &&

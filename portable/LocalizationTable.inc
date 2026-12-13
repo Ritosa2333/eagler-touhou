@@ -289,6 +289,8 @@
 {u8"\u58f0\u97f3",u8"Sound",u8"\u97f3\u58f0",u8"\u8072\u97f3"},
 {u8"\u5224\u5b9a\u70b9",u8"Hit Point",u8"\u81ea\u6a5f\u5224\u5b9a",u8"\u5224\u5b9a\u9ede"},
 {u8"\u78b0\u649e\u7bb1",u8"Hitboxes",u8"\u5f53\u305f\u308a\u5224\u5b9a",u8"\u78b0\u649e\u7bb1"},
+{u8"\u4ec5\u81ea\u673a",u8"Player",u8"\u81ea\u6a5f\u306e\u307f",u8"\u50c5\u81ea\u6a5f"},
+{u8"\u5168\u90e8",u8"All",u8"\u3059\u3079\u3066",u8"\u5168\u90e8"},
 {u8"\u5e73\u6ed1",u8"Smooth",u8"\u88dc\u9593",u8"\u5e73\u6ed1"},
 {u8"\u95ea\u70c1",u8"Effects",u8"\u70b9\u6ec5",u8"\u9583\u720d"},
 {u8"\u51cf\u5f31",u8"Reduced",u8"\u8efd\u6e1b",u8"\u6e1b\u5f31"},

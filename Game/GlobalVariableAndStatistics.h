@@ -13,7 +13,8 @@ struct ExtraOptions {
 	enum Language { Japanese, English, SimplifiedChinese, TraditionalChinese, LanguageCount };
 	int language = Japanese;
 	bool playerPoint = false;
-	bool hitboxes = false;
+	enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
+	int hitboxes = HitboxesOff;
 	bool smoothMotion = false;
 	bool reduceFlashes = false;
 	int musicVolume = 100;

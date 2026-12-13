@@ -257,6 +257,7 @@ void CStage::InitChara()
 
 void CStage::Initialize()
 {
+	m_collisionOverlay.Begin(false);
 	bool replayOpenFailed = false;
 	if (original::DemoActive()) {}
 	else if (CGame::GVar().m_bReplayMode==false)
@@ -1232,6 +1233,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	detail_audit::palette(1,int(m_curScrFade),m_pStageRes->m_palette);
 #endif
 
+	m_collisionOverlay.Begin(CGame::GVar().m_options.hitboxes == ExtraOptions::HitboxesAll);
 	m_pEnemy->StepEnemyTable();
 	if (m_kurumiIntro && m_curFrame==6830) {
 		// The intro is the only live actor at this warp. Use one normal
@@ -1455,7 +1457,9 @@ void CStage::Draw()
 #endif
 	m_pEnemyBullet->Draw();
 	m_pCircle->Draw();
-	m_pChara->DrawCollisionArea();
+	if (!BrowserDialogue() && !m_bContinueScr && !m_pSummary->m_bRunning && !m_bQuit &&
+	    (!m_pBoss || m_pBoss->GetCurPhase() != 0xff))
+		m_pChara->DrawCollisionArea();
 	m_pTextOverlay->Draw();
 	// TH04 boss.cpp:248-312, dialog/shared.cpp:168-174,378-385.
 	// After the last explosion flip, dialog_pre writes to the FRONT page

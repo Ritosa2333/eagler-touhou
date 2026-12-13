@@ -627,12 +627,15 @@ void CEnemy::Step()
 		// increments enemies_gone; script opcode 0x00 termination does not.
 		//printf("\t%d %f %f %f %f\n",i,m_enemy[i].curX,m_enemy[i].curY,m_enemy[i].velX,m_enemy[i].velY);
 		if (m_enemy[i].bCrashChara)
+		{
+			m_pStage->m_collisionOverlay.Square(int(m_enemy[i].curX), int(m_enemy[i].curY), -192 + 1, 192);
 			if (m_pStage->m_pChara->TestCrash(m_enemy[i].curX,m_enemy[i].curY,12.0f*16.0f,12.0f*16.0f) && (m_enemy[i].curX<m_pStage->m_pChara->GetCurX()+192&&m_enemy[i].curY<m_pStage->m_pChara->GetCurY()+192))
 			{
 				m_pStage->m_pChara->m_bMiss=true;
 				EnemyDie(&m_enemy[i]);
 				continue;
 			}
+		}
 		if (m_enemy[i].bTakeDamage)
 			if (m_enemy[i].life!=0xffff)			//life of 0xffff for not targetable and invulnerable
 				if (m_enemy[i].curX>=-16.0f*16.0f&&m_enemy[i].curX<=400.0f*16.0f)

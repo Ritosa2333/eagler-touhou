@@ -212,6 +212,7 @@ void CBossStage4::StepOrbs()
 		const int orbHit = m_pStage->m_pCharaBullet->HittestAndClear(orb.x, orb.y, Sp(12), Sp(12), false);
 		m_pStage->AddScore(orbHit);
 		const float dx = player.GetCurX() - orb.x, dy = player.GetCurY() - orb.y;
+		m_pStage->m_collisionOverlay.Square(orb.x, orb.y, Sp(-12), Sp(12) - 1);
 		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
 	}
 }
@@ -562,6 +563,7 @@ void CBossStage4::StepBits()
 			continue;
 		}
 		const float dx = player.GetCurX() - bit.x, dy = player.GetCurY() - bit.y;
+		m_pStage->m_collisionOverlay.Square(bit.x, bit.y, Sp(-12), Sp(12) - 1);
 		if (dx >= Sp(-12) && dx < Sp(12) && dy >= Sp(-12) && dy < Sp(12)) player.m_bMiss = true;
 		if (bit.y < m_pStage->m_homingEnemyY) {
 			m_pStage->m_homingEnemyX = bit.x;

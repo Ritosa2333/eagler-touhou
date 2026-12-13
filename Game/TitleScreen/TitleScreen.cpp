@@ -324,7 +324,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case SE: Cycle(g.m_seMode, -delta, 0, 2); break;
     case Language: Cycle(o.language, delta, 0, ExtraOptions::LanguageCount - 1); locale::Select(o.language); break;
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
-    case Hitboxes: o.hitboxes = !o.hitboxes; break;
+    case Hitboxes: Cycle(o.hitboxes, delta, ExtraOptions::HitboxesOff, ExtraOptions::HitboxesAll); break;
     case Smooth: o.smoothMotion = !o.smoothMotion; break;
     case Aspect: Cycle(o.aspect, delta, 0, 3); o.ApplyAspect(); break;
     case Effects: o.reduceFlashes = !o.reduceFlashes; break;
@@ -342,7 +342,8 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             locale::Select(o.language);
             break;
         case 1:
-            o.playerPoint = o.hitboxes = o.smoothMotion = o.reduceFlashes = false;
+            o.playerPoint = o.smoothMotion = o.reduceFlashes = false;
+            o.hitboxes = ExtraOptions::HitboxesOff;
             o.aspect = 0;
             o.ApplyAspect();
             break;
@@ -405,7 +406,12 @@ void CTitleScreen::DrawOptionMenu()
             break;
         case Language: setting("Language",languages[o.language]); break;
         case PlayerPoint: setting(Text(u8"\u5224\u5b9a\u70b9"),toggle(o.playerPoint)); break;
-        case Hitboxes: setting(Text(u8"\u78b0\u649e\u7bb1"),toggle(o.hitboxes)); break;
+        case Hitboxes: {
+            const char* mode = o.hitboxes == ExtraOptions::HitboxesAll ? u8"\u5168\u90e8" :
+                               o.hitboxes == ExtraOptions::HitboxesSelf ? u8"\u4ec5\u81ea\u673a" : u8"\u5173\u95ed";
+            setting(Text(u8"\u78b0\u649e\u7bb1"),Text(mode));
+            break;
+        }
         case Smooth: setting(Text(u8"\u5e73\u6ed1"),toggle(o.smoothMotion)); break;
         case Effects: setting(Text(u8"\u95ea\u70c1"),Text(o.reduceFlashes ? u8"\u51cf\u5f31" : u8"\u6b63\u5e38")); break;
         case Aspect: {

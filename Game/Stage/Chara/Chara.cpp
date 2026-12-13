@@ -460,21 +460,78 @@ void CChara::Draw()
 
 void CChara::DrawCollisionArea()
 {
-	if (m_bDraw==false)
-		return;
+	if (!m_bDraw || (m_nextLifeComeTimeLeft && m_nextLifeComeTimeLeft <= 32)) return;
+	const auto& display = CGame::GVar().m_options;
+	const auto& practiceOptions = practice::Options();
+	const bool boxes = display.hitboxes != ExtraOptions::HitboxesOff;
+	const bool focus = practiceOptions.showHitbox && (m_pStage->GetCurKeyState() & 64);
+	const float alpha = boxes || display.playerPoint || practiceOptions.alwaysHitbox ? 1.f :
+	                    focus ? m_collisionAreaAlpha / 100.f : 0.f;
+	if (alpha <= 0) return;
 
-	const practice::AdvancedOptions& settings=practice::Options();
- if (!settings.alwaysHitbox && (!settings.showHitbox || !(m_pStage->GetCurKeyState()&64))) return;
- const int alpha=settings.alwaysHitbox?100:m_collisionAreaAlpha;
- if (alpha<=0) return;
-	//unlike PC98 ver, we draw the collision area
-	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
-	{
-		float drawX=floor(m_curX/16.0f)*16.0f;
-		float drawY=floor(m_curY/16.0f)*16.0f;
-		// Four native pixels centered on the player; display only.
-		m_pStage->m_pStageRes->DrawRectangle(drawX-16.0f,drawY-16.0f,32.0f,32.0f,1.0f,1.0f,1.0f,true,(float)alpha/100.0f);
+	const int x = int(m_curX) >> 4, y = int(m_curY) >> 4;
+	const int left = m_pStage->m_playAreaUpperLeftX, top = m_pStage->m_playAreaUpperLeftY;
+	const auto& game = *CGame::s_pCurGame;
+	glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_SCISSOR_BIT);
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_DEPTH_TEST);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(left, game.m_windowHeight - top - 368, 384, 368);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	gluOrtho2D(-left, game.m_windowWidth - left, game.m_windowHeight - top, -top);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+
+	const auto rect = [](int l, int t, int r, int b) {
+		glVertex2f(l, t); glVertex2f(r, t);
+		glVertex2f(r, b); glVertex2f(l, b);
+	};
+	const auto outline = [&](int l, int t, int r, int b) {
+		rect(l, t, r + 1, t + 1);
+		rect(l, b, r + 1, b + 1);
+		rect(l, t, l + 1, b + 1);
+		rect(r, t, r + 1, b + 1);
+	};
+	glBegin(GL_QUADS);
+	if (boxes) {
+		glColor4f(0, 1, 1, 1);
+		if (display.hitboxes == ExtraOptions::HitboxesAll) {
+			const auto& frame = m_pStage->m_collisionOverlay;
+			for (const auto& p : frame.bullets) rect(p.x, p.y, p.x + 1, p.y + 1);
+			for (const auto& b : frame.hazards) outline(b.left, b.top, b.right, b.bottom);
+		}
+		// Both pellet and large bullet centers use inclusive +/-4 px in TH04.
+		outline(x - 4, y - 4, x + 4, y + 4);
+		rect(x, y, x + 1, y + 1);
+	} else {
+		static constexpr const char* shape[] = {
+			"   ###   ", " ##+++## ", " #+rrr+# ", "#+r...r+#", "#+r.W.r+#",
+			"#+r...r+#", " #+rrr+# ", " ##+++## ", "   ###   "
+		};
+		for (int row = 0; row < 9; ++row) {
+			for (int col = 0; col < 9; ++col) {
+				switch (shape[row][col]) {
+				case '#': glColor4f(40/255.f, 16/255.f, 32/255.f, alpha); break;
+				case '+': glColor4f(183/255.f, 21/255.f, 61/255.f, alpha); break;
+				case 'r': glColor4f(1, 105/255.f, 125/255.f, alpha); break;
+				case '.': glColor4f(1, 217/255.f, 220/255.f, alpha); break;
+				case 'W': glColor4f(1, 1, 1, alpha); break;
+				default: continue;
+				}
+				rect(x + col - 4, y + row - 4, x + col - 3, y + row - 3);
+			}
+		}
 	}
+	glEnd();
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glPopAttrib();
 }
 
 bool CChara::TestCrash(float testX,float testY, float testHalfWidth,float testHalfHeight)

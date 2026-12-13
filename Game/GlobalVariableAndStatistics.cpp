@@ -194,7 +194,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
 	unsigned char options[15];
 	if (fread(options,1,sizeof(options),fp)==sizeof(options) && !memcmp(options,"TH4OPT1",8) &&
 	    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {
-		m_options = {options[8], options[9]!=0, options[10]!=0, options[11]!=0,
+		m_options = {options[8], options[9]!=0, options[10], options[11]!=0,
 		             options[12]!=0, options[13], options[14]};
 		const int aspect = fgetc(fp);
 		if (aspect >= 0 && aspect < 4) m_options.aspect = aspect;
@@ -272,7 +272,7 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 	append("TH4OPT1", 8);
 	const auto& o = m_options;
 	const unsigned char options[] = {
-		static_cast<unsigned char>(o.language), o.playerPoint, o.hitboxes, o.smoothMotion, o.reduceFlashes,
+		static_cast<unsigned char>(o.language), o.playerPoint, static_cast<unsigned char>(o.hitboxes), o.smoothMotion, o.reduceFlashes,
 		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume), static_cast<unsigned char>(o.aspect)
 	};
 	append(options, sizeof(options));
