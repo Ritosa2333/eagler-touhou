@@ -29,6 +29,16 @@ void SetCallbacks(void (*preferences)(int music,int effects,bool fire),void (*pr
 bool CapturesInput();
 bool ProcessEvent(const SDL_Event&, Pointer);
 Controls Sample();
+// A change of movement mode also invalidates the title's live pointer target.
+template<class Controller> bool SyncControls(Controller& gestures){
+    if(!Configured())return false;
+    const auto c=Sample();
+    gestures.enabled=c.enabled;gestures.unlimited=c.mode==1;
+    gestures.two_finger=c.twoFinger;gestures.double_tap=c.doubleTap;gestures.sensitivity=c.sensitivity;
+    const bool changed=gestures.set_mode(c.mode);
+    gestures.controls(c.fire,c.focus,c.bomb,c.escape,c.joystickX,c.joystickY);
+    return changed;
+}
 bool KeyDown(int virtualKey);
 bool KeyAllowed(SDL_Scancode);
 bool PracticePanelsVisible();

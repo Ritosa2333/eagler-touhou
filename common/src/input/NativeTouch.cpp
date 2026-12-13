@@ -74,6 +74,16 @@ float Number(const Json& j,const char* key,float fallback,float minimum,float ma
 void Transform(){presentation::nativeViewport={state.viewportX,state.zoom,state.panX*state.density,state.panY*state.density};}
 void Geometry(SDL_Window* window){
     int pixelsW=0,pixelsH=0;if(!window||!SDL_GetWindowSizeInPixels(window,&pixelsW,&pixelsH))return;
+#ifdef __EMSCRIPTEN__
+    // Moving a browser window between displays can change DPR without a new GL context.
+    const float density=SDL_GetWindowPixelDensity(window);
+    if(density>0&&std::abs(density-state.density)>.01f){
+        state.density=density;
+        state.layoutDirty=true;
+        state.binding.Destroy(state.context);
+        state.panels.labelFont=state.buttonFont=state.largeFont=nullptr;
+    }
+#endif
     const auto id=SDL_GetWindowID(window);
     if(state.inputWindow && state.inputWindow!=id){
         Cancel();
@@ -96,7 +106,7 @@ void Geometry(SDL_Window* window){
     const bool safeChanged=std::tie(state.safe.x,state.safe.y,state.safe.w,state.safe.h)!=std::tie(safePixels.x,safePixels.y,safePixels.w,safePixels.h);
     if(!safeChanged&&!state.layoutDirty)return;
     state.layoutDirty=false;
-    const auto& profile=state.profiles.at(width>height?"landscape":"portrait");
+    const auto& profile=state.profiles.at(width>=height?"landscape":"portrait");
     if(resized||safeChanged){
         state.safe=safePixels;SDL_Log("Native touch viewport=%dx%d density=%.3f safe=%d,%d,%d,%d display=%.3f pixel=%.3f",pixelsW,pixelsH,state.density,safePixels.x,safePixels.y,safePixels.w,safePixels.h,SDL_GetWindowDisplayScale(window),SDL_GetWindowPixelDensity(window));
     }
@@ -131,6 +141,7 @@ void Geometry(SDL_Window* window){
         place(Focus,left,portrait?height-176:height/2-28,136,56);
         place(Fire,left,portrait?height-244:height/2-96,64,60);
         place(Bomb,left,portrait?height-112:height/2+36,96,96);
+        place(Function,left+104,portrait?height-112:height/2+36,64,64);
         const float stick=width<=760?112:128,edge=width<=760?10:18;
         place(Joystick,edge,height-edge-stick,stick,stick);
         place(Escape,12,12,44,44);place(Restart,width<=760?8:10,width<=760?58:60,width<=760?40:42,width<=760?40:42);
@@ -350,6 +361,13 @@ void PrepareInput(ImGuiIO& io){
 void DrawLayer(ImGuiIO& io){
     DrawButtons();
     state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+#ifdef __EMSCRIPTEN__
+    static bool panelOpen=false;
+    if(panelOpen!=state.panels.Open()){
+        panelOpen=state.panels.Open();
+        EM_ASM({Module.onTouchPanel?.(!!$0);},int(panelOpen));
+    }
+#endif
     if(state.panels.timingAvailable&&state.panels.timingVisible){
         const auto& timing=state.displayTiming;
         char lines[4][96]{};int count=0;
@@ -588,5 +606,6 @@ void Shutdown(){
     state.binding.Destroy(state.context);
     Cancel();
     state=State{};
+    presentation::nativeViewport={};
 }
 }
