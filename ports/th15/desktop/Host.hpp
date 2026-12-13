@@ -26,6 +26,7 @@ void shutdown();
 extern "C" {
 int th15_initialize();
 void th15_loop_start();
+void th15_loop_pause(unsigned enabled);
 void th15_always_hitbox(unsigned enabled);
 const char* th15_error();
 int th15_save_scores();

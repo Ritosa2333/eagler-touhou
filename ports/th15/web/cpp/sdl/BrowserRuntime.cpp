@@ -83,8 +83,14 @@ i32 draw_frame_rate(void*){
  return app->captions.enqueue({{588,470,0},style,text})?1:5;
 }
 void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);}
+#ifdef EAGLER_NATIVE_TOUCH
+bool android_back=false;
+#endif
 // Stage loads retain physical holds and their edge history.
 void clear_inputs(bool preserve_keyboard=false){
+#ifdef EAGLER_NATIVE_TOUCH
+ android_back=false;
+#endif
  practice_pointers.reset();gestures.reset();
  if(!preserve_keyboard){
   th15_browser_keyboard_reset();ThpracUi::reset_input();
@@ -147,7 +153,6 @@ void native_controls(){
 void native_pointer(int type,int id,float x,float y){
  native_controls();th15_touch(unsigned(type),id,x,y);
 }
-bool android_back=false;
 #endif
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
@@ -157,12 +162,7 @@ void poll_events(){
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-  if(event.type==SDL_EVENT_WILL_ENTER_BACKGROUND||event.type==SDL_EVENT_DID_ENTER_FOREGROUND){
-   suspended=event.type==SDL_EVENT_WILL_ENTER_BACKGROUND;
-   if(suspended)app->save_settings();
-   clear_inputs();eagler::touch::Cancel();app->audio_device.suspend(suspended);
-   continue;
-  }
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
   if(eagler::touch::ProcessEvent(event,native_pointer))continue;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
    eagler::touch::Cancel();clear_inputs(true);continue;
@@ -413,7 +413,7 @@ bool frame(bool benchmark, FrameTiming* timing) {
     using namespace sdl;
     if (!app || app->exiting) return false;
 #ifdef EAGLER_NATIVE_TOUCH
-    if(suspended){previous_frame=-1;poll_events();return true;}
+    if(suspended)return true;
     if(!eagler::touch::Healthy())return app->fail("Android touch rendering failed");
 #endif
     auto& backend=app->graphics.backend;
