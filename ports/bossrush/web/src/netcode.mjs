@@ -1983,5 +1983,9 @@ export class NetPeer {
     if (this.pc) this.pc.close();
     this.ready = false;
     this._stopRecoveryMonitor();
+    // R33-3：G1 的 17s rtc-replace watchdog 不在 _stopRecoveryMonitor 管辖内，
+    // 退出房间时若不清，会在链路关闭后触发 _failPeer('rtc-replace-timeout')，
+    // 对新会话误报 peer-failed 并向 relay 发 peer-disconnected。close 必须一并清除。
+    this._clearRtcReplaceTimer();
   }
 }
