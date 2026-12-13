@@ -226,24 +226,20 @@ bool Initialize(){
     vec4 c=texture2D(image,p);
     return vec4(c.rgb*c.a,c.a);
  }
- // TH02 StageBackgroundFilter: sample complete raster rows, including
- // across tile boundaries. Alternating lines otherwise pulse at half steps.
+ // Interpolate vertically after suppressing alternating scanlines. A
+ // half-pixel shift must not change the contrast of dithered terrain.
  vec4 terrain(vec2 coord,float dy){
     float f=fract(.5-coord.y/dy);
     vec2 row=vec2(0.,dy), p=coord+row*f;
-    vec4 a=texture2D(image,p+row), b=texture2D(image,p);
-    vec4 c=texture2D(image,p-row), d=texture2D(image,p-2.*row);
-    vec4 e=texture2D(image,p-3.*row);
-    bool first=all(equal(a,c)) && all(equal(b,d));
-    bool second=all(equal(b,d)) && all(equal(c,e));
-    if(first && second) return (a+b)*.5;
-    float t=floor(f*64.+.5);
-    float farNext=floor((t+2.)*.25), farPrev=16.-farNext;
-    float nearPrev=224.-floor((13.*t+2.)*.25);
-    float s0=first ? 64.-t-farPrev : 0.;
-    float s1=second ? t-farNext : 0.;
-    return (a*(farPrev+s0)+b*(nearPrev-2.*s0+s1)
-           +c*(240.-nearPrev+s0-2.*s1)+d*(farNext+s1))/256.;
+    vec4 a=texture2D(image,p+2.*row), b=texture2D(image,p+row);
+    vec4 c=texture2D(image,p), d=texture2D(image,p-row);
+    vec4 e=texture2D(image,p-2.*row), g=texture2D(image,p-3.*row);
+    // Every sample uses the same 1:2:1 filter, even at integer offsets.
+    vec4 prev=(a+2.*b+c)*.25, here=(b+2.*c+d)*.25;
+    vec4 next=(c+2.*d+e)*.25, after=(d+2.*e+g)*.25;
+    // Cubic interpolation with a small contrast correction at half steps.
+    vec4 slope=mix(2.*here-prev-next,2.*next-here-after,f);
+    return mix(here,next,f)+.8*f*(1.-f)*slope;
  }
  void main(){
     if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
