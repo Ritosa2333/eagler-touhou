@@ -128,7 +128,9 @@ bool frame(double timestamp,void* epoch){
     constexpr bool native_deadline_sampling=false;
 #endif
     const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||!native_deadline_sampling&&(!presentation.high_refresh||!fast))presentation_primed=false;
-    // A slightly early swap must not replace a gameplay tick with a draw-only frame.
+    // Each synchronized tick consumes a full step. Discard the old high-refresh
+    // fraction so it cannot advance the first frame after high refresh resumes.
+    if(follow_swap)cadence.reset();
     const double simulation_delta=follow_swap?touhou::sdl::FrameCadence::interval:delta;
     unsigned ticks=cadence.advance(simulation_delta);int result=0;sdl_defer(1);
 #ifdef TH_ENABLE_THPRAC
