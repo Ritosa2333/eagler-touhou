@@ -69,6 +69,10 @@ def prepare():
     hook = cpu.parent / 'th04_capture.inc'
     replace_once(hook, b'void TH04_Scanout(', b'static void th04_after_scanout();\nvoid TH04_Scanout(')
     replace_once(hook, b'    th04_pending=0;', b'    th04_pending=0;\n    th04_after_scanout();')
+    vga = DB / 'src/hardware/vga_draw.cpp'
+    shutil.copy2(HERE / 'th04_tram.inc', vga.parent)
+    draw_line = b'static uint8_t* VGA_PC98_Xlat32_Draw_Line(Bitu vidstart, Bitu line) {'
+    replace_once(vga, draw_line, b'#include "th04_tram.inc"\n' + draw_line + b'\n    th04_tram_row();')
     ticks = DB / 'src/dosbox.cpp'
     replace_once(ticks, b'if (GCC_UNLIKELY(ticksLocked)) { // For Fast Forward Mode',
                  b'static const bool stage_fast = getenv("TH04_FAST") != nullptr;\n    if (GCC_UNLIKELY(ticksLocked || stage_fast)) { // For Fast Forward Mode')

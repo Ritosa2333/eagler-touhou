@@ -2,6 +2,19 @@
 
 适用于本机提供的零售版和 ReC98 GAME=4 b6ba5b0。使用 Python 3.10+、NumPy、Visual Studio 2022 C++ x64 工具链，工作目录为 th04-port。只在本地使用原版文件和采集结果，不随工具发布。
 
+## Windows 逻辑复核和重绘回归
+
+[R10 路线、修复与复测记录](fix-results-r10.md) 覆盖四机体、五档难度、敌方激光、六面十字与安全圈、各关 Boss 私有状态、续关和结局入口。用 `route_matrix.py` 可独立生成新增的 29 条路线，无需真人 REP。暂停与对白期间的胡桃动画由 `th04-round2` 回归测试。
+
+| 轮次 | 复测范围 |
+| --- | --- |
+| [R5](fix-results-r5.md) | 七条固定路线 |
+| [R6](fix-results-r6.md) | 四面两条路线 |
+| [R7](fix-results-r7.md) | 二面、三面和共用提示 |
+| [R8](fix-results-r8.md) | 文字层与显示时序 |
+| [R9](fix-results-r9.md) | 五面、六面击破画面 |
+| [R10](fix-results-r10.md) | 37 条逻辑路线与暂停、对白重绘 |
+
 ## 六面和 Extra 的帧内对照
 
 [逐项修复复测](fix-results.md) 保留每一步的消除与新增像素数、最终残差和复查命令。打开本机 `traces/fix-review/index.html` 可查看修复前后的同帧画面。

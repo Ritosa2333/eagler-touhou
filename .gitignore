@@ -23,6 +23,9 @@ traces/
 oracle.bin
 terminal.bin
 detail.bin
+graphics.bin
+tram.bin
+display.clock
 complete.bin
 stage.bin
 th04_game.cfg
