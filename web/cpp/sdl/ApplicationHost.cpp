@@ -117,7 +117,7 @@ bool frame(double timestamp,void* epoch){
     // Match TH08: locked presentation uses the authored fixed-tick draw, with
     // no extra interpolated draws. Keep logic/input and audio cadence intact.
 #ifdef __ANDROID__
-    const bool follow_swap=touhou::sdl::current()->timing.follow_swap;
+    const bool follow_swap=touhou::sdl::current()->timing.SingleStep();
 #else
     constexpr bool follow_swap=false;
 #endif
