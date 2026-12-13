@@ -248,12 +248,15 @@ bool Initialize(){
     vec4 a=texture2D(image,p+2.*row), b=texture2D(image,p+row);
     vec4 c=texture2D(image,p), d=texture2D(image,p-row);
     vec4 e=texture2D(image,p-2.*row), g=texture2D(image,p-3.*row);
-    // Every sample uses the same 1:2:1 filter, even at integer offsets.
-    vec4 prev=(a+2.*b+c)*.25, here=(b+2.*c+d)*.25;
-    vec4 next=(c+2.*d+e)*.25, after=(d+2.*e+g)*.25;
-    // Cubic interpolation with a small contrast correction at half steps.
-    vec4 slope=mix(2.*here-prev-next,2.*next-here-after,f);
-    return mix(here,next,f)+.8*f*(1.-f)*slope;
+    // Keep fine detail with a narrow center and small negative outer taps.
+    // The weights sum to one and attenuate alternating rows by 7/8.
+    vec4 here=(22.*c+7.*(b+d)-2.*(a+e))/32.;
+    vec4 next=(22.*d+7.*(c+e)-2.*(b+g))/32.;
+    // Match slopes across row boundaries; keep contrast at half steps.
+    vec4 s0=.65*(d-b)-.075*(e-a);
+    vec4 s1=.65*(e-c)-.075*(g-b);
+    vec4 value=mix(here,next,f*f*(3.-2.*f))+f*(1.-f)*mix(s0,-s1,f);
+    return clamp(value,min(min(b,c),min(d,e)),max(max(b,c),max(d,e)));
  }
  void main(){
     if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
