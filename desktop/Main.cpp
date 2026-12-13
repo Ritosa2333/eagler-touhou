@@ -571,14 +571,12 @@ static int app_main(int argc,char** argv){
 #ifdef EAGLER_NATIVE_TOUCH
 #ifdef __ANDROID__
         initialize_android_touch(set_touch_volume);
-#else
-        eagler::touch::SetCallbacks([](int music,int effects,bool){
-            set_touch_volume(music,effects,true);
-            eagler::audio::launcherVolume.Commit(music,effects);
-        },[](int music,int effects){set_touch_volume(music,effects,false);},nullptr);
 #endif
         if(!eagler::touch::Configure(options.touchConfig.u8string().c_str()))
             throw std::runtime_error("Invalid touch configuration");
+#ifndef __ANDROID__
+        eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
         eagler::touch::SetReplayMode(!options.replay.empty());
 #endif
 #ifdef __ANDROID__
