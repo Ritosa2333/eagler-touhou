@@ -36,7 +36,7 @@ void draw_sample() {
         {std::min(640,pixelWidth) * sx,float(height)}};
     const float scale = std::min(sx,sy);
     // The gameplay HUD draws the gauge around y=460 on the 640×480 canvas.
-    hit = chat.Draw(canvas,canvas.max.x - 16 * scale,canvas.max.y - 25 * scale,
+    hit = chat.Draw(canvas,canvas.max.x - ChatHud::coopRight * scale,canvas.max.y - ChatHud::coopBottom * scale,
         scale,samples,overlay.BoldFont(),expanded);
     if (hit.togglePressed) toggle();
 }

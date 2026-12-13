@@ -37,7 +37,7 @@ public:
     std::size_t BufferedAmount() const override;
     const std::string& LastError() const;
     const char* Mode() const;
-    NativeRoomTransport::Link LinkStatus() const { return peer_.LinkStatus(); }
+    NativeRoomTransport::Link LinkStatus(std::uint8_t remote) const { return peer_.LinkStatus(remote); }
 
     void BeginSpectatorSession(std::uint64_t session,std::uint32_t seed);
     bool TakeSpectatorSession(std::uint64_t* session,std::uint32_t* seed);

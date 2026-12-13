@@ -1,6 +1,10 @@
+import {createMultiplayerQuickChatModel} from './multiplayer-quick-chat-model.mts';
+
 /** Carry room snapshots and user actions across the Wasm boundary. */
-export function createRoomHudBridge({module, bottomInset, onReturn, clearKeys, heap = () => module.HEAPU8}) {
+export function createRoomHudBridge({module, versus = false, onReturn, clearKeys, heap = () => module.HEAPU8}) {
   let active = false, expanded = false, editor = null;
+  let release, chat, roomSocket, round, nextSample = 0;
+  const samples = new Map();
   const encode = new TextEncoder();
   const buffer = module._eagler_room_hud_buffer();
 
@@ -44,34 +48,152 @@ export function createRoomHudBridge({module, bottomInset, onReturn, clearKeys, h
     if (restore) module.canvas.focus({preventScroll:true});
   }
 
+  function publish() {
+    if (!active) return;
+    const {context, registered, entries, muted, slots} = chat.getSnapshot();
+    const {seats, language} = context;
+    module._eagler_room_hud_begin(round, Number(registered));
+    for (const [index,seat] of seats.entries()) {
+      if (!seat?.name) continue;
+      const name = encode.encode(seat.name);
+      if (name.length > 512) continue;
+      heap().set(name, buffer);
+      module._eagler_room_hud_name(index, buffer, name.length);
+    }
+    for (const [slot, id] of slots.entries()) {
+      const bytes = encode.encode(id);
+      if (bytes.length > 64) continue;
+      heap().set(bytes, buffer);
+      module._eagler_room_hud_favorite(slot, buffer, bytes.length);
+    }
+    for (const entry of entries) {
+      if (entry.delivery || entry.rating || muted.includes(entry.clientId)) continue;
+      const name = encode.encode(entry.name || (entry.spectator ? '观战' : 'P' + (entry.seat + 1)));
+      const body = encode.encode(language === 'en' ? entry.phrase.en : entry.phrase.zh);
+      if (!name.length || name.length > 512 || !body.length || body.length > 2048) continue;
+      const memory = heap();
+      memory.set(name, buffer);
+      memory.set(body, buffer + name.length);
+      module._eagler_room_hud_message(buffer, name.length, buffer + name.length, body.length, entry.expiredInGame ? 0 : -1);
+    }
+    module._eagler_room_hud_commit();
+  }
+
+  function updateLink(transport, seat, peer, summary) {
+    const loss = peer?.adaptive?.activeProbeLossPermille?.() ?? -1;
+    let route = transport.route === 'relay' ? 'relay' : 'rtc';
+    let rtt = -1, variation = -1;
+    if (transport.disconnected || transport.isRecovering?.()) route = '重连中';
+    else if (summary) {
+      route = summary.nat4 ? 'nat4' : summary.path === 'turn' &&
+        peer.adaptive?.activeRelayMode() === 'swarm' ? 'Swarm' : summary.path;
+      let history = samples.get(seat);
+      if (!history || history.pc !== peer.pc || history.pair !== summary.pairId) {
+        history = {pc:peer.pc, pair:summary.pairId, values:[]};
+        samples.set(seat, history);
+      }
+      rtt = summary.rtt;
+      if (rtt >= 0) {
+        const values = history.values;
+        values.push(rtt);
+        if (values.length > 20) values.shift();
+        if (values.length >= 3) {
+          const sorted = [...values].sort((a,b) => a-b);
+          variation = sorted[Math.floor((values.length-1)*.95)] - sorted[Math.floor((values.length-1)/2)];
+        }
+      }
+    } else samples.delete(seat);
+    const bytes = encode.encode(route);
+    heap().set(bytes, buffer);
+    module._eagler_room_hud_peer(seat,buffer,bytes.length,rtt,variation,loss);
+  }
+
+  async function sampleLink(socket, transport, seat) {
+    const peer = transport.peers.get(seat), pc = peer?.pc;
+    const summary = transport.route === 'rtc' && pc
+      ? await transport.selectedCandidateSummary(pc,true).catch(() => null) : null;
+    if (socket !== roomSocket || !active || transport !== globalThis.__eaglerPeerTransport ||
+        transport.closed || transport.peers.get(seat)?.pc !== pc) return;
+    updateLink(transport, seat, peer, summary);
+  }
+
+  function close() {
+    release?.();
+    roomSocket = release = null;
+    if (!active) return;
+    active = expanded = false;
+    chat.dispose();
+    chat = null;
+    samples.clear();
+    nextSample = 0;
+    module._eagler_room_hud_close();
+    delete module.sendRoomHudChat;
+    endEditing();
+  }
+
+  // Listen from construction: Relay sends state before confirming the handoff.
+  // The lobby may observe this same socket but owns neither the game view nor its sends.
+  function openRoomSocket(url, serial) {
+    close();
+    const socket = roomSocket = new WebSocket(url);
+    const params = new URL(url).searchParams;
+    const room = params.get('room'), localClientId = params.get('lobby');
+    let state;
+    function context() {
+      const seats = state?.seats;
+      if (state?.startSerial !== serial || !Array.isArray(seats)) return null;
+      const localSeat = seats.findIndex(s => s?.clientId === localClientId);
+      if (localSeat < 0) return null;
+      return {room, serial, seats, localClientId, localSeat, spectators:state.spectators,
+        visible:true, connected:true, runtimeHud:true, language:document.documentElement.lang};
+    }
+    function receive(event) {
+      let row;
+      try {row = JSON.parse(event.data);} catch {return;}
+      if (row?.type === 'state') {
+        state = row.room;
+        if (active) {
+          const next = context();
+          if (next) chat.update(next);
+          else close();
+        }
+      } else if (row?.type === 'room-handoff-result' && row.ok) {
+        if (row.owner !== 'game' || row.serial !== serial) return close();
+        const initial = context();
+        if (active || !initial || !module.FS.analyzePath('/unifont.otf').exists) return;
+        round = serial;
+        chat = createMultiplayerQuickChatModel({
+          timers:globalThis,
+          voice() {}, // The lobby mirror already plays incoming phrases.
+          send(message) {
+            if (roomSocket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+          },
+        });
+        module.sendRoomHudChat = (run,action,text) => {
+          if (roomSocket !== socket || run !== serial || !active) return;
+          if (action === 0) chat.sendPhrase(text);
+          if (action === 1) chat.sendText(text);
+        };
+        module._eagler_room_hud_open(Number(versus));
+        active = true;
+        chat.subscribe(publish);
+        chat.update(initial);
+      } else if (active && row && typeof row.type === 'string') {
+        chat.receive(row);
+      }
+    }
+    socket.addEventListener('message',receive);
+    socket.addEventListener('close',close);
+    release = () => {
+      socket.removeEventListener('message',receive);
+      socket.removeEventListener('close',close);
+    };
+    return socket;
+  }
+
   return Object.freeze({
-    open(onChat) {
-      if (!module.FS.analyzePath('/unifont.otf').exists || typeof onChat !== 'function') return false;
-      if (active) return false;
-      module.sendRoomHudChat = onChat;
-      module._eagler_room_hud_open(bottomInset);
-      active = true;
-      return true;
-    },
-    update({round, canSend, slots = [], messages}) {
-      if (!active) return;
-      module._eagler_room_hud_begin(round, Number(canSend));
-      for (const [slot, id] of slots.entries()) {
-        const bytes = encode.encode(id);
-        if (bytes.length > 64) continue;
-        heap().set(bytes, buffer);
-        module._eagler_room_hud_favorite(slot, buffer, bytes.length);
-      }
-      for (const {sender, text, remainingMs} of messages.slice(-50)) {
-        const name = encode.encode(sender), body = encode.encode(text);
-        if (!name.length || name.length > 512 || !body.length || body.length > 2048) continue;
-        const memory = heap();
-        memory.set(name, buffer);
-        memory.set(body, buffer + name.length);
-        module._eagler_room_hud_message(buffer, name.length, buffer + name.length, body.length, remainingMs ?? -1);
-      }
-      module._eagler_room_hud_commit();
-    },
+    openRoomSocket, close,
+    get active() {return active;},
     ownsKey(event) {
       // SDL receives DOM keyboard events in the bubble phase, after the game mapper.
       return active && (editor !== null || /^Alt(Left|Right)$/.test(event.code) ||
@@ -79,6 +201,12 @@ export function createRoomHudBridge({module, bottomInset, onReturn, clearKeys, h
     },
     frame() {
       if (!active) return;
+      const transport = globalThis.__eaglerPeerTransport;
+      if (transport && !transport.closed && performance.now() >= nextSample) {
+        nextSample = performance.now() + 1000;
+        for (let i = 0; i < transport.playerCount; i++)
+          if (i !== transport.localPlayer) void sampleLink(roomSocket,transport,i);
+      }
       const input = module._eagler_room_hud_input();
       if (input && !expanded) clearKeys();
       expanded = input !== 0;
@@ -86,13 +214,6 @@ export function createRoomHudBridge({module, bottomInset, onReturn, clearKeys, h
       if (typing && !editor) beginEditing();
       if (!typing && editor) endEditing();
       if (module._eagler_room_hud_return_requested()) queueMicrotask(onReturn);
-    },
-    close() {
-      if (!active) return;
-      module._eagler_room_hud_close();
-      delete module.sendRoomHudChat;
-      active = expanded = false;
-      endEditing();
     },
   });
 }

@@ -2607,7 +2607,7 @@ int run_desktop(bool no_vsync) {
                     start.at("netplayUrl").get<std::string>(),start.at("lobbyClientId").get<std::string>(),
                     start.at("run").get<unsigned>());
                 if (const auto* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
-                    eagler::overlay::AttachNativeRoomChat(*roomHost,std::string(content)+"/unifont.otf",4);
+                    eagler::overlay::AttachNativeRoomChat(*roomHost,std::string(content)+"/unifont.otf",eagler::overlay::RoomChatLayout::Versus);
             }
 #if TH09_DESKTOP_LOBBY
             if (!launcherRoom && !start.contains("roomHandoffTicket")) th09::desktop::room_lobby().Adopt(start);
@@ -2785,9 +2785,9 @@ int run_desktop(bool no_vsync) {
 #endif
         const auto statusNow = SDL_GetTicks();
         if ((waiting || network.active) && statusNow >= nextConnectionStatus) {
-            const auto link = room.LinkStatus();
-            const auto status = linkHistory.Observe(link);
             const auto remote = 1u - start.value("netplayPlayer", 0u);
+            const auto link = room.LinkStatus(static_cast<std::uint8_t>(remote));
+            const auto status = linkHistory.Observe(link);
             if (roomHost) eagler::overlay::SetRoomPeerLink(remote,status,link.lossPermille);
 #if TH09_NATIVE_OVERLAY
             else {

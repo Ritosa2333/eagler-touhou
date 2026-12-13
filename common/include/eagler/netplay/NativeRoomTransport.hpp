@@ -56,7 +56,7 @@ public:
         bool probesUnanswered = false;
         std::optional<unsigned> lossPermille;
     };
-    Link LinkStatus() const;
+    Link LinkStatus(std::uint8_t remote) const;
     RouteSwitchStatus SwitchStatus() const;
     bool ConfirmRouteSwitch();
     const std::string &LastError() const;

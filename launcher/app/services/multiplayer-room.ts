@@ -238,6 +238,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
   let handoff: ReturnType<typeof roomHandoffSocket> | null = null;
+  let gameOwner: {serial: number; open: (url: string) => RoomSocket} | null = null;
   let restartVoteSupported = false;
   let unsubscribeRoomReturn: (() => void) | null = null;
   let returnedRun: {epoch: number; serial: number; clientId: string; player: number; returned: boolean; sentSocket: RoomSocket | null} | null = null;
@@ -458,6 +459,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const previous = socket;
     socket = null;
     handoff = null;
+    gameOwner = null;
     socketRoom = '';
     state.connected = false;
     state.listenTogetherSupported = false;
@@ -640,6 +642,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     handoff = roomHandoffSocket(ports.createSocket(relay.url), relay.url, ports.createSocket);
     const next = handoff.socket;
+    // Reclaim only a previously accepted run, once per replacement socket.
+    const resumeOwner = reconnecting ? gameOwner : null;
+    let resumed = false;
     state.directorySupported = false;
     state.controlModesSupported = false;
     state.globalRoomCodes = false;
@@ -788,6 +793,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           void ports.network.receive({ type: 'room-probe-config', iceServers: probe.iceServers });
         state.startSerial = Math.max(state.startSerial, Number(record(message.room)?.startSerial) || 0);
         applySnapshot(message.room);
+        if (resumeOwner && !resumed && gameOwner === resumeOwner && message.roomHandoff === 1 &&
+            state.seat != null && room && room.phase !== 'lobby' &&
+            record(message.room)?.startSerial === resumeOwner.serial && socket === next) {
+          resumed = true;
+          void handoff?.toGame(resumeOwner.serial, resumeOwner.open);
+        }
         if (initialRoomName && ownerLocal() && room?.phase === 'lobby' && state.roomNames) {
           const name = initialRoomName;
           initialRoomName = undefined;
@@ -1853,10 +1864,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     send({ type: 'activity' });
   }
   return {
-    transferRoomToGame(serial: number, createSocket: (url: string) => RoomSocket) {
-      return handoff?.toGame(serial, createSocket) ?? Promise.resolve(false);
+    async transferRoomToGame(serial: number, createSocket: (url: string) => RoomSocket) {
+      const connection = handoff;
+      if (!connection || !await connection.toGame(serial, createSocket) || connection !== handoff) return false;
+      gameOwner = {serial, open:createSocket};
+      return true;
     },
     async restoreRoomOwner(serial: number, graceful: boolean) {
+      gameOwner = null;
       const connection = handoff;
       const run = returnedRun;
       if (connection && (!graceful || !await connection.toLobby(serial))) connection.releaseGame();

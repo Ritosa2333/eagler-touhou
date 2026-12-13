@@ -41,7 +41,8 @@ struct PeerHudStatus {
     bool probesUnanswered = false;
 };
 
-void DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string& name,
+// Returns the right edge including the route, for the next remote seat.
+float DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string& name,
                     std::optional<int> rating, const PeerHudStatus& status, const ImFont* bold);
 void DrawMatchStats(ImDrawList& draw, ImVec2 at, float scale, const MatchStats& stats, const ImFont* bold);
 }

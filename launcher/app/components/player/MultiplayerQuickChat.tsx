@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type { QuickChatPhrase } from '../../../src/contracts/multiplayer-quick-chat.mts';
-import type { MultiplayerQuickChatModel, QuickChatEntry } from '../../../src/launcher/multiplayer-quick-chat-model.mts';
+import type { MultiplayerQuickChatModel, QuickChatEntry } from '../../../../common/browser/multiplayer-quick-chat-model.mts';
 import { useLocale } from '../../i18n';
 import type { DecisionStore } from '../../models/decisions';
 import { animateUiFrames, type SurfaceAnimation } from '../../ui/surface-motion';

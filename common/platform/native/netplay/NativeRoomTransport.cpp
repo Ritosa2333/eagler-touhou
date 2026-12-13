@@ -407,8 +407,9 @@ const std::string &NativeRoomTransport::LastError() const
     return udp_ ? udp_->LastError() : impl_ ? impl_->error : empty;
 }
 
-NativeRoomTransport::Link NativeRoomTransport::LinkStatus() const
+NativeRoomTransport::Link NativeRoomTransport::LinkStatus(std::uint8_t remote) const
 {
+    if (impl_ && (remote >= impl_->count || remote == impl_->player)) return {};
     if (udp_) return IsOpen() ? Link{udp_->UsesSwarm() ? Route::Swarm : Route::Udp,
         udp_->RoundTripMs(), 0, false, udp_->PacketLossPermille()} : Link{};
     if (Recovering()) return {Route::Reconnecting,{}};
@@ -416,7 +417,7 @@ NativeRoomTransport::Link NativeRoomTransport::LinkStatus() const
     if (impl_->roomUdp)
         return {impl_->roomUdp->UsesSwarm() ? Route::Swarm : Route::Nat4, impl_->roomUdp->RoundTripMs(),
             0, false, impl_->roomUdp->PacketLossPermille()};
-    return impl_->link();
+    return impl_->link(remote);
 }
 
 bool NativeRoomTransport::IsOpen() const

@@ -3,7 +3,7 @@ import { ChevronsDown } from 'lucide-react';
 import { Slider } from '../../ui/slider';
 import { Button } from '../../ui/button';
 import { ChatAvatar, ChatComposer, ChatMessageContent, useChatReportConfirmation } from './ChatControls';
-import type { MultiplayerQuickChatModel } from '../../../src/launcher/multiplayer-quick-chat-model.mts';
+import type { MultiplayerQuickChatModel } from '../../../../common/browser/multiplayer-quick-chat-model.mts';
 import type { DecisionStore } from '../../models/decisions';
 import { useLocale } from '../../i18n';
 import { shallowEqual, useStoreSelector } from '../../shared/react-store';

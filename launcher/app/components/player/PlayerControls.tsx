@@ -223,7 +223,7 @@ export function PlayerControls({
             />
           </RuntimeDiagnostics>
         )}
-        <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />
+        {!runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
         status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}

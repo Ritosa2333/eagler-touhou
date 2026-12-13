@@ -53,7 +53,7 @@ void roomRecreation(const char* font) {
             check(round==17 && action==RoomChatAction::Quick && !text.empty(),"quick message");
             ++sent;
         }
-    },font,25);
+    },font,RoomChatLayout::Cooperative);
     auto key=[](SDL_WindowID id, SDL_EventType type, SDL_Scancode code) {
         SDL_Event event{};
         event.type=type;

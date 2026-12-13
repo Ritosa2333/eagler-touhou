@@ -364,10 +364,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         }
     }
 
-    Link link() const override
+    Link link(std::uint8_t remote) const override
     {
         const bool live = adaptive && adaptive->HasLatencyProbes();
-        const auto status = Active()->LinkStatus(!live);
+        const auto status = Active()->LinkStatus(remote,!live);
         using Path = NativePeerTransport::Route;
         const bool swarm = adaptive ? adaptive->ActiveUsesSwarm() : swarmRoom;
         const Route route = status.route == Path::Relay ? (swarm ? Route::Swarm : Route::Turn) :

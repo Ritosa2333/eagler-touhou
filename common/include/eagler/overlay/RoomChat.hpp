@@ -8,9 +8,10 @@
 namespace eagler::netplay { class RoomHost; }
 namespace eagler::overlay {
 
-void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, float bottomInset);
+enum class RoomChatLayout { Cooperative, Versus };
+void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
-// Only two-seat sessions can associate a single transport RTT with a player.
+void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);
 void DetachRoomChat();
 void DrawRoomHud(SDL_Window* window, int x, int y, int width, int height);

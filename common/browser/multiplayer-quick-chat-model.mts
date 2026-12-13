@@ -1,6 +1,6 @@
 import {isCompetition} from '../contracts/competition.mjs';
 import { QUICK_CHAT_PHRASES, quickChatPhrase, type QuickChatPhrase } from '../contracts/multiplayer-quick-chat.mjs';
-import type {RoomAccountProfile} from './room-account-profile.mjs';
+import type {RoomAccountProfile} from '../contracts/competition.mjs';
 
 export const QUICK_CHAT_SLOT_COUNT = 9;
 const QUICK_CHAT_SLOTS_KEY = 'eagler.quick-chat.slots.v1';

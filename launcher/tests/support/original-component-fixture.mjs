@@ -72,7 +72,7 @@ export async function buildOriginalComponentFixture(name) {
     import {createRoot} from 'react-dom/client';
     import {createPortal, flushSync} from 'react-dom';
     import {MultiplayerQuickChat as QuickChatView} from './app/components/player/MultiplayerQuickChat.tsx';
-    import {createMultiplayerQuickChatModel} from './src/launcher/multiplayer-quick-chat-model.mts';
+    import {createMultiplayerQuickChatModel} from '../common/browser/multiplayer-quick-chat-model.mts';
     import {playQuickChatVoice} from './src/launcher/quick-chat-voice.mts';
     import {LocaleProvider, translate} from './app/i18n.tsx';
     // The original fixture supplies these six Chinese labels independently of

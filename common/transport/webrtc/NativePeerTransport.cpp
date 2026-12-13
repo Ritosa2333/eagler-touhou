@@ -232,31 +232,30 @@ bool NativePeerTransport::Failed() const
     return false;
 }
 
-NativePeerTransport::Link NativePeerTransport::LinkStatus(bool readRtt) const
+NativePeerTransport::Link NativePeerTransport::LinkStatus(std::uint8_t seat, bool readRtt) const
 {
-    for (const auto &peer : impl_->peers) {
-        rtc::Candidate local, remote;
-        if (!peer || !peer->connection->getSelectedCandidatePair(&local,&remote)) continue;
-        const bool relayed = local.type() == rtc::Candidate::Type::Relayed || remote.type() == rtc::Candidate::Type::Relayed;
-        const auto marker = [](const rtc::Candidate &candidate) {
-            const auto line = candidate.candidate();
-            constexpr std::string_view prefix = "candidate:";
-            if (line.rfind(prefix, 0) != 0) return false;
-            auto foundation = std::string_view(line).substr(prefix.size());
-            foundation = foundation.substr(0, foundation.find(' '));
-            return candidate.type() == rtc::Candidate::Type::ServerReflexive && candidate.transportType() == rtc::Candidate::TransportType::Udp &&
-                foundation.size() > 4 && foundation.size() <= 32 && foundation.compare(foundation.size()-4,4,"next") == 0 &&
-                foundation.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/") == std::string::npos;
-        };
-        Link result;
-        result.route = relayed ? Route::Relay : (marker(local) || marker(remote)) ? Route::Nat4 : Route::Direct;
-        if (readRtt) {
-            if (auto rtt = peer->connection->rtt(); rtt && rtt->count() >= 0)
-                result.rttMs = static_cast<unsigned>(rtt->count());
-        }
-        return result;
+    if (seat >= impl_->peers.size()) return {};
+    const auto &peer = impl_->peers[seat];
+    rtc::Candidate local, remote;
+    if (!peer || !peer->connection->getSelectedCandidatePair(&local,&remote)) return {};
+    const bool relayed = local.type() == rtc::Candidate::Type::Relayed || remote.type() == rtc::Candidate::Type::Relayed;
+    const auto marker = [](const rtc::Candidate &candidate) {
+        const auto line = candidate.candidate();
+        constexpr std::string_view prefix = "candidate:";
+        if (line.rfind(prefix, 0) != 0) return false;
+        auto foundation = std::string_view(line).substr(prefix.size());
+        foundation = foundation.substr(0, foundation.find(' '));
+        return candidate.type() == rtc::Candidate::Type::ServerReflexive && candidate.transportType() == rtc::Candidate::TransportType::Udp &&
+            foundation.size() > 4 && foundation.size() <= 32 && foundation.compare(foundation.size()-4,4,"next") == 0 &&
+            foundation.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/") == std::string::npos;
+    };
+    Link result;
+    result.route = relayed ? Route::Relay : (marker(local) || marker(remote)) ? Route::Nat4 : Route::Direct;
+    if (readRtt) {
+        if (auto rtt = peer->connection->rtt(); rtt && rtt->count() >= 0)
+            result.rttMs = static_cast<unsigned>(rtt->count());
     }
-    return {};
+    return result;
 }
 
 std::string NativePeerTransport::ConnectionSummary() const

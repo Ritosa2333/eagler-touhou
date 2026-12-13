@@ -77,7 +77,7 @@ void Refresh(RoomChatView& view, const Json& fresh) {
 }
 }
 
-void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, float bottomInset) {
+void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout) {
     AttachRoomChat({
         [&host](RoomChatView& view) {
             auto* connection = host.Connection();
@@ -93,6 +93,6 @@ void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, float botto
             else
                 connection->Send({{"type","free-chat"},{"serial",round},{"text",value}});
         },
-    },std::move(font),bottomInset);
+    },std::move(font),layout);
 }
 }

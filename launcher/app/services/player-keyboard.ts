@@ -13,7 +13,7 @@ import {
   QUICK_CHAT_SLOT_COUNT,
   type MultiplayerQuickChatModel,
   type QuickChatContext,
-} from '../../src/launcher/multiplayer-quick-chat-model.mts';
+} from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import type { HostedKeyboardEvent } from '../../src/launcher/hosted-keyboard.mts';
 
 export interface PlayerKeyboardOptions {

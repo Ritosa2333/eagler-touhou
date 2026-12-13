@@ -51,6 +51,7 @@ private:
 
 class ChatHud {
 public:
+    static constexpr float coopRight = 2, coopBottom = 20;
     using Picker = std::function<void(float width, float scale)>;
     ChatHudHitboxes Draw(const HudRect& canvas, float right, float bottom, float scale,
                          const std::vector<ChatHudMessage>& messages, const ImFont* font,

@@ -125,7 +125,10 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
   return {
     socket,
     toGame: (serial: number, openGame: OpenSocket) => move('game', serial, openGame),
-    toLobby: (serial: number) => move('lobby', serial, openLobby),
+    toLobby(serial: number) {
+      if (transfer?.owner === 'game') finish(transfer, false);
+      return move('lobby', serial, openLobby);
+    },
     releaseGame() {
       if (transfer?.owner === 'game') finish(transfer, false);
       if (owner !== 'game' || released) return;

@@ -1,7 +1,7 @@
 import {createRoomMusic} from '../services/room-music';
 import {createMetingProvider} from '../services/music-provider';
 import { createRoomNetwork } from '../../src/launcher/room-network.mts';
-import { createMultiplayerQuickChatModel } from '../../src/launcher/multiplayer-quick-chat-model.mts';
+import { createMultiplayerQuickChatModel } from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import { playQuickChatVoice } from '../../src/launcher/quick-chat-voice.mts';
 import { createMultiplayerPreferenceStore } from '../../src/launcher/multiplayer-preferences.mts';
 import type { MultiplayerIdentityStore } from '../../src/launcher/multiplayer-identity.mts';
@@ -10,7 +10,6 @@ import { createMultiplayerRoom, type MultiplayerRoomPorts } from '../services/mu
 import type { GameSettingsModel } from '../models/game-settings';
 import type { SitePreferencesModel } from '../models/site-preferences';
 import type { RuntimeService } from '../services/runtime';
-import {bindRoomHud} from '../services/room-hud';
 import {accountSession,roomProfileChangeKey} from '../services/account-session';
 import {accountsEnabled, listenTogetherEnabled} from '../release-features';
 import {createRoomActionAudio} from '../services/room-action-audio';
@@ -54,7 +53,6 @@ export function createRoomSession(options: RoomSessionOptions) {
     } as const)[code as 'reported'] ?? 'chat.failed')),
     timers: window,
   });
-  const hud = bindRoomHud(quickChat, () => options.runtime()?.getRoomHud() ?? null);
   const changed = () => {
     if (!disposed) {
       revision++;
@@ -127,7 +125,8 @@ export function createRoomSession(options: RoomSessionOptions) {
     const visible = !!room && !options.replayViewer();
     const inRoom = !!room && (runtime?.launched !== true || options.titleOverlayOpen());
     const key = room ? `${state.product}-${room.code}` : '';
-    const runtimeHud = hud.attach(visible && !inRoom && state.connected && state.seat != null ? key : '', state.startSerial);
+    const runtimeHud = visible && !inRoom && state.connected && state.seat != null &&
+      options.runtime()?.getRoomHud()?.active === true;
     quickChat.update({
       visible, inRoom, runtimeHud, room: key,
       serial: state.startSerial,
@@ -239,7 +238,6 @@ export function createRoomSession(options: RoomSessionOptions) {
       if (disposed) return;
       music?.dispose();
       roomAudio.dispose();
-      hud.dispose();
       quickChat.dispose();
       disposed = true;
       unsubscribeRoom();

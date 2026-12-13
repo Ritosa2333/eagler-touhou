@@ -5,6 +5,7 @@ import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+const {roomHudFiles,roomHudModule}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/web-room-hud.mjs')).href);
 const {renderLocalReplayShell}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/sync-local-replay.mjs')).href);
 
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -122,8 +123,9 @@ export function packageEagler({
     ...(game === 'th10' ? ['practice-loader.mjs'] : []),
     ...(thprac || multiplayer ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'] : []),
   ];
+  const hud = multiplayer ? roomHudFiles(commonRoot) : new Map();
   const names = [
-    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs','room-hud-bridge.mjs']:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
+    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs',...hud.keys()]:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
     game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json',
     ...fontNames.map(name => 'fonts/' + name),
   ];
@@ -149,7 +151,7 @@ export function packageEagler({
   if(multiplayer){
     shellSource=shellSource.replace('/*TH10_ROOM_HUD*/null',"(await import('./room-hud-bridge.mjs')).createRoomHudBridge");
     shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
-    shellFiles['room-hud-bridge.mjs']=readFileSync(resolve(commonRoot,'browser/room-hud-bridge.mjs'));
+    for (const [name,source] of hud) shellFiles[name]=Buffer.from(roomHudModule(source));
   }
   shellFiles['shell.mjs']=Buffer.from(shellSource);
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
@@ -165,7 +167,7 @@ export function packageEagler({
   // Inspect the hash-verified actual module, not just its declared export list.
   // Validation happens before any output is written or old files are removed.
   const actualExports = WebAssembly.Module.exports(new WebAssembly.Module(binaries[game + '-sdl.wasm']));
-  if (multiplayer && !actualExports.some(entry => entry.name === 'eagler_room_hud_open')) {
+  if (multiplayer && !['open','name','peer'].every(key => actualExports.some(entry => entry.name === 'eagler_room_hud_'+key))) {
     throw Error('The multiplayer engine is missing the room HUD');
   }
   if (game === 'th10' && actualExports.some(entry => entry.name === 'practice_enable') !== thprac) {

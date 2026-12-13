@@ -38,7 +38,7 @@ test('main selection builds nothing; unsupported targets fail closed', async () 
 
 test('selected carrier mounts production React under original Player and accepts exact original initialization', async () => {
   const fixture = await originalComponentFixture('multiplayer-quick-chat', 'react');
-  for (const owner of ['app/components/player/MultiplayerQuickChat.tsx', 'src/launcher/multiplayer-quick-chat-model.mts', 'src/launcher/quick-chat-voice.mts', 'src/contracts/multiplayer-quick-chat.mts', 'app/i18n.tsx']) assert.ok(fixture.inputs.includes(owner), owner);
+  for (const owner of ['app/components/player/MultiplayerQuickChat.tsx', '../common/browser/multiplayer-quick-chat-model.mts', 'src/launcher/quick-chat-voice.mts', 'src/contracts/multiplayer-quick-chat.mts', 'app/i18n.tsx']) assert.ok(fixture.inputs.includes(owner), owner);
   assert.ok(!fixture.inputs.includes('src/launcher/multiplayer-quick-chat.mts'), 'The carrier must mount React, not the legacy imperative view');
   const original = pinned(path), tree = nodes(original);
   const html = tree.find(node => call(node, 'res', 'end') && node.arguments[0]?.value?.startsWith('<!doctype html')).arguments[0].value;

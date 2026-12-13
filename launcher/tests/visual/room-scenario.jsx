@@ -12,7 +12,7 @@ import {SettingsBody} from '../../app/components/settings/SettingsBody';
 import {createGameSettingsModel} from '../../app/models/game-settings';
 import {createKeyboardPreferences} from '../../src/launcher/keyboard-preferences.mts';
 import {createGamepadMappingModel} from '../../src/launcher/gamepad-mapping.mts';
-import {createMultiplayerQuickChatModel} from '../../src/launcher/multiplayer-quick-chat-model.mts';
+import {createMultiplayerQuickChatModel} from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import {createMultiplayerRoom} from '../../app/services/multiplayer-room';
 import {createDecisionStore} from '../../app/models/decisions';
 import {createMultiplayerIdentityStore, multiplayerDisplayNameStorageKey} from '../../src/launcher/multiplayer-identity.mts';

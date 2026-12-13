@@ -575,6 +575,47 @@ async function joinedRoom(extra = {}) {
   return fixture;
 }
 
+test('a replacement room socket restores the same game once and cannot reclaim it after return',async()=>{
+  const f=await joinedRoom({isLaunched:()=>true}), id=f.identity.lobbyClientId('th06mp');
+  const state={type:'state',roomHandoff:1,room:roomState(id,{phase:'running',startSerial:7})};
+  const games=[];
+  const accept=socket=>{
+    socket.message({type:'room-handoff-ready',owner:'game',serial:7,ticket:'a'.repeat(43),expiresAt:Date.now()+5000});
+    const game=games.at(-1);
+    game.open();
+    game.message(state);
+    game.message({type:'room-handoff-result',ok:true,owner:'game',serial:7});
+    return game;
+  };
+  const lobby=f.sockets[0];
+  lobby.message(state);
+  const moved=f.service.transferRoomToGame(7,url=>{
+    const socket=new Socket(url);
+    games.push(socket);
+    return socket;
+  });
+  const first=accept(lobby);
+  assert.equal(await moved,true);
+  first.close(1006);
+  f.clock.tick(650);
+  const next=f.sockets[1];
+  next.open();
+  next.message(state);
+  next.message(state);
+  assert.deepEqual(next.sent.filter(row=>row.type==='prepare-room-handoff'),
+    [{type:'prepare-room-handoff',owner:'game',serial:7}]);
+  accept(next);
+  assert.equal(games.length,2);
+  f.service.refreshAccount();
+  const replacement=f.sockets[2];
+  replacement.open();
+  replacement.message(state);
+  await f.service.restoreRoomOwner(7,true);
+  replacement.message({type:'room-handoff-ready',owner:'game',serial:7,ticket:'a'.repeat(43),expiresAt:Date.now()+5000});
+  assert.equal(games.length,2,'a late offer cannot reopen the game');
+  f.service.leave();
+});
+
 test('room return is pinned to the launched run and original seat; reconnect retries only on the current lobby socket',async()=>{
   const listeners=new Set(),runtime={getSnapshot:()=>({epoch:41}),subscribeRoomReturns(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
   const f=await joinedRoom({runtime:()=>runtime}),id=f.identity.lobbyClientId('th06mp'),socket=f.sockets[0];

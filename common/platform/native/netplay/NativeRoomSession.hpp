@@ -61,7 +61,7 @@ struct NativeRoomTransport::Impl
     virtual void receiveRoute(const Json &message, const std::string &type, const std::atomic_bool *);
     virtual void pumpRoute();
     virtual PeerTransport *Active() const { return nullptr; }
-    virtual Link link() const { return {}; }
+    virtual Link link(std::uint8_t) const { return {}; }
     virtual RouteSwitchStatus switchStatus() const { return {}; }
     virtual bool confirm() { return false; }
     virtual bool recovering() const { return false; }

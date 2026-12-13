@@ -52,7 +52,10 @@ export interface RuntimeFilesystem {
   writeFile(path: string, bytes: Uint8Array, options: { canOwn: boolean }): void;
 }
 export interface RuntimeWindow extends RuntimeMessageTarget, RuntimeAudioWindow {
-  readonly __eaglerRoomHud?: import('./room-hud').RoomHud;
+  readonly __eaglerRoomHud?: {
+    readonly active: boolean;
+    openRoomSocket(url: string, serial: number): WebSocket;
+  };
   readonly document: object;
   readonly WebSocket?: typeof WebSocket;
   readonly location: { href: string; replace(url: string): void };
@@ -536,11 +539,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return { runtime, document: runtime.document };
     } catch { throw new RuntimeSessionSupersededError(); }
   }
-  function openRoomSocket(epoch: number, url: string): WebSocket {
+  function openRoomSocket(epoch: number, url: string, serial: number): WebSocket {
     const token = sessions.current();
     if (!token || token.id !== epoch || !snapshot.launched || snapshot.runtimeVariant !== 'multiplayer')
       throw new RuntimeSessionSupersededError();
     const {runtime} = runtimeIdentity(token);
+    if (runtime.__eaglerRoomHud?.openRoomSocket) return runtime.__eaglerRoomHud.openRoomSocket(url, serial);
     if (!runtime.WebSocket) throw new Error('Room socket is unavailable in the game document');
     return new runtime.WebSocket(url);
   }

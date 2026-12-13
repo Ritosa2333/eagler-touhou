@@ -6,7 +6,7 @@ import type { MultiplayerLobbySeat } from '../../src/launcher/multiplayer-lobby-
 import {
   createMultiplayerQuickChatModel,
   type MultiplayerQuickChatModel,
-} from '../../src/launcher/multiplayer-quick-chat-model.mts';
+} from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import { useWorkspaceLayout } from '../components/player/workspace-layout';
 import { RoomActionMenu } from '../components/room/RoomActionMenu';
 import { RoomGameSettings } from '../components/room/RoomGameSettings';

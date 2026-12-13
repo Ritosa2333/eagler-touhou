@@ -17,11 +17,10 @@ RoomChatTransport transport;
 RoomChatView view;
 MatchStatsBuffer matchStats;
 struct PeerLink {
-    unsigned seat;
     PeerHudStatus status;
     std::optional<unsigned> lossPermille;
 };
-std::optional<PeerLink> peer;
+std::array<std::optional<PeerLink>, std::tuple_size_v<decltype(view.playerNames)>> peers;
 detail::SdlWindowContext host;
 std::optional<std::pair<SDL_TouchID, SDL_FingerID>> finger;
 std::optional<SDL_MouseID> mouse;
@@ -29,7 +28,8 @@ std::string font;
 ChatComposer composer;
 HudRect canvas;
 ChatHudHitboxes hits;
-float inset = 0, scale = 1;
+RoomChatLayout layout{};
+float scale = 1;
 bool ready = false, chatAvailable = false, expanded = false, returnRequested = false;
 
 bool HitsChat(float x, float y) {
@@ -74,18 +74,26 @@ void Draw() {
         auto& draw = *ImGui::GetBackgroundDrawList();
         draw.PushClipRect(canvas.min,canvas.max,true);
         const float left = canvas.min.x + 10 * scale;
-        stats->lossPermille = peer ? peer->lossPermille : view.probeLossPermille;
-        if (peer) {
-            const auto& name = view.playerNames[peer->seat];
-            DrawPeerStatus(draw,{left,canvas.max.y - 12 * scale},scale,
-                name.empty() ? "P" + std::to_string(peer->seat + 1) : name,
-                {},peer->status,overlay.BoldFont());
+        float x = left;
+        unsigned links = 0;
+        for (unsigned seat = 0; seat < peers.size(); ++seat) {
+            const auto& peer = peers[seat];
+            if (!peer) continue;
+            const auto& name = view.playerNames[seat];
+            x = DrawPeerStatus(draw,{x,canvas.max.y - 12 * scale},scale,
+                name.empty() ? "P" + std::to_string(seat + 1) : name,
+                {},peer->status,overlay.BoldFont()) + 16 * scale;
+            // One loss figure only describes a single remote link.
+            stats->lossPermille = links++ == 0 ? peer->lossPermille : std::nullopt;
         }
         DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,overlay.BoldFont());
         draw.PopClipRect();
     }
     if (!chatAvailable) return;
-    hits = chat.Draw(canvas,canvas.max.x - 10 * scale,canvas.max.y - inset * scale,
+    const bool versus = layout == RoomChatLayout::Versus;
+    const float right = canvas.max.x - (versus ? 0 : ChatHud::coopRight * scale);
+    const float bottom = canvas.max.y - (versus ? 0 : ChatHud::coopBottom * scale);
+    hits = chat.Draw(canvas,right,bottom,
         scale,view.messages,overlay.BoldFont(),expanded,Picker);
     if (hits.togglePressed) {
         expanded = !expanded;
@@ -95,10 +103,10 @@ void Draw() {
 
 }
 
-void AttachRoomChat(RoomChatTransport source, std::string path, float insetPixels) {
+void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout placement) {
     transport = std::move(source);
     font = std::move(path);
-    inset = insetPixels;
+    layout = placement;
 }
 
 void SetRoomMatchStats(std::optional<MatchStats> stats) {
@@ -106,12 +114,14 @@ void SetRoomMatchStats(std::optional<MatchStats> stats) {
 }
 
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille) {
-    if (remoteSeat < view.playerNames.size()) peer = PeerLink{remoteSeat,status,lossPermille};
-    else peer.reset();
+    if (remoteSeat < peers.size()) peers[remoteSeat] = PeerLink{std::move(status),lossPermille};
 }
+
+void ClearRoomPeerLinks() { peers = {}; }
 
 void DetachRoomChat() {
     transport = {};
+    font.clear();
     host = {};
     overlay.Close();
     finger.reset();
@@ -120,7 +130,7 @@ void DetachRoomChat() {
     composer = {};
     view = {};
     matchStats.Update({});
-    peer.reset();
+    ClearRoomPeerLinks();
     ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
 }
@@ -133,7 +143,9 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
         CancelInput();
     }
     chatAvailable = available;
-    if (!chatAvailable && !matchStats) return;
+    // A live match can precede the room handoff. Wait for the font path before
+    // binding the window, since a failed atlas is not retried on the same host.
+    if (font.empty() || (!chatAvailable && !matchStats)) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {

@@ -29,7 +29,7 @@ public:
         Route route = Route::Connecting;
         std::optional<unsigned> rttMs;
     };
-    Link LinkStatus(bool readRtt = true) const;
+    Link LinkStatus(std::uint8_t seat, bool readRtt) const;
     std::string ConnectionSummary() const;
     bool UsesRelay(bool localOnly = false) const;
     bool SendText(std::uint8_t player, bool control, std::string message);

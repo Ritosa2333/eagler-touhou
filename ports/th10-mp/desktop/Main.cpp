@@ -18,6 +18,7 @@
 #endif
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/overlay/RoomChat.hpp>
+#include <array>
 #include <eagler/overlay/NativeRoomLink.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
 #ifdef __ANDROID__
@@ -323,9 +324,9 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
     bool join=room!=nullptr;
     if(join&&!sdl_room_preview(app))return 1;
     if(room&&room->roomHost)
-        eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),25);
+        eagler::overlay::AttachNativeRoomChat(*room->roomHost,(options.content/"unifont.otf").u8string(),eagler::overlay::RoomChatLayout::Cooperative);
     Uint64 nextLinkSample = 0;
-    eagler::overlay::NativeRoomLink linkHistory;
+    std::array<eagler::overlay::NativeRoomLink,3> linkHistory{};
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
     sdl_loop_start(app);
     while(!closing){
@@ -335,10 +336,13 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
         const auto now=SDL_GetTicksNS();
         if(room&&room->roomHost&&now>=nextLinkSample){
             const auto& runtime=app->state.netplay_runtime;
-            if(runtime.NetworkEnabled()&&!runtime.Spectator()&&runtime.Setup().playerCount==2){
-                const auto link=runtime.Transport().LinkStatus();
-                eagler::overlay::SetRoomPeerLink(1u-runtime.Setup().localPlayer,
-                    linkHistory.Observe(link),link.lossPermille);
+            if(runtime.NetworkEnabled()&&!runtime.Spectator()){
+                const auto& setup=runtime.Setup();
+                for(std::uint8_t seat=0;seat<setup.playerCount&&seat<linkHistory.size();++seat){
+                    if(seat==setup.localPlayer)continue;
+                    const auto link=runtime.Transport().LinkStatus(seat);
+                    eagler::overlay::SetRoomPeerLink(seat,linkHistory[seat].Observe(link),link.lossPermille);
+                }
                 nextLinkSample=now+500*SDL_NS_PER_MS;
             }
         }

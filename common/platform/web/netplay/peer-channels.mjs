@@ -280,7 +280,7 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             }
             this.schedulePeerRecovery(peerId).catch(() => {});
         },
-        async selectedCandidateSummary(pc) {
+        async selectedCandidateSummary(pc, quality = false) {
             const stats = await pc.getStats();
             let pair = null;
             for (const report of stats.values()) {
@@ -303,7 +303,15 @@ export function createPeerChannels({createAdaptivePeerRoute, hostRouteControl, M
             const ipv4Parts = address.split('.');
             const family = address.includes(':') ? 'IPv6' :
                 ipv4Parts.length === 4 && ipv4Parts.every(part => part.length && Number.isInteger(Number(part)) && Number(part) >= 0 && Number(part) <= 255) ? 'IPv4' : null;
-            return { path: turn ? 'turn' : 'direct', protocol: local?.protocol || null, family };
+            const summary = { path: turn ? 'turn' : 'direct', protocol: local?.protocol || null, family };
+            if (quality) {
+                const selected = pc.sctp?.transport?.iceTransport?.getSelectedCandidatePair?.()?.remote;
+                summary.nat4 = !turn && selected?.type === 'srflx' && selected.protocol === 'udp' &&
+                    /^[A-Za-z0-9+/]{1,28}next$/.test(selected.foundation ?? String());
+                summary.pairId = pair.id ?? pair.localCandidateId + '/' + pair.remoteCandidateId;
+                summary.rtt = Number.isFinite(pair.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : -1;
+            }
+            return summary;
         },
         async updateRtcPath() {
             const summaries = [];

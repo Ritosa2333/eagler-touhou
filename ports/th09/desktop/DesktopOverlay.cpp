@@ -60,7 +60,7 @@ constexpr int chatBottomMargin(ChatPlacement placement) {
     return placement == ChatPlacement::outsidePlayfield ? 0 : 13;
 }
 
-struct HudMargins { int left = 16, chatRight = 14, chatBottom = chatBottomMargin(defaultChatPlacement), bottom = 14; };
+struct HudMargins { int left = 16, chatRight = 0, chatBottom = chatBottomMargin(defaultChatPlacement), bottom = 14; };
 #if TH09_NATIVE_ROOM_TEST
 struct Preview {
     bool enabled = false, controls = true, editing = false;

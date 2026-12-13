@@ -54,7 +54,7 @@ void DrawHudText(ImDrawList& draw, ImVec2 at, float size, ImU32 color, std::stri
     draw.AddText(font,size,at,color,text.data(),end);
 }
 
-void DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string& name,
+float DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string& name,
                     std::optional<int> rating, const PeerHudStatus& status, const ImFont* bold) {
     const auto* regular = ImGui::GetFont();
     if (!bold) bold = regular;
@@ -72,10 +72,12 @@ void DrawPeerStatus(ImDrawList& draw, ImVec2 at, float scale, const std::string&
     }
     constexpr char bracket[] = "]";
     DrawHudText(draw,at,size,hudWhite,bracket,bold);
-    at.x += bold->CalcTextSizeA(size,FLT_MAX,0,bracket).x + 10 * scale;
+    at.x += bold->CalcTextSizeA(size,FLT_MAX,0,bracket).x + 3 * scale;
     DrawHudText(draw,at,size,status.variation > 50 ? IM_COL32(255,88,88,255) : hudWhite,rtt,bold);
     at.x += bold->CalcTextSizeA(size,FLT_MAX,0,rtt.c_str()).x + 2 * scale;
-    DrawHudText(draw,at,size,hudWhite,"(" + status.route + ")",regular);
+    const auto route = "(" + status.route + ")";
+    DrawHudText(draw,at,size,hudWhite,route,regular);
+    return at.x + regular->CalcTextSizeA(size,FLT_MAX,0,route.c_str()).x;
 }
 
 void DrawMatchStats(ImDrawList& draw, ImVec2 at, float scale, const MatchStats& stats, const ImFont* bold) {
@@ -271,8 +273,9 @@ ChatHudHitboxes ChatHud::Draw(const HudRect& canvas, float right, float bottom, 
     const float hintX = pos.x + width - 6 * scale - font->CalcTextSizeA(hintSize,FLT_MAX,0,"[Alt]").x;
     const float titleX = hintX - 4 * scale - font->CalcTextSizeA(textSize,FLT_MAX,0,"Chat").x;
     const float lineX = std::floor(pos.x + 3 * scale) + .5f;
-    const float endX = std::floor(pos.x + width - 3 * scale) + .5f;
-    const float hookY = std::floor(header.y + 11 * scale) + .5f;
+    // A flush edge includes the outer stroke. Keep its centre inside the canvas.
+    const float endX = std::floor(right == canvas.max.x ? right - 1.5f * scale : pos.x + width - 3 * scale) + .5f;
+    const float hookY = std::floor(bottom == canvas.max.y ? bottom - 1.5f * scale : header.y + 11 * scale) + .5f;
     const float borderY = std::floor(pos.y + 2 * scale) + .5f;
     const ImVec2 frame[]{{lineX + 4 * scale,hookY},{lineX + scale,hookY},
         {lineX,hookY - scale},{lineX,borderY + scale},{lineX + scale,borderY},

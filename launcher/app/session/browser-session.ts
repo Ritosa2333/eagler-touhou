@@ -1139,8 +1139,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         const binding = {roomEpoch:context.snapshot.epoch, runtimeEpoch:state.epoch,
           serial:Number(new URL(context.runtimeOptions.netplayUrl, baseUrl).searchParams.get('run'))};
         runtimeRoom = binding;
-        const moved = await service.transferRoomToGame(binding.serial, url => owner.openRoomSocket(binding.runtimeEpoch, url));
+        const moved = await service.transferRoomToGame(binding.serial, url => owner.openRoomSocket(binding.runtimeEpoch, url, binding.serial));
         if (runtimeRoom === binding && !moved) runtimeRoom = null;
+        roomSession?.sync();
+        gameplayNetwork?.refresh();
       }
     }
   }

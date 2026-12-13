@@ -1,4 +1,11 @@
 export type CompetitionGame = 'th03' | 'th075' | 'th09';
+type GameSummary = {games: number; wins: number};
+export type RoomAccountProfile = Readonly<{
+    username: string;
+    avatar?: string;
+    competitions?: Partial<Record<CompetitionGame,GameSummary>>;
+    th09?: GameSummary;
+}>;
 export type Competition = Readonly<{characterLabelPrefix:string;characters:number;stateId:number;frameMs:number;replayLimit:number;extension:string}>;
 export const COMPETITIONS: Readonly<Record<CompetitionGame, Competition>>;
 export const competitionGames: readonly CompetitionGame[];

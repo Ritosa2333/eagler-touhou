@@ -1,7 +1,6 @@
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #include <eagler/wasm/Export.hpp>
-#include <SDL3/SDL_timer.h>
 #include <emscripten.h>
 #include <chrono>
 #include <utility>
@@ -9,12 +8,6 @@
 namespace {
 eagler::overlay::RoomChatView pending;
 bool updated = false;
-
-EM_JS(int, room_probe_loss_permille, (), {
-    const room = globalThis.__eaglerPeerTransport;
-    if (room?.route !== 'rtc' || room.playerCount !== 2) return -1;
-    return room.peers.get(1 - room.localPlayer)?.adaptive?.activeProbeLossPermille?.() ?? -1;
-});
 
 EM_JS(void, send_room_chat, (unsigned round, unsigned action, const char* text, unsigned length), {
     const bytes = HEAPU8.subarray(text, text + length);
@@ -30,29 +23,37 @@ EAGLER_WASM_EXPORT("eagler_room_hud_buffer") char* eagler_room_hud_buffer() {
     return buffer;
 }
 
-EAGLER_WASM_EXPORT("eagler_room_hud_open") void eagler_room_hud_open(float bottomInset) {
+EAGLER_WASM_EXPORT("eagler_room_hud_open") void eagler_room_hud_open(int versus) {
     using namespace eagler::overlay;
+    ClearRoomPeerLinks();
     AttachRoomChat({
-        [next = Uint64{}, loss = std::optional<unsigned>{}](RoomChatView& view) mutable {
+        [](RoomChatView& view) {
             if (std::exchange(updated,false)) view = std::move(pending);
-            const auto now = SDL_GetTicks();
-            if (now >= next) {
-                const int sample = room_probe_loss_permille();
-                loss = sample < 0 ? std::nullopt : std::optional<unsigned>(sample);
-                next = now + 500;
-            }
-            view.probeLossPermille = loss;
             return view.round != 0;
         },
         [](unsigned round, RoomChatAction action, std::string_view text) {
             send_room_chat(round,static_cast<unsigned>(action),text.data(),text.size());
         },
-    },"/unifont.otf",bottomInset);
+    },"/unifont.otf",versus ? RoomChatLayout::Versus : RoomChatLayout::Cooperative);
 }
 
 EAGLER_WASM_EXPORT("eagler_room_hud_begin") void eagler_room_hud_begin(unsigned round, int canSend) {
     pending = {round,canSend != 0,{}};
     updated = false;
+}
+
+EAGLER_WASM_EXPORT("eagler_room_hud_name")
+void eagler_room_hud_name(unsigned seat, const char* text, unsigned length) {
+    if (seat < pending.playerNames.size() && text && length <= 512)
+        pending.playerNames[seat].assign(text, length);
+}
+
+EAGLER_WASM_EXPORT("eagler_room_hud_peer")
+void eagler_room_hud_peer(unsigned seat, const char* route, unsigned length,
+                          int rtt, int variation, int loss) {
+    if (!route || length > 64) return;
+    eagler::overlay::SetRoomPeerLink(seat, {std::string(route,length),rtt,variation},
+        loss >= 0 && loss <= 1000 ? std::optional<unsigned>(loss) : std::nullopt);
 }
 
 EAGLER_WASM_EXPORT("eagler_room_hud_favorite")
