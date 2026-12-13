@@ -549,6 +549,15 @@ export class SpectatorClient {
       if (this.maxFrame > frame) {
         entry = { keys: new Uint8Array(this.playerCount), flags: new Uint8Array(this.playerCount), _gap: true };
         recovered = true;
+        // Round24：合成洞帧必须写进 history，否则 _pumpSeek 只读 history 会在
+        // `if (!entry) break` 永久卡死（seeking 恒 true，live/play 也救不回）。
+        // 洞帧带 _gap 标记便于诊断；环形淘汰照常，不污染 maxFrame/historyMin
+        // （frame < maxFrame 且 frame >= historyMin，两者都已由真帧推进过）。
+        if (!this.history.has(frame)) {
+          this.history.set(frame, entry);
+          this.historyOrder.push(frame);
+          this._trimHistory();
+        }
         const msg = `spectator gap at frame ${frame} (have up to ${this.maxFrame}); filling empty input, state may diverge`;
         this.errors.push(msg);
         this._log(msg);
