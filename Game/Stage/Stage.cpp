@@ -185,9 +185,7 @@ void CStage::DownloadVarFromGlobal()
 	m_nCurLife=CGame::GVar().m_nCurLife;
 	m_nCurBomb=CGame::GVar().m_nCurBomb;
 	m_powerOverflowLevel=CGame::GVar().m_powerOverflowLevel;
-	// ReC98 th04_main.asm:319-325,934-945: normal stage entry resets Dream count and bonus cache to 0.
-	m_curDream=(CGame::GVar().m_bPracticeMode || CGame::GVar().m_bReplayMode)
-		? std::clamp(CGame::GVar().m_curDream,0,7) : 0;
+	m_curDream=g.m_curDream;
 	m_dreamScore=kDreamScoreTable[m_curDream];
 	m_curScore=CGame::GVar().m_curScore;
 	m_highScore=CGame::GVar().m_curHighScore;
@@ -258,6 +256,10 @@ void CStage::InitChara()
 
 void CStage::Initialize()
 {
+	// Normalize before OpenStage snapshots the run. Older story replays stored
+	// the previous stage's Dream count; only practice starts carry a preset.
+	auto& g=CGame::GVar();
+	g.m_curDream=g.m_bPracticeMode ? std::clamp(g.m_curDream,0,7) : 0;
 	m_collisionOverlay.Begin(false);
 	bool replayOpenFailed = false;
 	if (original::DemoActive()) {}

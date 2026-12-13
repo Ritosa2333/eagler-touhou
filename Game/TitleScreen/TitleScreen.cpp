@@ -386,7 +386,10 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case Aspect: Cycle(o.aspect, delta, 0, 3); o.ApplyAspect(); break;
     case Effects: o.reduceFlashes = !o.reduceFlashes; break;
     case MusicVolume: o.musicVolume = std::clamp(o.musicVolume + 5 * delta, 0, 100); CPMDPlayer::SetVolume(100); break;
-    case EffectVolume: o.effectVolume = std::clamp(o.effectVolume + 5 * delta, 0, 100); break;
+    case EffectVolume:
+        o.effectVolume = std::clamp(o.effectVolume + 5 * delta, 0, 100);
+        CPMDPlayer::SetEffectVolume(o.effectVolume);
+        break;
     case Reset:
         if (!confirm) break;
         switch (m_optionPage) {
@@ -408,6 +411,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             g.m_bgmMode = 2;
             g.m_seMode = g.m_activeSeMode = 1;
             o.musicVolume = o.effectVolume = 100;
+            CPMDPlayer::SetEffectVolume(o.effectVolume);
             op::PlayCue("OP");
             break;
         }

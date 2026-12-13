@@ -29,6 +29,7 @@ public:
  static void SetFrequency(int hz){web::MusicAction(4,hz/44100.);}
  static void SetVolume(float volume){web::MusicAction(5,volume/100.);}
  static void FadeOut(int speed){web::MusicAction(6,double(speed));}
+ static void SetEffectVolume(int percent){web::MusicAction(8,percent/100.);}
  static void OnDeactivate(){
 #ifdef __EMSCRIPTEN__
   EM_ASM({Module.eaglerAudio?.focus(false);});

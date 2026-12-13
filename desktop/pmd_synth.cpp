@@ -529,7 +529,10 @@ void PmdSynth::stop_bgm() noexcept {
 
 void PmdSynth::set_paused(bool paused) noexcept { paused_ = paused; refresh_bgm_gain(); }
 void PmdSynth::set_bgm_volume(float vol) noexcept { bgm_volume_ = unit_volume(vol); refresh_bgm_gain(); }
-void PmdSynth::set_se_volume(float vol) noexcept { se_volume_ = unit_volume(vol); }
+void PmdSynth::set_se_volume(float vol) noexcept {
+    se_volume_ = unit_volume(vol);
+    if (se_volume_ == 0) stop_se();
+}
 bool PmdSynth::is_bgm_loaded() const noexcept { return loaded_; }
 int PmdSynth::measure() const noexcept { return loaded_ ? measure_ : -1; }
 
@@ -1493,7 +1496,7 @@ void PmdSynth::play_se(SfxId id) noexcept {
 
 void PmdSynth::play_se_id(int se_id) noexcept {
     if (se_id <= 0) { stop_se(); return; }
-    if (se_id > 15 || !is_efc_loaded()) { return; }
+    if (se_volume_ == 0 || se_id > 15 || !is_efc_loaded()) { return; }
     const auto start = se_offsets_[se_id];
     if (efc_[start] == 0x80) { return; }
 

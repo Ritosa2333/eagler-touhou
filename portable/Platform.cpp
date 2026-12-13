@@ -162,6 +162,7 @@ void MusicAction(int action,double value){
   case 3: th04_desktop::AudioResume(); break;
   case 5: th04_desktop::AudioSetVolume(float(value)); break;
   case 6: th04_desktop::AudioFadeOut(int(value)); break;
+  case 8: th04_desktop::AudioSetEffectVolume(float(value)); break;
   default: break;
  }
 #endif

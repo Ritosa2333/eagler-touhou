@@ -34,6 +34,7 @@ void opna_command(int command, float value) {
     case 7:
         if (value >= 1 && value <= 15) synth->play_se_id(static_cast<int>(value));
         break;
+    case 8: synth->set_se_volume(value); break;
     }
 }
 

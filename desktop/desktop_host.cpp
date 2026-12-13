@@ -466,6 +466,11 @@ void AudioFadeOut(int speed) noexcept {
     g_album.fadeFrames=g_album.fadeLeft=int(4.7f*th04::AudioDriver::kSampleRate/speed);
 }
 
+void AudioSetEffectVolume(float volume) noexcept {
+    std::lock_guard<std::mutex> lock(g_audio.mutex());
+    g_synth.set_se_volume(volume);
+}
+
 void AudioPlaySe(int id) noexcept {
     if (id <= 0 || id > 15) return;
     std::lock_guard<std::mutex> lock(g_audio.mutex());

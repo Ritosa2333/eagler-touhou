@@ -104,6 +104,7 @@ bool CGame::Initialize(bool){
   }
  }
 #endif
+ CPMDPlayer::SetEffectVolume(GVar().m_options.effectVolume);
  if(GVar().m_bUseMod){if(!m_modDat.LoadFile(GVar().m_modFileName))return false;LoadModConfig();}
  GVar().m_bUseSystemFont=true;
  QueryPerformanceFrequency(&m_performanceFreq);QueryPerformanceCounter(&m_lastFrameTime);srand(unsigned(time(nullptr)));return true;

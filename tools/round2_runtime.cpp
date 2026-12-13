@@ -563,6 +563,36 @@ struct PracticeTests {
         assert(v.CanSaveReplay());
         puts("continue and cheats disable replay saving until a clean restart");
     }
+    {
+        v.m_playStage=1;
+        for(bool practiceRun:{false,true}){
+            v.m_bPracticeMode=practiceRun;
+            v.m_bReplayMode=false;
+            v.OnBeginGame();
+            v.m_curDream=5; // Previous stage's final value or a practice preset.
+            const int expected=practiceRun?5:0;
+            {
+                auto stage=std::make_unique<CStage>();
+                stage->Initialize();
+                assert(stage->GetDream()==expected && stage->GetDreamScore()==(practiceRun?800:0));
+                assert(v.m_replay.m_curDream[1]==expected);
+                v.m_replay.PutNextdata(0);
+                v.m_replay.CloseStage();
+            }
+            // Older recordings captured Dream before the stage reset.
+            v.m_replay.m_curDream[1]=5;
+            v.m_bReplayMode=true;
+            v.OnBeginGame();
+            auto replay=std::make_unique<CStage>();
+            replay->Initialize();
+            assert(!replay->m_bQuit && replay->GetDream()==expected);
+            assert(replay->GetDreamScore()==(practiceRun?800:0));
+            v.m_replay.CloseStage();
+        }
+        v.m_bReplayMode=false;
+        v.m_playStage=0;
+        puts("stage 2 story and legacy replay reset Dream; practice preserves its preset");
+    }
     for(int mode=0;mode<4;++mode){
         v.m_bPracticeMode=true;
         v.OnBeginGame();
