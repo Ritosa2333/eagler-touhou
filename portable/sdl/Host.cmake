@@ -105,7 +105,7 @@ else()
   target_compile_options(th12_runtime PUBLIC -ffp-contract=off -fsigned-char -fno-strict-aliasing)
   target_compile_options(th12_sdl_host PRIVATE -ffp-contract=off -fsigned-char -fno-strict-aliasing)
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86)$" AND NOT MSVC)
+if(NOT EMSCRIPTEN AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86)$" AND NOT MSVC)
   target_compile_options(th12_runtime PUBLIC -msse2 -mfpmath=sse)
 endif()
 

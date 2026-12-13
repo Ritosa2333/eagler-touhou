@@ -14,7 +14,7 @@ function collect(name){
   for(const match of fs.readFileSync(path.join(root,name),'utf8').matchAll(/(?:import|export)\s+(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]/g)){
     if(!match[1].startsWith('.'))throw Error('非相对模块路径：'+name);
     const next=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1]));
-    if((next.startsWith('../')&&!next.startsWith('../../common/browser/'))||!next.endsWith('.mjs'))throw Error('模块路径无效：'+next);collect(next);
+    if((next.startsWith('../')&&!next.startsWith('../../common/browser/')&&!next.startsWith('../../common/contracts/'))||!next.endsWith('.mjs'))throw Error('模块路径无效：'+next);collect(next);
   }
 }
 collect('site/game-sdl.mjs');

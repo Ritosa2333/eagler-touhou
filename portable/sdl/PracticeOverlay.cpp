@@ -23,8 +23,8 @@ namespace th12host {
 void PracticeOverlay::initialize(Renderer& gpu){
 #if defined(TH12_ENABLE_THPRAC) && TH12_ENABLE_THPRAC
     if(initialized||!runtime_options.thprac)return;
-    host::read_file(host::paths().data_file("unifont.otf"),font,32*1024*1024);
-    if(font.empty())host::read_file(host::paths().data_file("msgothic.ttc"),font,32*1024*1024);
+    host::read_file(host::paths().font_file("unifont.otf"),font,32*1024*1024);
+    if(font.empty())host::read_file(host::paths().font_file("msgothic.ttc"),font,32*1024*1024);
     initialized=th12_practice_ui_init(font.empty()?nullptr:font.data(),int(font.size()),runtime_options.language)==1;
     if(!initialized)return;
     unsigned char* pixels;int width,height;ImGui::GetIO().Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
