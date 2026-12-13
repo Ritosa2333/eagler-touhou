@@ -65,15 +65,15 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
             return 0;
         }
         const int stage=CGame::GVar().m_playStage;
-        Row(144,Text(u8"\u5173\u5361"),stage==6?"Extra":to_string(stage+1),cyan);
-        Row(168,Text(u8"\u5173\u5361\u5e27"),to_string(m_curFrame));
-        Row(192,Text(u8"\u65f6\u95f4"),to_string(m_curFrame/56/60)+":"+
+        Row(162,Text(u8"\u5173\u5361"),stage==6?"Extra":to_string(stage+1),cyan);
+        Row(186,Text(u8"\u5173\u5361\u5e27"),to_string(m_curFrame));
+        Row(210,Text(u8"\u65f6\u95f4"),to_string(m_curFrame/56/60)+":"+
             (m_curFrame/56%60<10?"0":"")+to_string(m_curFrame/56%60));
-        if(timed) Row(216,Text(u8"\u5269\u4f59\u65f6\u95f4"),seconds+"s",timeColor);
+        if(timed) Row(234,Text(u8"\u5269\u4f59\u65f6\u95f4"),seconds+"s",timeColor);
         return 0;
     }
     if(!detailed && !bar.drawn) return 0;
-    const int y=detailed?132:168;
+    const int y=detailed?150:168;
     const int x=detailed?left:448;
     const int width=detailed?right-left:128;
     const int fill=detailed?std::clamp(bar.hp*width/bar.Full(),0,width):bar.drawn;
@@ -105,23 +105,23 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
         }
     }
     if(!detailed) return 0;
-    Print(left,168,"HP",gold);
-    Right(right,168,to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full()),white,false);
+    Print(left,y+36,"HP",gold);
+    Right(right,y+36,to_string(std::max(0,bar.hp))+"/"+to_string(bar.Full()),white,false);
     const bool marisa=m_pBoss && CGame::GVar().m_playStage==3 && !static_cast<CBossStage4*>(m_pBoss)->m_reimu;
     const char* next=marisa?Text(u8"\u4e0b\u6b21\u6d88\u5f39"):Text(u8"\u8f6c\u9636\u6bb5");
-    Row(188,bar.end?next:Text(u8"\u51fb\u7834"),
+    Row(y+56,bar.end?next:Text(u8"\u51fb\u7834"),
         bar.vulnerable?to_string(std::max(0,bar.hp-bar.end)):Text(u8"\u65e0\u654c"),bar.vulnerable?cyan:red);
-    if(timer.frames>=0) Row(208,Text(u8"\u5269\u4f59\u5e27"),prefix+to_string(timer.frames));
+    if(timer.frames>=0) Row(y+76,Text(u8"\u5269\u4f59\u5e27"),prefix+to_string(timer.frames));
     if(marisa) {
         const auto& boss=*static_cast<const CBossStage4*>(m_pBoss);
         const int bits=boss.m_bitsAlive;
-        Row(228,Text(u8"\u50da\u673a"),to_string(bits)+"   DMG 1/"+to_string(bits+1));
+        Row(y+96,Text(u8"\u50da\u673a"),to_string(bits)+"   DMG 1/"+to_string(bits+1));
         // Preserve the four pattern slots across kills; they rotate and can reverse.
         if(!boss.m_bits[0].pat) return 0;
         for(int i=0;i<int(boss.m_bits.size());++i) {
             const auto& bit=boss.m_bits[i];
             const int full=boss.BitHP[i], hp=bit.active?bit.hp:0;
-            const int bx=left+(i%2)*86, by=248+(i/2)*24;
+            const int bx=left+(i%2)*86, by=y+116+(i/2)*24;
             auto* icon=m_pStageRes->m_patternArray.LoadedImage(bit.pat);
             // Draw anchors the lower edge at the original, unscaled sprite height.
             icon->Draw(bx,by+16-icon->m_height,bit.active?1.f:.35f,16.f/icon->m_width);
@@ -134,16 +134,16 @@ int CStage::DrawEnemyInfo(const practice::BossBarData& bar,bool detailed) {
         int crosses=0;
         for(const auto& cross:boss.m_crosses) if(cross.hp>0 && cross.deathFrame<0) ++crosses;
         if(crosses || boss.m_curPhase==14) {
-            Row(228,Text(u8"\u5341\u5b57"),to_string(crosses));
+            Row(y+96,Text(u8"\u5341\u5b57"),to_string(crosses));
             for(int i=0;i<int(boss.m_crosses.size());++i) {
                 const auto& cross=boss.m_crosses[i];
-                TargetBar(left+(i%8)*20,250+(i/8)*7,18,cross.hp,boss.CrossHP,cross.hit);
+                TargetBar(left+(i%8)*20,y+118+(i/8)*7,18,cross.hp,boss.CrossHP,cross.hit);
             }
             return 32;
         }
-        else if(boss.m_clone==2) Row(228,Text(u8"\u5206\u8eab"),Text(u8"\u5171\u4eab\u8840\u91cf"));
-        else if(timer.cycles>=0) Row(228,Text(u8"\u5269\u4f59\u8f6e\u6b21"),to_string(timer.cycles));
-    } else if(timer.cycles>=0) Row(228,Text(u8"\u5269\u4f59\u8f6e\u6b21"),to_string(timer.cycles));
+        else if(boss.m_clone==2) Row(y+96,Text(u8"\u5206\u8eab"),Text(u8"\u5171\u4eab\u8840\u91cf"));
+        else if(timer.cycles>=0) Row(y+96,Text(u8"\u5269\u4f59\u8f6e\u6b21"),to_string(timer.cycles));
+    } else if(timer.cycles>=0) Row(y+96,Text(u8"\u5269\u4f59\u8f6e\u6b21"),to_string(timer.cycles));
     return 0;
 }
 
@@ -152,16 +152,16 @@ void CStage::DrawPracticeInfo() {
     const bool reimu=game.m_playChara==0;
     const char* difficulty[]={"EASY","NORMAL","HARD","LUNATIC","EXTRA"};
     const char* character[]={Text(u8"\u7075\u68a6 A"),Text(u8"\u7075\u68a6 B"),Text(u8"\u9b54\u7406\u6c99 A"),Text(u8"\u9b54\u7406\u6c99 B")};
-    Print(left,56,character[game.PlayStyleIndex()],gold);
-    Right(right,56,difficulty[game.m_playDifficulty],cyan);
-    Rule(76);
-    Native(left,84,0xd6,4);
-    Native(left,104,0xd7,3);
-    Right(right,84,to_string(m_drawHighScore*10));
-    Right(right,104,to_string(m_drawScore*10+m_nContinueUsed),white,false);
-    Rule(124);
+    Print(left,88,character[game.PlayStyleIndex()],gold);
+    Right(right,88,difficulty[game.m_playDifficulty],cyan);
+    Rule(104);
+    Native(left,108,0xd6,4);
+    Native(left,126,0xd7,3);
+    Right(right,108,to_string(m_drawHighScore*10));
+    Right(right,126,to_string(m_drawScore*10+m_nContinueUsed),white,false);
+    Rule(144);
     const int extra=DrawEnemyInfo(GetBossBarData(),true);
-    const int y=extra?256+extra:260, pitch=extra?18:22;
+    const int y=extra?274+extra:278, pitch=extra?17:22;
     Rule(y-8);
     Native(left,y,reimu?0xdc:0xe2,2);
     Right(504,y,to_string(m_nCurLife-1));
@@ -175,8 +175,8 @@ void CStage::DrawPracticeInfo() {
     Right(right,y+3*pitch,to_string(m_dreamScore*10));
     Native(left,y+4*pitch,0xe8,1);
     Right(right,y+4*pitch,to_string(m_curNGraze));
-    const int stats=extra?y+100:388;
-    Rule(extra?stats-8:372);
+    const int stats=extra?y+94:406;
+    Rule(extra?stats-6:390);
     Print(left,stats,"MISS",muted);
     Right(504,stats,to_string(original::Stats().misses));
     Print(520,stats,"BOMB",muted);

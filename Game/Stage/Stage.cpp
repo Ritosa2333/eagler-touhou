@@ -1353,7 +1353,7 @@ int CStage::FinishFrame()
 	m_pLaser->FinishFrame();
 	m_pTextOverlay->Step();
 	m_pFloatingText->Step();
- if(practice::Options().showKeys)practice::RecordKey(5,m_curGameKeyState);
+ if(practice::Options().showKeys)practice::RecordKey(m_curGameKeyState);
  TickLockTimer();TickBossBar();
 	m_pBackground->Step(); // Native end-of-frame scroll, including frame 0.
 	// ReC98 th04_main.asm:403-432: defer snd_se_update until PostPresent (after Draw + swap).
@@ -1948,7 +1948,10 @@ void CStage::DrawStatistics()
    if(turns){const unsigned char turn[]={0xbd,0xbe,0xbb,0xb7,0};CTh5ExtFont::DrawExtString(turn,4,right-64,y,1,tint,tint);}
   }
  }
-	if (mobile::Show(mobile::Information,practice::InGameInfoOpen()) && !original::DemoActive()) {
+	const bool details=mobile::Show(mobile::Information,practice::InGameInfoOpen());
+	if (!original::DemoActive() && !practice::AdvancedOpen() && (details || practice::Options().showKeys))
+		practice::DrawKeys(m_curGameKeyState);
+	if (details && !original::DemoActive()) {
 		DrawPracticeInfo();
 		return;
 	}
