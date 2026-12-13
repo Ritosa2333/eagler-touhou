@@ -45,13 +45,21 @@ target_link_libraries(th15_runtime PUBLIC eagler::netplay_headers PRIVATE eagler
 
 if(EAGLER_BUILD_SDL_HOST)
     file(GLOB_RECURSE host_sources CONFIGURE_DEPENDS "${cpp}/sdl/*.cpp")
-    add_executable(th15-mp desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources})
-    target_compile_definitions(th15-mp PRIVATE TH15_NATIVE_ROOM=1)
-    target_include_directories(th15-mp PRIVATE "${cpp}")
-    target_link_libraries(th15-mp PRIVATE th15_runtime SDL3::SDL3 SDL3_ttf::SDL3_ttf Threads::Threads
+    set(imgui "${CMAKE_CURRENT_SOURCE_DIR}/../../common/third_party/imgui")
+    if(NOT TARGET Freetype::Freetype)
+        find_package(Freetype REQUIRED)
+    endif()
+    add_executable(th15-mp desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources}
+        "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
+        "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
+    target_compile_definitions(th15-mp PRIVATE TH15_NATIVE_ROOM=1 IMGUI_DISABLE_WIN32_FUNCTIONS)
+    target_include_directories(th15-mp PRIVATE "${cpp}" "${imgui}")
+    target_link_libraries(th15-mp PRIVATE th15_runtime SDL3::SDL3 SDL3_ttf::SDL3_ttf Freetype::Freetype Threads::Threads
         eagler::native_peer_transport eagler::session_channel nlohmann_json::nlohmann_json)
     eagler_link_native_gles(th15-mp TH15_GLES)
     eagler_configure_native_compiler(th15-mp)
+    include("../../common/cmake/NativeTouch.cmake")
+    eagler_enable_desktop_touch(th15-mp)
     eagler_configure_native_identity(th15-mp desktop/Main.cpp th15mp)
     eagler_install_native_runtime(th15-mp FONTS)
 endif()

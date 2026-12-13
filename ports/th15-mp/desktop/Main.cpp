@@ -1,11 +1,16 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/SdlReadFile.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #include "Host.hpp"
 #include "../web/cpp/multiplayer/SessionSetup.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -27,9 +32,9 @@ std::string selected_room;
 eagler::io::NativeRuntime runtime;
 
 struct Options {
-    std::string room,replay,frame_times;
+    std::string room,replay,frame_times,touch_config;
     unsigned scale=2;
-    bool uncapped=false;
+    bool uncapped=false,music=true,no_vsync=false;
 };
 
 bool parse(Options& options,int argc,char** argv){
@@ -46,10 +51,17 @@ bool parse(Options& options,int argc,char** argv){
             options.uncapped=true;
             continue;
         }
+        if(option=="--always-hitbox"){th15_always_hitbox(1);continue;}
+        if(option=="--no-music"){options.music=false;continue;}
+        if(option=="--no-vsync"){options.no_vsync=true;continue;}
         if(++i==argc)return false;
         const std::string_view value(argv[i]);
         if(option=="--data-dir"||option=="--content")paths::assets=value;
         else if(option=="--save-dir"||option=="--save")paths::saves=value;
+        else if(option=="--archive")paths::supplied_archive=value;
+#ifdef EAGLER_NATIVE_TOUCH
+        else if(option=="--touch-config")options.touch_config=value;
+#endif
         else if(option=="--music-dir")paths::music=value;
         else if(option=="--language-pack")paths::language=value;
         else if(option=="--font")paths::gothic=value;
@@ -63,7 +75,8 @@ bool parse(Options& options,int argc,char** argv){
     }
     if(paths::unifont.empty())paths::unifont=paths::asset("unifont.otf");
     if(eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                    {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room)})){
+                                    {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room),
+                                     std::filesystem::u8path(paths::supplied_archive), std::filesystem::u8path(options.touch_config)})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -151,9 +164,29 @@ bool write_frames(const Options& options,const std::vector<Sample>& samples){
 
 int run(const Options& options){
     using namespace desktop;
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!options.touch_config.empty()&&!eagler::touch::Configure(options.touch_config.c_str())){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the touch profile");
+        return 1;
+    }
+    eagler::audio::LauncherVolume::BindTouch<th15_set_native_volume>();
+    eagler::touch::SetReplayMode(!options.replay.empty());
+#endif
     th15_render_scale(options.scale);
+    th15_music_enabled(options.music);
     if(!th15_initialize()){
         std::fprintf(stderr,"%s\n",th15_error());
+#ifdef EAGLER_NATIVE_TOUCH
+        eagler::touch::Shutdown();
+#endif
+        return 1;
+    }
+    if((options.no_vsync||options.uncapped)&&
+       eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&
+       !eagler::presentation::ConfigureSwapSynchronization(true)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot turn off VSync: %s",SDL_GetError());
+        shutdown();
+        SDL_Quit();
         return 1;
     }
     th15_loop_start();
@@ -315,8 +348,9 @@ int main(int argc,char** argv){
     std::setvbuf(stdout,nullptr,_IONBF,0);
     Options options;
     if(!parse(options,argc,argv)){
-        std::fputs("th15-mp [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-            "[--language-pack DIR] [--music-dir DIR] [--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
+        std::fputs("th15-mp [--data-dir DIR] [--save-dir DIR] [--archive FILE] [--font TTC] [--font-map FILE] [--unifont FILE] "
+            "[--language-pack DIR] [--music-dir DIR] [--touch-config FILE] [--always-hitbox] [--no-music] [--no-vsync] "
+            "[--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
         return 2;
     }
     try{
