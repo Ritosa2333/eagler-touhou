@@ -1059,7 +1059,12 @@ export class NetPeer {
         // Round3 发现2：TIMING/GATE 此前无入口校验，与 POS/DIGEST(:1040+) 不对称。
         // keys bit0=权威标记；非权威/回环/越席/未来帧包不得改本端 delayFrames，
         // 否则 _rememberControl 会把假值写进换路重放快照(:1293-1299/:1448-1457)。
-        if (!(p.keys & 1) || p.player !== 0 || p.player === this.player || p.player < 0 ||
+        // Round35：p.player 是包内自报，mesh 的 client↔client 链路上任一 peer
+        // 可自封 host(0) 绕过「p.player!==0」。必须同时等于链路对端席位
+        // remotePlayer（本地按 roster 配置，包改不了）——1v1 下 remotePlayer=1-player，
+        // 收端正是 client，恰好等于 0；mesh 下只有 seat0 的链路才配放行。
+        if (!(p.keys & 1) || p.player !== 0 || p.player !== this.remotePlayer ||
+            p.player === this.player || p.player < 0 ||
             (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
             p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             p.frame > MAX_ABS_FRAME) {
@@ -1071,7 +1076,10 @@ export class NetPeer {
       } else if (p.type === MSG.GATE) {
         // 阶段 3J：host 下发共同起跑墙钟帧号（frame 字段），keys bit0=权威。
         // 同上补齐校验：伪造 GATE 会让本端在错误帧起跑，摘要/回滚全错位。
-        if (!(p.keys & 1) || p.player !== 0 || p.player === this.player || p.player < 0 ||
+        // Round35：同 TIMING——p.player 必须同时等于链路对端 remotePlayer，
+        // 防止 client↔client 链路自封 host(0) 注入起跑帧。
+        if (!(p.keys & 1) || p.player !== 0 || p.player !== this.remotePlayer ||
+            p.player === this.player || p.player < 0 ||
             (this.maxPlayers > 0 && p.player >= this.maxPlayers) ||
             p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             p.frame > MAX_ABS_FRAME) {

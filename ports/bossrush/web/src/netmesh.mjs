@@ -167,7 +167,9 @@ export class NetMesh {
       peer.onPos((frame, _who, x, y) => this._emit('pos', frame, remote, x, y));
     }
     if (typeof peer.onGate === 'function') {
-      peer.onGate((startFrame, who, keys) => this._emit('gate', startFrame, who, keys));
+      // Round35：与控制帧校验同构——gate 的 who 必须是实际链路对端席位，
+      // 不信包内自称（消费端 onGate 的 who 不应被伪造 host 席位污染）。
+      peer.onGate((startFrame, _who, keys) => this._emit('gate', startFrame, remote, keys));
     }
     if (typeof peer.onDigest === 'function') {
       // Round16：DIGEST 的 who 同样必须是实际链路对端席位（与 INPUT/POS 重标同构）。

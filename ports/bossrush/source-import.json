@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 117772,
-      "sha256": "470f2d3bd74ad2e562b2b8cfa3d460b0a5e893d7c817819dc181a6c437697b49"
+      "bytes": 118950,
+      "sha256": "d97b72e2f50bf06dd82732b495be5c2b77f99d2a19ca0427f1a2898d62a1ddf3"
     },
     {
       "path": "src/input_buffer.mjs",
@@ -84,18 +84,18 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 97923,
-      "sha256": "93e82574458f9394048c8d1e6a2e71568dc6bfb43dc8b53142e25651f0754777"
+      "bytes": 98466,
+      "sha256": "36c6938febb11c5a0bfa4e81a9b27ed98a2f09a859cf82d0e09a5ad36560ade2"
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 98444,
-      "sha256": "a7421347dbb82c52b6bc31cbb6a62bb88e6f86d3d75a3dfe9a337c8f0045ff0e"
+      "bytes": 99092,
+      "sha256": "5178d89c399de7e1923550347df8bcbe4753b7f4be585e2d2e5aa86da89e2fc5"
     },
     {
       "path": "src/netmesh.mjs",
-      "bytes": 20667,
-      "sha256": "555d7ce0f9eb422cec7fea585e4c9dae35f0bbc8b9184d9ac3e0cec654bcff37"
+      "bytes": 20865,
+      "sha256": "ee83c7a403dd562515b0a6aef8ee4c5a0dfd0c75c71c48ac36247fbcd566b0cd"
     },
     {
       "path": "src/output_queue.mjs",

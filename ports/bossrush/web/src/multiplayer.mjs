@@ -604,6 +604,16 @@ export class BROMultiplayer {
     this.gate.startFrame = null;
     this.gate.blockedFrames = 0;
     this._gateDirty = false;
+    // Round35：暂停同步状态必须随 reset 清零。netcode.resetSession() 已清它的
+    // paused，但 multiplayer.pauseSync 此前跨局残留：暂停中重开新局会一上来就
+    // paused（默认 freezeEngine=false 误导 HUD/诊断，opt-in 开启则直接锁死新局）。
+    if (this.pauseSync) {
+      this.pauseSync.localPaused = false;
+      this.pauseSync.remotePaused = false;
+      this.pauseSync.lastLocalFrame = 0;
+      this.pauseSync.lastRemotePauseFrame = 0;
+      this.pauseSync.frozenFrames = 0;
+    }
     this._disarmWatchdog();
     this._stopWatchdogPump();
     // rematch 复用同一条 NetPeer/DC（startRematch 刻意不重建链路），但 BRO_net_reset

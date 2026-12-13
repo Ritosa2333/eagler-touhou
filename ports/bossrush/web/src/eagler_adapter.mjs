@@ -1056,6 +1056,14 @@ export class EaglerRuntimeAdapter {
       this.multi = null;
       this.multiStarted = false;
       this.matchArmed = false;
+      // Round35：Round12 的 return-room 退役只 null 掉引用 + disconnect multi，
+      // 但 multi.disconnect→net.close() 不碰信令 WS。facade.close()（唯一置
+      // manualClose 并 ws.close() 的入口）全仓无调用点 → 旧 run 的 signalClients
+      // 恒 >0，relay maybeDeleteRun 永不回收；旧 facade 的监听仍活、迟到信令
+      // 会经 multi.on('error') 误发新会话。关闭前先关 socket。
+      if (this._relaySignal && typeof this._relaySignal.close === 'function') {
+        try { this._relaySignal.close(); } catch (_) { /* 门面已失效不影响清理 */ }
+      }
       this._relaySignal = null;
       this._netStartRequested = false;
       this._rtcReadyWired = false;
@@ -1168,6 +1176,12 @@ export class EaglerRuntimeAdapter {
     const np = this.netplay || {};
     try {
       if (typeof multi.reset === 'function') multi.reset();
+      // Round35：reset() 无条件 _stopWatchdogPump()，而 pump 的唯一武装点在
+      // startNet()（首局路径），startRematch 走独立路径不复走它。不补武装则
+      // 再战后确认输入看门狗的 1s 墙钟泵永久消失——后台标签页 rAF 停摆时
+      // stepGame 不再 _observeWatchdog，远端掉线将永不判负、玩家卡死。
+      // 幂等：_armWatchdogPump 内部先 _stopWatchdogPump 再挂定时器。
+      if (typeof multi._armWatchdogPump === 'function') multi._armWatchdogPump();
       this.multiStarted = false;
       this.matchArmed = false;
       this._resetBossClearState();
