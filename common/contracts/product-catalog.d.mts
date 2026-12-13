@@ -749,8 +749,8 @@ export declare const PRODUCT_GAMES: Readonly<{
     }>;
     th12: Readonly<{
         readonly archiveFormat: "THA1-short";
-        testOnly: true;
         number: "12";
+        renderScales: readonly [1, 2];
         title: "東方星蓮船";
         subtitle: "Undefined Fantastic Object";
         cardArtwork: "th12-card.webp";
@@ -768,6 +768,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         package: Readonly<{
             dataFileId: "game-data";
             dataTarget: "/th12.data";
+            nativeArchive: Readonly<{path: string; bytes: number; sha256: string}>;
             musicSourceDirectories: Readonly<{
                 ogg: "music";
             }>;
@@ -950,6 +951,7 @@ export declare const PRODUCT_GAMES: Readonly<{
     }>;
     th15: Readonly<{
         number: "15";
+        renderScales: readonly [2, 1];
         title: "東方紺珠伝";
         subtitle: "Legacy of Lunatic Kingdom";
         cardArtwork: "th15-card.webp";

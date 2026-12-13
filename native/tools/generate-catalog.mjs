@@ -41,7 +41,7 @@ const games=available.filter(id=>!isMultiplayerProductId(id)).map(id=>{
   const features=Object.keys(game.features).filter(feature=>published.features?.[feature]??game.features[feature]);
   const nativeLaunch=launchProfiles(id);
   const music=[];
-  const {path,bytes,sha256}=published.gameData;
+  const {path,bytes,sha256}=game.package.nativeArchive??published.gameData;
   const data={name:path.split('/').at(-1),bytes,sha256};
   if (published.music?.ogg?.files?.length) {
     music.push('ogg-stream','ogg-full');

@@ -659,6 +659,9 @@ export const PRODUCT_GAMES = Object.freeze({
         dataProvider: "retail-memory",
         runtimeResourceTransport: "resources",
         package: Object.freeze({dataFileId: "game-data", dataTarget: "/th12.data",
+            // The native reader consumes the retail THA1 archive, not the prepared Web container.
+            nativeArchive: Object.freeze({path: "th12.dat", bytes: 31320247,
+                sha256: "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72"}),
             musicSourceDirectories: Object.freeze({ogg: "music"}), musicMounts: Object.freeze({ogg: "/music"})}),
         musicCapabilities: Object.freeze({midi: false}),
         musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection"}),
