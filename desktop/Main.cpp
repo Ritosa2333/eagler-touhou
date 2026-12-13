@@ -7,6 +7,7 @@
 #include <SDL3/SDL_main.h>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
 #ifdef __ANDROID__
 #include "TouchHost.hpp"
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
@@ -137,9 +138,12 @@ int run(const Options& options) {
     initialize_android_touch(th15_set_native_volume);
 #endif
     if (!options.touch_config.empty() && !eagler::touch::Configure(options.touch_config.c_str())) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the Android touch profile");
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the touch profile");
         return 1;
     }
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<th15_set_native_volume>();
+#endif
     eagler::touch::SetReplayMode(benchmark);
 #endif
     th15_render_scale(options.scale);
@@ -315,7 +319,7 @@ int main(int argc, char** argv) {
     Options options;
     if (!parse(options, argc, argv)) {
         std::fputs("th15 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-                   "[--language-pack DIR] [--music-dir DIR] [--no-thprac] [--thprac-locale chs|en|ja] [--always-hitbox] "
+                   "[--language-pack DIR] [--music-dir DIR] [--touch-config FILE] [--no-thprac] [--thprac-locale chs|en|ja] [--always-hitbox] "
                    "[--render-scale 1|2] [--no-vsync] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
         return 2;
     }
