@@ -6,6 +6,7 @@ namespace th5w{
 // TH04 Stage 1 Boss: Orange (ported from ReC98 th04_main.asm orange_*)
 class CBossStage1 : public CBoss
 {
+	friend class CStage;
 protected:
 	int m_lastMode;
 	unsigned char m_bossAngle;

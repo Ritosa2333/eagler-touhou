@@ -1,5 +1,5 @@
 #pragma once
-#include "Boss.h"
+#include "BossStage2.h"
 #include <array>
 #include <vector>
 
@@ -27,13 +27,9 @@ class CBossStage4 : public CBoss
 		int vx = 0, vy = 0, angle = 0, spin = 0, remainingSpin = 0, radius = 0;
 		bool active = false;
 	};
-	struct SmallExplosion {
-		float x = 0, y = 0;
-		int type = 0, age = 32;
-	};
 	std::array<Bit, 4> m_bits{};
 	std::array<Orb, 32> m_orbs{};
-	std::array<SmallExplosion, 2> m_smallExplosions{};
+	th04boss::Explosions m_smallExplosions;
 	C2DImage* m_backdropIndexZero = nullptr;
 	std::vector<unsigned char> m_backdropIndices;
 	bool m_reimu = false;
@@ -78,7 +74,6 @@ class CBossStage4 : public CBoss
 	void LoadBackdropIndexZero();
 	void ScoreBonus(int units);
 	void ExplodeSmall(int type);
-	void DrawSmallExplosions();
 	void ReimuNextPhase(int endHP, int explosion, bool defeated);
 	void BeginDefeat(bool defeated);
 	void StepDefeat();

@@ -399,8 +399,8 @@ void CChara::Step()
 				m_deltaY=-2.0f*16.0f;
 				if (m_pStage->m_nCurLife<=1 && !practice::Enabled(practice::InfiniteLives))
 				{
-					m_pStage->EnableContinueScreen();
 					DisableDraw();
+					m_pStage->EnableContinueScreen();
 				}
 				else
 				{

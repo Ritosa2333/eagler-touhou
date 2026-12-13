@@ -129,6 +129,7 @@ public:
 	void Initialize();
 	unsigned char TemplateAngle() const;
 	void SetTemplateAngle(unsigned char angle);
+	void SetSpecialTurnsMax(unsigned char turns) { m_globalSpecialTurnsMax=turns; }
 	unsigned char TemplateSpawnType() const;
 	void SetTemplateSpawnType(unsigned char spawnType);
 	ENEMY_SHOOT_INFO& SharedTemplate() { return m_sharedTemplate; }

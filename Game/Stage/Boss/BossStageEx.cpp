@@ -4,10 +4,8 @@
 #include "BossStageEx.h"
 #include "../Stage.h"
 #include "../../Game.h"
-#include "../../MusicRoom/MusicTracks.h"
 #include "../../Practice/Practice.h"
 #include <algorithm>
-#include <cstring>
 
 namespace th5w {
 namespace {
@@ -142,10 +140,7 @@ void CBossStageEx::StartGengetsu()
 	m_pStage->m_curScrFade=100;
 	LoadBackdrop(true);
 	m_pStage->m_pStageRes->LoadBossFaces(2);
-	// ReC98 th04/main/boss/boss.cpp:268-309: ST06C is started by dialogue \m,ST06C; only show title.
-	char title[100];
-	std::strcpy(title,MusicTracks[17].title);
-	m_pStage->m_pTextOverlay->SetMode(TEXT_OVERLAY_DRAW_STAGE_NAME_BGM_NAME,nullptr,title);
+	m_pStage->m_pTextOverlay->ShowGengetsuTitle();
 }
 
 bool CBossStageEx::AdvanceDamage()
@@ -189,7 +184,10 @@ void CBossStageEx::Shoot(int type,int count,int angle,int speed,int pat,int clou
 	shot.shootAngle=angle&255;
 	shot.bulletSpeed=speed;
 	shot.bulletImg=pat;
-	if (!pat) shot.pelletPatnum=m_pStage->m_pEnemyBullet->TemplatePatnum();
+	// MAIN:17939-17944 chooses the spawn type but always writes the blue
+	// ball pattern, even for pellets and after a suppressed volley.
+	if (!pat) shot.pelletPatnum=(!m_gengetsu && m_curPhase==4)
+		? BlueBall : m_pStage->m_pEnemyBullet->TemplatePatnum();
 	shot.bulletBornType=cloud;
 	shot.bulletMoveType=motion;
 	shot.specialMoveVar=turns;
@@ -464,6 +462,7 @@ void CBossStageEx::StepMugetsu()
 			m_pStage->m_bPlaySound[3]=true;
 		} else if (state==3) {
 			AddExplodeEffect(Horizontal,m_curX,m_curY);
+			m_curMode=-1; // MAIN:17968, loc_185D7
 			++m_curPhase; m_curPhaseFrame=0; m_curImage=129;
 		}
 		break;
@@ -529,6 +528,10 @@ void CBossStageEx::GengetsuPattern()
 			m_angle=(m_angle+7)&255;
 			se(9);
 		}
+	} else if (m_curPhase==3 && fire) {
+		// MAIN:28289,28362. Both patterns set the shared limit on pose 2,
+		// before firing. Crosses from the preceding volley still read it.
+		m_pStage->m_pEnemyBullet->SetSpecialTurnsMax(m_curMode ? 1 : 4);
 	} else if (m_curPhase==3 && firing) {
 		if (!m_curMode && (sf&1)) {
 			const int speed=42+Rand(63);
@@ -769,7 +772,11 @@ void CBossStageEx::StepGengetsu()
 		}
 		if (practice::AllowTimeout(f>=1500)) EndPhase(0,Vertical);
 		else if (AdvanceDamage()) { ScoreBonus(100); EndPhase(0,Vertical); }
-		if (m_curPhase==8) m_clusterOffset=16;
+		if (m_curPhase==8) {
+			m_curMode=-1; // MAIN:29402-29406, loc_205ED
+			m_targetX=px(192);
+			m_clusterOffset=16;
+		}
 		break;
 	case 8:
 		GengetsuFinal();

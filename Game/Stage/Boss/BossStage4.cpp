@@ -110,13 +110,16 @@ void CBossStage4::Fire(ENEMY_SHOOT_INFO shot, bool tune, bool adjustSpeed, bool 
 void CBossStage4::Gather(float x, float y, int color, int points)
 {
 	const auto* p = m_pStage->m_pStageRes->m_palette + color * 3;
-	m_pStage->m_pGatherEffect->AddEffect(x, y, Sp(256), -2, p[0]/255.f, p[1]/255.f, p[2]/255.f, points);
+	// MAIN:8511 initializes +2. Reimu (26261-26277) retains it,
+	// whereas Marisa (14775,15293) explicitly reverses the direction.
+	m_pStage->m_pGatherEffect->AddEffect(x, y, Sp(256), m_reimu ? 2 : -2, p[0]/255.f, p[1]/255.f, p[2]/255.f, points);
 }
 
 void CBossStage4::ShrinkingCircle(float x, float y)
 {
-	const auto* p = m_pStage->m_pStageRes->m_palette + 15 * 3;
-	m_pStage->m_pCircle->AddCircle(x, y, p[0]/255.f, p[1]/255.f, p[2]/255.f, false);
+	// MAIN:14804,26295. Neither spawn changes circles_color. In
+	// particular Marisa must preserve the blue rings of Reimu's bomb.
+	m_pStage->m_pCircle->AddCircle(x, y, false);
 }
 
 // Reimu (reimu_1E917..reimu_update). The attack subroutines run before
@@ -129,6 +132,7 @@ int CBossStage4::ReimuCharge()
 		m_curImage = 129;
 		m_pStage->m_bPlaySound[8] = true;
 		Gather(m_shotX, m_shotY, 9, 16);
+		m_pStage->m_pCircle->SetPaletteColor(15); // MAIN:26271, before the ring spawns.
 		break;
 	case 16: case 18: Gather(m_shotX, m_shotY, 8, 16); break;
 	case 22: case 26: case 30: case 34: case 38: case 42:
@@ -216,6 +220,7 @@ void CBossStage4::ReimuAttack()
 {
 	const int f = m_curPhaseFrame;
 	const int phase = m_curPhase, mode = m_curMode;
+	auto& bullets = *m_pStage->m_pEnemyBullet;
 	if (mode == Rest) {
 		if (phase == 4) {
 			++m_nModeChange;
@@ -254,12 +259,19 @@ void CBossStage4::ReimuAttack()
 	const auto randomX = [this] { return m_curX - Sp(32) + original::Random() % Sp(64); };
 	const auto randomY = [this] { return m_curY - Sp(32) + original::Random() % Sp(64); };
 	if (phase == 11) { // reimu_1F17C: eight rotating pellet stacks at a random origin.
-		if (f == 32) m_curImage = 136;
+		if (f == 32) {
+			m_curImage = 136;
+			// MAIN:27076-27104 selects the blue ball before switching
+			// to the pellet pool. The pool switch retains its patnum.
+			bullets.SharedTemplate().bulletImg = BlueBall;
+		}
 		if (f >= 32 && f % 16 == 0) {
 			const float sx = randomX(), sy = randomY();
 			original::Random(); // The first template angle is overwritten before firing.
 			const int a = original::Random() & 255;
 			for (int i = 0; i < 8; ++i) Fire(Shot(sx, sy, Pellet, 24, EST06_MULTI, a + i * 32, 4, 10));
+			// MAIN:27114-27124 increments the template after the last stack too.
+			bullets.SetTemplateAngle(Byte(a + 8 * 32));
 			sound(3);
 		}
 		return;
@@ -307,6 +319,7 @@ void CBossStage4::ReimuAttack()
 			} else {
 				const int a = original::Random() & 255;
 				for (int i = 0; i < 12; ++i) Fire(Shot(sx, sy, Pellet, 24, EST06_MULTI, a + i * 21, 4, 8));
+				bullets.SetTemplateAngle(Byte(a + 12 * 21)); // MAIN:26839-26847
 			}
 			sound(3);
 		}
@@ -327,8 +340,12 @@ void CBossStage4::ReimuAttack()
 		} else if (phase == 6) { // reimu_1F04E
 			if (charge == 2) {
 				m_angle = int(player.AngleToChara(m_curX, m_curY, true));
+				bullets.SetTemplateAngle(Byte(m_angle)); // MAIN:26956, two frames before firing.
 				m_preparedShot = Shot(x, y, Pellet, 54, EST13_RANDOM_BASE_SPEED_32, m_angle, 3);
-				m_pStage->m_pEnemyBullet->TuneEnemyShootInfo(&m_preparedShot);
+				// MAIN:26946-26959 only changes spawn_type. Tuning copies
+				// the whole template, so preserve the preceding patnum first.
+				m_preparedShot.pelletPatnum = bullets.TemplatePatnum();
+				bullets.TuneEnemyShootInfo(&m_preparedShot);
 			} else if (f < 96 && f % 2 == 0) {
 				m_preparedShot.shootOrigX = x;
 				m_preparedShot.shootOrigY = y;
@@ -343,9 +360,13 @@ void CBossStage4::ReimuAttack()
 			}
 			end = 129;
 		} else { // reimu_1F2F3: five aimed amulet stacks.
+			if (charge == 2) bullets.SetTemplateAngle(0); // MAIN:27233
 			if (charge == 1 && f % 32 == 16) {
+				// MAIN:27232,27251. BSM_NONE still uses the special fixed-speed
+				// emitter, bypassing the ordinary spawn deceleration.
 				for (int i = 0; i < 5; ++i)
-					Fire(Shot(x, y, BlueBall, m_speed, EST07_MULTI_TO_CHARA, 32 - i * 16, StackCounts[m_rank], 12, CloudForward), false, false);
+					Fire(Shot(x, y, BlueBall, m_speed, EST07_MULTI_TO_CHARA, 32 - i * 16, StackCounts[m_rank], 12, CloudForward), false, false, true);
+				bullets.SetTemplateAngle(Byte(32 - 5 * 16)); // MAIN:27251-27259
 				sound(15);
 			}
 			end = 128;
@@ -354,6 +375,7 @@ void CBossStage4::ReimuAttack()
 	case 8: // reimu_1F22A: pairs of opposed blue spreads.
 		if (charge == 2) {
 			m_angle = -64;
+			bullets.SetTemplateAngle(Byte(m_angle)); // MAIN:27149
 			m_pattern8Angle = m_pattern8Angle == 120 ? -120 : 120;
 		} else if (f % 4 == 0) {
 			const int speed = 16 + (original::Random() & 31);
@@ -936,23 +958,9 @@ void CBossStage4::ScoreBonus(int units)
 
 void CBossStage4::ExplodeSmall(int type)
 {
-	auto& explosion = m_smallExplosions[m_smallExplosions[0].age >= 32 ? 0 : 1];
-	explosion = {m_curX, m_curY, type, 0};
+	// MAIN:4162,9992 calls the same small ring renderer as stages 2/3/5.
+	m_smallExplosions.AddSmall(type, m_curX, m_curY);
 	m_pStage->m_bPlaySound[15] = true;
-}
-
-void CBossStage4::DrawSmallExplosions()
-{
-	for (const auto& e : m_smallExplosions) {
-		if (e.age >= 32) continue;
-		const int rx = 8 + Sp(e.type == Horizontal ? 13 : e.type == Vertical ? 7 : 11) * e.age;
-		const int ry = 8 + Sp(e.type == Horizontal ? 7 : e.type == Vertical ? 13 : 11) * e.age;
-		const int offset = e.type == NW_SE ? 32 : e.type == SW_NE ? -32 : 0;
-		for (int a = 0; a < 256; a += 4) {
-			const float x = e.x + original::math::X(a, rx), y = e.y + original::math::Y(a + offset, ry);
-			if (x > Sp(-8) && x < Sp(392) && y > Sp(-8) && y < Sp(376)) DrawPattern(68, x, y);
-		}
-	}
 }
 
 void CBossStage4::BeginDefeat(bool defeated)
@@ -1002,7 +1010,7 @@ void CBossStage4::Step()
 	m_bHitThisFrame = false;
 	m_HPLostThisFrame = 0;
 	StepExplodeEffect();
-	for (auto& e : m_smallExplosions) if (e.age < 32) ++e.age;
+	m_smallExplosions.Step();
 	const int large = m_reimu ? 12 : 3;
 	if (m_curPhase > large) {
 		m_pStage->m_bHomingEnemyExist = false;
@@ -1070,29 +1078,33 @@ void CBossStage4::DrawPattern(int pat, float x, float y, bool hit)
 
 void CBossStage4::DrawBoss()
 {
+	// MAIN:4116-4122,9919-9941. Apply SAR 4 before placement, including
+	// the previous position used by Reimu's afterimage.
+	const auto snap = [](float v) { return float(Sp(int(v) >> 4)); };
 	if (m_curPhase < BigExplosion) {
 		auto& res = *m_pStage->m_pStageRes;
 		const int frame = m_pStage->GetCurFrameCount();
 		if (m_afterimage) {
 			// ReC98 th04_main.asm:9917-9933: super_put_1plane(PLANE_PUT | GC_BI) sets B+I bitplanes (0x09).
 			if (auto* image = res.m_patternArray.LoadedImage(m_curImage))
-				res.DrawStageObjectImagePlaneOR(image, m_lastX, m_lastY, 0x09,
+				res.DrawStageObjectImagePlaneOR(image, snap(m_lastX), snap(m_lastY), 0x09,
 					m_backdropIndices.empty() ? nullptr : m_backdropIndices.data());
 		}
 		const int pat = m_reimu && m_curImage == 136 ? 136 + (frame & 15) / 4 : m_curImage;
-		DrawPattern(pat, m_curX, m_curY, m_bHitThisFrame);
+		DrawPattern(pat, snap(m_curX), snap(m_curY), m_bHitThisFrame);
+		// MAIN:4063-4091,9869-9888. Clip orbs/bits before shifting.
 		if (m_reimu) {
 			for (int i = 0; i < int(m_orbs.size()); ++i) {
 				const auto& orb = m_orbs[i];
-				if (orb.active && orb.y > Sp(-16)) DrawPattern(m_orbBase + ((frame + i) & 7) / 2, orb.x, orb.y);
+				if (orb.active && orb.y > Sp(-16)) DrawPattern(m_orbBase + ((frame + i) & 7) / 2, snap(orb.x), snap(orb.y));
 			}
 		} else {
 			const auto* c = res.m_palette + 9 * 3;
 			const Bit *first = nullptr, *previous = nullptr;
 			// ReC98 th04_main.asm:4007-4055,15128-15144: arithmetic right-shift by 4 to integer pixels before grcg_line.
-			const auto snap = [](float v) { return float((int(v) >> 4) * 16); };
 			const auto connect = [&](const Bit& a, const Bit& b) {
-				res.DrawLine(snap(a.x), snap(a.y), snap(b.x), snap(b.y), c[0]/255.f, c[1]/255.f, c[2]/255.f, 1);
+				res.DrawGrcgLine(int(a.x) >> 4, int(a.y) >> 4,
+				                 int(b.x) >> 4, int(b.y) >> 4, c);
 			};
 			for (const auto& bit : m_bits) {
 				if (!bit.active) continue;
@@ -1103,20 +1115,20 @@ void CBossStage4::DrawBoss()
 			if (m_bitsAlive >= 3) connect(*previous, *first);
 			for (const auto& bit : m_bits) {
 				if (bit.x <= Sp(-16) || bit.x >= Sp(384) || bit.y <= Sp(-16) || bit.y >= Sp(368)) continue;
-				if (bit.active) DrawPattern(bit.pat, bit.x, bit.y, bit.hit);
+				if (bit.active) DrawPattern(bit.pat, snap(bit.x), snap(bit.y), bit.hit);
 				// ReC98 th04_main.asm:4063-4091,15083-15099: lethal-hit frame still flashes white on kill cel 4.
-				else if (bit.killAge >= 0) DrawPattern(4 + bit.killAge / 4, bit.x, bit.y, bit.hit);
+				else if (bit.killAge >= 0) DrawPattern(4 + bit.killAge / 4, snap(bit.x), snap(bit.y), bit.hit);
 			}
 		}
 	} else if (m_curPhase == BigExplosion) {
 		// ReC98 th04_main.asm:4116-4163,9974-9993: super_large_put scales 32x32 kill cel 2x to 64x64.
 		auto& res = *m_pStage->m_pStageRes;
 		if (auto* image = res.m_patternArray.LoadedImage(m_curImage))
-			image->Draw(m_curX / 16.f - 32.f + m_pStage->m_playAreaUpperLeftX,
-			            m_curY / 16.f - 32.f + m_pStage->m_playAreaUpperLeftY + image->m_height,
+			image->Draw(snap(m_curX) / 16.f - 32.f + m_pStage->m_playAreaUpperLeftX,
+			            snap(m_curY) / 16.f - 32.f + m_pStage->m_playAreaUpperLeftY + image->m_height,
 			            1.0f, 2.0f, true);
 	}
-	DrawSmallExplosions();
+	m_smallExplosions.Draw(*m_pStage->m_pStageRes);
 }
 
 void CBossStage4::LoadBackdropIndexZero()

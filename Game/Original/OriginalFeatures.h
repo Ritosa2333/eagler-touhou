@@ -23,8 +23,9 @@ struct Verdict {
 };
 RunStats& Stats();Verdict Evaluate(const RunStats&);
 // One simulation tick may consume two native VSync intervals in Slow mode.
+void SampleDisplayTime(double elapsedMs);
 void BeginTimingFrame();void BulletSlowdown(int bullets,int frame,int difficulty,int playperf);void RequestSlowdown(int factor=2);int FrameDelay();
-void BeginRun();void Frame(bool stageScrolling,int score);void PausedFrame();void RenderTiming(bool slow);bool TramBlinkVisible();void EndStage(int stage,int score,bool clear,bool allMissed=false);
+void BeginRun();void Frame(bool stageScrolling,int score);void PausedFrame();void RenderTiming(bool slow);bool TramBlinkVisible(int stageFrame=-1);void EndStage(int stage,int score,bool clear,bool allMissed=false);
 void ItemSpawned();void ItemCollected(bool point,bool maxPoint);void EnemyGone(bool killed);void Miss();void Bomb();
 struct DemoState {
  bool active,extraPart2;int number,index,frames;uint32_t seed;unsigned char ring[256],ringIndex,itemDropIndex,bulletTemplateAngle;std::vector<unsigned char> data;
@@ -46,6 +47,7 @@ struct TraceStart {
  int residentTurbo=-1;
  std::map<std::string,int> carried; // Only fields actually present; v1 keeps native defaults.
  std::vector<TraceInput> inputs;
+ std::vector<uint32_t> displayScans; // Optional offline PC-98 display clock.
 };
 TraceStart& Trace();
 void LoadTrace(const char* path,int segment,int playperf=-1,int turbo=-1);

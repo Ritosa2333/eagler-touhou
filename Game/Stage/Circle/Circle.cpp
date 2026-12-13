@@ -22,7 +22,7 @@ CCircle::~CCircle(void)
 void CCircle::Initialize()
 {
 	memset(m_circle,0,sizeof(m_circle));
-	memset(m_color,0,sizeof(m_color));
+	SetPaletteColor(13); // MAIN:8479, shared until a bomb or boss overwrites it.
 }
 
 void CCircle::SetPaletteColor(int index)
@@ -99,8 +99,10 @@ void CCircle::DrawRing(float x,float y,float radius,float r,float g,float b)
 		glVertex2f(sx+1,sy-1); glVertex2f(sx+1,sy);
 	};
 	const auto four=[&](int a,int c) {
-		dot(cx-a,cy-c); dot(cx+a,cy-c);
-		dot(cx-a,cy+c); dot(cx+a,cy+c);
+		// master.lib/grcg_circle.asm:167-172,227-229. The upper
+		// pair includes ClipYH, the lower and center rows use JAE.
+		if (c) { dot(cx-a,cy-c); dot(cx+a,cy-c); }
+		if (cy+c<367) { dot(cx-a,cy+c); dot(cx+a,cy+c); }
 	};
 	do {
 		four(dx,dy);

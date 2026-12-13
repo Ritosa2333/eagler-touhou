@@ -47,6 +47,7 @@ public:
 	void Draw();
 	// Separate PC-98 graphics and TRAM layers for Stage's palette fade pass.
 	void DrawGraphics();
+	void DrawBoxBackground(int cel) const;
 	void DrawText();
 	int ShakeOffsetY() const;
 	void Run();

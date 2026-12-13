@@ -147,6 +147,9 @@ void CBossStage3::StepApproach()
 	m_curPhaseFrame += 2; // One explicit increment plus the invincible hit test.
 	GetDmgOffAndCrashChara();
 	if (m_pStage->GetCurFrameCount() >= EntranceStageFrame) {
+		// MAIN:6425-26 copies the current background function at bomb
+		// start. 24228 changes the source, not that active copy.
+		m_bombUsesTiles = m_pStage->m_bInCharaBomb;
 		m_curPhase = 2;
 		m_curPhaseFrame = 0;
 		m_velY = 8;
@@ -403,7 +406,9 @@ void CBossStage3::Step()
 	SnapshotBackground();
 	m_lastX = m_curX;
 	m_lastY = m_curY;
-	m_bHitThisFrame = false;
+	// elly_fg_render reads the last hit (MAIN:8392-8410). Phase 4
+	// advances the explosions without another hit test (24488-24516).
+	if (m_curPhase != 4) m_bHitThisFrame = false;
 	m_explosions.Step();
 	StepScythe();
 	switch (m_curPhase) {
@@ -433,7 +438,6 @@ void CBossStage3::Step()
 			m_pStage->m_bPlaySound[15] = true;
 			m_pStage->m_bPlaySound[12] = true;
 			m_pStage->m_pChara->m_invulnerableTimeLeft = 255;
-			m_pStage->m_curScrFade = 150;
 			if (m_bSuccessDefeat) {
 				m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 				AddDefeatScoreAndPopupNumbers(40);
@@ -442,9 +446,7 @@ void CBossStage3::Step()
 		break;
 	case 0xfe: {
 		original::RequestSlowdown(2);
-		const int toneFrame = ++m_curPhaseFrame + 1;
-		m_pStage->m_curScrFade = toneFrame < 8 && (toneFrame & 1) ? 150 :
-			(toneFrame >= 8 && toneFrame < 16 ? 196 - toneFrame * 6 : 100);
+		++m_curPhaseFrame;
 		if (m_curPhaseFrame % 8 == 0 && ++m_curImage == 12) {
 			m_curPhase = 0xff;
 			m_curPhaseFrame = 0;
@@ -471,17 +473,19 @@ void CBossStage3::Step()
 void CBossStage3::DrawBoss()
 {
 	auto& res = *m_pStage->m_pStageRes;
+	// MAIN:8383-8389,8435-8441. Shift only after the subpixel clip test.
+	const auto pixel = [](float v) { return float((int(v) >> 4) * P); };
 	if (m_curPhase == 0xfe) {
 		// ReC98 th04_main.asm:8415-8422: super_large_put scales 32x32 PAT_ENEMY_KILL to 64x64 at boss anchor.
 		if (auto* image = res.m_patternArray.LoadedImage(m_curImage))
-			image->Draw(m_curX / P - 32 + m_pStage->m_playAreaUpperLeftX,
-			            m_curY / P - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
+			image->Draw(pixel(m_curX) / P - 32 + m_pStage->m_playAreaUpperLeftX,
+			            pixel(m_curY) / P - 32 + m_pStage->m_playAreaUpperLeftY + image->m_height,
 			            1.0f, 2.0f, true);
 	} else {
-		th04boss::DrawPattern(res, m_curImage, m_curX, m_curY, m_bHitThisFrame);
+		th04boss::DrawPattern(res, m_curImage, pixel(m_curX), pixel(m_curY), m_bHitThisFrame);
 		if (m_scythe.visible && m_scythe.x >= 0 && m_scythe.x < 384 * P && m_scythe.y >= 0 && m_scythe.y < 368 * P) {
 			const int pat = 142 + (m_pStage->GetCurFrameCount() % 8) / 2;
-			th04boss::DrawPattern(res, pat, m_scythe.x, m_scythe.y, false);
+			th04boss::DrawPattern(res, pat, pixel(m_scythe.x), pixel(m_scythe.y), false);
 		}
 	}
 	m_explosions.Draw(res);
@@ -493,7 +497,9 @@ void CBossStage3::DrawSpecialBullet()
 
 void CBossStage3::DrawBackground()
 {
-	if (m_backgroundPhase <= 1 || m_backgroundPhase >= 0xfe) {
+	if (m_backgroundPhase <= 1 || m_backgroundPhase >= 0xfe ||
+	    (m_backgroundPhase == 2 && m_bombUsesTiles && m_pStage->m_bInCharaBomb &&
+	     m_pStage->m_pChara->BombOpening())) {
 		m_pStage->m_pBackground->Draw();
 		return;
 	}

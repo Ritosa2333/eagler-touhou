@@ -85,6 +85,7 @@ public:
 	void Initialize();
 	void InitTranslation();
 	void AppendStagePatterns(const char* name);
+	void RefreshPatternColors();
 	void ClearStagePatterns();
 	void ReleaseDialoguePatterns();
 	void ClearStageSprites();
@@ -110,6 +111,15 @@ private:
 	int m_baseMpnTileCount=0;
 	std::unordered_map<unsigned short,int> m_customMapTiles;
 	std::vector<C2DImage*> m_dialoguePatterns;
+	// Preserve the original BFNT indices. 0xff denotes a transparent pixel.
+	struct PatternColors {
+		std::vector<unsigned char> indices;
+		unsigned used = 0;
+	};
+	std::array<PatternColors,256> m_patternColors;
+	PatternColors m_duelBackdrop;
+	std::array<unsigned char,48> m_patternPalette{};
+	bool m_patternsChanged = true;
 	unsigned char m_emptyBB[2048]{};
 	unsigned char m_emptySTD[8]{};
 	unsigned char m_safeScrollSpeeds[256]{};
@@ -135,6 +145,7 @@ public:
 	void DrawCircle(float gameCoordX,float gameCoordY,float radius,
 					float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawWarningColumn(int x,int top,const unsigned char* rgb);
+	void DrawGrcgLine(int x0, int y0, int x1, int y1, const unsigned char* rgb);
 	void DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
 				  float colorR,float colorG,float colorB,float width);
 	void DrawRectangle(float gameCoordX,float gameCoordY,float width,float height,

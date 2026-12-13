@@ -294,13 +294,12 @@ int CDialogue::ShakeOffsetY() const
 	return (m_shakeFrames&1) ? 4 : -4;
 }
 
-void CDialogue::DrawGraphics()
+void CDialogue::DrawBoxBackground(int cel) const
 {
-	if (!m_bRunning || m_refreshFrames) return;
 	const int dx=m_pStage->m_playAreaUpperLeftX-32;
 	const int dy=m_pStage->m_playAreaUpperLeftY-16;
 	const auto* blue=m_pStage->m_pStageRes->m_palette+3;
-	const auto* tile=BOX_TILES[std::min(2,m_dialogBGFadeTimer/12)];
+	const auto* tile=BOX_TILES[std::clamp(cel,0,2)];
 	for (int side=0;side<2;side++) {
 		const int x=BOX_X[side]+dx,y=BOX_Y[side]+dy;
 		for (int row=0;row<48;row++) {
@@ -314,6 +313,14 @@ void CDialogue::DrawGraphics()
 			}
 		}
 	}
+}
+
+void CDialogue::DrawGraphics()
+{
+	if (!m_bRunning || m_refreshFrames) return;
+	const int dx=m_pStage->m_playAreaUpperLeftX-32;
+	const int dy=m_pStage->m_playAreaUpperLeftY-16;
+	DrawBoxBackground(m_dialogBGFadeTimer/12);
 	// Draw faces and \b blits in exact script order; skip earlier \b blits
 	// whose bounding box lies inside a later \= portrait rect restore.
 	for (const auto& op:m_layerOps) {

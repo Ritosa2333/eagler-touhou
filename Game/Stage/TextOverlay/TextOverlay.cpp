@@ -2,7 +2,6 @@
 #include "../Summary/Summary.h"
 #include "../../Original/OriginalFeatures.h"
 #include "../Stage.h"
-#include "../FloatingText/FloatingText.h"
 #include "../../../gameLib/Graphic/Th5ExtFont.h"
 #include "../../../gameLib/Graphic/PC98Font.h"
 #include "../../Game.h"
@@ -42,11 +41,6 @@ constexpr const char* BGM_TITLES[]={
 	"  \211\302\210\244\223I\234\246\226\202 \201` Innocence ",
 	" \217\255\217\227\343Y\221z\213\310 \201` Capriccio "
 };
-constexpr unsigned char POPUP_STRINGS[][8]={
-	{0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47}, {0x48,0x49,0x4a,0x4b,0x4c},
-	{0x58,0x59,0x5a,0x5b}, {0x50,0x51,0x52,0x53,0x54,0x55,0x56,0x57}
-};
-constexpr int POPUP_LENGTHS[]={8,5,4,8};
 constexpr int DISSOLVE_OUT=192, DISSOLVE_END=224;
 
 bool DemoPlayback()
@@ -54,13 +48,6 @@ bool DemoPlayback()
 	return original::DemoActive() ||
 		(original::TraceReplayActive() && original::Trace().demo!=0);
 }
-
-// Legacy callers still enqueue on CFloatingText. Drain that single pending
-// event into the TH04 renderer, rather than drawing the same popup twice.
-struct PopupInbox : CFloatingText {
-	static int Type(const CFloatingText& popup) { return popup.*(&PopupInbox::m_textType); }
-	static int Number(const CFloatingText& popup) { return popup.*(&PopupInbox::m_textNumber); }
-};
 
 void DrawFade(CStageResource& resource,int x,int y,int band)
 {
@@ -94,8 +81,6 @@ CTextOverlay::~CTextOverlay() = default;
 
 void CTextOverlay::Initialize()
 {
-	m_popup=m_nextPopup=-1;
-	m_popupFrame=m_popupNumber=m_nextPopupNumber=0;
 	m_demoLabelActive=false;
 	SetMode(TEXT_OVERLAY_STAGE_FADE_IN);
 }
@@ -152,7 +137,9 @@ void CTextOverlay::DrawStageNameBGMName()
 	const int dx=m_pStage->m_playAreaUpperLeftX-32,dy=m_pStage->m_playAreaUpperLeftY-16;
 	const auto dissolve=[&](int x,int y,int cells,bool yellow) {
 		if (!mask) return;
-		const auto* c=m_pStage->m_pStageRes->m_palette+(yellow?11:15)*3;
+		// TH04 overlay.cpp:299-308 writes GVRAM indices. After the stage 6
+		// dialogue the DAC still holds the fade palette, even for V_WHITE.
+		const auto* c=m_pStage->m_pStageRes->DisplayPalette()+(yellow?11:15)*3;
 		for (int i=0;i<cells;i++) mask->DrawColorScaled(float(x+dx-8+i*16),float(y+dy-8),
 			c[0]/255.f,c[1]/255.f,c[2]/255.f);
 	};
@@ -186,51 +173,6 @@ void CTextOverlay::DrawStageNameBGMName()
 	}
 }
 
-void CTextOverlay::StepPopup()
-{
-	// ReC98 th04/main/hud/overlay.cpp:409-520:
-	// POPUP_FRAMES = 128; incoming popup overwrites pending ID (even if equal to current);
-	// switches at frame >= 64 only when pending ID differs from current.
-	if (auto* inbox=m_pStage->m_pFloatingText) {
-		const int next=PopupInbox::Type(*inbox);
-		if (next>=0) {
-			if (next<4) {
-				m_nextPopup=next;
-				m_nextPopupNumber=PopupInbox::Number(*inbox);
-			}
-			inbox->Initialize(); // Also drop the TH05-only Dream Max event.
-		}
-	}
-	if (m_popup>=0 && ++m_popupFrame>=128) m_popup=-1;
-	if (m_nextPopup>=0) {
-		if (m_popup<0) {
-			m_popup=m_nextPopup;
-			m_popupNumber=m_nextPopupNumber;
-			m_popupFrame=0;
-			m_nextPopup=-1;
-		} else if (m_popupFrame>=64 && m_nextPopup!=m_popup) {
-			m_popup=m_nextPopup;
-			m_popupNumber=m_nextPopupNumber;
-			m_popupFrame=0;
-			m_nextPopup=-1;
-		}
-	}
-}
-
-void CTextOverlay::DrawPopup()
-{
-	if (m_popup<0) return;
-	const int len=POPUP_LENGTHS[m_popup];
-	const int right=m_pStage->m_playAreaUpperLeftX+384;
-	const int y=m_pStage->m_playAreaUpperLeftY+16;
-	const int dest=right-192-(m_popup==FLOATING_TEXT_BONUS?96:len*8);
-	const int n=std::min(len,m_popupFrame+1);
-	const int x=std::max(dest,right-16*std::max(n,m_popupFrame+1));
-	CTh5ExtFont::DrawExtString(POPUP_STRINGS[m_popup],n,x,y,1,1,1);
-	if (x==dest && m_popup==FLOATING_TEXT_BONUS)
-		m_pStage->m_pStageRes->DrawNumber(right-192,y,m_popupNumber,8,false,true,1,1,1);
-}
-
 void CTextOverlay::DrawDemoPlay()
 {
 	// ReC98 th04/main/hud/overlay.cpp:145-162 & dialog/shared.cpp:257:
@@ -239,7 +181,7 @@ void CTextOverlay::DrawDemoPlay()
 	if (!m_demoLabelActive || m_pStage->BrowserDialogue() ||
 		(m_curMode==TEXT_OVERLAY_STAGE_FADE_OUT && m_stageFadeTimer+1>=8)) return;
 	// TX_BLINK is a free-running hardware GDC VSync attribute: 96 visible, 32 hidden.
-	if (!original::TramBlinkVisible()) return;
+	if (!original::TramBlinkVisible(m_pStage->GetCurFrameCount())) return;
 	const unsigned char demo[]={0xad,0xae,0xb6,0xb8,2,0xb9,0xb5,0xaa,0xc2};
 	// ReC98 overlay.cpp: TRAM (18,12), deliberately 8 pixels left of center.
 	CTh5ExtFont::DrawExtString(demo,9,
@@ -249,7 +191,6 @@ void CTextOverlay::DrawDemoPlay()
 
 void CTextOverlay::Step()
 {
-	StepPopup();
 	switch (m_curMode) {
 	case TEXT_OVERLAY_STAGE_FADE_IN: StepStageFadeIn(); break;
 	case TEXT_OVERLAY_DRAW_STAGE_NAME_BGM_NAME: StepStageNameBGMName(); break;
@@ -267,7 +208,14 @@ void CTextOverlay::Draw()
 	}
 }
 
-void CTextOverlay::SetMode(int mode,char* stageName,char* bgmName)
+void CTextOverlay::ShowGengetsuTitle()
+{
+	// th04/main/boss/boss.cpp:292. Use the padded HUD title, without
+	// the track number from the music room. The dialog starts ST06C.
+	SetMode(TEXT_OVERLAY_DRAW_STAGE_NAME_BGM_NAME,nullptr,BGM_TITLES[15]);
+}
+
+void CTextOverlay::SetMode(int mode,const char* stageName,const char* bgmName)
 {
 	m_curMode=mode;
 	m_stageFadeTimer=m_stageNameBGMNameTimer=0;

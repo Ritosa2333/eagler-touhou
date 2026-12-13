@@ -1,4 +1,5 @@
 #include "desktop_host.hpp"
+#include "../Game/Original/OriginalFeatures.h"
 
 #include "audio_driver.hpp"
 #include "pmd_synth.hpp"
@@ -1084,6 +1085,9 @@ int run_desktop(const RunOptions& opt) {
                 }
                 if(++watched>=smoke_frames){running=false;++steps;break;}
             }else {
+                // Sample the free-running TRAM clock even after long pauses.
+                // The simulation accumulator and replay inputs are independent.
+                th5w::original::SampleDisplayTime(now_ms);
                 th05_tick(1);
                 if(dump_frames&&!frames.completed_stage_body(dump_segment)){th05_shutdown();return 1;}
             }

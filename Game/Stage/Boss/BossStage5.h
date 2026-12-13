@@ -13,6 +13,7 @@ void ShrinkCircle(CStageResource& res, CCircle& circles, float x, float y);
 
 class CBossStage5 : public CBoss
 {
+	friend class CStage;
 	th04boss::Explosions m_explosions;
 	int m_warp = 0;
 	int m_laserRadius = 0, m_rank = 0;
@@ -38,8 +39,8 @@ class CBossStage5 : public CBoss
 public:
 	void Initialize() override;
 	void Step() override;
+	void ApplyForegroundTone(int& tone) override { m_explosions.ApplyBigTone(tone); }
 	void DrawBoss() override;
-	void DrawSpecialBullet() override;
 	void DrawStatistics() override;
 	void DrawBackground() override;
 	practice::PhaseTimeout GetPhaseTimeout() const override;
