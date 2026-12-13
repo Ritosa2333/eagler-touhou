@@ -1085,9 +1085,14 @@ export class NetPeer {
         // 审计#15 续：与单帧 INPUT(:986-992) 对称的入口校验。POS 直接写远端代理
         // 坐标，回环/越席/未来帧包会污染对端实体位置与统计水位；flags bit0 是
         // packPos 恒置的 valid 位，无效包不该被采信。
+        // Round32：x/y 必须是有限数。unpackPos 直接读 float32，NaN/±Inf 能通过
+        // 上面所有守卫；setPlayerTarget 的 Number(x)||0 对 ±Inf 原样放行，Lua 侧
+        // inf-inf 会让显示代理坐标永久变 NaN，非有限值还会进 _rememberControl 换路
+        // 缓冲跨路径污染。对齐 eagler GetFloat/valid_sample 的 std::isfinite 校验。
         if (!pos || pos.player === this.player || pos.player < 0 ||
             (this.maxPlayers > 0 && pos.player >= this.maxPlayers) ||
             !(pos.flags & 1) ||
+            !Number.isFinite(pos.x) || !Number.isFinite(pos.y) ||
             pos.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
             pos.frame > MAX_ABS_FRAME) {
           this.stats.dropped++; return;
