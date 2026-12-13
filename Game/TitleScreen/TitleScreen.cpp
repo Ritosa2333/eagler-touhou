@@ -1,10 +1,28 @@
 #include "TitleScreen.h"
+#include "../Practice/Practice.h"
+#include "../Practice/PracticePanel.h"
 #include "../MusicRoom/MusicRoom.h"
 
 namespace th5w {
 namespace {
 enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, Quit, MainCount };
-enum OptionRow { Rank, Lives, Bombs, BGM, SE, Speed, Reset, LeaveOptions, OptionCount };
+enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
+                 Hitboxes, Smooth, Effects, MusicVolume, EffectVolume, Reset, LeaveOptions };
+struct OptionPage {
+    const char* name;
+    std::vector<OptionRow> rows;
+};
+const OptionPage Pages[] = {
+    {"Main", {PageTitle, Rank, Lives, Bombs, Speed, Language, Reset, LeaveOptions}},
+    {"Display", {PageTitle, PlayerPoint, Hitboxes, Smooth, Effects, Reset, LeaveOptions}},
+    {"Sound", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
+};
+int OptionY(int row, OptionRow item)
+{
+    if (item == Reset) return 340;
+    if (item == LeaveOptions) return 360;
+    return 216 + row * 20;
+}
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
 // Raw CP932 bytes from th04/shiftjis/m_main.hpp (GAME=4), including padding.
@@ -37,7 +55,6 @@ static constexpr const char* MenuDescriptions[] = {
     "\x83\x51\x81\x5b\x83\x80\x82\xf0\x8a\x4a\x8e\x6e\x82\xb5\x82\xdc\x82\xb7\x81\x69\x83\x8b\x83\x69\x83\x65\x83\x42\x83\x62\x83\x4e\x81\x6a",
 };
 constexpr int MainY(int row) { return 224 + 20 * row; }
-constexpr int OptionY(int row) { return row == LeaveOptions ? 340 : 224 + 16 * row; }
 
 struct Strip { int cel, left, width; };
 C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_list<Strip> strips)
@@ -62,6 +79,69 @@ C2DImage* MenuLabel(CCD2CDGFile& labels, op::Palette& white, std::initializer_li
     return image;
 }
 
+// SFT2 words are 96x16. Keep the menu's original proportions and baseline.
+struct Letter { char code; int cel, left, width; };
+constexpr Letter Letters[] = {
+    {'M',3,0,15}, {'a',6,41,9}, {'i',4,52,1}, {'n',6,51,9},
+    {'D',17,19,11}, {'s',3,26,9}, {'p',4,36,9}, {'l',7,35,1}, {'y',7,46,10},
+    {'S',10,34,11}, {'o',8,39,9}, {'u',3,16,9}, {'d',22,77,9},
+    {'L',14,20,10}, {'c',2,42,9}, {'e',2,71,9}, {'P',7,23,11}, {'E',11,28,10},
+    {'N',12,21,11}, {'H',2,16,11}, {'t',0,62,6}, {'b',8,61,9}, {'x',1,11,10},
+    {'m',8,49,11}, {'f',18,50,6}, {'R',6,29,11}, {'O',4,23,12},
+    {'.',10,46,2}, {'T',22,0,13}, {'r',2,62,8},
+    // Derive missing letters from matching strokes in the same sheet.
+    {'h',6,51,9}, {'C',4,23,12}, {'J',5,45,9}, {'W',3,0,15}, {'V',7,46,10}
+};
+}
+
+void CTitleScreen::LoadOptionLetters(CCD2CDGFile& sheet, op::Palette& white)
+{
+    unsigned char source[96 * 16 * 4];
+    for (const auto& glyph : Letters) {
+        sheet.ExtractImage(source, glyph.cel, white.data());
+        auto* image = C2DImage::Create2DImage(glyph.width, 16);
+        auto* pixels = image->GetDataPointer();
+        for (int y = 0; y < 16; ++y) {
+            const int row = glyph.code == 'W' ? 15-y : glyph.code == 'V' ? 1+(y*9/15) : y;
+            std::memcpy(pixels + y*glyph.width*4, source + (row*96+glyph.left)*4, glyph.width*4);
+        }
+        auto pixel = [&](int x, int y, bool on) {
+            std::memset(pixels + ((15-y)*glyph.width+x)*4, on ? 255 : 0, 4);
+        };
+        if (glyph.code == 'h') for (int y=1; y<6; ++y) pixel(0,y,true);
+        if (glyph.code == 'C') for (int y=5; y<11; ++y) pixel(11,y,false);
+        if (glyph.code == 'J') {
+            for (int y=1; y<12; ++y) { pixel(0,y,false); pixel(8,y,true); }
+            pixel(8,14,false);
+        }
+        image->UploadToTexture();
+        m_optionLetters[glyph.code] = image;
+        m_optionImages.AddImage(image);
+    }
+}
+
+void CTitleScreen::OptionText(const std::string& text, int center, int y, int color)
+{
+    const auto width = [&](char c) {
+        if (c == ' ') return 4;
+        if (c >= '0' && c <= '9') return 12;
+        if (c == '%' || c == '<' || c == '>') return 8;
+        return m_optionLetters[c]->m_width;
+    };
+    int length = -1;
+    for (char c : text) length += width(c)+1;
+    int x = center - length/2;
+    const auto* rgb = m_palette.data() + color*3;
+    for (char c : text) {
+        if (c >= '0' && c <= '9') DrawLabel(c-'0',x+6-48,y,color);
+        else if (auto* letter = m_optionLetters[c])
+            letter->DrawColorScaled(float(x),float(op::ScreenY(y)),rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+        else if (c != ' ') op::Text(std::string(1,c),x,y,m_palette,color);
+        x += width(c)+1;
+    }
+}
+
+namespace {
 void Cycle(int& value, int delta, int first, int last)
 {
     value += delta;
@@ -133,6 +213,7 @@ void CTitleScreen::LoadTitle(bool animate)
     CCommonFunctionGraphic::LoadCD2CDGAllSpriteFromDat(&m_menuSprites, &dat, labels, white.data());
     const int index = dat.GetChildFileIndex(labels);
     CCD2CDGFile sheet(dat.GetChildFileContentPointer(index), dat.GetChildFileLength(index));
+    LoadOptionLetters(sheet, white);
     m_menuSprites.AddImage(MenuLabel(sheet, white, { // Practice
         {7, 23, 11}, {2, 62, 8}, {7, 37, 9}, {2, 42, 9}, {14, 59, 18}, {2, 71, 9}
     }));
@@ -190,7 +271,10 @@ int CTitleScreen::Step()
     }
     // OP resumes at the loop tail only if character selection returns.
     const bool mainMenu = !m_optionMenu;
-    ParseMenuKey(pressed);
+    const bool tab = CGame::s_pCurGame->m_input.GetKeyState(DIK_TAB) != 0;
+    if (m_optionMenu && tab && !m_lastTab) TurnPage(1);
+    else ParseMenuKey(pressed);
+    m_lastTab = tab;
     if (m_quitCode == TITLESCREEN_END_START_GAME || m_quitCode == TITLESCREEN_END_START_EXTRA)
         return 0;
     if (mainMenu && !m_quitCode && m_idleFrame >= 640) {
@@ -278,32 +362,139 @@ void CTitleScreen::DrawMainMenu()
         DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : originalRow[m_mainCursor]]);
 }
 
+void CTitleScreen::TurnPage(int delta)
+{
+    Cycle(m_optionPage, delta, 0, int(std::size(Pages)) - 1);
+    m_optionCursor = 0;
+    op::Sound(1);
+}
+
+void CTitleScreen::ChangeOption(int delta, bool confirm)
+{
+    auto& g = CGame::GVar();
+    auto& o = g.m_options;
+    switch (Pages[m_optionPage].rows[m_optionCursor]) {
+    case PageTitle: TurnPage(delta); break;
+    case Rank: Cycle(g.m_initDifficulty, delta, 0, 3); break;
+    case Lives: Cycle(g.m_nInitLife, delta, 1, 6); break;
+    case Bombs: Cycle(g.m_nInitBomb, delta, 0, 2); break;
+    case Speed: g.m_turboMode = !g.m_turboMode; break;
+    case BGM: Cycle(g.m_bgmMode, delta, 0, 2); g.m_activeSeMode = g.m_seMode; op::PlayCue("OP"); break;
+    case SE: Cycle(g.m_seMode, -delta, 0, 2); break;
+    case Language: Cycle(o.language, delta, 0, ExtraOptions::LanguageCount - 1); break;
+    case PlayerPoint: o.playerPoint = !o.playerPoint; break;
+    case Hitboxes: o.hitboxes = !o.hitboxes; break;
+    case Smooth: o.smoothMotion = !o.smoothMotion; break;
+    case Effects: o.reduceFlashes = !o.reduceFlashes; break;
+    case MusicVolume: o.musicVolume = std::clamp(o.musicVolume + 5 * delta, 0, 100); break;
+    case EffectVolume: o.effectVolume = std::clamp(o.effectVolume + 5 * delta, 0, 100); break;
+    case Reset:
+        if (!confirm) break;
+        switch (m_optionPage) {
+        case 0:
+            g.m_initDifficulty = 1;
+            g.m_nInitLife = 3;
+            g.m_nInitBomb = 2;
+            g.m_turboMode = true;
+            o.language = ExtraOptions::Japanese;
+            break;
+        case 1:
+            o.playerPoint = o.hitboxes = o.smoothMotion = o.reduceFlashes = false;
+            break;
+        case 2:
+            g.m_bgmMode = 2;
+            g.m_seMode = g.m_activeSeMode = 1;
+            o.musicVolume = o.effectVolume = 100;
+            op::PlayCue("OP");
+            break;
+        }
+        break;
+    case LeaveOptions:
+        if (confirm) {
+            op::Sound(11);
+            g.SaveConfig();
+            m_optionMenu = false;
+        }
+        break;
+    }
+}
+
 void CTitleScreen::DrawOptionMenu()
 {
     const auto& g = CGame::GVar();
-    const int values[] = {21 + g.m_initDifficulty, g.m_nInitLife, g.m_nInitBomb,
-                          g.m_bgmMode ? 24 + g.m_bgmMode : 28,
-                          g.m_seMode ? 31 - g.m_seMode : 28};
-    const int commands[] = {g.m_turboMode ? 32 : 33, 31, 15};
-    const int descriptions[OptionCount] = {
-        6 + g.m_initDifficulty, 10, 11, 12 + g.m_bgmMode,
-        15 + g.m_seMode, 18 + int(g.m_turboMode), 20, 21
-    };
-    for (int row = 0; row < OptionCount; ++row) {
-        const int color = row == m_optionCursor ? Active : Inactive;
-        const int y = OptionY(row);
-        if (row < Speed) {
-            DrawLabel(16 + row, 224, y, color);
-            DrawLabel(values[row], 320, y, color);
-        } else {
-            DrawLabel(commands[row - Speed], 272, y, color);
+    const auto& o = g.m_options;
+    const auto& page = Pages[m_optionPage];
+    constexpr const char* languages[] = {"JP", "EN", "CN", "TW"};
+    const auto toggle = [](bool enabled) { return enabled ? "On" : "Off"; };
+    for (int row = 0; row < int(page.rows.size()); ++row) {
+        const auto item = page.rows[row];
+        const bool selected = row == m_optionCursor;
+        const int color = selected ? Active : Inactive;
+        const int y = OptionY(row, item);
+        int description = -1;
+        bool centered = false;
+        const auto setting = [&](const char* label, const std::string& value) {
+            OptionText(label, 272, y, color);
+            if (value == "Off") DrawLabel(28, 320, y, color);
+            else if (value == "Normal") DrawLabel(22, 320, y, color);
+            else OptionText(value, 368, y, color);
+        };
+        switch (item) {
+        case PageTitle: {
+            const std::string name = std::string("<  ") + page.name + "  >";
+            OptionText(name, 320, y, color);
+            break;
+        }
+        case Rank: case Lives: case Bombs: case BGM: case SE: {
+            const int values[] = {21 + g.m_initDifficulty, g.m_nInitLife, g.m_nInitBomb,
+                g.m_bgmMode ? 24 + g.m_bgmMode : 28, g.m_seMode ? 31 - g.m_seMode : 28};
+            const int descriptions[] = {6 + g.m_initDifficulty, 10, 11, 12 + g.m_bgmMode, 15 + g.m_seMode};
+            DrawLabel(16 + item - Rank, 224, y, color);
+            DrawLabel(values[item - Rank], 320, y, color);
+            description = descriptions[item - Rank];
+            break;
+        }
+        case Speed:
+            centered = true;
+            DrawLabel(g.m_turboMode ? 32 : 33, 272, y, color);
+            description = 18 + int(g.m_turboMode);
+            break;
+        case Language: setting("Locale", languages[o.language]); break;
+        case PlayerPoint: setting("Hit Point", toggle(o.playerPoint)); break;
+        case Hitboxes: setting("Hitboxes", toggle(o.hitboxes)); break;
+        case Smooth: setting("Smooth", toggle(o.smoothMotion)); break;
+        case Effects: setting("Effects", o.reduceFlashes ? "Reduced" : "Normal"); break;
+        case MusicVolume: setting("Music Vol", std::to_string(o.musicVolume) + "%"); break;
+        case EffectVolume: setting("S.E. Vol", std::to_string(o.effectVolume) + "%"); break;
+        case Reset: case LeaveOptions:
+            centered = true;
+            DrawLabel(item == Reset ? 31 : 15, 272, y, color);
+            if (item == LeaveOptions) description = 21;
+            break;
+        }
+        if (selected) {
+            DrawCursors(centered ? 256 : 224, centered ? 352 : 384, y);
+            if (description >= 0) DrawDescription(MenuDescriptions[description]);
         }
     }
-    const bool centered = m_optionCursor >= Speed;
-    // These overlaps are intentional: CAR.CD2 has transparent inner halves.
-    // OPTION_CURSOR_LEFT_LEFT=224, OPTION_CURSOR_RIGHT_LEFT=384 in ReC98.
-    DrawCursors(centered ? 256 : 224, centered ? 352 : 384, OptionY(m_optionCursor));
-    DrawDescription(MenuDescriptions[descriptions[m_optionCursor]]);
+    if (practice::UIReady() && !practice::panel::blocked && !practice::AdvancedOpen()) {
+        using namespace practice::panel;
+        regions.push_back({216, 0, 208, 480});
+        if (!ImGui::IsMouseClicked(0)) return;
+        const auto mouse = ImGui::GetIO().MousePos;
+#if defined(__EMSCRIPTEN__)
+        const int y = int(mouse.y * 5 / 6);
+#else
+        const int y = int(mouse.y) - 40;
+#endif
+        for (int row = 0; row < int(page.rows.size()); ++row) {
+            if (Bounds{216, OptionY(row, page.rows[row]) - 2, 208, 20}.contains(mouse.x, float(y))) {
+                m_optionCursor = row;
+                ChangeOption(mouse.x < 320 ? -1 : 1, true);
+                break;
+            }
+        }
+    }
 }
 
 void CTitleScreen::ParseMenuKey(unsigned short key)
@@ -341,7 +532,7 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
             case Replay: m_quitCode = TITLESCREEN_END_CHOOSE_REPLAY; break;
             case HighScore: m_quitCode = TITLESCREEN_END_VIEW_HIGHSCORE; break;
             case MusicRoom: m_quitCode = TITLESCREEN_END_MUSIC_ROOM; break;
-            case Option: m_optionMenu = true; m_optionCursor = Rank; break;
+            case Option: m_optionMenu = true; m_optionPage = 0; m_optionCursor = 1; break;
             case Quit: m_quitCode = TITLESCREEN_END_QUIT_GAME; break;
             }
             return;
@@ -352,50 +543,16 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
         return;
     }
 
-    // ReC98 th04/op/m_main.cpp:464-558: evaluate Up, Down, Confirm/Right, Left, then Cancel in order.
-    if (op::Input::UpKey(key)) {
-        Cycle(m_optionCursor, -1, Rank, LeaveOptions);
+    const int step = int(op::Input::DownKey(key)) - int(op::Input::UpKey(key));
+    if (step) {
+        Cycle(m_optionCursor, step, 0, int(Pages[m_optionPage].rows.size()) - 1);
         op::Sound(1);
     }
-    if (op::Input::DownKey(key)) {
-        Cycle(m_optionCursor, 1, Rank, LeaveOptions);
-        op::Sound(1);
-    }
-    const auto applyDelta = [&](int delta, bool allowReset) {
-        if (m_optionCursor == Reset && !allowReset) return;
-        if (m_optionCursor == LeaveOptions) return;
-        switch (m_optionCursor) {
-        case Rank: Cycle(g.m_initDifficulty, delta, 0, 3); break;
-        case Lives: Cycle(g.m_nInitLife, delta, 1, 6); break;
-        case Bombs: Cycle(g.m_nInitBomb, delta, 0, 2); break;
-        case BGM: Cycle(g.m_bgmMode, delta, 0, 2); g.m_activeSeMode = g.m_seMode; op::PlayCue("OP"); break;
-        case SE: Cycle(g.m_seMode, -delta, 0, 2); break; // ReC98 TH04: OC_SE does not reload runtime SE mode.
-        case Speed: g.m_turboMode = !g.m_turboMode; break;
-        case Reset:
-            g.m_initDifficulty = 1;
-            g.m_nInitLife = 3;
-            g.m_nInitBomb = 2;
-            g.m_bgmMode = 2;
-            g.m_seMode = 1;
-            g.m_activeSeMode = 1;
-            g.m_turboMode = true;
-            op::PlayCue("OP");
-            break;
-        }
-    };
-    if (confirm && m_optionCursor == LeaveOptions) {
-        op::Sound(11);
+    if (op::Cancel(key) || op::Input::XKey(key)) {
         g.SaveConfig();
         m_optionMenu = false;
-        return;
-    }
-    if (confirm || op::Input::RightKey(key)) applyDelta(1, confirm);
-    if (op::Input::LeftKey(key)) applyDelta(-1, false);
-    if (op::Cancel(key)) {
-        g.SaveConfig();
-        m_optionMenu = false;
-        return;
-    }
+    } else if (confirm || op::Input::RightKey(key)) ChangeOption(1, confirm);
+    else if (op::Input::LeftKey(key)) ChangeOption(-1, false);
 }
 
 }

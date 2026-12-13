@@ -129,6 +129,7 @@ int CGlobalVariableAndStatistics::DreamScoreUnit() const
 
 void CGlobalVariableAndStatistics::LoadConfig()
 {
+	m_options = {};
 	m_nInitLife=3;
 	m_nInitBomb=2;
 	m_initDifficulty=1;
@@ -190,6 +191,12 @@ void CGlobalVariableAndStatistics::LoadConfig()
  if(fread(speed,1,9,fp)==9&&!memcmp(speed,"TH4SPD1",8)&&speed[8]<=1)m_turboMode=speed[8]!=0;
  unsigned char aud[10];
  if(fread(aud,1,10,fp)==10&&!memcmp(aud,"TH4AUD1",8)&&aud[8]<=2&&aud[9]<=2){m_bgmMode=aud[8];m_seMode=aud[9];m_activeSeMode=m_seMode;}
+	unsigned char options[15];
+	if (fread(options,1,sizeof(options),fp)==sizeof(options) && !memcmp(options,"TH4OPT1",8) &&
+	    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {
+		m_options = {options[8], options[9]!=0, options[10]!=0, options[11]!=0,
+		             options[12]!=0, options[13], options[14]};
+	}
 	fclose(fp);
 }
 
@@ -260,6 +267,13 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 	append("TH4AUD1", 8);
 	const unsigned char aud[2] = {(unsigned char)m_bgmMode, (unsigned char)m_seMode};
 	append(aud, 2);
+	append("TH4OPT1", 8);
+	const auto& o = m_options;
+	const unsigned char options[] = {
+		static_cast<unsigned char>(o.language), o.playerPoint, o.hitboxes, o.smoothMotion, o.reduceFlashes,
+		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume)
+	};
+	append(options, sizeof(options));
 	return AtomicWriteBytes(TH05_SAVE("th04_game.cfg"), buf.data(), buf.size());
 }
 

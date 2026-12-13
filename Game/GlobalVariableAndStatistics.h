@@ -9,6 +9,17 @@
 
 namespace th5w{
 
+struct ExtraOptions {
+	enum Language { Japanese, English, SimplifiedChinese, TraditionalChinese, LanguageCount };
+	int language = Japanese;
+	bool playerPoint = false;
+	bool hitboxes = false;
+	bool smoothMotion = false;
+	bool reduceFlashes = false;
+	int musicVolume = 100;
+	int effectVolume = 100;
+};
+
 class CGlobalVariableAndStatistics
 {
 public:
@@ -37,6 +48,7 @@ public:
 	int m_nInitLife;
 	int m_nInitBomb;
 	int m_initDifficulty;
+	ExtraOptions m_options;
 	int m_bgmMode; // 0=off, 1=FM26 (.M26), 2=FM86 (.M86)
 	int m_seMode;  // 0=off, 1=FM (MIKO.EFC), 2=beep
 	int m_activeSeMode=1; // Runtime SE mode (ReC98 TH04 Options OC_SE does not immediately reload).

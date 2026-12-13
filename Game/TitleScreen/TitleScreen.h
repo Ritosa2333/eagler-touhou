@@ -20,8 +20,13 @@ class CTitleScreen : public CScheme {
     op::Palette m_palette{};
     C2DImage* m_background = nullptr;
     C2DImageArray m_menuSprites;
-    C2DImageArray m_cursors;
+    C2DImageArray m_cursors, m_optionImages;
+    C2DImage* m_optionLetters[128]{};
+    void LoadOptionLetters(CCD2CDGFile& sheet, op::Palette& white);
+    void OptionText(const std::string& text, int center, int y, int color);
     int m_mainCursor = 0, m_optionCursor = 0;
+    int m_optionPage = 0;
+    bool m_lastTab = false;
     int m_nameFadeAge = 0;
     int m_fade = 0, m_quitCode = 0;
     int m_introFrame = 0, m_lastPaletteFrame = -1, m_idleFrame = 0;
@@ -33,6 +38,8 @@ class CTitleScreen : public CScheme {
     void LoadTitle(bool animate);
     void DrawMainMenu();
     void DrawOptionMenu();
+    void ChangeOption(int delta, bool confirm);
+    void TurnPage(int delta);
     void DrawLabel(int slot, int x, int y, int color);
     void DrawCursors(int left, int right, int y);
     void DrawDescription(const char* text);
