@@ -86,7 +86,7 @@ bool Audio::initialize(Archive& archive,const ExeTables& tables){
     }
     // Music: thbgm.fmt (inside th12.dat) + thbgm.dat (optional).
     std::vector<u8> fmt;if(archive.read("thbgm.fmt",fmt))a.tracks=parse_music_layout(fmt);else host::log("audio: thbgm.fmt missing, music disabled");
-    a.bgm=host::open_file(host::paths().data_file("thbgm.dat"),"rb");
+    if(host::paths().music.empty())a.bgm=host::open_file(host::paths().data_file("thbgm.dat"),"rb");
     if(a.bgm){a.bgm_buffer.resize(64*1024);std::setvbuf(a.bgm,a.bgm_buffer.data(),_IOFBF,a.bgm_buffer.size());a.reader=std::make_unique<host::BgmReader>(a.bgm);}
     else host::log("audio: using per-track OGG files");
     a.ready=true;web_sfx::suspend(false);
@@ -142,7 +142,8 @@ void Audio::play_music(i32 index){
     if(!runtime_options.music){a.music.reset();if(a.reader)a.reader->stop();if(a.device)SDL_ClearAudioStream(a.device);return;}
     if(!a.bgm){
         const auto& t=a.tracks[size_t(index)];std::string stem=t.name;const auto dot=stem.rfind('.');if(dot!=std::string::npos)stem.resize(dot);
-        const auto filename=host::paths().data_file(("music/"+stem+".ogg").c_str());
+        const auto& paths=host::paths();
+        const auto filename=(paths.music.empty()?paths.data_file("music"):paths.music)+"/"+stem+".ogg";
         a.music.reset();auto next=std::make_unique<Impl::Music>();auto config=ma_decoder_config_init(ma_format_f32,2,44100);
         // Feed the device callback from memory even in OGG stream mode.
         if(!host::read_file(filename,next->ogg,64u*1024*1024)||

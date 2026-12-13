@@ -143,7 +143,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     bool unsynchronized=false;
     for(int i=1;i<argc;++i){const std::string_view arg=argv[i];
         if(arg=="--help"){
-            std::puts("touhou12 [--data-dir DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--no-vsync] [--replay FILE [--uncapped] [--frame-times FILE]]"
+            std::puts("th12-mp [--data-dir DIRECTORY] [--music-dir DIRECTORY] [--language-pack DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--no-vsync] [--replay FILE [--uncapped] [--frame-times FILE]]"
 #ifdef TH12_NATIVE_ROOM
                 " [--room FILE]"
 #endif
@@ -160,13 +160,19 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
             runtime_options.language=locale=="ja"?0:locale=="en"?2:1;
         }
     }
-    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD))return failure(SDL_GetError());
-    host::locate_data(argc,argv);
-    host::log("TH12 SDL3: data %s; saves %s",host::paths().data.c_str(),host::paths().save.c_str());
 #ifdef TH12_NATIVE_ROOM
     std::string room_error;
-    if(!active->room.configure(argc,argv,room_error))return failure(room_error);
+    if(!active->room.configure(argc,argv,room_error)){
+        std::fprintf(stderr,"th12-mp: %s\n",room_error.c_str());
+        return SDL_APP_FAILURE;
+    }
 #endif
+    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD)){
+        std::fprintf(stderr,"SDL_Init: %s\n",SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    host::locate_data(argc,argv);
+    host::log("TH12 SDL3: data %s; saves %s",host::paths().data.c_str(),host::paths().save.c_str());
     for(int backend=0;backend<2&&!active->context;++backend){
 #ifdef __EMSCRIPTEN__
         if(backend)break;
