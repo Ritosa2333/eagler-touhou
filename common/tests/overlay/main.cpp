@@ -47,11 +47,21 @@ void matchSamples() {
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
     unsigned sent=0;
+    std::int64_t selected=-1;
     AttachRoomChat({
         [](RoomChatView& view) { view.round=17; return true; },
         [&](unsigned round, RoomChatAction action, std::string_view text) {
             check(round==17 && action==RoomChatAction::Quick && !text.empty(),"quick message");
             ++sent;
+        },
+        [](unsigned seat, PeerRoutes& choices, bool) {
+            choices={{10,20},{"A","B"},0,false};
+            return seat==1;
+        },
+        [&](unsigned seat, std::int64_t id) {
+            check(seat==1,"wrong route peer");
+            selected=id;
+            return true;
         }
     },font,RoomChatLayout::Cooperative);
     auto key=[](SDL_WindowID id, SDL_EventType type, SDL_Scancode code) {
@@ -63,7 +73,27 @@ void roomRecreation(const char* font) {
     };
     const auto old=SDL_GetWindowID(window);
     DrawRoomHud(window,160,30,640,480);
+    SetRoomMatchStats(MatchStats{});
+    SetRoomPeerLink(1,{"direct",1},0);
+    constexpr RoomMenuBindings menu{1,2,4,8,16,32};
+    auto step=[&](std::uint16_t held) {
+        auto game=FilterRoomMenuInput(held,menu);
+        DrawRoomHud(window,160,30,640,480);
+        return game;
+    };
+    check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_F6),"retired route shortcut");
+    check(step(16)==16 && key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB),"open routes");
+    check(step(16)==0 && step(16)==0 && selected==-1,"held shot on entry");
+    step(0);
+    check(step(2)==0 && step(0)==0 && step(16)==0,"route navigation leaked");
+    check(selected==20 && !RoomMenuOpen(),"confirm route");
+    check(step(16)==0 && step(0)==0 && step(16)==16,"release after confirmation");
+    step(0);
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"expand chat");
+    step(0);
+    step(0);
+    check(step(32)==0 && !RoomMenuOpen() && step(32)==0 && step(0)==0,"cancel leaked");
+    check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"reopen chat");
     check(key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==1,"send before recreation");
     destroyWindow();
     createWindow();

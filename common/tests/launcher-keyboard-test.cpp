@@ -73,6 +73,7 @@ int main() {
     bool keys[SDL_SCANCODE_COUNT]{};
     // W -> up, J -> Z. Both Space and L map to left shift.
     LauncherKeyboard keyboard("0 4 26 82 0 0 13 29 0 0 44 225 0 0 15 225 0 0");
+    assert(keyboard.Remapped(SDL_SCANCODE_J) && !keyboard.Remapped(SDL_SCANCODE_TAB));
     keys[SDL_SCANCODE_W] = keys[SDL_SCANCODE_L] = keys[SDL_SCANCODE_SPACE] = true;
     auto* sampled = keyboard.Sample(keys);
     assert(sampled[SDL_SCANCODE_UP] && !sampled[SDL_SCANCODE_W] && sampled[SDL_SCANCODE_LSHIFT]);

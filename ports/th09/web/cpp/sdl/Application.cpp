@@ -1018,6 +1018,18 @@ void sample_keys(u16 (&out)[3]){
         }
     }
     out[2]=keyboard[2]|keyboard_input(sample.keys,2)|joy_keys(0)|joy_keys(1)|local_keys[0]|local_keys[1];for(u32 n=0;n<16;++n)if(pulse_ticks[n]){out[2]|=u16(1u<<n);--pulse_ticks[n];}
+#if TH09_NATIVE_ROOM
+    if (network.active) {
+        // Match TitleMenus: direction, shot/confirm, bomb/pause.
+        constexpr eagler::overlay::RoomMenuBindings menu{16,32,64,128,0x1001,0x000a};
+        const bool open = eagler::overlay::RoomMenuOpen();
+        out[2] = eagler::overlay::FilterRoomMenuInput(out[2],menu);
+        if (open) {
+            gestures.reset();
+            if (probe->session) probe->session->clear_motion();
+        }
+    }
+#endif
     const bool paired=local_versus_input_context();
     for(i32 side=0;side<2;++side)out[side]=paired?(local_keyboard[side]>=0?local_keys[side]|joy_keys(side)|(side==0?keyboard_input(sample.keys,2):0):keyboard[side]|keyboard_input(sample.keys,probe->settings.devices[side])|joy_keys(side)):out[2];
 }
@@ -2399,7 +2411,7 @@ static void present_motion_midpoint(){
     if(Th09Overlay::CapturesKeyboard())return;
 #endif
 #if TH09_NATIVE_ROOM
-    if(eagler::overlay::RoomChatCapturesKeyboard())return;
+    if(eagler::overlay::RoomMenuOpen())return;
 #endif
     // With a negotiated input delay, extrapolate the last simulated direction.
     // A fresh key press still enters the match through the delayed input queue.
