@@ -22,10 +22,11 @@ cmake --build artifacts/native/th12 --config Release --target touhou12 --paralle
 `TH12_FETCH_SDL_DEPS=ON` 使用固定源码构建 SDL3 3.4.2 和 FreeType 2.14.1；版本、完整提交与 SHA-256 在 [Host.cmake](Host.cmake) 中。已有源码可通过 `FETCHCONTENT_SOURCE_DIR_TH12_SDL3`、`FETCHCONTENT_SOURCE_DIR_TH12_FREETYPE` 指定。MinGW 默认静态链接运行库，可用 `TH12_STATIC_RUNTIME=OFF` 切换。
 
 ```sh
-artifacts/native/th12/touhou12 --data-dir /path/to/th12 --save-dir /path/to/saves
+cmake --install artifacts/native/th12 --config Release --component NativeRuntime --prefix artifacts/native/th12/install
+artifacts/native/th12/install/bin/th12 --content artifacts/native/th12/install/bin --archive /path/to/th12.dat --save /path/to/saves
 ```
 
-数据目录使用自有 TH12 1.00b 的 `th12.dat` 和 `th12.exe`。程序从 EXE 读取数据表；`thbgm.dat` 提供原版音乐。也可提供 `msgothic.ttc`、`msmincho.ttc`、`unifont.otf`，或用 `TH12_FONT_FILE` 指定字体。Windows、macOS 与 Linux 的系统字体路径由 `TextRaster.cpp` 统一查找。
+构建目标为 `touhou12`，安装后的程序名为 `th12`（Windows 为 `th12.exe`）。使用自有的 th12 1.00b 原版 `th12.dat`。程序优先读取内容目录的 `native-tables.bin`，缺失时才尝试读取原版 `th12.exe`。原版音乐文件为 `thbgm.dat`。也可提供 `msgothic.ttc`、`msmincho.ttc`、`unifont.otf`，或用 `TH12_FONT_FILE` 指定字体。Windows、macOS 与 Linux 的系统字体路径由 `TextRaster.cpp` 统一查找。
 
 `TH12_DATA_ROOT` 也可指定数据目录。桌面默认存档位于 SDL 用户目录 `EaglerTouhou/th12`；`--save-dir` 可指定独立目录。成绩、配置与普通键盘／手柄录像沿用原版格式。
 
@@ -35,7 +36,7 @@ artifacts/native/th12/touhou12 --data-dir /path/to/th12 --save-dir /path/to/save
 
 Android 启动器通过现有的资源导入入口安装日文 1.00b 的 `th12.dat`、OGG 音乐和中英文语言 ZIP。完整资源 ZIP 的游戏数据目标为 `/th12.dat`，音乐目标为 `/music/<曲目>.ogg`。早期网页用的 `th12.data` 需要重新导入原版 DAT。
 
-Android 可从共享启动器直接导入网页使用的静态 thcrap 语言 ZIP，或导入包含语言包的完整资源 ZIP。在游戏设置选择语言后重新启动，切回日文即可使用原版资源。桌面可将 ZIP 解压至数据目录，或用 `--language-pack DIRECTORY` 指定解压后的 `thcrap/th12` 目录。
+Android 可从共享启动器直接导入网页使用的静态 thcrap 语言 ZIP，或导入包含语言包的完整资源 ZIP。在游戏设置选择语言后重新启动，切回日文即可使用原版资源。桌面启动器按设置传入已安装的语言和音乐目录。独立运行可用 `--music-dir DIRECTORY` 指定音乐目录，用 `--language-pack DIRECTORY` 指定解压后的 `thcrap/th12` 目录。
 
 SDL 宿主默认启用 thprac。练习模式中可选关和设置初始状态，F12 打开高级选项。Android 可在触控布局设置中启用 thprac 按键。桌面用 `--no-thprac` 关闭，或用 `--thprac-locale chs|en|ja` 选择练习界面语言。
 
