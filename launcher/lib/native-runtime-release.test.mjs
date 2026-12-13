@@ -4,15 +4,16 @@ import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {writeReleaseManifest} from './release-manifest.mjs';
 import {NATIVE_BUILD_SCHEMA, packageNativeRuntimes, prepareNativeRuntime} from './native-runtime-release.mjs';
 
 // Contract-only IO fixtures. Actual PE/ELF startup, cross-language identity,
 // replay and RTC acceptance use the qualified native installation packages.
 async function installedFixtures(root, targets = ['windows-x64', 'linux-x64']) {
   const packages = [];
-  const receipt = async item => {
+  const receipt = async (item, product = 'th11mp', protocol) => {
     const bytes = await readFile(join(item.root, item.entry));
-    await writeFile(join(item.root, 'native-build.json'), JSON.stringify({schema:NATIVE_BUILD_SCHEMA, product:'th11mp',
+    await writeFile(join(item.root, 'native-build.json'), JSON.stringify({schema:NATIVE_BUILD_SCHEMA, product, protocol,
       target:item.target, entry:item.entry, bytes:bytes.length, sha256:createHash('sha256').update(bytes).digest('hex'),
       runtimeReader:2, compiler:{id:'Fixture', version:'0', standard:17}}));
   };
@@ -74,6 +75,62 @@ test('native release selection and immutable group preparation', async t => {
   assert.equal(updated[0].generation, updated[1].generation);
   assert.equal((await prepareNativeRuntime(windows.root, {product:'th11mp', target:'windows-x64'})).generation, windows.generation,
     'a new group does not rewrite the prior installed group');
+});
+
+test('declared native gameplay identity survives binary and transport changes only for the selected product', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'eagler-native-protocol-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  const {packages, receipt} = await installedFixtures(root);
+  const [host, other] = packages, output = join(root, 'output');
+  const recipe = {product:'th10mp', sources:{fixture:{revision:'protocol'}}, packages:[host]};
+  const marker = 'bin/native-room.json';
+  host.files.push(marker);
+  await writeFile(join(host.root, marker), '{"webRtc":false}');
+  await receipt(host, recipe.product);
+  const [legacy] = await packageNativeRuntimes(recipe, output);
+  assert.equal(legacy.runtimeGeneration, legacy.generation);
+
+  await receipt(host, recipe.product, 1);
+  const [udp] = await packageNativeRuntimes(recipe, output);
+  assert.equal(udp.runtimeGeneration, '1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8');
+  assert.deepEqual(udp.buildWords, [514337687, 2591000507, 3695633389, 2605550654]);
+  assert.notEqual(udp.generation, legacy.generation);
+  await writeFile(join(host.root, marker), '{"webRtc":true}');
+  await writeFile(join(host.root, host.entry), 'RTC fixture');
+  await assert.rejects(packageNativeRuntimes(recipe, output), /build receipt does not match/);
+  await receipt(host, recipe.product, 1);
+  const [rtc] = await packageNativeRuntimes(recipe, output);
+  assert.notEqual(rtc.generation, udp.generation);
+  assert.notEqual(rtc.releaseId, udp.releaseId);
+  assert.equal(rtc.runtimeGeneration, udp.runtimeGeneration);
+  assert.deepEqual(rtc.buildWords, udp.buildWords);
+  await assert.rejects(packageNativeRuntimes({...recipe,
+    compatibility:{kind:'native', root:legacy.root, target:legacy.target}}, join(root, 'conflict')), /conflicts/);
+  // A valid file inventory alone does not authorize a different gameplay identity.
+  const manifest = JSON.parse(await readFile(join(udp.root, 'release-manifest.json'), 'utf8'));
+  delete manifest.parameters.nativeBuild.protocol;
+  await writeReleaseManifest(udp.root, manifest);
+  await assert.rejects(prepareNativeRuntime(udp.root, udp), /compatibility reference mismatch/);
+  await writeFile(join(rtc.root, marker), '{"webRtc":false}');
+  await assert.rejects(prepareNativeRuntime(rtc.root, rtc), /release file mismatch/);
+
+  await receipt(other, recipe.product);
+  await assert.rejects(packageNativeRuntimes({...recipe, packages}, output), /Mixed native/);
+  await receipt(other, recipe.product, 1);
+  const both = await packageNativeRuntimes({...recipe, packages}, output);
+  assert(both.every(item => item.runtimeGeneration === udp.runtimeGeneration));
+  for (const revision of [0, 2, '1', null]) {
+    await receipt(host, recipe.product, revision);
+    await assert.rejects(packageNativeRuntimes(recipe, output), /Unknown native/);
+  }
+  for (const product of ['th10', 'th11mp']) {
+    await receipt(host, product, 1);
+    await assert.rejects(packageNativeRuntimes({...recipe, product}, output), /Unknown native/);
+  }
+  await receipt(host, 'th09mp', 1);
+  const [versus] = await packageNativeRuntimes({...recipe, product:'th09mp'}, output);
+  assert.equal(versus.runtimeGeneration, '3c5dd4f8b97290c8d2df6a2947f97beb179e020b1c8c57b201a9486f5ac2f150');
+  assert.deepEqual(versus.buildWords.slice(0, 3), [0x3c5dd4f8, 0xb97290c8, 0xd2df6a29]);
 });
 
 test('frozen Web agreement survives native dependency updates and added targets', async t => {

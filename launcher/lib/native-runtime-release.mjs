@@ -1,7 +1,7 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
-import {gameIdForProduct, HOST_PROTOCOL, isProductId, PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {createFileIdentityReader} from './file-identity.mjs';
 import {fileSetIdentity, verifyReleaseManifest, writeReleaseManifest} from './release-manifest.mjs';
 
@@ -29,6 +29,27 @@ function compatibilityOf(value) {
   return {generation:value.generation, buildWords:[...value.buildWords]};
 }
 
+function nativeIdentity(generation) {
+  return {generation, buildWords:Array.from({length:4}, (_, i) =>
+    Number.parseInt(generation.slice(i * 8, i * 8 + 8), 16) >>> 0)};
+}
+
+// A game opts into an audited gameplay revision in its installation receipt.
+// Never infer compatibility from the product, transport or reader alone.
+function resolveCompatibility(product, protocol, reference, verified) {
+  if (protocol === undefined) return verified;
+  const protocols = isMultiplayerProductId(product) && PRODUCT_GAMES[gameIdForProduct(product)]?.multiplayer?.nativeProtocols;
+  if (!Number.isSafeInteger(protocol) || protocol < 1 || !protocols || !Object.hasOwn(protocols, protocol) ||
+      !/^[a-f0-9]{64}$/.test(protocols[protocol]))
+    throw new Error('Unknown native Runtime gameplay protocol');
+  // Frozen Web programs have their own verified generation and execution hash.
+  if (reference?.kind === 'web') return verified;
+  const identity = nativeIdentity(protocols[protocol]);
+  if (verified && JSON.stringify(verified) !== JSON.stringify(identity))
+    throw new Error('Native Runtime reference conflicts with the gameplay protocol');
+  return identity;
+}
+
 function webRoot(product) {
   const game = gameIdForProduct(product), entry = PRODUCT_GAMES[game]?.multiplayerRuntime;
   if (!product.endsWith('mp') || typeof entry !== 'string') throw new Error('Native compatibility needs a multiplayer product');
@@ -41,8 +62,7 @@ async function compatibilityFromReference(reference, product) {
     if (metadata?.product !== product || nativeRuntimeGeneration(metadata) !== metadata.generation ||
         !metadata.variants.some(variant => variant.target === reference.target) || !/^sha256-[a-f0-9]{64}$/.test(reference.releaseId))
       throw new Error('Native Runtime compatibility reference mismatch');
-    return compatibilityOf(metadata.compatibility) ?? {generation:metadata.generation,
-      buildWords:Array.from({length:4}, (_, i) => Number.parseInt(metadata.generation.slice(i * 8, i * 8 + 8), 16) >>> 0)};
+    return compatibilityOf(metadata.compatibility) ?? nativeIdentity(metadata.generation);
   }
   if (reference?.kind !== 'web') throw new Error('Invalid native Runtime compatibility reference');
   // The pure contract runs on the repository's Node >=22.18 baseline. Native
@@ -195,9 +215,12 @@ export async function prepareNativeRuntime(root, {product, target}) {
   const selected = variants.find(variant => variant.target === target);
   if (!selected || manifest.parameters?.nativeTarget !== target)
     throw new Error('Native Runtime target mismatch');
-  validateBuild(manifest.parameters.nativeBuild, product, selected);
-  const compatibility = compatibilityOf(metadata.compatibility), reference = manifest.parameters.compatibilityReference;
-  if (compatibility ? JSON.stringify(await compatibilityFromReference(reference, product)) !== JSON.stringify(compatibility) : reference !== undefined)
+  const {nativeBuild, compatibilityReference:reference} = manifest.parameters;
+  const compatibility = compatibilityOf(metadata.compatibility);
+  validateBuild(nativeBuild, product, selected, compatibility !== undefined);
+  const verified = reference === undefined ? undefined : await compatibilityFromReference(reference, product);
+  const expectedIdentity = resolveCompatibility(product, nativeBuild.protocol, reference, verified);
+  if (JSON.stringify(expectedIdentity) !== JSON.stringify(compatibility))
     throw new Error('Native Runtime compatibility reference mismatch');
   const expected = new Map(selected.files.map(file => [file.path, file]));
   if (manifest.files.length !== expected.size + 1 || !manifest.files.some(file => file.path === NATIVE_RUNTIME_FILE))
@@ -209,9 +232,10 @@ export async function prepareNativeRuntime(root, {product, target}) {
         !inside(root, await realpath(resolve(root, file.path))))
       throw new Error('Native Runtime payload mismatch: ' + file.path);
   }
+  const identity = compatibility ?? nativeIdentity(generation);
   return {root, product, target, entry:resolve(root, selected.entry), generation,
-    runtimeGeneration:compatibility?.generation ?? generation,
-    buildWords:Array.from({length:4}, (_, i) => compatibility ? (compatibility.buildWords[i] ?? 0) : Number.parseInt(generation.slice(i * 8, i * 8 + 8), 16) >>> 0),
+    runtimeGeneration:identity.generation,
+    buildWords:Array.from({length:4}, (_, i) => identity.buildWords[i] ?? 0),
     releaseId:manifest.releaseId};
 }
 
@@ -257,11 +281,15 @@ export async function packageNativeRuntimes(recipe, output) {
       files.push({path:name, ...identity});
     }
     const variant = {target:item.target, entry:item.entry, files};
-    validateBuild(build, recipe.product, variant, agreement !== undefined);
+    validateBuild(build, recipe.product, variant, agreement !== undefined || build?.protocol !== undefined);
     variants.push(variant);
   }
   const metadata = {schema:NATIVE_RUNTIME_SCHEMA, product:recipe.product, variants};
-  if (agreement) metadata.compatibility = agreement.compatibility;
+  const protocol = inputs.get(variants[0].target).build.protocol;
+  if (variants.some(variant => inputs.get(variant.target).build.protocol !== protocol))
+    throw new Error('Mixed native Runtime gameplay protocols');
+  const identity = resolveCompatibility(recipe.product, protocol, agreement?.reference, agreement?.compatibility);
+  if (identity) metadata.compatibility = identity;
   metadata.variants = variantsOf(metadata);
   metadata.generation = nativeRuntimeGeneration(metadata);
   const text = JSON.stringify(metadata, null, 2) + '\n';

@@ -538,6 +538,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 shot: 0;
             }>[];
             peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
+            nativeProtocols: Readonly<Record<number, string>>;
             spectator: true;
             titleRoomEntry: true;
         }>;
@@ -639,6 +640,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 shot: 2;
             }>)[];
             peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
+            nativeProtocols: Readonly<Record<number, string>>;
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1240,6 +1242,7 @@ export interface MultiplayerProductConfig {
     randomPalette?: boolean;
     pauseMenu?: 'launcher' | 'runtime';
     nativeUdp?: boolean;
+    nativeProtocols?: Readonly<Record<number, string>>;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;
     spectatorReplayPrefix?: string;
@@ -1684,6 +1687,7 @@ export declare function createLocalProductManifest(): {
                     shot: 0;
                 }>[];
                 peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
+                nativeProtocols: Readonly<Record<number, string>>;
                 spectator: true;
                 titleRoomEntry: true;
             }>;
@@ -1797,6 +1801,7 @@ export declare function createLocalProductManifest(): {
                     shot: 2;
                 }>)[];
                 peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
+                nativeProtocols: Readonly<Record<number, string>>;
                 spectator: true;
                 titleRoomEntry: false;
             }>;
