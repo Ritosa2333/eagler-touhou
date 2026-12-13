@@ -96,12 +96,8 @@ bool CGame::Initialize(bool){
  }
 #endif
  if(GVar().m_bUseMod){if(!m_modDat.LoadFile(GVar().m_modFileName))return false;LoadModConfig();}
- GVar().m_bUseSystemFont=true;
-#ifndef __EMSCRIPTEN__
- // Optional user-supplied PC-98 font. No atlas is packaged with the port.
- if(const char* path=std::getenv("TH04_PC98_FONT");path && *path && GVar().m_textCodePage==932)
-  GVar().m_bUseSystemFont=!CPC98Font::LoadAnex86BMP(path,false);
-#endif
+ // PC-98 text is independent of the practice UI's Unicode font.
+ GVar().m_bUseSystemFont=GVar().m_textCodePage!=932||!CPC98Font::LoadAnex86BMP("anex86.bmp",false);
  QueryPerformanceFrequency(&m_performanceFreq);QueryPerformanceCounter(&m_lastFrameTime);srand(unsigned(time(nullptr)));return true;
 }
 void CGame::Run(){s_pCurGame=this;if(!Initialize())return;practice::Initialize(nullptr);CSchemeSwitcher::GetFirstScheme(&m_pCurScheme,&m_curSchemeID);}

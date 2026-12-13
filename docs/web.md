@@ -26,6 +26,10 @@ python scripts/serve-web.py
 
 本地直启（run_web_local.bat，端口 8045）从 build/fonts 读取 msgothic.ttc 和 unifont.otf。8044 页面可在选择游戏文件时一同选择这两份字体，仅用于当前页面。未提供时使用系统字体。字体文件不打进 runtime。
 
+游戏本体的日文使用独立的 2048×2048 PC-98 点阵字库。直启版和桌面版可从游戏资源目录（本机为 build/GENSO）读取 anex86.bmp，桌面版也可通过 TH04_PC98_FONT 指定路径。8044 页面可在启动前导入 font.bmp 或 anex86.bmp。未提供点阵字库时继续使用动态字体。练习器的四语言字体独立于此设置。
+
+练习选关页用上下键选关、左右键切换难度，也可点击难度两侧的箭头。选中 Extra 时难度固定，回到普通关卡后恢复之前的选择。
+
 ## 构建与自测
 
 保留 ports/th05 的 th05_* 导出名。主模块为 th04.mjs 与 th04.wasm，另有 th04_wheel 用于练习菜单滚动，th04_replay_mask 用于通过原生解析器列出可播放关卡。入口 web/shell.mjs 连接输入、时钟、音频、存档与回放。游戏源文件由 prepare-source.mjs 暂存至 artifacts/source。默认使用 third_party/eagler-common 中取自 eagler-touhou 的四个公共头文件，可用 EAGLER_COMMON_ROOT 指向上游 common 目录。TH04_OUTPUT 指定输出目录，TH_BUILD_JOBS 指定并发数。manifest.json 和 runtime-files.json 供后续启动器接入使用。

@@ -28,6 +28,10 @@ int Difficulty(const Config& p){
 bool SetupStageAvailable(int stage){
  return stage>=0&&stage<=6&&(Available()||CGame::GVar().PracticeStageUnlocked(stage));
 }
+const char* DifficultyName(int level){
+ static const char* const names[]={Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2"),"EXTRA"};
+ return names[level];
+}
 std::string StageName(int stage){
  if(stage==6)return "EXTRA";
  char name[48];
@@ -40,7 +44,7 @@ void ResetPhase(Config& p){
 }
 int SelectStage(Config& p,bool ready){
  const int count=Available()?7:6;
- Panel box(Surface::Selection,304,105,276,260,ready);
+ Panel box(Surface::Selection,304,89,276,292,ready);
  box.Heading(Text(u8"\u9009\u62e9\u5173\u5361"));
  if(ready&&Cancel())return 2;
  if(ready){
@@ -48,9 +52,28 @@ int SelectStage(Config& p,bool ready){
   if(next!=menu.stage)op::Sound(1);
   menu.stage=next;
  }
+ if(PointerMoved()&&box.Hover(8,77,260,count*26))
+  menu.stage=(int(ImGui::GetIO().MousePos.y-box.origin.y)-77)/26;
+ const bool changeable=Available()&&menu.stage!=6;
+ if(ready&&changeable){
+  int direction=Direction();
+  if(box.Click(104,39,80,32))direction=-1;
+  if(box.Click(184,39,84,32))direction=1;
+  if(direction){
+   regularDifficulty=(regularDifficulty+direction+4)%4;
+   op::Sound(1);
+  }
+ }
+ box.Text(16,47,Text(u8"\u96be\u5ea6"),active);
+ if(changeable){
+  box.Text(116,47,"<",accent);
+  box.Text(250,47,">",accent);
+ }
+ const auto name=DifficultyName(menu.stage==6?4:regularDifficulty);
+ box.Text(187-int(ImGui::CalcTextSize(name).x)/2,47,name,active);
+ box.Rect(16,70,244,1,line);
  for(int i=0;i<count;++i){
-  const int y=49+i*26;
-  if(PointerMoved()&&box.Hover(8,y-4,260,26))menu.stage=i;
+  const int y=81+i*26;
   bool selected=menu.stage==i;
   if(selected)box.Mark(12,y);
   box.Text(30,y,StageName(i).c_str(),selected?active:normal);
@@ -63,9 +86,9 @@ int SelectStage(Config& p,bool ready){
    op::Sound(11);
   }
  }
- box.Rect(16,232,244,1,line);
- box.Text(256,237,Text(u8"\u8fd4\u56de"),normal,true);
- return box.Click(156,234,116,24)?2:0;
+ box.Rect(16,264,244,1,line);
+ box.Text(256,269,Text(u8"\u8fd4\u56de"),normal,true);
+ return box.Click(156,266,116,24)?2:0;
 }
 
 struct Field {
@@ -84,7 +107,7 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
  };
  auto toggle=[&](const char* name,int& value){choice(name,value,{Text(u8"\u5173\u95ed"),Text(u8"\u5f00\u542f")});};
  if(Available()&&p.stage!=6)
-  choice(Text(u8"\u96be\u5ea6"),regularDifficulty,{Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2")});
+  choice(Text(u8"\u96be\u5ea6"),regularDifficulty,{DifficultyName(0),DifficultyName(1),DifficultyName(2),DifficultyName(3)});
  if(Available())choice(Text(u8"\u6a21\u5f0f"),p.mode,{Text(u8"\u6b63\u5e38\u6a21\u5f0f"),Text(u8"\u81ea\u5b9a\u4e49\u6a21\u5f0f")});
  if(!p.mode)return rows;
  choice(Text(u8"\u4f20\u9001"),p.warp,{Text(u8"\u65e0"),Text(u8"\u9053\u4e2dBoss"),Text(u8"\u5173\u5e95Boss"),Text(u8"\u5e27")});

@@ -51,7 +51,8 @@ window.addEventListener('pointerdown', unlock);
 const names = await (await fetch('/local/fonts')).json();
 const fontFiles = Promise.all(names.map(async name => [name, await fetch('/local' + name)]));
 const m = await factory({canvas, eaglerAudio:sound, eaglerError:console.error});
-m.eaglerFontCells = await fontCells(new Map(await fontFiles));
+const fonts = new Map(await fontFiles);
+m.eaglerFontCells = await fontCells(fonts);
 const store = createStore(m);
 await store.initialize();
 installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
@@ -59,6 +60,9 @@ installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
     if (!response.ok) throw Error(name);
     return [name, new Uint8Array(await response.arrayBuffer())];
 }))));
+if (fonts.has('/anex86.bmp')) {
+    m.FS.writeFile('/data/anex86.bmp', new Uint8Array(await fonts.get('/anex86.bmp').arrayBuffer()));
+}
 configurePractice(m);
 if (!m._th05_initialize()) throw Error('TH04 initialization failed');
 bindInput(m, canvas);
