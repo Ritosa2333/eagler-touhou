@@ -40,11 +40,14 @@ jobs:
         fetch-depth: 0
         sparse-checkout: 'tools/ci
 
-          launcher/config'
+          launcher/config
+          launcher/app
+          launcher/lib
+          .github/workflows'
     - uses: actions/setup-node@v7
       with:
         node-version: 24
-    - run: node --test tools/ci/affected-components.test.mjs
+    - run: node --test tools/ci/affected-components.test.mjs tools/ci/workflow-sparse-inputs.test.mjs
     - id: scope
       run: node tools/ci/affected-components.mjs
       env:
