@@ -1,5 +1,5 @@
 #include "Renderer.hpp"
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH12_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifndef __EMSCRIPTEN__
@@ -255,7 +255,7 @@ void Renderer::present(i32 ww,i32 wh){
     glBindFramebuffer(GL_READ_FRAMEBUFFER,target);glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);
     if(x>0||y>0||x+w<ww||y+h<wh){glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);}
     glBlitFramebuffer(0,0,tw,th,x,y,x+w,y+h,GL_COLOR_BUFFER_BIT,filter);
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH12_NATIVE_ROOM)
     eagler::overlay::DrawRoomHud(SDL_GL_GetCurrentWindow(),x,y,w,h);
 #endif
     glBindFramebuffer(GL_FRAMEBUFFER,target);

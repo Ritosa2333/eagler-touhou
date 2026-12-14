@@ -1,7 +1,9 @@
 #include "DesktopRoom.hpp"
 
 #ifdef TH12_NATIVE_ROOM
-#include <eagler/io/NativeRuntime.hpp>
+#include "LauncherRoom.hpp"
+#include <eagler/overlay/RoomChat.hpp>
+#include <cstdio>
 #include <eagler/io/OutputPath.hpp>
 #include "Game.hpp"
 #include "RuntimeOptions.hpp"
@@ -21,10 +23,20 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
     try{
         runtime=eagler::io::ReadDesktopNativeRuntime("th12mp",EAGLER_NATIVE_TARGET);
     }catch(const std::exception& e){error=e.what();return false;}
+    if(argc==2&&std::string_view(argv[1])=="--room-generation"){
+        std::puts(runtime.runtimeGeneration.c_str());
+        returned=true;
+        return true;
+    }
+    bool handoff=false;
     std::string file;
     for(int i=1;i<argc;++i){
         const std::string_view arg=argv[i];
-        if(arg=="--uncapped"){command_line=true;fast_replay=true;}
+        if(arg=="--room-generation"){error="Use --room-generation alone";return false;}
+        if(arg=="--launcher-room"){
+            if(handoff){error="Duplicate --launcher-room";return false;}
+            command_line=handoff=true;
+        }else if(arg=="--uncapped"){command_line=true;fast_replay=true;}
         else if(arg=="--room"||arg=="--replay"||arg=="--frame-times"){
             command_line=true;
             if(++i==argc||!*argv[i]){error="Missing value for "+std::string(arg);return false;}
@@ -32,7 +44,9 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
         }else if((arg=="--data-dir"||arg=="--content"||arg=="--save-dir"||arg=="--save"||
                   arg=="--archive"||arg=="--language-pack"||arg=="--music-dir"||arg=="--thprac-locale")&&i+1<argc)++i;
     }
-    if(replaying()&&!file.empty()){error="Choose --room or --replay";return false;}
+    if(int(handoff)+int(replaying())+int(!file.empty())>1){
+        error="Choose --launcher-room, --room or --replay";return false;
+    }
     if(!replaying()&&(fast_replay||recording_times())){
         error="--uncapped and --frame-times require --replay";return false;
     }
@@ -54,6 +68,25 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
         phase=Phase::Title;
         if(recording_times())frames.reserve(replay.FrameCount()+512);
         return true;
+    }
+    const char* trace_mode=SDL_getenv("TH12_TEST_ROOM_TRACE");
+    trace=trace_mode!=nullptr;
+    trace_hashes=trace_mode&&std::string_view(trace_mode)=="hash";
+    if(handoff){
+        try{
+            const auto room=th12::desktop::parse_launcher_room(eagler::netplay::RoomHost::ReadLaunch(),runtime);
+            if(room.setup.size()!=words.size()||
+                !th12::multiplayer::DecodeSessionSetup(setup,room.setup.data(),room.setup.size()))
+                throw std::runtime_error("Invalid launcher session");
+            std::copy(room.setup.begin(),room.setup.end(),words.begin());
+            word_count=unsigned(words.size());
+            relay=room.relay;
+            viewer=room.spectator;
+            launcher=std::make_unique<eagler::netplay::RoomHost>("th12mp",relay,room.client,room.serial);
+            runtime_options.thprac=false;
+            phase=Phase::Title;
+            return true;
+        }catch(const std::exception& e){error=e.what();return false;}
     }
     if(file.empty())return true;
     std::vector<u8> bytes;
@@ -79,9 +112,6 @@ bool DesktopRoom::configure(int argc,char** argv,std::string& error){
     }catch(const std::exception& e){error="Invalid room configuration: "+std::string(e.what());return false;}
     runtime_options.thprac=false;
     phase=Phase::Title;
-    const char* trace_mode=SDL_getenv("TH12_TEST_ROOM_TRACE");
-    trace=trace_mode!=nullptr;
-    trace_hashes=trace_mode&&std::string_view(trace_mode)=="hash";
     return true;
 }
 
@@ -96,15 +126,26 @@ void DesktopRoom::return_title(Game& game,const char* reason){
         game.error=message;
         return;
     }
-    if(reason&&*reason)host::log("room disconnected: %s",reason);
+    if(reason&&*reason){
+        host::log("room disconnected: %s",reason);
+        if(launcher)game.error=std::string(reason);
+    }
     close();
-    game.error.clear();
-    game.multiplayer_room();
+    if(!returned){
+        game.error.clear();
+        game.multiplayer_room();
+    }
     if(trace)host::log("TH12_ROOM_RETURN");
 }
 
 void DesktopRoom::close(){
     if(phase==Phase::Idle)return;
+    if(launcher){
+        eagler::overlay::DetachRoomChat();
+        launcher->Finish();
+        launcher.reset();
+        returned=true;
+    }
     th12::multiplayer::session.stop();
     final_replay.clear();
     phase=Phase::Idle;
@@ -114,6 +155,7 @@ void DesktopRoom::advance(Game& game){
     using th12::multiplayer::session;
     auto& network=session.network;
     if(phase==Phase::Idle||phase==Phase::Complete)return;
+    if(launcher&&eagler::overlay::TakeRoomReturnRequest()){return_title(game);return;}
     if(!game.error.empty()){return_title(game,game.error.c_str());return;}
     if(phase==Phase::Title){
         if(!game.multiplayer_ready())return;
@@ -130,11 +172,14 @@ void DesktopRoom::advance(Game& game){
             const bool connected=configured&&(viewer.empty()?network.Connect(relay.c_str()):network.ConnectSpectator(relay.c_str(),viewer.c_str()));
             if(!connected||!session.start()){return_title(game,session.error());return;}
         }
+        if(launcher)eagler::overlay::AttachNativeRoomChat(*launcher,host::paths().font_file("unifont.otf"),
+            eagler::overlay::RoomChatLayout::Cooperative);
         game.multiplayer_start(replaying()||!viewer.empty(),viewer.empty()?int(setup.local_player):-1,visible);
         phase=Phase::Playing;
         return;
     }
     if(!session.pump()){return_title(game,session.error());return;}
+    if(launcher)launcher->Pump(network.CanStart());
     if(trace&&!replaying()&&!network.ReadOnly()){
         const auto* status=network.CalibrationStatus();
         if(status[1]!=calibration_stage||status[30]!=calibration_attempt){
@@ -248,6 +293,9 @@ bool DesktopRoom::write_times()const{
 
 bool DesktopRoom::key(Game& game,const SDL_KeyboardEvent& event){
     auto& network=th12::multiplayer::session.network;
+    if(launcher&&event.type==SDL_EVENT_KEY_DOWN&&!event.repeat&&event.scancode==SDL_SCANCODE_F9){
+        return_title(game);return true;
+    }
     if(!network.Spectator()||network.Retired()||event.type!=SDL_EVENT_KEY_DOWN||event.repeat)return false;
     if(event.scancode==SDL_SCANCODE_ESCAPE){return_title(game);return true;}
     const auto& playback=network.StagePlayback();

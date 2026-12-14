@@ -18,7 +18,9 @@
 
 `th15-mp.exe --data-dir DIR --save-dir DIR --room FILE` 加入大厅已开的房间。也可按 F8 选择运行配置，或拖入标题窗口。配置中的 `setup` 使用网页 `multiplayerSetupWords` 的 23 个无符号整数，构建字取本机准备结果的 `buildWords`，`relay` 为包含成员身份的对局 URL。观战时提供 `spectator`，`spectatorCount` 取大厅开局快照。
 
-F7 保存确认录像，F9 返回标题。观战时 F10 暂停或继续，F11 回退五秒，F12 回到直播。独立使用 `--replay FILE` 播放同一声明集合的本地多人录像，加 `--uncapped` 跳过实战帧之间的等待。完整消费后输出 `TH15_REPLAY_FINISHED`、帧数和实际与记录分数，未播完则返回失败。
+Flutter 桌面大厅使用准备好的 `native-runtime/th15mp/`。先用 `--room-generation` 读取版本，再用 `--launcher-room` 从标准输入管道接收一行开局参数。未指定章节奖残分数时，双人默认 125 万，三人默认 150 万。运行 `ctest -R th15-mp.launcher-room` 可离线对比 23 个会话参数和观战人数。
+
+F7 保存确认录像。F9 在独立模式返回标题，从大厅启动时返回大厅。观战时 F10 暂停或继续，F11 回退五秒，F12 回到直播。独立使用 `--replay FILE` 播放同一声明集合的本地多人录像，加 `--uncapped` 跳过实战帧之间的等待。完整消费后输出 `TH15_REPLAY_FINISHED`、帧数和实际与记录分数，未播完则返回失败。
 
 默认使用 1 倍渲染，可用 `--render-scale 2` 提高渲染倍率。`--frame-times CSV` 记录实战耗时和 `score`，分数使用内部存储单位，显示分数为其十倍。诊断时设置 `TH15_TEST_ROOM_TRACE=1`，结算输出 `TH15_ROOM_RESULTS`，用于核对玩家终局与观战录像末尾。诊断与帧时测量分开运行。[平台验收](../../archive/native-platform-audit-20261130/README.md#th15-原生平台接入)
 

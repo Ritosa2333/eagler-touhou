@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -377,6 +377,11 @@ bool Renderer::commit(){
      GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
+#endif
+#ifdef TH15_NATIVE_ROOM
+ eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
+#endif
+#if defined(EAGLER_NATIVE_TOUCH) || defined(TH15_NATIVE_ROOM)
  drawState=DrawStateCache{};
  currentProgram=currentLayout=0;
  boundTexture=readFramebuffer=drawFramebuffer=~0u;

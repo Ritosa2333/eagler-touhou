@@ -2,6 +2,7 @@
 
 #ifdef TH12_NATIVE_ROOM
 #include "Platform.hpp"
+#include <eagler/netplay/RoomHost.hpp>
 #include "multiplayer/ReplayArchive.hpp"
 #include <SDL3/SDL_events.h>
 
@@ -12,6 +13,7 @@ class DesktopRoom {
 public:
     struct ReplayFrame {i32 stage=0;u32 cursor=0,score=0;bool gameplay=false;};
     bool configure(int argc,char** argv,std::string& error);
+    bool finished()const{return returned;}
     bool enabled()const{return command_line;}
     bool replaying()const{return !replay_file.empty();}
     bool uncapped()const{return fast_replay&&phase==Phase::Playing;}
@@ -26,6 +28,8 @@ public:
 private:
     enum class Phase { Idle, Title, Initial, Playing, Stage, Restart, Results, Complete };
     struct FrameSample {ReplayFrame frame;u64 work,present,interval;};
+    bool returned=false;
+    std::unique_ptr<eagler::netplay::RoomHost> launcher;
     Phase phase=Phase::Idle;
     th12::multiplayer::SessionSetup setup;
     std::array<u32,th12::multiplayer::SessionSetup::Words> words{};
