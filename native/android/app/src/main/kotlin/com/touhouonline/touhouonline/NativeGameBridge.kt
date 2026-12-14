@@ -122,7 +122,11 @@ class NativeGameBridge(
                 }
                 val data = privateFile(launch.getString("dataPath")); require(data.isFile)
                 val saves = privateFile(launch.getString("userDataPath")); saves.mkdirs(); require(saves.isDirectory)
-                if (!launch.isNull("replayPath")) require(privateFile(launch.getString("replayPath")).isFile)
+                if (!launch.isNull("replayPath")) {
+                    require(runtime.acceptsReplay(privateFile(launch.getString("replayPath")))) {
+                        "Invalid replay for the selected runtime"
+                    }
+                }
                 stateFile = null
                 val root = File(activity.filesDir, "native-runtime/shared")
                 prepareFonts(root)
@@ -235,14 +239,14 @@ class NativeGameBridge(
         return File(activity.filesDir, "native-runtime/${runtime.touchSession()}")
     }
     private fun roomGeneration(game: String?): String? {
-        val runtime = runtimeCatalog.find(game, true)?.library() ?: return null
-        if (!hasRuntime(runtime)) return null
+        val runtime = runtimeCatalog.find(game, true) ?: return null
+        if (!hasRuntime(runtime.library())) return null
         val manifest = try {
-            activity.assets.open("${runtime}-room-runtime.json").bufferedReader().use { JSONObject(it.readText()) }
+            activity.assets.open("${runtime.library()}-room-runtime.json").bufferedReader().use { JSONObject(it.readText()) }
         } catch (_: java.io.FileNotFoundException) {
             return null
         }
-        return manifest.getString("runtimeGeneration").takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        return runtime.roomGeneration(manifest)
     }
     private fun read(file:File):JSONObject = try {
         AtomicFile(file).openRead().use { JSONObject(String(it.readBytes(),Charsets.UTF_8)) }

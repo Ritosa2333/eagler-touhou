@@ -7,8 +7,9 @@
         "replay": { "firstStage": 0, "lastStage": 8, "timing": "paced" } }
     },
     "th09": {
-      "game": "th09", "target": "th09", "room": "optional",
-      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true }
+      "game": "th09", "target": "th09", "room": "optional", "roomIdentity": "hex96",
+      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true,
+        "replay": { "timing": "paced", "frameTimes": "replayFlag" } }
     },
     "th10": {
       "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
@@ -16,8 +17,9 @@
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th10mp": {
-      "game": "th10", "target": "th10-mp", "room": "required",
-      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true }
+      "game": "th10", "target": "th10-mp", "room": "required", "roomIdentity": "words128",
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true, "inputReplayGameId": 10,
+        "replay": { "firstStage": 1, "lastStage": 7, "timing": "paced" } }
     },
     "th11": {
       "game": "th11", "target": "th11", "room": "none",

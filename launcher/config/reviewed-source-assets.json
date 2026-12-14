@@ -4,13 +4,13 @@
     {
       "path": "common/android/assets/android-runtimes.json",
       "hashMode": "lf-text",
-      "sha256": "89116643e0f49b76f1bda8c6590e61f3785c2e027ba8bcdb75a5f96de26f1f10",
+      "sha256": "31d5ad831f0797d0c0a2c6716203995f2523233544a144e0b320d9fb921ce88a",
       "classification": "resource-provenance-metadata",
       "evidence": [
         {
           "path": "common/android/assets/android-runtimes.json",
           "hashMode": "lf-text",
-          "sha256": "89116643e0f49b76f1bda8c6590e61f3785c2e027ba8bcdb75a5f96de26f1f10"
+          "sha256": "31d5ad831f0797d0c0a2c6716203995f2523233544a144e0b320d9fb921ce88a"
         }
       ]
     },
