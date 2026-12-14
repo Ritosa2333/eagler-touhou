@@ -21,7 +21,7 @@ $env:EAGLER_DEVELOPMENT_UNICODE_FONT=(Resolve-Path ports/th04/build/fonts/unifon
 node launcher/scripts/serve.mjs 18414
 ```
 
-从 [本机大厅](http://127.0.0.1:18414/lobby.html?test=th04) 创建东方幻想乡房间，各玩家在独立浏览器会话中加入、选机、准备。每秒 56 帧。默认开启回滚，本机按键在采样当帧执行，远端方向最多延续 2 帧，射击和低速沿用最近输入。模拟最多领先确认帧 12 帧，输入不符时从最近的原生快照恢复并重算。队友贴图从上次显示的位置向修正后的位置移动。关闭回滚后按确认输入推进，起始延迟为 3 帧。每 120 帧比较已确认的游戏状态，观战端用房主确认的输入重演。浏览器联调在 `ports/th04` 运行 `uv run --with playwright python scripts/check-eagler-room.py`。
+从 [单机游戏库](http://127.0.0.1:18414/?game=th04) 安装并启动东方幻想乡，或从 [本机大厅](http://127.0.0.1:18414/lobby.html) 创建东方幻想乡房间，各玩家在独立浏览器会话中加入、选机、准备。每秒 56 帧。默认开启回滚，本机按键在采样当帧执行，远端方向最多延续 2 帧，射击和低速沿用最近输入。模拟最多领先确认帧 12 帧，输入不符时从最近的原生快照恢复并重算。队友贴图从上次显示的位置向修正后的位置移动。关闭回滚后按确认输入推进，起始延迟为 3 帧。每 120 帧比较已确认的游戏状态，观战端用房主确认的输入重演。浏览器联调在 `ports/th04` 运行 `uv run --with playwright python scripts/check-eagler-room.py`。
 
 三人联机压测在仓库根目录执行 `node ports/th02/tests/turn-udp-lab.mjs 140 6 30 th04 udp`，参数依次为附加 RTT（毫秒）、每段抖动幅度（毫秒）、采样秒数、作品和路径。路径支持 `direct`、`udp`、`tcp`、`tls`、`relay`。UDP 通过本机代理给公网 TURN 数据包添加延迟；直连、TURN/TCP 和 TURN/TLS 在数据通道发送前加延迟，浏览器 ICE RTT 不含这部分；WebSocket 中继在本机转发时加延迟。各端记录确认帧率、校验帧、帧间隔和 2P 按 Bomb 到库存变化的时间。
 

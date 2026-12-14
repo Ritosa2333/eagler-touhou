@@ -156,13 +156,14 @@ export const PRODUCT_GAMES = Object.freeze({
     // the required presentation-cadence acceptance gate.
     th04: Object.freeze({
         practiceUI: 'browser',
-        testOnly: true, number: '04', title: '東方幻想郷', subtitle: 'Lotus Land Story', cardArtwork: 'th04-card.webp',
+        testOnly: false, number: '04', title: '東方幻想郷', subtitle: 'Lotus Land Story', cardArtwork: 'th04-card.webp',
         storage: Object.freeze({saveRoot:'/savesth04',scoreFile:'th04_score.dat',configFiles:Object.freeze(['th04_game.cfg'])}),
         dataLayout:'sha256-a119276181b5e88f7a6a058e840dad14e307cdad4ad804aa2124937351d011ee',
         runtime:'./runtime/th04/th04.html', runtimeFileLayout:'directory', runtimeFileTree:true,
         runtimeAssets:Object.freeze(['th04.html','manifest.json','managed-shell.mjs','data.mjs','th04.mjs','th04.wasm']), requiredShared:Object.freeze(['/msgothic.ttc','/unifont.otf']),
         dataProvider:'retail-memory', runtimeResourceTransport:'resources',
-        package:Object.freeze({dataFileId:'game-data',dataTarget:'/th04.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
+        package:Object.freeze({dataFileId:'game-data',dataTarget:'/th04.data',rawDataImport:Object.freeze({fileNames:Object.freeze(['th04.data'])}),
+            musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/bgm/akyu'})}),
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true,sources:Object.freeze(['original','akyu'])}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:false,sourceRepository:'https://github.com/IxinorTyan/th04-port'}),
         replay:Object.freeze({prefix:'th04',extensions:Object.freeze(['th04r']),naming:'filename'}),

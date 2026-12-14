@@ -103,13 +103,13 @@ with sync_playwright() as pw:
     def runtime(p):
         return next(f for f in p.frames if "th04.html" in f.url and "runtimeEpoch" in f.url)
     try:
-        h=openpage(base+"lobby.html?test=th04")
+        h=openpage(base+"lobby.html")
         h.click("#createButton")
         h.select_option("#gameSelect","th04mp")
         h.click("#submitRoom")
         code=h.inner_text("#mpRoomCode")
         print("room",code,flush=True)
-        url=base+"?game=th04mp&mpRoom="+code+"&lobbyAction=join&test=th04"
+        url=base+"?game=th04mp&mpRoom="+code+"&lobbyAction=join"
         install(h)
         h.click("#roomWorkspaceTab-game")
         h.select_option("#mpRoomPlayerCount","3")
@@ -158,7 +158,7 @@ with sync_playwright() as pw:
         obs=openpage(url)
         install(obs)
         obs.click("#mpSpectatorPreviewJoin")
-        obs.wait_for_function("window.playback?.position>=120")
+        obs.wait_for_function("window.playback?.position>=120",timeout=30000)
         obs.screenshot(path="artifacts/watch.png")
         obs.click(".spectator-pause-button")
         obs.wait_for_function("window.playback.paused&&!window.playback.seeking")

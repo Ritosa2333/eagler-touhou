@@ -87,7 +87,7 @@ const templateFonts = game === 'th08' || game === 'th09' ? ['fonts/cp932.bin', '
   : game === 'th10' ? ['fonts/blend.bin', 'fonts/codepages.bin']
   : game === 'th11' || game === 'th15' ? ['fonts/cp932.bin'] : [];
 let baselineRelease;
-if (recipe || game === 'th14' || /^th0[1-4]$/.test(game) || templateFonts.length > 0) {
+if (recipe || game === 'th14' || /^th0[1-3]$/.test(game) || templateFonts.length > 0) {
   const release = verifyBase();
   baselineRelease = release;
   templates = publishedManifest(release, 'runtime-manifest.json');
@@ -166,7 +166,11 @@ if (recipe === 'crash-reporter') {
   run('cmake', ['--build', native, '--target', 'soew-full', '--parallel', String(jobs)]);
   run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
   await cp(builds.normal, builds.multiplayer, {recursive: true});
-} else if (/^th0[134]$/.test(game)) {
+} else if (game === 'th04') {
+  run(node, [source('normal', 'scripts/build-eagler.mjs'), '--runtime-output=' + builds.normal],
+    {EMSDK: sdk, TH04_OUTPUT: resolve(output, 'native-core')});
+  await cp(builds.normal, builds.multiplayer, {recursive: true});
+} else if (/^th0[13]$/.test(game)) {
   const site = publishedManifest(baselineRelease, 'site-manifest.json');
   const descriptor = publishedManifest(baselineRelease, site.games[game].package.descriptor);
   const {assets, content} = await preparePc98CandidateInputs({root, game, directory: output, descriptor,
