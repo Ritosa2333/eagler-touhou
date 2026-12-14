@@ -1,6 +1,6 @@
 import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 // TH11 ordinary and multiplayer builds have separate objects, binaries and attestations.
 import {spawn, execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync} from 'node:fs';
@@ -93,7 +93,9 @@ if(lto)linkFlags.push('-lexports.js');
 const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','audio/DirectSoundGain.hpp','audio/LauncherVolume.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/BrowserGamepad.hpp','input/LauncherGamepad.hpp','input/LauncherKeyboard.hpp','input/SdlWindowInput.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler',name));
 sharedHeaders.push(...touch.inputs);
-await printRuntimeInputs({workspace,root,sources:source,headers:[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
+const printedHeaders=[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))];
+addCompiledInputs(printedHeaders,source,flags,resolve(workspace,'../..'));
+await printRuntimeInputs({workspace,root,sources:source,headers:printedHeaders,flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
     packageDirectory: resolve(workspace, multiplayer ? 'build-eagler-multiplayer' : 'build-eagler'),
@@ -127,6 +129,8 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
 const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
+const embedded = embeddedInputs(source, root, readObserved);
+addCompiledInputs(headers,source,flags,resolve(workspace,'../..'),embedded.files);
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));
 readObserved(fileURLToPath(import.meta.url));
 readObserved(resolve(workspace, 'portable/response-file.mjs'));
@@ -153,7 +157,6 @@ async function run(args) {
 }
 const objects = resolve(out, 'objects');
 mkdirSync(objects, {recursive: true});
-const embedded = embeddedInputs(source, root, readObserved);
 const settings = JSON.stringify([flags, headerHash]);
 async function compile(file) {
   const name = relative(workspace, file).replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('.', '_');
