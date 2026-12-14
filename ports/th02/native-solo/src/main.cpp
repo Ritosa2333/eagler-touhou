@@ -1175,7 +1175,13 @@ struct App {
     AudioPreview audio;
     double host_music_gain=1,host_effect_gain=1;
     soew::AudioLevels output_levels() const {
-        return {int(std::lround(menu.audio_levels.music*host_music_gain)),int(std::lround(menu.audio_levels.effects*host_effect_gain))};
+        // PMD and MIDI only accept the menu's five-percent steps.
+        const auto scaled=[](int level,double gain){
+            constexpr auto step=soew::AudioLevels::step;
+            if(!level||!gain)return 0;
+            return step*std::max(1,int(std::lround(level*gain/step)));
+        };
+        return {scaled(menu.audio_levels.music,host_music_gain),scaled(menu.audio_levels.effects,host_effect_gain)};
     }
     bool publish_audio(AudioPreview::Prepared &&prepared,bool paused,bool reuse=false){
         return audio.publish(std::move(prepared),WAVE_MAPPER,paused,reuse)&&audio.set_levels(output_levels());
@@ -5039,6 +5045,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_ending(){
 }
 extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_coop_stage(){return browser_app.stage_scene->stage;}
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_paused(){return browser_app.confirmed_coop->paused;}
+extern "C" EMSCRIPTEN_KEEPALIVE void soew_full_refill_music(){
+    auto &music=browser_app.coop_music;
+    if(!music.pump()){std::cerr<<music.error()<<'\n';music.stop();}
+}
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_track(){
     const auto &scene=*browser_app.stage_scene;
     return scene.mima_music_stopped?-1:scene_music_track(scene);

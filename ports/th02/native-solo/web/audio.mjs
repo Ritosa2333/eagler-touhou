@@ -1,5 +1,5 @@
 // WaveOut devices share the browser clock, not a queue or reset boundary.
-export function createPcmOutput(context,complete) {
+export function createPcmOutput(context,complete,output=()=>context().destination) {
     const waiting=new Map(), buses=new Map();
     const busFor=id=>{
         if(!buses.has(id))buses.set(id,{end:0,nodes:new Set()});
@@ -9,9 +9,9 @@ export function createPcmOutput(context,complete) {
         const bus=busFor(id),count=samples.length/2,buffer=audio.createBuffer(2,count,48000);
         const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
         for(let i=0;i<count;i++){left[i]=samples[2*i]/32768;right[i]=samples[2*i+1]/32768;}
-        const node=audio.createBufferSource();node.buffer=buffer;node.connect(audio.destination);
+        const node=audio.createBufferSource();node.buffer=buffer;node.connect(output(id));
         bus.nodes.add(node);
-        node.onended=()=>{bus.nodes.delete(node);node.disconnect();complete(header);};
+        node.onended=()=>{bus.nodes.delete(node);node.disconnect();complete(header,id);};
         const at=Math.max(bus.end,audio.currentTime+0.005);
         node.start(at);bus.end=at+buffer.duration;
     }

@@ -211,11 +211,11 @@ export function createNativeReplay({files,preview,emit,audioLevels}){
 export function createNativeRoomSpectator(emit,audioLevels){
     let player,viewer,canvas,channel,timer,run,revision=0;
     const status={peers:new Map(),get relay(){return channel.relay;}};
-    const muted=()=>viewer.paused||!viewer.following||viewer.catching||viewer.seeking;
+    const muted=()=>viewer.paused||viewer.catching||viewer.seeking;
     function report(){
         const position=viewer.frame,received=viewer.received;
         player?.pausePlayback(muted());
-        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,
+        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,tickMs,
             edge:received,target:viewer.target,paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
     }
     function stop(){
@@ -228,7 +228,7 @@ export function createNativeRoomSpectator(emit,audioLevels){
             run='pc98_02_'+new URL(options.netplayUrl).searchParams.get('run');
             canvas=roomCanvas(document.querySelector('#game'));
             const onError=error=>{stop();emit({event:'error',message:error.message});};
-            viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,stable:JSON.stringify,validateHeader,
+            viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,bufferedLive:true,stable:JSON.stringify,validateHeader,
                 validateRow,
                 channelFactory(){channel=createPc98SpectatorChannel(options,onError);globalThis.__th02PeerTransport=status;return channel;},
                 async createReplica(header,{onFrame}){
@@ -243,7 +243,7 @@ export function createNativeRoomSpectator(emit,audioLevels){
                 },onError});
             timer=setInterval(report,200);
         },
-        health(){return {frames:viewer?.frames??0,gameFrame:viewer?.frame??0,audio:player?.health().audio??{state:'loading'}};},
+        health(){return {frames:viewer?.frames??0,gameFrame:viewer?.frames??0,audio:player?.health().audio??{state:'loading'}};},
         setAudioLevels:(music,effects)=>player?.setAudioLevels(music,effects),
         playback(message){
             if(message.run!==run)throw Error('观战对局已改变');

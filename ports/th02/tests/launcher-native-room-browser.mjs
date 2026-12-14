@@ -19,7 +19,8 @@ assert([2,3].includes(seats));
 assert(!keepBullets||challenge);
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,protocolTimeout:60000,
   ignoreDefaultArgs:recovery?['--disable-background-timer-throttling']:[],
-  args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-renderer-backgrounding']});
+  args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-renderer-backgrounding',
+    ...(process.env.TH02_TEST_SOFTWARE_CANVAS==='1'?['--disable-gpu','--disable-accelerated-2d-canvas']:[])]});
 const pages=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function open(url){
@@ -233,7 +234,37 @@ async function verifyMatchAndSpectator(host,players,roomUrl){
     await installRoomGame(observer);
     await wait('join ongoing match as spectator',()=>enabled(observer,'#mpSpectatorPreviewJoin'));
     await observer.click('#mpSpectatorPreviewJoin');
-    await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120);
+    await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120&&!playback(observer).seeking);
+    const tick=playback(observer).tickMs;
+    assert.equal(tick,9328*1000/526315);
+    const probe=await runtime(observer).evaluate(async()=>{
+      let paints=0,raf;
+      raf=requestAnimationFrame(function paint(){paints++;raf=requestAnimationFrame(paint);});
+      const ws=globalThis.__th02PeerTransport.relay,receive=ws.onmessage,held=[];
+      const samples=[];
+      const record=event=>{
+        const s=event.data?.spectatorPlayback;
+        if(event.source===window&&s)samples.push({position:s.position,received:s.received,at:performance.now(),paints});
+      };
+      parent.addEventListener('message',record);
+      ws.onmessage=event=>held.push(event);
+      await new Promise(resolve=>setTimeout(resolve,750));
+      const gap=samples.slice();
+      ws.onmessage=receive;
+      for(const event of held)receive.call(ws,event);
+      await new Promise(resolve=>setTimeout(resolve,2500));
+      parent.removeEventListener('message',record);
+      cancelAnimationFrame(raf);
+      return {gap,held:held.length,start:samples[gap.length],end:samples.at(-1)};
+    });
+    const {gap,start,end}=probe;
+    console.log('Spectator gap',probe);
+    assert(probe.held>0);
+    assert(gap.some((s,i)=>i&&s.received===gap[i-1].received&&s.position>gap[i-1].position),'spectator keeps playing while publications stall');
+    const rate=(end.position-start.position)*1000/(end.at-start.at);
+    const refresh=(end.paints-start.paints)*1000/(end.at-start.at);
+    console.log('Spectator buffered 750ms gap, post-gap fps',rate,'browser refresh',refresh);
+    assert(Math.abs(rate-Math.min(refresh,1000/tick))<8,'playback must follow available refreshes without skipping ahead');
     assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayRapidFire),rapidFire);
     assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayChallengeKeepBullets===true),keepBullets);
     const pixels=await runtime(observer).$eval('canvas:last-of-type',e=>{
@@ -250,8 +281,11 @@ async function verifyMatchAndSpectator(host,players,roomUrl){
       el.value='30';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await wait('spectator seeks backwards',()=>playback(observer)?.position===30&&!playback(observer).seeking);
+    await observer.click('.spectator-pause-button');
+    await wait('spectator plays from seek',()=>!playback(observer).paused&&playback(observer).position>=45);
+    assert(!playback(observer).following&&playback(observer).position<90,'resume must keep the requested playback position');
     await observer.click('#cooperativeSpectatorLive');
-    await wait('spectator returns to live',()=>playback(observer)?.following&&playback(observer).position>paused);
+    await wait('spectator returns to live',()=>playback(observer)?.following&&!playback(observer).seeking&&playback(observer).position>paused);
     console.log('PASS Eagler late join, '+renderer+' spectator pixels, pause, seek and return live');
   }
 }
