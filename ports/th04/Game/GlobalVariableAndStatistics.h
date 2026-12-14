@@ -21,6 +21,7 @@ struct ExtraOptions {
 	int effectVolume = 100;
 	int aspect = 0;
 	bool stageIntro = false;
+	bool bossInfo = true;
 	void ApplyAspect() const;
 };
 

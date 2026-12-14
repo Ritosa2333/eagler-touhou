@@ -270,7 +270,7 @@ EMSCRIPTEN_KEEPALIVE int th05_ticks(){return int(ticks);}
 EMSCRIPTEN_KEEPALIVE void th05_key(int key,int down){th5w::web::SetKey(key,down!=0);}
 EMSCRIPTEN_KEEPALIVE void th05_clear(){th5w::web::ClearKeys();}
 EMSCRIPTEN_KEEPALIVE void th05_focus(int active){if(game){if(active)game->OnActivate();else game->OnDeactivate();}}
-EMSCRIPTEN_KEEPALIVE void th05_options(int alwaysHitbox,int focusHitbox){th5w::practice::Options().alwaysHitbox=alwaysHitbox!=0;th5w::practice::Options().showHitbox=focusHitbox!=0;}
+EMSCRIPTEN_KEEPALIVE void th05_options(int alwaysHitbox,int focusHitbox){th5w::practice::Options().alwaysHitbox=alwaysHitbox!=0;if(focusHitbox)th5w::CGame::GVar().m_options.playerPoint=true;}
 EMSCRIPTEN_KEEPALIVE void th05_mouse(double x,double y,int down){if(ImGui::GetCurrentContext()){auto& io=ImGui::GetIO();io.MousePos=ImVec2(x,y);if(down>=0)io.MouseDown[0]=down!=0;}}
 EMSCRIPTEN_KEEPALIVE void th05_shutdown(){if(game){Guard([]{th5w::original::CloseTraceDump();game->OnGameEnd();});game.reset();}}
 EMSCRIPTEN_KEEPALIVE int th05_save(){if(!game)return 0;if(game->m_globalVar.m_bDebugSession)return 1;const bool a=game->m_globalVar.SaveConfig(),b=game->m_globalVar.SaveHighScore();return (a&&b)?1:0;}

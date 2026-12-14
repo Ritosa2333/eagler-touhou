@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #include "BossStage4.h"
 #include "../../Game.h"
 #include "../../Practice/Practice.h"
@@ -11,13 +12,12 @@ namespace th5w {
 namespace {
 constexpr int Sp(int px) { return px * 16; }
 constexpr int Byte(int value) { return value & 255; }
-constexpr int ReimuHP = 9100;
+constexpr int ReimuHP = health::reimu[0];
 constexpr int Pellet = 0, Star = 56, BlueBall = 57, RedBall = 61;
 constexpr int BlueNeedle = 76, YellowNeedle = 92;
 constexpr int CloudForward = 2, CloudBackward = 3;
 constexpr int Rest = -1, BigExplosion = 0xfe, Gone = 0xff;
 enum Explosion { None = -1, Circle, NW_SE, SW_NE, Horizontal, Vertical };
-constexpr int ReimuGates[] = {7900, 6300, 4500, 2700, 900};
 constexpr int OrbCounts[] = {4, 6, 8, 12};
 constexpr int OrbIntervals[] = {16, 12, 8, 6};
 constexpr int WideWays[] = {23, 23, 24, 24};
@@ -462,19 +462,19 @@ void CBossStage4::StepReimu()
 
 	switch (phase) {
 	case 2:
-		ReimuNextPhase(6300, Circle, defeated);
+		ReimuNextPhase(health::reimu[2], Circle, defeated);
 		m_curImage = 129;
 		break;
 	case 4:
-		ReimuNextPhase(4500, NW_SE, defeated);
+		ReimuNextPhase(health::reimu[3], NW_SE, defeated);
 		m_velX = 0;
 		break;
 	case 6:
-		ReimuNextPhase(2700, SW_NE, defeated);
+		ReimuNextPhase(health::reimu[4], SW_NE, defeated);
 		m_curImage = 129;
 		break;
 	case 8:
-		ReimuNextPhase(900, Horizontal, defeated);
+		ReimuNextPhase(health::reimu[5], Horizontal, defeated);
 		m_velX = 0;
 		m_orbSpin = 3;
 		break;
@@ -1038,7 +1038,7 @@ void CBossStage4::Step()
 			m_velX = 0;
 			if (m_reimu) {
 				m_curPhaseEndHP = ReimuHP;
-				ReimuNextPhase(ReimuGates[0], None, false);
+				ReimuNextPhase(health::reimu[1], None, false);
 			} else {
 				m_curPhase = 2;
 				m_curPhaseFrame = m_nModeChange = 0;

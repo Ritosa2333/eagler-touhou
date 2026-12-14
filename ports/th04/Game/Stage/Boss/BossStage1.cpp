@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #include "../../Practice/Practice.h"
 #include ".\bossstage1.h"
 #include "../Stage.h"
@@ -30,8 +31,8 @@ void CBossStage1::Initialize()
 	m_lastY = m_curY;
 	m_velX = 0;
 	m_velY = 0;
-	m_curHP = 3050;
-	m_curPhaseEndHP = 1950;
+	m_curHP = health::stage1[0];
+	m_curPhaseEndHP = health::stage1[1];
 	m_curPhase = 0;
 	m_curPhaseFrame = 0;
 	m_curImage = 128; // TH04 ST00.BFT Orange base patnum 128
@@ -54,8 +55,8 @@ void CBossStage1::Phase0()
 	// ReC98 th04_main.asm:20270-20323 (loc_19AC8..loc_19C02)
 	if (m_curPhaseFrame == 0)
 	{
-		m_curHP = 3050;
-		m_curPhaseEndHP = 1950;
+		m_curHP = health::stage1[0];
+		m_curPhaseEndHP = health::stage1[1];
 		m_bgR = 0.0f; m_bgG = 0.0f; m_bgB = 96.0f / 255.0f;
 		m_pStage->m_pStageRes->SetGlobalPalette0(0, 0, 96);
 	}
@@ -285,7 +286,7 @@ void CBossStage1::Phase2Mode4()
 void CBossStage1::TransitionPhase2To3()
 {
 	// ReC98 th04_main.asm:20422-20427 (loc_19C6F)
-	EndPhase(450, 1); // ET_NW_SE
+	EndPhase(health::stage1[2], 1); // ET_NW_SE
 	m_bgR = 112.0f / 255.0f; m_bgG = 0.0f; m_bgB = 112.0f / 255.0f;
 	m_pStage->m_pStageRes->SetGlobalPalette0(112, 0, 112);
 }
@@ -576,7 +577,7 @@ void CBossStage1::Step()
 	default: Phase5(); break;
 	}
 
-	StepHPGauge(m_curHP, 3050);
+	StepHPGauge(m_curHP, health::stage1[0]);
 
 	if (publishTarget)
 	{

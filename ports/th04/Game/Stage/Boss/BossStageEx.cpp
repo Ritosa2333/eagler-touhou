@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #ifdef TH04_DETAIL_AUDIT
 #include "../DetailAudit.h"
 #endif
@@ -10,7 +11,7 @@
 namespace th5w {
 namespace {
 constexpr int px(int n) { return n*16; }
-constexpr int MugetsuHP=9400, GengetsuHP=18700;
+constexpr int MugetsuHP=health::mugetsu[0], GengetsuHP=health::gengetsu[0];
 constexpr int BlueBall=57, YellowBall=58, YellowCross=59, RedHeart=62, BlueDirectional=76;
 constexpr int WhiteOutline=52, BackCloud=3, ForwardCloud=2;
 constexpr int Ring=EST04_NWAY_ALLAROUND, AimedRing=EST05_NWAY_ALLAROUND_TO_CHARA;
@@ -100,7 +101,7 @@ void CBossStageEx::Initialize()
 	m_curY=m_lastY=px(80);
 	m_velX=m_velY=0;
 	m_curHP=MugetsuHP;
-	m_curPhaseEndHP=3700;
+	m_curPhaseEndHP=health::mugetsu[1];
 	m_curPhase=m_curMode=m_curPhaseFrame=m_nModeChange=m_lastDrawnHP=0;
 	m_curImage=128;
 	m_bossDmgAreaHalfWidth=px(24);
@@ -714,7 +715,7 @@ void CBossStageEx::StepGengetsu()
 		AdvanceDamage(); m_curHP=GengetsuHP;
 		m_damageFifths=0;
 		if (m_curPhaseFrame>128) {
-			m_curPhaseEndHP=14700;
+			m_curPhaseEndHP=health::gengetsu[1];
 			++m_curPhase; m_curPhaseFrame=0;
 			m_pStage->m_bPlaySound[13]=true;
 		}
@@ -746,9 +747,8 @@ void CBossStageEx::StepGengetsu()
 		const bool hit=!timeout && AdvanceDamage();
 		if (hit || timeout) {
 			if (hit) ScoreBonus(100);
-			constexpr int nextHP[]={12700,8900,5500,3000};
 			const int explosion=(m_curPhase==2)?0:Horizontal;
-			EndPhase(nextHP[m_curPhase-2],explosion);
+			EndPhase(health::gengetsu[m_curPhase],explosion);
 			m_curMode=-1; m_targetX=px(192);
 		}
 		break;

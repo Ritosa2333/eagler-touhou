@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #ifdef TH04_DETAIL_AUDIT
 #include "../DetailAudit.h"
 #endif
@@ -13,12 +14,11 @@
 namespace th5w {
 namespace {
 namespace vector = original::math;
-constexpr int P = 16, W = 384, H = 368, HP = 13300;
+constexpr int P = 16, W = 384, H = 368, HP = health::stage6[0];
 
 // MAIN:8073-8335 uses SAR 4 before adding the sprite offsets.
 float pixel(float v) { return float((int(v) >> 4) * P); }
 
-constexpr int Gates[] = {10600, 7600, 5400, 3400, 1200};
 constexpr int BlueBall = 57, YellowCross = 59, SmallRed = 60, RedBall = 61, Blue = 76, Yellow = 92;
 constexpr int NW_SE = 1, SW_NE = 2, Horizontal = 3, Vertical = 4;
 constexpr int FlyAngles[2][5] = {{0x60, 0, 0x70, -0x20, 0x80}, {0x20, 0x70, -0x70, -0x10, 0x10}};
@@ -608,7 +608,7 @@ void CBossStage6::Step()
 			m_curPhase = 2;
 			m_curPhaseFrame = 0;
 			m_curHP = HP;
-			m_curPhaseEndHP = Gates[0];
+			m_curPhaseEndHP = health::stage6[1];
 			m_flyPath = Random() & 1;
 		}
 		break;
@@ -616,10 +616,10 @@ void CBossStage6::Step()
 		if (m_curMode != -1) OpeningAttack();
 		else if (Fly()) {
 			m_curMode = m_nModeChange % 3;
-			if (practice::AllowTimeout(m_nModeChange >= 10)) { EndAttack(7600, false); break; }
+			if (practice::AllowTimeout(m_nModeChange >= 10)) { EndAttack(health::stage6[2], false); break; }
 		}
 		if (!m_curImage) ++m_curPhaseFrame;
-		else if (Hit()) EndAttack(7600, true);
+		else if (Hit()) EndAttack(health::stage6[2], true);
 		break;
 	case 3:
 		++m_curPhaseFrame;
@@ -640,7 +640,7 @@ void CBossStage6::Step()
 			if (!m_curImage || m_curMode == -1) ++m_curPhaseFrame;
 			else hit = Hit();
 		}
-		if (timeout || hit) { EndAttack(5400, hit); m_orb = true; }
+		if (timeout || hit) { EndAttack(health::stage6[3], hit); m_orb = true; }
 		break;
 	}
 	case 5: case 9:
@@ -693,7 +693,7 @@ void CBossStage6::Step()
 			} else ++m_curPhaseFrame;
 		}
 		if (timeout || m_curHP <= m_curPhaseEndHP) {
-			EndAttack(m_curPhase == 8 ? 3400 : 1200, !timeout);
+			EndAttack(health::stage6[m_curPhase == 8 ? 4 : 5], !timeout);
 			m_orb = m_curPhase == 9;
 			m_clone = 0;
 		}

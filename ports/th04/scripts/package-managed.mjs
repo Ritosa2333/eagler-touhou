@@ -16,7 +16,7 @@ async function put(name,path){
     files[name]={bytes:bytes.length,sha256:sha(bytes)};
 }
 for(const name of ['th04.mjs','th04.wasm','th04-opna.wasm','NOTICE.txt'])await put(name,resolve(runtime,name));
-for(const name of ['managed-shell.mjs','managed-room.mjs','managed-replay.mjs','data.mjs','font-cells.mjs','runtime-fonts.mjs','audio.mjs','opna-worklet.mjs','storage.mjs'])
+for(const name of ['managed-shell.mjs','clock.mjs','managed-room.mjs','managed-replay.mjs','data.mjs','font-cells.mjs','runtime-fonts.mjs','audio.mjs','opna-worklet.mjs','storage.mjs'])
     await put(name,resolve(root,'web',name));
 await put('th04.html',resolve(root,'web/managed.html'));
 for(const name of ['rollback-client.mjs','rollback-core.wasm'])

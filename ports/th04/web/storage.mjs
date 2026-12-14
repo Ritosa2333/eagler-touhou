@@ -24,6 +24,20 @@ export function validateUserFile(path, bytes) {
     return bytes;
 }
 
+// Room instances have a transient filesystem. Read just the solo config,
+// without mounting the solo save directory or synchronizing room writes.
+export function roomDisplayConfig({IDBFS}) {
+    return new Promise((resolve,reject)=>{
+        IDBFS.getDB(SAVE_ROOT,(error,db)=>{
+            if(error)return reject(error);
+            const table=IDBFS.DB_STORE_NAME;
+            const request=db.transaction(table,'readonly').objectStore(table).get(SAVE_ROOT+'/th04_game.cfg');
+            request.onerror=()=>reject(request.error);
+            request.onsuccess=()=>resolve(request.result?.contents);
+        });
+    });
+}
+
 export function createStore(module, players=1, validateReplay) {
     const fs = module.FS;
     function physical(path) {

@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #include "BossStage2.h"
 #include "../../Game.h"
 #include "../../Practice/Practice.h"
@@ -8,10 +9,10 @@
 namespace th5w{
 namespace {
 constexpr int P = 16;
-constexpr int HP = 4800;
+constexpr int HP = health::stage2[0];
 constexpr int OutlinedBlue = 55;
 constexpr int DirectionalBlue = 76;
-constexpr int FirstGate = 3300, SecondGate = 2050, ThirdGate = 550;
+constexpr int FirstGate = health::stage2[1], SecondGate = health::stage2[2], ThirdGate = health::stage2[3];
 constexpr int RingCycles = 11;
 
 bool Inside(float x, float y)

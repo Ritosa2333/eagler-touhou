@@ -1,6 +1,7 @@
 // TH06-style presentation adapted from th06/src/Gui.cpp UpdateStageElements.
 // Game state remains owned by the native TH05 boss implementations.
 #include "Stage.h"
+#include "Boss/BossHealth.h"
 #include "../../gameLib/Graphic/PC98Font.h"
 #include "../Game.h"
 #include "Chara/Chara.h"
@@ -17,6 +18,12 @@
 namespace th5w {
 namespace {
 using practice::HealthPhase;
+template<size_t N>
+constexpr auto phasesFor(const int (&hp)[N+1],std::array<int,N> ids){
+ std::array<HealthPhase,N> list{};
+ for(size_t i=0;i<N;++i)list[i]={ids[i],hp[i],hp[i+1]};
+ return list;
+}
 void Number(int x,int y,int value,float r,float g,float b,float alpha,bool right=false){
  char text[16];sprintf_s(text,"%d",value<0?0:value);
  int length=0;while(text[length])++length;
@@ -36,9 +43,6 @@ practice::BossBarData CStage::GetBossBarData() const {
   if(m_pBoss->m_curPhase>=0xfd)return out;
   nativeGaugeVisible=m_pBoss->m_lastDrawnHP>0;
   phase=m_pBoss->m_curPhase;hp=m_pBoss->m_curHP;variant=1;
-  static const HealthPhase s1[]={{2,3050,1950},{3,1950,450},{4,450,0}};
-  static const HealthPhase s2[]={{2,4800,3300},{3,3300,2050},{4,2050,550},{5,550,0}};
-  static const HealthPhase s3[]={{3,6000,4700},{3,4700,3300},{3,3300,2100},{3,2100,700},{3,700,0}};
   // Marisa clears bullets and drops items without restarting the attack clock.
   static constexpr auto& drops=CBossStage4::MarisaDrops;
   static constexpr HealthPhase s4m[]={
@@ -47,24 +51,27 @@ practice::BossBarData CStage::GetBossBarData() const {
    {2,drops[1],drops[2]},
    {2,drops[2],0}
   };
-  static const HealthPhase s4r[]={{2,9100,7900},{4,7900,6300},{6,6300,4500},{8,4500,2700},{9,2700,900},{11,900,0}};
-  static const HealthPhase s5[]={{2,9000,7900},{4,7900,7100},{5,7100,6000},{7,6000,5200},{8,5200,4100},{10,4100,3300},{11,3300,2100},{14,2100,900},{17,900,0}};
-  static const HealthPhase s6[]={{2,13300,10600},{4,10600,7600},{8,7600,5400},{12,5400,3400},{14,3400,1200},{16,1200,0}};
-  static const HealthPhase exM[]={{2,9400,3700},{6,3700,0}};
-  static const HealthPhase exG[]={{2,18700,14700},{3,14700,12700},{4,12700,8900},{5,8900,5500},{7,5500,3000},{8,3000,0}};
+  static constexpr auto s1=phasesFor(health::stage1,std::array<int,3>{2,3,4});
+  static constexpr auto s2=phasesFor(health::stage2,std::array<int,4>{2,3,4,5});
+  static constexpr auto s3=phasesFor(health::stage3,std::array<int,5>{3,3,3,3,3});
+  static constexpr auto s4r=phasesFor(health::reimu,std::array<int,6>{2,4,6,8,9,11});
+  static constexpr auto s5=phasesFor(health::stage5,std::array<int,9>{2,4,5,7,8,10,11,14,17});
+  static constexpr auto s6=phasesFor(health::stage6,std::array<int,6>{2,4,8,12,14,16});
+  static constexpr auto exM=phasesFor(health::mugetsu,std::array<int,2>{2,6});
+  static constexpr auto exG=phasesFor(health::gengetsu,std::array<int,6>{2,3,4,5,7,8});
   switch(stage){
-   case 0:use(s1,3);break;
-   case 1:use(s2,4);break;
-   case 2:use(s3,5);break;
+   case 0:use(s1.data(),s1.size());break;
+   case 1:use(s2.data(),s2.size());break;
+   case 2:use(s3.data(),s3.size());break;
    case 3:
-    if(static_cast<const CBossStage4*>(m_pBoss)->m_reimu){use(s4r,6);variant=2;}
+    if(static_cast<const CBossStage4*>(m_pBoss)->m_reimu){use(s4r.data(),s4r.size());variant=2;}
     else {use(s4m,4);variant=1;}
     break;
-   case 4:use(s5,9);break;
-   case 5:use(s6,6);break;
+   case 4:use(s5.data(),s5.size());break;
+   case 5:use(s6.data(),s6.size());break;
    case 6:
-    if(static_cast<const CBossStageEx*>(m_pBoss)->m_gengetsu){use(exG,6);variant=2;}
-    else {use(exM,2);variant=1;extra=6;}
+    if(static_cast<const CBossStageEx*>(m_pBoss)->m_gengetsu){use(exG.data(),exG.size());variant=2;}
+    else {use(exM.data(),exM.size());variant=1;extra=6;}
     break;
   }
  }else if(m_pMidBoss){

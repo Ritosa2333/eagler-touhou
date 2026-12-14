@@ -1,9 +1,10 @@
 import factory from './th04.mjs';
+import {FrameClock} from './clock.mjs';
 import {decodeContent,installAssets} from './data.mjs';
 import {fontCells} from './font-cells.mjs';
 import {createAudio} from './audio.mjs';
 import {viewer,saveRoom,decode} from './managed-replay.mjs';
-import {createStore} from './storage.mjs';
+import {createStore,roomDisplayConfig} from './storage.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {joinRoom,watchRoom,tick,sampleInput} from './managed-room.mjs';
@@ -50,6 +51,8 @@ async function mount(){
     m=await factory({canvas,eaglerAudio:sound,eaglerError:console.error});
     if(mp&&!options.replayViewer){
         m.FS.mkdirTree('/savesth04/replay');
+        const display=await roomDisplayConfig(m);
+        if(display)m.FS.writeFile('/tmp/th04-display.cfg',display);
         store=null;
     }else{
         store=createStore(m,mp?2:1,decode);
@@ -93,13 +96,14 @@ function frame(now){
     }catch(e){fail(e);}
 }
 function solo(){
-    let due=performance.now();
+    const clock=new FrameClock();
     return {frame(now){
-        if(now>=due){
-            tick(m,[sampleInput(input),0,0]);m._th05_present();
-            due=Math.max(now,due+1000*m._th05_frame_seconds());
+        clock.add(now);
+        while(clock.consume(m._th05_frame_seconds())){
+            tick(m,[sampleInput(input),0,0],true,clock.credit/m._th05_frame_seconds());
             if(!m._th05_alive()){exit();return 0;}
         }
+        if(clock.steps||m._th05_motion(clock.credit/m._th05_frame_seconds(),1))m._th05_present();
         return m._th05_ticks();
     },stop(){m._th05_save();store.sync();}};
 }

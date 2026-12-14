@@ -2,6 +2,7 @@
 #include "DetailAudit.h"
 #endif
 #include <cstdlib>
+#include "Boss/BossHealth.h"
 #include ".\stage.h"
 #include "../Game.h"
 #include "../../portable/PracticeMobile.hpp"
@@ -882,6 +883,13 @@ void CStage::ApplyPracticeSection()
   if(p.warp==1)m_pMidBoss->m_curHP=hp;
   else {
    m_pBoss->m_curHP=hp;m_pBoss->m_curPhaseEndHP=selected->endHP;
+   if(p.stage==2){
+    auto& elly=*static_cast<CBossStage3*>(m_pBoss);
+    int tier=0;
+    while(tier<4 && hp<=health::stage3[tier+1])++tier;
+    elly.m_tier=tier;
+    elly.m_nModeChange=tier*8;
+   }
   }
  }
  m_practiceSeekDamage=0;m_curFrame=stageFrame;
@@ -1284,14 +1292,6 @@ int CStage::StepFrame(unsigned short liveInput)
 
 	m_collisionOverlay.Begin(CGame::GVar().m_options.hitboxes == ExtraOptions::HitboxesAll);
 	m_pEnemy->StepEnemyTable();
-	if (m_playerCount==1 && m_kurumiIntro && m_curFrame==6830) {
-		// The intro is the only live actor at this warp. Use one normal
-		// aimed shot after she has scrolled into view, even below Lunatic.
-		auto& kurumi=m_pEnemy->m_enemy[0];
-		kurumi.bAutoShoot=true;
-		kurumi.autoShootTimer=0;
-		kurumi.autoShootInterval=128;
-	}
 
 	m_pBackground->SnapshotPreActor();
 	// ReC98 th04_main.asm:6654-6697: Bomb replaces stage_render with nullfunc
@@ -2345,7 +2345,7 @@ void CStage::DrawStatistics()
 	if (m_playerCount==1) {
 		if (m_pMidBoss) m_pMidBoss->DrawStatistics();
 		if (m_pBoss) m_pBoss->DrawStatistics();
-		if (!practice::Options().eosdBar && !practice::Options().ringBar && !original::DemoActive())
+		if (CGame::GVar().m_options.bossInfo && !practice::Options().eosdBar && !practice::Options().ringBar && !original::DemoActive())
 			DrawEnemyInfo(GetBossBarData(),false);
 	}
 

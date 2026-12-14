@@ -170,6 +170,34 @@ void CGlobalVariableAndStatistics::LoadConfig()
 	}
 #endif
 
+	const auto readDisplay=[](FILE* fp,ExtraOptions& display,bool& unlocked) {
+		unsigned char options[15];
+		if (fread(options,1,sizeof(options),fp)==sizeof(options) && !memcmp(options,"TH4OPT1",8) &&
+		    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {
+			display = {options[8], options[9]!=0, options[10], options[11]!=0,
+			             options[12]!=0, options[13], options[14]};
+			const int aspect = fgetc(fp);
+			if (aspect >= 0 && aspect < 4) display.aspect = aspect;
+			display.stageIntro = fgetc(fp) == 1;
+			unlocked = fgetc(fp) == 1;
+			display.bossInfo = fgetc(fp) != 0; // Older files end before this setting.
+		}
+	};
+#ifdef __EMSCRIPTEN__
+	if (FILE* room=fopen("/tmp/th04-display.cfg","rb")) {
+		ExtraOptions local;
+		bool unused=false;
+		fseek(room,111,SEEK_SET); // TH4OPT1, after speed and audio.
+		readDisplay(room,local,unused);
+		fclose(room);
+		m_options.playerPoint=local.playerPoint;
+		m_options.smoothMotion=local.smoothMotion;
+		m_options.reduceFlashes=local.reduceFlashes;
+		m_options.bossInfo=local.bossInfo;
+		m_options.aspect=local.aspect;
+		return;
+	}
+#endif
 	FILE *fp=fopen(TH05_SAVE("th04_game.cfg"),"rb");
 	if (fp==NULL)
 		return;
@@ -193,16 +221,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
  if(fread(speed,1,9,fp)==9&&!memcmp(speed,"TH4SPD1",8)&&speed[8]<=1)m_turboMode=speed[8]!=0;
  unsigned char aud[10];
  if(fread(aud,1,10,fp)==10&&!memcmp(aud,"TH4AUD1",8)&&aud[8]<=3&&aud[9]<=2){m_bgmMode=aud[8];m_seMode=aud[9];m_activeSeMode=m_seMode;}
-	unsigned char options[15];
-	if (fread(options,1,sizeof(options),fp)==sizeof(options) && !memcmp(options,"TH4OPT1",8) &&
-	    options[8]<ExtraOptions::LanguageCount && options[13]<=100 && options[14]<=100) {
-		m_options = {options[8], options[9]!=0, options[10], options[11]!=0,
-		             options[12]!=0, options[13], options[14]};
-		const int aspect = fgetc(fp);
-		if (aspect >= 0 && aspect < 4) m_options.aspect = aspect;
-		m_options.stageIntro = fgetc(fp) == 1;
-		m_allStagesUnlocked = fgetc(fp) == 1;
-	}
+	readDisplay(fp,m_options,m_allStagesUnlocked);
 	fclose(fp);
 }
 
@@ -283,6 +302,8 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 	append(options, sizeof(options));
 	const unsigned char unlocked = m_allStagesUnlocked;
 	append(&unlocked, 1);
+	const unsigned char bossInfo = o.bossInfo;
+	append(&bossInfo, 1);
 	return AtomicWriteBytes(TH05_SAVE("th04_game.cfg"), buf.data(), buf.size());
 }
 

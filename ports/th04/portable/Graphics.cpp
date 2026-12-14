@@ -33,6 +33,8 @@ struct DesktopGl {
  PFNGLBINDBUFFERPROC BindBuffer=nullptr;
  PFNGLBUFFERDATAPROC BufferData=nullptr;
  PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray=nullptr;
+ PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray=nullptr;
+ PFNGLVERTEXATTRIB4FPROC VertexAttrib4f=nullptr;
  PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer=nullptr;
  PFNGLACTIVETEXTUREPROC ActiveTexture=nullptr;
  PFNGLGENFRAMEBUFFERSPROC GenFramebuffers=nullptr;
@@ -74,6 +76,8 @@ struct DesktopGl {
   load(BindBuffer,"glBindBuffer");
   load(BufferData,"glBufferData");
   load(EnableVertexAttribArray,"glEnableVertexAttribArray");
+  load(DisableVertexAttribArray,"glDisableVertexAttribArray");
+  load(VertexAttrib4f,"glVertexAttrib4f");
   load(VertexAttribPointer,"glVertexAttribPointer");
   load(ActiveTexture,"glActiveTexture");
   load(GenFramebuffers,"glGenFramebuffers");
@@ -110,6 +114,8 @@ DesktopGl dgl;
 #define glBindBuffer dgl.BindBuffer
 #define glBufferData dgl.BufferData
 #define glEnableVertexAttribArray dgl.EnableVertexAttribArray
+#define glDisableVertexAttribArray dgl.DisableVertexAttribArray
+#define glVertexAttrib4f dgl.VertexAttrib4f
 #define glVertexAttribPointer dgl.VertexAttribPointer
 #define glActiveTexture dgl.ActiveTexture
 #define glGenFramebuffers dgl.GenFramebuffers
@@ -133,8 +139,8 @@ namespace th5w::web::graphics {
 using Matrix=std::array<float,16>;
 Matrix Unit(){Matrix m{};m[0]=m[5]=m[10]=m[15]=1;return m;}
 Matrix Multiply(const Matrix& a,const Matrix& b){Matrix r{};for(int c=0;c<4;c++)for(int row=0;row<4;row++)for(int k=0;k<4;k++)r[c*4+row]+=a[k*4+row]*b[c*4+k];return r;}
-struct VertexData{float x,y,z,w,u,v,r,g,b,a;
- Offset motion;};
+struct VertexData { float x,y,z,w,u,v,r,g,b,a; };
+struct AnimatedVertex : VertexData { Offset motion; };
 struct Texture{int width=0,height=0;std::vector<unsigned char> rgba;GLuint atlas=0;int x=0,y=0;bool page=false;};
 static bool spriteAtlases=true;
 struct State{
@@ -151,7 +157,11 @@ static GLuint terrainTexture=0;
 static GLint spriteRowsUniform,pelletShadowUniform;
 static bool drawingTerrain=false;
 static GLint terrainUniform,phaseUniform,transformUniform,textureUniform,stippleUniform,envUniform,maskUniform,whiteMaskUniform;
-static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
+static std::map<GLuint,Texture> textures;static std::vector<VertexData> batch;
+static std::vector<AnimatedVertex> vertices,triangles;
+static std::vector<AnimatedVertex> animatedBatch;
+static size_t BatchSize(){return batch.size()+animatedBatch.size();}
+static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
 // A tick can consume hit flashes and advance draw-side state. Reuse its
 // batches on intermediate swaps instead of calling the scene a second time.
 struct RecordedDraw { State state; GLenum mode; GLuint vbo; GLsizei count; };
@@ -346,7 +356,7 @@ void ScrollingSprite(int rows,GLuint lower){
  state.lower=lower;
 }
 void Begin(GLenum value){primitive=value;vertices.clear();}
-void Vertex(float x,float y,float z){vertices.push_back({x,y,z,1,u,v,color[0],color[1],color[2],color[3],offset});}
+void Vertex(float x,float y,float z){vertices.push_back({{x,y,z,1,u,v,color[0],color[1],color[2],color[3]},offset});}
 void TexCoord(float x,float y){u=x;v=y;}
 void Color(float r,float g,float b,float a){color={r,g,b,a};}
 void End(){
@@ -376,27 +386,42 @@ void End(){
  if(spriteAtlases&&state.textured){auto found=textures.find(state.texture);if(found!=textures.end()&&found->second.atlas&&std::all_of(triangles.begin(),triangles.end(),[](const VertexData& p){return p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1;})){region=&found->second;drawState.texture=region->atlas;atlasSize=textures.at(region->atlas).width;}}
  const auto texture=[](const State& value){return value.textured&&value.texture?value.texture:white;};
  const bool matches=texture(drawState)==texture(batchState)&&drawState.stipple==batchState.stipple&&drawState.blend==batchState.blend&&drawState.depth==batchState.depth&&drawState.scissor==batchState.scissor&&drawState.src==batchState.src&&drawState.dst==batchState.dst&&drawState.env==batchState.env&&drawState.textured==batchState.textured&&drawState.mask==batchState.mask&&(!drawState.scissor||drawState.clip==batchState.clip)&&mode==batchMode;
- if(!batch.empty()&&(!matches||batch.size()+triangles.size()>65536))Flush();
- if(batch.empty()){batchState=drawState;batchMode=mode;}
+ const bool animated=recording || std::any_of(triangles.begin(),triangles.end(),[](const AnimatedVertex& v){
+    const auto& d=v.motion;
+    return d.x0 || d.y0 || d.x1 || d.y1;
+ });
+ if(BatchSize() && (!matches || animated==animatedBatch.empty() || BatchSize()+triangles.size()>65536))Flush();
+ if(!BatchSize()){batchState=drawState;batchMode=mode;}
  const Matrix transform=Multiply(projection,model);
  for(auto point:triangles){
-  if(point.motion.x0!=point.motion.x1 || point.motion.y0!=point.motion.y1) moving=true;
   if(region){point.u=(region->x+point.u*region->width)/atlasSize;point.v=(region->y+point.v*region->height)/atlasSize;}const float x=point.x,y=point.y,z=point.z;
   point.x=transform[0]*x+transform[4]*y+transform[8]*z+transform[12];point.y=transform[1]*x+transform[5]*y+transform[9]*z+transform[13];
-  point.z=transform[2]*x+transform[6]*y+transform[10]*z+transform[14];point.w=transform[3]*x+transform[7]*y+transform[11]*z+transform[15];batch.push_back(point);
+  point.z=transform[2]*x+transform[6]*y+transform[10]*z+transform[14];point.w=transform[3]*x+transform[7]*y+transform[11]*z+transform[15];
+  if(animated){
+   if(point.motion.x0!=point.motion.x1 || point.motion.y0!=point.motion.y1) moving=true;
+   animatedBatch.push_back(point);
+  }
+  else batch.push_back(point);
  }
 }
-static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
+static void Submit(const State& batchState,GLenum batchMode,GLsizei count,bool animated) {
  glUseProgram(program);
  glUniform1i(phaseUniform,phase);
  glUniform1i(spriteRowsUniform,batchState.spriteRows);
  glUniform4fv(pelletShadowUniform,1,batchState.pelletShadow.data());
  glUniform1i(terrainUniform,batchState.textured && terrainTexture && batchState.texture==terrainTexture);
- for(int n=0;n<4;n++)glEnableVertexAttribArray(n);
- glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),nullptr);
- glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(4*sizeof(float)));
- glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(6*sizeof(float)));
- glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(10*sizeof(float)));
+ const GLsizei stride=animated ? sizeof(AnimatedVertex) : sizeof(VertexData);
+ for(int n=0;n<3;n++)glEnableVertexAttribArray(n);
+ glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,stride,nullptr);
+ glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,stride,(void*)(4*sizeof(float)));
+ glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,stride,(void*)(6*sizeof(float)));
+ if(animated){
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,stride,(void*)sizeof(VertexData));
+ }else{
+    glDisableVertexAttribArray(3);
+    glVertexAttrib4f(3,0,0,0,0);
+ }
  const Matrix transform=Unit();glUniformMatrix4fv(transformUniform,1,GL_FALSE,transform.data());glUniform1i(textureUniform,0);glUniform1i(maskUniform,1);glUniform1i(stippleUniform,batchState.stipple);glUniform1i(envUniform,batchState.textured&&batchState.env==GL_REPLACE);glUniform1i(whiteMaskUniform,batchState.textured&&batchState.env==GL_ADD);
  batchState.blend?glEnable(GL_BLEND):glDisable(GL_BLEND);batchState.depth?glEnable(GL_DEPTH_TEST):glDisable(GL_DEPTH_TEST);batchState.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);glBlendFunc(batchState.src,batchState.dst);glColorMask(batchState.mask[0],batchState.mask[1],batchState.mask[2],batchState.mask[3]);
  if(batchState.scissor)glScissor(batchState.clip[0],batchState.clip[1],batchState.clip[2],batchState.clip[3]);
@@ -404,7 +429,9 @@ static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
  glDrawArrays(batchMode,0,count);++drawCalls;submitted+=count;glBindTexture(GL_TEXTURE_2D,state.texture);
 }
 void Flush(){
- if(batch.empty())return;
+ const GLsizei count=GLsizei(BatchSize());
+ if(!count)return;
+ const bool animated=!animatedBatch.empty();
  GLuint target=buffer;
  if(recording && reusable && !drawingTerrain) {
     if(recorded==draws.size()) {
@@ -413,11 +440,13 @@ void Flush(){
         draws.push_back({{},0,vbo,0});
     }
     target=draws[recorded].vbo;
-    draws[recorded++]={batchState,batchMode,target,GLsizei(batch.size())};
+    draws[recorded++]={batchState,batchMode,target,count};
  }
  glBindBuffer(GL_ARRAY_BUFFER,target);
- glBufferData(GL_ARRAY_BUFFER,batch.size()*sizeof(VertexData),batch.data(),GL_STREAM_DRAW);
- Submit(batchState,batchMode,GLsizei(batch.size()));
+ if(animated)glBufferData(GL_ARRAY_BUFFER,count*sizeof(AnimatedVertex),animatedBatch.data(),GL_STREAM_DRAW);
+ else glBufferData(GL_ARRAY_BUFFER,count*sizeof(VertexData),batch.data(),GL_STREAM_DRAW);
+ Submit(batchState,batchMode,count,animated);
+ animatedBatch.clear();
  batch.clear();
 }
 // Compose the tile ring once per tick. Only its flattened quad needs to
@@ -475,7 +504,7 @@ bool ReplayView() {
     if(i==recorded) break;
     const auto& d=draws[i];
     glBindBuffer(GL_ARRAY_BUFFER,d.vbo);
-    Submit(d.state,d.mode,d.count);
+    Submit(d.state,d.mode,d.count,true);
  }
  return true;
 }
@@ -536,7 +565,7 @@ void Blend(GLenum s,GLenum d){state.src=s;state.dst=d;}
 void ColorMask(GLboolean a,GLboolean b,GLboolean c,GLboolean d){state.mask={a,b,c,d};}
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE double th05_graphics_stat(int kind){using namespace th5w::web::graphics;if(kind==0)return drawCalls;if(kind==1)return submitted;if(kind==2)return textures.size();if(kind==3){size_t bytes=0;for(const auto& value:textures)bytes+=value.second.rgba.size();return bytes;}return batch.size();}
+extern "C" EMSCRIPTEN_KEEPALIVE double th05_graphics_stat(int kind){using namespace th5w::web::graphics;if(kind==0)return drawCalls;if(kind==1)return submitted;if(kind==2)return textures.size();if(kind==3){size_t bytes=0;for(const auto& value:textures)bytes+=value.second.rgba.size();return bytes;}return BatchSize();}
 extern "C" void th05_read_framebuffer(unsigned char* out_rgba640x480){
  using namespace th5w::web::graphics;
  if(!out_rgba640x480||!gameFramebuffer)return;

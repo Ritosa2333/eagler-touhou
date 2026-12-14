@@ -58,7 +58,8 @@ def check(browser, count):
             const m=th04.m, read=m._th04_local_state, cases=[];
             for(let seat=0;seat<count;++seat)for(const [age,press] of [[0,8],[0,9],[3,8],[9,8],[9,9],[9,10]]){
                 m._th05_clear();
-                if(!m._th04_launch_practice(1,0,0,2,0))throw Error('Practice launch');
+                const stage=count===1?2:1, section=count===1?1:0;
+                if(!m._th04_launch_practice(stage,0,0,2,section))throw Error('Practice launch');
                 let hit,stock;
                 for(let t=0;t<300;t++){
                     const elapsed=t-hit;
@@ -94,12 +95,16 @@ def check(browser, count):
                 if(!m._th05_tick(0)) throw Error('Stage tick');
                 const a=[14,15,16,17].map(read).filter(v=>v>=0);
                 if(a.length!==trace.at(-1)?.angles.length) trace.push({frame:read(12),angles:a});
-                if(a.length || read(13)) break;
+                if(a.length || read(13) || read(8)) break;
             }
-            return trace;
+            return {trace,dialog:read(13),boss:read(8),frame:read(12)};
         }''')
         print('Kurumi', count, result)
-        angles = result[-1]['angles']
+        angles = result['trace'][-1]['angles']
+        if count==1:
+            assert not angles and result['boss'] and result['frame']>6957, result
+            page.close()
+            return
         assert len(angles)==count and len(set(angles))==count, result
         ticks(30)
         capture('kurumi')
@@ -114,9 +119,6 @@ def check(browser, count):
         }''')
         assert remaining['dialog'] or remaining['frame']>=7030, remaining
         assert max(remaining['counts'],default=0)<=count, remaining
-        if count==1:
-            page.close()
-            return
         variants = page.evaluate('''count=>{
             const m=th04.m;
             const read=(s,k)=>m._th04_local_state(s,k);

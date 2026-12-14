@@ -8,7 +8,7 @@ namespace {
 enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, About, Quit, MainCount };
 constexpr char SongCode[] = "BADAPPLE";
 enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
-                 Hitboxes, Smooth, Effects, Aspect, StageIntro, MusicVolume, EffectVolume, Reset, LeaveOptions };
+                 Hitboxes, Smooth, Effects, Aspect, StageIntro, BossInfo, MusicVolume, EffectVolume, Reset, LeaveOptions };
 struct OptionPage {
     const char* name;
     std::vector<OptionRow> rows;
@@ -19,7 +19,7 @@ const OptionPage Pages[] = {
 #ifdef __EMSCRIPTEN__
                  Aspect,
 #endif
-                 StageIntro, Reset, LeaveOptions}},
+                 StageIntro, BossInfo, Reset, LeaveOptions}},
     {u8"\u58f0\u97f3", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
 };
 int OptionY(int row, const OptionPage& page)
@@ -27,7 +27,7 @@ int OptionY(int row, const OptionPage& page)
     const auto item = page.rows[row];
     if (item == Reset) return 298;
     if (item == LeaveOptions) return 318;
-    return 168 + row * (page.rows.size() > 8 ? 18 : 20);
+    return 168 + row * (page.rows.size() > 9 ? 16 : page.rows.size() > 8 ? 18 : 20);
 }
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
@@ -412,6 +412,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
     case Hitboxes: Cycle(o.hitboxes, delta, ExtraOptions::HitboxesOff, ExtraOptions::HitboxesAll); break;
     case Smooth: o.smoothMotion = !o.smoothMotion; break;
+    case BossInfo: o.bossInfo = !o.bossInfo; break;
     case StageIntro: o.stageIntro = !o.stageIntro; break;
     case Aspect: Cycle(o.aspect, delta, 0, 3); o.ApplyAspect(); break;
     case Effects: o.reduceFlashes = !o.reduceFlashes; break;
@@ -434,6 +435,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
         case 1:
             o.playerPoint = o.smoothMotion = o.reduceFlashes = true;
             o.stageIntro = false;
+            o.bossInfo = true;
             o.hitboxes = ExtraOptions::HitboxesOff;
             o.aspect = 0;
             o.ApplyAspect();
@@ -514,6 +516,7 @@ void CTitleScreen::DrawOptionMenu()
             break;
         }
         case Smooth: setting(Text(u8"\u5e73\u6ed1"),toggle(o.smoothMotion)); break;
+        case BossInfo: setting(Text(u8"Boss \u4fe1\u606f"),toggle(o.bossInfo)); break;
         case StageIntro: setting(Text(u8"\u5173\u5361\u5f00\u573a"),toggle(o.stageIntro)); break;
         case Effects: setting(Text(u8"\u95ea\u70c1"),Text(o.reduceFlashes ? u8"\u51cf\u5f31" : u8"\u6b63\u5e38")); break;
         case Aspect: {

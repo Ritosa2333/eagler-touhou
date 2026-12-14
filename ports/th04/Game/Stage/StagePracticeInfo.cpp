@@ -116,17 +116,21 @@ void CStage::DrawCoopHud() {
     if(!bar.present) return;
     const auto timer=GetPhaseTimeout();
     Native(left,300,0xea,3);
-    Print(left+54,301,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
-    if(timer.unit!=practice::PhaseTimeout::None) {
-        const bool turns=timer.unit==practice::PhaseTimeout::Turns;
-        const bool ticks=timer.unit==practice::PhaseTimeout::Ticks;
-        const auto value=(timer.estimated?"~":"")+to_string(timer.value)+(turns?"T":ticks?"F":"");
-        Right(right,301,value,timer.value<=(turns?5:ticks?560:10)?red:white);
+    const bool info=CGame::GVar().m_options.bossInfo;
+    if(info) {
+        Print(left+54,301,to_string(bar.index+1)+"/"+to_string(bar.count),cyan);
+        if(timer.unit!=practice::PhaseTimeout::None) {
+            const bool turns=timer.unit==practice::PhaseTimeout::Turns;
+            const bool ticks=timer.unit==practice::PhaseTimeout::Ticks;
+            const auto value=(timer.estimated?"~":"")+to_string(timer.value)+(turns?"T":ticks?"F":"");
+            Right(right,301,value,timer.value<=(turns?5:ticks?560:10)?red:white);
+        }
     }
     constexpr int x=left,width=right-left;
     const auto mark=[&](int hp){return x+std::clamp(hp,0,bar.Full())*width/bar.Full();};
     CCommonFunctionGraphic::DrawRectangle(x,318,x+width-1,323,0,.2f,.35f);
     if(bar.hp>0) CCommonFunctionGraphic::DrawRectangle(x,318,mark(bar.hp)-1,323,0,.65f,1);
+    if(!info) return;
     if(mark(bar.end)<mark(bar.hp))
         CCommonFunctionGraphic::DrawRectangle(mark(bar.end),318,mark(bar.hp)-1,323,0,1,1);
     for(int i=0;i<bar.count-1;++i) {

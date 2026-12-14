@@ -321,6 +321,7 @@
 {u8"\u4ec5\u81ea\u673a",u8"Player",u8"\u81ea\u6a5f\u306e\u307f",u8"\u50c5\u81ea\u6a5f"},
 {u8"\u5168\u90e8",u8"All",u8"\u3059\u3079\u3066",u8"\u5168\u90e8"},
 {u8"\u5e73\u6ed1",u8"Smooth",u8"\u88dc\u9593",u8"\u5e73\u6ed1"},
+{u8"Boss \u4fe1\u606f",u8"Boss Info",u8"\u30dc\u30b9\u60c5\u5831",u8"Boss \u8cc7\u8a0a"},
 {u8"\u5173\u5361\u5f00\u573a",u8"Stage Intro",u8"\u9762\u958b\u59cb\u6f14\u51fa",u8"\u95dc\u5361\u958b\u5834"},
 {u8"\u95ea\u70c1",u8"Effects",u8"\u70b9\u6ec5",u8"\u9583\u720d"},
 {u8"\u51cf\u5f31",u8"Reduced",u8"\u8efd\u6e1b",u8"\u6e1b\u5f31"},

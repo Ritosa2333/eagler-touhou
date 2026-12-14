@@ -1,3 +1,4 @@
+#include "BossHealth.h"
 #include "BossStage3.h"
 #include "../../Practice/Practice.h"
 #include "../CharaBullet/CharaBullet.h"
@@ -7,9 +8,8 @@
 namespace th5w{
 namespace {
 constexpr int P = 16;
-constexpr int HP = 6000;
+constexpr int HP = health::stage3[0];
 constexpr int EntranceStageFrame = 9240;
-constexpr int HPGates[] = {4700, 3300, 2100, 700};
 constexpr int WaitMode = -1;
 constexpr int OutlinedWhite = 52, OutlinedBlue = 55, BlueBall = 57;
 constexpr int DirectionalBlue = 76, DirectionalYellow = 92;
@@ -397,7 +397,7 @@ void CBossStage3::StepBattle()
 	++m_curPhaseFrame;
 	const bool defeated = GetDmgOnAndCrashChara() != 0;
 	if (defeated) BeginDefeat(true);
-	if (m_tier < 4 && m_curHP <= HPGates[m_tier]) AdvanceTier(true);
+	if (m_tier < 4 && m_curHP <= health::stage3[m_tier+1]) AdvanceTier(true);
 }
 
 void CBossStage3::Step()

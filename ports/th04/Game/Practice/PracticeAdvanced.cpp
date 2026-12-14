@@ -63,7 +63,7 @@ void LoadAdvancedOptions(){
  options.showKeys=GetPrivateProfileIntA("Advanced","showKeys",0,settingsFile)!=0;
  options.lockTimer=GetPrivateProfileIntA("Advanced","lockTimer",0,settingsFile)!=0;
  options.fastRetry=GetPrivateProfileIntA("Advanced","fastRetry",0,settingsFile)!=0;
- options.showHitbox=GetPrivateProfileIntA("Advanced","showHitbox",0,settingsFile)!=0;options.alwaysHitbox=GetPrivateProfileIntA("Advanced","alwaysHitbox",0,settingsFile)!=0;fpsDraft=options.fps;
+ options.alwaysHitbox=GetPrivateProfileIntA("Advanced","alwaysHitbox",0,settingsFile)!=0;fpsDraft=options.fps;
  if(options.ringBar){options.eosdBar=false;options.hpPhaseMarkers=false;options.phaseStars=false;options.phaseTimeout=true;}
  else if(options.eosdBar){options.hpPhaseMarkers=false;options.phaseTimeout=true;}
  else options.phaseStars=false;
@@ -91,7 +91,6 @@ void SaveAdvancedOptions(){
  WritePrivateProfileStringA("Advanced","showKeys",options.showKeys?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","lockTimer",options.lockTimer?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","fastRetry",options.fastRetry?"1":"0",settingsFile);
- WritePrivateProfileStringA("Advanced","showHitbox",options.showHitbox?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","alwaysHitbox",options.alwaysHitbox?"1":"0",settingsFile);
 }
 void AdvancedKeyEvent(UINT message,WPARAM key,LPARAM data){
@@ -200,7 +199,7 @@ void Gameplay(OptionsPage& ui){
  ui.Switch(Text(u8"\u706b\u529b\u72b6\u6001\u4ee5\u6570\u5b57\u663e\u793a"),options.numericPower);
  ui.Switch(Text(u8"\u542f\u7528\u9501\u65f6\u8ba1\u65f6"),options.lockTimer);
  ui.Switch(Text(u8"\u7ec3\u4e60\u6a21\u5f0f\u5feb\u901fre"),options.fastRetry,true,Text(u8"\u7ec3\u4e60\u4e2d Miss \u540e\u81ea\u52a8\u91cd\u8bd5\uff1bShift+F \u53ef\u624b\u52a8\u89e6\u53d1\u3002"));
- ui.Switch(Text(u8"\u4f4e\u901f\u65f6\u663e\u793a"),options.showHitbox);
+ if(ui.Switch(Text(u8"\u4f4e\u901f\u65f6\u663e\u793a"),CGame::GVar().m_options.playerPoint)) CGame::GVar().SaveConfig();
  ui.Switch(Text(u8"\u5e38\u9a7b\u5224\u5b9a\u70b9"),options.alwaysHitbox);
 }
 

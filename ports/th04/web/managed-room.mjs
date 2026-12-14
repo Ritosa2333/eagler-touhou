@@ -20,7 +20,7 @@ export function sampleInput(input){
         return packTouch(buttons,{...motion,x:motion.x*4/5,y:motion.y*4/5});
     return packTouch(buttons,motion);
 }
-export function tick(m,masks,render=true){
+export function tick(m,masks,render=true,phase=1){
     const keysForStage=masks[0]|((masks[1]|masks[2])&512);
     keys.forEach((code,i)=>m._th05_key(code,(keysForStage>>i)&1));
     m._th04_local_input(masks[1]&127,masks[2]&127);
@@ -28,14 +28,14 @@ export function tick(m,masks,render=true){
         const word=masks[seat],t=unpackTouch(word);
         m._th04_touch(seat,t.x,t.y,+t.active,t.begin?1:0,+t.unlimited,(word>>6)&1);
     }
-    m._th05_motion(1,0);
+    if(render)m._th05_motion(phase,0);
     if(!m._th05_tick(+render))throw Error('TH04 stopped');
     // Headless native ticks already run PostPresent.
     if(render)m._th05_post_present();
 }
-export function roomTick(m,row,render=true){
+export function roomTick(m,row,render=true,phase=1){
     m._th04_input_age(...row.map(word=>Math.floor(word/ageUnit)));
-    tick(m,row,render);
+    tick(m,row,render,phase);
 }
 function rulesFor(o){
     return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??2,
@@ -62,7 +62,7 @@ export function start(m,rules,seat){
 }
 // The native world contains pointers into its own linear memory. Keep
 // checkpoints within the same WASM instance, taken between exported calls.
-function predictedWorld(m,limit,count,seat){
+function predictedWorld(m,limit,count,seat,phase){
     // Presentation survives heap restores. Only visible ticks advance it.
     const remotes=Array.from({length:count},(_,i)=>({i,x:-1,y:-1,image:0})).filter(p=>p.i!==seat);
     const stride=6,slots=Array.from({length:1+Math.ceil(limit/stride)},()=>({frame:-1}));
@@ -107,7 +107,7 @@ function predictedWorld(m,limit,count,seat){
                         p.image=m._th04_local_state(p.i,21);
                     }else p.x=-1;
                 }
-                roomTick(m,row);
+                roomTick(m,row,true,phase());
             }
             return m._th05_scene()!==4;
         },
@@ -158,12 +158,16 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
     }
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
+    // Leave 60 Hz rooms on the current frame. Interpolate only when the
+    // display routinely has spare refreshes between two logic ticks.
+    let refreshMs=tickMs;
+    const phase=()=>refreshMs<tickMs*.75 ? clock.stepDue/tickMs-1 : 1;
     const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
         validateInput:word=>validInput(word)&&!(limited&&unpackTouch(word).unlimited),
         sample:age=>age*ageUnit+sampleInput(input),
-        rollback,world:rollback?predictedWorld(m,limit,count,seat):{
+        rollback,world:rollback?predictedWorld(m,limit,count,seat,phase):{
             step(frame,row,speculative,render){
-                roomTick(m,row,render);
+                roomTick(m,row,render,phase());
                 return m._th05_scene()!==4;
             },
             hash:()=>m._th04_coop_hash()>>>0
@@ -184,6 +188,7 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
         death:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,5)),
         lives:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,6)),
         stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});
+    let canRedraw=false;
     peer.start();
     return {
         frame(now){
@@ -197,9 +202,15 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
                 return peer.frame;
             }
             if(!peer.ready)return 0;
-            const old=peer.frame;
+            const old=peer.frame,corrections=peer.corrections;
+            if(clock.last!==undefined)refreshMs+=(now-clock.last-refreshMs)/8;
             clock.frame(now,peer);
-            if(peer.frame!==old)m._th05_present();
+            // A headless correction restores heap state but does not rebuild the GPU batches.
+            if(peer.corrections!==corrections)canRedraw=false;
+            if(peer.frame!==old){
+                m._th05_present();
+                canRedraw=refreshMs<tickMs*.75 && !!m._th04_can_predict();
+            }else if(canRedraw&&m._th05_motion(clock.stepDue/tickMs,1))m._th05_present();
             if(peer.finished){ended=true;publisher?.kick();void finish().catch(fail);}
             Object.assign(globalThis,{__eaglerNetplayLanActive:true,__eaglerNetplayLanFrame:peer.frame,
                 __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:inputDelay()});

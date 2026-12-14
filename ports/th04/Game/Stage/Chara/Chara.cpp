@@ -324,7 +324,6 @@ void CChara::Step()
  if (m_bMiss && m_invulnerableTimeLeft==0 && m_nextLifeComeTimeLeft==0) {
   // Count the hit before tools or a deathbomb can cancel the life loss.
   practice::RecordHit();
-  m_pStage->RequestFastRetry();
   if (practice::Enabled(practice::Invincible)) {
    m_bMiss=false;
    m_invulnerableTimeLeft=6;
@@ -410,6 +409,7 @@ void CChara::Step()
 					m_pStage->ChangePlayerPerformance(21-m_pStage->m_playerPerformance);
 				m_pStage->ChangePlayerPerformance(-4);
 				m_pStage->m_nMiss++;original::Miss();
+				m_pStage->RequestFastRetry();
 				++m_pStage->m_seats[m_seat].misses;
 				m_pStage->SetDream(std::clamp(m_pStage->GetDream()-1,0,7));
 			}
@@ -490,7 +490,14 @@ void CChara::Draw()
 			imgIdx=1;
 
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
-		web::graphics::Motion player(this,DrawX(),DrawY());
+		// Show a local input on its own tick, including the matching hit marker.
+		const bool immediate=!sprite.active && !CGame::GVar().m_bReplayMode;
+		const auto playerMotion=[immediate](const void* slot,float x,float y){
+			auto d=web::graphics::Track(slot,x,y);
+			if(immediate){d.x0=d.x1;d.y0=d.y1;}
+			return d;
+		};
+		web::graphics::Motion player(playerMotion(this,DrawX(),DrawY()));
 		const float drawX=float((int(DrawX())>>4)*16), drawY=float((int(DrawY())>>4)*16);
 		auto* body=res.SeatImage(m_seat,sprite.active?sprite.image:imgIdx);
 		if (alpha<1.f || m_invulnerableTimeLeft==0 || m_pStage->m_curFrame%4!=0)
@@ -501,7 +508,7 @@ void CChara::Draw()
 		{
 			const float ox=sprite.active ? DrawX() : GetOptionX();
 			const float oy=sprite.active ? DrawY() : GetOptionY();
-			web::graphics::Motion options(&m_powerLevel,ox,oy);
+			web::graphics::Motion options(playerMotion(&m_powerLevel,ox,oy));
 			const float optionX=float((int(ox)>>4)*16), optionY=float((int(oy)>>4)*16);
 			auto* option=res.SeatImage(m_seat,m_style/2?39:38);
 			res.DrawStageObjectImageColorScaled(option,optionX-24*16,optionY,1,1,1,alpha);
@@ -538,7 +545,7 @@ void CChara::DrawCollisionArea()
 #else
 	const bool alwaysPoint = CGame::GVar().m_bPracticeMode && practiceOptions.alwaysHitbox;
 #endif
-	const bool point = alwaysPoint || (focused && (display.playerPoint || practiceOptions.showHitbox));
+	const bool point = alwaysPoint || (focused && display.playerPoint);
 	if (!boxes && !point) return;
 
 	const int x = int(m_curX) >> 4, y = int(m_curY) >> 4;
@@ -568,7 +575,12 @@ void CChara::DrawCollisionArea()
 		rect(l, t, l + 1, b + 1);
 		rect(r, t, r + 1, b + 1);
 	};
-	web::graphics::Motion marker(web::graphics::Follow(this));
+	auto markerMotion=web::graphics::Follow(this);
+	if(!sprite.active && !CGame::GVar().m_bReplayMode){
+		markerMotion.x0=markerMotion.x1;
+		markerMotion.y0=markerMotion.y1;
+	}
+	web::graphics::Motion marker(markerMotion);
 	glBegin(GL_QUADS);
 	if (boxes) {
 		glColor4f(0, 1, 1, 1);
@@ -584,7 +596,7 @@ void CChara::DrawCollisionArea()
 			}
 		}
 		// Both pellet and large bullet centers use inclusive +/-4 px in TH04.
-		outline(x - 4, y - 4, x + 4, y + 4);
+		outline(x - BulletHitRadius, y - BulletHitRadius, x + BulletHitRadius, y + BulletHitRadius);
 		if (!point) rect(x, y, x + 1, y + 1);
 	}
 	if (point) {

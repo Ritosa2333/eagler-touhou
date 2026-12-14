@@ -824,7 +824,8 @@ void CEnemyBullet::Step()
 					else
 					{
 						//test crash with chara, the PC98 ver assumes only grazed bullets can crash chara
-						if (player->TestCrash(m_bullets[i].curX,m_bullets[i].curY,4.0f*16.0f,4.0f*16.0f))
+						constexpr float radius=CChara::BulletHitRadius*16.f;
+						if (player->TestCrash(m_bullets[i].curX,m_bullets[i].curY,radius,radius))
 						{
 							player->m_bMiss=true;
 							if (m_pStage->KeepBullets()) continue;
