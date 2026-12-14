@@ -4,7 +4,7 @@
 
 三端手动验收：完成下方打包后，在 `ports/th04` 执行 `node scripts/netplay-lab/serve.mjs`，打开 [演示页](http://127.0.0.1:18424/)。三个本机回环地址分别运行独立的 TH04 实例，通过 WebRTC 互连。1P 手动操作，2P 和 3P 自动移动、射击。默认各方向给数据包附加 75 至 125 ms 延迟。可在局内更换预设、选择受影响的设备、调整延迟与抖动、丢弃快速通道的数据包或暂时阻断链路。各视角上方依次显示最近一秒的确认帧率、到两位队友中较高的探测 RTT、输入排队帧数和当前确认帧。探测 RTT 包含浏览器调度开销。
 
-在 `ports/th04` 准备好 `build/GENSO` 和 EMSDK，执行 `node scripts/build-eagler.mjs`。原生运行时输出至 `build-eagler`，自备游戏数据生成 `content/th04.data`。只改房间脚本时执行 `node scripts/package-managed.mjs` 即可。
+配置 EMSDK 后，在 `ports/th04` 执行 `node scripts/build-eagler.mjs`。原生运行时输出至 `build-eagler/`，脚本读取仓库内的 `resources/東方幻想.郷` 和 `resources/幻想郷ED.DAT` 生成 `content/th04.data`。共享字体位于仓库根目录的 `common/fonts/`。只改房间脚本时执行 `node scripts/package-managed.mjs` 即可。
 
 在已安装依赖并构建 React 前端的 Eagler 根目录，用两个 PowerShell 窗口分别启动中继和开发站：
 
@@ -17,7 +17,7 @@ node services/relay/src/netplay-relay.mjs
 ```powershell
 $env:EAGLER_DEVELOPMENT_GAMES='th04'
 $env:EAGLER_TOUHOU_NETPLAY_RELAY='ws://127.0.0.1:18415/'
-$env:EAGLER_DEVELOPMENT_UNICODE_FONT=(Resolve-Path ports/th04/build/fonts/unifont.otf).Path
+$env:EAGLER_DEVELOPMENT_UNICODE_FONT=(Resolve-Path common/fonts/unifont.otf).Path
 node launcher/scripts/serve.mjs 18414
 ```
 
@@ -33,7 +33,7 @@ node launcher/scripts/serve.mjs 18414
 
 [th04-port](https://github.com/IxinorTyan/th04-port) 的源码基点为 `aef6a48124bef3ffb903df4dd9821af82ea2a7d2`。子树连接点 `b8ba944e651eb0cad5c65fcc33125fbbcbba61af` 在 `ports/th04/native` 保留原始目录树。后续迁至 `ports/th04`，替换旧 PC-98 模拟器。来源见 [source-import.json](../../ports/th04/source-import.json)。
 
-在 `ports/th04` 配置 EMSDK，执行 `node scripts/build-eagler.mjs`。将自备的原版文件放到 `build/GENSO`，执行 `python scripts/play-local.py --players 3`。参数支持 1、2、3 人，默认单人。浏览器检查使用 `python scripts/check-local-coop.py`，需要 Chrome、Playwright 和 Pillow。
+在 `ports/th04` 配置 EMSDK，执行 `node scripts/build-eagler.mjs`。构建完成后执行 `python scripts/play-local.py --players 3`。参数支持 1、2、3 人，默认单人。浏览器检查使用 `python scripts/check-local-coop.py`，需要 Chrome、Playwright 和 Pillow。
 
 三进程合作：在 `ports/th04` 构建后运行 `uv run --with playwright python scripts/play-processes.py`，使用本机 Chrome。三个窗口分别运行一份游戏，默认使用各自的个人视角。1P 操作标题菜单。每个窗口都能用方向键、Z、X 和左 Shift 操作自己的角色；聚焦 1P 窗口时，也可以用下表三套键位同时操作。关闭任一窗口结束这场对局。进程使用临时浏览器配置，存档不跨次保留。
 

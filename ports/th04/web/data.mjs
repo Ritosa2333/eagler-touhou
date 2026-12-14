@@ -1,4 +1,4 @@
-/** Native TH04 archives are supplied by the player, never fetched from the server. */
+/** Native TH04 archives used by the managed package and local imports. */
 export const REQUIRED = Object.freeze(['東方幻想.郷', '幻想郷ED.DAT']);
 export const OPTIONAL = Object.freeze(['MIKO.CFG', 'GENSOU.SCR']);
 const names = [...REQUIRED, ...OPTIONAL];

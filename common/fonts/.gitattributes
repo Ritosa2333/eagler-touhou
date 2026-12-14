@@ -1,2 +1,3 @@
 *.ttc -text
+*.otf -text
 Umefont.LICENSE.html -text whitespace=-blank-at-eol
