@@ -71,9 +71,10 @@ void CStage::DrawCoopHud() {
     constexpr Ink colors[]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
     for(int i=0;i<m_playerCount;++i) {
         const int y=128+i*36;
-        const auto ink=colors[i];
-        Print(left,y,"P"+to_string(i+1),ink,false);
         const int style=Player(i)->Style();
+        const int skin=m_pStageRes->Skin(i);
+        const auto ink=!skin && style/2 ? Ink{1,.45f,1} : colors[skin];
+        Print(left,y,"P"+to_string(i+1),ink,false);
         m_pStageRes->SeatImage(i,style/2 ? 34 : 28)->Draw(left+20,y);
         Print(left+38,y+2,style%2?"B":"A",ink);
 

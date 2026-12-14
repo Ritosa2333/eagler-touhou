@@ -249,13 +249,16 @@ void CSelectCharaScreen::DrawCharacters()
         if (CStage::localPlayers>1) {
             constexpr float ink[][3]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
             raised=false;
+            int copies=0;
             for (int p=0;p<CStage::localPlayers;++p) {
                 const auto& c=m_choices[p];
                 if (c.role!=i) continue;
                 raised=true;
                 const int x=168+i*288+(2*p+1-CStage::localPlayers)*40;
                 RoundedBox(x-34,10,68,24,m_palette,BoxColor);
-                const auto color=ink[p];
+                constexpr float marisa[]={1,.45f,1};
+                const auto color=i && !copies ? marisa : ink[copies];
+                ++copies;
                 locale::Print("P"+std::to_string(p+1)+(c.shot?" B":" A"),x-16,op::ScreenY(14),color[0],color[1],color[2]);
                 if (c.ready) op::Box(x-25,31,50,2,m_palette,Selected);
             }

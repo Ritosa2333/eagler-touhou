@@ -146,6 +146,12 @@ void CStageResource::InitTranslation()
 void CStageResource::Initialize()
 {
 	LoadStageDataFiles(); // The MPN supplies the stage palette.
+	int copies[2]{};
+	for (int seat=0;seat<m_pStage->PlayerCount();++seat) {
+		const int role=CGame::GVar().SeatStyle(seat)/2;
+		m_skin[seat]=copies[role]++;
+		m_skinSeat[role][m_skin[seat]]=seat;
+	}
 	InitTranslation();
 	InitImages();
 	const auto loadBB=[this](const char* name) {
@@ -490,7 +496,8 @@ C2DImage* CStageResource::SeatImage(int seat,int pattern)
 
 const unsigned char* CStageResource::LaserColor(int seat,int phase) const
 {
-	return seat ? coop_art::lasers[seat-1][phase] : m_palette+(8+phase)*3;
+	const int skin=Skin(seat);
+	return skin ? coop_art::lasers[skin-1][phase] : m_palette+(8+phase)*3;
 }
 
 void CStageResource::RefreshSeatImages(unsigned changed)
@@ -498,9 +505,10 @@ void CStageResource::RefreshSeatImages(unsigned changed)
 	if (m_pStage->PlayerCount()==1) return;
 	unsigned char pixels[32*48*4];
 	for (const auto& frame:coop_art::frames) {
-		if (frame.seat>=m_pStage->PlayerCount() || frame.role!=CGame::GVar().SeatStyle(frame.seat)/2) continue;
+		const int seat=m_skinSeat[frame.role][frame.skin];
+		if (seat<0) continue;
 		const bool ghost=frame.pattern==GhostPattern;
-		auto*& image=m_seatImages[frame.seat][frame.pattern];
+		auto*& image=m_seatImages[seat][frame.pattern];
 		const auto& original=frame.pattern<3 && frame.role!=Marisa()
 			? m_otherCharaColors[frame.pattern] : m_patternColors[frame.pattern];
 		if (image && (ghost || !(changed&original.used))) continue;
@@ -564,6 +572,11 @@ void CStageResource::RefreshPatternColors()
 		if (colors.used&changed) refresh(m_patternArray.LoadedImage(slot),colors);
 	}
 	if (m_duelBackdrop.used&changed) refresh(m_spriteArray.LoadedImage(16),m_duelBackdrop);
+	const int other=m_skinSeat[!Marisa()][0];
+	if (other>=0) for (int slot=0;slot<3;++slot) {
+		const auto& colors=m_otherCharaColors[slot];
+		if (colors.used&changed) refresh(m_seatImages[other][slot],colors);
+	}
 #ifdef __EMSCRIPTEN__
 	if (!rgba.empty()) RefreshSpriteAtlas();
 #endif
@@ -746,13 +759,14 @@ void CStageResource::InitImages()
 	const bool useBfntPalette=(m_baseMpnTileCount==0);
 	// The first three BFNT slots are role-specific. Keep the second bank's
 	// palette indices for the coop tint pass without shifting native slots.
-	for (int i=1;i<m_pStage->PlayerCount();++i) {
-		if (CGame::GVar().SeatStyle(i)/2==Marisa()) continue;
+	const int other=m_skinSeat[!Marisa()][0];
+	if (other>=0) {
 		LoadPatterns(Marisa()?"MIKO.BFT":"MARI.BFT",3,false);
-		for (int slot=0;slot<3;++slot)
+		while (m_patternArray.NImage()) {
+			const int slot=m_patternArray.NImage()-1;
+			m_seatImages[other][slot]=m_patternArray.TakeLastImage();
 			m_otherCharaColors[slot]=std::move(m_patternColors[slot]);
-		while (m_patternArray.NImage()) m_patternArray.TakeLastImage()->Destroy();
-		break;
+		}
 	}
 	LoadPatterns(Marisa()?"MARI.BFT":"MIKO.BFT",3,useBfntPalette);
 	while (m_patternArray.NImage()<3) m_patternArray.AddImage(nullptr);

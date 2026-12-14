@@ -43,6 +43,7 @@ public:
 	CStageImageArray m_patternArray;
 	static constexpr int GhostPattern=72;
 	C2DImage* SeatImage(int seat,int pattern);
+	int Skin(int seat) const { return m_skin[seat]; }
 	const unsigned char* LaserColor(int seat,int phase) const;
 	CStageImageArray m_spriteArray;
 	C2DImage *m_pImgDotBullet;
@@ -121,6 +122,8 @@ private:
 	};
 	std::array<PatternColors,256> m_patternColors;
 	std::array<PatternColors,3> m_otherCharaColors;
+	int m_skin[3]{};
+	int m_skinSeat[2][3]{{-1,-1,-1},{-1,-1,-1}};
 	C2DImage* m_seatImages[3][GhostPattern+1]{};
 	void RefreshSeatImages(unsigned changed);
 	PatternColors m_duelBackdrop;
