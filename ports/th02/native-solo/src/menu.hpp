@@ -54,7 +54,7 @@ struct Menu {
             plays_akyu()?music_fm:music_midi;
     }
     bool reduced=false;
-    bool show_more_info=false,fullscreen=false,stage_intro=true,smooth_background=true,focus_enabled=true;
+    bool show_more_info=false,fullscreen=false,stage_intro=false,smooth_background=true,focus_enabled=true;
     soew::HitboxMode hitboxes=soew::HitboxMode::Off;
     bool autofire=false,fast_autofire=true; // Host-only assist; old ON setting used the 2+2 waveform.
     soew::Language language=soew::Language::Japanese;

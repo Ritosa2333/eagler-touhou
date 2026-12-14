@@ -4321,9 +4321,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
             option_key(VK_LEFT);
             app->check(app->menu.language==initial_language);
-            option_key(VK_DOWN);app->check(app->menu.option()==Option::StageIntro&&app->menu.stage_intro);
-            option_key(VK_LEFT);app->check(!app->menu.stage_intro);
+            option_key(VK_DOWN);app->check(app->menu.option()==Option::StageIntro&&!app->menu.stage_intro);
             option_key(VK_RIGHT);app->check(app->menu.stage_intro);
+            option_key(VK_LEFT);app->check(!app->menu.stage_intro);
             option_key(VK_DOWN);option_key(VK_DOWN);option_key(VK_DOWN);app->check(app->menu.option()==Option::Back);
             option_key(VK_RETURN);app->check(!app->menu.options&&app->menu.selected==3);
             app->menu.selected=2;app->menu.update(0);

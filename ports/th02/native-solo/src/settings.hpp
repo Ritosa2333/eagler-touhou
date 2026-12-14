@@ -48,7 +48,7 @@ struct Settings {
     bool reduced=false,autofire=false,show_more_info=false,fullscreen=false,fast_autofire=true;
     HitboxMode hitboxes=HitboxMode::Off;
     Language language=Language::Japanese;
-    bool stage_intro=true,smooth_background=true;
+    bool stage_intro=false,smooth_background=true;
     PracticeAdvanced practice_advanced;
     AudioLevels audio_levels;
     bool focus_enabled=true,extra_pass=false;
@@ -172,7 +172,7 @@ struct SettingsStore {
             std::string audio;
             if(value.audio_levels.music!=AudioLevels{}.music)audio+=",\n  \"music_volume\": "+std::to_string(value.audio_levels.music);
             if(value.audio_levels.effects!=AudioLevels{}.effects)audio+=",\n  \"effect_volume\": "+std::to_string(value.audio_levels.effects);
-            const auto data=std::string("{\n  \"version\": 2,\n  \"rank\": ")+std::to_string(value.rank)+",\n  \"music\": "+std::to_string(value.music)+",\n  \"lives\": "+std::to_string(value.lives)+",\n  \"bombs\": "+std::to_string(value.bombs)+",\n  \"reduced\": "+(value.reduced?"true":"false")+",\n  \"autofire\": "+(value.autofire?"true":"false")+",\n  \"show_more_info\": "+(value.show_more_info?"true":"false")+(value.fullscreen?",\n  \"fullscreen\": true":"")+(value.stage_intro?"":",\n  \"stage_intro\": false")+(value.smooth_background?"":",\n  \"smooth_background\": false")+(value.autofire&&!value.fast_autofire?",\n  \"fast_autofire\": false":"")+(value.hitboxes==HitboxMode::Off?std::string{}:",\n  \"hitboxes\": "+std::to_string(static_cast<int>(value.hitboxes)))+",\n  \"language\": \""+Settings::language_id(value.language)+"\""+(value.focus_enabled?"":",\n  \"focus_enabled\": false")+(value.extra_pass?",\n  \"extra_pass\": true":"")+audio+practice+"\n}\n";
+            const auto data=std::string("{\n  \"version\": 2,\n  \"rank\": ")+std::to_string(value.rank)+",\n  \"music\": "+std::to_string(value.music)+",\n  \"lives\": "+std::to_string(value.lives)+",\n  \"bombs\": "+std::to_string(value.bombs)+",\n  \"reduced\": "+(value.reduced?"true":"false")+",\n  \"autofire\": "+(value.autofire?"true":"false")+",\n  \"show_more_info\": "+(value.show_more_info?"true":"false")+(value.fullscreen?",\n  \"fullscreen\": true":"")+(value.stage_intro?",\n  \"stage_intro\": true":"")+(value.smooth_background?"":",\n  \"smooth_background\": false")+(value.autofire&&!value.fast_autofire?",\n  \"fast_autofire\": false":"")+(value.hitboxes==HitboxMode::Off?std::string{}:",\n  \"hitboxes\": "+std::to_string(static_cast<int>(value.hitboxes)))+",\n  \"language\": \""+Settings::language_id(value.language)+"\""+(value.focus_enabled?"":",\n  \"focus_enabled\": false")+(value.extra_pass?",\n  \"extra_pass\": true":"")+audio+practice+"\n}\n";
 #ifdef _WIN32
             const auto file=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot create temporary settings");
             DWORD written=0;const bool flushed=WriteFile(file,data.data(),static_cast<DWORD>(data.size()),&written,nullptr)&&written==data.size()&&FlushFileBuffers(file);const bool closed=CloseHandle(file)!=0;if(!flushed||!closed)throw std::runtime_error("Cannot flush settings");
