@@ -1,26 +1,41 @@
 import {createManagedTransport} from './managed-transport.mjs';
 import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
+import {MAX_INPUT,packTouch,unpackTouch} from './touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
 const roles=['host','guest','guest2'],tickMs=1000/56;
-const keys=[38,40,37,39,88,90,160,27,13];
-// Bits 11..15 carry the distance from the sender's next playable tick.
-const validInput=v=>Number.isInteger(v)&&v>=0&&v<65536&&!(v&0x300);
+const keys=[38,40,37,39,88,90,160,27,13,162];
+// Keep the full PC-98 touch word intact. The upper five bits carry input age.
+const ageUnit=MAX_INPUT+1;
+const validInput=v=>Number.isSafeInteger(v)&&v>=0&&v<32*ageUnit&&!(v&0xc00)&&
+    v%ageUnit===packTouch(v&1023,unpackTouch(v));
+export function sampleInput(input){
+    const buttons=input.sample()|(input.dialogueFastForward?.()?512:0);
+    const motion=input.motion?.();
+    // The shared free stick reports full deflection as 5 px; TH04 uses 4.
+    if(motion?.active&&!motion.radial&&!motion.unlimited)
+        return packTouch(buttons,{...motion,x:motion.x*4/5,y:motion.y*4/5});
+    return packTouch(buttons,motion);
+}
 export function tick(m,masks,render=true){
-    keys.forEach((code,i)=>m._th05_key(code,(masks[0]>>i)&1));
-    m._th04_local_input(masks[1],masks[2]);
+    const keysForStage=masks[0]|((masks[1]|masks[2])&512);
+    keys.forEach((code,i)=>m._th05_key(code,(keysForStage>>i)&1));
+    m._th04_local_input(masks[1]&127,masks[2]&127);
+    for(let seat=0;seat<masks.length;seat++){
+        const word=masks[seat],t=unpackTouch(word);
+        m._th04_touch(seat,t.x,t.y,+t.active,t.begin?1:0,+t.unlimited,(word>>6)&1);
+    }
     m._th05_motion(1,0);
     if(!m._th05_tick(+render))throw Error('TH04 stopped');
     // Headless native ticks already run PostPresent.
     if(render)m._th05_post_present();
 }
 function roomTick(m,row,render=true){
-    const host=row[0];
-    m._th04_input_age(row[0]>>11,row[1]>>11,row[2]>>11);
-    tick(m,[(host&127)|((host&1024)>>3)|((host&128)<<1),row[1]&127,row[2]&127],render);
+    m._th04_input_age(...row.map(word=>Math.floor(word/ageUnit)));
+    tick(m,row,render);
 }
 function rulesFor(o){
     return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??3,
@@ -31,7 +46,7 @@ function rulesFor(o){
 }
 function validateHeader(h){
     const r=h.rules;
-    if(h.game!=='04'||h.version!==2||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
+    if(h.game!=='04'||h.version!==3||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
        !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,255,255,1,0xffffffff,3,3,3][i]))
         throw Error('TH04 房间规则无效');
 }
@@ -102,7 +117,7 @@ function predictedWorld(m,limit,count,seat){
 }
 export async function joinRoom({m,options,input,emit,fail,exit}){
     const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
-    const header={game:'04',players:count,version:2,spectatorInputOnly:true,tickMs,rules};
+    const header={game:'04',players:count,version:3,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
     const limit=options.netplayAdonisMode===0?options.netplayPredictionLimit:0;
@@ -114,13 +129,14 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
-    const identity=['th04/5',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
+    const limited=!!options.netplayDisableCheatMovement;
+    const identity=['th04/6',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules,limited];
     let checkedFrame=0,ended=false;
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
     const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
-        validateInput:validInput,
-        sample(age){const mask=input.sample();return (age<<11)|(mask&127)|((mask&128)<<3)|((mask&256)>>1);},
+        validateInput:word=>validInput(word)&&!(limited&&unpackTouch(word).unlimited),
+        sample:age=>age*ageUnit+sampleInput(input),
         rollback,world:rollback?predictedWorld(m,limit,count,seat):{
             step(frame,row,speculative,render){
                 roomTick(m,row,render);

@@ -5,7 +5,7 @@ import {createAudio} from './audio.mjs';
 import {createStore} from './storage.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
-import {joinRoom,watchRoom,tick} from './managed-room.mjs';
+import {joinRoom,watchRoom,tick,sampleInput} from './managed-room.mjs';
 
 const protocol='eagler-touhou/1',game='th04',q=new URL(location.href).searchParams;
 const epoch=Number(q.get('runtimeEpoch')),mp=q.get('runtimeVariant')==='multiplayer';
@@ -13,7 +13,13 @@ const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,music,language;
-const input=managedInput({game,epoch,active:()=>active,options:()=>options,onKey(){},scene:()=>m?._th05_input_scene()??0});
+function touchScene(){
+    const id=m?._th05_input_scene();
+    if(id===4)return 1;
+    if(id===13)return 5;
+    return id===0?4:0;
+}
+const input=managedInput({game,epoch,active:()=>active,options:()=>options,onKey(){},scene:touchScene});
 globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){
@@ -57,7 +63,7 @@ function solo(){
     let due=performance.now();
     return {frame(now){
         if(now>=due){
-            tick(m,[input.sample(),0,0]);m._th05_present();
+            tick(m,[sampleInput(input),0,0]);m._th05_present();
             due=Math.max(now,due+1000*m._th05_frame_seconds());
             if(!m._th05_alive()){exit();return 0;}
         }
@@ -79,6 +85,8 @@ async function command(msg){
         case 'configure':case 'resources':
             if(msg.command==='configure'){
                 options=msg.options??{};music=msg.music;language=msg.language;
+                if(options.netplayDisableCheatMovement&&options.touchMovementMode==='touch-unlimited')
+                    options.touchMovementMode='touch';
                 globalThis.Module={eaglerOptions:options};
             }
             for(const {path,url} of msg.sharedResources??msg.resources??[])fonts.set(path,await (await fetch(url)).blob());

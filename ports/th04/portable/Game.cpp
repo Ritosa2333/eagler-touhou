@@ -166,6 +166,12 @@ EMSCRIPTEN_KEEPALIVE void th04_local_input(int second, int third) {
 	th5w::CStage::localInput[1]=second;
 	th5w::CStage::localInput[2]=third;
 }
+EMSCRIPTEN_KEEPALIVE void th04_touch(int seat,int x,int y,int active,int begin,int unlimited,int focus) {
+	if (game->m_curSchemeID!=4) return;
+	auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);
+	if (seat<stage->PlayerCount())
+		stage->Player(seat)->TouchInput(x,y,active,begin,unlimited,focus);
+}
 EMSCRIPTEN_KEEPALIVE unsigned th04_coop_hash() {
 	if(game->m_curSchemeID==4)
 		return static_cast<th5w::CStage*>(game->m_pCurScheme)->CoopHash();

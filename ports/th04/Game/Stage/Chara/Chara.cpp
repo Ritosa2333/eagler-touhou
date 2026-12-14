@@ -46,6 +46,17 @@ C2DImage* CChara::GetStagePattern(int patternIdx)
 	return m_pStage->m_pStageRes->m_patternArray.GetImagePtr(patternIdx);
 }
 
+void CChara::TouchInput(int x,int y,bool active,bool begin,bool unlimited,bool focus)
+{
+	m_touchActive=active && m_bCharaCanMove && !m_cannotControlTimeLeft && m_pStage->Alive(m_seat);
+	m_touchUnlimited=unlimited;
+	if (begin || !m_touchActive) m_touchX=m_touchY=0;
+	if (!m_touchActive) return;
+	const float sensitivity=focus && !unlimited ? .5f : 1.f;
+	m_touchX=std::clamp(m_touchX+x*sensitivity,m_moveAreaXLow-m_curX,m_moveAreaXHigh-m_curX);
+	m_touchY=std::clamp(m_touchY+y*sensitivity,m_moveAreaYLow-m_curY,m_moveAreaYHigh-m_curY);
+}
+
 void CChara::MoveChara(unsigned short keyState)
 {
 	m_deltaX=m_deltaY=0;
@@ -113,8 +124,18 @@ void CChara::MoveChara(unsigned short keyState)
 #ifdef __EMSCRIPTEN__
  if(!original::DemoActive()){
   float x=0,y=0;
-  if(!m_seat&&!CGame::GVar().m_bReplayMode)web::TouchMotion(x,y,m_moveSpeed*(CCommonFunctionInput::LShiftKey(keyState)?.5f:1.f));
-  CGame::GVar().m_replay.TouchMotion(x,y,CGame::GVar().m_bReplayMode);
+  const bool playback=CGame::GVar().m_bReplayMode;
+  const float speed=m_moveSpeed*(CCommonFunctionInput::LShiftKey(keyState)?.5f:1.f);
+  if(m_touchActive && !playback){
+   // Scale both axes together, including for shallow angles and focused movement.
+   const float distance=std::sqrt(m_touchX*m_touchX+m_touchY*m_touchY);
+   const float scale=!m_touchUnlimited && distance>speed ? speed/distance : 1.f;
+   x=m_touchX*scale;y=m_touchY*scale;
+   m_touchX-=x;m_touchY-=y;
+   // Replays apply the recorded displacement on top of the keyboard mask.
+   x-=deltaX;y-=deltaY;
+  }else if(!m_seat&&!playback)web::TouchMotion(x,y,speed);
+  if(m_pStage->PlayerCount()==1)CGame::GVar().m_replay.TouchMotion(x,y,playback);
   deltaX+=x;deltaY+=y;
  }
 #else

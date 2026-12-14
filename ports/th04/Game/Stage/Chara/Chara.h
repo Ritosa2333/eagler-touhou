@@ -21,8 +21,12 @@ protected:
 	float m_curX,m_curY;
 	float m_lastX,m_lastY;
 	float m_deltaX,m_deltaY;
+	// Remaining drag distance in the playfield's 1/16 pixel coordinates.
+	float m_touchX=0,m_touchY=0;
+	bool m_touchActive=false,m_touchUnlimited=false;
  unsigned short m_originalLastDirection;
 public:
+	void TouchInput(int x,int y,bool active,bool begin,bool unlimited,bool focus);
 	__forceinline float GetCurX() {return m_curX;}
 	__forceinline float GetCurY() {return m_curY;}
 	float GetOptionX() const {return m_optionValid?m_optionX:m_curX;}

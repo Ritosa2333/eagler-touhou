@@ -3,6 +3,29 @@ import os
 import json
 route=os.getenv('TH04_ROUTE')
 seconds=int(os.getenv('TH04_SECONDS','15'))
+touch=bool(os.getenv('TH04_TOUCH'))
+
+def check_drags(frames):
+    gestures=[]
+    for f,(dx,dy) in zip(frames,[(100,-40),(-30,-90),(-110,-25)]):
+        assert f.evaluate("window.__eaglerPC98Options().netplayDisableCheatMovement")
+        box=f.locator("canvas").bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        client=f.page.context.new_cdp_session(f.page)
+        start=f.evaluate("window.__th04PeerTransport.timing()")
+        client.send("Input.dispatchTouchEvent",dict(type="touchStart",touchPoints=[dict(x=x,y=y)]))
+        client.send("Input.dispatchTouchEvent",dict(type="touchMove",touchPoints=[
+            dict(x=x+dx*box['width']/640,y=y+dy*box['height']/400)]))
+        gestures.append((f,client,start,dx,dy))
+    frames[0].page.wait_for_timeout(160)
+    for f,client,start,dx,dy in gestures:
+        client.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
+        f.wait_for_function("n=>window.__th04PeerTransport.timing().frame>=n",arg=start['frame']+3)
+        end=f.evaluate("window.__th04PeerTransport.timing()")
+        a,b=end['x']-start['x'],end['y']-start['y']
+        print("drag",dx,dy,"moved",a,b,flush=True)
+        assert 0<a*dx+b*dy<dx*dx+dy*dy and abs(a*dy-b*dx)<=abs(dx)+abs(dy)
+        assert a*a+b*b<=(4*(end['frame']-start['frame'])+1.5)**2
 
 def measure(frames):
     for f in frames:
@@ -68,7 +91,10 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"])
     pages=[]
     def openpage(url):
-        p=b.new_page(viewport={"width":1400,"height":900})
+        p=b.new_page(viewport={"width":1400,"height":900},has_touch=touch)
+        if touch:
+            p.add_init_script("""localStorage.setItem('eagler-touhou-touch-options-v1',
+                JSON.stringify({touchMovementMode:'touch',touchSensitivity:100}))""")
         pages.append(p)
         p.set_default_timeout(30000 if route else 9500)
         if route=='relay':
@@ -106,6 +132,7 @@ with sync_playwright() as pw:
         h=openpage(base+"lobby.html")
         h.click("#createButton")
         h.select_option("#gameSelect","th04mp")
+        if touch:h.select_option("#cheatSelect","1")
         h.click("#submitRoom")
         code=h.inner_text("#mpRoomCode")
         print("room",code,flush=True)
@@ -136,6 +163,7 @@ with sync_playwright() as pw:
         guest=pages[1]
         frame=runtime(guest)
         frame.wait_for_function("window.__th04PeerTransport.timing().stageFrame>180")
+        if touch:check_drags([runtime(p) for p in pages])
         if route:
             for p in pages:
                 options=runtime(p).evaluate("""()=>{const o=window.__eaglerPC98Options();
@@ -144,8 +172,10 @@ with sync_playwright() as pw:
             measure([runtime(p) for p in pages])
             raise SystemExit(0)
         bombs=frame.evaluate("window.__th04PeerTransport.timing().bombs")
-        frame.click("canvas")
-        guest.keyboard.press("x",delay=120)
+        if touch:guest.locator("#touchBomb").tap()
+        else:
+            frame.click("canvas")
+            guest.keyboard.press("x",delay=120)
         bombs[1]-=1
         for p in pages:
             runtime(p).wait_for_function("v=>JSON.stringify(window.__th04PeerTransport.timing().bombs)===JSON.stringify(v)",arg=bombs)

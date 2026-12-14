@@ -1358,6 +1358,7 @@ unsigned CStage::CoopHash() const
 		const auto& seat=m_seats[i];
 		auto* p=Player(i);
 		add(p->Style()); point(p->m_curX,p->m_curY); add(p->GetPower());
+		point(p->m_touchX,p->m_touchY);
 		add(i?seat.lives:m_nCurLife); add(i?seat.bombs:m_nCurBomb);
 		add(p->m_bMiss); add(p->m_invulnerableTimeLeft); add(p->m_nextLifeComeTimeLeft);
 		add(seat.deathbombWait);
