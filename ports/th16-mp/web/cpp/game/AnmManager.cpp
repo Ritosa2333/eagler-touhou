@@ -79,6 +79,11 @@ void init_template(AnmFile& file, AnmVm& vm, int script) {
     vm.flags_lo &= ~AnmVm::kVisible;
 }
 
+void release_buffer(AnmVm& vm) noexcept {
+    if (vm.vertex_buffer && vm.vertex_buffer_free) vm.vertex_buffer_free(vm.vertex_buffer);
+    vm.vertex_buffer = nullptr;
+}
+
 void unlink(AnmListNode& node) {
     if (node.next != nullptr) node.next->prev = node.prev;
     if (node.prev != nullptr) node.prev->next = node.next;
@@ -89,12 +94,24 @@ void unlink(AnmListNode& node) {
 }  // namespace
 
 // 速度（引用）在类里先于池声明，初始化列表按声明次序
-AnmManager::AnmManager() : game_speed(game_speed_storage), pool_(kPoolSize), pool_in_use_(kPoolSize, 0) {
+AnmManager::AnmManager() : game_speed(game_speed_storage), pool_(kPoolSize) {
     init_pool();
 }
 
-AnmManager::AnmManager(float& speed) : game_speed(speed), pool_(kPoolSize), pool_in_use_(kPoolSize, 0) {
+AnmManager::AnmManager(float& speed) : game_speed(speed), pool_(kPoolSize) {
     init_pool();
+}
+
+AnmManager::~AnmManager() {
+    clear_vertex_buffers();
+}
+
+// 退出或回滚时不会再走删除链，池内外仍在播放的特效都可能持有缓冲。
+void AnmManager::clear_vertex_buffers() noexcept {
+    visit_active([](AnmVm& vm) {
+        release_buffer(vm);
+        return true;
+    });
 }
 
 void AnmManager::init_pool() {
@@ -192,7 +209,7 @@ AnmVm* AnmManager::allocate() {
         free_stack_.pop_back();
         AnmVm& vm = pool_[index];
         if (journal) journal->Touch(&vm, sizeof(vm));
-        pool_in_use_[index] = 1;
+        pool_in_use_[index / 32] |= 1u << (index % 32);
         vm.pool_index = index;
         vm.root = nullptr;
         vm.parent = nullptr;
@@ -468,7 +485,7 @@ AnmVm* AnmManager::find(u32 id) {
         return match;
     }
     const u32 index = id & 0x1fffu;
-    if (pool_in_use_[index] != 0 && pool_[index].id == id) return &pool_[index];
+    if ((pool_in_use_[index / 32] & (1u << (index % 32))) && pool_[index].id == id) return &pool_[index];
     return nullptr;
 }
 
@@ -561,32 +578,16 @@ void AnmManager::release(AnmVm& vm) {
     unlink(node);
     unlink(vm.delete_node);
     unlink(vm.sibling_node);
-    if (unlink_released_layers) {
-        // Purple's season release fix also removes VMs queued for drawing before a parent deletes them.
-        for (auto& head : layer_heads_) {
-            for (AnmVm** link = &head; *link != nullptr; link = &(*link)->layer_next) {
-                if (*link != &vm) continue;
-                *link = vm.layer_next;
-                break;
-            }
-        }
-        vm.layer_next = nullptr;
-    }
     vm.root = nullptr;
     vm.parent = nullptr;
+    release_buffer(vm);
     if (vm.pool_index < kPoolSize && &pool_[vm.pool_index] == &vm) {
-        pool_in_use_[vm.pool_index] = 0;
+        pool_in_use_[vm.pool_index / 32] &= ~(1u << (vm.pool_index % 32));
         free_stack_.push_back(vm.pool_index);
-        if (vm.vertex_buffer != nullptr && vm.vertex_buffer_free != nullptr) vm.vertex_buffer_free(vm.vertex_buffer);
-        vm.vertex_buffer = nullptr;
         vm.vertex_buffer_free = nullptr;
         vm.vertex_buffer_size = 0;
         vm.ins_offset = -1;
-        vm.id = 0;
-        return;
     }
-    if (vm.vertex_buffer && vm.vertex_buffer_free) vm.vertex_buffer_free(vm.vertex_buffer);
-    vm.vertex_buffer = nullptr;
     // 立即令旧句柄失效，待本批删除回调全部结束后再统一回收池外实例。
     vm.id = 0;
 }
@@ -623,6 +624,22 @@ void AnmManager::tick_list(AnmListNode*& head, bool ui) {
             }
         }
         n = next;
+    }
+    if (!pending.next) return;
+    // 父实例可跨世界和 UI 链删除已入队的子实例。池外对象即将销毁，不能在图层留下悬空指针。
+    // 开启练习工具的解放修复时也摘除池内实例。每批只检查一次图层，避免逐个扫描。
+    if (unlink_released_layers || !overflow_.empty()) {
+        for (auto& head : layer_heads_) {
+            for (auto** link = &head; *link;) {
+                auto* vm = *link;
+                if ((vm->flags_hi & AnmVm::kHiDeleting) && (unlink_released_layers || vm->pool_index == kPoolSize)) {
+                    *link = vm->layer_next;
+                    vm->layer_next = nullptr;
+                } else {
+                    link = &vm->layer_next;
+                }
+            }
+        }
     }
     bool released_overflow = false;
     for (AnmListNode* n = pending.next; n != nullptr;) {

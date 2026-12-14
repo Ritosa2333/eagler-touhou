@@ -665,7 +665,44 @@ bool GameSession::start_coop(const CoopStart& start, bool high_resolution_ascii)
     if (!load_boot_banks(high_resolution_ascii)) return false;
     enable_ascii_chains();
     supervisor.current = supervisor.requested = SceneId::Game;
-    return enter_game(0);
+    if (!enter_game(0)) return false;
+    return !on_loaded || globals.stage != 1 || preload_story_animations();
+}
+
+bool GameSession::preload_story_animations() {
+    // 联机开始前只准备资源。关卡槽位、脚本模板及随机数仍在原来的换面帧初始化。
+    // ECL 可能跨关引用动画，沿用原有 include 解析和资源缓存。
+    struct Loader final : EclResourceProvider {
+        GameSession& session;
+        explicit Loader(GameSession& s) : session(s) {}
+        bool read(const std::string& name, std::vector<u8>& bytes) override {
+            return session.archive_.read(name.c_str(), bytes);
+        }
+        bool animation(u32, const std::string& name) override {
+            AnmResource* res = nullptr;
+            return session.load_anm(name.c_str(), res);
+        }
+    } loader(*this);
+    for (int stage = 2; stage <= 6; ++stage) {
+        const auto& entry = stage_entry(stage);
+        StdFile background;
+        std::vector<u8> bytes;
+        if (!archive_.read(entry.std_name, bytes)) { failure = archive_.error; return false; }
+        if (!background.parse(bytes.data(), u32(bytes.size()))) { failure = background.error; return false; }
+        AnmResource* res = nullptr;
+        if (!load_anm(entry.logo_anm, res) || !load_anm(background.anm_name.c_str(), res)) return false;
+        EclProgram program;
+        if (!program.load(entry.ecl_name, loader) || !program.error.empty()) {
+            if (failure.empty()) failure = program.error;
+            return false;
+        }
+    }
+    // 只预热本机机体的无续关结局。实际使用的文件仍由结局剧本决定。
+    const auto& pilot = globals.stock(coop_viewer());
+    char name[16];
+    std::snprintf(name, sizeof name, "e%02d.anm", 2 * pilot.shot + 1);
+    AnmResource* resource = nullptr;
+    return archive_.find(name) < 0 || load_anm(name, resource);
 }
 
 bool GameSession::start_game_direct(i32 replay_mode) {
@@ -1585,7 +1622,11 @@ void GameSession::create_bombs() {
         return ChainResult::Continue;
     }, 0x18, true);
     release_update_chain_ = chains.create([this]() -> ChainResult {
+        int releases = 0;
+        for (int seat = 0; seat < globals.player_count; ++seat) releases += game.pilot_bombs(seat).release_active();
+        if (releases > 1) game.bullets->batch_releases(true);
         game.each_bomb(globals, [&](BombManager& bombs, Player&) { bombs.update_release(supervisor.game_speed); });
+        if (releases > 1) game.bullets->batch_releases(false);
         harvest_bomb_events();
         return ChainResult::Continue;
     }, 0x19, true);

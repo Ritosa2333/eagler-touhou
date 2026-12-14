@@ -638,15 +638,24 @@ void Player::update(AnmManager& manager, GameGlobals& globals, const InputState&
     }
 
     // 伤害源逐帧：运动推进、+0x04 累加、角度折回、+0x84 清零、寿命回退，< 1 失活
-    for (DamageSource& d : damage_sources) {
-        if ((d.flags & 1u) == 0) continue;
+    for (int i = next_slot<kDamageSourceCount>(damage_slots_, 0); i < kDamageSourceCount;
+         i = next_slot<kDamageSourceCount>(damage_slots_, i + 1)) {
+        auto& d = damage_sources[i];
+        // 自弹、激光和炸弹可在更新之间独立结束伤害源，统一在这里回收候选位。
+        if (!(d.flags & 1u)) {
+            damage_slots_[i / 32] &= ~(1u << (i % 32));
+            continue;
+        }
         d.motion.update_velocity(game_speed);
         d.motion.integrate(game_speed);
         d.f04 += d.f08;
         d.angle = wrap_angle(d.angle + d.angular_speed);
         d.f84 = 0;
         d.timer.untick(game_speed);
-        if (d.timer.current < 1) d.flags &= ~1u;
+        if (d.timer.current < 1) {
+            d.flags &= ~1u;
+            damage_slots_[i / 32] &= ~(1u << (i % 32));
+        }
     }
 
     if (invincible.current < 1) {
@@ -816,17 +825,22 @@ void Player::fire_sets(AnmManager& manager, GameGlobals& globals, i32 frame, i32
     }
 }
 
-i32 Player::alloc_damage_source(const Vec3& pos, float angle, i32 lifetime, i32 damage, float size_x, float size_y) {
-    // 0x444b20：从上次下标起环形找空位；满池时仍返回下一下标（不初始化）
+int Player::allocate_damage_slot() {
+    // 0x444b20 / 0x4449b0：从上次下标起环形找空位。满池时调用方返回原下标，不改写内容。
     i32 i = last_damage_index;
-    for (int tries = 0;; ++tries) {
+    for (int tries = 0; tries < kDamageSourceCount; ++tries) {
         i = i + 1 < kDamageSourceCount ? i + 1 : 0;
-        if ((damage_sources[i].flags & 1u) == 0) break;
-        if (tries >= 0xff) {
-            last_damage_index = i;
-            return i + 1;
-        }
+        if (damage_sources[i].flags & 1u) continue;
+        damage_slots_[i / 32] |= 1u << (i % 32);
+        last_damage_index = i;
+        return i;
     }
+    return -1;
+}
+
+i32 Player::alloc_damage_source(const Vec3& pos, float angle, i32 lifetime, i32 damage, float size_x, float size_y) {
+    const int i = allocate_damage_slot();
+    if (i < 0) return last_damage_index + 1;
     DamageSource& d = damage_sources[i];
     d.flags = (d.flags & ~6u) | 1u;
     d.motion = MotionState{};
@@ -842,21 +856,13 @@ i32 Player::alloc_damage_source(const Vec3& pos, float angle, i32 lifetime, i32 
     d.f80 = 1;
     d.kind = 0;
     d.f84 = 0;
-    last_damage_index = i;
     return i + 1;
 }
 
 i32 Player::alloc_circle_damage_source(const Vec3& pos, float radius, float growth, i32 lifetime, i32 damage) {
     // 0x4449b0：与 0x444b20 同样环形找空位；flags |= 3（bit1 = 圆判定，半径 f04 每帧 += f08）；角度 / 尺寸字段不写
-    i32 i = last_damage_index;
-    for (int tries = 0;; ++tries) {
-        i = i + 1 < kDamageSourceCount ? i + 1 : 0;
-        if ((damage_sources[i].flags & 1u) == 0) break;
-        if (tries >= 0xff) {
-            last_damage_index = i;
-            return i + 1;
-        }
-    }
+    const int i = allocate_damage_slot();
+    if (i < 0) return last_damage_index + 1;
     DamageSource& d = damage_sources[i];
     d.flags = (d.flags & ~4u) | 3u;
     d.motion = MotionState{};
@@ -870,11 +876,11 @@ i32 Player::alloc_circle_damage_source(const Vec3& pos, float radius, float grow
     d.f80 = 1;
     d.kind = 0;
     d.f84 = 0;
-    last_damage_index = i;
     return i + 1;
 }
 
 void Player::release_bullet(PlayerBullet& b) {
+    bullet_slots_[b.index / 32] &= ~(1u << (b.index % 32));
     b.active = 0;
     if (b.damage_source != 0) damage_sources[b.damage_source - 1].flags &= ~1u;
 }
@@ -892,8 +898,15 @@ bool Player::spawn_bullet(AnmManager& manager, GameGlobals& globals, u32 shot_id
     }
     if (e->kind() == 2 && cooldown_slot >= 0 && cooldown_slot < 16 && option_cooldown[cooldown_slot] != 0) return false;
     PlayerBullet* b = nullptr;
-    for (int i = 0; i < kBulletCount; ++i) {
-        if (bullets[i].active == 0) { b = &bullets[i]; b->index = i; break; }
+    for (int word = 0; word < int(bullet_slots_.size()); ++word) {
+        const u32 free = ~bullet_slots_[word];
+        if (!free) continue;
+        const int bit = __builtin_ctz(free);
+        bullet_slots_[word] |= 1u << bit;
+        const int i = word * 32 + bit;
+        b = &bullets[i];
+        b->index = i;
+        break;
     }
     if (b == nullptr) return false;
 
@@ -973,9 +986,9 @@ void Player::tick_bullets(AnmManager& manager, const GameGlobals& globals, const
     const float field_top = geometry.field_offset_y;
     const float field_right = geometry.field_offset_x + 192.0f;
     const float field_bottom = field_top + 448.0f;
-    for (int i = 0; i < kBulletCount; ++i) {
+    for (int i = next_slot<kBulletCount>(bullet_slots_, 0); i < kBulletCount;
+         i = next_slot<kBulletCount>(bullet_slots_, i + 1)) {
         PlayerBullet& b = bullets[i];
-        if (b.active == 0) continue;
         const ShotEntry* e = shot_entry(b.shot_id);
         if (e == nullptr) { release_bullet(b); continue; }
         // 逐帧回调（DAT_004919a0）：1 追踪（0x445ee0 + 0x425240）；2 激光（0x446260）；5 加速 0.5/帧（0x447480）
@@ -1035,16 +1048,18 @@ void Player::tick_bullets(AnmManager& manager, const GameGlobals& globals, const
             continue;
         }
         bool inside = e->kind() == 2;
+        if (!inside && b.timer.current < 0xf) {
+            // 前 15 帧不做出界判定，仍更新旋转模式写回的世界角。
+            if (vmp->render_mode() == 1) anm_world_rotation(*vmp);
+            inside = true;
+        }
         if (!inside) {
             float c[4][3] = {};
             geometry.vm_corners(*vmp, c);
-            if (b.timer.current < 0xf) inside = true;
-            else {
-                // 0x4457df：四角已处于屏幕坐标，场地边界从 DAT_004d9d38/3c 起算。
-                for (int k = 0; k < 4 && !inside; ++k) {
-                    inside = field_left < c[k][0] && c[k][0] < field_right &&
-                             field_top < c[k][1] && c[k][1] < field_bottom;
-                }
+            // 0x4457df：四角已处于屏幕坐标，场地边界从 DAT_004d9d38/3c 起算。
+            for (int k = 0; k < 4 && !inside; ++k) {
+                inside = field_left < c[k][0] && c[k][0] < field_right &&
+                         field_top < c[k][1] && c[k][1] < field_bottom;
             }
         }
         if (!inside) {
@@ -1239,7 +1254,8 @@ i32 Player::apply_damage_sources(AnmManager& manager, GameGlobals& globals, cons
     if (bomb_hit != nullptr) *bomb_hit = false;
 
     i32 total = 0, bomb_damage = 0;
-    for (int i = 0; i < kDamageSourceCount; ++i) {
+    for (int i = next_slot<kDamageSourceCount>(damage_slots_, 0); i < kDamageSourceCount;
+         i = next_slot<kDamageSourceCount>(damage_slots_, i + 1)) {
         DamageSource& d = damage_sources[i];
         if ((d.flags & 1u) == 0 || d.timer.current == d.timer.previous) continue;
         if (d.f80 == 0 || (d.timer.current % d.f80) != 0) continue;

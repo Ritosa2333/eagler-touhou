@@ -229,6 +229,7 @@ private:
     std::vector<ChainEntry*> fade_chains_;   // 0x45d150(0/2/3/5) 实例（链 0x13，自删）
 
     bool load_anm(const char* name, AnmResource*& out);
+    bool preload_story_animations();
     bool load_help_page(i32 page);
     bool load_boot_banks(bool high_resolution_ascii = false);            // 0x43adc0 / 0x407cb0 / 0x43ad20 / 0x418790 的同步装载部分
     bool create_player();              // 0x42cb60 新游戏段：0x441c60 + 火力/量表初值 + 0x4440e0

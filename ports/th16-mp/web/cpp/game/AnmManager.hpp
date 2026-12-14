@@ -7,6 +7,7 @@
 //   每帧：0x46e340（世界链）/ 0x46e490（UI 链）逐 VM 调 0x45f980 并按 layer 串绘制链 +0x1c6fc30
 //   id 分配：+0x1c7fd84 代数计数（19 位，非零）<<13 | 池下标
 #pragma once
+#include <array>
 #include <memory>
 #include "AnmResource.hpp"
 #include "AnmVm.hpp"
@@ -74,6 +75,7 @@ public:
     AnmManager();
     // game_speed 引用外部的那一份全局游戏速度（GameSession 传入 Supervisor::game_speed：原版是同一个全局量）
     explicit AnmManager(float& game_speed);
+    ~AnmManager();
 
     // 0x46cf80 + 0x46d1c0：把资源装进槽位，建精灵表、脚本表并预跑模板。texture 尺寸由调用方给出
     // （浏览器端为 GraphicsDevice 实际创建的纹理尺寸，离线 harness 为 entry 声明尺寸）。
@@ -187,11 +189,26 @@ private:
     AnmVm* create_detached(AnmFile& file, int script, AnmVm& parent, u32* out_id);               // 0x46eea0
     void tick_list(AnmListNode*& head, bool ui);
     void init_pool();
+    void clear_vertex_buffers() noexcept;
 
     std::vector<AnmVm> pool_;
     std::vector<std::shared_ptr<AnmVm>> overflow_;
-    std::vector<u8> pool_in_use_;
-    std::vector<u32> free_stack_;
+
+    // 按槽号遍历占用位，跳过整段空槽。池外实例仍按分配顺序访问。
+    std::array<u32, (kPoolSize + 31) / 32> pool_in_use_{};
+    std::vector<u16> free_stack_;
+    static_assert(kPoolSize <= 0xffffu);
+
+    template<class Visit>
+    bool visit_active(Visit visit) {
+        for (u32 word = 0; word < pool_in_use_.size(); ++word) {
+            for (u32 bits = pool_in_use_[word]; bits; bits &= bits - 1) {
+                if (!visit(pool_[word * 32 + __builtin_ctz(bits)])) return false;
+            }
+        }
+        for (auto& vm : overflow_) if (!visit(*vm)) return false;
+        return true;
+    }
     std::unique_ptr<AnmFile> banks_[kBankSlots];
     AnmListNode* world_head_ = nullptr;
     AnmListNode* world_tail_ = nullptr;

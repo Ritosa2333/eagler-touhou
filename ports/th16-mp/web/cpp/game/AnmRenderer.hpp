@@ -127,7 +127,7 @@ public:
     void reset_state_cache_after_device_defaults();  // 0x45ba80 尾
     // +0x184fbb4 = 10：外部直接改过 SRCBLEND / DESTBLEND 后，让下一个 VM 重新下发自己的混合模式（0x4073a0 过场清 alpha 后）
     void invalidate_blend_cache() { blend_cache_ = 0x0a; }
-    bool batch_pending() const { return !batch_.empty(); }
+    bool batch_pending() const { return batch_vertices_ != 0; }
 
     // ---- 绘制 ----
     // 0x468490：返回 0 已处理，-1 跳过（不可见 / 删除中 / 模式未实现）
@@ -179,6 +179,7 @@ private:
     u32 tint_ = 0x80808080;             // +0x1c7fd88
     float draw_offset_x_ = 0, draw_offset_y_ = 0;   // +0xd0 / +0xd4
 
+    std::size_t batch_vertices_ = 0;
     std::vector<ScreenColorUvVertex> batch_;   // +0x184fc1c 起的四边形批（每四边形 4 顶点）
 
     const AnmRuntimeSprite* sprite_of(const AnmVm& vm) const;

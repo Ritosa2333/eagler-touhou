@@ -304,7 +304,7 @@ static_assert(sizeof(void*) != 4 || offsetof(AnmVm, world_rotation) == 0x5f0, "l
 static_assert(sizeof(void*) != 4 || offsetof(AnmVm, sprite_source_slot) == 0x5fc, "原版 0x5fc 字节之后才是移植附加字段（wasm32 指针 4 字节）");
 
 // 0x464dd0：沿父链累加旋转写入 world_rotation 并归一化自身 rotation；返回 world_rotation
-Vec3 anm_world_rotation(AnmVm& vm);
+const Vec3& anm_world_rotation(AnmVm& vm);
 // 0x40e490：pos + entity_offset + pos2，未分离时随父 Z 旋转并沿父链累加（不含窗口缩放与层组偏移；
 // 炸弹 / 季节解放以此取光环 VM 的场上坐标）
 Vec3 anm_world_position(AnmVm& vm);

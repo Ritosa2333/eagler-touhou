@@ -115,19 +115,19 @@ void AnmRenderer::ensure_modulate_combiner() {
 }
 
 void AnmRenderer::flush() {
-    if (batch_.empty() || device == nullptr) return;
+    if (!batch_pending() || device == nullptr) return;
     // 0x465a80：ALPHAARG2 / COLORARG2 = DIFFUSE，FVF XYZRHW|DIFFUSE|TEX1，三角形列表
     ensure_modulate_combiner();
     PipelineState& p = device->pipeline();
     p.alpha.second = {ArgumentSource::Diffuse};
     p.color.second = {ArgumentSource::Diffuse};
     p.textureTransform = false;
-    device->draw_quads(u32(batch_.size() / 4), batch_.data());
-    batch_.clear();
+    device->draw_quads(u32(batch_vertices_ / 4), batch_.data());
+    batch_vertices_ = 0;
 }
 
 void AnmRenderer::begin_frame() {
-    batch_.clear();
+    batch_vertices_ = 0;
     fog_cache_ = -1;
     set_fog(false);
 }
@@ -387,6 +387,7 @@ int AnmRenderer::draw_host_strip(AnmVm& vm, const ScreenColorUvVertex* vertices,
     return 0;
 }
 
+[[gnu::always_inline]] inline
 int AnmRenderer::submit_screen_quad(AnmVm& vm, const AnmRuntimeSprite& sprite, float corners[4][2], bool pixel_align) {
     // 0x465c40 / 0x4660b0 末尾：加位置
     const Vec3 origin = geometry_.world_position(vm);
@@ -399,6 +400,7 @@ int AnmRenderer::submit_screen_quad(AnmVm& vm, const AnmRuntimeSprite& sprite, f
                                  pixel_align, axis_aligned);
 }
 
+[[gnu::always_inline]] inline
 int AnmRenderer::submit_screen_corners(AnmVm& vm, const AnmRuntimeSprite& sprite, float corners[4][2], float z,
                                       bool pixel_align, bool axis_aligned) {
     // 0x465280 开头：加绘制偏移（抖动）
@@ -423,17 +425,11 @@ int AnmRenderer::submit_screen_corners(AnmVm& vm, const AnmRuntimeSprite& sprite
 
     // UV：基 UV + 滚动，uv_scale 缩放宽 / 高分量。0x465480 起的次序是先舍入（滚动 + 基 UV），再加上（差 × 缩放）；
     // 写成 差 × 缩放 + 滚动 + 基 UV 会在个别帧差 1 ulp（第 1 面整段对拍里背景层的 V 坐标）
-    const Vec2* uv = vm.uv;
-    const Vec2 scroll = vm.uv_scroll;
-    float u[4], v[4];
-    u[0] = scroll.x + uv[0].x;
-    v[0] = uv[0].y + scroll.y;
-    u[1] = (uv[1].x - uv[0].x) * vm.uv_scale.x + (scroll.x + uv[0].x);
-    v[1] = uv[1].y + scroll.y;
-    u[2] = uv[2].x + scroll.x;
-    v[2] = (uv[2].y - uv[0].y) * vm.uv_scale.y + (scroll.y + uv[0].y);
-    u[3] = (uv[3].x - uv[2].x) * vm.uv_scale.x + (scroll.x + uv[2].x);
-    v[3] = (uv[3].y - uv[1].y) * vm.uv_scale.y + (scroll.y + uv[1].y);
+    // 脚本换图、字形和 HUD 裁剪均维持轴对齐的纹理矩形，每条边只计算一次。
+    const auto& uv = vm.uv;
+    const float u0 = vm.uv_scroll.x + uv[0].x, v0 = uv[0].y + vm.uv_scroll.y;
+    const float u1 = (uv[1].x - uv[0].x) * vm.uv_scale.x + u0;
+    const float v1 = (uv[2].y - uv[0].y) * vm.uv_scale.y + v0;
 
     bind_sprite_texture(sprite);
     if (vertex_format_cache_ != VertexFormat::ScreenQuads) {
@@ -442,38 +438,36 @@ int AnmRenderer::submit_screen_corners(AnmVm& vm, const AnmRuntimeSprite& sprite
     }
 
     // 顶点色：color mode（flags_lo bit17..18）0/1 单色（1 取 color2），2 左右渐变，3 上下渐变
-    u32 colors[4];
+    u32 first, last;
     const u32 color_mode = (vm.flags_lo >> 17) & 3u;
     if (color_mode >= 2) {
-        const u32 c = apply_tint(pack_color(vm.color));
-        const u32 c2 = apply_tint(pack_color(vm.color2));
-        if (color_mode == 2) { colors[0] = c; colors[1] = c2; colors[2] = c; colors[3] = c2; }
-        else { colors[0] = c; colors[1] = c; colors[2] = c2; colors[3] = c2; }
+        first = apply_tint(pack_color(vm.color));
+        last = apply_tint(pack_color(vm.color2));
     } else {
         u32 c = pack_color(color_mode == 0 ? vm.color : vm.color2);
         // ins_315：子 VM 的顶点色再乘父 VM 上一次绘制用的颜色
         if ((vm.flags_hi & AnmVm::kHi315) != 0 && vm.parent != nullptr) c = modulate_color(c, vm.parent->drawn_color);
         vm.drawn_color = c;
-        c = apply_tint(c);
-        colors[0] = colors[1] = colors[2] = colors[3] = c;
+        first = last = apply_tint(c);
     }
 
     apply_vm_state(vm);
     // 0x465b50：TL, TR, BL, TR, BL, BR
-    const ScreenColorUvVertex quad[4] = {
-        {corners[0][0], corners[0][1], z, 1.0f, colors[0], u[0], v[0]},
-        {corners[1][0], corners[1][1], z, 1.0f, colors[1], u[1], v[1]},
-        {corners[2][0], corners[2][1], z, 1.0f, colors[2], u[2], v[2]},
-        {corners[3][0], corners[3][1], z, 1.0f, colors[3], u[3], v[3]},
-    };
-    batch_.insert(batch_.end(), quad, quad + 4);
+    if (batch_vertices_ == batch_.size())
+        batch_.resize(batch_vertices_ ? batch_vertices_ * 2 : 256);
+    auto* quad = batch_.data() + batch_vertices_;
+    batch_vertices_ += 4;
+    quad[0] = {corners[0][0], corners[0][1], z, 1.0f, first, u0, v0};
+    quad[1] = {corners[1][0], corners[1][1], z, 1.0f, color_mode == 2 ? last : first, u1, v0};
+    quad[2] = {corners[2][0], corners[2][1], z, 1.0f, color_mode == 2 ? first : last, u0, v1};
+    quad[3] = {corners[3][0], corners[3][1], z, 1.0f, last, u1, v1};
     return 0;
 }
 
 int AnmRenderer::draw_world_quad(AnmVm& vm, const AnmRuntimeSprite& sprite) {
     // 0x467410 入口只看 color 的 alpha
     if (vm.color[3] == 0) return 0;
-    if (!batch_.empty()) flush();
+    if (batch_pending()) flush();
     set_depth_write((vm.flags_lo & AnmVm::kZWriteDisable) == 0);   // 0x43c530 / 0x43c570
 
     float* world = vm.texture_matrix_copy;

@@ -9,12 +9,12 @@
 //   0x430dc0 / 0x43de50                       得点值累加、季节量表推进
 //   0x430c90 / 0x430d90                       得点池道具出现（绑定脚本）/ 回收到空闲链头
 //
-// 链表语义：两个空闲链（普通 +0xe4b954、得点 +0xe4b964 哨兵）都是头插的双向链表，0x4184a0 依下标顺序头插，
-// 故最先分配的是下标最大的槽；释放的槽回到链头被下一次生成复用。更新与绘制按数组下标顺序遍历。
-// 这里用侵入式指针逐字还原，保证槽分配次序、遍历次序与 oracle 的 items 快照一致。
+// 两条空闲链都只在链头取还，依下标顺序头插，最先分配最大下标，释放的槽优先复用。
+// 只存后继指针，更新和绘制仍按数组下标顺序遍历。
 #pragma once
 
 #include "AnmVm.hpp"
+#include "Motion.hpp"
 #include "Sound.hpp"
 #include "Types.hpp"
 #include <array>
@@ -48,11 +48,8 @@ enum ItemType : i32 {
 };
 
 struct Item {
-    // +0x00 链表结点：{哨兵, next, prev}
     Item* next = nullptr;          // +0x04
-    Item* prev = nullptr;          // +0x08
     AnmVm vm;                      // +0x10 主 VM（bullet.anm 脚本 DAT_004917f8[type*2]）
-    AnmVm vm2;                     // +0x60c 副 VM（DAT_004917f8[type*2+1]；屏幕上方指示用）
     Vec3 pos;                      // +0xc08
     Vec3 velocity;                 // +0xc14
     float speed = 0;               // +0xc20 状态 3 的减速速度
@@ -67,6 +64,7 @@ struct Item {
     i32 serial = 0;                // +0xc64 = 管理器 +0x1c972e8
     i32 flag = 0;                  // +0xc68 0x430960 末参数（1 = 解放 / 炸弹消弹所生，状态 3 结束时直接吸引）
     i32 index = 0;                 // 池下标（移植附加；oracle 快照以下标标识）
+    PolarDirection direction;      // 季节道具减速期间方向不变，只更新速度
 };
 
 class ItemManager {
@@ -83,17 +81,13 @@ public:
     static constexpr float kSideLimit = 200.0f;
 
     std::vector<Item> items;           // +0x14 起 0x1258 项
+    // +0x60c 副 VM 仅普通池有上沿指示脚本，得点池的 4096 个槽从不使用。
+    std::vector<AnmVm> indicators;
     // 按原槽号升序迭代，跳过空块；延迟出现的道具也占用槽位。
     std::array<u32, (kSlots + 31) / 32> occupied{};
-    int next_active(int first) const {
-        int word = first / 32;
-        u32 bits = occupied[word] & (~u32(0) << (first % 32));
-        while (!bits) {
-            if (++word == int(occupied.size())) return kSlots;
-            bits = occupied[word];
-        }
-        return word * 32 + __builtin_ctz(bits);
-    }
+    // 季节量表道具独立成层。只在生成与回收时分类，绘制时每个槽只访问一次。
+    std::array<u32, (kSlots + 31) / 32> season_slots{};
+    int next_active(int first) const { return next_slot<kSlots>(occupied, first); }
     Item* normal_free = nullptr;       // +0xe4b958 普通池空闲链头
     Item* point_free = nullptr;        // +0xe4b968 得点池空闲链头
     float attract_scale = 1.0f;        // +0xe4b974（th16 无写入路径，恒 1.0；< 1 时按 0.1/帧回升）
@@ -141,7 +135,7 @@ private:
     // 0x430d90：回收到所属空闲链头
     void release(Item& it);
     void push_front(Item*& head, Item& it);
-    void unlink(Item*& head, Item& it);                  // 0x405610
+    Item* pop_front(Item*& head);                       // 0x405610
     void bind_script(AnmVm& vm, int script);           // 0x40d460：模板复制 + 回调清零 + 首帧
     void collect(Item& it);                             // 0x42f4e0 拾取分支（按种类结算 + 音效 0x25）
     void collect_power(Item& it);                       // 0x430100
@@ -155,7 +149,6 @@ private:
     void add_score(i32 value);                          // 0x43e080（extend 时 Gui::celebrate_extend）
     void popup(const Vec3& pos, i32 value, u32 color);  // 0x44a460（value < 0 → 特殊字形）
     void record_collect(i32 value);                     // DAT_004a5860/5868/5870 自动收点统计
-    i32 point_line() const;                             // 128（魔理沙 148）：自机 y 低于此线自动收点
     i32 scaled_point_value(float player_y, i32 line) const;  // 0x430100 / 0x430620 的按高度折算
     i32 full_point_value() const;                       // (pv/100 − pv/100%10)/10*10，下限 10
     float angle_to_player(const Vec3& from) const;      // 0x443840：重合时 π/2

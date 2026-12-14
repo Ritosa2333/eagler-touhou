@@ -17,8 +17,10 @@ float cos_f(float a) noexcept { return float(std::cos(double(a))); }
 float floor_f(float a) noexcept { return float(std::floor(double(a))); }
 
 // 不能先把 cos 舍成 float 再乘（会双重舍入差 1 ulp）
+PolarDirection::PolarDirection(float angle) noexcept : x(std::cos(double(angle))), y(std::sin(double(angle))) {}
+
 Vec3 polar(float angle, float length) noexcept {
-    return {float(std::cos(double(angle)) * double(length)), float(std::sin(double(angle)) * double(length)), 0.0f};
+    return PolarDirection(angle).scaled(length);
 }
 
 float atan2_f(float y, float x) noexcept { return float(std::atan2(double(y), double(x))); }
@@ -34,6 +36,10 @@ bool rect_hits_circle(float rect_x, float rect_y, float width, float height, flo
                       float cx, float cy, float r) noexcept {
     const float dx = cx - rect_x;
     const float dy = cy - rect_y;
+    // 旋转矩形与圆相交时，任一轴的中心距离都不超过两条半边长与半径之和。
+    // 向外多留一像素和相对余量，让边界一律走原来的单精度判定。
+    const float bound = ((std::fabs(width) + std::fabs(height)) * 0.5f + std::fabs(r)) * 1.001f + 1.0f;
+    if (std::fabs(dx) > bound || std::fabs(dy) > bound) return false;
     const float neg_a = -angle;
     const float s = sin_f(neg_a);
     const float c = cos_f(neg_a);

@@ -1,5 +1,6 @@
 // th16 基础类型：与原版 32 位 MSVC 布局一致的定宽整数与向量。
 #pragma once
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -17,6 +18,19 @@ using i64 = std::int64_t;
 
 struct Vec2 { float x = 0, y = 0; };
 struct Vec3 { float x = 0, y = 0, z = 0; };
+
+// 原槽号决定命中与拾取顺序。末字未用的位保持清零，整字边界也允许传入 Count。
+template<int Count>
+inline int next_slot(const std::array<u32, (Count + 31) / 32>& slots, int first) noexcept {
+    if (first >= Count) return Count;
+    int word = first / 32;
+    u32 bits = slots[word] & (~u32(0) << (first % 32));
+    while (!bits) {
+        if (++word == int(slots.size())) return Count;
+        bits = slots[word];
+    }
+    return word * 32 + __builtin_ctz(bits);
+}
 
 inline u16 read_u16(const u8* p) { return u16(p[0] | (p[1] << 8)); }
 inline u32 read_u32(const u8* p) { return u32(p[0]) | (u32(p[1]) << 8) | (u32(p[2]) << 16) | (u32(p[3]) << 24); }

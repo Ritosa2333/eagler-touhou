@@ -62,7 +62,6 @@ void BulletManager::create(AnmManager& anm_manager, AnmFile& bullet_anm, AnmFile
     rng = &game_rng;
     animations->sprite_mappers[1] = &BulletManager::map_sprite;
     bullets.assign(kMaxBullets, Bullet{});
-    cancel_effect_ids.assign(kMaxBullets, 0u);
     for (int i = 0; i < kMaxBullets; ++i) {
         bullets[u32(i)].index = i;
         bullets[u32(i)].vm_main.owner = &bullets[u32(i)];
@@ -92,7 +91,6 @@ void BulletManager::reset() {
     bounce_height = 0;
     cancel_item_counter = 0;
     total_canceled = 0;
-    std::fill(cancel_effect_ids.begin(), cancel_effect_ids.end(), 0u);
     iterate_current_ = nullptr;
     iterate_next_ = nullptr;
     sfx_queue.clear();
@@ -667,8 +665,7 @@ void BulletManager::cancel_bullet(Bullet& b, i32 item_mode) {
     animations->run(b.vm_main);
     if ((b.extra_vm_flags & 1u) != 0) b.vm_extra.pending_interrupt = 1;
     if ((b.flags & Bullet::kFlagHidden) == 0) {
-        if (b.cancel_script >= 0)
-            cancel_effect_ids[u32(b.index)] = animations->spawn_effect(*anm, b.cancel_script, -1, b.pos, 0.0f);
+        if (b.cancel_script >= 0) animations->spawn_effect(*anm, b.cancel_script, -1, b.pos, 0.0f);
         play_sfx(0x47, b.pos.x);
         convert_cancel_item(b.pos, item_mode);
     }
@@ -718,14 +715,34 @@ void BulletManager::convert_cancel_item(const Vec3& pos, i32 mode) {
 }
 
 void BulletManager::cancel_radius(const Vec3& center, float radius, i32 item_mode, bool check_immunity) {
+    const auto hits = [&](float x, float y, float half_width) {
+        const float dy = y - center.y;
+        const float reach = half_width + radius;
+        const float dx = x - center.x;
+        return dy * dy + dx * dx <= reach * reach;
+    };
+    // 同帧多个解放之间敌弹不移动。后续光环只查前面没消掉的弹，仍按座位和活动链顺序结算道具与随机数。
+    const auto scan = item_mode == 4 && check_immunity ? release_scan_ : ReleaseScan::Off;
+    if (scan == ReleaseScan::Reuse) {
+        for (auto& saved : survivors_) {
+            if (!saved.bullet || !hits(saved.x, saved.y, saved.half_width)) continue;
+            cancel_bullet(*saved.bullet, item_mode);
+            saved.bullet = nullptr;
+        }
+        return;
+    }
+    if (scan == ReleaseScan::First) {
+        survivors_.clear();
+        survivors_.reserve(kMaxBullets);
+        release_scan_ = ReleaseScan::Reuse;
+    }
     iterate_current_ = active_head;
     iterate_next_ = active_head ? active_head->active_next : nullptr;
     for (Bullet* b = iterate_current_; b != nullptr;) {
         if ((b->state == 2 || b->state == 1) && (!check_immunity || b->cancel_immunity == 0)) {
-            const float dy = b->pos.y - center.y;
-            const float reach = b->hitbox.x * 0.5f + radius;
-            const float dx = b->pos.x - center.x;
-            if (dy * dy + dx * dx <= reach * reach) cancel_bullet(*b, item_mode);
+            const float half_width = b->hitbox.x * 0.5f;
+            if (hits(b->pos.x, b->pos.y, half_width)) cancel_bullet(*b, item_mode);
+            else if (scan == ReleaseScan::First) survivors_.push_back({b, b->pos.x, b->pos.y, half_width});
         }
         iterate_current_ = iterate_next_;
         iterate_next_ = iterate_next_ ? iterate_next_->active_next : nullptr;

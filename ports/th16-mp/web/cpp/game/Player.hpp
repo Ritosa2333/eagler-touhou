@@ -236,9 +236,9 @@ public:
     i32 apply_damage_sources(AnmManager& manager, GameGlobals& globals, const Vec3& enemy_pos, float radius,
                              u32 enemy_id, Vec3* hit_pos = nullptr, bool* bomb_hit = nullptr, bool probe = false,
                              bool team_bomb = false);
-    // 0x444b20：分配矩形伤害源（size_x × size_y，绕 angle）；返回 1 起的下标，池满返回 0
+    // 0x444b20：分配矩形伤害源（size_x × size_y，绕 angle）。两种分配均返回 1 起的下标，池满沿用上次下标。
     i32 alloc_damage_source(const Vec3& pos, float angle, i32 lifetime, i32 damage, float size_x, float size_y);
-    // 0x4449b0：分配圆形伤害源（半径 radius，每帧 += growth）；返回 1 起的下标，池满返回 0
+    // 0x4449b0：分配圆形伤害源（半径 radius，每帧 += growth）
     i32 alloc_circle_damage_source(const Vec3& pos, float radius, float growth, i32 lifetime, i32 damage);
     // 按 1 起的下标取伤害源；0 返回 nullptr
     DamageSource* damage_source(i32 index) { return index == 0 ? nullptr : &damage_sources[index - 1]; }
@@ -246,6 +246,10 @@ public:
     std::string error;
 
 private:
+    static_assert(kBulletCount % 32 == 0 && kDamageSourceCount % 32 == 0);
+    std::array<u32, kBulletCount / 32> bullet_slots_{};
+    std::array<u32, kDamageSourceCount / 32> damage_slots_{};
+    int allocate_damage_slot();
     float game_speed_ = 1.0f;                        // DAT_004a5788（update 入口抄入，供 0x444e10 用）
     void set_position(float x, float y);            // 0x440e40
     void recompute_rects_init();                     // 0x440fb0 尾部的判定框

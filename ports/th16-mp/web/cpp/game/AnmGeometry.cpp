@@ -13,6 +13,12 @@ constexpr float kAnchor[4][2] = {
     {-0.5f, 0.5f}, {0.0f, 1.0f}, {-1.0f, 0.0f}, {0.0f, 0.0f},
 };
 
+Vec3 local_position(const AnmVm& vm) {
+    return {vm.pos.x + vm.entity_offset.x + vm.pos2.x,
+            vm.pos.y + vm.entity_offset.y + vm.pos2.y,
+            vm.pos.z + vm.entity_offset.z + vm.pos2.z};
+}
+
 }  // namespace
 
 float AnmGeometry::scale_factor(const AnmVm& vm, float window_scale) noexcept {
@@ -23,8 +29,18 @@ float AnmGeometry::scale_factor(const AnmVm& vm, float window_scale) noexcept {
 }
 
 Vec3 AnmGeometry::transform_position(const AnmVm& vm, Vec3 p) const {
-    const float s = scale_factor(vm, window_scale);
-    if (s != 1.0f) { p.x *= s; p.y *= s; p.z *= s; }
+    const auto scale = [&](const AnmVm& v, Vec3 q) {
+        const float s = scale_factor(v, window_scale);
+        if (s != 1.0f) { q.x *= s; q.y *= s; q.z *= s; }
+        return q;
+    };
+    const auto place = [&](const AnmVm& v, Vec3 q) {
+        const u32 group = v.flags_hi & 0xc0000u;
+        if (group == 0x40000u) { q.x += field_offset_x; q.y += field_offset_y; }
+        else if (group != 0) { q.x += screen_offset_x; q.y += screen_offset_y; }
+        return q;
+    };
+    p = scale(vm, p);
     if (vm.root != nullptr && (vm.flags_hi & AnmVm::kHiDetached) == 0) {
         if ((vm.flags_hi & AnmVm::kHi314) != 0) {
             // 随父 Z 旋转（0x405510 / 0x4054f0 = sin / cos(root.rotation.z)）
@@ -33,24 +49,16 @@ Vec3 AnmGeometry::transform_position(const AnmVm& vm, Vec3 p) const {
             p.x = x * cs - p.y * sn;
             p.y = p.y * cs + x * sn;
         }
-        const Vec3 parent = world_position(*vm.root);
-        p.x += parent.x;
-        p.y += parent.y;
-        p.z += parent.z;
-        return p;
+        // 大部分子实例已直接指向顶层，只有多级父链才需递归。
+        const auto& root = *vm.root;
+        const Vec3 parent = root.root ? world_position(root) : place(root, scale(root, local_position(root)));
+        return {p.x + parent.x, p.y + parent.y, p.z + parent.z};
     }
-    const u32 group = vm.flags_hi & 0xc0000u;
-    if (group == 0x40000u) { p.x += field_offset_x; p.y += field_offset_y; }
-    else if (group != 0) { p.x += screen_offset_x; p.y += screen_offset_y; }
-    return p;
+    return place(vm, p);
 }
 
 Vec3 AnmGeometry::world_position(const AnmVm& vm) const {
-    return transform_position(vm, Vec3{
-        vm.pos.x + vm.entity_offset.x + vm.pos2.x,
-        vm.pos.y + vm.entity_offset.y + vm.pos2.y,
-        vm.pos.z + vm.entity_offset.z + vm.pos2.z,
-    });
+    return transform_position(vm, local_position(vm));
 }
 
 void AnmGeometry::axis_corners(const AnmVm& vm, float out[4][2]) const {

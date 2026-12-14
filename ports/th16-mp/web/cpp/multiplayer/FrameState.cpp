@@ -24,6 +24,8 @@ struct VmFrame {
     static_assert(std::is_standard_layout_v<AnmVm> && std::is_trivially_copyable_v<AnmVm>);
     static constexpr auto first = offsetof(AnmVm, pos_interp);
     static constexpr auto last = offsetof(AnmVm, uv);
+    static constexpr auto matrices = offsetof(AnmVm, texture_matrix);
+    static constexpr auto after_matrices = offsetof(AnmVm, pending_interrupt);
     // 按 AnmInterp 通道的位序排列。大批消弹粒子通常只写过一个缩放通道。
     static constexpr u16 offsets[] = {
         first, offsetof(AnmVm, color_interp), offsetof(AnmVm, alpha_interp), offsetof(AnmVm, rotation_interp),
@@ -42,12 +44,27 @@ struct VmFrame {
     }());
     AnmVm* target;
     u8 head[first];
-    u8 tail[sizeof(AnmVm) - last];
+    u8 uv[matrices - last];
+    // 换图只写两张对角矩阵，世界绘制另有一张可旋转的副本。
+    // 未绑定精灵时三者的初值不同，分别保存，不依赖回滚时的资源槽。
+    struct Diagonal {
+        float x, y, z, w;
+        explicit Diagonal(const float* m) : x(m[0]), y(m[5]), z(m[10]), w(m[15]) {}
+        void restore(float* m) const {
+            std::memset(m, 0, 16 * sizeof(float));
+            m[0] = x; m[5] = y; m[10] = z; m[15] = w;
+        }
+    } texture, sprite;
+    float world[16];
+    u8 tail[sizeof(AnmVm) - after_matrices];
 
-    VmFrame(AnmVm& vm, std::vector<Curve>& curves) : target(&vm) {
+    VmFrame(AnmVm& vm, std::vector<Curve>& curves)
+        : target(&vm), texture(vm.texture_matrix), sprite(vm.sprite_matrix) {
         const auto* bytes = reinterpret_cast<const u8*>(&vm);
         std::memcpy(head, bytes, sizeof head);
-        std::memcpy(tail, bytes + last, sizeof tail);
+        std::memcpy(uv, bytes + last, sizeof uv);
+        std::memcpy(world, vm.texture_matrix_copy, sizeof world);
+        std::memcpy(tail, bytes + after_matrices, sizeof tail);
         for (unsigned mask = vm.used_interps; mask; mask &= mask - 1) {
             const int i = __builtin_ctz(mask);
             curves.emplace_back(bytes + offsets[i], offsets[i + 1] - offsets[i]);
@@ -58,7 +75,11 @@ struct VmFrame {
         const unsigned dirty = target->used_interps;
         auto* bytes = reinterpret_cast<u8*>(target);
         std::memcpy(bytes, head, sizeof head);
-        std::memcpy(bytes + last, tail, sizeof tail);
+        std::memcpy(bytes + last, uv, sizeof uv);
+        texture.restore(target->texture_matrix);
+        sprite.restore(target->sprite_matrix);
+        std::memcpy(target->texture_matrix_copy, world, sizeof world);
+        std::memcpy(bytes + after_matrices, tail, sizeof tail);
         // 预测期间新用的通道原本全零。其余通道按保存时的位序逐个恢复。
         for (unsigned mask = dirty | target->used_interps; mask; mask &= mask - 1) {
             const int i = __builtin_ctz(mask);
@@ -102,16 +123,14 @@ struct ItemFrame {
     static constexpr auto body = offsetof(Item, pos);
     Item* target;
     Item* next;
-    Item* prev;
     u8 motion[sizeof(Item) - body];
 
-    explicit ItemFrame(Item& it) : target(&it), next(it.next), prev(it.prev) {
+    explicit ItemFrame(Item& it) : target(&it), next(it.next) {
         std::memcpy(motion, reinterpret_cast<const u8*>(&it) + body, sizeof motion);
     }
 
     void restore() const {
         target->next = next;
-        target->prev = prev;
         std::memcpy(reinterpret_cast<u8*>(target) + body, motion, sizeof motion);
     }
 };
@@ -159,7 +178,7 @@ struct FrameState::Snapshot {
     std::vector<Player> pilots;
     std::array<BombContext, GameGlobals::kMaxPlayers> bombs;
     std::array<std::vector<ReimuBomb::Orb>, GameGlobals::kMaxPlayers> orbs;
-    std::vector<u32> cancel_ids, free_stack;
+    std::vector<u16> free_stack;
     std::vector<std::shared_ptr<AnmVm>> overflow;
     std::vector<Buffer> buffers;
     std::vector<BulletFrame> bullets;
@@ -254,10 +273,10 @@ struct FrameState::Snapshot {
         // 冻结当前活动槽。帧内从空闲链取出的槽在各管理器第一次改写前登记。
         auto& b = *g.bullets;
         auto& items = *g.items;
-        cancel_ids = b.cancel_effect_ids;
         if (!save(b.free_head, b.active_head, b.layer_heads, b.layer_tails, b.active_count, b.safe_radius_sq,
                   b.bounce_width, b.bounce_height, b.cancel_item_counter, b.total_canceled, b.spellcard_active,
-                  items.occupied, items.normal_free, items.point_free, items.attract_scale, items.active_count, items.spawn_count,
+                  items.occupied, items.season_slots, items.normal_free, items.point_free, items.attract_scale,
+                  items.active_count, items.spawn_count,
                   items.point_active, items.serial, items.bomb_attract, items.release_attract, items.dialogue,
                   items.focus_held, items.release_bonus)) return false;
         bullets.clear();
@@ -265,7 +284,14 @@ struct FrameState::Snapshot {
         curves.clear();
         // 大量消弹期间可同时存在上万个 VM。趁容器为空时预留空间，避免搬运半份快照。
         const size_t animated = a.pool_.size() - a.free_stack_.size() + a.overflow_.size();
-        const size_t count = animated + b.active_count + items.active_count * 2;
+        // active_count 不含延迟出现的消弹道具，按实际占用槽数预留。
+        size_t occupied = 0, indicators = 0;
+        for (size_t word = 0; word < items.occupied.size(); ++word) {
+            const auto bits = items.occupied[word];
+            occupied += __builtin_popcount(bits);
+            if (word * 32 < ItemManager::kNormalSlots) indicators += __builtin_popcount(bits);
+        }
+        const size_t count = animated + b.active_count + occupied + indicators;
         if (vms.capacity() < count) vms.reserve(count + count / 4);
         if (curves.capacity() < animated) curves.reserve(animated + animated / 4);
         for (auto* bullet = b.active_head; bullet; bullet = bullet->active_next) {
@@ -274,18 +300,18 @@ struct FrameState::Snapshot {
             if (bullet->extra_vm_flags & 1u) vms.emplace_back(bullet->vm_extra, curves);
         }
         item_frames.clear();
+        if (item_frames.capacity() < occupied) item_frames.reserve(occupied + occupied / 4);
         for (int i = items.next_active(0); i < ItemManager::kSlots; i = items.next_active(i + 1)) {
             auto& item = items.items[i];
             item_frames.emplace_back(item);
             vms.emplace_back(item.vm, curves);
-            vms.emplace_back(item.vm2, curves);
+            if (i < ItemManager::kNormalSlots) vms.emplace_back(items.indicators[i], curves);
         }
 
         free_stack = a.free_stack_;
         overflow = a.overflow_;
         if (!save(a.game_rng, a.visual_rng, a.entity_offset_delta, a.paused, a.spawn_count, a.world_count,
-                  a.world_head_, a.world_tail_, a.ui_head_, a.ui_tail_, a.layer_heads_, a.id_counter_) ||
-            !save.log.Touch(a.pool_in_use_.data(), a.pool_in_use_.size())) return false;
+                  a.world_head_, a.world_tail_, a.ui_head_, a.ui_tail_, a.layer_heads_, a.id_counter_, a.pool_in_use_)) return false;
         buffers.clear();
         auto save_vm = [&](AnmVm& vm) {
             if (vm.vertex_buffer && vm.vertex_buffer_free) {
@@ -295,10 +321,7 @@ struct FrameState::Snapshot {
             vms.emplace_back(vm, curves);
             return true;
         };
-        for (size_t i = 0; i < a.pool_.size(); ++i)
-            if (a.pool_in_use_[i] && !save_vm(a.pool_[i])) return false;
-        for (auto& vm : overflow) if (!save_vm(*vm)) return false;
-        return true;
+        return a.visit_active(save_vm);
     }
 
     void restore(GameSession& s) {
@@ -341,7 +364,6 @@ struct FrameState::Snapshot {
         }
         g.lasers->lasers = lasers;
         for (size_t i = 0; i < lasers.size(); ++i) *lasers[i] = laser_states[i];
-        g.bullets->cancel_effect_ids = cancel_ids;
         for (const auto& bullet : bullets) bullet.restore();
         for (const auto& item : item_frames) item.restore();
     }
@@ -416,13 +438,7 @@ bool FrameState::restore(GameSession& s, unsigned frame) {
     // 先拆除预测帧的网格和缓冲，再还原 VM 链与各自的拥有者。
     s.game.stage->distortion.reset();
     for (auto& e : s.game.enemies.enemies) e->distortion.reset();
-    auto clear_buffer = [](AnmVm& vm) {
-        if (vm.vertex_buffer && vm.vertex_buffer_free) vm.vertex_buffer_free(vm.vertex_buffer);
-        vm.vertex_buffer = nullptr;
-    };
-    auto& a = s.animations;
-    for (size_t i = 0; i < a.pool_.size(); ++i) if (a.pool_in_use_[i]) clear_buffer(a.pool_[i]);
-    for (auto& vm : a.overflow_) clear_buffer(*vm);
+    s.animations.clear_vertex_buffers();
     if (!journal.UndoTo(frame)) return false;
     slot->restore(s);
     for (auto& item : slots)
