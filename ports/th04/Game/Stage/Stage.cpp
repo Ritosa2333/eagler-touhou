@@ -336,7 +336,7 @@ void CStage::Initialize()
 		CGame::GVar().m_replay.m_stageCarry[curStage].valid != 0);
 	if (m_playerCount>1) {
 		g.DisableReplaySave();
-		m_nCurLife=m_nLifeOnContinue=initialSpares+1;
+		m_nCurLife=m_nLifeOnContinue=Challenge()?3:initialSpares+1;
 		m_nCurBomb=m_nBombOnMiss=Challenge()?0:initialBombs;
 	}
 	for (int i=0; i<m_playerCount; ++i) {
@@ -932,7 +932,6 @@ void CStage::StepScore()
 
 void CStage::UpdateScoreExtend()
 {
-	if (Challenge()) return;
 	// ReC98 score_extend_update_and_render checks digits independently.
 	// Internal scores omit the displayed trailing zero.
 	const int millions=(m_drawScore/100000)%10;
@@ -949,7 +948,11 @@ void CStage::UpdateScoreExtend()
 	ChangePlayerPerformance(4);
 	++m_extendsGained;
 	if (m_playerCount==1 && m_nCurLife>99) return;
-	TeamLife();
+	if (Challenge()) {
+		for (int i=0;i<m_playerCount;++i) --m_seats[i].misses;
+		m_bPlaySound[7]=true;
+		m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
+	} else TeamLife();
 	if (m_playerCount==1) m_pEnemyBullet->SetClearBulletTimeLeft(20);
 }
 

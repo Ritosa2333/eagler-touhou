@@ -82,9 +82,9 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true;sources:readonly ['original','akyu']}>;
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:false;sourceRepository:string}>;
-        replay:Readonly<{prefix:'th04';extensions:readonly string[];naming:'filename'}>;
+        replay:Readonly<{prefix:'th04';slotPrefix:'replay';slots:100;extensions:readonly ['rpy']}>;
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html';
-        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:12;rollbackDefault:true;runtimeTiming:true}>}>;
+        multiplayer:Readonly<{titleKey:'game.title.th04mp';gameplay:'cooperative';challengeKeepBullets:true;playerCounts:readonly [2,3];difficulties:readonly string[];loadouts:readonly MultiplayerLoadoutConfig[];peerTransportGlobal:'__th04PeerTransport';relaySourceEnvelope:true;spectator:true;titleRoomEntry:false;preflightWithoutRoom:true;challengeMode:true;inputTiming:Readonly<{rollbackLimit:12;sendPredictionLimit:12;rollbackDefault:true;runtimeTiming:true}>}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th05: Readonly<{

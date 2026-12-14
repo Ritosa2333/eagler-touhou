@@ -428,7 +428,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 		auto* player=m_pStage->Player(seat);
 		if (player->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,64,64)) {
 			player->m_bMiss=true;
-			return;
+			if (!m_pStage->KeepBullets()) return;
 		}
 	}
 	const bool originalPattern=shootInfo->fromStageScript||original::BossGeometryEnabled();
@@ -826,8 +826,9 @@ void CEnemyBullet::Step()
 						//test crash with chara, the PC98 ver assumes only grazed bullets can crash chara
 						if (player->TestCrash(m_bullets[i].curX,m_bullets[i].curY,4.0f*16.0f,4.0f*16.0f))
 						{
-							m_bullets[i].flag=2;
 							player->m_bMiss=true;
+							if (m_pStage->KeepBullets()) continue;
+							m_bullets[i].flag=2;
 							break;
 						}
 

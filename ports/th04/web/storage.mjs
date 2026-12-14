@@ -24,9 +24,13 @@ export function validateUserFile(path, bytes) {
     return bytes;
 }
 
-export function createStore(module, players=1) {
+export function createStore(module, players=1, validateReplay) {
     const fs = module.FS;
-    const physical = path => SAVE_ROOT + '/' + userPath(path);
+    function physical(path) {
+        if(players===1)return SAVE_ROOT+'/'+userPath(path);
+        if(!/^replay\/(?:[^/\\:]+\/)?th04mp_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/i.test(path)||path.includes('..'))throw Error('TH04 录像路径无效');
+        return '/savesth04mp/'+path;
+    }
     let pending = Promise.resolve();
     function sync(populate) {
         const task = pending.then(() => new Promise((resolve, reject) => {
@@ -47,8 +51,9 @@ export function createStore(module, players=1) {
         sync: () => sync(false),
         read(path) { return fs.readFile(physical(path)); },
         write(path, bytes) {
-            validateUserFile(path, bytes);
             const full = physical(path);
+            if(players===1)validateUserFile(path,bytes);
+            else validateReplay(bytes);
             fs.mkdirTree(full.slice(0, full.lastIndexOf('/')));
             fs.writeFile(full, bytes);
         },
@@ -63,7 +68,7 @@ export function createStore(module, players=1) {
                     if (fs.isDir(stat.mode) && depth < 2) walk(path, depth + 1);
                     else if (fs.isFile(stat.mode)) {
                         // Ignore transient .tmp files from the native atomic writer.
-                        try { userPath(path.slice(1)); } catch { continue; }
+                        try { physical(path.slice(1)); } catch { continue; }
                         result.push({path: path.slice(1), size: stat.size, modifiedAt: stat.mtime.getTime()});
                     }
                 }

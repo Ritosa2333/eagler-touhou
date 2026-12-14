@@ -174,7 +174,8 @@ protected:
 public:
 	inline static int localPlayers = 1;
 	inline static int initialSpares=2, initialBombs=3;
-	inline static bool challenge=false;
+	inline static bool challenge=false, challengeKeepBullets=false;
+	bool KeepBullets() const { return Challenge() && challengeKeepBullets; }
 	bool Challenge() const { return m_playerCount>1 && challenge; }
 	bool Targetable(int seat) const;
 	inline static int viewSeat = -1;

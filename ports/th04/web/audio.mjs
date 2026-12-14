@@ -44,6 +44,7 @@ export async function createAudio() {
         // Keep PMD running silently for staff-roll measure cues and the separate SE voices.
         const gain = context.createGain();
         gain.connect(analyser);
+        let musicGain=1, effectsGain=1, effectVolume=1;
         let album=0, recording=null, request=null, playing=false, volume=1;
         let decoded=null, offset=0, started=0;
         function pauseRecording() {
@@ -71,8 +72,8 @@ export async function createAudio() {
         }
         function setGain() {
             gain.gain.cancelScheduledValues(context.currentTime);
-            gain.gain.setValueAtTime(playing ? volume*.7 : 0,context.currentTime);
-            node.port.postMessage({command:5,value:album ? 0 : volume,generation});
+            gain.gain.setValueAtTime(playing ? volume*musicGain*.7 : 0,context.currentTime);
+            node.port.postMessage({command:5,value:album ? 0 : volume*musicGain,generation});
         }
         async function loadRecording(number) {
             const job = request = new AbortController();
@@ -93,6 +94,11 @@ export async function createAudio() {
         }
         return {
             context, analyser, akyuAvailable,
+            setAudioLevels(music,effects) {
+                musicGain=music; effectsGain=effects;
+                setGain();
+                node.port.postMessage({command:8,value:effectVolume*effectsGain,generation});
+            },
             get albumTrack(){return recording ? album : 0;},
             bank(bytes) { transfer(bytes, true); },
             song(bytes,number=0,level=1) {
@@ -108,6 +114,7 @@ export async function createAudio() {
             measure() { return context.state === 'running' ? bar : -1; },
             action(command, value = 0) {
                 if (command === 0) { generation++; bar = -1; stopRecording(); album=0; playing=false; }
+                if (command === 8) { effectVolume=value; value*=effectsGain; }
                 if (command === 5) { volume=value; setGain(); return; }
                 if (command===1 || command===2 || command===3) {
                     playing=command!==2;

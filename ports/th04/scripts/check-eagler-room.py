@@ -4,6 +4,7 @@ import json
 route=os.getenv('TH04_ROUTE')
 seconds=int(os.getenv('TH04_SECONDS','15'))
 touch=bool(os.getenv('TH04_TOUCH'))
+challenge=bool(os.getenv('TH04_CHALLENGE'))
 
 def check_drags(frames):
     gestures=[]
@@ -31,9 +32,16 @@ def measure(frames):
     for f in frames:
         f.evaluate("""()=>{
             const status=window.__th04PeerTransport;
-            window.steps=[];window.bombAt=null;
+            window.steps=[];window.bombAt=null;window.gameGap=0;window.rafGap=0;
+            let gameAt,gameFrame,rafAt;
             function record(){
-                const s=status.timing();
+                const s=status.timing(),now=performance.now();
+                if(rafAt!==undefined)rafGap=Math.max(rafGap,now-rafAt);
+                rafAt=now;
+                if(s.frame!==gameFrame){
+                    if(gameAt!==undefined)gameGap=Math.max(gameGap,now-gameAt);
+                    gameAt=now;gameFrame=s.frame;
+                }
                 if(steps.length&&s.bombs[1]<steps[0].bombs[1])window.bombAt??=performance.timeOrigin+performance.now();
                 if(s.confirmed!==steps.at(-1)?.confirmed)
                     steps.push({...s,t:performance.timeOrigin+performance.now(),delay:window.__eaglerNetplayInputDelayFrames});
@@ -72,7 +80,7 @@ def measure(frames):
                 paths.push([local.relayProtocol||'direct',remote.candidateType,Math.round(pair.currentRoundTripTime*1000),channel.transportStats.fastReceived]);
             }
             const a=steps[0],b=steps.at(-1),gaps=steps.slice(1).map((x,i)=>x.t-steps[i].t).sort((a,b)=>a-b);
-            return {paths,fps:(b.confirmed-a.confirmed)*1000/(b.t-a.t),confirmed:b.confirmed,checked:b.checkedFrame,
+            return {paths,gameGap,rafGap,fps:(b.confirmed-a.confirmed)*1000/(b.t-a.t),confirmed:b.confirmed,checked:b.checkedFrame,
                 waits:b.waits-a.waits,delay:b.delay,maxGap:gaps.at(-1),p99:gaps[Math.floor(gaps.length*.99)],
                 stalls:steps.slice(1).filter((x,i)=>x.t-steps[i].t>=100&&x.waits>steps[i].waits).length,
                 corrections:b.corrections-a.corrections,bomb:window.bombAt};
@@ -117,6 +125,15 @@ with sync_playwright() as pw:
         p.on("response",lambda r: print(r.status,r.url[:150],flush=True) if r.status>=400 else None)
         p.add_init_script("""addEventListener("message",e=>{if(e.data?.protocol==="eagler-touhou/1"&&(e.data.error||["first-frame","ready"].includes(e.data.event)))console.log("event:"+JSON.stringify(e.data).slice(0,300))})""")
         p.add_init_script("""addEventListener('message',e=>{if(e.data?.spectatorPlayback)window.playback=e.data.spectatorPlayback})""")
+        if os.getenv('TH04_AUDIO'):
+            p.add_init_script("""if(window!==parent){
+                const post=MessagePort.prototype.postMessage;
+                window.gains={};
+                MessagePort.prototype.postMessage=function(data,...args){
+                    if(data?.command===5||data?.command===8)gains[data.command]=data.value;
+                    return post.call(this,data,...args);
+                };
+            }""")
         p.goto(url)
         p.evaluate("""setInterval(()=>{document.querySelector('#decisionDialog[open] #decisionConfirm')?.click();document.querySelector('#touchHelpClose')?.click()},100)""")
         p.wait_for_timeout(700)
@@ -140,6 +157,10 @@ with sync_playwright() as pw:
         install(h)
         h.click("#roomWorkspaceTab-game")
         h.select_option("#mpRoomPlayerCount","3")
+        if challenge:
+            h.click("#mpRoomChallengeToggle")
+            if h.get_attribute("#mpChallengeKeepBullets","aria-checked")!="true":
+                h.click("#mpChallengeKeepBullets")
         for i in range(3):
             p=openpage(url) if i else h
             if i:install(p)
@@ -164,6 +185,37 @@ with sync_playwright() as pw:
         frame=runtime(guest)
         frame.wait_for_function("window.__th04PeerTransport.timing().stageFrame>180")
         if touch:check_drags([runtime(p) for p in pages])
+        if os.getenv('TH04_AUDIO'):
+            guest.click('.game-settings-toggle')
+            sliders=guest.locator('.game-settings-popover .game-audio-control [role=slider]')
+            for channel,key,music,effects in [(0,'Home',0,1),(1,'Home',0,0),(0,'End',1,0),(1,'End',1,1)]:
+                sliders.nth(channel).press(key)
+                frame.wait_for_function("([m,s])=>gains[5]===m&&gains[8]===s",arg=[music,effects])
+            guest.keyboard.press('Escape')
+        if challenge:
+            frame.focus('canvas')
+            guest.keyboard.press('x',delay=120)
+            for p in pages:
+                f=runtime(p)
+                assert f.evaluate("()=>{const o=__eaglerPC98Options();return o.netplayChallengeMode&&o.netplayChallengeKeepBullets}")
+                state=f.evaluate("__th04PeerTransport.timing()")
+                assert state['bombs']==[0,0,0] and state['lives']==[3,3,3],state
+                replay=f.evaluate("""async()=>{
+                    const {decode}=await import('./managed-replay.mjs');
+                    const result=q=>new Promise((resolve,reject)=>{
+                        q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+                    });
+                    const db=await result(indexedDB.open('/savesth04mp'));
+                    const rows=await result(db.transaction('FILE_DATA').objectStore('FILE_DATA').getAll());
+                    db.close();
+                    return rows.filter(row=>row.contents).map(row=>{
+                        const r=decode(row.contents);
+                        return [r.frames,r.rules[0],r.rules[4]];
+                    });
+                }""")
+                assert replay==[[120,3,2]],replay
+            print("challenge and saved recordings passed",flush=True)
+            raise SystemExit(0)
         if route:
             for p in pages:
                 options=runtime(p).evaluate("""()=>{const o=window.__eaglerPC98Options();

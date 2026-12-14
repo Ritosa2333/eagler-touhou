@@ -130,6 +130,7 @@ EMSCRIPTEN_KEEPALIVE void th04_coop_rules(int spares,int bombs,int challenge) {
 	th5w::CStage::initialSpares=std::max(spares,0);
 	th5w::CStage::initialBombs=std::max(bombs,0);
 	th5w::CStage::challenge=challenge!=0;
+	th5w::CStage::challengeKeepBullets=challenge==2;
 }
 EMSCRIPTEN_KEEPALIVE void th04_view(int seat,int split) {
 	th5w::CStage::viewSeat=seat;
@@ -259,6 +260,7 @@ EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){
  return double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit);
 }
 EMSCRIPTEN_KEEPALIVE int th05_alive(){return game&&game->m_pCurScheme&&!failed;}
+EMSCRIPTEN_KEEPALIVE int th04_stage_index(){return game->m_globalVar.m_playStage;}
 EMSCRIPTEN_KEEPALIVE int th05_scene(){return game?game->m_curSchemeID:0;}
 EMSCRIPTEN_KEEPALIVE void th04_about_letter(int letter){
     if(game->m_curSchemeID==2)

@@ -2,6 +2,7 @@ import factory from './th04.mjs';
 import {decodeContent,installAssets} from './data.mjs';
 import {fontCells} from './font-cells.mjs';
 import {createAudio} from './audio.mjs';
+import {viewer,saveRoom,decode} from './managed-replay.mjs';
 import {createStore} from './storage.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
@@ -12,7 +13,12 @@ const epoch=Number(q.get('runtimeEpoch')),mp=q.get('runtimeVariant')==='multipla
 const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
-let m,assets,store,audio,options={},active=false,api,raf,serial,first,music,language;
+let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
+let levels=[1,1];
+globalThis.Module={eaglerSetAudioLevels(music,effects){
+    levels=[music,effects];
+    audio?.setAudioLevels(music,effects);
+}};
 function touchScene(){
     const id=m?._th05_input_scene();
     if(id===4)return 1;
@@ -37,22 +43,44 @@ function live(msg){
     return true;
 }
 globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>active,dispatch:live});
-async function prepare(){
+async function mount(){
     if(m)return;
     const sound={measure:()=>-1,akyuAvailable:false};
     for(const method of ['bank','song','select','action','sound','focus'])sound[method]=(...args)=>audio?.[method](...args);
     m=await factory({canvas,eaglerAudio:sound,eaglerError:console.error});
+    if(mp&&!options.replayViewer){
+        m.FS.mkdirTree('/savesth04/replay');
+        store=null;
+    }else{
+        store=createStore(m,mp?2:1,decode);
+        await store.initialize();
+    }
+}
+async function prepare(){
+    await mount();
+    if(m.eaglerFontCells)return;
     m.eaglerFontCells=await fontCells(fonts);
-    if(mp)m.FS.mkdirTree('/savesth04/replay');
-    else {store=createStore(m);await store.initialize();}
     installAssets(m,assets);
     if(language && language!=='ja')m.ccall('th05_language_configure',null,['string','string'],[language,language]);
     if(!m._th05_initialize())throw Error('TH04 初始化失败');
     m._th05_options(options.alwaysHitbox?1:0,0);
 }
+let roomFiles;
+async function openRoomFiles(){
+    if(!roomFiles){
+        const module=await factory({canvas:document.createElement('canvas')});
+        roomFiles=createStore(module,2,decode);
+        await roomFiles.initialize();
+    }
+    return roomFiles;
+}
+async function saveReplay(...args){
+    return saveRoom(await openRoomFiles(),...args);
+}
 function stop(){
     active=false;cancelAnimationFrame(raf);api?.stop();api=null;input.clear();
-    m?._th05_shutdown();m=null;
+    if(m?.eaglerFontCells)m._th05_shutdown();
+    m=null;store=null;
     audio?.close();audio=null;
 }
 function exit(){stop();emit({event:'exit',code:0,status:'success'});}
@@ -61,7 +89,7 @@ function frame(now){
         const frames=api.frame(now);
         if(!active)return;
         if(!first&&frames){first=true;emit({event:'first-frame',launchSerial:serial});}
-        raf=requestAnimationFrame(frame);
+        if(!options.replayViewer)raf=requestAnimationFrame(frame);
     }catch(e){fail(e);}
 }
 function solo(){
@@ -89,10 +117,10 @@ async function command(msg){
     switch(msg.command){
         case 'configure':case 'resources':
             if(msg.command==='configure'){
-                options=msg.options??{};music=msg.music;language=msg.language;
+                options=msg.options??{};language=msg.language;
                 if(options.netplayDisableCheatMovement&&options.touchMovementMode==='touch-unlimited')
                     options.touchMovementMode='touch';
-                globalThis.Module={eaglerOptions:options};
+                globalThis.Module.eaglerOptions=options;
             }
             for(const {path,url} of msg.sharedResources??msg.resources??[])fonts.set(path,await (await fetch(url)).blob());
             return;
@@ -104,17 +132,39 @@ async function command(msg){
                 await preview();emit({event:'first-frame',launchSerial:serial});return;
             }
             if(m)stop();
-            if(music!=='none')audio=await createAudio();
+            audio=await createAudio();
+            audio.setAudioLevels(...levels);
             await prepare();
             active=true;
-            const params={m,options,input,canvas,emit,fail,exit};
-            api=!mp?solo():options.netplaySpectator?watchRoom(params):await joinRoom(params);
+            const params={m,options,input,canvas,emit,fail,exit,saveReplay,store,mp,audio};
+            api=options.replayViewer?viewer(params):!mp?solo():options.netplaySpectator?watchRoom(params):await joinRoom(params);
             canvas.focus();raf=requestAnimationFrame(frame);return;
         }
         case 'spectator-playback':api.playback(msg);return;
-        case 'network-cancel':exit();return;
-        case 'sync':if(store&&m){m._th05_save();await store.sync();}return;
-        case 'list':return {files:[]};
+        case 'playback':return api.playback(msg);
+        case 'network-cancel':await api?.cancel?.();exit();return;
+        case 'sync':
+            if(active&&store&&m&&!mp&&!options.replayViewer){m._th05_save();await store.sync();}
+            await api?.sync?.();
+            return;
+        case 'list':case 'read':case 'write':case 'remove':{
+            if(!mp||options.replayViewer)await mount();
+            const files=store??await openRoomFiles();
+            if(msg.command==='list')return {files:files.list()};
+            if(msg.command==='read')return {bytes:Array.from(files.read(msg.path))};
+            if(msg.command==='write'){
+                const bytes=new Uint8Array(msg.bytes);
+                if(!mp&&msg.path.endsWith('.rpy')){
+                    m.FS.writeFile('/tmp/check.rpy',bytes);
+                    try{
+                        if(!m.ccall('th04_replay_mask','number',['string'],['/tmp/check.rpy']))throw Error('TH04 录像无效');
+                    }finally{m.FS.unlink('/tmp/check.rpy');}
+                }
+                files.write(msg.path,bytes);
+            }else files.remove(msg.path);
+            await files.sync();
+            return {};
+        }
         default:throw Error('TH04: '+msg.command);
     }
 }

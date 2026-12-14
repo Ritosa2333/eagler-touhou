@@ -281,12 +281,14 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		}
 	    break;
 	case ITEM_BOMB:
-		m_pStage->TeamBomb();
+		if (m_pStage->Challenge()) --m_pStage->m_seats[m_seat].misses;
+		else m_pStage->TeamBomb();
 		score=100;
 		break;
 	case ITEM_1UP:
 		if (!m_pStage->Challenge()) m_pStage->ChangePlayerPerformance(3);
-		m_pStage->TeamLife();
+		if (m_pStage->Challenge()) --m_pStage->m_seats[m_seat].misses;
+		else m_pStage->TeamLife();
 		score=100;
 		break;
 	case ITEM_FULLPOWER:
@@ -442,7 +444,7 @@ void CChara::Step()
 				{
 					if (!m_pStage->Challenge() && practice::ConsumeLife(lives)) --lives;
 					m_pStage->Bombs(m_seat)=m_pStage->m_nBombOnMiss;
-					m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
+					if (!m_pStage->KeepBullets()) m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
 				}
 			}
 		}

@@ -33,27 +33,27 @@ export function tick(m,masks,render=true){
     // Headless native ticks already run PostPresent.
     if(render)m._th05_post_present();
 }
-function roomTick(m,row,render=true){
+export function roomTick(m,row,render=true){
     m._th04_input_age(...row.map(word=>Math.floor(word/ageUnit)));
     tick(m,row,render);
 }
 function rulesFor(o){
-    return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??3,
-        +!!o.netplayChallengeMode,o.netplaySeed>>>0,...roles.map((_,i)=>{
+    return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??2,
+        o.netplayChallengeMode?(o.netplayChallengeKeepBullets?2:1):0,o.netplaySeed>>>0,...roles.map((_,i)=>{
             const l=o.netplayLoadouts[i];
             return l?l.character*2+l.shot:0;
         })];
 }
-function validateHeader(h){
+export function validateHeader(h){
     const r=h.rules;
     if(h.game!=='04'||h.version!==3||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
-       !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,255,255,1,0xffffffff,3,3,3][i]))
+       !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,5,2,2,0xffffffff,3,3,3][i]))
         throw Error('TH04 房间规则无效');
 }
-function validateRow(row,h){
+export function validateRow(row,h){
     if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validInput(v)||(i>=h.players&&v)))throw Error('TH04 输入无效');
 }
-function start(m,rules,seat){
+export function start(m,rules,seat){
     const [count,difficulty,spares,bombs,challenge,seed,...styles]=rules;
     m._th04_local_players(count);
     m._th04_view(seat,0);
@@ -109,13 +109,13 @@ function predictedWorld(m,limit,count,seat){
                 }
                 roomTick(m,row);
             }
-            return !m._th05_alive()||m._th05_scene()===2;
+            return m._th05_scene()!==4;
         },
         confirm(){},
         hash:()=>m._th04_coop_hash()>>>0
     };
 }
-export async function joinRoom({m,options,input,emit,fail,exit}){
+export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
     const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
     const header={game:'04',players:count,version:3,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
@@ -130,8 +130,32 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
     const limited=!!options.netplayDisableCheatMovement;
-    const identity=['th04/6',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules,limited];
-    let checkedFrame=0,ended=false;
+    const identity=['th04/7',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules,limited];
+    let checkedFrame=0,ended=false,saving=Promise.resolve(),savedFrames=0,path,ending=false,due=0;
+    const starts=[0],firstStage=m._th04_stage_index();
+    function save(){
+        if(!saveReplay||savedFrames===rows.length)return saving;
+        savedFrames=rows.length;
+        const hash=peer.finished?m._th04_coop_hash()>>>0:undefined;
+        const snapshot=rows.slice(),stages=starts.slice();
+        saving=saving.then(async()=>{
+            path=await saveReplay(header,snapshot,stages,hash,path);
+        }).catch(error=>{
+            savedFrames=0;
+            emit({event:'runtime-info',replaySaveError:error.message});
+        });
+        return saving;
+    }
+    async function finish(){
+        const saved=save();
+        await publisher?.seal();
+        await transport.finish();
+        peer.close();
+        await saved;
+        input.clear();
+        ending=m._th05_scene()===5||m._th05_scene()===7;
+        if(!ending)exit();
+    }
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
     const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
@@ -140,12 +164,18 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
         rollback,world:rollback?predictedWorld(m,limit,count,seat):{
             step(frame,row,speculative,render){
                 roomTick(m,row,render);
-                return !m._th05_alive()||m._th05_scene()===2;
+                return m._th05_scene()!==4;
             },
             hash:()=>m._th04_coop_hash()>>>0
         },
         checkpoint(frame){checkedFrame=frame;},
-        confirmed(frame,row){if(publisher){rows.push(row);publisher.kick();}}
+        confirmed(frame,row){
+            // A stage transition only executes once all previous inputs are confirmed.
+            if(frame && m._th04_stage_index()>=firstStage+starts.length)starts.push(frame);
+            rows.push(row);
+            publisher?.kick();
+            if(rows.length===120||rows.length%1680===0)void save();
+        }
     });
     const inputDelay=()=>delay+peer.captured-peer.frame;
     status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,checkedFrame,waits:clock.waits,catchups:clock.catchups,
@@ -157,15 +187,26 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
     peer.start();
     return {
         frame(now){
+            if(ended){
+                if(ending&&now>=due){
+                    due=Math.max(now,due+tickMs);
+                    tick(m,[sampleInput(input),0,0]);
+                    m._th05_present();
+                    if(!m._th05_alive()||![5,7].includes(m._th05_scene()))exit();
+                }
+                return peer.frame;
+            }
             if(!peer.ready)return 0;
             const old=peer.frame;
             clock.frame(now,peer);
             if(peer.frame!==old)m._th05_present();
-            if(peer.finished){ended=true;publisher?.kick();exit();}
+            if(peer.finished){ended=true;publisher?.kick();void finish().catch(fail);}
             Object.assign(globalThis,{__eaglerNetplayLanActive:true,__eaglerNetplayLanFrame:peer.frame,
                 __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:inputDelay()});
             return peer.frame;
         },
+        sync:save,
+        cancel:save,
         stop(){publisher?.stop();peer.close();delete globalThis.__th04PeerTransport;}
     };
 }
