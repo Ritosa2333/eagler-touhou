@@ -1,6 +1,6 @@
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
@@ -74,6 +74,8 @@ const allHeaders = [
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
+const embedded = embeddedInputs(sources, root);
+addCompiledInputs(allHeaders, sources.map(p => resolve(root, p)), flags, resolve(workspace,'../..'),embedded.files);
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
 hud.generate();
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
@@ -83,7 +85,6 @@ const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFile
 const clangCandidates = [resolve(sdk, 'upstream/bin/clang++'), resolve(sdk, 'install/bin/clang++')];
 compilerIdentity.backends = Object.fromEntries(clangCandidates.filter(existsSync).map(p => [p, createHash('sha256').update(readFileSync(p)).digest('hex')]));
 const sha = x => createHash('sha256').update(x).digest('hex');
-const embedded = embeddedInputs(sources, root);
 const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders, ...embedded.files,
   fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-harness.mjs', import.meta.url)),
   ...['source-object.mjs', 'runtime-inputs.mjs', 'compiler-arguments.mjs'].map(p =>
