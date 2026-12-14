@@ -2,6 +2,8 @@
 
 ## Eagler 本地房间
 
+三端手动验收：完成下方打包后，在 `ports/th04` 执行 `node scripts/netplay-lab/serve.mjs`，打开 [演示页](http://127.0.0.1:18424/)。三个本机回环地址分别运行独立的 TH04 实例，通过 WebRTC 互连。1P 手动操作，2P 和 3P 自动移动、射击。默认各方向给数据包附加 75 至 125 ms 延迟。可在局内更换预设、选择受影响的设备、调整延迟与抖动、丢弃快速通道的数据包或暂时阻断链路。各视角上方依次显示最近一秒的确认帧率、到两位队友中较高的探测 RTT、输入排队帧数和当前确认帧。探测 RTT 包含浏览器调度开销。
+
 在 `ports/th04` 准备好 `build/GENSO` 和 EMSDK，执行 `node scripts/build-eagler.mjs`。原生运行时输出至 `build-eagler`，自备游戏数据生成 `content/th04.data`。只改房间脚本时执行 `node scripts/package-managed.mjs` 即可。
 
 在已安装依赖并构建 React 前端的 Eagler 根目录，用两个 PowerShell 窗口分别启动中继和开发站：
