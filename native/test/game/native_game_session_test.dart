@@ -46,6 +46,42 @@ void main() {
     onPreferencesChanged: save,
   );
 
+  test('Invalid launch combinations never reach the platform', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    final games = await Game.load();
+    for (final (id, mp, replay, room) in [
+      ('th10', true, null, false),
+      ('th10', true, '', false),
+      ('th10', true, '   ', false),
+      ('th10', true, 'replay/a.rpy', true),
+      ('th10', false, null, true),
+      ('th11', true, 'replay/a.rpy', false),
+    ]) {
+      final game = games.singleWhere((g) => g.id == id);
+      final status = await const NativeGameRuntime().launch(
+        game,
+        multiplayer: mp,
+        preferences: GamePreferences.resolve(game, multiplayer: mp),
+        keyboardAliases: const {},
+        gamepadMappings: await GamepadPreferenceStore(KeyValueStore()).load(id),
+        localDuel: null,
+        touch: touch,
+        dataPath: '$id.data',
+        userDataPath: 'saves',
+        replayPath: replay,
+        roomStart: room ? {'run': 1} : null,
+      );
+      expect(status, GameLaunchStatus.nativeRuntimeUnavailable);
+    }
+    expect(calls, isEmpty);
+  });
+
   test('Multiplayer replay selects its runtime without a live room', () async {
     const file = 'replay/confirmed.rpy';
     final modes = <bool>[];

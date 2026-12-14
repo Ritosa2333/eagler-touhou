@@ -253,6 +253,9 @@ void main() {
     final snapshot = {
       'playerCount': 2,
       'phase': 'lobby',
+      'spectators': [
+        {'clientId': 'viewer-test'},
+      ],
       'seats': [
         {'clientId': 'client-test', 'loadout': 0},
         {'clientId': 'other-test', 'loadout': 1},
@@ -284,6 +287,7 @@ void main() {
         'difficulty': 3,
         'inputDelay': 4,
         'predictionReserve': 2,
+        'chapterThreshold': 2500000,
       },
     });
     expect(room.nativeGameStart('ba' * 32), isNull);
@@ -299,6 +303,8 @@ void main() {
       'difficulty': 3,
       'inputDelay': 4,
       'predictionReserve': 2,
+      'chapterThreshold': 2500000,
+      'spectatorCount': 1,
       'seats': [
         {'loadout': 0},
         {'loadout': 1},

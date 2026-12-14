@@ -20,6 +20,22 @@ class GameDataImportDialog extends StatefulWidget {
   final GameResources resources;
   final bool installed;
 
+  static Future<bool?> show(
+    BuildContext context, {
+    required Game game,
+    required GameResources resources,
+    required bool installed,
+  }) => showDialog<bool>(
+    context: context,
+    animationStyle: LauncherControl.overlayMotion(context),
+    barrierDismissible: false,
+    builder: (_) => GameDataImportDialog(
+      game: game,
+      resources: resources,
+      installed: installed,
+    ),
+  );
+
   @override
   State<GameDataImportDialog> createState() => _GameDataImportDialogState();
 }

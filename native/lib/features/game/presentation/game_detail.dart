@@ -242,17 +242,13 @@ class _GameDetailState extends State<GameDetail> {
     if (_openingImport || data == null) return false;
     _openingImport = true;
     try {
-      final existing = forLaunch ? null : await widget.resources.installed(data);
+      final file = forLaunch ? null : await widget.resources.installed(data);
       if (!mounted) return false;
-      final imported = await showDialog<bool>(
-        context: context,
-        animationStyle: LauncherControl.overlayMotion(context),
-        barrierDismissible: false,
-        builder: (_) => GameDataImportDialog(
-          game: widget.game,
-          resources: widget.resources,
-          installed: existing != null,
-        ),
+      final imported = await GameDataImportDialog.show(
+        context,
+        game: widget.game,
+        resources: widget.resources,
+        installed: file != null,
       );
       if (!forLaunch && imported == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

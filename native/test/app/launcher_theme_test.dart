@@ -189,9 +189,23 @@ void main() {
     expect(theme.visualDensity, VisualDensity.standard);
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Test Family');
     expect(theme.textTheme.bodyMedium?.fontFamilyFallback, ['Test Fallback']);
-    expect(theme.filledButtonTheme.style, LauncherControl.geometry);
-    expect(theme.outlinedButtonTheme.style, LauncherControl.geometry);
-    expect(theme.textButtonTheme.style, LauncherControl.geometry);
+    for (final style in [
+      theme.filledButtonTheme.style!,
+      theme.outlinedButtonTheme.style!,
+      theme.textButtonTheme.style!,
+    ]) {
+      final overlay = style.overlayColor!;
+      expect(style, LauncherControl.geometry.copyWith(overlayColor: overlay));
+      expect(overlay.resolve({}), Colors.transparent);
+      expect(
+        overlay.resolve({WidgetState.hovered}),
+        theme.colorScheme.onSurface.withValues(alpha: .04),
+      );
+      expect(
+        overlay.resolve({WidgetState.pressed, WidgetState.hovered}),
+        theme.colorScheme.onSurface.withValues(alpha: .10),
+      );
+    }
     expect(theme.dialogTheme.shape, LauncherShape.md);
     expect(theme.navigationBarTheme.height, 64);
   });
