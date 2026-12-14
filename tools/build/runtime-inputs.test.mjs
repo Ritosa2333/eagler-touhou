@@ -155,6 +155,8 @@ test('game builds list every common header their Web configuration compiles',()=
   for(const target of targets()){
     if(target.recipe.kind==='cmake'||!existsSync(resolve(repository,target.directory)))continue;
     const inputs=inspectInputs(target),listed=new Set(inputs.inputFiles),owner=resolve(repository,target.directory);
+    assert.deepEqual(inputs.inputFiles.filter(file=>!existsSync(file)).map(file=>relative(repository,file)),[],
+      target.game+'/'+target.variant+' lists an input that is not in the checkout');
     // A build spells an include directory relative to its own workspace.
     const flags=inputs.compilerFlags.map(flag=>flag.startsWith('-I')&&!isAbsolute(flag.slice(2))?'-I'+resolve(owner,flag.slice(2)):flag);
     const compiled=compiledInputs(inputs.translationUnits.map(unit=>resolve(owner,unit)),flags,repository)
