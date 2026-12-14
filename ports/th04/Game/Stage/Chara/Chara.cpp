@@ -232,10 +232,6 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 			itemRank+=(highLine?4:2)*(pulling?2:1);
 			score=(highLine?5120:3300-int(itemY)/2)+m_pStage->GetDreamScore();
 			m_pStage->m_totalNPointItem++;
-			if (m_pStage->PlayerCount()>1 && !m_pStage->Challenge() && m_pStage->m_totalNPointItem%100==0) {
-				m_pStage->ChangePlayerPerformance(4);
-				m_pStage->TeamLife();
-			}
 			m_pStage->m_curNPointItem=(m_pStage->m_curNPointItem+1)&0xff;
 
 			break;
