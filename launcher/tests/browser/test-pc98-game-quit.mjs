@@ -1,5 +1,5 @@
-// Exercise the real DOS and host exit path after the game batch returns.
-// Replace only the game command to reach that boundary without menu timing.
+// Exercise native TH03 Quit and DOS batch completion through the host protocol.
+// The DOS games use a short batch command to reach the same boundary.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -24,6 +24,43 @@ for(const game of process.argv.slice(2).length?process.argv.slice(2):['th02','th
     const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));await page.setViewport({width:1000,height:700});await page.goto('http://127.0.0.1:'+server.address().port);
     await page.waitForFunction(()=>events.some(e=>['ready','error'].includes(e.event)),{timeout:120000});assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='error')),[]);
     const frame=page.frames().find(f=>f.url().includes('runtimeEpoch=1'));
+    if(game==='th03'){
+      const launch=async serial=>{
+        await page.evaluate(()=>rpc('configure',{music:'none',language:'ja',options:{}}));
+        await page.evaluate(launchSerial=>rpc('launch',{launchSerial}),serial);
+        await page.waitForFunction(n=>events.some(e=>e.event==='first-frame'&&e.launchSerial===n),{},serial);
+        await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().gameFrame>=220);
+      };
+      await launch(1);
+      async function press(code){
+        await page.evaluate(code=>rpc('keyboard',{code,down:true}),code);
+        await new Promise(resolve=>setTimeout(resolve,100));
+        await page.evaluate(code=>rpc('keyboard',{code,down:false}),code);
+      }
+      // Open the title menu, then wrap from Start to Quit.
+      await press('KeyZ');
+      await new Promise(resolve=>setTimeout(resolve,900));
+      await press('ArrowUp');
+      await new Promise(resolve=>setTimeout(resolve,150));
+      await press('KeyZ');
+      await page.waitForFunction(()=>events.some(e=>['exit','error'].includes(e.event)),{timeout:10000});
+      assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='error')),[]);
+      assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='exit').map(e=>[e.status,e.code])),[['success',0]]);
+      const config=await page.evaluate(()=>rpc('read',{path:'PODD.CFG'}));
+      assert.ok(config.bytes.length>0);
+      const saved=await frame.evaluate(async()=>{
+        const files=await (await import('./managed-storage.mjs')).openUserFiles();
+        const bytes=files.memory.get('PODD.CFG');
+        files.close();
+        return Array.from(bytes);
+      });
+      assert.deepEqual(saved,config.bytes);
+      await launch(2);
+      assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='error')),[]);
+      assert.deepEqual(errors,[]);
+      console.log('PASS th03 title Quit saves settings, exits once and allows relaunch');
+      continue;
+    }
     const keys=await frame.evaluate(async()=>{
       const {DOSBoxPC98}=await import('./dosbox-adapter.js'),core=new DOSBoxPC98({}),queued=[];
       core.module={};core.externalHost={status:{mode:'record'},queue:value=>queued.push(value)};
