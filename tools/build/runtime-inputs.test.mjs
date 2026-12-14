@@ -7,6 +7,7 @@ import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {addCompiledInputs, compiledInputs, embeddedInputs} from './runtime-inputs.mjs';
+import {inspectInputs, targets} from '../ports/inputs.mjs';
 import {WEB_TOUCH_FONT_ASSETS, WEB_TOUCH_FONT_DIR} from '../../common/tools/web-touch.mjs';
 
 test('the journal cache follows its private Web implementation independently of the peer bridge',()=>{
@@ -148,3 +149,21 @@ test('compiled inputs follow macro-spelled, forced and revoked includes',()=>{
   } finally {rmSync(repository,{recursive:true,force:true});rmSync(outside,{recursive:true,force:true});}
 });
 
+test('game builds list every common header their Web configuration compiles',()=>{
+  const repository=fileURLToPath(new URL('../../',import.meta.url)),common=resolve(repository,'common');
+  let inspected=0,compiledHeaders=0;
+  for(const target of targets()){
+    if(target.recipe.kind==='cmake'||!existsSync(resolve(repository,target.directory)))continue;
+    const inputs=inspectInputs(target),listed=new Set(inputs.inputFiles),owner=resolve(repository,target.directory);
+    // A build spells an include directory relative to its own workspace.
+    const flags=inputs.compilerFlags.map(flag=>flag.startsWith('-I')&&!isAbsolute(flag.slice(2))?'-I'+resolve(owner,flag.slice(2)):flag);
+    const compiled=compiledInputs(inputs.translationUnits.map(unit=>resolve(owner,unit)),flags,repository)
+      .filter(file=>file.startsWith(common+sep));
+    assert.deepEqual(compiled.filter(file=>!listed.has(file)).map(file=>relative(repository,file)),[],
+      target.game+'/'+target.variant+' leaves compiled common headers out of its build identity');
+    inspected++;
+    compiledHeaders+=compiled.length;
+  }
+  assert.ok(inspected>0,'no source-built game is checked out');
+  assert.ok(compiledHeaders>0,'no compiled common header was followed');
+});
