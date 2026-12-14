@@ -157,8 +157,11 @@ void check_player_view(const std::filesystem::path &assets){
         }
     }
     check(coop_art::view_opacity(false,false,0,0)==51);
-    check(coop_art::view_opacity(false,false,60,0)>51);
+    check(coop_art::view_opacity(false,false,30,40)==51);
+    check(coop_art::view_opacity(false,false,60,0)==91);
+    check(coop_art::view_opacity(false,false,69,0)==129);
     check(coop_art::view_opacity(false,true,120,0)==80);
+    check(coop_art::view_opacity(true,true,0,0)==80);
     check(draw()==shared);
 
     // When bodies overlap, whichever seat is local keeps its original colors.
