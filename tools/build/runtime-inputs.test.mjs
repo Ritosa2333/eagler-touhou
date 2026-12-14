@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
+import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {embeddedInputs} from './runtime-inputs.mjs';
+import {addCompiledInputs, compiledInputs, embeddedInputs} from './runtime-inputs.mjs';
 import {WEB_TOUCH_FONT_ASSETS, WEB_TOUCH_FONT_DIR} from '../../common/tools/web-touch.mjs';
 
 test('the journal cache follows its private Web implementation independently of the peer bridge',()=>{
@@ -77,3 +78,73 @@ test('web touch builds track all six JP/SC touch font assets and licenses',()=>{
     }
   }
 });
+
+test('compiled inputs follow the Web configuration and keep undecided branches',()=>{
+  const repository=mkdtempSync(resolve(tmpdir(),'eagler-inputs-'));
+  try {
+    const write=(name,text)=>{const file=resolve(repository,name);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,text);return file;};
+    const a=write('common/a.hpp','#include "b.hpp"\n#ifdef __EMSCRIPTEN__\n#include <eagler/web.hpp>\n#else\n#include "native.hpp"\n#endif\n');
+    write('common/b.hpp','#ifndef TOKEN\n#include "token.hpp"\n#endif\n#if defined(FEATURE) && !defined(__EMSCRIPTEN__)\n#include "never.hpp"\n#elif defined(FEATURE) && defined(__EMSCRIPTEN__)\n#include <eagler/web.hpp>\n#endif\n');
+    for(const name of ['common/token.hpp','common/native.hpp','common/never.hpp','include/eagler/web.hpp','common/optional.hpp'])write(name,'');
+    const unit=write('game/unit.cpp','#include "../common/a.hpp"\n#if UNKNOWN_BUILD\n#include "../common/optional.hpp"\n#endif\n');
+    const flags=['-I'+resolve(repository,'include'),'-DFEATURE=1'];
+    const web=['common/a.hpp','common/b.hpp','common/token.hpp','include/eagler/web.hpp'],withOptional=[...web.slice(0,2),'common/optional.hpp',...web.slice(2)];
+    const names=defines=>compiledInputs([unit],[...flags,...defines],repository).map(file=>relative(repository,file)).sort();
+    assert.deepEqual(names(['-DUNKNOWN_BUILD=0']),web);
+    assert.deepEqual(names(['-DUNKNOWN_BUILD=1']),withOptional);
+    // A macro the flags leave open keeps its branch; the other branches stay decided.
+    assert.deepEqual(names([]),withOptional);
+    const inventory=[a];
+    assert.equal(addCompiledInputs(inventory,[unit],[...flags,'-DUNKNOWN_BUILD=0'],repository),inventory);
+    assert.deepEqual(inventory.map(file=>relative(repository,file)),web);
+    assert.deepEqual(addCompiledInputs(inventory,[unit],[...flags,'-DUNKNOWN_BUILD=0'],repository),inventory);
+    // A file the build already follows per unit is left to it.
+    const shared=[a];
+    addCompiledInputs(shared,[unit],[...flags,'-DUNKNOWN_BUILD=0'],repository,[resolve(repository,'common/b.hpp')]);
+    assert.deepEqual(shared.map(file=>relative(repository,file)),web.filter(name=>name!=='common/b.hpp'));
+  } finally {rmSync(repository,{recursive:true,force:true});}
+});
+
+test('compiled inputs follow macro-spelled, forced and revoked includes',()=>{
+  const repository=mkdtempSync(resolve(tmpdir(),'eagler-inputs-')),outside=mkdtempSync(resolve(tmpdir(),'eagler-inputs-outside-'));
+  try {
+    const write=(base,name,text)=>{const file=resolve(base,name);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,text);return file;};
+    write(repository,'common/config.hpp','#define HEADER_DEFINED 1\n#define UNIT_HEADER "unit-side.hpp"\n#define OPTION_HEADER "option.hpp"\n#include OPTION_HEADER\n');
+    write(repository,'common/other.hpp','#define ANGLE_HEADER <eagler/guarded.hpp>\n');
+    write(repository,'common/revoke.hpp','#undef FEATURE\n#ifndef FEATURE\n#include "after-revoke.hpp"\n#endif\n');
+    for(const name of ['game/unit-side.hpp','include/eagler/guarded.hpp','include/eagler/from-build.hpp','common/option.hpp','common/never.hpp','common/windows-only.hpp','common/after-revoke.hpp','common/chain.hpp','common/native.hpp','include/eagler/Lower.hpp'])write(repository,name,'');
+    const forced=write(repository,'game/forced.hpp','#include "../common/forced-body.hpp"\n');
+    write(repository,'common/forced-body.hpp','');
+    write(outside,'outside.hpp','');
+    const unit=write(repository,'game/second.cpp',[
+      '#include "../common/config.hpp"',
+      '#include "../common/other.hpp"',
+      '#include UNIT_HEADER',
+      '#include ANGLE_HEADER',
+      '#include BUILD_HEADER',
+      '#ifdef _WIN32',
+      '#include "../common/windows-only.hpp"',
+      '#endif',
+      '#ifndef HEADER_DEFINED',
+      '#include "../common/never.hpp"',
+      '#endif',
+      '#include "../common/revoke.hpp"',
+      '#if MYSTERY',
+      '#include "../common/never.hpp"',
+      '#elif !defined(__EMSCRIPTEN__)',
+      '#include "../common/native.hpp"',
+      '#else',
+      '#include "../common/chain.hpp"',
+      '#endif',
+      '#include <eagler/lower.hpp>',
+      '#include <outside.hpp>'].join('\r\n')+'\r\n');
+    const flags=['-I'+resolve(repository,'include'),'-I'+outside,'-DFEATURE=1','-include',forced,'-DBUILD_HEADER=<eagler/from-build.hpp>'];
+    // A header's own #define and a compiler builtin decide nothing, so their branches
+    // stay; an #undef of a build macro withdraws its decision everywhere.
+    assert.deepEqual(compiledInputs([unit],flags,repository+sep).map(file=>relative(repository,file)).sort(),[
+      'common/after-revoke.hpp','common/chain.hpp','common/config.hpp','common/forced-body.hpp','common/never.hpp',
+      'common/option.hpp','common/other.hpp','common/revoke.hpp','common/windows-only.hpp','game/forced.hpp','game/unit-side.hpp',
+      'include/eagler/Lower.hpp','include/eagler/from-build.hpp','include/eagler/guarded.hpp']);
+  } finally {rmSync(repository,{recursive:true,force:true});rmSync(outside,{recursive:true,force:true});}
+});
+
