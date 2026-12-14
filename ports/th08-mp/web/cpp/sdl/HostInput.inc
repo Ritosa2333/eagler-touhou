@@ -12,7 +12,7 @@ void poll_input_events(){
 #endif
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND){
             SDL_ResetKeyboard();
             for(auto& key:keyboard_map)key.hosted=false;
             cancel_touch();
