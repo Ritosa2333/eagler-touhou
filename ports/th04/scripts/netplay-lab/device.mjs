@@ -57,7 +57,7 @@ const sound={measure:()=>audio?.measure()??-1,akyuAvailable:false};
 for(const key of ['bank','song','select','action','sound','focus'])sound[key]=(...args)=>audio?.[key](...args);
 async function start(config){
     network.configure(config);
-    if(!seat)audio=await createAudio();
+    if(!seat)audio=await createAudio({separateEffects:true});
     const options={netplayPlayerCount:3,netplayPlayer:seat,netplaySeed:17904,netplayDifficulty:1,
         netplayAdonisMode:0,netplayPredictionLimit:12,
         netplayLoadouts:[{character:0,shot:0},{character:1,shot:0},{character:0,shot:1}],

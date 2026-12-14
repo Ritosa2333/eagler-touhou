@@ -6,7 +6,7 @@ export function hasAkyu() {
         .then(response => response.ok && !response.headers.get('content-type')?.includes('text/html'))
         .catch(() => false);
 }
-export async function createAudio() {
+export async function createAudio({separateEffects=false}={}) {
     const context = new AudioContext({ latencyHint: 'interactive' });
     try {
         const [module,akyuAvailable] = await Promise.all([
@@ -17,33 +17,44 @@ export async function createAudio() {
             hasAkyu(), context.resume(),
             context.audioWorklet.addModule(new URL('./opna-worklet.mjs', import.meta.url))
         ]);
-        const node = new AudioWorkletNode(context, 'th04-opna', {
+        const processor = () => new AudioWorkletNode(context, 'th04-opna', {
             numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
             processorOptions: { module }
         });
+        // EFC normally borrows an FM voice. Rooms need a separate chip so
+        // playing or muting effects never changes the PMD voice registers.
+        const node = processor(), effects = separateEffects ? processor() : node;
         const analyser = context.createAnalyser();
+        analyser.connect(context.destination);
+        const musicOut = separateEffects ? context.createGain() : analyser;
+        const effectsOut = separateEffects ? context.createGain() : analyser;
+        if (separateEffects) {
+            musicOut.connect(analyser);
+            effectsOut.connect(analyser);
+        }
         let bar = -1, generation = 0;
-        await new Promise((resolve, reject) => {
-            node.onprocessorerror = () => {
-                bar = -1;
+        const connect = (chip,output) => new Promise((resolve, reject) => {
+            chip.onprocessorerror = () => {
+                if (chip === node) bar = -1;
                 const error = Error('TH04 OPNA processor stopped');
                 console.error(error);
                 reject(error);
             };
-            node.port.onmessage = ({ data }) => {
+            chip.port.onmessage = ({ data }) => {
                 if (data.ready) resolve();
                 else if (data.error) console.error(data.error);
-                else if (data.generation === generation) bar = data.bar;
+                else if (chip === node && data.generation === generation) bar = data.bar;
             };
-            node.connect(analyser).connect(context.destination);
+            chip.connect(output);
         });
+        await Promise.all([connect(node,musicOut), separateEffects && connect(effects,effectsOut)]);
         function transfer(bytes, bank) {
             if (!bank) { generation++; bar = 0; }
-            node.port.postMessage({ bytes, bank, generation }, [bytes.buffer]);
+            (bank ? effects : node).port.postMessage({ bytes, bank, generation }, [bytes.buffer]);
         }
         // Keep PMD running silently for staff-roll measure cues and the separate SE voices.
         const gain = context.createGain();
-        gain.connect(analyser);
+        gain.connect(musicOut);
         let musicGain=1, effectsGain=1, effectVolume=1;
         let album=0, recording=null, request=null, playing=false, volume=1;
         let decoded=null, offset=0, started=0;
@@ -95,6 +106,11 @@ export async function createAudio() {
         return {
             context, analyser, akyuAvailable,
             setAudioLevels(music,effects) {
+                if (separateEffects) {
+                    musicOut.gain.value=music;
+                    effectsOut.gain.value=effects;
+                    return;
+                }
                 musicGain=music; effectsGain=effects;
                 setGain();
                 node.port.postMessage({command:8,value:effectVolume*effectsGain,generation});
@@ -128,7 +144,8 @@ export async function createAudio() {
                     gain.gain.cancelAndHoldAtTime(context.currentTime);
                     gain.gain.linearRampToValueAtTime(0,context.currentTime+4.7/value);
                 }
-                node.port.postMessage({ command, value, generation });
+                const chip = command===7 || command===8 ? effects : node;
+                chip.port.postMessage({ command, value, generation });
             },
             sound(id) { this.action(7, id); },
             focus(active) {
@@ -138,6 +155,12 @@ export async function createAudio() {
                 stopRecording();
                 node.port.close();
                 node.disconnect();
+                if (separateEffects) {
+                    effects.port.close();
+                    effects.disconnect();
+                    musicOut.disconnect();
+                    effectsOut.disconnect();
+                }
                 analyser.disconnect();
                 return context.close();
             }
