@@ -320,6 +320,7 @@ void CChara::Step()
 		{
 			GetCharaBullet()->ClampLaserOnMiss();
 			m_nextLifeComeTimeLeft=40;
+			m_pStage->m_seats[m_seat].deathbombWait=0;
 			m_bMiss=false;
 			m_invulnerableTimeLeft=192;
 			m_cannotControlTimeLeft=72;
@@ -354,8 +355,19 @@ void CChara::Step()
 	m_optionX=m_curX-m_deltaX;
 	m_optionY=m_curY-m_deltaY;
 	m_optionValid=true;
-	if (CCommonFunctionInput::XKey(m_keys))
+	auto& seat=m_pStage->m_seats[m_seat];
+	// At 33 the eighth and last deathbomb input is due. Compare the
+	// sender's sample tick, even if their queue shrank during catch-up.
+	if (CCommonFunctionInput::XKey(m_keys) &&
+	    (m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge))
 		DropBomb();
+	if (m_nextLifeComeTimeLeft==33 && seat.deathbombWait<seat.inputAge &&
+	    m_pStage->Bombs(m_seat)>0 && !m_bBombDisabled && !m_pStage->Challenge() && !m_pStage->m_bInCharaBomb)
+	{
+		++seat.deathbombWait;
+		return;
+	}
+	seat.deathbombWait=0;
 	if (m_nextLifeComeTimeLeft!=0)
 	{
 		m_nextLifeComeTimeLeft--;

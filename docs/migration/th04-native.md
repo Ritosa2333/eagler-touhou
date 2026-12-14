@@ -23,6 +23,10 @@ node launcher/scripts/serve.mjs 18414
 
 三人联机压测在仓库根目录执行 `node ports/th02/tests/turn-udp-lab.mjs 140 6 30 th04 udp`，参数依次为附加 RTT（毫秒）、每段抖动幅度（毫秒）、采样秒数、作品和路径。路径支持 `direct`、`udp`、`tcp`、`tls`、`relay`。UDP 通过本机代理给公网 TURN 数据包添加延迟；直连、TURN/TCP 和 TURN/TLS 在数据通道发送前加延迟，浏览器 ICE RTT 不含这部分；WebSocket 中继在本机转发时加延迟。各端记录确认帧率、校验帧、帧间隔和 2P 按 Bomb 到库存变化的时间。
 
+联机决死按各席位采样时的游戏帧判定。中弹后仍有原版 8 帧可按 Bomb。若最后一帧输入还在队列中，暂缓该玩家的 Miss 结算，其他玩家和弹幕继续推进。每帧输入携带该席位的排队帧数，观战使用同一规则。Bomb 动画和消弹在输入确认后生效。
+
+在 `ports/th04` 运行 `python scripts/check-local-coop.py --deathbomb --players 3 2` 检查胡桃狙击的决死边界。三人压测前设置 `TH04_DEATHBOMB=1`，会在 2P 中弹后按 X，核对三端的生命、Bomb 和状态校验帧。
+
 ## 单机与同屏
 
 [th04-port](https://github.com/IxinorTyan/th04-port) 的源码基点为 `aef6a48124bef3ffb903df4dd9821af82ea2a7d2`。子树连接点 `b8ba944e651eb0cad5c65fcc33125fbbcbba61af` 在 `ports/th04/native` 保留原始目录树。后续迁至 `ports/th04`，替换旧 PC-98 模拟器。来源见 [source-import.json](../../ports/th04/source-import.json)。

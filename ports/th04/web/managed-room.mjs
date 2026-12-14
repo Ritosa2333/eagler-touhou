@@ -1,11 +1,13 @@
 import {createManagedTransport} from './managed-transport.mjs';
-import {ConfirmedRoomClock,createConfirmedPeerRun,validCoopInput} from './native-coop-peers.mjs';
+import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
 const roles=['host','guest','guest2'],tickMs=1000/56;
 const keys=[38,40,37,39,88,90,160,27,13];
+// Bits 11..15 carry the distance from the sender's next playable tick.
+const validInput=v=>Number.isInteger(v)&&v>=0&&v<65536&&!(v&0x300);
 export function tick(m,masks,render=true){
     keys.forEach((code,i)=>m._th05_key(code,(masks[0]>>i)&1));
     m._th04_local_input(masks[1],masks[2]);
@@ -16,6 +18,7 @@ export function tick(m,masks,render=true){
 }
 function roomTick(m,row,render=true){
     const host=row[0];
+    m._th04_input_age(row[0]>>11,row[1]>>11,row[2]>>11);
     tick(m,[(host&127)|((host&1024)>>3)|((host&128)<<1),row[1]&127,row[2]&127],render);
 }
 function rulesFor(o){
@@ -27,12 +30,12 @@ function rulesFor(o){
 }
 function validateHeader(h){
     const r=h.rules;
-    if(h.game!=='04'||h.version!==1||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
+    if(h.game!=='04'||h.version!==2||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
        !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,255,255,1,0xffffffff,3,3,3][i]))
         throw Error('TH04 房间规则无效');
 }
 function validateRow(row,h){
-    if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validCoopInput(v)||(i>=h.players&&v)))throw Error('TH04 输入无效');
+    if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validInput(v)||(i>=h.players&&v)))throw Error('TH04 输入无效');
 }
 function start(m,rules,seat){
     const [count,difficulty,spares,bombs,challenge,seed,...styles]=rules;
@@ -43,19 +46,20 @@ function start(m,rules,seat){
 }
 export function joinRoom({m,options,input,emit,fail,exit}){
     const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
-    const header={game:'04',players:count,version:1,spectatorInputOnly:true,tickMs,rules};
+    const header={game:'04',players:count,version:2,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
     const delay=3,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
-    const identity=['th04/1',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
+    const identity=['th04/2',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
     let checkedFrame=0,ended=false;
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
     const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
-        sample(){const mask=input.sample();return (mask&127)|((mask&128)<<3)|((mask&256)>>1);},
+        validateInput:validInput,
+        sample(age){const mask=input.sample();return (age<<11)|(mask&127)|((mask&128)<<3)|((mask&256)>>1);},
         world:{
             step(frame,row,speculative,render){
                 roomTick(m,row,render);
@@ -69,6 +73,8 @@ export function joinRoom({m,options,input,emit,fail,exit}){
     const inputDelay=()=>delay+peer.captured-peer.frame;
     status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,checkedFrame,waits:clock.waits,catchups:clock.catchups,
         playoutLead:clock.playoutLead,inputDelay:inputDelay(),
+        death:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,5)),
+        lives:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,6)),
         stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});
     peer.start();
     return {

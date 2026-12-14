@@ -162,6 +162,7 @@ protected:
 		int lives = 0;
 		int bombs=0, overflow=0;
 		int misses=0;
+		int inputAge=0, deathbombWait=0;
 		bool halfPower=false;
 		unsigned short previousKeys=0;
 		struct Rescue { int presses=0, age=0, target=-1; } rescue;
@@ -181,6 +182,7 @@ public:
 	float SeatOpacity(int seat,bool ghost=false) const;
 	void DrawSeats();
 	inline static unsigned short localInput[3]{};
+	void SetInputAge(int seat,int frames) { m_seats[seat].inputAge=frames; }
 	int PlayerCount() const { return m_playerCount; }
 	CChara *Player(int i) const { return m_seats[i].player; }
 	int PlayerDamage(int i) const { return m_seats[i].damage; }

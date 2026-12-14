@@ -18,9 +18,21 @@ def measure(frames):
             record();
         }""")
     frames[1].focus('canvas')
+    if os.getenv('TH04_DEATHBOMB'):
+        frames[1].wait_for_function("""()=>{const v=window.__th04PeerTransport.timing().death[1];
+            return v>=36&&v<=39}""",timeout=60000)
+        before=frames[1].evaluate("window.__th04PeerTransport.timing()")
+        print('impact',before,flush=True)
     frames[1].page.evaluate("window.addEventListener('keydown',()=>window.pressed=performance.timeOrigin+performance.now(),{capture:true,once:true})")
     pressed=frames[1].page.evaluate('performance.timeOrigin+performance.now()')
     frames[1].page.keyboard.press('x',delay=110)
+    if os.getenv('TH04_DEATHBOMB'):
+        for f in frames:
+            f.wait_for_function("frame=>window.__th04PeerTransport.timing().checkedFrame>frame+60",arg=before['frame'])
+            after=f.evaluate("window.__th04PeerTransport.timing()")
+            print('deathbomb',after,flush=True)
+            assert after['lives'][1]==before['lives'][1] and after['bombs'][1]==before['bombs'][1]-1
+            assert after['death'][1]==0
     for k in range(seconds):
         frames[0].page.keyboard.press('ArrowLeft' if k%2 else 'ArrowRight',delay=150)
         frames[0].page.wait_for_timeout(850)

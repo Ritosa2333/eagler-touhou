@@ -11,6 +11,7 @@ args.add_argument('--players', nargs='+', type=int, default=[3, 2, 1])
 args.add_argument('--elimination', action='store_true')
 args.add_argument('--transfer', action='store_true')
 args.add_argument('--kurumi', action='store_true')
+args.add_argument('--deathbomb', action='store_true')
 args.add_argument('--mixed', action='store_true')
 opt = args.parse_args()
 
@@ -52,6 +53,37 @@ def check(browser, count):
             views.append(view.tobytes())
         assert len(set(views)) == count, label
 
+    if opt.deathbomb:
+        cases=page.evaluate("""count=>{
+            const m=th04.m, read=m._th04_local_state, cases=[];
+            for(let seat=0;seat<count;++seat)for(const [age,press] of [[0,8],[0,9],[3,8],[9,8],[9,9],[9,10]]){
+                m._th05_clear();
+                if(!m._th04_launch_practice(1,0,0,2,0))throw Error('Practice launch');
+                let hit,stock;
+                for(let t=0;t<300;t++){
+                    const elapsed=t-hit;
+                    // The last case skips the final input tick during catch-up.
+                    const lag=press===10&&elapsed>=age+7?age-2:age;
+                    const x=elapsed===press-1+lag;
+                    m._th04_input_age(lag,lag,lag);
+                    m._th05_key(88,+(seat===0&&x));
+                    m._th04_local_input(seat===1&&x?16:0,seat===2&&x?16:0);
+                    if(!m._th05_tick(0))throw Error('Impact tick');
+                    if(hit===undefined&&read(seat,5)===39){
+                        hit=t;stock=[read(seat,6),read(seat,3)];
+                    }
+                    if(elapsed===55)break;
+                }
+                if(!stock)throw Error('No collision');
+                cases.push({seat,age,press,lost:stock[0]-read(seat,6),spent:stock[1]-read(seat,3)});
+            }
+            return cases;
+        }""",count)
+        for c in cases:
+            assert c['lost']==int(c['press']>8) and c['spent']==int(c['press']==8),c
+        print(count,'players:',len(cases),'deathbomb boundaries passed')
+        page.close()
+        return
     if opt.kurumi:
         page.set_viewport_size({'width':640*count, 'height':480})
         result = page.evaluate('''()=>{

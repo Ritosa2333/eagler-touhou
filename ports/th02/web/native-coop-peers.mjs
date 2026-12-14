@@ -15,7 +15,7 @@ const maxPlayoutLead = 12;
 const captureReserve = maxPlayoutLead + 2;
 const stablePlayoutFrames = 120;
 
-export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,checkpoint=()=>{},confirmed=()=>{}}){
+export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,validateInput=validCoopInput,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
     const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback?.limit??0]);
     const rows = Array.from({length:count},()=>new Map(Array.from({length:delay},(_,i)=>[i,0])));
@@ -41,7 +41,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         catch(error) {close();fail(error);}
     };
     function insert(owner,at,mask){
-        if(!integer(at,Math.max(settled,delay),frame+maxAhead) || !validCoopInput(mask))
+        if(!integer(at,Math.max(settled,delay),frame+maxAhead) || !validateInput(mask))
             throw Error('TH02 input stream is out of sequence');
         const old=rows[owner].get(at);
         if(old!==undefined&&old!==mask)throw Error('Conflicting TH02 seat input');
@@ -132,7 +132,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         capture:guard(()=>{
             if(!ready()||finished)return false;
             if(core ? nextCapture!==frame||frame-settled>=rollback.limit : nextCapture>frame+delay+captureReserve)return false;
-            const future=nextCapture++,mask=sample();
+            const future=nextCapture++,mask=sample(future-frame);
             insert(seat,future,mask);
             broadcast({type:'input',frame:future,mask});
             return true;

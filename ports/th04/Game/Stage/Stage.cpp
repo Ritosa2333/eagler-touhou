@@ -1358,6 +1358,7 @@ unsigned CStage::CoopHash() const
 		add(p->Style()); point(p->m_curX,p->m_curY); add(p->GetPower());
 		add(i?seat.lives:m_nCurLife); add(i?seat.bombs:m_nCurBomb);
 		add(p->m_bMiss); add(p->m_invulnerableTimeLeft); add(p->m_nextLifeComeTimeLeft);
+		add(seat.deathbombWait);
 		add(seat.rescue.presses); add(seat.misses); add(seat.damage);
 	}
 	for (const auto& e:m_pEnemy->m_enemy) {

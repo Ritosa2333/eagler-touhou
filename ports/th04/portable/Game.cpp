@@ -140,6 +140,13 @@ EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
 	web::graphics::Present();
 	return 1;
 }
+EMSCRIPTEN_KEEPALIVE void th04_input_age(int first,int second,int third) {
+	if (game->m_curSchemeID!=4) return;
+	auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);
+	stage->SetInputAge(0,first);
+	stage->SetInputAge(1,second);
+	stage->SetInputAge(2,third);
+}
 EMSCRIPTEN_KEEPALIVE void th04_local_input(int second, int third) {
 	th5w::CStage::localInput[1]=second;
 	th5w::CStage::localInput[2]=third;
