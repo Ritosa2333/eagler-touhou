@@ -451,8 +451,10 @@ void poll_events(){
   if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifndef __EMSCRIPTEN__
-  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
-  eagler::input::Keyboard().Handle(event);
+  if(!eagler::input::IsGameWindowEvent(event))continue;
+  const bool consumed=desktop::event(event);
+  eagler::input::Keyboard().Handle(event,consumed);
+  if(consumed)continue;
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH

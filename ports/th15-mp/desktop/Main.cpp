@@ -2,6 +2,7 @@
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/SdlReadFile.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
+#include <eagler/presentation/SdlDesktopWindow.hpp>
 #include "Host.hpp"
 #include "../web/cpp/multiplayer/SessionSetup.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
@@ -327,6 +328,7 @@ int run(const Options& options){
 
 namespace th15::desktop {
 bool event(const SDL_Event& event){
+    if(eagler::presentation::HandleFullscreenShortcut(event))return true;
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED){
         quitting=true;
         return true;

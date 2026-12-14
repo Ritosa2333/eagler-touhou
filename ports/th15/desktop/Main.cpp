@@ -1,5 +1,8 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
+#ifndef __ANDROID__
+#include <eagler/presentation/SdlDesktopWindow.hpp>
+#endif
 #include "Host.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
@@ -296,6 +299,9 @@ int run(const Options& options) {
 
 namespace th15::desktop {
 bool event(const SDL_Event& event) {
+#ifndef __ANDROID__
+    if (eagler::presentation::HandleFullscreenShortcut(event)) return true;
+#endif
     if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || event.type == SDL_EVENT_QUIT) {
         quitting = true;
         return true;

@@ -83,6 +83,17 @@ int main() {
 
     SDL_Event event{};
     event.type = SDL_EVENT_KEY_DOWN;
+    event.key.scancode = SDL_SCANCODE_RETURN;
+    keys[SDL_SCANCODE_RETURN] = true;
+    keyboard.Handle(event, true);
+    assert(!keyboard.Sample(keys)[SDL_SCANCODE_RETURN]);
+    assert(!keyboard.Sample(keys, true)[SDL_SCANCODE_RETURN]);
+    event.type = SDL_EVENT_KEY_UP;
+    keyboard.Handle(event);
+    keys[SDL_SCANCODE_RETURN] = false;
+    event.type = SDL_EVENT_KEY_DOWN;
+    keyboard.Handle(event);
+    assert(keyboard.Sample(keys)[SDL_SCANCODE_RETURN]);
     event.key.scancode = SDL_SCANCODE_J;
     keyboard.Handle(event);
     assert(!keyboard.Sample(keys,true)[SDL_SCANCODE_Z]);
