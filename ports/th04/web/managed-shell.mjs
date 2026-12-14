@@ -149,7 +149,7 @@ async function command(msg){
                 await preview();emit({event:'first-frame',launchSerial:serial});return;
             }
             if(m)stop();
-            audio=await createAudio();
+            audio=await createAudio({separateEffects:mp});
             audio.setAudioLevels(...levels);
             await prepare();
             active=true;

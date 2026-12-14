@@ -127,11 +127,27 @@ with sync_playwright() as pw:
         p.add_init_script("""addEventListener('message',e=>{if(e.data?.spectatorPlayback)window.playback=e.data.spectatorPlayback})""")
         if os.getenv('TH04_AUDIO'):
             p.add_init_script("""if(window!==parent){
-                const post=MessagePort.prototype.postMessage;
-                window.gains={};
-                MessagePort.prototype.postMessage=function(data,...args){
-                    if(data?.command===5||data?.command===8)gains[data.command]=data.value;
-                    return post.call(this,data,...args);
+                const connect=AudioWorkletNode.prototype.connect;
+                window.channels=[];
+                AudioWorkletNode.prototype.connect=function(output,...args){
+                    const meter=this.context.createAnalyser();
+                    output.connect(meter);
+                    channels.push({node:this,output,meter});
+                    return connect.call(this,output,...args);
+                };
+                window.levels=()=>channels.map(c=>c.output.gain.value);
+                window.peaks=async()=>{
+                    const peak=[0,0],samples=new Float32Array(2048);
+                    // Trigger the same EFC voice in each mix, even between enemy waves.
+                    channels[1].node.port.postMessage({command:7,value:1,generation:0});
+                    for(let i=0;i<15;i++){
+                        await new Promise(r=>setTimeout(r,16));
+                        channels.forEach(({meter},n)=>{
+                            meter.getFloatTimeDomainData(samples);
+                            for(const s of samples)peak[n]=Math.max(peak[n],Math.abs(s));
+                        });
+                    }
+                    return peak;
                 };
             }""")
         p.goto(url)
@@ -190,7 +206,13 @@ with sync_playwright() as pw:
             sliders=guest.locator('.game-settings-popover .game-audio-control [role=slider]')
             for channel,key,music,effects in [(0,'Home',0,1),(1,'Home',0,0),(0,'End',1,0),(1,'End',1,1)]:
                 sliders.nth(channel).press(key)
-                frame.wait_for_function("([m,s])=>gains[5]===m&&gains[8]===s",arg=[music,effects])
+                frame.wait_for_function("([m,s])=>levels()[0]===m&&levels()[1]===s",arg=[music,effects])
+                guest.wait_for_timeout(120)
+                peaks=frame.evaluate("peaks()")
+                print("room audio",music,effects,peaks,flush=True)
+                assert [v>0.0001 for v in peaks]==[bool(music),bool(effects)],peaks
+                for other in (h,pages[2]):
+                    assert runtime(other).evaluate("levels()")==[1,1]
             guest.keyboard.press('Escape')
         if challenge:
             frame.focus('canvas')
