@@ -1,6 +1,6 @@
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,statSync} from 'node:fs';
@@ -62,7 +62,9 @@ const capturedInputs=new Map();
 function observed(path){const bytes=readFileSync(path),digest=createHash('sha256').update(bytes).digest('hex');if(capturedInputs.has(path)&&capturedInputs.get(path)!==digest)throw Error('Source changed during build; rebuild: '+path);capturedInputs.set(path,digest);return bytes;}
 common.push('-I'+resolve(netplayRoot,'include'));
 const flags=[...common,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),'-std=c++17','-fno-exceptions','-fno-rtti'],linkFlags=multiplayer?['-lwebsocket']:[];
-await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[...hudInputs,wasmExportHeader,compilerHeader,resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(resolve(netplayRoot,'include/eagler/input'),imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/numeric'),resolve(workspace,'portable/input'))],flags});
+const printedHeaders=[...hudInputs,wasmExportHeader,compilerHeader,resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(resolve(netplayRoot,'include/eagler/input'),imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/numeric'),resolve(workspace,'portable/input'))];
+addCompiledInputs(printedHeaders,[...sources.map(source=>resolve(root,source)),renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],flags,resolve(workspace,'../..'));
+await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:printedHeaders,flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayerFixtures?'multiplayer-fixtures':multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 if(multiplayer)hud.generate();
 const netplayHeaders=multiplayer?headers(resolve(netplayRoot,'include')):[];
