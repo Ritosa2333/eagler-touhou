@@ -395,7 +395,7 @@ public:
 	}
 
 protected:
-	int AdjustDamageFromChara(int origDmg, bool isBoss);
+	int BossDamage(int damage, int& fifths) const;
 	__forceinline float AdjustSpeedBasedOnPlayerPerformance(float origSpeed)
 	{
 		// TH04 bullet speed tuning (ReC98 th04/main/bullet/add.cpp): h + floor(h * playperf / 16), clamp [8, 128]

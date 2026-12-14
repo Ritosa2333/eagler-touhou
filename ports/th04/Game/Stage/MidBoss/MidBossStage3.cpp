@@ -155,7 +155,7 @@ int CMidBossStage3::Step()
 		}
 		const int damage = GetDamageAndPlaySoundWhenHit(24 * P, 24 * P, 4);
 		m_hit = damage != 0;
-		m_curHP -= damage;
+		m_curHP -= m_pStage->BossDamage(damage,m_damageFifths);
 		if (m_curHP <= 0) {
 			m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 			AddDefeatScoreAndPopupNumbers(20 - m_flights);

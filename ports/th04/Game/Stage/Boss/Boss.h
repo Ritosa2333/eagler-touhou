@@ -49,6 +49,7 @@ protected:
 	int m_backgroundPhase=0,m_backgroundFrame=0;
 	void SnapshotBackground() { m_backgroundPhase=m_curPhase; m_backgroundFrame=m_curPhaseFrame; }
 	int m_curHP;
+	int m_damageFifths=0;
 	int m_curPhaseEndHP;
 	int m_curImage;
 	float m_curX,m_curY;

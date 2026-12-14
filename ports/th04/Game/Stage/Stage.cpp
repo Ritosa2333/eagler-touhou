@@ -2314,11 +2314,16 @@ void CStage::DrawStatistics()
 	CPC98Font::DrawString(str,9,564,460,1,1,1);
 }
 
-int CStage::AdjustDamageFromChara(int origDmg, bool isBoss)
+int CStage::BossDamage(int damage, int& fifths) const
 {
-	// TH04 uses raw shot/bomb/laser damage without TH05 character/stage multipliers.
-	(void)isBoss;
-	return origDmg;
+	if (!damage || m_playerCount==1) return damage;
+	int living=0;
+	for (int i=0; i<m_playerCount; ++i) living+=Alive(i);
+	if (living<=1) return damage;
+	// Carry fractional HP on this target, including across deaths and rescues.
+	const int scaled=damage*(living==2 ? 3 : 2)+fifths;
+	fifths=scaled%5;
+	return scaled/5;
 }
 
 namespace {
@@ -2404,7 +2409,6 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
 	}
 	if (m_bInCharaBomb)
 		totalDmg+=m_bomber->GetBombDamage(ctrX,ctrY,halfWidth,halfHeight,isBoss);
-	totalDmg=AdjustDamageFromChara(totalDmg,isBoss);
 	if (practice::Enabled(practice::EnemyInvincible)) totalDmg=0;
 	AddScore(totalDmg);
 	return totalDmg;//*10;

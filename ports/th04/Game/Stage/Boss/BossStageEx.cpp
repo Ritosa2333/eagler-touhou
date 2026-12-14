@@ -712,6 +712,7 @@ void CBossStageEx::StepGengetsu()
 		// before calling mugetsu_186B9.
 		if (m_curPhaseFrame==0) m_bombGuard=0;
 		AdvanceDamage(); m_curHP=GengetsuHP;
+		m_damageFifths=0;
 		if (m_curPhaseFrame>128) {
 			m_curPhaseEndHP=14700;
 			++m_curPhase; m_curPhaseFrame=0;

@@ -157,7 +157,7 @@ void CMidBossStage1::Phase3()
 
 			m_phase3ShootAngle = (unsigned char)(m_phase3ShootAngle + 0x0C);
 		}
-		m_curHP -= dmg;
+		m_curHP -= m_pStage->BossDamage(dmg,m_damageFifths);
 		if (dmg != 0 && m_curHP > 0)
 			m_pStage->m_bPlaySound[4] = true;
 	}

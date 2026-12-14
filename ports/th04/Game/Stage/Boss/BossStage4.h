@@ -19,6 +19,7 @@ class CBossStage4 : public CBoss
 	struct Bit {
 		int hp = 0, pat = 0, angle = 0, spin = 0, radius = 0, outward = 0;
 		int killAge = -1;
+		int damageFifths = 0;
 		float x = 0, y = 0;
 		bool active = false, hit = false;
 	};

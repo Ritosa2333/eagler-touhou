@@ -83,8 +83,8 @@ int CBoss::GetDmgOnAndCrashChara()
 		m_bHitThisFrame=true;
 	else
 		m_bHitThisFrame=false;
-	m_curHP-=dmg;
-	m_HPLostThisFrame=dmg;
+	m_HPLostThisFrame=m_pStage->BossDamage(dmg,m_damageFifths);
+	m_curHP-=m_HPLostThisFrame;
 	if (m_curHP<=m_curPhaseEndHP)
 		return 1;
 

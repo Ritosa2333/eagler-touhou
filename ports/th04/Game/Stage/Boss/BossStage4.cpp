@@ -548,7 +548,8 @@ void CBossStage4::StepBits()
 		m_pStage->AddScore(hit);
 		const int damage = practice::Enabled(practice::EnemyInvincible) ? 0 : hit;
 		bit.hit = damage != 0;
-		if ((bit.hp -= damage) <= 0) {
+		bit.hp -= m_pStage->BossDamage(damage,bit.damageFifths);
+		if (bit.hp <= 0) {
 			bit.active = false;
 			bit.killAge = 0;
 			m_pStage->AddScore(5120);
@@ -922,7 +923,7 @@ void CBossStage4::StepMarisa()
 		m_acceptsDamage = true;
 		const int damage = Byte(GetDmgAndTestCrash(Sp(24), Sp(24), 4));
 		m_bHitThisFrame = damage != 0;
-		m_HPLostThisFrame = damage / (m_bitsAlive + 1);
+		m_HPLostThisFrame = m_pStage->BossDamage(damage / (m_bitsAlive + 1),m_damageFifths);
 		m_curHP -= m_HPLostThisFrame;
 		defeated = m_curHP <= m_curPhaseEndHP;
 	}

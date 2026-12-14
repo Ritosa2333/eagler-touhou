@@ -24,6 +24,7 @@ protected:
 	int m_curPhase;
 	int m_curPhaseFrame;
 	int m_curHP;
+	int m_damageFifths=0;
 	int m_curImage;
 	float m_curX,m_curY;
 	float m_lastX,m_lastY;

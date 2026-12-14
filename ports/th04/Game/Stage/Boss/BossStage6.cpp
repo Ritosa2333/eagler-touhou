@@ -487,7 +487,7 @@ void CBossStage6::StepCrosses()
 		cross.hit = damage != 0;
 		if (cross.hit) Sound(4);
 		if (cross.hp > 0) {
-			cross.hp -= damage;
+			cross.hp -= m_pStage->BossDamage(damage,cross.damageFifths);
 			if (cross.hp <= 0) {
 				Sound(3);
 				m_pStage->AddScore(3000);
@@ -687,7 +687,7 @@ void CBossStage6::Step()
 					m_cloneHit = damage != 0 && !practice::Enabled(practice::EnemyInvincible);
 					if (m_cloneHit) {
 						Sound(4);
-						m_curHP -= damage & 255;
+						m_curHP -= m_pStage->BossDamage(damage & 255,m_damageFifths);
 					}
 				}
 			} else ++m_curPhaseFrame;

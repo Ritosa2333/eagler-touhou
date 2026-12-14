@@ -12,6 +12,7 @@ class CBossStage6 : public CBoss
 		int deathCel = -1;
 		float x = 0, y = 0;
 		bool hit = false;
+		int damageFifths = 0;
 	};
 	struct SafetyCircle {
 		enum State { Free, Grow, Shrink } state = Free;

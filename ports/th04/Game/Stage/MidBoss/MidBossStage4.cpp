@@ -39,6 +39,7 @@ void CMidBossStage4::StartEncounter(bool second)
 	m_velX = Sp(m_second ? -4 : 4);
 	m_velY = Sp(2);
 	m_curHP = FullHP;
+	m_damageFifths = 0;
 	// ReC98 th04_main.asm:12426-12446 + hud/hp.cpp: rearming the 2nd encounter at frame 5600
 	// preserves residual TRAM HP bar if the 1st encounter escaped with HP remaining.
 	m_curImage = m_curPhase = m_curPhaseFrame = 0;
@@ -244,7 +245,7 @@ int CMidBossStage4::Step()
 		const bool escaped = m_curX <= 0 || m_curX >= Sp(384) || m_curY >= Sp(368);
 		const int damage = GetDamageAndPlaySoundWhenHit(Sp(24), Sp(24), 4);
 		m_hit = damage != 0;
-		m_curHP -= damage;
+		m_curHP -= m_pStage->BossDamage(damage,m_damageFifths);
 		if (m_curHP <= 0) Defeat();
 		else if (escaped) m_curPhase = 0xff;
 	}

@@ -161,7 +161,7 @@ int CMidBossStage2::Step()
 		}
 		const int damage = GetDamageAndPlaySoundWhenHit(24 * P, 24 * P, 10);
 		m_hit = damage != 0;
-		m_curHP -= damage;
+		m_curHP -= m_pStage->BossDamage(damage,m_damageFifths);
 		if (m_curHP <= 0) {
 			// ReC98 th04_main.asm:11797: defeat shakes; timed retreat does not.
 			m_pStage->StartPlayfieldShake(12);
