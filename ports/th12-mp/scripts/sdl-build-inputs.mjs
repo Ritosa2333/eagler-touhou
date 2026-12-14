@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {relative,resolve} from 'node:path';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const compiled=/\.(?:cpp|c|hpp|h|inc|cmake)$/;
+const compiled=/\.(?:cpp|c|hpp|h|inc|inl|cmake)$/
 function walk(directory,pattern=compiled){
   return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
     const path=resolve(directory,entry.name);
