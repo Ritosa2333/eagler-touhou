@@ -87,7 +87,8 @@ async function connectPair(harness, inputDelay = 0, adonisMode = 0, pending = fa
   globalThis.document = {hidden: false};
   const leftCore = harness.core(), rightCore = harness.core();
   if(pending)leftCore.pumpState=rightCore.pumpState=1;
-  const left = new SharedNetplay(leftCore, {onStatus() {}, onClose() {}, onResult() {},onTiming:v=>leftCore.calls.timing.push(v)});
+  leftCore.calls.status = [];
+  const left = new SharedNetplay(leftCore, {onStatus:text=>leftCore.calls.status.push(text), onClose() {}, onResult() {},onTiming:v=>leftCore.calls.timing.push(v)});
   const right = new SharedNetplay(rightCore, {onStatus() {}, onClose() {}, onResult() {},onTiming:v=>rightCore.calls.timing.push(v)});
   const options = (side, inputDelay = 0) => ({
     netplayUrl: `wss://example.test/netplay?room=th09mp-1234&run=1&player=${side}`,
@@ -457,7 +458,7 @@ test('TH09 rollback preserves the room manual delay at the native boundary', asy
   } finally { box.restore(); }
 });
 
-test('Adonis mode and all nine delay frames reach the native session without JS prediction', async () => {
+test('connection status names the effective timing mode and preserves the native delay', async () => {
   for (const mode of [1, 2]) {
     const box = harness();
     try {
@@ -469,6 +470,8 @@ test('Adonis mode and all nine delay frames reach the native session without JS 
       assert.equal(rightCore.calls.begin[0][8],9);
       assert.deepEqual(leftCore.calls.receive,[]);
       assert.equal(globalThis.__eaglerNetplayAdonisMode,effectiveMode);
+      assert.ok(leftCore.calls.status.some(text => text.includes(effectiveMode === 1
+        ? '对手已连接 · 纯延迟（无回滚）' : '对手已连接 · 回滚')));
       left.close();right.close();
     } finally { box.restore(); }
   }

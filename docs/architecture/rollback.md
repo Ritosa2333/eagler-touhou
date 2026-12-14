@@ -2,7 +2,7 @@
 
 回滚通过输入历史和状态日志恢复游戏世界，再按帧确认顺序提交音频、存档、Replay 与观战输出。维护多人帧循环时，按下方分工接入公共核心与各作状态。
 
-配套阅读：[联机输入时序与 Adonis](netplay.md)；[适配总览](../adaptation/README.md)。旧回滚手册保留为基线 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的历史材料：[回滚 Playbook](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback.md)。实验记录列出了当时的构建、输入和设备条件。
+配套阅读：[联机输入时序与延迟校准](netplay.md)；[适配总览](../adaptation/README.md)。旧回滚手册保留为基线 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的历史材料：[回滚 Playbook](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback.md)。实验记录列出了当时的构建、输入和设备条件。
 
 ## 所有权边界
 
@@ -125,7 +125,7 @@ TH08 MP 的活动索引在 Item 更新后、Bullet/Laser 更新前重建，替�
 - `Application.cpp` 将恢复安排到绘制提交之后；`RecoverySchedule` 为回调分配 ticket 并绑定 loop epoch。暂停、停止或新一轮循环取消旧 ticket，避免过期异步回调操作新会话。
 - th09 收包入口可在两次 rAF 之间安排已有历史的纠正并刷新完整端点。重复唤醒合并为一个恢复任务，物理输入和新逻辑帧继续由到期的时钟驱动。
 - th09 宣言标志在人物、弹幕更新之后清除。恢复画面验证覆盖随后 8 帧的实际移动，并将全局宣言、场地时停和完整 canvas 对照分别统计，见本作 [宣言回归参数](../../ports/th09/docs/DEVELOPMENT.md)。
-- 真实采样沿 `RollbackSession::Capture()` 发生一次；历史 `Prepare/Complete` 和 `Restored()` 只消费缓存输入。`PacedElapsedMs()` 将 Adonis 建议应用到外层经过时间，而非改变固定逻辑 tick。
+- 真实采样沿 `RollbackSession::Capture()` 发生一次；历史 `Prepare/Complete` 和 `Restored()` 只消费缓存输入。`PacedElapsedMs()` 根据校准结果调整外层经过时间，保持固定逻辑 tick。
 - 确认输出环的退休点独立于“待纠正帧”。按最旧未提交输出保留空间，恢复工作跨显示回调时，已经确认的音频/Replay/观战帧仍可顺序排空。
 
 输入恢复记录：[TH09 输入调度与 Present 后恢复](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback.md#th09-input-scheduling-and-post-present-recovery-2026-10-16)。

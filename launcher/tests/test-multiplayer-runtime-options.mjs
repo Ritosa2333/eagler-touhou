@@ -126,9 +126,9 @@ for(const product of ['th08mp','th10mp']) {
   assert.equal('netplayPredictionReserve' in options,false);
   assert.equal(buildMultiplayerRuntimeOptions({...stable,adonisMode:1},th06).netplayAdonisMode,1);
 }
-for(const adonisMode of [-1,3,1.5,NaN])assert.throws(()=>buildMultiplayerRuntimeOptions({...adonisBase,adonisMode},th06),/Adonis/);
-for(const inputDelay of [-1,10,1.5,NaN])assert.throws(()=>buildMultiplayerRuntimeOptions({...adonisBase,inputDelay},th06),/Adonis/);
-assert.throws(()=>buildMultiplayerRuntimeOptions({...base,adonisMode:1,inputDelay:3},th06),/不支持 Adonis/);
+for(const adonisMode of [-1,3,1.5,NaN])assert.throws(()=>buildMultiplayerRuntimeOptions({...adonisBase,adonisMode},th06),/不支持所选输入时序/);
+for(const inputDelay of [-1,10,1.5,NaN])assert.throws(()=>buildMultiplayerRuntimeOptions({...adonisBase,inputDelay},th06),/输入延迟必须为 0–9 帧/);
+assert.throws(()=>buildMultiplayerRuntimeOptions({...base,adonisMode:1,inputDelay:3},th06),/不支持所选输入时序/);
 
 for (const spectator of [false,true]) {
   const value = buildMultiplayerRuntimeOptions({...base, url:base.url.replace('th06mp','th09mp'), spectator, spectatorId:spectator?'viewer123456':'', difficulty:1}, th06);
