@@ -26,6 +26,7 @@ void FramebufferEffect(const std::function<void()>& draw);
 void BeginTerrain();
 void EndTerrain(int left,int bottom,Offset scroll);
 void ScrollingSprite(int rows,GLuint lower=0);
+void PelletShadow(const float* rgb);
 bool MotionPhase(int phase, bool redraw);
 bool ReplayView();
 void Forget(const void* slot);

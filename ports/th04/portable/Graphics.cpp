@@ -28,6 +28,7 @@ struct DesktopGl {
  PFNGLUSEPROGRAMPROC UseProgram=nullptr;
  PFNGLUNIFORMMATRIX4FVPROC UniformMatrix4fv=nullptr;
  PFNGLUNIFORM1IPROC Uniform1i=nullptr;
+ PFNGLUNIFORM4FVPROC Uniform4fv=nullptr;
  PFNGLGENBUFFERSPROC GenBuffers=nullptr;
  PFNGLBINDBUFFERPROC BindBuffer=nullptr;
  PFNGLBUFFERDATAPROC BufferData=nullptr;
@@ -68,6 +69,7 @@ struct DesktopGl {
   load(UseProgram,"glUseProgram");
   load(UniformMatrix4fv,"glUniformMatrix4fv");
   load(Uniform1i,"glUniform1i");
+  load(Uniform4fv,"glUniform4fv");
   load(GenBuffers,"glGenBuffers");
   load(BindBuffer,"glBindBuffer");
   load(BufferData,"glBufferData");
@@ -103,6 +105,7 @@ DesktopGl dgl;
 #define glUseProgram dgl.UseProgram
 #define glUniformMatrix4fv dgl.UniformMatrix4fv
 #define glUniform1i dgl.Uniform1i
+#define glUniform4fv dgl.Uniform4fv
 #define glGenBuffers dgl.GenBuffers
 #define glBindBuffer dgl.BindBuffer
 #define glBufferData dgl.BufferData
@@ -135,6 +138,7 @@ struct VertexData{float x,y,z,w,u,v,r,g,b,a;
 struct Texture{int width=0,height=0;std::vector<unsigned char> rgba;GLuint atlas=0;int x=0,y=0;bool page=false;};
 static bool spriteAtlases=true;
 struct State{
+ std::array<float,4> pelletShadow{};
  int spriteRows=0;
  GLuint lower=0;
  bool textured=false,stipple=false,blend=false,depth=false,scissor=false;GLenum src=GL_ONE,dst=GL_ZERO,env=GL_MODULATE,polygon=GL_FILL;GLuint texture=0;std::array<GLboolean,4> mask{1,1,1,1};std::array<GLint,4> clip{0,0,640,480};};
@@ -144,7 +148,7 @@ static GLenum matrixMode=GL_MODELVIEW,primitive;static std::array<float,4> color
 static GLuint program=0,buffer=0,white=0,maskTexture=0;
 static GLuint gameFramebuffer=0,gameTexture=0,gameDepth=0;
 static GLuint terrainTexture=0;
-static GLint spriteRowsUniform;
+static GLint spriteRowsUniform,pelletShadowUniform;
 static bool drawingTerrain=false;
 static GLint terrainUniform,phaseUniform,transformUniform,textureUniform,stippleUniform,envUniform,maskUniform,whiteMaskUniform;
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
@@ -220,6 +224,7 @@ bool Initialize(){
  attribute vec2 texcoord;
  uniform mat4 transform;
  uniform int phase;
+ uniform vec4 pelletShadow;
  uniform int spriteRows;
  uniform bool terrainLayer;
  varying vec2 uv;
@@ -228,7 +233,7 @@ bool Initialize(){
     gl_Position=transform*position;
     vec2 shift=mix(motion.xy,motion.zw,float(phase)/256.);
     // Move sprites and their hit markers as a unit on the game pixel grid.
-    if(!terrainLayer && spriteRows==0) shift=floor(shift+.5);
+    if(!terrainLayer && spriteRows==0 && pelletShadow.a==0.) shift=floor(shift+.5);
     gl_Position.xy+=shift*vec2(1./320.,-1./240.);
     uv=texcoord; tint=color;
  })";
@@ -240,6 +245,7 @@ bool Initialize(){
 #endif
  R"(
  uniform sampler2D image, maskImage;
+ uniform vec4 pelletShadow;
  uniform int spriteRows;
  uniform bool useStipple, replaceTexture, whiteMask;
  uniform bool terrainLayer;
@@ -279,6 +285,15 @@ bool Initialize(){
  }
  void main(){
     if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
+    if(pelletShadow.a>0.){
+       // TH02's radial coverage preserves the area of the 52-pixel pellet.
+       // Only the shading comes from TH04's original 8x8 shadow mask.
+       vec2 d=(uv-.5)*8.;
+       float coverage=smoothstep(-9.,9.,52./3.14159265-dot(d,d));
+       float shade=texture2D(image,uv).a;
+       gl_FragColor=vec4(mix(tint.rgb,pelletShadow.rgb,shade),coverage*tint.a);
+       return;
+    }
     vec4 pixel=terrainLayer ? terrain(uv,1./400.) : (spriteRows!=0 ? scrollingSprite() : texture2D(image,uv));
     gl_FragColor=whiteMask?vec4(tint.rgb,pixel.a):(replaceTexture?pixel:pixel*tint);
  })";
@@ -290,6 +305,7 @@ bool Initialize(){
  return false;}
  terrainUniform=glGetUniformLocation(program,"terrainLayer");
  spriteRowsUniform=glGetUniformLocation(program,"spriteRows");
+ pelletShadowUniform=glGetUniformLocation(program,"pelletShadow");
  phaseUniform=glGetUniformLocation(program,"phase");
  maskUniform=glGetUniformLocation(program,"maskImage");transformUniform=glGetUniformLocation(program,"transform");textureUniform=glGetUniformLocation(program,"image");stippleUniform=glGetUniformLocation(program,"useStipple");envUniform=glGetUniformLocation(program,"replaceTexture");whiteMaskUniform=glGetUniformLocation(program,"whiteMask");
  glGenBuffers(1,&buffer);glGenTextures(1,&white);glBindTexture(GL_TEXTURE_2D,white);const unsigned char pixel[]={255,255,255,255};glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,pixel);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -319,6 +335,11 @@ void Present(){
 #endif
  Disable(GL_BLEND);Disable(GL_SCISSOR_TEST);Disable(GL_DEPTH_TEST);Disable(GL_POLYGON_STIPPLE);Enable(GL_TEXTURE_2D);BindTexture(GL_TEXTURE_2D,gameTexture);TexEnv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);PolygonMode(GL_FRONT_AND_BACK,GL_FILL);ColorMask(1,1,1,1);MatrixMode(GL_PROJECTION);Identity();Ortho(0,640,0,480,-1,1);MatrixMode(GL_MODELVIEW);Identity();Color(1,1,1,1);Begin(GL_QUADS);TexCoord(0,0);Vertex(0,0);TexCoord(1,0);Vertex(640,0);TexCoord(1,1);Vertex(640,480);TexCoord(0,1);Vertex(0,480);End();Flush();projection=oldProjection;model=oldModel;matrixMode=oldMode;PopAttrib();
 }
+void PelletShadow(const float* rgb){
+ Flush();
+ if(rgb) state.pelletShadow={rgb[0],rgb[1],rgb[2],1};
+ else state.pelletShadow={};
+}
 void ScrollingSprite(int rows,GLuint lower){
  Flush();
  state.spriteRows=lower ? -rows : rows;
@@ -337,7 +358,13 @@ void End(){
  else triangles=vertices;
  if(mode==GL_LINE_LOOP){triangles.clear();for(size_t i=0;i<vertices.size();i++){triangles.push_back(vertices[i]);triangles.push_back(vertices[(i+1)%vertices.size()]);}mode=GL_LINES;}
  State drawState=state;const Texture* region=nullptr;int atlasSize=1;
- if(state.spriteRows){
+ if(state.pelletShadow[3]){
+    // Leave a pixel around the 8x8 mask for subpixel edge coverage.
+    for(auto& point:triangles){
+       const float x=point.u>0 ? 1.f : -1.f, y=point.v>0 ? 1.f : -1.f;
+       point.x+=x; point.y+=y; point.u+=x/8; point.v+=y/8;
+    }
+ }else if(state.spriteRows){
     // Include one transparent row on both edges for the filter footprint.
     const float h=float(std::abs(state.spriteRows));
     for(auto& point:triangles){
@@ -363,6 +390,7 @@ static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
  glUseProgram(program);
  glUniform1i(phaseUniform,phase);
  glUniform1i(spriteRowsUniform,batchState.spriteRows);
+ glUniform4fv(pelletShadowUniform,1,batchState.pelletShadow.data());
  glUniform1i(terrainUniform,batchState.textured && terrainTexture && batchState.texture==terrainTexture);
  for(int n=0;n<4;n++)glEnableVertexAttribArray(n);
  glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),nullptr);
