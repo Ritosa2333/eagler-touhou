@@ -142,8 +142,6 @@
 }
 @media(max-width:360px){.replay-transport-buttons .replay-restart{width:44px;flex:none;padding:10px}.replay-restart span{display:none}}
 @media(max-width:780px),(pointer:coarse){.replay-workspace :is(.replay-button,.ui-select-trigger),.replay-stage-list>button{min-height:44px}}
-/* Fullscreen targets the game viewport and carries its own exit control. */
-html:has(#player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen)){scrollbar-gutter:auto}
-#player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen){position:fixed;inset:0;flex:none;width:100vw;height:100dvh;min-height:0;max-width:none;max-height:none;aspect-ratio:auto;border:0;border-radius:0;background:#000;overflow:hidden}
+/* Fullscreen keeps its exit control inside the game viewport. */
 #player.replay-workspace #gameViewport:is(:fullscreen,:-webkit-full-screen) .replay-fullscreen-exit{position:absolute;z-index:5;display:inline-flex;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;background:#141417cc;color:#ededf0}
 }

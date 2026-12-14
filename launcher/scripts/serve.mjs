@@ -316,7 +316,8 @@ createServer(async (request, response) => {
       // immutable Runtime worker does, or iframe navigation is blocked.
       "Cross-Origin-Resource-Policy": "same-origin",
     };
-    if (contentType.startsWith("text/html")) {
+    // Dedicated/module workers also need COEP when their owner is isolated.
+    if (contentType.startsWith("text/html") || contentType.includes("javascript")) {
       commonHeaders["Cross-Origin-Embedder-Policy"] = "require-corp";
       commonHeaders["Cross-Origin-Opener-Policy"] = "same-origin";
     }

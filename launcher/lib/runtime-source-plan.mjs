@@ -1,23 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
-import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import { dirname, resolve } from "node:path";
 import { loadSourceLayout } from "./source-layout.mjs";
 import { launcherRoot } from "./workspace-layout.mjs";
 import { loadRuntimeBuildConfig, cmakeCacheArguments } from "./runtime-build-profiles.mjs";
-
-export function runtimeBuildInputKey(root, game, plan) {
-  if (!/^[a-z0-9]+$/.test(game) || !/^sha256-[a-f0-9]{64}$/.test(plan?.baseReleaseId??'')) throw Error('Invalid Runtime cache inputs');
-  const paths=['ports/'+game,'ports/'+game+'-mp','common','tools','launcher/lib','launcher/scripts','launcher/config',
-    'launcher/package.json','launcher/bun.lock','launcher/.bun-version','.gitmodules','.gitattributes','.github/workflows/launcher-deploy.yml'];
-  const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
-  if (plan.head!==git(['rev-parse','HEAD'])) throw Error('Runtime cache plan does not match the source revision');
-  if (git(['status','--porcelain','--',...paths])) throw Error('Runtime cache requires clean source inputs');
-  const sources=git(['ls-tree','-z','HEAD','--',...paths]);
-  const identity={schema:1,game,base:plan.baseReleaseId,recipe:plan.updates.find(update=>update.game===game)?.recipe??null,
-    node:process.version,sources};
-  return 'launcher-runtime-v1-'+game+'-'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
-}
 
 const compilerPath = sdk => ["install", "upstream"].map(part => resolve(sdk, part, "emscripten/emcc.py")).find(existsSync);
 function requireDirectoryInput(path, marker, label) {

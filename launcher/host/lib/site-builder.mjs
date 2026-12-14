@@ -310,7 +310,7 @@ async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
     await rm(output, { recursive: true, force: true });
     const supplied = resolve(layout.games[game], declaration.directory);
     const markers = await Promise.all(declaration.markerFiles.map(name => fileExists(resolve(supplied, name))));
-    if (markers.length > 0 && markers.every(Boolean)) {
+    if (game !== 'th075' && markers.length > 0 && markers.every(Boolean)) {
       await cp(supplied, output, { recursive: true });
       prepared[game] = output;
       continue;

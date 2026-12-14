@@ -42,7 +42,7 @@
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th125.jpg" width="40" alt="东方文花帖DS"> | **[th125] ダブルスポイラー v1.00a** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th128.jpg" width="40" alt="妖精大战争"> | **[th128] 妖精大戦争 v1.00a** | [momoiio224](https://github.com/momoiio224/th128)<br>![Done][done] | [momoiio224](https://github.com/momoiio224/th128)<br>![Done][done] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/296)<br>![In Progress][in-progress] | [momoiio224](https://github.com/Ritosa2333/eagler-touhou/pull/301)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th135.jpg" width="40" alt="东方心绮楼"> | **[th135] 東方心綺楼 v1.34b** | ![Unassigned][unassigned] | - | - | - |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th143.jpg" width="40" alt="弹幕天邪鬼"> | **[th143] 弾幕アマノジャク v1.00a** | - | - | - | - |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th143.jpg" width="40" alt="弹幕天邪鬼"> | **[th143] 弾幕アマノジャク v1.00a** | [Idle](../ports/th143/README.md)<br>![In Progress][in-progress] | [Idle](../ports/th143/ADAPTATION.md)<br>![In Progress][in-progress] | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th145.jpg" width="40" alt="东方深秘录"> | **[th145] 東方深秘録 v1.41** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th155.jpg" width="40" alt="东方凭依华"> | **[th155] 東方憑依華 v1.21b** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th165.jpg" width="40" alt="秘封噩梦日记"> | **[th165] 秘封ナイトメアダイアリー v1.00a** | ![Unassigned][unassigned] | - | - | - |
@@ -76,7 +76,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 阶段进度结合[产品发布配置](../common/contracts/product-catalog.mjs)、[逐作适配记录](../ports/README.md)和已留档的运行验收。增强和多人阶段的 Done 表示已接入默认发布配置且有相应运行证据，可选能力与长期回归仍见各作适配表。测试入口和独立实验按实际进展记录。Unassigned 指本表暂无已登记的负责人，短横线表示缺少阶段记录。人员按对应阶段的实际贡献列出，历史来源见[仓库迁移记录](migration/README.md)。
 
 - th128 已完成单机行为还原与移植。单机 Web 版已接入 Launcher，支持练习和原生录像。双人／三人合作版已合入主线，支持中途观战、录像保存与复演。[单机适配记录](../ports/th128/ADAPTATION.md) · [多人适配记录](../ports/th128-mp/ADAPTATION.md)
-- th143 的旧署名缺少可复核的项目记录。
+- th143 的当前实现与维护署名见[来源登记](migration/th143-eagler-20261206.json)和[适配表](../ports/th143/ADAPTATION.md)。
 - th16 的还原与 Web 单机移植已通过 [PR #299](https://github.com/Ritosa2333/eagler-touhou/pull/299) 合入主线。简体中文、英文、紫版 thprac、触控与录像已接入测试版。运行时仍需显式选入构建，详细验收见 [适配表](../ports/th16/ADAPTATION.md)。
 - th17 的[导入记录](../archive/th17-development-20261030/README.md)只有交付文件身份。SteinsGateON 的独立来源仓库尚未核实。
 - th19 的[原始交付](migration/th19-eagler-20261104.json)缺少提交历史。表中署名以[接入及后续提交](https://github.com/Ritosa2333/eagler-touhou/commits/main/ports/th19/)为依据，未覆盖初始快照的完整作者名单。
@@ -118,3 +118,12 @@ th11 的高刷与回滚验收见[高刷记录](../ports/th11/docs/records/2026-1
 [in-progress]: https://img.shields.io/badge/In%20Progress-f59e0b?style=flat-square
 [in-progress-detail]: https://img.shields.io/badge/In%20Progress%20%28Click%20for%20detail%29-f59e0b?style=flat-square
 [unassigned]: https://img.shields.io/badge/Unassigned-808080?style=flat-square
+
+## 维护者协作约定
+
+| 作品 | 维护者 | 协作者修改 |
+| --- | --- | --- |
+| th143 | [Idle233333](https://github.com/Idle233333) | 关闭；修改与优化由维护者处理，协作提交须先获得维护者同意。 |
+| th19 | [Idle233333](https://github.com/Idle233333) | 关闭；修改与优化由维护者处理，协作提交须先获得维护者同意。 |
+
+此表声明协作约定；仓库权限仍由仓库所有者管理。

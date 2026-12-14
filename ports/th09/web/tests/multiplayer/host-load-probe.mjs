@@ -119,7 +119,7 @@ export function startHostLoadProbe(options={}){
 $ErrorActionPreference='Stop'
 $parentId=__PARENT_PID__
 $limit=__ROW_LIMIT__
-$pattern='^(cl|clang(?:\+\+|-cl|-[0-9]+)?|gcc|g\+\+|cc|cc1(?:plus)?|ld(?:\.lld)?|lld(?:-link)?|link|wasm-(?:ld|opt)|ninja|make|mingw32-make|cmake|MSBuild|dotnet|csc|vbc|VBCSCompiler|sccache|ccache|node|python(?:[0-9.]+)?|rustc|cargo|javac|java|gradle|tsc|esbuild|swc)$'
+$pattern='^(cl|clang(?:\+\+|-cl|-[0-9]+)?|gcc|g\+\+|cc|cc1(?:plus)?|ld(?:\.lld)?|lld(?:-link)?|link|wasm-(?:ld|opt)|ninja|make|mingw32-make|cmake|MSBuild|dotnet|csc|vbc|VBCSCompiler|sccache|ccache|node|python(?:[0-9.]+)?|rustc|cargo|javac|java|gradle|tsc|esbuild|swc|chrome|msedge|dwm|MsMpEng)$'
 while(Get-Process -Id $parentId -ErrorAction SilentlyContinue){
  $began=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
  $watch=[System.Diagnostics.Stopwatch]::StartNew()

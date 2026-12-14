@@ -29,9 +29,9 @@ async function mount(element){const host=env.document.createElement('div');env.d
 const plan=(ready,downloadable=true)=>({dataReady:ready,required:[{id:'data',title:'游戏数据',ready,downloadable,bytes:100},{id:'/msgothic.ttc',title:'msgothic.ttc',ready,downloadable,shared:ready}],music:{id:'music',title:'音乐',ready,downloadable},languages:[]});
 function sessionFor(resources){return {metadata:{getSnapshot:()=>({phase:'ready'}),subscribe:()=>()=>{},initialize:async()=>{}},
  settings:{getSnapshot:()=>({gameId:'th07',language:'ja',context:{musicAvailability:{midiAvailable:false}}}),setMusic(){},setLanguage(){}},
- acquisition:{originalFileNames:()=>['th07.dat'],getOriginalMusicTask:()=>null,setResourceMode(){}},
+ acquisition:{originalFileNames:()=>['th07.dat'],getOriginalMusicTask:()=>null},
  installation:{plan:async()=>resources,importFiles:async()=>{}},downloads:{getSnapshot:()=>({active:null,pending:[]})},
- getRuntime:()=>null,completeInstallation:()=>false,enqueueInstallation:()=>true,feedback:{toast(){}}};}
+ getRuntime:()=>null,completeInstallation:()=>false,enqueueInstallation:()=>true,reportInstallationProgress(){},feedback:{toast(){}}};}
 
 for(const [ready,downloadable]of [[true,true],[false,true],[false,false]])test(`shared installer always offers the existing game acquisition link (${ready}/${downloadable})`,async()=>{
  const session=sessionFor(plan(ready,downloadable));await mount(el(api.GameInstallDialog,{session,job:{game:'th07',version:'original'},onClose(){}}));

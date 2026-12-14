@@ -65,7 +65,7 @@ export async function parseOriginalZip(input: Blob) {
 }
 
 async function extractInWorker(kind: 'rar' | 'zip' | '7z', input: RetailInput, limits: Record<string, number>,
-  password: string, signal?: AbortSignal): Promise<RetailInput[]> {
+  password: string, signal?: AbortSignal, onlyNames?: readonly string[]): Promise<RetailInput[]> {
   signal?.throwIfAborted();
   const outputDirectory = 'eagler-archive-' + crypto.randomUUID();
   const root = await navigator.storage?.getDirectory?.();
@@ -92,12 +92,13 @@ async function extractInWorker(kind: 'rar' | 'zip' | '7z', input: RetailInput, l
         else reject(Error(data.error || 'Unable to read the game archive'));
       };
       worker.onerror = event => {cleanup(); reject(Error(event.message || 'Unable to start the local archive extractor'));};
-      worker.postMessage({input, kind, limits, password, wasmUrl, outputDirectory: root ? outputDirectory : undefined});
+      worker.postMessage({input, kind, limits, password, wasmUrl, onlyNames, outputDirectory: root ? outputDirectory : undefined});
     });
   } finally {worker.terminate(); if (!completed) await dispose();}
 }
 
-export async function expandRetailInputs(inputs: readonly RetailInput[], limits: Record<string, number>, password: string, signal?: AbortSignal) {
+export async function expandRetailInputs(inputs: readonly RetailInput[], limits: Record<string, number>, password: string, signal?: AbortSignal,
+  onlyNames?: readonly string[]) {
   const files: RetailInput[] = [];
   const cleanup: (() => Promise<void>)[] = [];
   archiveCleanup.set(files, cleanup);
@@ -110,13 +111,14 @@ export async function expandRetailInputs(inputs: readonly RetailInput[], limits:
     for (const input of inputs) {
       signal?.throwIfAborted();
       const kind = input.webkitRelativePath ? null : await archiveType(input);
-      if (!kind) {files.push(input); continue;}
+      if (!kind) {if (!onlyNames) files.push(input); continue;}
       if (input.size > archiveLimit) throw Error('Game archive is too large');
       const entries = kind === 'zip' ? await parseOriginalZip(input) : null;
-      const selected = entries ? selectRetailArchiveEntries(entries.values(), archiveLimits, entry => ({path: entry.name, size: entry.uncompressedSize})) : null;
+      const selected = entries ? selectRetailArchiveEntries(entries.values(), archiveLimits,
+        entry => ({path: entry.name, size: entry.uncompressedSize}), onlyNames) : null;
       const largeEntry = selected?.some(({size}) => size > 64 * 1024 * 1024);
       if (!selected || largeEntry) {
-        const extracted = await extractInWorker(kind, input, archiveLimits, password, signal);
+        const extracted = await extractInWorker(kind, input, archiveLimits, password, signal, onlyNames);
         cleanup.push(() => releaseRetailInputs(extracted));
         files.push(...extracted);
         continue;

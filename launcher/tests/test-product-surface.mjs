@@ -58,7 +58,7 @@ test('every normal and multiplayer product preserves catalog identity and routin
     assert.equal(product.title, game.title);
     assert.equal(product.number, game.number);
     assert.equal(product.sourceRepository, game.support.sourceRepository);
-    assert.equal(product.artwork, game.cardArtwork ? 'assets/' + game.cardArtwork : null);
+    assert.equal(product.artwork, bookArtwork(product));
     assert.deepEqual(product.presentation, game.cardPresentation);
   }
 });

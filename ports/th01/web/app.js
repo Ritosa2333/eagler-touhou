@@ -3,6 +3,9 @@ import {loadMusicTrack} from './bgm-track.js';
 import {onBgmVersion} from './bgm-version.js';
 import {populateStages,stageLabel,stageSelection,applyStage} from './stage-select.js';
 import {musicRoomTracks} from './music-room.js';
+import {loadOpening,Opening} from './opening.js';
+import {PC98_FRAME,FADE_LEVELS,fadeStep,fadePixels} from './pc98-palette.mjs';
+import {TITLE_WINDOW_TICKS,drawTitleWindow,loadMiss,gameOverPose,drawGameOver} from './scene-transition.js';
 import {createRecorder} from './replay/recorder.js';
 import {NativeLocalSimulation,nativeLocalOpening,localExportFacade} from './replay/native-local-core.js';
 const $=id=>document.getElementById(id);
@@ -25,6 +28,8 @@ const tick=440/24830*1000;
 const keys=[['ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC'],['KeyA','KeyD','KeyJ','KeyK','KeyL'],['KeyF','KeyH','KeyT','KeyY','KeyU']];
 const held=new Set(),pressed=new Set(),touchOwners=new Map();
 let core,paused=false,last=0,accumulator=0,steps=0,logicMs=0,drawMs=0,draws=0,statsAt=performance.now(),lastDraw=-Infinity,needsDraw=true;
+let opening,openingShown=false,menuDelay=0,pauseRelease=0,pauseNextMenu=0;
+let scene,missArt,missLoading;
 let musicContext,musicBuffer,musicSource,musicGain,musicEnabled=false,musicWanted=true,musicRequest,musicLoop;
 let musicTrack=null;
 let scoreRevision=0,scoreSaveFailed=false,formalScores;
@@ -79,6 +84,8 @@ function saveScores(){
 const musicTracks=new Map();
 onBgmVersion(()=>{musicTracks.clear();stopMusicSource();musicTrack=null;if(core&&musicWanted)void startMusic();});
 function musicCue(){
+  if(opening?.phase(performance.now())==='logo')return 'silent';
+  if(scene?.kind==='start-out'||(solo&&[1,2,14].includes(core?.th_get(50,0))))return 'reimu';
   const cue=core?.th_get(79,0)??0;
   return cue===2?'silent':cue<2?musicRoomTracks[cue].key:musicRoomTracks[cue-3].key;
 }
@@ -117,13 +124,25 @@ function playEffects(){
 }
 const canvas=$('game'),context=canvas.getContext('2d',{alpha:false});
 let image,imageBuffer,imageOffset;
+let sceneImage;
 canvas.addEventListener('contextrestored',()=>{needsDraw=true;});
+canvas.addEventListener('pointerdown',event=>{if(opening){event.preventDefault();openingInput();}});
+function openingInput(){
+  if(!opening)return false;
+  if(opening.press(performance.now())){
+    const title=opening.titleImage();
+    opening=null;
+    beginScene('title-window',title);
+    present();
+  }
+  return true;
+}
 const phases=['等待开球','游戏中','关卡完成','全员阵亡'];
 const players=()=>solo?1:Number($('players').value)||2;
 
 let touchMenuBits=0;
 const horizontalTouch=mountHorizontalTouch($('game'),{
-  allowed:()=>started&&!configuring&&!document.hidden&&!$('solo-replay-dialog')?.open,
+  allowed:()=>started&&!configuring&&!opening&&!scene&&!document.hidden&&!$('solo-replay-dialog')?.open,
   gameplay:()=>!!core&&!core.th_get(50,0)&&core.th_get(0,0)<=1&&!core.th_get(117,0),
   menu:()=>!!core?.th_get(50,0),
   gesture:()=>{void unlockEffects();void startMusic();},
@@ -143,24 +162,44 @@ function previewBoss(stage=5,route=0){
   $('pause').textContent='暂停';release();accumulator=0;updatePhase();void startMusic();
 }
 function setPaused(value){
+  if(scene||pauseRelease)return;
   if(!value&&core?.th_get(50,0)&&core.th_get(50,0)!==3)return;
   if(value&&core&&!core.th_get(50,0))core.th_menu_open(3,$('compensation').checked?1:0);
-  if(!value&&core?.th_get(50,0)===3)core.th_menu_input(5);
+  if(!value&&core?.th_get(50,0)===3){menuInput(5);return;}
   paused=value;core?.th_set_pause_overlay(value?1:0);if(value)stopEffects();release();accumulator=0;$('pause').textContent=paused?'继续':'暂停';updatePhase();
 }
 function menuInput(key){
+  if(openingInput()||scene||pauseRelease||performance.now()<menuDelay)return;
+  const menuBefore=core.th_get(50,0);
+  if(solo&&menuBefore===1&&core.th_get(51,0)===0&&key===4){
+    beginScene('start-out',context.getImageData(0,0,640,400));
+    if(musicContext&&musicGain&&musicSource){
+      const now=musicContext.currentTime;
+      musicGain.gain.cancelScheduledValues(now);
+      musicGain.gain.setValueAtTime(musicGain.gain.value,now);
+      musicGain.gain.linearRampToValueAtTime(0,now+FADE_LEVELS*PC98_FRAME/1000);
+    }
+    if(musicContext&&musicWanted)warmMusic(musicRoomTracks[0].key);
+    return;
+  }
   const action=core.th_menu_input(key);
+  const menuAfter=core.th_get(50,0);
+  if(menuBefore===3&&(action===2||menuAfter===4)){
+    pauseRelease=performance.now()+20*PC98_FRAME;pauseNextMenu=menuAfter;
+    if(menuAfter===4)core.th_menu_open(0,$('compensation').checked?1:0);
+    release();accumulator=0;updatePhase();present();return;
+  }
+  if((menuBefore===2||menuBefore===8)&&menuAfter!==menuBefore)menuDelay=performance.now()+15*PC98_FRAME;
   saveScores();
-  if(action===1){
-    $('difficulty').value=String(core.th_get(52,0));$('players').value=String(core.th_get(53,0));$('orbs').value=String(core.th_get(54,0));
-    $('compensation').checked=!!core.th_get(55,0);$('god').checked=!!core.th_get(56,0);reset();
-  }else if(action===2)setPaused(false);
+  if(action===1)startNativeRun();
+  else if(action===2)setPaused(false);
   else if(action===3||action===4){paused=true;stopEffects();release();}
   updatePhase();present();
 }
 function updatePhase(){
   if(!core)return;
   const phase=core.th_get(0,0),stage=core.th_get(27,0),overlay=$('overlay');
+  if(opening||scene||pauseRelease){overlay.hidden=true;$('menuControls').hidden=true;return;}
   const menu=core.th_get(50,0);$('menuControls').hidden=!menu;
   if(solo&&!nativeReplayFinished&&(phase===3||stage===20&&(phase===2||menu>=10&&menu<=13)))finishSoloReplay(phase===3?'game-over':'clear');
   $('saveName').hidden=menu!==12;
@@ -186,8 +225,14 @@ function updatePhase(){
   $('phaseHint').textContent=paused?'点击继续或按 Esc 恢复':phase===0?`按 Z，或由任意玩家射击开球${core.th_get(81,0)?'；本 Boss 关暂用第一关占位':''}`:phase===2?`通关奖励 ${core.th_get(28,0)} 分。${core.th_get(60,0)>=0?'按 Enter 跳过结算动画，再按一次进入下一关':stage===20?'按 Enter 完成本路线':'按 Enter 进入下一关，保留残机和 Bomb'}`:'继续从当前关开始，恢复每人的残机与 Bomb';
   $('launch').hidden=false;$('launch').textContent=paused?'继续':phase===0?'开球':phase===2?(stage===5||stage===20?'继续':'下一关'):'全员续关';
 }
-function reset(){
+function startNativeRun(draw=true){
+  $('difficulty').value=String(core.th_get(52,0));$('players').value=String(core.th_get(53,0));$('orbs').value=String(core.th_get(54,0));
+  $('compensation').checked=!!core.th_get(55,0);$('god').checked=!!core.th_get(56,0);reset(draw);
+}
+function reset(draw=true){
   if(!core)return;
+  scene=null;
+  menuDelay=pauseRelease=pauseNextMenu=0;
   release();accumulator=0;last=0;
   core.th_init(players(),Number($('orbs').value),0x12345678,$('compensation').checked?1:0);
   core.th_set_difficulty(Number($('difficulty').value));
@@ -196,27 +241,82 @@ function reset(){
   soundCursor=0;stopEffects();
   $('touchSlot').value=String(Math.min(Number($('touchSlot').value),players()-1));
   for(const option of $('touchSlot').options)option.disabled=Number(option.value)>=players();
-  core.th_debug_invincible($('god').checked?1:0);setPaused(false);present();updatePhase();
+  core.th_debug_invincible($('god').checked?1:0);setPaused(false);if(draw)present();updatePhase();
 }
-function present(){
-  const start=performance.now();saveScores();core.th_render();
+function nativeImage(){
+  core.th_render();
   const buffer=core.memory.buffer,offset=core.th_pixels();
   if(buffer!==imageBuffer||offset!==imageOffset){
     image=new ImageData(new Uint8ClampedArray(buffer,offset,640*400*4),640,400);imageBuffer=buffer;imageOffset=offset;
   }
-  context.putImageData(image,0,0);needsDraw=false;
+  return image;
+}
+function beginScene(kind,source,left){
+  scene={kind,source,left,at:performance.now()};
+  sceneImage??=context.createImageData(640,400);
+  release();accumulator=0;needsDraw=true;updatePhase();
+}
+function presentScene(now){
+  const elapsed=now-scene.at;
+  const duration=(scene.kind==='title-window'?TITLE_WINDOW_TICKS:FADE_LEVELS)*PC98_FRAME;
+  if(scene.kind==='title-window'&&elapsed<duration){
+    drawTitleWindow(new Uint32Array(scene.source.data.buffer),new Uint32Array(sceneImage.data.buffer),
+      Math.floor(elapsed/PC98_FRAME));
+    context.putImageData(sceneImage,0,0);
+    return;
+  }
+  if(scene.kind==='miss'){
+    const pose=gameOverPose(Math.floor(elapsed/PC98_FRAME),scene.left);
+    if(pose){
+      drawGameOver(new Uint32Array(scene.source.data.buffer),new Uint32Array(sceneImage.data.buffer),pose,missArt);
+      context.putImageData(sceneImage,0,0);
+      return;
+    }
+    scene={kind:'continue-in',at:now};
+  }else if(scene.kind==='start-out'&&elapsed>=duration){
+    core.th_menu_input(4);
+    startNativeRun(false);
+    scene={kind:'stage-in',at:now};
+  }else if(scene.kind!=='start-out'&&elapsed>=duration){
+    scene=null;accumulator=0;release();updatePhase();needsDraw=true;
+    context.putImageData(nativeImage(),0,0);
+    return;
+  }
+  const outward=scene.kind==='start-out';
+  const pixels=(outward?scene.source:nativeImage()).data;
+  fadePixels(pixels,sceneImage.data,fadeStep(now-scene.at),!outward);
+  context.putImageData(sceneImage,0,0);
+}
+function present(){
+  const start=performance.now();
+  if(start<menuDelay){needsDraw=true;return;}
+  if(pauseRelease&&start>=pauseRelease){
+    pauseRelease=0;
+    if(pauseNextMenu===4)core.th_menu_open(4,$('compensation').checked?1:0);
+    else setPaused(false);
+    updatePhase();
+  }
+  if(opening){opening.render(start);needsDraw=true;}
+  else if(scene)presentScene(start);
+  else{
+    saveScores();context.putImageData(nativeImage(),0,0);needsDraw=!!pauseRelease;
+  }
   drawMs+=performance.now()-start;++draws;
 }
 function loop(now){
   if(configuring){last=now;accumulator=0;requestAnimationFrame(loop);return;}
   if(!last)last=now;
   const elapsed=Math.min(250,now-last);last=now;
-  if(!paused&&!document.hidden)accumulator+=elapsed;
+  if(!paused&&!scene&&!document.hidden)accumulator+=elapsed;
   let budget=8;
-  while(accumulator>=tick&&budget-->0&&!paused){
-    const input=buttons(),start=performance.now();core.th_step(...input);horizontalTouch.consume();pressed.clear();logicMs+=performance.now()-start;
+  while(accumulator>=tick&&budget-->0&&!paused&&!scene){
+    const priorPhase=core.th_get(0,0),input=buttons(),start=performance.now();
+    core.th_step(...input);horizontalTouch.consume();pressed.clear();logicMs+=performance.now()-start;
     playEffects();
     accumulator-=tick;++steps;
+    if(solo&&priorPhase!==3&&core.th_get(0,0)===3){
+      beginScene('miss',context.getImageData(0,0,640,400),core.th_get(30,0));
+    }
   }
   if(needsDraw&&now-lastDraw>=1000/60-.5){present();lastDraw=now;}
   if(musicWanted&&musicContext&&musicTrack!==musicCue())void startMusic();
@@ -246,7 +346,9 @@ async function startMusic(){
     musicBuffer=buffer;musicLoop=loop;
     musicSource=musicContext.createBufferSource();musicSource.buffer=musicBuffer;musicSource.loop=true;
     musicSource.loopStart=musicLoop.loopStart;musicSource.loopEnd=musicLoop.loopEnd;
-    if(!musicGain){musicGain=musicContext.createGain();musicGain.gain.value=.35;musicGain.connect(musicContext.destination);}
+    if(!musicGain){musicGain=musicContext.createGain();musicGain.connect(musicContext.destination);}
+    musicGain.gain.cancelScheduledValues(musicContext.currentTime);
+    musicGain.gain.setValueAtTime(scene?.kind==='start-out'?0:.35,musicContext.currentTime);
     musicSource.connect(musicGain);musicSource.start();musicEnabled=true;$('music').textContent='音乐：开';
     const index=musicRoomTracks.findIndex(item=>item.key===track);
     for(const next of musicRoomTracks.slice(index+1,index+3))warmMusic(next.key);
@@ -261,6 +363,8 @@ function toggleMusic(){
 document.addEventListener('keydown',event=>{
   if(!started||configuring||$('solo-replay-dialog')?.open)return;
   if(!event.repeat){void unlockEffects();void startMusic();}
+  if(opening){event.preventDefault();if(!event.repeat)openingInput();return;}
+  if(scene||pauseRelease||performance.now()<menuDelay){event.preventDefault();return;}
   if(!event.repeat&&event.code==='F10'&&core){event.preventDefault();previewBoss();return;}
   if(core?.th_get(50,0)&&!event.target.matches('select,input')){
     const key={ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3,KeyZ:4,Enter:core.th_get(50,0)===12?6:4,Space:4,KeyX:5,Escape:5}[event.code];
@@ -329,6 +433,12 @@ async function begin(){
   const saved={};for(const id of ['players','orbs','difficulty','startStage'])saved[id]=$(id).value;
   for(const id of ['compensation','reducedFlash'])saved[id]=$(id).checked;
   sessionConfig=saved;
+  const nativeTitle=solo&&!stageSelection(saved.startStage).practice;
+  const [openingArt,deathArt]=await Promise.all([
+    nativeTitle&&!openingShown?loadOpening():null,
+    solo?(missLoading??=loadMiss()):null,
+  ]);
+  missArt=deathArt;
   if(!nativeRecorder){
       try{
     nativeRecorder=createRecorder(document.querySelector('#player .toolbar'));globalThis.th01LocalReplay=nativeRecorder;
@@ -341,7 +451,10 @@ async function begin(){
   started=true;configuring=false;$('setup').hidden=true;$('player').hidden=false;
   document.querySelector('.diagnostics').hidden=false;
   reset();core.th_set_bomb_reduced_flash($('reducedFlash').checked?1:0);
-  if(solo&&!stageSelection(saved.startStage).practice){core.th_menu_open(1,$('compensation').checked?1:0);setPaused(true);}
+  if(nativeTitle){
+    core.th_menu_open(1,$('compensation').checked?1:0);setPaused(true);
+    openingShown=true;if(openingArt)opening=new Opening(context,openingArt,performance.now());
+  }
   $('sessionSettings').textContent=$('setupSummary').textContent;
   updatePhase();present();$('game').focus({preventScroll:true});void unlockEffects();void startMusic();
     }finally{starting=false;}

@@ -12,6 +12,7 @@ export function retailRequiredFiles(game: GameId): readonly string[];
 export function retailSupplementalTargets(game: GameId): readonly string[];
 export function retailArchiveLimits(game: GameId): Record<string, number>;
 export function createRetailPackage(options: {
+  reuseResource?(path:string,rawSha256:string,rawBytes:number):Promise<Blob | null>;
   game: GameId;
   expected?: Pick<SiteGameData, 'bytes' | 'layout'>;
   inputs: readonly RetailInput[];

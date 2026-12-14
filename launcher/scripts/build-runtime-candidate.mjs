@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
-const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20'];
+const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20'];
 const reuseRecipes = new Map([['th12', 'crash-reporter']]);
 const canBuild = ({game, recipe}) => supported.includes(game) &&
   (!recipe || recipe === reuseRecipes.get(game));
@@ -20,7 +20,7 @@ if (process.argv.length === 4 && process.argv[2] === '--missing') {
   console.log(JSON.stringify(updates.filter(update => !canBuild(update)).map(({game}) => game)));
   process.exit(0);
 }
-const {runtimeBuildInputKey} = await import('../lib/runtime-source-plan.mjs');
+const {runtimeBuildInputKey, runtimeBuildJobs} = await import('../lib/runtime-build-inputs.mjs');
 const {downloadRuntimeInput} = await import('../lib/runtime-candidate-download.mjs');
 if (process.argv.length===6 && process.argv[2]==='--cache-key') {
   const [checkout,game,planFile]=process.argv.slice(3);
@@ -34,6 +34,8 @@ const root = resolve(checkout);
 const output = resolve(directory);
 const sdk = resolve(emsdk);
 const node = process.execPath;
+const jobs = runtimeBuildJobs();
+console.log(`Runtime ${game} | compiler workers: ${jobs}`);
 const launcher = name => resolve(root, 'launcher/scripts', name + '.mjs');
 const source = (variant, file) => resolve(root, 'ports', game + (variant === 'multiplayer' ? '-mp' : ''), file);
 
@@ -41,7 +43,7 @@ function run(command, args, extraEnvironment = {}) {
   const result = spawnSync(command, args, {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, ...extraEnvironment },
+    env: { ...process.env, TH_BUILD_JOBS: String(jobs), EMCC_CORES: String(jobs), ...extraEnvironment },
   });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`);
@@ -198,7 +200,7 @@ if (recipe === 'crash-reporter') {
     run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
       resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
       '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
-      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', '1']);
+      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
       '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
@@ -214,21 +216,21 @@ if (recipe === 'crash-reporter') {
   await copyTemplateFiles('normal', template, path => templateFonts.includes(path), templateFonts.length);
   const environment = {TH09_OUTPUT: resolve(output, 'normal-objects'), EAGLER_RUNTIME_OUTPUT: builds.normal,
     TH09_RUNTIME_ASSETS: resolve(template, 'fonts')};
-  run(node, [launcher('build-runtime'), '--game=th09', '--variant=normal', '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'], environment);
+  run(node, [launcher('build-runtime'), '--game=th09', '--variant=normal', '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs], environment);
   run(node, [source('normal', 'web/scripts/build-eagler.mjs')], environment);
 } else if (game === 'th05') {
   for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th05', '--variant=' + variant,
-    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'], {TH05_OUTPUT: builds[variant]});
+    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs], {TH05_OUTPUT: builds[variant]});
 } else if (game === 'th06' || game === 'th07') {
   for (const variant of variants) {
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant,
-      '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1', '--build-directory=' + builds[variant],
+      '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs, '--build-directory=' + builds[variant],
       '--thcrap=on', ...(variant === 'normal' ? ['--thprac=on',
         '--runtime-extension=' + source('normal', 'portable/AttachReallyportable.cmake')] : [])]);
   }
 } else if (game === 'th12') {
   for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th12', '--variant=' + variant,
-    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'],
+    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs],
     {TH12_SDL_BUILD_DIRECTORY: resolve(output, variant + '-objects'), EAGLER_RUNTIME_OUTPUT: builds[variant]});
 } else if (game === 'th128') {
   const core = resolve(output, 'core');
@@ -249,16 +251,22 @@ if (recipe === 'crash-reporter') {
     const pthread = resolve(output, variant + '-pthread');
     const single = resolve(output, variant + '-single');
     const compile = ['python3', [source(variant, 'tools/th14-build-gles.py'), '--common', resolve(root, 'common'),
-      '--emsdk', sdk, '--jobs', '2']];
+      '--emsdk', sdk, '--jobs', String(jobs)]];
     run(compile[0], [...compile[1], '--out', pthread]);
     run(compile[0], [...compile[1], '--single-threaded', '--out', single]);
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
       '--single-core=' + single, '--output=' + builds[variant]]);
   }
+} else if (game === 'th143') {
+  if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
+    run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+  }
+  run(node, [launcher('build-runtime'), '--game=th143', '--variant=normal', '--emsdk=' + sdk, '--jobs=' + jobs]);
+  await cp(source('normal', 'web'), builds.normal, {recursive: true, filter: path => !path.endsWith('.d.mts')});
 } else if (game === 'th19') {
   const nativeBuild = resolve(output, 'objects');
   run(node, [launcher('build-runtime'), '--game=th19', '--variant=normal', '--emsdk=' + sdk,
-    '--emscripten-version=6.0.9', '--jobs=1'], {TH19_BUILD_DIR: nativeBuild, TH19_OUTPUT_DIR: builds.normal});
+    '--emscripten-version=6.0.9', '--jobs=' + jobs], {TH19_BUILD_DIR: nativeBuild, TH19_OUTPUT_DIR: builds.normal});
   run(node, [source('normal', 'portable/package-eagler.mjs'), '--multiplayer'],
     {TH19_BUILD_DIR: nativeBuild, TH19_PACKAGE_DIR: builds.multiplayer});
 } else {
@@ -268,7 +276,7 @@ if (recipe === 'crash-reporter') {
       EAGLER_RUNTIME_OUTPUT: builds[variant],
     };
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant, '--emsdk=' + sdk,
-      '--emscripten-version=6.0.9', '--jobs=1'], environment);
+      '--emscripten-version=6.0.9', '--jobs=' + jobs], environment);
     if (game !== 'th13') {
       const packageArgs = [source(variant, 'portable/package-eagler.mjs')];
       if (variant === 'multiplayer') packageArgs.push('--multiplayer');

@@ -6,6 +6,12 @@ from shutil import copyfile
 def apply_native_options(root, replace):
     header = '#include "th03/eagler_options.hpp"'
     copyfile(Path(__file__).with_name('eagler-options.hpp'), root / 'include/th03/eagler_options.hpp')
+    title = 'src/app/classic/op/classic_op_scene.cpp'
+    replace(title, 'if(!arrange_rules(resident_) && title_wait_frame_ > demo_wait_frames)',
+            'if(!eagler_options::room_preview && !arrange_rules(resident_) && title_wait_frame_ > demo_wait_frames)')
+    replace(title, '\t\tif(!selected_route || *selected_route == ClassicOpRoute::options ||',
+            '\t\tif(eagler_options::room_preview && selected_route != ClassicOpRoute::options) selected_route.reset();\n'
+            '\t\tif(!selected_route || *selected_route == ClassicOpRoute::options ||')
     replace('include/th03/app/classic/persistence/classic_config.hpp',
             'struct ClassicConfigOptions final {',
             '''enum class ClassicMusicSource : std::uint8_t { frontend, original, akyu };

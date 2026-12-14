@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <utility>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/MusicFile.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th09::sdl {
 namespace {
@@ -210,6 +211,11 @@ bool AudioDevice::music(i32 track){
     if(decoded!=MA_SUCCESS&&read_file(loose.c_str(),next->music_bytes))
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);
 #else
+    if(eagler::audio::music_file_missing(path.c_str())){
+        std::unique_ptr<Impl::Voice> previous;
+        {const MixerLock lock(a.stream);previous=a.detach_music();a.track=track;a.fade=0;a.music_paused=false;}
+        error.clear();return true;
+    }
     if(decoded!=MA_SUCCESS)decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
 #endif
     if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;TH09_PERF_COUNT(MusicDecoderOpens,1);
@@ -285,6 +291,15 @@ void AudioDevice::sound_position(u32 n,u32 frame){const MixerLock lock(impl->str
 void AudioDevice::sound_pan(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){const float pan=value>=0?1.f-std::pow(10.f,-float(value)/2000.f):std::pow(10.f,float(value)/2000.f)-1.f;web_sfx::pan(&v->sound,pan);ma_sound_set_pan_mode(&v->sound,ma_pan_mode_balance);ma_sound_set_pan(&v->sound,pan);}}
 void AudioDevice::sound_volume(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){web_sfx::volume(&v->sound,volume(value));ma_sound_set_volume(&v->sound,volume(value));}}
 void AudioDevice::sound_play(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))if(!web_sfx::play(&v->sound))ma_sound_start(&v->sound);}
+void AudioDevice::sound_restart(u32 n,i32 pan,i32 gain){
+#ifdef __EMSCRIPTEN__
+    if(auto* voice=impl->voice(n)){
+        const float balance=pan>=0?1.f-std::pow(10.f,-float(pan)/2000.f):std::pow(10.f,float(pan)/2000.f)-1.f;
+        if(web_sfx::restart(&voice->sound,volume(gain),balance,false))return;
+    }
+#endif
+    SoundOutput::sound_restart(n,pan,gain);
+}
 const u32* AudioDevice::statistics()const{
     auto& a=*impl;
     const MixerLock lock(a.stream);

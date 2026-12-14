@@ -12,7 +12,14 @@
     "rights_holder": "",
     "usage_basis": "",
     "review_status": "pending",
-    "published_paths": []
+    "published_paths": [],
+    "book_cover": {
+      "file": "variants/th01.webp",
+      "sha256": "a056cbb7652a1035acf121ade1ed4cbebf57a5254edfcb98985858ab0f681a1a",
+      "source_image": "https://upload.thbwiki.cc/1/13/%E4%B8%9C%E6%96%B9%E7%81%B5%E5%BC%82%E4%BC%A0cover.png",
+      "source_page": "https://thwiki.cc/%E6%96%87%E4%BB%B6%3A%E4%B8%9C%E6%96%B9%E7%81%B5%E5%BC%82%E4%BC%A0cover.png",
+      "conversion": "Existing local 960x960 WebP; square crop coordinates from PC-98 artwork preparation script: [0, 100, 1499, 1599]"
+    }
   },
   {
     "game": "th02",
@@ -27,7 +34,14 @@
     "rights_holder": "",
     "usage_basis": "",
     "review_status": "pending",
-    "published_paths": []
+    "published_paths": [],
+    "book_cover": {
+      "file": "variants/th02.webp",
+      "sha256": "2f681ce828c38147f2534c5cdf3ad693d23f83537f9e67e658d20b9a615fb364",
+      "source_image": "https://upload.thbwiki.cc/5/55/%E4%B8%9C%E6%96%B9%E5%B0%81%E9%AD%94%E5%BD%95cover.png",
+      "source_page": "https://thwiki.cc/%E6%96%87%E4%BB%B6%3A%E4%B8%9C%E6%96%B9%E5%B0%81%E9%AD%94%E5%BD%95cover.png",
+      "conversion": "Existing local 960x960 WebP; square crop coordinates from PC-98 artwork preparation script: [0, 175, 1525, 1700]"
+    }
   },
   {
     "game": "th03",
@@ -42,7 +56,14 @@
     "rights_holder": "",
     "usage_basis": "",
     "review_status": "pending",
-    "published_paths": []
+    "published_paths": [],
+    "book_cover": {
+      "file": "variants/th03.webp",
+      "sha256": "7da488b2a85969f0fa0282acd3bb0df35e6f9e62b001ac6f52bc1c7114bece82",
+      "source_image": "https://upload.thbwiki.cc/5/5d/%E4%B8%9C%E6%96%B9%E6%A2%A6%E6%97%B6%E7%A9%BAcover.png",
+      "source_page": "https://thwiki.cc/%E6%96%87%E4%BB%B6%3A%E4%B8%9C%E6%96%B9%E6%A2%A6%E6%97%B6%E7%A9%BAcover.png",
+      "conversion": "Existing local 960x960 WebP; square crop coordinates from PC-98 artwork preparation script: [0, 0, 1522, 1522]"
+    }
   },
   {
     "game": "th04",
@@ -57,7 +78,14 @@
     "rights_holder": "",
     "usage_basis": "",
     "review_status": "pending",
-    "published_paths": []
+    "published_paths": [],
+    "book_cover": {
+      "file": "variants/th04.webp",
+      "sha256": "caee932f9336af15d1e8868768a2bb7c83761d0e447bf05b180f2b195768845f",
+      "source_image": "https://upload.thbwiki.cc/f/fd/%E4%B8%9C%E6%96%B9%E5%B9%BB%E6%83%B3%E4%B9%A1cover.png",
+      "source_page": "https://thwiki.cc/%E6%96%87%E4%BB%B6%3A%E4%B8%9C%E6%96%B9%E5%B9%BB%E6%83%B3%E4%B9%A1cover.png",
+      "conversion": "Existing local 960x960 WebP; square crop coordinates from PC-98 artwork preparation script: [180, 0, 1665, 1485]"
+    }
   },
   {
     "game": "th05",
@@ -72,7 +100,15 @@
     "rights_holder": "",
     "usage_basis": "",
     "review_status": "pending",
-    "published_paths": []
+    "published_paths": [],
+    "book_cover": {
+      "crop": [
+        0,
+        0,
+        329,
+        329
+      ]
+    }
   },
   {
     "game": "th06",
@@ -508,5 +544,22 @@
     "usage_basis": "",
     "review_status": "pending",
     "published_paths": []
+  },
+  {
+    "game": "hsob",
+    "name": "东方真珠岛",
+    "file": "hsob.webp",
+    "source_page": "https://thbwiki.cc/%E6%9D%B1%E6%96%B9%E7%9C%9F%E7%8F%A0%E5%B3%B6_%EF%BD%9E_Hollow_Song_of_Birds.",
+    "source_image": "https://upload.thbwiki.cc/e/e1/%E6%9D%B1%E6%96%B9%E7%9C%9F%E7%8F%A0%E5%B3%B6_%EF%BD%9E_Hollow_Song_of_Birds.%E5%B0%81%E9%9D%A2.jpg",
+    "width": 512,
+    "height": 512,
+    "bytes": 69258,
+    "sha256": "9c5c1d6507716abfdcc0e350ad5d2082932eac2a2dfcdeb154013b8b83866af8",
+    "conversion": "Pillow; RGB; original 512x512; WebP quality 82, method 6",
+    "rights_holder": "",
+    "usage_basis": "",
+    "review_status": "pending",
+    "published_paths": [],
+    "source_image_sha256": "77f5c185ab51a6dbbf779b7deb40599f6968eb1d0889fbc5cd4aeb6404612a4f"
   }
 ]

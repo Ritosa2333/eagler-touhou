@@ -8,6 +8,27 @@ using touhou::sdl::FrameCadence;
 int main(){
     constexpr double step=FrameCadence::interval;
     {
+        th09::multiplayer::PresentationWatchdog watchdog;
+        watchdog.Observe(100.);
+        CHECK(!watchdog.Due(90.));CHECK(!watchdog.Due(149.));CHECK(watchdog.Due(150.));
+        watchdog.Observe(150.);CHECK(!watchdog.Due(199.));
+        // A half-second presentation outage must not become an input-clock
+        // outage. Timer and display callbacks still consume ONE 60 Hz ledger.
+        for(double hz:{30.,60.,120.,144.,240.}){
+            FrameSchedule tested;double previous=0.,raf=0.,timer=0.;unsigned ticks=0,wakes=0;
+            watchdog.Observe(0.);
+            const auto advance=[&](double now){const auto due=tested.advance(FrameSchedule::elapsed(now,previous),true);ticks+=due;tested.complete();};
+            for(unsigned ms=1;ms<=10000;++ms){
+                if(ms>=raf){raf+=1000./hz;if(ms<2000||ms>=2500){watchdog.Observe(ms);advance(ms);}}
+                if(ms>=timer){timer+=1000./60.;if(watchdog.Due(ms)){++wakes;advance(ms);}}
+            }
+            CHECK(ticks==unsigned(std::floor(previous*60./1000.+1e-6)));
+            advance(10000.); // Explicit terminal observation, including 30 Hz rounding.
+            CHECK(ticks==600);CHECK(wakes>0);CHECK(wakes<35);
+            watchdog.Observe(10000.);CHECK(!watchdog.Due(10001.));
+        }
+    }
+    {
         // Actual Web trace: a packet wake completed at 85659.26 ms, then
         // the browser delivered the older 85646.775 ms rAF timestamp.
         FrameSchedule tested;
@@ -42,12 +63,33 @@ int main(){
     c.complete();CHECK(!c.retry_pending());CHECK(c.advance(step*.30,true)==1);c.complete();
     CHECK(c.advance(0,true)==0);
 
-    // A completed expensive callback keeps its fractional phase. An exhausted
-    // multi-tick batch still discards unexecuted work instead of a catch-up loop.
+    // Budget exhaustion returns the unexecuted part of the reserved batch.
+    // A completed callback keeps its fractional phase as before.
     c.reset();CHECK(c.advance(step*1.75,true)==1);c.complete();c.exhausted(1,1);
     CHECK(c.advance(step*.30,true)==1);
     c.reset();CHECK(c.advance(step*3.75,true)==3);c.complete();c.exhausted(1,3);
-    CHECK(c.advance(step*.30,true)==0);
+    CHECK(c.advance(step*.30,true)==3);
+    // A network wake may spend its CPU budget reconciling history before it
+    // finishes the already reserved forward tick. Retain that tick and resume
+    // accounting elapsed time instead of staying in the network-wait state.
+    c.reset();CHECK(c.advance(step*2.75,true)==2);c.blocked(true);
+    c.exhausted(0,1);CHECK(!c.retry_pending());
+    CHECK(c.advance(step*.30,true)==2);c.complete();
+    {
+        FrameSchedule tested;double previous=0.;unsigned completed=0;
+        // One 40 ms delay. Each callback may finish only one tick, but the
+        // 120 Hz callback supply can retire the bounded backlog afterwards.
+        for(unsigned i=1;i<=1200;++i){
+            const double now=i*1000./120.+(i>=120?40.:0.);
+            const auto due=tested.advance(FrameSchedule::elapsed(now,previous),true);
+            const auto count=std::min(due,1u);completed+=count;
+            tested.complete();tested.exhausted(count,due);
+        }
+        CHECK(completed==602);CHECK(tested.advance(0.,true)==0);
+        tested.reset();CHECK(tested.advance(1.,true)==4);tested.exhausted(0,4);
+        CHECK(tested.advance(0.,true)==4);tested.exhausted(1,4);
+        CHECK(tested.advance(0.,true)==4);
+    }
 
     // A very long stall cannot turn one retry into multiple ticks or leave
     // whole-tick debt behind. Fractional phase alone is preserved.
@@ -59,5 +101,5 @@ int main(){
     c.reset();CHECK(c.advance(step*1.75,true)==1);c.blocked(true);c.reset();CHECK(c.advance(0,true)==0);
     CHECK(c.advance(step*1.75,true)==1);c.blocked(true);CHECK(c.advance(0,false)==0);
     c.reset();CHECK(c.advance(step*1.75,false)==1);c.blocked(false);CHECK(c.advance(step*.3,false)==0);
-    std::puts("Frame schedule: monotonic wake/rAF clock; unchanged ordinary cadence; one pending retry; no stall debt; budget and pause/restart PASS");
+    std::puts("Frame schedule: monotonic wake/rAF clock; unchanged ordinary cadence; one pending retry; network stall isolation; bounded budget credit; pause/restart PASS");
 }

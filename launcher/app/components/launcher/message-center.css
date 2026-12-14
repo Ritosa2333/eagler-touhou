@@ -43,14 +43,14 @@
   .announcement-timeline:has(> li + li)::before {content:"";position:absolute;inset:15px auto 35px calc(var(--announcement-avatar)/2);width:1px;background:color-mix(in srgb,var(--kit-brand) 42%,var(--kit-border))}
   .announcement-entry {position:relative;display:grid;grid-template-columns:var(--announcement-avatar) minmax(0,1fr);gap:var(--announcement-indent)}
   .announcement-entry .account-avatar {--account-avatar-size:var(--announcement-avatar)}
+  .announcement-site-avatar {width:100%;height:100%;background:var(--kit-foreground);mask-position:center;mask-size:contain;mask-repeat:no-repeat}
   .announcement-entry article {min-width:0}
-  .announcement-entry h2 {font-size:inherit;margin:5px 0 3px;overflow-wrap:anywhere}
   .announcement-entry time,.announcement-entry footer {font-size:12px;color:var(--kit-muted-foreground)}
   .announcement-entry time {display:block;margin-block:4px 2px}
   .announcement-entry footer {margin-block-start:9px;font-size:11px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
   .announcement-copy {position:relative;min-width:0}
   .announcement-clip {overflow:hidden;transition:height var(--ui-window-enter-duration,245ms) var(--ui-window-enter-easing,ease-out)}
-  .announcement-copy-content {font-size:16px;line-height:23px;font-weight:400;color:var(--kit-foreground)}
+  .announcement-copy-content {display:flow-root;font-size:16px;line-height:23px;font-weight:400;color:var(--kit-foreground)}
   .masthead-inbox-panel .announcement-copy-content {font-size:14px;line-height:22px}
   .announcement-copy .announcement-more {height:auto;min-height:0;padding:0 2px;color:var(--kit-brand);font-size:12px;line-height:22px}
   .announcement-copy[data-collapsed="true"] .announcement-more {position:absolute;inset:auto 0 0 auto;background:var(--kit-popover)}
@@ -125,6 +125,20 @@
   .feedback-markdown img {max-width:100%;height:auto}
   .feedback-markdown pre {overflow:auto;white-space:pre}
   .feedback-markdown .documentation-table-scroll {overflow:auto}
+  .announcement-copy-content .feedback-markdown {
+    :is(h1,h2,h3,h4,h5,h6) {font-weight:650;margin-block:0.75em 0.25em}
+    h1 {font-size:1.3em}
+    h2 {font-size:1.15em}
+    li > p {margin-block:0}
+    p + p {margin-block-start:0.5em}
+    :is(ul,ol) {padding-inline-start:1.5em}
+    ul {list-style:disc}
+    ol {list-style:decimal}
+    blockquote {border-inline-start:2px solid var(--kit-border);padding-inline-start:0.75em;color:var(--kit-muted-foreground)}
+    a {color:var(--kit-brand);text-decoration:underline}
+    :not(pre) > code, pre {padding:0.12em 0.3em;border-radius:4px;background:var(--kit-muted)}
+    pre {padding:0.5em 0.75em}
+  }
   .feedback-thread .private-message-list > li {width:auto}
   .feedback-thread .private-message-list strong {display:block;font-size:13px;margin-block-end:4px}
   .feedback-thread .private-message-list > li[data-selected="true"] {outline:1px solid var(--kit-border)}

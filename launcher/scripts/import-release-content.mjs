@@ -10,6 +10,10 @@ export async function contentAtRevision(git, revision) {
   try {
     await mkdir(join(root, 'contracts'));
     await writeFile(join(root, 'contracts/product-catalog.mjs'), git('show', revision + ':common/contracts/product-catalog.mjs'));
+    // Historical declarations use authored format constants, not workstation
+    // contract builds. Old revisions may predate this format dependency.
+    const format = git('ls-tree', '--name-only', revision, 'common/formats/th075-content.mjs').trim();
+    if (format) await writeFile(join(root, 'contracts/th075-content.mjs'), git('show', revision + ':' + format));
     const files = git('ls-tree', '--name-only', '-r', revision, 'launcher/lib').trim().split('\n')
       .filter(file => /^launcher\/lib\/(?:content-definition|[a-z0-9-]+-layout)\.mjs$/.test(file));
     for (const file of files) await writeFile(join(root, basename(file)), git('show', revision + ':' + file));

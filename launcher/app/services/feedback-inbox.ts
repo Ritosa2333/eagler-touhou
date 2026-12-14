@@ -24,7 +24,7 @@ const thread = z.object({
 });
 const ack = z.object({ok: z.literal(true)});
 const updates = z.object({
-  data: z.array(z.object({id: z.uuid(), title: z.string(), content: z.string(), publishedAt: date})),
+  data: z.array(z.object({id: z.uuid(), content: z.string(), contentEn: z.string().nullable().optional(), publishedAt: date, author: z.object({name: z.string().nullable(), username: z.string().nullable().optional(), image: z.string().nullable()}).nullable().optional()})),
   pagination: z.object({nextCursor}),
 });
 export const feedbackChanged = 'launcher-feedback-changed';
@@ -88,27 +88,48 @@ export function useFeedbackUnread(username?: string) {
 export async function fetchPublishedUpdates(cursor?: string, signal?: AbortSignal) {
   const query = cursor ? new URLSearchParams({cursor}) : undefined;
   const {data, pagination} = updates.parse(await accountRequest('v1/feedback/updates', undefined, {signal, query, anonymous: true}));
-  const items: AnnouncementEntry[] = data.map(({id, title, content, publishedAt}) => ({
-    id, title, body: content, author: 'Touhou Online', publishedAt: Date.parse(publishedAt),
+  const items: AnnouncementEntry[] = data.map(({id, content, contentEn, publishedAt, author}) => ({
+    id, body: content, bodyEn: contentEn ?? null, author: author?.name || author?.username || 'Touhou Online',
+    authorUsername: author?.username, authorImage: author?.image, publishedAt: Date.parse(publishedAt),
   }));
   return {items, nextCursor: pagination.nextCursor};
 }
 export function usePublishedUpdates(enabled = true) {
   const [page, setPage] = useState<Awaited<ReturnType<typeof fetchPublishedUpdates>>>();
+  const [pageCount, setPageCount] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   useEffect(() => {
     if (!feedbackInboxEnabled || !enabled) return;
     let pending: AbortController | undefined;
-    const refresh = () => {
+    const refresh = async () => {
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
-      void fetchPublishedUpdates(undefined, controller.signal).then(result => {
-        if (!controller.signal.aborted) setPage(result);
-      }).catch(() => {});
+      setLoading(true);
+      try {
+        // Replace all loaded pages from one fresh cursor chain so deletions also disappear.
+        const items: AnnouncementEntry[] = [];
+        let cursor: string | undefined;
+        let nextCursor: string | null = null;
+        for (let index = 0; index < pageCount; index++) {
+          const result = await fetchPublishedUpdates(cursor, controller.signal);
+          items.push(...result.items);
+          nextCursor = result.nextCursor;
+          if (!nextCursor) break;
+          cursor = nextCursor;
+        }
+        if (!controller.signal.aborted) {setPage({items, nextCursor}); setError(false);}
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     };
-    refresh();
-    const dispose = observeMessageUpdates('launcher-announcements-changed', refresh, 60_000);
+    const update = () => {void refresh();};
+    update();
+    const dispose = observeMessageUpdates('launcher-announcements-changed', update, 60_000);
     return () => {pending?.abort(); dispose();};
-  }, [enabled]);
-  return page;
+  }, [enabled, pageCount]);
+  return {items: page?.items ?? [], nextCursor: page?.nextCursor, loading, error, loadMore: () => setPageCount(count => count + 1)};
 }

@@ -73,6 +73,9 @@ for (const locale of ['zh-CN', 'en']) for (const productId of ['th06', 'th06mp']
   const prefix = productId.endsWith('mp') ? 'mpExternalMidi' : 'externalMidi';
   const button = env.document.getElementById(`${prefix}Toggle`);
   const musicSelect = env.document.getElementById(musicId);
+  assert.equal(musicSelect.querySelector('option[value="ogg-stream"]').disabled, true);
+  assert.equal(env.document.getElementById(productId.endsWith('mp') ? 'mpMusicOption' : 'musicOption').hidden, false,
+    'MIDI keeps the music selector accessible when OGG is unavailable');
   const musicLabel = owners.translate(locale, 'settings.music');
   assert.equal(musicSelect.getAttribute('aria-label'), musicLabel);
   assert.equal(musicSelect.parentElement.querySelector('.mizuki-select-trigger').getAttribute('aria-label'),

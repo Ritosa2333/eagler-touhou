@@ -81,7 +81,8 @@ bool RoomRuntime::advance_playback(bool advance){
   const auto begin=emscripten_get_now();
   const bool fast=playback.FastForwarding();
   app->audio_device.suspend(playback.Paused()||playback.Seeking());
-  return playback.Step([&](const auto& checkpoint){
+  app->renderer.spectator_view=true;
+  const bool ok=playback.Step([&](const auto& checkpoint){
    if(checkpoint.schema!=multiplayer::StageEntry::transport_schema||
       !multiplayer::restore_stage_entry(*app,setup,main_input,checkpoint.frame,checkpoint.state))
     return false;
@@ -98,7 +99,9 @@ bool RoomRuntime::advance_playback(bool advance){
    output.sounds.clear();
    app->audio_device.update();
    return ok;
-  },[&]{return emscripten_get_now()-begin>=6;},fast?120:1)||app->fail("TH17 spectator stage restoration failed");
+  },[&]{return emscripten_get_now()-begin>=6;},fast?120:1);
+  app->renderer.spectator_view=false;
+  return ok||app->fail("TH17 spectator stage restoration failed");
  }
  if(playback_frame>=replay.frames())return true;
  Netplay::FrameDecision decision;decision.canAdvance=true;decision.inputs=*replay.frame(playback_frame);

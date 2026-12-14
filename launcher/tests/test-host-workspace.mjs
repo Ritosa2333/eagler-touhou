@@ -53,6 +53,9 @@ for (const marker of th11Alternative.markerFiles) await put(join(layout.games.th
 await assert.rejects(() => inspectHostWorkspace(root), /TH12 OGG source thbgm\.dat not found/);
 const th12Alternative = PRODUCT_CONTENT.th12.original.preparedAlternative;
 for (const marker of th12Alternative.markerFiles) await put(join(layout.games.th12, th12Alternative.directory, marker));
+await assert.rejects(() => inspectHostWorkspace(root), /TH14 OGG source thbgm\.dat not found/);
+const th14Alternative = PRODUCT_CONTENT.th14.original.preparedAlternative;
+for (const marker of th14Alternative.markerFiles) await put(join(layout.games.th14, th14Alternative.directory, marker));
 await assert.rejects(() => inspectHostWorkspace(root), /TH15 OGG source thbgm\.dat not found/);
 const th15Alternative = PRODUCT_CONTENT.th15.original.preparedAlternative;
 for (const marker of th15Alternative.markerFiles) await put(join(layout.games.th15, th15Alternative.directory, marker));

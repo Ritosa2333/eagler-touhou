@@ -19,6 +19,7 @@
 #pragma clang diagnostic pop
 
 #include "AudioDevice.hpp"
+#include <eagler/audio/MusicFile.hpp>
 #if TH_ENABLE_THPRAC
 #include "BgmPitch.hpp"
 #endif
@@ -442,6 +443,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     Impl::Stream& s = a.stream;
     s.close();
     s.entry = entry;
+    if (!a.music_on) { error.clear(); return; }
     const u32 block = std::max<u32>(1, entry.block_align);
     const u64 frames = u64(entry.size) / block;
     bool opened = false;
@@ -466,6 +468,7 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
     }
     if (!opened) {
         const std::string path = music_directory + "/" + stem_of(entry.name) + ".ogg";
+        if (eagler::audio::music_file_missing(path.c_str())) { error.clear(); return; }
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_s16, entry.channels, entry.sample_rate);
         if (ma_decoder_init_file(path.c_str(), &cfg, &s.decoder) != MA_SUCCESS) {
             error = "audio: cannot open " + path;

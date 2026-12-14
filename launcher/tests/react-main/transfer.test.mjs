@@ -355,15 +355,25 @@ test('language browser cache persists across launches and refreshes changed or c
   }
 });
 
-for (const order of ['network-first', 'mount-first']) test(`completed OGG mount closes after final network activity (${order})`, () => {
+for (const order of ['network-first', 'mount-first']) test(`completed OGG mount does not reopen finished network activity (${order})`, () => {
   const f = fixture(); f.state.launched = true;
   f.model.networkSnapshot(net([task()])); f.frame();
   const mounted = () => f.model.runtimeTransfer({mode:'ogg',loaded:MiB,total:MiB,path:'/music/th12_01.ogg'});
   const idle = () => {f.model.networkSnapshot(net([]));f.frame();};
   if (order === 'network-first') {idle();mounted();} else {mounted();idle();}
-  assert.equal(f.model.getSnapshot().hidden,false);
-  f.advance(2199);assert.equal(f.model.getSnapshot().hidden,false);
-  f.advance(1);assert.equal(f.model.getSnapshot().hidden,true);
+  assert.equal(f.model.getSnapshot().hidden,true);
+  mounted();f.advance(2200);assert.equal(f.model.getSnapshot().hidden,true);
+});
+
+test('runtime music completion ends its partial progress without postponing close for each background track', () => {
+  const f=fixture();f.state.launched=true;
+  f.model.runtimeTransfer({mode:'ogg',loaded:1,total:2});
+  f.model.runtimeTransfer({mode:'ogg',loaded:2,total:2});
+  f.advance(2100);f.model.runtimeTransfer({mode:'ogg',loaded:4,total:4});
+  f.advance(100);assert.equal(f.model.getSnapshot().hidden,true);
+  f.model.preparationProgress({stage:'music',message:'',presentation:{mode:'ogg',phase:'converting',loaded:1,total:3,label:'local conversion'}});
+  f.model.runtimeTransfer({mode:'ogg',loaded:4,total:4});f.advance(3000);
+  assert.equal(f.model.getSnapshot().hidden,false);assert.equal(f.model.getSnapshot().label,'local conversion');
 });
 test('completed OGG mount yields to later downloads and preserves failures', () => {
   const f=fixture();f.state.launched=true;

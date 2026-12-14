@@ -19,7 +19,7 @@ import { useLocale } from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import { RoomElapsed } from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
-import {bookGameArtwork} from '../launcher/game-book-artwork';
+import {bookGameArtwork} from '../launcher/book-artwork';
 import {RatingText} from '../room/RatingText';
 import {RatingCardsContext, emptyRatingCards, type Rating, type RatingCards, type GameRatings} from '../../services/ratings';
 import {CompetitionContext} from '../../models/competition-context';

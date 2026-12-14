@@ -50,7 +50,7 @@ try {
     assert.ok(toolbar.length >= 3);
     assert.ok(toolbar.every(control => control.height === 44), 'main room controls retain their original touch targets');
     toolbarFills[theme] = toolbar[0].background;
-    for (const selector of ['.book-room-filter-trigger', '#lobbyGuideOpen', '#lobbyNetworkCheck', '.lobby-game-sidebar [data-book-category="original"]', '#refreshRooms', '.lobby-game-sidebar .book-rail-game', '#hoverJoin']) {
+    for (const selector of ['.book-room-filter-trigger', '#lobbyNetworkCheck', '.lobby-game-sidebar [data-book-category="original"]', '#refreshRooms', '.lobby-game-sidebar .book-rail-game', '#hoverJoin']) {
       await page.mouse.move(0, 0); await settle();
       const before = await style(selector);
       await page.hover(selector); await settle();
@@ -87,7 +87,26 @@ try {
   await openFilters(3);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.book-room-filter-popup', {hidden:true});
+  const originalRows = '.lobby-game-sidebar [data-book-category-group="original"] [data-lobby-rail-product]';
+  const railBefore = await page.$$eval(originalRows, rows => rows.map(row => row.dataset.lobbyRailProduct));
+  assert.ok(railBefore.length > 1, 'the expanded category has games to reorder');
+  const favoriteId = railBefore.at(-1);
+  const favoriteButton = `[data-book-sidebar-favorite="${favoriteId}"]`;
+  await page.focus(favoriteButton);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((selector,id) => {
+    const first = document.querySelector(selector);
+    return first?.dataset.lobbyRailProduct === id && first.getAnimations().some(animation =>
+      animation.effect.getKeyframes().some(frame => Math.abs(parseFloat(frame.translate?.split(' ')[1])) > 10));
+  }, {}, originalRows, favoriteId);
+  await settle();
+  assert.equal(await page.$eval(favoriteButton, button => document.activeElement === button && button.getAttribute('aria-pressed') === 'true'), true,
+    'the favorite slides to the front of its category without losing keyboard focus');
   await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
+  await page.keyboard.press('Space');
+  const restored = await page.$$eval(originalRows, rows => ({order:rows.map(row => row.dataset.lobbyRailProduct),
+    moving:rows.some(row => row.getAnimations().some(animation => animation.effect.getKeyframes().some(frame => frame.translate)))}));
+  assert.deepEqual(restored, {order:railBefore, moving:false}, 'reduced motion preserves the order change without a slide');
   const row = '.lobby-game-sidebar .book-rail-game';
   await page.mouse.move(0, 0); await settle();
   const reduced = await style(row);
@@ -117,18 +136,23 @@ try {
   await page.mouse.move(0, 0); await settle();
   assert.notEqual((await style(filterTrigger)).background, idleFilter.background, 'an applied filter stays highlighted after closing');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  for (const width of [320, 390, 600, 850, 1440]) {
+  for (const width of [320, 390, 600, 780, 781, 850, 1440]) {
     await page.setViewport({width, height:844});
     await page.waitForSelector('.book-room-filter-trigger', {visible:true});
-    const originalLayout = await page.evaluate(() => {
-      const links = document.querySelector('.lobby-intro .lobby-support-links');
-      const tools = document.querySelector('.lobby-room-tools');
-      return {helpVisible: links.getBoundingClientRect().height > 0,
-        fits: tools.getBoundingClientRect().right <= innerWidth + 1,
-        regrouped: !!document.querySelector('.lobby-mobile-links,.lobby-filter-tools')};
-    });
-    assert.ok(originalLayout.helpVisible && originalLayout.fits);
-    assert.equal(originalLayout.regrouped,false,'main keeps help links in their existing location');
+    const compact = width <= 780;
+    await page.waitForSelector((compact ? '.lobby-intro' : '.lobby-room-tools') + ' > .lobby-support-links',{visible:true});
+    const layout = await page.evaluate(compact => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const links = box('.lobby-support-links'), toolbar = box('.lobby-room-tools');
+      if (compact) {
+        const games = box('.book-lobby-games');
+        return links.bottom <= games.top && games.bottom <= toolbar.top && toolbar.right <= innerWidth + 1;
+      }
+      const filter = box('.book-room-filter-trigger');
+      return filter.right < links.left && Math.abs((filter.top + filter.bottom) - (links.top + links.bottom)) < 1
+        && links.right <= toolbar.right;
+    }, compact);
+    assert.equal(layout,true,`${width}px: desktop links sit beside the filter; mobile keeps its original order`);
   }
-  console.log('PASS: lobby hover in both themes, selected/disabled states, fixed geometry, no scale, reduced motion and narrow filtering');
+  console.log('PASS: lobby hover in both themes, favorite reorder, keyboard focus, reduced motion and narrow filtering');
 } finally {await browser.close();}

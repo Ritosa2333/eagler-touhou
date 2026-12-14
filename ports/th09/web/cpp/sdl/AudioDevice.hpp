@@ -16,6 +16,7 @@ public:
 #endif
     void sound_stop(u32)override;void sound_position(u32,u32)override;
     void sound_pan(u32,i32)override;void sound_volume(u32,i32)override;void sound_play(u32)override;
+    void sound_restart(u32,i32,i32)override;
     const u32* statistics()const;
 };
 }

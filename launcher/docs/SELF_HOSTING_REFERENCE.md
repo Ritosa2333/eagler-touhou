@@ -12,9 +12,9 @@ Host 读取 `runtime-release/`、所选作品的 `games/<game-id>/`、可选 `sh
 
 th05 使用普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。重新构建和制备资源按 [th05 开发指南](../../ports/th05/docs/DEVELOPMENT.md)执行；只更新界面时沿用已发布的 Runtime 和内容。
 
-花映塚个人主页和排行榜共用 `private-assets/th09-portraits/` 中的 `0.webp` 至 `15.webp`。把获准公开使用的立绘放在这里，Host 会将其发布到 `assets/th09-portraits/`，由页面按需加载。
+梦时空、萃梦想和花映塚的个人主页与排行榜共用机体立绘。编号按对应作品的对战角色 ID 排列：`private-assets/th03-portraits/` 为 `0.webp` 至 `8.webp`，`private-assets/th075-portraits/` 为 `0.webp` 至 `10.webp`，`private-assets/th09-portraits/` 为 `0.webp` 至 `15.webp`。Host 将获准公开使用的立绘发布到对应的 `assets/<作品>-portraits/`，页面按需加载。
 
-排行榜和个人主页使用的机体立绘取自《東方花映塚 ～ Phantasmagoria of Flower View.》。原作及立绘版权归 ZUN（上海爱丽丝幻乐团）所有，本站用于标识机体。
+在 `launcher` 目录运行 `python scripts/prepare-ranking-portraits.py`（需要 Pillow），可从 THBWiki 所收录的《東方夢時空》和《東方萃夢想》原作立绘生成本地预览用的角色头像；也可用 `--sources` 读取已取得的原图。角色来源和裁切坐标记录在脚本内。花映塚沿用《東方花映塚 ～ Phantasmagoria of Flower View.》原作立绘。发布前核对转载素材的公开使用依据。
 
 配置 schema 为 `eagler-touhou/host-config/1`：
 

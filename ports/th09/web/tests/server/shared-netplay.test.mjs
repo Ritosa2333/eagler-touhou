@@ -148,8 +148,10 @@ test('native Replay compatibility disables local charge before rejoining an eigh
     pair=await connectPair(box);
     const options={...pair.left.options,netplayUrl:'wss://example.test/netplay?room=th09mp-12345678&run=1&player=0',netplayDisableLocalChargePriority:true};
     pair.left.close();await pair.left.connect(options);
-    assert.deepEqual(pair.leftCore.calls.chargeModes,[1,0]);
+    assert.deepEqual(pair.leftCore.calls.chargeModes,[0,0]);
     assert.equal(pair.leftCore.calls.begin.length,2);
+    pair.left.close();await pair.left.connect({...options,netplayDisableLocalChargePriority:false});
+    assert.deepEqual(pair.leftCore.calls.chargeModes,[0,0,1]);
     pair.left.close();await assert.rejects(pair.left.connect({...options,netplayDisableLocalChargePriority:1}),/蓄力进度配置无效/);
     await assert.rejects(pair.left.connect({...options,netplayReworkPoFV:true}),/cannot apply.*ReworkPoFV/);
     await assert.rejects(pair.left.connect({...options,netplayReworkPoFV:1}),/Invalid ReworkPoFV/);
@@ -218,7 +220,7 @@ test('launcher and in-game entries share the TH09 room through the common peer t
     const {left, right, leftCore, rightCore} = await connectPair(box);
     assert.deepEqual(leftCore.calls.begin, [[1234, 0, 2, 3, 10, 0xaaaaaaab, 0xaaaaaaaa, (0xaaaaaaaa ^ (3<<16) ^ (10<<20) ^ (2<<24) ^ 0x09010000) >>> 0, 0]]);
     assert.deepEqual(rightCore.calls.begin, [[1234, 1, 2, 3, 10, 0xaaaaaaab, 0xaaaaaaaa, (0xaaaaaaaa ^ (3<<16) ^ (10<<20) ^ (2<<24) ^ 0x09010000) >>> 0, 0]]);
-    assert.deepEqual(leftCore.calls.chargeModes,[1]);assert.deepEqual(rightCore.calls.chargeModes,[1]);
+    assert.deepEqual(leftCore.calls.chargeModes,[0]);assert.deepEqual(rightCore.calls.chargeModes,[0]);
     left.input(6, 123, 1, .25, -.5);
     right.pump();
     assert.deepEqual(rightCore.calls.receive, [], "JS must not feed the old lockstep queue");

@@ -6,6 +6,7 @@ import {fakeWindow,envelope,flush} from './environment.mjs';
 import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 import {createPageLaunchContext} from '../../site/runtime/page-launch-context.mjs';
 import {createDatOggProviderFromFiles} from '../../site/runtime/dat-ogg-provider.mjs';
+import {provideTh128ManagedPackage} from '../../../../launcher/src/launcher/th128-managed-package.mts';
 import {fixture,origin,rawBytes,sha} from '../dat-ogg/file-fixture.mjs';
 const ownerURL=new URL('../../site/runtime/managed-dat-owner.mjs',import.meta.url);
 const owner=fs.existsSync(ownerURL)?await import(ownerURL):{};
@@ -13,7 +14,7 @@ const source=fs.readFileSync(new URL('../../site/import-entry.mjs',import.meta.u
 function element(){return{hidden:false,disabled:true,textContent:'',events:{},addEventListener(type,fn){this.events[type]=fn;},remove(){this.removed=true;}};}
 const search='?runtimeEpoch=41&managedData=1&gameGeneration=package-generation-17';
 const storeSearch=search+'&managedPackage=1';
-async function setup({query=search,referrer=origin+'/app',callback=null,blocked=null,resourceFetch=null,holdRuntime=false,packageFile=null,packageGeneration=null,embedded=true}={}){
+async function setup({query=search,referrer=origin+'/app',callback=null,blocked=null,resourceFetch=null,holdRuntime=false,packageFile=null,packageGeneration=null,progressiveMusic=false,embedded=true}={}){
  const fromStore=new URLSearchParams(query).has('managedPackage');
  const f=fixture(),provider=fromStore?null:await createDatOggProviderFromFiles(f.descriptorBytes,f.files,{origin}),env=fakeWindow({search:query,referrer});
  env.win.location={origin,href:origin+'/'+query,search:query};
@@ -22,6 +23,16 @@ async function setup({query=search,referrer=origin+'/app',callback=null,blocked=
  const originalDispose=provider?.dispose.bind(provider);
  // The real provider is frozen; count disposal in a forwarding boundary, not by replacing its methods.
  const wrapped=provider?{...provider,dispose(){calls.dispose++;originalDispose();}}:null;
+ if(progressiveMusic){
+  delete f.descriptor.files['music-00'].bytes;
+  delete f.descriptor.files['music-00'].sha256;
+  f.files.delete('music-01');
+  callback=(_fixture,request)=>provideTh128ManagedPackage({generation:{id:request.generation,game:'th128',descriptor:f.descriptor,
+   files:Object.fromEntries([...f.files.keys()].map(id=>[id,{objectId:id}]))},epoch:request.epoch,checkCurrent(){},
+   async readData(){const bytes=f.files.get('game-data');return {fileId:'game-data',bytes:bytes.length,buffer:bytes.slice().buffer};},
+   async readResource(_generation,id){const bytes=f.files.get(id);assert.ok(bytes,`unexpected read of ${id}`);
+    return {fileId:id,path:f.descriptor.files[id].target,bytes:bytes.length,buffer:bytes.slice().buffer};}});
+ }
  env.parent.__eaglerPrepareManagedRuntimeDataV1=async request=>{
   calls.data.push(structuredClone(request));
   if(blocked)await blocked;
@@ -160,6 +171,17 @@ test('Package Store generation alone starts the current entry without opening or
   assert.deepEqual(new Uint8Array(await music.arrayBuffer()),e.f.files.get('music-00'));
   e.send(envelope('exit','bye'));await flush();assert.equal(reply(e,'bye')?.ok,true);
   await assert.rejects(e.calls.installed.fetch(origin+'/assets/runtime/front.anm'),{name:'AbortError'});
+ }finally{e.local.pagehide();}
+});
+test('Package Store mounts converted OGG while another declared track is pending',async()=>{
+ const e=await finished(await setup({query:storeSearch,progressiveMusic:true}));
+ try{
+  assert.equal(events(e,'ready').length,1,e.status.textContent);
+  e.send(envelope('configure','cfg',{music:'ogg'}));assert.equal((await answered(e,'cfg')).ok,true);
+  e.send(envelope('launch','go'));assert.equal((await answered(e,'go')).ok,true);
+  const music=await e.calls.installed.fetch(origin+'/assets/music/first.ogg');
+  assert.equal(music.status,200);
+  assert.deepEqual(new Uint8Array(await music.arrayBuffer()),e.f.files.get('music-00'));
  }finally{e.local.pagehide();}
 });
 test('Package Store cancels a pending resource when the Runtime exits before ready',async()=>{

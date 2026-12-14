@@ -13,7 +13,7 @@ if(!compiler&&!printingRuntimeInputs)throw Error('Set TH075_EMSDK or EMSDK');
 const run=args=>new Promise((done,fail)=>{const p=spawn(process.env.TH_PYTHON||process.env.PYTHON||'python',[compiler,...args],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const s of [p.stdout,p.stderr])s.on('data',b=>{log+=b;process.stdout.write(b);});p.on('error',fail);p.on('exit',code=>code?fail(Error('TH075 SDL probe build failed '+code+'\n'+log)):done());});
 const files=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(resolve(dir,e.name)):/\.(cpp|hpp|h|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const sources=[...files(resolve(root,'cpp')).filter(p=>p.endsWith('.cpp')),resolve(workspace,'portable/sdl/Renderer.cpp')],headers=[...files(resolve(root,'cpp')).filter(p=>!p.endsWith('.cpp')),...files(resolve(workspace,'portable/sdl')).filter(p=>!p.endsWith('.cpp')),resolve(workspace,'portable/input/KeyboardMap.inc')].sort();
-headers.push(...['include/eagler/audio/WebSfx.hpp','include/eagler/input/BrowserGamepad.hpp','include/eagler/text/RuntimeFontRaster.hpp',
+headers.push(...['include/eagler/audio/WebSfx.hpp','include/eagler/audio/MusicFile.hpp','include/eagler/input/BrowserGamepad.hpp','include/eagler/text/RuntimeFontRaster.hpp',
   'browser/browser-gamepad-input.hpp'].map(path=>resolve(common,path)));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 // Eagler text rasterization is a platform adapter, like cpp/sdl. Its

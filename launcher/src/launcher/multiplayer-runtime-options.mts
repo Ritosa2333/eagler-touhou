@@ -246,7 +246,7 @@ export function buildMultiplayerRuntimeOptions(
     ...(input.freezeMotivationMultiplier!==undefined ? {netplayFreezeMotivationMultiplier:input.freezeMotivationMultiplier} : {}),
     ...(input.challengeKeepBullets ? { netplayChallengeKeepBullets: true } : {}),
     ...(roomProduct === 'th09mp' && input.reworkPoFV === true ? {netplayReworkPoFV:true} : {}),
-    ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority===true} : {}),
+    ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority!==false} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
     ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true} : {}),
     netplayUrl: url.href,

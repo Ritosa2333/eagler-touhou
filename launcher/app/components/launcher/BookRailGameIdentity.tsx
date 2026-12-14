@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Gamepad2} from 'lucide-react';
 import {BookWorkNumber} from './BookWorkNumber';
-import {bookArtwork} from './game-book-artwork';
+import {bookArtwork} from './book-artwork';
 import type {LibraryProduct} from './products';
 
 export function BookRailGameIdentity({product}: {product: LibraryProduct}) {

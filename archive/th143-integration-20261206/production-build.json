@@ -1,0 +1,34 @@
+{
+  "game": "th143",
+  "variant": "normal",
+  "runtimeFiles": 56,
+  "wasmSha256": "44281d00cd3a0af4cc12537db7ca350f0e7f96beedec951585a2e62bad06e45e",
+  "releaseValidation": true,
+  "typescript": true,
+  "coreRegression": {
+    "scoreRoundtrip": true,
+    "scoreScenes": 75,
+    "scoreSha256": "a705b98e0a34c433e3a46befb90919957df4373c0852a31f04a37ea753f182ce",
+    "replaySha256": "23746ed88d61acd842ede51406e8233d8bb5f59630b2367a3a172a9ca35662dc",
+    "day": 3,
+    "scene": 4,
+    "frames": 1662,
+    "pass": true
+  },
+  "sharedVitest": {
+    "retailPackage": "passed",
+    "runtimeRelease": "passed",
+    "runtimeSourcePlan": "passed",
+    "th143Product": "passed",
+    "wholeCatalog": "upstream TH06 DATA path violates ASCII-only assertion"
+  },
+  "frontendBuild": "requires CI Bun environment",
+  "practiceFont": {
+    "source": "shared unifont 15.1.05",
+    "glyphs": 436,
+    "width": 512,
+    "height": 1024,
+    "drawBatches": 2,
+    "pass": true
+  }
+}

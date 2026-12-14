@@ -95,9 +95,9 @@ await writeFile(resolve(root, "runtime", "th06", "th06.data"), "private game dat
 await assert.rejects(() => verifyRuntimeRelease(root), /unexpected=.*th06\.data/);
 await rm(resolve(root, "runtime", "th06", "th06.data"));
 
-await writeFile(resolve(root, "runtime", "th06", "eagler-hitbox.png"), "derived original artwork");
-await assert.rejects(() => verifyRuntimeRelease(root), /unexpected=.*eagler-hitbox\.png/);
-await rm(resolve(root, "runtime", "th06", "eagler-hitbox.png"));
+await writeFile(resolve(root, "runtime", "th06", "hitbox.png"), "derived original artwork");
+await assert.rejects(() => verifyRuntimeRelease(root), /unexpected=.*hitbox\.png/);
+await rm(resolve(root, "runtime", "th06", "hitbox.png"));
 
 const badPath = structuredClone(manifest);
 badPath.games.th06.runtime.root = "C:\\private\\runtime";

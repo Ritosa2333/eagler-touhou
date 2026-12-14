@@ -4,6 +4,7 @@
 #include "../game/MessageResource.hpp"
 #include "../game/ShotResource.hpp"
 #include "../game/Localization.hpp"
+#include "../game/GameBattle.hpp"
 #include <set>
 #include <tuple>
 #include "../game/ImageResample.hpp"
@@ -128,6 +129,21 @@ void FontDevice::prewarm_game(ResourceReader& resources){
     for(const auto height:{16,30,48})for(const auto code:codepoints)impl->glyph(height,code);
 }
 bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool centered){
+    return render(vm,text,color,outline,centered,false);
+}
+bool FontDevice::prewarm_battle(GameResources& resources,const GameBattle& battle){
+    // Match the receiving field's real spell banner, using a private VM and
+    // CPU surface. Warm the existing immutable cache before live simulation.
+    for(i32 side=0;side<2;++side){
+        AnmVm vm{};
+        if(!resources.sprite(AnimationFile::text,vm,side+4))return false;
+        vm.scale={1,1};
+        for(const auto& name:battle.fields[1-side].player->resource.spell_names)
+            if(!render(vm,name.c_str(),0xfffffe,0,true,true))return false;
+    }
+    return true;
+}
+bool FontDevice::render(AnmVm& vm,const char* text,u32 color,u32 outline,bool centered,bool warming){
     if(!vm.loadedSprite||!text||!impl->ready)return false;const auto& s=*vm.loadedSprite;auto* target=graphics.pixels(s.texture);if(!target)return false;
     const i32 fw=vm.fontWidth?vm.fontWidth:15,fh=vm.fontHeight?vm.fontHeight:15;const bool large=fw>8;
     const i32 height=large?i32(float(fw)*s.scaleFactor.x):8,destination_height=large?i32(float(fh)*s.scaleFactor.y):8;
@@ -160,12 +176,20 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
         u64(row_bytes)*destination_height<=Impl::text_cache_limit&&std::strlen(resolved)<=1024;
     const Impl::TextKey key{cacheable?resolved:"",color,outline,height,destination_height,width,left,large,target->format,Localization::Active()};
     if(cacheable){const auto found=impl->rendered_text.find(key);if(found!=impl->rendered_text.end()){
+        if(warming)return true;
         // Cached pixels are immutable presentation data. Every destination
         // write still participates in the current rollback checkpoint.
         graphics.before_text(s.texture);
         for(i32 row=0;row<destination_height;++row)std::memcpy(target->pixels.data()+size_t(y+row)*target->pitch,found->second.data()+size_t(row)*row_bytes,row_bytes);
         graphics.changed(s.texture);vm.visible=true;return true;
     }}
+    TextureImage warm_target;
+    if(warming){
+        if(!cacheable)return true;
+        warm_target.width=target->width;warm_target.height=target->height;
+        warm_target.pitch=target->pitch;warm_target.format=target->format;
+        warm_target.pixels.resize(target->pixels.size());target=&warm_target;
+    }
     // Blending starts from a fresh zero image, including outside alpha-fill.
     auto& scratch=impl->scratch;scratch.width=1024;scratch.height=std::max(128,height*2+6);scratch.pitch=2048;scratch.format=PixelFormat::Argb1555;scratch.pixels.assign(size_t(scratch.pitch)*scratch.height,u8{});
     const i32 area_width=large?width*2:1024,area=area_width*(height*2+6);if(size_t(area)*2>scratch.pixels.size())return false;
@@ -182,7 +206,7 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
     for(const auto& offset:{Vec2{float(shift),0},Vec2{-float(shift),0},Vec2{0,-float(shift)},Vec2{0,float(shift)},Vec2{0,0}}){const bool main=offset.x==0&&offset.y==0;if(!impl->draw(scratch,center+i32(offset.x),2+i32(offset.y),height*2,main?color:0,text)){error="Japanese glyph rendering failed";return false;}}
     for(i32 n=0;n<area;++n){u8* p=scratch.pixels.data()+n*2;u16 v=(u16(p[0])|(u16(p[1])<<8))^0x8000;if(!(v&0x8000))v=0;else if(outline==0xffffffff){i32 r=(v>>10)&31,g=(v>>5)&31,b=v&31;const auto shade=[&](i32 c){return c-(c*n/area)/4;};if(r>=b)r=shade(r);else b=shade(b);g=shade(g);v=u16(0x8000|(r<<10)|(g<<5)|b);}p[0]=u8(v);p[1]=u8(v>>8);}
     const i32 source_width=std::min(1024,width*2+(large?2:0)),source_height=height*2+(large?2:0);
-    graphics.before_text(s.texture);
+    if(!warming)graphics.before_text(s.texture);
     if(!ImageResample::triangle(*target,{0,y,width,y+destination_height},scratch,{0,0,source_width,source_height})){error="Japanese text texture bounds";return false;}
     if(cacheable){
         const size_t bytes=row_bytes*destination_height;
@@ -191,6 +215,6 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
         for(i32 row=0;row<destination_height;++row)std::memcpy(pixels.data()+size_t(row)*row_bytes,target->pixels.data()+size_t(y+row)*target->pitch,row_bytes);
         impl->rendered_text.emplace(key,std::move(pixels));impl->rendered_bytes+=bytes;
     }
-    graphics.changed(s.texture);vm.visible=true;return true;
+    if(!warming){graphics.changed(s.texture);vm.visible=true;}return true;
 }
 }

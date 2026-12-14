@@ -116,6 +116,29 @@ class SyncTests(unittest.TestCase):
             result=sync.verify_edge(config,files,{})
         self.assertEqual(result,{'verifiedFiles':5,'edgeAddress':'203.0.113.10','verifiedResourceRoutes':0})
 
+    def test_independent_th075_resources_require_import_while_fonts_and_languages_remain_downloadable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = pathlib.Path(folder)
+            descriptor = {'runtimeRequirement': {'dataFile': 'index', 'th075Resources': 1}, 'files': {
+                'index': {'source': 'games/th075/resources/index.json', 'target': '/th075.resources.json'},
+                'texture': {'source': 'games/th075/resources/texture.z'},
+                'catalog': {'source': 'games/th075/resources/catalog.bin'},
+                'font': {'source': 'assets/fonts/ume.ttc', 'target': '/msgothic.ttc'},
+                'unicode': {'source': 'shared/unifont.otf', 'target': '/unifont.otf'},
+                'language': {'source': 'games/th075/language/en.zip'}},
+                'components': {'resources': {'type': 'resource', 'files': ['texture', 'catalog']},
+                               'language': {'type': 'language', 'files': ['language']}}}
+            (source / 'th075.package.json').write_text(json.dumps(descriptor))
+            manifest = {'shared': {'resourceMode': 'external'}, 'games': {'th075': {
+                'gameData': {'path': 'th075.resources.json'}, 'package': {'descriptor': 'th075.package.json'}}}}
+            files = {'/' + row['source']: b'content' for row in descriptor['files'].values()}
+            files.update({path: json.dumps(manifest).encode() for path in ('/site-manifest.json', '/host-manifest.json')})
+            blocked = sync.prepare_import_only_files(files, source)
+            self.assertEqual(blocked, {'/games/th075/resources/index.json', '/games/th075/resources/texture.z',
+                                       '/games/th075/resources/catalog.bin'})
+            self.assertTrue(blocked.isdisjoint(files))
+            self.assertTrue({'/assets/fonts/ume.ttc', '/shared/unifont.otf', '/games/th075/language/en.zip'} <= files.keys())
+
     def test_import_only_preserves_support_downloads_and_blocks_declared_originals(self):
         with tempfile.TemporaryDirectory() as folder:
             source = pathlib.Path(folder)
@@ -254,6 +277,19 @@ class SyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'escapes'):
                 sync.static_files(source)
 
+    def test_resource_download_uses_the_public_probe_user_agent_and_verifies_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            response = io.BytesIO(b'data')
+            response.status = 200
+            response.headers = {'Content-Length': '4'}
+            with patch.object(sync.OPENER, 'open', return_value=response) as request:
+                result = sync.download_resource(root, 'games/example/game.data',
+                    {'bytes': 4, 'sha256': sync.digest(b'data')},
+                    ['https://resources.example.test'], root / 'download')
+            self.assertEqual(result.read_bytes(), b'data')
+            self.assertEqual(request.call_args.args[0].get_header('User-agent'), 'curl/8.14.1')
+
     def test_resource_rejects_same_size_wrong_hash(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
@@ -346,10 +382,17 @@ class SyncTests(unittest.TestCase):
             (root / 'runtime-manifest.json').write_text(json.dumps(dict(groups=[
                 dict(root='runtime/th09/', current=current, previous=[])])))
             (root / 'site-manifest.json').write_text(json.dumps({'games':{}}))
+            (root / 'th09.package.json').write_text(json.dumps({'files': {
+                'font': {'source': 'assets/fonts/ume-current.ttc', 'bytes': 4, 'sha256': 'c' * 64},
+                'data': {'parts': [{'source': 'games/th09/data.part', 'bytes': 5, 'sha256': 'd' * 64}]},
+            }}))
             output = root / 'catalog.json'
             subprocess.run(['node', str(pathlib.Path(sync.__file__).with_name('build-resource-catalog.mjs')),
                             '--site=' + str(root), '--output=' + str(output)], check=True, capture_output=True)
-            entry = next(iter(json.loads(output.read_text()).values()))
+            catalog = json.loads(output.read_text())
+            self.assertNotIn('/assets/fonts/ume-current.ttc', catalog)
+            self.assertEqual(catalog['/games/th09/data.part']['bytes'], 5)
+            entry = catalog['/runtime/th09/' + 'a' * 64 + '/managed.css']
             self.assertEqual(entry['contentType'], 'text/css; charset=utf-8')
 
     def test_small_runtime_moves_to_static_and_large_data_stays_in_r2(self):

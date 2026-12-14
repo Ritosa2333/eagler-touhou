@@ -82,7 +82,7 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
       const payloads = product.runtimeFileLayout === "directory"
         ? Object.fromEntries((variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets).map(name => [name,
           name === `${stem}.html` ? html :
-          (["shell.mjs", "managed-shell.mjs"].includes(name) || name.endsWith("runtime/launcher-session.mjs")) ? Buffer.from(directoryProtocolFixture(game)) :
+          (["shell.mjs", "managed-shell.mjs"].includes(name) || name.endsWith("runtime/launcher-session.mjs")) ? Buffer.from(directoryProtocolFixture(game)+(game==='th075'?'\nconst resourceCapabilityFixture={th075Resources:1};':'')) :
           (["eagler-host.mjs", "managed-data.mjs"].includes(name) || name.endsWith("runtime/managed-dat-owner.mjs")) ? Buffer.from(directoryManagedDataFixture()) :
           Buffer.from(name.endsWith(".mjs") || name.endsWith(".js") ? `// ${game}:${variant}:${name}\n` : `${game}:${variant}:${name}`)]))
         : {

@@ -46,7 +46,7 @@ Relay 通过 `roomDirectory.restartVote: true` 声明支持推把投票。启动
 
 投票开放 20 秒。所有席位同意后由 Relay 开始三秒倒计时，并在结束时复查成员和连接。任一席拒绝、超时、离开或交回对局时取消重开。
 
-`disableLocalChargePriority` 是 th09mp 的布尔规则，默认 `false`，对应启用本地优先蓄力。创建房间时，查询参数使用 `disableLocalChargePriority=0` 或 `1`。修改权限属于等待室中的 P1，`settings` 消息使用布尔值，并携带有效的 `playerCount` 与 `difficulty`。修改会清除双方准备状态、更新 `settingsVersion`，并通过 `state.room` 同步当前值。开局后规则固定。参数映射、蓄力行为和录像格式见 [th09 开发指南](../../../ports/th09/docs/DEVELOPMENT.md#回滚蓄力与-replay)。
+`disableLocalChargePriority` 是 th09mp 的布尔规则，默认 `true`，使用原版蓄力逻辑。创建房间时，查询参数使用 `disableLocalChargePriority=0` 或 `1`；`0` 明确开启本地优先蓄力。修改权限属于等待室中的 P1，`settings` 消息使用布尔值，并携带有效的 `playerCount` 与 `difficulty`。修改会清除双方准备状态、更新 `settingsVersion`，并通过 `state.room` 同步当前值。开局后规则固定。参数映射、蓄力行为和录像格式见 [th09 开发指南](../../../ports/th09/docs/DEVELOPMENT.md#回滚蓄力与-replay)。
 
 版本化 `runtimeGeneration` 为 64 个小写十六进制字符；同一局准备的玩家必须匹配。消息有效性、成员权限、房间状态和数值范围以 Relay 实现与 [`tests/`](../tests/) 为准。
 

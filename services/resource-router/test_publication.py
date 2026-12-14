@@ -128,6 +128,48 @@ class PublicationTests(unittest.TestCase):
         p.catalog({'source': str(self.root), 'output': str(output)})
         self.assertEqual(p.read(output)['files'], self.authority['files'])
 
+    def active_site(self, root, source, requirement=None, components=None):
+        p.atomic(root / 'release-manifest.json', {'releaseId': root.name})
+        p.atomic(root / 'deployment.json', {'files': []})
+        p.atomic(root / 'site-manifest.json', {'games': {'th075': {'package': {'descriptor': 'current.package.json'}}}})
+        p.atomic(root / 'current.package.json', {'runtimeRequirement': requirement or {'dataFile': 'game-data'},
+                 'components': components or {}, 'files': {
+                     'game-data': {**self.entry, 'source': source},
+                     'image': {**self.entry, 'source': 'games/th075/resources/image.z'},
+                     'font': {**self.entry, 'source': 'shared/font.otf'}}})
+
+    def test_active_test_and_production_resources_share_one_authority(self):
+        production, candidate = self.root / 'production', self.root / 'test'
+        self.active_site(candidate, 'games/th075/resources/new.json',
+                         {'dataFile': 'game-data', 'th075Resources': 1},
+                         {'resources': {'type': 'resource', 'files': ['image']}})
+        self.active_site(production, 'games/th075/old.data', {'dataFile': 'game-data', 'th075Resources': 1},
+                         {'resources': {'type': 'resource', 'files': ['image']}})
+        config = {'source': str(production), 'additionalSources': [str(candidate)], 'output': str(self.catalog)}
+        p.catalog(config)
+        result = p.read(self.catalog)
+        self.assertEqual(result['releaseId'], 'production')
+        self.assertIn('/games/th075/old.data', result['files'])
+        self.assertIn('/games/th075/resources/new.json', result['files'])
+        self.assertTrue(result['files']['/games/th075/resources/image.z']['original'])
+        self.assertFalse(result['files']['/shared/font.otf']['original'])
+        before = self.catalog.read_bytes()
+        descriptor = p.read(candidate / 'current.package.json')
+        descriptor['files']['font']['sha256'] = 'a' * 64
+        p.atomic(candidate / 'current.package.json', descriptor)
+        with self.assertRaisesRegex(ValueError, 'Conflicting active resource'):
+            p.catalog(config)
+        self.assertEqual(self.catalog.read_bytes(), before)
+
+    def test_route_publication_refreshes_active_catalog_before_reading_node_reports(self):
+        config = {'source': str(self.root), 'output': str(self.catalog), 'lock': str(self.root / 'catalog.lock')}
+        filename = self.root / 'authority-config.json'; p.atomic(filename, config)
+        with patch.object(p, 'catalog') as refresh:
+            with self.assertRaises(RuntimeError):
+                p.routes({'catalogConfig': str(filename), 'catalog': str(self.catalog), 'nodes': [],
+                          'report': str(self.root / 'routes-report.json'), 'origins': ['https://play.example']})
+            refresh.assert_called_once_with(config)
+
     def test_every_declared_original_archive_has_the_original_resource_policy(self):
         p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
         p.atomic(self.root / 'deployment.json', {'files': []})

@@ -486,6 +486,9 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  if(trackCompletion){
   if(presentFence)glDeleteSync(presentFence);
   presentFence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+  // Some netplay pictures originate outside rAF. Submit the fence as well
+  // as the picture before later tasks poll it; this does not wait for GPU.
+  glFlush();
  }
 #endif
  SDL_GL_SwapWindow(window);stats.presentations++;return true;}

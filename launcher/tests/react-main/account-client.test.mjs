@@ -13,6 +13,22 @@ async function loadAccountClient(fetcher) {
   return import('../../app/services/account-client.ts');
 }
 
+it('preserves server validation codes and explains rejected account input', async () => {
+  const {accountRequest, AccountRequestError, accountInputError} = await loadAccountClient(vi.fn(async url =>
+    url === '/api/ready' ? Response.json({ready: true}) : Response.json({
+      code: 'WEAK_PASSWORD', message: 'Choose a less predictable password.',
+    }, {status: 400})));
+  let rejected;
+  try {await accountRequest('account/register/start', {username: 'pending'});} catch (error) {rejected = error;}
+  expect(rejected).toMatchObject({code: 'WEAK_PASSWORD', status: 400});
+  expect(accountInputError(rejected)).toBe('account.passwordWeak');
+  expect(accountInputError(new AccountRequestError('PASSWORD_TOO_SHORT', 400))).toBe('account.passwordLength');
+  expect(accountInputError(new AccountRequestError('PASSWORD_TOO_LONG', 400))).toBe('account.passwordTooLong');
+  expect(accountInputError(new AccountRequestError('DISPOSABLE_EMAIL', 400))).toBe('account.disposableEmail');
+  expect(accountInputError(new AccountRequestError('INVALID_OTP', 400))).toBeUndefined();
+  expect(accountInputError(new TypeError('Network error'))).toBeUndefined();
+});
+
 it('shares a live cloud-save listing while cancellation belongs to each caller', async () => {
   let respond;
   const reads = [];

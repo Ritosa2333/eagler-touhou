@@ -9,6 +9,7 @@
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
 #include "FileResources.hpp"
+#include <eagler/audio/MusicFile.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdio>
@@ -73,11 +74,9 @@ bool AudioDevice::select_music(i16 cue){
  const auto path="/music/"+filename.substr(0,filename.size()-4)+".ogg";
  bool fetched=false;
  if(!FileResources::make_available(path,fetched)){
-#ifdef __EMSCRIPTEN__
-  if(EM_ASM_INT({return Module.eaglerProgressiveMusic===true?1:0;})){
-   stop_music();a.current.reset();a.pending.reset();a.currentCue=a.pendingCue=-1;return true;
+  if(eagler::audio::music_file_missing(path.c_str())){
+   stop_music();a.current.reset();a.pending.reset();a.currentCue=a.pendingCue=-1;error.clear();return true;
   }
-#endif
   error="Missing music "+path;return false;
  }
  auto next=std::make_unique<Impl::Voice>();

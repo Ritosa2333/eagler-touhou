@@ -94,12 +94,15 @@ export async function readManagedRuntimeResource(
   const declaration = generation?.descriptor?.files?.[fileId];
   const objectId = generation?.files?.[fileId]?.objectId;
   if (!declaration || !objectId) return null;
-  const buffer = await readObjectBuffer(objectId, readObject, timeoutMs);
-  if (!(buffer instanceof ArrayBuffer)) return null;
-  if (declaration.bytes != null && buffer.byteLength !== Number(declaration.bytes)) {
-    throw new Error(`${fileId}: installed resource size mismatch`);
-  }
-  return { buffer, bytes: buffer.byteLength, fileId, path: declaration.target };
+  return readObjectBeforeTimeout(async () => {
+    const stored = await readObject(objectId);
+    const buffer = await storedObjectBuffer(stored);
+    if (!(buffer instanceof ArrayBuffer)) return null;
+    if (declaration.bytes != null && buffer.byteLength !== Number(declaration.bytes)) {
+      throw new Error(`${fileId}: installed resource size mismatch`);
+    }
+    return { buffer, bytes: buffer.byteLength, fileId, path: declaration.target, ...(stored?.sha256 ? {sha256: stored.sha256} : {}) };
+  }, timeoutMs);
 }
 
 export function managedRuntimeUrl(
