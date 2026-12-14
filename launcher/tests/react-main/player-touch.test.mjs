@@ -23,7 +23,9 @@ afterEach(() => {for (const f of active) f.touch.dispose(); active = []; env.doc
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
 function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-button', spectator = false, fireState} = {}) {
   const elements = Object.fromEntries(['frame', 'directSurface', 'fire', 'focus', 'functionKey', 'escape', 'bomb', 'restart', 'joystick', 'joystickKnob', 'thpracBackspace'].map(name => [name, env.document.createElement('div')]));
-  const u = env.document.createElement('button'); u.dataset.thpracKey = 'U'; elements.thpracKeys = [u];
+  const u = env.document.createElement('button'); u.dataset.thpracKey = 'U';
+  const f12 = env.document.createElement('button'); f12.dataset.thpracKey = 'F12';
+  elements.thpracKeys = [u, f12];
   for (const element of [...Object.values(elements).filter(x => !Array.isArray(x)), u]) env.document.body.append(element);
   let measures = 0, editing = false, refocused = 0, zoomActive = false;
   elements.frame.getBoundingClientRect = () => {measures++; return {left: 10, top: 20, width: 400, height: 600};};
@@ -48,6 +50,23 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   }; active.push(f); return f;
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+test('TH04 sends native practice keys only in solo touch mode', async () => {
+  const f = fixture({game: 'th04'});
+  const press = () => {
+    f.pointer('thpracBackspace', 'pointerdown');
+    f.elements.thpracKeys[1].click();
+  };
+  const keys = () => f.sent.filter(m => m.command === 'keyboard').map(m => [m.code, m.down]);
+  f.settings.options.thpracTouchControlsEnabled = false;
+  press();
+  await wait(110);
+  assert.deepEqual(keys(), [['Backspace', true], ['F12', true], ['Backspace', false], ['F12', false]]);
+  f.sent.length = 0;
+  f.settings.multiplayer = true;
+  f.settings.options.thpracTouchControlsEnabled = true;
+  press();
+  assert.deepEqual(keys(), []);
+});
 test('TH128 Z owns charge while author auto-fire remains on', async () => {
   const f=fixture({game:'th128'}), keys=()=>f.sent.filter(message=>message.command==='keyboard').map(message=>[message.code,message.down]);
   f.touch.syncControls(); assert.equal(f.sent.at(-1).fireEnabled,true);

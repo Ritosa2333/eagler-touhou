@@ -1,7 +1,7 @@
 import {Button as UiButton} from '../../ui/controls';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
 import {touchMovementUsesJoystick} from '../../../src/launcher/game-preferences.mts';
-import {functionKeyGames} from '../../../src/launcher/touch-function-key.mts';
+import {functionKeyGames, nativePracticeKeyGames} from '../../../src/launcher/touch-function-key.mts';
 import type {PlayerTouchSnapshot} from '../../services/player-touch';
 import type {SettingsSnapshot} from '../../models/game-settings';
 import {useLocale} from '../../i18n';
@@ -18,9 +18,10 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
   const heldFire = game.touchFire.mode === 'held-key', heldFocus = th01Slide || options.touchFocusMode === 'hold-button';
   const focusOn = live?.focusEnabled ?? false, fireOn = heldFire ? live?.heldFire ?? false : live?.fireEnabled ?? fireEnabled;
   const touchSurfaceVisible = !spectator && options.touchEnabled || editing;
-  const nativePractice = settings.gameId === 'th02' && !settings.multiplayer;
+  const nativeKeys = nativePracticeKeyGames.has(settings.gameId);
+  const nativePractice = nativeKeys && !settings.multiplayer;
   const th128Practice = th128Freeze && !settings.multiplayer && options.thpracEnabled;
-  const thpracVisible = !spectator && (nativePractice || settings.gameId !== 'th02' && options.thpracTouchControlsEnabled) && (options.touchEnabled || editing) &&
+  const thpracVisible = !spectator && (nativeKeys ? nativePractice : options.thpracTouchControlsEnabled) && (options.touchEnabled || editing) &&
     (!th128Freeze || th128Practice);
   const extraU = 'thpracExtraFunctionKeys' in game && game.thpracExtraFunctionKeys.includes('U');
   return <>
