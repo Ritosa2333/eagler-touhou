@@ -1,4 +1,5 @@
 import {createManagedTransport} from './managed-transport.mjs';
+import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
@@ -44,35 +45,76 @@ function start(m,rules,seat){
     m._th04_coop_rules(spares,bombs,challenge);
     if(!m._th04_launch_room(difficulty,seed,...styles))throw Error('TH04 开局失败');
 }
-export function joinRoom({m,options,input,emit,fail,exit}){
+// The native world contains pointers into its own linear memory. Keep
+// checkpoints within the same WASM instance, taken between exported calls.
+function predictedWorld(m,limit){
+    const stride=6,slots=Array.from({length:1+Math.ceil(limit/stride)},()=>({frame:-1}));
+    const inputs=new Array(slots.length*stride);
+    let base=0;
+    const slotAt=frame=>slots[Math.floor((frame-base)/stride)%slots.length];
+    const audio=m.eaglerAudio,quiet={...audio};
+    for(const action of ['song','select','action','sound','focus'])quiet[action]=()=>{};
+    function replay(row){
+        m.eaglerAudio=quiet;
+        try{roomTick(m,row,false);}
+        finally{m.eaglerAudio=audio;}
+    }
+    return {
+        headlessReplay:true,
+        canPredict:()=>!!m._th04_can_predict(),
+        restore(frame){
+            const slot=slotAt(frame);
+            if(slot.frame!==frame-(frame-base)%stride)throw Error('TH04 回滚快照已过期');
+            m.HEAPU8.set(slot.bytes.subarray(0,slot.size));
+            for(let at=slot.frame;at<frame;at++)replay(inputs[at%inputs.length]);
+        },
+        step(frame,row,speculative,render){
+            // Scene changes destroy GL resources. They run only on settled
+            // inputs and start a new history on the following tick.
+            if(!m._th04_can_predict())base=frame+1;
+            else if((frame-base)%stride===0){
+                const slot=slotAt(frame);
+                slot.frame=frame;
+                slot.size=m._th04_heap_end();
+                if(!slot.bytes||slot.bytes.length<slot.size)slot.bytes=new Uint8Array(slot.size);
+                slot.bytes.set(m.HEAPU8.subarray(0,slot.size));
+            }
+            inputs[frame%inputs.length]=row;
+            if(render)roomTick(m,row);
+            else replay(row);
+            return !m._th05_alive()||m._th05_scene()===2;
+        },
+        confirm(){},
+        hash:()=>m._th04_coop_hash()>>>0
+    };
+}
+export async function joinRoom({m,options,input,emit,fail,exit}){
     const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
     const header={game:'04',players:count,version:2,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
-    const delay=3,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
+    const delay=0,limit=12,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
+    const core=new Pc98RollbackCore(await loadRollbackCore(),{
+        players:count,slot:seat,limit,held:0x6f,directions:15,directionFrames:limit
+    });
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
-    const identity=['th04/2',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
+    const identity=['th04/3',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
     let checkedFrame=0,ended=false;
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
     const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
         validateInput:validInput,
         sample(age){const mask=input.sample();return (age<<11)|(mask&127)|((mask&128)<<3)|((mask&256)>>1);},
-        world:{
-            step(frame,row,speculative,render){
-                roomTick(m,row,render);
-                return !m._th05_alive()||m._th05_scene()===2;
-            },
-            hash:()=>m._th04_coop_hash()>>>0
-        },
+        rollback:{limit,core},world:predictedWorld(m,limit),
         checkpoint(frame){checkedFrame=frame;},
         confirmed(frame,row){if(publisher){rows.push(row);publisher.kick();}}
     });
     const inputDelay=()=>delay+peer.captured-peer.frame;
     status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,checkedFrame,waits:clock.waits,catchups:clock.catchups,
-        playoutLead:clock.playoutLead,inputDelay:inputDelay(),
+        playoutLead:peer.frame-peer.confirmedFrame,inputDelay:inputDelay(),corrections:peer.corrections,
+        x:m._th04_local_state(seat,0),y:m._th04_local_state(seat,1),
         death:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,5)),
         lives:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,6)),
         stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});

@@ -205,6 +205,7 @@ public:
 	void HitPlayers(float x,float y,int low,int high);
 	bool CanAutoShoot(float x,float y) const;
 	bool Continuing() const { return m_bContinueScr; }
+	bool SwitchingScheme() const { return m_bQuit && (m_quitFadeActive ? m_curScrFade<=6 : m_nQuitFrameLeft==0); }
 	bool BossVisible() const { return GetBossBarData().present; }
 	unsigned CoopHash() const;
 	int ActiveBulletAngle(int index) const;

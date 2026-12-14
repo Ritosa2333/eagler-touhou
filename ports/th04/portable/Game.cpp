@@ -20,6 +20,9 @@
 #include <fstream>
 #include <filesystem>
 #include <iterator>
+#ifdef __EMSCRIPTEN__
+#include <unistd.h>
+#endif
 #ifndef __EMSCRIPTEN__
 #include <iostream>
 #endif
@@ -140,6 +143,15 @@ EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
 	web::graphics::Present();
 	return 1;
 }
+#ifdef __EMSCRIPTEN__
+// Called only between ticks, when there is no live game stack.
+EMSCRIPTEN_KEEPALIVE unsigned th04_heap_end(){
+ return reinterpret_cast<unsigned>(sbrk(0));
+}
+EMSCRIPTEN_KEEPALIVE int th04_can_predict(){
+ return game->m_curSchemeID==4 && !static_cast<th5w::CStage*>(game->m_pCurScheme)->SwitchingScheme();
+}
+#endif
 EMSCRIPTEN_KEEPALIVE void th04_input_age(int first,int second,int third) {
 	if (game->m_curSchemeID!=4) return;
 	auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);
