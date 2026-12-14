@@ -740,9 +740,10 @@ void animated_backgrounds(const fs::path &root){
                     check(std::equal(sharp.begin()+at(174,y),sharp.begin()+at(274,y),smooth.begin()+at(174,y)));
             }
         // Full palette, fade out, hold invisible, fade in, full palette.
-        for(auto [position,value]:std::array<std::pair<unsigned,unsigned>,7>{{
+        constexpr std::array<std::pair<unsigned,unsigned>,7> phases{{
             {160,0x808080},{204,0x404040},{216,0},{256,0},{352,0},{372,0x404040},{400,0x808080}
-        }}){
+        }};
+        for(auto [position,value]:phases){
             s.scroll.display_pixels=position;
             s.rendered_page=0;s.render(sharp);
             s.rendered_page=1;s.render(next);
@@ -751,7 +752,17 @@ void animated_backgrounds(const fs::path &root){
             s.render(next,true,true,128);
             check(std::abs(int(next[at(176,160)]&255)-int(value&255))<=6);
         }
-        s.reduced_effects=true;s.render(sharp);check(sharp[at(176,160)]==0);
+        // Reduced effects retain the same gradual fade for players and spectators.
+        s.reduced_effects=true;
+        s.enable_coop({3,3,1,2,3,{0,0,0}});
+        for(auto [position,value]:phases){
+            s.scroll.display_pixels=position;
+            for(auto seat:std::array<std::optional<unsigned>,4>{std::nullopt,0u,1u,2u}){
+                s.render(smooth,true,true,motion_subpixels,nullptr,1,seat);
+                check(smooth[at(176,160)]==value);
+            }
+        }
+        s.runtime.scroll.done=true;s.render(sharp);check(sharp[at(176,160)]==0);
     }
     {
         auto s=EncounterScene::load(root,3,0,1,2,3);
@@ -761,8 +772,8 @@ void animated_backgrounds(const fs::path &root){
             {160,false},{4700,true},{4858,false},{5072,true}
         }}){
             s.scroll.display_pixels=position;
-            s.reduced_effects=false;s.render(sharp);
-            s.reduced_effects=true;s.render(next);
+            s.runtime.scroll.done=false;s.render(sharp);
+            s.runtime.scroll.done=true;s.render(next);
             check((sharp!=next)==visible);
             if(visible){
                 const auto orange=0xff9900u;
@@ -774,8 +785,8 @@ void animated_backgrounds(const fs::path &root){
         for(unsigned position:{4700u,4810u,4858u,4976u,5072u}){
             s.scroll.display_pixels=position;
             for(unsigned phase:{0u,64u,128u,192u,motion_subpixels}){
-                s.reduced_effects=false;s.render(smooth,true,true,phase);
-                s.reduced_effects=true;s.render(next,true,true,phase);
+                s.runtime.scroll.done=false;s.render(smooth,true,true,phase);
+                s.runtime.scroll.done=true;s.render(next,true,true,phase);
                 unsigned lit=0;
                 for(int y=150;y<252;++y)for(int x=174;x<274;++x)
                     if(smooth[at(x,y)]!=next[at(x,y)]){

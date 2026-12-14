@@ -62,8 +62,8 @@ struct EncounterScene:StageScene {
     CoopPointerMotion solo_pointer;
     bool always_focus_point=false;
     bool local_player_guide=false;
-    static constexpr bool stage4_overlay_enabled(int id,bool map_end,bool reduced){
-        return id==3&&!map_end&&!reduced;
+    static constexpr bool stage4_overlay_enabled(int id,bool map_end){
+        return id==3&&!map_end;
     }
     bool combat_enabled=false,survival_enabled=false;
     bool preparation_only=false,practice_mode=false,practice_completed=false,practice_show_dialogue=false;
@@ -1756,7 +1756,7 @@ private:
         if(!track_tiles.empty())for(const auto &[key,tile]:track_tiles){const unsigned virtual_row=key/24,col=key%24;const int top=368+int(scroll.display_pixels)-int(virtual_row*16);if(top>=terrain_bottom||top+16<=terrain_top)continue;for(int y=0;y<16;++y)for(unsigned x=0;x<16;++x){int py=top+y;if(py<terrain_top||py>=terrain_bottom)continue;const auto c=terrain_palette[background.tiles[tile][y*16+x]];pixels[py*640+32+col*16+x]=(unsigned(c[0])<<16)|(unsigned(c[1])<<8)|c[2];}}
         if(terrain_filter)terrain_filter->apply(pixels,terrain_bottom);
         if(scroll_terrain){
-            if(stage4_overlay_enabled(stage,runtime.scroll.done,reduced_effects)){
+            if(stage4_overlay_enabled(stage,runtime.scroll.done)){
                 // sub_19E2F paints at y=152 before the GDC scrolls the current frame.
                 const int sun_top=152+(scroll.display_pixels?scroll.speed:0);
                 render_stage4_sun(pixels,terrain_palette,sun_top,16,terrain_bottom,terrain_filter);
