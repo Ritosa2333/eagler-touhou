@@ -80,6 +80,20 @@ test('web touch builds track all six JP/SC touch font assets and licenses',()=>{
   }
 });
 
+test('the launcher declares the shared touch fonts as workspace inputs of every runtime that builds them from source',()=>{
+  const builds=JSON.parse(readFileSync(new URL('../../launcher/config/runtime-builds.json',import.meta.url)));
+  const fonts=WEB_TOUCH_FONT_ASSETS.map(asset=>`${WEB_TOUCH_FONT_DIR}/${asset}`).sort();
+  const listed=[];
+  for(const [name,entry] of Object.entries(builds.games)) for(const [variant,definition] of Object.entries(entry.variants)){
+    const recipe={...entry.sourceBuild,...definition.sourceBuild};
+    const inputs=(recipe.workspaceInputs??[]).filter(input=>input.startsWith(WEB_TOUCH_FONT_DIR+'/'));
+    if(!inputs.length) continue;
+    listed.push(name+' '+variant);
+    assert.deepEqual([...inputs].sort(),fonts,name+' '+variant);
+  }
+  assert.deepEqual(listed.sort(),['th11 multiplayer','th11 normal']);
+});
+
 test('compiled inputs follow the Web configuration and keep undecided branches',()=>{
   const repository=mkdtempSync(resolve(tmpdir(),'eagler-inputs-'));
   try {
