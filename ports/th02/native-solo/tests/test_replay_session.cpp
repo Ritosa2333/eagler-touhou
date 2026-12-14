@@ -1125,8 +1125,22 @@ void interpolated_gameplay(const fs::path &root){
     check(at(old,160,200)==0xffffff&&at(mid,160,200)==0x7f7f7f&&at(mid,160,201)==0x7f7f7f&&at(current,160,201)==0xffffff);
     check(at(old,220,200)==0x7f7f7f&&at(mid,220,200)==0x3f3f3f&&at(mid,221,200)==0x3f3f3f);
     check(at(current,221,200)==0x7f7f7f&&at(sharp,221,200)==0x7f7f7f&&at(mid,240,200)==0xffffff);
-    check(at(old,282,200)==0xffffff&&at(mid,282,200)==0x7f7f7f&&at(current,282,200)==0);
-    check(current==sharp&&digest==replay_state_digest(scene));
+    check(at(sharp,282,200)==0&&at(sharp,282,201)==0xffffff);
+    for(unsigned phase=0;phase<=256;phase+=16){
+        scene.render(mid,true,true,phase,&prev);
+        double light=0,cy=0,xx=0,yy=0;
+        for(int y=199;y<=209;++y)for(int x=279;x<=288;++x){
+            const auto v=at(mid,x,y)&255;
+            const double dx=x-283.5,dy=y-203.5-phase/256.0;
+            light+=v;cy+=v*dy;xx+=v*dx*dx;yy+=v*dy*dy;
+        }
+        check(std::abs(light-52*255)<52&&std::abs(cy)<light*0.03);
+        check(std::abs(xx-yy)<xx*0.01);
+    }
+    check(digest==replay_state_digest(scene));
+    bullet.flag=0;
+    scene.render(current,true,true,256,&prev);scene.render(sharp,true,false,128,&prev);
+    check(current==sharp);
     // Replacing an item in the same slot must not animate it from the old item.
     item.age=1;item.top[0]=240*16;
     scene.render(mid,true,true,0,&prev);

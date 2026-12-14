@@ -1900,6 +1900,7 @@ private:
         const auto pellet_color=stage5_rgb(sprite_palette[15]);
         const auto draw_bullet=[&](unsigned pattern,RenderPoint p){
             if(pattern!=pellet_pattern)put(pattern,p);
+            else if(motion.previous&&!focus)blit_round_pellet(pixels,p,pellet_color);
             else blit_motion_sprite(pixels,p,8,8,[&](int x,int y){return pellet[y]&(128>>x)?pellet_color:render_clear;});
         };
         if(!focus)departures_.draw(T::Bullet,motion,draw_bullet);
